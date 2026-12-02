@@ -640,12 +640,13 @@ authoring, feedback and attachment changes remain outside this increment.
 [Chat and Read-only evidence](../../artifacts/assistant-workspace-ui/assignment-work-chat-read-only-chromium.json).
 [Interactive evidence](../../artifacts/assistant-workspace-ui/assignment-work-interactive-chromium.json).
 
-The Assistant mode choices now use one composer button. The compact background
-follows the reply and composer height. iPhone swipe input uses the same
-policy and presentation handlers as the menu, including revocation on expand.
-Phone-width Chromium and mounted gestures passed. Actual iPhone swipe
-acceptance remains open.
-[Browser evidence](../../artifacts/assistant-workspace-ui/assistant-composer-browser.json).
+The Assistant keeps mode selection in the expanded composer. The compact
+reply and input retain separate surfaces. Selecting Interactive explicitly
+opens mini chat and requests a new grant there. Installation evidence is
+tracked separately from signed-in phone usability in Verification. Isolated
+Chromium verified the 320px and 390px layouts, draft preservation and a late
+grant revoked on re-expansion.
+[Browser evidence](../../artifacts/assistant-workspace-ui/assistant-full-composer-browser.json).
 
 See the [route and task inventory](../../artifacts/assistant-workspace-ui/coverage-inventory.json)
 and [verification](../VERIFICATION.md#assistant-workspace-ui).

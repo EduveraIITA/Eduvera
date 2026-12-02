@@ -123,14 +123,11 @@ The runtime prompt uses the shared Assistant instructions plus one effective
 mode block. Model text, conversation details, memory, and client evidence have
 zero authority to change mode or confirm an effect.
 
-The mode button inside the composer opens the choices for the current
-presentation. Its label and color identify the acknowledged mode. A pending
-selection stays visible while the server confirms it. On iPhone, deliberate
-horizontal swipes in the composer step through the available modes. The
-gesture area between the buttons stays available while editing a populated
-draft. A swipe up expands from compact and a swipe down collapses from full
-view. Gestures go through the same policy change and presentation handlers as
-the visible buttons.
+The expanded composer contains the mode choices and labels the acknowledged
+mode. Chat and Read-only can be selected there directly. Choosing Interactive
+explicitly opens mini chat and requests a fresh grant after that presentation
+is active. The transition keeps the current draft and conversation. Future
+work starts with a new user submission after policy confirmation.
 
 ### Compact and expanded presentation
 
@@ -138,9 +135,9 @@ With Pro enabled, the Assistant control in shared navigation toggles the compact
 conversation over the retained workspace. The latest reply opens the full
 conversation when activated and copies the full plain-text reply on a long
 press. A screen-reader copy action and full conversation copy control use the
-same acknowledged clipboard path. When there is no reply, the idle composer
-offers a small conversation control beside Send. It hides as soon as text is
-entered. While a request or local app action is working, the composer centers
+same acknowledged clipboard path. When there is no reply to open, the compact
+composer offers an Open conversation control beside Send or Stop. While a
+request or local app action is working, the composer centers
 current progress and its animated Assistant mark beside Stop. An idle reply
 shows its Assistant mark outside the top-left corner. During a mounted UI
 action, the pointer marks the relevant control. Stop interrupts local actions
@@ -149,10 +146,9 @@ identity.
 
 On iPhone, the expanded conversation hides workspace navigation and header.
 iPad opens the conversation beside the app when the window can fit both and
-stacks the panes in narrower multitasking windows. In compact view a shared
-backdrop grows with the current reply and composer. It shares the reply corner
-radius and leaves the rest of the workspace accessible. The composer uses
-Liquid Glass on supported Apple systems and respects the system transparency setting.
+stacks the panes in narrower multitasking windows. The compact reply and
+input have their own surfaces. The composer uses Liquid Glass on supported
+Apple systems and respects the system transparency setting.
 Collapse restores the compact view and retains the conversation, unsent question
 and pending-request recovery. Native phone Back collapses the full conversation.
 App Back and Assistant source links follow the guarded navigation chronology.

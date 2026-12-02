@@ -5,7 +5,7 @@ import {
 
 export type AssistantPresentationMode = 'compact' | 'fullscreen' | 'split';
 type RequestPolicy = (threadId: string, init?: RequestInit) => Promise<unknown>;
-type Selection = { threadId: string; mode: AssistantBehaviorMode; presentation: AssistantPresentationMode; revoking?: boolean; automatic?: boolean };
+type Selection = { threadId: string; mode: AssistantBehaviorMode; presentation: AssistantPresentationMode; revoking?: boolean; automatic?: boolean; assertView?: () => void };
 type State = { policy: AssistantExecutionPolicy | null; confirmedThread: string; pending: Selection | null; error: string | null; wanted: AssistantBehaviorMode };
 
 export function createAssistantModeSession({ request, id, clientId, viewSession, prefer, capture = () => () => {}, now = Date.now }: {
@@ -46,6 +46,7 @@ export function createAssistantModeSession({ request, id, clientId, viewSession,
     const task = queue.catch(() => undefined).then(async () => {
       if (revision !== requestVersion) return null;
       assertTransport();
+      selection.assertView?.();
       const snapshot = parseAssistantExecutionPolicy(await request(selection.threadId));
       assertTransport();
       if (!snapshot || snapshot.client_id !== clientId) throw new Error('Assistant mode support could not be verified.');
@@ -57,6 +58,7 @@ export function createAssistantModeSession({ request, id, clientId, viewSession,
       }
       generation = Math.max(generation, snapshot.generation) + 1;
       const intendedGeneration = generation;
+      selection.assertView?.();
       const policy = parseAssistantExecutionPolicy(await request(selection.threadId, { method: 'PATCH', body: JSON.stringify({
         expected_revision: snapshot.revision, mode: effective, client_id: clientId, view_session: viewSession,
         generation: intendedGeneration, presentation: selection.presentation, request_id: id(),
@@ -67,6 +69,13 @@ export function createAssistantModeSession({ request, id, clientId, viewSession,
         throw new Error('The server did not confirm the selected Assistant mode.');
       }
       if (revision !== requestVersion) return null;
+      try { selection.assertView?.(); } catch (error) {
+        // Reconcile the admitted grant through its original transport while
+        // keeping it unavailable to the view that moved away.
+        void select({ threadId: selection.threadId, mode: failedActivationMode, presentation: 'compact',
+          revoking: true, automatic: true }).catch(() => {});
+        throw error;
+      }
       confirmedTransport = assertTransport;
       pendingTransport = undefined;
       publish({ ...state, policy, confirmedThread: selection.threadId, pending: null, error: null });

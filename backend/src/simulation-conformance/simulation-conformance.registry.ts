@@ -5,7 +5,7 @@ import type { EXECUTION_EFFECT_KINDS } from "../campus-model-core/execution-effe
  * rewrite a stale lock unless this number is increased first, so accepting
  * platform drift always leaves a reviewed Simulation change in the diff.
  */
-export const SIMULATION_CONFORMANCE_REVISION = 271 as const;
+export const SIMULATION_CONFORMANCE_REVISION = 272 as const;
 
 export const SIMULATION_DATA_PLANE_CAPABILITIES = Object.freeze([
   "snapshot",
@@ -600,7 +600,9 @@ export const SIMULATION_SAFETY_EVIDENCE = Object.freeze([
   { id: "safety:assistant-assignment-work", kind: "real_postgres", test_file: "backend/test/learning-assignment-assistant.integration.test.ts",
     proves: "Live learner Assignment draft and review paths share the existing Learning owner. Draft and submission commands bind the exact assignment revision, learner, private draft text and ordered attachment manifest. Stale edits and lost authority refuse, exact retries recover one owning outcome, and a revoked Assistant policy cannot admit another effect. Ordinary Assignment file and attempt handling retains its selected-world owner." },
   { id: "safety:assistant-composer-controls", kind: "unit_boundary", test_file: "mobile/test/assistant-composer-controls.test.ts",
-    proves: "The mounted composer keeps mode selection available during pending work and routes deliberate one-finger gestures through the same mode and presentation callbacks as manual controls. Inputs, Stop and text selection retain their owning controls. Controlled gestures do not establish physical-device acceptance." },
+    proves: "The mounted composer keeps explicit mode selection in the expanded presentation, supports pending-work selection and retains the same draft and input across presentation changes. Mini retains its own Open, Send and Stop controls. These controlled tests do not establish physical-device acceptance." },
+  { id: "safety:assistant-composer-grant", kind: "unit_boundary", test_file: "mobile/test/assistant-mode-session.test.ts",
+    proves: "Client mode activation withholds an Interactive grant after publication races with losing the original view and reconciles the accepted grant through the original thread and transport. Earlier Read-only policy can be restored without exposing workspace permission to the stale view." },
   { id: "safety:assistant-diary-review", kind: "real_postgres", test_file: "backend/test/diary-workspace-review.integration.test.ts",
     proves: "An exact retained Diary acknowledgement review serializes the owning write, event and durable approval receipt. Concurrent retries, original scope, content revisions, lost authority, grant expiry and Read-only keep historical proof distinct from new execution." },
   { id: "safety:event-browse-projections", kind: "real_postgres", test_file: "backend/test/campus-events-browse.integration.test.ts",
@@ -914,7 +916,9 @@ export const SIMULATION_FRONTEND_ENVIRONMENT_FILES = Object.freeze([
   "mobile/src/features/AccountScreen.tsx",
   "mobile/src/features/AssistantScreen.tsx",
   "mobile/src/features/assistant/AssistantConversationUI.tsx",
-  "mobile/src/features/assistant/composer-swipe.ts",
+  "mobile/src/lib/assistant-mode-session.ts",
+  "mobile/src/ui/AssistantPresentation.tsx",
+  "mobile/src/ui/assistant-presentation-context.tsx",
   "mobile/src/features/EventsScreen.tsx",
   "mobile/src/features/EventBrowseControls.ts",
   "mobile/src/features/ReportsScreen.tsx",

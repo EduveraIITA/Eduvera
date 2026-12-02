@@ -1,0 +1,139 @@
+{
+  "fixture": "Isolated loopback backend and synthetic school learner",
+  "checks": [
+    {
+      "name": "Neutral one-row 390px mini has no menu, tint or common backdrop",
+      "details": {
+        "width": 358,
+        "height": 56,
+        "scrollWidth": 390,
+        "viewportWidth": 390,
+        "tinted": false,
+        "clientHeight": 36,
+        "scrollHeight": 36
+      }
+    },
+    {
+      "name": "Draft can reach full mode controls without changing input identity"
+    },
+    {
+      "name": "Full mode menu opens with Enter, announces expansion, and restores focus on Escape"
+    },
+    {
+      "name": "Ordinary collapse retains draft without entering Interactive"
+    },
+    {
+      "name": "Neutral one-row 320px mini fits the reply and original composer",
+      "details": {
+        "width": 288,
+        "height": 56,
+        "scrollWidth": 320,
+        "viewportWidth": 320,
+        "tinted": false,
+        "clientHeight": 36,
+        "scrollHeight": 36
+      }
+    },
+    {
+      "name": "Full Interactive choice waits for committed mini, holds grant and does not send draft"
+    },
+    {
+      "name": "Acknowledged grant unlocks the same neutral mini without automatically sending"
+    },
+    {
+      "name": "Ordinary re-expansion revokes active Interactive"
+    },
+    {
+      "name": "Re-expanding during Interactive acknowledgement revokes the late grant and keeps draft unsent"
+    },
+    {
+      "name": "Read-only survives ordinary collapse and reopen with the same draft, no message or domain writes"
+    }
+  ],
+  "requests": [
+    {
+      "kind": "policy",
+      "method": "PATCH",
+      "mode": "chat",
+      "presentation": "compact"
+    },
+    {
+      "kind": "policy",
+      "method": "PATCH",
+      "mode": "interactive",
+      "presentation": "compact"
+    },
+    {
+      "kind": "policy",
+      "method": "PATCH",
+      "mode": "chat",
+      "presentation": "compact"
+    },
+    {
+      "kind": "policy",
+      "method": "PATCH",
+      "mode": "interactive",
+      "presentation": "compact"
+    },
+    {
+      "kind": "policy",
+      "method": "PATCH",
+      "mode": "chat",
+      "presentation": "compact"
+    },
+    {
+      "kind": "policy",
+      "method": "PATCH",
+      "mode": "read_only",
+      "presentation": "fullscreen"
+    }
+  ],
+  "freshModelRead": {
+    "checks": [
+      {
+        "name": "Neutral one-row 390px mini has no menu, tint or common backdrop",
+        "details": {
+          "width": 358,
+          "height": 56,
+          "scrollWidth": 390,
+          "viewportWidth": 390,
+          "tinted": false,
+          "clientHeight": 36,
+          "scrollHeight": 36
+        }
+      },
+      {
+        "name": "Draft can reach full mode controls without changing input identity"
+      },
+      {
+        "name": "Full mode menu opens with Enter, announces expansion, and restores focus on Escape"
+      },
+      {
+        "name": "Ordinary collapse retains draft without entering Interactive"
+      },
+      {
+        "name": "Full-only mode remains reachable during an in-flight first question, with Stop available"
+      },
+      {
+        "name": "Authorized Vertex read completes with the feature unopened"
+      }
+    ],
+    "requests": [
+      {
+        "kind": "policy",
+        "method": "PATCH",
+        "mode": "chat",
+        "presentation": "compact"
+      },
+      {
+        "kind": "message",
+        "method": "POST"
+      }
+    ],
+    "note": "The read and held Stop checks passed. A locator expected the title in the first reply paragraph. The final layout check reused that saved answer with the corrected locator."
+  },
+  "freshConversation": {
+    "status": "passed",
+    "flow": "full selection, compact Interactive acknowledgement, exact draft preserved, zero messages, re-expansion revoked Interactive"
+  }
+}

@@ -11,7 +11,8 @@ export function useAssistantPresentation(options: { available?: boolean } = {}) 
   const presentation = useAssistantPresentationState(), route = useRoute(), { scopeKey } = useSession();
   const { onAssistantNavigate,assistantIntent } = useCampusNavigation();
   useLayoutEffect(() => { if (options.available === false && presentation.expanded) { if (presentation.mode === 'split') presentation.close(route.key,scopeKey,presentation.entryToken); else presentation.setExpanded(route.key,scopeKey,false,presentation.entryToken); } },[options.available,presentation.expanded,presentation.mode,route.key,scopeKey]);
-  const setExpanded = (value: boolean) => { if (value && options.available === false) return; presentation.setExpanded(route.key,scopeKey,value,presentation.entryToken); };
+  const setExpanded = (value: boolean) => value && options.available === false
+    ? false : presentation.setExpanded(route.key, scopeKey, value, presentation.entryToken);
   const canonical = (href: string,force: boolean) => {
     if (!force && href === presentation.href && presentation.active) return;
     const previous = new URL(presentation.href,'https://thatcampus.invalid'), next = new URL(href,'https://thatcampus.invalid');

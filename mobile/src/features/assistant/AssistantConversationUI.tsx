@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState, type ComponentRef, type PropsWithChildren, type RefObject } from 'react';
-import { AccessibilityInfo, findNodeHandle, Keyboard, PanResponder, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import React, { useEffect, useRef, useState, type ComponentRef, type PropsWithChildren, type RefObject } from 'react';
+import { AccessibilityInfo, findNodeHandle, Keyboard, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { ScrollViewMarker } from 'react-native-screens/experimental';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowUpIcon } from 'phosphor-react-native/src/icons/ArrowUp';
@@ -19,12 +19,11 @@ import { AssistantMark, BrandLoadingIcon } from '../../ui/AssistantMark';
 import { Empty, Loading } from '../../ui/components';
 import { MotionModal, useReducedMotion } from '../../ui/Motion';
 import { useTheme } from '../../ui/theme';
-import { themeRadii, type ThemeColors } from '../../ui/theme-tokens';
+import { themeRadii } from '../../ui/theme-tokens';
 import { Glass } from '../../ui/Glass';
 import { assistantCompactText, assistantComposerHeight, assistantExpandedScroll, assistantHistoryRestoreOffset, assistantInline, assistantScrollTarget, assistantShouldSendKey, assistantTextBlocks, prepareNativeAssistantText, type AssistantScrollState } from './conversation-presentation';
 import type { AgentChartData } from '../../../../packages/contracts/src/wire/features/assistant/agentApi';
 import { isInternalHref } from '../../lib/api-policy';
-import { assistantComposerAdjacentMode, assistantComposerSwipeDirection } from './composer-swipe';
 
 export const assistantSurfaceRadius = themeRadii.radiusFeature;
 
@@ -75,58 +74,12 @@ function focusAssistControl(control: ComponentRef<typeof Pressable> | null) {
   }
 }
 
-function composerTint(colors: ThemeColors, mode?: AssistantBehaviorMode) {
-  if (mode === 'interactive') return colors.sky;
-  if (mode === 'read_only') return colors.mint;
-  return colors.surfaceSoft;
-}
-
-function useComposerSwipes(input: RefObject<ComponentRef<typeof TextInput> | null>, mode: AssistantComposerModeControl | undefined,
-  menuOpen: boolean, preserveFocusedDraft: boolean, onExpand?: () => void, onCollapse?: () => void) {
-  const latest = useRef({ mode, menuOpen, preserveFocusedDraft, onExpand, onCollapse }), cancelled = useRef(false);
-  latest.current = { mode, menuOpen, preserveFocusedDraft, onExpand, onCollapse };
-  const direction = useRef<ReturnType<typeof assistantComposerSwipeDirection>>(undefined);
-  return useMemo(() => {
-    if (Platform.OS !== 'ios' || Platform.isPad || Platform.isTV) return undefined;
-    const action = (swipe: ReturnType<typeof assistantComposerSwipeDirection>) => {
-      const current = latest.current;
-      if (current.menuOpen || current.preserveFocusedDraft && input.current?.isFocused()) return undefined;
-      if (swipe === 'up') return current.onExpand;
-      if (swipe === 'down') return current.onCollapse;
-      const control = current.mode;
-      if (!swipe || !control?.enabled || control.pending) return undefined;
-      const next = assistantComposerAdjacentMode(control.options.map(option => option.value), control.value, swipe);
-      return next ? () => control.onChange(next) : undefined;
-    };
-    return PanResponder.create({
-      onStartShouldSetPanResponder: () => false,
-      onMoveShouldSetPanResponder: (_event, gesture) => {
-        if (gesture.numberActiveTouches !== 1) return false;
-        const swipe = assistantComposerSwipeDirection(gesture.dx, gesture.dy, 14);
-        if (!action(swipe)) return false;
-        direction.current = swipe;
-        return true;
-      },
-      onPanResponderGrant: () => { cancelled.current = false; },
-      onPanResponderStart: (_event, gesture) => { if (gesture.numberActiveTouches > 1) cancelled.current = true; },
-      onPanResponderMove: (_event, gesture) => { if (gesture.numberActiveTouches > 1) cancelled.current = true; },
-      onPanResponderRelease: (_event, gesture) => {
-        const swipe = assistantComposerSwipeDirection(gesture.dx, gesture.dy, 42);
-        if (!cancelled.current && swipe === direction.current) action(swipe)?.();
-        direction.current = undefined;
-      },
-      onPanResponderTerminate: () => { direction.current = undefined; },
-      onPanResponderTerminationRequest: () => true,
-    }).panHandlers;
-  }, [input]);
-}
-
 export function ConversationComposer({ value, onChange, locked, busy, working, stopDisabled, onSend, onStop, status, loading, onExpand,
-  restoreOpenFocus, modeControl, onSwipeExpand, onSwipeCollapse }: {
+  restoreOpenFocus, modeControl }: {
   value: string; onChange: (value: string) => void; locked: boolean; busy: boolean;
   working?: string; stopDisabled: boolean; onSend: () => void; onStop: () => void; status?: string;
   loading?: boolean; onExpand?: () => void; restoreOpenFocus?: () => void;
-  modeControl?: AssistantComposerModeControl; onSwipeExpand?: () => void; onSwipeCollapse?: () => void;
+  modeControl?: AssistantComposerModeControl;
 }) {
   const { colors } = useTheme(), [height, setHeight] = useState(36), input = useRef<ComponentRef<typeof TextInput>>(null);
   const [chooseMode, setChooseMode] = useState(false);
@@ -136,8 +89,6 @@ export function ConversationComposer({ value, onChange, locked, busy, working, s
   const menuOpen = !!modeControl?.enabled && modeControl.options.length > 0 && chooseMode;
   const selectedMode = modeControl?.options.find(option => option.value === modeControl.value);
   const modeLabel = selectedMode?.label ?? (modeControl?.pending ? 'Changing mode…' : 'Assistant mode');
-  const swipe = useComposerSwipes(input, modeControl, menuOpen, !!value, onSwipeExpand, onSwipeCollapse);
-  const swipeBand = useComposerSwipes(input, modeControl, menuOpen, false, onSwipeExpand, onSwipeCollapse);
   const closeMenu = () => { setChooseMode(false); focusAssistControl(modeButton.current); };
   useEffect(() => { if (!modeControl?.enabled) setChooseMode(false); }, [modeControl?.enabled]);
   useEffect(() => {
@@ -169,13 +120,22 @@ export function ConversationComposer({ value, onChange, locked, busy, working, s
     const next = assistantComposerHeight(node.scrollHeight);
     node.style.height = `${next}px`; setHeight(next);
   };
-  useEffect(() => { if (!value) setHeight(36); if (!running) resizeWeb(); }, [value, running]);
+  const expanded = !!modeControl;
+  useEffect(() => { if (!value) setHeight(36); if (!running) resizeWeb(); }, [value, running, expanded]);
   useEffect(() => {
     if (working && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(working);
   }, [working]);
   const canSend = !locked && !running && !!value.trim();
   const send = () => { if (canSend) { setChooseMode(false); onSend(); } };
-  const tint = composerTint(colors, modeControl?.value);
+  const expandButton = onExpand ? <UtilityButton label="Open conversation" onPress={onExpand} controlRef={openControl}>
+    <ArrowsOutSimpleIcon size={18} color={colors.muted} />
+  </UtilityButton> : null;
+  const sendButton = <Pressable accessibilityRole="button" accessibilityLabel={running ? 'Stop request' : 'Send question'}
+    accessibilityState={{ disabled: running ? stopDisabled : !canSend, busy }} disabled={running ? stopDisabled : !canSend}
+    onPress={running ? () => { setChooseMode(false); onStop(); } : send}
+    style={({ pressed }) => [styles.sendButton, { backgroundColor: running ? colors.row : colors.action, opacity: (running ? stopDisabled : !canSend) ? .55 : pressed ? .7 : 1 }]}>
+    {running ? <SquareIcon size={17} weight="fill" color={colors.ink} /> : busy ? <BrandLoadingIcon size={20} onFilledAction /> : <ArrowUpIcon size={22} color={colors.onAction} weight="bold" />}
+  </Pressable>;
   return <View style={{ gap: 8 }}>
     {status && !running ? <Text accessibilityLiveRegion="polite" style={[styles.caption, { color: colors.muted, paddingHorizontal: 4 }]}>{status}</Text> : null}
     {menuOpen && modeControl ? <View accessibilityLabel="Assistant mode choices" onAccessibilityEscape={closeMenu}
@@ -188,44 +148,34 @@ export function ConversationComposer({ value, onChange, locked, busy, working, s
             if (!selected || modeControl.pending) modeControl.onChange(option.value);
           }} style={({ pressed }) => [styles.modeChoice, { backgroundColor: selected || pressed ? colors.row : 'transparent' }]}>
           <Text style={[styles.modeText, { color: colors.ink }]}>{option.label}</Text>
-          {selected ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><CheckIcon size={16} color={colors.link} /></View> : null}
+          {selected ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><CheckIcon size={16} color={colors.ink} /></View> : null}
         </Pressable>;
       })}
     </View> : null}
-    <View style={[styles.composer, running && styles.composerRunning, modeControl && styles.composerWithMode, { borderColor: colors.border }]}>
+    <View style={[styles.composer, running && styles.composerRunning, expanded && styles.composerExpanded, { borderColor: colors.border }]}>
       <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
         <Glass material="assistant" style={[StyleSheet.absoluteFill, { borderRadius: assistantSurfaceRadius }]} />
-        {modeControl ? <View style={[StyleSheet.absoluteFill, { backgroundColor: tint, opacity: .28 }]} /> : null}
       </View>
-      <View {...swipe} style={[styles.composerInputArea, modeControl && styles.composerInputWithMode, Platform.OS === 'web' && styles.composerForeground]}>
-      {working ? <View style={styles.workingRow}>
+      {working ? <View style={[styles.workingRow, expanded && styles.workingRowExpanded, Platform.OS === 'web' && styles.composerForeground]}>
         <BrandLoadingIcon size={18} />
         <Text accessibilityLiveRegion="polite" numberOfLines={2} style={[styles.workingLabel, { color: colors.muted }]}>{working}</Text>
       </View> : null}
       <TextInput ref={input} accessibilityLabel="Ask Assistant" accessibilityHint={Platform.OS === 'web' ? 'Enter to send. Shift and Enter for a new line.' : 'Write your question, then use Send question.'} value={value} onChangeText={onChange} onFocus={() => setChooseMode(false)} multiline maxLength={4000} editable={!locked && !running} accessibilityElementsHidden={running} importantForAccessibility={running ? 'no-hide-descendants' : 'auto'} placeholder={loading ? 'Loading conversation…' : 'Ask anything…'} placeholderTextColor={colors.muted} underlineColorAndroid="transparent" textAlignVertical="top" onLayout={running ? undefined : resizeWeb} onContentSizeChange={event => { if (Platform.OS !== 'web' && !running) setHeight(assistantComposerHeight(event.nativeEvent.contentSize.height)); }}
         {...(Platform.OS === 'web' ? { numberOfLines: 1, onKeyPress: (event: { nativeEvent: { key?: string; shiftKey?: boolean; isComposing?: boolean; keyCode?: number; repeat?: boolean }; preventDefault?: () => void }) => { if (assistantShouldSendKey(event.nativeEvent, canSend)) { event.preventDefault?.(); send(); } } } : {})}
-        style={[styles.input, { color: colors.ink, height, display: running ? 'none' : 'flex' }]} />
-      </View>
-      <View style={[styles.composerActions, modeControl && styles.composerActionsWithMode, Platform.OS === 'web' && styles.composerForeground]}>
-        {modeControl ? <Pressable ref={modeButton} accessibilityRole="button"
+        style={[styles.input, expanded && styles.inputExpanded, Platform.OS === 'web' && styles.composerForeground, { color: colors.ink, height, display: running ? 'none' : 'flex' }]} />
+      {modeControl ? <View style={[styles.composerActions, Platform.OS === 'web' && styles.composerForeground]}>
+        <Pressable ref={modeButton} accessibilityRole="button"
           accessibilityLabel={selectedMode ? `Assistant mode, ${selectedMode.label}, current mode` : modeLabel}
           aria-expanded={menuOpen} aria-busy={modeControl.pending}
           accessibilityState={{ disabled: !modeControl.enabled || !modeControl.options.length, expanded: menuOpen, busy: modeControl.pending }}
           disabled={!modeControl.enabled || !modeControl.options.length} onPress={() => setChooseMode(!menuOpen)}
-          style={({ pressed }) => [styles.modeButton, { backgroundColor: colors.surface, opacity: !modeControl.enabled ? .55 : pressed ? .7 : 1 }]}>
+          style={({ pressed }) => [styles.modeButton, { backgroundColor: colors.row, opacity: !modeControl.enabled ? .55 : pressed ? .7 : 1 }]}>
           <Text style={[styles.modeText, { color: colors.ink }]}>{modeLabel}</Text>
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={menuOpen ? styles.modeCaretOpen : undefined}><CaretUpIcon size={14} color={colors.muted} /></View>
-        </Pressable> : null}
-        {modeControl && swipeBand ? <View {...swipeBand} accessible={false} importantForAccessibility="no" style={styles.composerSwipeBand} /> : null}
-        <View style={styles.composerActions}>
-      {onExpand ? <UtilityButton label="Open conversation" onPress={() => { setChooseMode(false); onExpand(); }} controlRef={openControl}>
-        <ArrowsOutSimpleIcon size={18} color={colors.muted} />
-      </UtilityButton> : null}
-      <Pressable accessibilityRole="button" accessibilityLabel={running ? 'Stop request' : 'Send question'} accessibilityState={{ disabled: running ? stopDisabled : !canSend, busy }} disabled={running ? stopDisabled : !canSend} onPress={running ? () => { setChooseMode(false); onStop(); } : send} style={({ pressed }) => [styles.sendButton, { backgroundColor: running ? colors.row : colors.action, opacity: (running ? stopDisabled : !canSend) ? .55 : pressed ? .7 : 1 }]}>
-        {running ? <SquareIcon size={17} weight="fill" color={colors.ink} /> : busy ? <BrandLoadingIcon size={20} onFilledAction /> : <ArrowUpIcon size={22} color={colors.onAction} weight="bold" />}
-      </Pressable>
-        </View>
-      </View>
+        </Pressable>
+        {sendButton}
+      </View> : expandButton}
+      {expanded ? null : sendButton}
     </View>
   </View>;
 }
@@ -398,14 +348,11 @@ export function AssistantAnswer({ text, chart }: { text: string; chart?: AgentCh
 const styles = StyleSheet.create({
   toolbar: { width: '100%', maxWidth: 720, alignSelf: 'center', minHeight: 44, paddingLeft: 20, paddingRight: 12, marginBottom: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }, toolbarTitle: { flex: 1, fontSize: 14, lineHeight: 21 }, toolbarActions: { flexDirection: 'row', flexWrap: 'wrap', maxWidth: '100%', justifyContent: 'flex-end', gap: 2 }, utilityButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   caption: { fontSize: 14, lineHeight: 21 }, body: { fontSize: 16, lineHeight: 25 },
-  composer: { minHeight: 56, borderRadius: assistantSurfaceRadius, borderWidth: StyleSheet.hairlineWidth, paddingLeft: 16, paddingRight: 8, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 8, overflow: 'hidden' },
-  composerWithMode: { flexDirection: 'column', alignItems: 'stretch', gap: 0 },
-  composerInputArea: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, justifyContent: 'center' },
-  composerInputWithMode: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', minHeight: 36 },
-  composerActions: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  composerActionsWithMode: { justifyContent: 'space-between', minHeight: 44 },
-  composerSwipeBand: { flex: 1, minWidth: 16, minHeight: 44 },
-  input: { width: '100%', minWidth: 0, minHeight: 36, maxHeight: 96, fontSize: 16, lineHeight: 24, paddingVertical: 6, paddingHorizontal: 0, alignSelf: 'center' },
+  composer: { minHeight: 56, borderRadius: assistantSurfaceRadius, borderWidth: StyleSheet.hairlineWidth, paddingLeft: 18, paddingRight: 5, paddingVertical: 5, flexDirection: 'row', alignItems: 'flex-end', gap: 8, overflow: 'hidden' },
+  composerExpanded: { flexDirection: 'column', alignItems: 'stretch', paddingLeft: 12, paddingRight: 12, paddingVertical: 8, gap: 4 },
+  composerActions: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  input: { flex: 1, minWidth: 0, minHeight: 36, maxHeight: 96, fontSize: 16, lineHeight: 24, paddingVertical: 6, paddingHorizontal: 0, alignSelf: 'center' },
+  inputExpanded: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', alignSelf: 'stretch', paddingHorizontal: 4 },
   sendButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   modeButton: { minHeight: 44, minWidth: 44, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderRadius: themeRadii.radiusControl },
   modeMenu: { alignSelf: 'flex-start', minWidth: 164, maxWidth: '100%', borderRadius: themeRadii.radiusControl, borderWidth: StyleSheet.hairlineWidth, padding: 4 },
@@ -423,7 +370,8 @@ const styles = StyleSheet.create({
   composerRunning: { alignItems: 'center' },
   // Position browser text above the composited backdrop, which would otherwise cover a static textarea.
   composerForeground: { position: 'relative', zIndex: 1 },
-  workingRow: { minHeight: 36, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  workingRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  workingRowExpanded: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', minHeight: 36, paddingHorizontal: 4 },
   workingLabel: { flex: 1, minWidth: 0, fontSize: 16, lineHeight: 21 },
   copyControl: { minHeight: 44, minWidth: 44, maxWidth: '100%', flexShrink: 1, paddingHorizontal: 8, borderRadius: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
 });

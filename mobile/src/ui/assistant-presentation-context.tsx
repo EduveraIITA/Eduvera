@@ -16,11 +16,11 @@ import { useAssistantExecutionSession } from './AssistantExecutionProvider';
 export interface AssistantFrame { width: number; height: number }
 type Presentation = {
   active: boolean; mounted: boolean; expanded: boolean; mode: 'compact' | 'fullscreen' | 'split'; splitAxis: 'horizontal' | 'vertical' | null; entryToken: string; requestRevision: number; href: string; canonical: boolean; frame: AssistantFrame;
-  open(caller: string,scope: string,href?: string,forceIntent?: boolean): void; setExpanded(caller: string,scope: string,value: boolean,expectedToken?: string): void; close(caller: string,scope: string,expectedToken?: string): void;
+  open(caller: string,scope: string,href?: string,forceIntent?: boolean): void; setExpanded(caller: string,scope: string,value: boolean,expectedToken?: string): boolean; close(caller: string,scope: string,expectedToken?: string): void;
   captureOperation(expectedToken?: string): () => void; setFrame(frame: AssistantFrame): void;
 };
 const unavailable = () => { throw new Error('Open Assistant in the current campus before continuing.'); };
-const Context = createContext<Presentation>({ active: false,mounted: false,expanded: false,mode: 'compact',splitAxis: null,entryToken: '',requestRevision: 0,href: ASSISTANT_TAB_HREF,canonical: false,frame: { width: 0,height: 0 },open() {},setExpanded() {},close() {},captureOperation: unavailable,setFrame() {} });
+const Context = createContext<Presentation>({ active: false,mounted: false,expanded: false,mode: 'compact',splitAxis: null,entryToken: '',requestRevision: 0,href: ASSISTANT_TAB_HREF,canonical: false,frame: { width: 0,height: 0 },open() {},setExpanded: () => false,close() {},captureOperation: unavailable,setFrame() {} });
 /** One body stays mounted above the actual retained workspace. Entries only label
  * its visibility; Expo remains the sole owner of route chronology and keys. */
 export function AssistantPresentationProvider({ children }: React.PropsWithChildren) {
@@ -77,8 +77,8 @@ export function AssistantPresentationProvider({ children }: React.PropsWithChild
       setState(previous => ({ scope,entries: new Map([...(previous.scope === scope ? previous.entries : []),[next.key,next]]),pinnedKey: !next.expanded || tablet ? next.key : null,mounted: true,requestRevision: canonical ? next.nonce : previous.requestRevision,href: nextHref }));
     },
     setExpanded(caller,scope,expanded,expectedToken) {
-      const value = allowed(caller,scope); if (!value?.entry || !value.active || expectedToken !== undefined && expectedToken !== value.token || expanded && !value.permitted) return;
-      if (!value.focus) return;
+      const value = allowed(caller,scope); if (!value?.entry || !value.active || expectedToken !== undefined && expectedToken !== value.token || expanded && !value.permitted) return false;
+      if (!value.focus) return false;
       if (expanded) execution.leaveInteractive();
       const next = { ...value.entry,expanded,...(!expanded ? { key: value.focus.key,sourceHref: value.focus.href,canonical: value.entry.canonical && value.focus.href.split(/[?#]/)[0] === ASSISTANT_TAB_HREF } : {}) };
       setState(previous => {
@@ -87,6 +87,7 @@ export function AssistantPresentationProvider({ children }: React.PropsWithChild
         entries.set(next.key,next);
         return { ...previous,entries,pinnedKey: !expanded || tablet ? next.key : null };
       });
+      return true;
     },
     close(caller,scope,expectedToken) {
       const value = allowed(caller,scope); if (!value?.entry || !value.active || expectedToken !== undefined && expectedToken !== value.token) return;

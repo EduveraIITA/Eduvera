@@ -1,0 +1,40 @@
+{
+  "device": "physical iPhone 15",
+  "operatingSystem": "27.3",
+  "recordedAt": "2026-12-02T21:25:51Z",
+  "bundleIdentifier": "app.thatcampus.mobile",
+  "version": "0.1.0",
+  "build": "29",
+  "installation": {
+    "method": "in_place_release",
+    "previous": {
+      "version": "0.1.0",
+      "build": "28"
+    },
+    "deviceControlAccepted": true,
+    "deviceControlError": null,
+    "inventoryAfter": {
+      "version": "0.1.0",
+      "build": "29"
+    },
+    "inventoryError": null,
+    "exactBuildVerified": true
+  },
+  "launch": {
+    "attempted": true,
+    "deviceControlConfirmed": true,
+    "error": null
+  },
+  "signing": {
+    "strictSignatureVerified": true,
+    "profileIncludesDevice": true,
+    "developmentProfileExpiresAt": "2026-12-03T16:14:26Z",
+    "expoAbiImportsVerified": 1282
+  },
+  "apiOrigin": "https://app2.thatcampus.com",
+  "jsBundleSha256": "0724878ebb5dd295ef8d80ee4b7f673cb708cbd1ca15b89b644f69e6b33a4074",
+  "sourceManifestSha256": "ae338d89fe17b7f910292b5485366649af60d2bdc79d07fd701c2aef7f2654f5",
+  "composerSourceSha256": "0b131c8bfe6998c6070d9391ffc9f453c52cd3895a6279dc1ff0ae001c3d4ed2",
+  "signedRollbackBuild28Preserved": true,
+  "scope": "Physical device installation, inventory and launch. Signed-in Assistant behavior and production records were outside this verification."
+}

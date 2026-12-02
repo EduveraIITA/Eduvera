@@ -1,5 +1,5 @@
 import { useScreenExitGuard } from '../ui/BackNavigation';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 import * as Crypto from 'expo-crypto';
@@ -25,7 +25,7 @@ import { assistantCampusNameAnswer, assistantCampusNameMessages, assistantInteri
 import { ASSISTANT_A2UI_CATALOG } from '../lib/campus-a2ui';
 import { ControlButton, Disclosure, Facts, InfoDisclosure } from '../ui/DomainControls';
 import { Alert } from '../ui/Alert';
-import { AssistantAnswer, CompactAnswer, ConversationBubble, ConversationCanvas, ConversationComposer, ConversationEmpty, ConversationHistory, ConversationSource, ConversationToolbar, ConversationTurn, ResponseCopyControl, assistantSurfaceRadius } from './assistant/AssistantConversationUI';
+import { AssistantAnswer, CompactAnswer, ConversationBubble, ConversationCanvas, ConversationComposer, ConversationEmpty, ConversationHistory, ConversationSource, ConversationToolbar, ConversationTurn, ResponseCopyControl } from './assistant/AssistantConversationUI';
 import { assertAssistantWriteReady, assistantChartDisplayPoints, assistantCompactPresentation, assistantCompactText, assistantInline, assistantLinkedThreadRequest, assistantPreferenceState, assistantRunAnswer, assistantSourceLabel, prepareAssistantConversationChange } from './assistant/conversation-presentation';
 import { assistantCopySnapshot, copyAssistantResponse } from './assistant/assistant-copy';
 import { CampusA2uiSurface } from './campus/CampusA2uiSurface';
@@ -39,8 +39,7 @@ import { extractLegacyWorkspaceContext, negotiateWorkspaceUiV2, sameWorkspaceCap
 type Props = { href: string; onNavigate: (href: string) => void; onCompactHeightChange?: (height: number) => void };
 type Pending = AssistantCommand;
 type StopTarget = { threadId: string; runId: string; binding?: string; policy?: AssistantPolicyReference; protocol?: WorkspaceUiProtocolVersion };
-const modeChoices = [{ value: 'interactive', label: 'Interactive' }, { value: 'chat', label: 'Chat' }, { value: 'read_only', label: 'Read-only' }] as const;
-const expandedModeChoices = modeChoices.filter(choice => choice.value !== 'interactive');
+const modeChoices = [{ value: 'chat', label: 'Chat' }, { value: 'interactive', label: 'Interactive · opens mini' }, { value: 'read_only', label: 'Read-only' }] as const;
 const label = (value: string) => value.replaceAll('_', ' ').replace(/^./, letter => letter.toUpperCase());
 type JournalEntry = { pending: Pending | null; busy: boolean; loading?: Promise<void>; listeners: Set<() => void> };
 const journals = new Map<string, JournalEntry>();
@@ -104,6 +103,7 @@ function Conversation({ href, onNavigate, onCompactHeightChange, portal, accessP
   const presentationRef = useRef(presentation);
   presentationRef.current = presentation;
   const selectionEpoch = useRef(0);
+  const interactiveSelection = useRef<{ threadId: string; entryToken: string; requestRevision: number; epoch: number; assertCurrent: () => void }>(null);
   const revealApp = () => {};
   const [replyFocus, setReplyFocus] = useState<'full' | 'mini' | null>(null);
   const [sendWork, setSendWork] = useState<'sending' | 'stopping' | null>(null);
@@ -151,6 +151,13 @@ function Conversation({ href, onNavigate, onCompactHeightChange, portal, accessP
     const epoch = ++selectionEpoch.current;
     let target = threadId;
     try {
+      const view = next === 'interactive' ? presentationRef.current.captureOperation() : undefined;
+      const assertView = view && (() => {
+        view();
+        if (selectionEpoch.current !== epoch || presentationRef.current.mode !== 'compact') {
+          throw new Error('Return to the original mini conversation before enabling Interactive.');
+        }
+      });
       if (!target && next === 'interactive') {
         const assertCurrent = captureOperation();
         void modes.select({ threadId: '', mode: next, presentation: 'compact' });
@@ -163,12 +170,31 @@ function Conversation({ href, onNavigate, onCompactHeightChange, portal, accessP
         void threads.refetch();
       }
       await modes.select({ threadId: target, mode: next, presentation: presentationRef.current.mode,
-        revoking: next !== 'interactive' && modes.read().wanted === 'interactive' });
+        revoking: next !== 'interactive' && modes.read().wanted === 'interactive', assertView });
       if (target) void client.invalidateQueries({ queryKey: ['campus', scopeKey, 'assistant-thread', portal, studentId, target], exact: true });
     } catch (cause) {
       if (selectionEpoch.current === epoch) { modes.leaveInteractive(); setError(cause instanceof Error ? cause.message : 'Assistant mode could not be confirmed.'); }
     }
   };
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state !== 'active') interactiveSelection.current = null;
+    });
+    return () => subscription.remove();
+  }, []);
+  useLayoutEffect(() => {
+    const selection = interactiveSelection.current;
+    if (!selection) return;
+    if (!presentation.active || selection.threadId !== threadId || selection.entryToken !== presentation.entryToken || selection.requestRevision !== presentation.requestRevision ||
+        selection.epoch !== selectionEpoch.current || accessPaused || !modeReady || !policySupported) {
+      interactiveSelection.current = null;
+      return;
+    }
+    if (presentation.mode !== 'compact') return;
+    interactiveSelection.current = null;
+    try { selection.assertCurrent(); } catch { return; }
+    void selectMode('interactive');
+  });
   const detail = useQuery({ queryKey: ['campus', scopeKey, 'assistant-thread', portal, studentId, threadId],
     queryFn: async ({ signal }) => parseAssistantThread(await apiFetch(`${root}/threads/${encodeURIComponent(threadId)}`, {
       signal, headers: { [WORKSPACE_UI_REVIEW_REQUEST_HEADER]: selectWorkspaceUiReviewVersion(status.data?.ui_review_request_protocols) ?? '1' },
@@ -609,11 +635,24 @@ function Conversation({ href, onNavigate, onCompactHeightChange, portal, accessP
   const hasAnswerPreview = preview.mode === 'answer' && !!preview.latest && preview.latest.status !== 'running'
     && assistantInline(assistantCompactText(assistantRunAnswer(preview.latest), preview.chartSource?.chart)).some(part => !!part.text.trim());
   const hasCompactPreview = preview.mode === 'attention' || preview.mode === 'review' || hasAnswerPreview;
-  const openFromComposer = (!hasCompactPreview || !!interiorSelection) && !loadingConversation && !working && !busy && !question && !campusDetail && !workspaceReview;
-  const expandConversation = () => { setReplyFocus('full'); presentation.expand(); };
+  const compactPreviewCanExpand = hasCompactPreview && !interiorSelection && !workspaceReview;
+  const expandConversation = () => {
+    interactiveSelection.current = null;
+    if (presentation.expand()) setReplyFocus('full');
+  };
   const collapseConversation = () => {
-    setReplyFocus(hasCompactPreview || openFromComposer ? 'mini' : null);
-    presentation.collapse();
+    interactiveSelection.current = null;
+    if (presentation.collapse()) setReplyFocus('mini');
+  };
+  const chooseFullMode = (value: AssistantBehaviorMode) => {
+    interactiveSelection.current = null;
+    if (value !== 'interactive') { void selectMode(value); return; }
+    if (!presentation.expanded || !modeReady || !policySupported || accessPaused) return;
+    let assertCurrent: () => void;
+    try { assertCurrent = captureOperation(); } catch { return; }
+    interactiveSelection.current = { threadId, entryToken: presentation.entryToken, requestRevision: presentation.requestRevision, epoch: ++selectionEpoch.current, assertCurrent };
+    if (presentation.collapse()) setReplyFocus('mini');
+    else interactiveSelection.current = null;
   };
   const restoreMiniFocus = replyFocus === 'mini' ? () => setReplyFocus(null) : undefined;
   const sendQuestion = () => {
@@ -630,8 +669,6 @@ function Conversation({ href, onNavigate, onCompactHeightChange, portal, accessP
     });
   };
   const composer = <View style={{ gap: 8, minHeight: 0, flexShrink: 1, width: '100%', maxWidth: presentation.expanded ? 720 : 440, alignSelf: 'center' }}>
-    {!presentation.expanded ? <Glass testID="assistant-compact-backdrop" material="assistantBackdrop" pointerEvents="none" accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', top: -8, bottom: -8, left: -8, right: -8, borderRadius: assistantSurfaceRadius }} /> : null}
     {!presentation.expanded && workspaceReview ? <View style={{ gap: 4 }}>
       <Notice message={workspaceWork ? `Review this action in ${workspaceReviewPlace}.` : 'Dismiss this review before asking the Assistant to prepare it again.'} />
       <ControlButton title="Dismiss review" disabled={busy || !!pending || accessPaused} onPress={() => {
@@ -639,7 +676,7 @@ function Conversation({ href, onNavigate, onCompactHeightChange, portal, accessP
         else void perform({ kind: 'decision', threadId, actionId: workspaceReview.id, decision: 'reject' });
       }} />
     </View> : null}
-    {!presentation.expanded && hasCompactPreview && !interiorSelection && !workspaceReview ? <CompactConversation preview={preview} onExpand={expandConversation}
+    {!presentation.expanded && compactPreviewCanExpand ? <CompactConversation preview={preview} onExpand={expandConversation}
       onCopy={copySnapshot ? () => void copyResponse() : undefined} copyState={currentCopyState}
       restoreFocus={restoreMiniFocus} attention={attention} pending={pending} showReplyMark={hasAnswerPreview && !working && !busy && !copilot.pointer} /> : null}
     {campusDetail ? <CampusNameDetail key={campusDetail.id} id={campusDetail.id} locked={!activeInteractive || busy || accessPaused || !!pending || !!activeRun}
@@ -653,11 +690,10 @@ function Conversation({ href, onNavigate, onCompactHeightChange, portal, accessP
       onSelect={selection => copilot.selectInteriorTarget(selection, interiorSelection.step_id, revealApp)} /> : null}
     <ConversationComposer value={question} onChange={setQuestion} locked={locked} busy={busy} working={working}
       stopDisabled={stopDisabled} status={composerStatus} onStop={() => void cancelRun()} loading={loadingConversation}
-      onExpand={!presentation.expanded && openFromComposer ? expandConversation : undefined} restoreOpenFocus={restoreMiniFocus}
-      onSwipeExpand={!presentation.expanded ? expandConversation : undefined} onSwipeCollapse={presentation.expanded ? collapseConversation : undefined}
-      modeControl={{ value: mode.pending ? undefined : reference ? mode.policy!.mode : !threadId && policySupported ? mode.wanted : undefined,
+      onExpand={!presentation.expanded && !compactPreviewCanExpand ? expandConversation : undefined} restoreOpenFocus={restoreMiniFocus}
+      modeControl={presentation.expanded ? { value: mode.pending ? undefined : reference ? mode.policy!.mode : !threadId && policySupported ? mode.wanted : undefined,
         pending: !!mode.pending, enabled: policySupported && modeReady && !accessPaused,
-        options: presentation.expanded ? expandedModeChoices : modeChoices, onChange: value => void selectMode(value) }}
+        options: modeChoices, onChange: chooseFullMode } : undefined}
       onSend={sendQuestion} />
   </View>;
   return <AssistantFrame canvas maxWidth={720} footer={composer} footerPadding={16} footerSeparator={false} onCompactHeightChange={onCompactHeightChange}>

@@ -78,6 +78,26 @@ test('expanding during an Interactive patch discards the late grant and acknowle
   assert.equal(modes.permitsInteractive(), false);
 });
 
+test('losing the original mini view during activation never publishes its grant and restores Read-only', async () => {
+  const { modes, threadId, holdNextReply, requests } = fixture('read_only');
+  await modes.select({ mode: 'read_only', threadId, presentation: 'fullscreen' });
+  const hold = holdNextReply();
+  let viewCurrent = true;
+  const activation = modes.select({ mode: 'interactive', threadId, presentation: 'compact', assertView() {
+    if (!viewCurrent) throw new Error('Original mini view changed.');
+  } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(requests.at(-1)?.mode, 'interactive');
+  viewCurrent = false;
+  assert.equal(modes.permitsInteractive(), false);
+  hold.finish();
+  await assert.rejects(activation, /Original mini view changed/);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(requests.map(request => request.mode), ['read_only', 'interactive', 'read_only']);
+  assert.equal(modes.readReference(threadId, 'read_only')?.revision, 3);
+  assert.equal(modes.permitsInteractive(), false);
+});
+
 test('an empty conversation awaits thread creation before Interactive can become effective', async () => {
   const { modes, threadId, requests } = fixture();
   await modes.select({ mode: 'interactive', threadId: '', presentation: 'compact' });
