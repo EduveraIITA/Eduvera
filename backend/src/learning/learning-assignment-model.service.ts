@@ -88,12 +88,30 @@ export class LearningAssignmentModelService {
     return actor;
   }
 
+  private commandReceipt(tx: Transaction<Database>, user: AuthUser, schoolId: string, key: string) {
+    return this.receipts.readDomainCommandReceipt(tx, { school_id: schoolId, actor_user_id: user.id,
+      source_domain: "learning_assignments", handler_key: "learning.assignments", handler_version: 1, idempotency_key: key });
+  }
+
+  async acceptedWorkReceipt(tx: Transaction<Database>, user: AuthUser, source: Source, action: "work.save" | "submit",
+    command: AssignmentCommand, payload: unknown) {
+    const actor = await this.acting(tx, user, source.school_id);
+    const retained = await this.commandReceipt(tx, user, source.school_id, `assignment:${user.id}:${command.command_id}`);
+    if (retained?.state === "completed" && retained.receipt.terminal_state === "accepted" && retained.actor_agent_id === actor.agent_id &&
+        retained.command_type === `learning.assignment.${action}` && retained.target.kind === "learning_work" &&
+        retained.target.domain === "learning_assignments" && retained.target.domain_id === source.id &&
+        retained.expected_revision === command.expected_revision && retained.safe_context.payload_hash === assignmentHash(payload) &&
+        retained.receipt.resulting_revision === command.expected_revision + 1 && (action !== "submit" || retained.receipt.domain_event_id)) {
+      return retained.receipt.metadata;
+    }
+    throw new ConflictException("The saved assignment receipt could not be verified. Check the assignment before retrying.");
+  }
+
   async prepare(tx: Transaction<Database>, user: AuthUser, source: Source, action: string, command: AssignmentCommand,
     payload: unknown, authority: unknown[], self = false, setup = false) {
     const actor = await this.acting(tx, user, source.school_id), hash = assignmentHash(payload);
     const key = `assignment:${user.id}:${command.command_id}`;
-    const prior = await this.receipts.readDomainCommandReceipt(tx, { school_id: source.school_id, actor_user_id: user.id,
-      source_domain: "learning_assignments", handler_key: "learning.assignments", handler_version: 1, idempotency_key: key });
+    const prior = await this.commandReceipt(tx, user, source.school_id, key);
     if (prior) {
       if (prior.actor_agent_id !== actor.agent_id || prior.command_type !== `learning.assignment.${action}` || prior.target.domain_id !== source.id
         || prior.target.domain !== "learning_assignments" || prior.expected_revision !== command.expected_revision || prior.safe_context.payload_hash !== hash)

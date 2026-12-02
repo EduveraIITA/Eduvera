@@ -1,4 +1,4 @@
-import { workspaceReportReviewNote, type WorkspaceUiCommand, type WorkspaceUiResult } from '../../../packages/contracts/src/workspace-ui-protocol';
+import { workspaceAssignmentResponse, workspaceReportReviewNote, workspaceReviewText, type WorkspaceUiCommand, type WorkspaceUiResult } from '../../../packages/contracts/src/workspace-ui-protocol';
 import { workspaceUiAttendanceOwnerMatchesHref, workspaceUiManifestDestination, workspaceUiOpenMatchesHref } from '../../../packages/contracts/src/workspace-ui-navigation';
 import type { WorkspaceUiCatalog, WorkspaceUiFeature } from '../../../packages/contracts/src/workspace-ui';
 import { sameUiCapabilityOwner, type UiCapabilityOutcome, type UiCapabilitySnapshot, type UiCapabilitySource, type UiCapabilityContext, type UiDefinitionRef,
@@ -9,8 +9,15 @@ type Control = Observation['controls'][number];
 type Projection = Omit<Observation, 'revision'>;
 type Value = string | boolean | undefined;
 type WorkspaceReviewSupport = boolean | UiCapabilityContext['reviewRequests'];
-const requiresReportReview = (feature: string, control: string) => feature === 'reports.remarks' &&
-  (control === 'release-review-note' || control === 'review-report-release');
+function reviewControlAvailable(feature: string, control: string, version?: WorkspaceReviewSupport) {
+  if (feature === 'reports.remarks' && (control === 'release-review-note' || control === 'review-report-release')) {
+    return version === '3' || version === '4' || version === '5';
+  }
+  if (feature.startsWith('messages.assignments.') && ['assignment-response','save-assignment-draft','review-submit-assignment'].includes(control)) {
+    return version === '5';
+  }
+  return feature !== 'facilities.repairs' || control !== 'review-repair-report' || version === '4' || version === '5';
+}
 type Action = { signal: AbortSignal; callId: string; observationRevision: string; assertCurrent(): void; navigate(href: string): boolean };
 
 type EffectDispatch = {
@@ -240,7 +247,7 @@ export function createWorkspaceUiController({
     const ids = new Set<string>();
     const controls: Control[] = [];
     for (const { run, runEffect, stageReview, verify, sourceKey, acceptsDestination, ...control } of surface.controls.slice(0, 32)) {
-      if (requiresReportReview(surface.feature,control.id) && reviewRequests !== '3') continue;
+      if (!reviewControlAvailable(surface.feature,control.id,reviewRequests)) continue;
       const declared = feature && declaredControl(feature, control);
       const effect = monitoredControl(declared);
       const review = reviewRequests && reviewedControl(declared);
@@ -359,8 +366,16 @@ export function createWorkspaceUiController({
       return { id, status: 'stale', error: 'The visible controls changed. Inspect the screen again.' };
     }
     const control = owner?.controls.find(candidate => candidate.id === command.controlId);
-    const valid = control && (trace?.reviewRequests === '3' && command.feature === 'reports.remarks' && control.id === 'release-review-note'
-      ? workspaceReportReviewNote(command.value) : choicesValid(control, command.value));
+    let valid = control && choicesValid(control,command.value);
+    if (control && command.feature === 'reports.remarks' && control.id === 'release-review-note' &&
+        (trace?.reviewRequests === '3' || trace?.reviewRequests === '4' || trace?.reviewRequests === '5')) valid = workspaceReportReviewNote(command.value);
+    if (control && (trace?.reviewRequests === '4' || trace?.reviewRequests === '5') && command.feature === 'facilities.repairs' &&
+        (control.id === 'repair-location' || control.id === 'repair-problem')) {
+      valid = workspaceReviewText(command.value,control.id === 'repair-location' ? 300 : 2000);
+    }
+    if (control?.id === 'assignment-response' && trace?.reviewRequests === '5' && command.feature.startsWith('messages.assignments.')) {
+      valid = workspaceAssignmentResponse(command.value);
+    }
     if (!control?.enabled || !valid) return blocked(id, 'This control is unavailable or does not accept that value.');
     const declared = authorized && declaredControl(authorized, control);
     const monitored = monitoredControl(declared);
@@ -493,7 +508,7 @@ export function createWorkspaceUiController({
     const feature = match && authorizedSurface(match, studentId);
     const declared = command.kind === 'act' && feature ? declaredControl(feature, { id: command.controlId }) : undefined;
     const reviewed = reviewedControl(declared);
-    if (reviewed && !reviewRequests || command.kind === 'act' && requiresReportReview(command.feature,command.controlId) && reviewRequests !== '3') return;
+    if (reviewed && !reviewRequests || command.kind === 'act' && !reviewControlAvailable(command.feature,command.controlId,reviewRequests)) return;
     const effect = reviewed ? 'review_request' : monitoredControl(declared) ? 'monitored_effect' : undefined;
     let result: Promise<WorkspaceUiStepEvidence> | undefined;
     return { source, ...(effect ? { effect } : {}), execute: (dispatch, review) => result ??= (async () => {

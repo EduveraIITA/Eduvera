@@ -49,6 +49,8 @@ const notify = (entry: JournalEntry) => entry.listeners.forEach(listener => list
 function reviewPlace(capability?: string) {
   if (capability === 'create_campus_workspace') return 'Your campuses';
   if (capability === 'acknowledge_diary') return 'Diary';
+  if (capability === 'report_repair') return 'Repairs & maintenance';
+  if (capability === 'submit_assignment') return 'Assignments';
   if (capability === 'review_report_cards') return 'Reports & remarks';
   return 'the owning workspace';
 }
@@ -826,10 +828,17 @@ function ActionReview({ action, locked, canConfirm, onNavigate, onDecision }: { 
   const { colors } = useTheme();
   const pending = action.status === 'pending', expired = Date.parse(action.expires_at) <= Date.now(), preview = action.preview;
   const workspace = action.review_location === 'workspace';
+  const assignment = action.capability === 'submit_assignment' && !workspace;
+  const assignmentPreview = action.assignment_preview;
+  const reviewComplete = canConfirm && (!assignment || !!assignmentPreview);
   const summary = useMemo(() => Object.entries(action.input.body ?? {}).filter(([key]) => !['expected_revision', 'basis_id'].includes(key)).map(([key, value]) => ({ label: label(key), value: formatActionValue(value, action.labels) })), [action.input.body, action.labels]);
   return <View style={[styles.review, { backgroundColor: colors.surface, borderColor: colors.border }]}>
     <View style={{ gap: 4 }}><Text style={[styles.caption, { color: colors.muted }]}>{pending ? 'Review required' : action.status === 'succeeded' ? 'Recorded change' : label(action.status)}</Text><Text accessibilityRole="header" aria-level={3} style={[styles.chartTitle, { color: colors.ink }]}>{action.title}</Text>{action.contract?.summary ? <Text style={[styles.caption, { color: colors.muted }]}>{action.contract.summary}</Text> : null}</View>
-    {pending ? <>{preview ? <>
+    {pending ? <>{assignment ? assignmentPreview ? <>
+      <Facts items={[{label:'Assignment',value:assignmentPreview.title},{label:'Saved revision',value:String(assignmentPreview.revision)},
+        ...assignmentPreview.files.map(file=>({label:'Attachment',value:`${file.original_name} (${file.size_bytes.toString()} bytes)`}))]} />
+      {assignmentPreview.response ? <Text selectable style={[styles.body,{ color:colors.ink }]}>{assignmentPreview.response}</Text> : null}
+    </> : <Notice tone="warning" message="The exact saved work is unavailable for review. Dismiss this proposal and check your current assignment." /> : preview ? <>
       <Text style={[styles.body, { color: colors.ink, fontWeight: '600' }]}>{[preview.student, preview.class_name].filter(Boolean).join(' · ') || 'Attendance register'}</Text>
       <Facts items={[{ label: 'Date', value: preview.date }, ...(preview.reason ? [{ label: 'Reason', value: preview.reason }] : []), ...(preview.remarks !== undefined ? [{ label: 'Remarks', value: preview.remarks || 'None' }] : [])]} />
       {preview.previous_status !== undefined || preview.status !== undefined ? <View accessibilityLabel={`Proposed attendance change: ${label(preview.previous_status ?? 'not_marked')} to ${label(preview.status ?? 'not_marked')}`} style={[styles.change, { backgroundColor: colors.row }]}><View style={{ flex: 1, minWidth: 90, gap: 4 }}><Text style={[styles.caption, { color: colors.muted }]}>Current</Text><Text style={[styles.body, { color: colors.ink, fontWeight: '600' }]}>{label(preview.previous_status ?? 'not_marked')}</Text></View><Text style={[styles.body, { color: colors.muted }]}>→</Text><View style={{ flex: 1, minWidth: 90, gap: 4 }}><Text style={[styles.caption, { color: colors.muted }]}>After confirmation</Text><Text style={[styles.body, { color: colors.ink, fontWeight: '600' }]}>{label(preview.status ?? 'not_marked')}</Text></View></View> : null}
@@ -842,10 +851,10 @@ function ActionReview({ action, locked, canConfirm, onNavigate, onDecision }: { 
         <Notice message={`Confirm this action in ${reviewPlace(action.capability)} during the original Interactive request.`} />
         <ControlButton title="Dismiss review" disabled={locked} onPress={() => onDecision(action.id, 'reject')} />
       </> : <CampusA2uiSurface catalog={ASSISTANT_A2UI_CATALOG} disabled={locked}
-        messages={assistantDecisionMessages(action.id, action.contract?.confirmation_label ?? 'Confirm change', expired || !canConfirm)}
+        messages={assistantDecisionMessages(action.id, action.contract?.confirmation_label ?? 'Confirm change', expired || !reviewComplete)}
         onAction={event => {
           const decision = assistantDecisionSelected(event, action.id, locked, Date.parse(action.expires_at) <= Date.now());
-          if (decision === 'reject' || decision === 'confirm' && canConfirm) onDecision(action.id, decision);
+          if (decision === 'reject' || decision === 'confirm' && reviewComplete) onDecision(action.id, decision);
         }} />}
     </> : action.receipt?.message ? <Notice tone={action.status === 'succeeded' ? 'success' : action.status === 'uncertain' ? 'warning' : 'info'} message={action.receipt.message} /> : <Notice message={action.status === 'executing' ? 'The server is verifying the result.' : action.status === 'uncertain' ? 'The result is uncertain. Verify the affected record before another attempt.' : 'Review the current record before requesting another change.'} />}
     <AssistantActionRecord action={action} onNavigate={onNavigate} />

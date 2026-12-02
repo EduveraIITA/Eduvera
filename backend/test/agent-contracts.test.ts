@@ -74,6 +74,23 @@ describe('agent capability boundary',()=>{
       query:{student_id:child}});
     expect(diary.schema.safeParse({date:'2026-12-01',student_id:school}).success).toBe(false);
   });
+  it('reads published Assignments through the same verified owner across API and workspace routes',()=>{
+    const parent={...scope,portal:'parent' as const,studentId:child};
+    const student={...parent,portal:'student' as const};
+    const teacher={...scope,portal:'teacher' as const,studentId:null};
+    const cap=findCapabilities('List published assignments',availableCapabilities(parent)).find(item=>item.name==='workspace_learning_assignments')!;
+    expect(assistantOperationAllowed('read_only',capabilityOperation(cap))).toBe(true);
+    expect(cap.request!({},parent)).toEqual({method:'GET',path:'/learning/assignments/',query:{student_id:child,page:1}});
+    expect(cap.request!({id:school},student)).toEqual({method:'GET',path:`/learning/assignments/${school}/work/${child}/`});
+    expect(assertLocalScreen(cap.screen({id:school},student))).toBe(`/areas/messages/assignments?scope=self&student_id=${child}&assignment=${school}`);
+    expect(cap.request!({context:'person',context_id:child,id:school},teacher)).toEqual({method:'GET',path:`/learning/assignments/${school}/people/${child}/`});
+    expect(cap.request!({context:'offering',context_id:child,id:school,page:2},teacher)).toMatchObject({path:`/learning/assignments/${school}/`,query:{page:2}});
+    expect(()=>cap.request!({context:'dependent',context_id:school},parent)).toThrow(ForbiddenException);
+    expect(()=>cap.request!({context:'person',context_id:child},parent)).toThrow(ForbiddenException);
+    expect(()=>cap.request!({context:'class',context_id:child},student)).toThrow(ForbiddenException);
+    expect(()=>cap.request!({id:school,page:2},parent)).toThrow(BadRequestException);
+    expect(cap.schema.safeParse({context:'class'}).success).toBe(false);
+  });
   it('has unique, schema-described operations and no unrestricted executor',()=>{
     expect(new Set(CAPABILITIES.map(cap=>cap.name)).size).toBe(CAPABILITIES.length);
     for(const cap of CAPABILITIES){expect(capabilityTool(cap).parameters).toMatchObject({type:'object',additionalProperties:false});expect(cap.name).toMatch(/^[a-z_]+$/);}

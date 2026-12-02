@@ -1,0 +1,27 @@
+{
+  "platform": "Chromium with the exported Expo app",
+  "mode": "chat",
+  "fixture": "isolated synthetic school learner",
+  "stages": [
+    {
+      "stage": "monitored API draft",
+      "revision": 1,
+      "attempts": 0,
+      "provider": "vertex"
+    },
+    {
+      "stage": "Read-only refused submission",
+      "draftRevision": 1,
+      "attempts": 0
+    },
+    {
+      "stage": "exact reviewed submission recorded once",
+      "draftRevision": 2,
+      "attempts": 1,
+      "provider": "vertex"
+    }
+  ],
+  "uiReceipts": [],
+  "owningCalls": [],
+  "errors": []
+}

@@ -1,5 +1,5 @@
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Linking, View } from 'react-native';
 import { useIsFocused } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -8,6 +8,7 @@ import { pickPrivateFile, readPrivateFile, removePrivateFile } from '../lib/priv
 import { PrivateFilePreview } from '../ui/PrivateFilePreview';
 import { useQueryClient } from '@tanstack/react-query';
 import type { FacilitiesOptions, FacilitiesPage, FacilitiesSettings, RepairAction, RepairDetail, RepairWait } from '../../../packages/contracts/src/wire/features/facilities/facilitiesApi';
+import { workspaceReviewText, workspaceUiId } from '../../../packages/contracts/src/workspace-ui-protocol';
 import { useSession } from '../auth/SessionProvider';
 import { useApi } from '../lib/query';
 import { apiFetch, captureApiContext, downloadCampusFile, getApiOrigin } from '../lib/api';
@@ -22,8 +23,11 @@ import { useNativePendingAction, type NativePendingFile } from '../lib/native-pe
 import { createInitialRepairPhotoAttempt, facilitiesAcceptedReadPath, facilitiesActionObsolete, facilitiesCanAddPhoto, facilitiesConfirmationPath, facilitiesCurrentReadMatches, facilitiesPhotoFingerprint, facilitiesPhotoMetadata, facilitiesPhotoPath, facilitiesReceiptMatches, facilitiesSettingsBody, facilitiesSettingsFingerprint } from '../lib/facilities-native';
 import { Button, Empty, Field, ListGroup, Loading, Notice, Page, Row, SearchField, Section } from '../ui/components';
 import { ChoiceMenu, ControlButton, Disclosure, Facts, SegmentedControl } from '../ui/DomainControls';
+import { Alert } from '../ui/Alert';
 import { WorkspaceUiControlsScope } from '../ui/WorkspaceUiControlsScope';
-import { useWorkspaceUiSummary } from '../ui/workspace-ui-widget';
+import { useWorkspaceUi } from '../ui/WorkspaceUiProvider';
+import { useWorkspaceUiSummary, WorkspaceUiWidgetContext } from '../ui/workspace-ui-widget';
+import type { WorkspaceUiControl, WorkspaceUiReviewAction } from '../lib/workspace-ui-runtime';
 import { CommandFeedback, DomainPages, DomainText, LabeledSwitch, NativeTimeField, domainDate, domainHref, domainParams, type DomainScreenProps, type RecordedWrite } from './ResourcesScreen';
 
 const stateLabel: Record<string, string> = { reported: 'Reported', accepted: 'Accepted', in_progress: 'In progress', waiting: 'Waiting', awaiting_verification: 'Ready to check', closed: 'Closed' };
@@ -49,6 +53,18 @@ function FacilitiesWorkspace({ href, onNavigate, schoolId }: DomainScreenProps &
   useEffect(() => () => deleteRepairPhoto(photo?.file ?? null), [photo?.file.uri]);
   const destination = (values: Record<string, string | undefined>) => domainHref(facilitiesPath, params, values);
   const change = (values: Record<string, string | undefined>) => onNavigate(destination(values));
+  const historyPage = Math.max(1, Number(params.get('history_page')) || 1);
+  const repairDestination = (repairId: string) => destination({ ...clearReportContext, repair_id: repairId, action: undefined });
+  async function refreshAcceptedRepair(repairId: string, revision: number, assertCurrent: () => void) {
+    const path = `${root}/repairs/${encodeURIComponent(repairId)}?history_page=${historyPage}`;
+    const current = await apiFetch<RepairDetail>(path);
+    assertCurrent();
+    if (current.id !== repairId || !Number.isSafeInteger(current.revision) || current.revision < revision) throw new Error('The saved repair is not reflected in the current source yet.');
+    await client.invalidateQueries({ queryKey: ['campus', scopeKey], refetchType: 'none' });
+    assertCurrent();
+    client.setQueryData(['campus', scopeKey, path], current);
+    return current;
+  }
   const ordinaryWrite = useRecordedCommand({ captureOperation: useOperationContext(JSON.stringify([href, root])), scopeKey, root, domain: 'facilities', onAccepted: async command => {
     const context = captureApiContext();
     if (!command.confirmationPath) throw new Error('The exact repair confirmation route is unavailable.');
@@ -62,11 +78,26 @@ function FacilitiesWorkspace({ href, onNavigate, schoolId }: DomainScreenProps &
       const queue = await apiFetch<FacilitiesPage>(`${root}/workspace?view=mine&state=open&search=&page=1`); context.assertCurrent(); if (!Array.isArray(queue.repairs)) throw new Error('Responsibility was saved. The current repair queue could not refresh.');
       await client.invalidateQueries({ queryKey: ['campus', scopeKey], refetchType: 'none' }); context.assertCurrent(); setLastAccepted(command); setCompletedHref(domainHref('/areas/facilities', params, { ...clearReportContext, repair_id: undefined, action: undefined, history_page: undefined })); return;
     }
-    const path = `${root}/repairs/${encodeURIComponent(command.sourceId)}`, current = await apiFetch<RepairDetail>(`${path}?history_page=${historyPage}`); context.assertCurrent();
-    if (current.id !== command.sourceId || current.revision < proof.revision) throw new Error('The saved repair is not reflected in the current source yet.');
-    await client.invalidateQueries({ queryKey: ['campus', scopeKey], refetchType: 'none' }); context.assertCurrent(); client.setQueryData(['campus', scopeKey, `${path}?history_page=${historyPage}`], current); setLastAccepted(command); if(proof.action!=='external_ready')setCompletedHref(domainHref('/areas/facilities', params, { ...clearReportContext, repair_id: command.sourceId, action: undefined }));
+    await refreshAcceptedRepair(command.sourceId, proof.revision, context.assertCurrent);
+    setLastAccepted(command);
+    if (proof.action !== 'external_ready') setCompletedHref(repairDestination(command.sourceId));
   } });
-  const historyPage = Math.max(1, Number(params.get('history_page')) || 1);
+  async function onReviewedReport(actionId: string, expected: { location: string; problem: string }, assertCurrent: () => void) {
+    const path = `${root}/repairs/${encodeURIComponent(actionId)}/confirmation?${new URLSearchParams({ command_id: actionId })}`;
+    const receipt = await apiFetch<{ state: string; result?: { id: string; revision: number; action: string } }>(path);
+    assertCurrent();
+    if (receipt.state !== 'accepted' || receipt.result?.id !== actionId || receipt.result.revision !== 1 || receipt.result.action !== 'reported') {
+      throw new Error('The exact repair receipt could not be confirmed. Check the saved Assistant result.');
+    }
+    const current = await refreshAcceptedRepair(actionId, receipt.result.revision, assertCurrent);
+    if (current.problem !== expected.problem || current.location_note !== expected.location || current.urgent || current.place || current.item ||
+        !current.reporter?.id || current.reporter.id !== current.recorder?.id) throw new Error('The saved repair is not reflected in the current source yet.');
+    return () => {
+      try { assertCurrent(); } catch { return; }
+      setNotice('Your report was saved.');
+      setCompletedHref(repairDestination(actionId));
+    };
+  }
   const detail = useApi<RepairDetail>(id && id !== transferred && !reporting && !configuring ? `${root}/repairs/${encodeURIComponent(id)}?history_page=${historyPage}` : null);
   const settings = useApi<FacilitiesSettings>(reporting || configuring ? `${root}/settings` : null);
   const privateWrite = useNativePendingAction<unknown>({captureOperation: useOperationContext(JSON.stringify([href, configuring || !id ? `${root}/settings` : `${root}/repairs/${encodeURIComponent(id)}`])),  scope: { actorId: user!.id, schoolId, mode: environment.mode, namespaceId: environment.namespace_id ?? null, origin: getApiOrigin() }, domain: 'facilities', ownerHref: href,
@@ -118,7 +149,7 @@ function FacilitiesWorkspace({ href, onNavigate, schoolId }: DomainScreenProps &
     {notice ? <Notice message={notice} tone="success" /> : null}{photoError ? <Notice message={photoError} tone="warning" /> : null}
     {reporting || configuring || id ? <ScreenBack title="Back to repairs" disabled={write.locked} fallbackHref={domainHref('/areas/facilities', params, { ...clearReportContext, repair_id: undefined, action: undefined, history_page: undefined })} /> : null}
     {configuring ? settings.isPending ? <Loading /> : settings.error || !settings.data ? <Empty title="Repair setup could not be loaded" message={settings.error?.message} onRetry={() => { void settings.refetch(); }} /> : <RepairSettings root={root} settings={settings.data} write={write} privateWrite={privateWrite} onBusy={setPreparing} onReview={async () => { const context = captureApiContext(); const result = await settings.refetch(); context.assertCurrent(); if (result.error || !result.data) throw result.error ?? new Error('Repair setup could not be refreshed.'); return result.data; }} />
-      : reporting ? settings.isPending ? <Loading /> : settings.error || !settings.data ? <Empty title="The reporting route could not be loaded" message={settings.error?.message} onRetry={() => { void settings.refetch(); }} /> : <ReportRepairContext key={facilitiesReportContextKey(scopeKey, params)} href={href} root={root} settings={settings.data} write={write} photo={photo?.repair ? null : photo?.file ?? null} onPhoto={file => setPhoto(file ? { file, repair: null } : null)} />
+      : reporting ? settings.isPending ? <Loading /> : settings.error || !settings.data ? <Empty title="The reporting route could not be loaded" message={settings.error?.message} onRetry={() => { void settings.refetch(); }} /> : <ReportRepairContext key={facilitiesReportContextKey(scopeKey, params)} href={href} root={root} settings={settings.data} write={write} photo={photo?.repair ? null : photo?.file ?? null} onPhoto={file => setPhoto(file ? { file, repair: null } : null)} onReviewedReport={onReviewedReport} />
       : id ? id === transferred ? <Notice message="Responsibility was transferred. Current access controls private repair details; the retained exact receipt remains available if the queue could not refresh." /> : detail.isPending ? <Loading /> : detail.error || !detail.data || detail.data.id !== id ? <Empty title="This repair could not be loaded" message={detail.error?.message ?? 'The server must confirm this exact repair.'} onRetry={() => { void detail.refetch(); }} />
           : <RepairContent key={id} root={root} repair={detail.data} write={write} lastAccepted={lastAccepted} href={href} onNavigate={onNavigate} historyPage={historyPage} onHistoryPage={page => change({ history_page: String(page) })} photos={<RepairPhotos schoolId={schoolId} repair={detail.data} disabled={write.locked} selected={photo?.repair?.id === id ? { file: photo.file, repair: photo.repair, requiresReview: photo.requiresReview } : null} onSelected={setPhoto} onUpload={uploadPhoto} onReview={async () => { const context = captureApiContext(); const result = await detail.refetch(); context.assertCurrent(); if (result.error || !result.data) throw result.error ?? new Error('The repair could not be refreshed.'); return result.data; }} />} />
         : <RepairsList root={root} href={href} params={params} change={change} destination={destination} write={write} />}
@@ -191,7 +222,7 @@ function RepairSettings({ root, settings, write, privateWrite, onReview, onBusy 
     <Button title={settings.configured ? 'Save repair setup' : 'Start handling repair reports'} busy={saving || privateWrite.busy} disabled={locked || changed || !handler || mode === 'named' && !verifier} onPress={() => void save()} />
   </>;
 }
-function RepairPhotoChooser({ file, disabled, onSelected, onBusy }: { file: NativePendingFile | null; disabled: boolean; onSelected: (file: NativePendingFile | null) => void; onBusy?: (busy: boolean) => void }) {
+function RepairPhotoChooser({ file, disabled, onSelected, onBusy, onHumanInteraction }: { file: NativePendingFile | null; disabled: boolean; onSelected: (file: NativePendingFile | null) => void; onBusy?: (busy: boolean) => void; onHumanInteraction?: () => void }) {
   const focused = useIsFocused(), focus = useRef(focused), [permission, requestPermission] = useCameraPermissions(), camera = useRef<CameraView>(null), alive = useRef(true), cameraActive = useRef(false), picking = useRef(false), selectedCallback = useRef(onSelected);
   focus.current = focused;
   const [showCamera, setShowCamera] = useState(false), [ready, setReady] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
@@ -202,6 +233,7 @@ function RepairPhotoChooser({ file, disabled, onSelected, onBusy }: { file: Nati
   useEffect(() => { const listener = AppState.addEventListener('change', state => { if (state !== 'active') closeCamera(); }); return () => listener.remove(); }, []);
   const choose = async () => {
     if (disabled || picking.current || !focused) return;
+    onHumanInteraction?.();
     const context = captureApiContext(), selected = onSelected; picking.current = true; setBusy(true); setError(''); closeCamera();
     let resultFile: NativePendingFile | null = null;
     try {
@@ -216,6 +248,7 @@ function RepairPhotoChooser({ file, disabled, onSelected, onBusy }: { file: Nati
   };
   const openCamera = async () => {
     if (disabled || picking.current || !focused) return;
+    onHumanInteraction?.();
     const context = captureApiContext(); selectedCallback.current = onSelected; picking.current = true; setBusy(true); setError('');
     try { const current = permission?.granted ? permission : await requestPermission(); context.assertCurrent(); if (!alive.current || !focus.current) return; if (!current.granted) { setError(current.canAskAgain ? 'Camera access is needed to take a repair photo. You can also choose a file.' : 'Camera access is disabled. Enable it in system settings or choose a file.'); return; } if (AppState.currentState === 'active') { cameraActive.current = true; setReady(false); setShowCamera(true); } }
     catch (cause) { try { context.assertCurrent(); if (alive.current) setError(repairError(cause)); } catch {} }
@@ -306,7 +339,11 @@ function RepairsList({ root, href, params, change, destination, write }: {
     </>}
   </WorkspaceUiControlsScope>;
 }
-type ReportRepairProps = { root: string; settings: FacilitiesSettings; write: RecordedWrite; photo: NativePendingFile | null; onPhoto: (file: NativePendingFile | null) => void };
+type ReportRepairProps = {
+  root: string; settings: FacilitiesSettings; write: RecordedWrite; photo: NativePendingFile | null;
+  onPhoto: (file: NativePendingFile | null) => void;
+  onReviewedReport: (actionId: string, expected: { location: string; problem: string }, assertCurrent: () => void) => Promise<() => void>;
+};
 function ReportRepairContext({ href, ...props }: ReportRepairProps & { href: string }) {
   const target = facilitiesReportTarget(domainParams(href));
   const query = useApi<FacilitiesOptions>(facilitiesReportOptionsPath(props.root, target), { staleTime: 0, refetchInterval: false });
@@ -314,7 +351,7 @@ function ReportRepairContext({ href, ...props }: ReportRepairProps & { href: str
   const prefill = target.kind === 'requested' && !query.error ? facilitiesReportPrefill(target, query.data) : null;
   return <ReportRepair {...props} href={href} prefill={prefill} contextWarning={target.kind !== 'none' && !prefill ? facilitiesReportContextWarning : ''} />;
 }
-function ReportRepair({ root, settings, write, photo, onPhoto, href, prefill: resolvedPrefill, contextWarning: resolvedWarning }: ReportRepairProps & { href: string; prefill: FacilitiesReportPrefill | null; contextWarning: string }) {
+function ReportRepair({ root, settings, write, photo, onPhoto, href, prefill: resolvedPrefill, contextWarning: resolvedWarning, onReviewedReport }: ReportRepairProps & { href: string; prefill: FacilitiesReportPrefill | null; contextWarning: string }) {
   // A later background read must not replace someone's editable report draft.
   const [{ prefill, contextWarning }] = useState(() => ({ prefill: resolvedPrefill, contextWarning: resolvedWarning }));
   const [location, setLocation] = useState(''), [problem, setProblem] = useState(''), [urgent, setUrgent] = useState(false);
@@ -322,48 +359,200 @@ function ReportRepair({ root, settings, write, photo, onPhoto, href, prefill: re
   const [choosingPhoto, setChoosingPhoto] = useState(false);
   const [choose, setChoose] = useState<'places' | 'holdings' | 'people' | null>(null), [selected, setSelected] = useState<({ kind: 'places' | 'holdings' } & FacilitiesChoice) | null>(() => prefill?.holding ? { ...prefill.holding, kind: 'holdings' } : prefill?.place ? { ...prefill.place, kind: 'places' } : null), [linkedPlace, setLinkedPlace] = useState<FacilitiesChoice | null>(() => prefill?.holding ? prefill.place : null), [reporter, setReporter] = useState<FacilitiesChoice | null>(null), [sending, setSending] = useState(false);
   const [impact, setImpact] = useState<'not_working' | 'degraded' | null>(null), [error, setError] = useState('');
-  const capture = useOperationContext(JSON.stringify([root, href])), pending = useRef(false), cache = useQueryClient(), { scopeKey } = useSession();
+  const [savedWithNewDraft, setSavedWithNewDraft] = useState(false);
+  const capture = useOperationContext(JSON.stringify([root, href])), pending = useRef(false), reviewActive = useRef(false);
+  const cache = useQueryClient(), { scopeKey, environment } = useSession(), focused = useIsFocused();
+  const registry = useContext(WorkspaceUiWidgetContext), workspace = useWorkspaceUi(), alive = useRef(false);
+  const fields = useRef({ location: '', problem: '' }), authored = useRef<{ location?: string; problem?: string }>({});
+  const humanEdited = useRef(false), humanOptionVersion = useRef(0);
+  const blocked = write.locked || sending || choosingPhoto;
+  const hrefParams = domainParams(href);
+  const cleanRoute = href.split('?')[0] === facilitiesPath && hrefParams.getAll('action').length === 1 && hrefParams.get('action') === 'report' &&
+    !hrefParams.has('holding_id') && !hrefParams.has('space_id') && !hrefParams.has('repair_id') && !hrefParams.has('report') && !hrefParams.has('search');
+  const settingsKey = facilitiesSettingsFingerprint(settings);
+  const ready = environment.mode === 'live' && focused && cleanRoute && !prefill && !contextWarning &&
+    settings.configured && Number.isSafeInteger(settings.revision) && settings.revision > 0 &&
+    !blocked && !choose && !photo && !selected && !linkedPlace && !reporter && !urgent && !impact && !humanEdited.current &&
+    workspaceReviewText(location, 300) && workspaceReviewText(problem, 2000) &&
+    assistantFields.location === location && assistantFields.problem === problem;
+  const latest = useRef({ ready, settingsKey, settingsRevision: settings.revision, focused, blocked, choose });
+  latest.current = { ready, settingsKey, settingsRevision: settings.revision, focused, blocked, choose };
+  const photoBusy = useCallback((busy: boolean) => { if (busy) latest.current.blocked = true; setChoosingPhoto(busy); }, []);
+  const registeredReview = useRef<WorkspaceUiControl | undefined>(undefined);
+  useLayoutEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  useLayoutEffect(() => registry?.register(() => registeredReview.current), [registry]);
+  useLayoutEffect(() => {
+    registeredReview.current = cleanRoute && environment.mode === 'live' ? {
+      id: 'review-repair-report', label: 'Review repair report', kind: 'button', enabled: ready,
+      sourceKey: `repair-intake:${settings.revision}`, stageReview,
+    } : undefined;
+    workspace.refreshSurface();
+  });
   useWorkspaceUiSummary(settings.configured && !write.locked ? {
     id: 'repair-report-draft', kind: 'dialog', summary: 'The report form is open for you to fill and send.',
   } : undefined, 'Report a problem');
   const updateDraft = (field: 'location' | 'problem', value: string, fromAssistant: boolean) => {
+    fields.current[field] = value;
+    authored.current[field] = fromAssistant ? value : undefined;
+    if (!fromAssistant) humanEdited.current = true;
     if (field === 'location') setLocation(value);
     else setProblem(value);
     setAssistantFields(current => ({ ...current, [field]: fromAssistant ? value : undefined }));
   };
+  function manualOption(apply: () => void) {
+    humanEdited.current = true;
+    apply();
+  }
+  function openPicker(kind: 'places' | 'holdings' | 'people') {
+    humanOptionVersion.current++;
+    latest.current.choose = kind;
+    setChoose(kind);
+  }
+  function openPhotoPicker() {
+    humanOptionVersion.current++;
+    latest.current.ready = false;
+    latest.current.blocked = true;
+  }
   const prepareDraftField = (field: 'location' | 'problem', current: string) => ({
     id: `repair-${field}`, effect: 'draft' as const, shareValue: true as const,
     visible: settings.configured && !choose && (!current || current === assistantFields[field]),
     enabled: !current && !write.locked && !sending && !choosingPhoto,
-    onChange(value: string) {
-      if (current || write.locked || sending || choosingPhoto || !settings.configured || choose || !value.trim()) return false;
+    onChange(value: string, action: { assertCurrent(): void }) {
+      action.assertCurrent();
+      if (fields.current[field] || latest.current.blocked || !latest.current.focused || pending.current || reviewActive.current ||
+          !settings.configured || latest.current.choose || !value.trim()) return false;
       updateDraft(field, value, true);
       return true;
     },
   });
   const selectionChanged = selected?.id !== (prefill?.holding?.id ?? prefill?.place?.id) || linkedPlace?.id !== (prefill?.holding ? prefill.place?.id : undefined);
-  useScreenExitGuard({ dirty: !choose && !write.pending && (!!location.trim() || !!problem.trim() || selectionChanged || !!reporter || urgent || !!photo || !!impact), blocked: write.busy || choosingPhoto || sending, title: 'Leave this report?', message: 'Your unsaved problem description and selected photo will be lost.', onLeave: () => { setLocation(''); setProblem(''); setSelected(null); setLinkedPlace(null); setReporter(null); setUrgent(false); onPhoto(null); } });
+  useScreenExitGuard({ dirty: !choose && !write.pending && (!!location.trim() || !!problem.trim() || selectionChanged || !!reporter || urgent || !!photo || !!impact), blocked: write.busy || choosingPhoto || sending, title: 'Leave this report?', message: 'Your unsaved problem description and selected photo will be lost.', onLeave: () => { fields.current = { location: '', problem: '' }; authored.current = {}; humanEdited.current = false; setLocation(''); setProblem(''); setAssistantFields({}); setSelected(null); setLinkedPlace(null); setReporter(null); setUrgent(false); setImpact(null); onPhoto(null); } });
+  async function currentSettings(assertCurrent: () => void, expectedKey: string) {
+    const current = await apiFetch<FacilitiesSettings>(`${root}/settings`);
+    assertCurrent();
+    cache.setQueryData(['campus', scopeKey, `${root}/settings`], current);
+    if (facilitiesSettingsFingerprint(current) !== expectedKey) throw new Error('The reporting route changed. Your entries are kept; review the current recipient before sending.');
+    return current;
+  }
+  function stageReview(invocation: WorkspaceUiReviewAction) {
+    const { review, signal, claim } = invocation;
+    if (review.kind !== 'facilities_report' || !workspaceUiId(review.actionId) || !ready || signal.aborted || reviewActive.current ||
+        review.location !== location || review.problem !== problem || review.intakeRevision !== settings.revision) return;
+    const expiresAt = Date.parse(review.expiresAt);
+    const assertOperation = capture(), optionVersion = humanOptionVersion.current;
+    const sameDraft = () => !humanEdited.current && humanOptionVersion.current === optionVersion &&
+      fields.current.location === review.location && fields.current.problem === review.problem &&
+      authored.current.location === review.location && authored.current.problem === review.problem;
+    const assertCurrent = () => {
+      assertOperation();
+      invocation.assertCurrent();
+      if (signal.aborted || !alive.current || !latest.current.focused || AppState.currentState !== 'active') {
+        throw new Error('This repair report review is no longer current.');
+      }
+    };
+    const assertReview = () => {
+      assertCurrent();
+      const active = latest.current;
+      if (!active.ready || active.blocked || active.choose || pending.current || !sameDraft() ||
+          active.settingsKey !== settingsKey || active.settingsRevision !== review.intakeRevision ||
+          !Number.isFinite(expiresAt) || expiresAt <= Date.now()) throw new Error('This repair report review is no longer current.');
+    };
+    return () => new Promise<(() => void) | undefined>((resolve, reject) => {
+      assertReview();
+      reviewActive.current = true;
+      let decided = false;
+      const decide = () => {
+        if (decided) return false;
+        decided = true;
+        clearTimeout(timer);
+        signal.removeEventListener('abort', stop);
+        return true;
+      };
+      const stop = () => {
+        if (!decide()) return;
+        reviewActive.current = false;
+        resolve(undefined);
+      };
+      const dismiss = () => {
+        if (!decide()) return;
+        reviewActive.current = false;
+        if (signal.aborted) resolve(undefined);
+        else void invocation.dismiss().then(() => resolve(undefined), reject);
+      };
+      const confirm = async () => {
+        if (!decide()) return;
+        try {
+          assertReview();
+          const current = await currentSettings(assertReview, settingsKey);
+          assertReview();
+          if (current.revision !== review.intakeRevision) throw new Error('The reporting route changed. Review the current recipient before sending.');
+          const body = facilitiesReportBody(current, {
+            location: review.location, problem: review.problem, urgent: false, selected: null, reporter: null, impact: null,
+          });
+          const result = invocation.send(`${root}/repairs`, { method: 'POST', body: JSON.stringify({
+            ...body, command_id: review.actionId, expected_intake_revision: review.intakeRevision, workspace_review: claim,
+          }) });
+          pending.current = true;
+          setSending(true);
+          setError('');
+          setSavedWithNewDraft(false);
+          const response = await result as { repair_id?: unknown; revision?: unknown; state?: unknown } | null;
+          if (response?.repair_id !== review.actionId || response.revision !== 1 || response.state !== 'reported') {
+            throw new Error('The exact repair could not be confirmed. Check the saved Assistant result.');
+          }
+          assertCurrent();
+          const openSaved = await onReviewedReport(review.actionId, review, assertCurrent);
+          resolve(() => {
+            try { assertCurrent(); } catch { return; }
+            if (sameDraft()) openSaved();
+            else setSavedWithNewDraft(true);
+          });
+        } catch (cause) {
+          if (!signal.aborted && alive.current) setError(repairError(cause));
+          reject(cause);
+        } finally {
+          pending.current = false;
+          reviewActive.current = false;
+          if (alive.current) setSending(false);
+        }
+      };
+      const timer = setTimeout(dismiss, Math.max(0, expiresAt - Date.now()));
+      signal.addEventListener('abort', stop, { once: true });
+      const recipient = settings.handler?.label ? `Reports go to ${settings.handler.label}.\n\n` : '';
+      Alert.alert('Send this repair report?', `${recipient}Where?\n${review.location}\n\nWhat’s wrong?\n${review.problem}`, [
+        { text: 'Cancel', style: 'cancel', onPress: dismiss },
+        { text: 'Send report', onPress: () => void confirm() },
+      ], { cancelable: true, onDismiss: dismiss });
+    });
+  }
   const send = async () => {
-    if (write.locked || choosingPhoto || !settings.configured || pending.current) return;
-    pending.current = true; setSending(true); setError('');
-    try { const assertCurrent = capture(), current = await apiFetch<FacilitiesSettings>(`${root}/settings`); assertCurrent(); cache.setQueryData(['campus', scopeKey, `${root}/settings`], current); if (facilitiesSettingsFingerprint(current) !== facilitiesSettingsFingerprint(settings)) throw new Error('The reporting route changed. Your entries are kept; review the current recipient before sending.'); const body = facilitiesReportBody(current, { problem, location, urgent, selected, place: linkedPlace, reporter, impact: selected?.mapStatus ? impact : null }); await write.run({ path: `${root}/repairs`, body }); }
+    if (write.locked || choosingPhoto || !settings.configured || pending.current || reviewActive.current) return;
+    pending.current = true; setSending(true); setError(''); setSavedWithNewDraft(false);
+    try { const assertCurrent = capture(), current = await currentSettings(assertCurrent, settingsKey); assertCurrent(); const body = facilitiesReportBody(current, { problem, location, urgent, selected, place: linkedPlace, reporter, impact: selected?.mapStatus ? impact : null }); await write.run({ path: `${root}/repairs`, body }); }
     catch (cause) { setError(repairError(cause)); } finally { pending.current = false; setSending(false); }
   };
   return <>
     {!settings.configured ? <Notice tone="warning" message="The campus needs to choose who receives repair reports before a report can be sent." /> : null}
     {contextWarning ? <Notice tone="warning" message={contextWarning} /> : null}
     {settings.handler?.label ? <Notice message={`Reports go to ${settings.handler.label}.`} /> : null}
-    <Field label="Where?" value={location} onChangeText={value => updateDraft('location', value, false)} workspaceUi={prepareDraftField('location', location)} editable={!write.locked} placeholder="Building, room or nearby landmark" maxLength={300} />
+    <Field label="Where?" value={location} onChangeText={value => updateDraft('location', value, false)} workspaceUi={prepareDraftField('location', location)} editable={!write.locked && !sending} placeholder="Building, room or nearby landmark" maxLength={300} />
     {selected ? <Row title={selected.label} detail={linkedPlace?.label} status="Linked to this report" /> : null}
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Button title="Choose a place" kind="secondary" disabled={write.locked} onPress={() => setChoose('places')} /><Button title="Link an item" kind="secondary" disabled={write.locked} onPress={() => setChoose('holdings')} />{selected ? <Button title="Clear selection" kind="secondary" disabled={write.locked} onPress={() => { setSelected(null); setLinkedPlace(null); setImpact(null); }} /> : null}</View>
-    {choose ? <FacilitiesChoices root={root} kind={choose} write={write} onSelected={item => { if (choose === 'people') setReporter(item); else { setSelected({ ...item, kind: choose }); setLinkedPlace(null); setImpact(null); } setChoose(null); }} onClose={() => setChoose(null)} /> : null}
-    {selected?.mapStatus ? <Section title="Shared asset status"><DomainText>Only this status is shared on the campus map; your description stays private.</DomainText><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[[null, 'No shared status'], ['not_working', 'Not working'], ['degraded', 'Reduced service']].map(([value, label]) => <Button key={String(value)} title={label!} kind={impact === value ? 'primary' : 'secondary'} disabled={write.locked} onPress={() => setImpact(value as typeof impact)} />)}</View></Section> : null}
-    <Field label="What’s wrong?" value={problem} onChangeText={value => updateDraft('problem', value, false)} workspaceUi={prepareDraftField('problem', problem)} editable={!write.locked} placeholder="Tell us what needs attention" multiline maxLength={2000} />
-    <Section title="Photo · optional"><RepairPhotoChooser file={photo} disabled={write.locked} onBusy={setChoosingPhoto} onSelected={onPhoto} /><DomainText>The report is saved first. Your selected photo is then uploaded privately; its result appears separately.</DomainText></Section>
-    <LabeledSwitch label="Urgent safety concern" value={urgent} onChange={setUrgent} disabled={write.locked} />
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      <Button title="Choose a place" kind="secondary" disabled={write.locked || sending} onPress={() => openPicker('places')} />
+      <Button title="Link an item" kind="secondary" disabled={write.locked || sending} onPress={() => openPicker('holdings')} />
+      {selected ? <Button title="Clear selection" kind="secondary" disabled={write.locked || sending} onPress={() => manualOption(() => { setSelected(null); setLinkedPlace(null); setImpact(null); })} /> : null}
+    </View>
+    {choose ? <FacilitiesChoices root={root} kind={choose} write={write} onSelected={item => manualOption(() => { if (choose === 'people') setReporter(item); else { setSelected({ ...item, kind: choose }); setLinkedPlace(null); setImpact(null); } setChoose(null); })} onClose={() => setChoose(null)} /> : null}
+    {selected?.mapStatus ? <Section title="Shared asset status"><DomainText>Only this status is shared on the campus map; your description stays private.</DomainText><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[[null, 'No shared status'], ['not_working', 'Not working'], ['degraded', 'Reduced service']].map(([value, label]) => <Button key={String(value)} title={label!} kind={impact === value ? 'primary' : 'secondary'} disabled={write.locked || sending} onPress={() => manualOption(() => setImpact(value as typeof impact))} />)}</View></Section> : null}
+    <Field label="What’s wrong?" value={problem} onChangeText={value => updateDraft('problem', value, false)} workspaceUi={prepareDraftField('problem', problem)} editable={!write.locked && !sending} placeholder="Tell us what needs attention" multiline maxLength={2000} />
+    <Section title="Photo · optional"><RepairPhotoChooser file={photo} disabled={write.locked || sending} onBusy={photoBusy}
+      onHumanInteraction={openPhotoPicker} onSelected={file => manualOption(() => onPhoto(file))} />
+      <DomainText>The report is saved first. Your selected photo is then uploaded privately; its result appears separately.</DomainText></Section>
+    <LabeledSwitch label="Urgent safety concern" value={urgent} onChange={value => manualOption(() => setUrgent(value))} disabled={write.locked || sending} />
     {urgent ? <Notice tone="danger" message={`For immediate danger, contact ${settings.emergency_contact || 'campus security or local emergency services'} now. A report does not guarantee an immediate response.`} /> : null}
-    {settings.can_manage ? <Disclosure title="Recording for someone else"><ControlButton title={reporter?.label ?? 'Choose the person reporting'} disabled={write.locked || sending} onPress={() => setChoose('people')} />{reporter ? <ControlButton title="Report as myself instead" disabled={write.locked || sending} onPress={() => setReporter(null)} /> : null}<DomainText>The affected reporter stays separate from your authenticated recorder identity.</DomainText></Disclosure> : reporter ? <Notice tone="warning" message="Assisted reporting access changed. Review the current reporting route before saving." /> : null}
+    {settings.can_manage ? <Disclosure title="Recording for someone else"><ControlButton title={reporter?.label ?? 'Choose the person reporting'} disabled={write.locked || sending} onPress={() => openPicker('people')} />{reporter ? <ControlButton title="Report as myself instead" disabled={write.locked || sending} onPress={() => manualOption(() => setReporter(null))} /> : null}<DomainText>The affected reporter stays separate from your authenticated recorder identity.</DomainText></Disclosure> : reporter ? <Notice tone="warning" message="Assisted reporting access changed. Review the current reporting route before saving." /> : null}
     <DomainText>Submitting a report does not grant permission to enter a room. Arrange access with the handler.</DomainText>
+    {savedWithNewDraft ? <Notice message="Your repair report was saved. Your newer draft is still open." /> : null}
     {error ? <Notice message={error} tone="danger" /> : null}
     <Button title="Send report" busy={write.busy || sending} disabled={write.locked || choosingPhoto || sending || !settings.configured || problem.trim().length < 3 || !selected && location.trim().length < 3} onPress={() => void send()} />
   </>;

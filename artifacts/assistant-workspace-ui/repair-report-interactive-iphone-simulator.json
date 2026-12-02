@@ -1,0 +1,49 @@
+{
+  "platform": "Signed iPhone simulator app, iOS 27.0",
+  "provider": "vertex",
+  "model": "gemini-3.1-flash-lite",
+  "fixture": "isolated synthetic Live campus",
+  "testedFrom": "Today",
+  "verification": "XCTest observed the exact native review and refreshed Reported state after a human-equivalent UI press.",
+  "reviewRequestVersion": "4",
+  "receiptProtocol": "2",
+  "receipts": [
+    {
+      "kind": "open",
+      "status": "verified"
+    },
+    {
+      "kind": "act",
+      "control": "start-repair-report",
+      "status": "verified"
+    },
+    {
+      "kind": "act",
+      "control": "repair-location",
+      "status": "verified",
+      "locationMatched": true
+    },
+    {
+      "kind": "act",
+      "control": "repair-problem",
+      "status": "verified",
+      "problemMatched": true
+    },
+    {
+      "kind": "act",
+      "control": "review-repair-report",
+      "status": "awaiting_input"
+    }
+  ],
+  "witness": {
+    "revision": 1,
+    "state": "reported",
+    "repairCount": 1,
+    "owningReceiptCount": 1,
+    "matchedAssistantActionCount": 1
+  },
+  "earlierAttempts": [
+    "Unsigned simulator build could not use SecureStore.",
+    "Signed build could not reach the earlier loopback TLS certificate. The passing test used the simulator\u2019s dedicated test root and a matching leaf."
+  ]
+}

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { readWorkspaceUiRun, WORKSPACE_UI_BINDING_HEADER, WORKSPACE_UI_MANIFEST_HEADER, type WorkspaceUiCommand } from '../../packages/contracts/src/workspace-ui-protocol';
-import { parseUiCapabilityReceiptSubmission, workspaceUiCommandInputMaterial, type UiCapabilitySnapshot, type UiCapabilityStep } from '../../packages/contracts/src/workspace-ui-v2';
+import { parseUiCapabilityReceiptSubmission, workspaceUiCommandInputMaterial, WORKSPACE_UI_REPAIR_REVIEW_HEADER, WORKSPACE_UI_REPORT_REVIEW_HEADER, type UiCapabilitySnapshot, type UiCapabilityStep } from '../../packages/contracts/src/workspace-ui-v2';
 import { ApiConnectionError, ApiError } from '../src/lib/api-client';
 import { exchangeWorkspaceUi, stopWorkspaceUiRun } from '../src/lib/workspace-ui-exchange';
 
@@ -96,6 +96,33 @@ test('v2 workspace review opens once only after an exact staged receipt', async 
   }), true);
   assert.equal(receiptBodies[0], receiptBodies[1]);
   assert.deepEqual([deliveries, presentations, writes, handedOff], [2, 1, 1, true]);
+});
+
+test('the negotiated repair review carries its compatibility markers only to the owning submission', async () => {
+  const command: WorkspaceUiCommand = { ...act, feature: 'facilities.repairs', controlId: 'review-repair-report' };
+  const review = { kind: 'facilities_report', actionId: randomUUID(), location: 'North stair', problem: 'Loose tread',
+    intakeRevision: 1, expiresAt: new Date(Date.now() + 60_000).toISOString() };
+  const path = `/api/v1/schools/${randomUUID()}/facilities/repairs`;
+  let submitted = false;
+  await exchangeWorkspaceUi({ threadId, rootId, binding, signal: new AbortController().signal,
+    protocol: '2', stepReceipts: '2', policy, hash, reviewRequests: '4', onFirstCommand() {}, refresh() {},
+    async fetch(route, init) {
+      const headers = new Headers(init?.headers);
+      assert.equal(headers.get(WORKSPACE_UI_REPAIR_REVIEW_HEADER), route === path ? '1' : null);
+      assert.equal(headers.get(WORKSPACE_UI_REPORT_REVIEW_HEADER), route === path ? '1' : null);
+      if (route.endsWith('/events')) return stepFrame(rootId, command, 1);
+      if (route.endsWith('/workspace-ui-admit')) return { admitted: true, review };
+      if (route.endsWith('/workspace-ui-receipt')) return { next_run_id: null, review_staged: true };
+      assert.equal(route, path);
+      submitted = true;
+    },
+    prepare: () => ({ source, effect: 'review_request', async execute(_effect, dispatch) {
+      assert.ok(dispatch);
+      return { outcome: { status: 'awaiting_input', execution: 'not_started', verification: 'inconclusive' },
+        async presentReview() { await dispatch.send(path, { method: 'POST' }); return undefined; } };
+    } }),
+  });
+  assert.equal(submitted, true);
 });
 
 test('v2 never presents an unacknowledged, unnegotiated or stopped workspace review', async () => {

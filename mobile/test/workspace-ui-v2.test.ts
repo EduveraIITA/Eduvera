@@ -26,7 +26,9 @@ test('v2 is an independently strict branch and carries only bounded observations
   assert.equal(parseUiCapabilityContext({ ...context, stepReceipts: '2', reviewRequests: '1' })?.reviewRequests, '1');
   assert.equal(parseUiCapabilityContext({ ...context, stepReceipts: '2', reviewRequests: '2' })?.reviewRequests, '2');
   assert.equal(parseUiCapabilityContext({ ...context, stepReceipts: '2', reviewRequests: '3' })?.reviewRequests, '3');
-  assert.equal(parseUiCapabilityContext({ ...context, stepReceipts: '2', reviewRequests: '4' }), undefined);
+  assert.equal(parseUiCapabilityContext({ ...context, stepReceipts: '2', reviewRequests: '4' })?.reviewRequests, '4');
+  assert.equal(parseUiCapabilityContext({ ...context, stepReceipts: '2', reviewRequests: '5' })?.reviewRequests, '5');
+  assert.equal(parseUiCapabilityContext({ ...context, stepReceipts: '2', reviewRequests: '6' }), undefined);
   assert.equal(parseUiCapabilityContext({ ...context, reviewRequests: '1' }), undefined);
   assert.equal(parseUiCapabilityContext({ ...context, stepReceipts: '1' }), undefined);
   assert.equal(parseUiCapabilityContext({ ...context, origin: context.origin + '/route' }), undefined);
@@ -53,6 +55,11 @@ test('v2 uses mutually exclusive local, monitored and review admission shapes', 
   assert.deepEqual(parseUiCapabilityAdmission({ ...local,review:report },'review_request','3'),{ ...local,review:report });
   assert.equal(parseUiCapabilityAdmission({ ...local,review:{...report,expectedRevision:0} },'review_request','3'),undefined);
   assert.equal(parseUiCapabilityAdmission({ ...local,review:{...report,note:'x'.repeat(1001)} },'review_request','3'),undefined);
+  const repair = {kind:'facilities_report',actionId:id(),location:'Synthetic classroom',problem:'Check the synthetic switch',intakeRevision:1,expiresAt:review.expiresAt};
+  assert.deepEqual(parseUiCapabilityAdmission({...local,review:repair},'review_request','4'),{...local,review:repair});
+  assert.equal(parseUiCapabilityAdmission({...local,review:repair},'review_request','3'),undefined);
+  assert.equal(parseUiCapabilityAdmission({...local,review:{...repair,reporterId:id()}},'review_request','4'),undefined);
+  assert.deepEqual(parseUiCapabilityAdmission({...local,review:report},'review_request','4'),{...local,review:report});
   assert.equal(parseUiCapabilityAdmission({ ...local, review:{...diary, sourceRevision:'stale'} }, 'review_request', '2'), undefined);
   assert.equal(parseUiCapabilityAdmission({ ...local, review:{...diary, name:'unexpected private data'} }, 'review_request', '2'), undefined);
   assert.equal(parseUiCapabilityAdmission({ ...monitored, review }, 'review_request'), undefined);

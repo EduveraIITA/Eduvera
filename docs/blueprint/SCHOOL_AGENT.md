@@ -348,6 +348,39 @@ Read-only admits these checked API reads. Its policy continues to exclude
 workspace controls. These changes leave selected-Simulation manual
 workflows under their current owners.
 
+Repair report review uses separately negotiated review version 4 in the same
+v2 execution and receipt flow. Chat prepares a review through the owning
+Facilities API. Interactive prepares the location and problem through the
+visible form, verifies both values without exposing their contents in the UI
+receipt, and waits for a human to send the exact text-only self-report. The
+owning command rechecks the current reporter, intake recipient and revision
+inside the transaction and retains one exact outcome. The ordinary manual
+form retains its existing actions. Photos, linked spaces or items, assisted
+reporters, urgent reports and later repair operations need separate adapters.
+Read-only excludes both repair staging and submission. The Assistant review
+path is Live-only. Ordinary repair commands still follow their selected world.
+
+Assignments opt in through their own client declaration. Published list and
+detail owners bind the exact class, teaching offering, self learner, dependent
+or canonical academic person. The owning read returns bounded published headers
+and authorized aggregate progress. Chat and Read-only can read the current
+learner or child without opening Assignments. On-demand search resolves current
+authorized teaching classes, offerings and academic-self contexts without
+requiring the user to supply internal IDs.
+
+Assignment work uses review version 5 within workspace protocol v2. Chat can
+save the learner's private draft as a monitored effect or prepare the exact
+review for already-saved work. Interactive uses the visible learner response,
+Save draft and Review & submit attempt controls. The human confirms the saved
+text and ordered attachment manifest through the owning review. Saving and
+submitting take separate runs. The learner, assignment revision, draft revision
+and manifest are checked again inside the owning transaction. The historical
+receipt cannot authorize a retry that changes work a second time. Private draft
+and attachment contents stay outside model observations. Read-only cannot
+change a draft or queue a submission. The Assistant remains Live-only and the
+ordinary owner retains its selected-world behavior. Staff authoring, grading,
+attachment changes and reviewer handovers still need separate bindings.
+
 The [coverage inventory](../../artifacts/assistant-workspace-ui/coverage-inventory.json)
 records the active catalogue, registered controls, route branches and remaining
 bindings. End-to-end verification is tracked in

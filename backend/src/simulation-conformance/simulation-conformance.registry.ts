@@ -5,7 +5,7 @@ import type { EXECUTION_EFFECT_KINDS } from "../campus-model-core/execution-effe
  * rewrite a stale lock unless this number is increased first, so accepting
  * platform drift always leaves a reviewed Simulation change in the diff.
  */
-export const SIMULATION_CONFORMANCE_REVISION = 266 as const;
+export const SIMULATION_CONFORMANCE_REVISION = 270 as const;
 
 export const SIMULATION_DATA_PLANE_CAPABILITIES = Object.freeze([
   "snapshot",
@@ -595,6 +595,10 @@ export const SIMULATION_SAFETY_EVIDENCE = Object.freeze([
     proves: "Live Interactive homework completion and reopening use the existing learner action under the stored policy, source revision and one-shot journal admission. Exact persistent proof survives lost client receipts and later manual reversal. Both Stop race orders settle accurately, and a changed source rolls back admission with the domain transaction." },
   { id: "safety:assistant-workspace-campus-review", kind: "real_postgres", test_file: "backend/test/workspace-campus-review-journal.integration.test.ts",
     proves: "The exact visible campus name and original Interactive app step stage one canonical pending approval. The owning transaction consumes the reviewed request at most once and saves its historical result. Duplicate deliveries, rollback, and Stop on either side of commit keep execution and recovery distinct." },
+  { id: "safety:assistant-repair-review", kind: "real_postgres", test_file: "backend/test/facilities-workspace-review.integration.test.ts",
+    proves: "An exact Live Interactive review binds two verified form values, the intake revision and the original app session to the existing Facilities command. Stale route, permission loss, Read-only, cancellation and rollback cannot apply a new report. Exact retries recover the retained owner outcome. Ordinary Facilities work continues through its separate selected-world paths." },
+  { id: "safety:assistant-assignment-work", kind: "real_postgres", test_file: "backend/test/learning-assignment-assistant.integration.test.ts",
+    proves: "Live learner Assignment draft and review paths share the existing Learning owner. Draft and submission commands bind the exact assignment revision, learner, private draft text and ordered attachment manifest. Stale edits and lost authority refuse, exact retries recover one owning outcome, and a revoked Assistant policy cannot admit another effect. Ordinary Assignment file and attempt handling retains its selected-world owner." },
   { id: "safety:assistant-diary-review", kind: "real_postgres", test_file: "backend/test/diary-workspace-review.integration.test.ts",
     proves: "An exact retained Diary acknowledgement review serializes the owning write, event and durable approval receipt. Concurrent retries, original scope, content revisions, lost authority, grant expiry and Read-only keep historical proof distinct from new execution." },
   { id: "safety:event-browse-projections", kind: "real_postgres", test_file: "backend/test/campus-events-browse.integration.test.ts",

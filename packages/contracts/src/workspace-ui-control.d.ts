@@ -27,15 +27,26 @@ export type WorkspaceUiResult = {
   error?: string;
 };
 
+type AssignmentWorkAdmission = {
+  assignmentId: string;
+  learnerId: string;
+  contextKind: 'class_term' | 'learning_offering';
+  expectedDraftRevision: number;
+  expectedAssignmentRevision: number;
+  manifestHash: string;
+};
+
 export type WorkspaceUiEffectAdmission = {
   kind: 'homework_completion';
   commandId: string;
   expectedCompleted: boolean;
   completionRevision: string | null;
-};
+} | (AssignmentWorkAdmission & { kind: 'assignment_draft_save'; commandId: string; bodyHash: string });
 export type WorkspaceUiEffectClaim = { thread_id: string; run_id: string; root_id: string; call_id: string };
-export type WorkspaceUiReviewVersion = '1' | '2' | '3';
+export type WorkspaceUiReviewVersion = '1' | '2' | '3' | '4' | '5';
 export type WorkspaceUiReviewAdmission =
   | { kind: 'campus_creation'; actionId: string; name: string; expiresAt: string }
   | { kind: 'diary_acknowledgement'; actionId: string; itemId: string; studentId: string; sourceRevision: string; expiresAt: string }
-  | { kind: 'report_release_review'; actionId: string; batchId: string; expectedRevision: number; note: string; expiresAt: string };
+  | { kind: 'report_release_review'; actionId: string; batchId: string; expectedRevision: number; note: string; expiresAt: string }
+  | { kind: 'facilities_report'; actionId: string; location: string; problem: string; intakeRevision: number; expiresAt: string }
+  | (AssignmentWorkAdmission & { kind: 'assignment_submit'; actionId: string; attemptId: string; expiresAt: string });

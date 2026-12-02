@@ -1,0 +1,49 @@
+{
+  "platform": "Chromium, exported Expo app",
+  "provider": "vertex",
+  "fixture": "published synthetic assignment in disposable local PostgreSQL",
+  "stages": [
+    {
+      "mode": "chat",
+      "titleConfirmed": true,
+      "workspaceStayedOnToday": true,
+      "provider": "vertex"
+    },
+    {
+      "mode": "read_only",
+      "titleConfirmed": true,
+      "workspaceStayedOnToday": true,
+      "provider": "vertex"
+    },
+    {
+      "mode": "interactive",
+      "exactPublishedDetail": true,
+      "authorizedLearner": true,
+      "routedFromToday": true
+    },
+    {
+      "stage": "fresh owning read",
+      "revision": 2,
+      "submissionCount": 0
+    }
+  ],
+  "receipts": [
+    {
+      "step": 1,
+      "status": "verified",
+      "http": 200,
+      "destination": "/areas/messages/assignments",
+      "correctLearner": true,
+      "exactAssignment": false
+    },
+    {
+      "step": 2,
+      "status": "verified",
+      "http": 200,
+      "destination": "/areas/messages/assignments",
+      "correctLearner": true,
+      "exactAssignment": true
+    }
+  ],
+  "errors": []
+}

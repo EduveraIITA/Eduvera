@@ -1,9 +1,10 @@
-import { ConflictException,ForbiddenException,Injectable,NotFoundException,UnprocessableEntityException } from '@nestjs/common';
+import { ConflictException,ForbiddenException,HttpException,Injectable,NotFoundException,UnprocessableEntityException } from '@nestjs/common';
 import { createHash,randomUUID } from 'node:crypto';
 import { sql,type Selectable,type Transaction } from 'kysely';
 import { z } from 'zod';
 import { executionNow } from '../campus-model-core/execution-time.runtime.js';
-import type { AuthUser } from '../common/request.js';
+import type { AuthenticatedRequest,AuthUser } from '../common/request.js';
+import type { WorkspaceFacilitiesReportReviewProof } from '../agent/workspace-ui-journal.js';
 import { DatabaseService } from '../database/database.service.js';
 import type { Database } from '../database/types.js';
 import { institutionSchoolPermissionForUser } from '../roles/authorization.js';
@@ -11,13 +12,15 @@ import { retainOperatingDestination } from '../institution-onboarding/operating-
 import { FacilitiesAccess } from './facilities.access.js';
 import { FacilitiesModel,type FacilitiesCoordinationReceipt } from './facilities.model.js';
 import { FacilitiesArtifactStore,repairPhotoMetadata,type RepairPhotoUpload } from './facilities-artifacts.js';
-import { facilitiesAction,facilitiesSettings,facilitiesReport,facilitiesList,facilitiesOptions,facilitiesCommand,facilitiesExternalGrant,facilitiesExternalEnd,facilitiesHref,type FacilitiesWorkRecord } from './facilities.contracts.js';
+import { facilitiesAction,facilitiesSettings,facilitiesReport,facilitiesList,facilitiesOptions,facilitiesCommand,facilitiesExternalGrant,facilitiesExternalEnd,facilitiesHref,facilitiesWorkspaceReportInput,type FacilitiesWorkRecord } from './facilities.contracts.js';
 import type { FacilitiesRepairTable,FacilitiesAction,FacilitiesExternalAssignmentTable } from './facilities.types.js';
 import { facilitiesWorkOnly } from './facilities-external.access.js';
 import { readWorkInvitation } from '../operations/person-work-invitation-read.js';
 import type { FacilitiesAssetSignal } from './facilities-map.contracts.js';
 import { readFacilitiesMapSignals } from './facilities-map.read.js';
+import { resolveFacilitiesWorkspaceReport } from './facilities-workspace-review.js';
 type Tx=Transaction<Database>;type Repair=Selectable<FacilitiesRepairTable>;type External=Selectable<FacilitiesExternalAssignmentTable>;
+type ReportInput=z.infer<typeof facilitiesReport>;
 const iso=(value:Date|string|null)=>value===null?null:new Date(value).toISOString();
 const personLabel=(first:string,last:string)=>`${first} ${last}`.trim();
 @Injectable()
@@ -164,21 +167,88 @@ export class FacilitiesService {
   if(input.holding_id){const item=await tx.selectFrom('campus_resource_holdings as item').innerJoin('campus_resource_types as type',join=>join.onRef('type.id','=','item.resource_type_id').onRef('type.school_id','=','item.school_id')).innerJoin('institution_campuses as campus',join=>join.onRef('campus.id','=','item.campus_id').onRef('campus.school_id','=','item.school_id')).select(['item.id','item.space_id','item.campus_id','type.tracking_mode']).where('item.school_id','=',school).where('item.id','=',input.holding_id).where('item.state','!=','retired').where('type.is_active','=',true).where('campus.status','=','active').forShare('item').executeTakeFirst();if(!item||item.tracking_mode!=='individual')throw new UnprocessableEntityException('Choose an individually identified current resource from this campus.');if(input.space_id){const place=await tx.selectFrom('campus_spaces').select('campus_id').where('school_id','=',school).where('id','=',input.space_id).executeTakeFirstOrThrow();if(place.campus_id!==item.campus_id||item.space_id&&input.space_id!==item.space_id)throw new UnprocessableEntityException('The selected resource and place do not match. Use its actual place or describe the reported location.');}
    if(input.asset_impact){const result=(await sql<{valid:boolean}>`SELECT campus_asset_is_published(${school}::uuid,${item.campus_id}::uuid,${item.id}::uuid) AS valid`.execute(tx)).rows[0];if(!result?.valid)throw new UnprocessableEntityException('Shared asset status is available only for a current item on the published campus map.');}}
  }
- async report(user:AuthUser,school:string,raw:unknown){const input=facilitiesReport.parse(raw);return this.db.transaction().execute(async tx=>{
+ async report(user:AuthUser,school:string,raw:unknown){
+  if(raw&&typeof raw==='object'&&Object.hasOwn(raw,'expected_intake_revision')){
+   const {expected_intake_revision,...fields}=facilitiesWorkspaceReportInput.parse(raw);
+   const input=facilitiesReport.parse(fields);
+   return this.db.transaction().execute(tx=>this.applyReport(tx,user,school,input,expected_intake_revision));
+  }
+  const input=facilitiesReport.parse(raw);
+  return this.db.transaction().execute(tx=>this.applyReport(tx,user,school,input));
+ }
+
+ async reportWorkspaceReview(request:AuthenticatedRequest,school:string){
+  const review=await resolveFacilitiesWorkspaceReport(this.db,request,school);
+  const {expected_intake_revision,...fields}=review.input;
+  const input=facilitiesReport.parse(fields),user=request.authUser;
+  const outcome=await this.db.transaction().execute(async tx=>{
+   const accepted=review.outcome??await review.consume(tx,async assertCurrent=>{
+    await sql`SAVEPOINT facilities_workspace_report`.execute(tx);
+    try{
+     const repair=await this.applyReport(tx,user,school,input,expected_intake_revision,assertCurrent);
+     if(repair.id!==input.command_id||repair.revision!==1||repair.state!=='reported'){
+      throw new ConflictException('The repair owner did not confirm this exact report.');
+     }
+     await sql`RELEASE SAVEPOINT facilities_workspace_report`.execute(tx);
+     return {repair_id:repair.id,revision:1,state:'reported'};
+    }catch(error){
+     if(!(error instanceof ForbiddenException||error instanceof ConflictException||error instanceof UnprocessableEntityException))throw error;
+     await sql`ROLLBACK TO SAVEPOINT facilities_workspace_report`.execute(tx);
+     await sql`RELEASE SAVEPOINT facilities_workspace_report`.execute(tx);
+     return {refusal:{status:error.getStatus(),message:error.message}};
+    }
+   });
+   if(!('refusal' in accepted)){
+    const actor=await this.access.campus(tx,user,school);
+    await this.ordinary(tx,user,school);
+    const nativeCommand=await this.model.acceptedReportCommand(tx,user,actor,school,input);
+    await this.verifyWorkspaceReport(tx,user,school,input,expected_intake_revision,accepted,nativeCommand);
+   }
+   return accepted;
+  });
+  if('refusal' in outcome)throw new HttpException(outcome.refusal.message,outcome.refusal.status);
+  return outcome;
+ }
+
+ private async verifyWorkspaceReport(tx:Tx,user:AuthUser,school:string,input:ReportInput,intakeRevision:number,
+  proof:WorkspaceFacilitiesReportReviewProof,nativeCommand:string){
+  const accepted=await tx.selectFrom('facilities_repairs as repair')
+   .innerJoin('facilities_intake_rules as rule',join=>join.onRef('rule.id','=','repair.rule_id').onRef('rule.school_id','=','repair.school_id'))
+   .innerJoin('facilities_repair_receipts as receipt',join=>join.onRef('receipt.repair_id','=','repair.id').onRef('receipt.school_id','=','repair.school_id'))
+   .select('receipt.id').where('repair.school_id','=',school).where('repair.id','=',input.command_id)
+   .where('rule.revision','=',intakeRevision).where('receipt.actor_user_id','=',user.id).where('receipt.command_id','=',nativeCommand)
+   .where('receipt.revision','=',1).where('receipt.action','=','reported').where('receipt.state','=','reported').executeTakeFirst();
+  if(!accepted||proof.repair_id!==input.command_id||proof.revision!==1||proof.state!=='reported'){
+   throw new ConflictException('The original repair report could not be verified. Check its saved receipt.');
+  }
+ }
+
+ private async applyReport(tx:Tx,user:AuthUser,school:string,input:ReportInput,intakeRevision?:number,assertCurrent?:()=>Promise<unknown>){
   const actor=await this.access.campus(tx,user,school);await this.ordinary(tx,user,school);await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`facilities:${school}:${input.command_id}`},0))`.execute(tx);
-  const existing=await tx.selectFrom('facilities_repairs').selectAll().where('school_id','=',school).where('id','=',input.command_id).executeTakeFirst(),rule=existing?await tx.selectFrom('facilities_intake_rules').selectAll().where('school_id','=',school).where('id','=',existing.rule_id).executeTakeFirstOrThrow():await this.currentRule(tx,school);
+  const existing=await tx.selectFrom('facilities_repairs').selectAll().where('school_id','=',school).where('id','=',input.command_id).executeTakeFirst();
+  // Intake-rule updates take an exclusive lock on the same school row.
+  if(!existing&&intakeRevision!==undefined)await tx.selectFrom('schools').select('id').where('id','=',school).forShare().executeTakeFirstOrThrow();
+  const rule=existing?await tx.selectFrom('facilities_intake_rules').selectAll().where('school_id','=',school).where('id','=',existing.rule_id).executeTakeFirstOrThrow():await this.currentRule(tx,school);
   if(!rule)throw new UnprocessableEntityException('Choose a responsible repair handler before reporting.');
+  if(intakeRevision!==undefined&&intakeRevision!==rule.revision)throw new ConflictException('Repair intake changed. Review the current handler and verification before sending.');
+  if(assertCurrent)await assertCurrent();
   const reporter=input.reporter_person_id??actor.person_id;if(reporter!==actor.person_id)await this.access.manager(tx,user,school);
   const prepared=await this.model.prepare(tx,user,actor,{id:input.command_id,school_id:school,revision:existing?.revision??0,rule_id:rule.id},'reported',input,'facilities.report',{reporter_person_id:reporter,recorder_person_id:actor.person_id,assisted:reporter!==actor.person_id,rule_id:rule.id});
-  if(prepared.replay){if(!existing)throw new ConflictException('The accepted repair source is unavailable.');return this.detailIn(tx,user,existing);}
+  if(prepared.replay){if(assertCurrent)throw new ConflictException('This repair was already reported. Check its recorded result.');if(!existing)throw new ConflictException('The accepted repair source is unavailable.');return this.detailIn(tx,user,existing);}
   await this.validateLocation(tx,school,input);await this.person(tx,school,reporter);const recipient=await this.endpoint(tx,school,rule.handler_person_id),verifier=rule.verifier_mode==='handler'?rule.handler_person_id:rule.verifier_mode==='named'?rule.verifier_person_id!:reporter;
   // Passive reporters remain valid. Their exact verification route stays visibly
   // unresolved until an authorized explicit verifier replacement, never guessed.
   if(rule.verifier_mode!=='reporter')await this.endpoint(tx,school,verifier);const at=executionNow();
+  if(intakeRevision!==undefined){
+   const current=await this.access.campus(tx,user,school);
+   await this.ordinary(tx,user,school);
+   if(current.agent_id!==actor.agent_id||current.person_id!==actor.person_id)throw new ForbiddenException('The current repair reporter changed. Review the report again.');
+  }
+  if(assertCurrent)await assertCurrent();
   const repair=await tx.insertInto('facilities_repairs').values({id:input.command_id,school_id:school,rule_id:rule.id,problem:input.problem,space_id:input.space_id,holding_id:input.holding_id,location_note:input.location_note,asset_impact:input.asset_impact??null,reporter_person_id:reporter,recorder_person_id:actor.person_id,coordinator_person_id:rule.handler_person_id,handler_person_id:rule.handler_person_id,verifier_person_id:verifier,urgent:input.urgent,state:'reported',wait_reason:null,expected_finish_at:null,created_at:at,updated_at:at}).returningAll().executeTakeFirstOrThrow();
   const receipt=await this.receipt(tx,user,repair,actor.person_id,prepared.prepared.command_id,'reported','');await this.model.finish(tx,user,repair,receipt,prepared.prepared,'facilities.report',recipient,await this.audience(tx,repair));
   await retainOperatingDestination(tx,user,school,'facilities',facilitiesHref(repair.id),{source:'accepted_facilities_report',onlyPending:true});return this.detailIn(tx,user,await this.repair(tx,school,repair.id));
- });}
+ }
  private receipt(tx:Tx,user:AuthUser,repair:Repair,person:string,command:string,action:FacilitiesAction,note:string,previousHandler:string|null=null,previousVerifier:string|null=null,previousCoordinator:string|null=null,reopenKind:'further_work'|'record_amendment'|null=null){return tx.insertInto('facilities_repair_receipts').values({id:randomUUID(),school_id:repair.school_id,repair_id:repair.id,revision:repair.revision,command_id:command,action,reopen_kind:reopenKind,actor_person_id:person,actor_user_id:user.id,note,state:repair.state,wait_reason:repair.wait_reason,expected_finish_at:repair.expected_finish_at,handler_person_id:repair.handler_person_id,previous_handler_person_id:previousHandler,verifier_person_id:repair.verifier_person_id,previous_verifier_person_id:previousVerifier,coordinator_person_id:repair.coordinator_person_id,previous_coordinator_person_id:previousCoordinator,external_assignment_id:repair.external_assignment_id,recorded_at:repair.updated_at}).returningAll().executeTakeFirstOrThrow();}
  private async externalCoordinator(tx:Tx,user:AuthUser,repair:Repair){const permission=await this.readable(tx,user,repair);
   const pending=permission.external?.status==='granted'&&permission.external.ends_at>executionNow()&&repair.handler_person_id!==permission.external.person_id&&repair.state!=='awaiting_verification';

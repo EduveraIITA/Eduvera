@@ -1,0 +1,31 @@
+{
+  "platform": "Chromium, exported Expo app",
+  "provider": "vertex",
+  "fixture": "disposable local PostgreSQL",
+  "stages": [
+    {
+      "mode": "chat",
+      "stage": "conversation approval committed once with Today still open",
+      "provider": "vertex",
+      "repairCountBefore": 0,
+      "repairCountAfter": 1,
+      "actionStatus": "succeeded"
+    },
+    {
+      "mode": "read_only",
+      "stage": "no proposal or product effect",
+      "provider": "vertex",
+      "repairCount": 1
+    }
+  ],
+  "receipts": [],
+  "errors": [],
+  "owningWitness": {
+    "revision": 1,
+    "state": "reported",
+    "repairCount": 1,
+    "owningReceiptCount": 1,
+    "matchedAssistantActionCount": 1
+  },
+  "retest": "Before the fix, raw settings were compared with the saved review projection and unchanged intake was incorrectly treated as stale."
+}

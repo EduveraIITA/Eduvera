@@ -1,20 +1,26 @@
 import { createHash } from "node:crypto";
 import { basename, join } from "node:path";
 import { Readable } from "node:stream";
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, NotFoundException } from "@nestjs/common";
 import { sql, type Transaction } from "kysely";
-import type { AuthUser } from "../common/request.js";
+import { jsonArrayFrom } from "kysely/helpers/postgres";
+import type { AuthenticatedRequest, AuthUser } from "../common/request.js";
 import { DatabaseService } from "../database/database.service.js";
 import type { Database } from "../database/types.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { mkdir, writeFile, readEnvironmentStoredFile } from "../common/environment-files.js";
 import { config } from "../config.js";
-import { assignmentCommand, learningAssignmentDraft, assignmentId, assignmentLimits, assignmentPublication, assignmentReceipts, offeringAssignmentReceipts, assignmentReview, assignmentSubmit, assignmentUpload, learnerDraft, type AssignmentUpload } from "./learning-assignment.contracts.js";
+import {
+  assignmentCommand, learningAssignmentDraft, assignmentId, assignmentLimits, assignmentPublication, assignmentReceipts,
+  offeringAssignmentReceipts, assignmentReview, assignmentSubmit, assignmentUpload, learnerDraft, assistantLearnerDraft,
+  assistantAssignmentSubmit, type AssignmentAssistantReceipt, type AssignmentAssistantWork, type AssignmentUpload,
+} from "./learning-assignment.contracts.js";
 import { LearningAssignmentContextService, type AssignmentSource } from "./learning-assignment-context.service.js";
 import { assignmentHash, LearningAssignmentModelService, type AssignmentRoute } from "./learning-assignment-model.service.js";
 import { assignmentHandoverReferences, currentAssignmentAttempt } from "./learning-assignment-handover-state.js";
-import { readAssignmentsReadiness } from "./learning-assignment-readiness.js";
+import { readAssignmentsReadiness, searchAssignmentReadinessContexts, type AssignmentContextKind } from "./learning-assignment-readiness.js";
 import { retainAssignmentsContinuation } from "../institution-onboarding/operating-resume.js";
+import { resolveWorkspaceAssignmentWork } from "./learning-assignment-workspace.js";
 
 const pageOf = (value?: string) => { const page = Number(value ?? 1); if (!Number.isInteger(page) || page < 1 || page > 10000) throw new BadRequestException("Choose a valid page."); return page; };
 export const assignmentHref = (source: Pick<AssignmentSource, "id" | "class_section_id" | "context_kind" | "offering_id">, studentId?: string, family?: "self" | "dependent") =>
@@ -24,6 +30,10 @@ export const assignmentHref = (source: Pick<AssignmentSource, "id" | "class_sect
 const learnerRef = (source: Pick<AssignmentSource, "context_kind">, id: string) => source.context_kind === "learning_offering" ? { person_id: id } : { student_id: id };
 const workReceipts = (source: Pick<AssignmentSource, "context_kind">) => source.context_kind === "learning_offering" ? offeringAssignmentReceipts : assignmentReceipts;
 const learnerValues = (source: Pick<AssignmentSource, "context_kind">, id: string) => ({ learner_id: id, student_id: source.context_kind === "learning_offering" ? null : id });
+const draftManifestHash = (body: string, files: readonly { id: string; sha256: string; size_bytes: number }[]) =>
+  assignmentHash({ body, files: files.map(({ id, sha256, size_bytes }) => ({ id, sha256, size_bytes })) });
+const hasAssistantWorkPreconditions = (value: unknown) => !!value && typeof value === "object" &&
+  (Object.hasOwn(value, "expected_assignment_revision") || Object.hasOwn(value, "expected_manifest_hash"));
 
 export interface LearningAssignmentWorkItem {
   id: string; assignment_id: string; student_id: string; attempt_id: string | null; action: "submit" | "revise" | "review";
@@ -37,6 +47,12 @@ export class LearningAssignmentsService {
   constructor(private readonly db: DatabaseService, private readonly context: LearningAssignmentContextService, private readonly model: LearningAssignmentModelService) {}
 
   readiness(user: AuthUser) { return readAssignmentsReadiness(this.db, this.model.identityPort(), user, user.active_school_id ?? "00000000-0000-0000-0000-000000000000"); }
+
+  async discoverAssignmentContexts(user: AuthUser, query: string, allowedKinds: readonly AssignmentContextKind[]) {
+    if (!user.is_active || !user.active_school_id || allowedKinds.length === 0) return [];
+    const readiness = await this.readiness(user);
+    return searchAssignmentReadinessContexts(readiness.contexts, query, allowedKinds);
+  }
 
   private async offeringList(tx: Transaction<Database>, user: AuthUser, query: { offering_id?: string; person_id?: string }, page: number) {
     if (query.offering_id && query.person_id) throw new BadRequestException("Choose one learning context.");
@@ -237,10 +253,20 @@ export class LearningAssignmentsService {
     const manifests = attempts.length ? await tx.selectFrom("learning_assignment_attempt_files as manifest").innerJoin("learning_assignment_files as file", "file.id", "manifest.file_id")
       .select(["manifest.attempt_id", "file.id", "file.original_name", "file.content_type", "file.size_bytes", "file.sha256"])
       .where("manifest.school_id", "=", source.school_id).where("manifest.attempt_id", "in", attempts.map(item => item.id)).orderBy("manifest.ordinal").execute() : [];
-    const draft = self ? await tx.selectFrom("learning_assignment_drafts").select(["body", "revision", "updated_at"]).where("school_id", "=", source.school_id)
-      .where("assignment_id", "=", source.id).where("learner_id", "=", studentId).executeTakeFirst() : undefined;
-    const files = self ? await tx.selectFrom("learning_assignment_files").select(["id", "original_name", "content_type", "size_bytes", "sha256"])
-      .where("school_id", "=", source.school_id).where("assignment_id", "=", source.id).where("learner_id", "=", studentId).where("draft_attached", "=", true).orderBy("created_at").orderBy("id").execute() : [];
+    // A single snapshot binds the draft revision to the ordered attached files.
+    const own = self ? await tx.selectFrom("learning_assignment_audience as owner")
+      .leftJoin("learning_assignment_drafts as draft", join => join.onRef("draft.school_id", "=", "owner.school_id")
+        .onRef("draft.assignment_id", "=", "owner.assignment_id").onRef("draft.learner_id", "=", "owner.learner_id"))
+      .select(["draft.body", "draft.revision", "draft.updated_at"])
+      .select(eb => jsonArrayFrom(eb.selectFrom("learning_assignment_files as file")
+        .select(["file.id", "file.original_name", "file.content_type", "file.size_bytes", "file.sha256"])
+        .whereRef("file.school_id", "=", "owner.school_id").whereRef("file.assignment_id", "=", "owner.assignment_id")
+        .whereRef("file.learner_id", "=", "owner.learner_id").where("file.draft_attached", "=", true)
+        .orderBy("file.created_at").orderBy("file.id")).as("files"))
+      .where("owner.school_id", "=", source.school_id).where("owner.assignment_id", "=", source.id)
+      .where("owner.learner_id", "=", studentId).executeTakeFirst() : undefined;
+    const draft = own && own.revision !== null ? { body: own.body!, revision: own.revision, updated_at: own.updated_at! } : undefined;
+    const files = own?.files ?? [];
     const last = await currentAssignmentAttempt(tx, source.school_id, source.id, attempts[0]), lastReview = last ? reviews.find(review => review.attempt_id === last.id) : undefined;
     let canWrite = false;
     if (self) try { await this.context.family(tx, user, studentId, source, true); canWrite = true; }
@@ -267,6 +293,7 @@ export class LearningAssignmentsService {
       can_review: reviewer && Boolean(last && !lastReview) && handoffOpen,
       can_request_changes: reviewer && Boolean(last && !lastReview) && handoffOpen && learnerCurrent && !submissionBlocked,
       draft: self ? draft ?? { body: "", revision: 0, updated_at: null } : null,
+      ...(self ? { draft_manifest_hash: draftManifestHash(draft?.body ?? "", files) } : {}),
       files, attempts: attempts.map(attempt => ({ id: attempt.id, attempt_number: attempt.attempt_number, body: attempt.body,
         submitted_at: attempt.submitted_at, manifest_hash: attempt.manifest_hash, late: Boolean(source.due_at && attempt.submitted_at > source.due_at),
         files: manifests.filter(file => file.attempt_id === attempt.id), review: reviews.find(review => review.attempt_id === attempt.id) ?? null })) };
@@ -300,21 +327,108 @@ export class LearningAssignmentsService {
     if (work.last && work.review?.decision !== "request_changes") throw new ConflictException("Submitted work stays unchanged. Wait for a request for changes before another attempt.");
   }
 
-  async saveWork(user: AuthUser, id: string, studentId: string, raw: unknown) {
-    const data = learnerDraft.parse(raw);
-    return this.db.transaction().execute(async tx => {
-      const work = await this.lockWork(tx, user, id, studentId), source = { ...work.source, revision: work.draft?.revision ?? 0 };
-      const prepared = await this.model.prepare(tx, user, source, "work.save", data, { id, studentId, ...data }, [learnerRef(source, studentId)], true);
-      if (prepared.status === "completed") return { ...workReceipts(source).work.parse(prepared.metadata), replayed: true };
-      this.editable(work);
-      if (work.source.submission_mode === "files" && data.body.trim()) throw new BadRequestException("This assignment accepts files only. Keep the text response empty.");
-      const saved = await tx.insertInto("learning_assignment_drafts").values({ school_id: source.school_id, assignment_id: id, ...learnerValues(source, studentId),
-        body: data.body, revision: source.revision + 1, updated_by: user.id, updated_at: executionNow() }).onConflict(oc => oc.columns(["school_id", "assignment_id", "learner_id"])
-        .doUpdateSet({ body: data.body, revision: source.revision + 1, updated_by: user.id, updated_at: executionNow() })).returning(["revision", "updated_at"]).executeTakeFirstOrThrow();
-      const result = { id, ...learnerRef(source, studentId), revision: saved.revision };
-      await this.model.finish(tx, { ...source, revision: saved.revision }, prepared.command_id, result);
-      return { ...result, replayed: false };
+  private draftFiles(tx: Transaction<Database>, source: AssignmentSource, learnerId: string) {
+    return tx.selectFrom("learning_assignment_files").selectAll().where("school_id", "=", source.school_id)
+      .where("assignment_id", "=", source.id).where("learner_id", "=", learnerId).where("draft_attached", "=", true)
+      .orderBy("created_at").orderBy("id").execute();
+  }
+
+  private assertAssistantDraft(work: Awaited<ReturnType<LearningAssignmentsService["lockWork"]>>, body: AssignmentAssistantWork["body"],
+    manifestHash: string) {
+    if (work.source.revision !== body.expected_assignment_revision || (work.draft?.revision ?? 0) !== body.expected_revision ||
+        manifestHash !== body.expected_manifest_hash) {
+      throw new ConflictException("The assignment or saved work changed. Review the current text and files before continuing.");
+    }
+  }
+
+  async confirmWorkspaceWork(request: AuthenticatedRequest, id: string, learnerId: string, raw: unknown, kind: AssignmentAssistantWork["kind"]) {
+    const user = request.authUser;
+    const resolved = await resolveWorkspaceAssignmentWork(this.db, request, id, learnerId, raw, kind, () =>
+      this.db.transaction().execute(async tx => {
+        const source = await this.context.source(tx, user, id);
+        await this.context.family(tx, user, learnerId, source, true);
+        return source.context_kind;
+      }));
+    const { work } = resolved;
+    const outcome = await this.db.transaction().execute(async tx => {
+      const accepted = resolved.outcome ?? await resolved.consume(tx, async assertCurrent => {
+        await sql`SAVEPOINT assignment_workspace_effect`.execute(tx);
+        try {
+          const source = await this.context.source(tx, user, id, "share");
+          if (source.context_kind !== work.context_kind) throw new ConflictException("The assignment context changed. Review the current work again.");
+          const result = work.kind === "save_draft" ? await this.saveWorkIn(tx, user, id, learnerId, work.body, assertCurrent)
+            : await this.submitIn(tx, user, id, learnerId, work.body, assertCurrent);
+          const { replayed, ...receipt } = result;
+          if (replayed) throw new ConflictException("This exact assignment command has already finished. Check its result.");
+          await sql`RELEASE SAVEPOINT assignment_workspace_effect`.execute(tx);
+          return receipt;
+        } catch (error) {
+          if (!(error instanceof HttpException) || ![400, 401, 403, 404, 409, 422].includes(error.getStatus())) throw error;
+          await sql`ROLLBACK TO SAVEPOINT assignment_workspace_effect`.execute(tx);
+          await sql`RELEASE SAVEPOINT assignment_workspace_effect`.execute(tx);
+          return { refusal: { status: error.getStatus(), message: error.message } };
+        }
+      });
+      if (!("refusal" in accepted)) await this.verifyWorkspaceWork(tx, user, work, accepted);
+      return accepted;
     });
+    if ("refusal" in outcome) throw new HttpException(outcome.refusal.message, outcome.refusal.status);
+    return outcome;
+  }
+
+  private async verifyWorkspaceWork(tx: Transaction<Database>, user: AuthUser, work: AssignmentAssistantWork, outcome: AssignmentAssistantReceipt) {
+    const { assignment_id: id, learner_id: studentId, body } = work;
+    const source = await this.context.source(tx, user, id, "share");
+    if (source.context_kind !== work.context_kind) throw new ConflictException("The assignment context changed. Check the saved work.");
+    await this.context.family(tx, user, studentId, source, true);
+    const schema = work.kind === "save_draft" ? workReceipts(source).work : workReceipts(source).submitted;
+    const accepted = schema.parse(await this.model.acceptedWorkReceipt(tx, user, source, work.kind === "save_draft" ? "work.save" : "submit",
+      body, { id, studentId, ...body }));
+    const owningLearner = "student_id" in accepted ? accepted.student_id : accepted.person_id;
+    const exact = accepted.id === id && owningLearner === studentId && accepted.revision === body.expected_revision + 1 &&
+      assignmentHash(accepted) === assignmentHash(schema.parse(outcome));
+    if (!exact) throw new ConflictException("The saved assignment receipt could not be verified. Check the current work.");
+    if (work.kind === "submit") {
+      const submitted = workReceipts(source).submitted.parse(accepted);
+      const attempt = await tx.selectFrom("learning_assignment_attempts").select(["id", "attempt_number", "manifest_hash", "submitted_at"])
+        .where("school_id", "=", source.school_id).where("assignment_id", "=", id).where("learner_id", "=", studentId)
+        .where("id", "=", work.body.attempt_id).where("submitted_by", "=", user.id).where("draft_revision", "=", body.expected_revision)
+        .executeTakeFirst();
+      if (!attempt || submitted.attempt_id !== attempt.id || submitted.attempt_number !== attempt.attempt_number ||
+          attempt.manifest_hash !== body.expected_manifest_hash || submitted.manifest_hash !== attempt.manifest_hash ||
+          submitted.submitted_at !== attempt.submitted_at.toISOString()) {
+        throw new ConflictException("The submitted assignment receipt could not be verified. Check the exact attempt.");
+      }
+    }
+  }
+
+  async saveWork(user: AuthUser, id: string, studentId: string, raw: unknown) {
+    const data = hasAssistantWorkPreconditions(raw) ? assistantLearnerDraft.parse(raw) : learnerDraft.parse(raw);
+    return this.db.transaction().execute(tx => this.saveWorkIn(tx, user, id, studentId, data));
+  }
+
+  private async saveWorkIn(tx: Transaction<Database>, user: AuthUser, id: string, studentId: string,
+    data: ReturnType<typeof learnerDraft.parse> | ReturnType<typeof assistantLearnerDraft.parse>, assertCurrent?: () => Promise<unknown>) {
+    const work = await this.lockWork(tx, user, id, studentId), source = { ...work.source, revision: work.draft?.revision ?? 0 };
+    if (assertCurrent) await assertCurrent();
+    const prepared = await this.model.prepare(tx, user, source, "work.save", data, { id, studentId, ...data }, [learnerRef(source, studentId)], true);
+    if (prepared.status === "completed") {
+      if (assertCurrent) throw new ConflictException("This exact draft was already saved. Check its recorded result.");
+      return { ...workReceipts(source).work.parse(prepared.metadata), replayed: true };
+    }
+    this.editable(work);
+    if (work.source.submission_mode === "files" && data.body.trim()) throw new BadRequestException("This assignment accepts files only. Keep the text response empty.");
+    if ("expected_assignment_revision" in data) {
+      const files = await this.draftFiles(tx, work.source, studentId);
+      this.assertAssistantDraft(work, data, draftManifestHash(work.draft?.body ?? "", files));
+    }
+    if (assertCurrent) await assertCurrent();
+    const saved = await tx.insertInto("learning_assignment_drafts").values({ school_id: source.school_id, assignment_id: id, ...learnerValues(source, studentId),
+      body: data.body, revision: source.revision + 1, updated_by: user.id, updated_at: executionNow() }).onConflict(oc => oc.columns(["school_id", "assignment_id", "learner_id"])
+      .doUpdateSet({ body: data.body, revision: source.revision + 1, updated_by: user.id, updated_at: executionNow() })).returning(["revision", "updated_at"]).executeTakeFirstOrThrow();
+    const result = { id, ...learnerRef(source, studentId), revision: saved.revision };
+    await this.model.finish(tx, { ...source, revision: saved.revision }, prepared.command_id, result);
+    return { ...result, replayed: false };
   }
 
   async upload(user: AuthUser, id: string, studentId: string, raw: unknown, upload: AssignmentUpload) {
@@ -382,48 +496,62 @@ export class LearningAssignmentsService {
   }
 
   async submit(user: AuthUser, id: string, studentId: string, raw: unknown) {
-    const data = assignmentSubmit.parse(raw);
-    return this.db.transaction().execute(async tx => {
-      const work = await this.lockWork(tx, user, id, studentId), source = { ...work.source, revision: work.draft?.revision ?? 0 };
-      const prepared = await this.model.prepare(tx, user, source, "submit", data, { id, studentId, ...data }, [learnerRef(source, studentId)], true);
-      if (prepared.status === "completed") return { ...workReceipts(source).submitted.parse(prepared.metadata), replayed: true };
-      this.editable(work);
-      if (!work.draft) throw new BadRequestException("Save a draft before submitting.");
-      if (work.last && !await this.model.handoffOpen(tx, work.source, work.last.id, "changes_requested", work.last.revision_message_id))
-        throw new ConflictException("The revision handoff is unavailable. Your saved draft is retained; contact your reviewer.");
-      if (work.source.cutoff_at && executionNow() > work.source.cutoff_at) throw new ConflictException("The submission cutoff has passed. Your saved draft is retained; contact your teacher.");
-      if (work.source.max_attempts !== null && (work.last?.attempt_number ?? 0) >= work.source.max_attempts) throw new ConflictException("This assignment's attempt limit has been reached. Your saved work remains available.");
-      await this.context.reviewer(tx, { ...user, id: work.source.reviewer_id }, work.source);
-      const files = await tx.selectFrom("learning_assignment_files").selectAll().where("school_id", "=", source.school_id).where("assignment_id", "=", id).where("learner_id", "=", studentId).where("draft_attached", "=", true).orderBy("created_at").orderBy("id").execute();
-      if (work.source.submission_mode === "text" && (!work.draft.body.trim() || files.length)) throw new BadRequestException("This assignment requires a text response without files.");
-      if (work.source.submission_mode === "files" && (!files.length || work.draft.body.trim())) throw new BadRequestException("This assignment requires files without a text response.");
-      if (!work.draft.body.trim() && !files.length) throw new BadRequestException("Add your response or a file before submitting.");
-      for (const file of files) {
-        const bytes = await readEnvironmentStoredFile(join(config().uploadDir, "learning", source.school_id, id, studentId, file.storage_key), file.content_type, file.original_name);
-        if (bytes.source_content_omitted) { bytes.stream.destroy(); throw new ConflictException("A captured source file is omitted in Simulation. Replace it with a run-local upload before submitting this attempt."); }
-        const chunks: Buffer[] = []; for await (const chunk of bytes.stream) chunks.push(Buffer.from(chunk));
-        const content = Buffer.concat(chunks);
-        if (content.length !== file.size_bytes || createHash("sha256").update(content).digest("hex") !== file.sha256) throw new ConflictException("An attachment could not be verified. Replace it before submitting.");
-      }
-      const revisionRoute: AssignmentRoute = work.last ? { behaviour_version_id: work.last.revision_route_version_id, subscription_id: work.last.revision_subscription_id, selector_key: work.last.revision_selector_key }
-        : await this.model.route(tx, user, { ...work.source, revision: source.revision }, "revision", user.id, data.command_id);
-      const attempt = await tx.insertInto("learning_assignment_attempts").values({ id: data.attempt_id, school_id: source.school_id, assignment_id: id, ...learnerValues(source, studentId),
-        attempt_number: (work.last?.attempt_number ?? 0) + 1, body: work.draft.body, manifest_hash: assignmentHash({ body: work.draft.body, files: files.map(file => ({ id: file.id, sha256: file.sha256, size_bytes: file.size_bytes })) }),
-        submitted_by: user.id, submitted_at: executionNow(), draft_revision: work.draft.revision, review_message_id: null, revision_message_id: null,
-        revision_route_version_id: revisionRoute.behaviour_version_id, revision_subscription_id: revisionRoute.subscription_id, revision_selector_key: revisionRoute.selector_key }).returningAll().executeTakeFirstOrThrow();
-      if (files.length) await tx.insertInto("learning_assignment_attempt_files").values(files.map((file, ordinal) => ({ school_id: source.school_id, assignment_id: id, ...learnerValues(source, studentId), attempt_id: attempt.id, file_id: file.id, ordinal }))).execute();
-      // Submission is a monotonic draft boundary too. A delayed pre-submit write
-      // must never become applicable when a later request for changes opens work.
-      await tx.updateTable("learning_assignment_drafts").set({ revision: work.draft.revision + 1, updated_at: executionNow(), updated_by: user.id })
-        .where("school_id", "=", source.school_id).where("assignment_id", "=", id).where("learner_id", "=", studentId).execute();
-      const reviewRoute = { behaviour_version_id: work.source.review_route_version_id!, subscription_id: work.source.review_subscription_id!, selector_key: `assignment_review_${assignmentHash([id, "review", work.source.reviewer_id]).slice(0, 32)}` };
-      const event = await this.model.event(tx, user, work.source, "submitted", prepared.command_id, [user.id, work.source.reviewer_id], { ...learnerRef(source, studentId), attempt_id: attempt.id },
-        { route: reviewRoute, recipient: work.source.reviewer_id, href: assignmentHref(work.source, studentId) });
-      if (work.last?.revision_message_id) await this.model.respond(tx, user, work.source, work.last.revision_message_id, "resubmitted", data.command_id, work.last.id, "changes_requested", event.event_id);
-      await tx.updateTable("learning_assignment_attempts").set({ review_message_id: event.message_id }).where("id", "=", attempt.id).execute();
-      const result = { id, ...learnerRef(source, studentId), attempt_id: attempt.id, attempt_number: attempt.attempt_number, submitted_at: attempt.submitted_at.toISOString(), manifest_hash: attempt.manifest_hash, revision: work.draft.revision + 1 };
-      await this.model.finish(tx, { ...source, revision: result.revision }, prepared.command_id, result, event.event_id); return { ...result, replayed: false };
-    });
+    const data = hasAssistantWorkPreconditions(raw) ? assistantAssignmentSubmit.parse(raw) : assignmentSubmit.parse(raw);
+    return this.db.transaction().execute(tx => this.submitIn(tx, user, id, studentId, data));
+  }
+
+  private async submitIn(tx: Transaction<Database>, user: AuthUser, id: string, studentId: string,
+    data: ReturnType<typeof assignmentSubmit.parse> | ReturnType<typeof assistantAssignmentSubmit.parse>, assertCurrent?: () => Promise<unknown>) {
+    const work = await this.lockWork(tx, user, id, studentId), source = { ...work.source, revision: work.draft?.revision ?? 0 };
+    if (assertCurrent) await assertCurrent();
+    const prepared = await this.model.prepare(tx, user, source, "submit", data, { id, studentId, ...data }, [learnerRef(source, studentId)], true);
+    if (prepared.status === "completed") {
+      if (assertCurrent) throw new ConflictException("This exact work was already submitted. Check its recorded result.");
+      return { ...workReceipts(source).submitted.parse(prepared.metadata), replayed: true };
+    }
+    this.editable(work);
+    if (!work.draft) throw new BadRequestException("Save a draft before submitting.");
+    if (work.last && !await this.model.handoffOpen(tx, work.source, work.last.id, "changes_requested", work.last.revision_message_id))
+      throw new ConflictException("The revision handoff is unavailable. Your saved draft is retained; contact your reviewer.");
+    if (work.source.cutoff_at && executionNow() > work.source.cutoff_at) throw new ConflictException("The submission cutoff has passed. Your saved draft is retained; contact your teacher.");
+    if (work.source.max_attempts !== null && (work.last?.attempt_number ?? 0) >= work.source.max_attempts) throw new ConflictException("This assignment's attempt limit has been reached. Your saved work remains available.");
+    await this.context.reviewer(tx, { ...user, id: work.source.reviewer_id }, work.source);
+    const files = await this.draftFiles(tx, work.source, studentId);
+    const manifestHash = draftManifestHash(work.draft.body, files);
+    if ("expected_assignment_revision" in data) this.assertAssistantDraft(work, data, manifestHash);
+    if (work.source.submission_mode === "text" && (!work.draft.body.trim() || files.length)) throw new BadRequestException("This assignment requires a text response without files.");
+    if (work.source.submission_mode === "files" && (!files.length || work.draft.body.trim())) throw new BadRequestException("This assignment requires files without a text response.");
+    if (!work.draft.body.trim() && !files.length) throw new BadRequestException("Add your response or a file before submitting.");
+    for (const file of files) {
+      const bytes = await readEnvironmentStoredFile(join(config().uploadDir, "learning", source.school_id, id, studentId, file.storage_key), file.content_type, file.original_name);
+      if (bytes.source_content_omitted) { bytes.stream.destroy(); throw new ConflictException("A captured source file is omitted in Simulation. Replace it with a run-local upload before submitting this attempt."); }
+      const chunks: Buffer[] = []; for await (const chunk of bytes.stream) chunks.push(Buffer.from(chunk));
+      const content = Buffer.concat(chunks);
+      if (content.length !== file.size_bytes || createHash("sha256").update(content).digest("hex") !== file.sha256) throw new ConflictException("An attachment could not be verified. Replace it before submitting.");
+    }
+    if ("expected_assignment_revision" in data && work.source.cutoff_at && executionNow() > work.source.cutoff_at) {
+      throw new ConflictException("The submission cutoff has passed. Your saved draft is retained; contact your teacher.");
+    }
+    if (assertCurrent) await assertCurrent();
+    const revisionRoute: AssignmentRoute = work.last ? { behaviour_version_id: work.last.revision_route_version_id, subscription_id: work.last.revision_subscription_id, selector_key: work.last.revision_selector_key }
+      : await this.model.route(tx, user, { ...work.source, revision: source.revision }, "revision", user.id, data.command_id);
+    if (assertCurrent) await assertCurrent();
+    const attempt = await tx.insertInto("learning_assignment_attempts").values({ id: data.attempt_id, school_id: source.school_id, assignment_id: id, ...learnerValues(source, studentId),
+      attempt_number: (work.last?.attempt_number ?? 0) + 1, body: work.draft.body, manifest_hash: manifestHash,
+      submitted_by: user.id, submitted_at: executionNow(), draft_revision: work.draft.revision, review_message_id: null, revision_message_id: null,
+      revision_route_version_id: revisionRoute.behaviour_version_id, revision_subscription_id: revisionRoute.subscription_id, revision_selector_key: revisionRoute.selector_key }).returningAll().executeTakeFirstOrThrow();
+    if (files.length) await tx.insertInto("learning_assignment_attempt_files").values(files.map((file, ordinal) => ({ school_id: source.school_id, assignment_id: id, ...learnerValues(source, studentId), attempt_id: attempt.id, file_id: file.id, ordinal }))).execute();
+    // Submission is a monotonic draft boundary too. A delayed pre-submit write
+    // must never become applicable when a later request for changes opens work.
+    await tx.updateTable("learning_assignment_drafts").set({ revision: work.draft.revision + 1, updated_at: executionNow(), updated_by: user.id })
+      .where("school_id", "=", source.school_id).where("assignment_id", "=", id).where("learner_id", "=", studentId).execute();
+    const reviewRoute = { behaviour_version_id: work.source.review_route_version_id!, subscription_id: work.source.review_subscription_id!, selector_key: `assignment_review_${assignmentHash([id, "review", work.source.reviewer_id]).slice(0, 32)}` };
+    const event = await this.model.event(tx, user, work.source, "submitted", prepared.command_id, [user.id, work.source.reviewer_id], { ...learnerRef(source, studentId), attempt_id: attempt.id },
+      { route: reviewRoute, recipient: work.source.reviewer_id, href: assignmentHref(work.source, studentId) });
+    if (work.last?.revision_message_id) await this.model.respond(tx, user, work.source, work.last.revision_message_id, "resubmitted", data.command_id, work.last.id, "changes_requested", event.event_id);
+    await tx.updateTable("learning_assignment_attempts").set({ review_message_id: event.message_id }).where("id", "=", attempt.id).execute();
+    const result = { id, ...learnerRef(source, studentId), attempt_id: attempt.id, attempt_number: attempt.attempt_number, submitted_at: attempt.submitted_at.toISOString(), manifest_hash: attempt.manifest_hash, revision: work.draft.revision + 1 };
+    await this.model.finish(tx, { ...source, revision: result.revision }, prepared.command_id, result, event.event_id); return { ...result, replayed: false };
   }
 
   async review(user: AuthUser, id: string, studentId: string, raw: unknown) {

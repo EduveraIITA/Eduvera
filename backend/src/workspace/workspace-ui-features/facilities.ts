@@ -3,7 +3,7 @@ import type { WorkspaceUiFeatureDefinition } from '../../../../packages/contract
 export const facilities: WorkspaceUiFeatureDefinition = {
   feature_id: 'facilities.repairs',
   label: 'Repairs & maintenance',
-  description: 'Browse allowed repairs or prepare an unsent repair report for the user.',
+  description: 'Browse allowed repairs or prepare a repair report. An exact text-only report can be reviewed and sent by the user.',
   href: '/areas/facilities',
   definition: { id: 'facilities-repairs', revision: 1, variant: 'repairs-and-unsent-report', coverage: 'registered', observation: 'workspace-ui.observation.v1' },
   navigation: 'managed',
@@ -19,6 +19,7 @@ export const facilities: WorkspaceUiFeatureDefinition = {
     { control_id: 'repair-report-draft', label: 'Repair report draft', kind: 'dialog', action: null, definition: { effect: 'observation', input: 'workspace-ui.no-input.v1', exposure: 'safe_summary' } },
     { control_id: 'repair-location', label: 'Repair location', kind: 'text', action: 'set', definition: { effect: 'local_edit', input: 'workspace-ui.bounded-text.v1', exposure: 'local_only' } },
     { control_id: 'repair-problem', label: 'Repair description', kind: 'text', action: 'set', definition: { effect: 'local_edit', input: 'workspace-ui.bounded-text.v1', exposure: 'local_only' } },
+    { control_id: 'review-repair-report', label: 'Review repair report', kind: 'button', action: 'press', definition: { effect: 'review_request', input: 'workspace-ui.no-input.v1', exposure: 'safe_summary', capability: 'report_repair' } },
   ],
   owning_read: { capability: 'workspace_facilities_repairs', scope: 'operational' },
 };

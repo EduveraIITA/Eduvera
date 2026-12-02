@@ -44,6 +44,18 @@ export const learningOfferingReceipts = {
 export const learnerDraft = assignmentCommand.extend({ body: z.string().max(12000).refine(value => !value.includes("\0")) }).strict();
 export const assignmentUpload = assignmentCommand.extend({ file_id: assignmentId }).strict();
 export const assignmentSubmit = assignmentCommand.extend({ attempt_id: assignmentId }).strict();
+const assistantWorkPreconditions = {
+  expected_assignment_revision: z.number().int().positive(),
+  expected_manifest_hash: z.string().regex(/^[a-f0-9]{64}$/u),
+};
+export const assistantLearnerDraft = learnerDraft.extend(assistantWorkPreconditions).strict();
+export const assistantAssignmentSubmit = assignmentSubmit.extend(assistantWorkPreconditions).strict();
+export type AssignmentAssistantScope = { thread_id: string; actor_user_id: string; school_id: string; student_id: string | null };
+type AssistantWorkTarget = { assignment_id: string; learner_id: string; context_kind: "class_term" | "learning_offering" };
+export type AssignmentAssistantWork = AssistantWorkTarget & (
+  | { kind: "save_draft"; body: z.infer<typeof assistantLearnerDraft> }
+  | { kind: "submit"; body: z.infer<typeof assistantAssignmentSubmit> }
+);
 export const assignmentReview = assignmentCommand.extend({ review_id: assignmentId, attempt_id: assignmentId,
   decision: z.enum(["reviewed", "request_changes"]), feedback: text(4000).min(1) }).strict();
 export const assignmentReviewerHandover = assignmentCommand.extend({ reviewer_id: assignmentId, preview_hash: z.string().regex(/^[a-f0-9]{64}$/), reason: text(500).min(3) }).strict();
@@ -68,3 +80,6 @@ export const offeringAssignmentReceipts = {
   submitted: personWorkReceipt.extend({ attempt_id: assignmentId, attempt_number: z.number().int().positive(), submitted_at: z.iso.datetime({ offset: true }), manifest_hash: z.string().regex(/^[a-f0-9]{64}$/) }).strict(),
   reviewed: z.object({ id: assignmentId, person_id: assignmentId, attempt_id: assignmentId, decision: z.enum(["reviewed", "request_changes"]) }).strict(),
 };
+export type AssignmentAssistantReceipt = z.infer<typeof assignmentReceipts.work | typeof assignmentReceipts.submitted |
+  typeof offeringAssignmentReceipts.work | typeof offeringAssignmentReceipts.submitted>;
+export type AssignmentAssistantOutcome = AssignmentAssistantReceipt | { refusal: { status: number; message: string } };

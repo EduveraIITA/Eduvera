@@ -47,7 +47,7 @@ export function assertKnownIds(input: unknown, known: Set<string>) {
 // authority; accepting an evidence link never authorizes its records.
 const neutralEvidenceScreens = new Set([
   '/areas/timetable/schedule', '/areas/calendar', '/areas/people/classes', '/areas/attendance/registers', '/areas/facilities',
-  '/areas/messages/conversations', '/areas/messages/diary',
+  '/areas/messages/conversations', '/areas/messages/diary', '/areas/messages/assignments',
   '/areas/assessments/assigned', '/areas/assessments/manage', '/areas/assessments/results',
   '/areas/reports/remarks', '/areas/reports/progress', '/areas/dining', '/areas/resources',
   '/areas/events/assigned', '/areas/events/manage', '/areas/events/calendar',

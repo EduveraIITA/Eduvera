@@ -17,21 +17,29 @@ const key = (value: unknown): value is string => typeof value === 'string' && /^
 const href = (value: unknown): value is string => text(value, 600) && /^\/(areas|more|work|today)(?:[/?]|$)/u.test(value) && !/\\|#/u.test(value);
 const scalar = (value: unknown) => value === undefined || typeof value === 'boolean' || text(value, 300);
 
-/** The release note remains a private input in observations. */
-export function workspaceReportReviewNote(value: unknown): value is string {
-  return typeof value === 'string' && value.length >= 3 && value.length <= 1000 &&
+/** Private values can be transported as immutable requests, but never as UI observations. */
+export function workspaceReviewText(value: unknown, max: number): value is string {
+  return typeof value === 'string' && value.length >= 3 && value.length <= max &&
     value.trim() === value && !/[\p{Cc}]/u.test(value.replace(/[\n\r\t]/gu,''));
 }
+export const workspaceReportReviewNote = (value: unknown): value is string => workspaceReviewText(value,1000);
+export const workspaceAssignmentResponse = (value: unknown): value is string =>
+  typeof value === 'string' && value.length <= 12000 && !value.includes('\0');
 
-export function parseWorkspaceUiCommand(value: unknown, allowReportNote = false): WorkspaceUiCommand | undefined {
+export function parseWorkspaceUiCommand(value: unknown, allowReviewText = false): WorkspaceUiCommand | undefined {
   const row = record(value);
   if (!row || !workspaceUiId(row.id) || !key(row.feature)) return;
   const base = { id: row.id, feature: row.feature };
   if (row.kind === 'open' && hasOnly(row, ['id', 'kind', 'feature', 'href']) && href(row.href)) return { ...base, kind: row.kind, href: row.href };
   if (row.kind === 'inspect' && hasOnly(row, ['id', 'kind', 'feature'])) return { ...base, kind: row.kind };
   if (row.kind === 'act' && hasOnly(row, ['id', 'kind', 'feature', 'observationRevision', 'controlId', 'value']) && workspaceUiId(row.observationRevision) && key(row.controlId) &&
-      (allowReportNote && row.feature === 'reports.remarks' && row.controlId === 'release-review-note'
-        ? workspaceReportReviewNote(row.value) : scalar(row.value))) {
+      (allowReviewText && row.feature === 'reports.remarks' && row.controlId === 'release-review-note'
+        ? workspaceReportReviewNote(row.value)
+        : allowReviewText && row.feature === 'facilities.repairs' && (row.controlId === 'repair-location' || row.controlId === 'repair-problem')
+          ? scalar(row.value) || workspaceReviewText(row.value,row.controlId === 'repair-location' ? 300 : 2000)
+          : allowReviewText && row.feature.startsWith('messages.assignments.') && row.controlId === 'assignment-response'
+            ? workspaceAssignmentResponse(row.value)
+            : scalar(row.value))) {
     return { ...base, kind: row.kind, observationRevision: row.observationRevision, controlId: row.controlId, ...(row.value !== undefined ? { value: row.value as string | boolean } : {}) };
   }
 }
@@ -82,7 +90,7 @@ export function readWorkspaceUiToolFrame(value: unknown, threadId: string, runId
   const [start, args, end] = rows.slice(-4, -1);
   const outcome = record(last.outcome);
   const pending = outcome?.pendingToolCallIds;
-  const maxArgs = tool === WORKSPACE_UI_TOOL ? 1500 : 2600;
+  const maxArgs = tool === WORKSPACE_UI_TOOL ? 1500 : 4600;
   if (calls.length !== 1 || start !== managed || !workspaceUiId(start?.toolCallId) || args?.type !== 'TOOL_CALL_ARGS' || end?.type !== 'TOOL_CALL_END' || args.toolCallId !== start.toolCallId || end.toolCallId !== start.toolCallId || typeof args.delta !== 'string' || args.delta.length > maxArgs || outcome?.type !== 'success' || !Array.isArray(pending) || pending.length !== 1 || pending[0] !== start.toolCallId) return;
   try {
     return { type: 'call', callId: start.toolCallId, args: JSON.parse(args.delta) as unknown };

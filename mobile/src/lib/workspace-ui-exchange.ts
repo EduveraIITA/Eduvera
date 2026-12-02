@@ -1,6 +1,7 @@
 import { readWorkspaceUiRun, workspaceUiId, WORKSPACE_UI_BINDING_HEADER, WORKSPACE_UI_MANIFEST_HEADER, MAX_WORKSPACE_UI_STEPS, type WorkspaceUiCommand, type WorkspaceUiResult } from '../../../packages/contracts/src/workspace-ui-protocol';
 import { isUiCapabilitySource, parseUiCapabilityAdmission, parseUiCapabilityReceiptSubmission, readWorkspaceUiCapabilityRun, sameUiCapabilityOwner,
-  workspaceUiCommandInputMaterial, type UiCapabilityContext, type WorkspaceUiProtocolVersion } from '../../../packages/contracts/src/workspace-ui-v2';
+  workspaceUiCommandInputMaterial, WORKSPACE_UI_ASSIGNMENT_WORK_HEADER, WORKSPACE_UI_REPORT_REVIEW_HEADER, WORKSPACE_UI_REPAIR_REVIEW_HEADER,
+  type UiCapabilityContext, type WorkspaceUiProtocolVersion } from '../../../packages/contracts/src/workspace-ui-v2';
 import { ApiConnectionError, ApiError } from './api-client';
 import { copilotWait } from './copilot-target';
 import { workspaceUiCapabilityHeaders } from './workspace-ui-negotiation';
@@ -46,9 +47,12 @@ export async function exchangeWorkspaceUi(exchange: Exchange) {
   let runId = rootId;
   const seen = new Set<string>();
   const assertActive = () => { if (signal.aborted) throw new Error('Assistant stopped.'); };
-  const request = async (path: string, init?: RequestInit, retry = true): Promise<unknown> => {
+  const request = async (path: string, init?: RequestInit, retry = true, owningExtension?: 'repair' | 'assignment'): Promise<unknown> => {
     assertActive();
-    const send = () => fetch(path, { ...init, headers: workspaceUiHeaders(binding, protocol), signal });
+    const headers = { ...workspaceUiHeaders(binding, protocol), ...(owningExtension === 'repair' ? {
+      [WORKSPACE_UI_REPORT_REVIEW_HEADER]: '1', [WORKSPACE_UI_REPAIR_REVIEW_HEADER]: '1',
+    } : owningExtension === 'assignment' ? { [WORKSPACE_UI_ASSIGNMENT_WORK_HEADER]: '1' } : {}) };
+    const send = () => fetch(path, { ...init, headers, signal });
     try { return await send(); }
     catch (error) {
       if (!retry || signal.aborted || !retryable(error)) throw error;
@@ -97,11 +101,13 @@ export async function exchangeWorkspaceUi(exchange: Exchange) {
     let path: string, body: string, reportAfterStop: boolean, canContinue: boolean;
     let presentReview: Awaited<ReturnType<PreparedWorkspaceUiStep['execute']>>['presentReview'];
     if (exchange.stepReceipts === '2' && step && prepared) {
+      const review = admission?.review;
+      const owningExtension = review?.kind === 'facilities_report' ? 'repair'
+        : review?.kind === 'assignment_submit' || admission?.effect?.kind === 'assignment_draft_save' ? 'assignment' : undefined;
       const dispatch = {
         claim: { thread_id: threadId, run_id: runId, root_id: rootId, call_id: command.id },
-        send: (path: string, requestInit: RequestInit) => request(path, requestInit, false),
+        send: (path: string, requestInit: RequestInit) => request(path, requestInit, false, owningExtension),
       };
-      const review = admission?.review;
       const evidence: Awaited<ReturnType<PreparedWorkspaceUiStep['execute']>> = signal.aborted
         ? { outcome: { status: 'stopped', execution: 'not_started', verification: 'inconclusive' } }
         : await prepared.execute(admission?.effect ? { ...dispatch, admission: admission.effect } : undefined, review ? {

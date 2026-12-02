@@ -1,0 +1,66 @@
+{
+  "platform": "Chromium, exported Expo app",
+  "provider": "vertex",
+  "fixture": "disposable local PostgreSQL",
+  "stages": [
+    {
+      "mode": "interactive",
+      "stage": "exact approval visible",
+      "repairCount": 0,
+      "domainWrites": 0
+    },
+    {
+      "mode": "interactive",
+      "stage": "one owning result and durable journal agree",
+      "revision": 1,
+      "state": "reported",
+      "provider": "vertex",
+      "ownerWrites": [
+        {
+          "http": 200,
+          "bound": true
+        }
+      ]
+    }
+  ],
+  "receipts": [
+    {
+      "step": 1,
+      "status": "verified",
+      "http": 200,
+      "workspace": "/areas/facilities",
+      "rawField": false
+    },
+    {
+      "step": 2,
+      "status": "verified",
+      "http": 200,
+      "workspace": "/areas/facilities?action=report",
+      "rawField": false
+    },
+    {
+      "step": 3,
+      "status": "verified",
+      "http": 200,
+      "workspace": "/areas/facilities?action=report",
+      "location": true,
+      "rawField": false
+    },
+    {
+      "step": 4,
+      "status": "verified",
+      "http": 200,
+      "workspace": "/areas/facilities?action=report",
+      "problem": true,
+      "rawField": false
+    },
+    {
+      "step": 5,
+      "status": "awaiting_input",
+      "http": 200,
+      "rawField": false
+    }
+  ],
+  "errors": [],
+  "retest": "The retest carried both negotiated repair markers to the owning endpoint after an earlier 403. This receipt covers Interactive only."
+}

@@ -9,6 +9,8 @@ import { MAX_WORKSPACE_UI_STEPS, workspaceUiObservationInput, type WorkspaceUiCo
 import { stableHash } from './gateway.js';
 
 export const UI_CAPABILITY_PROTOCOL_HEADER = 'x-thatcampus-ui-capabilities';
+export const UI_ASSIGNMENT_WORK_HEADER = 'x-thatcampus-ui-assignment-work';
+export const UI_REPAIR_REVIEW_HEADER = 'x-thatcampus-ui-repair-review';
 export const UI_REPORT_REVIEW_HEADER = 'x-thatcampus-ui-report-review';
 export const UI_REVIEW_REQUESTS_HEADER = 'x-thatcampus-ui-review-requests';
 export const UI_CAPABILITY_CONTEXT_STEP = 'assistant_ui_capability_context';
@@ -38,7 +40,7 @@ const snapshot = z.object({
 }).strict();
 const context = z.object({
   version: z.literal('2'), catalogueRevision: z.string().regex(/^[A-Za-z0-9._:-]{1,150}$/u),
-  origin, policy, stepReceipts: z.literal('2').optional(), reviewRequests: z.enum(['1', '2', '3']).optional(), active: snapshot.optional(),
+  origin, policy, stepReceipts: z.literal('2').optional(), reviewRequests: z.enum(['1', '2', '3', '4', '5']).optional(), active: snapshot.optional(),
   legacyCompatibility: z.object({
     context: clientUiContextSchema.refine(value => value.workflow_steps === undefined && value.building_selection === undefined),
     workflowSteps: z.boolean(), buildingSelection: z.boolean(),
@@ -121,16 +123,25 @@ export function parseUiCapabilityBranch(request: AuthenticatedRequest, payload: 
     throw new BadRequestException('Select exactly one supported app control protocol.');
   }
   const parsed = context.parse(payload);
-  if (parsed.reviewRequests === '3' && request.headers[UI_REPORT_REVIEW_HEADER] !== '1') {
-    throw new BadRequestException('This client does not support report release review.');
-  }
+  assertReviewVersion(request,parsed.reviewRequests);
   return parsed;
 }
 
-export function uiCapabilityHandshake(request: AuthenticatedRequest, clientOrigin: unknown, admission: AssistantPolicyAdmission, stepReceipts?: '2', reviewRequests?: '1' | '2' | '3') {
-  if (reviewRequests === '3' && request.headers[UI_REPORT_REVIEW_HEADER] !== '1') {
+function assertReviewVersion(request: AuthenticatedRequest, version: UiCapabilityContext['reviewRequests']) {
+  if ((version === '3' || version === '4' || version === '5') && request.headers[UI_REPORT_REVIEW_HEADER] !== '1') {
     throw new BadRequestException('This client does not support report release review.');
   }
+  if ((version === '4' || version === '5') && request.headers[UI_REPAIR_REVIEW_HEADER] !== '1') {
+    throw new BadRequestException('This client does not support repair report review.');
+  }
+  if (version === '5' && request.headers[UI_ASSIGNMENT_WORK_HEADER] !== '1') {
+    throw new BadRequestException('This client does not support Assignment work controls.');
+  }
+}
+
+export function uiCapabilityHandshake(request: AuthenticatedRequest, clientOrigin: unknown, admission: AssistantPolicyAdmission,
+  stepReceipts?: '2', reviewRequests?: UiCapabilityContext['reviewRequests']) {
+  assertReviewVersion(request,reviewRequests);
   const { policy, reference } = admission;
   if (policy.mode !== 'interactive' || !reference?.grant_id) {
     throw new ForbiddenException('App control needs a current Interactive grant.');

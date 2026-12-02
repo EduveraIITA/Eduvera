@@ -1,6 +1,6 @@
 {
   "contract": "2026-10-09.2",
-  "provenance": "Static inventory of current local source. Referenced selectors are source hints, and do not enumerate a dynamic campus or witness authorization.",
+  "provenance": "Static inventory of current local source. Referenced selectors are source hints, and do not enumerate a dynamic campus or witness authorization. This inventory includes local Facilities, Assignment browsing, and Assignment Work v5 added after deployed revision 5dbe652.",
   "transport": {
     "assistantPolicy": "1",
     "agUiEvents": "1.0",
@@ -16,27 +16,40 @@
       "admission": "Exact command hash, original policy grant, sequence, and observed source are required before local dispatch.",
       "receipts": "Verified, partial, and interrupted states are durable. Only a verified fresh projection may continue.",
       "compatibility": "Earlier v2 context remains a distinct one-shot admission with v1-sized commands and results.",
-      "monitoredDomainEffects": "Diary homework completion and reopening require the owning transaction to consume scoped admission and verify the exact Model Core receipt. No effect admission is available in the one-shot branch.",
+      "monitoredDomainEffects": "Diary homework completion and reopening require a scoped owning transaction and matching Model Core receipt. Assignment Work v5 adds a monitored own-draft save with a matched command, exact manifest and fresh owning read. The one-shot branch offers no effect admission.",
       "workspaceReview": {
         "statusOffer": {
           "ui_review_request_protocols": [
             "1",
             "2",
-            "3"
+            "3",
+            "4",
+            "5"
           ],
-          "version3Requires": "X-ThatCampus-UI-Report-Review: 1"
+          "version3Requires": "X-ThatCampus-UI-Report-Review: 1",
+          "version4Requires": [
+            "X-ThatCampus-UI-Report-Review: 1",
+            "X-ThatCampus-UI-Repair-Review: 1"
+          ],
+          "version5Requires": [
+            "X-ThatCampus-UI-Report-Review: 1",
+            "X-ThatCampus-UI-Repair-Review: 1",
+            "X-ThatCampus-UI-Assignment-Work: 1"
+          ]
         },
         "handshake": {
           "step_receipts": "2",
-          "review_requests": "1, 2 or 3"
+          "review_requests": "1, 2, 3, 4 or 5"
         },
         "context": {
-          "reviewRequests": "1, 2 or 3"
+          "reviewRequests": "1, 2, 3, 4 or 5"
         },
-        "detailHeader": "X-ThatCampus-UI-Review-Requests: 1, 2 or 3",
+        "detailHeader": "X-ThatCampus-UI-Review-Requests: 1, 2, 3, 4 or 5",
         "approval": "A correlated awaiting_input receipt stages the exact pending approval. The app presents human confirmation after receiving review_staged. The owning transaction consumes the approval and commits the authoritative result. Changing the active campus ends the old operation.",
         "version2": "Adds authoritative Diary acknowledgement. Version 1 may still stage campus creation.",
-        "version3": "Enables exact report release review. A redacted comparison verifies the bounded note. Only human confirmation in the owning workspace saves the review."
+        "version3": "Enables exact report release review. A redacted comparison verifies the bounded note. Only human confirmation in the owning workspace saves the review.",
+        "version4": "Adds the exact text-only Facilities self-report review. The form verifies both Assistant-prepared fields locally and binds the current intake revision. Only human confirmation submits the original report to the owning service.",
+        "version5": "Adds own Assignment Work on eligible self and academic-person owners. Private response preparation uses exact local comparison. The monitored draft save and reviewed submission are separate authorizations. Submission binds the existing saved response and attachment manifest and requires the learner’s human confirmation."
       },
       "academicStaffDiscovery": {
         "clientHeader": "X-ThatCampus-UI-Academic-Staff: 1",
@@ -47,16 +60,17 @@
         "version": 1,
         "featureHeader": "X-ThatCampus-UI-Declared-Routes: 1",
         "selection": "Read-only description of mounted view selectors. Opens still use exact authorized entries; malformed or manual attention routes cannot dispatch.",
-        "diningResourcesOptIn": "X-ThatCampus-UI-Dining-Resources: 1"
+        "diningResourcesOptIn": "X-ThatCampus-UI-Dining-Resources: 1",
+        "assignmentsOptIn": "X-ThatCampus-UI-Assignments: 1"
       }
     }
   },
   "counts": {
     "nativeBranches": 49,
     "expoRoutes": 23,
-    "apiTasks": 158,
-    "managedUiVariants": 31,
-    "managedActionEntries": 325,
+    "apiTasks": 164,
+    "managedUiVariants": 36,
+    "managedActionEntries": 372,
     "legacyControls": 9
   },
   "explicitRoutes": [
@@ -1565,7 +1579,7 @@
     {
       "screen": "facilities.repairs",
       "owner": "mobile/src/features/FacilitiesScreen.tsx",
-      "variant": "repair list, detail, unsent report",
+      "variant": "repair list, detail, and exact text-only self-report review",
       "href": "/areas/facilities",
       "schema": {
         "id": "facilities-repairs",
@@ -1575,7 +1589,7 @@
         "observation": "workspace-ui.observation.v1"
       },
       "apiCapability": "workspace_facilities_repairs",
-      "evidence": "Declared and mounted implementation. Separate verification records establish tested scenarios.",
+      "evidence": "Mounted report-form and transactional owner fixtures verify the bounded review. Other repair browsing controls retain their existing evidence status. Live Vertex in Chromium prepared the current form from Today and verified one human-confirmed report with a fresh owning read. The signed iPhone simulator repeated this workflow with four verified actions, one human-review pause and one authoritative repair receipt.",
       "actions": [
         {
           "id": "open",
@@ -1658,7 +1672,12 @@
           "inputs": "workspace-ui.no-input.v1",
           "coverage": "implemented_unverified",
           "verification": {
-            "kind": "source_registration"
+            "kind": "source_registration",
+            "evidence": [
+              "artifacts/assistant-workspace-ui/repair-report-interactive-chromium.json",
+              "artifacts/assistant-workspace-ui/repair-report-interactive-iphone-simulator.json"
+            ],
+            "rendered": "Chromium and a signed iPhone simulator with live Vertex and isolated synthetic campuses."
           },
           "modes": [
             "interactive"
@@ -1729,9 +1748,11 @@
             "exposure": "safe_summary"
           },
           "inputs": "workspace-ui.no-input.v1",
-          "coverage": "implemented_unverified",
+          "coverage": "implemented_verified_fixture",
           "verification": {
-            "kind": "source_registration"
+            "kind": "mounted_component",
+            "source": "mobile/test/facilities-workspace-review.test.ts",
+            "limits": "Exact report-form fixture. Raw field contents stay local; a redacted comparison verifies each requested value."
           },
           "modes": [
             "interactive"
@@ -1747,9 +1768,16 @@
             "exposure": "local_only"
           },
           "inputs": "workspace-ui.bounded-text.v1",
-          "coverage": "implemented_unverified",
+          "coverage": "implemented_verified_fixture",
           "verification": {
-            "kind": "source_registration"
+            "kind": "mounted_component",
+            "source": "mobile/test/facilities-workspace-review.test.ts",
+            "limits": "Exact report-form fixture. Raw field contents stay local; a redacted comparison verifies each requested value.",
+            "evidence": [
+              "artifacts/assistant-workspace-ui/repair-report-interactive-chromium.json",
+              "artifacts/assistant-workspace-ui/repair-report-interactive-iphone-simulator.json"
+            ],
+            "rendered": "Chromium and a signed iPhone simulator with live Vertex and isolated synthetic campuses."
           },
           "modes": [
             "interactive"
@@ -1765,17 +1793,52 @@
             "exposure": "local_only"
           },
           "inputs": "workspace-ui.bounded-text.v1",
-          "coverage": "implemented_unverified",
+          "coverage": "implemented_verified_fixture",
           "verification": {
-            "kind": "source_registration"
+            "kind": "mounted_component",
+            "source": "mobile/test/facilities-workspace-review.test.ts",
+            "limits": "Exact report-form fixture. Raw field contents stay local; a redacted comparison verifies each requested value.",
+            "evidence": [
+              "artifacts/assistant-workspace-ui/repair-report-interactive-chromium.json",
+              "artifacts/assistant-workspace-ui/repair-report-interactive-iphone-simulator.json"
+            ],
+            "rendered": "Chromium and a signed iPhone simulator with live Vertex and isolated synthetic campuses."
           },
           "modes": [
             "interactive"
           ],
           "verifier": "exact local field comparison without transmitting the value"
+        },
+        {
+          "id": "review-repair-report",
+          "operation": "press",
+          "policy": {
+            "effect": "review_request",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary",
+            "capability": "report_repair"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component_and_transactional_owner",
+            "evidence": [
+              "mobile/test/facilities-workspace-review.test.ts",
+              "backend/test/facilities-workspace-review.integration.test.ts",
+              "artifacts/assistant-workspace-ui/repair-report-interactive-chromium.json",
+              "artifacts/assistant-workspace-ui/repair-report-interactive-iphone-simulator.json"
+            ],
+            "rendered": "Chromium and a signed iPhone simulator with live Vertex and isolated synthetic campuses."
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Current report owner, exact Assistant-prepared text, current intake revision, human Send and the authoritative owning receipt plus fresh repair detail",
+          "stepReceiptProtocol": "2",
+          "reviewRequestProtocol": "4"
         }
       ],
-      "missingIntegration": "Sending and changing the repair record are outside this UI binding."
+      "missingIntegration": "Photos, linked places or assets, reports for another person, urgent intake, settings and post-report actions remain manual."
     },
     {
       "screen": "account.notifications",
@@ -7822,6 +7885,1103 @@
           }
         }
       ]
+    },
+    {
+      "screen": "messages.assignments.<context>",
+      "variant": "class",
+      "owner": "mobile/src/features/LearningScreen.tsx",
+      "href": "/areas/messages/assignments?scope=class&class_section_id=<authorized-class>",
+      "schema": {
+        "id": "assignments-browse",
+        "revision": 1,
+        "variant": "class",
+        "coverage": "registered",
+        "observation": "workspace-ui.observation.v1"
+      },
+      "apiCapability": "workspace_learning_assignments",
+      "selectors": {
+        "version": 1,
+        "selectors": [
+          {
+            "key": "page",
+            "format": "page"
+          },
+          {
+            "key": "assignment",
+            "format": "uuid"
+          }
+        ]
+      },
+      "evidence": "Mounted class list, delayed Next page and exact published detail. Takeover blocks queued Back.",
+      "actions": [
+        {
+          "id": "open",
+          "operation": "open",
+          "inputs": [
+            {
+              "key": "scope",
+              "kind": "bound",
+              "required": true
+            },
+            {
+              "key": "class_section_id",
+              "kind": "bound",
+              "required": true
+            }
+          ],
+          "modes": [
+            "interactive"
+          ],
+          "policy": {
+            "effect": "navigation",
+            "owner": "exact authorized Learning contribution"
+          },
+          "verifier": "Guard-committed navigation ticket and ready exact Learning owner",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          }
+        },
+        {
+          "id": "inspect",
+          "operation": "inspect",
+          "inputs": [],
+          "modes": [
+            "interactive"
+          ],
+          "policy": {
+            "effect": "observation",
+            "owner": "exact authorized Learning contribution"
+          },
+          "verifier": "Fresh focused Learning owner and allowlisted published projection",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          }
+        },
+        {
+          "id": "assignment-list",
+          "operation": "observe",
+          "policy": {
+            "effect": "observation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Exact scoped page with only current published rows eligible for navigation"
+        },
+        {
+          "id": "assignment-row",
+          "operation": "press",
+          "policy": {
+            "effect": "navigation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "numberedLimit": 10,
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Current authorized owner, strict route arguments, guard-committed navigation and verified destination observation"
+        },
+        {
+          "id": "assignment-detail",
+          "operation": "observe",
+          "policy": {
+            "effect": "observation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Exact published assignment identity and revision; bounded status or staff aggregate"
+        },
+        {
+          "id": "assignment-previous-page",
+          "operation": "press",
+          "policy": {
+            "effect": "navigation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_unverified",
+          "verification": {
+            "kind": "source_registration"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Current authorized owner, strict route arguments, guard-committed navigation and verified destination observation"
+        },
+        {
+          "id": "assignment-next-page",
+          "operation": "press",
+          "policy": {
+            "effect": "navigation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Current authorized owner, strict route arguments, guard-committed navigation and verified destination observation"
+        },
+        {
+          "id": "assignment-back",
+          "operation": "press",
+          "policy": {
+            "effect": "navigation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_unverified",
+          "verification": {
+            "kind": "source_registration"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Current authorized owner, strict route arguments, guard-committed navigation and verified destination observation"
+        }
+      ],
+      "missingIntegration": "Draft authoring and publication, individual learner work, submission, reviewer decisions, handovers and files remain outside this published browse binding."
+    },
+    {
+      "screen": "messages.assignments.<context>",
+      "variant": "offering",
+      "owner": "mobile/src/features/LearningScreen.tsx",
+      "href": "/areas/messages/assignments?scope=offering&offering_id=<authorized-offering>",
+      "schema": {
+        "id": "assignments-browse",
+        "revision": 1,
+        "variant": "offering",
+        "coverage": "registered",
+        "observation": "workspace-ui.observation.v1"
+      },
+      "apiCapability": "workspace_learning_assignments",
+      "selectors": {
+        "version": 1,
+        "selectors": [
+          {
+            "key": "page",
+            "format": "page"
+          },
+          {
+            "key": "assignment",
+            "format": "uuid"
+          }
+        ]
+      },
+      "evidence": "Mounted offering list, current teaching access and exact destination permission denial. Positive offering-detail navigation remains unverified.",
+      "actions": [
+        {
+          "id": "open",
+          "operation": "open",
+          "inputs": [
+            {
+              "key": "scope",
+              "kind": "bound",
+              "required": true
+            },
+            {
+              "key": "offering_id",
+              "kind": "bound",
+              "required": true
+            }
+          ],
+          "modes": [
+            "interactive"
+          ],
+          "policy": {
+            "effect": "navigation",
+            "owner": "exact authorized Learning contribution"
+          },
+          "verifier": "Guard-committed navigation ticket and ready exact Learning owner",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          }
+        },
+        {
+          "id": "inspect",
+          "operation": "inspect",
+          "inputs": [],
+          "modes": [
+            "interactive"
+          ],
+          "policy": {
+            "effect": "observation",
+            "owner": "exact authorized Learning contribution"
+          },
+          "verifier": "Fresh focused Learning owner and allowlisted published projection",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          }
+        },
+        {
+          "id": "assignment-list",
+          "operation": "observe",
+          "policy": {
+            "effect": "observation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Exact scoped page with only current published rows eligible for navigation"
+        },
+        {
+          "id": "assignment-row",
+          "operation": "press",
+          "policy": {
+            "effect": "navigation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "numberedLimit": 10,
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_unverified",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts",
+            "limits": "Permission-denied destination tested. Successful offering detail remains unverified."
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Current authorized owner, strict route arguments, guard-committed navigation and verified destination observation"
+        },
+        {
+          "id": "assignment-detail",
+          "operation": "observe",
+          "policy": {
+            "effect": "observation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_unverified",
+          "verification": {
+            "kind": "source_registration"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Exact published assignment identity and revision; bounded status or staff aggregate"
+        },
+        {
+          "id": "assignment-previous-page",
+          "operation": "press",
+          "policy": {
+            "effect": "navigation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_unverified",
+          "verification": {
+            "kind": "source_registration"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Current authorized owner, strict route arguments, guard-committed navigation and verified destination observation"
+        },
+        {
+          "id": "assignment-next-page",
+          "operation": "press",
+          "policy": {
+            "effect": "navigation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_unverified",
+          "verification": {
+            "kind": "source_registration"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Current authorized owner, strict route arguments, guard-committed navigation and verified destination observation"
+        },
+        {
+          "id": "assignment-back",
+          "operation": "press",
+          "policy": {
+            "effect": "navigation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_unverified",
+          "verification": {
+            "kind": "source_registration"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Current authorized owner, strict route arguments, guard-committed navigation and verified destination observation"
+        }
+      ],
+      "missingIntegration": "Draft authoring and publication, individual learner work, submission, reviewer decisions, handovers and files remain outside this published browse binding."
+    },
+    {
+      "screen": "messages.assignments.<context>",
+      "variant": "self",
+      "owner": "mobile/src/features/LearningScreen.tsx",
+      "href": "/areas/messages/assignments?scope=self&student_id=<current-learner>",
+      "schema": {
+        "id": "assignments-browse",
+        "revision": 1,
+        "variant": "self",
+        "coverage": "registered",
+        "observation": "workspace-ui.observation.v1"
+      },
+      "apiCapability": "workspace_learning_assignments",
+      "selectors": {
+        "version": 1,
+        "selectors": [
+          {
+            "key": "page",
+            "format": "page"
+          },
+          {
+            "key": "assignment",
+            "format": "uuid"
+          }
+        ]
+      },
+      "evidence": "Mounted exact learner list and detail. Crossed owner or relationship denied; manual learner drafts stay protected where editable. Live Vertex in Chromium opened the bound published assignment from Today and verified both destinations. A fresh owning read retained revision 2 with zero submissions. Mounted v5 fixtures exercise private assignment response preparation, monitored draft save, and the human submission boundary. Full rendered Interactive v5 acceptance remains open.",
+      "actions": [
+        {
+          "id": "open",
+          "operation": "open",
+          "inputs": [
+            {
+              "key": "scope",
+              "kind": "bound",
+              "required": true
+            },
+            {
+              "key": "student_id",
+              "kind": "bound",
+              "required": true
+            }
+          ],
+          "modes": [
+            "interactive"
+          ],
+          "policy": {
+            "effect": "navigation",
+            "owner": "exact authorized Learning contribution"
+          },
+          "verifier": "Guard-committed navigation ticket and ready exact Learning owner",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          }
+        },
+        {
+          "id": "inspect",
+          "operation": "inspect",
+          "inputs": [],
+          "modes": [
+            "interactive"
+          ],
+          "policy": {
+            "effect": "observation",
+            "owner": "exact authorized Learning contribution"
+          },
+          "verifier": "Fresh focused Learning owner and allowlisted published projection",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          }
+        },
+        {
+          "id": "assignment-list",
+          "operation": "observe",
+          "policy": {
+            "effect": "observation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Exact scoped page with only current published rows eligible for navigation"
+        },
+        {
+          "id": "assignment-row",
+          "operation": "press",
+          "policy": {
+            "effect": "navigation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "numberedLimit": 10,
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Current authorized owner, strict route arguments, guard-committed navigation and verified destination observation"
+        },
+        {
+          "id": "assignment-detail",
+          "operation": "observe",
+          "policy": {
+            "effect": "observation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Exact published assignment identity and revision; bounded status or staff aggregate"
+        },
+        {
+          "id": "assignment-previous-page",
+          "operation": "press",
+          "policy": {
+            "effect": "navigation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_unverified",
+          "verification": {
+            "kind": "source_registration"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Current authorized owner, strict route arguments, guard-committed navigation and verified destination observation"
+        },
+        {
+          "id": "assignment-next-page",
+          "operation": "press",
+          "policy": {
+            "effect": "navigation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_unverified",
+          "verification": {
+            "kind": "source_registration"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Current authorized owner, strict route arguments, guard-committed navigation and verified destination observation"
+        },
+        {
+          "id": "assignment-back",
+          "operation": "press",
+          "policy": {
+            "effect": "navigation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_unverified",
+          "verification": {
+            "kind": "source_registration"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Current authorized owner, strict route arguments, guard-committed navigation and verified destination observation"
+        },
+        {
+          "id": "assignment-response",
+          "operation": "set",
+          "policy": {
+            "effect": "local_edit",
+            "input": "workspace-ui.bounded-text.v1",
+            "exposure": "local_only"
+          },
+          "inputs": "workspace-ui.bounded-text.v1",
+          "modes": [
+            "interactive"
+          ],
+          "reviewRequestProtocol": "5",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "evidence": [
+              "mobile/test/learning-assignment-browse.test.ts"
+            ],
+            "limits": "Mounted Expo and transactional fixtures cover this binding. The latest rendered Interactive attempt stopped before setting the response. Positive full-flow Chromium, Android and native acceptance for v5 remains open."
+          },
+          "verifier": "Exact eligible empty learner response and fresh owner. A local comparison verifies the requested verbatim text while preserving manual edits."
+        },
+        {
+          "id": "save-assignment-draft",
+          "operation": "press",
+          "policy": {
+            "effect": "monitored_effect",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary",
+            "capability": "save_assignment_draft"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "modes": [
+            "interactive"
+          ],
+          "reviewRequestProtocol": "5",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component_and_transactional_owner",
+            "evidence": [
+              "mobile/test/learning-assignment-browse.test.ts",
+              "backend/test/learning-assignment-assistant.integration.test.ts"
+            ],
+            "limits": "Mounted Expo and transactional fixtures cover this binding. The latest rendered Interactive attempt stopped before setting the response. Positive full-flow Chromium, Android and native acceptance for v5 remains open."
+          },
+          "verifier": "Owning PUT consumes the exact admission and returns a correlated receipt. A fresh read verifies the draft revision, response and preserved attachment manifest."
+        },
+        {
+          "id": "review-submit-assignment",
+          "operation": "press",
+          "policy": {
+            "effect": "review_request",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary",
+            "capability": "submit_assignment"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "modes": [
+            "interactive"
+          ],
+          "reviewRequestProtocol": "5",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component_and_transactional_owner",
+            "evidence": [
+              "mobile/test/learning-assignment-browse.test.ts",
+              "backend/test/learning-assignment-assistant.integration.test.ts"
+            ],
+            "limits": "Mounted Expo and transactional fixtures cover this binding. The latest rendered Interactive attempt stopped before setting the response. Positive full-flow Chromium, Android and native acceptance for v5 remains open."
+          },
+          "verifier": "Exact saved assignment, draft revision and attachment manifest. A human confirmation is required before the owning immutable attempt and receipt."
+        }
+      ],
+      "missingIntegration": "Assignment authoring, publication, reviewer decisions, handovers, and adding or removing attachments remain manual. Guardian and staff overview owners have published browsing only."
+    },
+    {
+      "screen": "messages.assignments.<context>",
+      "variant": "dependent",
+      "owner": "mobile/src/features/LearningScreen.tsx",
+      "href": "/areas/messages/assignments?scope=dependent&student_id=<selected-child>",
+      "schema": {
+        "id": "assignments-browse",
+        "revision": 1,
+        "variant": "dependent",
+        "coverage": "registered",
+        "observation": "workspace-ui.observation.v1"
+      },
+      "apiCapability": "workspace_learning_assignments",
+      "selectors": {
+        "version": 1,
+        "selectors": [
+          {
+            "key": "page",
+            "format": "page"
+          },
+          {
+            "key": "assignment",
+            "format": "uuid"
+          }
+        ]
+      },
+      "evidence": "Mounted exact learner list and detail. Crossed owner or relationship denied; manual learner drafts stay protected where editable.",
+      "actions": [
+        {
+          "id": "open",
+          "operation": "open",
+          "inputs": [
+            {
+              "key": "scope",
+              "kind": "bound",
+              "required": true
+            },
+            {
+              "key": "student_id",
+              "kind": "bound",
+              "required": true
+            }
+          ],
+          "modes": [
+            "interactive"
+          ],
+          "policy": {
+            "effect": "navigation",
+            "owner": "exact authorized Learning contribution"
+          },
+          "verifier": "Guard-committed navigation ticket and ready exact Learning owner",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          }
+        },
+        {
+          "id": "inspect",
+          "operation": "inspect",
+          "inputs": [],
+          "modes": [
+            "interactive"
+          ],
+          "policy": {
+            "effect": "observation",
+            "owner": "exact authorized Learning contribution"
+          },
+          "verifier": "Fresh focused Learning owner and allowlisted published projection",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          }
+        },
+        {
+          "id": "assignment-list",
+          "operation": "observe",
+          "policy": {
+            "effect": "observation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Exact scoped page with only current published rows eligible for navigation"
+        },
+        {
+          "id": "assignment-row",
+          "operation": "press",
+          "policy": {
+            "effect": "navigation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "numberedLimit": 10,
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Current authorized owner, strict route arguments, guard-committed navigation and verified destination observation"
+        },
+        {
+          "id": "assignment-detail",
+          "operation": "observe",
+          "policy": {
+            "effect": "observation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Exact published assignment identity and revision; bounded status or staff aggregate"
+        },
+        {
+          "id": "assignment-previous-page",
+          "operation": "press",
+          "policy": {
+            "effect": "navigation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_unverified",
+          "verification": {
+            "kind": "source_registration"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Current authorized owner, strict route arguments, guard-committed navigation and verified destination observation"
+        },
+        {
+          "id": "assignment-next-page",
+          "operation": "press",
+          "policy": {
+            "effect": "navigation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_unverified",
+          "verification": {
+            "kind": "source_registration"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Current authorized owner, strict route arguments, guard-committed navigation and verified destination observation"
+        },
+        {
+          "id": "assignment-back",
+          "operation": "press",
+          "policy": {
+            "effect": "navigation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_unverified",
+          "verification": {
+            "kind": "source_registration"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Current authorized owner, strict route arguments, guard-committed navigation and verified destination observation"
+        }
+      ],
+      "missingIntegration": "Draft authoring and publication, individual learner work, submission, reviewer decisions, handovers and files remain outside this published browse binding."
+    },
+    {
+      "screen": "messages.assignments.<context>",
+      "variant": "person",
+      "owner": "mobile/src/features/LearningScreen.tsx",
+      "href": "/areas/messages/assignments?scope=person&person_id=<authorized-person>",
+      "schema": {
+        "id": "assignments-browse",
+        "revision": 1,
+        "variant": "person",
+        "coverage": "registered",
+        "observation": "workspace-ui.observation.v1"
+      },
+      "apiCapability": "workspace_learning_assignments",
+      "selectors": {
+        "version": 1,
+        "selectors": [
+          {
+            "key": "page",
+            "format": "page"
+          },
+          {
+            "key": "assignment",
+            "format": "uuid"
+          }
+        ]
+      },
+      "evidence": "Mounted exact learner list and detail. Crossed owner or relationship denied; manual learner drafts stay protected where editable. Mounted v5 fixtures exercise private assignment response preparation, monitored draft save, and the human submission boundary. Full rendered Interactive v5 acceptance remains open.",
+      "actions": [
+        {
+          "id": "open",
+          "operation": "open",
+          "inputs": [
+            {
+              "key": "scope",
+              "kind": "bound",
+              "required": true
+            },
+            {
+              "key": "person_id",
+              "kind": "bound",
+              "required": true
+            }
+          ],
+          "modes": [
+            "interactive"
+          ],
+          "policy": {
+            "effect": "navigation",
+            "owner": "exact authorized Learning contribution"
+          },
+          "verifier": "Guard-committed navigation ticket and ready exact Learning owner",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          }
+        },
+        {
+          "id": "inspect",
+          "operation": "inspect",
+          "inputs": [],
+          "modes": [
+            "interactive"
+          ],
+          "policy": {
+            "effect": "observation",
+            "owner": "exact authorized Learning contribution"
+          },
+          "verifier": "Fresh focused Learning owner and allowlisted published projection",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          }
+        },
+        {
+          "id": "assignment-list",
+          "operation": "observe",
+          "policy": {
+            "effect": "observation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Exact scoped page with only current published rows eligible for navigation"
+        },
+        {
+          "id": "assignment-row",
+          "operation": "press",
+          "policy": {
+            "effect": "navigation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "numberedLimit": 10,
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Current authorized owner, strict route arguments, guard-committed navigation and verified destination observation"
+        },
+        {
+          "id": "assignment-detail",
+          "operation": "observe",
+          "policy": {
+            "effect": "observation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "source": "mobile/test/learning-assignment-browse.test.ts"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Exact published assignment identity and revision; bounded status or staff aggregate"
+        },
+        {
+          "id": "assignment-previous-page",
+          "operation": "press",
+          "policy": {
+            "effect": "navigation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_unverified",
+          "verification": {
+            "kind": "source_registration"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Current authorized owner, strict route arguments, guard-committed navigation and verified destination observation"
+        },
+        {
+          "id": "assignment-next-page",
+          "operation": "press",
+          "policy": {
+            "effect": "navigation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_unverified",
+          "verification": {
+            "kind": "source_registration"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Current authorized owner, strict route arguments, guard-committed navigation and verified destination observation"
+        },
+        {
+          "id": "assignment-back",
+          "operation": "press",
+          "policy": {
+            "effect": "navigation",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "coverage": "implemented_unverified",
+          "verification": {
+            "kind": "source_registration"
+          },
+          "modes": [
+            "interactive"
+          ],
+          "verifier": "Current authorized owner, strict route arguments, guard-committed navigation and verified destination observation"
+        },
+        {
+          "id": "assignment-response",
+          "operation": "set",
+          "policy": {
+            "effect": "local_edit",
+            "input": "workspace-ui.bounded-text.v1",
+            "exposure": "local_only"
+          },
+          "inputs": "workspace-ui.bounded-text.v1",
+          "modes": [
+            "interactive"
+          ],
+          "reviewRequestProtocol": "5",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component",
+            "evidence": [
+              "mobile/test/learning-assignment-browse.test.ts"
+            ],
+            "limits": "Mounted Expo and transactional fixtures cover this binding. The latest rendered Interactive attempt stopped before setting the response. Positive full-flow Chromium, Android and native acceptance for v5 remains open."
+          },
+          "verifier": "Exact eligible empty learner response and fresh owner. A local comparison verifies the requested verbatim text while preserving manual edits."
+        },
+        {
+          "id": "save-assignment-draft",
+          "operation": "press",
+          "policy": {
+            "effect": "monitored_effect",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary",
+            "capability": "save_assignment_draft"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "modes": [
+            "interactive"
+          ],
+          "reviewRequestProtocol": "5",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component_and_transactional_owner",
+            "evidence": [
+              "mobile/test/learning-assignment-browse.test.ts",
+              "backend/test/learning-assignment-assistant.integration.test.ts"
+            ],
+            "limits": "Mounted Expo and transactional fixtures cover this binding. The latest rendered Interactive attempt stopped before setting the response. Positive full-flow Chromium, Android and native acceptance for v5 remains open."
+          },
+          "verifier": "Owning PUT consumes the exact admission and returns a correlated receipt. A fresh read verifies the draft revision, response and preserved attachment manifest."
+        },
+        {
+          "id": "review-submit-assignment",
+          "operation": "press",
+          "policy": {
+            "effect": "review_request",
+            "input": "workspace-ui.no-input.v1",
+            "exposure": "safe_summary",
+            "capability": "submit_assignment"
+          },
+          "inputs": "workspace-ui.no-input.v1",
+          "modes": [
+            "interactive"
+          ],
+          "reviewRequestProtocol": "5",
+          "coverage": "implemented_verified_fixture",
+          "verification": {
+            "kind": "mounted_component_and_transactional_owner",
+            "evidence": [
+              "mobile/test/learning-assignment-browse.test.ts",
+              "backend/test/learning-assignment-assistant.integration.test.ts"
+            ],
+            "limits": "Mounted Expo and transactional fixtures cover this binding. The latest rendered Interactive attempt stopped before setting the response. Positive full-flow Chromium, Android and native acceptance for v5 remains open."
+          },
+          "verifier": "Exact saved assignment, draft revision and attachment manifest. A human confirmation is required before the owning immutable attempt and receipt."
+        }
+      ],
+      "missingIntegration": "Assignment authoring, publication, reviewer decisions, handovers, and adding or removing attachments remain manual. Guardian and staff overview owners have published browsing only."
     }
   ],
   "legacyControls": [
@@ -8417,6 +9577,94 @@
       "verification": {
         "kind": "catalogue_registration"
       }
+    },
+    {
+      "task": "facilities_report_route",
+      "domainOwner": "facilities",
+      "apiCapability": "facilities_report_route",
+      "portals": [
+        "principal",
+        "teacher",
+        "parent",
+        "student"
+      ],
+      "policy": {
+        "effect": "observe",
+        "control": "autonomous",
+        "operation": "observe"
+      },
+      "inputFields": [],
+      "apiAvailability": "Owning preflight for Chat and Interactive. No standalone model tool.",
+      "supportedModes": [
+        "interactive"
+      ],
+      "appBindings": [
+        "facilities.repairs"
+      ],
+      "verifier": "Fresh authorized intake revision and accountable configured handler before exact report review.",
+      "coverage": "implemented_verified_fixture",
+      "verification": {
+        "kind": "contract_and_workspace_owner",
+        "source": "backend/test/facilities-workspace-review.integration.test.ts"
+      }
+    },
+    {
+      "task": "report_repair",
+      "domainOwner": "facilities",
+      "apiCapability": "report_repair",
+      "portals": [
+        "principal",
+        "teacher",
+        "parent",
+        "student"
+      ],
+      "policy": {
+        "effect": "consequential",
+        "control": "approval",
+        "operation": "prepare_effect"
+      },
+      "inputFields": [
+        "location_note",
+        "problem"
+      ],
+      "supportedModes": [
+        "chat",
+        "interactive"
+      ],
+      "apiAvailability": "Chat uses the reviewed API path. Interactive uses the exact visible workspace review.",
+      "appBindings": [
+        {
+          "screen": "facilities.repairs",
+          "control": "review-repair-report",
+          "stepReceiptProtocol": "2",
+          "reviewRequestProtocol": "4"
+        }
+      ],
+      "verifier": "Current canonical reporter and intake revision, exact text, human approval, and committed owning report receipt.",
+      "coverage": "implemented_verified_fixture",
+      "verification": {
+        "kind": "mode_specific_evidence",
+        "chat": {
+          "kind": "owning_api_fixture",
+          "source": "backend/test/facilities-workspace-review.integration.test.ts",
+          "limits": "Exact intake precondition and owning API are tested. Chat end-to-end evidence is separate."
+        },
+        "interactive": {
+          "kind": "mounted_component_and_transactional_owner",
+          "evidence": [
+            "mobile/test/facilities-workspace-review.test.ts",
+            "backend/test/facilities-workspace-review.integration.test.ts"
+          ]
+        },
+        "evidence": [
+          "artifacts/assistant-workspace-ui/repair-report-interactive-chromium.json",
+          "artifacts/assistant-workspace-ui/repair-report-chat-read-only-chromium.json",
+          "artifacts/assistant-workspace-ui/repair-report-interactive-iphone-simulator.json"
+        ],
+        "renderedInteractive": "One human-confirmed text-only self-report with a matching owning record and historical Assistant receipt. Verified in Chromium and the signed iPhone simulator.",
+        "renderedChatAndReadOnly": "Live Vertex in Chromium committed one exact Chat approval. Read-only staged no second proposal and left the repair count unchanged."
+      },
+      "missingIntegration": "Photos, linked places or assets, reports for another person, urgent intake, settings and post-report actions remain manual."
     },
     {
       "task": "my_timetable",
@@ -10147,6 +11395,262 @@
         "kind": "catalogue_registration"
       },
       "missingIntegration": "No registered generic UI counterpart evidenced by this inventory."
+    },
+    {
+      "task": "workspace_learning_assignments",
+      "domainOwner": "diary",
+      "apiCapability": "workspace_learning_assignments",
+      "portals": [
+        "principal",
+        "teacher",
+        "parent",
+        "student"
+      ],
+      "policy": {
+        "effect": "observe",
+        "control": "autonomous",
+        "operation": "observe"
+      },
+      "inputFields": [
+        "context",
+        "context_id",
+        "page",
+        "id"
+      ],
+      "supportedModes": [
+        "chat",
+        "interactive",
+        "read_only"
+      ],
+      "appBindings": [
+        {
+          "screen": "messages.assignments.<context>",
+          "variant": "class",
+          "owner": "mobile/src/features/LearningScreen.tsx"
+        },
+        {
+          "screen": "messages.assignments.<context>",
+          "variant": "offering",
+          "owner": "mobile/src/features/LearningScreen.tsx"
+        },
+        {
+          "screen": "messages.assignments.<context>",
+          "variant": "self",
+          "owner": "mobile/src/features/LearningScreen.tsx"
+        },
+        {
+          "screen": "messages.assignments.<context>",
+          "variant": "dependent",
+          "owner": "mobile/src/features/LearningScreen.tsx"
+        },
+        {
+          "screen": "messages.assignments.<context>",
+          "variant": "person",
+          "owner": "mobile/src/features/LearningScreen.tsx"
+        }
+      ],
+      "verifier": "Selected world and exact actor authority, authorized published context/assignment, and bounded owning projection.",
+      "coverage": "implemented_verified_fixture",
+      "verification": {
+        "kind": "contract_and_mounted_component",
+        "evidence": [
+          "backend/test/agent-contracts.test.ts",
+          "backend/test/workspace-assignment-browse.test.ts",
+          "mobile/test/learning-assignment-browse.test.ts",
+          "artifacts/assistant-workspace-ui/assignments-browse-chromium.json",
+          "backend/test/learning-assignment-context-discovery.test.ts"
+        ],
+        "renderedSelfLearner": "Live Vertex in Chromium returned the published assignment in Chat and Read-only while Today stayed open."
+      },
+      "missingIntegration": "A school learner and a guardian with a selected child can use the current learner context by default. Chat and Read-only resolve authorized named contexts from the bounded Learning readiness lookup. Own learner draft save and reviewed submission have separate v5 bindings. The other Learning work remains manual."
+    },
+    {
+      "task": "assignment_work_basis",
+      "domainOwner": "diary",
+      "apiCapability": "assignment_work_basis",
+      "portals": [
+        "principal",
+        "teacher",
+        "student"
+      ],
+      "policy": {
+        "effect": "observe",
+        "control": "autonomous",
+        "operation": "observe"
+      },
+      "inputFields": [
+        "id",
+        "context",
+        "context_id"
+      ],
+      "supportedModes": [
+        "chat",
+        "interactive"
+      ],
+      "workspaceOnly": true,
+      "apiAvailability": "Internal owning preflight for exact learner work.",
+      "appBindings": [],
+      "verifier": "Current own published assignment and draft revisions, manifest commitment and eligibility. Learner body and private filenames are excluded from the model basis.",
+      "coverage": "implemented_verified_fixture",
+      "verification": {
+        "kind": "transactional_owner",
+        "evidence": [
+          "backend/test/learning-assignment-assistant.integration.test.ts",
+          "backend/src/agent/assignment-work.ts"
+        ]
+      },
+      "missingIntegration": "Used internally by supported draft save and submission only."
+    },
+    {
+      "task": "save_assignment_draft",
+      "domainOwner": "diary",
+      "apiCapability": "save_assignment_draft",
+      "portals": [
+        "principal",
+        "teacher",
+        "student"
+      ],
+      "policy": {
+        "effect": "low_impact",
+        "control": "monitored",
+        "operation": "prepare_effect"
+      },
+      "inputFields": [
+        "id",
+        "context",
+        "context_id",
+        "response"
+      ],
+      "supportedModes": [
+        "chat",
+        "interactive"
+      ],
+      "appBindings": [
+        {
+          "screen": "messages.assignments.<context>",
+          "variant": "self",
+          "control": "save-assignment-draft",
+          "stepReceiptProtocol": "2",
+          "reviewRequestProtocol": "5"
+        },
+        {
+          "screen": "messages.assignments.<context>",
+          "variant": "person",
+          "control": "save-assignment-draft",
+          "stepReceiptProtocol": "2",
+          "reviewRequestProtocol": "5"
+        }
+      ],
+      "verifier": "Exact own learner context, verbatim response, current publication and draft revision, original attachment manifest, and one owning receipt.",
+      "coverage": "implemented_verified_fixture",
+      "verification": {
+        "kind": "mode_specific_evidence",
+        "source": [
+          "backend/src/agent/catalogue.ts",
+          "backend/src/learning/learning-assignment-workspace.ts",
+          "mobile/src/features/LearningScreen.tsx"
+        ],
+        "chat": {
+          "kind": "owning_api_fixture_and_live_vertex_chromium_synthetic",
+          "evidence": [
+            "backend/test/learning-assignment-assistant.integration.test.ts",
+            "artifacts/assistant-workspace-ui/assignment-work-chat-read-only-chromium.json"
+          ],
+          "result": "Live Vertex in Chromium saved one exact draft through the API while Today remained open. The owning read confirmed the saved revision."
+        },
+        "interactive": {
+          "kind": "mounted_component_and_transactional_owner",
+          "evidence": [
+            "mobile/test/learning-assignment-browse.test.ts",
+            "backend/test/learning-assignment-assistant.integration.test.ts"
+          ],
+          "limits": "Mounted Expo and transactional fixtures cover this binding. The latest rendered Interactive attempt stopped before setting the response. Positive full-flow Chromium, Android and native acceptance for v5 remains open."
+        },
+        "read_only": {
+          "kind": "mode_refusal",
+          "result": "Draft saves require an effects-enabled mode.",
+          "evidence": [
+            "artifacts/assistant-workspace-ui/assignment-work-chat-read-only-chromium.json",
+            "backend/test/learning-assignment-assistant.integration.test.ts"
+          ]
+        }
+      },
+      "missingIntegration": "Assignment authoring, publication, reviewer decisions, handovers, and adding or removing attachments remain manual. Guardian and staff overview owners have published browsing only."
+    },
+    {
+      "task": "submit_assignment",
+      "domainOwner": "diary",
+      "apiCapability": "submit_assignment",
+      "portals": [
+        "principal",
+        "teacher",
+        "student"
+      ],
+      "policy": {
+        "effect": "consequential",
+        "control": "approval",
+        "operation": "prepare_effect"
+      },
+      "inputFields": [
+        "id",
+        "context",
+        "context_id"
+      ],
+      "supportedModes": [
+        "chat",
+        "interactive"
+      ],
+      "appBindings": [
+        {
+          "screen": "messages.assignments.<context>",
+          "variant": "self",
+          "control": "review-submit-assignment",
+          "stepReceiptProtocol": "2",
+          "reviewRequestProtocol": "5"
+        },
+        {
+          "screen": "messages.assignments.<context>",
+          "variant": "person",
+          "control": "review-submit-assignment",
+          "stepReceiptProtocol": "2",
+          "reviewRequestProtocol": "5"
+        }
+      ],
+      "verifier": "Current own learner and exact saved response and attachments, reviewed command identity, human decision, and one immutable attempt verified by the owning receipt.",
+      "coverage": "implemented_verified_fixture",
+      "verification": {
+        "kind": "mode_specific_evidence",
+        "source": [
+          "backend/src/agent/catalogue.ts",
+          "backend/src/learning/learning-assignment-workspace.ts",
+          "mobile/src/features/LearningScreen.tsx"
+        ],
+        "chat": {
+          "kind": "owning_api_fixture_and_live_vertex_chromium_synthetic",
+          "evidence": [
+            "backend/test/learning-assignment-assistant.integration.test.ts",
+            "artifacts/assistant-workspace-ui/assignment-work-chat-read-only-chromium.json"
+          ],
+          "result": "Live Vertex in Chromium staged the exact saved submission and one human confirmation produced one attempt with a matched receipt."
+        },
+        "interactive": {
+          "kind": "mounted_component_and_transactional_owner",
+          "evidence": [
+            "mobile/test/learning-assignment-browse.test.ts",
+            "backend/test/learning-assignment-assistant.integration.test.ts"
+          ],
+          "limits": "Mounted Expo and transactional fixtures cover this binding. The latest rendered Interactive attempt stopped before setting the response. Positive full-flow Chromium, Android and native acceptance for v5 remains open."
+        },
+        "read_only": {
+          "kind": "mode_refusal",
+          "result": "The rendered Read-only check refused submission and created no additional attempt.",
+          "evidence": [
+            "artifacts/assistant-workspace-ui/assignment-work-chat-read-only-chromium.json",
+            "backend/test/learning-assignment-assistant.integration.test.ts"
+          ]
+        }
+      },
+      "missingIntegration": "Assignment authoring, publication, reviewer decisions, handovers, and adding or removing attachments remain manual. Guardian and staff overview owners have published browsing only."
     },
     {
       "task": "workspace_resources",
@@ -12843,6 +14347,29 @@
         "backend/test/dining-weekly.integration.test.ts",
         "mobile/test/dining-workspace-browse.test.ts"
       ]
+    },
+    {
+      "feature": "facilities.repairs text-only report intake",
+      "endpoint": "/api/v1/schools/:school/facilities/settings",
+      "selector": {
+        "readiness": "Configured current intake revision and authorized self-report route"
+      },
+      "evidence": [
+        "backend/test/facilities-workspace-review.integration.test.ts",
+        "mobile/test/facilities-workspace-review.test.ts"
+      ]
+    },
+    {
+      "feature": "messages.assignments.<context>",
+      "endpoint": "/api/v1/learning/assignments/[assignment[/work/student|/people/person]]",
+      "selector": {
+        "readiness": "Authorized exact class, offering, self, dependent or person context; published assignment and exact page"
+      },
+      "evidence": [
+        "backend/test/agent-contracts.test.ts",
+        "backend/test/workspace-assignment-browse.test.ts",
+        "mobile/test/learning-assignment-browse.test.ts"
+      ]
     }
   ],
   "manualNavigationGaps": [
@@ -13105,6 +14632,96 @@
         "artifacts/assistant-workspace-ui/interactive-operational-browse-chromium.json"
       ],
       "missingIntegration": "Chat reads personal borrowing. Named search, item editing, issue/return, due dates, custody and private questions need separate bindings."
+    },
+    {
+      "task": "Review and send an exact text-only self-report for campus repair",
+      "domainOwner": "Facilities Repairs",
+      "owner": "mobile/src/features/FacilitiesScreen.tsx",
+      "apiCapabilities": [
+        "report_repair"
+      ],
+      "modes": [
+        "chat",
+        "interactive"
+      ],
+      "coverage": "implemented_verified_fixture",
+      "inputs": [
+        "location",
+        "problem",
+        "current campus intake revision"
+      ],
+      "policy": {
+        "control": "approval",
+        "interactive": {
+          "stepReceiptProtocol": "2",
+          "reviewRequestProtocol": "4"
+        }
+      },
+      "verifier": "Exact prepared self-report, fresh intake and human confirmation; one owning reported receipt and current saved repair.",
+      "evidence": [
+        "mobile/test/facilities-workspace-review.test.ts",
+        "backend/test/facilities-workspace-review.integration.test.ts"
+      ],
+      "missingIntegration": "Photos, linked places or assets, reports for another person, urgent intake, settings and post-report actions remain manual."
+    },
+    {
+      "task": "Browse published assignments across authorized classes, offerings and learner contexts",
+      "domainOwner": "Learning Assignments",
+      "owner": "mobile/src/features/LearningScreen.tsx",
+      "apiCapabilities": [
+        "workspace_learning_assignments"
+      ],
+      "modes": [
+        "chat",
+        "interactive",
+        "read_only"
+      ],
+      "coverage": "implemented_verified_fixture",
+      "inputs": [
+        "exact class, offering or learner context; page; optional published assignment identity"
+      ],
+      "verifier": "Bound current scope, owning published list or exact published detail, and fresh mounted observation for Interactive.",
+      "evidence": [
+        "backend/test/agent-contracts.test.ts",
+        "backend/test/workspace-assignment-browse.test.ts",
+        "mobile/test/learning-assignment-browse.test.ts",
+        "backend/test/learning-assignment-context-discovery.test.ts"
+      ],
+      "missingIntegration": "A school learner and a guardian with a selected child can use the current learner context by default. Chat and Read-only resolve authorized named contexts from the bounded Learning readiness lookup. Own learner draft save and reviewed submission have separate v5 bindings. The other Learning work remains manual."
+    },
+    {
+      "task": "Save a private learner response and request an exact saved submission review in separate requests",
+      "domainOwner": "Learning Assignments",
+      "owner": "mobile/src/features/LearningScreen.tsx",
+      "apiCapabilities": [
+        "save_assignment_draft",
+        "submit_assignment"
+      ],
+      "modes": [
+        "chat",
+        "interactive"
+      ],
+      "coverage": "implemented_verified_fixture",
+      "inputs": [
+        "Exact own published assignment identity and context",
+        "Verbatim learner-provided draft response",
+        "Current assignment and draft revisions and saved attachment manifest"
+      ],
+      "policy": {
+        "draft": "monitored",
+        "submission": "approval",
+        "interactive": {
+          "stepReceiptProtocol": "2",
+          "reviewRequestProtocol": "5"
+        }
+      },
+      "verifier": "Owning draft receipt and fresh read. The human reviews and submits the exact saved work through the owning activity; an immutable attempt and matching receipt establish completion.",
+      "evidence": [
+        "mobile/test/learning-assignment-browse.test.ts",
+        "backend/test/learning-assignment-assistant.integration.test.ts",
+        "artifacts/assistant-workspace-ui/assignment-work-chat-read-only-chromium.json"
+      ],
+      "missingIntegration": "Assignment authoring, publication, reviewer decisions, handovers, and adding or removing attachments remain manual. Guardian and staff overview owners have published browsing only. Mounted Expo and transactional fixtures cover this binding. The latest rendered Interactive attempt stopped before setting the response. Positive full-flow Chromium, Android and native acceptance for v5 remains open."
     }
   ],
   "retiredActions": [

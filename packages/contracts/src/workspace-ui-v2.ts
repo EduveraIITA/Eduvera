@@ -1,6 +1,6 @@
 import {
   MAX_WORKSPACE_UI_STEPS, WORKSPACE_UI_CAPABILITY_STEP_TOOL, parseWorkspaceUiCommand, parseWorkspaceUiObservation,
-  readWorkspaceUiToolFrame, workspaceReportReviewNote, workspaceUiId, type WorkspaceUiCommand, type WorkspaceUiObservation,
+  readWorkspaceUiToolFrame, workspaceReportReviewNote, workspaceReviewText, workspaceUiId, type WorkspaceUiCommand, type WorkspaceUiObservation,
 } from './workspace-ui-protocol';
 import { parseCopilotContext, type CopilotContext } from './workspace-ui-legacy-context';
 import type { WorkspaceUiEffectAdmission, WorkspaceUiReviewAdmission, WorkspaceUiReviewVersion } from './workspace-ui-control.js';
@@ -8,6 +8,8 @@ export type { WorkspaceUiEffectAdmission, WorkspaceUiEffectClaim, WorkspaceUiRev
 
 export const WORKSPACE_UI_CAPABILITY_PROTOCOL = '2';
 export const WORKSPACE_UI_CAPABILITY_HEADER = 'X-ThatCampus-UI-Capabilities';
+export const WORKSPACE_UI_ASSIGNMENT_WORK_HEADER = 'x-thatcampus-ui-assignment-work';
+export const WORKSPACE_UI_REPAIR_REVIEW_HEADER = 'x-thatcampus-ui-repair-review';
 export const WORKSPACE_UI_REPORT_REVIEW_HEADER = 'x-thatcampus-ui-report-review';
 export const WORKSPACE_UI_REVIEW_REQUEST_HEADER = 'x-thatcampus-ui-review-requests';
 export const WORKSPACE_UI_CAPABILITY_CATALOGUE = 'workspace-ui-definition.1';
@@ -102,6 +104,14 @@ function instant(value: unknown): value is string {
     Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
 }
 
+const assignmentWorkKeys = ['assignmentId','learnerId','contextKind','expectedDraftRevision','expectedAssignmentRevision','manifestHash'];
+function assignmentWorkAdmission(row: RecordValue) {
+  const { assignmentId, learnerId, contextKind, expectedDraftRevision, expectedAssignmentRevision, manifestHash } = row;
+  if (!workspaceUiId(assignmentId) || !workspaceUiId(learnerId) || contextKind !== 'class_term' && contextKind !== 'learning_offering' ||
+      expectedDraftRevision !== 0 && !positive(expectedDraftRevision) || !positive(expectedAssignmentRevision) || !hash(manifestHash)) return;
+  return { assignmentId, learnerId, contextKind, expectedDraftRevision, expectedAssignmentRevision, manifestHash } as const;
+}
+
 /** The owning admission must match the negotiated step and cannot combine a review with an effect. */
 export function parseUiCapabilityAdmission(value: unknown, expected: boolean | 'review_request', reviewVersion: WorkspaceUiReviewVersion = '1'):
   { admitted: true; effect?: WorkspaceUiEffectAdmission; review?: WorkspaceUiReviewAdmission } | undefined {
@@ -117,10 +127,22 @@ export function parseUiCapabilityAdmission(value: unknown, expected: boolean | '
         studentId: review.studentId, sourceRevision: review.sourceRevision, expiresAt: review.expiresAt } };
     }
     if (review.kind === 'report_release_review') {
-      if (reviewVersion !== '3' || !exact(review, ['kind','actionId','batchId','expectedRevision','note','expiresAt']) ||
+      if (reviewVersion !== '3' && reviewVersion !== '4' && reviewVersion !== '5' || !exact(review, ['kind','actionId','batchId','expectedRevision','note','expiresAt']) ||
           !workspaceUiId(review.batchId) || !positive(review.expectedRevision) || !workspaceReportReviewNote(review.note)) return;
       return { admitted:true, review:{ kind:review.kind,actionId:review.actionId,batchId:review.batchId,
         expectedRevision:review.expectedRevision,note:review.note,expiresAt:review.expiresAt } };
+    }
+    if (review.kind === 'facilities_report') {
+      if (reviewVersion !== '4' && reviewVersion !== '5' || !exact(review,['kind','actionId','location','problem','intakeRevision','expiresAt']) ||
+          !workspaceReviewText(review.location,300) || !workspaceReviewText(review.problem,2000) || !positive(review.intakeRevision)) return;
+      return { admitted:true,review:{kind:review.kind,actionId:review.actionId,location:review.location,
+        problem:review.problem,intakeRevision:review.intakeRevision,expiresAt:review.expiresAt} };
+    }
+    if (review.kind === 'assignment_submit') {
+      const assignment = assignmentWorkAdmission(review);
+      if (reviewVersion !== '5' || !assignment || !positive(assignment.expectedDraftRevision) || !workspaceUiId(review.attemptId) ||
+          !exact(review,['kind','actionId','attemptId','expiresAt',...assignmentWorkKeys])) return;
+      return { admitted:true, review:{ kind:review.kind, actionId:review.actionId, attemptId:review.attemptId, expiresAt:review.expiresAt, ...assignment } };
     }
     if (!exact(review, ['kind', 'actionId', 'name', 'expiresAt']) ||
         review.kind !== 'campus_creation' || typeof review.name !== 'string' ||
@@ -129,6 +151,12 @@ export function parseUiCapabilityAdmission(value: unknown, expected: boolean | '
   }
   if (!expected) return exact(row, ['admitted']) ? { admitted: true } : undefined;
   const effect = record(row.effect);
+  if (effect?.kind === 'assignment_draft_save') {
+    const assignment = assignmentWorkAdmission(effect);
+    if (reviewVersion !== '5' || !assignment || !exact(row,['admitted','effect']) ||
+        !exact(effect,['kind','commandId','bodyHash',...assignmentWorkKeys]) || !workspaceUiId(effect.commandId) || !hash(effect.bodyHash)) return;
+    return { admitted:true, effect:{ kind:effect.kind, commandId:effect.commandId, bodyHash:effect.bodyHash, ...assignment } };
+  }
   if (!effect || !exact(row, ['admitted', 'effect']) || !exact(effect, ['kind', 'commandId', 'expectedCompleted', 'completionRevision']) ||
       effect.kind !== 'homework_completion' || !workspaceUiId(effect.commandId) || typeof effect.expectedCompleted !== 'boolean' ||
       effect.completionRevision !== null && !workspaceUiId(effect.completionRevision)) return;
@@ -170,11 +198,11 @@ export function workspaceUiCommandInputMaterial(command: WorkspaceUiCommand): st
 }
 
 export function validWorkspaceUiReviewVersions(value: unknown): value is WorkspaceUiReviewVersion[] {
-  return Array.isArray(value) && value.length <= 3 && new Set(value).size === value.length &&
-    value.every(version => version === '1' || version === '2' || version === '3');
+  return Array.isArray(value) && value.length <= 5 && new Set(value).size === value.length &&
+    value.every(version => version === '1' || version === '2' || version === '3' || version === '4' || version === '5');
 }
 export function selectWorkspaceUiReviewVersion(versions: readonly string[] | undefined): WorkspaceUiReviewVersion | undefined {
-  return (['3','2','1'] as const).find(version => versions?.includes(version));
+  return (['5','4','3','2','1'] as const).find(version => versions?.includes(version));
 }
 
 export function validWorkspaceUiProtocolVersions(value: unknown): value is string[] {
@@ -217,7 +245,7 @@ export function parseUiCapabilityContext(value: unknown): UiCapabilityContext | 
   if (!row || row.version !== WORKSPACE_UI_CAPABILITY_PROTOCOL || !exact(row, ['version', 'catalogueRevision', 'origin', 'policy', 'stepReceipts', 'reviewRequests', 'active', 'legacyCompatibility']) ||
     !boundedToken(row.catalogueRevision) || !origin(row.origin) || !policy(row.policy) ||
     row.stepReceipts !== undefined && row.stepReceipts !== WORKSPACE_UI_CAPABILITY_PROTOCOL ||
-    row.reviewRequests !== undefined && (row.reviewRequests !== '1' && row.reviewRequests !== '2' && row.reviewRequests !== '3' || row.stepReceipts !== WORKSPACE_UI_CAPABILITY_PROTOCOL) ||
+    row.reviewRequests !== undefined && (row.reviewRequests !== '1' && row.reviewRequests !== '2' && row.reviewRequests !== '3' && row.reviewRequests !== '4' && row.reviewRequests !== '5' || row.stepReceipts !== WORKSPACE_UI_CAPABILITY_PROTOCOL) ||
     row.active !== undefined && !isUiCapabilitySnapshot(row.active) || row.legacyCompatibility !== undefined && !legacy(row.legacyCompatibility)) return undefined;
   return row as UiCapabilityContext;
 }

@@ -7,6 +7,7 @@ const paging = /^[1-9]\d{0,6}$/u;
 const assessmentStatuses = ['all', 'draft', 'scheduled', 'marking', 'submitted', 'moderated', 'published', 'cancelled'];
 
 export const WORKSPACE_UI_DINING_RESOURCES_HEADER = 'x-thatcampus-ui-dining-resources';
+export const WORKSPACE_UI_ASSIGNMENTS_HEADER = 'x-thatcampus-ui-assignments';
 export const WORKSPACE_UI_DECLARED_ROUTES_HEADER = 'x-thatcampus-ui-declared-routes';
 export const WORKSPACE_UI_ACADEMIC_STAFF_HEADER = 'x-thatcampus-ui-academic-staff';
 export function isAcademicStaffWorkspaceDefinition(id: string | undefined): boolean {

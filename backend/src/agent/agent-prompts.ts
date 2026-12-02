@@ -2,7 +2,7 @@ import { CAPABILITY_CONTRACT_VERSION } from './capability-contract.js';
 import { schoolDate } from './references.js';
 import type { AgentScope,Capability } from './catalogue.js';
 
-export const AGENT_PROMPT_VERSION='2026-12-02.execution-modes-v3';
+export const AGENT_PROMPT_VERSION='2026-12-03.execution-modes-v5';
 
 export interface AgentSkill {
   id:string;

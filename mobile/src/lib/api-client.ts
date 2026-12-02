@@ -1,5 +1,5 @@
-import { WORKSPACE_UI_REPORT_REVIEW_HEADER } from '../../../packages/contracts/src/workspace-ui-v2';
-import { WORKSPACE_UI_ACADEMIC_STAFF_HEADER, WORKSPACE_UI_DECLARED_ROUTES_HEADER, WORKSPACE_UI_DINING_RESOURCES_HEADER } from '../../../packages/contracts/src/workspace-ui-navigation';
+import { WORKSPACE_UI_ASSIGNMENT_WORK_HEADER, WORKSPACE_UI_REPORT_REVIEW_HEADER, WORKSPACE_UI_REPAIR_REVIEW_HEADER } from '../../../packages/contracts/src/workspace-ui-v2';
+import { WORKSPACE_UI_ACADEMIC_STAFF_HEADER, WORKSPACE_UI_ASSIGNMENTS_HEADER, WORKSPACE_UI_DECLARED_ROUTES_HEADER, WORKSPACE_UI_DINING_RESOURCES_HEADER } from '../../../packages/contracts/src/workspace-ui-navigation';
 import { campusRequestTimeoutMs, isExecutionRequest, isInternalHref, normalizeApiOrigin, safeDownloadFilename } from './api-policy';
 import { assertGateIdentityImage, gateIdentityImagePath, GATE_IDENTITY_IMAGE_MAX_BYTES } from './gate-operator-policy';
 
@@ -140,7 +140,12 @@ export function createCampusApiClient(options: CampusApiOptions) {
         headers.set(WORKSPACE_UI_ACADEMIC_STAFF_HEADER, '1');
         headers.set(WORKSPACE_UI_DECLARED_ROUTES_HEADER, '1');
         headers.set(WORKSPACE_UI_DINING_RESOURCES_HEADER, '1');
-        if (path.startsWith('/api/v1/agent/')) headers.set(WORKSPACE_UI_REPORT_REVIEW_HEADER, '1');
+        headers.set(WORKSPACE_UI_ASSIGNMENTS_HEADER, '1');
+        headers.set(WORKSPACE_UI_ASSIGNMENT_WORK_HEADER, '1');
+        if (path.startsWith('/api/v1/agent/')) {
+          headers.set(WORKSPACE_UI_REPORT_REVIEW_HEADER, '1');
+          headers.set(WORKSPACE_UI_REPAIR_REVIEW_HEADER, '1');
+        }
       }
       if (options.cookieSession) headers.delete('X-CSRFToken');
       headers.set('Accept', binary ? 'application/octet-stream, application/pdf, image/*, text/plain, text/csv' : 'application/json');

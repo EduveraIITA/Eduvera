@@ -1,5 +1,5 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import type { DatabaseService } from '../database/database.service.js';
 import type { Database } from '../database/types.js';
@@ -8,6 +8,8 @@ import { MAX_WORKSPACE_UI_STEPS, type WorkspaceUiCommand, type WorkspaceUiResult
 import { stableHash, type Evidence } from './gateway.js';
 import { CAPABILITY_CONTRACT_VERSION } from './capability-contract.js';
 import { stopAgentRunBeforeDispatch } from './agent-effect-dispatch.js';
+import type { AssignmentAssistantOutcome, AssignmentAssistantScope, AssignmentAssistantWork } from '../learning/learning-assignment.contracts.js';
+import { assignmentWorkBasis, ASSIGNMENT_WORK_READ, assignmentDraftCapability, assignmentSubmitCapability } from './assignment-work.js';
 import { WORKSPACE_UI_SESSION_STEP as SESSION, WORKSPACE_UI_SESSION_TTL_MS, workspaceUiSessionKey } from './agent-workspace-ui-revocation.js';
 import {
   sameUiCapabilityDefinition, sameUiCapabilityOwner, uiCapabilityCommand, uiCapabilityScope, uiCapabilitySourceOf,
@@ -16,12 +18,17 @@ import {
 
 export const WORKSPACE_UI_CONTINUATION_STEP = 'assistant_workspace_ui_run';
 export const WORKSPACE_UI_CAMPUS_REVIEW_STEP = 'assistant_workspace_campus_review';
+export const WORKSPACE_UI_ASSIGNMENT_SUBMIT_REVIEW_STEP = 'assistant_workspace_assignment_submit_review';
+export const WORKSPACE_UI_FACILITIES_REPORT_REVIEW_STEP = 'assistant_workspace_facilities_report_review';
 export const WORKSPACE_UI_REPORT_RELEASE_REVIEW_STEP = 'assistant_workspace_report_release_review';
 export const WORKSPACE_UI_DIARY_REVIEW_STEP = 'assistant_workspace_diary_review';
 const CAMPUS_REVIEW_CAPABILITY = 'create_campus_workspace';
 const CAMPUS_REVIEW_READ = 'campus_workspace_capacity';
 const DIARY_REVIEW_CAPABILITY = 'acknowledge_diary';
 const DIARY_REVIEW_READ = 'workspace_family_diary';
+const FACILITIES_REPORT_CAPABILITY = 'report_repair';
+const FACILITIES_REPORT_READ = 'facilities_report_route';
+const repairFields = ['repair-location','repair-problem'] as const;
 const REPORT_REVIEW_CAPABILITY = 'review_report_cards';
 const REPORT_REVIEW_READ = 'workspace_report_releases';
 
@@ -41,6 +48,11 @@ type Entry = {
   diaryAcknowledgementId?: string;
   reportReview?: WorkspaceReportReleaseReview & { expiresAt: string };
   reportReviewOutcome?: WorkspaceReportReleaseReviewOutcome;
+  facilitiesReportReview?: WorkspaceFacilitiesReportReview & { expiresAt:string };
+  facilitiesReportReviewOutcome?: WorkspaceFacilitiesReportReviewOutcome;
+  assignmentDraft?: WorkspaceAssignmentAction<'save_draft'> & { expiresAt:string };
+  assignmentSubmission?: WorkspaceAssignmentAction<'submit'> & { expiresAt:string };
+  assignmentOutcome?: AssignmentAssistantOutcome;
   receipt?: { hash: string; status: WorkspaceUiResult['status']; capability?: WorkspaceUiCapabilityReceipt['receipt']; domain?: WorkspaceHomeworkReceipt };
   next?: string;
 };
@@ -89,10 +101,57 @@ export type WorkspaceReportReleaseReview = {
   basisStepId: string;
   basisHash: string;
 };
-export type WorkspaceReview = WorkspaceCampusReview | WorkspaceDiaryAcknowledgementReview | WorkspaceReportReleaseReview;
+export type WorkspaceFacilitiesReportReviewScope = WorkspaceReviewScope;
+export type WorkspaceFacilitiesReportReviewInput = {
+  command_id:string; expected_revision:0; expected_intake_revision:number; location_note:string; problem:string;
+  space_id:null; holding_id:null; asset_impact:null; urgent:false;
+};
+export type WorkspaceFacilitiesReportReviewProof = { repair_id:string; revision:1; state:'reported' };
+export type WorkspaceFacilitiesReportReviewOutcome = WorkspaceFacilitiesReportReviewProof | { refusal:{status:number;message:string} };
+export type WorkspaceFacilitiesReportReview = {
+  scope: WorkspaceFacilitiesReportReviewScope;
+  input: WorkspaceFacilitiesReportReviewInput;
+  basisStepId: string;
+  basisHash: string;
+};
+export type WorkspaceReview = WorkspaceCampusReview | WorkspaceDiaryAcknowledgementReview | WorkspaceReportReleaseReview | WorkspaceFacilitiesReportReview;
 type DiaryReviewEntry = Entry & { diaryReview: NonNullable<Entry['diaryReview']> };
 type ReportReviewEntry = Entry & { reportReview: NonNullable<Entry['reportReview']> };
-type ReviewEntry = CampusReviewEntry | DiaryReviewEntry | ReportReviewEntry;
+type FacilitiesReportReviewEntry = Entry & { facilitiesReportReview:NonNullable<Entry['facilitiesReportReview']> };
+type AssignmentReviewEntry = Entry & { assignmentSubmission: NonNullable<Entry['assignmentSubmission']> };
+export type WorkspaceAssignmentAction<Kind extends AssignmentAssistantWork['kind'] = AssignmentAssistantWork['kind']> = {
+  scope:AssignmentAssistantScope;
+  work:Extract<AssignmentAssistantWork,{kind:Kind}>;
+  basisStepId:string;
+  basisHash:string;
+};
+function assignmentActionInput(action: WorkspaceAssignmentAction) {
+  const {command_id,...body}=action.work.body;
+  void command_id;
+  return {id:action.work.assignment_id,context:action.work.context_kind==='class_term'?'self':'person',
+    context_id:action.work.learner_id,body,basis_id:action.basisStepId};
+}
+function assignmentVisiblePreconditions(work: AssignmentAssistantWork) {
+  return {assignmentId:work.assignment_id,learnerId:work.learner_id,contextKind:work.context_kind,
+    expectedDraftRevision:work.body.expected_revision,expectedAssignmentRevision:work.body.expected_assignment_revision,
+    manifestHash:work.body.expected_manifest_hash};
+}
+const assignmentBodyHash = (body:string) => createHash('sha256').update(body).digest('hex');
+const assignmentHref = (work:AssignmentAssistantWork) => `/areas/messages/assignments?${new URLSearchParams({
+  scope:work.context_kind==='class_term'?'self':'person',
+  [work.context_kind==='class_term'?'student_id':'person_id']:work.learner_id,assignment:work.assignment_id,
+}).toString()}`;
+function isAssignmentReviewEntry(entry: Entry | undefined): entry is AssignmentReviewEntry { return !!entry?.assignmentSubmission; }
+type ReviewEntry = CampusReviewEntry | DiaryReviewEntry | ReportReviewEntry | FacilitiesReportReviewEntry | AssignmentReviewEntry;
+function isFacilitiesReportReview(review: WorkspaceReview): review is WorkspaceFacilitiesReportReview { return 'command_id' in review.input; }
+function isFacilitiesReportReviewEntry(entry: Entry | undefined): entry is FacilitiesReportReviewEntry { return !!entry?.facilitiesReportReview; }
+function facilitiesReportReviewInput(review: WorkspaceFacilitiesReportReview) {
+  const { location_note,problem,expected_intake_revision } = review.input;
+  return { body:{location_note,problem,expected_intake_revision},basis_id:review.basisStepId };
+}
+function reportReviewSupported(version: UiCapabilityContext['reviewRequests']) {
+  return version === '3' || version === '4' || version === '5';
+}
 function isReportReview(review: WorkspaceReview): review is WorkspaceReportReleaseReview { return 'batch_id' in review.input; }
 function isReportReviewEntry(entry: Entry | undefined): entry is ReportReviewEntry { return !!entry?.reportReview; }
 function reportReviewInput(review: WorkspaceReportReleaseReview) {
@@ -102,7 +161,7 @@ function reportReviewInput(review: WorkspaceReportReleaseReview) {
 function isDiaryReview(review: WorkspaceReview): review is WorkspaceDiaryAcknowledgementReview {
   return 'expected' in review;
 }
-function hasReview(entry: Entry): entry is ReviewEntry { return isCampusReviewEntry(entry) || isDiaryReviewEntry(entry) || isReportReviewEntry(entry); }
+function hasReview(entry: Entry): entry is ReviewEntry { return isCampusReviewEntry(entry) || isDiaryReviewEntry(entry) || isReportReviewEntry(entry) || isFacilitiesReportReviewEntry(entry) || isAssignmentReviewEntry(entry); }
 function isDiaryReviewEntry(entry: Entry | undefined): entry is DiaryReviewEntry { return !!entry?.diaryReview; }
 function publishedDiaryReviewInput(review: WorkspaceDiaryAcknowledgementReview) {
   return { id: review.input.item_id, body: {}, basis_id: review.basisStepId };
@@ -113,7 +172,7 @@ type StepReceipts = Pick<UiCapabilityContext, 'policy' | 'active' | 'reviewReque
 type Flow = { head: string; entries: Entry[]; stopped: boolean; stepReceipts?: StepReceipts };
 type JournalRow = { id: string; snapshot_hash: string; result: Flow; created_at: Date };
 type RunReference = { rootId: string; binding: string };
-type WorkspaceUiStop = { head: string; homework?: 'committed' | 'prevented'; review?: 'committed' | 'prevented' };
+type WorkspaceUiStop = { head: string; homework?: 'committed' | 'prevented'; assignment?: 'committed' | 'prevented'; review?: 'committed' | 'prevented' };
 type HomeworkReconciliation = { rootId: string; runId: string; callId: string; effect: WorkspaceHomeworkEffect };
 type CampusReviewEntry = Entry & { campusReview: NonNullable<Entry['campusReview']> };
 
@@ -190,27 +249,29 @@ export class WorkspaceUiJournal {
     const row = await this.read(reference);
     const entry = row.result.entries.find(candidate => candidate.runId === runId && candidate.command.id === callId);
     if (!entry) throw new NotFoundException('That app control could not be found.');
-    return { command: entry.command, packet: entry.packet, homework: entry.homework, review: entry.campusReview ?? entry.diaryReview ?? entry.reportReview,
+    return { command: entry.command, packet: entry.packet, homework: entry.homework, assignmentDraft: !!entry.assignmentDraft, review: entry.campusReview ?? entry.diaryReview ?? entry.reportReview ?? entry.facilitiesReportReview ?? entry.assignmentSubmission,
       reviewRequests: row.result.stepReceipts?.reviewRequests,
       settled: Boolean(entry.receipt) || row.result.stopped || this.expired(row), count: row.result.entries.length };
   }
 
   async issue(reference: RunReference, runId: string, command: WorkspaceUiCommand, evidence: Evidence[], admit: (tx: Transaction<Database>) => Promise<unknown>,
-    destination: WorkspaceUiProofTarget, homework?: WorkspaceHomeworkEffect, review?: WorkspaceReview) {
+    destination: WorkspaceUiProofTarget, homework?: WorkspaceHomeworkEffect, review?: WorkspaceReview, assignment?: WorkspaceAssignmentAction) {
     return this.db.transaction().execute(async tx => {
       await admit(tx);
       const row = await this.lock(tx, reference);
       const flow = row.result;
       if (this.expired(row) || flow.stopped || flow.head !== runId || flow.entries.length >= MAX_WORKSPACE_UI_STEPS || flow.entries.some(entry => entry.runId === runId)) return false;
-      if ((homework || review) && (!flow.stepReceipts || homework && review || flow.entries.some(entry => entry.homework || hasReview(entry)))) {
+      if ((homework || review || assignment) && (!flow.stepReceipts || [homework,review,assignment].filter(Boolean).length>1 ||
+          flow.entries.some(entry => entry.homework || entry.assignmentDraft || hasReview(entry)))) {
         throw new ConflictException('This Assistant request can perform only one app record change.');
       }
       const diaryReview = review && isDiaryReview(review) ? review : undefined;
-      const campusReview = review && !isDiaryReview(review) && !isReportReview(review) ? review : undefined;
+      const campusReview = review && !isDiaryReview(review) && !isReportReview(review) && !isFacilitiesReportReview(review) ? review : undefined;
       const reportReview = review && isReportReview(review) ? review : undefined;
+      const repairReview = review && isFacilitiesReportReview(review) ? review : undefined;
       if (campusReview && (!flow.stepReceipts?.reviewRequests || command.kind !== 'act' || command.feature !== 'account.campuses' ||
           command.controlId !== 'review-create-campus' || command.value !== undefined ||
-          this.exactVerifiedField(flow,'account.campuses','campus-name',command.observationRevision) !== campusReview.input.name)) {
+          this.exactVerifiedFields(flow,'account.campuses',['campus-name'],command.observationRevision)?.get('campus-name') !== campusReview.input.name)) {
         throw new ConflictException('Prepare the exact campus name in the current app session before asking for approval.');
       }
       if (diaryReview) {
@@ -222,10 +283,32 @@ export class WorkspaceUiJournal {
           throw new ConflictException('Open and inspect the exact Diary item before requesting acknowledgement review.');
         }
       }
-      if (reportReview && (flow.stepReceipts?.reviewRequests !== '3' || command.kind !== 'act' || command.feature !== 'reports.remarks' ||
+      if (reportReview && (!reportReviewSupported(flow.stepReceipts?.reviewRequests) || command.kind !== 'act' || command.feature !== 'reports.remarks' ||
           command.controlId !== 'review-report-release' || command.value !== undefined ||
-          this.exactVerifiedField(flow,command.feature,'release-review-note',command.observationRevision) !== reportReview.input.note)) {
+          this.exactVerifiedFields(flow,command.feature,['release-review-note'],command.observationRevision)?.get('release-review-note') !== reportReview.input.note)) {
         throw new ConflictException('Prepare the exact report review note on the current release before requesting approval.');
+      }
+      if (repairReview) {
+        const prepared = command.kind === 'act' && this.exactVerifiedFields(flow,'facilities.repairs',repairFields,command.observationRevision);
+        if (!['4','5'].includes(flow.stepReceipts?.reviewRequests ?? '') || command.kind !== 'act' || command.feature !== 'facilities.repairs' ||
+            command.controlId !== 'review-repair-report' || command.value !== undefined || !prepared ||
+            prepared.get('repair-location') !== repairReview.input.location_note || prepared.get('repair-problem') !== repairReview.input.problem) {
+          throw new ConflictException('Prepare the exact location and problem in the current repair form before requesting approval.');
+        }
+      }
+      const assignmentDraft = assignment?.work.kind==='save_draft' ? assignment as WorkspaceAssignmentAction<'save_draft'> : undefined;
+      const assignmentSubmission = assignment?.work.kind==='submit' ? assignment as WorkspaceAssignmentAction<'submit'> : undefined;
+      if (assignment) {
+        const previous=flow.entries.at(-1)?.receipt?.capability;
+        const actionId=assignmentDraft ? 'save-assignment-draft' : 'review-submit-assignment';
+        if (flow.stepReceipts?.reviewRequests!=='5' || command.kind!=='act' || !command.feature.startsWith('messages.assignments.') ||
+            command.controlId!==actionId || command.value!==undefined || previous?.status!=='verified' || previous.after.revision!==command.observationRevision) {
+          throw new ConflictException('Inspect the exact current assignment before using this control.');
+        }
+        if (assignmentDraft && this.exactVerifiedFields(flow,command.feature,['assignment-response'],command.observationRevision)
+          ?.get('assignment-response')!==assignmentDraft.work.body.body) {
+          throw new ConflictException('Verify the exact prepared response in the current assignment before saving.');
+        }
       }
       const updated = (await sql`UPDATE agent_runs SET status='completed',progress='Waiting for app control',finished_at=now(),evidence=${JSON.stringify(evidence)}::jsonb
         WHERE id=${runId}::uuid AND status='running' RETURNING id`.execute(tx)).rows.length;
@@ -235,7 +318,10 @@ export class WorkspaceUiJournal {
       flow.entries.push({ runId, command, ...(packet ? { packet, destination } : {}), ...(homework ? { homework } : {}),
         ...(campusReview ? { campusReview: { ...campusReview, expiresAt } } : {}),
         ...(diaryReview ? { diaryReview: { ...diaryReview, expiresAt } } : {}),
-        ...(reportReview ? { reportReview: { ...reportReview, expiresAt } } : {}) });
+        ...(reportReview ? { reportReview: { ...reportReview, expiresAt } } : {}),
+        ...(repairReview ? { facilitiesReportReview:{...repairReview,expiresAt} } : {}),
+        ...(assignmentDraft ? {assignmentDraft:{...assignmentDraft,expiresAt}} : {}),
+        ...(assignmentSubmission ? {assignmentSubmission:{...assignmentSubmission,expiresAt}} : {}) });
       await this.save(tx, reference.rootId, flow);
       return true;
     });
@@ -259,8 +345,8 @@ export class WorkspaceUiJournal {
       }
       entry.claimed = true;
       await this.save(tx, reference.rootId, flow);
-      const homework = entry.homework;
-      const campus = entry.campusReview, diary = entry.diaryReview, report = entry.reportReview;
+      const homework = entry.homework, draft=entry.assignmentDraft, submission=entry.assignmentSubmission;
+      const campus = entry.campusReview, diary = entry.diaryReview, report = entry.reportReview, repair = entry.facilitiesReportReview;
       const review: WorkspaceUiReviewAdmission | undefined = campus ? {
         kind: 'campus_creation', actionId: campus.input.request_id, name: campus.input.name, expiresAt: campus.expiresAt,
       } : diary ? {
@@ -269,10 +355,18 @@ export class WorkspaceUiJournal {
       } : report ? {
         kind:'report_release_review',actionId:report.input.request_id,batchId:report.input.batch_id,
         expectedRevision:report.input.expected_revision,note:report.input.note,expiresAt:report.expiresAt,
+      } : repair ? {
+        kind:'facilities_report',actionId:repair.input.command_id,location:repair.input.location_note,problem:repair.input.problem,
+        intakeRevision:repair.input.expected_intake_revision,expiresAt:repair.expiresAt,
+      } : submission ? {
+        kind:'assignment_submit', actionId:submission.work.body.command_id, attemptId:submission.work.body.attempt_id,
+        expiresAt:submission.expiresAt,...assignmentVisiblePreconditions(submission.work),
       } : undefined;
       return { admitted: true as const, ...(homework ? { effect: { kind: 'homework_completion' as const,
         commandId: homework.request.command_id, expectedCompleted: homework.expected.completed, completionRevision: homework.expected.completion_revision,
-      } satisfies WorkspaceUiEffectAdmission } : {}), ...(review ? { review } : {}) };
+      } satisfies WorkspaceUiEffectAdmission } : draft ? {effect:{kind:'assignment_draft_save', commandId:draft.work.body.command_id,
+        bodyHash:assignmentBodyHash(draft.work.body.body),...assignmentVisiblePreconditions(draft.work),
+      } satisfies WorkspaceUiEffectAdmission} : {}), ...(review ? { review } : {}) };
     });
   }
 
@@ -280,28 +374,43 @@ export class WorkspaceUiJournal {
     const row = await this.read(reference);
     const flow = row.result;
     if (this.expired(row) || flow.stopped || flow.head !== runId || !flow.stepReceipts?.reviewRequests) return;
-    return this.exactVerifiedField(flow,'account.campuses','campus-name',observationRevision);
+    return this.exactVerifiedFields(flow,'account.campuses',['campus-name'],observationRevision)?.get('campus-name');
   }
 
   async reportNoteForReview(reference: RunReference, runId: string, observationRevision: string) {
     const row = await this.read(reference);
     const flow = row.result;
-    if (this.expired(row) || flow.stopped || flow.head !== runId || flow.stepReceipts?.reviewRequests !== '3') return;
-    return this.exactVerifiedField(flow,'reports.remarks','release-review-note',observationRevision);
+    if (this.expired(row) || flow.stopped || flow.head !== runId || !reportReviewSupported(flow.stepReceipts?.reviewRequests)) return;
+    return this.exactVerifiedFields(flow,'reports.remarks',['release-review-note'],observationRevision)?.get('release-review-note');
   }
 
-  private exactVerifiedField(flow: Flow, feature: string, field: string, observationRevision: string) {
+  async facilitiesReportFields(reference: RunReference, runId: string, observationRevision: string) {
+    const row = await this.read(reference), flow = row.result;
+    if (this.expired(row) || flow.stopped || flow.head !== runId || !['4','5'].includes(flow.stepReceipts?.reviewRequests ?? '')) return;
+    const values = this.exactVerifiedFields(flow,'facilities.repairs',repairFields,observationRevision);
+    const location = values?.get('repair-location'), problem = values?.get('repair-problem');
+    if (location && problem) return { location_note:location,problem };
+  }
+
+  async assignmentResponseForSave(reference:RunReference,runId:string,feature:string,observationRevision:string) {
+    const row=await this.read(reference), flow=row.result;
+    if (this.expired(row) || flow.stopped || flow.head!==runId || flow.stepReceipts?.reviewRequests!=='5') return;
+    return this.exactVerifiedFields(flow,feature,['assignment-response'],observationRevision)?.get('assignment-response');
+  }
+
+  private exactVerifiedFields(flow: Flow, feature: string, fields: readonly string[], observationRevision: string) {
     const last = flow.entries.at(-1)?.receipt?.capability;
     if (last?.status !== 'verified' || last.after.revision !== observationRevision) return;
-    for (let index = flow.entries.length - 1; index >= 0; index--) {
-      const { command, receipt } = flow.entries[index]!;
+    const values = new Map<string,string>();
+    for (const { command,receipt } of flow.entries.slice().reverse()) {
       const proof = receipt?.capability;
-      if (command.feature !== feature || proof?.status !== 'verified' || !sameUiCapabilityOwner(last.after.owner, proof.after.owner)) return;
+      if (command.feature !== feature || proof?.status !== 'verified' || !sameUiCapabilityOwner(last.after.owner,proof.after.owner)) return;
       if (command.kind === 'inspect') continue;
-      if (command.kind !== 'act' || command.controlId !== field || typeof command.value !== 'string') return;
-      const value = proof.after.values[field];
-      if (value?.kind === 'matches_requested_value' && value.matches) return command.value;
-      return;
+      if (command.kind !== 'act' || !fields.includes(command.controlId) || typeof command.value !== 'string') return;
+      const value = proof.after.values[command.controlId];
+      if (value?.kind !== 'matches_requested_value' || !value.matches) return;
+      if (!values.has(command.controlId)) values.set(command.controlId,command.value);
+      if (values.size === fields.length) return values;
     }
   }
 
@@ -442,22 +551,13 @@ export class WorkspaceUiJournal {
     await this.lockLatestReviewThread(tx,runId,scope);
     const prior = await this.checkReportApproval(tx,row,entry,true);
     if (prior.outcome) return prior.outcome;
-    const claimed = (await sql`UPDATE agent_actions SET status='executing',dispatch_claimed_at=clock_timestamp()
-      WHERE id=${input.request_id}::uuid AND run_id=${runId}::uuid AND status='pending' AND expires_at>clock_timestamp()
-      RETURNING id`.execute(tx)).rows.length;
-    if (!claimed) throw new ConflictException('This report review expired or was dismissed.');
+    await this.claimOwningReview(tx,runId,input.request_id,'This report review expired or was dismissed.');
     const outcome = await dispatch();
     if (!('refusal' in outcome) && (outcome.report_batch_id!==input.batch_id || outcome.revision!==input.expected_revision+1 || outcome.status!=='reviewed')) {
       throw new ConflictException('The owning report receipt does not match this review.');
     }
-    const committed = !('refusal' in outcome);
-    const message = 'refusal' in outcome ? outcome.refusal.message : 'The app reviewed the report release.';
-    const receipt = { title:'Review a draft report release',message,completed_at:new Date().toISOString(),
-      href:`/areas/reports/remarks?batch=${input.batch_id}`,result:outcome };
-    await sql`UPDATE agent_actions SET status=${committed?'succeeded':'failed'},receipt=${JSON.stringify(receipt)}::jsonb,finished_at=now()
-      WHERE id=${input.request_id}::uuid AND run_id=${runId}::uuid`.execute(tx);
-    await sql`UPDATE agent_runs SET status='completed',progress=${committed?'Complete':'Check result'},answer=${message},finished_at=now()
-      WHERE id=${runId}::uuid`.execute(tx);
+    await this.finishOwningReview(tx,runId,input.request_id,outcome,'Review a draft report release','The app reviewed the report release.',
+      `/areas/reports/remarks?batch=${input.batch_id}`);
     entry.reportReviewOutcome = outcome;
     await this.save(tx,row.id,row.result);
     return outcome;
@@ -470,24 +570,167 @@ export class WorkspaceUiJournal {
     return entry;
   }
 
-  private async checkReportApproval(db: Kysely<Database>, row: JournalRow, entry: ReportReviewEntry, lock = false):
-    Promise<{ outcome?:WorkspaceReportReleaseReviewOutcome }> {
+  private checkReportApproval(db: Kysely<Database>, row: JournalRow, entry: ReportReviewEntry, lock=false) {
     const review=entry.reportReview;
-    if (row.result.stepReceipts?.reviewRequests !== '3' || !entry.packet || !entry.claimed || !entry.source ||
-        entry.receipt?.capability?.status!=='awaiting_input') throw new ConflictException('This report review has not reached confirmation.');
-    const action = (await sql<{status:string;run_status:string;expired:boolean;result:unknown}>`SELECT
+    return this.checkOwningApproval(db,row,entry,{
+      compatible:reportReviewSupported(row.result.stepReceipts?.reviewRequests),addressed:'report review',id:review.input.request_id,
+      basis:review.basisStepId,threadId:review.scope.thread_id,capability:REPORT_REVIEW_CAPABILITY,
+      canonical:reportReviewInput(review),outcome:entry.reportReviewOutcome,
+    },lock);
+  }
+
+  private async checkOwningApproval<Outcome extends WorkspaceReportReleaseReviewOutcome | WorkspaceFacilitiesReportReviewOutcome | AssignmentAssistantOutcome>(
+    db: Kysely<Database>, row: JournalRow, entry: Entry, review: { compatible:boolean; addressed:string; id:string;
+      basis:string; threadId:string; capability:string; canonical:Record<string,unknown>; outcome:Outcome | undefined }, lock: boolean,
+  ): Promise<{ outcome?: Outcome }> {
+    if (!review.compatible || !entry.packet || !entry.claimed || !entry.source ||
+        entry.receipt?.capability?.status!=='awaiting_input') throw new ConflictException(`This ${review.addressed} has not reached confirmation.`);
+    const action=(await sql<{status:string;run_status:string;expired:boolean;result:unknown}> `SELECT
       action.status,run.status AS run_status,action.expires_at<=clock_timestamp() AS expired,action.receipt->'result' AS result
       FROM agent_actions action JOIN agent_runs run ON run.id=action.run_id
-      WHERE action.id=${review.input.request_id}::uuid AND action.run_id=${entry.runId}::uuid
-      AND run.thread_id=${review.scope.thread_id}::uuid AND action.basis_step_id=${review.basisStepId}::uuid
-      AND action.capability=${REPORT_REVIEW_CAPABILITY} AND action.effect_class='consequential' AND action.control_mode='approval'
-      AND action.input=${JSON.stringify(reportReviewInput(review))}::jsonb
+      WHERE action.id=${review.id}::uuid AND action.run_id=${entry.runId}::uuid
+      AND run.thread_id=${review.threadId}::uuid AND action.basis_step_id=${review.basis}::uuid
+      AND action.capability=${review.capability} AND action.effect_class='consequential' AND action.control_mode='approval'
+      AND action.input=${JSON.stringify(review.canonical)}::jsonb
       ${lock?sql`FOR UPDATE OF action`:sql``}`.execute(db)).rows[0];
-    const outcome=entry.reportReviewOutcome;
-    if (outcome && action?.status===('refusal' in outcome?'failed':'succeeded') && action.result && stableHash(action.result)===stableHash(outcome)) return {outcome};
+    const {outcome}=review;
+    if (outcome && action?.status===('refusal' in outcome?'failed':'succeeded') && action.result &&
+        stableHash(action.result)===stableHash(outcome)) return {outcome};
     if (!action || action.expired || action.status!=='pending' || action.run_status!=='confirmation' || row.result.stopped ||
-        row.result.head!==entry.runId || this.expired(row)) throw new ConflictException('This report review expired or was dismissed.');
+        row.result.head!==entry.runId || this.expired(row)) throw new ConflictException(`This ${review.addressed} expired or was dismissed.`);
     return {};
+  }
+
+  private async claimOwningReview(tx: Transaction<Database>, runId: string, id: string, expired: string) {
+    const claimed=(await sql`UPDATE agent_actions SET status='executing',dispatch_claimed_at=clock_timestamp()
+      WHERE id=${id}::uuid AND run_id=${runId}::uuid AND status='pending' AND expires_at>clock_timestamp() RETURNING id`.execute(tx)).rows.length;
+    if (!claimed) throw new ConflictException(expired);
+  }
+
+  private async finishOwningReview(tx: Transaction<Database>, runId: string, id: string,
+    outcome: WorkspaceReportReleaseReviewOutcome | WorkspaceFacilitiesReportReviewOutcome | AssignmentAssistantOutcome, title:string, success:string, href:string) {
+    const committed= !('refusal' in outcome), message='refusal' in outcome ? outcome.refusal.message : success;
+    const receipt={ title,message,completed_at:new Date().toISOString(),href,result:outcome };
+    await sql`UPDATE agent_actions SET status=${committed?'succeeded':'failed'},receipt=${JSON.stringify(receipt)}::jsonb,finished_at=now()
+      WHERE id=${id}::uuid AND run_id=${runId}::uuid`.execute(tx);
+    await sql`UPDATE agent_runs SET status='completed',progress=${committed?'Complete':'Check result'},answer=${message},finished_at=now()
+      WHERE id=${runId}::uuid`.execute(tx);
+  }
+
+  async workspaceFacilitiesReportReviewAdmission(reference: RunReference, runId: string, callId: string,
+    scope: WorkspaceFacilitiesReportReviewScope, input: WorkspaceFacilitiesReportReviewInput): Promise<{ outcome?:WorkspaceFacilitiesReportReviewOutcome }> {
+    const row=await this.read(reference);
+    const entry=this.facilitiesReportReviewEntry(row,runId,callId,scope,input);
+    return this.checkFacilitiesReportApproval(this.db,row,entry);
+  }
+
+  async consumeFacilitiesReportReview(tx: Transaction<Database>, reference: RunReference, runId: string, callId: string,
+    scope: WorkspaceFacilitiesReportReviewScope, input: WorkspaceFacilitiesReportReviewInput,
+    dispatch: () => Promise<WorkspaceFacilitiesReportReviewOutcome>): Promise<WorkspaceFacilitiesReportReviewOutcome> {
+    const row=await this.lock(tx,reference), entry=this.facilitiesReportReviewEntry(row,runId,callId,scope,input);
+    await this.lockLatestReviewThread(tx,runId,scope);
+    const prior=await this.checkFacilitiesReportApproval(tx,row,entry,true);
+    if (prior.outcome) return prior.outcome;
+    await this.claimOwningReview(tx,runId,input.command_id,'This repair report review expired or was dismissed.');
+    const outcome=await dispatch();
+    if (!('refusal' in outcome) && (outcome.repair_id!==input.command_id || outcome.revision!==1 || outcome.state!=='reported')) {
+      throw new ConflictException('The owning repair receipt does not match this review.');
+    }
+    await this.finishOwningReview(tx,runId,input.command_id,outcome,'Send a repair report','The app sent the repair report.',
+      `/areas/facilities?repair_id=${input.command_id}`);
+    entry.facilitiesReportReviewOutcome=outcome;
+    await this.save(tx,row.id,row.result);
+    return outcome;
+  }
+
+  private facilitiesReportReviewEntry(row: JournalRow, runId: string, callId: string, scope: WorkspaceFacilitiesReportReviewScope,
+    input: WorkspaceFacilitiesReportReviewInput) {
+    const entry=row.result.entries.find(candidate=>candidate.runId===runId && candidate.command.id===callId);
+    if (!isFacilitiesReportReviewEntry(entry) || stableHash(entry.facilitiesReportReview.scope)!==stableHash(scope) ||
+        stableHash(entry.facilitiesReportReview.input)!==stableHash(input)) throw new NotFoundException('This exact repair report review was not admitted.');
+    return entry;
+  }
+
+  private checkFacilitiesReportApproval(db: Kysely<Database>, row: JournalRow, entry: FacilitiesReportReviewEntry, lock=false) {
+    const review=entry.facilitiesReportReview;
+    return this.checkOwningApproval(db,row,entry,{
+      compatible:['4','5'].includes(row.result.stepReceipts?.reviewRequests ?? ''),addressed:'repair report review',id:review.input.command_id,
+      basis:review.basisStepId,threadId:review.scope.thread_id,capability:FACILITIES_REPORT_CAPABILITY,
+      canonical:facilitiesReportReviewInput(review),outcome:entry.facilitiesReportReviewOutcome,
+    },lock);
+  }
+
+  async workspaceAssignmentWorkAdmission(reference:RunReference,runId:string,callId:string,scope:AssignmentAssistantScope,work:AssignmentAssistantWork) {
+    const row=await this.read(reference), entry=this.exactAssignmentEntry(row,runId,callId,scope,work);
+    return this.checkAssignmentAdmission(this.db,row,entry);
+  }
+
+  async consumeAssignmentWork(tx:Transaction<Database>,reference:RunReference,runId:string,callId:string,scope:AssignmentAssistantScope,work:AssignmentAssistantWork,
+    dispatch:()=>Promise<AssignmentAssistantOutcome>):Promise<AssignmentAssistantOutcome> {
+    const row=await this.lock(tx,reference), entry=this.exactAssignmentEntry(row,runId,callId,scope,work);
+    await this.lockLatestReviewThread(tx,runId,scope);
+    const prior=await this.checkAssignmentAdmission(tx,row,entry,true);
+    if (prior.outcome) return prior.outcome;
+    const action=entry.assignmentSubmission ?? entry.assignmentDraft!;
+    await this.checkAssignmentBasis(tx,entry,action);
+    const id=work.body.command_id, saving=work.kind==='save_draft';
+    if (saving) await sql`INSERT INTO agent_actions(id,run_id,capability,input,basis_step_id,status,contract_version,effect_class,control_mode,expires_at,dispatch_claimed_at)
+      VALUES(${id}::uuid,${runId}::uuid,${assignmentDraftCapability},${JSON.stringify(assignmentActionInput(action))}::jsonb,
+        ${action.basisStepId}::uuid,'executing',${CAPABILITY_CONTRACT_VERSION},'low_impact','monitored',${action.expiresAt}::timestamptz,clock_timestamp())`.execute(tx);
+    else await this.claimOwningReview(tx,runId,id,'This assignment review expired or was dismissed.');
+    const outcome=await dispatch();
+    if (!('refusal' in outcome) && (outcome.id!==work.assignment_id || outcome.revision!==work.body.expected_revision+1 ||
+        (work.context_kind==='class_term' ? !('student_id' in outcome) || outcome.student_id!==work.learner_id
+          : !('person_id' in outcome) || outcome.person_id!==work.learner_id) ||
+        work.kind==='submit' && (!('attempt_id' in outcome) || outcome.attempt_id!==work.body.attempt_id || outcome.manifest_hash!==work.body.expected_manifest_hash) ||
+        saving && 'attempt_id' in outcome)) throw new ConflictException('The owning receipt does not match this assignment action.');
+    await this.finishOwningReview(tx,runId,id,outcome,saving?'Save assignment draft':'Submit assignment',
+      saving?'The app saved the assignment draft.':'The app submitted the exact saved assignment.',assignmentHref(work));
+    entry.assignmentOutcome=outcome;
+    await this.save(tx,row.id,row.result);
+    return outcome;
+  }
+
+  private exactAssignmentEntry(row:JournalRow,runId:string,callId:string,scope:AssignmentAssistantScope,work:AssignmentAssistantWork) {
+    const entry=row.result.entries.find(item=>item.runId===runId && item.command.id===callId);
+    const action=work.kind==='save_draft' ? entry?.assignmentDraft : entry?.assignmentSubmission;
+    if (!entry || !action || stableHash(action.scope)!==stableHash(scope) || stableHash(action.work)!==stableHash(work)) {
+      throw new NotFoundException('This exact assignment action was not admitted.');
+    }
+    return entry;
+  }
+
+  private async checkAssignmentAdmission(db:Kysely<Database>,row:JournalRow,entry:Entry,lock=false):Promise<{outcome?:AssignmentAssistantOutcome}> {
+    const review=entry.assignmentSubmission;
+    if (review) return this.checkOwningApproval(db,row,entry,{
+      compatible:row.result.stepReceipts?.reviewRequests==='5',addressed:'assignment submission',id:review.work.body.command_id,
+      basis:review.basisStepId,threadId:review.scope.thread_id,capability:assignmentSubmitCapability,
+      canonical:assignmentActionInput(review),outcome:entry.assignmentOutcome,
+    },lock);
+    if (entry.assignmentOutcome) return {outcome:entry.assignmentOutcome};
+    if (!entry.assignmentDraft || row.result.stepReceipts?.reviewRequests!=='5' || !entry.packet || !entry.claimed || !entry.source || entry.receipt ||
+        row.result.stopped || row.result.head!==entry.runId || this.expired(row)) throw new ConflictException('This assignment draft step stopped before saving.');
+    return {};
+  }
+
+  private async checkAssignmentBasis(tx:Transaction<Database>,entry:Entry,action:WorkspaceAssignmentAction) {
+    const basis=(await sql<{snapshot_hash:string;result:unknown;input:Record<string,unknown>}>`SELECT snapshot_hash,result,input FROM agent_tool_steps
+      WHERE id=${action.basisStepId}::uuid AND run_id=${entry.runId}::uuid AND capability=${ASSIGNMENT_WORK_READ} AND kind='read'`.execute(tx)).rows[0];
+    const current=assignmentWorkBasis.safeParse(basis?.result),work=action.work;
+    if (!basis || basis.snapshot_hash!==action.basisHash || stableHash(basis.result)!==action.basisHash || !current.success ||
+        basis.input.context_id!==work.learner_id || basis.input.id!==work.assignment_id || current.data.id!==work.assignment_id ||
+        current.data.context_kind!==work.context_kind || current.data.assignment_revision!==work.body.expected_assignment_revision ||
+        current.data.draft_revision!==work.body.expected_revision || current.data.manifest_hash!==work.body.expected_manifest_hash ||
+        !current.data.can_write || work.kind==='submit' && !current.data.can_submit) throw new ConflictException('The exact saved assignment work must be checked again.');
+  }
+
+  private async stageAssignmentSubmission(tx:Transaction<Database>,row:JournalRow,entry:AssignmentReviewEntry) {
+    const action=entry.assignmentSubmission;
+    await this.lockLatestReviewThread(tx,entry.runId,action.scope);
+    await this.checkAssignmentBasis(tx,entry,action);
+    await this.recordReview(tx,row,entry,{requestId:action.work.body.command_id,basisStepId:action.basisStepId,expiresAt:action.expiresAt,
+      capability:assignmentSubmitCapability,marker:WORKSPACE_UI_ASSIGNMENT_SUBMIT_REVIEW_STEP,canonical:assignmentActionInput(action),
+      progress:'Review assignment submission',answer:'Review and submit the exact saved work in Assignments.'});
   }
 
   private campusReviewEntry(row: JournalRow, runId: string, callId: string, scope: WorkspaceReviewScope, input: CampusReviewInput) {
@@ -597,6 +840,23 @@ export class WorkspaceUiJournal {
     });
   }
 
+  private async stageFacilitiesReportReview(tx: Transaction<Database>, row: JournalRow, entry: FacilitiesReportReviewEntry) {
+    const review=entry.facilitiesReportReview;
+    await this.lockLatestReviewThread(tx,entry.runId,review.scope);
+    const basis=(await sql<{snapshot_hash:string;result:{configured?:boolean;revision?:number}}>`SELECT snapshot_hash,result FROM agent_tool_steps
+      WHERE id=${review.basisStepId}::uuid AND run_id=${entry.runId}::uuid AND capability=${FACILITIES_REPORT_READ}
+      AND kind='read'`.execute(tx)).rows[0];
+    if (!basis || basis.snapshot_hash!==review.basisHash || stableHash(basis.result)!==review.basisHash ||
+        basis.result.configured!==true || basis.result.revision!==review.input.expected_intake_revision) {
+      throw new ConflictException('The current campus repair reporting route must be checked before review.');
+    }
+    await this.recordReview(tx,row,entry,{
+      requestId:review.input.command_id,basisStepId:review.basisStepId,expiresAt:review.expiresAt,
+      capability:FACILITIES_REPORT_CAPABILITY,marker:WORKSPACE_UI_FACILITIES_REPORT_REVIEW_STEP,canonical:facilitiesReportReviewInput(review),
+      progress:'Review repair report',answer:'Confirm the exact repair report on its form. The app has not sent it yet.',
+    });
+  }
+
   async homeworkForReconciliation(threadId: string): Promise<HomeworkReconciliation[]> {
     const rows = (await sql<JournalRow>`SELECT step.id,step.snapshot_hash,step.result,step.created_at
       FROM agent_tool_steps step JOIN agent_runs run ON run.id=step.run_id
@@ -646,6 +906,8 @@ export class WorkspaceUiJournal {
         if (!matchesHomeworkReceipt(entry, domain)) {
           throw new ConflictException('The homework receipt belongs to another action.');
         }
+      } else if (entry.assignmentDraft && capability?.receipt.status==='verified' && (!entry.assignmentOutcome || 'refusal' in entry.assignmentOutcome)) {
+        throw new ConflictException('The owning service has no confirmed receipt for this assignment draft.');
       } else if (entry.homework && capability?.receipt.status === 'verified') {
         throw new ConflictException('The owning service has no confirmed receipt for this homework step.');
       }
@@ -665,11 +927,19 @@ export class WorkspaceUiJournal {
           } else if (isReportReviewEntry(entry)) {
             const current = await this.checkReportApproval(tx,row,entry);
             if (current.outcome) throw new ConflictException('This report review already finished. Check its saved result.');
+          } else if (isFacilitiesReportReviewEntry(entry)) {
+            const current=await this.checkFacilitiesReportApproval(tx,row,entry);
+            if (current.outcome) throw new ConflictException('This repair report already finished. Check its saved result.');
+          } else if (isAssignmentReviewEntry(entry)) {
+            const current=await this.checkAssignmentAdmission(tx,row,entry);
+            if (current.outcome) throw new ConflictException('This assignment submission already finished. Check its saved result.');
           }
         } else {
           if (isCampusReviewEntry(entry)) await this.stageCampusReview(tx, row, entry);
           else if (isDiaryReviewEntry(entry)) await this.stageDiaryReview(tx, row, entry);
           else if (isReportReviewEntry(entry)) await this.stageReportReview(tx,row,entry);
+          else if (isFacilitiesReportReviewEntry(entry)) await this.stageFacilitiesReportReview(tx,row,entry);
+          else if (isAssignmentReviewEntry(entry)) await this.stageAssignmentSubmission(tx,row,entry);
           entry.receipt = { hash, status: reported.status, capability: capability.receipt };
           await this.save(tx, row.id, flow);
         }
@@ -687,7 +957,8 @@ export class WorkspaceUiJournal {
       // only for the original continuation and is never restored as authority.
       entry.receipt = { hash, status: reported.status, ...(capability ? { capability: capability.receipt } : {}), ...(domain ? { domain } : {}) };
       const authoritativeProof = domain ?? entry.homeworkReceipt;
-      const domainMessage = authoritativeProof && homeworkAnswer(authoritativeProof);
+      const domainMessage = authoritativeProof ? homeworkAnswer(authoritativeProof) : entry.assignmentOutcome && !('refusal' in entry.assignmentOutcome)
+        ? 'The app saved the assignment draft. Open the assignment for its current state.' : undefined;
       if (flow.stopped || this.expired(row)) {
         // Retain the originating client's historical result without reviving it.
         await this.save(tx, reference.rootId, flow);
@@ -712,12 +983,12 @@ export class WorkspaceUiJournal {
             : 'The app reported the last step. The Assistant could not continue this request.'))}
         WHERE id=${runId}::uuid AND status='completed'`.execute(tx);
       await this.save(tx, reference.rootId, flow);
-      const steps: WorkspaceUiStep[] = flow.entries.flatMap(({ command, receipt }) => receipt ? [{
+      const steps: WorkspaceUiStep[] = flow.entries.flatMap(({ command, receipt, assignmentOutcome }) => receipt ? [{
         kind: command.kind,
         feature: command.feature,
         ...(command.kind === 'act' ? { controlId: command.controlId } : {}),
         status: receipt.status,
-        ...(receipt.domain ? { domainEffect: 'committed' as const } : {}),
+        ...(receipt.domain || assignmentOutcome && !('refusal' in assignmentOutcome) ? { domainEffect: 'committed' as const } : {}),
       }] : []);
       return { next: entry.next, created: Boolean(entry.next), steps };
     });
@@ -827,8 +1098,11 @@ export class WorkspaceUiJournal {
       const flow = row.result;
       const effect = flow.entries.find(entry => entry.homework);
       const homework = effect?.homeworkConsumed ? 'committed' : effect ? 'prevented' : undefined;
+      const draft=flow.entries.find(entry=>entry.assignmentDraft);
+      const assignment=draft?.assignmentOutcome && !('refusal' in draft.assignmentOutcome) ? 'committed' : draft ? 'prevented' : undefined;
       const reviewEntry = flow.entries.find(hasReview);
-      const committedReport = reviewEntry?.reportReviewOutcome && !('refusal' in reviewEntry.reportReviewOutcome);
+      const owningOutcome=reviewEntry?.reportReviewOutcome ?? reviewEntry?.facilitiesReportReviewOutcome ?? reviewEntry?.assignmentOutcome;
+      const committedReport = owningOutcome && !('refusal' in owningOutcome);
       const review = reviewEntry?.campusReviewSchoolId || reviewEntry?.diaryAcknowledgementId || committedReport ? 'committed' : reviewEntry ? 'prevented' : undefined;
       if (!flow.stopped) {
         flow.stopped = true;
@@ -844,14 +1118,18 @@ export class WorkspaceUiJournal {
             AND progress IN ('Waiting for app control','Checking the app result','Stopped')`.execute(tx);
       }
       if (reviewEntry && review === 'prevented') {
-        const scope = reviewEntry.campusReview?.scope ?? reviewEntry.diaryReview?.scope ?? reviewEntry.reportReview!.scope;
+        const scope = reviewEntry.campusReview?.scope ?? reviewEntry.diaryReview?.scope ?? reviewEntry.reportReview?.scope ?? reviewEntry.facilitiesReportReview?.scope ?? reviewEntry.assignmentSubmission!.scope;
         await stopAgentRunBeforeDispatch(tx, scope.thread_id, reviewEntry.runId,
           reviewEntry.campusReview ? 'The Assistant stopped before the app created the campus.' : reviewEntry.diaryReview
-            ? 'The Assistant stopped before acknowledging the Diary item.' : 'The Assistant stopped before the app reviewed the report release.',
+            ? 'The Assistant stopped before acknowledging the Diary item.' : reviewEntry.facilitiesReportReview
+              ? 'The Assistant stopped before the app sent the repair report.' : reviewEntry.assignmentSubmission
+              ? 'The Assistant stopped before the app submitted the assignment.' : 'The Assistant stopped before the app reviewed the report release.',
           reviewEntry.campusReview ? 'Campus review dismissed. Nothing was changed.' : reviewEntry.diaryReview
-            ? 'Diary review dismissed. Nothing was changed.' : 'Report review dismissed. Nothing was changed.');
+            ? 'Diary review dismissed. Nothing was changed.' : reviewEntry.facilitiesReportReview
+              ? 'Repair report review dismissed. The app did not send it.' : reviewEntry.assignmentSubmission
+              ? 'Assignment submission review dismissed. The app did not submit it.' : 'Report review dismissed. Nothing was changed.');
       }
-      return { head: flow.head, ...(homework ? { homework } : {}), ...(review ? { review } : {}) };
+      return { head: flow.head, ...(homework ? { homework } : {}), ...(assignment ? { assignment } : {}), ...(review ? { review } : {}) };
     });
   }
 

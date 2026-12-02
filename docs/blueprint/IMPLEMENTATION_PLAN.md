@@ -566,8 +566,10 @@ Live Vertex used the exported Expo web app to open a synthetic
 and record its status. A separate
 [iPhone simulator run](../../artifacts/assistant-workspace-ui/exact-diary-return-iphone.json)
 verified the declared return from a retained Diary item to a different date.
-The physical iPhone runs build 26 against the older app2 backend.
-The server does not have the execution-policy endpoint required by that build.
+App2 serves conformance 266 from `5dbe652`. The authenticated mode-policy
+route now responds on the public origin. Device inventory confirmed build
+26 on the physical iPhone. Signed-in exercise of the three modes on that
+phone remains open. [Deployment run](https://github.com/EduveraIITA/Eduvera/actions/runs/46949817845).
 
 
 Events and Reports add declared view selectors and reuse the current
@@ -601,6 +603,39 @@ Read-only can read published menus and personal loans without opening the
 workspace. Private question text, staff search drafts, lending mutations
 and Dining operations remain separate coverage gaps. The policy contract
 and Live-only environment eligibility are unchanged.
+
+Local Repair report review adds an exact Chat approval and the negotiated
+Interactive review on the visible Facilities form. Chromium with Live Vertex
+verified both local fields, the human pause before any effect and exactly one
+sent repair. A fresh owning read matched the revision and durable Assistant
+receipt. The repaired exchange preserves both negotiated markers only for the
+Assistant's owning submission. Photos, assisted or urgent reports, asset links,
+settings and subsequent repair work remain manual for the Assistant.
+[Interactive evidence](../../artifacts/assistant-workspace-ui/repair-report-interactive-chromium.json).
+Live Vertex also staged and confirmed one Chat report while Today stayed open.
+Read-only produced no proposal or change. Dispatch now rechecks the same
+source projection that the review saved. [Chat and Read-only evidence](../../artifacts/assistant-workspace-ui/repair-report-chat-read-only-chromium.json).
+The signed iPhone simulator repeated the Interactive journey. XCTest saw
+the exact review and the refreshed report, and PostgreSQL confirmed one
+matching receipt. [Simulator evidence](../../artifacts/assistant-workspace-ui/repair-report-interactive-iphone-simulator.json).
+
+Local Assignments coverage adds published browsing for class, offering, self,
+dependent and academic-person owners. Live Vertex read a synthetic published
+title through both API modes while Today stayed open, then used Interactive
+to open the exact learner detail. The owning endpoint confirmed the original
+revision and zero submitted attempts. Positive rendered offering detail and
+successful previous-page and Back transitions remain separate checks.
+[Chromium evidence](../../artifacts/assistant-workspace-ui/assignments-browse-chromium.json).
+
+Assignment work adds authorized context lookup by name and v5 learner-only
+draft saving and reviewed submission. Chat uses the owning API, while
+Interactive binds to the visible learner draft and review form. In isolated
+Chromium, live Vertex saved an exact Chat draft from Today and submitted it
+once after approval. Read-only refused the equivalent submission and the
+owning attempt count stayed zero. Learner and academic-person owner fixtures
+cover exact saved work. Staff authoring, feedback and attachment changes
+remain outside this increment.
+[Chat and Read-only evidence](../../artifacts/assistant-workspace-ui/assignment-work-chat-read-only-chromium.json).
 
 See the [route and task inventory](../../artifacts/assistant-workspace-ui/coverage-inventory.json)
 and [verification](../VERIFICATION.md#assistant-workspace-ui).

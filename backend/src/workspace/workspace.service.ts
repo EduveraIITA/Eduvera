@@ -33,7 +33,7 @@ import {
   type WorkspaceWorkRecord,
 } from "./workspace.contracts.js";
 import { WorkspaceRepository } from "./workspace.repository.js";
-import { WORKSPACE_UI_ACADEMIC_STAFF_HEADER, WORKSPACE_UI_DECLARED_ROUTES_HEADER, WORKSPACE_UI_DINING_RESOURCES_HEADER, projectWorkspaceUiCatalog, type WorkspaceUiCatalog } from "./workspace-ui-discovery.js";
+import { WORKSPACE_UI_ACADEMIC_STAFF_HEADER, WORKSPACE_UI_ASSIGNMENTS_HEADER, WORKSPACE_UI_ASSIGNMENT_WORK_HEADER, WORKSPACE_UI_DECLARED_ROUTES_HEADER, WORKSPACE_UI_DINING_RESOURCES_HEADER, projectWorkspaceUiCatalog, type WorkspaceUiCatalog } from "./workspace-ui-discovery.js";
 import { ActivityWorkspaceProjection } from "./activity-workspace.projection.js";
 import { StaffLeaveWorkProjection, type StaffLeaveDiscovery, type StaffLeaveWaitingRecord } from "../staff-operations/staff-leave-work.projection.js";
 import { LearningAssignmentsService } from "../learning/learning-assignments.service.js";
@@ -1085,18 +1085,21 @@ function manifestRevision(snapshot: WorkspaceRepositorySnapshot, items: readonly
   return `workspace-${createHash("sha256").update(sources.join("|")).digest("hex").slice(0, 20)}`;
 }
 
-function workspaceUiCatalog(snapshot: WorkspaceRepositorySnapshot, environmentView: ExecutionEnvironmentView, publicDemo: boolean, discovery: WorkspaceAreaDiscovery, academicStaff: boolean, declaredRoutes: boolean, diningResources: boolean): WorkspaceUiCatalog {
+function workspaceUiCatalog(snapshot: WorkspaceRepositorySnapshot, environmentView: ExecutionEnvironmentView, publicDemo: boolean, discovery: WorkspaceAreaDiscovery,
+  academicStaff: boolean, declaredRoutes: boolean, diningResources: boolean, assignmentsBrowse: boolean, assignmentWorkControls: boolean): WorkspaceUiCatalog {
   const limited = snapshot.access_scope === 'assigned_work';
   const authorizedAreas = areas(snapshot, [], discovery).filter(area => !limited || area.key === 'facilities' || area.key === 'in-out');
   const groups = moreGroups(snapshot, environmentView).filter(group => !limited || group.key === 'account');
   const setup = limited ? [] : setupLinks(snapshot);
   return projectWorkspaceUiCatalog({
     revision: manifestRevision(snapshot, [], [JSON.stringify(authorizedAreas), JSON.stringify({ groups, setup }), publicDemo ? 'public-demo' : 'signed-in',
-      academicStaff ? 'academic-staff-1' : 'academic-staff-0', declaredRoutes ? 'declared-routes-1' : 'declared-routes-0', diningResources ? 'dining-resources-1' : 'dining-resources-0']),
+      academicStaff ? 'academic-staff-1' : 'academic-staff-0', declaredRoutes ? 'declared-routes-1' : 'declared-routes-0', diningResources ? 'dining-resources-1' : 'dining-resources-0',
+      ...(assignmentsBrowse ? ['assignments-browse-1'] : []),
+      ...(assignmentWorkControls ? ['assignment-work-1'] : [])]),
     context: { access_scope: limited ? 'assigned_work' : 'campus' },
     areas: authorizedAreas,
     more: { groups, setup },
-  }, publicDemo, academicStaff, declaredRoutes, diningResources);
+  }, publicDemo, academicStaff, declaredRoutes, diningResources, assignmentsBrowse, assignmentWorkControls);
 }
 
 @Injectable()
@@ -1137,7 +1140,9 @@ export class WorkspaceService {
     const reading = this.clock.read({ institution_id: schoolId, time_zone: snapshot.institution.timezone });
     const { discovery } = await this.workspaceDiscovery(request.authUser, snapshot, reading.instant);
     return workspaceUiCatalog(snapshot, request.executionEnvironmentView, request.publicDemo === true, discovery,
-      request.headers?.[WORKSPACE_UI_ACADEMIC_STAFF_HEADER] === '1', request.headers?.[WORKSPACE_UI_DECLARED_ROUTES_HEADER] === '1', request.headers?.[WORKSPACE_UI_DINING_RESOURCES_HEADER] === '1');
+      request.headers?.[WORKSPACE_UI_ACADEMIC_STAFF_HEADER] === '1', request.headers?.[WORKSPACE_UI_DECLARED_ROUTES_HEADER] === '1',
+      request.headers?.[WORKSPACE_UI_DINING_RESOURCES_HEADER] === '1', request.headers?.[WORKSPACE_UI_ASSIGNMENTS_HEADER] === '1',
+      request.headers?.[WORKSPACE_UI_ASSIGNMENT_WORK_HEADER] === '1');
   }
 
   /** Reuse the domain owners' current capability projections without loading operational queues. */
@@ -1213,6 +1218,8 @@ export class WorkspaceService {
     academicStaff = false,
     declaredRoutes = false,
     diningResources = false,
+    assignmentsBrowse = false,
+    assignmentWorkControls = false,
   ) {
     const { schoolId, snapshot: sourceSnapshot } = await this.workspaceSnapshot(user, executionEnvironment, environmentView);
     const reading = this.clock.read({ institution_id: schoolId, time_zone: sourceSnapshot.institution.timezone });
@@ -1366,7 +1373,7 @@ export class WorkspaceService {
         other,
       },
       ...(!limited && environmentView.mode === 'live' ? {
-        ui_features: workspaceUiCatalog(sourceSnapshot, environmentView, publicDemo, discovery, academicStaff, declaredRoutes, diningResources),
+        ui_features: workspaceUiCatalog(sourceSnapshot, environmentView, publicDemo, discovery, academicStaff, declaredRoutes, diningResources, assignmentsBrowse, assignmentWorkControls),
       } : {}),
       freshness: {
         state: "current" as const,

@@ -13,6 +13,13 @@ export const facilitiesReport=facilitiesCommand.extend({expected_revision:z.lite
  reporter_person_id:uuid.optional(),urgent:z.boolean().default(false),asset_impact:z.enum(['not_working','degraded']).nullable().optional()}).strict()
  .refine(value=>Boolean(value.space_id||value.holding_id||value.location_note.length>=3),'Choose a place or resource, or describe the location.')
  .refine(value=>!value.asset_impact||Boolean(value.holding_id),'A shared asset status needs one exact mapped item.');
+export const facilitiesIntakeRevision=z.number().int().positive();
+export const facilitiesWorkspaceReportInput=z.object({
+ command_id:facilitiesReport.shape.command_id,expected_revision:facilitiesReport.shape.expected_revision,
+ problem:facilitiesReport.shape.problem,space_id:z.null(),holding_id:z.null(),
+ location_note:facilitiesReport.shape.location_note.unwrap().min(3),urgent:z.literal(false),asset_impact:z.null(),
+ expected_intake_revision:facilitiesIntakeRevision,
+}).strict();
 export const facilitiesAction=facilitiesCommand.extend({action:z.enum(['accept','assign','update','complete','verify','reopen']),note:z.string().trim().max(2000).default(''),
  reopen_kind:z.enum(['further_work','record_amendment']).optional(),
  handler_person_id:uuid.optional(),verifier_person_id:uuid.optional(),coordinator_person_id:uuid.optional(),status:z.enum(['in_progress','waiting']).optional(),wait_reason:z.enum(['parts','contractor','approval','access','other']).nullable().default(null),

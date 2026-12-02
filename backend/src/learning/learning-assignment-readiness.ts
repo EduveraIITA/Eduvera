@@ -18,6 +18,51 @@ export interface AssignmentsOperationReadiness {
 export interface AssignmentContextReadiness {
   kind: "class" | "offering" | "person"; id: string; label: string; href: string; can_manage: boolean; can_publish?: boolean; can_review?: boolean;
 }
+export type AssignmentContextKind = AssignmentContextReadiness["kind"];
+export interface AssignmentContextMatch {
+  context: AssignmentContextKind;
+  context_id: string;
+  label: string;
+}
+
+const assignmentContextSearchLimit = 12;
+const assignmentQueryFillers = new Set("a an and assignment assignments about current find for get in list me my of open please published read show the to view what which with".split(" "));
+const assignmentScopeTerms: Record<AssignmentContextKind, readonly string[]> = {
+  class: ["class", "section"],
+  offering: ["offering", "course", "group"],
+  person: ["person", "own", "self", "course"],
+};
+const assignmentContextId = z.uuid();
+const words = (text: string) => text.normalize("NFKC").toLocaleLowerCase("en-IN").match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/** Only the bounded, currently authorized Learning context labels are offered for discovery. */
+export function searchAssignmentReadinessContexts(contexts: readonly AssignmentContextReadiness[], query: string,
+  allowedKinds: readonly AssignmentContextKind[]): AssignmentContextMatch[] {
+  const selected = new Set(allowedKinds);
+  const submitted = query.slice(0, 180).trim();
+  const terms = [...new Set(words(submitted).filter(word => !assignmentQueryFillers.has(word)))];
+  const exactId = assignmentContextId.safeParse(submitted);
+  const unique = new Map<string, { match: AssignmentContextMatch; rank: number }>();
+
+  for (const source of contexts) {
+    if (!selected.has(source.kind) || !assignmentContextId.safeParse(source.id).success) continue;
+    if (source.kind === "class" && source.can_manage !== true ||
+        source.kind === "offering" && source.can_publish !== true && source.can_review !== true) continue;
+    const label = source.label.replace(/[\p{Cc}\p{Cf}]/gu, " ").trim().slice(0, 160).trimEnd();
+    if (!label) continue;
+    const key = `${source.kind}:${source.id}`;
+    if (unique.has(key)) continue;
+    const searchable = [...words(label), ...assignmentScopeTerms[source.kind]];
+    const rank = terms.reduce((score, term) => score + (searchable.includes(term) ? 4 : searchable.some(word => word.startsWith(term)) ? 1 : 0), 0);
+    if (exactId.success ? exactId.data.toLowerCase() !== source.id.toLowerCase() : terms.length > 0 && rank === 0) continue;
+    unique.set(key, { match: { context: source.kind, context_id: source.id, label }, rank });
+  }
+
+  return [...unique.values()].sort((left, right) => right.rank - left.rank || left.match.label.localeCompare(right.match.label, "en-IN", { numeric: true }) ||
+    left.match.context.localeCompare(right.match.context) || left.match.context_id.localeCompare(right.match.context_id))
+    .slice(0, assignmentContextSearchLimit).map(entry => entry.match);
+}
+
 export const assignmentsHubPath = "/areas/messages/assignments";
 export function assignmentContinuationPath(source: Pick<Source, "id" | "revision" | "context_kind" | "offering_id" | "class_section_id">, expectedRevision = source.revision) {
   const query = new URLSearchParams(source.context_kind === "learning_offering"

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import * as day from '../day-plans/contracts.js';
 import * as schedule from '../schedule-planning/contracts.js';
 import * as event from '../campus-events/contracts.js';
@@ -37,6 +37,9 @@ import {
 
 import { createCampusWorkspaceInput } from '../institution-onboarding/institution-onboarding.service.js';
 import { canPrepareCampus } from './agent-campus-workflow.js';
+import { workspaceAssignmentReadSchema } from '../workspace/workspace-ui-features/assignments.js';
+import { assistantLearnerDraft, assistantAssignmentSubmit } from '../learning/learning-assignment.contracts.js';
+import { assignmentWorkBasis, ASSIGNMENT_WORK_READ, assignmentDraftCapability, assignmentSubmitCapability } from './assignment-work.js';
 
 export type Portal = 'principal' | 'teacher' | 'parent' | 'student';
 export interface AgentScope {
@@ -56,6 +59,7 @@ export interface Capability {
   parseArguments?: (value: unknown) => Record<string, unknown>;
   modelProjection?: (value: any, input?: Record<string,unknown>) => unknown;
   workspaceOnly?: boolean;
+  recordArguments?: (input: Record<string, unknown>) => unknown;
   observationSafety?: 'verified_read';
   prepare?: { read: string; input: (arguments_: any, scope: AgentScope) => Record<string,unknown>; bind: (arguments_: any, data: any, scope: AgentScope) => Record<string,unknown> };
   bindInput?: (input: any, basis: unknown) => Record<string,unknown>;
@@ -265,6 +269,36 @@ verifiedRead('workspace_facilities_repairs', 'Current facilities repair workspac
   input=>input.repair_id ? `/areas/facilities?repair_id=${input.repair_id}` : '/areas/facilities',
   input=>input.repair_id ? {} : { view:input.view, state:input.state, page:input.page, search:input.search });
 catalogue.at(-1)!.workspaceOnly = true;
+export const facilitiesReportRoute = z.object({ configured:z.boolean(), revision:z.number().int().nonnegative(),
+  handler:z.object({id:uuid,label:z.string().max(180)}).nullable() });
+verifiedRead('facilities_report_route','Current repair reporting route and responsible person','facilities',all,empty,
+  (_,s)=>schoolPath(s,'facilities/settings'),()=>'/areas/facilities',()=>({}));
+catalogue.at(-1)!.workspaceOnly = true;
+const repairReportDetails = z.object({ location_note:z.string().trim().min(3).max(300),
+  problem:z.string().trim().min(3).max(2000) }).strict();
+const repairReportArguments = z.object({ body:repairReportDetails.extend({
+  expected_intake_revision:z.number().int().positive() }),basis_id:uuid }).strict();
+catalogue.push({
+  name:'report_repair',title:'Send a repair report',domain:'facilities',portals:all,kind:'write',
+  description:'Prepare an exact repair report from the current signed-in reporter. Ask for the problem and location if missing. The selected campus reporting route and named handler are checked before the required review.',
+  schema:repairReportArguments,toolSchema:repairReportDetails,
+  contract:reviewed('Sends the exact issue and location to the current campus repair handler.'),
+  parseArguments:value=>({body:repairReportDetails.parse(value)}),
+  prepare:{read:'facilities_report_route',input:()=>({}),bind:(args:{body:Record<string,unknown>},raw)=>{
+    const settings=facilitiesReportRoute.parse(raw);
+    if (!settings.configured || !settings.handler || settings.revision<1) {
+      throw new ConflictException('The campus needs to choose who receives repair reports before a report can be sent.');
+    }
+    return {body:{...args.body,expected_intake_revision:settings.revision}};
+  }},
+  request:(input,scope,commandId)=>{
+    const {body}=repairReportArguments.parse(input);
+    if (!commandId) throw new BadRequestException('An exact repair report approval is required.');
+    return {method:'POST',path:schoolPath(scope,'facilities/repairs'),body:{...body,command_id:uuid.parse(commandId),
+      expected_revision:0,space_id:null,holding_id:null,urgent:false,asset_impact:null}};
+  },
+  screen:()=>'/areas/facilities?action=report',
+});
 verifiedRead('my_timetable', 'Published timetable for a date', 'timetable', family, dateInput, (_, s) => `/screens/${s.portal}/timetable/day`, 'timetable', (i, s) => ({ ...i, ...familyQuery(s) }));
 verifiedRead('teacher_day_plan', 'My teaching schedule and cover assignments for a date', 'timetable', staff, z.object({date}).strict(), '/day-plans/teacher', 'timetable', (i, s) => ({ ...i, school_id: s.schoolId }), 'timetable.view');
 verifiedRead('published_campus_dates', 'Published important campus dates and cancellations for a selected month', 'timetable', all,
@@ -372,6 +406,93 @@ write('save_event', 'Save event draft', 'events', staff, event.saveEventSchema, 
 for (const action of ['publish','complete','discard'] as const) write(`${action}_event`, `${action} school event`, 'events', staff, event.eventActionSchema, i => `/campus-events/${i.id}/${action}`, (i,s) => eventScreenPath(s, i.id), { id: true, permission: 'events.manage' });
 write('cancel_event', 'Cancel school event with a reason', 'events', staff, event.cancelEventSchema, i => `/campus-events/${i.id}/cancel`, (i,s) => eventScreenPath(s, i.id), { id: true, permission: 'events.manage' });
 write('event_rsvp', 'Respond to event invitation', 'events', family, event.rsvpSchema, i => `/campus-events/${i.id}/rsvp`, (i,s) => eventScreenPath(s, i.id), { id: true, student: true });
+
+const assignmentContextParameter = { class:'class_section_id', offering:'offering_id', self:'student_id', dependent:'student_id', person:'person_id' } as const;
+const assignmentToolArguments = z.object({
+  context:workspaceAssignmentReadSchema.shape.context.optional(), context_id:uuid.optional(),
+  page:workspaceAssignmentReadSchema.shape.page.optional(), id:uuid.optional(),
+}).strict().refine(input=>Boolean(input.context)===Boolean(input.context_id));
+export function assignmentSource(input: unknown, scope: AgentScope) {
+  const parsed=assignmentToolArguments.parse(input);
+  const context=parsed.context ?? (scope.portal==='parent' ? 'dependent' : scope.portal==='student' ? 'self' : undefined);
+  const source=workspaceAssignmentReadSchema.safeParse({
+    ...parsed, context, context_id:parsed.context_id ?? scope.studentId, page:parsed.page ?? 1,
+  });
+  if (!source.success) throw new BadRequestException('Choose a current learning context to read published assignments.');
+  const {context_id}=source.data;
+  const allowed=context==='dependent' ? scope.portal==='parent' && context_id===scope.studentId
+    : context==='self' ? scope.portal==='student' && context_id===scope.studentId
+    : context==='person' ? scope.portal!=='parent' : staff.includes(scope.portal);
+  if (!allowed) throw new ForbiddenException('This learning context is unavailable in the current conversation.');
+  return source.data;
+}
+function assignmentReadRequest(input: unknown, scope: AgentScope): ApiCommand {
+  const source=assignmentSource(input,scope);
+  const base='/learning/assignments/';
+  const parameter=assignmentContextParameter[source.context];
+  if (!source.id) return {method:'GET',path:base,query:{[parameter]:source.context_id,page:source.page}};
+  const detail=`${base}${source.id}/`;
+  if (parameter==='student_id' || parameter==='person_id') {
+    return {method:'GET',path:`${detail}${parameter==='person_id'?'people':'work'}/${source.context_id}/`};
+  }
+  return {method:'GET',path:detail,query:{page:source.page}};
+}
+function assignmentScreen(input: unknown,scope: AgentScope) {
+  const {context,context_id,page,id}=assignmentSource(input,scope);
+  const params=new URLSearchParams({scope:context,[assignmentContextParameter[context]]:context_id});
+  if (id) params.set('assignment',id);
+  if (page>1) params.set('page',String(page));
+  return `/areas/messages/assignments?${params.toString()}`;
+}
+catalogue.push({
+  name:'workspace_learning_assignments', title:'Published learning assignments', domain:'diary', portals:all, kind:'read',
+  description:'Read published individual assignments and exact status in an authorized class, offering or learner context. For the conversation’s own learner or selected child, leave context and context_id empty. For named classes, offerings or a canonical academic learner, use find_tools with the assignment context to obtain the authorized identity.',
+  schema:assignmentToolArguments, observationSafety:'verified_read',
+  contract:observed('Reads published assignments and bounded progress without changing learning records.'),
+  request:assignmentReadRequest, screen:assignmentScreen,
+});
+
+const assignmentWorkTarget = z.object({ id:uuid, context:z.enum(['self','person']).optional(), context_id:uuid.optional() }).strict()
+  .refine(input=>Boolean(input.context)===Boolean(input.context_id));
+const assignmentWorkInput = <T extends z.ZodType>(body:T) => z.object({ ...assignmentWorkTarget.shape, body, basis_id:uuid }).strict();
+const assignmentWriters: Portal[] = ['principal','teacher','student'];
+catalogue.push({name:ASSIGNMENT_WORK_READ,title:'Your current saved assignment work',domain:'diary',portals:assignmentWriters,kind:'read',
+  schema:assignmentWorkTarget,workspaceOnly:true,observationSafety:'verified_read',
+  description:'Checks the exact own assignment and saved draft revisions for a requested change.',
+  contract:observed('Checks the learner’s current saved assignment work without changing it.'),
+  request:assignmentReadRequest,screen:assignmentScreen,
+});
+const assignmentTargets = (input:Record<string,unknown>) => assignmentWorkTarget.parse({id:input.id,
+  ...(input.context!==undefined ? {context:input.context,context_id:input.context_id} : {})});
+const draftBody = assistantLearnerDraft.omit({command_id:true});
+const submitBody = assistantAssignmentSubmit.omit({command_id:true});
+for (const saving of [true,false]) {
+  const name = saving ? assignmentDraftCapability : assignmentSubmitCapability;
+  const schema = saving ? assignmentWorkInput(draftBody) : assignmentWorkInput(submitBody);
+  const toolSchema = saving ? assignmentWorkTarget.safeExtend({response:assistantLearnerDraft.shape.body}) : assignmentWorkTarget;
+  catalogue.push({ name,title:saving?'Save your assignment draft':'Submit your saved assignment', domain:'diary',portals:assignmentWriters,kind:'write',
+    description:saving?'Save the exact response the learner supplied to their own published assignment. Supply the exact assignment id from an authorized read. Saving does not submit an attempt.':
+      'Prepare a human review of the learner’s current saved draft and attached files for one exact published assignment. Resolve the assignment id from an authorized read. If the draft is not saved, ask the learner to save it before this review.',
+    contract:saving?monitored('Saves the exact learner response and records one draft receipt.'):reviewed('Submits the exact saved response and attachments as one immutable attempt.','Submit assignment'),
+    schema,toolSchema,recordArguments:assignmentTargets,
+    parseArguments:value=>toolSchema.parse(value),
+    prepare:{read:ASSIGNMENT_WORK_READ,input:assignmentTargets,bind:(args:Record<string,unknown>,raw:unknown)=>{
+      const basis=assignmentWorkBasis.parse(raw);
+      if (basis.id!==args.id || !basis.can_write || !saving && (!basis.can_submit || !basis.draft_revision || !basis.has_response && !basis.attachment_count)) {
+        throw new ConflictException(saving?'This assignment does not currently accept a draft update.':'Save eligible work before requesting a submission review.');
+      }
+      return {...assignmentTargets(args),body:{expected_revision:basis.draft_revision, expected_assignment_revision:basis.assignment_revision,
+        expected_manifest_hash:basis.manifest_hash,...(saving ? {body:args.response} : {attempt_id:randomUUID()})}};
+    }},
+    request:(input,scope,commandId)=>{
+      const parsed=schema.parse(input), target=assignmentReadRequest(assignmentTargets(parsed),scope);
+      const body={...parsed.body,command_id:uuid.parse(commandId)};
+      return saving ? {method:'PUT',path:target.path,body:assistantLearnerDraft.parse(body)}
+        : {method:'POST',path:`${target.path}submit/`,body:assistantAssignmentSubmit.parse(body)};
+    },
+    screen:(input,scope)=>assignmentScreen(assignmentTargets(input),scope),
+  });
+}
 
 const operationalBrowsePage = z.number().int().min(1).max(100_000).optional();
 const resourceBrowseStates = ['all','outstanding','overdue','returned','questions'] as const;
@@ -606,6 +727,7 @@ export function verificationScreen(cap:Capability,input:any,scope:AgentScope,dat
   if (cap.name.includes('day_plan')&&scope.portal==='principal') return screenPath(scope,'timetable',{ date:input.body?.date??input.date??record?.date,class:input.body?.class_section_id??record?.class_section_id });
   if (cap.name==='create_conversation') return messageScreenPath(scope,data?.id??data?.conversation?.id);
   if (cap.name==='create_assessment') return assessmentScreenPath(scope, data?.id??data?.assessment?.id);
+  if (cap.name==='report_repair'&&data?.id) return `/areas/facilities?repair_id=${String(data.id)}`;
   if (cap.name==='create_event') return eventScreenPath(scope, data?.id ? String(data.id) : undefined);
   if (cap.name==='create_message_group') return messageScreenPath(scope,data?.id??data?.conversation?.id);
   if (cap.name==='plan_transport_trip'&&data?.id) return departureScreenPath(scope,String(data.id));

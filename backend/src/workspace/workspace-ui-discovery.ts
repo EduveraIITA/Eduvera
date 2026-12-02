@@ -15,11 +15,14 @@ import { contributedDiningBrowse, workspaceDiningReadInput } from './workspace-u
 import { contributedResourceBrowse, workspaceResourceReadInput } from './workspace-ui-features/resources.js';
 import { contributedReportBrowse, workspaceReportReadInput } from './workspace-ui-features/reports.js';
 import { assessmentFamilyBrowse, assessmentStaffBrowse } from './workspace-ui-features/assessments.js';
+import { contributedAssignmentBrowse, workspaceAssignmentReadInput } from './workspace-ui-features/assignments.js';
 import { staffAssignments, staffAssignmentsSurface, staffLeaveReview, staffLeaveReviewSurface } from './workspace-ui-features/staff.js';
 
 export const WORKSPACE_UI_DINING_RESOURCES_HEADER = 'x-thatcampus-ui-dining-resources';
 export const WORKSPACE_UI_DECLARED_ROUTES_HEADER = 'x-thatcampus-ui-declared-routes';
 export const WORKSPACE_UI_ACADEMIC_STAFF_HEADER = 'x-thatcampus-ui-academic-staff';
+export const WORKSPACE_UI_ASSIGNMENT_WORK_HEADER = 'x-thatcampus-ui-assignment-work';
+export const WORKSPACE_UI_ASSIGNMENTS_HEADER = 'x-thatcampus-ui-assignments';
 
 export type { WorkspaceUiCatalog, WorkspaceUiFeature } from '../../../packages/contracts/src/workspace-ui.js';
 
@@ -35,6 +38,7 @@ const aliases: Readonly<Record<string, string>> = {
   'attendance.registers': 'attendance registers roll call roster',
   'facilities.repairs': 'facilities repair repairs maintenance broken reporting',
   'messages.diary': 'diary homework practice learner study report complete reopen',
+  'messages.assignments': 'assignment assignments coursework submitted publishing instructor learning class',
   'account.campuses': 'add new campus institution setup school workspace',
   'people.records': 'admission admissions enrolment enrollment learner student intake enroll enrol',
   'calendar.calendar': 'important dates deadlines milestones monthly calendar',
@@ -153,7 +157,7 @@ function contributedStaff(surface: WorkspaceSetupLink) {
 }
 
 /** Contributed destinations can open by exact context. Only registered owners can expose acts. */
-export function projectWorkspaceUiCatalog(manifest: WorkspaceUiSource, publicDemo: boolean, academicStaff = true, declaredRoutes = false, diningResources = false): WorkspaceUiCatalog {
+export function projectWorkspaceUiCatalog(manifest: WorkspaceUiSource, publicDemo: boolean, academicStaff = true, declaredRoutes = false, diningResources = false, assignmentsBrowse = false, assignmentWork = false): WorkspaceUiCatalog {
   const entries: WorkspaceUiFeature[] = [];
   const declaredOwners = new Map<string, typeof contributedEventBrowse>();
   if (declaredRoutes) {
@@ -184,7 +188,7 @@ export function projectWorkspaceUiCatalog(manifest: WorkspaceUiSource, publicDem
       if (!featureId || !isWorkspaceUiManifestHref(surface.href)) continue;
       if (featureId === 'people.records' && !surface.capabilities.includes('sis.manage')) continue;
       const scoped = area.key === 'timetable' ? contributedRelationshipTimetable(featureId, surface)
-        : area.key === 'messages' ? contributedRelationshipDiary(featureId, surface)
+        : area.key === 'messages' ? contributedRelationshipDiary(featureId, surface) ?? (assignmentsBrowse ? contributedAssignmentBrowse(featureId, surface, assignmentWork) : undefined)
         : area.key === 'calendar' ? contributedCalendar(featureId, surface)
         : academicStaff && area.key === 'assessments' ? contributedAssessment(featureId, surface)
         : academicStaff && area.key === 'responsibilities' ? contributedStaff(surface)
@@ -384,6 +388,7 @@ export function workspaceUiObservationReadInput(feature: WorkspaceUiFeature, obs
   }
   if (feature.definition?.id === 'dining-browse') return workspaceDiningReadInput(params,observation);
   if (feature.definition?.id === 'resource-browse') return workspaceResourceReadInput(params);
+  if (feature.definition?.id === 'assignments-browse') return workspaceAssignmentReadInput(params);
   if (feature.definition?.id === 'event-browse') return workspaceEventReadInput(params);
   if (feature.definition?.id === 'report-staff-releases' || feature.definition?.id === 'report-family-progress') {
     return workspaceReportReadInput(params, feature.definition.id === 'report-family-progress');

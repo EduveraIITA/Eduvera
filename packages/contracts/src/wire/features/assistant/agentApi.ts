@@ -14,6 +14,7 @@ export interface AgentPublicWebSource { id:string; title:string; url:string; des
 export interface AgentAction {
   capability?: string;
   review_location?: 'workspace';
+  assignment_preview?: { title: string; revision: number; response: string; files: Array<{original_name:string; size_bytes:number}> };
   contract?: {
     version:string; effect:'low_impact'|'consequential'; control:'monitored'|'approval'; presentation:'receipt'|'action_review';
     summary:string; confirmation_label?:string; reversible_with?:string;

@@ -64,7 +64,7 @@ describe.skipIf(!isolated)('Assistant workspace UI protocol with PostgreSQL', ()
   beforeEach(()=>complete.mockReset());
   afterAll(async()=>{vi.unstubAllEnvs();await db?.destroy();});
 
-  async function fixture(manifestClient = false, calendar = false, campuses = false, reports = false){
+  async function fixture(manifestClient = false, calendar = false, campuses = false, reports = false, repairs = false){
     const data=await createClassPracticeFixture(db);
     const user=data.owner, binding=randomUUID();
     await db.updateTable('users').set({pro_features_enabled:true}).where('id','=',user.id).execute();
@@ -95,7 +95,10 @@ describe.skipIf(!isolated)('Assistant workspace UI protocol with PostgreSQL', ()
               href:'/areas/calendar?surface=manage',scopes,capabilities:['campus_dates.published']}]}] : []),
           ...(reports ? [{key:'reports',label:'Reports',description:'Report releases',href:'/areas/reports',icon:'insights' as const,
             attention_count:0,scopes,capabilities:['reports.comment'],surfaces:[{key:'remarks',label:'Reports & remarks',
-              href:'/areas/reports/remarks',scopes,capabilities:['reports.comment']}]}] : [])]:[],
+              href:'/areas/reports/remarks',scopes,capabilities:['reports.comment']}]}] : []),
+          ...(repairs ? [{key:'facilities',label:'Facilities',description:'Repairs and maintenance',href:'/areas/facilities',icon:'facilities' as const,
+            attention_count:0,scopes,capabilities:['facilities.report'],surfaces:[{key:'repairs',label:'Repairs & maintenance',
+              href:'/areas/facilities',scopes,capabilities:['facilities.report']}]}] : [])]:[],
         more:{groups:campuses && permitted ? [{ key:'account', label:'Account', items:[{ key:'account', label:'Account', href:'/more/account', scopes, capabilities:[] }] }] : []},
       },false,true,reports));
     });
@@ -150,14 +153,16 @@ describe.skipIf(!isolated)('Assistant workspace UI protocol with PostgreSQL', ()
       revoke:()=>{permitted=false;},close:()=>agent.onModuleDestroy()};
   }
 
-  async function receiptProtocol(f: Awaited<ReturnType<typeof fixture>>, reviewRequests: boolean | '3' = false) {
+  async function receiptProtocol(f: Awaited<ReturnType<typeof fixture>>, reviewRequests: boolean | '3' | '5' = false) {
     await f.select('interactive');
     const policyHeader = f.sessionRequest().headers['x-thatcampus-assistant-policy'];
-    const featureHeaders: Record<string,string> = reviewRequests === '3'
-      ? { 'x-thatcampus-ui-report-review':'1', 'x-thatcampus-ui-declared-routes':'1', 'x-thatcampus-ui-review-requests':'3' } : {};
+    const reviewVersion = reviewRequests === true ? '1' : reviewRequests;
+    const featureHeaders: Record<string,string> = reviewVersion === '3' || reviewVersion === '5'
+      ? { 'x-thatcampus-ui-report-review':'1', 'x-thatcampus-ui-declared-routes':'1', 'x-thatcampus-ui-review-requests':reviewVersion,
+        ...(reviewVersion === '5' ? { 'x-thatcampus-ui-repair-review':'1','x-thatcampus-ui-assignment-work':'1' } : {}) } : {};
     const handshake = f.sessionRequest();
     const context = await f.http.uiCapabilities({ ...handshake, headers:{...handshake.headers,...featureHeaders} }, f.thread,
-      { origin:workspaceOrigin, step_receipts:'2', ...(reviewRequests ? { review_requests:reviewRequests === '3' ? '3' : '1' } : {}) });
+      { origin:workspaceOrigin, step_receipts:'2', ...(reviewVersion ? { review_requests:reviewVersion } : {}) });
     const digest = createHash('sha256').update(['workspace-ui-scope.v2',context.policy.contextId,
       String(context.policy.revision),context.policy.grant].join('\0')).digest('hex');
     const owner = (variant: 'shell' | 'timetable'): UiCapabilityOwner => ({
@@ -660,6 +665,48 @@ describe.skipIf(!isolated)('Assistant workspace UI protocol with PostgreSQL', ()
     return { ...f, batchId, note, revision, href, basis, attempt, discover, ask, stage, productEffects, reportStatus:()=>status };
   }
 
+  it('rechecks the canonical repair intake projection before Chat approval dispatch', async () => {
+    const f=await fixture();
+    const handler={id:randomUUID(),label:'Synthetic campus handler'};
+    const fields={location_note:'North workshop',problem:'Door closer is loose'};
+    let intakeRevision=7;
+    let settingsReads=0;
+    const writes=vi.fn();
+    f.dispatch.mockImplementation((cap,input,scope,_credentials,actionId)=>{
+      if (cap.name==='facilities_report_route') return Promise.resolve({configured:true,revision:intakeRevision,handler,
+        can_manage:true,decoration_only_value:++settingsReads});
+      if (cap.name==='report_repair' && actionId) {
+        writes(cap.request?.(input,scope,actionId));
+        return Promise.resolve({id:actionId,state:'reported',revision:1});
+      }
+      throw new Error('Unexpected Facilities fixture capability');
+    });
+    const stage=async()=>{
+      complete.mockResolvedValueOnce({text:'',calls:[{id:'find-repair',name:'find_tools',arguments:{query:'repair report'}}]})
+        .mockResolvedValueOnce({text:'',calls:[{id:'review-repair',name:'report_repair',arguments:fields}]});
+      const run=await f.send('Prepare a repair report for my exact location and problem.');
+      return vi.waitFor(async()=>{
+        const action=(await sql<{id:string;status:string}>`SELECT id,status FROM agent_actions WHERE run_id=${run}::uuid`.execute(db)).rows[0];
+        expect(action?.status).toBe('pending');
+        return action!;
+      });
+    };
+    try {
+      await f.select('chat','fullscreen');
+      const first=await stage();
+      const decide=(id:string)=>f.http.decide(f.sessionRequest({decision:'confirm'}),f.thread,id);
+      const receipt=await decide(first.id);
+      expect(receipt).toMatchObject({status:'succeeded',receipt:{result:{id:first.id,state:'reported',revision:1}}});
+      await expect(decide(first.id)).resolves.toEqual(receipt);
+      expect(writes).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({body:expect.objectContaining({...fields,
+        expected_intake_revision:7,command_id:first.id})}));
+      const stale=await stage();
+      intakeRevision=8;
+      await expect(decide(stale.id)).resolves.toMatchObject({status:'stale'});
+      expect(writes).toHaveBeenCalledTimes(1);
+    } finally { await f.close(); }
+  });
+
   it('uses an exact owning Chat report review with the workspace unopened', async () => {
     const f = await reportReviewFixture();
     try {
@@ -727,13 +774,22 @@ describe.skipIf(!isolated)('Assistant workspace UI protocol with PostgreSQL', ()
     } finally { await f.close(); }
   });
 
-  it('offers the negotiated Interactive report note before the exact human review and retains receipt retries', async () => {
+  it.each(['3','5'] as const)('offers the negotiated v%s Interactive report note before the exact human review and retains receipt retries', async (version) => {
     const f = await reportReviewFixture();
     try {
-      const client = await receiptProtocol(f,'3');
-      expect(client.context.reviewRequests).toBe('3');
+      const client = await receiptProtocol(f,version);
+      expect(client.context.reviewRequests).toBe(version);
       await expect(f.http.uiCapabilities(f.sessionRequest(),f.thread,{ origin:workspaceOrigin,step_receipts:'2',review_requests:'3' }))
         .rejects.toThrow(/does not support report release review/i);
+      const repairVersion = { origin:workspaceOrigin,step_receipts:'2',review_requests:'4' };
+      const original = client.requestV2();
+      const reportClient = { ...original, headers:{...original.headers,'x-thatcampus-ui-repair-review':undefined} };
+      await expect(f.http.uiCapabilities(reportClient,f.thread,repairVersion)).rejects.toThrow(/does not support repair report review/i);
+      const repairClient = { ...reportClient, headers:{ ...reportClient.headers,'x-thatcampus-ui-repair-review':'1' } };
+      await expect(f.http.uiCapabilities(repairClient,f.thread,repairVersion)).resolves.toMatchObject({reviewRequests:'4'});
+      const assignmentVersion = { ...repairVersion,review_requests:'5' };
+      const clientWithoutAssignment = { ...repairClient,headers:{ ...repairClient.headers,'x-thatcampus-ui-assignment-work':undefined } };
+      await expect(f.http.uiCapabilities(clientWithoutAssignment,f.thread,assignmentVersion)).rejects.toThrow(/does not support Assignment work/i);
       const feature = 'reports.remarks';
       const owner = { ...client.owner('shell'),definition:{ id:'report-staff-releases',revision:1,variant:'releases' } };
       const draft = { id:'release-review-note',kind:'text' as const,label:'Required review or publication note',enabled:true };
@@ -754,8 +810,15 @@ describe.skipIf(!isolated)('Assistant workspace UI protocol with PostgreSQL', ()
         expect(result.next_run_id).toBeTruthy();
         return { run:result.next_run_id!,source:nextSource };
       }
-      complete.mockResolvedValueOnce(call('search-reports',{ operation:'search',query:'reports & remarks report release' }))
-        .mockResolvedValueOnce(call('inspect-report',{ operation:'inspect',feature }));
+      complete.mockImplementationOnce((messages: AgentProviders.ModelMessage[]) => {
+        expect(messages[0]?.content).toContain('Review does not publish reports.');
+        return call('search-reports',{ operation:'search',query:'reports & remarks report release' });
+      }).mockImplementationOnce((messages: AgentProviders.ModelMessage[]) => {
+        const discovery = messages.findLast(message=>message.role==='tool');
+        expect(discovery?.content).toContain(draft.id);
+        expect(discovery?.content).toContain(review.id);
+        return call('inspect-report',{ operation:'inspect',feature });
+      });
       const root = await client.send(`Review the visible report release with this exact note: ${f.note}`);
       const first = client.source(owner);
       const inspect = await client.packet(root);
@@ -765,7 +828,6 @@ describe.skipIf(!isolated)('Assistant workspace UI protocol with PostgreSQL', ()
       const inspected = await accept(root,root,inspect,first);
       const noteStep = await client.packet(inspected.run);
       expect(noteStep.command).toMatchObject({ kind:'act',controlId:draft.id,value:f.note });
-      const original = client.requestV2();
       const older = { ...original,headers:{ ...original.headers,'x-thatcampus-ui-report-review':undefined } };
       expect((await f.http.runEvents(older,f.thread,inspected.run)).events.some(event=>event.type==='TOOL_CALL_START')).toBe(false);
       await expect(f.http.admitWorkspaceUi({ ...older,body:{ root_id:root,call_id:noteStep.command.id,source:inspected.source } },
@@ -787,6 +849,74 @@ describe.skipIf(!isolated)('Assistant workspace UI protocol with PostgreSQL', ()
       await expect(f.http.decide(client.requestV2({decision:'confirm'}),f.thread,admitted.review!.actionId)).rejects.toThrow(/workspace screen/i);
       expect(f.productEffects).not.toHaveBeenCalled();
       expect(f.reportStatus()).toBe('draft');
+    } finally { await f.close(); }
+  });
+
+  it('preserves the full verified Facilities text and exact pending review on v5 clients', async () => {
+    const f = await fixture(false,false,false,false,true);
+    const intakeRevision = 7;
+    const handler = {id:randomUUID(),label:'Synthetic campus handler'};
+    const location = 'North workshop';
+    const problem = 'The workshop door closer has separated from its mounting. The door closes unevenly during ordinary use, and the loose mount is visible on the inside of the frame. Please inspect the mounting plate and the closer arm before returning the door to service.';
+    expect(problem.length).toBeGreaterThan(180);
+    f.dispatch.mockImplementation(capability => {
+      if (capability.name !== 'facilities_report_route') throw new Error('The review must only read current repair intake.');
+      return Promise.resolve({configured:true,revision:intakeRevision,handler});
+    });
+    try {
+      const client = await receiptProtocol(f,'5');
+      const feature = 'facilities.repairs';
+      const href = '/areas/facilities?action=report';
+      const owner = { ...client.owner('shell'),definition:{id:'facilities-repairs',revision:1,variant:'repairs-and-unsent-report'} };
+      const locationField = {id:'repair-location',kind:'text' as const,label:'Repair location',enabled:true};
+      const problemField = {id:'repair-problem',kind:'text' as const,label:'Repair description',enabled:true};
+      const review = {id:'review-repair-report',kind:'button' as const,label:'Review repair report',enabled:true};
+      const nextAct = (controlId: string, value?: string) => (messages: AgentProviders.ModelMessage[]) => {
+        const previous = messages.findLast(message=>message.content.startsWith('Result from the app for the previous interface step'));
+        const { latestResult } = JSON.parse(previous?.content.split('\n')[1] ?? '{}') as {latestResult:{observation:{revision:string}}};
+        return call(controlId,{operation:'act',feature,controlId,observationRevision:latestResult.observation.revision,
+          ...(value===undefined ? {} : {value})});
+      };
+      complete.mockImplementationOnce((messages: AgentProviders.ModelMessage[]) => {
+        expect(messages[0]?.content).toContain('When the exact Send report review is available');
+        return call('find-repairs',{operation:'search',query:'repair report maintenance'});
+      }).mockImplementationOnce((messages: AgentProviders.ModelMessage[]) => {
+        const discovery = messages.findLast(message=>message.role==='tool');
+        expect(discovery?.content).toContain(locationField.id);
+        expect(discovery?.content).toContain(problemField.id);
+        expect(discovery?.content).toContain(review.id);
+        return call('inspect-repair',{operation:'inspect',feature});
+      });
+      const root = await client.send(`Prepare my repair report for ${location}. Use this exact problem: ${problem}`);
+      async function verify(run: string, step: UiCapabilityCommand, from: UiCapabilitySource, changed?: string) {
+        await client.claim(root,run,step,from);
+        const source = client.source(owner);
+        const after = {owner,id:source.observationId,revision:source.revision,observedAt:source.observedAt,readiness:'ready' as const,
+          values:changed ? {[changed]:{kind:'matches_requested_value' as const,matches:true}} : {}};
+        const workspace = {feature,href,title:'Repair report',revision:source.revision,
+          controls:[locationField,problemField,...(changed===problemField.id ? [review] : [])]};
+        const result = await client.acknowledge(run,{root_id:root,workspace,receipt:{
+          ...client.basis(run,step,from),status:'verified',execution:'finished',verification:'passed',after}});
+        expect(result.next_run_id).toBeTruthy();
+        return {run:result.next_run_id!,source};
+      }
+      const inspect = await client.packet(root);
+      complete.mockImplementationOnce(nextAct(locationField.id,location));
+      const inspected = await verify(root,inspect,client.source(owner));
+      const locationStep = await client.packet(inspected.run);
+      complete.mockImplementationOnce(nextAct(problemField.id,problem));
+      const located = await verify(inspected.run,locationStep,inspected.source,locationField.id);
+      const problemStep = await client.packet(located.run);
+      expect(problemStep.command).toMatchObject({kind:'act',controlId:problemField.id,value:problem});
+      complete.mockImplementationOnce(nextAct(review.id));
+      const described = await verify(located.run,problemStep,located.source,problemField.id);
+      const reviewStep = await client.packet(described.run);
+      const admission = await client.claim(root,described.run,reviewStep,described.source);
+      expect(admission.review).toMatchObject({kind:'facilities_report',intakeRevision,location,problem});
+      await expect(client.acknowledge(described.run,{root_id:root,receipt:{...client.basis(described.run,reviewStep,described.source),
+        status:'awaiting_input',execution:'not_started',verification:'inconclusive'}})).resolves.toEqual({next_run_id:null,review_staged:true});
+      expect(await f.actionCount()).toBe(1);
+      expect(f.dispatch.mock.calls.map(([capability])=>capability.name)).not.toContain('report_repair');
     } finally { await f.close(); }
   });
 
