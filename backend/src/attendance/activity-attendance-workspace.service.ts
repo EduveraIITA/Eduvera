@@ -63,7 +63,7 @@ export class ActivityAttendanceWorkspaceService {
     // Include the preceding day so one overnight occurrence remains discoverable
     // after midnight rather than creating another register for the same duty.
     const from = new Date(Date.parse(`${date}T12:00:00Z`) - 86400000).toISOString().slice(0, 10);
-    await this.planning.ensureOccurrences(schoolId, from, date);
+    if (!input.projection_only) await this.planning.ensureOccurrences(schoolId, from, date);
     const actor = await this.attendance.readerContext(user, schoolId);
     const candidates = (await sql<{
       occurrence_id: string; id: string | null; title: string; kind: string; starts_at: Date; ends_at: Date;
@@ -108,7 +108,7 @@ export class ActivityAttendanceWorkspaceService {
         ...(row.id && finalization.has(row.id) ? { finalization: finalization.get(row.id)! } : {}),
         source_kind: "activity",entry_mode:"participation",can_record: reason === null && row.can_record, availability_reason: reason };
     });
-    summaries.push(...await this.academicCompatibilityQueue(user, schoolId, date));
+    summaries.push(...await this.academicCompatibilityQueue(user, schoolId, date, input.projection_only === "1"));
     const owned=(await sql<{id:string}>`SELECT register.id FROM activity_attendance_registers register
       JOIN schedule_activity_occurrences occurrence ON occurrence.id=register.occurrence_id AND occurrence.school_id=register.school_id
       JOIN activity_attendance_source_contexts link ON link.register_id=register.id AND link.school_id=register.school_id AND link.state='active'
@@ -126,22 +126,24 @@ export class ActivityAttendanceWorkspaceService {
     const page = composed.items.slice((input.page - 1) * input.page_size, input.page * input.page_size);
     // Materialize only the bounded visible page. Loading a queue must not create
     // thousands of empty registers or issue per-person/detail queries off-screen.
-    for (const item of page) if (item.source_kind === "activity") {
-      const id = await this.attendance.ensureRegister(schoolId, item.occurrence_id);
-      item.id = id;
-    }
-    const ready = this.academic && (await sql<{ready:boolean}>`SELECT to_regclass(format('%I.%I',current_schema(),'activity_attendance_context_receipts')) IS NOT NULL AS ready`.execute(this.db)).rows[0]?.ready;
-    if (ready) for (const item of page) if (item.source_kind==='daily_class' || item.source_kind==='scheduled_session') {
-      const prepared = item.source_kind==='daily_class'
-        ? await this.academic.prepareDaily(user,schoolId,item.id.slice('legacy:daily_class:'.length).split(':')[0]!,date,true)
-        : await this.db.transaction().execute((tx) => this.academic!.prepareSessionInTransaction(tx,user,schoolId,item.id.slice('legacy:scheduled_session:'.length),true));
-      const detail = await this.attendance.detail(user,schoolId,prepared.register_id);
-      item.id=prepared.register_id;item.occurrence_id=detail.register.occurrence_id;item.entry_mode='participation';
-      item.title=detail.register.title;item.starts_at=detail.register.starts_at;item.ends_at=detail.register.ends_at;
-      item.time_zone=detail.register.time_zone;
-      item.state=detail.register.state;item.revision=detail.register.revision;item.participant_count=detail.counts.participants;
-      item.recorded_count=detail.counts.recorded;item.can_record=detail.capabilities.can_record;item.can_review=detail.capabilities.can_review;
-      item.availability_reason=detail.availability_reason;
+    if (!input.projection_only) {
+      for (const item of page) if (item.source_kind === "activity") {
+        const id = await this.attendance.ensureRegister(schoolId, item.occurrence_id);
+        item.id = id;
+      }
+      const ready = this.academic && (await sql<{ready:boolean}>`SELECT to_regclass(format('%I.%I',current_schema(),'activity_attendance_context_receipts')) IS NOT NULL AS ready`.execute(this.db)).rows[0]?.ready;
+      if (ready) for (const item of page) if (item.source_kind==='daily_class' || item.source_kind==='scheduled_session') {
+        const prepared = item.source_kind==='daily_class'
+          ? await this.academic.prepareDaily(user,schoolId,item.id.slice('legacy:daily_class:'.length).split(':')[0]!,date,true)
+          : await this.db.transaction().execute((tx) => this.academic!.prepareSessionInTransaction(tx,user,schoolId,item.id.slice('legacy:scheduled_session:'.length),true));
+        const detail = await this.attendance.detail(user,schoolId,prepared.register_id);
+        item.id=prepared.register_id;item.occurrence_id=detail.register.occurrence_id;item.entry_mode='participation';
+        item.title=detail.register.title;item.starts_at=detail.register.starts_at;item.ends_at=detail.register.ends_at;
+        item.time_zone=detail.register.time_zone;
+        item.state=detail.register.state;item.revision=detail.register.revision;item.participant_count=detail.counts.participants;
+        item.recorded_count=detail.counts.recorded;item.can_record=detail.capabilities.can_record;item.can_review=detail.capabilities.can_review;
+        item.availability_reason=detail.availability_reason;
+      }
     }
     return { date, page: input.page, page_size: input.page_size, total, total_pages: totalPages, registers: page,
       counts: composed.counts, available_kinds: composed.available_kinds, unfiltered_total: composed.unfiltered_total };
@@ -152,11 +154,11 @@ export class ActivityAttendanceWorkspaceService {
    * Until the lossless cutover is verified, this common queue links the exact
    * authoritative academic editor. Its historical rules remain intact.
    */
-  private async academicCompatibilityQueue(user: AuthUser, schoolId: string, date: string): Promise<ActivityAttendanceSummary[]> {
+  private async academicCompatibilityQueue(user: AuthUser, schoolId: string, date: string, projectionOnly: boolean): Promise<ActivityAttendanceSummary[]> {
     const memberships = (await sql<{ role: string }>`SELECT role FROM school_memberships
       WHERE school_id=${schoolId}::uuid AND user_id=${user.id}::uuid AND is_active AND role IN ('admin','staff')`.execute(this.db)).rows;
     if (!memberships.length) return [];
-    const model = await this.legacyAttendance.workspace(user, date);
+    const model = await this.legacyAttendance.workspace(user, date, projectionOnly);
     if (model.mode === "none") return [];
     const administrator = memberships.some((membership) => membership.role === "admin");
     const visible = (await sql<{ id: string; can_record: boolean }>`SELECT section.id,

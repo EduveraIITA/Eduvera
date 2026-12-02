@@ -29,6 +29,7 @@ function components(overlap: number, measurements: unknown[] = []) {
     ...primitives(overlap,measurements),'expo-router/react-navigation':{HeaderShownContext:header},'react-native-safe-area-context':{},
     './theme':{useTheme:()=>({colors:{canvas:'#fff',row:'#eee',border:'#bbb'}})},'./Icon':{},'./ExecutionBanner':{ExecutionBanner:'banner'},'./theme-tokens':{themeRadii:{}},'./AssistantMark':{},
     './native-screen-insets':{NativeScreenInsetsProvider:'insets',useNativeScreenInsets:()=>({bottom:0})},'../lib/campus-workspace-layout':{},'./BackNavigation':{usePageNavigationTitle(){}},
+    './workspace-ui-widget':{useWorkspaceUiField(){},useWorkspaceUiPress(){},useWorkspaceUiSummary(){}},
   });
 }
 test('ordinary pages keep a full scrolling viewport; UIKit adjusts the floating native tab clearance',()=>{

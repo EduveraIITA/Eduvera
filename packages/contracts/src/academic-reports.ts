@@ -108,7 +108,7 @@ export interface GradingSchemeDetail {
 }
 
 export interface ReportBatchDetail {
-  batch: ReportBatchSummary & { class_section_id: string | null; context_kind?: "class_term" | "learning_offering"; offering_ids?: string[]; academic_year: string; review_note: string; publication_note: string };
+  batch: ReportBatchSummary & { class_section_id: string | null; context_kind?: "class_term" | "learning_offering"; offering_ids?: string[]; academic_year: string; generated_by?: string; review_note: string; publication_note: string };
   students: Array<ReportCalculation & { id: string; student_id: string | null; learner_id?: string; person_id?: string; first_name: string; last_name: string; admission_number: string | null; roll_number: number | null; outcome: "complete" | "incomplete" | "withheld"; overall_percentage: string | null; overall_grade: string; class_teacher_comment: string; principal_comment: string; comment_revision: number }>;
   subjects: Array<{ id: string; report_student_id: string; subject_name: string; color: string; icon: string; outcome: "complete" | "incomplete" | "exempt" | "withheld"; percentage: string | null; grade: string; passed: boolean | null; grade_points?: string | null; credits?: string | null; course_code?: string | null }>;
   components: Array<{ id: string; report_subject_id: string; component_name: string; weight_percentage: string; outcome: "complete" | "incomplete" | "exempt"; percentage: string | null }>;

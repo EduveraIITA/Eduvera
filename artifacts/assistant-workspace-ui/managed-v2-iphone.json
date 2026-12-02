@@ -1,0 +1,46 @@
+{
+  "result": "passed",
+  "verificationDate": "2026-12-02",
+  "platform": "iPhone Simulator iOS 27.0",
+  "test": "NativeAssistantQA.LiveAssistant.testAttendanceLive",
+  "mode": "interactive",
+  "presentation": "compact",
+  "provider": "vertex",
+  "model": "gemini-3.1-flash-lite",
+  "transport": "real isolated API and Expo app, v2 context and admission with compatible AG-UI v1 commands/results",
+  "source": "Today",
+  "destination": "Attendance registers",
+  "finalVisibleDate": "2026-12-04",
+  "journal": [
+    {
+      "kind": "open",
+      "feature": "attendance.registers",
+      "controlId": null,
+      "claimed": true,
+      "status": "applied",
+      "continued": true
+    },
+    {
+      "kind": "act",
+      "feature": "attendance.registers",
+      "controlId": "date",
+      "claimed": true,
+      "status": "applied",
+      "continued": true
+    },
+    {
+      "kind": "act",
+      "feature": "attendance.registers",
+      "controlId": "next-day",
+      "claimed": true,
+      "status": "applied",
+      "continued": true
+    }
+  ],
+  "finalRunStatus": "completed",
+  "syntheticData": true,
+  "limitations": [
+    "The successful iPhone run preceded the final Attendance queue projection qualifier. The narrower owning query was exercised separately in Chromium.",
+    "Physical hardware and Android device execution were not run."
+  ]
+}

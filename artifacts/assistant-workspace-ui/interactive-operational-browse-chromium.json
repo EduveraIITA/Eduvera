@@ -1,0 +1,84 @@
+{
+  "platform": "Chromium with exported Expo web",
+  "fixture": "Synthetic published menu and resource loan in disposable PostgreSQL",
+  "verifiedJourneys": [
+    {
+      "domain": "dining",
+      "path": "/areas/dining",
+      "receipts": [
+        {
+          "step": 1,
+          "status": "verified",
+          "http": 200,
+          "exact": false
+        },
+        {
+          "step": 2,
+          "status": "verified",
+          "http": 200,
+          "exact": true
+        }
+      ],
+      "productChanges": [],
+      "errors": [],
+      "verified": true,
+      "provider": "vertex",
+      "model": "gemini-3.1-flash-lite",
+      "owningState": "published",
+      "owningRevision": 2
+    },
+    {
+      "domain": "resources",
+      "path": "/areas/resources",
+      "receipts": [
+        {
+          "step": 1,
+          "status": "verified",
+          "http": 200,
+          "exact": false
+        },
+        {
+          "step": 2,
+          "status": "verified",
+          "http": 200,
+          "exact": true
+        }
+      ],
+      "productChanges": [],
+      "errors": [],
+      "verified": true,
+      "provider": "vertex",
+      "model": "gemini-3.1-flash-lite",
+      "owningState": "outstanding",
+      "owningRevision": 1
+    }
+  ],
+  "verificationNotes": [
+    "Initial browser attempts captured exact admitted receipts but failed the test assertions for terminal poll and visible text. Corrected assertions passed on subsequent runs.",
+    "Reusing one synthetic actor reached its ten-run hourly limit during the first Resources retry. An isolated fresh actor passed without a limit change."
+  ],
+  "apiModes": {
+    "modes": [
+      {
+        "mode": "Chat",
+        "requestedPolicyRevision": 2,
+        "api": "dining_menus",
+        "provider": "vertex",
+        "model": "gemini-3.1-flash-lite",
+        "workspacePath": "/more/account",
+        "publishedMenuObserved": true
+      },
+      {
+        "mode": "Read-only",
+        "requestedPolicyRevision": 3,
+        "api": "dining_menus",
+        "provider": "vertex",
+        "model": "gemini-3.1-flash-lite",
+        "workspacePath": "/more/account",
+        "publishedMenuObserved": true
+      }
+    ],
+    "workspaceControlRequests": 0,
+    "domainMutations": 0
+  }
+}

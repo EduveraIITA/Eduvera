@@ -30,12 +30,13 @@ function shell(width: number,height: number,expanded = false,isPad = width > 700
     '../lib/copilot': {},'../lib/campus-tabs': { campusTabs,campusTabForHref: () => campusTabs[0] },
     '../lib/assistant-layout': { assistantLayout,assistantVisibleHeight },'../lib/dock-geometry': { iosDockGeometry },'./OperatingPane': { OperatingPaneContext: { Provider: Symbol('OperatingPane') } },
     '../lib/assistant-access': { assistantPerspective: () => 'principal',assistantEntryAvailable: () => options.assistantEligible ?? true },
-    '../../../packages/contracts/src/workspace-normalizer': {},
+    '../../../packages/contracts/src/workspace-ui-navigation': { workspaceUiOpenMatchesHref: () => false }, '../../../packages/contracts/src/workspace-normalizer': {},
     './assistant-presentation-context': { useAssistantPresentationState: () => ({ expanded,mode: assistantLayout({ width,height,expanded,isPad }).mode }) },
     '../lib/assistant-presentation-policy': { assistantPresentationPermitted },'../lib/api': { ApiError },
     './theme': { useTheme: () => ({ colors: {},dark: false }) },'react-native-safe-area-context': { SafeAreaView: View,useSafeAreaInsets: () => ({ top: 59,bottom: 34,left: 0,right: 0 }) },
-    './Glass': { Glass: View },'./CampusTabs': { CampusTabs: Tabs },'./campus-tabs-options': { NativeDockMetricsContext: { Provider: Symbol('DockMetricsProvider') }, NativeDockInsetsContext: { Provider: NativeDockInsets } }, './CopilotPointer':{CopilotPointer:()=>null}, './CopilotProvider': {CopilotStatusBar:()=>null,useCopilotAction:()=>{},useCopilotTakeOver:()=>()=>{}},'./AssistantOverlayHost': { AssistantOverlayHost: Overlay },
+    './Glass': { Glass: View },'./CampusTabs': { CampusTabs: Tabs },'./campus-tabs-options': { NativeDockMetricsContext: { Provider: Symbol('DockMetricsProvider') }, NativeDockInsetsContext: { Provider: NativeDockInsets } }, './CopilotPointer':{CopilotPointer:()=>null}, './CopilotProvider': {CopilotStatusBar:()=>null,useCopilot:()=>({acceptingMapSelection:()=>false}),useCopilotAction:()=>{},useCopilotTakeOver:()=>()=>{}},'./AssistantOverlayHost': { AssistantOverlayHost: Overlay },
     './AssistantPresentation': { useAssistantPresentation: () => ({ active,open() { actions.open++; },close() { actions.close++; } }) },
+    './WorkspaceUiProvider': { useWorkspaceUi: () => ({ takeOver() {} }), useWorkspaceUiNavigator() {} },
     './native-tab-insets-context': { NativeTabInsetsContext: { Provider: Symbol('InsetProvider') }, FloatingDockInsetsContext: { Provider: Symbol('FloatingInsetProvider') } },
     './Icon': { Icon: Symbol('Icon') },'./AssistantMark': { AssistantMark },
     './components': { Button: Symbol('Button'),Empty: Symbol('Empty'),Loading: Symbol('Loading'),Page: Symbol('Page') },
@@ -70,6 +71,11 @@ test('the separate Assistant action toggles the same overlay, never app navigati
    (tabs.props.onAssistantPress as ()=>void)();
    assert.deepEqual(view.actions,{open:active?0:1,close:active?1:0});
  }
+});
+test('iOS names the Assistant tab for accessibility while keeping its visual label hidden', () => {
+  const nativeTabs = readFileSync(path.join(root, 'src/ui/CampusTabs.ios.tsx'), 'utf8');
+  assert.match(nativeTabs, /<NativeTabs\.Trigger[^>]+accessibilityLabel=\{item\.label\}/);
+  assert.match(nativeTabs, /<NativeTabs\.Trigger\.Label hidden=\{item\.name === '\(assistant\)'\}/);
 });
 test('compact Assistant keeps the app touchable and accessible; phone fullscreen hides native tabs',()=>{
  const compact=shell(393,852,false,false,{assistantActive:true});

@@ -1,0 +1,56 @@
+{
+  "verifiedAt": "2026-12-02T23:02:18+05:30",
+  "platform": "iPhone simulator, iOS 27.0, current Expo iOS development bundle",
+  "provider": "vertex",
+  "model": "gemini-3.1-flash-lite",
+  "fixture": "Synthetic self learner and published homework in disposable loopback PostgreSQL 17",
+  "xctest": {
+    "passed": 1,
+    "failed": 0
+  },
+  "before": {
+    "visibleScreen": "Assistant QA Sorting Practice detail",
+    "retainedDiaryListDateParameter": null,
+    "retainedDiaryListDisplayedDate": "2026-12-02",
+    "homeworkCompletion": "Not reported complete"
+  },
+  "request": "Open the Diary list for 2026-12-03 through the visible workspace, without changing any records",
+  "after": {
+    "visibleScreen": "Diary & practice",
+    "visibleLearningDate": "2026-12-03",
+    "publishedDiaryVisible": true,
+    "detailCompletionButtonVisible": false,
+    "homeworkCompletionsInFixture": 0
+  },
+  "durableStep": {
+    "kind": "open",
+    "step": 1,
+    "model": "gemini-3.1-flash-lite",
+    "status": "verified",
+    "admitted": true,
+    "newOwner": true,
+    "provider": "vertex",
+    "afterDate": "2026-12-03",
+    "execution": "finished",
+    "runStatus": "completed",
+    "dateRequested": "2026-12-03",
+    "domainCommitted": false
+  },
+  "precedingLiveAttempt": {
+    "durableStep": {
+      "kind": "open",
+      "step": 1,
+      "model": "gemini-3.1-flash-lite",
+      "status": "verified",
+      "admitted": true,
+      "newOwner": true,
+      "provider": "vertex",
+      "afterDate": "2026-12-02",
+      "execution": "finished",
+      "runStatus": "completed",
+      "dateRequested": null,
+      "domainCommitted": false
+    },
+    "limit": "The model opened the undated list and did not dispatch a subsequent date change. The passing prompt specified the date in the first open call."
+  }
+}

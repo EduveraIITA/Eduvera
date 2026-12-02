@@ -498,23 +498,112 @@ the official LuLu Lucknow building and showed all three publisher choices and
 the reuse confirmation. Isolated PostgreSQL checks exercised the shared
 public-lookup budget, role boundaries and confirmed first-party image ingestion.
 
-The Assistant’s current campus workflow can open an empty map, open the editor
-for an authorized campus, keep a partially prepared form on screen, and resume a
-public floor-plan search in the current conversation. A model-selected setup
-action uses the same checked workflow as a recognized text command. Campus
-creation, publisher reuse and publication still require their owning controls.
-Gemini 3.8 Flash starts at Medium. A model request for deeper reasoning or a
-recoverable invalid tool decision can trigger one High call in the same run,
-using the signed conversation and the existing tool, time and spending limits.
-Campus image and map inference retain their current provider model.
+The [current Assistant contract](SCHOOL_AGENT.md#execution-policy) separates
+Chat, Interactive and Read-only from compact, fullscreen and split.
+PostgreSQL owns the mode revision, Interactive grant and sticky Read-only
+preference. The effect claim checks the current policy under the revocation
+lock. The Expo owner stops undispatched effects at the final client boundary,
+retains manual drafts and submits correlated evidence for a step that crossed
+that boundary. The capability policy and existing exact review controls still
+govern effects. Chat's reviewed campus creation uses the existing onboarding
+API. Interactive retains the visible campus editor and LangGraph handoffs.
 
-The [durable Assistant workflows](SCHOOL_AGENT.md#app-copilot-protocol)
-use LangGraph TypeScript with PostgreSQL checkpoints for campus creation and
-selection of an ambiguous building for interior setup.
-The app acknowledges navigation to the account screen before the Assistant
-opens or prefills the registered form. The verification targets are reload and
-restart between acknowledgements, duplicate receipts, Stop, revoked authority
-and explicit creation in the form.
+The pinned GitHub reference already had AG-UI events, owning campus controls
+and durable LangGraph handoffs. The local starting point also had manifest
+controls, correlated workspace continuations and a domain dispatch claim.
+The execution modes extend those locally active mechanisms. Local Git status,
+branch and working diff were deferred because worktree metadata resolves to
+protected storage.
+
+The AG-UI event batches and owning CopilotProvider remain in place. Shared
+definitions and the permission-scoped workspace manifest support on-demand
+discovery for twenty-eight managed variants. The negotiated v2 branch reserves
+each scoped control before UI dispatch and stores separate execution and
+verification outcomes. Chromium exercised a lost successful receipt response
+against the real backend and recovered the same continuation on retry.
+Calendar and exact learner Diary are the latest managed additions. The self
+and dependent Diary variants use the same visible Report completed and Undo
+reported completion handlers through negotiated v2 receipts. The owning
+transaction consumes scoped admission against the exact completion revision.
+One domain effect is allowed per root run. Recovery reconciles the historical
+Core receipt after revocation or settlement without sending the command again.
+The manual Live and Simulation actions retain their existing owning paths.
+Live Vertex and the exported Expo web app verified both directions for the
+self learner in [Chromium](../../artifacts/assistant-workspace-ui/interactive-homework-chromium.json)
+and on an [iPhone simulator](../../artifacts/assistant-workspace-ui/interactive-homework-iphone.json).
+Each verified journey started on Today, operated the visible Diary and retrieved
+the owning receipt. The shared selector projection strips display counts
+before encoding a strict observation. A guardian's selected learner remains
+part of the Assistant scope. An exact declared return uses guarded replacement
+when the actual Back history entry points at another date or lacks a date.
+The ordinary human Back path still returns to its retained entry.
+
+The negotiated Interactive campus review binds the verified name on the Your
+campuses form to the existing approval journal. The mounted app asks the human
+to confirm after the server records the pause. Onboarding checks the original
+grant and current capacity, then commits the owning write and receipt together.
+Stop can dismiss a queued review. If the owning transaction commits first,
+the receipt stays in history. Campus selection ends the original run and the
+app continues setup through the normal handoff. Fixture checks cover the
+protocol, the exact form decision and the transactional recovery boundary.
+The `2026-10-09.2` catalogue has 158 API capability entries. The managed inventory has 325 registered action and observation
+entries across 31 variants.
+Live Vertex verified the exact approval and durable owning receipt from Today
+in [Chromium](../../artifacts/assistant-workspace-ui/interactive-campus-review-chromium.json)
+and on an [iPhone simulator](../../artifacts/assistant-workspace-ui/interactive-campus-review-iphone.json).
+Chromium also verified that Keep editing preserves the name and dismisses the
+approval without creating a workspace.
+
+The assessment and staff increment adds managed browsing to assigned and
+coordination assessments, exact self and dependent published assessments,
+own staff assignments, and the authorized leave review projection.
+The newer client opts into these screen definitions without changing the
+AG-UI contract. Assessment and staff writes still need Interactive
+integration through their owning approvals and controls. Person-linked
+assessment results and term reports also remain manual in the workspace.
+Live Vertex used the exported Expo web app to open a synthetic
+[assessment detail](../../artifacts/assistant-workspace-ui/assessment-browse-chromium.json)
+and record its status. A separate
+[iPhone simulator run](../../artifacts/assistant-workspace-ui/exact-diary-return-iphone.json)
+verified the declared return from a retained Diary item to a different date.
+The physical iPhone runs build 26 against the older app2 backend.
+The server does not have the execution-policy endpoint required by that build.
+
+
+Events and Reports add declared view selectors and reuse the current
+component owners. Live Vertex verified an exact event and report detail in
+separate synthetic Chromium journeys. Event Back kept the same learner list
+and page. Existing event reads qualify for Read-only, and staff report reads follow
+the owning permission. Chat now prepares the supported Review, Publish
+and Cancel transitions through Academic Reports. Earlier unsupported
+transition names remain visible in history.
+
+The review protocol adds Diary acknowledgement under the original held
+learner grant. Both self and dependent owning tests verify that confirmation
+commits once and that stale content, permission loss or revocation cannot
+apply it. The current native simulator showed the exact review before a
+human confirmed and independently recorded one matching owning receipt.
+The first native run stopped at the next control validation. The
+[Chromium retest](../../artifacts/assistant-workspace-ui/interactive-diary-ack-chromium.json)
+verified discovery, navigation, the exact item and the review from Today.
+The [native dismissal retest](../../artifacts/assistant-workspace-ui/interactive-diary-ack-iphone.json)
+verified the corrected labels and left its item unacknowledged. Existing Event changes and report publication continue to have manual controls.
+
+Report review protocol 3 enables Interactive to prepare a note on the real
+release form and request the exact owning review. Live Vertex in Chromium
+verified three workspace steps, one admitted pause, one human-confirmed
+review and the matching stored receipt. The iPhone simulator confirmed the
+same owning review on a separate fixture with the exact quoted note. Reports
+& remarks still needs
+Interactive authoring, remarks saving, publishing and cancellation.
+Dining and Resources add three mounted browse variants. Chat and
+Read-only can read published menus and personal loans without opening the
+workspace. Private question text, staff search drafts, lending mutations
+and Dining operations remain separate coverage gaps. The policy contract
+and Live-only environment eligibility are unchanged.
+
+See the [route and task inventory](../../artifacts/assistant-workspace-ui/coverage-inventory.json)
+and [verification](../VERIFICATION.md#assistant-workspace-ui).
 
 In the [phone-width browser journey](../../artifacts/assistant-interior-handoff/evidence.json),
 the Assistant resolves CC3 across two authorized campuses and starts its A2UI
@@ -555,6 +644,13 @@ fabricate obligations from general dates. General connectors, provider readiness
 real institutional authority adoption, physical outcomes and production scale have
 independent gates. The [22-story target](END_TO_END_CAMPUS_WORKFLOWS.md) is a backlog,
 not current delivery proof.
+
+Assistant acceptance still requires individually inventorying eligible manual
+tasks and binding their owning handlers. The Diary monitored action and the
+campus creation review establish patterns for further eligible effects. Verify
+each reviewed effect through its permitted route. Exercise unsupported widgets,
+compound tasks, platform differences and crash recovery. Keep the active Live
+eligibility and preserve Simulation isolation for each binding.
 
 Run the checks in [Verification](../VERIFICATION.md#tests), preserve exact
 actor/tenant/world/retry/artifact evidence and update this plan in place. Repeat

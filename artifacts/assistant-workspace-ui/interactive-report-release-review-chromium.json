@@ -1,0 +1,62 @@
+{
+  "platform": "Chromium exported Expo web",
+  "fixture": "synthetic review in disposable PostgreSQL",
+  "stages": [
+    {
+      "stage": "exact approval visible",
+      "noteLength": 458,
+      "ownerWrites": 0
+    },
+    {
+      "stage": "human review recorded",
+      "revision": 2,
+      "status": "reviewed",
+      "published": false,
+      "refetched": true
+    },
+    {
+      "stage": "durable Assistant receipt agrees",
+      "provider": "vertex",
+      "model": "gemini-3.1-flash-lite"
+    }
+  ],
+  "ownerWrites": [
+    {
+      "http": 201,
+      "expectedRevision": 1,
+      "noteMatches": true,
+      "bound": true
+    }
+  ],
+  "receipts": [
+    {
+      "step": 1,
+      "status": "verified",
+      "accepted": 200,
+      "leakedNote": false,
+      "path": "/areas/reports/remarks"
+    },
+    {
+      "step": 2,
+      "status": "verified",
+      "accepted": 200,
+      "leakedNote": false,
+      "path": "/areas/reports/remarks?batch=synthetic-report&release_page=1"
+    },
+    {
+      "step": 3,
+      "status": "verified",
+      "accepted": 200,
+      "matchedValue": true,
+      "leakedNote": false,
+      "path": "/areas/reports/remarks?batch=synthetic-report&release_page=1"
+    },
+    {
+      "step": 4,
+      "status": "awaiting_input",
+      "accepted": 200,
+      "leakedNote": false
+    }
+  ],
+  "errors": []
+}

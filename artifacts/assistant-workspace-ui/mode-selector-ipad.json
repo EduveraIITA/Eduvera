@@ -1,0 +1,16 @@
+{
+  "result": "Passed",
+  "test": "LiveAssistant.testIpadSplit",
+  "platform": "iOS Simulator",
+  "model": "iPad Pro 11-inch (M5)",
+  "os": "27.0",
+  "passed": 1,
+  "failed": 0,
+  "entry": "App-owned deep link into expanded conversation",
+  "backend": "Isolated seeded local fixture",
+  "checks": [
+    "Expanded layout keeps an owning workspace visible alongside the conversation",
+    "Expanded selector shows confirmed Chat and Read-only, with Interactive absent",
+    "Collapsing restores Interactive as an option and retains the unsent draft"
+  ]
+}

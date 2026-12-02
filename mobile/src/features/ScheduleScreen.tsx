@@ -1,9 +1,12 @@
 import { ScreenBack } from '../ui/BackNavigation';
+import { useWorkspaceUiSurface, type WorkspaceUiControl } from '../ui/WorkspaceUiProvider';
+import { workspaceUiInput, workspaceUiPress, workspaceUiSummary } from '../lib/workspace-ui-controls';
 import React, { createElement, useMemo, useState } from 'react';
 import { Linking, Platform, Pressable, Text, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { assertWorkspaceManifestContext, normalizeWorkspaceManifest } from '../../../packages/contracts/src/workspace-normalizer';
 import type { WorkspaceManifest } from '../../../packages/contracts/src/workspace';
+import { workspaceUiFeatureForRoute } from '../../../packages/contracts/src/workspace-ui-navigation';
 import { useSession } from '../auth/SessionProvider';
 import { useApi } from '../lib/query';
 import { nativeRelationshipTimetableMatches, nativeRelationshipTimetablePath, nativeScheduleDestination, nativeScheduleOptions, resolveNativeScheduleAccess, type NativeScheduleAccess } from '../lib/schedule-access';
@@ -32,6 +35,31 @@ function ScheduleDateControl({ date, onChange }: { date: string; onChange: (date
 function ScheduleDateNavigation({ date, today, onChange }: { date: string; today: string; onChange: (date: string) => void }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Pressable accessibilityRole="button" accessibilityLabel="Previous day" onPress={() => onChange(shift(date, -1))} style={{ minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={20} muted /></Pressable><View style={{ flex: 1, minWidth: 0 }}><ScheduleDateControl date={date} onChange={onChange} /></View><Pressable accessibilityRole="button" accessibilityLabel="Next day" onPress={() => onChange(shift(date, 1))} style={{ minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="arrow" size={20} muted /></Pressable>{date !== today ? <ControlButton title="Today" onPress={() => onChange(today)} /> : null}</View>;
 }
+function scheduleDateControls(date: string, today: string, destination: (value: string) => string): WorkspaceUiControl[] {
+  const controls: WorkspaceUiControl[] = [
+    workspaceUiInput({ id: 'date', kind: 'date', label: 'Select timetable date', value: date,
+      acceptsDestination: (href, value) => typeof value === 'string' && validDate(value) && href === destination(value),
+      onChange: (value, { navigate }) => validDate(value) && navigate(destination(value)) }),
+    workspaceUiPress({ id: 'previous-day', label: 'Previous day', onPress: ({ navigate }) => navigate(destination(shift(date, -1))) }),
+    workspaceUiPress({ id: 'next-day', label: 'Next day', onPress: ({ navigate }) => navigate(destination(shift(date, 1))) }),
+  ];
+  if (date !== today) controls.push(workspaceUiPress({ id: 'today', label: 'Today', onPress: ({ navigate }) => navigate(destination(today)) }));
+  return controls;
+}
+type AgendaRow = { label: string; detail: string; href: string };
+function scheduleRows(label: string, rows: AgendaRow[]): WorkspaceUiControl[] {
+  const limit = 25;
+  const controls: WorkspaceUiControl[] = [
+    workspaceUiSummary({ id: 'schedule-items', kind: 'table', label,
+      summary: `${rows.length} displayed${rows.length > limit ? ` (first ${limit} listed below)` : ''}` }),
+  ];
+  rows.slice(0, limit).forEach((row, index) => {
+    controls.push(workspaceUiPress({ id: `schedule-item-${index + 1}`, kind: 'row', label: row.label, summary: row.detail, sourceKey: row.href,
+      onPress: ({ navigate }) => navigate(row.href),
+      verify: observation => observation.controls.some(control => control.id === 'schedule-item-detail') }));
+  });
+  return controls;
+}
 
 export function ScheduleScreen(props: Props) {
   const { schoolId, scopeKey, user, environment } = useSession();
@@ -40,6 +68,14 @@ export function ScheduleScreen(props: Props) {
     try { if (!manifest.data || !schoolId || !user) return null; const value = normalizeWorkspaceManifest(manifest.data); assertWorkspaceManifestContext(value, { actorUserId: user.id, institutionId: schoolId, environment }); return value; } catch { return null; }
   }, [manifest.data, schoolId, user?.id, environment]);
   const title = props.href.startsWith('/areas/timetable') ? 'Timetable' : 'Calendar';
+  const options = resolved ? nativeScheduleOptions(resolved, props.href) : [];
+  const selected = resolved ? resolveNativeScheduleAccess(resolved, props.href) : null;
+  const query = new URLSearchParams(props.href.split('#')[0]!.split('?')[1] ?? '');
+  useWorkspaceUiSurface(props.href.split(/[?#]/)[0] === '/areas/timetable/schedule' &&
+    (!selected || manifest.isError || !resolved) ? {
+      feature: 'timetable.schedule', href: props.href, title, controls: [],
+      state: manifest.isPending && !!schoolId ? 'loading' : 'blocked',
+    } : undefined);
   if (!schoolId) return <Page title="Calendar"><Empty title="Choose a campus" message="Your agenda follows your active campus." /></Page>;
   if (manifest.isPending) return <Page title={title}><Loading /></Page>;
   if (manifest.isError || !resolved) return <Page title={title}><Empty title="Schedule access could not be confirmed" message={manifest.error?.message} onRetry={() => void manifest.refetch()} /></Page>;
@@ -49,7 +85,6 @@ export function ScheduleScreen(props: Props) {
     const surface = resolved.areas.find(area => area.key === 'timetable')?.surfaces.find(surface => surface.key === 'planning');
     return surface ? <SchedulePlanning key={`${scopeKey}:planning`} {...props} schoolId={schoolId} timeZone={environment.virtual_clock?.time_zone ?? resolved.context.time_zone ?? 'UTC'} /> : <Page title="Timetable planning"><Empty title="Planning is unavailable with your current responsibilities" onRetry={() => void manifest.refetch()} /></Page>;
   }
-  const options = nativeScheduleOptions(resolved, props.href), selected = resolveNativeScheduleAccess(resolved, props.href), query = new URLSearchParams(props.href.split('#')[0]!.split('?')[1] ?? '');
   if (!selected) {
     const canChoose = !query.has('student_id') && !query.has('surface') && (!query.has('scope') || ['self', 'dependent'].includes(query.get('scope')!));
     const choices = canChoose ? options.filter(option => !query.has('scope') || option.kind === query.get('scope')) : [];
@@ -58,7 +93,7 @@ export function ScheduleScreen(props: Props) {
   const zone = environment.virtual_clock?.time_zone ?? resolved.context.time_zone ?? 'UTC';
   if (props.href.split('#')[0]!.split('?')[0] === '/areas/calendar') return <CalendarScreen key={`${scopeKey}:${selected.surface.key}`} {...props} manifest={resolved} options={options} selected={selected} onRefreshAccess={() => { void manifest.refetch(); }} />;
   const common = { ...props, schoolId, selected, options, zone };
-  if(selected.kind==='assigned'&&query.get('source')==='academic')return <AcademicScheduleScreen key={`${scopeKey}:${props.href}`} {...props} schoolId={schoolId} timeZone={zone}/>;
+  if(selected.kind==='assigned'&&query.get('source')==='academic')return <AcademicScheduleScreen key={`${scopeKey}:${props.href}`} {...props} schoolId={schoolId} timeZone={zone} assistantFeature={workspaceUiFeatureForRoute(resolved.ui_features, 'timetable-teaching', props.href)?.feature_id}/>;
   return selected.kind === 'self' || selected.kind === 'dependent'
     ? <RelationshipAgenda key={`${scopeKey}:${selected.surface.key}:${props.href}`} {...common} manifest={resolved} />
     : <Agenda key={`${scopeKey}:${selected.surface.key}:${props.href}`} {...common} />;
@@ -82,18 +117,29 @@ function RelationshipAgenda({ href, onNavigate, schoolId, selected, options, zon
   const visible = data?.days.filter(day => week || day.weekday === weekday) ?? [];
   const chosenPeriod = visible.flatMap(day => day.periods).find(period => period.id === periodId);
   const dateValue = new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)), 12);
-  const changeDate = (value: string) => onNavigate(hrefWith(href, { date: value, period_id: '', occurrence_id: '', calendar_page: '', page: '', calendar_change_id: '', calendar_change_kind: '', calendar_revision: '', calendar_record_revision: '', attention_notification_id: '' }));
+  const dateDestination = (value: string) => hrefWith(href, { date: value, period_id: '', occurrence_id: '', calendar_page: '', page: '', calendar_change_id: '', calendar_change_kind: '', calendar_revision: '', calendar_record_revision: '', attention_notification_id: '' });
+  const changeDate = (value: string) => onNavigate(dateDestination(value));
+  const viewDestination = (view: string) => hrefWith(href, { view });
+  const periodDestination = (id: string) => hrefWith(href, { period_id: id });
   const other = manifest.areas.find(area => area.key === 'calendar')?.surfaces.find(surface => surface.key === `calendar:${selected.kind}:${selected.studentId}`);
   const periodTime = (period: PublishedPeriod) => `${period.starts_at.slice(0, 5)} – ${period.ends_at.slice(0, 5)}`;
+  const periodLabel = (period: PublishedPeriod) => period.display_title || period.subject?.name || `Period ${period.period_number}`;
+  const assistantFeature = workspaceUiFeatureForRoute(manifest.ui_features, 'timetable-relationship', href)?.feature_id;
+  useWorkspaceUiSurface(assistantFeature ? {
+    feature: assistantFeature, href, title: 'Timetable',
+    state: timetable.isError ? 'blocked' : timetable.isFetching ? 'loading' : data?.selected_date === date ? 'ready' : 'blocked',
+    summary: `Published timetable for ${date}. Times use ${zone}.`,
+    controls: scheduleDateControls(date, today, dateDestination),
+  } : undefined);
   return <Page title="Timetable" subtitle={`${selected.relationshipLabel ?? (selected.kind === 'self' ? 'My schedule' : 'Learner schedule')}${data?.class_name ? ` · ${data.class_name}` : ''}`} refreshing={timetable.isRefetching || days.isRefetching} onRefresh={() => { void timetable.refetch(); void days.refetch(); }}>
     <ScheduleChoices href={href} onNavigate={onNavigate} options={options} selected={selected} />
     <ScheduleDateNavigation date={date} today={today} onChange={changeDate} />
-    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}><View style={{ flex: 1, minWidth: 160 }}><SegmentedControl label="Timetable view" value={week ? 'week' : 'day'} options={[{ value: 'day', label: 'Day' }, { value: 'week', label: 'Week' }]} onChange={value => onNavigate(hrefWith(href, { view: value }))} /></View>{other ? <ControlButton title="Calendar" onPress={() => onNavigate(nativeScheduleDestination(other.href, params))} /> : null}</View>
+    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}><View style={{ flex: 1, minWidth: 160 }}><SegmentedControl label="Timetable view" value={week ? 'week' : 'day'} options={[{ value: 'day', label: 'Day' }, { value: 'week', label: 'Week' }]} onChange={value => onNavigate(viewDestination(value))} /></View>{other ? <ControlButton title="Calendar" onPress={() => onNavigate(nativeScheduleDestination(other.href, params))} /> : null}</View>
     <Text style={{ color: colors.muted, fontSize: 14 }}>{new Intl.DateTimeFormat(undefined, { dateStyle: 'full' }).format(dateValue)} · Times use {zone}.</Text>
     {days.isError ? <Empty title="Campus dates could not load" message={days.error.message} onRetry={() => void days.refetch()} /> : days.data?.results.map(day => <Notice key={day.id} tone={day.is_instructional ? 'info' : 'warning'} message={`${day.is_instructional ? 'Campus date' : 'Campus closure'} · ${day.label}${day.reason ? `\n${day.reason}` : ''}`} />)}
     {timetable.isPending ? <Loading /> : timetable.isError || !data ? <Empty title="This learner's published schedule could not load" message={timetable.error?.message ?? 'The response did not match the exact selected learner. Refresh this schedule.'} onRetry={() => void timetable.refetch()} /> : <>
       {data.day_plan?.date === date ? <Notice tone="warning" message={`Updated school day · version ${data.day_plan.version}\n${data.day_plan.notice || 'A revised schedule has been published.'}${data.day_plan.cancelled_periods ? `\n${data.day_plan.cancelled_periods} periods cancelled` : ''}`} /> : null}
-      {chosenPeriod ? <Section title={chosenPeriod.display_title || chosenPeriod.subject?.name || `Period ${chosenPeriod.period_number}`}><ScreenBack title="Back to periods" fallbackHref={hrefWith(href, { period_id: '' })} /><Row title="When" detail={`${periodTime(chosenPeriod)} · ${zone}`} status={chosenPeriod.cancelled ? 'Cancelled' : 'Published'} /><Row title="Room" detail={chosenPeriod.room || 'Not assigned'} />{chosenPeriod.teacher ? <Row title="Teacher" detail={chosenPeriod.teacher.name} /> : null}{chosenPeriod.notice ? <Notice message={chosenPeriod.notice} /> : null}{chosenPeriod.materials?.length ? <Section title="Materials">{chosenPeriod.materials.map((material, index) => <Row key={`${index}:${material}`} title={material} />)}</Section> : null}</Section> : visible.length ? visible.map(day => <Section key={day.weekday} title={week ? day.weekday_label : 'Published periods'}>{day.periods.length ? day.periods.map(period => <Row key={period.id} icon="timetable" title={period.display_title || period.subject?.name || `Period ${period.period_number}`} detail={`${periodTime(period)}${period.room ? ` · ${period.room}` : ''}${period.teacher ? `\n${period.teacher.name}` : ''}${period.notice ? `\n${period.notice}` : ''}`} status={period.cancelled ? 'Cancelled' : `Period ${period.period_number}`} onPress={() => onNavigate(hrefWith(href, { period_id: period.id }))} />) : <Empty title="No published periods" />}</Section>) : <Empty title="No published periods on this date" />}
+      {chosenPeriod ? <Section title={periodLabel(chosenPeriod)}><ScreenBack title="Back to periods" fallbackHref={hrefWith(href, { period_id: '' })} /><Row title="When" detail={`${periodTime(chosenPeriod)} · ${zone}`} status={chosenPeriod.cancelled ? 'Cancelled' : 'Published'} /><Row title="Room" detail={chosenPeriod.room || 'Not assigned'} />{chosenPeriod.teacher ? <Row title="Teacher" detail={chosenPeriod.teacher.name} /> : null}{chosenPeriod.notice ? <Notice message={chosenPeriod.notice} /> : null}{chosenPeriod.materials?.length ? <Section title="Materials">{chosenPeriod.materials.map((material, index) => <Row key={`${index}:${material}`} title={material} />)}</Section> : null}</Section> : visible.length ? visible.map(day => <Section key={day.weekday} title={week ? day.weekday_label : 'Published periods'}>{day.periods.length ? day.periods.map(period => <Row key={period.id} icon="timetable" title={periodLabel(period)} detail={`${periodTime(period)}${period.room ? ` · ${period.room}` : ''}${period.teacher ? `\n${period.teacher.name}` : ''}${period.notice ? `\n${period.notice}` : ''}`} status={period.cancelled ? 'Cancelled' : `Period ${period.period_number}`} onPress={() => onNavigate(periodDestination(period.id))} />) : <Empty title="No published periods" />}</Section>) : <Empty title="No published periods on this date" />}
       {data.schedule_source ? <Notice message={`Published schedule revision ${data.schedule_source.revision} · ${data.schedule_source.starts_on} to ${data.schedule_source.ends_on}`} /> : null}
       <Notice message="Published plans describe expectations. They do not prove attendance or completion." />
     </>}
@@ -110,17 +156,42 @@ function Agenda({ href, onNavigate, schoolId, selected: access, options, zone }:
   const occurrences = useApi<OccurrencePage>(date ? `/api/v1/schools/${encodeURIComponent(schoolId)}/activities/occurrences?${new URLSearchParams({ from: date, until: date, page: String(page), page_size: '25', state: 'expected' })}` : null);
   const days = useApi<{ results: CampusDay[] }>(date ? `/api/v1/calendar/days/?${new URLSearchParams({ school_id: schoolId, from: date, to: date })}` : null);
   const selected = !occurrences.isError ? occurrences.data?.items.find(item => item.id === selectedId) : undefined;
-  const changeDate = (next: string) => onNavigate(hrefWith(href, { date: next, calendar_page: '', page: '', occurrence_id: '' }));
+  const dateDestination = (next: string) => hrefWith(href, { date: next, calendar_page: '', page: '', occurrence_id: '' });
+  const changeDate = (next: string) => onNavigate(dateDestination(next));
+  const rowDestination = (id: string) => hrefWith(href, { occurrence_id: id });
+  const pageDestination = (next: number) => hrefWith(href, { calendar_page: String(next), page: '' });
   const dateValue = date ? new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)), 12) : new Date();
   const scopeQuery = () => { const result = new URLSearchParams(query); result.delete('occurrence_id'); result.delete('calendar_page'); result.delete('page'); return result; };
   const sourceHref = (target: string) => { const current = scopeQuery(), next = new URLSearchParams(target.split('?')[1] ?? ''); for (const [key, value] of current) if (!next.has(key)) next.set(key, value); return `${target.split('?')[0]}${next.size ? `?${next}` : ''}`; };
+  const occurrencePlace = (item: Occurrence) => item.space_label || item.location_label || (item.location_kind === 'online' ? 'Online' : 'Not assigned');
+  const activityControls: WorkspaceUiControl[] = selected ? [workspaceUiSummary({
+    id: 'schedule-item-detail', kind: 'dialog', label: selected.title,
+    summary: `${selected.local_date} · ${interval(selected)} · ${occurrencePlace(selected)}`,
+  })] : scheduleRows('Activities starting today', (occurrences.data?.items ?? []).map(item => ({
+    label: item.title, detail: `${interval(item)} · ${item.purpose.replaceAll('_', ' ')} · ${occurrencePlace(item)}`, href: rowDestination(item.id),
+  })));
+  if (!selected && ((occurrences.data?.total_pages ?? 1) > 1 || page > 1)) {
+    activityControls.push(
+      workspaceUiPress({ id: 'previous-activities', label: 'Previous activities', enabled: page > 1,
+        onPress: ({ navigate }) => navigate(pageDestination(page - 1)) }),
+      workspaceUiPress({ id: 'next-activities', label: 'Next activities', enabled: page < (occurrences.data?.total_pages ?? 1),
+        onPress: ({ navigate }) => navigate(pageDestination(page + 1)) }),
+    );
+  }
+  useWorkspaceUiSurface({
+    feature: 'timetable.schedule', href, title: 'Timetable',
+    state: !date || occurrences.isError ? 'blocked' : occurrences.isFetching ? 'loading'
+      : !occurrences.data || selectedId && !selected ? 'blocked' : 'ready',
+    summary: date ? `Published activities for ${date}. Times use ${zone}.` : undefined,
+    controls: date && today ? [...scheduleDateControls(date, today, dateDestination), ...activityControls] : [],
+  });
   return <Page title="Timetable" subtitle={`${access.surface.label}${date ? ` · ${new Intl.DateTimeFormat(undefined, { dateStyle: 'full' }).format(dateValue)}` : ''}`} refreshing={occurrences.isRefetching || days.isRefetching} onRefresh={() => { void occurrences.refetch(); void days.refetch(); }}>
     <ScheduleChoices href={href} onNavigate={onNavigate} options={options} selected={access} />
     {!date ? <Empty title="Campus time could not load" /> : <>
       <ScheduleDateNavigation date={date} today={today!} onChange={changeDate} />
       {zone ? <Text style={{ color: colors.muted, fontSize: 14 }}>Times use {zone}.</Text> : null}
       {days.isPending ? <Loading /> : days.isError ? <Empty title="Campus dates could not load" message={days.error.message} onRetry={() => void days.refetch()} /> : days.data?.results.map(day => <Notice key={day.id} tone={day.is_instructional ? 'info' : 'warning'} message={`${day.is_instructional ? 'Campus date' : 'Campus closure'} · ${day.label}${day.reason ? `\n${day.reason}` : ''}`} />)}
-      {selected ? <Section title={selected.title}><ScreenBack title="Back to agenda" fallbackHref={hrefWith(href, { occurrence_id: '' })} /><Row title="When" detail={`${selected.local_date} · ${interval(selected)} · ${selected.timezone}`} /><Row title="Place" detail={selected.space_label || selected.location_label || (selected.location_kind === 'online' ? 'Online' : 'Not assigned')} /><Row title="Attendance" detail={selected.attendance_mode === 'none' ? 'Not required' : 'Participant register'} /><Section title="Scheduled people">{selected.participants.length ? selected.participants.map(person => <Row key={person.person_id} title={person.label} detail={person.attendance_expected === false ? 'Activity lead · not expected in attendance' : 'Scheduled participant'} />) : <Empty title="No scheduled people visible" />}</Section>{selected.can_open_register && selected.attendance_mode === 'roll_call' ? <Button title="Open participant register" onPress={() => onNavigate(sourceHref(`/areas/attendance/registers?${new URLSearchParams({ date: selected.local_date, occurrence_id: selected.id })}`))} /> : null}{selected.teaching_session_href ? <Button title="Open teaching session" kind="secondary" onPress={() => onNavigate(sourceHref(selected.teaching_session_href!))} /> : null}{selected.source_href ? <Button title={selected.source === 'event' ? 'Open event' : selected.source === 'examination' ? 'Open examination' : 'Open source details'} kind="secondary" onPress={() => onNavigate(sourceHref(selected.source_href!))} /> : null}{selected.location_url ? <Button title="Open joining link" kind="secondary" onPress={() => { setLinkError(''); try { const url = new URL(selected.location_url!); if (!['https:', 'http:'].includes(url.protocol)) throw new Error('The joining link is not a supported web address.'); void Linking.openURL(url.toString()).catch(() => setLinkError('The joining link could not be opened.')); } catch (cause) { setLinkError(cause instanceof Error ? cause.message : 'The joining link is invalid.'); } }} /> : null}{linkError ? <Notice tone="danger" message={linkError} /> : null}<Notice message="Published plans describe expectations. They do not prove attendance or completion." /></Section> : <Section title="Activities starting today">{occurrences.isPending ? <Loading /> : occurrences.isError ? <Empty title="Activities could not load" message={occurrences.error.message} onRetry={() => void occurrences.refetch()} /> : !occurrences.data?.items.length ? <Empty title="No published activities on this date" message={page > 1 ? 'Return to the first page or choose another date.' : 'Your agenda shows activities within your current scope.'} /> : occurrences.data.items.map(item => <Row key={item.id} icon="timetable" title={item.title} detail={`${interval(item)} · ${item.purpose.replaceAll('_', ' ')}${item.space_label || item.location_label ? `\n${item.space_label || item.location_label}` : ''}`} onPress={() => onNavigate(hrefWith(href, { occurrence_id: item.id }))} />)}{(occurrences.data?.total_pages ?? 1) > 1 || page > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Button title="Previous activities" kind="secondary" disabled={page <= 1} onPress={() => onNavigate(hrefWith(href, { calendar_page: String(page - 1) }))} /><Button title={`Page ${page} of ${occurrences.data?.total_pages ?? '…'}`} kind="secondary" disabled onPress={() => {}} /><Button title="Next activities" kind="secondary" disabled={page >= (occurrences.data?.total_pages ?? 1)} onPress={() => onNavigate(hrefWith(href, { calendar_page: String(page + 1) }))} /></View> : null}</Section>}
+      {selected ? <Section title={selected.title}><ScreenBack title="Back to agenda" fallbackHref={hrefWith(href, { occurrence_id: '' })} /><Row title="When" detail={`${selected.local_date} · ${interval(selected)} · ${selected.timezone}`} /><Row title="Place" detail={occurrencePlace(selected)} /><Row title="Attendance" detail={selected.attendance_mode === 'none' ? 'Not required' : 'Participant register'} /><Section title="Scheduled people">{selected.participants.length ? selected.participants.map(person => <Row key={person.person_id} title={person.label} detail={person.attendance_expected === false ? 'Activity lead · not expected in attendance' : 'Scheduled participant'} />) : <Empty title="No scheduled people visible" />}</Section>{selected.can_open_register && selected.attendance_mode === 'roll_call' ? <Button title="Open participant register" onPress={() => onNavigate(sourceHref(`/areas/attendance/registers?${new URLSearchParams({ date: selected.local_date, occurrence_id: selected.id })}`))} /> : null}{selected.teaching_session_href ? <Button title="Open teaching session" kind="secondary" onPress={() => onNavigate(sourceHref(selected.teaching_session_href!))} /> : null}{selected.source_href ? <Button title={selected.source === 'event' ? 'Open event' : selected.source === 'examination' ? 'Open examination' : 'Open source details'} kind="secondary" onPress={() => onNavigate(sourceHref(selected.source_href!))} /> : null}{selected.location_url ? <Button title="Open joining link" kind="secondary" onPress={() => { setLinkError(''); try { const url = new URL(selected.location_url!); if (!['https:', 'http:'].includes(url.protocol)) throw new Error('The joining link is not a supported web address.'); void Linking.openURL(url.toString()).catch(() => setLinkError('The joining link could not be opened.')); } catch (cause) { setLinkError(cause instanceof Error ? cause.message : 'The joining link is invalid.'); } }} /> : null}{linkError ? <Notice tone="danger" message={linkError} /> : null}<Notice message="Published plans describe expectations. They do not prove attendance or completion." /></Section> : <Section title="Activities starting today">{occurrences.isPending ? <Loading /> : occurrences.isError ? <Empty title="Activities could not load" message={occurrences.error.message} onRetry={() => void occurrences.refetch()} /> : !occurrences.data?.items.length ? <Empty title="No published activities on this date" message={page > 1 ? 'Return to the first page or choose another date.' : 'Your agenda shows activities within your current scope.'} /> : occurrences.data.items.map(item => <Row key={item.id} icon="timetable" title={item.title} detail={`${interval(item)} · ${item.purpose.replaceAll('_', ' ')}${item.space_label || item.location_label ? `\n${item.space_label || item.location_label}` : ''}`} onPress={() => onNavigate(rowDestination(item.id))} />)}{(occurrences.data?.total_pages ?? 1) > 1 || page > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Button title="Previous activities" kind="secondary" disabled={page <= 1} onPress={() => onNavigate(pageDestination(page - 1))} /><Button title={`Page ${page} of ${occurrences.data?.total_pages ?? '…'}`} kind="secondary" disabled onPress={() => {}} /><Button title="Next activities" kind="secondary" disabled={page >= (occurrences.data?.total_pages ?? 1)} onPress={() => onNavigate(pageDestination(page + 1))} /></View> : null}</Section>}
     </>}
   </Page>;
 }

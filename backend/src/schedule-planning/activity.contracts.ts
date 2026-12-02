@@ -69,7 +69,7 @@ export const activityRangeInput = z.object({
   if (days < 0 || days > 34) context.addIssue({ code: 'custom', path: ['until'], message: 'Choose an interval of up to 35 days.' });
 });
 /** Calendar consumers choose expected work explicitly; history remains readable. */
-export const activityOccurrenceRangeInput=activityRangeInput.safeExtend({state:z.enum(['all','expected','cancelled']).default('all')});
+export const activityOccurrenceRangeInput=activityRangeInput.safeExtend({state:z.enum(['all','expected','cancelled']).default('all'),projection_only:z.literal('1').optional()});
 export type ActivityPlanInput = z.infer<typeof activityPlanInput>;
 export interface ActivityParticipant {
   person_id: string; label: string; participation_role: 'participant' | 'lead';

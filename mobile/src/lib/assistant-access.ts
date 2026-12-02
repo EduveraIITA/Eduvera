@@ -23,3 +23,8 @@ export function assistantEntryAvailable(environment: { mode: string; unavailable
   return environment.mode === 'live' && !environment.unavailable && enabled === true && perspective !== null;
 }
 
+/** Only a guardian's selected learner changes the Assistant conversation scope. */
+export function assistantSelectedLearner(portal: AssistantPortal, href: string) {
+  return portal === 'parent' ? new URLSearchParams(href.split('?')[1]).get('student_id') ?? undefined : undefined;
+}
+

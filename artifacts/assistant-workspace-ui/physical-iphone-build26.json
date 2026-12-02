@@ -1,0 +1,12 @@
+{
+  "device": "physical iPhone 15",
+  "version": "0.1.0",
+  "build": "26",
+  "bundleIdentifier": "app.thatcampus.mobile",
+  "installation": "Signed Release, installed in place over build 25, device inventory confirms version 26.",
+  "launch": "DeviceControl confirmed launch. The signature passed deep strict validation before installation.",
+  "developmentProfileExpiresAt": "2026-12-03T16:14:26Z",
+  "assistantExecutionPolicyProbe": 404,
+  "scope": "Hardware install and launch. The production API still lacks the execution-policy route. No production domain effects were initiated.",
+  "reviewEvidence": "interactive-report-release-review-chromium.json"
+}

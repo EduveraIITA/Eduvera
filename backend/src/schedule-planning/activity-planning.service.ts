@@ -876,7 +876,9 @@ export class ActivityPlanningService {
     const mayRecord = (occurrence: ActivityOccurrence) => Boolean(personId && occurrence.recorder_person_id === personId && operatorAuthority?.can_record);
     const mayReview = (occurrence: ActivityOccurrence) => Boolean(personId && occurrence.reviewer_person_id === personId && operatorAuthority?.can_review);
     const range = activityOccurrenceRangeInput.parse(query);
-    const expanded = await this.ensureOccurrences(schoolId, range.from, range.until);
+    const expanded = range.projection_only
+      ? await this.engine.expand(this.db, schoolId, range.from, range.until)
+      : await this.ensureOccurrences(schoolId, range.from, range.until);
     const matching=expanded.filter(occurrence=>range.state==='all'||occurrence.state===range.state);
     const all = manager ? matching : matching.filter(occurrence => occurrence.recorder_person_id === personId
       || occurrence.reviewer_person_id === personId || occurrence.participants.some(person => person.person_id === personId))
@@ -911,7 +913,7 @@ export class ActivityPlanningService {
             : occurrence.source === 'examination' ? assessmentWorkHref(manager?'manage':'assigned',occurrence.context_ref,[['focus','exam-day']]) : null };
     }));
     return { items,
-      ...range, timezone: (await sql<{ timezone: string }>`SELECT timezone FROM schools WHERE id=${schoolId}::uuid`.execute(this.db)).rows[0]!.timezone,
+      from: range.from, until: range.until, page: range.page, state: range.state, timezone: (await sql<{ timezone: string }>`SELECT timezone FROM schools WHERE id=${schoolId}::uuid`.execute(this.db)).rows[0]!.timezone,
       can_manage: manager, page_size: PAGE_SIZE, total: all.length, total_pages: Math.ceil(all.length / PAGE_SIZE) };
   }
 

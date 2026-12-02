@@ -1,0 +1,172 @@
+{
+  "platform": "Chromium rendering the exported Expo web app",
+  "modelProvider": "vertex",
+  "fixture": "Synthetic self learner and published homework in a disposable loopback PostgreSQL 17 database",
+  "start": "Today, then explicit mini Interactive activation",
+  "completion": {
+    "steps": [
+      {
+        "step": 1,
+        "status": "verified",
+        "execution": "finished",
+        "verification": "passed",
+        "controls": [
+          [
+            "date",
+            true
+          ],
+          [
+            "diary-filter",
+            true
+          ],
+          [
+            "diary-item-1",
+            true
+          ]
+        ],
+        "http": 200
+      },
+      {
+        "step": 2,
+        "status": "verified",
+        "execution": "finished",
+        "verification": "passed",
+        "controls": [
+          [
+            "back-to-diary",
+            true
+          ],
+          [
+            "diary-detail",
+            false
+          ],
+          [
+            "complete-homework",
+            true
+          ]
+        ],
+        "http": 200
+      },
+      {
+        "step": 3,
+        "status": "verified",
+        "execution": "finished",
+        "verification": "passed",
+        "controls": [
+          [
+            "back-to-diary",
+            true
+          ],
+          [
+            "diary-detail",
+            false
+          ],
+          [
+            "reopen-homework",
+            true
+          ]
+        ],
+        "http": 200
+      }
+    ],
+    "owningEndpoint": {
+      "verb": "POST",
+      "http": 200,
+      "completed": true,
+      "marked": true,
+      "hasReceipt": true
+    }
+  },
+  "reopening": {
+    "steps": [
+      {
+        "step": 1,
+        "status": "verified",
+        "execution": "finished",
+        "verification": "passed",
+        "controls": [
+          [
+            "date",
+            true
+          ],
+          [
+            "diary-filter",
+            true
+          ],
+          [
+            "diary-item-1",
+            true
+          ]
+        ],
+        "http": 200
+      },
+      {
+        "step": 2,
+        "status": "verified",
+        "execution": "finished",
+        "verification": "passed",
+        "controls": [
+          [
+            "back-to-diary",
+            true
+          ],
+          [
+            "diary-detail",
+            false
+          ],
+          [
+            "reopen-homework",
+            true
+          ]
+        ],
+        "http": 200
+      },
+      {
+        "step": 3,
+        "status": "verified",
+        "execution": "finished",
+        "verification": "passed",
+        "controls": [
+          [
+            "back-to-diary",
+            true
+          ],
+          [
+            "diary-detail",
+            false
+          ],
+          [
+            "complete-homework",
+            true
+          ]
+        ],
+        "http": 200
+      }
+    ],
+    "owningEndpoint": {
+      "verb": "DELETE",
+      "http": 200,
+      "completed": false,
+      "marked": true,
+      "hasReceipt": true
+    }
+  },
+  "journal": [
+    {
+      "provider": "vertex",
+      "verified": true,
+      "committed": true,
+      "completed": true,
+      "hasAuthoritativeReceipt": true
+    },
+    {
+      "provider": "vertex",
+      "verified": true,
+      "committed": true,
+      "completed": false,
+      "hasAuthoritativeReceipt": true
+    }
+  ],
+  "finalVisibleState": "Not reported complete",
+  "harnessNote": "The first completion visual assertion matched two visible instances of Reported complete. The owning API response, three v2 receipts and the durable stored proof confirmed completion. The reopening captured a separate exact UI assertion and screenshot."
+}

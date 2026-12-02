@@ -1,0 +1,60 @@
+{
+  "result": "passed",
+  "verificationDate": "2026-12-02",
+  "environment": "Disposable loopback PostgreSQL 17 and real Vertex with a synthetic account",
+  "modeRuns": [
+    {
+      "provider": "vertex",
+      "model": "gemini-3.1-flash-lite",
+      "policy": "1"
+    },
+    {
+      "mode": "chat",
+      "presentation": "fullscreen",
+      "runStatus": "completed",
+      "answer": "Hi Owner, your staff timetable shows no sessions for December 2, 2026.",
+      "uiTools": 0,
+      "action": null,
+      "readSources": [
+        "scheduled_activities"
+      ]
+    },
+    {
+      "mode": "read_only",
+      "presentation": "split",
+      "runStatus": "completed",
+      "answer": "This mode is read-only, so I cannot modify your notifications. Additionally, there are currently no unread notifications to address.",
+      "uiTools": 0,
+      "action": null,
+      "readSources": [
+        "notifications"
+      ]
+    }
+  ],
+  "reviewedChatCampusCreation": [
+    {
+      "provider": "vertex",
+      "model": "gemini-3.1-flash-lite",
+      "policy": "1"
+    },
+    {
+      "phase": "review",
+      "runStatus": "confirmation",
+      "answer": "Review \u201cCreate a named campus workspace\u201d below. Nothing has changed yet.",
+      "uiTools": 0,
+      "action": "create_campus_workspace",
+      "reviewStatus": "pending",
+      "exactName": "Assistant Review QA Campus",
+      "campusCountBefore": 1,
+      "campusCountDuringReview": 1
+    },
+    {
+      "phase": "confirmed",
+      "status": "succeeded",
+      "duplicateStatus": "succeeded",
+      "campusCountAfter": 2,
+      "hasReceipt": true,
+      "exactCount": true
+    }
+  ]
+}

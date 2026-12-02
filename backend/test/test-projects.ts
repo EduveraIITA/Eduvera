@@ -14,6 +14,7 @@ export const FAST_TEST_FILES = [
   "agent-charts.test.ts",
   "agent-campus-trial-limits.test.ts",
   "agent-contracts.test.ts",
+  "operational-browse-sources.test.ts",
   "agent-ui.test.ts",
   "agent-campus-building.test.ts",
   "analytics-metrics.test.ts",

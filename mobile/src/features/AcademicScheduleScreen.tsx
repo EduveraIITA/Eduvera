@@ -14,8 +14,10 @@ import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackN
 import { ControlButton, Facts, SegmentedControl } from '../ui/DomainControls';
 import { TemporalField } from '../ui/TemporalField';
 import { Empty, Field, Loading, Notice, Page, Row, Section } from '../ui/components';
+import { useWorkspaceUiSurface } from '../ui/WorkspaceUiProvider';
+import { workspaceUiInput, workspaceUiPress } from '../lib/workspace-ui-controls';
 
-type Props={href:string;schoolId:string;timeZone:string;onNavigate(href:string):void};
+type Props={href:string;schoolId:string;timeZone:string;onNavigate(href:string):void;assistantFeature?:string | undefined};
 function changed(href:string,values:Record<string,string>) {const q=new URLSearchParams(href.split('#')[0]!.split('?')[1]??'');for(const [key,value] of Object.entries(values))value?q.set(key,value):q.delete(key);return href.split('#')[0]!.split('?')[0]+(q.size?'?'+q:'');}
 export function AcademicScheduleScreen(props:Props) {
   const {environment,scopeKey}=useSession(),q=new URLSearchParams(props.href.split('#')[0]!.split('?')[1]??'');let today='';
@@ -24,7 +26,7 @@ export function AcademicScheduleScreen(props:Props) {
   if(!nativeCalendarValidDate(date)||['date','coverage','source','school'].some(key=>q.getAll(key).length>1)||q.has('school')&&q.get('school')!==props.schoolId)return <Page title="Teaching schedule"><Empty title="This academic schedule link is unavailable" message="Choose a valid date in your current campus and selected world."/></Page>;
   return <AcademicTeacherDay key={`${scopeKey}:${date}:${q.get('coverage')??''}`} {...props} date={date} today={today}/>;
 }
-function AcademicTeacherDay({href,schoolId,timeZone,date,today,onNavigate}:Props&{date:string;today:string}) {
+function AcademicTeacherDay({href,schoolId,timeZone,date,today,onNavigate,assistantFeature}:Props&{date:string;today:string}) {
   const {user,environment,scopeKey}=useSession(),focused=useIsFocused(),cache=useQueryClient(),{onNavigate:navigate}=useCampusNavigation(href),q=new URLSearchParams(href.split('#')[0]!.split('?')[1]??''),view=['month','year'].includes(q.get('view')??'')?q.get('view')!:'day';
   const path=academicTeacherRead(schoolId,date),query=useApi<TeacherDay>(path,{refetchInterval:15_000}),range=academicSummaryRange(date,view),summary=useApi<TeacherDaySummary>(`/api/v1/day-plans/teacher/summary?${new URLSearchParams({school_id:schoolId,...range})}`);
   let day:TeacherDay|undefined,sourceError='';try{if(query.data)day=academicTeacherDay(query.data,date,user!.id);}catch(cause){sourceError=cause instanceof Error?cause.message:'The exact teaching source is unavailable.';}
@@ -32,7 +34,24 @@ function AcademicTeacherDay({href,schoolId,timeZone,date,today,onNavigate}:Props
   const write=useNativePendingAction<TeacherDay>({scope:{actorId:user!.id,schoolId,mode:environment.mode,namespaceId:environment.namespace_id??null,origin:getApiOrigin()},domain:'schedule',ownerHref:href,refreshPath:path,captureOperation,resolveRefreshPath:academicCoverageReceipt,
     accepted:async(value,check,action)=>{const readDate=new URL(action.refreshPath,'https://thatcampus.invalid').searchParams.get('date')!,current=academicTeacherDay(value,readDate,user!.id),period=current.periods.find(row=>row.id===action.source?.sourceId);if(period&&period.response_revision<action.source!.revision+1)throw new Error('The response was acknowledged, but its current published source has not refreshed.');check();cache.setQueryData(['campus',scopeKey,action.refreshPath],current);setSaved(action.source!.sourceId);await cache.invalidateQueries({queryKey:['campus',scopeKey],predicate:item=>typeof item.queryKey[2]==='string'&&item.queryKey[2].startsWith('/api/v1/day-plans/teacher/summary?')});check();}});
   const locked=write.locked||!focused||query.isError||!!sourceError||environment.unavailable===true;
-  const selectDate=(value:string,nextView=view)=>navigate(changed(href,{date:value,view:nextView,coverage:'',day_plan_id:'',day_plan_revision:'',schedule_id:'',schedule_revision:'',attention_notification_id:''}));
+  const dateDestination=(value:string,nextView=view)=>changed(href,{date:value,view:nextView,coverage:'',day_plan_id:'',day_plan_revision:'',schedule_id:'',schedule_revision:'',attention_notification_id:''});
+  const selectDate=(value:string,nextView=view)=>navigate(dateDestination(value,nextView));
+  const canChooseDate = focused && !write.locked && !environment.unavailable;
+  useWorkspaceUiSurface(assistantFeature ? {
+    feature:assistantFeature, href, title:'Teaching schedule',
+    state:query.isError || sourceError ? 'blocked' : query.isFetching ? 'loading' : day ? 'ready' : 'blocked',
+    summary:`Teaching schedule for ${date}. Times use ${timeZone}.`,
+    controls:[
+      workspaceUiInput({ id:'date', kind:'date', label:'Teaching date', value:date, enabled:canChooseDate,
+        onChange:(value, action)=>nativeCalendarValidDate(value) && action.navigate(dateDestination(value)) }),
+      workspaceUiPress({ id:'previous-day', label:'Previous day', enabled:canChooseDate,
+        onPress:action=>action.navigate(dateDestination(nativeCalendarShiftDay(date,-1))) }),
+      workspaceUiPress({ id:'next-day', label:'Next day', enabled:canChooseDate,
+        onPress:action=>action.navigate(dateDestination(nativeCalendarShiftDay(date,1))) }),
+      ...(today && date!==today ? [workspaceUiPress({ id:'today', label:'Today', enabled:canChooseDate,
+        onPress:action=>action.navigate(dateDestination(today)) })] : []),
+    ],
+  } : undefined);
   const exactDay=!!q.get('day_plan_id')&&!q.get('schedule_id')&&day?.periods.some(row=>row.day_plan_id===q.get('day_plan_id')&&row.plan_version===Number(q.get('day_plan_revision'))),exactSchedule=!!q.get('schedule_id')&&!q.get('day_plan_id')&&day?.schedule_sources?.some(row=>row.id===q.get('schedule_id')&&row.revision===Number(q.get('schedule_revision')));
   const periodStatus=(row:AcademicTeacherPeriod)=>row.cancelled?'Cancelled':({pending:'Your response needed',accepted:'You accepted',declined:'Unavailable · campus notified',not_required:'Scheduled',unassigned:'Not assigned'}[row.coverage_status]);
   return <Page title="Teaching schedule" subtitle={`${date} · ${day?.context.timezone??timeZone}`} refreshing={query.isRefetching||summary.isRefetching} onRefresh={()=>{void query.refetch();void summary.refetch();}}><ScreenBack title="Back to timetable" fallbackHref="/areas/timetable" disabled={write.busy}/>

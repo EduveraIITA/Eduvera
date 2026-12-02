@@ -14,6 +14,8 @@ import type {
   WorkspaceWorkItem,
   WorkspaceWorkKind,
 } from "./workspace";
+import type { WorkspaceUiCatalog, WorkspaceUiControl, WorkspaceUiFeature } from "./workspace-ui.js";
+import { isWorkspaceUiManifestHref, parseWorkspaceUiOwnerRoute, workspaceUiManagedOpenMatchesHref } from "./workspace-ui-navigation";
 
 export class WorkspaceManifestError extends Error {
   constructor(message: string) {
@@ -223,6 +225,139 @@ function freshness(value: unknown): WorkspaceFreshness {
   };
 }
 
+function uiKeys<T extends string>(value: unknown, name: string, limit: number, allowed?: readonly T[]): T[] {
+  const values = list(value, name);
+  if (values.length > limit || new Set(values).size !== values.length || values.some(key =>
+    typeof key !== "string" || !/^[a-z][a-z0-9._-]{0,79}$/u.test(key) || allowed && !allowed.includes(key as T))) {
+    throw new WorkspaceManifestError(`${name} has unsupported values.`);
+  }
+  return values as T[];
+}
+
+function uiText(value: unknown, name: string, limit: number, allowEmpty = false): string {
+  if (typeof value !== "string" || value.length > limit || (!allowEmpty && !value.trim()) || /\p{Cc}/u.test(value)) {
+    throw new WorkspaceManifestError(`${name} is invalid.`);
+  }
+  return value;
+}
+
+function uiChoice<const T extends string>(value: unknown, name: string, allowed: readonly T[]): T {
+  return uiKeys([value], name, 1, allowed)[0]!;
+}
+
+function uiControl(value: unknown): WorkspaceUiControl {
+  const control = record(value, "UI control");
+  const kind = uiChoice(control.kind, "UI control kind", ["button", "text", "date", "select", "checkbox", "row", "table", "dialog"]);
+  const action = control.action === null ? null : uiChoice(control.action, "UI control action", ["press", "set"]);
+  const expected = kind === "button" || kind === "row" ? "press" : ["text", "date", "select", "checkbox"].includes(kind) ? "set" : null;
+  const numbered = control.numbered_max === undefined ? undefined : nonNegativeNumber(control.numbered_max, "UI row limit");
+  if (action !== expected || numbered !== undefined && (kind !== "row" || numbered < 1 || numbered > 32)) {
+    throw new WorkspaceManifestError("UI control action is invalid.");
+  }
+  const descriptor = control.definition === undefined ? undefined : record(control.definition, "UI action definition");
+  const definition: WorkspaceUiControl['definition'] = descriptor ? {
+    effect: uiChoice(descriptor.effect, "UI action effect", ["observation", "navigation", "local_edit", "monitored_effect", "review_request", "handoff"]),
+    input: uiChoice(descriptor.input, "UI action schema", ["workspace-ui.no-input.v1", "workspace-ui.calendar-day.v1",
+      "workspace-ui.bounded-text.v1", "workspace-ui.choice.v1", "workspace-ui.boolean.v1"]),
+    exposure: uiChoice(descriptor.exposure, "UI action exposure", ["local_only", "selected_value", "safe_summary"]),
+    ...(descriptor.capability === undefined ? {} : { capability: uiKeys([descriptor.capability], "UI capability reference", 1)[0]! }),
+  } : undefined;
+  const inputSchema = ({ text: "workspace-ui.bounded-text.v1", date: "workspace-ui.calendar-day.v1",
+    select: "workspace-ui.choice.v1", checkbox: "workspace-ui.boolean.v1" } as const)[kind as "text" | "date" | "select" | "checkbox"] ?? "workspace-ui.no-input.v1";
+  if (definition && (definition.input !== inputSchema || action === null && definition.effect !== "observation" || kind === "text" && definition.exposure !== "local_only"
+    || action !== null && ["observation", "handoff"].includes(definition.effect)
+    || Boolean(definition.capability) !== ["monitored_effect", "review_request"].includes(definition.effect))) {
+    throw new WorkspaceManifestError("UI action definition is inconsistent.");
+  }
+  return {
+    control_id: uiKeys([control.control_id], "UI control identifier", 1)[0]!,
+    ...(definition ? { definition } : {}),
+    label: uiText(control.label, "UI control label", 150),
+    kind,
+    action,
+    ...(numbered === undefined ? {} : { numbered_max: numbered }),
+  };
+}
+
+function uiFeature(value: unknown): WorkspaceUiFeature {
+  const feature = record(value, "UI feature");
+  const featureId = uiKeys([feature.feature_id], "UI feature identifier", 1)[0]!;
+  const actions = uiKeys(feature.actions, "UI feature actions", 3, ["open", "inspect", "act"] as const);
+  const href = uiText(feature.href, "UI feature destination", 600);
+  const read = feature.owning_read === null ? null : record(feature.owning_read, "UI feature owning read");
+  const navigation = feature.navigation === undefined
+    ? read ? "managed" : "handoff"
+    : uiChoice(feature.navigation, "UI feature navigation", ["managed", "manifest", "handoff"]);
+  const ownerRoute = feature.owner_route === undefined ? undefined : parseWorkspaceUiOwnerRoute(feature.owner_route, href);
+  if (feature.owner_route !== undefined && (navigation !== "managed" || !ownerRoute)) {
+    throw new WorkspaceManifestError("UI route declaration is invalid.");
+  }
+  const rawDefinition = feature.definition === undefined ? undefined : record(feature.definition, "UI screen definition");
+  const definition: WorkspaceUiFeature['definition'] = rawDefinition ? {
+    id: uiKeys([rawDefinition.id], "UI definition identifier", 1)[0]!,
+    revision: nonNegativeNumber(rawDefinition.revision, "UI definition revision"),
+    variant: uiKeys([rawDefinition.variant], "UI screen variant", 1)[0]!,
+    coverage: uiChoice(rawDefinition.coverage, "UI coverage", ["registered", "navigation_only", "human_handoff"]),
+    observation: uiChoice(rawDefinition.observation, "UI observation schema", ["workspace-ui.observation.v1"]),
+  } : undefined;
+  if (definition && (definition.revision !== 1 || definition.coverage !== (navigation === "managed" ? "registered" : navigation === "manifest" ? "navigation_only" : "human_handoff"))
+    || !isWorkspaceUiManifestHref(href) || navigation === "managed" && !workspaceUiManagedOpenMatchesHref(featureId, href, definition, ownerRoute)) {
+    throw new WorkspaceManifestError("UI feature destination is invalid.");
+  }
+  const authority = record(feature.authorization, "UI feature authorization");
+  const input = list(feature.context, "UI feature context");
+  const rawControls = list(feature.controls, "UI feature controls");
+  if (input.length > 8 || rawControls.length > 32) throw new WorkspaceManifestError("UI feature exceeds its declared bounds.");
+  const context = input.map((value): WorkspaceUiFeature['context'][number] => {
+    const field = record(value, "UI feature context field");
+    const key = uiKeys([field.key], "UI feature context key", 1)[0]!;
+    if (field.kind === "bound" && field.required === true) return { key, kind: field.kind, required: true };
+    if (field.kind !== "date" || typeof field.required !== "boolean") throw new WorkspaceManifestError("UI feature context field is invalid.");
+    return { key, kind: field.kind, required: field.required };
+  });
+  const controls = rawControls.map(uiControl);
+  const selectors = [...new URLSearchParams(href.split('?')[1]).keys()];
+  if (new Set(context.map(field => field.key)).size !== context.length || new Set(controls.map(control => control.control_id)).size !== controls.length
+    || navigation === "managed" && (!actions.includes("open") || !read
+      || context.filter(field => field.kind === "bound").length !== selectors.length
+      || context.some(field => field.kind === "bound" ? !selectors.includes(field.key) : field.key !== "date" || selectors.includes(field.key)))
+    || navigation !== "managed" && (read || controls.length || context.length !== selectors.length || context.some(field => field.kind !== "bound" || !selectors.includes(field.key))
+      || (navigation === "manifest" ? actions.length !== 1 || actions[0] !== "open" : actions.length !== 0))) {
+    throw new WorkspaceManifestError("UI feature actions are inconsistent.");
+  }
+  return {
+    feature_id: featureId, href, navigation, actions, context, controls,
+    ...(definition ? { definition } : {}),
+    ...(ownerRoute ? { owner_route: ownerRoute } : {}),
+    label: uiText(feature.label, "UI feature label", 150),
+    description: uiText(feature.description, "UI feature description", 300, true),
+    authorization: {
+      source: uiChoice(authority.source, "UI feature authorization source", ["workspace_surface", "workspace_area", "workspace_menu", "current_account"]),
+      capability_keys: uiKeys(authority.capability_keys, "UI feature capability keys", 128),
+      scope_kinds: uiKeys(authority.scope_kinds, "UI feature scope kinds", scopeKinds.length, scopeKinds),
+    },
+    owning_read: read ? {
+      capability: uiKeys([read.capability], "UI feature owning capability", 1)[0]!,
+      scope: uiChoice(read.scope, "UI feature owning read scope", ["assigned", "account", "operational"]),
+    } : null,
+  };
+}
+
+function optionalUiCatalog(value: unknown): WorkspaceUiCatalog | undefined {
+  if (value === undefined) return;
+  try {
+    const catalog = record(value, "UI catalogue");
+    const rawFeatures = list(catalog.features, "UI features");
+    if (rawFeatures.length > 512) return;
+    const features = rawFeatures.map(uiFeature);
+    if (new Set(features.map(feature => feature.feature_id)).size !== features.length) return;
+    return { revision: uiText(catalog.revision, "UI feature revision", 100), features };
+  } catch (error) {
+    // A malformed optional catalogue must not take the ordinary workspace offline.
+    if (!(error instanceof WorkspaceManifestError)) throw error;
+  }
+}
+
 /**
  * Treats the server manifest as an API boundary rather than trusting arbitrary
  * paths or partial state. A malformed manifest fails visibly instead of
@@ -236,6 +371,9 @@ export function normalizeWorkspaceManifest(value: unknown): WorkspaceManifest {
   const work = record(manifest.work, "work");
   const more = record(manifest.more, "more");
   const completed = today.completed_automatically ?? [];
+  const selectedEnvironment = environment(context.environment);
+  const uiFeatures = selectedEnvironment.kind === "live" && context.access_scope !== "assigned_work"
+    ? optionalUiCatalog(manifest.ui_features) : undefined;
 
   return {
     revision: string(manifest.revision, "revision"),
@@ -247,7 +385,7 @@ export function normalizeWorkspaceManifest(value: unknown): WorkspaceManifest {
       time_zone: optionalTimeZone(context.time_zone),
       scope_label: optionalString(context.scope_label),
       date_label: optionalString(context.date_label),
-      environment: environment(context.environment),
+      environment: selectedEnvironment,
     },
     today: {
       now: list(today.now, "today.now").map((item, index) => entry(item, `today.now[${index}]`)),
@@ -278,6 +416,7 @@ export function normalizeWorkspaceManifest(value: unknown): WorkspaceManifest {
         : list(more.groups, "more.groups").map((item, index) => moreGroup(item, `more.groups[${index}]`));
       return { groups, setup, other };
     })(),
+    ...(uiFeatures ? { ui_features: uiFeatures } : {}),
     freshness: freshness(manifest.freshness),
   };
 }

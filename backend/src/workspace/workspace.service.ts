@@ -9,7 +9,7 @@ import {
   type TemporalContextPort,
 } from "../campus-model-core/temporal-context.port.js";
 import type { ExecutionEnvironmentView } from "../auth/session-execution-environment.js";
-import type { AuthUser } from "../common/request.js";
+import type { AuthenticatedRequest, AuthUser } from "../common/request.js";
 import { RequestsService, type WorkspaceRequestContext } from "../requests/requests.service.js";
 import type { RequestInboxItem } from "../requests/requests.types.js";
 import {
@@ -33,6 +33,7 @@ import {
   type WorkspaceWorkRecord,
 } from "./workspace.contracts.js";
 import { WorkspaceRepository } from "./workspace.repository.js";
+import { WORKSPACE_UI_ACADEMIC_STAFF_HEADER, WORKSPACE_UI_DECLARED_ROUTES_HEADER, WORKSPACE_UI_DINING_RESOURCES_HEADER, projectWorkspaceUiCatalog, type WorkspaceUiCatalog } from "./workspace-ui-discovery.js";
 import { ActivityWorkspaceProjection } from "./activity-workspace.projection.js";
 import { StaffLeaveWorkProjection, type StaffLeaveDiscovery, type StaffLeaveWaitingRecord } from "../staff-operations/staff-leave-work.projection.js";
 import { LearningAssignmentsService } from "../learning/learning-assignments.service.js";
@@ -489,17 +490,24 @@ function relationshipScope(item: RelationshipAreaProjection): WorkspaceScope[] {
   ];
 }
 
-function areas(snapshot: WorkspaceRepositorySnapshot, workItems: readonly WorkspaceWorkRecord[], hasExistingFinanceAuthority = false,
-  assignmentDiscovery: AssignmentDiscovery = { can_setup: false, contexts: [] },
-  financeDiscovery: FinanceDiscovery = { can_record_charge: false, accounts: [] },
-  resourcesDiscovery: ResourcesDiscovery = { can_manage: false, can_issue: false, borrower: false, has_loans: false },
-  facilitiesDiscovery: FacilitiesDiscovery = { can_manage: false, can_report: false, has_repairs: false },
-  accommodationDiscovery: AccommodationDiscovery = { can_manage: false, can_offer: false, has_stays: false },
-  diningDiscovery: DiningDiscovery = { can_manage: false, has_services: false, has_published_sessions: false },
-  staffDiscovery: StaffLeaveDiscovery = { has_personal_staff_work: false, can_review_staff_leave: false, coverage_available: false, source_revisions: [] },
-  visitsDiscovery: VisitsDiscovery = { can_manage: false, has_shared: false, has_questions: false },
-  careDiscovery: RestrictedCareDiscovery = { can_report: false, can_manage_team: false, has_assignments: false },
-  assessmentDiscovery: { has_assigned: boolean; can_plan_course: boolean } = { has_assigned: false, can_plan_course: false }): WorkspaceArea[] {
+interface WorkspaceAreaDiscovery {
+  readonly hasExistingFinanceAuthority: boolean;
+  readonly assignmentDiscovery: AssignmentDiscovery;
+  readonly financeDiscovery: FinanceDiscovery;
+  readonly resourcesDiscovery: ResourcesDiscovery;
+  readonly facilitiesDiscovery: FacilitiesDiscovery;
+  readonly accommodationDiscovery: AccommodationDiscovery;
+  readonly diningDiscovery: DiningDiscovery;
+  readonly staffDiscovery: StaffLeaveDiscovery;
+  readonly visitsDiscovery: VisitsDiscovery;
+  readonly careDiscovery: RestrictedCareDiscovery;
+  readonly assessmentDiscovery: { has_assigned: boolean; can_plan_course: boolean };
+}
+
+function areas(snapshot: WorkspaceRepositorySnapshot, workItems: readonly WorkspaceWorkRecord[], {
+  hasExistingFinanceAuthority, assignmentDiscovery, financeDiscovery, resourcesDiscovery, facilitiesDiscovery, accommodationDiscovery,
+  diningDiscovery, staffDiscovery, visitsDiscovery, careDiscovery, assessmentDiscovery,
+}: WorkspaceAreaDiscovery): WorkspaceArea[] {
   const definitions = allWorkspaceAreaDefinitions();
   const accumulators = new Map<string, AreaAccumulator>();
   const surfaceContributions = (
@@ -1077,6 +1085,20 @@ function manifestRevision(snapshot: WorkspaceRepositorySnapshot, items: readonly
   return `workspace-${createHash("sha256").update(sources.join("|")).digest("hex").slice(0, 20)}`;
 }
 
+function workspaceUiCatalog(snapshot: WorkspaceRepositorySnapshot, environmentView: ExecutionEnvironmentView, publicDemo: boolean, discovery: WorkspaceAreaDiscovery, academicStaff: boolean, declaredRoutes: boolean, diningResources: boolean): WorkspaceUiCatalog {
+  const limited = snapshot.access_scope === 'assigned_work';
+  const authorizedAreas = areas(snapshot, [], discovery).filter(area => !limited || area.key === 'facilities' || area.key === 'in-out');
+  const groups = moreGroups(snapshot, environmentView).filter(group => !limited || group.key === 'account');
+  const setup = limited ? [] : setupLinks(snapshot);
+  return projectWorkspaceUiCatalog({
+    revision: manifestRevision(snapshot, [], [JSON.stringify(authorizedAreas), JSON.stringify({ groups, setup }), publicDemo ? 'public-demo' : 'signed-in',
+      academicStaff ? 'academic-staff-1' : 'academic-staff-0', declaredRoutes ? 'declared-routes-1' : 'declared-routes-0', diningResources ? 'dining-resources-1' : 'dining-resources-0']),
+    context: { access_scope: limited ? 'assigned_work' : 'campus' },
+    areas: authorizedAreas,
+    more: { groups, setup },
+  }, publicDemo, academicStaff, declaredRoutes, diningResources);
+}
+
 @Injectable()
 export class WorkspaceService {
   // Shared across manifests, not one budget per request: concurrent tabs must
@@ -1104,7 +1126,64 @@ export class WorkspaceService {
     @Optional() private readonly assessments?: AssessmentsService,
   ) {}
 
-  async manifest(
+  async uiFeatures(request: AuthenticatedRequest): Promise<WorkspaceUiCatalog> {
+    if (request.internalAgentDelegation) throw new ForbiddenException('App controls require the original ThatCampus session.');
+    if (request.executionEnvironmentView?.mode !== 'live') {
+      throw new ForbiddenException('App controls are available only in Live.');
+    }
+    // Capability discovery only needs current authority. Loading Today may
+    // materialize upcoming occurrences and attendance registers for that view.
+    const { schoolId, snapshot } = await this.workspaceSnapshot(request.authUser, request.executionEnvironment, request.executionEnvironmentView);
+    const reading = this.clock.read({ institution_id: schoolId, time_zone: snapshot.institution.timezone });
+    const { discovery } = await this.workspaceDiscovery(request.authUser, snapshot, reading.instant);
+    return workspaceUiCatalog(snapshot, request.executionEnvironmentView, request.publicDemo === true, discovery,
+      request.headers?.[WORKSPACE_UI_ACADEMIC_STAFF_HEADER] === '1', request.headers?.[WORKSPACE_UI_DECLARED_ROUTES_HEADER] === '1', request.headers?.[WORKSPACE_UI_DINING_RESOURCES_HEADER] === '1');
+  }
+
+  /** Reuse the domain owners' current capability projections without loading operational queues. */
+  private async workspaceDiscovery(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date): Promise<{ discovery: WorkspaceAreaDiscovery; nativeSources: string[] }> {
+    const schoolId = snapshot.institution.id, limited = snapshot.access_scope === 'assigned_work';
+    let hasExistingFinanceAuthority = false;
+    const nativeSources: string[] = [];
+    if (!limited && this.feeAuthority && snapshot.membership_roles.includes("admin")) {
+      try {
+        const authority = await this.projectionReads.run(() => this.feeAuthority!.workspace(user, schoolId));
+        hasExistingFinanceAuthority = authority.candidates.some(candidate => candidate.can_confirm)
+          || authority.route.state === "ready" && authority.route.reviewer?.user_id === user.id;
+        if (hasExistingFinanceAuthority) nativeSources.push(`fee-authority:${JSON.stringify({ route: authority.route, candidates: authority.candidates.map(candidate => ({ id: candidate.mandate_id, expected: candidate.expected })) })}`);
+      } catch (error) {
+        if (!(error instanceof ForbiddenException)) throw error;
+      }
+    }
+    const [assignmentReadiness, financeDiscovery, resourcesDiscovery, facilitiesDiscovery, accommodationDiscovery,
+      diningDiscovery, visitsDiscovery, careDiscovery, assessmentDiscovery, staffDiscovery] = await Promise.all([
+      this.projectionReads.run(() => !limited && this.learning ? this.learning.readiness(user) : null),
+      this.projectionReads.run(() => !limited && this.financeArrangements?.discovery ? this.financeArrangements.discovery(user, schoolId) : { can_record_charge: false, accounts: [] }),
+      this.projectionReads.run(() => !limited && this.resources ? this.resources.discovery(user, schoolId) : { can_manage: false, can_issue: false, borrower: false, has_loans: false }),
+      this.projectionReads.run(() => this.facilities ? this.facilities.discovery(user, schoolId) : { can_manage: false, can_report: false, has_repairs: false }),
+      this.projectionReads.run(() => !limited && this.accommodation ? this.accommodation.discovery(user, schoolId) : { can_manage: false, can_offer: false, has_stays: false }),
+      this.projectionReads.run(() => !limited && this.dining ? this.dining.discovery(user, schoolId) : { can_manage: false, has_services: false, has_published_sessions: false }),
+      this.projectionReads.run(() => this.visits ? this.visits.discovery(user, schoolId) : { can_manage: false, has_shared: false, has_questions: false }),
+      this.projectionReads.run(() => !limited && this.care ? this.care.discovery(user, schoolId) : { can_report: false, can_manage_team: false, has_assignments: false }),
+      this.projectionReads.run(() => !limited && snapshot.membership_roles.includes("staff") && !snapshot.membership_roles.includes("admin") && this.assessments ? this.assessments.discovery(user, schoolId) : { has_assigned: false, can_plan_course: false }),
+      this.projectionReads.run(() => !limited && this.staffLeave ? this.staffLeave.discovery(user, schoolId, at) : {
+        has_personal_staff_work: false, can_review_staff_leave: false, coverage_available: false, source_revisions: [],
+      } satisfies StaffLeaveDiscovery),
+    ]);
+    nativeSources.push(...Object.entries({ finance: financeDiscovery, resources: resourcesDiscovery, facilities: facilitiesDiscovery,
+      accommodation: accommodationDiscovery, dining: diningDiscovery, visits: visitsDiscovery, care: careDiscovery,
+      assessment: assessmentDiscovery, staff: staffDiscovery }).map(([domain, discovery]) => `${domain}-discovery:${JSON.stringify(discovery)}`));
+    const assignmentDiscovery: AssignmentDiscovery = assignmentReadiness
+      ? { can_setup: assignmentReadiness.can_setup, contexts: assignmentReadiness.contexts, academic_person_id: assignmentReadiness.academic_person_id }
+      : { can_setup: false, contexts: [] };
+    if (assignmentReadiness) nativeSources.push(`assignments:${JSON.stringify({ ...assignmentDiscovery,
+      operation: { state: assignmentReadiness.operation.state, action: assignmentReadiness.operation.action,
+        scope: assignmentReadiness.operation.scope, source_revision: assignmentReadiness.operation.source_revision } })}`);
+    return { nativeSources, discovery: { hasExistingFinanceAuthority, assignmentDiscovery, financeDiscovery, resourcesDiscovery,
+      facilitiesDiscovery, accommodationDiscovery, diningDiscovery, staffDiscovery, visitsDiscovery, careDiscovery, assessmentDiscovery } };
+  }
+
+  private async workspaceSnapshot(
     user: AuthUser,
     executionEnvironment: ExecutionEnvironment | null,
     environmentView: ExecutionEnvironmentView,
@@ -1117,33 +1196,31 @@ export class WorkspaceService {
 
     // Read the school first through a minimal repository snapshot at the
     // server-owned execution clock. The request cannot choose its environment.
-    const provisional = this.clock.now();
-    const sourceSnapshot = await this.repository.load({
+    const snapshot = await this.repository.load({
       user_id: user.id,
       school_id: schoolId,
-      at: provisional,
+      at: this.clock.now(),
       execution_environment: executionEnvironment,
     });
+    return { schoolId, snapshot };
+  }
+
+  async manifest(
+    user: AuthUser,
+    executionEnvironment: ExecutionEnvironment | null,
+    environmentView: ExecutionEnvironmentView,
+    publicDemo = false,
+    academicStaff = false,
+    declaredRoutes = false,
+    diningResources = false,
+  ) {
+    const { schoolId, snapshot: sourceSnapshot } = await this.workspaceSnapshot(user, executionEnvironment, environmentView);
     const reading = this.clock.read({ institution_id: schoolId, time_zone: sourceSnapshot.institution.timezone });
     const at = reading.instant;
     const limited = sourceSnapshot.access_scope === 'assigned_work';
     const activity = !limited && this.activities ? await this.activities.load(user, sourceSnapshot, at, reading.local_date) : { assignments: [], now: [], next: [], work: [] };
     const snapshot = { ...sourceSnapshot, assignments: [...sourceSnapshot.assignments, ...activity.assignments] };
-    let hasExistingFinanceAuthority = false;
-    const nativeSources: string[] = [];
-    // An existing scoped Finance responsibility already contributes its surface.
-    // This extra read covers an administrative holder confirming a pre-existing
-    // mandate, without forcing that person through a duplicate role assignment.
-    if (this.feeAuthority && snapshot.membership_roles.includes("admin")) {
-      try {
-        const authority = await this.feeAuthority.workspace(user, schoolId);
-        hasExistingFinanceAuthority = authority.candidates.some(candidate => candidate.can_confirm)
-          || authority.route.state === "ready" && authority.route.reviewer?.user_id === user.id;
-        if (hasExistingFinanceAuthority) nativeSources.push(`fee-authority:${JSON.stringify({ route: authority.route, candidates: authority.candidates.map(candidate => ({ id: candidate.mandate_id, expected: candidate.expected })) })}`);
-      } catch (error) {
-        if (!(error instanceof ForbiddenException)) throw error;
-      }
-    }
+    const discoveryRead = this.workspaceDiscovery(user, sourceSnapshot, at);
     const electiveCandidates: ElectiveFinanceWorkCandidate[] = snapshot.messages.flatMap(message => {
       if (message.source_domain !== "learning_elective" || message.reaction_kind !== "elective_finance_review") return [];
       const payload = object(message.payload), id = text(payload.elective_change_id), revision = integer(payload.revision);
@@ -1154,33 +1231,17 @@ export class WorkspaceService {
     const electiveByMessage = new Map(electiveSources.map(source => [source.message_id, source]));
     const messageWork = snapshot.messages.filter(message => !hasNativeWorkflowProjection(message))
       .map(message => work(message, at, snapshot.institution.timezone, electiveByMessage.get(message.id)));
-    const [assignments, arrangements, assignmentReadiness, nativeReviews, financeDiscovery, resourcesWork, resourcesDiscovery, repairWork, facilitiesDiscovery, staysWork, accommodationDiscovery, diningItems, diningDiscovery, visitQuestions, visitsDiscovery, careDiscovery, assessmentDiscovery] = await Promise.all([
+    const [{ discovery, nativeSources }, assignments, arrangements, nativeReviews, resourcesWork, repairWork, staysWork, diningItems, visitQuestions] = await Promise.all([
+      discoveryRead,
       this.projectionReads.run(() => !limited && this.learning ? this.learning.projectWork(user) : []),
       this.projectionReads.run(() => !limited && this.financeArrangements ? this.financeArrangements.work(user, schoolId) : { needs_me: [], waiting: [] }),
-      this.projectionReads.run(() => !limited && this.learning ? this.learning.readiness(user) : null),
       this.projectionReads.run(() => !limited && this.nativeFeeReviews ? this.nativeFeeReviews.work(user, schoolId) : { needs_me: [], waiting: [] }),
-      this.projectionReads.run(() => !limited && this.financeArrangements?.discovery ? this.financeArrangements.discovery(user, schoolId) : { can_record_charge: false, accounts: [] }),
       this.projectionReads.run(() => !limited && this.resources ? this.resources.work(user, schoolId) : { needs_me: [], waiting: [] }),
-      this.projectionReads.run(() => !limited && this.resources ? this.resources.discovery(user, schoolId) : { can_manage: false, can_issue: false, borrower: false, has_loans: false }),
       this.projectionReads.run(() => this.facilities ? this.facilities.work(user, schoolId) : { needs_me: [], waiting: [] }),
-      this.projectionReads.run(() => this.facilities ? this.facilities.discovery(user, schoolId) : { can_manage: false, can_report: false, has_repairs: false }),
       this.projectionReads.run(() => !limited && this.accommodation ? this.accommodation.work(user, schoolId) : { needs_me: [], waiting: [] }),
-      this.projectionReads.run(() => !limited && this.accommodation ? this.accommodation.discovery(user, schoolId) : { can_manage: false, can_offer: false, has_stays: false }),
       this.projectionReads.run(() => !limited && this.dining ? this.dining.work(user, schoolId) : { needs_me: [], waiting: [] }),
-      this.projectionReads.run(() => !limited && this.dining ? this.dining.discovery(user, schoolId) : { can_manage: false, has_services: false, has_published_sessions: false }),
       this.projectionReads.run(() => this.visits ? this.visits.work(user, schoolId) : { needs_me: [], waiting: [] }),
-      this.projectionReads.run(() => this.visits ? this.visits.discovery(user, schoolId) : { can_manage: false, has_shared: false, has_questions: false }),
-      this.projectionReads.run(() => !limited && this.care ? this.care.discovery(user, schoolId) : { can_report: false, can_manage_team: false, has_assignments: false }),
-      this.projectionReads.run(() => !limited && snapshot.membership_roles.includes("staff") && !snapshot.membership_roles.includes("admin") && this.assessments ? this.assessments.discovery(user, schoolId) : { has_assigned: false, can_plan_course: false }),
     ]);
-    nativeSources.push(`finance-discovery:${JSON.stringify(financeDiscovery)}`);
-    nativeSources.push(`resources-discovery:${JSON.stringify(resourcesDiscovery)}`);
-    nativeSources.push(`facilities-discovery:${JSON.stringify(facilitiesDiscovery)}`);
-    nativeSources.push(`accommodation-discovery:${JSON.stringify(accommodationDiscovery)}`);
-    nativeSources.push(`dining-discovery:${JSON.stringify(diningDiscovery)}`);
-    nativeSources.push(`visits-discovery:${JSON.stringify(visitsDiscovery)}`);
-    nativeSources.push(`care-discovery:${JSON.stringify(careDiscovery)}`);
-    nativeSources.push(`assessment-discovery:${JSON.stringify(assessmentDiscovery)}`);
     const diningAvailability = !limited && this.dining
       ? await this.dining.ownedAvailability(user, schoolId, { from: reading.local_date, until: reading.local_date })
       : { items: [], warnings: [] };
@@ -1189,12 +1250,6 @@ export class WorkspaceService {
       state: item.state, starts_at: item.starts_at, ends_at: item.ends_at, updated_at: item.updated_at,
     })), warnings: diningAvailability.warnings ?? [] })}`);
     const diningSchedule = diningTodayRecords(diningAvailability, at);
-    const assignmentDiscovery: AssignmentDiscovery = assignmentReadiness
-      ? { can_setup: assignmentReadiness.can_setup, contexts: assignmentReadiness.contexts, academic_person_id: assignmentReadiness.academic_person_id }
-      : { can_setup: false, contexts: [] };
-    if (assignmentReadiness) nativeSources.push(`assignments:${JSON.stringify({ ...assignmentDiscovery,
-      operation: { state: assignmentReadiness.operation.state, action: assignmentReadiness.operation.action,
-        scope: assignmentReadiness.operation.scope, source_revision: assignmentReadiness.operation.source_revision } })}`);
     const domainRequests = !limited && this.requests
       ? await this.requests.workspaceItems(user, {
         school_id: schoolId,
@@ -1224,10 +1279,7 @@ export class WorkspaceService {
       return retained && (!item.core_trace || item.core_trace.message_ids.includes(retained.message_id));
     }).map(item => item.source?.kind === "staff_leave_request" && reviewable?.has(item.source.id)
       ? { ...item, source: { ...item.source, revision: reviewable.get(item.source.id)!.revision } } : item);
-    const [waiting, staffDiscovery] = !limited && this.staffLeave ? await Promise.all([
-      this.staffLeave.waiting(user, schoolId, at), this.staffLeave.discovery(user, schoolId, at),
-    ]) : [[], { has_personal_staff_work: false, can_review_staff_leave: false, coverage_available: false, source_revisions: [] } satisfies StaffLeaveDiscovery];
-    nativeSources.push(`staff-discovery:${JSON.stringify(staffDiscovery)}`);
+    const waiting = !limited && this.staffLeave ? await this.staffLeave.waiting(user, schoolId, at) : [];
     const workItems = mergeWorkItems(
       permittedIncoming,
       [...waiting.map(item => waitingWork(item, snapshot.institution.timezone)),
@@ -1305,7 +1357,7 @@ export class WorkspaceService {
         completed_automatically: [],
       },
       work: { total: workItems.length, counts: { needs_me: needsMe.length, waiting: workItems.length - needsMe.length }, coverage: "complete" as const, items: workItems },
-      areas: areas(snapshot, workItems, hasExistingFinanceAuthority, assignmentDiscovery, financeDiscovery, resourcesDiscovery, facilitiesDiscovery, accommodationDiscovery, diningDiscovery, staffDiscovery, visitsDiscovery, careDiscovery, assessmentDiscovery).filter(area => !limited || area.key === 'facilities' || area.key === 'in-out'),
+      areas: areas(snapshot, workItems, discovery).filter(area => !limited || area.key === 'facilities' || area.key === 'in-out'),
       more: {
         groups: more,
         // Compatibility fields remain until every deployed client reads grouped
@@ -1313,6 +1365,9 @@ export class WorkspaceService {
         setup,
         other,
       },
+      ...(!limited && environmentView.mode === 'live' ? {
+        ui_features: workspaceUiCatalog(sourceSnapshot, environmentView, publicDemo, discovery, academicStaff, declaredRoutes, diningResources),
+      } : {}),
       freshness: {
         state: "current" as const,
         as_of: asOf,

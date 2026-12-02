@@ -1,0 +1,32 @@
+{
+  "result": "passed",
+  "surface": "Expo web in headless Chromium 393x852",
+  "source": "/more/account",
+  "target": "/areas/timetable/schedule",
+  "finalDate": "2026-12-07",
+  "model": "Controlled v2 Assistant events, policy and claims",
+  "data": "Authenticated owning workspace and assigned timetable reads on the isolated seeded local backend",
+  "checkpoints": [
+    "confirmed-explicit-mini-grant",
+    "api-origin-and-grant-handshake",
+    "v2-submit-from-account-without-v1-envelope",
+    "claim-first",
+    "visible-account-retained-during-pending-admission",
+    "fresh-first-date-result",
+    "claim-second",
+    "fresh-second-date-result",
+    "rendered-final-date-and-authenticated-owning-reads"
+  ],
+  "ownershipReads": [
+    {
+      "date": "2026-12-04",
+      "status": 200
+    },
+    {
+      "date": "2026-12-07",
+      "status": 200
+    }
+  ],
+  "fixtureErrors": [],
+  "pageErrors": []
+}

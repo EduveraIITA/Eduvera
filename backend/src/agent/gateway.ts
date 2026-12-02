@@ -7,10 +7,13 @@ import type { AgentChart } from './charts.js';
 import type { AuthUser } from '../common/request.js';
 import { InternalAgentDelegationService } from '../auth/internal-agent-delegation.js';
 
+import type { AssistantBehaviorMode } from '../../../packages/contracts/src/assistant-execution-policy-contract.js';
+import { capabilityOperation, requireAssistantOperation } from './assistant-mode-operations.js';
+
 /** Ephemeral transport credentials. Never store or include these in a model prompt. */
 export interface AgentCredentials {
   cookie?: string; csrf?: string; nativeToken?: string; delegatedUser?: AuthUser;
-  requestId: string; actorId: string; executionNamespace: string;
+  requestId: string; actorId: string; executionNamespace: string; behaviorMode?: AssistantBehaviorMode;
 }
 export interface Evidence { id: string; title: string; href: string; retrieved_at: string; capability: string; chart?:AgentChart }
 
@@ -43,8 +46,10 @@ export function assertKnownIds(input: unknown, known: Set<string>) {
 // owning application routes still resolve current responsibility/relationship
 // authority; accepting an evidence link never authorizes its records.
 const neutralEvidenceScreens = new Set([
-  '/areas/timetable/schedule', '/areas/people/classes', '/areas/attendance/registers', '/areas/messages/conversations',
+  '/areas/timetable/schedule', '/areas/calendar', '/areas/people/classes', '/areas/attendance/registers', '/areas/facilities',
+  '/areas/messages/conversations', '/areas/messages/diary',
   '/areas/assessments/assigned', '/areas/assessments/manage', '/areas/assessments/results',
+  '/areas/reports/remarks', '/areas/reports/progress', '/areas/dining', '/areas/resources',
   '/areas/events/assigned', '/areas/events/manage', '/areas/events/calendar',
   '/areas/departure/plan', '/areas/departure/manage', '/areas/departure/operate',
   '/areas/insights', '/areas/insights/review', '/areas/insights/learning-review',
@@ -71,6 +76,8 @@ export function assertLocalScreen(path: string): string {
 export class AgentGateway {
   constructor(private readonly adapter: HttpAdapterHost,private readonly delegations:InternalAgentDelegationService) {}
   async dispatch(capability: Capability, input: unknown, scope: AgentScope, credentials: AgentCredentials, actionId?: string) {
+    requireAssistantOperation(credentials.behaviorMode ?? 'chat',
+      capability.kind === 'write' ? 'dispatch_effect' : capabilityOperation(capability));
     if (!capability.request || capability.kind === 'handoff') throw new ForbiddenException('This action must be completed in the app.');
     if (capability.kind === 'write' && !actionId) throw new ForbiddenException('An approved action is required.');
     if (credentials.actorId !== scope.userId || !['live:global',`live:${scope.schoolId}`].includes(credentials.executionNamespace)) {

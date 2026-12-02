@@ -1,0 +1,37 @@
+{
+  "result": "passed",
+  "platform": "iPhone Simulator iOS 27.0",
+  "fixture": "Isolated PostgreSQL 17 and synthetic Live account",
+  "method": "XCTest with a real Expo app and Assistant backend",
+  "model": "Live Vertex",
+  "protocol": "AG-UI 1.0 with negotiated v2 managed step receipts",
+  "source": "Today",
+  "destination": "Campus Calendar",
+  "finalVisibleMonth": "January 2027",
+  "finalVerifiedDate": "2027-01-03",
+  "finalRunStatus": "completed",
+  "journal": [
+    {
+      "step": 1,
+      "kind": "open",
+      "feature": "calendar.manage",
+      "controlId": null,
+      "claim": true,
+      "status": "verified",
+      "observedDate": "2026-12-03"
+    },
+    {
+      "step": 2,
+      "kind": "act",
+      "feature": "calendar.manage",
+      "controlId": "next-month",
+      "claim": true,
+      "status": "verified",
+      "observedDate": "2027-01-03"
+    }
+  ],
+  "notes": [
+    "An earlier attempt selected the starting date and truthfully stopped with a partial receipt when an optional Calendar source failed. The final run verified navigation with separate required and optional source readiness.",
+    "Android and physical-device execution were not part of this check."
+  ]
+}

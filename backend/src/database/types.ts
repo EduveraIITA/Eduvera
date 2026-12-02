@@ -1057,7 +1057,25 @@ export interface DepartureAuditTable { id:Generated<number>; school_id:string; a
 
 export interface AccountPersonalProfileTable { user_id:string;revision:Generated<number>;contact_phone:Generated<string>;phone_verified_at:NullableTimestamp;education_background:Generated<string>;photo_override:Generated<boolean>;photo_bytes:Buffer|null;last_change_id:string|null;updated_at:Timestamp }
 export interface AccountPhoneChallengeTable { id:string;user_id:string;profile_revision:number;phone:string;session_hash:string;code_hash:string;state:'pending'|'sent'|'delivery_unknown'|'verified'|'cancelled';attempts:Generated<number>;created_at:Timestamp;expires_at:Timestamp;consumed_at:NullableTimestamp }
+export interface AgentExecutionPreferenceTable { actor_id: string; read_only: boolean; revision: number }
+export interface AgentExecutionPolicyTable {
+  thread_id: string; context_id: Generated<string>; revision: Generated<number>; preference_revision: Generated<number>; namespace_id: string;
+  mode: Generated<"chat" | "interactive" | "read_only">; client_id: string; session_key: string; origin: string | null;
+  view_session: string | null; generation: Generated<number>; grant_id: string | null; grant_expires_at: NullableTimestamp;
+  updated_at: Timestamp;
+}
+export interface AgentExecutionPolicyTransitionTable {
+  thread_id: string; request_id: string; request_hash: string; revision: number; created_at: Timestamp;
+}
+export interface AgentRunExecutionPolicyTable {
+  run_id: string; snapshot: Json; created_at: Timestamp;
+}
+
 export interface Database extends LearningAssignmentTables, TeachingSessionTables {
+  agent_execution_preferences: AgentExecutionPreferenceTable;
+  agent_execution_policies: AgentExecutionPolicyTable;
+  agent_execution_policy_transitions: AgentExecutionPolicyTransitionTable;
+  agent_run_execution_policies: AgentRunExecutionPolicyTable;
   auth_personal_profiles:AccountPersonalProfileTable;
   auth_phone_challenges:AccountPhoneChallengeTable;
   campus_visual_scenes: CampusVisualSceneTable;

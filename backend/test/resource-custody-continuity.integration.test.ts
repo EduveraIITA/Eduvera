@@ -48,6 +48,11 @@ describe.skipIf(!enabled)('Resource exact custody continuity',()=>{
    await expect(db.transaction().execute(tx=>f.core.supersedeDomainMessage(tx,{...supersession,idempotency_key:`forged-new-effect:${randomUUID()}`}))).rejects.toThrow('freshly authorized');
    await expect(f.resources.recordReturn(f.user,f.schoolId,loan.id,{...command(loan.revision),observed_at:next.now,parts:[{part_id:loan.parts.find(part=>part.kind==='component')!.id,quantity:1,condition:'usable'}]})).rejects.toMatchObject({status:403});
    const owned=await f.resources.detail(next.user,f.schoolId,loan.id);expect(owned.questions[0]?.note).toBe(question.note);
+   await expect(f.resources.detail(f.user,f.schoolId,loan.id,'mine')).rejects.toMatchObject({status:403});
+   expect(await f.resources.detail(f.user,f.schoolId,loan.id,'loans')).toMatchObject({id:loan.id,revision:owned.revision,questions:[]});
+   expect(await f.resources.detail(next.user,f.schoolId,loan.id,'mine')).toMatchObject({id:loan.id,revision:owned.revision});
+   expect(await f.resources.detail(f.borrower,f.schoolId,loan.id,'mine')).toMatchObject({id:loan.id,revision:owned.revision});
+   await expect(f.resources.detail(f.borrower,f.schoolId,loan.id,'loans')).rejects.toMatchObject({status:403});
    const closed=await f.resources.answer(next.user,f.schoolId,loan.id,question.id,{...command(owned.revision),note:'Successor reviewed this exact retained question'},true);
    expect(closed.questions[0]!.state).toBe('resolved');expect(closed.outstanding_count).toBe(1);
    await db.updateTable('school_memberships').set({is_active:false}).where('school_id','=',f.schoolId).where('user_id','=',f.user.id).execute();

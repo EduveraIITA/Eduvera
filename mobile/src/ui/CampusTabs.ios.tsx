@@ -12,7 +12,7 @@ const icons = {
 export function CampusTabs(props: CampusTabsProps) {
   const { colors,dark } = useTheme();
   return <NativeTabs backBehavior="history" activityEnabled={false} hidden={props.hidden || props.sidebar} sidebarAdaptable={false} minimizeBehavior="never" tintColor={colors.link} labelStyle={{ default: { color: colors.ink,fontSize: 11 },selected: { color: colors.link,fontSize: 11 } }} badgeBackgroundColor={colors.danger}>
-    {campusTabs.map(item => <NativeTabs.Trigger key={item.name} name={item.name} hidden={item.name === '(assistant)' && !props.assistant} disabled={item.name === '(assistant)' || props.blocked} prominent={item.name === '(assistant)'} disablePopToTop disableScrollToTop listeners={{ tabPress: event => {
+    {campusTabs.map(item => <NativeTabs.Trigger key={item.name} name={item.name} accessibilityLabel={item.label} hidden={item.name === '(assistant)' && !props.assistant} disabled={item.name === '(assistant)' || props.blocked} prominent={item.name === '(assistant)'} disablePopToTop disableScrollToTop listeners={{ tabPress: event => {
       if (item.name === '(assistant)') { if (!props.blocked && props.assistant) props.onAssistantPress(); }
       else if (event.data.isPrevented || props.activeRoot === item.href) props.onTabPress(item.href);
     } }}>

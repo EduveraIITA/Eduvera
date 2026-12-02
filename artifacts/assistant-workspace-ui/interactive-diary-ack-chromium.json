@@ -1,0 +1,108 @@
+{
+  "fixture": "Synthetic Live learner in disposable loopback PostgreSQL",
+  "platform": "Chromium/Expo",
+  "provider": "live Vertex",
+  "states": [
+    {
+      "route": "/today",
+      "mode": "Interactive selected",
+      "acknowledged": false
+    },
+    {
+      "route": "/areas/messages/diary",
+      "exactVisibleReview": true,
+      "ownerLabel": "Diary",
+      "acknowledged": false
+    },
+    {
+      "route": "/areas/messages/diary",
+      "humanConfirmed": true,
+      "owningStatus": 201,
+      "acknowledged": true
+    }
+  ],
+  "steps": [
+    {
+      "step": 1,
+      "action": "workspace.open",
+      "status": "verified",
+      "admitted": 200,
+      "next": true,
+      "reviewStaged": false
+    },
+    {
+      "step": 2,
+      "action": "workspace.act",
+      "status": "verified",
+      "admitted": 200,
+      "next": true,
+      "reviewStaged": false
+    },
+    {
+      "step": 3,
+      "action": "workspace.act",
+      "status": "awaiting_input",
+      "admitted": 200,
+      "next": false,
+      "reviewStaged": true
+    }
+  ],
+  "publicErrors": [],
+  "durable": {
+    "acknowledgements": 1,
+    "successfulReviews": 1,
+    "correlatedReceipts": 1,
+    "owningEvents": 1
+  },
+  "additionalFocusedOwnerRun": {
+    "states": [
+      {
+        "route": "/areas/messages/diary",
+        "opener": "human opened exact synthetic item",
+        "mode": "Interactive selected",
+        "acknowledged": false
+      },
+      {
+        "route": "/areas/messages/diary",
+        "exactVisibleReview": true,
+        "ownerLabel": "Diary",
+        "acknowledged": false
+      },
+      {
+        "route": "/areas/messages/diary",
+        "humanConfirmed": true,
+        "owningStatus": 201,
+        "acknowledged": true
+      }
+    ],
+    "steps": [
+      {
+        "step": 1,
+        "action": "workspace.inspect",
+        "status": "verified",
+        "admitted": 200,
+        "next": true,
+        "reviewStaged": false
+      },
+      {
+        "step": 2,
+        "action": "workspace.act",
+        "status": "awaiting_input",
+        "admitted": 200,
+        "next": false,
+        "reviewStaged": true
+      }
+    ],
+    "durable": {
+      "acknowledgements": 1,
+      "successfulReviews": 1,
+      "correlatedReceipts": 1,
+      "owningEvents": 1
+    }
+  },
+  "limits": [
+    "The isolated scenario used a synthetic learner and one published update. Earlier from-Today attempts stopped on discovery, readiness or malformed generated parameters.",
+    "A human used the visible confirmation in both successful browser runs. There were zero acknowledgements before each tap, and one matching acknowledgement and event for each synthetic item afterward.",
+    "No physical handset or production data were used."
+  ]
+}

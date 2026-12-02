@@ -94,14 +94,14 @@ const identityByArea: Record<string, readonly string[]> = {
   attendance: ['register_id','occurrence_id','session_id','class_section_id','review_case','case_id','leave_id','request','view:apply','tab:apply','attendance_record_id','authority_change_id'],
   messages: ['conversation','conversation_id','compose','notice_id','assignment','learner','item','diary_id','diary_item','practice','group_setup','group_manage','group_add_people','report','section','edit','create'],
   people: ['person_id','group_id','student','guardian','edit','profile_view','create','import'],
-  resources: ['loan_id','action','view:setup'], facilities: ['repair_id','action'],
+  resources: ['loan_id','holding_id','action','view:setup'], facilities: ['repair_id','action'],
   accommodation: ['stay_id','room_id','offer','repair_id'], dining: ['service_id','session_id','issue_id','plan_id','series_id','action'],
   assessments: ['assessment','assessment_id','publication_id','report_batch_id','create','arrangements','evidence_result'], results: ['assessment','assessment_id','publication_id','report_batch_id','create','arrangements','evidence_result'],
   reports: ['batch','scheme','create','policy','assessment_id','publication_id','report_batch_id'], care: ['case','create:concern','section'],
   fees: ['invoice','invoice_id','receipt'], responsibilities: ['request','coverage','assignment','create'],
   'in-out': ['visitor','visit','shared'], departure: ['request_id','trip_id','plan_id','swap'],
   timetable: ['period_id','occurrence_id','session_id','assignment','learner','item','diary_id','practice'],
-  calendar: ['entry'], 'campus-view': ['place_id','place','edit:1','map_full:1'], assistant: ['thread'], feedback: ['campaign'],
+  events: ['id','item','edit','create','action','event_id','session_id'], calendar: ['entry'], 'campus-view': ['place_id','place','edit:1','map_full:1'], assistant: ['thread'], feedback: ['campaign'],
 };
 function parsed(href: string) { return new URL(canonicalNativeHref(href), 'https://thatcampus.invalid'); }
 function assignmentsRoute(url:URL) { return url.pathname.replace(/\/$/,'')==='/areas/messages/assignments'; }

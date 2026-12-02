@@ -563,14 +563,16 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async leaveReviewFacts(db: Transaction<Database>, user: AuthUser, schoolId: string,
-    requests: Array<Record<string, unknown>>) {
+    requests: Array<Record<string, unknown>>, projectionOnly: boolean) {
     const at = executionNow();
     let owner: Awaited<ReturnType<StaffLeaveModelBridgeService["resolveDecisionOwner"]>> | null = null;
-    let ready = false, reason: string | null = null;
+    let ready = false, reason: string | null = projectionOnly ? "Live leave delivery checks are unavailable in this view." : null;
     try {
       owner = await this.staffLeaveModel.resolveDecisionOwner(db, schoolId, at);
-      ready = await this.staffLeaveModel.deliveryReady(db, schoolId, owner, at.toISOString());
-      if (!ready) reason = "The current leave reviewer must confirm delivery of review requests.";
+      if (!projectionOnly) {
+        ready = await this.staffLeaveModel.deliveryReady(db, schoolId, owner, at.toISOString());
+        if (!ready) reason = "The current leave reviewer must confirm delivery of review requests.";
+      }
     } catch (error) {
       if (!(error instanceof ForbiddenException || error instanceof ConflictException || error instanceof NotFoundException)) throw error;
       reason = error.message;
@@ -589,8 +591,8 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
       .where("school_id", "=", schoolId).where("id", "in", personIds).execute()) : [];
     const personName = (id: string) => { const person = names.find(item => item.id === id); return person ? `${person.first_name} ${person.last_name}`.trim() : "Previous reviewer"; };
     const currentReviewer = owner ? { user_id: owner.user_id, name: personName(owner.person.id) } : null;
-    const readiness = { state: ready ? "ready" as const : owner ? "needs_configuration" as const : "unavailable" as const,
-      reason, reviewer: currentReviewer, can_configure: Boolean(owner && owner.user_id === user.id && !ready) };
+    const readiness = { state: ready ? "ready" as const : owner && !projectionOnly ? "needs_configuration" as const : "unavailable" as const,
+      reason, reviewer: currentReviewer, can_configure: Boolean(!projectionOnly && owner && owner.user_id === user.id && !ready) };
     const routedRequests = requests.map(request => {
       if (request.status !== "submitted") return request;
       const retained = routes.find(route => route.target_request_id === request.id);
@@ -781,9 +783,10 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
     return ids.length;
   }
 
-  async workspace(user: AuthUser, schoolId: string, focusedRequestId?: string) {
+  async workspace(user: AuthUser, schoolId: string, focusedRequestId?: string, { projectionOnly = false }: { projectionOnly?: boolean } = {}) {
     if (focusedRequestId) uuid.parse(focusedRequestId);
-    await this.reconcileCoverageDeadlines(schoolId);
+    // Projection callers read retained coverage and review records without advancing their workflow.
+    if (!projectionOnly) await this.reconcileCoverageDeadlines(schoolId);
     return this.db.transaction().execute(async (db) => {
     const member = await this.membership(user, schoolId, ["admin", "staff"], db);
     const canReviewStaffLeave = await this.canReviewStaffLeave(user, schoolId, db);
@@ -835,7 +838,7 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
       WHERE r.school_id=${schoolId}::uuid
         AND (${canReviewStaffLeave} OR profile.user_id=${user.id}::uuid)
       ORDER BY (r.id=${focusedRequestId ?? null}::uuid) DESC,(r.status='submitted') DESC,r.starts_on DESC,r.created_at DESC LIMIT 100`.execute(db);
-    const leaveReview = await this.leaveReviewFacts(db, user, schoolId, requests.rows as Array<Record<string, unknown>>);
+    const leaveReview = await this.leaveReviewFacts(db, user, schoolId, requests.rows as Array<Record<string, unknown>>, projectionOnly);
     // Only expand a request already visible through native owner/reviewer access.
     // No caller-selected person/dates, campus-wide N+1 reads or new cover rights.
     const focusedRequest = leaveReview.requests.find(request => request.id === focusedRequestId && request.status === "submitted");

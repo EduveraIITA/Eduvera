@@ -891,7 +891,7 @@ export class ExamOperationsService {
     return {...await this.projection(schoolId,assessmentId,sitting,user.id),viewer_role:viewerRole};
   }
 
-  async projection(schoolId:string,assessmentId:string,knownSitting?:Selectable<AssessmentSittingTable>,viewerUserId?:string){
+  async projection(schoolId:string,assessmentId:string,knownSitting?:Selectable<AssessmentSittingTable>,viewerUserId?:string,projectionOnly=false){
     const sitting=knownSitting??await this.db.selectFrom("assessment_sittings").selectAll().where("school_id","=",schoolId).where("assessment_id","=",assessmentId).executeTakeFirst();
     if(!sitting) return null;
     const assessment=(await sql<AssessmentRecord&{subject_name:string;class_name:string;time_zone:string}>`SELECT assessment.*,school.timezone AS time_zone,subject.name AS subject_name,COALESCE(offering.name,'Class '||section.grade||section.section) AS class_name FROM assessments assessment JOIN schools school ON school.id=assessment.school_id JOIN subjects subject ON subject.id=assessment.subject_id LEFT JOIN class_sections section ON section.id=assessment.class_section_id LEFT JOIN learning_offerings offering ON offering.school_id=assessment.school_id AND offering.id=assessment.offering_id WHERE assessment.school_id=${schoolId}::uuid AND assessment.id=${assessmentId}::uuid`.execute(this.db)).rows[0];
@@ -903,7 +903,8 @@ export class ExamOperationsService {
       JOIN users account ON account.id=assignment.user_id
       WHERE assignment.sitting_id=${sitting.id}::uuid
       ORDER BY name,assignment.id`.execute(this.db)).rows;
-    const invigilators=await this.db.transaction().execute(async tx=>Promise.all(invitationRows.map(async assignment=>({
+    // Invitation enrichment can provision a campus-model account endpoint. Keep the projection to stored assignment data.
+    const invigilators=projectionOnly ? invitationRows : await this.db.transaction().execute(async tx=>Promise.all(invitationRows.map(async assignment=>({
       ...assignment,...(assignment.status==='offered'?{invitation_status:await this.invigilationOffers.invitationStatus(tx,{
         school_id:schoolId,assignment_id:assignment.id,assignment_revision:assignment.revision,user_id:assignment.user_id})}:{})}))));
     const viewerAssignment=viewerUserId?invigilators.find(row=>(row as {user_id:string}).user_id===viewerUserId)??null:null;

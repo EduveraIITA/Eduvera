@@ -9,7 +9,7 @@ export class ResourceLoansController {
  @Get('options') options(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string,@Query() query:Record<string,string>){return this.resources.options(req.authUser,school,query);}
  @Post('items') createItem(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string){return this.resources.createItem(req.authUser,school,req.body,req);}
  @Post('loans') issue(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string){return this.resources.issue(req.authUser,school,req.body);}
- @Get('loans/:id') detail(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string,@Param('id') id:string){return this.resources.detail(req.authUser,school,z.uuid().parse(id));}
+ @Get('loans/:id') detail(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string,@Param('id') id:string,@Query('view') view?:string){return this.resources.detail(req.authUser,school,z.uuid().parse(id),z.enum(['mine','loans']).optional().parse(view));}
  @Get('loans/:id/confirmation') confirmation(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string,@Param('id') id:string,@Query('command_id') commandId:string){return this.resources.confirmation(req.authUser,school,z.uuid().parse(id),z.uuid().parse(commandId));}
  @Post('loans/:id/returns') @HttpCode(200) receive(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string,@Param('id') id:string){return this.resources.recordReturn(req.authUser,school,z.uuid().parse(id),req.body);}
  @Post('loans/:id/due-date') @HttpCode(200) due(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string,@Param('id') id:string){return this.resources.changeDue(req.authUser,school,z.uuid().parse(id),req.body);}

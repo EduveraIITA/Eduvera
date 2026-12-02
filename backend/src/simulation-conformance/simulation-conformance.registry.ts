@@ -5,7 +5,7 @@ import type { EXECUTION_EFFECT_KINDS } from "../campus-model-core/execution-effe
  * rewrite a stale lock unless this number is increased first, so accepting
  * platform drift always leaves a reviewed Simulation change in the diff.
  */
-export const SIMULATION_CONFORMANCE_REVISION = 251 as const;
+export const SIMULATION_CONFORMANCE_REVISION = 266 as const;
 
 export const SIMULATION_DATA_PLANE_CAPABILITIES = Object.freeze([
   "snapshot",
@@ -589,6 +589,18 @@ export const SIMULATION_SAFETY_EVIDENCE = Object.freeze([
     proves: "The LangGraph campus form workflow resumes its exact next registered UI step across replacement runtimes, rejects mismatched outcomes, fences Stop, and reuses a committed receipt if interrupted before the next checkpoint. Identical replay cannot dispatch a domain write. Checkpoint rows follow the owning Assistant run lifecycle." },
   { id: "safety:assistant-campus-controls", kind: "real_postgres", test_file: "backend/test/agent-ui.integration.test.ts",
     proves: "The owned Assistant passes a mixed model response back for a single safe step, opens Virtual Campus for an authorized empty directory, binds an indirect editor request to an exact campus, suppresses revoked calls, and continues a retained A2UI form through an idle turn with zero domain writes. This is authorized Assistant API and PostgreSQL journal evidence with a controlled model response." },
+  { id: "safety:assistant-workspace-controls", kind: "real_postgres", test_file: "backend/test/agent-workspace-ui.integration.test.ts",
+    proves: "Live workspace controls require the original owned conversation and client binding, an authorized feature, and a correlated UI result. Duplicate receipts create a single continuation, stale revisions cannot act, and Stop or revoked permission suppresses later work. Simulation refuses the connected transport. The model and owning read responses are controlled in this test." },
+  { id: "safety:assistant-workspace-homework", kind: "real_postgres", test_file: "backend/test/homework-workspace-admission.integration.test.ts",
+    proves: "Live Interactive homework completion and reopening use the existing learner action under the stored policy, source revision and one-shot journal admission. Exact persistent proof survives lost client receipts and later manual reversal. Both Stop race orders settle accurately, and a changed source rolls back admission with the domain transaction." },
+  { id: "safety:assistant-workspace-campus-review", kind: "real_postgres", test_file: "backend/test/workspace-campus-review-journal.integration.test.ts",
+    proves: "The exact visible campus name and original Interactive app step stage one canonical pending approval. The owning transaction consumes the reviewed request at most once and saves its historical result. Duplicate deliveries, rollback, and Stop on either side of commit keep execution and recovery distinct." },
+  { id: "safety:assistant-diary-review", kind: "real_postgres", test_file: "backend/test/diary-workspace-review.integration.test.ts",
+    proves: "An exact retained Diary acknowledgement review serializes the owning write, event and durable approval receipt. Concurrent retries, original scope, content revisions, lost authority, grant expiry and Read-only keep historical proof distinct from new execution." },
+  { id: "safety:event-browse-projections", kind: "real_postgres", test_file: "backend/test/campus-events-browse.integration.test.ts",
+    proves: "Ordinary scoped Events list and exact detail reads preserve Event, participation, notification, command and financial state for current campus and learner roles." },
+  { id: "safety:assistant-dispatch-cancellation", kind: "real_postgres", test_file: "backend/test/agent-dispatch-cancellation.integration.test.ts",
+    proves: "A durable boundary prevents undispatched effects after Stop or Pro revocation. Once the owning operation is claimed, authoritative completion remains reportable. An unresolved claimed dispatch is never repeated and may be resolved by its original late response." },
   { id: "safety:assistant-public-web", kind: "real_postgres", test_file: "backend/test/agent-ui.integration.test.ts",
     proves: "Explicit public web requests in the signed-in app stay outside the mutation/model path. A controlled remote seam asserts only the current user-entered query or exact external address is sent, rejects signed addresses and Simulation before remote work, exposes truthful in-flight progress, and keeps bounded citations owned by the current thread without persisting returned excerpts." },
   { id: "safety:campus-scene-import-allowance", kind: "real_postgres", test_file: "backend/test/campus-scene-import.integration.test.ts",
@@ -892,6 +904,25 @@ const _effectKindsMatch: typeof EXECUTION_EFFECT_KINDS = SIMULATION_EFFECT_FAMIL
 void _effectKindsMatch;
 
 export const SIMULATION_FRONTEND_ENVIRONMENT_FILES = Object.freeze([
+  "mobile/app/_layout.tsx",
+  "mobile/src/features/AccountScreen.tsx",
+  "mobile/src/features/AssistantScreen.tsx",
+  "mobile/src/features/EventsScreen.tsx",
+  "mobile/src/features/EventBrowseControls.ts",
+  "mobile/src/features/ReportsScreen.tsx",
+  "mobile/src/features/LearningDiary.tsx",
+  "mobile/src/features/AssessmentsScreen.tsx",
+  "mobile/src/features/assessments/AssessmentBrowseControls.ts",
+  "mobile/src/features/StaffWorkScreen.tsx",
+  "mobile/src/features/useStaffBrowseControls.ts",
+  "mobile/src/features/ScheduleScreen.tsx",
+  "mobile/src/lib/workspace-ui-controls.ts",
+  "mobile/src/lib/workspace-ui-exchange.ts",
+  "mobile/src/lib/workspace-ui-runtime.ts",
+  "mobile/src/ui/BackNavigation.tsx",
+  "mobile/src/ui/CampusShell.tsx",
+  "mobile/src/ui/CopilotProvider.tsx",
+  "mobile/src/ui/WorkspaceUiProvider.tsx",
   "mobile/src/features/LearningOfferings.tsx",
   "mobile/src/features/LearningCourseContext.tsx",
   "mobile/src/features/LearningElectiveChange.tsx",

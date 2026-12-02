@@ -97,7 +97,13 @@ export class ResourceLoansService {
    can_reply:questions.some(question=>question.state==='open')&&(permitted.actor.person_id===loan.borrower_person_id||permitted.manager&&permitted.actor.person_id===loan.custodian_person_id),
    can_resolve:questions.some(question=>question.state==='open')&&permitted.manager&&permitted.actor.person_id===loan.custodian_person_id};
  }
- detail(user:AuthUser,schoolId:string,id:string){return this.db.transaction().execute(async tx=>{await this.access.campus(tx,user,schoolId);return this.detailIn(tx,user,await this.loan(tx,schoolId,id));});}
+ detail(user:AuthUser,schoolId:string,id:string,view?:'mine'|'loans'){return this.db.transaction().execute(async tx=>{
+  const actor=await this.access.campus(tx,user,schoolId),loan=await this.loan(tx,schoolId,id);
+  if(view==='mine'&&actor.person_id!==loan.borrower_person_id&&actor.person_id!==loan.custodian_person_id)
+   throw new ForbiddenException('This record is unavailable in My borrowing.');
+  if(view==='loans'&&!await this.access.manages(tx,user,schoolId))throw new ForbiddenException('The Resources operator queue is unavailable.');
+  return this.detailIn(tx,user,loan);
+ });}
  private async item(tx:Tx,schoolId:string,id:string,lock=false) {
   if(lock)await tx.selectFrom('campus_resource_holdings').select('id').where('school_id','=',schoolId).where('id','=',id).forUpdate().executeTakeFirstOrThrow();
   const row=(await sql<{id:string;name:string;asset_tag:string|null;campus_id:string;campus_name:string;revision:number;tracking_mode:string;state:string;parent_active:boolean;type_active:boolean;active_loan_id:string|null;held:boolean}>`

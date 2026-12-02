@@ -1,11 +1,12 @@
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
-import { sql, type Transaction } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from "../campus-model-core/human-agent-identity.port.js";
 import type { Database } from "../database/types.js";
 
 export const ACCOUNT_CAMPUS_LIMIT = 10;
+export type CampusWorkspaceCapacity = { count: number; limit: number };
 
 export interface ProgressiveWorkspaceAccount {
   id: string;
@@ -14,19 +15,43 @@ export interface ProgressiveWorkspaceAccount {
   last_name: string;
 }
 
+type WorkspaceCreationIntent = { requestId: string; name: string };
+export type WorkspaceCreationReview = { expectedCapacity: CampusWorkspaceCapacity; assertCurrent(): Promise<void> };
+
 @Injectable()
 export class ProgressiveWorkspaceProvisioner {
   constructor(@Inject(HUMAN_AGENT_IDENTITY_PORT) private readonly identities: HumanAgentIdentityPort) {}
 
+  async capacityForAccount(db: Kysely<Database>, accountId: string): Promise<CampusWorkspaceCapacity> {
+    const { count } = (await sql<{ count: number }>`SELECT count(*)::int AS count
+      FROM progressive_onboarding_workspaces WHERE provisioned_for_account_id=${accountId}::uuid`.execute(db)).rows[0]!;
+    return { count, limit: ACCOUNT_CAMPUS_LIMIT };
+  }
+
+  /** Looks up the accepted intent, even if the workspace has since been renamed. */
+  async createdWorkspaceReceipt(db: Kysely<Database>, accountId: string, intent: WorkspaceCreationIntent) {
+    const prior = (await sql<{ school_id: string; provision_request_name: string }>`SELECT school_id,provision_request_name
+      FROM progressive_onboarding_workspaces WHERE provisioned_for_account_id=${accountId}::uuid
+        AND provision_request_id=${intent.requestId}::uuid`.execute(db)).rows[0];
+    if (!prior) return undefined;
+    if (prior.provision_request_name !== intent.name) throw new ConflictException("This request already created a campus with a different name.");
+    return { school_id: prior.school_id };
+  }
+
   async createForAccount(db: Transaction<Database>, account: ProgressiveWorkspaceAccount, timezone: string,
-    intent?: { requestId: string; name: string }) {
+    intent?: WorkspaceCreationIntent, review?: WorkspaceCreationReview) {
     await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`progressive-workspace:${account.id}`},0))`.execute(db);
     if (intent) {
-      const prior = (await sql<{ school_id: string; provision_request_name: string }>`SELECT school_id,provision_request_name FROM progressive_onboarding_workspaces
-        WHERE provisioned_for_account_id=${account.id}::uuid AND provision_request_id=${intent.requestId}::uuid`.execute(db)).rows[0];
+      const prior = await this.createdWorkspaceReceipt(db, account.id, intent);
       if (prior) {
-        if (prior.provision_request_name !== intent.name) throw new ConflictException("This request already created a campus with a different name.");
+        if (review) throw new ConflictException("This request already created a campus outside the current review.");
         return prior.school_id;
+      }
+    }
+    if (review) {
+      const capacity = await this.capacityForAccount(db, account.id);
+      if (capacity.count !== review.expectedCapacity.count || capacity.limit !== review.expectedCapacity.limit) {
+        throw new ConflictException("Your available campus workspaces changed. Review the current capacity again.");
       }
     }
     const available = (await sql<{ slot: number }>`SELECT candidate.slot FROM generate_series(1,${ACCOUNT_CAMPUS_LIMIT}::int) AS candidate(slot)
@@ -34,6 +59,7 @@ export class ProgressiveWorkspaceProvisioner {
         WHERE provisioned_for_account_id=${account.id}::uuid AND provisioned_account_slot=candidate.slot)
       ORDER BY candidate.slot LIMIT 1`.execute(db)).rows[0];
     if (!available) throw new ConflictException(`This account has reached its limit of ${ACCOUNT_CAMPUS_LIMIT} campus workspaces.`);
+    await review?.assertCurrent();
     const id = randomUUID();
     const internalCode = `workspace-${id.replaceAll("-", "").slice(0, 22)}`;
     const created = (await sql<{ id: string }>`INSERT INTO schools(

@@ -53,7 +53,7 @@ const run = {
 
 function query(result: unknown) {
   const builder: Record<string, (...args: unknown[]) => unknown> = {};
-  for (const method of ["select", "where", "leftJoin", "innerJoin", "orderBy", "limit", "returning", "forKeyShare"]) {
+  for (const method of ["select", "where", "leftJoin", "innerJoin", "orderBy", "limit", "returning", "forKeyShare", "forNoKeyUpdate"]) {
     builder[method] = () => builder;
   }
   builder.executeTakeFirst = () => Promise.resolve(result);

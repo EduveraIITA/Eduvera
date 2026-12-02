@@ -1,0 +1,24 @@
+{
+  "code": "current Expo export",
+  "fixture": "isolated local PostgreSQL with authenticated synthetic campus account",
+  "date": "2030-12-04",
+  "verified": [
+    "projected Attendance route",
+    "authorized owning GET sends projection_only=1",
+    "visible human Open full registers drops qualifier",
+    "ordinary owning GET after explicit manual activation"
+  ],
+  "requests": [
+    {
+      "page": "1",
+      "page_size": "8",
+      "date": "2030-12-04",
+      "projection_only": "1"
+    },
+    {
+      "page": "1",
+      "page_size": "8",
+      "date": "2030-12-04"
+    }
+  ]
+}

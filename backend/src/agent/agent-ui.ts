@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import type { ToolDefinition } from './providers.js';
 import type { PublicWebSource } from '../campus-scene-import/scene-import.floor-plan-discovery.js';
+import { WORKSPACE_UI_TOOL, WORKSPACE_UI_V2_TOOL, type WorkspaceUiCommand } from './workspace-ui-tools.js';
+import type { UiCapabilityCommand } from './workspace-ui-capability-context.js';
 
 const toolName = z.enum(['open_timetable','campus_search_places','campus_focus_place','open_virtual_campus','campus_open_picker',
   'open_campus_create','prepare_campus_create','open_campus_interiors','open_campus_layout']);
@@ -81,7 +83,7 @@ export function clientUiPrompt(context: ClientUiContext | undefined) {
   ].filter(Boolean).join('\n');
 }
 
-export const CLIENT_UI_CONTEXT_STEP = 'assistant_client_ui_context';
+export { CLIENT_UI_CONTEXT_STEP } from './agent-workspace-ui-revocation.js';
 export const CLIENT_UI_CALL_STEP = 'assistant_client_ui_call';
 export const AG_UI_WORKFLOW_STEP_EVENT='thatcampus.workflow-step';
 export const clientWorkflowReceiptSchema=z.object({call_id:z.uuid(),status:z.enum(['applied','blocked','stopped'])}).strict();
@@ -107,7 +109,7 @@ export type AssistantAgUiEvent =
   | {type:'CUSTOM';name:typeof AG_UI_WORKFLOW_STEP_EVENT;value:{version:1;call_id:string}}
   | {type:'CUSTOM';name:typeof AG_UI_BUILDING_SELECTION_EVENT;value:{version:1}&AgUiBuildingSelection}
   | {type:'TOOL_CALL_RESULT';messageId:string;toolCallId:string;content:string;role:'tool'}
-  | {type:'TOOL_CALL_START';toolCallId:string;toolCallName:ClientToolName}
+  | {type:'TOOL_CALL_START';toolCallId:string;toolCallName:ClientToolName | typeof WORKSPACE_UI_TOOL | typeof WORKSPACE_UI_V2_TOOL}
   | {type:'TOOL_CALL_ARGS';toolCallId:string;delta:string}
   | {type:'TOOL_CALL_END';toolCallId:string}
   | {type:'RUN_FINISHED';threadId:string;runId:string;result?:{status:'completed'|'confirmation'};
@@ -122,8 +124,10 @@ type AgUiProjection = {
   publicWebSources?:readonly PublicWebSource[];
   workflow?:{pending?:string;receipts:readonly ClientWorkflowReceipt[]};
   buildingSelection?:AgUiBuildingSelection;
+  workspaceCommand?:WorkspaceUiCommand;
+  workspaceStep?: UiCapabilityCommand;
 };
-export function projectAssistantAgUi({threadId,runId,status,progress,answer,evidence,actionId,clientCall,clientCalls,publicWebSources,workflow,buildingSelection}:AgUiProjection) {
+export function projectAssistantAgUi({threadId,runId,status,progress,answer,evidence,actionId,clientCall,clientCalls,publicWebSources,workflow,buildingSelection,workspaceCommand,workspaceStep}:AgUiProjection) {
   const ids={threadId,runId}, messageId=`${runId}:assistant`;
   const event=(kind:UiIntentKind,subjectId:string):AssistantAgUiEvent => ({type:'CUSTOM', name:'thatcampus.ui-intent', value:{version:1,kind,subjectId}});
   const events:AssistantAgUiEvent[]=[
@@ -157,7 +161,17 @@ export function projectAssistantAgUi({threadId,runId,status,progress,answer,evid
     events.push({type:'TOOL_CALL_START',toolCallId:call.id,toolCallName:call.tool},
       {type:'TOOL_CALL_ARGS',toolCallId:call.id,delta:JSON.stringify(call.arguments)},{type:'TOOL_CALL_END',toolCallId:call.id});
   }
+  if (workspaceStep) {
+    const { id } = workspaceStep.command;
+    events.push({type:'TOOL_CALL_START',toolCallId:id,toolCallName:WORKSPACE_UI_V2_TOOL},
+      {type:'TOOL_CALL_ARGS',toolCallId:id,delta:JSON.stringify(workspaceStep)},{type:'TOOL_CALL_END',toolCallId:id});
+  } else if (workspaceCommand) {
+    const { id, ...args } = workspaceCommand;
+    events.push({type:'TOOL_CALL_START',toolCallId:id,toolCallName:WORKSPACE_UI_TOOL},
+      {type:'TOOL_CALL_ARGS',toolCallId:id,delta:JSON.stringify(args)},{type:'TOOL_CALL_END',toolCallId:id});
+  }
+  const pending = workspaceStep ? [workspaceStep.command.id] : workspaceCommand ? [workspaceCommand.id] : calls.map(call=>call.id);
   events.push({type:'RUN_FINISHED',...ids,result:{status},
-    ...(calls.length ? {outcome:{type:'success',pendingToolCallIds:calls.map(call=>call.id)} as const}: {})});
+    ...(pending.length ? {outcome:{type:'success',pendingToolCallIds:pending} as const}: {})});
   return {version:'1.0' as const,events};
 }

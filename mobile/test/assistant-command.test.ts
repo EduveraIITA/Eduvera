@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { assistantDefinitiveRefusal, bindAssistantConversation, clearAssistantCommand, dispatchAssistantCommand, restoreAssistantCommand, validAssistantCommand, type AssistantCommand } from '../src/lib/assistant-command';
+import { AssistantCommandStoppedBeforeDispatch, assistantDefinitiveRefusal, bindAssistantConversation, clearAssistantCommand, dispatchAssistantCommand, restoreAssistantCommand, validAssistantCommand, type AssistantCommand } from '../src/lib/assistant-command';
 const thread = '00000000-0000-4000-8000-000000000001', client = '00000000-0000-4000-8000-000000000002', action = '00000000-0000-4000-8000-000000000003', run = '00000000-0000-4000-8000-000000000004';
 const original: AssistantCommand = { kind: 'send', threadId: '', question: 'Check my day', clientId: client };
 function scenario(changeAt?: 'storage' | 'creation' | 'dispatch' | 'clear') {
@@ -31,6 +31,27 @@ test('source change during keyless thread creation blocks the message and never 
 test('context loss after dispatch keeps the original bound thread/client key without clearing', async () => {
   const s = scenario('dispatch'); await assert.rejects(dispatchAssistantCommand(s.input), /Context changed/);
   assert.equal(s.counts().clears, 0); assert.deepEqual(s.pending(), { ...original, threadId: thread, phase: undefined }); assert.deepEqual(s.sent, [s.pending()]);
+});
+test('Stop while the new-conversation marker is stored prevents both network requests', async () => {
+  const s = scenario(); let stopped = false;
+  const progress = { dispatched: false, accepted: false, cleared: false };
+  await assert.rejects(dispatchAssistantCommand({ ...s.input, progress,
+    async retain(command) { await Promise.resolve(); stopped = command.phase === 'creating'; },
+    assertDispatch() { if (stopped) throw new AssistantCommandStoppedBeforeDispatch(); },
+  }), AssistantCommandStoppedBeforeDispatch);
+  assert.equal(s.counts().creates, 0); assert.deepEqual(s.sent, []);
+  assert.equal(progress.dispatched, false);
+});
+test('Stop during policy and request preparation prevents effect dispatch and retains the draft', async () => {
+  const s = scenario(); let stopped = false;
+  const progress = { dispatched: false, accepted: false, cleared: false };
+  await assert.rejects(dispatchAssistantCommand({ ...s.input, progress,
+    async prepare(command) { await Promise.resolve(); stopped = true; return command; },
+    assertDispatch() { if (stopped) throw new AssistantCommandStoppedBeforeDispatch(); },
+  }), AssistantCommandStoppedBeforeDispatch);
+  assert.deepEqual(s.sent, []); assert.equal(progress.dispatched, false);
+  const pending = s.pending();
+  assert.equal(pending?.kind === 'send' && pending.question, original.question);
 });
 test('successful message stores accepted metadata before clear, and completed cleanup forgets it despite a late blur', async () => {
   const s = scenario(); const completed = await dispatchAssistantCommand(s.input);

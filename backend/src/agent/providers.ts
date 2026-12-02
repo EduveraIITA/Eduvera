@@ -8,7 +8,12 @@ import pRetry from 'p-retry';
 export type ModelBudget = (inputTokens: number, maxOutputTokens: number) => Promise<void>;
 export type AgentThinkingEffort = 'medium' | 'high';
 
-export interface ToolDefinition { name: string; description: string; parameters: Record<string, unknown> }
+export interface ToolDefinition {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+  vertexParameters?: Record<string, unknown>;
+}
 export interface ToolCall { id: string; name: string; arguments: Record<string, unknown> }
 export interface ModelMessage { role: 'system' | 'user' | 'assistant' | 'tool'; content: string; calls?: ToolCall[]; callId?: string; name?: string }
 export interface ModelReply { text: string; calls: ToolCall[] }
@@ -263,7 +268,8 @@ export class GeminiAgentModel implements AgentModel {
       maxOutputTokens:outputTokens,abortSignal:signal,
       automaticFunctionCalling:{disable:true},
       ...(strict?{thinkingConfig:{thinkingLevel:level}}:this.provider==='vertex'?{candidateCount:1,thinkingConfig:{thinkingLevel:ThinkingLevel.LOW}}:{}),
-      ...(tools.length?{tools:[{functionDeclarations:tools.map(tool=>({name:tool.name,description:tool.description,parametersJsonSchema:tool.parameters}))}],
+      ...(tools.length?{tools:[{functionDeclarations:tools.map(tool=>({name:tool.name,description:tool.description,
+        parametersJsonSchema:this.provider==='vertex' ? tool.vertexParameters ?? tool.parameters : tool.parameters}))}],
         toolConfig:{functionCallingConfig:choice?.required.length
           ? {mode:FunctionCallingConfigMode.ANY,allowedFunctionNames:choice.required}
           : {mode:FunctionCallingConfigMode.VALIDATED}}}:{}),

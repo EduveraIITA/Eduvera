@@ -15,6 +15,7 @@ import { TemporalField } from '../ui/TemporalField';
 import * as Crypto from 'expo-crypto';
 import { pickPrivateFile, readPrivateFile, removePrivateFile } from '../lib/private-file';
 import { assertWorkspaceManifestContext, normalizeWorkspaceManifest } from '../../../packages/contracts/src/workspace-normalizer';
+import { workspaceUiFeatureForRoute } from '../../../packages/contracts/src/workspace-ui-navigation';
 import type { TeachingSessionItem as Session, TeachingSessionDetail as SessionDetail, TeachingMaterial } from '../../../packages/contracts/src/wire/features/teaching-sessions/api';
 import type { AssignmentList, AssignmentFile, AssignmentWork, AssignmentClassDetail as AssignmentClass } from '../../../packages/contracts/src/wire/features/learning/assignmentApi';
 import { useSession } from '../auth/SessionProvider';
@@ -102,7 +103,8 @@ export function LearningScreen(props: Props) {
   if (assignments && scope === 'person' && id) return <Assignments key={`${scopeKey}:person:${id}`} {...props} scope={scope} identityId={id} />;
   if (!scope && !id) return <Page title={assignments ? 'Assignments' : 'Diary & practice'}><Section title="Available to you">{surfaces.filter(surface => surface.key !== 'assignments:setup').map(surface => <Row key={surface.key} title={surface.label} detail={surface.description} icon="learning" onPress={() => props.onNavigate(surface.href)} />)}{!surfaces.length ? <Empty title="No learning context is currently available" /> : null}</Section></Page>;
   if (!id || !surfaces.some(surface => surface.key === expected)) return <Page title="Learning"><Empty title="This learning context is unavailable" message="The exact class, learning group or relationship is no longer available. No different learner was selected." /><Button title="Open Areas" kind="secondary" onPress={() => props.onNavigate('/areas')} /></Page>;
-  return assignments ? <Assignments key={`${scopeKey}:${scope}:${id}`} {...props} scope={scope!} identityId={id} /> : scope === 'class' ? <LearningClassPractice key={`${scopeKey}:${scope}:${id}`} href={props.href} classId={id} /> : <LearningPersonalDiary key={`${scopeKey}:${scope}:${id}:${date}`} href={props.href} studentId={id} self={scope === 'self'} date={date} />;
+  return assignments ? <Assignments key={`${scopeKey}:${scope}:${id}`} {...props} scope={scope!} identityId={id} /> : scope === 'class' ? <LearningClassPractice key={`${scopeKey}:${scope}:${id}`} href={props.href} classId={id} /> : <LearningPersonalDiary key={`${scopeKey}:${scope}:${id}:${date}`} href={props.href} studentId={id} self={scope === 'self'} date={date}
+    workspaceFeature={workspaceUiFeatureForRoute(manifest.ui_features, 'diary-relationship', props.href)?.feature_id} />;
 }
 
 function TeachingSessions({ href, onNavigate, date }: Props & { date: string }) {

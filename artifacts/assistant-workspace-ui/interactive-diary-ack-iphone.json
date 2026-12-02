@@ -1,0 +1,112 @@
+{
+  "verifiedAt": "2026-12-02T23:30:39+05:30",
+  "platform": "iPhone simulator, iOS 27.0, local Expo development bundle",
+  "provider": "Live Vertex, gemini-3.1-flash-lite",
+  "fixture": "Synthetic self learner and one published Diary announcement in a disposable local PostgreSQL 17 database",
+  "journey": [
+    "From Today, explicitly selected Interactive and Live Vertex opened Diary. The next model call used an invalid control or observation and the server stopped the request before any acknowledgement.",
+    "From that list, the human opened the visible fixture item. A new request explicitly asked for review of the focused item. Live Vertex reopened the Diary list, opened the exact visible item and staged its review.",
+    "Native XCTest checked the modal named the item and checked the database counters. It tapped the modal Acknowledge button and checked the exact item now showed Acknowledged."
+  ],
+  "xctest": {
+    "passed": 1,
+    "failed": 0,
+    "checkedJourney": "Exact Diary item review from focused owner"
+  },
+  "beforeHumanConfirmation": {
+    "acknowledgementRecords": 0,
+    "pendingApprovals": 1,
+    "succeededApprovals": 0,
+    "correlatedOwningReceipts": 0
+  },
+  "afterHumanConfirmation": {
+    "acknowledgementRecords": 1,
+    "pendingApprovals": 0,
+    "succeededApprovals": 1,
+    "correlatedOwningReceipts": 1,
+    "visibleStatus": "Acknowledged"
+  },
+  "journal": [
+    {
+      "steps": [
+        {
+          "kind": "open",
+          "control": null,
+          "admitted": true,
+          "status": "verified",
+          "execution": "finished",
+          "committedProof": false
+        }
+      ],
+      "stopped": true
+    },
+    {
+      "steps": [
+        {
+          "kind": "open",
+          "control": null,
+          "admitted": true,
+          "status": "verified",
+          "execution": "finished",
+          "committedProof": false
+        },
+        {
+          "kind": "act",
+          "control": "diary-item-1",
+          "admitted": true,
+          "status": "verified",
+          "execution": "finished",
+          "committedProof": false
+        },
+        {
+          "kind": "act",
+          "control": "review-acknowledge-diary",
+          "admitted": true,
+          "status": "awaiting_input",
+          "execution": "not_started",
+          "committedProof": true
+        }
+      ],
+      "stopped": false
+    }
+  ],
+  "limits": [
+    "The first end-to-end prompt did not complete autonomously. The successful review began on an exact item that the tester opened before issuing the second request.",
+    "The first capture predates the copy fix and records the reproduced campus-specific Assistant status. The separate dismissal retest verifies the corrected Diary and generic labels.",
+    "Native XCTest bulk typing was unreliable during setup. Sequential checked keyboard input successfully signed in to the synthetic fixture.",
+    "No physical handset, production environment or other platform was used."
+  ],
+  "correctedCopyAndDismissal": {
+    "verifiedAt": "2026-12-02T23:35:21+05:30",
+    "provider": "Live Vertex, gemini-3.1-flash-lite",
+    "fixture": "A separate synthetic published Diary update for the same fixture learner",
+    "journey": "Refreshed the local Expo bundle, opened the ordinary self Diary list via a device link, tapped the exact second item and submitted a new Interactive request to stage its review. The tester pressed Cancel in the exact native modal.",
+    "xctest": {
+      "passed": 1,
+      "failed": 0
+    },
+    "beforeCancel": {
+      "owning": 0,
+      "pending": 1,
+      "committed": 0,
+      "correlated": 0,
+      "dismissed": 0
+    },
+    "afterCancel": {
+      "owning": 0,
+      "pending": 0,
+      "committed": 0,
+      "correlated": 0,
+      "dismissed": 1
+    },
+    "visibleAssistant": [
+      "Review this action in Diary.",
+      "Dismiss review",
+      "Waiting for your confirmation…"
+    ],
+    "visibleAfterCancel": [
+      "Acknowledge this update",
+      "Dismissed. Nothing was changed."
+    ]
+  }
+}

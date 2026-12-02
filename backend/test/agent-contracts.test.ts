@@ -2,6 +2,7 @@ import { describe,expect,it } from 'vitest';
 import { BadRequestException,ForbiddenException,ConflictException } from '@nestjs/common';
 import { CAPABILITIES,availableCapabilities,capabilityManifest,capabilityTool,findCapabilities,verificationScreen,type AgentScope } from '../src/agent/catalogue.js';
 import { CAPABILITY_CONTRACT_VERSION,summarizeCapabilityPolicy } from '../src/agent/capability-contract.js';
+import { AssistantModeRestricted, assistantOperationAllowed, capabilityOperation, requireAssistantOperation } from '../src/agent/assistant-mode-operations.js';
 import { assertKnownIds,assertLocalScreen,redactEvidence,stableHash } from '../src/agent/gateway.js';
 import { compactModelData,toolFailureCode } from '../src/agent/agent.service.js';
 import { recordReferences, resolveReferences, reportsUnverifiedWrite, schoolDate } from '../src/agent/references.js';
@@ -16,6 +17,20 @@ const school='f7169af8-adb8-4342-8d64-7f2131c32348';
 const child='a7169af8-adb8-4342-8d64-7f2131c32348';
 const scope:AgentScope={userId:school,schoolId:school,portal:'teacher',studentId:null,permissions:['ai.use','attendance.view'],timezone:'Asia/Kolkata'};
 describe('agent capability boundary',()=>{
+  it('evaluates workflow effects and draft preparation from the trusted contract under Read-only',()=>{
+    const writes=['read_notification','prepare_day_plan','prepare_academic_year','prepare_repeating_timetable',
+      'complete_homework','reopen_homework','create_campus_workspace','plan_transport_service'];
+    for (const name of writes) {
+      const capability=CAPABILITIES.find(entry=>entry.name===name)!;
+      expect(capabilityOperation(capability)).toBe('prepare_effect');
+      expect(assistantOperationAllowed('read_only',capabilityOperation(capability))).toBe(false);
+      expect(assistantOperationAllowed('interactive',capabilityOperation(capability))).toBe(false);
+    }
+    expect(assistantOperationAllowed('read_only','manage_memory')).toBe(false);
+    expect(assistantOperationAllowed('read_only','reconcile')).toBe(true);
+    expect(() => requireAssistantOperation('read_only','prepare_effect')).toThrow(AssistantModeRestricted);
+    expect(toolFailureCode(new AssistantModeRestricted('Read-only'))).toBe('mode_restricted');
+  });
   it('distinguishes missing details and conflicts from actual permission failures',()=>{
     expect(toolFailureCode(new BadRequestException('Missing correction reason'))).toBe('validation');
     expect(toolFailureCode(new ConflictException('Stale revision'))).toBe('state_conflict');
@@ -38,6 +53,26 @@ describe('agent capability boundary',()=>{
     expect(schedule.request!({date:'2026-11-28'},scope)).toMatchObject({method:'GET',
       path:`/schools/${scope.schoolId}/activities/occurrences`,query:{from:'2026-11-28',until:'2026-11-28',state:'expected'}});
     expect(assertLocalScreen(schedule.screen({date:'2026-11-28'},scope))).toBe('/areas/timetable/schedule?date=2026-11-28');
+  });
+  it('grounds Calendar months and learner Diary detail in their existing authorized reads',()=>{
+    const calendar=CAPABILITIES.find(cap=>cap.name==='published_campus_dates')!;
+    expect(assistantOperationAllowed('read_only',capabilityOperation(calendar))).toBe(true);
+    expect(calendar.request!(calendar.schema.parse({date:'2028-02-29'}),scope)).toMatchObject({method:'GET',
+      path:`/schools/${scope.schoolId}/campus-dates`,query:{from:'2028-02-01',until:'2028-02-29',page:1}});
+    expect(calendar.schema.safeParse({date:'1899-12-31'}).success).toBe(false);
+    const entry={id:child,title:'Important date',starts_on:'2028-02-29',ends_on:'2028-02-29',
+      state:'published',revision:1,category_label:'Campus date',cancellation_reason:null};
+    const pagination={from:'2028-02-01',until:'2028-02-29',page:1,total_pages:1};
+    expect(calendar.modelProjection!({...pagination,items:[{...entry,description:'Private long text',provenance:{fixture_key:'internal'}}]}))
+      .toEqual({...pagination,items:[entry]});
+    const diary=CAPABILITIES.find(cap=>cap.name==='workspace_family_diary')!;
+    const parent={...scope,portal:'parent' as const,studentId:child};
+    expect(diary.workspaceOnly).toBe(true);
+    expect(diary.request!(diary.schema.parse({date:'2026-12-01'}),parent)).toEqual({method:'GET',path:'/screens/parent/diary',
+      query:{student_id:child,date:'2026-12-01'}});
+    expect(diary.request!(diary.schema.parse({diary_item:school}),parent)).toEqual({method:'GET',path:`/diary/${school}`,
+      query:{student_id:child}});
+    expect(diary.schema.safeParse({date:'2026-12-01',student_id:school}).success).toBe(false);
   });
   it('has unique, schema-described operations and no unrestricted executor',()=>{
     expect(new Set(CAPABILITIES.map(cap=>cap.name)).size).toBe(CAPABILITIES.length);
@@ -151,6 +186,7 @@ describe('agent capability boundary',()=>{
     expect(()=>assertKnownIds({id:child},new Set([school]))).toThrow(/Read/);
     for(const path of ['https://example.com','//evil','/api/v1/auth','/principal\\evil','/principal/../api/v1/auth',
       '/areas/unreviewed','/areas/people/classes/extra','/areas/people/classes//','/areas/events/manage/not-a-record',
+      '/areas/reports/remarks/extra','/areas/reports/progress/extra',
       '/areas/people/%63lasses','/areas/people/classes/../classes','/areas/people/classes#unreviewed',
       '/areas/people/classes\n','/areas/people/classes%2f..%2fauth'])expect(()=>assertLocalScreen(path)).toThrow();
     expect(assertLocalScreen('/parent/diary?student_id='+child)).toContain(child);
@@ -162,6 +198,11 @@ describe('agent capability boundary',()=>{
       ['conversations',{},scope],['assessment_details',{id:child},scope],['event_details',{id:child},scope],
       ['event_details',{id:child},{...scope,portal:'parent',studentId:child}],
       ['principal_review',{topic:'attendance'},{...scope,portal:'principal'}],
+      ['published_campus_dates',{date:'2026-10-23'},scope],
+      ['workspace_family_diary',{date:'2026-10-23'},{...scope,portal:'parent',studentId:child}],
+      ['workspace_facilities_repairs',{repair_id:child},scope],
+      ['workspace_report_releases',{},scope],['workspace_report_releases',{id:child},scope],
+      ['workspace_family_report_releases',{id:child},{...scope,portal:'parent',studentId:child}],
     ] as const){
       const capability=CAPABILITIES.find(item=>item.name===name)!;
       const destination=capability.screen(input,actor);
@@ -275,10 +316,10 @@ describe('agent capability boundary',()=>{
     expect(capabilityTool(cap).parameters.properties).not.toHaveProperty('expected_revision');
     const args=cap.parseArguments!({student:'Aarav Sharma',status:'present'});
     const selected={student:{id:child,name:'Aarav Sharma',status:null,remarks:'Existing note'},class:{id:school},register:{state:'draft',revision:7},availability:{can_mark:true}};
-    expect(cap.prepare!.bind(args,{date:'2026-10-09',matches:[{id:child}],selected})).toEqual({body:{student_id:child,class_section_id:school,date:'2026-10-09',expected_revision:7,status:'present'}});
-    expect(()=>cap.prepare!.bind(args,{matches:[{},{}],selected:null})).toThrow(/Multiple/);
-    expect(()=>cap.prepare!.bind(args,{date:'2026-10-09',matches:[{}],selected:{...selected,student:{...selected.student,status:'absent'}}})).toThrow(/reason/);
-    expect(()=>cap.prepare!.bind(args,{matches:[{}],selected:{...selected,register:{state:'locked'}}})).toThrow(/locked/);
+    expect(cap.prepare!.bind(args,{date:'2026-10-09',matches:[{id:child}],selected},scope)).toEqual({body:{student_id:child,class_section_id:school,date:'2026-10-09',expected_revision:7,status:'present'}});
+    expect(()=>cap.prepare!.bind(args,{matches:[{},{}],selected:null},scope)).toThrow(/Multiple/);
+    expect(()=>cap.prepare!.bind(args,{date:'2026-10-09',matches:[{}],selected:{...selected,student:{...selected.student,status:'absent'}}},scope)).toThrow(/reason/);
+    expect(()=>cap.prepare!.bind(args,{matches:[{}],selected:{...selected,register:{state:'locked'}}},scope)).toThrow(/locked/);
   });
   it('binds routine write revisions to the exact source record, not model arguments',()=>{
     const cap=CAPABILITIES.find(cap=>cap.name==='publish_event')!;

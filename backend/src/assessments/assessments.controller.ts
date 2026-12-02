@@ -48,8 +48,9 @@ export class AssessmentsController {
   ownResults(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Query("person_id") personId?: string) { return this.assessments.ownResults(req.authUser, schoolId, personId); }
 
   @Get(":assessmentId/")
-  detail(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("assessmentId") assessmentId: string) {
-    return this.assessments.detail(req.authUser, schoolId, assessmentId);
+  detail(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("assessmentId") assessmentId: string, @Query("projection_only") projectionOnly?: string) {
+    if (projectionOnly !== undefined && projectionOnly !== "1") throw new BadRequestException("projection_only must be 1.");
+    return this.assessments.detail(req.authUser, schoolId, assessmentId, projectionOnly === "1");
   }
 
   @Post("cycles/")

@@ -13,8 +13,26 @@ import { practiceCommand, practiceCompletion, practiceId, practiceNote, publishP
 
 type Db = Kysely<Database> | Transaction<Database>;
 type Binding = { source_id: string; revision: number; subject_id: string | null; starts_on: string; ends_on: string | null };
+type PracticeCompletionInput = ReturnType<typeof practiceCompletion.parse>;
+export type HomeworkCompletionBasis = {
+  completed: boolean;
+  completed_at: Date | null;
+  completion_revision: string | null;
+};
+export type HomeworkWorkspaceAdmission = {
+  expected: Pick<HomeworkCompletionBasis, "completed" | "completion_revision">;
+  /** Acquires the Assistant policy and run locks before the owning completion lock. */
+  consume(db: Transaction<Database>, request: Readonly<PracticeCompletionInput & {
+    school_id: string;
+    actor_user_id: string;
+    item_id: string;
+  }>): Promise<void>;
+};
 function localDate(timezone: string) { return new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(executionNow()); }
 function pageOf(value?: string) { const page = Number(value ?? 1); if (!Number.isInteger(page) || page < 1 || page > 1000) throw new BadRequestException("Choose a valid page."); return page; }
+function completionPayload(data: PracticeCompletionInput, expected?: HomeworkWorkspaceAdmission["expected"]) {
+  return expected === undefined ? data : { ...data, expected_completed: expected.completed, expected_completion_revision: expected.completion_revision };
+}
 
 /** Diary owns immutable class instructions and reported completion, not submissions or grades. */
 @Injectable()
@@ -71,24 +89,28 @@ export class ClassPracticeService {
     return { school, item };
   }
 
-  private async learner(db: Transaction<Database>, user: AuthUser, item: { school_id: string; class_section_id: string; term_id: string }, studentId: string) {
+  private async learner(db: Transaction<Database>, user: AuthUser, item: { school_id: string; class_section_id: string; term_id: string }, studentId: string,
+    lock = false) {
     practiceId.parse(studentId);
     const school = await this.school(db, user);
     await this.acting(db,user,school.id);
     const student = (await sql<{ id: string; self: boolean; guardian: boolean }>`SELECT student.id,
       (student.user_id=${user.id}::uuid AND EXISTS(SELECT 1 FROM school_memberships self_member WHERE self_member.user_id=${user.id}::uuid
-        AND self_member.school_id=student.school_id AND self_member.is_active AND self_member.role='student')) AS self,
+        AND self_member.school_id=student.school_id AND self_member.is_active AND self_member.role='student'
+        ${lock ? sql`FOR SHARE OF self_member` : sql``})) AS self,
       EXISTS(SELECT 1 FROM guardian_relationships relationship JOIN parents parent ON parent.id=relationship.guardian_id
         JOIN school_memberships membership ON membership.user_id=parent.user_id AND membership.school_id=relationship.school_id
           AND membership.is_active AND membership.role='guardian'
-        WHERE relationship.school_id=${school.id}::uuid AND relationship.student_id=student.id AND parent.user_id=${user.id}::uuid) AS guardian
+        WHERE relationship.school_id=${school.id}::uuid AND relationship.student_id=student.id AND parent.user_id=${user.id}::uuid
+        ${lock ? sql`FOR SHARE OF relationship,parent,membership` : sql``}) AS guardian
       FROM students student JOIN enrollments enrollment ON enrollment.student_id=student.id
       JOIN academic_terms term ON term.id=enrollment.term_id
       WHERE student.id=${studentId}::uuid AND student.school_id=${school.id}::uuid AND student.school_id=${item.school_id}::uuid
         AND enrollment.class_section_id=${item.class_section_id}::uuid AND enrollment.term_id=${item.term_id}::uuid
         AND enrollment.is_active AND enrollment.enrolled_on<=${school.today}::date
         AND (enrollment.inactive_from IS NULL OR enrollment.inactive_from>${school.today}::date)
-        AND ${school.today}::date BETWEEN term.starts_on AND term.ends_on LIMIT 1`.execute(db)).rows[0];
+        AND ${school.today}::date BETWEEN term.starts_on AND term.ends_on LIMIT 1
+      ${lock ? sql`FOR SHARE OF student,enrollment,term` : sql``}`.execute(db)).rows[0];
     if (!student || !student.self && !student.guardian) throw new ForbiddenException("Only this learner or a current linked guardian may update their practice.");
     return student;
   }
@@ -111,13 +133,52 @@ export class ClassPracticeService {
       WHERE (${studentId ?? null}::uuid IS NULL OR student.id=${studentId ?? null}::uuid)`.execute(db)).rows.map(row => row.id);
   }
 
-  async authorizeLearnerSource(db:Transaction<Database>,user:AuthUser,id:string,studentId:string){
+  async authorizeLearnerSource(db:Transaction<Database>,user:AuthUser,id:string,studentId:string, lock = false){
     practiceId.parse(id);
     const school=await this.school(db,user);
-    const item=await db.selectFrom("diary_items").selectAll().where("id","=",id).where("school_id","=",school.id).where("published_at","<=",executionNow()).executeTakeFirst();
+    const source=db.selectFrom("diary_items").selectAll().where("id","=",id).where("school_id","=",school.id).where("published_at","<=",executionNow());
+    const item=await (lock ? source.forShare() : source).executeTakeFirst();
     if(!item)throw new NotFoundException("Diary item unavailable.");
-    await this.learner(db,user,item,studentId);
+    await this.learner(db,user,item,studentId,lock);
     return item;
+  }
+
+  /** Called after the exact diary source and relationship have been authorized. */
+  async completionBasis(db: Transaction<Database>, schoolId: string, itemId: string, studentId: string): Promise<HomeworkCompletionBasis> {
+    const row = (await sql<Omit<HomeworkCompletionBasis, "completed">>`SELECT
+      (SELECT completion.completed_at FROM homework_completions completion
+        WHERE completion.item_id=${itemId}::uuid AND completion.student_id=${studentId}::uuid) AS completed_at,
+      (SELECT event.id FROM event_outbox event WHERE event.school_id=${schoolId}::uuid
+        AND event.aggregate_type='homework_completion' AND event.aggregate_id=${itemId}::uuid
+        AND event.payload->>'student_id'=${studentId}
+        ORDER BY event.sequence DESC LIMIT 1) AS completion_revision`.execute(db)).rows[0]!;
+    return { ...row, completed: row.completed_at !== null };
+  }
+
+  /** Read an exact accepted action after an interrupted response or later reversal. */
+  async completionReceipt(user: AuthUser, id: string, body: unknown, expected?: HomeworkWorkspaceAdmission["expected"]) {
+    const data = practiceCompletion.parse(body);
+    return this.db.transaction().execute(async db => {
+      const { item } = await this.source(db, user, id);
+      await this.learner(db, user, item, data.student_id);
+      const retained = await this.receipts.readDomainCommandReceipt(db, {
+        school_id: item.school_id, actor_user_id: user.id, source_domain: "learning_diary",
+        handler_key: "learning.class_practice", handler_version: 1, idempotency_key: `practice:${user.id}:${data.command_id}`,
+      });
+      if (!retained) return null;
+      const hash = createHash("sha256").update(JSON.stringify(completionPayload(data, expected))).digest("hex");
+      if (retained.target.domain !== "learning_diary" || retained.target.kind !== "learning_work"
+        || retained.target.domain_id !== id || retained.command_type !== `learning.practice.${data.completed ? "complete" : "reopen"}`
+        || retained.expected_revision !== 1 || retained.safe_context.payload_hash !== hash) {
+        throw new ConflictException("This practice command was already used for different work.");
+      }
+      if (retained.state !== "completed" || retained.receipt.terminal_state !== "accepted") return null;
+      const { metadata } = retained.receipt;
+      if (metadata.practice_id !== id || metadata.student_id !== data.student_id || metadata.completed !== data.completed) {
+        throw new ConflictException("The received practice result did not match this action.");
+      }
+      return { command_id: data.command_id, receipt_id: retained.receipt.command_id, item_id: id, student_id: data.student_id, completed: data.completed };
+    });
   }
 
   private async prepare(db: Transaction<Database>, user: AuthUser, item: { id: string; school_id: string; class_section_id: string; title: string },
@@ -301,20 +362,36 @@ export class ClassPracticeService {
     });
   }
 
-  async complete(user: AuthUser, id: string, body: unknown) {
+  async complete(user: AuthUser, id: string, body: unknown, admission?: HomeworkWorkspaceAdmission) {
     const data = practiceCompletion.parse(body);
     return this.db.transaction().execute(async db => {
+      if (admission) {
+        if (executionEnvironmentStorage.getStore()?.kind === "simulation" || !user.active_school_id) {
+          throw new ForbiddenException("Interactive practice actions require an active Live campus.");
+        }
+        practiceId.parse(id);
+        if (admission.expected.completed === data.completed) throw new ConflictException("The requested completion state was already observed.");
+        await admission.consume(db, { ...data, school_id: user.active_school_id, actor_user_id: user.id, item_id: id });
+      }
       const { item } = await this.source(db, user, id);
       const relationship = await this.learner(db, user, item, data.student_id);
-      const prepared = await this.prepare(db, user, item, data.completed ? "complete" : "reopen", data, data, [relationship]);
-      if (prepared.status === "completed") return { item_id: id, student_id: data.student_id, completed: data.completed, replayed: true };
       await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`practice-completion:${item.school_id}:${id}:${data.student_id}`},0))`.execute(db);
+      const prepared = await this.prepare(db, user, item, data.completed ? "complete" : "reopen", data, completionPayload(data, admission?.expected), [relationship]);
+      const result = { item_id: id, student_id: data.student_id, completed: data.completed,
+        ...(admission ? { command_id: data.command_id, receipt_id: prepared.command_id } : {}) };
+      if (prepared.status === "completed") return { ...result, replayed: true };
+      if (admission) {
+        const current = await this.completionBasis(db, item.school_id, id, data.student_id);
+        if (current.completed !== admission.expected.completed || current.completion_revision !== admission.expected.completion_revision) {
+          throw new ConflictException("This homework completion changed after it was observed. Refresh before continuing.");
+        }
+      }
       const changed = data.completed ? await db.insertInto("homework_completions").values({ item_id: id, student_id: data.student_id, completed_by: user.id, completed_at: executionNow() })
         .onConflict(conflict => conflict.columns(["item_id", "student_id"]).doNothing()).returning("item_id").executeTakeFirst()
         : await db.deleteFrom("homework_completions").where("item_id", "=", id).where("student_id", "=", data.student_id).returning("item_id").executeTakeFirst();
       if (changed) await this.emit(db, item, data.completed ? "completed" : "reopened", prepared.command_id, data.student_id);
       await this.finish(db, item.school_id, prepared.command_id, id, { student_id: data.student_id, completed: data.completed });
-      return { item_id: id, student_id: data.student_id, completed: data.completed, replayed: false };
+      return { ...result, replayed: false };
     });
   }
 

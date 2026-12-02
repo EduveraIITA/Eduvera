@@ -89,14 +89,14 @@ export class AttendanceModelService {
       ON CONFLICT(school_id,session_date,schedule_slot_id) DO NOTHING`.execute(db);
   }
 
-  async workspace(user: AuthUser, selectedDate: string) {
+  async workspace(user: AuthUser, selectedDate: string, projectionOnly = false) {
     const date = dateSchema.parse(selectedDate);
     const member = await this.membership(this.db, user, ["staff", "admin"]);
     const policy = await operatingRules(this.db, member.school_id);
     if (policy.attendance_academic_mode !== "scheduled_session") {
       return { mode: policy.attendance_academic_mode, campus_mode: policy.attendance_campus_mode, capture_channels: policy.attendance_academic_channels, registers: [] };
     }
-    await this.materialize(this.db, member.school_id, date);
+    if (!projectionOnly) await this.materialize(this.db, member.school_id, date);
     const result = await sql<any>`SELECT register.id AS session_id,register.class_section_id,
         register.schedule_slot_id,register.scheduled_teacher_id,teacher.username AS scheduled_teacher_username,
         'Class '||section.grade||section.section AS class_name,section.grade,section.section,

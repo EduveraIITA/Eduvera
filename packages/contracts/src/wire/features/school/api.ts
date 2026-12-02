@@ -91,8 +91,12 @@ export interface ApiDiaryItem {
   due_at: string | null;
   requires_acknowledgement: boolean;
   acknowledged: boolean;
+  /** Only an exact published item provides a current acknowledgement basis. */
+  acknowledgement_source_revision?: string;
   completed: boolean | null;
   completed_at: string | null;
+  /** Exact homework detail only. An absent value has no current completion basis. */
+  completion_revision?: string | null;
   published_at: string;
   notes: Array<{ id: string; author_name: string; body: string; created_at: string }>;
 }

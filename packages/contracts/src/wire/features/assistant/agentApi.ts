@@ -13,6 +13,7 @@ export interface AgentPublicWebSource { id:string; title:string; url:string; des
 
 export interface AgentAction {
   capability?: string;
+  review_location?: 'workspace';
   contract?: {
     version:string; effect:'low_impact'|'consequential'; control:'monitored'|'approval'; presentation:'receipt'|'action_review';
     summary:string; confirmation_label?:string; reversible_with?:string;
@@ -27,10 +28,10 @@ export interface AgentAction {
   receipt: { message?: string; request_id?: string; completed_at?: string; href?: string } | null;
 }
 
-export interface AgentRun { id:string; question:string; answer:string; status:'running'|'completed'|'confirmation'|'failed'|'cancelled'; progress:string; provider:string; model:string; evidence:AgentSource[]; public_web_sources?:AgentPublicWebSource[]; action:AgentAction|null; created_at:string }
+export interface AgentRun { id:string; question:string; answer:string; status:'running'|'completed'|'confirmation'|'failed'|'cancelled'; progress:string; provider:string; model:string; evidence:AgentSource[]; public_web_sources?:AgentPublicWebSource[]; action:AgentAction|null; created_at:string; workspace_root_id?:string }
 
 export interface AgentThread { id:string; title:string; runs:AgentRun[] }
 
 export interface ThreadSummary { id:string; title:string; updated_at:string }
 
-export interface AgentStatus { provider:string; model:string; ready:boolean; public_web_available?:boolean; local:boolean; tools:number; pro_features_enabled:boolean; confirmation_required:boolean; capability_contract?:{version:string;controls:Record<string,number>} }
+export interface AgentStatus { provider:string; model:string; ready:boolean; public_web_available?:boolean; execution_policy_version?:string; ui_capability_protocols?:string[]; ui_step_receipt_protocols?:string[]; ui_review_request_protocols?:string[]; local:boolean; tools:number; pro_features_enabled:boolean; confirmation_required:boolean; capability_contract?:{version:string;controls:Record<string,number>} }

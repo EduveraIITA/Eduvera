@@ -5,6 +5,8 @@ import type { FastifyReply } from "fastify";
 import type { AuthenticatedRequest } from "../common/request.js";
 import { SchoolEventService } from "./school-event.service.js";
 import { SchoolService, type UploadInput } from "./school.service.js";
+import { hasDiaryWorkspaceReview } from "./diary-workspace-review.js";
+import { hasHomeworkWorkspaceAdmission } from "./homework-workspace-admission.js";
 
 async function bodyAndUpload(request: AuthenticatedRequest): Promise<{ body: Record<string, unknown>; upload?: UploadInput }> {
   if (!request.isMultipart()) return { body: (request.body ?? {}) as Record<string, unknown> };
@@ -122,7 +124,8 @@ export class SchoolController {
 
   @Post("diary/:itemId/acknowledge/")
   async acknowledge(@Req() request: AuthenticatedRequest, @Res({ passthrough: true }) reply: FastifyReply, @Param("itemId") itemId: string) {
-    const result = await this.school.acknowledgeDiary(request.authUser, itemId, (request.body as any)?.student_id);
+    const result = hasDiaryWorkspaceReview(request.body) ? await this.school.acknowledgeWorkspaceDiary(request, itemId)
+      : await this.school.acknowledgeDiary(request.authUser, itemId, (request.body as { student_id?: string } | undefined)?.student_id);
     reply.status(result.created ? 201 : 200);
     return result.data;
   }
@@ -163,6 +166,7 @@ export class SchoolController {
   @HttpCode(200)
   completeHomework(@Req() request: AuthenticatedRequest, @Param("itemId") itemId: string) {
     this.practiceWritable(request);
+    if (hasHomeworkWorkspaceAdmission(request.body)) return this.school.setWorkspaceHomeworkCompleted(request, itemId, true);
     const body = request.body as { student_id?: string; command?: unknown };
     return this.school.setHomeworkCompleted(request.authUser, itemId, body?.student_id, true, body?.command);
   }
@@ -170,6 +174,7 @@ export class SchoolController {
   @Delete("homework/:itemId/complete/")
   async reopenHomework(@Req() request: AuthenticatedRequest, @Param("itemId") itemId: string, @Query("student_id") studentId?: string) {
     this.practiceWritable(request);
+    if (hasHomeworkWorkspaceAdmission(request.body)) return this.school.setWorkspaceHomeworkCompleted(request, itemId, false, studentId);
     return this.school.setHomeworkCompleted(request.authUser, itemId, studentId, false, (request.body as { command?: unknown } | undefined)?.command);
   }
 

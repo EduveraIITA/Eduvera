@@ -6,6 +6,7 @@ import { useApi } from '../lib/query';
 import { campusTabs, campusTabForHref } from '../lib/campus-tabs';
 import { assistantEntryAvailable, assistantPerspective } from '../lib/assistant-access';
 import { assertWorkspaceManifestContext, normalizeWorkspaceManifest } from '../../../packages/contracts/src/workspace-normalizer';
+import { workspaceUiOpenMatchesHref } from '../../../packages/contracts/src/workspace-ui-navigation';
 import { useAssistantPresentationState } from './assistant-presentation-context';
 import { assistantPresentationPermitted } from '../lib/assistant-presentation-policy';
 import { ApiError } from '../lib/api';
@@ -18,7 +19,8 @@ import { Glass } from './Glass';
 import { CampusTabs } from './CampusTabs';
 import { NativeDockInsetsContext, NativeDockMetricsContext } from './campus-tabs-options';
 import { AssistantOverlayHost } from './AssistantOverlayHost';
-import { useCopilotAction, useCopilotTakeOver } from './CopilotProvider';
+import { useCopilot, useCopilotAction, useCopilotTakeOver } from './CopilotProvider';
+import { useWorkspaceUi, useWorkspaceUiNavigator } from './WorkspaceUiProvider';
 import { CopilotPointer } from './CopilotPointer';
 import { copilotCallId, copilotIsPublishedMap, copilotPublishedMapHref, validInteriorTarget } from '../lib/copilot';
 import { useAssistantPresentation } from './AssistantPresentation';
@@ -58,8 +60,13 @@ export function CampusShell() {
   const reportNativeBar = useCallback((height: number) => {
     if (nativeBarVisible) setBarHeight(height);
   }, [nativeBarVisible]);
-  const { onNavigate, selectTab, tabHref, tabConfigurationBusy, tabSelectionBlocked } = useCampusNavigation();
-  const takeOver = useCopilotTakeOver();
+  const { onNavigate, navigateWorkspaceUi, selectTab, tabHref, tabConfigurationBusy, tabSelectionBlocked } = useCampusNavigation();
+  const takeOverCopilot = useCopilotTakeOver(), { takeOver: takeOverWorkspace, ready: workspaceReady } = useWorkspaceUi();
+  const { acceptingMapSelection } = useCopilot();
+  const takeOver = useCallback(() => { takeOverCopilot(); takeOverWorkspace(); }, [takeOverCopilot, takeOverWorkspace]);
+  const workspaceTap = () => { if (!acceptingMapSelection()) takeOver(); };
+  const userSelectedTab = useCallback((href: string) => { takeOver(); selectTab(href); }, [takeOver, selectTab]);
+  const userPressedBack = () => { takeOver(); back.onPress(); };
   const workspaceInteraction = useRef<React.ComponentRef<typeof View>>(null);
   useEffect(() => {
     if (Platform.OS!=='web' || !assistantPresentation.active || fullscreen) return;
@@ -78,13 +85,20 @@ export function CampusShell() {
   async function openCopilotRoute(href:string, reached:() => boolean, signal:AbortSignal) {
     if (signal.aborted) return false;
     if (reached()) return true;
-    onNavigate(href);
-    // Wait for the owning navigator, including any dirty-screen review.
-    for (let attempt=0;attempt<60&&!signal.aborted;attempt++) {
-      if (reached()) return true;
-      await new Promise<void>(resolve=>setTimeout(resolve,100));
+    const navigation = new AbortController();
+    const stop = () => navigation.abort();
+    signal.addEventListener('abort', stop, { once: true });
+    try {
+      navigateWorkspaceUi(href, navigation.signal);
+      for (let attempt=0;attempt<60&&!signal.aborted;attempt++) {
+        if (reached()) return true;
+        await new Promise<void>(resolve=>setTimeout(resolve,100));
+      }
+      return false;
+    } finally {
+      stop();
+      signal.removeEventListener('abort', stop);
     }
-    return false;
   }
   useCopilotAction({
     name:'open_virtual_campus',label:'Open Virtual Campus',destinationPath:'/more/virtual-campus',
@@ -98,7 +112,7 @@ export function CampusShell() {
   useCopilotAction({
     name:'open_campus_create',label:'Open Your campuses',destinationPath:'/more/account/campuses',
     available:pathname!=='/more/account/campuses'&&!!session.schoolId&&!session.publicDemo,
-    run:(_args,signal)=>openCopilotRoute('/more/account/campuses',()=>activeRoute.current.pathname==='/more/account/campuses',signal),
+    run:(_args,signal)=>openCopilotRoute('/more/account/campuses',()=>activeRoute.current.pathname==='/more/account/campuses'&&workspaceReady('account.campuses'),signal),
   });
   useCopilotAction({
     name:'open_campus_layout',label:'Open campus layout editor',destinationPath:'/more/virtual-campus',
@@ -146,11 +160,17 @@ export function CampusShell() {
     try { const value = normalizeWorkspaceManifest(workspace.data); assertWorkspaceManifestContext(value, { actorUserId: session.user.id, institutionId: session.schoolId, environment: session.environment }); return value; }
     catch { return null; }
   }, [workspace.data, session.user, session.schoolId, session.environment]);
+  useWorkspaceUiNavigator(navigateWorkspaceUi, (feature, href) => {
+    const catalog = manifest?.ui_features;
+    const offered = feature === 'timetable.schedule' || feature === 'account.campuses'
+      || catalog?.features.some(entry => entry.feature_id === feature && entry.actions.includes('open'));
+    return !workspace.isError && !!offered && workspaceUiOpenMatchesHref(feature, href, catalog);
+  }, () => workspace.isError ? undefined : manifest?.ui_features);
   useCopilotAction({
     name:'open_timetable',label:'Open timetable',destinationPath:'/areas/timetable/schedule',
     available:!!manifest?.areas?.find(area=>area.key==='timetable')?.surfaces?.some(surface=>surface.key==='schedule'),
     run:(args,signal)=>typeof args.date==='string' && openCopilotRoute(`/areas/timetable/schedule?date=${encodeURIComponent(args.date)}`,
-      ()=>activeRoute.current.pathname==='/areas/timetable/schedule'&&activeRoute.current.params.date===args.date,signal),
+      ()=>activeRoute.current.pathname==='/areas/timetable/schedule'&&activeRoute.current.params.date===args.date&&workspaceReady('timetable.schedule'),signal),
   });
   if (session.status === 'loading' && !session.user) return <Page title="Opening your campus"><Loading /></Page>;
   if (session.status !== 'authenticated' && !session.user) return <Redirect href="/" />;
@@ -180,14 +200,14 @@ export function CampusShell() {
       <View style={[styles.workspace,{ flexDirection: split && layout.axis === 'horizontal' ? 'row' : 'column' }]}>
         <View style={[styles.operating,split ? layout.axis === 'horizontal' ? { flex: 0,width: Math.max(0,layout.app.width - (desktop ? 244 : 0)) } : { flex: 0,height: layout.app.height } : undefined]}>
           {!fullscreen && Platform.OS === 'web' ? <View onLayout={({ nativeEvent: { layout } }) => setHeaderHeight(previous => previous === layout.height ? previous : layout.height)} style={[styles.header, { borderColor: colors.border }]}>
-            {detail ? <Glass style={styles.backSurface}><Pressable accessibilityRole="button" accessibilityLabel={destination === 'Back' ? 'Go back' : `Back to ${destination}`} accessibilityState={{ disabled: back.disabled }} disabled={back.disabled} onPress={back.onPress} style={[styles.back, { opacity: back.disabled ? .45 : 1 }]}><Icon name="back" size={22} /><Text numberOfLines={1} style={{ flexShrink: 1, color: colors.link, fontSize: 17, fontWeight: '600' }}>{destination}</Text></Pressable></Glass> : null}
+            {detail ? <Glass style={styles.backSurface}><Pressable accessibilityRole="button" accessibilityLabel={destination === 'Back' ? 'Go back' : `Back to ${destination}`} accessibilityState={{ disabled: back.disabled }} disabled={back.disabled} onPress={userPressedBack} style={[styles.back, { opacity: back.disabled ? .45 : 1 }]}><Icon name="back" size={22} /><Text numberOfLines={1} style={{ flexShrink: 1, color: colors.link, fontSize: 17, fontWeight: '600' }}>{destination}</Text></Pressable></Glass> : null}
             {!desktop && !detail ? brand : <View style={{ flex: 1 }} />}
             <Glass style={styles.actions}><Link href="/more/notifications" onPress={follow('/more/notifications')} asChild><Pressable accessibilityRole="link" accessibilityLabel={`Notifications${unread > 0 ? `, ${unread} unread` : ''}`} style={styles.utility}><Icon name="notifications" size={24} />{unread > 0 ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.notificationBadge, { backgroundColor: colors.danger }]}><Text style={{ color: colors.onAction, fontSize: 10, fontWeight: '700' }}>{unread > 99 ? '99+' : unread}</Text></View> : null}</Pressable></Link><Link href="/more/account" onPress={follow('/more/account')} asChild><Pressable accessibilityRole="link" accessibilityLabel="Open account" style={styles.utility}><Icon name="profile" size={24} /></Pressable></Link></Glass>
           </View> : null}
           <View style={[styles.content, !iosDock && compactInset > 0 && { marginBottom: compactInset }]} onLayout={({ nativeEvent: { layout } }) => setPane(previous => previous.width === layout.width && previous.height === layout.height ? previous : { width: layout.width,height: layout.height })}>
-            <View ref={workspaceInteraction} onTouchStart={Platform.OS==='web' ? undefined : takeOver} onPointerDown={Platform.OS==='web' ? takeOver : undefined} {...(assistantPresentation.active && fullscreen && Platform.OS === 'web' ? { inert: true } : {})} pointerEvents={assistantPresentation.active && fullscreen ? 'none' : 'auto'} accessibilityElementsHidden={assistantPresentation.active && fullscreen} importantForAccessibility={assistantPresentation.active && fullscreen ? 'no-hide-descendants' : 'auto'} style={{ flex: 1,minHeight: 0 }}>
+            <View ref={workspaceInteraction} onTouchStart={Platform.OS==='web' ? undefined : workspaceTap} onPointerDown={Platform.OS==='web' ? workspaceTap : undefined} {...(assistantPresentation.active && fullscreen && Platform.OS === 'web' ? { inert: true } : {})} pointerEvents={assistantPresentation.active && fullscreen ? 'none' : 'auto'} accessibilityElementsHidden={assistantPresentation.active && fullscreen} importantForAccessibility={assistantPresentation.active && fullscreen ? 'no-hide-descendants' : 'auto'} style={{ flex: 1,minHeight: 0 }}>
               <OperatingPaneContext.Provider value={pane}><NativeTabInsetsContext.Provider value={!desktop && !fullscreen}>
-                <NativeDockInsetsContext.Provider value={nativeDockInsets}><NativeDockMetricsContext.Provider value={reportNativeBar}><CampusTabs key={session.scopeKey} hidden={fullscreen} sidebar={desktop} blocked={verifying || tabSelectionBlocked} assistant={assistant} workCount={workCount} activeRoot={root} onTabPress={selectTab} onAssistantPress={toggleAssistant} /></NativeDockMetricsContext.Provider></NativeDockInsetsContext.Provider>
+                <NativeDockInsetsContext.Provider value={nativeDockInsets}><NativeDockMetricsContext.Provider value={reportNativeBar}><CampusTabs key={session.scopeKey} hidden={fullscreen} sidebar={desktop} blocked={verifying || tabSelectionBlocked} assistant={assistant} workCount={workCount} activeRoot={root} onTabPress={userSelectedTab} onAssistantPress={toggleAssistant} /></NativeDockMetricsContext.Provider></NativeDockInsetsContext.Provider>
               </NativeTabInsetsContext.Provider></OperatingPaneContext.Provider>
             </View>
           </View>

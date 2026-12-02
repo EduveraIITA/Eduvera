@@ -576,7 +576,7 @@ export class AssessmentsService {
     return{items:[...legacy.items,...courses].sort((left,right)=>new Date(left.scheduled_at).getTime()-new Date(right.scheduled_at).getTime()||left.title.localeCompare(right.title))};
   }
 
-  async detail(user: AuthUser, schoolId: string, assessmentId: string) {
+  async detail(user: AuthUser, schoolId: string, assessmentId: string, projectionOnly = false) {
     const access = await this.assigned(user,schoolId,assessmentId);
     const canReadResults = await this.canReadResults(user, schoolId, assessmentId);
     if (!canReadResults && access.role !== "invigilator") throw new ForbiddenException("You cannot view this assessment's private results.");
@@ -599,7 +599,7 @@ export class AssessmentsService {
     const publications = canReadResults ? await sql`SELECT * FROM assessment_publications WHERE school_id=${schoolId}::uuid AND assessment_id=${assessmentId}::uuid ORDER BY sequence DESC`.execute(this.db) : { rows: [] };
     const canMark=await hasScopedSchoolPermission(this.db,user.id,schoolId,"assessments.mark","assessment",assessmentId);
     const canModerate=await hasScopedSchoolPermission(this.db,user.id,schoolId,"assessments.moderate","assessment",assessmentId);
-    const examOperation=this.examOperations?await this.examOperations.projection(schoolId,assessmentId,undefined,user.id):null;
+    const examOperation=this.examOperations?await this.examOperations.projection(schoolId,assessmentId,undefined,user.id,projectionOnly):null;
     let rosterPreview: { count: number; as_of: string; source: "dated_enrollment" | "learning_offering"; frozen: boolean } | undefined;
     if (canReadResults && assessment.offering_id && typeof assessment.offering_id === "string" && !examOperation) {
       const context = (await sql<{ date: string; term_id: string }>`SELECT (assessment.scheduled_at AT TIME ZONE school.timezone)::date::text AS date,cycle.term_id

@@ -384,11 +384,10 @@ function NativeSceneEditor({href,onNavigate,schoolId,campusId,root,workspace,rel
     <CampusControl label="Fit campus" icon={CrosshairSimpleIcon} onPress={()=>setCamera(initialCampusCamera)}/>
    </>}
    guidance={reviewingPublication?publicationPane:undefined}
-   autoOpenAssistant={settingUpFacilities}
-   assistantGuidance={settingUpFacilities?backToMap=><CampusMapAreaReview assistance={guidanceSource}
+   editorGuidance={settingUpFacilities?<CampusMapAreaReview assistance={guidanceSource}
     document={document} disabled={locked} initialHints={confirmedFacilities} interiors={continueIndoors.current}
     onFocus={featureId=>{setSelected(featureId);setCamera(initialCampusCamera);}}
-    onApply={applyMapHint} onContinue={async hints=>{await continueMapReview(hints);backToMap();}}/>:undefined}/>;
+    onApply={applyMapHint} onContinue={continueMapReview}/>:undefined}/>;
  }
  if(panel==='floorplan'&&publicPlan)return <Page title="Review the public floor plan" subtitle={publicPlan.label} maxWidth={760}>
   {layoutFeedback}

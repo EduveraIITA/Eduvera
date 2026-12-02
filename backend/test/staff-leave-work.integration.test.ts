@@ -2,12 +2,12 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool, types } from "pg";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { CampusModelCoreService } from "../src/campus-model-core/campus-model-core.service.js";
 import { ResponsibilityProjectionService } from "../src/campus-model-core/responsibility-projection.service.js";
 import { createLiveExecutionEnvironment } from "../src/campus-model-core/execution-environment.runtime.js";
 import { executionEnvironmentStorage } from "../src/campus-model-core/execution-time.runtime.js";
-import type { AuthUser } from "../src/common/request.js";
+import type { AuthenticatedRequest, AuthUser } from "../src/common/request.js";
 import type { Database } from "../src/database/types.js";
 import type { DatabaseService } from "../src/database/database.service.js";
 import { ExecutionDataPlaneScope } from "../src/database/execution-data-plane.js";
@@ -21,6 +21,7 @@ import { RequestsService } from "../src/requests/requests.service.js";
 import { SchoolEventService } from "../src/school/school-event.service.js";
 import { StaffCoverageOfferBridgeService } from "../src/staff-operations/staff-coverage-offer-bridge.service.js";
 import { StaffLeaveModelBridgeService } from "../src/staff-operations/staff-leave-model-bridge.service.js";
+import { StaffOperationsController } from "../src/staff-operations/staff-operations.controller.js";
 import { StaffOperationsService } from "../src/staff-operations/staff-operations.service.js";
 import { StaffLeaveWorkProjection } from "../src/staff-operations/staff-leave-work.projection.js";
 import { StaffLeaveReviewRoutingService } from "../src/staff-operations/staff-leave-review-routing.service.js";
@@ -46,7 +47,7 @@ function services(db: DatabaseService) {
   const waiting = new StaffLeaveWorkProjection(db, core, authority);
   const bridge = new StaffLeaveModelBridgeService(authority, core);
   const configuration = new CoordinationConfigurationService(core);
-  return { core, waiting, projection, workspace: new WorkspaceService(new WorkspaceRepository(db, projection), new ScopedExecutionClock(scope, new SystemWallClock()),
+  return { core, bridge, waiting, projection, workspace: new WorkspaceService(new WorkspaceRepository(db, projection), new ScopedExecutionClock(scope, new SystemWallClock()),
     new RequestsService(db, authority, scope), undefined, undefined, waiting),
     routes: new StaffLeaveReviewRoutingService(db, bridge, core, core, core, configuration, configuration),
   staff: new StaffOperationsService(db, bridge, new StaffCoverageOfferBridgeService(core),
@@ -118,6 +119,48 @@ async function installSuccessor(db: DatabaseService, f: Pick<Awaited<ReturnType<
 }
 
 describe.skipIf(!enabled)("source-owned leave tracking and complete Work", () => {
+  it("projects scoped persisted staff work without reconciling cover or probing delivery", async () => {
+    await rollbackAcademicFixture(database, async db => {
+      const f = await fixture(db);
+      await f.run(async () => {
+        const request = await f.submit();
+        const coveredLeave = await f.submit("2030-10-08");
+        await f.staff.decideLeave(f.reviewer, f.schoolId, coveredLeave.id, { command_id: randomUUID(),
+          expected_revision: coveredLeave.revision, decision: "approved", note: "Fixture cover" });
+        const owner = await db.selectFrom("staff_profiles").select("id").where("school_id", "=", f.schoolId)
+          .where("user_id", "=", f.requester.id).executeTakeFirstOrThrow();
+        const coverage = await db.insertInto("staff_coverage_tasks").values({ school_id: f.schoolId,
+          leave_request_id: coveredLeave.id, absent_staff_profile_id: owner.id, duty_date: "2030-10-08", title: "Retained fixture cover", status: "open" })
+          .returning(["id", "revision", "status"]).executeTakeFirstOrThrow();
+        const controller = new StaffOperationsController(f.staff, {} as never);
+        const caller = { authUser: f.requester } as AuthenticatedRequest;
+        const reconcile = vi.spyOn(f.staff, "reconcileCoverageDeadlines");
+        const delivery = vi.spyOn(f.bridge, "deliveryReady");
+        try {
+          expect(() => controller.workspace(caller, f.schoolId, request.id, ["1", "0"])).toThrow("projection_only must be 1");
+          const projected = await controller.workspace(caller, f.schoolId, request.id, "1");
+          expect(projected.leave_review_readiness).toMatchObject({ state: "unavailable", reviewer: { user_id: f.reviewer.id }, can_configure: false });
+          expect(projected.requests).toContainEqual(expect.objectContaining({ id: request.id, status: "submitted", revision: request.revision,
+            review_route: expect.objectContaining({ state: "current", can_reroute: false }), affected_work: expect.any(Object) }));
+          expect(projected.coverage_tasks).toContainEqual(expect.objectContaining(coverage));
+          const outsideRequest = await controller.workspace({ authUser: f.unrelated } as AuthenticatedRequest, f.schoolId, request.id, "1");
+          expect(outsideRequest.requests).toHaveLength(0);
+          expect(outsideRequest.coverage_tasks).toHaveLength(0);
+          expect(reconcile).not.toHaveBeenCalled();
+          expect(delivery).not.toHaveBeenCalled();
+          expect(await db.selectFrom("staff_coverage_tasks").select(["id", "revision", "status"]).where("id", "=", coverage.id).executeTakeFirst()).toEqual(coverage);
+          const manual = await controller.workspace(caller, f.schoolId, request.id);
+          expect(manual.leave_review_readiness).toMatchObject({ state: "ready", reviewer: { user_id: f.reviewer.id } });
+          expect(reconcile).toHaveBeenCalledOnce();
+          expect(delivery).toHaveBeenCalledOnce();
+        } finally {
+          reconcile.mockRestore();
+          delivery.mockRestore();
+        }
+      });
+    });
+  }, 60_000);
+
   it("discovers personal staff work without teaching duties and only the exact existing reviewer before delivery setup", async () => {
     await rollbackAcademicFixture(database, async db => {
       const f = await fixture(db);

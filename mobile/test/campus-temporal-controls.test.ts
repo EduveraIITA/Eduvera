@@ -26,6 +26,7 @@ async function mounted(platform: 'web' | 'ios' | 'android', run: (h: any) => Pro
     'react-native': { View: Box, Text: Box, Platform: { OS: platform } },
     '@react-native-community/datetimepicker': (props: any) => { picker = props; return null; },
     '../lib/browser-temporal': temporal,
+    './workspace-ui-widget': { useWorkspaceUiDate() {} },
     './DomainControls': { ControlButton }, './TemporalValueControl': { TemporalValueControl: () => null },
     './theme': { useTheme: () => ({ colors: {}, dark: false }) },
   };

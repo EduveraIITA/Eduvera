@@ -297,6 +297,7 @@ export function useNativePendingAction<T>({ scope, domain, ownerHref, refreshPat
   const context = { ownerHref, refreshPath, assertActive, resolveRefreshPath, accepted: async (value: unknown, assertCurrent: () => void, action: NativePendingAction) => acceptedRef.current?.(value as T, assertCurrent, action) };
   const operationContext = () => { const assertOperation = captureOperation(); return { ...context, assertActive: () => { assertActive(); assertOperation(); } }; };
   const perform = async (input?: NativePendingInput) => { setOperationError(''); try { const captured = operationContext(); return input ? await journal.run(input, captured) : await journal.recover(captured); } catch (cause) { setOperationError(message(cause)); return false; } };
-  return { ...state, error: operationError || state.error, locked: !state.ready || state.blocked || state.busy || !!state.action || state.obsolete, resumeHref: state.action && state.action.ownerHref !== ownerHref ? state.action.ownerHref : null,
+  const locked = (pending: NativePendingState) => !pending.ready || pending.blocked || pending.busy || !!pending.action || pending.obsolete;
+  return { ...state, error: operationError || state.error, locked: locked(state), isLocked: () => locked(journal.snapshot()), resumeHref: state.action && state.action.ownerHref !== ownerHref ? state.action.ownerHref : null,
     run: (input: NativePendingInput) => perform(input), recover: () => perform(), reviewed: () => journal.reviewed() };
 }

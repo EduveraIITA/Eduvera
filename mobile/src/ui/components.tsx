@@ -14,6 +14,7 @@ import { NativeScreenInsetsProvider, useNativeScreenInsets } from './native-scre
 import { campusKeyboardOverlap } from '../lib/campus-workspace-layout';
 import { usePageNavigationTitle } from './BackNavigation';
 import type { CopilotTargetNode } from '../lib/copilot-target';
+import { useWorkspaceUiField, useWorkspaceUiPress, useWorkspaceUiSummary, type WorkspaceUiFieldDescriptor, type WorkspaceUiPressDescriptor, type WorkspaceUiSummaryDescriptor } from './workspace-ui-widget';
 
 const PageScrollContext = createContext<() => void>(() => {});
 export function usePageScroll() { return useContext(PageScrollContext); }
@@ -96,36 +97,45 @@ export function PageBody({ children, footer, footerPadding, footerSeparator, max
     {footer ? <View pointerEvents={passThrough ? 'box-none' : 'auto'} collapsable={false} onLayout={event => onFooterHeightChange?.(Math.ceil(event.nativeEvent.layout.height))} style={{ display: keyboardVisible && footerKeyboardBehavior === 'hide' ? 'none' : 'flex', backgroundColor: footerBackgroundColor ?? colors.canvas, borderTopColor: colors.border, borderTopWidth: footerSeparator ? StyleSheet.hairlineWidth : 0, paddingHorizontal: footerPadding, paddingTop: 12, paddingBottom: 12 + (keyboardVisible ? 0 : bottom) }}><View pointerEvents={passThrough ? 'box-none' : 'auto'} style={{ width: '100%', maxWidth, alignSelf: 'center' }}>{footer}</View></View> : null}
   </KeyboardAvoidingView></View>;
 }
-export function Section({ title, action, children }: React.PropsWithChildren<{ title: string; action?: { title: string; onPress: () => void } }>) {
+export function Section({ title, action, children, workspaceUi }: React.PropsWithChildren<{ title: string; action?: { title: string; onPress: () => void }; workspaceUi?: WorkspaceUiSummaryDescriptor }>) {
   const { colors } = useTheme();
+  useWorkspaceUiSummary(workspaceUi, title);
   return <View style={styles.section}><View style={styles.sectionHeader}><Text accessibilityRole="header" aria-level={2} style={[styles.sectionTitle, styles.sectionHeading, { color: colors.ink }]}>{title}</Text>{action ? <LinkButton title={action.title} onPress={action.onPress} /> : null}</View><View style={{ gap: 10 }}>{children}</View></View>;
 }
-export function LinkButton({ title, onPress, disabled, expanded }: { title: string; onPress: () => void; disabled?: boolean; expanded?: boolean }) {
+export function LinkButton({ title, onPress, disabled, expanded, workspaceUi }: { title: string; onPress: () => void; disabled?: boolean; expanded?: boolean; workspaceUi?: WorkspaceUiPressDescriptor }) {
   const { colors } = useTheme();
+  useWorkspaceUiPress(workspaceUi, title, !!disabled);
   return <Pressable accessibilityRole="button" accessibilityState={{ disabled, ...(expanded === undefined ? {} : { expanded }) }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.link, { opacity: disabled ? 0.45 : pressed ? 0.65 : 1 }]}><Text style={[styles.linkTitle, { color: colors.link }]}>{title}</Text><View style={expanded === undefined ? undefined : { transform: [{ rotate: expanded ? '-90deg' : '90deg' }] }}><Icon name="chevron" size={16} /></View></Pressable>;
 }
-export function ListGroup({ children, inset = false }: React.PropsWithChildren<{ inset?: boolean }>) {
+export function ListGroup({ children, inset = false, workspaceUi }: React.PropsWithChildren<{ inset?: boolean; workspaceUi?: WorkspaceUiSummaryDescriptor & { label: string } }>) {
   const { colors } = useTheme();
+  useWorkspaceUiSummary(workspaceUi, workspaceUi?.label ?? '');
   return <View style={[styles.listGroup, { backgroundColor: colors.row, borderColor: colors.border, paddingHorizontal: inset ? 16 : 0 }]}>{children}</View>;
 }
-export function Row({ title, detail, status, statusTone = 'link', icon, iconDestination, onPress, children, variant = 'filled', separator = false }: React.PropsWithChildren<{ title: string; detail?: string | null; status?: string | null; statusTone?: 'link' | 'muted' | 'positive' | 'warning' | 'danger'; icon?: string; iconDestination?: string; onPress?: () => void; variant?: 'filled' | 'plain'; separator?: boolean }>) {
+export function Row({ title, detail, status, statusTone = 'link', icon, iconDestination, onPress, children, variant = 'filled', separator = false, workspaceUi }: React.PropsWithChildren<{ title: string; detail?: string | null; status?: string | null; statusTone?: 'link' | 'muted' | 'positive' | 'warning' | 'danger'; icon?: string; iconDestination?: string; onPress?: () => void; variant?: 'filled' | 'plain'; separator?: boolean; workspaceUi?: WorkspaceUiPressDescriptor }>) {
   const { colors } = useTheme();
+  useWorkspaceUiPress(onPress ? workspaceUi : undefined, title, false, 'row');
   const plain = variant === 'plain';
   const contents = <>{icon ? <View style={styles.rowIcon}><Icon name={icon} size={28} destination={iconDestination} /></View> : null}<View style={styles.rowContent}><Text style={[styles.rowTitle, { color: colors.ink }]}>{title}</Text>{detail ? <Text style={[styles.detail, { color: colors.muted }]}>{detail}</Text> : null}{status ? <Text style={[styles.status, { color: colors[statusTone] }]}>{status}</Text> : null}{children}</View>{onPress ? <Icon name="chevron" size={18} muted /> : null}</>;
   const rowStyle = [styles.row, plain && styles.plainRow, { backgroundColor: plain ? 'transparent' : colors.row, borderColor: colors.border, borderTopWidth: separator ? StyleSheet.hairlineWidth : 0 }];
   return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [...rowStyle, { opacity: pressed ? 0.7 : 1 }]}>{contents}</Pressable> : <View style={rowStyle}>{contents}</View>;
 }
-export function Button({ title, onPress, kind = 'primary', busy, disabled }: { title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'danger'; busy?: boolean; disabled?: boolean }) {
+export function Button({ title, onPress, kind = 'primary', busy, disabled, workspaceUi }: { title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'danger'; busy?: boolean; disabled?: boolean; workspaceUi?: WorkspaceUiPressDescriptor }) {
   const { colors } = useTheme();
+  useWorkspaceUiPress(kind === 'danger' ? undefined : workspaceUi, title, !!(disabled || busy));
   const foreground = kind === 'secondary' ? colors.ink : kind === 'danger' ? colors.danger : colors.onAction;
   return <Pressable accessibilityRole="button" accessibilityState={{ disabled: disabled || busy, busy }} disabled={disabled || busy} onPress={onPress} style={({ pressed }) => [styles.button, { backgroundColor: kind === 'secondary' ? colors.row : kind === 'danger' ? colors.dangerSoft : colors.action, opacity: disabled || busy ? 0.5 : pressed ? 0.75 : 1 }]}>{busy ? <BrandLoadingIcon onFilledAction={kind === 'primary'} /> : null}<Text style={[styles.buttonTitle, { color: foreground }]}>{title}</Text></Pressable>;
 }
-export function Field({ label, ...props }: TextInputProps & { label: string }) {
+export function Field({ label, workspaceUi, ...props }: TextInputProps & { label: string; workspaceUi?: WorkspaceUiFieldDescriptor }) {
   const { colors } = useTheme();
+  const privateInput = props.secureTextEntry || /password|one.?time|otp|credit.?card|^cc-/i.test(props.textContentType ?? '') ||
+    /password|one.?time|otp|credit.?card|^cc-/i.test(props.autoComplete ?? '');
+  useWorkspaceUiField(privateInput || !props.onChangeText ? undefined : workspaceUi, label, props.value, props.editable === false, { maxLength: props.maxLength });
   return <View style={{ gap: 8, marginVertical: 8 }}><Text style={[styles.fieldLabel, { color: colors.ink }]}>{label}</Text><TextInput accessibilityLabel={label} placeholderTextColor={colors.muted} autoCorrect={false} autoCapitalize="none" {...props} style={[styles.input, { color: colors.ink, backgroundColor: colors.row, borderColor: colors.border }, props.multiline && { minHeight: 100, textAlignVertical: 'top' }, props.style]} /></View>;
 }
-export function SearchField({ label, value, onChangeText, placeholder, onSubmit, onClear, submitLabel, clearLabel, submitDisabled, busy, disabled, outlined, pill, variant }: { label: string; value: string; onChangeText: (value: string) => void; placeholder: string; onSubmit?: () => void; onClear?: () => void; submitLabel?: string; clearLabel?: string; submitDisabled?: boolean; busy?: boolean; disabled?: boolean; outlined?: boolean; pill?: boolean; variant?: 'pill' | 'outlined' }) {
+export function SearchField({ label, value, onChangeText, placeholder, onSubmit, onClear, submitLabel, clearLabel, submitDisabled, busy, disabled, outlined, pill, variant, workspaceUi }: { label: string; value: string; onChangeText: (value: string) => void; placeholder: string; onSubmit?: () => void; onClear?: () => void; submitLabel?: string; clearLabel?: string; submitDisabled?: boolean; busy?: boolean; disabled?: boolean; outlined?: boolean; pill?: boolean; variant?: 'pill' | 'outlined'; workspaceUi?: WorkspaceUiFieldDescriptor }) {
   const { colors } = useTheme();
+  useWorkspaceUiField(workspaceUi, label, value, !!(disabled || busy));
   const canSubmit = !disabled && !busy && !submitDisabled;
   const submit = () => { if (canSubmit) onSubmit?.(); };
   return <View style={[styles.search, { backgroundColor: outlined || variant === 'outlined' ? colors.surface : pill || variant === 'pill' ? colors.surfaceSoft : colors.row, borderColor: colors.border, borderRadius: pill || variant === 'pill' ? 28 : themeRadii.radiusControl, opacity: disabled ? .55 : 1 }]}><Icon name="search" size={20} muted /><TextInput accessibilityLabel={label} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={colors.muted} autoCorrect={false} autoCapitalize="none" returnKeyType="search" editable={!disabled} onSubmitEditing={submit} style={[styles.searchInput, { color: colors.ink }]} />{value ? <Pressable accessibilityRole="button" accessibilityLabel={clearLabel ?? `Clear ${label.toLowerCase()}`} disabled={disabled || busy} onPress={() => { onChangeText(''); onClear?.(); }} style={styles.searchClear}><Icon name="close" size={18} muted /></Pressable> : null}{onSubmit ? <Pressable accessibilityRole="button" accessibilityLabel={submitLabel ?? `Submit ${label.toLowerCase()}`} accessibilityState={{ disabled: !canSubmit, busy }} disabled={!canSubmit} onPress={submit} style={styles.searchClear}>{busy ? <BrandLoadingIcon size={18} /> : <Icon name="arrow" size={20} />}</Pressable> : null}</View>;

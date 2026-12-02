@@ -1,0 +1,86 @@
+{
+  "platform": "Chromium with exported Expo web bundle",
+  "provider": "vertex",
+  "model": "gemini-3.1-flash-lite",
+  "fixture": "Synthetic administrator, release and two class learners in disposable local PostgreSQL 17",
+  "journey": "From Today, explicitly choose Interactive, open Reports & remarks, and select the visible row for the exact draft release.",
+  "rendered": {
+    "route": "/areas/reports/remarks",
+    "detail": "Fixture Winter Report",
+    "status": "Draft"
+  },
+  "browserReceipts": [
+    {
+      "step": 1,
+      "status": "verified",
+      "href": "/areas/reports/remarks",
+      "accepted": 200,
+      "next": true
+    },
+    {
+      "step": 2,
+      "status": "verified",
+      "href": "/areas/reports/remarks?batch=synthetic-report&release_page=1",
+      "accepted": 200,
+      "next": true
+    }
+  ],
+  "owningRequests": [
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/fixture/academic-reports/workspace/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/fixture/academic-reports/batches/synthetic-report/",
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/fixture/academic-reports/workspace/",
+      "status": 200
+    }
+  ],
+  "durableJournal": [
+    {
+      "command": "open",
+      "claimed": true,
+      "state": "verified",
+      "execution": "finished",
+      "newOwner": true,
+      "continued": true
+    },
+    {
+      "command": "act",
+      "claimed": true,
+      "state": "verified",
+      "execution": "finished",
+      "newOwner": true,
+      "continued": true
+    }
+  ],
+  "freshHistoryAndOwningProof": {
+    "historyHttp": 200,
+    "finalStatus": "completed",
+    "finalProgress": "Complete",
+    "answerConfirmedDraft": true,
+    "sourceCount": 1,
+    "owningHttp": 200,
+    "exact": true,
+    "ownerRevision": 1,
+    "ownerStatus": "draft"
+  },
+  "domain": {
+    "beforeRevision": 1,
+    "afterRevision": 1,
+    "afterStatus": "draft",
+    "sequence": 1
+  },
+  "limits": [
+    "One export started while shared selector code was being edited. The app displayed an undefined-variable error and stopped the step before admission.",
+    "The rebuilt app first opened the report list, then exposed a missing evidence destination in the gateway. Both exact Reports destinations were added and covered by the route guard tests.",
+    "On the passing navigation run the harness queried the terminal response too early. The same rendered detail and both verified HTTP receipts are retained; a fresh authenticated browser read and PostgreSQL independently confirmed the final answer, same exact release and unchanged revision.",
+    "The staff release workflow ran in Chromium. Family Progress has mounted fixture coverage. No native or hardware Reports run is represented here."
+  ]
+}

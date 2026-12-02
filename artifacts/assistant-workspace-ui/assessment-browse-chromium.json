@@ -1,0 +1,73 @@
+{
+  "platform": "Chromium with the exported Expo web app",
+  "provider": "live Vertex",
+  "fixture": "Synthetic app owner and assessment in isolated local PostgreSQL 17",
+  "scenario": "Start on Today, explicitly activate Interactive, open Assessment coordination and choose the exact assessment row.",
+  "renderedDetail": {
+    "title": "Fixture Algebra Quiz",
+    "status": "Draft"
+  },
+  "browserReceipts": [
+    {
+      "step": 1,
+      "status": "verified",
+      "href": "/areas/assessments/manage",
+      "admission": 200,
+      "next": true
+    },
+    {
+      "step": 2,
+      "status": "verified",
+      "href": "/areas/assessments/manage?assessment=synthetic-assessment&status=all&projection_only=1&assessment_page=1",
+      "admission": 200,
+      "next": true
+    }
+  ],
+  "ownerRequests": [
+    {
+      "method": "GET",
+      "projection": null,
+      "status": 200
+    },
+    {
+      "method": "GET",
+      "projection": "1",
+      "status": 200
+    }
+  ],
+  "durableJournal": [
+    {
+      "command": "open",
+      "claimed": true,
+      "status": "verified",
+      "execution": "finished",
+      "newOwner": true,
+      "continued": true
+    },
+    {
+      "command": "act",
+      "claimed": true,
+      "status": "verified",
+      "execution": "finished",
+      "newOwner": true,
+      "continued": true
+    }
+  ],
+  "completedAnswer": {
+    "run_status": "completed",
+    "progress": "Complete",
+    "containsExpectedTitle": true,
+    "containsExpectedStatus": true,
+    "sources": 1
+  },
+  "domain": {
+    "beforeRecordedRevision": 1,
+    "afterRevision": 1,
+    "afterStatus": "draft"
+  },
+  "limits": [
+    "A Playwright assertion ran before its asynchronous receipt callback. The same browser run produced both verified receipts and a rendered exact detail. PostgreSQL independently confirmed the terminal answer and unchanged owning record.",
+    "A later prompt asked for status and Vertex answered from the visible list without opening the detail. That run does not count as detail verification.",
+    "The real model was exercised with a single synthetic assessment. Staff browsing is fixture-verified, and no physical handset ran this assessment journey."
+  ]
+}

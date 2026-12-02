@@ -1,3 +1,5 @@
+import type { WorkspaceUiFieldDescriptor } from './workspace-ui-widget';
+
 export interface TemporalFieldProps {
   label: string; mode: 'date' | 'datetime'; value: string; onChange(value: string): void;
   disabled?: boolean; minimumDate?: Date; maximumDate?: Date;
@@ -5,4 +7,7 @@ export interface TemporalFieldProps {
   timeZone?: string;
   /** Optional concise label inside a grouped native form. */
   rowLabel?: string;
+  /** Browser field focus reports active manual editing to the owning screen. */
+  onEditingChange?(editing: boolean): void;
+  workspaceUi?: WorkspaceUiFieldDescriptor;
 }

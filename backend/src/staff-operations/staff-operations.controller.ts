@@ -1,4 +1,4 @@
-import { Controller, Get, GoneException, Param, Patch, Post, Query, Req } from "@nestjs/common";
+import { BadRequestException, Controller, Get, GoneException, Param, Patch, Post, Query, Req } from "@nestjs/common";
 import { AccessRolesService } from "../roles/access-roles.service.js";
 import type { AuthenticatedRequest } from "../common/request.js";
 import { StaffOperationsService } from "./staff-operations.service.js";
@@ -33,8 +33,10 @@ export class StaffOperationsController {
   }
 
   @Get("workspace/")
-  workspace(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Query("request_id") requestId?: string) {
-    return this.staff.workspace(req.authUser, schoolId, requestId);
+  workspace(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Query("request_id") requestId?: string,
+    @Query("projection_only") projectionOnly?: unknown) {
+    if (projectionOnly !== undefined && projectionOnly !== "1") throw new BadRequestException("projection_only must be 1 when supplied.");
+    return this.staff.workspace(req.authUser, schoolId, requestId, { projectionOnly: projectionOnly === "1" });
   }
 
   @Post("profiles/")

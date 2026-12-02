@@ -55,7 +55,15 @@ async function runWorkflow(mode: 'retry' | 'stop-before-receipt' | 'stop-after-r
   const reply = new Promise<unknown>(resolve=>{finishReceipt=resolve;});
   const posts: { call_id: string; status: string }[] = [], controls: string[] = [];
   const interiorPosts: unknown[] = [], isInterior = mode.startsWith('interior');
+  const policy = {
+    version:'1',context_id:'d02a498e-c244-4f4d-8f93-dcee0a26f174',revision:1,client_id:'86030a38-51b0-4be4-99e4-b6a678be92cb',
+    view_session:'6ce6c546-5a40-4baf-97f3-40f084cc40a1',generation:1,grant_id:'74e4edbf-d51e-4314-981c-f49a225cd006',
+  };
+  const execution = { permitsInteractive:()=>true, readReference:()=>policy, read:()=>({confirmedThread:'conversation'}), leaveInteractive() {}, subscribe:()=>()=>{} };
   const dependencies: Record<string,unknown> = {
+    './AssistantExecutionProvider':{useAssistantExecutionSession:()=>execution},
+    './assistant-presentation-context':{useAssistantPresentationState:()=>({active:true,mode:'compact'})},
+    '../../../packages/contracts/src/assistant-execution-policy':{assistantPolicyHeaders:(reference:unknown)=>({'x-thatcampus-assistant-policy':JSON.stringify(reference)})},
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{AppState:{currentState:'active',addEventListener:()=>({remove(){}})}},
     'expo-router':{useIsFocused:()=>true,usePathname:()=>pathname,useRootNavigationState:()=>undefined},
@@ -185,6 +193,9 @@ async function runWorkflow(mode: 'retry' | 'stop-before-receipt' | 'stop-after-r
     assert.equal(reveals,1,'the second stage leaves the existing Assistant overlay in place');
     assert.equal(runtime.pending,null);
     assert.equal(runtime.detail?.id,second,'A2UI name card remains bound to the approved form');
+    assert.equal(runtime.context()?.last_result?.status,'applied');
+    await act(async()=>runtime.takeOver());
+    assert.equal(runtime.context()?.last_result,undefined,'a manual edit invalidates the earlier visible result');
   } finally {
     await act(async()=>renderer.unmount());
     Object.assign(globalThis,{window:oldWindow,document:oldDocument,IS_REACT_ACT_ENVIRONMENT:false});dom.window.close();

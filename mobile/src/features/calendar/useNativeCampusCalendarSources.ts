@@ -30,7 +30,7 @@ export function useNativeCampusCalendarSources(scope: CampusCalendarScope, from:
   const sources = categories.map((category, index) => {
     const query = queries[index]!;
     const state = unavailable || !authenticated || query.isError ? 'error' : query.isPending ? 'loading' : query.data?.partial ? 'partial' : 'ready';
-    return { key: category, label: nativeCalendarSourceLabels[category], state,
+    return { key: category, label: nativeCalendarSourceLabels[category], state, fetching: query.isFetching,
       retry: () => { void query.refetch(); },
       message: unavailable ? 'This Simulation is unavailable. Return to an available environment to load dates.'
         : query.isError ? `${nativeCalendarSourceLabels[category]} could not load. Other calendar sources are separate.`

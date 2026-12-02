@@ -9,14 +9,18 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { TemporalField } from '../ui/TemporalField';
 import * as Crypto from 'expo-crypto';
 import type { CoverageTask, ResponsibilityAssignment, StaffLeaveImpact, StaffLeaveRequest, StaffWorkspace, TeacherStaffWorkspace } from '../../../packages/contracts/src/wire/features/staff-operations/api';
+import { staffProjectionFeatureForHref, type StaffProjectionFeature } from '../../../packages/contracts/src/staff-workspace-ui-navigation';
 import { useSession } from '../auth/SessionProvider';
 import { apiFetch } from '../lib/api';
 import { useApi } from '../lib/query';
 import { Button, Empty, Field, Loading, Notice, Page, Row, Section } from '../ui/components';
 import { ChoiceMenu, ControlButton, Disclosure, Facts, SegmentedControl } from '../ui/DomainControls';
 import { useTheme } from '../ui/theme';
+import { useWorkspaceUiSurface } from '../ui/WorkspaceUiProvider';
+import { staffLeaveViews, useStaffBrowseControls, type StaffLeaveView } from './useStaffBrowseControls';
 
 type Props = { readPaused?: boolean; readError?: string; href: string; onNavigate: (href: string) => void };
+type StaffBrowseProps = Props & { schoolId: string; data: StaffWorkspace; refreshing: boolean; refresh: () => Promise<unknown>; browse?: StaffProjectionFeature };
 import { StaffAdminWorkspace, StaffLeaveRouting, StaffReadNotice, useStaffSourceCommands } from './StaffManagement';
 
 type Draft = { policy_id: string; starts_on: string; ends_on: string; portion: 'full_day' | 'first_half' | 'second_half'; reason: string; handover_note: string };
@@ -47,13 +51,23 @@ export function StaffWorkScreen(props: Props) {
 }
 function StaffWorkspaceScreen(props: Props & { schoolId: string }) {
   const params = paramsOf(props.href);
-  const query = useApi<StaffWorkspace>(`/api/v1/schools/${encodeURIComponent(props.schoolId)}/staff/workspace/${params.get('request') ? `?request_id=${encodeURIComponent(params.get('request')!)}` : ''}`);
+  const browse = staffProjectionFeatureForHref(props.href);
+  const path = props.href.split('?')[0];
+  const request = new URLSearchParams(browse ? { projection_only: '1' } : params.get('request') ? { request_id: params.get('request')! } : {});
+  const query = useApi<StaffWorkspace>(`/api/v1/schools/${encodeURIComponent(props.schoolId)}/staff/workspace/${request.size ? `?${request}` : ''}`, browse ? { staleTime: 0 } : undefined);
+  const loaded = query.data && canRetainScopedRead(query.data, query.error);
+  const review = path === '/work/staff-leave' || params.get('view') === 'review';
+  const blocked = !loaded || review && query.data?.can_review_staff_leave !== true;
+  useWorkspaceUiSurface(browse && blocked ? {
+    feature: browse.feature_id, href: props.href, title: browse.label,
+    state: query.isPending || query.isRefetching ? 'loading' : 'blocked', controls: [],
+  } : undefined);
   if (query.isPending) return <Page title="My work"><Loading /></Page>;
-  if (!query.data || !canRetainScopedRead(query.data, query.error)) return <Page title="My work"><Empty title="Work profile is unavailable" message={query.error?.message} onRetry={() => void query.refetch()} /></Page>;
-  const path = props.href.split('?')[0], currentProps = { ...props, readPaused: query.isError, readError: query.error?.message };
-  if (path === '/areas/responsibilities/mine' || params.get('view') === 'assignments') return <MyAssignments {...currentProps} data={query.data} refreshing={query.isRefetching} refresh={query.refetch} />;
-  if (path === '/work/staff-leave' || params.get('view') === 'review') return query.data.can_review_staff_leave === true
-    ? <LeaveReviewer {...currentProps} data={query.data} refreshing={query.isRefetching} refresh={query.refetch} />
+  if (!query.data || !loaded) return <Page title="My work"><Empty title="Work profile is unavailable" message={query.error?.message} onRetry={() => void query.refetch()} /></Page>;
+  const currentProps = { ...props, readPaused: query.isError, readError: query.error?.message };
+  if (path === '/areas/responsibilities/mine' || params.get('view') === 'assignments') return <MyAssignments {...currentProps} browse={browse} data={query.data} refreshing={query.isRefetching} refresh={query.refetch} />;
+  if (review) return query.data.can_review_staff_leave === true
+    ? <LeaveReviewer {...currentProps} browse={browse} data={query.data} refreshing={query.isRefetching} refresh={query.refetch} />
     : <Page title="Staff leave"><Empty title="Leave review is unavailable" message={query.data.leave_review_readiness?.reason || 'Your current responsibilities do not include reviewing staff leave.'} /><WorkLinks href={props.href} onNavigate={props.onNavigate} review={false} /></Page>;
   if (query.data.mode === 'admin') return <StaffAdminWorkspace {...currentProps} data={query.data} refresh={query.refetch} refreshing={query.isRefetching} />;
   return <PersonalStaffWork {...currentProps} data={query.data} refreshing={query.isRefetching} refresh={query.refetch} />;
@@ -133,7 +147,7 @@ function WorkLinks({ href, onNavigate, review }: { href: string; onNavigate: Pro
   return <ChoiceMenu label="Staff work" value={selected} options={[{ value: '/areas/responsibilities/mine', label: 'My assignments' }, { value: '/areas/responsibilities/leave', label: 'My leave' }, { value: '/areas/responsibilities/coverage', label: 'Cover work' }, ...(review ? [{ value: '/work/staff-leave', label: 'Review staff leave' }] : [])]} onChange={next => { if (next !== selected) onNavigate(next); }} />;
 }
 
-function MyAssignments({ href, onNavigate, schoolId, data, refreshing, refresh, readPaused, readError }: Props & { schoolId: string; data: StaffWorkspace; refreshing: boolean; refresh: () => Promise<unknown> }) {
+function MyAssignments({ href, onNavigate, schoolId, data, refreshing, refresh, readPaused, readError, browse }: StaffBrowseProps) {
   const { user } = useSession(), [page, setPage] = useState(1);
   const base = `/api/v1/schools/${encodeURIComponent(schoolId)}/staff`, commands = useStaffSourceCommands(base, refresh, href, readPaused), params = paramsOf(href);
   const notes = useStaffResponseNotes(commands.busy);
@@ -145,13 +159,21 @@ function MyAssignments({ href, onNavigate, schoolId, data, refreshing, refresh, 
   const focused = assignments.find(item => item.id === params.get('assignment'));
   const all = focused ? [focused] : assignments.filter(item => item.status === 'offered' || !projected.has(item.id));
   const pages = Math.max(1, Math.ceil(all.length / 10)), current = Math.min(page, pages);
+  const visible = all.slice((current - 1) * 10, current * 10);
+  const canBrowse = ownProfiles.some(profile => profile.status !== 'inactive');
+  useStaffBrowseControls({
+    feature: browse, href, state: refreshing ? 'loading' : !canBrowse || readPaused ? 'blocked' : 'ready',
+    enabled: !commands.busy && !commands.pending && notes.count === 0,
+    table: { id: 'assignments', label: 'Work assignments', count: all.length }, records: visible,
+    page: current, pages, onPage: setPage, assignedAccessCount: roles.length,
+  });
   const exact = !!focused && ['offered', 'revoked'].includes(focused.status) && String(focused.revision) === params.get('assignment_revision');
   useStaffAttention(href, exact);
   return <Page title="My assignments" subtitle="Your current responsibilities and work offers" refreshing={refreshing} onRefresh={() => void refresh()}>
     <WorkLinks href={href} onNavigate={onNavigate} review={data.can_review_staff_leave === true} /><CommandStatus commands={commands} /><StaffReadNotice error={readError} retry={refresh} /><StaffResponseNotesNotice {...notes} busy={commands.busy} />
     {params.get('attention_notification_id') && !exact ? <Notice tone="warning" message="The alert’s exact assignment or revision is unavailable. It was not marked as opened." /> : null}
     {params.get('assignment') && !focused ? <Empty title="Assignment is unavailable" message="It does not belong to your current linked profile." /> : null}
-    <Section title={focused ? 'Selected assignment' : 'Work assignments'}>{all.length ? all.slice((current - 1) * 10, current * 10).map(item => <AssignmentReply key={item.id} {...notes.bind(`assignment:${item.id}`, item.revision)} item={item} busy={commands.busy} blocked={commands.blocked || !ownProfiles.some(profile => profile.id === item.staff_profile_id && profile.status === 'active')} onAnswer={(decision, note) => commands.run({ path: `${base}/responsibilities/${encodeURIComponent(item.id)}/response/`, operation: 'assignment', label: `${decision === 'accepted' ? 'Accept' : 'Decline'} assignment`, body: { decision, note, expected_revision: item.revision } })} />) : <Empty title="No work offers or assignments" />}</Section>
+    <Section title={focused ? 'Selected assignment' : 'Work assignments'}>{visible.length ? visible.map(item => <AssignmentReply key={item.id} {...notes.bind(`assignment:${item.id}`, item.revision)} item={item} busy={commands.busy} blocked={commands.blocked || !ownProfiles.some(profile => profile.id === item.staff_profile_id && profile.status === 'active')} onAnswer={(decision, note) => commands.run({ path: `${base}/responsibilities/${encodeURIComponent(item.id)}/response/`, operation: 'assignment', label: `${decision === 'accepted' ? 'Accept' : 'Decline'} assignment`, body: { decision, note, expected_revision: item.revision } })} />) : <Empty title="No work offers or assignments" />}</Section>
     <Pages page={current} total={pages} onPage={setPage} />
     {focused ? <Button title="All assignments" kind="secondary" onPress={() => onNavigate('/areas/responsibilities/mine')} /> : null}
     {roles.length ? <Section title="Assigned access and scope">{roles.slice(0, 30).map(item => <Row key={`${item.source_kind}:${item.source_id}`} title={item.role_name} detail={[item.scope_label, item.subject_name, `${dateLabel(item.starts_on)}${item.ends_on ? ` – ${dateLabel(item.ends_on)}` : ''}`].filter(Boolean).join('\n')} status={statusLabel(item.display_status)} />)}{roles.length > 30 ? <Notice message="The first 30 access assignments are shown. Open the owning area for its current work." /> : null}</Section> : null}
@@ -165,34 +187,44 @@ function AssignmentReply({ item, blocked, busy, onAnswer, draft, onNote, onDisca
     {item.status === 'offered' ? <><Field label={`Response note for ${item.type_name}`} value={note} onChangeText={onNote} editable={!blocked && !stale} multiline maxLength={500} placeholder="Optional to accept; at least 4 characters to decline" /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Button title="Accept assignment" disabled={blocked || stale} onPress={() => void respond('accepted')} /><Button title="Decline assignment" kind="danger" disabled={blocked || stale || note.trim().length < 4} onPress={() => void respond('declined')} /></View></> : item.revocation_reason || item.response_note ? <Notice message={item.revocation_reason || item.response_note} /> : null}
   </View>;
 }
-function LeaveReviewer({ href, onNavigate, schoolId, data, refreshing, refresh, readPaused, readError }: Props & { schoolId: string; data: StaffWorkspace; refreshing: boolean; refresh: () => Promise<unknown> }) {
+function LeaveReviewer({ href, onNavigate, schoolId, data, refreshing, refresh, readPaused, readError, browse }: StaffBrowseProps) {
   const { user } = useSession(), [page, setPage] = useState(1), [history, setHistory] = useState(paramsOf(href).get('history') === '1');
   const base = `/api/v1/schools/${encodeURIComponent(schoolId)}/staff`, commands = useStaffSourceCommands(base, refresh, href, readPaused), params = paramsOf(href);
   const notes = useStaffResponseNotes(commands.busy);
   const focused = data.requests.find(item => item.id === params.get('request'));
   const requests = focused ? [focused] : data.requests.filter(item => history ? item.status !== 'submitted' : item.status === 'submitted');
   const pages = Math.max(1, Math.ceil(requests.length / 10)), current = Math.min(page, pages);
+  const visible = requests.slice((current - 1) * 10, current * 10);
+  const view = history ? 'past' : 'pending';
+  const changeView = (value: StaffLeaveView) => { setHistory(value === 'past'); setPage(1); if (focused) onNavigate(value === 'past' ? '/work/staff-leave?history=1' : '/work/staff-leave'); };
+  useStaffBrowseControls({
+    feature: browse, href, state: refreshing ? 'loading' : readPaused ? 'blocked' : 'ready',
+    enabled: !commands.busy && !commands.pending && notes.count === 0,
+    table: { id: 'requests', label: 'Staff leave requests', count: requests.length, capped: data.requests.length >= 100 }, records: visible,
+    page: current, pages, onPage: setPage, history: { view, onChange: changeView },
+  });
   const exact = !!focused && focused.status === 'submitted' && String(focused.revision) === params.get('request_revision');
   useStaffAttention(href, exact);
   return <Page title="Staff leave" subtitle="Review requests within your current responsibility" refreshing={refreshing} onRefresh={() => void refresh()}>
     <WorkLinks href={href} onNavigate={onNavigate} review /><CommandStatus commands={commands} /><StaffReadNotice error={readError} retry={refresh} /><StaffResponseNotesNotice {...notes} busy={commands.busy} />
-    {data.leave_review_readiness ? <StaffLeaveRouting readiness={data.leave_review_readiness} base={base} commands={commands} /> : null}
+    {browse ? <ControlButton title="Open full leave review" onPress={() => onNavigate('/work/staff-leave')} />
+      : data.leave_review_readiness ? <StaffLeaveRouting readiness={data.leave_review_readiness} base={base} commands={commands} /> : null}
     {params.get('attention_notification_id') && !exact ? <Notice tone="warning" message="The alert’s exact request or revision is no longer current. It was not marked as opened." /> : null}
     {params.get('request') && !focused ? <Empty title="Request is unavailable" message="Refresh to confirm your current review scope." /> : null}
-    <SegmentedControl label="Staff leave review views" value={history ? 'past' : 'pending'} options={[{ value: 'pending', label: 'Pending review' }, { value: 'past', label: 'Past requests' }]} onChange={value => { setHistory(value === 'past'); setPage(1); if (focused) onNavigate(value === 'past' ? '/work/staff-leave?history=1' : '/work/staff-leave'); }} />
-    <Section title={focused ? 'Selected request' : history ? 'Past requests' : 'Pending review'}>{requests.length ? requests.slice((current - 1) * 10, current * 10).map(request => <LeaveReviewCard key={request.id} {...notes.bind(`leave:${request.id}`, request.revision)} request={request} data={data} schoolId={schoolId} actorId={user?.id ?? ''} blocked={commands.blocked} busy={commands.busy} onDecision={(decision, note, onSaved) => {
+    <SegmentedControl label="Staff leave review views" value={view} options={staffLeaveViews} onChange={value => { if (value === 'pending' || value === 'past') changeView(value); }} />
+    <Section title={focused ? 'Selected request' : history ? 'Past requests' : 'Pending review'}>{visible.length ? visible.map(request => <LeaveReviewCard key={request.id} {...notes.bind(`leave:${request.id}`, request.revision)} request={request} data={data} schoolId={schoolId} actorId={user?.id ?? ''} projectionOnly={!!browse} blocked={commands.blocked} busy={commands.busy} onDecision={(decision, note, onSaved) => {
       Alert.alert(decision === 'approved' ? 'Approve this leave?' : 'Decline this leave?', `${request.first_name} ${request.last_name} · ${dateLabel(request.starts_on)} – ${dateLabel(request.ends_on)}${decision === 'approved' ? '\nPublished work and coverage rules are checked again when the decision is recorded.' : ''}`, [{ text: 'Cancel', style: 'cancel' }, { text: decision === 'approved' ? 'Approve' : 'Decline', style: decision === 'approved' ? 'default' : 'destructive', onPress: () => void commands.run({ path: `${base}/leave-requests/${encodeURIComponent(request.id)}/decision/`, operation: 'decision', label: decision === 'approved' ? 'Approve leave' : 'Decline leave', body: { decision, note, expected_revision: request.revision, command_id: Crypto.randomUUID() } }).then(saved => { if (saved) onSaved(); }) }]);
     }} onReroute={() => void commands.run({ path: `${base}/leave-requests/${encodeURIComponent(request.id)}/reroute/`, operation: 'reroute', label: 'Update leave reviewer', body: { expected_revision: request.revision, command_id: Crypto.randomUUID() } })} />) : <Empty title={history ? 'No past requests' : 'No requests waiting for review'} />}</Section>
     <Pages page={current} total={pages} onPage={setPage} />{focused ? <Button title="All staff leave" kind="secondary" onPress={() => onNavigate('/work/staff-leave')} /> : null}
   </Page>;
 }
-function LeaveReviewCard({ request, data, schoolId, actorId, blocked, busy, onDecision, onReroute, draft, onNote, onDiscard, onSaved }: StaffResponseNoteProps & { request: StaffLeaveRequest; data: StaffWorkspace; schoolId: string; actorId: string; blocked: boolean; busy?: boolean; onDecision: (decision: 'approved' | 'rejected', note: string, onSaved: () => void) => void; onReroute: () => void }) {
+function LeaveReviewCard({ request, data, schoolId, actorId, projectionOnly, blocked, busy, onDecision, onReroute, draft, onNote, onDiscard, onSaved }: StaffResponseNoteProps & { request: StaffLeaveRequest; data: StaffWorkspace; schoolId: string; actorId: string; projectionOnly: boolean; blocked: boolean; busy?: boolean; onDecision: (decision: 'approved' | 'rejected', note: string, onSaved: () => void) => void; onReroute: () => void }) {
   const [showImpact, setShowImpact] = useState(false), note = draft.note, staleNote = !!note && draft.revision !== request.revision;
-  const detail = useApi<StaffWorkspace>(showImpact ? `/api/v1/schools/${encodeURIComponent(schoolId)}/staff/workspace/?request_id=${encodeURIComponent(request.id)}` : null);
+  const detail = useApi<StaffWorkspace>(showImpact ? `/api/v1/schools/${encodeURIComponent(schoolId)}/staff/workspace/?request_id=${encodeURIComponent(request.id)}${projectionOnly ? '&projection_only=1' : ''}` : null);
   const latest = detail.data?.requests.find(item => item.id === request.id);
   const currentPreview = !showImpact || (!!latest && latest.revision === request.revision && latest.status === request.status);
   const route = request.review_route, ready = !data.leave_review_readiness || data.leave_review_readiness.state === 'ready';
-  const mayDecide = request.status === 'submitted' && data.can_review_staff_leave === true && ready && (!route || route.state === 'current' && route.reviewer?.user_id === actorId);
+  const mayDecide = !projectionOnly && request.status === 'submitted' && data.can_review_staff_leave === true && ready && (!route || route.state === 'current' && route.reviewer?.user_id === actorId);
   const balance = data.balances.find(item => item.staff_profile_id === request.staff_profile_id && item.policy_id === request.policy_id);
   const available = balance ? Number(balance.annual_allowance) + Number(balance.adjustments) - Number(balance.used) : null;
   return <View style={{ gap: 8 }}><Row title={`${request.first_name} ${request.last_name}`} detail={[request.policy_name, `${dateLabel(request.starts_on)} – ${dateLabel(request.ends_on)} · ${request.requested_days} days`, request.reason, request.handover_note ? `Handover: ${request.handover_note}` : null].filter(Boolean).join('\n')} status={statusLabel(request.status)} />
@@ -201,7 +233,7 @@ function LeaveReviewCard({ request, data, schoolId, actorId, blocked, busy, onDe
     {route ? <Notice tone={route.state === 'current' ? 'info' : 'warning'} message={route.state === 'current' ? `Review assigned to ${route.reviewer?.name || 'the current reviewer'}.` : `Review routing needs attention.${route.current_reviewer ? ` Current reviewer: ${route.current_reviewer.name}.` : ''}`} /> : null}
     <Button title={showImpact ? 'Hide affected work' : 'Preview affected work'} kind="secondary" onPress={() => setShowImpact(value => !value)} />
     {showImpact ? detail.isPending ? <Loading /> : detail.isError ? <Empty title="Affected work could not load" message={detail.error.message} onRetry={() => void detail.refetch()} /> : !currentPreview ? <Notice tone="warning" message="This request changed. Refresh the leave workspace before deciding." /> : latest?.affected_work ? <LeaveImpact impact={latest.affected_work} /> : <Notice message="Detailed affected work is unavailable. The server checks current published work when approving." /> : null}
-    {request.status === 'submitted' && route?.can_reroute && route.state !== 'current' ? <Button title={route.current_reviewer?.user_id === actorId ? 'Take over review' : 'Send to current reviewer'} kind="secondary" disabled={blocked} onPress={onReroute} /> : null}
+    {!projectionOnly && request.status === 'submitted' && route?.can_reroute && route.state !== 'current' ? <Button title={route.current_reviewer?.user_id === actorId ? 'Take over review' : 'Send to current reviewer'} kind="secondary" disabled={blocked} onPress={onReroute} /> : null}
     {mayDecide ? <><Field label={`Decision note for ${request.first_name} ${request.last_name}`} value={note} onChangeText={onNote} multiline maxLength={1000} editable={!blocked && !staleNote} placeholder="At least 4 characters when declining" /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Button title="Approve leave" disabled={blocked || staleNote || !currentPreview || showImpact && detail.isPending} onPress={() => onDecision('approved', note.trim(), onSaved)} /><Button title="Decline leave" kind="danger" disabled={blocked || staleNote || !currentPreview || note.trim().length < 4} onPress={() => onDecision('rejected', note.trim(), onSaved)} /></View></> : request.decision_note ? <Notice message={`Decision: ${request.decision_note}`} /> : null}
   </View>;
 }

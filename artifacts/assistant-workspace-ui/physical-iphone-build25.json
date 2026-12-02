@@ -1,0 +1,24 @@
+{
+  "device": "physical iPhone 15",
+  "version": "0.1.0",
+  "build": "25",
+  "bundleIdentifier": "app.thatcampus.mobile",
+  "replacement": "Installed in place over build 24 with the same application identity.",
+  "launch": "Succeeded; same app process observed running",
+  "signingAndExpoAbi": "Passed strict signature and Expo binary binding checks",
+  "embeddedInteractiveCampusReview": true,
+  "developmentProfileExpiresAt": "2026-12-03T16:14:26Z",
+  "activeBackendSource": "fb77e600b8da4be8d80b8aaf5dc9616ac69b0f48",
+  "assistantExecutionPolicyProbe": 404,
+  "scope": "Native build installation and launch. The live approval journey used an isolated backend and simulated hardware.",
+  "ownerObservedBanner": "Assistant mode enforcement needs a server update.",
+  "confirmedBackendResponse": "The production API router does not recognize the execution-policy route. This request fails before model invocation.",
+  "physicalInventoryRecheck": {
+    "bundleIdentifier": "app.thatcampus.mobile",
+    "build": "25"
+  },
+  "policyProbeContrast": {
+    "app2": 404,
+    "updatedLocalBackendUnauthenticated": 401
+  }
+}

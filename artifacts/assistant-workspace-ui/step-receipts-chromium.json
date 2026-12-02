@@ -1,0 +1,32 @@
+{
+  "result": "passed",
+  "surface": "Expo Web on headless Chromium 393×852",
+  "source": "/more/account",
+  "target": "/areas/timetable/schedule",
+  "firstDate": "2026-12-04",
+  "finalDate": "2026-12-07",
+  "model": "Controlled Ollama-compatible model; real authenticated Assistant HTTP, step admissions and receipts",
+  "data": "Isolated PostgreSQL 17 fixture; no product changes",
+  "claims": 2,
+  "receiptRequests": 3,
+  "userMessages": 1,
+  "checkpoints": [
+    "origin-bound-step-receipt-handshake",
+    "single-explicit-mini-request-from-profile",
+    "profile-retained-while-initial-server-admission-is-held",
+    "lost-the-first-successful-receipt-response-after-server-acceptance",
+    "new-mounted-owner-and-visible-final-date-correlate-with-server-receipts"
+  ],
+  "ownershipReads": [
+    {
+      "date": "2026-12-04",
+      "status": 200
+    },
+    {
+      "date": "2026-12-07",
+      "status": 200
+    }
+  ],
+  "failures": [],
+  "pageErrors": []
+}

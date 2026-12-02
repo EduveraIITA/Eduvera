@@ -1,0 +1,57 @@
+{
+  "result": "passed",
+  "viewport": "393x852 Chromium",
+  "policy": "controlled replies",
+  "progress": [
+    "Compact default Chat was confirmed and offers all three modes.",
+    "Expanded Read-only omitted Interactive, retained the draft on collapse, and sent an API-only read.",
+    "A browser reload restored and confirmed Read-only.",
+    "Expansion withheld the optimistic grant and acknowledged Chat after the late response.",
+    "An explicit fresh selection enabled confirmed Interactive in mini only.",
+    "Chat did not send Copilot context, request a workspace binding or navigate."
+  ],
+  "plans": [
+    {
+      "mode": "chat",
+      "presentation": "compact"
+    },
+    {
+      "mode": "read_only",
+      "presentation": "fullscreen"
+    },
+    {
+      "mode": "read_only",
+      "presentation": "compact"
+    },
+    {
+      "mode": "read_only",
+      "presentation": "compact"
+    },
+    {
+      "mode": "interactive",
+      "presentation": "compact"
+    },
+    {
+      "mode": "chat",
+      "presentation": "compact"
+    },
+    {
+      "mode": "interactive",
+      "presentation": "compact"
+    },
+    {
+      "mode": "chat",
+      "presentation": "compact"
+    }
+  ],
+  "sends": [
+    {
+      "mode": "read_only",
+      "workspace": false
+    },
+    {
+      "mode": "chat",
+      "workspace": false
+    }
+  ]
+}

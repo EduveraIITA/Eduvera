@@ -22,6 +22,7 @@ export const attendanceQueueSchema = attendancePageSchema.extend({
   search: z.string().trim().max(120).default(""),
   view: z.enum(["all", "needs_recording", "awaiting_review", "automatic_pending", "upcoming", "completed", "cancelled"]).default("all"),
   kind: z.string().trim().max(60).optional(),
+  projection_only: z.literal("1").optional(),
 });
 export const attendanceHistorySchema = attendancePageSchema.omit({ date: true }).extend({
   view: z.literal("activities").optional(),

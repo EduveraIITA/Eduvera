@@ -6,6 +6,7 @@ import type { ActivityRegisterPage } from '../../../packages/contracts/src/wire/
 import type { ActivityRegisterSummary } from '../../../packages/contracts/src/activity-register';
 import { registerCategories, registerCategory, registerGroup, registerKindLabel } from '../../../packages/contracts/src/activity-attendance-queue';
 import { assertWorkspaceManifestContext, normalizeWorkspaceManifest } from '../../../packages/contracts/src/workspace-normalizer';
+import { workspaceUiAttendanceProjectionHref } from '../../../packages/contracts/src/workspace-ui-navigation';
 import { attendanceOperationalSurface } from '../lib/attendance-access';
 import { academicAttendanceSource } from '../lib/academic-attendance';
 import { AcademicAttendanceScreen } from './AcademicAttendanceScreen';
@@ -19,12 +20,14 @@ import { attendanceCommandRefused, attendanceResultMatches, prepareGuardedAttend
 import { useApi } from '../lib/query';
 import { attendanceDraftKey, newAttendanceCommand, readAttendanceDraft, removeAttendanceDraft, writeAttendanceDraft, type AttendanceCommand, type AttendanceDraftScope, type AttendanceMark, type AttendanceStatus } from '../lib/attendance-draft';
 import { Button, Empty, Field, LinkButton, Loading, Notice, Page, Row, Section } from '../ui/components';
-import { AttendanceChoice, AttendanceDateBar, AttendanceIconButton, AttendanceSearch } from '../ui/AttendanceControls';
+import { AttendanceChoice, AttendanceDateBar, AttendanceIconButton, AttendanceSearch, attendanceDateShift } from '../ui/AttendanceControls';
 import { AttendanceParticipantRow } from '../ui/AttendanceParticipantRow';
 import { ControlButton, Disclosure, SegmentedControl } from '../ui/DomainControls';
 import { AttendanceSheet } from './attendance/AttendanceSheet';
 import { useTheme } from '../ui/theme';
 import { themeRadii } from '../ui/theme-tokens';
+import { useWorkspaceUiSurface } from '../ui/WorkspaceUiProvider';
+import { workspaceUiInput, workspaceUiPress, workspaceUiSummary } from '../lib/workspace-ui-controls';
 
 type Props = { href: string; onNavigate: (href: string) => void };
 type Summary = { id: string; occurrence_id: string; title: string; starts_at: string; ends_at: string; time_zone: string; place_label: string | null; state: 'draft' | 'submitted' | 'locked'; revision: number; participant_count: number; recorded_count: number; can_record: boolean; availability_reason: string | null; queue_category?: string; entry_mode?: string; source_kind?: string; source?: { href: string; label: string }; finalization?: { state: string; reason: string; scheduled_at: string | null } };
@@ -72,15 +75,40 @@ export function AttendanceScreen(props: Props) {
 
 function RegisterQueue({ href, onNavigate, schoolId,surface }: Props & { schoolId: string;surface: WorkspaceAreaSurface }) {
   const query = paramsOf(href), page = numberOf(query.get('page')), requestedDate = dateOf(query.get('date'));
+  const registerQueue = href.split('?')[0] === '/areas/attendance/registers';
+  const projectionOnly = registerQueue && query.getAll('projection_only').length === 1 && query.get('projection_only') === '1';
   const selectedDate = requestedDate && new Date(`${requestedDate}T12:00:00Z`).toISOString().slice(0, 10) === requestedDate ? requestedDate : undefined;
   const view = registerCategory(query.get('attendance_view')), kind = (query.get('activity_kind') ?? '').slice(0, 60);
   const [search, setSearch] = useState((query.get('search') ?? '').slice(0, 120));
   const [filtersOpen, setFiltersOpen] = useState(false), [typesOpen, setTypesOpen] = useState(false);
   const { colors } = useTheme(), { environment } = useSession();
-  const request = new URLSearchParams({ page: String(page), page_size: '8', ...(selectedDate ? { date: selectedDate } : {}), ...(query.get('search') ? { search: query.get('search')!.slice(0, 120) } : {}), ...(view !== 'all' ? { view } : {}), ...(kind ? { kind } : {}) });
+  const request = new URLSearchParams({ page: String(page), page_size: '8', ...(selectedDate ? { date: selectedDate } : {}), ...(query.get('search') ? { search: query.get('search')!.slice(0, 120) } : {}), ...(view !== 'all' ? { view } : {}), ...(kind ? { kind } : {}), ...(projectionOnly ? { projection_only: '1' } : {}) });
   const list = useApi<ActivityRegisterPage>(`/api/v1/schools/${encodeURIComponent(schoolId)}/activities/registers?${request}`);
   const date = selectedDate ?? list.data?.date, counts = list.data?.counts;
-  const change = (values: Record<string, string>) => onNavigate(updateHref(href, { page: '', ...values }));
+  const destination = (values: Record<string, string>) => updateHref(href, { page: '', ...values });
+  const assistantDestination = (values: Record<string, string>) => workspaceUiAttendanceProjectionHref(destination(values));
+  const change = (values: Record<string, string>) => onNavigate(destination(values));
+  const pages = list.data?.total_pages ?? 1;
+  useWorkspaceUiSurface(registerQueue ? {
+    feature: 'attendance.registers', href, title: 'Attendance registers',
+    state: list.isError ? 'blocked' : list.isFetching || !date || !list.data ? 'loading' : 'ready',
+    controls: date && list.data ? [
+      workspaceUiInput({ id: 'date', kind: 'date', label: 'Choose attendance date', value: date,
+        onChange: (next, { navigate }) => navigate(assistantDestination({ date: next })) }),
+      workspaceUiPress({ id: 'previous-day', label: 'Previous attendance day',
+        onPress: ({ navigate }) => navigate(assistantDestination({ date: attendanceDateShift(date, -1) })) }),
+      workspaceUiPress({ id: 'next-day', label: 'Next attendance day',
+        onPress: ({ navigate }) => navigate(assistantDestination({ date: attendanceDateShift(date, 1) })) }),
+      workspaceUiPress({ id: 'today', label: 'Today', enabled: !!requestedDate,
+        onPress: ({ navigate }) => navigate(assistantDestination({ date: '' })) }),
+      workspaceUiPress({ id: 'previous-page', label: 'Previous page', enabled: page > 1,
+        onPress: ({ navigate }) => navigate(assistantDestination({ page: String(page - 1) })) }),
+      workspaceUiPress({ id: 'next-page', label: 'Next page', enabled: page < pages,
+        onPress: ({ navigate }) => navigate(assistantDestination({ page: String(page + 1) })) }),
+      workspaceUiSummary({ id: 'registers', kind: 'table', label: 'Attendance registers',
+        summary: `${list.data.total} registers on ${date}. Page ${page} of ${pages}.` }),
+    ] : [],
+  } : undefined);
   const filtered = Boolean(query.get('search') || kind || view !== 'all'), showFilters = filtersOpen || Boolean(query.get('search') || kind);
   const clear = () => { setSearch(''); change({ search: '', attendance_view: '', activity_kind: '' }); };
   const stateLabel = (item: ActivityRegisterSummary) => item.occurrence_state === 'cancelled' ? 'Cancelled · history retained'
@@ -89,9 +117,14 @@ function RegisterQueue({ href, onNavigate, schoolId,surface }: Props & { schoolI
       : item.participant_count > 0 && item.recorded_count === item.participant_count ? 'Ready to submit' : item.recorded_count ? 'In progress' : 'Not recorded';
   const open = (item: ActivityRegisterSummary) => {
     if (item.entry_mode !== 'participation' && item.source_kind && item.source_kind !== 'activity' && item.source?.href) { onNavigate(item.source.href); return; }
+    if (projectionOnly && item.source_kind === 'activity' && item.id === item.occurrence_id) {
+      onNavigate(updateHref(href, { date: date ?? '', occurrence_id: item.occurrence_id }));
+      return;
+    }
     onNavigate(updateHref(href, { date: date ?? '', register_id: item.id }));
   };
   return <Page title="Attendance" refreshing={list.isRefetching} onRefresh={() => void list.refetch()}>
+    {projectionOnly ? <><Notice message="Showing available registers without opening new ones." /><LinkButton title="Open full registers" onPress={() => change({ projection_only: '' })} /></> : null}
     {date ? <AttendanceDateBar date={date} onChange={next => change({ date: next })} onToday={() => change({ date: '' })}><AttendanceIconButton label={showFilters ? 'Close register filters' : 'Find or filter registers'} icon={showFilters ? 'close' : 'search'} expanded={showFilters} onPress={() => { setFiltersOpen(!showFilters); if (showFilters) { setSearch(''); change({ search: '', activity_kind: '' }); } }} /></AttendanceDateBar> : null}
     {showFilters ? <View style={attendanceStyles.tools}><AttendanceSearch label="All registers on this date" placeholder="Find an activity or place" value={search} onChangeText={value => { setSearch(value); if (!value && query.get('search')) change({ search: '' }); }} onSubmit={() => change({ search: search.trim() })} autoFocus={filtersOpen} />{(list.data?.available_kinds?.length ?? 0) > 1 || kind ? <><LinkButton title={`Activity type · ${kind ? registerKindLabel(kind) : 'All activities'}`} expanded={typesOpen} onPress={() => setTypesOpen(value => !value)} />{typesOpen ? <View style={attendanceStyles.choices}><AttendanceChoice label="All activities" selected={!kind} onPress={() => change({ activity_kind: '' })} />{list.data?.available_kinds?.map(item => <AttendanceChoice key={item.kind} label={`${registerKindLabel(item.kind)} · ${item.count}`} selected={kind === item.kind} onPress={() => change({ activity_kind: item.kind })} />)}{kind && !list.data?.available_kinds?.some(item => item.kind === kind) ? <AttendanceChoice label={registerKindLabel(kind)} selected onPress={() => {}} /> : null}</View> : null}</> : null}</View> : null}
     {counts && (counts.all > 8 || view !== 'all' || registerCategories.filter(item => (counts[item.value as keyof typeof counts] ?? 0) > 0).length > 1) ? <View accessibilityRole="summary" accessibilityLabel="Register views" style={attendanceStyles.choices}>{[{ value: 'all' as const, label: 'All' }, ...registerCategories.filter(item => (counts[item.value as keyof typeof counts] ?? 0) > 0 || view === item.value)].map(item => <AttendanceChoice key={item.value} label={`${item.label} · ${counts[item.value as keyof typeof counts] ?? 0}`} selected={view === item.value} onPress={() => change({ attendance_view: item.value === 'all' ? '' : item.value })} />)}</View> : null}

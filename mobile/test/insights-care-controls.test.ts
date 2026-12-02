@@ -50,6 +50,7 @@ function review() {
   const webField = load('src/ui/TemporalField.web.tsx', {
     react: { ...React, createElement(type: unknown, props: Props, ...children: React.ReactNode[]) { if (type === 'input') changeInput = props.onChange; return React.createElement(type as React.ElementType, props, ...children); } },
     'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { View: Box, Text }, '../lib/browser-temporal': temporal, './theme': theme,
+    './workspace-ui-widget': { useWorkspaceUiDate() {} },
   });
   const module = load('src/features/insights/InstitutionInsights.tsx', {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { View: Box, Text, Pressable: Button },

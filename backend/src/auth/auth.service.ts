@@ -34,6 +34,9 @@ import {
 import { hashPassword, isPublishedDemoPassword, validatePassword, verifyPassword } from "./password.js";
 import { NATIVE_SESSION_PREFIX } from "./session-transport.js";
 import { proFeaturesEnabled } from "./pro-features.js";
+import { stopAgentRunBeforeDispatch } from "../agent/agent-effect-dispatch.js";
+import { revokeWorkspaceUiFlows } from "../agent/agent-workspace-ui-revocation.js";
+import { retireAssistantClientPolicies } from "../agent/assistant-execution-policy.js";
 import {
   demoProfileSwitcherEnabled,
   demoSwitchRoles,
@@ -71,6 +74,7 @@ const selectExecutionEnvironmentSchema = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("live") }).strict(),
   z.object({ mode: z.literal("simulation"), run_id: z.string().uuid() }).strict(),
 ]);
+const workspaceSessionEnded = "Assistant stopped when the originating session ended. Changes already visible in the app were kept.";
 const demoUsernames = {
   student: "aarav.student",
   parent: "pooja.parent",
@@ -566,6 +570,7 @@ export class AuthService {
       await sql`UPDATE users SET password_hash=${await hashPassword(data.password)},updated_at=now() WHERE id=${token.user_id}::uuid`.execute(db);
       await sql`UPDATE auth_account_tokens SET consumed_at=now() WHERE user_id=${token.user_id}::uuid AND purpose='password_reset' AND consumed_at IS NULL`.execute(db);
       await sql`DELETE FROM auth_sessions WHERE user_id=${token.user_id}::uuid`.execute(db);
+      await revokeWorkspaceUiFlows(db, token.user_id, {answer:workspaceSessionEnded});
       await sql`DELETE FROM auth_mfa_login_challenges WHERE user_id=${token.user_id}::uuid`.execute(db);
       return { reset: true, userId: token.user_id };
     });
@@ -704,7 +709,13 @@ export class AuthService {
   }
 
   async logout(tokenHash: string): Promise<void> {
-    await this.db.deleteFrom("auth_sessions").where("token_hash", "=", tokenHash).execute();
+    await this.db.transaction().execute(async tx => {
+      const session = await tx.selectFrom("auth_sessions").select("user_id").where("token_hash", "=", tokenHash).executeTakeFirst();
+      if (!session) return;
+      await sql`SELECT id FROM users WHERE id=${session.user_id}::uuid FOR NO KEY UPDATE`.execute(tx);
+      await tx.deleteFrom("auth_sessions").where("token_hash", "=", tokenHash).execute();
+      await revokeWorkspaceUiFlows(tx, session.user_id, {answer:workspaceSessionEnded,revokedSessionHashes:[tokenHash]});
+    });
   }
 
   async returnSessionToLive(tokenHash: string): Promise<void> {
@@ -717,9 +728,16 @@ export class AuthService {
       .where("school_id", "=", school_id).where("is_active", "=", true).executeTakeFirst();
     if (!membership) throw new ForbiddenException("An active membership in the selected school is required.");
     await this.db.transaction().execute(async (transaction) => {
-      await transaction.deleteFrom("auth_session_execution_environments")
+      await transaction.selectFrom("users").select("id").where("id","=",user.id).forNoKeyUpdate().executeTakeFirst();
+      const previous = await transaction.selectFrom("auth_sessions").select("active_school_id")
+        .where("token_hash", "=", sessionHash).where("user_id", "=", user.id).executeTakeFirst();
+      const world = await transaction.deleteFrom("auth_session_execution_environments")
         .where("token_hash", "=", sessionHash)
-        .execute();
+        .returning("token_hash")
+        .executeTakeFirst();
+      if (previous && (previous.active_school_id !== school_id || world)) {
+        await retireAssistantClientPolicies(transaction, user.id, sessionHash);
+      }
       await transaction.updateTable("auth_sessions").set({ active_school_id: school_id })
         .where("token_hash", "=", sessionHash)
         .where("user_id", "=", user.id)
@@ -873,6 +891,7 @@ export class AuthService {
         .forKeyShare()
         .executeTakeFirst();
       if (!retained) throw new GoneException("Simulation run not found, expired or being released.");
+      await transaction.selectFrom("users").select("id").where("id","=",user.id).forNoKeyUpdate().executeTakeFirst();
       const stillActive = await transaction.selectFrom("auth_sessions")
         .select("token_hash")
         .where("token_hash", "=", sessionHash)
@@ -881,6 +900,7 @@ export class AuthService {
         .where("expires_at", ">", new Date())
         .executeTakeFirst();
       if (!stillActive) throw new UnauthorizedException("The active authenticated session changed. Try again.");
+      await retireAssistantClientPolicies(transaction, user.id, sessionHash);
       await transaction.insertInto("auth_session_execution_environments").values({
         token_hash: sessionHash,
         school_id: schoolId,
@@ -923,7 +943,12 @@ export class AuthService {
   }
 
   async revokeOtherSessions(user: AuthUser, current: string) {
-    await this.db.deleteFrom("auth_sessions").where("user_id", "=", user.id).where("token_hash", "!=", current).execute();
+    await this.db.transaction().execute(async tx => {
+      await sql`SELECT id FROM users WHERE id=${user.id}::uuid FOR NO KEY UPDATE`.execute(tx);
+      const revoked = await tx.deleteFrom("auth_sessions").where("user_id", "=", user.id).where("token_hash", "!=", current)
+        .returning("token_hash").execute();
+      await revokeWorkspaceUiFlows(tx, user.id, {answer:workspaceSessionEnded,revokedSessionHashes:revoked.map(session => session.token_hash)});
+    });
     return { revoked: true };
   }
 
@@ -1007,14 +1032,14 @@ export class AuthService {
     const input = accountProfileChangeSchema.parse(request.body);
     const user = request.authUser;
     return this.db.transaction().execute(async tx => {
+      const current = await tx.selectFrom("users").select(["id", "username", "email", "first_name", "last_name", "avatar_url", "role", "is_active", "email_verified_at"])
+        .where("id", "=", user.id).where("is_active", "=", true).forUpdate().executeTakeFirst();
+      if (!current) throw new UnauthorizedException("This account is no longer active.");
       const session = await tx.selectFrom("auth_sessions").select("is_public_demo")
         .where("token_hash", "=", request.sessionHash).where("user_id", "=", user.id)
         .where("expires_at", ">", new Date()).forUpdate().executeTakeFirst();
       if (!session) throw new UnauthorizedException("Your session has expired. Sign in again to change your account name.");
       if (session.is_public_demo) throw new ForbiddenException("This public demo is read-only.");
-      const current = await tx.selectFrom("users").select(["id", "username", "email", "first_name", "last_name", "avatar_url", "role", "is_active", "email_verified_at"])
-        .where("id", "=", user.id).where("is_active", "=", true).forUpdate().executeTakeFirst();
-      if (!current) throw new UnauthorizedException("This account is no longer active.");
       const changed = current.first_name !== input.first_name || current.last_name !== input.last_name;
       if (changed && (current.first_name !== input.expected_first_name || current.last_name !== input.expected_last_name)) {
         throw new ConflictException("Your account name changed in another session. Reload it before saving again.");
@@ -1032,28 +1057,28 @@ export class AuthService {
 
   async setProFeatures(user: AuthUser, body: unknown, request: FastifyRequest) {
     const { enabled } = z.object({ enabled: z.boolean() }).strict().parse(body);
-    const previous = await proFeaturesEnabled(this.db, user.id);
-    if (previous !== enabled) {
-      await this.db.transaction().execute(async tx => {
-        await sql`UPDATE users SET pro_features_enabled=${enabled},updated_at=now() WHERE id=${user.id}::uuid AND is_active`.execute(tx);
-        if (!enabled) {
-          await sql`UPDATE agent_actions action SET status='rejected',finished_at=now()
-            WHERE action.status='pending' AND action.run_id IN (
-              SELECT run.id FROM agent_runs run JOIN agent_threads thread ON thread.id=run.thread_id
-              WHERE thread.owner_id=${user.id}::uuid
-            )`.execute(tx);
-          await sql`UPDATE agent_runs run SET status='completed',progress='Dismissed',
-              answer='This pending action was dismissed when Pro features were turned off.',finished_at=now()
-            WHERE run.status='confirmation' AND run.thread_id IN (
-              SELECT id FROM agent_threads WHERE owner_id=${user.id}::uuid
-            )`.execute(tx);
-          await sql`UPDATE agent_runs run SET status='cancelled',progress='Cancelled',
-              answer='This request stopped when Pro features were turned off. No pending action was executed.',finished_at=now()
-            WHERE run.status='running' AND run.thread_id IN (
-              SELECT id FROM agent_threads WHERE owner_id=${user.id}::uuid
-            )`.execute(tx);
+    const changed = await this.db.transaction().execute(async tx => {
+      const account = (await sql`UPDATE users SET pro_features_enabled=${enabled},updated_at=now()
+        WHERE id=${user.id}::uuid AND is_active AND pro_features_enabled IS DISTINCT FROM ${enabled} RETURNING id`.execute(tx)).rows[0];
+      if (!account) return false;
+      if (!enabled) {
+        await retireAssistantClientPolicies(tx, user.id);
+        const approvalAnswer = 'This pending action was dismissed when Pro features were turned off.';
+        await revokeWorkspaceUiFlows(tx, user.id, {approvalAnswer,
+          answer:"Assistant stopped when Pro features were turned off. Changes already visible in the app were kept."});
+        const runs = (await sql<{id:string; thread_id:string}>`SELECT run.id,run.thread_id FROM agent_runs run
+          JOIN agent_threads thread ON thread.id=run.thread_id
+          WHERE thread.owner_id=${user.id}::uuid AND run.status IN ('running','confirmation')
+          ORDER BY run.id FOR UPDATE OF run`.execute(tx)).rows;
+        for (const run of runs) {
+          await stopAgentRunBeforeDispatch(tx,run.thread_id,run.id,
+            'This request stopped when Pro features were turned off. No pending action was executed.',
+            approvalAnswer);
         }
-      });
+      }
+      return true;
+    });
+    if (changed) {
       await this.audit.record({ action: 'auth.pro_features.changed', request, actorId: user.id, targetType: 'user', targetId: user.id, metadata: { enabled } });
     }
     return { enabled, preview: true };

@@ -1,0 +1,38 @@
+{
+  "platform": "iPhone simulator, iOS 27.0",
+  "provider": "vertex",
+  "start": "Today in compact Interactive",
+  "approval": "XCTest observed the exact name in the visible alert and pressed Create campus",
+  "owningProof": {
+    "count": 1,
+    "model": "gemini-3.1-flash-lite",
+    "steps": [
+      {
+        "status": "verified",
+        "control": null,
+        "ordinal": 1
+      },
+      {
+        "status": "verified",
+        "control": "start-campus-form",
+        "ordinal": 2
+      },
+      {
+        "status": "verified",
+        "control": "campus-name",
+        "ordinal": 3
+      },
+      {
+        "status": "awaiting_input",
+        "control": "review-create-campus",
+        "ordinal": 4
+      }
+    ],
+    "status": "succeeded",
+    "provider": "vertex",
+    "exactReceipt": true,
+    "selectedAfterApproval": true
+  },
+  "setupFollowup": "A separate read-only XCTest passed after launch and independently confirmed the Starting points screen.",
+  "harnessObservation": "The original XCTest expected the campus name on the next setup screen. The setup screen shows a generic heading. The owning commit and authenticated scope switch succeeded under that test."
+}

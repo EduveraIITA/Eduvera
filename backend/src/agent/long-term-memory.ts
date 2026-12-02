@@ -164,7 +164,7 @@ export class AgentMemoryService implements OnApplicationBootstrap,BeforeApplicat
     return schoolId;
   }
 
-  async context(scope:AgentScope) {
+  async context(scope:AgentScope, trackUse = true) {
     const limits=agentMemoryLimits();
     const rows=(await sql<UserMemory>`SELECT id,portal,category,topic,content,token_count,revision,last_confirmed_at,
       expires_at,created_at,updated_at FROM agent_user_memories
@@ -177,7 +177,7 @@ export class AgentMemoryService implements OnApplicationBootstrap,BeforeApplicat
       if(tokens+row.token_count>limits.maxTokens)continue;
       selected.push(row);tokens+=row.token_count;
     }
-    if(selected.length)await sql`UPDATE agent_user_memories SET last_used_at=now()
+    if(trackUse && selected.length)await sql`UPDATE agent_user_memories SET last_used_at=now()
       WHERE id IN (${sql.join(selected.map(item=>sql`${item.id}::uuid`))})`.execute(this.db);
     return {items:selected,tokens,max_tokens:limits.maxTokens,max_items:limits.maxItems,contract:AGENT_MEMORY_CONTRACT_VERSION};
   }
@@ -199,9 +199,10 @@ export class AgentMemoryService implements OnApplicationBootstrap,BeforeApplicat
     return {tokens,items:keep.length,evicted:evict.length};
   }
 
-  async apply(scope:AgentScope,question:string,input:unknown,runId:string,requestId:string) {
+  async apply(scope:AgentScope,question:string,input:unknown,runId:string,requestId:string, admit?: (tx:Transaction<Database>)=>Promise<unknown>) {
     const parsed=userMemoryChangeSchema.parse(input);const limits=agentMemoryLimits();
     const result=await this.db.transaction().execute(async tx=>{
+      await admit?.(tx);
       await sql`DELETE FROM agent_user_memories WHERE owner_id=${scope.userId}::uuid
         AND school_id=${scope.schoolId}::uuid AND expires_at<=now()`.execute(tx);
       let remembered=0;let forgotten=0;let cleared=0;

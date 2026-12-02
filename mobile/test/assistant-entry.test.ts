@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assistantEntryAvailable, assistantPerspective } from '../src/lib/assistant-access';
+import { assistantEntryAvailable, assistantPerspective, assistantSelectedLearner } from '../src/lib/assistant-access';
 
 test('an Assistant entry requires confirmed Pro, available Live context and a current perspective', () => {
   assert.equal(assistantEntryAvailable({ mode: 'live' }, true, 'principal'), true);
@@ -18,4 +18,12 @@ test('stale campus and assigned-only access cannot expose an institution Assista
   assert.equal(assistantPerspective(user, memberships, 'another-school'), null);
   assert.equal(assistantEntryAvailable({ mode: 'live' }, true, assistantPerspective(user, memberships, 'school')), false);
   assert.equal(assistantPerspective(user, [{ ...memberships[0]!, access_scope: 'institution' }], 'school'), 'principal');
+});
+
+test('opening a self Diary route preserves the Assistant conversation scope while changing a dependent does not', () => {
+  const selfDiary = '/areas/messages/diary?scope=self&student_id=own-learner';
+  assert.equal(assistantSelectedLearner('student', selfDiary), assistantSelectedLearner('student', '/today'));
+  assert.equal(assistantSelectedLearner('teacher', '/areas/attendance?student_id=learner'), undefined);
+  assert.equal(assistantSelectedLearner('parent', '/areas/messages/diary?scope=dependent&student_id=first-child'), 'first-child');
+  assert.equal(assistantSelectedLearner('parent', '/areas/messages/diary?scope=dependent&student_id=second-child'), 'second-child');
 });

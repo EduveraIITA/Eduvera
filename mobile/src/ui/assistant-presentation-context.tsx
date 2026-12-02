@@ -11,6 +11,7 @@ import { assistantPresentationPermitted, assistantPresentationUnavailable } from
 import { currentAssistantOverlay, assertAssistantOverlayLease, type AssistantOverlayEntry } from '../lib/assistant-overlay';
 import { assistantLayout } from '../lib/assistant-layout';
 import { ASSISTANT_TAB_HREF } from '../lib/campus-tabs';
+import { useAssistantExecutionSession } from './AssistantExecutionProvider';
 
 export interface AssistantFrame { width: number; height: number }
 type Presentation = {
@@ -23,6 +24,7 @@ const Context = createContext<Presentation>({ active: false,mounted: false,expan
 /** One body stays mounted above the actual retained workspace. Entries only label
  * its visibility; Expo remains the sole owner of route chronology and keys. */
 export function AssistantPresentationProvider({ children }: React.PropsWithChildren) {
+  const execution = useAssistantExecutionSession();
   const window = useWindowDimensions(), tablet = Platform.OS === 'ios' && Platform.isPad === true;
   const session = useSession(), tree = useRootNavigationState() as CampusNavigationState | undefined, focused = focusedCampusRoute(tree);
   const href = focused && tree ? campusHrefForRoute(tree,focused.key) : undefined;
@@ -45,8 +47,9 @@ export function AssistantPresentationProvider({ children }: React.PropsWithChild
   const sequence = useRef(0);
   useEffect(() => {
     if (!retired || !entry?.open) return;
+    execution.leaveInteractive();
     setState(previous => ({ ...previous,pinnedKey: null,entries: new Map([...previous.entries,[entry.key,{ ...entry,open: false,nonce: ++sequence.current }]]) }));
-  },[retired,entry?.key,entry?.nonce,entry?.open]);
+  },[retired,entry?.key,entry?.nonce,entry?.open,execution]);
   useEffect(() => {
     if (!tree) return;
     const keys = new Set<string>(); const visit = (value: CampusNavigationState | undefined) => { for (const route of value?.routes ?? []) { keys.add(route.key); visit(route.state); } }; visit(tree);
@@ -68,6 +71,7 @@ export function AssistantPresentationProvider({ children }: React.PropsWithChild
       const canonical = requested !== undefined, nextHref = canonical ? canonicalNativeHref(requested) : state.href;
       if (!nextHref.startsWith(ASSISTANT_TAB_HREF) || ![undefined,'?','#'].includes(nextHref[ASSISTANT_TAB_HREF.length])) return;
       if (!forceIntent && value.active && value.entry?.href === nextHref && value.entry.canonical === canonical) return;
+      execution.leaveInteractive();
       current.current = { ...value,active: false,token: '' };
       const next: AssistantOverlayEntry = { key: value.focus.key,scope,sourceHref: value.focus.href,href: nextHref,nonce: ++sequence.current,open: true,expanded: canonical && value.permitted,canonical };
       setState(previous => ({ scope,entries: new Map([...(previous.scope === scope ? previous.entries : []),[next.key,next]]),pinnedKey: !next.expanded || tablet ? next.key : null,mounted: true,requestRevision: canonical ? next.nonce : previous.requestRevision,href: nextHref }));
@@ -75,6 +79,7 @@ export function AssistantPresentationProvider({ children }: React.PropsWithChild
     setExpanded(caller,scope,expanded,expectedToken) {
       const value = allowed(caller,scope); if (!value?.entry || !value.active || expectedToken !== undefined && expectedToken !== value.token || expanded && !value.permitted) return;
       if (!value.focus) return;
+      if (expanded) execution.leaveInteractive();
       const next = { ...value.entry,expanded,...(!expanded ? { key: value.focus.key,sourceHref: value.focus.href,canonical: value.entry.canonical && value.focus.href.split(/[?#]/)[0] === ASSISTANT_TAB_HREF } : {}) };
       setState(previous => {
         const entries = new Map(previous.entries);
@@ -86,6 +91,7 @@ export function AssistantPresentationProvider({ children }: React.PropsWithChild
     close(caller,scope,expectedToken) {
       const value = allowed(caller,scope); if (!value?.entry || !value.active || expectedToken !== undefined && expectedToken !== value.token) return;
       // Closing is lossless: the body remains mounted and no router entry moves.
+      execution.leaveInteractive();
       current.current = { ...value,active: false,token: '' };
       setState(previous => ({ ...previous,pinnedKey: null,entries: new Map([...previous.entries,[value.entry!.key,{ ...value.entry!,open: false,nonce: ++sequence.current }]]) }));
     },

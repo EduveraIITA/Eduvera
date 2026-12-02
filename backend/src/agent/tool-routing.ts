@@ -12,6 +12,8 @@ const topics: Record<string,string[]> = {
   reports: ['report','reports','reportcard','reportcards'],
   transport: ['transport','bus','ride','rides','journey','journeys','pickup','dropoff'],
   leave: ['leave','leave_request'], staff: ['staff','teacher','teachers','cover','responsibility'],
+  dining: ['dining','cafeteria','canteen','menu','menus','meal','meals','lunch','breakfast','dinner'],
+  resources: ['resources','borrow','borrowing','borrowed','loan','loans','overdue','equipment'],
   events: ['event','events','activity','activities','rsvp','excursion'],
   insights: ['insights','analytics','trend','trends','average','averages','compare','comparison','decline','declines','ageing','deadlines','coverage','performance'],
   virtual_campus: ['layout','map','floorplan','floorplans','interior','interiors'],
@@ -39,7 +41,7 @@ export function conversationRoutingQuery(question:string,previousUserQuestions:r
   return prior?`${prior}\n${question}`:question;
 }
 export const domainStarters: Record<string,string[]> = {
-  virtual_campus:['virtual_campus_layout'],
+  virtual_campus:['virtual_campus_layout','campus_workspace_capacity','create_campus_workspace'],
   insights:['principal_analytics','principal_review','insights','school_insights','find_students'],
   attendance: ['scheduled_activities','activity_attendees','student_attendance','record_student_attendance','my_attendance','subject_attendance','class_registers','attendance_register','record_attendance'],
   records: ['find_students','student_attendance','enrollment_options','school_records'],
@@ -47,5 +49,8 @@ export const domainStarters: Record<string,string[]> = {
   messages: ['conversations','conversation_messages','message_recipients','send_message','create_conversation'],
   notifications: ['notifications','read_notification'],
   fees: ['student_fees','fee_workspace','fee_students','record_payment','report_fee_payment'],
+  dining: ['dining_menus'],
+  resources: ['my_resource_borrowing'],
+  reports: ['report_cards','report_release','my_report_cards','review_report_cards','publish_report_cards','cancel_report_cards'],
   timetable: ['scheduled_activities','my_timetable','teacher_day_plan','day_plan_options','day_plan_details'],
 };

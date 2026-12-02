@@ -1,0 +1,84 @@
+{
+  "platform": "iPhone simulator, iOS 27.0, current Expo development bundle",
+  "provider": "vertex",
+  "model": "gemini-3.1-flash-lite",
+  "fixture": "Independent synthetic learner and published homework, isolated loopback API and PostgreSQL 17",
+  "testsPassed": 2,
+  "start": "Today in compact Assistant mode after explicit Interactive activation",
+  "finalVisibleState": "Reported complete and Undo reported completion button",
+  "steps": [
+    {
+      "kind": "open",
+      "step": 1,
+      "model": "gemini-3.1-flash-lite",
+      "status": "verified",
+      "control": null,
+      "admitted": true,
+      "provider": "vertex",
+      "domainCommitted": false,
+      "hasAuthoritativeReceipt": false
+    },
+    {
+      "kind": "act",
+      "step": 2,
+      "model": "gemini-3.1-flash-lite",
+      "status": "verified",
+      "control": "diary-item-1",
+      "admitted": true,
+      "provider": "vertex",
+      "domainCommitted": false,
+      "hasAuthoritativeReceipt": false
+    },
+    {
+      "kind": "act",
+      "step": 3,
+      "model": "gemini-3.1-flash-lite",
+      "status": "verified",
+      "control": "complete-homework",
+      "admitted": true,
+      "provider": "vertex",
+      "domainCommitted": true,
+      "hasAuthoritativeReceipt": true
+    }
+  ],
+  "limits": "A separate attempt from the already-open item requested a dated list. The app returned to an existing undated route and the lease stopped before the monitored effect. Earlier harness attempts stalled before submission.",
+  "reopening": {
+    "start": "Today after navigating away from the open Diary",
+    "finalVisibleState": "Not reported complete and Report completed button",
+    "steps": [
+      {
+        "kind": "open",
+        "step": 1,
+        "model": "gemini-3.1-flash-lite",
+        "status": "verified",
+        "control": null,
+        "admitted": true,
+        "provider": "vertex",
+        "domainCommitted": false,
+        "hasAuthoritativeReceipt": false
+      },
+      {
+        "kind": "act",
+        "step": 2,
+        "model": "gemini-3.1-flash-lite",
+        "status": "verified",
+        "control": "diary-item-1",
+        "admitted": true,
+        "provider": "vertex",
+        "domainCommitted": false,
+        "hasAuthoritativeReceipt": false
+      },
+      {
+        "kind": "act",
+        "step": 3,
+        "model": "gemini-3.1-flash-lite",
+        "status": "verified",
+        "control": "reopen-homework",
+        "admitted": true,
+        "provider": "vertex",
+        "domainCommitted": true,
+        "hasAuthoritativeReceipt": true
+      }
+    ]
+  }
+}

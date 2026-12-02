@@ -3,11 +3,16 @@ import type { FastifyRequest } from "fastify";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { z } from "zod";
 import { AuditService } from "../common/audit.service.js";
-import type { AuthUser, RequestWithContext } from "../common/request.js";
+import type { AuthenticatedRequest, AuthUser, RequestWithContext } from "../common/request.js";
 import { CAMPUS_MODEL_CORE_PORT, type CampusModelCorePort } from "../campus-model-core/campus-model-core.port.js";
 import { DatabaseService } from "../database/database.service.js";
 import type { Database } from "../database/types.js";
-import { ACCOUNT_CAMPUS_LIMIT, ProgressiveWorkspaceProvisioner } from "./progressive-workspace.provisioner.js";
+import { ProgressiveWorkspaceProvisioner, type WorkspaceCreationReview } from "./progressive-workspace.provisioner.js";
+import { SchoolService } from "../school/school.service.js";
+import {
+  createCampusWorkspaceInput, hasCampusWorkspaceReview, requireOrdinaryCampusRequest, resolveCampusWorkspaceReview,
+  scopedCampusWorkspaceInput, type CampusWorkspaceReviewAdmission,
+} from "./campus-workspace-review.js";
 import { canonicalProgressiveGoalDestination } from "./progressive-goal-destination.js";
 import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from "../campus-model-core/human-agent-identity.port.js";
 import { executionEnvironmentStorage } from "../campus-model-core/execution-time.runtime.js";
@@ -46,12 +51,15 @@ interface WorkspaceRow {
   guidance: CampusSetupGuidance;
 }
 
+export { createCampusWorkspaceInput, type CampusWorkspaceReviewAdmission } from "./campus-workspace-review.js";
+
 @Injectable()
 export class InstitutionOnboardingService {
   constructor(private readonly db: DatabaseService, private readonly audit: AuditService,
     private readonly provisioner: ProgressiveWorkspaceProvisioner,
     @Inject(CAMPUS_MODEL_CORE_PORT) private readonly campusModel: CampusModelCorePort,
-    @Optional() @Inject(HUMAN_AGENT_IDENTITY_PORT) private readonly identities?: HumanAgentIdentityPort) {}
+    @Optional() @Inject(HUMAN_AGENT_IDENTITY_PORT) private readonly identities?: HumanAgentIdentityPort,
+    @Optional() private readonly school?: SchoolService) {}
 
   private async selectedWorkspace(user: AuthUser, db: Db = this.db): Promise<WorkspaceRow | null> {
     const result = await sql<WorkspaceRow>`SELECT progressive.id AS workspace_id,school.id AS school_id,
@@ -226,19 +234,45 @@ export class InstitutionOnboardingService {
 
   async workspaceCapacity(user: AuthUser, request: FastifyRequest) {
     this.requireLivePreferences(request);
-    const { count } = (await sql<{ count: number }>`SELECT count(*)::int AS count
-      FROM progressive_onboarding_workspaces WHERE provisioned_for_account_id=${user.id}::uuid`.execute(this.db)).rows[0]!;
-    return { count, limit: ACCOUNT_CAMPUS_LIMIT };
+    return this.provisioner.capacityForAccount(this.db, user.id);
   }
 
-  async createWorkspace(user: AuthUser, body: unknown, request: FastifyRequest) {
+  async createWorkspaceFromApp(request: AuthenticatedRequest) {
+    const { authUser, body } = request;
+    if (!hasCampusWorkspaceReview(body)) return this.createWorkspace(authUser, body, request);
     this.requireLivePreferences(request);
-    const input = z.object({ request_id: z.uuid(), name: z.string().trim().min(2).max(180) }).strict().parse(body);
+    const { workspace_review, ...intent } = scopedCampusWorkspaceInput.parse(body);
+    const resolved = await resolveCampusWorkspaceReview(this.db, request, intent, workspace_review, this.school);
+    if ("schoolId" in resolved) {
+      const receipt = await this.reviewedCampusWorkspaceReceipt(authUser, intent, request);
+      if (receipt?.school_id !== resolved.schoolId) throw new ConflictException("The saved campus outcome could not be verified.");
+      return receipt;
+    }
+    return this.createWorkspace(authUser, intent, request, resolved.admission);
+  }
+
+  async createWorkspace(user: AuthUser, body: unknown, request: FastifyRequest, review?: CampusWorkspaceReviewAdmission) {
+    this.requireLivePreferences(request);
+    const input = createCampusWorkspaceInput.parse(body);
+    if (review && (input.request_id !== review.expected.request_id || input.name !== review.expected.name)) {
+      throw new ConflictException("This campus name or request changed after review. Review the current draft again.");
+    }
     const schoolId = await this.db.transaction().execute(async db => {
-      const previous = await this.selectedWorkspace(user, db);
-      return this.provisioner.createForAccount(db, user, previous?.timezone ?? "UTC", { requestId: input.request_id, name: input.name });
+      const create = async (confirmation?: WorkspaceCreationReview) => {
+        const previous = await this.selectedWorkspace(user, db);
+        return this.provisioner.createForAccount(db, user, previous?.timezone ?? "UTC", { requestId: input.request_id, name: input.name }, confirmation);
+      };
+      if (review) return review.consume(db, { ...input, actor_user_id: user.id, active_school_id: user.active_school_id ?? null }, create);
+      await requireOrdinaryCampusRequest(db, user.id, input.request_id);
+      return create();
     });
     return { school_id: schoolId };
+  }
+
+  async reviewedCampusWorkspaceReceipt(user: AuthUser, body: unknown, request: FastifyRequest) {
+    this.requireLivePreferences(request);
+    const input = createCampusWorkspaceInput.parse(body);
+    return this.provisioner.createdWorkspaceReceipt(this.db, user.id, { requestId: input.request_id, name: input.name });
   }
 
   async provision(user: AuthUser, sessionHash: string, body: unknown, request: FastifyRequest) {

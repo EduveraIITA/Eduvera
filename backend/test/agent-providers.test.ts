@@ -3,6 +3,7 @@ import { AnthropicAgentModel,CompatibleAgentModel,GeminiAgentModel,OllamaAgentMo
 import { ApiError, type GoogleGenAI, type GenerateContentResponse } from '@google/genai';
 import { ModelFailure } from '../src/agent/model-errors.js';
 import { campusSceneVertexSettings } from '../src/agent/vertex-auth.js';
+import { workspaceUiInput, workspaceUiTool } from '../src/agent/workspace-ui-tools.js';
 const sdkClient=(generate:ReturnType<typeof vi.fn>,count=vi.fn().mockResolvedValue({totalTokens:123}))=>({models:{generateContent:generate,countTokens:count}} as unknown as Pick<GoogleGenAI,'models'>);
 const tool={name:'read_attendance',description:'Read attendance',parameters:{type:'object',properties:{},additionalProperties:false}};
 const signal=new AbortController().signal;
@@ -18,6 +19,38 @@ describe('provider-independent tool protocols',()=>{
     expect((await provider.complete([{role:'user',content:'Check attendance'}],[tool],signal)).text).toBe('Checked');
     expect(events).toEqual(['count','reserve','generate']);expect(budget).toHaveBeenCalledWith(123,2048);
     expect(generate.mock.calls[0]![0].config).toMatchObject({candidateCount:1,maxOutputTokens:2048,automaticFunctionCalling:{disable:true},toolConfig:{functionCallingConfig:{mode:'VALIDATED'}}});
+  });
+  it('uses an object declaration for workspace controls only on Vertex',async()=>{
+    vi.stubEnv('AGENT_PROVIDER','vertex');vi.stubEnv('AGENT_ENABLED_UNTIL',new Date(Date.now()+86400000).toISOString());
+    const generate=vi.fn().mockResolvedValue({candidates:[{finishReason:'STOP',content:{role:'model',parts:[{text:'Checked'}]}}]});
+    const budget=vi.fn().mockResolvedValue(undefined);
+    const vertex=new GeminiAgentModel('gemini-3.1-flash-lite','https://unused.test','','vertex',budget,sdkClient(generate));
+    const gemini=new GeminiAgentModel('test','https://unused.test','key','gemini',undefined,sdkClient(generate));
+    const request=[{role:'user' as const,content:'Open my timetable'}];
+    await vertex.complete(request,[workspaceUiTool],signal);
+    await gemini.complete(request,[workspaceUiTool],signal);
+    const vertexSchema=generate.mock.calls[0]![0].config.tools[0].functionDeclarations[0].parametersJsonSchema;
+    const geminiSchema=generate.mock.calls[1]![0].config.tools[0].functionDeclarations[0].parametersJsonSchema;
+    expect(vertexSchema).toMatchObject({
+      type:'object', required:['operation'], additionalProperties:false,
+      properties:{operation:{enum:['search','open','inspect','act']}},
+    });
+    expect(vertexSchema).not.toHaveProperty('oneOf');
+    expect(geminiSchema).toEqual(workspaceUiTool.parameters);
+    expect(geminiSchema.oneOf).toHaveLength(4);
+  });
+  it('keeps required arguments and allowed fields specific to each workspace operation',()=>{
+    const feature='timetable.schedule', observationRevision='b79675d8-dbdf-485d-a21b-dff6f855dd2e';
+    const search={operation:'search',query:'timetable'};
+    const open={operation:'open',feature,context:{date:'2027-02-12'}};
+    const inspect={operation:'inspect',feature};
+    const act={operation:'act',feature,observationRevision,controlId:'next-day'};
+    for(const input of [search,open,inspect,act,{...act,value:false}])expect(workspaceUiInput.parse(input)).toEqual(input);
+    for(const input of [
+      {operation:'search'}, {...search,feature}, {operation:'open'}, {...open,context:{date:'tomorrow'}},
+      {...open,href:'/areas/timetable/schedule'}, {...inspect,context:open.context},
+      {...act,observationRevision:undefined}, {...act,controlId:undefined}, {...act,value:42},
+    ])expect(workspaceUiInput.safeParse(input).success).toBe(false);
   });
   it('requires the single matched action tool at the provider boundary',async()=>{
     vi.stubEnv('AGENT_PROVIDER','vertex');vi.stubEnv('AGENT_ENABLED_UNTIL',new Date(Date.now()+86400000).toISOString());

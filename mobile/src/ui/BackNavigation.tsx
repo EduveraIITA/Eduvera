@@ -21,6 +21,7 @@ export interface ScreenExitGuard { blocked?: boolean; dirty?: boolean; title?: s
 type Guard = ScreenExitGuard & { id: string; key: string; scope: string; assistant?: boolean };
 type Boundary = { id: string; key: string; scope: string; allow: (action: () => void) => void; releasing: () => boolean };
 type HeaderBack = { hasOrigin: boolean; visible: boolean; label: string; disabled: boolean; custom: boolean; onPress: () => void };
+type BackTransition = { href?: string; dispatch: () => void };
 type Pending = { fromKey: string; scope: string; href: string; originKey?: string; originTitle?: string };
 type Completion = { key: string; scope: string; from: string; to: string; transport: ReturnType<typeof captureApiContext> };
 export interface TabConfigurationOperation { acknowledge(): void; finish(confirmed: boolean): void }
@@ -36,7 +37,7 @@ type BackContext = {
   registerBack(value: BackDeclaration): () => void; registerGuard(value: Guard): () => void;
   registerBoundary(value: Boundary): () => void; boundaryOwner(key: string): string | undefined;
   header(key?: string): HeaderBack;
-  navigate(caller: string, scope: string, from: string | undefined, target: string, complete?: boolean, originTitle?: string): void;
+  navigate(caller: string, scope: string, from: string | undefined, target: string, complete?: boolean, originTitle?: string, signal?: AbortSignal, onCommit?: () => void): void;
   collapseAssistant(key: string): boolean; closeAssistant(caller: string, scope: string): void; assistantIntent(caller: string,scope: string,action: () => void): void;
   back(key: string): void; preventing(key: string): boolean;
   confirm(key: string, action: () => void, losing?: boolean, onCancel?: () => void): void;
@@ -114,24 +115,30 @@ export function BackNavigationProvider({ children }: React.PropsWithChildren) {
     const leaf = route?.state ? focusedCampusRoute(route.state) : route;
     return leaf && model.current.state ? campusHrefForRoute(model.current.state,leaf.key) ?? model.current.entries.get(leaf.key)?.href ?? owner.href : owner.href;
   };
-  const confirm = (key: string, action: () => void, losing = true, onCancel?: () => void) => {
+  const confirm = (key: string, action: () => void, losing = true, onCancel?: () => void, signal?: AbortSignal, canProceed?: () => boolean) => {
     const m = model.current, scope = m.scope, href = m.href;
-    if (m.tabChange || !valid(key) || prompts.current.has(key) || losing && selectedBack(key)?.disabled || [...m.boundaries.values()].some(item => item.key === key && item.scope === scope && item.releasing())) { onCancel?.(); return; }
+    if (signal?.aborted || m.tabChange || !valid(key) || prompts.current.has(key) || losing && selectedBack(key)?.disabled || [...m.boundaries.values()].some(item => item.key === key && item.scope === scope && item.releasing())) { onCancel?.(); return; }
     let transport: ReturnType<typeof captureApiContext>;
     try { transport = captureApiContext(); } catch { onCancel?.(); return; }
     const guards = matchingGuards(key);
     if (guards.some(item => item.blocked)) { onCancel?.(); return; }
     const dirty = losing ? guards.filter(item => item.dirty) : [];
+    const draftSignature = (items: readonly Guard[]) => items.map(item => [item.id,item.dirty,item.draftSignature]).sort().join('|');
+    const startingDraft = signal && draftSignature(dirty);
     const proceed = () => {
       try { transport.assertCurrent(); } catch { onCancel?.(); return; }
-      if (!valid(key,scope) || !sameCampusHref(model.current.href,href) || matchingGuards(key).some(item => item.blocked)) { onCancel?.(); return; }
+      const currentGuards = matchingGuards(key);
+      if (signal?.aborted || canProceed?.() === false || !valid(key,scope) || !sameCampusHref(model.current.href,href) || currentGuards.some(item => item.blocked) ||
+        signal && losing && draftSignature(currentGuards.filter(item => item.dirty)) !== startingDraft) { onCancel?.(); return; }
       for (const guard of dirty) guard.onLeave?.();
       action();
     };
     if (!dirty.length) { proceed(); return; }
     prompts.current.add(key);
     let settled = false;
-    const finish = (leave: boolean) => { if (settled) return; settled = true; prompts.current.delete(key); if (leave) proceed(); else onCancel?.(); };
+    const abort = () => finish(false);
+    const finish = (leave: boolean) => { if (settled) return; settled = true; signal?.removeEventListener('abort', abort); prompts.current.delete(key); if (leave) proceed(); else onCancel?.(); };
+    signal?.addEventListener('abort', abort, { once: true });
     Alert.alert(dirty[0]?.title || 'Discard unsaved changes?', dirty[0]?.message || 'Your unsaved changes on this screen will be lost.', [
       { text: 'Keep editing', style: 'cancel', onPress: () => finish(false) },
       { text: 'Discard and leave', style: 'destructive', onPress: () => finish(true) },
@@ -176,30 +183,55 @@ export function BackNavigationProvider({ children }: React.PropsWithChildren) {
       { text: 'Discard and return',style: 'destructive',onPress: () => finish(true) },
     ],{ cancelable: true,onDismiss: () => finish(false) });
   };
-  const performBack = (key: string) => {
+  const resolveBack = (key: string, exact = false): BackTransition | undefined => {
     const m = model.current;
-    if (!valid(key)) return;
-    if (assistantPresentation.mode === 'fullscreen') { assistantPresentation.setExpanded(key,m.scope,false); return; }
     const declaration = selectedBack(key);
-    if (declaration?.disabled || matchingGuards(key).some(item => item.blocked)) return;
-    if (declaration?.onPress) { declaration.onPress(); return; }
+    if (declaration?.onPress) return { dispatch: declaration.onPress };
     const entry = m.entries.get(key), origin = entry?.origin, prior = origin && m.entries.get(origin.originKey);
-    if (Platform.OS === 'web' && typeof window !== 'undefined' && browser.originFor(browserEntry()?.id)) { window.history.back(); return; }
+    if (Platform.OS === 'web' && typeof window !== 'undefined') {
+      const browserOrigin = browser.originFor(browserEntry()?.id);
+      if (browserOrigin) {
+        // Browser history can change independently of the SDK's entry labels.
+        // A managed return needs proof of the real adjacent same-document route.
+        const history = exact ? window.navigation : undefined, index = history?.currentEntry?.index;
+        const previous = index !== undefined ? history?.entries().find(item => item.index === index - 1) : undefined;
+        const url = previous?.sameDocument && previous.url ? new URL(previous.url) : undefined;
+        const href = url?.origin === window.location.origin ? url.pathname + url.search + url.hash : undefined;
+        return { href: href && sameCampusHref(href,browserOrigin.href) ? href : undefined, dispatch: () => window.history.back() };
+      }
+    }
     if (Platform.OS !== 'web' && origin && prior?.scope === m.scope && m.state) {
       const projected = projectCampusOriginReturn(m.state, origin, m.scope);
-      if (projected) { navigation?.dispatch({ type: 'RESET', target: m.state.key, payload: projected }); return; }
+      if (projected) return {
+        href: navigation ? campusHrefForRoute(projected,origin.originKey) ?? undefined : undefined,
+        dispatch: () => navigation?.dispatch({ type: 'RESET', target: projected.key, payload: projected }),
+      };
     }
     const previous = previousCampusStackRoute(m.state), known = previous && m.entries.get(previous.key);
-    if (Platform.OS !== 'web' && known?.scope === m.scope) { router.back(); return; }
+    if (Platform.OS !== 'web' && previous && m.state && known?.scope === m.scope) {
+      return { href: campusHrefForRoute(m.state,previous.key) ?? undefined, dispatch: () => router.back() };
+    }
     const fallback = declaration?.fallbackHref ?? campusBackFallback(entry?.href ?? m.href)?.href;
     if (!fallback || sameCampusHref(fallback, entry?.href ?? m.href)) return;
     const anchor = campusExistingBackTarget(m.state, fallback);
     const projected = anchor && m.state && projectCampusExistingBack(m.state, key, anchor.key);
-    if (projected) { navigation?.dispatch({ type: 'RESET', target: m.state!.key, payload: projected }); return; }
-    router.replace(canonicalNativeHref(fallback) as Href);
+    if (projected) return {
+      href: navigation ? campusHrefForRoute(projected,anchor.key) ?? undefined : undefined,
+      dispatch: () => navigation?.dispatch({ type: 'RESET', target: projected.key, payload: projected }),
+    };
+    const href = canonicalNativeHref(fallback);
+    return { href, dispatch: () => router.replace(href as Href) };
   };
-  const requestBack = (key: string) => {
+  const performBack = (key: string) => {
     const m = model.current;
+    if (!valid(key)) return;
+    if (assistantPresentation.mode === 'fullscreen') { assistantPresentation.setExpanded(key,m.scope,false); return; }
+    if (selectedBack(key)?.disabled || matchingGuards(key).some(item => item.blocked)) return;
+    resolveBack(key)?.dispatch();
+  };
+  const requestBack = (key: string, signal?: AbortSignal) => {
+    const m = model.current;
+    if (signal?.aborted) return;
     if (valid(key) && assistantPresentation.mode === 'fullscreen') { assistantPresentation.setExpanded(key,m.scope,false); return; }
     if (m.tabChange || !valid(key) || prompts.current.has(key) || selectedBack(key)?.disabled || matchingGuards(key).some(item => item.blocked) || [...m.boundaries.values()].some(item => item.key === key && item.scope === m.scope && item.releasing())) return;
     try { captureApiContext().assertCurrent(); } catch { return; }
@@ -214,9 +246,30 @@ export function BackNavigationProvider({ children }: React.PropsWithChildren) {
       // A reviewed local chooser/camera close keeps its parent draft. Do not
       // release SDK removal prevention: any actual route exit still loses the
       // draft and must pass the ordinary dirty/busy guards.
-      confirm(key,() => performBack(key),false); return;
+      confirm(key,() => performBack(key),false,undefined,signal); return;
     }
-    confirm(key,() => allow(key,() => performBack(key)));
+    confirm(key,() => allow(key,() => performBack(key)),true,undefined,signal);
+  };
+  const replaceRoute = (key: string, scope: string, href: string) => {
+    const m = model.current, original = m.entries.get(key)?.origin;
+    m.pending = { fromKey: key,scope,href,...(original ? { originKey: original.originKey } : {}) };
+    browser.begin(href,browserEntry(),true);
+    router.replace(href as Href);
+  };
+  const requestExactReturn = (key: string, scope: string, href: string, signal: AbortSignal, onCommit: () => void) => {
+    const canReturn = () => !signal.aborted && valid(key,scope) && !model.current.pending &&
+      presentationRef.current.mode === 'compact' && presentationRef.current.active && !selectedBack(key)?.onPress && !selectedBack(key)?.disabled;
+    if (!canReturn()) return;
+    confirm(key,() => allow(key,() => {
+      if (!canReturn()) return;
+      const back = resolveBack(key,true);
+      onCommit();
+      if (!canReturn()) return;
+      // Keep a retained owner only when it already represents the exact route.
+      // Replacement opens the requested parent without pushing the old detail into Back.
+      if (back?.href && sameCampusHref(back.href,href)) back.dispatch();
+      else replaceRoute(key,scope,href);
+    }),true,undefined,signal,canReturn);
   };
   const header = (requested?: string): HeaderBack => {
     const m = model.current, key = requested ?? focusedCampusRoute(m.state)?.key;
@@ -343,9 +396,9 @@ export function BackNavigationProvider({ children }: React.PropsWithChildren) {
         cancel() { if (replayLease.current === claim) { replayLease.current = null; traversal.clear(); } },
       };
     },
-    navigate(caller, scope, fromHref, target, completed = false, originTitle) {
+    navigate(caller, scope, fromHref, target, completed = false, originTitle, signal, onCommit) {
       const m = model.current, key = focusedCampusRoute(m.state)?.key;
-      if (m.tabChange || !key || !valid(key,scope) || !isFocusedCampusAncestor(m.state,caller)) return;
+      if (signal?.aborted || m.tabChange || !key || !valid(key,scope) || !isFocusedCampusAncestor(m.state,caller)) return;
       const from = fromHref ?? m.href;
       if (fromHref && !sameCampusHref(fromHref,m.href)) return;
       // A visible tablet conversation remains alongside its owning app source.
@@ -363,29 +416,33 @@ export function BackNavigationProvider({ children }: React.PropsWithChildren) {
         try { m.completion = { key,scope,from,to,transport: captureApiContext() }; change(); } catch { /* The accepted presentation cannot cross a session binding. */ }
         return;
       }
-      if (kind === 'return') { requestBack(key); return; }
+      if (kind === 'return') {
+        if (signal && onCommit) requestExactReturn(key,scope,to,signal,onCommit);
+        else requestBack(key,signal);
+        return;
+      }
       if (kind === 'update') {
         // A same-instance date/person/source change can replace a writer.
         confirm(key, () => allow(key, () => {
+          onCommit?.();
           // A writer's source change must mint a replacement key. Otherwise a
           // later browser snapshot can change its params without removing the
           // key, which SDK removal guards cannot observe. No history is added.
           if (matchingGuards(key).length) {
-            const original = m.entries.get(key)?.origin;
-            m.pending = { fromKey: key,scope,href: to,...(original ? { originKey: original.originKey } : {}) };
-            browser.begin(to,browserEntry(),true); router.replace(to as Href); return;
+            replaceRoute(key,scope,to); return;
           }
           const oldUrl = new URL(from,'https://thatcampus.invalid'), next = new URL(to,'https://thatcampus.invalid'), params: Record<string,string | string[] | undefined> = {};
           for (const name of new Set([...oldUrl.searchParams.keys(),...next.searchParams.keys()])) { const values = next.searchParams.getAll(name); params[name] = values.length > 1 ? values : values[0]; }
           router.setParams(params);
-        })); return;
+        }),true,undefined,signal); return;
       }
       // PUSH retains the original keyed instance, including its safe draft.
       confirm(key, () => {
         if (m.pending) return;
+        onCommit?.();
         m.entries.set(key,{ ...(m.entries.get(key) ?? { key,scope }),href: from });
         m.pending = { fromKey: key,scope,href: to,originKey: key,...(originTitle ? { originTitle } : {}) }; const source = browserEntry(); browser.begin(to,source && originTitle ? { ...source,title: originTitle } : source); router.push(to as Href);
-      }, false);
+      },false,undefined,signal);
     },
   };
   useEffect(() => {
@@ -401,12 +458,7 @@ export function BackNavigationProvider({ children }: React.PropsWithChildren) {
     if (!valid(completed.key,completed.scope) || !sameCampusHref(completed.from,m.href)) { m.completion = null; return; }
     if (matchingGuards(completed.key).some(item => item.blocked)) return;
     m.completion = null;
-    allow(completed.key,() => {
-      const original = m.entries.get(completed.key)?.origin;
-      m.pending = { fromKey: completed.key,scope: completed.scope,href: completed.to,...(original ? { originKey: original.originKey } : {}) };
-      browser.begin(completed.to,browserEntry(),true);
-      router.replace(completed.to as Href);
-    });
+    allow(completed.key,() => replaceRoute(completed.key,completed.scope,completed.to));
   }, [version,tree,scopeKey,session.status]);
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.navigation) return;
@@ -458,6 +510,10 @@ export function useCampusNavigation(currentHref?: string) {
   const latest = useRef({ context,currentHref,scopeKey,focused,key: route.key }); latest.current = { context,currentHref,scopeKey,focused,key: route.key };
   const navigate = useCallback((href: string, completed = false) => { const value = latest.current; if (value.focused) value.context?.navigate(value.key,value.scopeKey,value.currentHref,href,completed); }, []);
   return { onNavigate: useCallback((href: string) => navigate(href),[navigate]), complete: useCallback((href: string) => navigate(href,true),[navigate]),
+    navigateWorkspaceUi: useCallback((href: string, signal: AbortSignal, onCommit?: () => void) => {
+      const value = latest.current;
+      if (value.focused) value.context?.navigate(value.key,value.scopeKey,value.currentHref,href,false,undefined,signal,onCommit);
+    },[]),
     selectTab: useCallback((root: string) => { const value = latest.current; if (value.focused) value.context?.selectTab(value.key,value.scopeKey,root); },[]),
     reselectTab: useCallback((root: string) => { const value = latest.current; if (value.focused) value.context?.reselectTab(value.key,value.scopeKey,root); },[]),
     canCloseAssistant: !!context?.model.current.enabled,

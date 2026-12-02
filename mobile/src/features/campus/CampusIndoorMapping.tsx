@@ -245,7 +245,6 @@ function IndoorFloor({building,floor,selector,...props}: Props & {
   const importPlan=()=>{if(editing){setFeedback('Save or discard your indoor edits before opening a source plan.');return;}props.onImportPlan(building.space_id!);};
   return <CampusSetupWorkspace campusName={`${building.label} · ${name}`} phase="interior" onClose={close}
     options={[{label:'Use a floor-plan file',run:importPlan}]} locked={props.busy} feedback={props.feedback}
-    autoOpenAssistant={props.autoOpenAssistant}
     map={<CampusMapCanvas scene={draft} contextKey={props.contextKey} draftPreview includeSurroundings={false}
       floor={floorId} mode="2d" selected={selected} camera={camera} onCameraChange={setCamera} route={null} unavailable={[]}
       onSelect={setSelected} editorInterior={{buildingId:building.space_id!,buildingElementId:building.id,floorId,elementIds:newIds,imageBounds}}
@@ -260,13 +259,13 @@ function IndoorFloor({building,floor,selector,...props}: Props & {
       {!pin&&selectedElement?.kind==='fixture'?<CampusSceneResourcePicker schoolId={props.schoolId} campusId={props.campusId}
         holdingId={selectedElement.holding_id??null} linkedElsewhere={linksInUse} disabled={props.disabled} onChange={changeHolding}/>:null}
     </>}
-    assistantGuidance={pin?undefined:(backToMap,inAssistant)=><>
+    editorGuidance={pin?undefined:<>
       <CampusIndoorPlanDiscovery {...{schoolId:props.schoolId,campusId:props.campusId,building,floor,spaces:props.spaces}}
         disabled={props.disabled} hidden={editing} onImportPlan={importPlan} onUsePlan={props.onUsePublicPlan}/>
       <CampusIndoorCounselor floorName={name} answer={answer} onAnswerChange={value=>{
           if(value && !answer)++promptRequest.current;
           setAnswer(value);
-        }} onAnswer={text=>parse(text,inAssistant)}
+        }} onAnswer={text=>parse(text,false)}
         prompt={describedRoom?{id:`describe-room-${describedRoom.id}`,question:`What is in ${describedRoom.name}?`,
           hint:'Describe any items you want to pin, such as two fans, a bookshelf, or four ceiling lights.',optional:true}:aiPrompt??{id:'describe-floor',question:rooms.length?'What else should we map on this floor?':'What rooms are on this floor?',
           hint:rooms.length?'Mention the room name and any details, such as two fans, a light, or 30 books.':'For example: The ground floor has a library and an office. The library has two fans.'}}
@@ -278,7 +277,7 @@ function IndoorFloor({building,floor,selector,...props}: Props & {
           if(patch.name)renameElements(item.elementIds,patch.name);
           reviseRoom(roomId,{items:room.items.map(value=>value.id===itemId?{...value,...patch,...(value.elementIds.length?{quantity:value.quantity}:{})}:value)});
         }}
-        activePin={pin} onPin={value=>{setPin(value);setCorner(null);setFeedback('');if(value){setSelected(value.roomId);backToMap();}}}
-        canSave={dirty} onSave={async()=>{await save();backToMap();}} onPause={()=>{backToMap();close();}} disabled={props.disabled} busy={props.busy}/>
+        activePin={pin} onPin={value=>{setPin(value);setCorner(null);setFeedback('');if(value){setSelected(value.roomId);}}}
+        canSave={dirty} onSave={async()=>{await save();}} onPause={close} disabled={props.disabled} busy={props.busy}/>
     </>}/>;
 }

@@ -23,7 +23,7 @@ export class InstitutionOnboardingController {
 
   @Post("workspaces/")
   createWorkspace(@Req() request: AuthenticatedRequest) {
-    return this.onboarding.createWorkspace(request.authUser, request.body, request);
+    return this.onboarding.createWorkspaceFromApp(request);
   }
 
   @Put("goals/")

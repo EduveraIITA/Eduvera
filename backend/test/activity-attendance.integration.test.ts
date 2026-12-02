@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { Kysely, PostgresDialect, sql, type Transaction } from "kysely";
 import { Pool, types } from "pg";
 import { afterAll, describe, expect, it } from "vitest";
+import { capabilityOperation, requireAssistantOperation } from "../src/agent/assistant-mode-operations.js";
+import { availableCapabilities, type AgentScope } from "../src/agent/catalogue.js";
 import { ActivityAttendanceService } from "../src/attendance/activity-attendance.service.js";
 import { AcademicParticipationBridge } from "../src/attendance/academic-participation-bridge.service.js";
 import { AcademicParticipationEffects } from "../src/attendance/academic-participation-effects.service.js";
@@ -78,8 +80,8 @@ async function fixture() {
   return { schoolId, user, personId: identity.person_id, people, today, run, create, setNow: (value: string) => { now = new Date(value); } };
 }
 
-async function academicLessonFixture(){
-  const campus=await fixture(),{schoolId,user,run,today}=campus;
+async function configuredAcademicLessonFixture(){
+  const campus=await fixture(),{schoolId,user,run}=campus;
   return run(async()=>{
     const configured=await new ProgressiveSetupService(applicationDb,core,core,core).setupAttendance(user,schoolId,
       {group_name:"Session class",participant_names:["Lesson One","Lesson Two"],
@@ -103,13 +105,124 @@ async function academicLessonFixture(){
             space:null,room_snapshot:''},correlation_id:randomUUID()});
       }
     });
-    const queue=await sessions.workspace(user,today);
-    const sessionId=queue.registers.find((row)=>row.class_section_id===configured.resources.class_section_id)!.session_id as string;
-    return {...campus,configured,sessionId,initial:await sessions.screen(user,sessionId)};
+    return {...campus,configured};
   });
 }
 
+async function academicLessonFixture(){
+  const campus=await configuredAcademicLessonFixture(),{user,run,today,configured}=campus;
+  return run(async()=>{
+    const queue=await sessions.workspace(user,today);
+    const sessionId=queue.registers.find((row)=>row.class_section_id===configured.resources.class_section_id)!.session_id as string;
+    return {...campus,sessionId,initial:await sessions.screen(user,sessionId)};
+  });
+}
+
+function assistantReadRequest(name: string, fixture: { user: AuthUser; schoolId: string }, date: string) {
+  const scope: AgentScope = { userId: fixture.user.id, schoolId: fixture.schoolId,
+    portal: "principal", studentId: null, permissions: [], timezone: "Asia/Kolkata", proFeaturesEnabled: true };
+  const capability = availableCapabilities(scope).find((entry) => entry.name === name);
+  if (!capability?.request) throw new Error(`Missing attendance test capability ${name}.`);
+  requireAssistantOperation("read_only", capabilityOperation(capability));
+  const command = capability.request(capability.schema.parse({ date }), scope);
+  expect(command).toMatchObject({ method: "GET", query: { projection_only: "1" } });
+  return command;
+}
+
+async function attendanceReadState(schoolId: string, date: string) {
+  return (await sql<{
+    occurrences: number; activity_registers: number; academic_sessions: number; source_bindings: number;
+    attendance_commands: number; register_state: string | null;
+  }>`SELECT
+    (SELECT count(*)::int FROM schedule_activity_occurrences WHERE school_id=${schoolId}::uuid AND local_date=${date}::date) AS occurrences,
+    (SELECT count(*)::int FROM activity_attendance_registers WHERE school_id=${schoolId}::uuid) AS activity_registers,
+    (SELECT count(*)::int FROM attendance_session_registers WHERE school_id=${schoolId}::uuid AND session_date=${date}::date) AS academic_sessions,
+    (SELECT count(*)::int FROM activity_attendance_source_contexts WHERE school_id=${schoolId}::uuid) AS source_bindings,
+    (SELECT count(*)::int FROM activity_attendance_commands WHERE school_id=${schoolId}::uuid) AS attendance_commands,
+    (SELECT md5(jsonb_agg(to_jsonb(register) ORDER BY id)::text)
+      FROM activity_attendance_registers register WHERE school_id=${schoolId}::uuid) AS register_state`.execute(db)).rows[0];
+}
+
 describe.skipIf(!enabled)("one person-based participation lifecycle with real PostgreSQL and DT evidence", () => {
+  it("projects a published schedule and retries scoped Read-only attendance queue reads without materializing or refreshing registers", async () => {
+    const f = await fixture();
+    await f.run(async () => {
+      const title = "Future operator workshop";
+      const start = new Date(`${f.today}T04:00:00Z`);
+      const date = new Date(start.getTime() + 35 * 86_400_000).toISOString().slice(0, 10);
+      const draft = await planning.create(request(f.user), f.schoolId, {
+        idempotency_key: randomUUID(), title, purpose: "training", timezone: "Asia/Kolkata",
+        starts_on: f.today, ends_on: date, recurrence: "weekly", weekdays: [start.getUTCDay() || 7],
+        starts_at: "09:00", ends_at: "10:00", person_ids: f.people, attendance_mode: "roll_call",
+        recorder_person_id: f.personId, reviewer_person_id: f.personId,
+      });
+      await planning.publish(request(f.user), f.schoolId, draft.id, {
+        idempotency_key: randomUUID(), expected_revision: draft.revision,
+      });
+      const timetable = assistantReadRequest("scheduled_activities", f, date);
+      const queue = assistantReadRequest("workspace_attendance_registers", f, date);
+      expect(timetable.path).toContain(`/schools/${f.schoolId}/activities/occurrences`);
+      expect(queue.path).toContain(`/schools/${f.schoolId}/activities/registers`);
+      const before = await attendanceReadState(f.schoolId, date);
+      expect(before).toMatchObject({ occurrences: 0, activity_registers: 0, academic_sessions: 0, source_bindings: 0, attendance_commands: 0 });
+
+      const [scheduled, absent] = await Promise.all([
+        planning.listOccurrences(f.user, f.schoolId, timetable.query),
+        workspace.list(f.user, f.schoolId, queue.query),
+      ]);
+      expect(scheduled.items).toEqual(expect.arrayContaining([expect.objectContaining({ title, local_date: date })]));
+      expect(absent.registers).toEqual([]);
+      await expect(workspace.list({ ...f.user, active_school_id: randomUUID() }, f.schoolId, queue.query))
+        .rejects.toThrow("Choose this institution");
+      expect(await attendanceReadState(f.schoolId, date)).toEqual(before);
+
+      const [occurrence] = await planning.ensureOccurrences(f.schoolId, date, date);
+      expect(occurrence).toMatchObject({ title, local_date: date });
+      const withoutRegister = await attendanceReadState(f.schoolId, date);
+      const projected = await workspace.list(f.user, f.schoolId, queue.query);
+      expect(projected.registers).toEqual([expect.objectContaining({ id: occurrence!.id, title, recorded_count: 0 })]);
+      expect(await attendanceReadState(f.schoolId, date)).toEqual(withoutRegister);
+
+      const manual = await workspace.list(f.user, f.schoolId, { date });
+      expect(manual.registers).toEqual([expect.objectContaining({ occurrence_id: occurrence!.id, title })]);
+      expect(manual.registers[0]?.id).not.toBe(occurrence!.id);
+      const recorded = await attendanceReadState(f.schoolId, date);
+      expect(recorded).toMatchObject({ occurrences: 1, activity_registers: 1 });
+      f.setNow(`${f.today}T05:00:00Z`);
+      const [first, retry] = await Promise.all([
+        workspace.list(f.user, f.schoolId, queue.query),
+        workspace.list(f.user, f.schoolId, queue.query),
+      ]);
+      expect(first.registers).toEqual([expect.objectContaining({ id: manual.registers[0]?.id, title })]);
+      expect(retry).toEqual(first);
+      expect(await attendanceReadState(f.schoolId, date)).toEqual(recorded);
+    });
+  });
+
+  it("keeps scheduled academic session and participation register initialization out of the Assistant queue read", async () => {
+    const f = await configuredAcademicLessonFixture();
+    await f.run(async () => {
+      const queue = assistantReadRequest("workspace_attendance_registers", f, f.today);
+      const before = await attendanceReadState(f.schoolId, f.today);
+      expect(before).toMatchObject({ academic_sessions: 0, activity_registers: 0, source_bindings: 0, attendance_commands: 0 });
+      const pure = await workspace.list(f.user, f.schoolId, queue.query);
+      expect(pure.registers).toEqual([]);
+      expect(await attendanceReadState(f.schoolId, f.today)).toEqual(before);
+
+      const manual = await workspace.list(f.user, f.schoolId, { date: f.today });
+      expect(manual.registers).toEqual([expect.objectContaining({
+        title: expect.stringContaining("Foundations"), source_kind: "scheduled_session", entry_mode: "participation",
+      })]);
+      const initialized = await attendanceReadState(f.schoolId, f.today);
+      expect(initialized).toMatchObject({ academic_sessions: 1, activity_registers: 1, source_bindings: 1 });
+      const read = await workspace.list(f.user, f.schoolId, queue.query);
+      expect(read.registers).toEqual([expect.objectContaining({
+        title: expect.stringContaining("Foundations"), source_kind: "scheduled_session", recorded_count: 0,
+      })]);
+      expect(await attendanceReadState(f.schoolId, f.today)).toEqual(initialized);
+    });
+  });
+
   it("reads recorded attendance without initializing an empty register or inferring attendance from the roster", async()=>{
     const f=await fixture();
     await f.run(async()=>{
@@ -704,7 +817,19 @@ describe.skipIf(!enabled)("one person-based participation lifecycle with real Po
         records: people.map((person_id) => ({ person_id, status: "present" })) }, request(user)) as typeof initial;
       expect(submitted.register.auto_finalize_at).toBe(`${today}T04:10:00.000Z`);
       expect(await service.finalizeDue(schoolId)).toBe(0);
+      const queue = assistantReadRequest("workspace_attendance_registers", fixtureData, today);
+      const pending = await attendanceReadState(schoolId, today);
+      expect((await workspace.list(user, schoolId, queue.query)).registers).toEqual([
+        expect.objectContaining({ id: registerId, state: "submitted",
+          finalization: { state: "automatic_pending", reason: "scheduled", scheduled_at: `${today}T04:10:00.000Z` } }),
+      ]);
       setNow(`${today}T04:11:00Z`);
+      const projections = await Promise.all([workspace.list(user, schoolId, queue.query), workspace.list(user, schoolId, queue.query)]);
+      for (const projection of projections) {
+        expect(projection.registers).toEqual([expect.objectContaining({ id: registerId, state: "submitted",
+          finalization: { state: "review_required", reason: "overdue", scheduled_at: `${today}T04:10:00.000Z` } })]);
+      }
+      expect(await attendanceReadState(schoolId, today)).toEqual(pending);
       expect(await service.finalizeDue(schoolId)).toBe(1);
       expect(await service.finalizeDue(schoolId)).toBe(0);
       expect((await service.detail(user, schoolId, registerId)).register).toMatchObject({ state: "locked", revision: 2 });

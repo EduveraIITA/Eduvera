@@ -1,44 +1,57 @@
 import { useScreenExitGuard } from '../ui/BackNavigation';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { AppState, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 import * as Crypto from 'expo-crypto';
 import * as Clipboard from 'expo-clipboard';
 import * as SecureStore from '../lib/device-storage';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AgentAction, AgentChartData, AgentRun, AgentSource, AgentThread, AgentPublicWebSource } from '../../../packages/contracts/src/wire/features/assistant/agentApi';
+import { ASSISTANT_EXECUTION_POLICY_VERSION, assistantPolicyHeaders, type AssistantBehaviorMode, type AssistantPolicyReference } from '../../../packages/contracts/src/assistant-execution-policy';
 import type { AssistantPortal } from '../../../packages/contracts/src/wire/features/assistant/context';
+import { WORKSPACE_UI_REVIEW_REQUEST_HEADER, selectWorkspaceUiReviewVersion, workspaceUiScopeMaterial, type UiCapabilityContext, type WorkspaceUiProtocolVersion } from '../../../packages/contracts/src/workspace-ui-v2';
 import { useSession } from '../auth/SessionProvider';
-import { assistantPerspective } from '../lib/assistant-access';
-import { ApiError, apiFetch, getApiOrigin } from '../lib/api';
+import { assistantPerspective, assistantSelectedLearner } from '../lib/assistant-access';
+import { ApiError, apiFetch, captureApiContext, getApiOrigin } from '../lib/api';
 import { isInternalHref } from '../lib/api-policy';
 import { Button, Empty, Loading, Notice, PageBody, Row } from '../ui/components';
 import { useTheme } from '../ui/theme';
 import { Glass } from '../ui/Glass';
 import { AssistantMark } from '../ui/AssistantMark';
 import { useAssistantOperationContext, useAssistantPresentation } from '../ui/AssistantPresentation';
-import { assistantDefinitiveRefusal, bindAssistantConversation, clearAssistantCommand, dispatchAssistantCommand, restoreAssistantCommand, type AssistantCommand } from '../lib/assistant-command';
-import { assistantChartKind, assistantChartValue, assistantLineSegments, parseAssistantStatus, parseAssistantThread, parseAssistantThreads } from '../lib/assistant-policy';
+import { AssistantCommandStoppedBeforeDispatch, assistantDefinitiveRefusal, bindAssistantConversation, clearAssistantCommand, dispatchAssistantCommand, restoreAssistantCommand, type AssistantCommand } from '../lib/assistant-command';
+import { assistantChartKind, assistantChartValue, assistantLineSegments, groupWorkspaceUiRuns, parseAssistantStatus, parseAssistantThread, parseAssistantThreads } from '../lib/assistant-policy';
 import { assistantCampusNameAnswer, assistantCampusNameMessages, assistantInteriorSelectionAction, assistantInteriorSelectionMessages, assistantActionRecordMessages, assistantActionRecordSelected, assistantDecisionMessages, assistantDecisionSelected, assistantReportMessages, assistantReplyMessages, assistantReportSourceSelected, assistantPublicWebSourceMessages, assistantPublicWebSourceSelected } from '../lib/assistant-a2ui';
 import { ASSISTANT_A2UI_CATALOG } from '../lib/campus-a2ui';
-import { ControlButton, Disclosure, Facts, InfoDisclosure } from '../ui/DomainControls';
+import { ControlButton, Disclosure, Facts, InfoDisclosure, SegmentedControl } from '../ui/DomainControls';
 import { Alert } from '../ui/Alert';
 import { AssistantAnswer, CompactAnswer, ConversationBubble, ConversationCanvas, ConversationComposer, ConversationEmpty, ConversationHistory, ConversationSource, ConversationToolbar, ConversationTurn, ResponseCopyControl } from './assistant/AssistantConversationUI';
 import { assertAssistantWriteReady, assistantChartDisplayPoints, assistantCompactPresentation, assistantCompactText, assistantInline, assistantLinkedThreadRequest, assistantPreferenceState, assistantRunAnswer, assistantSourceLabel, prepareAssistantConversationChange } from './assistant/conversation-presentation';
 import { assistantCopySnapshot, copyAssistantResponse } from './assistant/assistant-copy';
 import { CampusA2uiSurface } from './campus/CampusA2uiSurface';
-import { useCopilot, useCopilotTarget } from '../ui/CopilotProvider';
-import type { WorkspaceTask } from '../ui/assistant-workspace-task';
+import { useCopilot } from '../ui/CopilotProvider';
+import { useAssistantExecution } from '../ui/AssistantExecutionProvider';
 import { copilotCallId, type InteriorCheckpoint, type InteriorTarget } from '../lib/copilot';
+import { useWorkspaceUi, type WorkspaceUiLease } from '../ui/WorkspaceUiProvider';
+import { exchangeWorkspaceUi, stopWorkspaceUiRun, workspaceUiHeaders } from '../lib/workspace-ui-exchange';
+import { extractLegacyWorkspaceContext, negotiateWorkspaceUiV2, sameWorkspaceCapabilityState, selectWorkspaceUiProtocol } from '../lib/workspace-ui-negotiation';
 
-type Props = { href: string; onNavigate: (href: string) => void; onCompactHeightChange?: (height: number) => void; workspaceTask?: WorkspaceTask | null };
+type Props = { href: string; onNavigate: (href: string) => void; onCompactHeightChange?: (height: number) => void };
 type Pending = AssistantCommand;
-type StopTarget = { threadId: string; runId: string };
+type StopTarget = { threadId: string; runId: string; binding?: string; policy?: AssistantPolicyReference; protocol?: WorkspaceUiProtocolVersion };
+const modeChoices = [{ value: 'chat', label: 'Chat' }, { value: 'interactive', label: 'Interactive' }, { value: 'read_only', label: 'Read-only' }] as const;
 const label = (value: string) => value.replaceAll('_', ' ').replace(/^./, letter => letter.toUpperCase());
 type JournalEntry = { pending: Pending | null; busy: boolean; loading?: Promise<void>; listeners: Set<() => void> };
 const journals = new Map<string, JournalEntry>();
 function journalFor(key: string) { let value = journals.get(key); if (!value) { value = { pending: null, busy: false, listeners: new Set() }; journals.set(key, value); } return value; }
 const notify = (entry: JournalEntry) => entry.listeners.forEach(listener => listener());
+
+function reviewPlace(capability?: string) {
+  if (capability === 'create_campus_workspace') return 'Your campuses';
+  if (capability === 'acknowledge_diary') return 'Diary';
+  if (capability === 'review_report_cards') return 'Reports & remarks';
+  return 'the owning workspace';
+}
 
 export function AssistantScreen(props: Props) {
   const { scopeKey, user, memberships, schoolId, environment } = useSession();
@@ -46,7 +59,7 @@ export function AssistantScreen(props: Props) {
   useAssistantPresentation({ available: environment.mode === 'simulation' || !portal ? false : undefined });
   if (environment.mode === 'simulation') return <AssistantFrame onCompactHeightChange={props.onCompactHeightChange}><PresentationExit /><AssistantMark /><Notice message="Provider-backed conversations, memory and messaging account links stay in Live. This isolated world does not call a Live AI provider or execute its proposed changes." /><Button title="Open Simulation" kind="secondary" onPress={() => props.onNavigate('/more/simulation')} /><ControlButton title="Account preferences" onPress={() => props.onNavigate('/more/account')} /></AssistantFrame>;
   if (!portal) return <AssistantFrame onCompactHeightChange={props.onCompactHeightChange}><PresentationExit /><AssistantMark /><Empty title="AI assistance is unavailable in this workspace" message="Your current campus relationship determines which assistance is available." /></AssistantFrame>;
-  return <AssistantAccess key={`${scopeKey}:${portal}:${new URLSearchParams(props.href.split('?')[1] ?? '').get('student_id') ?? ''}`} {...props} portal={portal} />;
+  return <AssistantAccess key={`${scopeKey}:${portal}:${assistantSelectedLearner(portal, props.href) ?? ''}`} {...props} portal={portal} />;
 }
 /** The campus host owns the real background, chrome, scope and safe area. This
  * feature frame supplies no route title, history boundary or duplicate banner. */
@@ -78,21 +91,23 @@ function AssistantAccess(props: Props & { portal: AssistantPortal }) {
   return <AssistantFrame onCompactHeightChange={props.onCompactHeightChange}><PresentationExit /><AssistantMark /><Empty title="AI assistance is turned off" message="Enable Pro features in your account settings to continue. Remembered preferences can still be inspected or forgotten there." /><Button title="Account settings" kind="secondary" onPress={() => props.onNavigate('/more/account')} /></AssistantFrame>;
 }
 
-function Conversation({ href, onNavigate, onCompactHeightChange, workspaceTask, portal, accessPaused, preferenceError, preferenceRefreshing, onPreferenceRetry }: Props & { portal: AssistantPortal; accessPaused: boolean; preferenceError?: string; preferenceRefreshing: boolean; onPreferenceRetry: () => void }) {
+function Conversation({ href, onNavigate, onCompactHeightChange, portal, accessPaused, preferenceError, preferenceRefreshing, onPreferenceRetry }: Props & { portal: AssistantPortal; accessPaused: boolean; preferenceError?: string; preferenceRefreshing: boolean; onPreferenceRetry: () => void }) {
   const { scopeKey, status: sessionStatus } = useSession(), client = useQueryClient(), { colors } = useTheme(), presentation = useAssistantPresentation();
   const copilot = useCopilot();
-  const revealCopilotApp = (atDestination: boolean) => {
-    if (presentation.mode === 'fullscreen' && (!atDestination || !workspaceTask)) presentation.collapse();
-  };
-  const revealApp = useRef(revealCopilotApp);
-  revealApp.current = revealCopilotApp;
-  const workspaceHeading = useCopilotTarget('open_campus_interiors', { stage: 'after', enabled: !!workspaceTask && presentation.mode === 'fullscreen' });
+  const workspaceUi = useWorkspaceUi();
+  const [workspaceWork, setWorkspaceWork] = useState(false);
+  const workspaceFlight = useRef<WorkspaceUiLease | undefined>(undefined);
+  const { session: modes, state: mode, ready: modeReady, error: modePreferenceError } = useAssistantExecution();
+  const presentationRef = useRef(presentation);
+  presentationRef.current = presentation;
+  const selectionEpoch = useRef(0);
+  const revealApp = () => {};
   const [replyFocus, setReplyFocus] = useState<'full' | 'mini' | null>(null);
   const [sendWork, setSendWork] = useState<'sending' | 'stopping' | null>(null);
   const stopFlight = useRef<((settled: boolean) => void) | null>(null);
   const cancelling = useRef(false);
   const accessPausedRef = useRef(accessPaused); accessPausedRef.current = accessPaused;
-  const params = new URLSearchParams(href.split('?')[1] ?? ''), studentId = portal === 'parent' ? params.get('student_id') ?? undefined : undefined;
+  const params = new URLSearchParams(href.split('?')[1] ?? ''), studentId = assistantSelectedLearner(portal, href);
   const scope = new URLSearchParams({ portal, ...(studentId ? { student_id: studentId } : {}) });
   const root = '/api/v1/agent';
   const status = useQuery({ queryKey: ['campus', scopeKey, `${root}/status?${scope}`], queryFn: async ({ signal }) => parseAssistantStatus(await apiFetch(`${root}/status?${scope}`, { signal })), enabled: presentation.active && sessionStatus === 'authenticated', retry: false });
@@ -109,8 +124,52 @@ function Conversation({ href, onNavigate, onCompactHeightChange, workspaceTask, 
   const linked = requested && knownThreads.some(thread => thread.id === requested) ? requested : '';
   const missingLinked = !!requested && !linked && threads.isSuccess;
   const threadId = pending ? pending.threadId : selected !== null ? selected : requested ? linked : knownThreads[0]?.id || '';
+  const policySupported = status.data?.execution_policy_version === ASSISTANT_EXECUTION_POLICY_VERSION;
+  const policySupportedRef = useRef(policySupported);
+  policySupportedRef.current = policySupported;
+  const workspaceVersions = useRef(status.data?.ui_capability_protocols);
+  workspaceVersions.current = status.data?.ui_capability_protocols;
+  const workspaceStepReceipts = useRef(status.data?.ui_step_receipt_protocols);
+  workspaceStepReceipts.current = status.data?.ui_step_receipt_protocols;
+  const workspaceReviewRequests = useRef(status.data?.ui_review_request_protocols);
+  workspaceReviewRequests.current = status.data?.ui_review_request_protocols;
+  const reference = modes.readReference(threadId);
+  const recoveryCanReplay = !!pending && (pending.phase === 'accepted' || pending.kind === 'decision' && pending.decision === 'reject' ||
+    !!pending.executionPolicy && JSON.stringify(pending.executionPolicy) === JSON.stringify(reference));
+  const canConfirm = !!reference && mode.wanted === 'chat' && mode.policy?.mode === 'chat';
+  useEffect(() => {
+    if (!modeReady || !policySupported || !presentation.active || accessPaused || !threadId || mode.pending || mode.error || reference || mode.wanted === 'interactive') return;
+    void modes.select({ threadId, mode: mode.wanted, presentation: presentation.mode, automatic: true }).catch(() => {});
+  }, [modes, modeReady, policySupported, presentation.active, presentation.mode, accessPaused, threadId, mode.pending, mode.error, mode.wanted, reference]);
+  const selectMode = async (next: AssistantBehaviorMode) => {
+    if (!modeReady || !policySupported || !presentation.active || accessPaused || AppState.currentState !== 'active' ||
+      next === 'interactive' && presentation.mode !== 'compact') return;
+    if (threadId && modes.readReference(threadId, next)) return;
+    const epoch = ++selectionEpoch.current;
+    let target = threadId;
+    try {
+      if (!target && next === 'interactive') {
+        const assertCurrent = captureOperation();
+        void modes.select({ threadId: '', mode: next, presentation: 'compact' });
+        const created = await apiFetch<{ id: string }>(`${root}/threads`, { method: 'POST', body: JSON.stringify({ portal, ...(studentId ? { student_id: studentId } : {}) }) });
+        assertCurrent();
+        if (selectionEpoch.current !== epoch || modes.read().wanted !== 'interactive' || presentationRef.current.mode !== 'compact') return;
+        if (!copilotCallId(created.id)) throw new Error('The conversation could not be verified.');
+        target = created.id;
+        setSelected(target);
+        void threads.refetch();
+      }
+      await modes.select({ threadId: target, mode: next, presentation: presentationRef.current.mode,
+        revoking: next !== 'interactive' && modes.read().wanted === 'interactive' });
+      if (target) void client.invalidateQueries({ queryKey: ['campus', scopeKey, 'assistant-thread', portal, studentId, target], exact: true });
+    } catch (cause) {
+      if (selectionEpoch.current === epoch) { modes.leaveInteractive(); setError(cause instanceof Error ? cause.message : 'Assistant mode could not be confirmed.'); }
+    }
+  };
   const detail = useQuery({ queryKey: ['campus', scopeKey, 'assistant-thread', portal, studentId, threadId],
-    queryFn: async ({ signal }) => parseAssistantThread(await apiFetch(`${root}/threads/${encodeURIComponent(threadId)}`, { signal }), threadId),
+    queryFn: async ({ signal }) => parseAssistantThread(await apiFetch(`${root}/threads/${encodeURIComponent(threadId)}`, {
+      signal, headers: { [WORKSPACE_UI_REVIEW_REQUEST_HEADER]: selectWorkspaceUiReviewVersion(status.data?.ui_review_request_protocols) ?? '1' },
+    }), threadId),
     enabled: presentation.active && sessionStatus === 'authenticated' && !!threadId && status.data?.pro_features_enabled === true,
     retry: false, staleTime: 5_000,
     refetchInterval: query => !presentation.active ? false : query.state.data?.runs.some(run => run.status === 'running' || run.action?.status === 'executing') ? 1500 : query.state.data?.runs.some(run => run.action?.status === 'pending') ? 10_000 : false,
@@ -130,7 +189,10 @@ function Conversation({ href, onNavigate, onCompactHeightChange, workspaceTask, 
     setJournal(key);
   } catch { if (active) setError('Secure assistant recovery is unavailable. Restore it before sending a new request.'); } })(); return () => { active = false; }; }, [scopeKey, portal, studentId]);
   useEffect(() => { if (!journal) return; const entry = journalFor(journal), sync = () => { setPending(entry.pending); setBusy(entry.busy); }; entry.listeners.add(sync); sync(); return () => { entry.listeners.delete(sync); }; }, [journal]);
-  const runs = detail.data?.runs ?? [], activeRun = runs.find(run => run.status === 'running');
+  const rawRuns = detail.data?.runs;
+  const runs = useMemo(() => groupWorkspaceUiRuns(rawRuns ?? []), [rawRuns]);
+  const activeRun = runs.find(run => run.status === 'running');
+  const executingRun = runs.find(run => run.action?.status === 'executing');
   const copySnapshot = assistantCopySnapshot(runs, presentation.active && sessionStatus === 'authenticated' && status.isSuccess && status.data.pro_features_enabled && detail.isSuccess && !(missingLinked && selected === null));
   const copyCurrent = useRef(copySnapshot), copyBusy = useRef(false), copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null), copyOwner = useRef(''), copyMounted = useRef(true);
   const copyIdentity = JSON.stringify([scopeKey, portal, studentId, threadId, presentation.entryToken, copySnapshot]);
@@ -154,29 +216,102 @@ function Conversation({ href, onNavigate, onCompactHeightChange, workspaceTask, 
   }
   async function stopOwnedRun(target: StopTarget, assertCurrent: () => void) {
     assertCurrent();
-    const value = await apiFetch<{ cancelled: boolean }>(`${root}/threads/${encodeURIComponent(target.threadId)}/runs/${encodeURIComponent(target.runId)}/cancel`, { method: 'POST', body: '{}' });
+    if (target.binding) {
+      try { await stopWorkspaceUiRun((path, init) => apiFetch(path, { ...init, headers: { ...init?.headers, ...(target.policy ? assistantPolicyHeaders(target.policy) : {}) } }), target.threadId, target.runId, target.binding, target.protocol); assertCurrent(); return; }
+      catch (error) { if (!(error instanceof ApiError && error.status === 404)) throw error; }
+    }
+    assertCurrent();
+    const value = await apiFetch<{ cancelled: boolean; outcome?: 'prevented' | 'dispatch_committed' | 'settled' }>(`${root}/threads/${encodeURIComponent(target.threadId)}/runs/${encodeURIComponent(target.runId)}/cancel`, { method: 'POST', body: '{}', ...(target.policy ? { headers: assistantPolicyHeaders(target.policy) } : {}) });
     assertCurrent();
     if (typeof value?.cancelled !== 'boolean') throw new Error('Cancellation was not confirmed. Refresh the original request.');
+    if (value.outcome === 'dispatch_committed') setError('This change may already be in progress. The app result will appear here.');
   }
   function showStopError(cause: unknown, assertCurrent: () => void) {
     try { assertCurrent(); } catch { return; }
     setError(cause instanceof Error ? cause.message : 'Cancellation was not confirmed. Refresh before trying again.');
   }
+  const activeInteractive = presentation.mode === 'compact' && !!reference && modes.permitsInteractive(reference);
   const localPhase = copilot.pending?.threadId === threadId || copilot.detail?.threadId === threadId ? copilot.activity?.phase : undefined;
-  const interiorSelection = copilot.interiorSelection?.threadId === threadId ? copilot.interiorSelection : null;
-  const localWork = localPhase === 'preparing' || localPhase === 'applying' || !!interiorSelection?.submitting;
+  const interiorSelection = activeInteractive && copilot.interiorSelection?.threadId === threadId ? copilot.interiorSelection : null;
+  const localWork = workspaceWork || localPhase === 'preparing' || localPhase === 'applying' || !!interiorSelection?.submitting;
   const focusedPreview = assistantCompactPresentation(runs, { attention: false, loading: false });
   const warningRef = useRef<React.ComponentRef<typeof View>>(null), reviewRef = useRef<React.ComponentRef<typeof View>>(null), reviewId = focusedPreview.mode === 'review' ? focusedPreview.action?.id ?? '' : '';
   const awaiting = runs.some(run => run.action?.status === 'pending' || run.action?.status === 'executing');
+  const workspaceReview = runs.findLast(run => run.action?.review_location === 'workspace' && run.action.status === 'pending')?.action;
+  const workspaceReviewPlace = reviewPlace(workspaceReview?.capability);
   const webAvailable = status.data?.public_web_available === true;
   const canSendRequest = status.data?.ready === true || webAvailable;
-  const locked = !presentation.active || accessPaused || busy || !!pending || !journal || !!activeRun || localWork || awaiting || !canSendRequest || status.data?.pro_features_enabled !== true || threads.isPending || threads.isError || !!threadId && (detail.isPending || detail.isError) || missingLinked && selected === null;
+  const locked = !presentation.active || !modeReady || !policySupported || !!mode.pending || !!mode.error || !!threadId && !reference || accessPaused || busy || !!pending || !journal || !!activeRun || localWork || awaiting || !canSendRequest || status.data?.pro_features_enabled !== true || threads.isPending || threads.isError || !!threadId && (detail.isPending || detail.isError) || missingLinked && selected === null;
   const conversationChange = useRef({ source: '', question: '', newBlocked: true, historyBlocked: true, knownIds: [] as string[] }), conversationPrompt = useRef(false);
   conversationChange.current = { source: JSON.stringify([scopeKey, href, portal, studentId, threadId]), question, newBlocked: locked, historyBlocked: busy || !!pending || !!activeRun || localWork || awaiting, knownIds: knownThreads.map(thread => thread.id) };
   useScreenExitGuard({ blocked: busy, dirty: !!question.trim() && !pending, draftSignature: JSON.stringify([href, portal, studentId, threadId, question, pending?.kind === 'send' ? pending.clientId : pending?.kind === 'decision' ? pending.actionId : null]), title: 'Leave this assistant question?', message: 'The unsent question will be lost. Saved conversations stay available.', onLeave: () => setQuestion('') });
   const refresh = async () => { await Promise.all([status.refetch({ throwOnError: true }), threads.refetch({ throwOnError: true }), ...(threadId ? [detail.refetch({ throwOnError: true })] : [])]); };
+  function followWorkspace(target: StopTarget & { binding: string }, lease: WorkspaceUiLease, context?: UiCapabilityContext) {
+    const verify = captureApiContext().assertCurrent;
+    const queryKey = ['campus', scopeKey, 'assistant-thread', portal, studentId, target.threadId];
+    const refreshThread = () => { void client.invalidateQueries({ queryKey, exact: true }).catch(() => {}); };
+    const originalFetch: typeof apiFetch = (path, init) => {
+      verify();
+      return apiFetch(path, { ...init, headers: { ...init?.headers, ...(target.policy ? assistantPolicyHeaders(target.policy) : {}) } });
+    };
+    let stopAcknowledgement: Promise<void> | undefined;
+    let reviewHandoff: (() => void) | undefined;
+    const confirmStop = () => stopAcknowledgement ??= stopWorkspaceUiRun(originalFetch, target.threadId, target.runId, target.binding, target.protocol);
+    const stop = () => {
+      if (workspaceFlight.current !== lease) return;
+      copilot.retire();
+      void confirmStop().catch(error => showStopError(error, verify)).finally(refreshThread).catch(() => {});
+    };
+    workspaceFlight.current = lease;
+    setWorkspaceWork(true);
+    lease.signal.addEventListener('abort', stop, { once: true });
+    if (lease.signal.aborted) stop();
+    const exchange = {
+      threadId: target.threadId, rootId: target.runId, binding: target.binding, signal: lease.signal,
+      fetch: (path: string, init?: RequestInit) => {
+        verify();
+        if (!target.policy || !modes.permitsInteractive(target.policy)) throw new Error('Interactive mode ended.');
+        return originalFetch(path, init);
+      },
+      async reportHistorical(path: string, init: RequestInit) {
+        try {
+          await confirmStop();
+          await originalFetch(path, init);
+        } catch {
+          try { verify(); setError('The workspace result could not be recorded. Check the current screen.'); } catch {}
+        }
+      },
+      onFirstCommand() { copilot.retire({ reportStop: false }); },
+      refresh: refreshThread,
+    };
+    const run = async () => {
+      if (context?.stepReceipts === '2') {
+        const hash = (material: string) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, material);
+        const scope = await hash(workspaceUiScopeMaterial(context.policy));
+        return exchangeWorkspaceUi({ ...exchange, protocol: '2', stepReceipts: context.stepReceipts, policy: context.policy, hash,
+          reviewRequests: context.reviewRequests, onReviewCreated: handoff => { reviewHandoff = handoff; },
+          prepare: command => target.policy && modes.permitsInteractive(target.policy)
+            ? workspaceUi.prepareCapabilityStep(command, lease, scope, studentId, context.reviewRequests) : undefined });
+      }
+      return exchangeWorkspaceUi({ ...exchange, protocol: target.protocol,
+        execute: command => target.policy && modes.permitsInteractive(target.policy)
+          ? workspaceUi.execute(command, lease) : Promise.resolve({ id: command.id, status: 'stopped' }) });
+    };
+    void run().catch(error => {
+      if (!lease.signal.aborted) { stop(); showStopError(error, verify); }
+    }).finally(() => {
+      lease.signal.removeEventListener('abort', stop);
+      refreshThread();
+      if (workspaceFlight.current === lease) {
+        workspaceFlight.current = undefined;
+        setWorkspaceWork(false);
+        if (!lease.signal.aborted) reviewHandoff?.();
+      }
+    }).catch(() => {});
+  }
   async function perform(command: Pending) {
     if (!presentation.active || !journal || running.current || accessPaused && command.phase !== 'accepted' || !status.data?.pro_features_enabled || command.kind === 'send' && command.phase !== 'accepted' && !canSendRequest) return;
+    if (command.phase !== 'accepted' && command.kind === 'decision' && command.decision === 'confirm' && !canConfirm) return;
     const entry = journalFor(journal); if (entry.busy) return;
     if (entry.pending && JSON.stringify(entry.pending) !== JSON.stringify(command)) { setError('Recover the exact earlier assistant request before another action.'); return; }
     entry.busy = true; notify(entry); running.current = true; setError('');
@@ -184,40 +319,124 @@ function Conversation({ href, onNavigate, onCompactHeightChange, workspaceTask, 
     const retained = (value: Pending | null) => { entry.pending = value; notify(entry); };
     let assertCurrent: (() => void) | undefined;
     let runTarget: StopTarget | undefined, stopRequested = false, settledRun = false, cancellation: Promise<void> | undefined;
+    let followAfterCleanup: (() => void) | undefined;
     const cancelWhenReady = () => {
-      if (!stopRequested || settledRun || !runTarget || !assertCurrent || cancellation) return;
+      if (!stopRequested || settledRun || !runTarget || !assertCurrent || cancellation || !progress.dispatched && !recovering) return;
       const verify = assertCurrent;
       cancellation = stopOwnedRun(runTarget, verify).catch(cause => showStopError(cause, verify));
     };
-    if (command.kind === 'send' && command.phase !== 'accepted') {
+    const confirming = command.kind === 'decision' && command.decision === 'confirm' && command.phase !== 'accepted'
+      ? runs.find(run => run.action?.id === command.actionId) : undefined;
+    if (confirming) runTarget = { threadId: command.threadId, runId: confirming.id };
+    if (command.kind === 'send' && command.phase !== 'accepted' || confirming) {
       stopFlight.current = settled => { stopRequested = true; settledRun = settled; setSendWork('stopping'); cancelWhenReady(); };
       setSendWork('sending');
     }
     try {
       assertCurrent = captureOperation();
+      const assertInteractive = (policy: AssistantPolicyReference) => {
+        assertCurrent?.();
+        if (stopRequested) throw new AssistantCommandStoppedBeforeDispatch();
+        assertAssistantWriteReady(accessPausedRef.current);
+        if (!modes.permitsInteractive(policy) || presentationRef.current.mode !== 'compact' || AppState.currentState !== 'active') {
+          throw new Error('Enable Interactive again from mini chat before sending.');
+        }
+      };
       const completed = await dispatchAssistantCommand({ command, assertCurrent, progress,
         retain: value => SecureStore.setItemAsync(journal, JSON.stringify(value), { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }),
         retained,
-        createThread: () => { assertAssistantWriteReady(accessPausedRef.current); return apiFetch<{ id: string }>(`${root}/threads`, { method: 'POST', body: JSON.stringify({ portal, ...(studentId ? { student_id: studentId } : {}) }) }); },
-        dispatch: async value => {
+        createThread: () => apiFetch<{ id: string }>(`${root}/threads`, { method: 'POST', body: JSON.stringify({ portal, ...(studentId ? { student_id: studentId } : {}) }) }),
+        assertDispatch: (stage, value) => {
+          if (stopRequested) throw new AssistantCommandStoppedBeforeDispatch();
           assertAssistantWriteReady(accessPausedRef.current);
-          if (value.kind === 'decision') return apiFetch(`${root}/threads/${encodeURIComponent(value.threadId)}/actions/${encodeURIComponent(value.actionId)}`, { method: 'POST', body: JSON.stringify({ decision: value.decision }) });
+          if (stage === 'create' || value.kind === 'decision' && value.decision === 'reject') return;
+          if (!value.executionPolicy || JSON.stringify(value.executionPolicy) !== JSON.stringify(modes.readReference(value.threadId, value.behaviorMode))) {
+            throw new Error('The Assistant mode changed before sending.');
+          }
+          if (value.behaviorMode === 'interactive') assertInteractive(value.executionPolicy);
+          if (value.kind === 'send' && value.workspaceUiContext) {
+            const context = value.workspaceUiContext;
+            if (!workspaceVersions.current?.includes(context.version) || context.origin !== getApiOrigin() ||
+              context.stepReceipts && !workspaceStepReceipts.current?.includes(context.stepReceipts) ||
+              context.reviewRequests && !workspaceReviewRequests.current?.includes(context.reviewRequests)) {
+              throw new Error('The Assistant capability server changed before sending.');
+            }
+            if (context.active && !sameWorkspaceCapabilityState(context.active, workspaceUi.activeCapability(context.active.owner.scope, studentId))) {
+              throw new Error('The visible workspace changed before sending. Your question is retained.');
+            }
+          } else if (value.kind === 'send' && value.behaviorMode === 'interactive' && (value.workspaceBinding || value.uiContext) &&
+            !workspaceVersions.current?.includes('1')) {
+            throw new Error('The server does not support the original app-control protocol.');
+          }
+        },
+        prepare: async value => {
+          if (value.kind === 'decision' && value.decision === 'reject') return value;
+          if (!policySupportedRef.current || !value.behaviorMode) throw new Error('This request needs a confirmed Assistant mode.');
+          const current = () => modes.readReference(value.threadId, value.behaviorMode);
+          if (value.executionPolicy) {
+            if (JSON.stringify(value.executionPolicy) !== JSON.stringify(current())) throw new Error('The original Assistant policy has ended. Check the saved conversation for its result.');
+            if (!recovering && value.kind === 'send' && value.behaviorMode === 'interactive' && value.workspaceBinding &&
+              selectWorkspaceUiProtocol(workspaceVersions.current) === '2') {
+              const policy = value.executionPolicy;
+              const stepReceipts = workspaceStepReceipts.current?.includes('2') ? '2' : undefined;
+              const workspaceUiContext = await negotiateWorkspaceUiV2({ threadId: value.threadId, origin: getApiOrigin(), policy,
+                stepReceipts, reviewRequests: stepReceipts ? selectWorkspaceUiReviewVersion(workspaceReviewRequests.current) : undefined,
+                assertEligible: () => assertInteractive(policy),
+                load: path => apiFetch(path, { headers: assistantPolicyHeaders(policy) }),
+                hash: material => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, material),
+                active: scope => workspaceUi.activeCapability(scope, studentId), legacy: value.uiContext,
+              });
+              const { uiContext: _legacy, ...exact } = value;
+              return { ...exact, workspaceUiContext };
+            }
+            return value;
+          }
+          if (recovering || modes.read().wanted !== value.behaviorMode || value.behaviorMode === 'interactive') {
+            throw new Error('The original Assistant policy could not be confirmed. Check the saved conversation.');
+          }
+          if (!current()) await modes.select({ threadId: value.threadId, mode: value.behaviorMode, presentation: presentationRef.current.mode, automatic: true });
+          const exact = current();
+          if (!exact) throw new Error('The Assistant mode could not be confirmed.');
+          return { ...value, executionPolicy: exact };
+        },
+        dispatch: async value => {
+          const policy = value.executionPolicy;
+          if (value.kind === 'decision') return apiFetch(`${root}/threads/${encodeURIComponent(value.threadId)}/actions/${encodeURIComponent(value.actionId)}`, {
+            method: 'POST', body: JSON.stringify({ decision: value.decision, ...(policy ? { execution_policy: policy } : {}) }),
+          });
           copilot.cancelInteriorSelection(value.threadId);
-          const lease = !recovering && value.uiContext ? copilot.capture(value.uiContext) : undefined;
+          const interactive = !!policy && modes.permitsInteractive(policy) && presentationRef.current.mode === 'compact' && AppState.currentState === 'active';
+          const capabilityContext = value.workspaceUiContext;
+          const protocol = capabilityContext?.version ?? '1';
+          const nativeContext = capabilityContext ? extractLegacyWorkspaceContext(capabilityContext) : value.uiContext;
+          const lease = !recovering && interactive && nativeContext ? copilot.capture(nativeContext, policy) : undefined;
+          const workspaceLease = !recovering && interactive && value.workspaceBinding ? workspaceUi.capture() : undefined;
           const { workflow_steps, building_selection, ...wireUiContext } = value.uiContext ?? {};
           const receipt = await apiFetch<{run_id?: string}>(`${root}/threads/${encodeURIComponent(value.threadId)}/messages`, {
             method:'POST',
             headers: {
-              ...(workflow_steps ? { 'X-ThatCampus-Workflow-Steps': '1' } : {}),
-              ...(building_selection ? { 'X-ThatCampus-Building-Selection': '1' } : {}),
+              ...(interactive && workflow_steps ? { 'X-ThatCampus-Workflow-Steps': '1' } : {}),
+              ...(interactive && building_selection ? { 'X-ThatCampus-Building-Selection': '1' } : {}),
+              ...(interactive && value.workspaceBinding ? workspaceUiHeaders(value.workspaceBinding, protocol) : {}),
             },
-            body:JSON.stringify({question:value.question,client_id:value.clientId,...(value.uiContext?{ui_context:wireUiContext}:{})}),
+            body:JSON.stringify({question:value.question,client_id:value.clientId,execution_policy:policy,
+              ...(interactive && capabilityContext ? { ui_capability_context: capabilityContext }
+                : interactive && value.uiContext ? { ui_context: wireUiContext } : {}) }),
           });
           assertCurrent?.();
           if (copilotCallId(receipt?.run_id)) {
-            runTarget = { threadId: value.threadId, runId: receipt.run_id };
+            runTarget = { threadId: value.threadId, runId: receipt.run_id, protocol, ...(value.workspaceBinding ? { binding: value.workspaceBinding } : {}), ...(policy ? { policy } : {}) };
             if (stopRequested) cancelWhenReady();
-            else if (lease) copilot.follow({ id: receipt.run_id, threadId: value.threadId, lease });
+            else {
+              const accepted = runTarget;
+              // The request journal still owns the originating screen. A route
+              // action can change that screen before its accepted marker clears.
+              followAfterCleanup = () => {
+                if (!interactive || !policy || !modes.permitsInteractive(policy)) return;
+                if (lease) copilot.follow({ id: accepted.runId, threadId: accepted.threadId, lease });
+                if (workspaceLease && accepted.binding) followWorkspace({ ...accepted, binding: accepted.binding }, workspaceLease, capabilityContext);
+              };
+            }
           }
           return receipt;
         },
@@ -227,20 +446,29 @@ function Conversation({ href, onNavigate, onCompactHeightChange, workspaceTask, 
       if (cancellation) await cancellation;
       if (completed.kind === 'send') {
         const conversationKey = ['campus', scopeKey, 'assistant-thread', portal, studentId, completed.threadId];
-        // Refresh the rest of the workspace independently of the conversation.
-        void client.invalidateQueries({ queryKey: ['campus', scopeKey], predicate: query =>
-          !(query.queryKey[2] === 'assistant-thread' && query.queryKey[5] === completed.threadId) }).catch(() => {});
-        await client.invalidateQueries({ queryKey: conversationKey, exact: true });
-      } else {
+        // Owning workspace reads can initialize records. A conversation read
+        // never forces an unrelated mounted domain to refresh.
+        await Promise.all([client.invalidateQueries({ queryKey: conversationKey, exact: true }), threads.refetch()]);
+      } else if (completed.decision === 'confirm') {
         await client.invalidateQueries({ queryKey: ['campus', scopeKey] });
+      } else {
+        await detail.refetch();
       }
       if (cancellation) await cancellation;
       assertCurrent();
       setSelected(completed.threadId); if (completed.kind === 'send') setQuestion('');
+      if (!stopRequested) followAfterCleanup?.();
     } catch (cause) {
       try { assertCurrent?.(); if (!assertCurrent) return; } catch { return; }
-      if (cause instanceof ApiError && assistantDefinitiveRefusal(cause.status, progress, recovering)) { try { await clearAssistantCommand({ assertCurrent, clear: () => SecureStore.deleteItemAsync(journal), retained, progress }); } catch { return; } }
-      setError(progress.accepted ? 'The assistant request was accepted. Refresh its saved conversation; it will not be sent again.' : cause instanceof Error ? cause.message : 'The assistant request could not be confirmed.');
+      const stopped = cause instanceof AssistantCommandStoppedBeforeDispatch;
+      const notSent = !recovering && !progress.dispatched && !progress.accepted && (stopped || entry.pending?.phase !== 'creating');
+      if (notSent || cause instanceof ApiError && assistantDefinitiveRefusal(cause.status, progress, recovering)) {
+        try { await clearAssistantCommand({ assertCurrent, clear: () => SecureStore.deleteItemAsync(journal), retained, progress }); } catch { return; }
+      }
+      setError(stopped ? recovering ? 'This retry stopped before sending. Check the earlier request in the saved conversation.'
+        : command.kind === 'send' ? 'Stopped before sending. Your question is still here.' : 'Stopped before applying the reviewed change.'
+        : progress.accepted ? 'The assistant request was accepted. Refresh its saved conversation; it will not be sent again.'
+          : cause instanceof Error ? cause.message : 'The assistant request could not be confirmed.');
     } finally {
       stopFlight.current = null; setSendWork(null);
       entry.busy = false; notify(entry); running.current = false;
@@ -265,7 +493,7 @@ function Conversation({ href, onNavigate, onCompactHeightChange, workspaceTask, 
             { text: target === null ? 'Discard and start new' : 'Discard and open', style: 'destructive', onPress: () => finish(true) },
           ], { cancelable: true, onDismiss: () => finish(false) });
         }),
-        commit: () => { copilot.cancelInteriorSelection(threadId); setSelected(target ?? ''); if (target !== null) setRequested(target); setQuestion(''); setHistory(false); setLinkedRequest(current => current?.id === target ? null : current); },
+        commit: () => { copilot.takeOver(); copilot.cancelInteriorSelection(threadId); setSelected(target ?? ''); if (target !== null) setRequested(target); setQuestion(''); setHistory(false); setLinkedRequest(current => current?.id === target ? null : current); },
       });
     } finally { conversationPrompt.current = false; }
   }
@@ -287,13 +515,30 @@ function Conversation({ href, onNavigate, onCompactHeightChange, workspaceTask, 
     } catch (cause) { try { assertCurrent(); setError(cause instanceof Error ? cause.message : 'The unsent question was retained.'); } catch { /* Retain the exact preparation. */ } }
     finally { entry.busy = false; notify(entry); }
   }
+  async function dismissLocalRecovery() {
+    if (!pending || !journal || busy || recoveryCanReplay || pending.phase === 'creating' || !threadId) return;
+    const entry = journalFor(journal);
+    if (entry.busy || entry.pending !== pending) return;
+    let assertCurrent: () => void;
+    try { assertCurrent = captureOperation(); } catch { return; }
+    entry.busy = true; notify(entry);
+    try {
+      await detail.refetch({ throwOnError: true });
+      assertCurrent();
+      await clearAssistantCommand({ assertCurrent, clear: () => SecureStore.deleteItemAsync(journal), retained: value => { entry.pending = value; notify(entry); } });
+      setError('');
+    } catch (cause) { try { assertCurrent(); setError(cause instanceof Error ? cause.message : 'The earlier request could not be reconciled.'); } catch {} }
+    finally { entry.busy = false; notify(entry); }
+  }
   useEffect(() => {
     const observed=copilot.pending;
     if (!observed || observed.threadId!==threadId) return;
-    if (accessPaused || !presentation.active) { copilot.takeOver(); return; }
-    if (runs.some(run=>run.id===observed.id&&run.status!=='running'))
-      copilot.inspect(observed.id, atDestination => revealApp.current(atDestination));
-  },[copilot.pending,copilot.activity?.phase,presentation.active,accessPaused,threadId,runs,copilot.inspect]);
+    if (accessPaused || !presentation.active || !activeInteractive) { copilot.takeOver(); return; }
+    if (!workspaceWork && runs.some(run=>run.id===observed.id&&run.status!=='running'))
+      copilot.inspect(observed.id, revealApp);
+  },[copilot.pending,copilot.activity?.phase,presentation.active,accessPaused,activeInteractive,threadId,runs,copilot.inspect,workspaceWork]);
+  useEffect(() => { if (accessPaused || !presentation.active) workspaceUi.takeOver(); }, [accessPaused, presentation.active, workspaceUi]);
+  useEffect(() => () => { workspaceUi.takeOver(); }, [workspaceUi]);
   const buildingOpened = copilot.activity?.threadId === threadId &&
     copilot.activity.tool === 'open_campus_interiors' && copilot.activity.phase === 'applied';
   useEffect(() => {
@@ -303,17 +548,20 @@ function Conversation({ href, onNavigate, onCompactHeightChange, workspaceTask, 
     if (!presentation.active || accessPaused || cancelling.current) return;
     copilot.cancelInteriorSelection(threadId);
     copilot.takeOver();
+    if (workspaceFlight.current) { workspaceUi.takeOver(); return; }
+    workspaceUi.takeOver();
     if (stopFlight.current) {
       const followedRun = copilot.pending?.threadId === threadId ? copilot.pending.id : undefined;
       stopFlight.current(!!followedRun && runs.some(run => run.id === followedRun && run.status !== 'running'));
       return;
     }
-    if (!activeRun || !threadId || busy || pending) return;
+    const target = activeRun ?? executingRun;
+    if (!target || !threadId || busy || pending) return;
     let assertCurrent: () => void;
     try { assertCurrent = captureOperation(); } catch { return; }
     cancelling.current = true;
     setBusy(true); setError('');
-    try { await stopOwnedRun({ threadId, runId: activeRun.id }, assertCurrent); await detail.refetch(); assertCurrent(); }
+    try { await stopOwnedRun({ threadId, runId: target.id }, assertCurrent); await detail.refetch(); assertCurrent(); }
     catch (cause) { showStopError(cause, assertCurrent); }
     finally { cancelling.current = false; setBusy(false); }
   }
@@ -336,53 +584,76 @@ function Conversation({ href, onNavigate, onCompactHeightChange, workspaceTask, 
   const attention = accessPaused ? 'access-check' : pending && !busy ? `recovery:${pending.kind}:${pending.phase ?? 'unconfirmed'}` : error ? `error:${error}` : linkedRequest ? 'linked-conversation' : !canSendRequest ? 'provider-unavailable' : missingLinked && selected === null ? 'missing-conversation' : threads.isError ? 'history-error' : detail.isError ? 'conversation-error' : '';
   const currentCopyState = copyOwner.current === copyIdentity ? copyState : 'idle';
   const copyControl = <ResponseCopyControl onCopy={() => void copyResponse()} disabled={!copySnapshot} state={currentCopyState} />;
-  const campusDetail = copilot.detail?.threadId === threadId ? copilot.detail : null;
+  const campusDetail = activeInteractive && copilot.detail?.threadId === threadId ? copilot.detail : null;
   const localLabel = interiorSelection?.submitting ? 'Opening building' : localPhase === 'applying' ? copilot.activity?.label : undefined;
-  const serverProgress = activeRun?.progress?.trim().replace(/[.…]+$/u, '');
-  const working = sendWork === 'stopping' || cancelling.current ? 'Stopping…'
+  const serverProgress = (activeRun ?? executingRun)?.progress?.trim().replace(/[.…]+$/u, '');
+  const working = sendWork === 'stopping' || cancelling.current || mode.pending?.revoking ? 'Stopping…'
     : localLabel ? `${localLabel}…`
-      : sendWork || activeRun || localWork ? `${serverProgress && serverProgress !== 'Checking your request' ? serverProgress : sendWork ? 'Sending request' : 'Working on your request'}…` : undefined;
+      : workspaceWork && workspaceReview ? 'Waiting for your confirmation…'
+      : sendWork || activeRun || executingRun || localWork ? `${serverProgress && serverProgress !== 'Checking your request' ? serverProgress : sendWork ? 'Sending request' : 'Working on your request'}…` : undefined;
   const stopDisabled = accessPaused || sendWork === 'stopping' || cancelling.current
     || (!sendWork && !localWork && (busy || !!pending));
-  const composerStatus = accessPaused ? 'Access check paused. Your question is retained.'
+  const composerStatus = !policySupported ? 'Assistant mode enforcement needs a server update.'
+    : modePreferenceError || mode.error || (mode.pending ? mode.pending.revoking ? 'Waiting for the server to confirm Stop.' : 'Confirming Assistant mode…' : undefined)
+    || (accessPaused ? 'Access check paused. Your question is retained.'
     : pending ? 'Recover the earlier request before another question.'
       : awaiting ? 'Review the pending change before another question.'
-        : copilot.activity?.phase === 'stopped' ? 'Assistant stopped.'
+        : copilot.activity?.phase === 'stopped' ? 'Workspace control ended.'
           : copilot.activity?.phase === 'blocked' ? copilot.activity.label
-            : !status.data.ready ? webAvailable ? 'Public web is available. Try “Search the web for…”' : 'AI provider unavailable. Saved conversations remain available.' : undefined;
+            : !status.data.ready ? webAvailable ? 'Public web is available. Try “Search the web for…”' : 'AI provider unavailable. Saved conversations remain available.' : undefined);
   const loadingConversation = !!threadId && detail.isPending || threads.isPending;
   const preview = assistantCompactPresentation(runs, { attention: !!attention, loading: loadingConversation });
   const hasAnswerPreview = preview.mode === 'answer' && !!preview.latest && preview.latest.status !== 'running'
     && assistantInline(assistantCompactText(assistantRunAnswer(preview.latest), preview.chartSource?.chart)).some(part => !!part.text.trim());
   const hasCompactPreview = preview.mode === 'attention' || preview.mode === 'review' || hasAnswerPreview;
-  const openFromComposer = (!hasCompactPreview || !!interiorSelection) && !loadingConversation && !working && !busy && !question && !campusDetail;
+  const openFromComposer = (!hasCompactPreview || !!interiorSelection) && !loadingConversation && !working && !busy && !question && !campusDetail && !workspaceReview;
   const expandConversation = () => { setReplyFocus('full'); presentation.expand(); };
   const restoreMiniFocus = replyFocus === 'mini' ? () => setReplyFocus(null) : undefined;
+  const sendQuestion = () => {
+    if (locked) return;
+    const behaviorMode = modes.read().wanted, exact = modes.readReference(threadId, behaviorMode);
+    if (behaviorMode === 'interactive' && (!exact || !modes.permitsInteractive(exact))) return;
+    const workspaceAvailable = behaviorMode === 'interactive' && workspaceUi.available();
+    const uiProtocol = workspaceAvailable ? selectWorkspaceUiProtocol(workspaceVersions.current)
+      : behaviorMode === 'interactive' && workspaceVersions.current?.includes('1') ? '1' : undefined;
+    const uiContext = uiProtocol ? copilot.context() : undefined;
+    void perform({ kind: 'send', threadId, question: question.trim(), clientId: Crypto.randomUUID(), behaviorMode,
+      ...(exact ? { executionPolicy: exact } : {}), ...(uiContext ? { uiContext } : {}),
+      ...(uiProtocol && workspaceAvailable ? { workspaceBinding: Crypto.randomUUID() } : {}),
+    });
+  };
   const composer = <View style={{ gap: 8, minHeight: 0, flexShrink: 1, width: '100%', maxWidth: presentation.expanded ? 720 : 440, alignSelf: 'center' }}>
-    {!presentation.expanded && hasCompactPreview && !interiorSelection ? <CompactConversation preview={preview} onExpand={expandConversation}
+    {!presentation.expanded && workspaceReview ? <View style={{ gap: 4 }}>
+      <Notice message={workspaceWork ? `Review this action in ${workspaceReviewPlace}.` : 'Dismiss this review before asking the Assistant to prepare it again.'} />
+      <ControlButton title="Dismiss review" disabled={busy || !!pending || accessPaused} onPress={() => {
+        if (workspaceFlight.current) void cancelRun();
+        else void perform({ kind: 'decision', threadId, actionId: workspaceReview.id, decision: 'reject' });
+      }} />
+    </View> : null}
+    {!presentation.expanded && hasCompactPreview && !interiorSelection && !workspaceReview ? <CompactConversation preview={preview} onExpand={expandConversation}
       onCopy={copySnapshot ? () => void copyResponse() : undefined} copyState={currentCopyState}
       restoreFocus={restoreMiniFocus} attention={attention} pending={pending} showReplyMark={hasAnswerPreview && !working && !busy && !copilot.pointer} /> : null}
-    {campusDetail ? <CampusNameDetail key={campusDetail.id} id={campusDetail.id} locked={locked}
+    {campusDetail ? <CampusNameDetail key={campusDetail.id} id={campusDetail.id} locked={!activeInteractive || busy || accessPaused || !!pending || !!activeRun}
       onAnswer={copilot.answerDetail} onUseForm={copilot.takeOver} /> : null}
     {interiorSelection && !interiorSelection.submitting ? <InteriorSelectionDetail
       key={interiorSelection.step_id} checkpoint={interiorSelection} error={interiorSelection.error}
       locked={!presentation.active || accessPaused || busy || !!pending || !!activeRun || localWork || awaiting}
       mapVisible={copilot.interiorMapActive && presentation.mode !== 'fullscreen'}
-      onShowMap={() => { revealApp.current(false); if (!copilot.interiorMapActive) onNavigate(copilot.interiorMapHref); }}
+      onShowMap={() => { if (modes.permitsInteractive() && !copilot.interiorMapActive) onNavigate(copilot.interiorMapHref); }}
       onStop={() => copilot.cancelInteriorSelection(threadId, interiorSelection.step_id)}
-      onSelect={selection => copilot.selectInteriorTarget(selection, interiorSelection.step_id, atDestination => revealApp.current(atDestination))} /> : null}
+      onSelect={selection => copilot.selectInteriorTarget(selection, interiorSelection.step_id, revealApp)} /> : null}
+    <SegmentedControl label="Assistant mode" currentLabel="current mode" value={mode.pending ? '' : reference ? mode.policy!.mode : !threadId && policySupported ? mode.wanted : ''}
+      options={presentation.expanded ? modeChoices.filter(choice => choice.value !== 'interactive') : modeChoices}
+      onChange={value => void selectMode(value as AssistantBehaviorMode)}
+      disabled={!policySupported || !modeReady || accessPaused} />
     <ConversationComposer value={question} onChange={setQuestion} locked={locked} busy={busy} working={working}
       stopDisabled={stopDisabled} status={composerStatus} onStop={() => void cancelRun()} loading={loadingConversation}
       onExpand={!presentation.expanded && openFromComposer ? expandConversation : undefined} restoreOpenFocus={restoreMiniFocus}
-      onSend={() => void perform({ kind: 'send', threadId, question: question.trim(), clientId: Crypto.randomUUID(), uiContext: copilot.context() })} />
+      onSend={sendQuestion} />
   </View>;
   return <AssistantFrame canvas maxWidth={720} footer={composer} footerPadding={16} footerSeparator={false} onCompactHeightChange={onCompactHeightChange}>
     <View style={{ flex: presentation.expanded ? 1 : 0, minHeight: 0, display: presentation.expanded ? 'flex' : 'none' }} accessibilityElementsHidden={!presentation.expanded} importantForAccessibility={presentation.expanded ? 'auto' : 'no-hide-descendants'}>
     <ConversationToolbar onHistory={() => setHistory(true)} onNew={createConversation} historyDisabled={busy} newDisabled={locked} onCollapse={() => { setReplyFocus(hasCompactPreview || openFromComposer ? 'mini' : null); presentation.collapse(); }} copyControl={copyControl} availableWidth={presentation.frame.width} focusTitle={presentation.expanded && replyFocus === 'full' ? () => setReplyFocus(null) : undefined} />
-    {workspaceTask ? <View ref={workspaceHeading} collapsable={false} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border }}>
-      <Text accessibilityRole="header" aria-level={2} style={{ flex: 1, color: colors.ink, fontSize: 16, fontWeight: '600' }}>{workspaceTask.title}</Text>
-      <ControlButton title="Back to map" onPress={workspaceTask.onReturn} />
-    </View> : null}
     <ConversationCanvas visible={presentation.active && presentation.expanded} historyOpen={history} historyDismissal={historyDismissal} state={{ threadId, latestId: runs.at(-1)?.id ?? '', status: runs.at(-1)?.status ?? '', reviewId: attention || reviewId }} reviewRef={attention ? warningRef : reviewRef} refreshing={detail.isRefetching || threads.isRefetching} onRefresh={() => { void refresh().catch(cause => setError(cause instanceof Error ? cause.message : 'The current conversation could not refresh.')); }}>
       {attention ? <View ref={warningRef} collapsable={false} style={{ gap: 8 }}>
       {accessPaused ? <View style={{ gap: 4 }}><Notice tone="warning" message={`Account preference could not be rechecked. Your conversation and unsent question are retained; new requests and decisions are paused.${preferenceError ? ` ${preferenceError}` : ''}`} /><ControlButton title="Retry access check" busy={preferenceRefreshing} onPress={onPreferenceRetry} /></View> : null}
@@ -392,10 +663,17 @@ function Conversation({ href, onNavigate, onCompactHeightChange, workspaceTask, 
       {detail.isError ? <Empty title="Conversation could not load" message={detail.error.message} onRetry={() => void detail.refetch()} /> : null}
       {linkedRequest ? <View style={{ gap: 4 }}><Notice tone="warning" message={knownThreads.some(thread => thread.id === linkedRequest.id) ? 'A link requested another conversation. Your current conversation is retained until that selection is accepted.' : 'The linked conversation is not in the current owned history. Another conversation has not been substituted for it.'} /><ControlButton title="Open requested conversation" disabled={busy || !!pending || !!activeRun || awaiting || !knownThreads.some(thread => thread.id === linkedRequest.id)} onPress={() => void changeConversation(linkedRequest.id)} /><ControlButton title="Refresh conversations" busy={threads.isRefetching} onPress={() => void threads.refetch()} /></View> : null}
       {error ? <Notice tone="danger" message={error} /> : null}
-      {pending ? <View style={{ gap: 8 }}><Notice tone="warning" message={pending.phase === 'accepted' ? 'This request was accepted. Finish secure local cleanup, then refresh its saved conversation. It will not be submitted again.' : pending.phase === 'creating' ? 'New conversation creation is unconfirmed. The question has not been sent. Refresh Conversations and explicitly choose where it belongs, or discard this unsent question.' : pending.kind === 'send' ? 'This request has an unconfirmed result. Retry only the same question and message key.' : 'This decision has an unconfirmed result. Retry the original decision to recover its recorded state.'} />{pending.phase === 'creating' ? <><ControlButton title="Refresh conversations" busy={busy || threads.isRefetching} onPress={() => { setHistory(true); void threads.refetch(); }} /><ControlButton title="Discard unsent question" kind="danger" disabled={busy} onPress={() => Alert.alert('Discard this unsent question?', 'No message was sent. An empty conversation may have been created. This removes only the local question preparation.', [{ text: 'Keep question', style: 'cancel' }, { text: 'Discard', style: 'destructive', onPress: () => void resolveUnsent() }])} /></> : <ControlButton title={pending.phase === 'accepted' ? 'Finish local recovery' : 'Retry original request'} busy={busy} disabled={pending.phase !== 'accepted' && (accessPaused || pending.kind === 'send' && !canSendRequest)} onPress={() => void perform(pending)} />}</View> : null}
+      {pending ? <View style={{ gap: 8 }}><Notice tone="warning" message={pending.phase === 'accepted' ? 'This request was accepted. Finish secure local cleanup, then refresh its saved conversation. It will not be submitted again.' : pending.phase === 'creating' ? 'New conversation creation is unconfirmed. The question has not been sent. Refresh Conversations and explicitly choose where it belongs, or discard this unsent question.' : pending.kind === 'send' ? 'This request has an unconfirmed result. Retry only the same question and message key.' : 'This decision has an unconfirmed result. Retry the original decision to recover its recorded state.'} />{pending.phase === 'creating' ? <><ControlButton title="Refresh conversations" busy={busy || threads.isRefetching} onPress={() => { setHistory(true); void threads.refetch(); }} /><ControlButton title="Discard unsent question" kind="danger" disabled={busy} onPress={() => Alert.alert('Discard this unsent question?', 'No message was sent. An empty conversation may have been created. This removes only the local question preparation.', [{ text: 'Keep question', style: 'cancel' }, { text: 'Discard', style: 'destructive', onPress: () => void resolveUnsent() }])} /></> : recoveryCanReplay ? <ControlButton title={pending.phase === 'accepted' ? 'Finish local recovery' : 'Retry original request'} busy={busy} disabled={pending.phase !== 'accepted' && (accessPaused || pending.kind === 'send' && !canSendRequest)} onPress={() => void perform(pending)} /> : <>
+        <Notice message="The original mode or view changed. Check the earlier conversation for its result." />
+        <ControlButton title="Check conversation and dismiss recovery" busy={busy} onPress={() => Alert.alert('Dismiss local recovery?', 'Earlier work may have reached the server. This refreshes the saved conversation and removes the local retry. It does not cancel any changes.', [
+          { text: 'Keep recovery', style: 'cancel' }, { text: 'Check and dismiss', onPress: () => void dismissLocalRecovery() },
+        ])} />
+      </>}</View> : null}
       </View> : null}
-      {detail.isError ? null : threadId && detail.isPending ? <Loading label="Loading conversation…" /> : runs.length ? runs.map((run, index) => <Run key={run.id} run={run} latest={index === runs.length - 1} reviewRef={run.action?.id === reviewId ? reviewRef : undefined} locked={busy || !!pending || accessPaused} onNavigate={onNavigate} onDecision={(actionId, decision) => void perform({ kind: 'decision', threadId, actionId, decision })} />) : workspaceTask ? null : <ConversationEmpty />}
-      {workspaceTask ? <View style={{ gap: 12 }}>{workspaceTask.content}</View> : null}
+      {detail.isError ? null : threadId && detail.isPending ? <Loading label="Loading conversation…" /> : runs.length ? runs.map((run, index) => <Run key={run.id} run={run} latest={index === runs.length - 1} reviewRef={run.action?.id === reviewId ? reviewRef : undefined} locked={busy || !!pending || accessPaused} canConfirm={canConfirm} onNavigate={onNavigate}
+        onDecision={(actionId, decision) => void perform({ kind: 'decision', threadId, actionId, decision,
+          ...(decision === 'confirm' && reference ? { behaviorMode: 'chat', executionPolicy: reference } : {}),
+        })} />) : <ConversationEmpty />}
     </ConversationCanvas></View>
     <View pointerEvents="none" style={{ flex: presentation.expanded ? 0 : 1 }} />
     <ConversationHistory visible={presentation.active && history} onClose={() => setHistory(false)} onDismiss={() => setHistoryDismissal(value => value + 1)} threads={knownThreads} currentId={threadId} loading={threads.isPending} canSelect={!busy && (pending?.kind === 'send' && pending.phase === 'creating' || !pending && !activeRun && !localWork && !awaiting)} onSelect={selectConversation}>
@@ -430,14 +708,14 @@ function CompactConversation({ preview, onExpand, onCopy, copyState, restoreFocu
   </>;
 }
 
-function Run({ run, latest, reviewRef, locked, onNavigate, onDecision }: { run: AgentRun; latest: boolean; reviewRef?: React.RefObject<React.ComponentRef<typeof View> | null>; locked: boolean; onNavigate: (href: string) => void; onDecision: (actionId: string, decision: 'confirm' | 'reject') => void }) {
+function Run({ run, latest, reviewRef, locked, canConfirm, onNavigate, onDecision }: { run: AgentRun; latest: boolean; reviewRef?: React.RefObject<React.ComponentRef<typeof View> | null>; locked: boolean; canConfirm: boolean; onNavigate: (href: string) => void; onDecision: (actionId: string, decision: 'confirm' | 'reject') => void }) {
   const chartSources = run.evidence.filter(source => source.chart), otherSources = run.evidence.filter(source => !source.chart);
   return <ConversationTurn question={run.question} latest={latest}>
     <AssistantReply run={run} chart={run.status !== 'running' && chartSources.length === 1 ? chartSources[0]!.chart : undefined} />
     <PublicWebSources sources={run.public_web_sources} />
     {chartSources.map(source => <AssistantReport key={source.id} source={source} showChart showSource onNavigate={onNavigate} />)}
     {run.status === 'failed' ? <Notice tone="warning" message="The request stopped. No action was automatically retried." /> : null}
-    {run.action ? <View ref={reviewRef} collapsable={false}><ActionReview action={run.action} locked={locked} onNavigate={onNavigate} onDecision={onDecision} /></View> : null}
+    {run.action ? <View ref={reviewRef} collapsable={false}><ActionReview action={run.action} locked={locked} canConfirm={canConfirm} onNavigate={onNavigate} onDecision={onDecision} /></View> : null}
     {otherSources.length ? <InfoDisclosure title={otherSources.length === 1 ? 'Source checked' : `${otherSources.length} sources checked`}>{otherSources.map(source => <AssistantReport key={source.id} source={source} showSource onNavigate={onNavigate} />)}</InfoDisclosure> : null}
   </ConversationTurn>;
 }
@@ -544,9 +822,10 @@ function AssistantChart({ chart, compact = false }: { chart: AgentChartData; com
     {compact ? <Text style={[styles.caption, { color: colors.muted }]}>{chart.note}</Text> : <Disclosure title="Data and method"><Text selectable style={[styles.caption, { color: colors.muted }]}>{chart.note}</Text>{chart.points.map((point, index) => <Row key={index} title={point.label} status={assistantChartValue(point.value, chart.unit)} detail={point.detail} />)}</Disclosure>}
   </View>;
 }
-function ActionReview({ action, locked, onNavigate, onDecision }: { action: AgentAction; locked: boolean; onNavigate: (href: string) => void; onDecision: (actionId: string, decision: 'confirm' | 'reject') => void }) {
+function ActionReview({ action, locked, canConfirm, onNavigate, onDecision }: { action: AgentAction; locked: boolean; canConfirm: boolean; onNavigate: (href: string) => void; onDecision: (actionId: string, decision: 'confirm' | 'reject') => void }) {
   const { colors } = useTheme();
   const pending = action.status === 'pending', expired = Date.parse(action.expires_at) <= Date.now(), preview = action.preview;
+  const workspace = action.review_location === 'workspace';
   const summary = useMemo(() => Object.entries(action.input.body ?? {}).filter(([key]) => !['expected_revision', 'basis_id'].includes(key)).map(([key, value]) => ({ label: label(key), value: formatActionValue(value, action.labels) })), [action.input.body, action.labels]);
   return <View style={[styles.review, { backgroundColor: colors.surface, borderColor: colors.border }]}>
     <View style={{ gap: 4 }}><Text style={[styles.caption, { color: colors.muted }]}>{pending ? 'Review required' : action.status === 'succeeded' ? 'Recorded change' : label(action.status)}</Text><Text accessibilityRole="header" aria-level={3} style={[styles.chartTitle, { color: colors.ink }]}>{action.title}</Text>{action.contract?.summary ? <Text style={[styles.caption, { color: colors.muted }]}>{action.contract.summary}</Text> : null}</View>
@@ -558,12 +837,16 @@ function ActionReview({ action, locked, onNavigate, onDecision }: { action: Agen
       <Text style={[styles.caption, { color: colors.muted }]}>{preview.register_note}</Text>
     </> : <Facts items={summary} />}
       <Notice tone={expired ? 'warning' : 'info'} message={expired ? 'This preview has expired. Ask for a fresh preview before changing the record.' : `Nothing has changed. This proposed change has not been confirmed. Expires ${new Date(action.expires_at).toLocaleTimeString()}.`} />
-      <CampusA2uiSurface catalog={ASSISTANT_A2UI_CATALOG} disabled={locked}
-        messages={assistantDecisionMessages(action.id, action.contract?.confirmation_label ?? 'Confirm change', expired)}
+      {!expired && !canConfirm && !workspace ? <Notice message="Chat mode is required to confirm this change." /> : null}
+      {workspace ? <>
+        <Notice message={`Confirm this action in ${reviewPlace(action.capability)} during the original Interactive request.`} />
+        <ControlButton title="Dismiss review" disabled={locked} onPress={() => onDecision(action.id, 'reject')} />
+      </> : <CampusA2uiSurface catalog={ASSISTANT_A2UI_CATALOG} disabled={locked}
+        messages={assistantDecisionMessages(action.id, action.contract?.confirmation_label ?? 'Confirm change', expired || !canConfirm)}
         onAction={event => {
           const decision = assistantDecisionSelected(event, action.id, locked, Date.parse(action.expires_at) <= Date.now());
-          if (decision) onDecision(action.id, decision);
-        }} />
+          if (decision === 'reject' || decision === 'confirm' && canConfirm) onDecision(action.id, decision);
+        }} />}
     </> : action.receipt?.message ? <Notice tone={action.status === 'succeeded' ? 'success' : action.status === 'uncertain' ? 'warning' : 'info'} message={action.receipt.message} /> : <Notice message={action.status === 'executing' ? 'The server is verifying the result.' : action.status === 'uncertain' ? 'The result is uncertain. Verify the affected record before another attempt.' : 'Review the current record before requesting another change.'} />}
     <AssistantActionRecord action={action} onNavigate={onNavigate} />
     {action.receipt?.request_id ? <InfoDisclosure title="Action receipt"><Text selectable style={[styles.caption, { color: colors.ink }]}>{action.receipt.request_id}</Text>{action.receipt.completed_at ? <Text style={[styles.caption, { color: colors.muted }]}>{new Date(action.receipt.completed_at).toLocaleString()}</Text> : null}</InfoDisclosure> : null}

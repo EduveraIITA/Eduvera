@@ -1,0 +1,222 @@
+{
+  "date": "2026-11-28",
+  "database_fixture": {
+    "backend_fast_tests_passed": 614,
+    "focused_tests_passed": 50,
+    "suites": [
+      "agent-ui.integration",
+      "agent-workspace-ui.integration",
+      "agent-dispatch-cancellation.integration",
+      "workspace-ui-discovery.integration",
+      "agent-campus-graph.integration",
+      "agent-native-transport"
+    ],
+    "disposable_postgres17_dropped": true,
+    "model": "controlled fixture",
+    "validated": [
+      "correlated continuation",
+      "stale revisions",
+      "cross-tab and ownership denial",
+      "permission revocation",
+      "same-receipt retry",
+      "Stop after legacy receipt",
+      "dispatch race",
+      "Pro revocation",
+      "late authoritative receipt"
+    ]
+  },
+  "web": {
+    "runtime": "Headless Chrome with a fresh Expo web export and isolated HTTPS fixture API",
+    "first": {
+      "observed": {
+        "timetable": {
+          "openedFrom": "/areas/attendance/registers",
+          "acknowledgedAfterLoading": true,
+          "passed": 3,
+          "visible": "Physics workshop"
+        },
+        "campus": {
+          "prefilled": true,
+          "manualEditRetained": true,
+          "appConfirmationShown": true
+        },
+        "takeover": {
+          "serverStopReceipt": true,
+          "lateStepPrevented": true,
+          "manualNameRetained": true
+        },
+        "stop": {
+          "serverStopReceipt": true,
+          "lateStepPrevented": true
+        }
+      },
+      "receipts": [
+        {
+          "scenario": "timetable",
+          "status": "applied",
+          "feature": "timetable.schedule"
+        },
+        {
+          "scenario": "timetable",
+          "status": "applied",
+          "feature": "timetable.schedule"
+        },
+        {
+          "scenario": "timetable",
+          "status": "applied",
+          "feature": "timetable.schedule"
+        },
+        {
+          "scenario": "campus",
+          "status": "applied",
+          "feature": "account.campuses"
+        },
+        {
+          "scenario": "campus",
+          "status": "applied",
+          "feature": "account.campuses"
+        },
+        {
+          "scenario": "campus",
+          "status": "applied",
+          "feature": "account.campuses"
+        },
+        {
+          "scenario": "interrupted",
+          "status": "applied",
+          "feature": "account.campuses"
+        },
+        {
+          "scenario": "stopped",
+          "status": "applied",
+          "feature": "account.campuses"
+        }
+      ],
+      "stopped_scenarios": [
+        "interrupted",
+        "stopped"
+      ],
+      "domain_mutations": 0
+    },
+    "repeat": {
+      "observed": {
+        "timetable": {
+          "openedFrom": "/areas/attendance/registers",
+          "acknowledgedAfterLoading": true,
+          "passed": 3,
+          "visible": "Physics workshop"
+        },
+        "campus": {
+          "prefilled": true,
+          "manualEditRetained": true,
+          "appConfirmationShown": true
+        },
+        "takeover": {
+          "serverStopReceipt": true,
+          "lateStepPrevented": true,
+          "manualNameRetained": true
+        },
+        "stop": {
+          "serverStopReceipt": true,
+          "lateStepPrevented": true
+        }
+      },
+      "receipts": [
+        {
+          "scenario": "timetable",
+          "status": "applied",
+          "feature": "timetable.schedule"
+        },
+        {
+          "scenario": "timetable",
+          "status": "applied",
+          "feature": "timetable.schedule"
+        },
+        {
+          "scenario": "timetable",
+          "status": "applied",
+          "feature": "timetable.schedule"
+        },
+        {
+          "scenario": "campus",
+          "status": "applied",
+          "feature": "account.campuses"
+        },
+        {
+          "scenario": "campus",
+          "status": "applied",
+          "feature": "account.campuses"
+        },
+        {
+          "scenario": "campus",
+          "status": "applied",
+          "feature": "account.campuses"
+        },
+        {
+          "scenario": "interrupted",
+          "status": "applied",
+          "feature": "account.campuses"
+        },
+        {
+          "scenario": "stopped",
+          "status": "applied",
+          "feature": "account.campuses"
+        }
+      ],
+      "stopped_scenarios": [
+        "interrupted",
+        "stopped"
+      ],
+      "domain_mutations": 0
+    },
+    "legacy_campus": {
+      "completed": {
+        "startedOn": "/areas/attendance/registers",
+        "arrivedOn": "/more/account/campuses",
+        "prefilled": true,
+        "manualEditRetained": true,
+        "confirmationShown": true,
+        "appliedReceipts": [
+          "applied",
+          "applied"
+        ]
+      },
+      "interrupted": {
+        "lateFormStepPrevented": true,
+        "manualInputRetained": true,
+        "followupReceiptCount": 0
+      },
+      "writes": []
+    }
+  },
+  "native": {
+    "expo_tests_passed": 2082,
+    "typecheck": "passed",
+    "exports": {
+      "ios": [
+        {
+          "file": "entry-d85177ed120b312a0cbe66fa7c2f7888.hbc",
+          "sha256": "664113ff5b318f11176b4253f902b187a0348135fd94df9dc7c04aa23ac2b164"
+        }
+      ],
+      "android": [
+        {
+          "file": "entry-c2eeb5a06b1a0598988ef5e80632a29f.hbc",
+          "sha256": "1a12fb727573c308dc410c29edaafaa3450c88728126e82df36d561974073b4f"
+        }
+      ]
+    },
+    "device_or_simulator_interaction": "untested"
+  },
+  "live_model": {
+    "status": "untested",
+    "reason": "Configured Vertex trial closed. Local Ollama had no installed model."
+  },
+  "simulation": {
+    "conformance_revision": 253,
+    "fingerprint": "sha256:a555561bc78ae6a1504e4cb4c6203b16701b46fcd8c9cbe1da3b14d495980cec",
+    "strict_check": "passed",
+    "assistant_boundary": "Live only"
+  },
+  "deployment": "none"
+}

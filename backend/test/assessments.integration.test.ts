@@ -3,10 +3,11 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AssessmentModelBridgeService } from "../src/assessments/assessment-model-bridge.service.js";
 import type { AssessmentInvigilationOfferBridgeService } from "../src/assessments/assessment-invigilation-offer-bridge.service.js";
+import { AssessmentsController } from "../src/assessments/assessments.controller.js";
 import { ExamOperationsService } from "../src/assessments/exam-operations.service.js";
 import { AssessmentsService } from "../src/assessments/assessments.service.js";
 import type { CampusModelCorePort } from "../src/campus-model-core/campus-model-core.port.js";
-import type { AuthUser } from "../src/common/request.js";
+import type { AuthenticatedRequest, AuthUser } from "../src/common/request.js";
 import { DatabaseService } from "../src/database/database.service.js";
 import { SchoolEventService } from "../src/school/school-event.service.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
@@ -22,12 +23,13 @@ const day=(value:Date)=>value.toISOString().slice(0,10);
 suite("offline assessment and result lifecycle",()=>{
   let database:DatabaseService;let service:AssessmentsService;let examOperations:ExamOperationsService;let schoolId:string;let termId:string;let classId:string;let subjectId:string;let studentId:string;let spaceId:string;
   let admin:AuthUser;let examiner:AuthUser;let moderator:AuthUser;let guardian:AuthUser;let assessmentId:string;
+  const invitationStatus=vi.fn().mockResolvedValue({state:'current',can_respond:true,message:'Current invitation',recovery:null,setup_href:'/areas/assessments/manage'});
   const user=(row:any):AuthUser=>({...row,is_active:true,active_school_id:schoolId});
 
   beforeAll(async()=>{
     database=new DatabaseService();const events=new SchoolEventService(database);const bridge=new AssessmentModelBridgeService({recordAcceptedChange:vi.fn().mockResolvedValue({})} as unknown as CampusModelCorePort);
     const invigilationOffers={publishOffer:vi.fn().mockResolvedValue({}),cancelOpenOffer:vi.fn().mockResolvedValue(null),retainedResponseCommand:vi.fn().mockResolvedValue(null),currentResponseBinding:vi.fn().mockImplementation((_transaction,input)=>Promise.resolve({binding_id:randomUUID(),message_id:randomUUID(),correlation_id:randomUUID(),source_assignment_revision:input.assignment_revision,selected_user_id:input.selected_user_id,behaviour_version_id:randomUUID(),subscription_id:randomUUID(),response_due_at:new Date(Date.now()+3_600_000).toISOString(),expires_at:new Date(Date.now()+7_200_000).toISOString()})),recordResponse:vi.fn().mockResolvedValue({})} as unknown as AssessmentInvigilationOfferBridgeService;
-    Object.assign(invigilationOffers,{invitationStatus:vi.fn().mockResolvedValue({state:'current',can_respond:true,message:'Current invitation',recovery:null,setup_href:'/areas/assessments/manage'})});
+    Object.assign(invigilationOffers,{invitationStatus});
     const participation=ownedParticipationTestServices(database);
     examOperations=new ExamOperationsService(database,events,bridge,invigilationOffers,participation.bridge,participation.authorities,
       participation.core,participation.core,participation.footprints,participation.planning);service=new AssessmentsService(database,events,examOperations,participation.core,participation.core);const suffix=randomUUID();
@@ -98,6 +100,18 @@ suite("offline assessment and result lifecycle",()=>{
     const assessment=await service.createAssessment(admin,schoolId,{cycle_id:cycle.id,class_section_id:classId,subject_id:subjectId,title:"English paper",assessment_kind:"exam",maximum_marks:80,weight_percent:30,scheduled_at:scheduledAt.toISOString(),duration_minutes:90,venue:"Hall",instructions:"Offline written paper",evidence_requirement:"optional",examiner_user_id:examiner.id,moderator_user_id:moderator.id,space_id:spaceId,invigilator_user_ids:[examiner.id]});
     assessmentId=assessment.id;
     const offer=(await pool.query("SELECT id,revision FROM assessment_sitting_invigilators WHERE assessment_id=$1 AND user_id=$2",[assessmentId,examiner.id])).rows[0];
+    invitationStatus.mockClear();
+    const controller=new AssessmentsController(service,examOperations);
+    const adminRequest={authUser:admin} as AuthenticatedRequest;
+    expect(()=>controller.detail(adminRequest,schoolId,assessmentId,"true")).toThrow(/projection_only must be 1/);
+    await expect(controller.detail({authUser:guardian} as AuthenticatedRequest,schoolId,assessmentId,"1")).rejects.toThrow(/not assigned/i);
+    const projection=await controller.detail(adminRequest,schoolId,assessmentId,"1");
+    expect(projection.exam_operation?.invigilators).toEqual([expect.objectContaining({id:offer.id,status:"offered"})]);
+    expect(projection.exam_operation?.invigilators[0]).not.toHaveProperty('invitation_status');
+    expect(invitationStatus).not.toHaveBeenCalled();
+    const normalDetail=await controller.detail(adminRequest,schoolId,assessmentId);
+    expect(normalDetail.exam_operation?.invigilators[0]).toMatchObject({id:offer.id,invitation_status:{state:'current'}});
+    expect(invitationStatus).toHaveBeenCalledTimes(1);
     await examOperations.respondInvigilator(examiner,schoolId,assessmentId,offer.id,{command_id:randomUUID(),expected_revision:offer.revision,decision:"accepted",note:"Duty accepted"});
     let state=await service.action(admin,schoolId,assessmentId,"schedule",{expected_revision:assessment.revision,note:"Schedule confirmed"});
     const operation=await examOperations.detail(examiner,schoolId,assessmentId);

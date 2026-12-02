@@ -1,0 +1,49 @@
+{
+  "platform": "iPhone 18 Pro simulator iOS 27.0",
+  "fixture": "synthetic release in loopback disposable PostgreSQL",
+  "storedStatus": "reviewed",
+  "storedRevision": 2,
+  "originalRevision": 1,
+  "noteMatches": true,
+  "published": false,
+  "actions": [
+    {
+      "status": "succeeded",
+      "provider": "vertex",
+      "model": "gemini-3.1-flash-lite",
+      "authoritativeReceipt": true
+    }
+  ],
+  "steps": [
+    "verified",
+    "verified",
+    "verified",
+    "awaiting_input"
+  ],
+  "test": {
+    "name": "testReportRequiresExactNativeReview",
+    "status": "passed",
+    "seconds": 71.16,
+    "runtime": "iOS simulator with latest Expo JavaScript from Metro, using the existing debug app shell",
+    "assertions": [
+      "ordinary sign-in",
+      "explicit Interactive selection from Today",
+      "exact quoted note and release displayed in the native review",
+      "human Review button activation",
+      "owning release refreshed and displayed the separate Publish reports button"
+    ]
+  },
+  "earlierAttempts": [
+    {
+      "stage": "sign-in",
+      "finding": "Simulator had hardware input. Requiring an accessible software keyboard blocked fixture sign-in."
+    },
+    {
+      "stage": "exact native confirmation",
+      "finding": "The first unquoted prompt let the model omit final punctuation. The exact test stopped before approval.",
+      "storedStatus": "draft",
+      "storedRevision": 1,
+      "approvalStatus": "pending"
+    }
+  ]
+}

@@ -494,7 +494,7 @@ describe('agent end-to-end guarded execution',()=>{
   });
   it('requires verification after an interrupted write and never redispatches its confirmation',async()=>{
     const student=new Session();await student.login('student');const target=await notification(student);const result=await run(student,'Mark the test notification read');
-    await pool.query("UPDATE agent_actions SET status='executing',created_at=now()-interval '13 minutes' WHERE id=$1",[result.run.action.id]);
+    await pool.query("UPDATE agent_actions SET status='executing',dispatch_claimed_at=now()-interval '13 minutes' WHERE id=$1",[result.run.action.id]);
     const recovered=(await student.request(`/api/v1/agent/threads/${result.thread}`)).runs[0];
     expect(recovered.action.status).toBe('uncertain');expect(recovered.action.receipt.message).toContain('verify');
     const confirmation=await student.request(`/api/v1/agent/threads/${result.thread}/actions/${result.run.action.id}`,{decision:'confirm'});

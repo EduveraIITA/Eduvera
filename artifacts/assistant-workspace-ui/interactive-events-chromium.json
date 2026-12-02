@@ -1,0 +1,86 @@
+{
+  "platform": "Chromium Expo web",
+  "provider": "live Vertex",
+  "fixture": "One synthetic learner and published event in disposable PostgreSQL 17",
+  "modes": [
+    {
+      "page": "/today",
+      "action": "Selected Interactive explicitly"
+    }
+  ],
+  "receipts": [
+    {
+      "status": "verified",
+      "step": 1,
+      "admitted": true,
+      "visibleRoute": "/areas/events/calendar",
+      "exactLearner": true,
+      "exactEvent": false,
+      "continued": true
+    },
+    {
+      "status": "verified",
+      "step": 2,
+      "admitted": true,
+      "visibleRoute": "/areas/events/calendar",
+      "exactLearner": true,
+      "exactEvent": true,
+      "continued": true
+    }
+  ],
+  "ownerRequests": [
+    {
+      "method": "GET",
+      "status": 200,
+      "exactLearner": true,
+      "exactEvent": false
+    },
+    {
+      "method": "GET",
+      "status": 200,
+      "exactLearner": true,
+      "exactEvent": true
+    }
+  ],
+  "result": {
+    "status": "passed",
+    "exactEventVisible": true,
+    "route": "/areas/events/calendar",
+    "scopedLearnerStillSelected": true,
+    "title": "Fixture Campus Workshop",
+    "completedRun": true,
+    "emittedEventMutations": 0,
+    "humanBackReturnedToSameLearnerList": true
+  },
+  "verifiedAt": "2026-12-02T23:28:42+05:30",
+  "journal": [
+    {
+      "command": "open",
+      "claimed": true,
+      "status": "verified",
+      "execution": "finished",
+      "newOwner": true,
+      "continued": true
+    },
+    {
+      "command": "act",
+      "claimed": true,
+      "status": "verified",
+      "execution": "finished",
+      "newOwner": true,
+      "continued": true
+    }
+  ],
+  "domain": {
+    "beforeRevision": 1,
+    "afterRevision": 1,
+    "retainedEventStatus": "published",
+    "retainedInvitationStatus": "pending",
+    "eventCommands": 0
+  },
+  "limits": [
+    "The live run used one synthetic self learner and one event. Staff and dependent variants and cursor preservation were exercised in mounted fixtures.",
+    "The first browser harness read a premature null while polling the terminal run, although its two HTTP and journal receipts passed. A corrected harness passed. The final rerun also validated human Back after the route identity fix.",
+    "Native operating-system picker behavior and physical handsets were outside this Events run."
+  ]
+}

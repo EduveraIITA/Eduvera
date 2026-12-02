@@ -28,6 +28,25 @@ const enabled=process.env.TEST_DATABASE_ISOLATED==='true';
 if(enabled)requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL);
 const request=(authUser:AuthUser,body:unknown={})=>({authUser,requestId:randomUUID(),body,ip:'127.0.0.1',headers:{},cookies:{}} as AuthenticatedRequest);
 
+async function activateInteractive(db: DatabaseService, http: AgentController, owner: AuthUser, threadId: string) {
+  const now = new Date(), sessionHash = randomUUID();
+  await db.insertInto('auth_sessions').values({
+    token_hash:sessionHash,user_id:owner.id,active_school_id:owner.active_school_id!,csrf_token:randomUUID(),
+    expires_at:new Date(now.getTime()+300_000),created_at:now,last_seen_at:now,ip_hash:null,
+  }).execute();
+  const scoped = (body: unknown = {}) => ({ ...request(owner,body), sessionHash });
+  const active = await http.setExecutionPolicy(scoped({
+    mode:'interactive',presentation:'compact',expected_revision:0,
+    client_id:randomUUID(),view_session:randomUUID(),generation:1,request_id:randomUUID(),
+  }), threadId);
+  expect(active.grant).not.toBeNull();
+  const reference = { version:active.version,context_id:active.context_id,revision:active.revision,client_id:active.client_id,
+    view_session:active.view_session,generation:active.generation,grant_id:active.grant!.id };
+  return (body: unknown = {}): AuthenticatedRequest => ({ ...scoped(body),
+    headers:{'x-thatcampus-assistant-policy':JSON.stringify(reference)} });
+}
+
+
 describe.skipIf(!enabled)('authorized Assistant AG-UI event read and client tool receipt', () => {
   let db:DatabaseService;
   beforeAll(()=>{
@@ -53,11 +72,12 @@ describe.skipIf(!enabled)('authorized Assistant AG-UI event read and client tool
     const agent=new AgentService(db,new RolesService(db),fixture.school,gateway,memory);
     const http=new AgentController(agent,memory);
     const {id:threadId}=await agent.create(request(fixture.owner,{portal:'principal'}));
+    const uiRequest=await activateInteractive(db,http,fixture.owner,threadId);
     const body={question:'Focus on the library in Virtual Campus.',client_id:randomUUID(),
       ui_context:{screen:'virtual_campus',tools:['campus_focus_place']}};
     complete.mockResolvedValueOnce({text:'',calls:[{id:'untrusted-provider-id', name:'campus_focus_place', arguments:{query:'Library'}}]});
-    const accepted=await http.send(request(fixture.owner,body),threadId);
-    const events=async()=>http.runEvents(request(fixture.owner),threadId,accepted.run_id);
+    const accepted=await http.send(uiRequest(body),threadId);
+    const events=async()=>http.runEvents(uiRequest(),threadId,accepted.run_id);
     await vi.waitFor(async()=>expect((await events()).events.at(-1)).toMatchObject({type:'RUN_FINISHED'}),{timeout:5000});
     const packet=await events();
     expect(complete.mock.calls[0]?.[1].map((tool:{name:string})=>tool.name)).toContain('campus_focus_place');
@@ -67,21 +87,21 @@ describe.skipIf(!enabled)('authorized Assistant AG-UI event read and client tool
     expect(packet.events).toContainEqual({type:'TOOL_CALL_ARGS',toolCallId:call?.toolCallId,delta:'{"query":"Library"}'});
     expect(packet.events.at(-1)).toMatchObject({type:'RUN_FINISHED',outcome:{type:'success',pendingToolCallIds:[call!.toolCallId]}});
     expect(JSON.stringify(packet)).not.toContain('untrusted-provider-id');
-    expect(await http.send(request(fixture.owner,body),threadId)).toEqual(accepted);
-    await expect(http.send(request(fixture.owner,{...body,ui_context:{screen:'workspace',tools:['open_virtual_campus']}}),threadId)).rejects.toThrow('message key');
+    expect(await http.send(uiRequest(body),threadId)).toEqual(accepted);
+    await expect(http.send(uiRequest({...body,ui_context:{screen:'workspace',tools:['open_virtual_campus']}}),threadId)).rejects.toThrow('message key');
     await expect(http.runEvents(request(fixture.learner.actor),threadId,accepted.run_id)).rejects.toThrow('Conversation not found');
-    await expect(http.runEvents(request(fixture.owner),threadId,randomUUID())).rejects.toThrow('Request not found');
-    const simulation={...request(fixture.owner),executionEnvironmentView:{mode:'simulation'}} as AuthenticatedRequest;
+    await expect(http.runEvents(uiRequest(),threadId,randomUUID())).rejects.toThrow('Request not found');
+    const simulation={...uiRequest(),executionEnvironmentView:{mode:'simulation'}} as AuthenticatedRequest;
     await expect(http.runEvents(simulation,threadId,accepted.run_id)).rejects.toThrow('Simulation');
     const actions=(await sql<{count:number}>`SELECT count(*)::int AS count FROM agent_actions WHERE run_id=${accepted.run_id}::uuid`.execute(db)).rows[0];
     expect(actions?.count).toBe(0);
 
     const continueWithResult=async(call_id:string)=>{
       complete.mockResolvedValueOnce({text:'I can help with the next step.',calls:[]});
-      const next=await http.send(request(fixture.owner,{question:'What can I do next?',client_id:randomUUID(),ui_context:{
+      const next=await http.send(uiRequest({question:'What can I do next?',client_id:randomUUID(),ui_context:{
         screen:'virtual_campus',tools:[],last_result:{tool:'campus_focus_place',status:'applied',call_id},
       }}),threadId);
-      await vi.waitFor(async()=>expect((await http.runEvents(request(fixture.owner),threadId,next.run_id)).events.at(-1)).toMatchObject({type:'RUN_FINISHED'}),{timeout:3000});
+      await vi.waitFor(async()=>expect((await http.runEvents(uiRequest(),threadId,next.run_id)).events.at(-1)).toMatchObject({type:'RUN_FINISHED'}),{timeout:3000});
       return JSON.stringify(complete.mock.calls.at(-1)?.[0]);
     };
     const matching=await continueWithResult(call!.toolCallId);
@@ -109,9 +129,10 @@ describe.skipIf(!enabled)('authorized Assistant AG-UI event read and client tool
     const agent=new AgentService(db,new RolesService(db),fixture.school,{dispatch} as unknown as AgentGateway,memory);
     const http=new AgentController(agent,memory);
     const thread=(await agent.create(request(fixture.owner,{portal:'principal'}))).id;
+    const uiRequest=await activateInteractive(db,http,fixture.owner,thread);
     const open=async(question:string,date:string)=>{
-      const {run_id}=await http.send(request(fixture.owner,{question,client_id:randomUUID(),ui_context:{screen:'workspace',tools:['open_timetable']}}),thread);
-      const packet=()=>http.runEvents(request(fixture.owner),thread,run_id);
+      const {run_id}=await http.send(uiRequest({question,client_id:randomUUID(),ui_context:{screen:'workspace',tools:['open_timetable']}}),thread);
+      const packet=()=>http.runEvents(uiRequest(),thread,run_id);
       await vi.waitFor(async()=>expect((await packet()).events).toContainEqual(expect.objectContaining({type:'TOOL_CALL_START',toolCallName:'open_timetable'})),{timeout:5000});
       expect((await packet()).events).toContainEqual(expect.objectContaining({type:'TOOL_CALL_ARGS',delta:JSON.stringify({date})}));
       return packet;
@@ -149,15 +170,16 @@ describe.skipIf(!enabled)('authorized Assistant AG-UI event read and client tool
       expect(run?.answer).toContain('unmarked for 1');
       expect(run?.answer).not.toContain('Remi');
       expect(complete).toHaveBeenCalledTimes(1);
+      const uiRequest=await activateInteractive(db,http,fixture.owner,thread);
       const context={screen:'workspace',tools:['open_timetable']};
-      const opened=await http.send(request(fixture.owner,{question:'Show my schedule for '+date,client_id:randomUUID(),ui_context:context}),thread);
-      const events=()=>http.runEvents(request(fixture.owner),thread,opened.run_id);
+      const opened=await http.send(uiRequest({question:'Show my schedule for '+date,client_id:randomUUID(),ui_context:context}),thread);
+      const events=()=>http.runEvents(uiRequest(),thread,opened.run_id);
       await vi.waitFor(async()=>expect((await events()).events.some(event=>event.type==='TOOL_CALL_START')).toBe(true));
       const call=(await events()).events.find(event=>event.type==='TOOL_CALL_START')!;
-      const follow=await http.send(request(fixture.owner,{question:'Who attended that class?',client_id:randomUUID(),ui_context:{
+      const follow=await http.send(uiRequest({question:'Who attended that class?',client_id:randomUUID(),ui_context:{
         ...context,last_result:{tool:'open_timetable',status:'applied',call_id:call.toolCallId}
       }}),thread);
-      await vi.waitFor(async()=>expect((await http.detail(request(fixture.owner),thread)).runs.find(row=>row.id===follow.run_id)?.answer).toContain('Jo (late)'));
+      await vi.waitFor(async()=>expect((await http.detail(uiRequest(),thread)).runs.find(row=>row.id===follow.run_id)?.answer).toContain('Jo (late)'));
       expect(complete).toHaveBeenCalledTimes(1);
     } finally {await agent.onModuleDestroy();}
   },20000);
@@ -180,9 +202,10 @@ describe.skipIf(!enabled)('authorized Assistant AG-UI event read and client tool
     const agent=new AgentService(db,new RolesService(db),fixture.school,gateway,memory);
     const http=new AgentController(agent,memory);
     const {id:thread}=await agent.create(request(fixture.owner,{portal:'principal'}));
+    const uiRequest=await activateInteractive(db,http,fixture.owner,thread);
     async function turn(question:string,ui_context:unknown) {
-      const {run_id}=await http.send(request(fixture.owner,{question,client_id:randomUUID(),ui_context}),thread);
-      const events=async()=>(await http.runEvents(request(fixture.owner),thread,run_id)).events;
+      const {run_id}=await http.send(uiRequest({question,client_id:randomUUID(),ui_context}),thread);
+      const events=async()=>(await http.runEvents(uiRequest(),thread,run_id)).events;
       await vi.waitFor(async()=>expect((await events()).at(-1)).toMatchObject({type:'RUN_FINISHED'}),{timeout:5000});
       return {run_id,events,initial:await events()};
     }
@@ -242,6 +265,7 @@ describe.skipIf(!enabled)('authorized Assistant AG-UI event read and client tool
       }
       const original=serviceInstance();
       const {id:threadId}=await original.http.create(request(fixture.owner,{portal:'principal'}));
+      const uiRequest=await activateInteractive(db,original.http,fixture.owner,threadId);
       async function effects() {
         return (await sql<{runs:number;actions:number;memberships:number;campuses:number}>`SELECT
           (SELECT count(*)::int FROM agent_runs WHERE thread_id=${threadId}::uuid) AS runs,
@@ -255,10 +279,10 @@ describe.skipIf(!enabled)('authorized Assistant AG-UI event read and client tool
         question:'I want to setup new campus',client_id:randomUUID(),
         ui_context:{screen:'workspace',tools:['open_campus_create'],...(negotiatesByHeader?{}:{workflow_steps:true})},
       };
-      const submission=request(fixture.owner,body);
+      const submission=uiRequest(body);
       if(negotiatesByHeader)submission.headers['x-thatcampus-workflow-steps']='1';
       const {run_id:runId}=await original.http.send(submission,threadId);
-      const events=()=>original.http.runEvents(request(fixture.owner),threadId,runId);
+      const events=()=>original.http.runEvents(uiRequest(),threadId,runId);
       await vi.waitFor(async()=>expect((await events()).events.at(-1)).toMatchObject({type:'RUN_FINISHED'}),{timeout:5000});
       const first=await events();
       const firstCalls=first.events.filter(event=>event.type==='TOOL_CALL_START');
@@ -266,7 +290,7 @@ describe.skipIf(!enabled)('authorized Assistant AG-UI event read and client tool
       const firstId=firstCalls[0]!.toolCallId;
       expect(first.events).toContainEqual({type:'CUSTOM',name:'thatcampus.workflow-step',value:{version:1,call_id:firstId}});
       expect(first.events.at(-1)).toMatchObject({type:'RUN_FINISHED',outcome:{pendingToolCallIds:[firstId]}});
-      return {fixture,threadId,runId,firstId,body,original,serviceInstance,fillCapacity:()=>{count=10;},
+      return {fixture,uiRequest,threadId,runId,firstId,body,original,serviceInstance,fillCapacity:()=>{count=10;},
         expectNoWrites:async()=>{
           expect(await effects()).toEqual({...before,runs:1,actions:0});
           expect(complete).not.toHaveBeenCalled();
@@ -278,15 +302,15 @@ describe.skipIf(!enabled)('authorized Assistant AG-UI event read and client tool
     }
 
     it('resumes navigation in a fresh service and releases the form exactly once for the owning client',async()=>{
-      const {fixture,threadId,runId,firstId,body,original,serviceInstance,expectNoWrites}=await harness(true);
+      const {fixture,uiRequest,threadId,runId,firstId,body,original,serviceInstance,expectNoWrites}=await harness(true);
       const secondStep=(await sql<{id:string}>`SELECT id FROM agent_tool_steps WHERE run_id=${runId}::uuid
         AND kind='handoff' AND result->>'workflow'='true' AND result->>'position'='1'`.execute(db)).rows[0]!;
       await original.close();
 
       const {http}=serviceInstance();
-      expect(await http.send(request(fixture.owner,body),threadId)).toEqual({run_id:runId});
+      expect(await http.send(uiRequest(body),threadId)).toEqual({run_id:runId});
       const acknowledge=(call_id:string,status:'applied'|'blocked'|'stopped'='applied')=>
-        http.acknowledgeUiStep(request(fixture.owner,{call_id,status}),threadId,runId);
+        http.acknowledgeUiStep(uiRequest({call_id,status}),threadId,runId);
       await expect(http.acknowledgeUiStep(request(fixture.learner.actor,{call_id:firstId,status:'applied'}),threadId,runId))
         .rejects.toThrow('Conversation not found');
       await expect(acknowledge(randomUUID())).rejects.toThrow('step not found');
@@ -315,21 +339,35 @@ describe.skipIf(!enabled)('authorized Assistant AG-UI event read and client tool
       await expectNoWrites();
     },15000);
 
+    it('stops the next campus control even after the navigation receipt was accepted',async()=>{
+      const {uiRequest,threadId,runId,firstId,original,serviceInstance,expectNoWrites}=await harness();
+      await original.close();
+      const {http}=serviceInstance();
+      const first=uiRequest({call_id:firstId,status:'applied'});
+      const next=await http.acknowledgeUiStep(first,threadId,runId);
+      expect(next.events.some(event=>event.type==='TOOL_CALL_START'&&event.toolCallName==='prepare_campus_create')).toBe(true);
+      await expect(http.cancel(uiRequest(),threadId,runId)).resolves.toEqual({cancelled:true,outcome:'prevented'});
+      const stopped=await http.acknowledgeUiStep(first,threadId,runId);
+      expect(stopped.events.some(event=>event.type==='TOOL_CALL_START')).toBe(false);
+      expect(stopped.events).toContainEqual(result(firstId,'applied'));
+      await expectNoWrites();
+    },15000);
+
     it.each(['revoked','stopped'] as const)('ends the remaining plan when the prior step is %s',async reason=>{
-      const {fixture,threadId,runId,firstId,original,serviceInstance,fillCapacity,expectNoWrites}=await harness();
+      const {uiRequest,threadId,runId,firstId,original,serviceInstance,fillCapacity,expectNoWrites}=await harness();
       await original.close();
       const {http}=serviceInstance();
       if(reason==='revoked')fillCapacity();
       const status=reason==='revoked'?'applied':'stopped';
       const body={call_id:firstId,status};
-      const response=await http.acknowledgeUiStep(request(fixture.owner,body),threadId,runId);
+      const response=await http.acknowledgeUiStep(uiRequest(body),threadId,runId);
       expect(response.events.filter(event=>event.type==='TOOL_CALL_RESULT')).toEqual([
         result(firstId,reason==='revoked'?'blocked':'stopped'),
       ]);
       expect(response.events.some(event=>event.type==='TOOL_CALL_START'||(event.type==='CUSTOM'&&event.name==='thatcampus.workflow-step'))).toBe(false);
       expect(response.events.at(-1)).toEqual({type:'RUN_FINISHED',threadId,runId,result:{status:'completed'}});
-      expect(await http.acknowledgeUiStep(request(fixture.owner,body),threadId,runId)).toEqual(response);
-      if(reason==='revoked')await expect(http.acknowledgeUiStep(request(fixture.owner,{...body,status:'blocked'}),threadId,runId))
+      expect(await http.acknowledgeUiStep(uiRequest(body),threadId,runId)).toEqual(response);
+      if(reason==='revoked')await expect(http.acknowledgeUiStep(uiRequest({...body,status:'blocked'}),threadId,runId))
         .rejects.toThrow('different result');
       await expectNoWrites();
     },15000);
@@ -357,10 +395,16 @@ describe.skipIf(!enabled)('authorized Assistant AG-UI event read and client tool
     const makeService=()=>new AgentService(db,new RolesService(db),fixture.school,gateway,memory);
     const home={screen:'workspace',tools:['open_virtual_campus','open_campus_interiors'],building_selection:true};
     let agent=makeService(),http=new AgentController(agent,memory);
-    const create=async()=>(await http.create(request(fixture.owner,{portal:'principal'}))).id;
+    const sessions = new Map<string,Awaited<ReturnType<typeof activateInteractive>>>();
+    const create=async()=>{
+      const {id}=await http.create(request(fixture.owner,{portal:'principal'}));
+      sessions.set(id,await activateInteractive(db,http,fixture.owner,id));
+      return id;
+    };
+    const uiRequest = (threadId: string, body: unknown = {}) => sessions.get(threadId)!(body);
     async function turn(question:string,threadId:string,ui_context:unknown=home) {
-      const {run_id}=await http.send(request(fixture.owner,{question,client_id:randomUUID(),ui_context}),threadId);
-      const events=async()=>(await http.runEvents(request(fixture.owner),threadId,run_id)).events;
+      const {run_id}=await http.send(uiRequest(threadId,{question,client_id:randomUUID(),ui_context}),threadId);
+      const events=async()=>(await http.runEvents(uiRequest(threadId),threadId,run_id)).events;
       await vi.waitFor(async()=>expect((await events()).at(-1)).toMatchObject({type:'RUN_FINISHED'}),{timeout:5000});
       return {run_id,events:await events()};
     }
@@ -392,7 +436,7 @@ describe.skipIf(!enabled)('authorized Assistant AG-UI event read and client tool
       agent=makeService();
       http=new AgentController(agent,memory);
       const select=(selection:{campus_id:string;element_id?:string})=>
-        http.selectInteriorBuilding(request(fixture.owner,{step_id:wait.step_id,selection}),manualThread,manual.run_id);
+        http.selectInteriorBuilding(uiRequest(manualThread,{step_id:wait.step_id,selection}),manualThread,manual.run_id);
       const selection={campus_id:west.id,element_id:computing.element_id};
       await expect(select({campus_id:main.id,element_id:computing.element_id})).rejects.toThrow('no longer available');
       await expect(http.selectInteriorBuilding(request(fixture.learner.actor,{step_id:wait.step_id,selection}),
@@ -405,14 +449,14 @@ describe.skipIf(!enabled)('authorized Assistant AG-UI event read and client tool
       const call=opened.events.filter(event=>event.type==='TOOL_CALL_START').find(event=>event.toolCallName==='open_campus_interiors');
       expect(call?.toolCallId).toBeDefined();
       expect(await select(selection)).toEqual(opened);
-      const acknowledged=await http.acknowledgeUiStep(request(fixture.owner,{call_id:call!.toolCallId,status:'applied'}),manualThread,manual.run_id);
+      const acknowledged=await http.acknowledgeUiStep(uiRequest(manualThread,{call_id:call!.toolCallId,status:'applied'}),manualThread,manual.run_id);
       expect(acknowledged.events.some(event=>event.type==='TOOL_CALL_START')).toBe(false);
       expect((await select(selection)).events.some(event=>event.type==='TOOL_CALL_START')).toBe(false);
       await expect(select({campus_id:main.id,element_id:other.element_id})).rejects.toThrow('different building selection');
 
       const stopThread=await create();
       const pending=await turn('Lets detail of another building',stopThread);
-      const stopped=await http.selectInteriorBuilding(request(fixture.owner,{step_id:waitEvent(pending.events).step_id,cancel:true}),stopThread,pending.run_id);
+      const stopped=await http.selectInteriorBuilding(uiRequest(stopThread,{step_id:waitEvent(pending.events).step_id,cancel:true}),stopThread,pending.run_id);
       expect(waitEvent(stopped.events)).toBeUndefined();
       expect(stopped.events.some(event=>event.type==='TOOL_CALL_START')).toBe(false);
       expect(stopped.events).toContainEqual(expect.objectContaining({type:'STATE_SNAPSHOT',snapshot:{status:'completed',progress:'Setup stopped'}}));
@@ -434,9 +478,10 @@ describe.skipIf(!enabled)('authorized Assistant AG-UI event read and client tool
     const agent=new AgentService(db,new RolesService(db),fixture.school,{dispatch} as unknown as AgentGateway,memory);
     const http=new AgentController(agent,memory);
     const {id:thread}=await agent.create(request(fixture.owner,{portal:'principal'}));
+    const uiRequest=await activateInteractive(db,http,fixture.owner,thread);
     async function send(question:string,tools:string[]) {
-      const {run_id}=await http.send(request(fixture.owner,{question,client_id:randomUUID(),ui_context:{screen:'workspace',tools}}),thread);
-      const read=async()=>(await http.runEvents(request(fixture.owner),thread,run_id)).events;
+      const {run_id}=await http.send(uiRequest({question,client_id:randomUUID(),ui_context:{screen:'workspace',tools}}),thread);
+      const read=async()=>(await http.runEvents(uiRequest(),thread,run_id)).events;
       await vi.waitFor(async()=>expect((await read()).at(-1)).toMatchObject({type:'RUN_FINISHED'}),{timeout:5000});
       return read;
     }
@@ -483,9 +528,10 @@ describe.skipIf(!enabled)('authorized Assistant AG-UI event read and client tool
       const agent=new AgentService(db,new RolesService(db),fixture.school,{dispatch} as unknown as AgentGateway,memory);
       const http=new AgentController(agent,memory);
       const {id:thread}=await agent.create(request(fixture.owner,{portal:'principal'}));
+      const uiRequest=await activateInteractive(db,http,fixture.owner,thread);
       async function run(question:string,ui_context:unknown) {
-        const {run_id}=await http.send(request(fixture.owner,{question,client_id:randomUUID(),ui_context}),thread);
-        const read=async()=>(await http.runEvents(request(fixture.owner),thread,run_id)).events;
+        const {run_id}=await http.send(uiRequest({question,client_id:randomUUID(),ui_context}),thread);
+        const read=async()=>(await http.runEvents(uiRequest(),thread,run_id)).events;
         await vi.waitFor(async()=>expect((await read()).at(-1)).toMatchObject({type:'RUN_FINISHED'}),{timeout:5000});
         const escalations=(await sql<{metadata:{reason:string;turn:number}}>`SELECT metadata FROM audit_events
           WHERE target_id=${run_id}::uuid AND action='agent.reasoning.escalated'`.execute(db)).rows.map(row=>row.metadata);

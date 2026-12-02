@@ -1,0 +1,124 @@
+{
+  "provider": "vertex",
+  "platform": "rendered Expo in Chromium",
+  "fixture": "synthetic account and campus workspaces in disposable PostgreSQL 17",
+  "states": [
+    {
+      "point": "Today",
+      "mode": "Interactive explicitly selected",
+      "count": 1
+    },
+    {
+      "point": "Exact visible confirmation",
+      "count": 1
+    },
+    {
+      "point": "Confirmed by human in Your campuses",
+      "count": 2
+    }
+  ],
+  "receipts": [
+    {
+      "step": 1,
+      "status": "verified",
+      "http": 200,
+      "reviewStaged": false,
+      "next": true
+    },
+    {
+      "step": 2,
+      "status": "verified",
+      "http": 200,
+      "reviewStaged": false,
+      "next": true
+    },
+    {
+      "step": 3,
+      "status": "verified",
+      "http": 200,
+      "reviewStaged": false,
+      "next": true
+    },
+    {
+      "step": 4,
+      "status": "awaiting_input",
+      "http": 200,
+      "reviewStaged": true,
+      "next": false
+    }
+  ],
+  "scopedPosts": [
+    {
+      "http": 201,
+      "exactName": true,
+      "hasBoundReview": true,
+      "hasCreatedCampus": true
+    }
+  ],
+  "errors": [],
+  "owningProof": {
+    "model": "gemini-3.1-flash-lite",
+    "controls": "2",
+    "provider": "vertex",
+    "exactCount": 1,
+    "reviewStatus": "succeeded",
+    "hasCommittedReceipt": true
+  },
+  "dismissal": {
+    "provider": "vertex",
+    "platform": "rendered Expo in Chromium",
+    "fixture": "synthetic account and campus workspaces in disposable PostgreSQL 17",
+    "states": [
+      {
+        "point": "Today",
+        "mode": "Interactive explicitly selected",
+        "count": 1
+      },
+      {
+        "point": "Exact visible confirmation",
+        "count": 1
+      },
+      {
+        "point": "Kept editing, no campus created",
+        "count": 1
+      }
+    ],
+    "receipts": [
+      {
+        "step": 1,
+        "status": "verified",
+        "http": 200,
+        "reviewStaged": false,
+        "next": true
+      },
+      {
+        "step": 2,
+        "status": "verified",
+        "http": 200,
+        "reviewStaged": false,
+        "next": true
+      },
+      {
+        "step": 3,
+        "status": "verified",
+        "http": 200,
+        "reviewStaged": false,
+        "next": true
+      },
+      {
+        "step": 4,
+        "status": "awaiting_input",
+        "http": 200,
+        "reviewStaged": true,
+        "next": false
+      }
+    ],
+    "scopedPosts": [],
+    "errors": [],
+    "owningProof": {
+      "count": 0,
+      "status": "rejected"
+    },
+    "draftPreserved": true
+  }
+}

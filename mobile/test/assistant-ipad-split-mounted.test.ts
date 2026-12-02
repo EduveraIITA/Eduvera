@@ -32,6 +32,7 @@ async function harness(run: (state: { get(): Presentation; render(): Promise<voi
     'react': React,'react/jsx-runtime': require('react/jsx-runtime'),
     'react-native': { AppState: { currentState: 'active' },Platform: { OS: 'ios',isPad: true },useWindowDimensions: () => size },
     'expo-router': { useRootNavigationState: () => actualTree },
+    './AssistantExecutionProvider': { useAssistantExecutionSession: () => ({ leaveInteractive() {} }) },
     '../auth/SessionProvider': { useSession: () => actualSession },
     '../lib/assistant-access': { assistantPerspective: () => 'principal',assistantEntryAvailable: () => true },
     '../lib/query': { useApi: () => preference },

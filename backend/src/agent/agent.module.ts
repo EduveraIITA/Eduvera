@@ -6,5 +6,6 @@ import { AgentService } from './agent.service.js';
 import { AgentGateway } from './gateway.js';
 import { AgentMemoryService } from './long-term-memory.js';
 import { AuthModule } from '../auth/auth.module.js';
-@Module({ imports:[RolesModule,SchoolModule,AuthModule],controllers:[AgentController],providers:[AgentService,AgentGateway,AgentMemoryService],exports:[AgentService] })
+import { WorkspaceModule } from '../workspace/workspace.module.js';
+@Module({ imports:[RolesModule,SchoolModule,AuthModule,WorkspaceModule],controllers:[AgentController],providers:[AgentService,AgentGateway,AgentMemoryService],exports:[AgentService] })
 export class AgentModule {}

@@ -16,12 +16,18 @@ export function AttendanceChoice({ label, selected, onPress, disabled = false }:
   return <Pressable accessibilityRole="button" accessibilityState={{ selected, disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.choice, { backgroundColor: selected ? colors.action : colors.row, borderColor: selected ? colors.action : colors.border, opacity: disabled ? 0.45 : pressed ? 0.7 : 1 }]}><Text style={[styles.choiceLabel, { color: selected ? colors.onAction : colors.ink }]}>{label}</Text></Pressable>;
 }
 
+export function attendanceDateShift(date: string, days: number) {
+  const next = new Date(`${date}T12:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + days);
+  return next.toISOString().slice(0, 10);
+}
+
 export function AttendanceDateBar({ date, onChange, onToday, disabled = false, children }: { date: string; onChange: (date: string) => void; onToday?: () => void; disabled?: boolean; children?: ReactNode }) {
   const { colors, dark } = useTheme();
   const [pickerOpen, setPickerOpen] = useState(false);
   const parts = date.split('-').map(Number), selected = new Date(parts[0] ?? 0, (parts[1] ?? 1) - 1, parts[2] ?? 1, 12);
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(selected.getTime()) && selected.getFullYear() === parts[0] && selected.getMonth() + 1 === parts[1] && selected.getDate() === parts[2];
-  const shift = (days: number) => { const next = new Date(`${date}T12:00:00Z`); next.setUTCDate(next.getUTCDate() + days); onChange(next.toISOString().slice(0, 10)); };
+  const shift = (days: number) => onChange(attendanceDateShift(date, days));
   return <View style={styles.dateGroup}>
     <View style={styles.dateBar}>
       <Pressable accessibilityRole="button" accessibilityLabel={valid ? `Choose attendance date, ${selected.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}` : 'Attendance date unavailable'} accessibilityState={{ expanded: pickerOpen, disabled: disabled || !valid }} disabled={disabled || !valid} onPress={() => setPickerOpen(value => !value)} style={({ pressed }) => [styles.dateLabel, { opacity: disabled ? 0.45 : pressed ? 0.65 : 1 }]}><Text style={[styles.dateText, { color: colors.ink }]}>{valid ? selected.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : 'Date unavailable'}</Text><View style={{ transform: [{ rotate: pickerOpen ? '-90deg' : '90deg' }] }}><Icon name="chevron" size={14} muted /></View></Pressable>

@@ -1,10 +1,21 @@
+import "reflect-metadata";
 import { randomUUID } from "node:crypto";
+import { sql, type Transaction } from "kysely";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { AcademicReportsController } from "../src/academic-reports/academic-reports.controller.js";
 import { AcademicReportsService } from "../src/academic-reports/academic-reports.service.js";
+import {
+  ASSISTANT_EXECUTION_POLICY_HEADER, admitAssistantPolicy, assertAssistantRunPolicy, bindAssistantRunPolicy, changeAssistantPolicy,
+} from "../src/agent/assistant-execution-policy.js";
+import { stableHash } from "../src/agent/gateway.js";
+import { UI_CAPABILITY_PROTOCOL_HEADER, uiCapabilityScope, uiCapabilitySourceOf, type UiCapabilitySnapshot } from "../src/agent/workspace-ui-capability-context.js";
+import { WorkspaceUiJournal, type WorkspaceReportReleaseReview } from "../src/agent/workspace-ui-journal.js";
+import { WORKSPACE_UI_BINDING_HEADER, type WorkspaceUiCommand } from "../src/agent/workspace-ui-tools.js";
 import { AssessmentsService } from "../src/assessments/assessments.service.js";
-import type { AuthUser } from "../src/common/request.js";
+import type { AuthenticatedRequest, AuthUser } from "../src/common/request.js";
 import { DatabaseService } from "../src/database/database.service.js";
+import type { Database } from "../src/database/types.js";
 import { SchoolEventService } from "../src/school/school-event.service.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
 import { CampusModelCoreService } from "../src/campus-model-core/campus-model-core.service.js";
@@ -84,6 +95,96 @@ suite("configurable grading and immutable report cards", () => {
     await database?.destroy();
     await pool.end();
   });
+
+  async function requestInteractiveReview(actor: AuthUser, batch: { id: string; revision: number; status: string }, note: string) {
+    const journal = new WorkspaceUiJournal(database);
+    const controller = new AcademicReportsController(reports);
+    const sessionHash = randomUUID(), clientBinding = randomUUID(), threadId = randomUUID(), rootId = randomUUID();
+    const now = new Date();
+    await database.updateTable("users").set({ pro_features_enabled: true }).where("id", "=", actor.id).execute();
+    await database.insertInto("auth_sessions").values({ token_hash: sessionHash, user_id: actor.id, csrf_token: randomUUID(),
+      active_school_id: schoolId, created_at: now, last_seen_at: now, expires_at: new Date(now.getTime() + 60_000), ip_hash: null }).execute();
+    await sql`INSERT INTO agent_threads(id,owner_id,school_id,portal)
+      VALUES(${threadId}::uuid,${actor.id}::uuid,${schoolId}::uuid,'principal')`.execute(database);
+    const scope = { threadId, actorId: actor.id, institutionId: schoolId, childId: null, sessionHash,
+      namespaceId: `live:${schoolId}`, origin: "https://fixture.example.test" };
+    const client = { presentation: "compact", client_id: randomUUID(), view_session: randomUUID(), generation: 1 };
+    const mode = await changeAssistantPolicy(database, scope, { ...client, mode: "interactive", expected_revision: 0, request_id: randomUUID() });
+    const policy = { version: mode.version, context_id: mode.context_id, revision: mode.revision, client_id: mode.client_id,
+      view_session: mode.view_session!, generation: mode.generation, grant_id: mode.grant!.id };
+    const uiPolicy = { contextId: mode.context_id, revision: mode.revision, grant: mode.grant!.id };
+    const reference = { rootId, binding: stableHash([sessionHash, clientBinding]) };
+    const admit = (tx: Transaction<Database>, id: string, effect = false) => assertAssistantRunPolicy(tx, id,
+      effect ? "workspace_effect" : "workspace_control", { lock: true, scope, reference: policy });
+    const record = async (tx: Transaction<Database>, id: string) => {
+      const admission = await admitAssistantPolicy(tx, scope, policy);
+      await sql`INSERT INTO agent_runs(id,thread_id,client_id,question,status,provider,model)
+        VALUES(${id}::uuid,${threadId}::uuid,${id}::uuid,'Synthetic report release review','running','mock','mock')`.execute(tx);
+      await bindAssistantRunPolicy(tx, id, admission);
+    };
+    await database.transaction().execute(async tx => {
+      await record(tx, rootId);
+      await journal.start(tx, rootId, reference.binding, sessionHash, { policy: uiPolicy, reviewRequests: "3" });
+    });
+
+    const feature = "reports.remarks";
+    const definition = { id: "report-staff-releases", revision: 1, variant: "releases" };
+    const target = { definition, calendarDay: false, ownerChange: false };
+    const owner = { definition, instance: randomUUID(), scope: uiCapabilityScope(uiPolicy), registrationEpoch: 1 };
+    const snapshot = (values: UiCapabilitySnapshot["values"] = {}): UiCapabilitySnapshot => ({ id: randomUUID(), revision: randomUUID(), owner,
+      observedAt: new Date().toISOString(), readiness: "ready", values });
+    async function advance(id: string, command: WorkspaceUiCommand, previous: UiCapabilitySnapshot, compareControl?: string) {
+      expect(await journal.issue(reference, id, command, [], tx => admit(tx, id), { ...target, ...(compareControl ? { compareControl } : {}) })).toBe(true);
+      const source = uiCapabilitySourceOf(previous);
+      await journal.claim(reference, id, command.id, tx => admit(tx, id), source);
+      const packet = (await journal.entry(reference, id, command.id)).packet!;
+      const after = snapshot(compareControl ? { [compareControl]: { kind: "matches_requested_value", matches: true } } : {});
+      const observation = { feature, href: `/areas/reports/remarks?view=releases&batch=${batch.id}`,
+        title: "Report release", controls: [], revision: after.revision };
+      const next = await journal.accept(reference, id, { id: command.id, status: "applied", observation }, true,
+        async (tx, nextId) => { await record(tx, nextId); return true; }, async tx => !!await admit(tx, id), {
+          requireClaim: true, capability: { root_id: rootId, workspace: observation, receipt: { version: "2", threadId, runId: id,
+            step: packet.step, callId: command.id, action: packet.action, inputHash: packet.inputHash, policy: uiPolicy, source,
+            after, status: "verified", execution: "finished", verification: "passed" } },
+        });
+      expect(next.next).toBeDefined();
+      return { runId: next.next!, after };
+    }
+    const inspected = await advance(rootId, { id: randomUUID(), kind: "inspect", feature }, snapshot());
+    const noteControl = "release-review-note";
+    const { runId, after } = await advance(inspected.runId, { id: randomUUID(), kind: "act", feature,
+      controlId: noteControl, observationRevision: inspected.after.revision, value: note }, inspected.after, noteControl);
+    const basis = { batch: { id: batch.id, status: batch.status, revision: batch.revision, reviewEligible: true } };
+    const basisHash = stableHash(basis);
+    const basisStepId = (await sql<{ id: string }>`INSERT INTO agent_tool_steps(run_id,capability,kind,input,result,snapshot_hash)
+      VALUES(${runId}::uuid,'workspace_report_releases','read',${JSON.stringify({ id: batch.id })}::jsonb,${JSON.stringify(basis)}::jsonb,${basisHash})
+      RETURNING id`.execute(database)).rows[0]!.id;
+    const review: WorkspaceReportReleaseReview = { scope: { thread_id: threadId, school_id: schoolId, actor_user_id: actor.id, student_id: null },
+      input: { request_id: randomUUID(), batch_id: batch.id, expected_revision: batch.revision, note }, basisStepId, basisHash };
+    const act = { id: randomUUID(), kind: "act", feature, controlId: "review-report-release", observationRevision: after.revision } satisfies WorkspaceUiCommand;
+    expect(await journal.issue(reference, runId, act, [], tx => admit(tx, runId, true), target, undefined, review)).toBe(true);
+    const source = uiCapabilitySourceOf(after);
+    await journal.claim(reference, runId, act.id, tx => admit(tx, runId, true), source);
+    const reviewPacket = (await journal.entry(reference, runId, act.id)).packet!;
+    const stage = () => journal.accept(reference, runId, { id: act.id, status: "blocked" }, false, () => Promise.resolve(false),
+      async tx => !!await admit(tx, runId, true), { requireClaim: true, capability: { root_id: rootId, receipt: { version: "2", threadId, runId,
+        step: reviewPacket.step, callId: act.id, action: reviewPacket.action, inputHash: reviewPacket.inputHash, policy: uiPolicy, source,
+        status: "awaiting_input", execution: "not_started", verification: "inconclusive" } } });
+
+    const body = { request_id: review.input.request_id, expected_revision: batch.revision, note,
+      workspace_review: { thread_id: threadId, run_id: runId, root_id: rootId, call_id: act.id } };
+    const request = { authUser: actor, sessionHash, host: "fixture.example.test", protocol: "https", headers: {
+      [WORKSPACE_UI_BINDING_HEADER]: clientBinding, [UI_CAPABILITY_PROTOCOL_HEADER]: "2",
+      [ASSISTANT_EXECUTION_POLICY_HEADER]: JSON.stringify(policy),
+    } } as unknown as AuthenticatedRequest;
+    const confirm = (nextBody: unknown = body, req = request, batchId = batch.id, operation = "review") =>
+      controller.action(req, schoolId, batchId, operation, nextBody);
+    const state = async () => (await sql<{ status: string; receipt: unknown }>`SELECT status,receipt FROM agent_actions
+      WHERE id=${review.input.request_id}::uuid`.execute(database)).rows[0];
+    const readOnly = () => changeAssistantPolicy(database, scope, { ...client, mode: "read_only", expected_revision: mode.revision,
+      generation: 2, request_id: randomUUID() }, tx => journal.revokeThread(tx, threadId));
+    return { body, confirm, request, stage, state, readOnly };
+  }
 
   it("derives, independently reviews, publishes and corrects a term report", async () => {
     const cycle = await assessments.createCycle(admin, schoolId, { term_id: termId, name: "Term 1", code: "T1", starts_on: "2032-08-01", ends_on: "2032-09-15", result_label: "Term result" });
@@ -169,8 +270,40 @@ suite("configurable grading and immutable report cards", () => {
     assessmentState = await assessments.action(moderator, schoolId, assessment.id, "approve", { expected_revision: assessmentState.revision, note: "Correction checked" });
     await assessments.action(admin, schoolId, assessment.id, "publish", { expected_revision: assessmentState.revision, note: "Corrected release" });
     batch = await reports.generateReport(admin, schoolId, scheme.id, { expected_revision: scheme.revision, correction_reason: "Published assessment correction" });
-    batch = await reports.batchAction(reviewer, schoolId, batch.id, "review", { expected_revision: batch.revision, note: "Corrected calculation checked" });
+    const selfReview = await requestInteractiveReview(admin, batch, "Generator checked the corrections");
+    await selfReview.stage();
+    await expect(selfReview.confirm()).rejects.toThrow(/independent reviewer/i);
+    await expect(selfReview.confirm()).rejects.toThrow(/independent reviewer/i);
+    expect(await selfReview.state()).toMatchObject({ status: "failed" });
+    expect((await reports.reportDetail(admin, schoolId, batch.id)).batch).toMatchObject({ status: "draft", revision: batch.revision });
+
+    const paused = await requestInteractiveReview(admin, batch, "Pause before confirming the release");
+    await paused.stage();
+    await paused.readOnly();
+    await expect(paused.confirm()).rejects.toThrow();
+    expect((await reports.reportDetail(admin, schoolId, batch.id)).batch).toMatchObject({ status: "draft", revision: batch.revision });
+
+    const interactive = await requestInteractiveReview(reviewer, batch, "Corrected calculation checked");
+    await expect(interactive.confirm()).rejects.toThrow(/reached confirmation/i);
+    await expect(interactive.stage()).resolves.toEqual({ created: false, reviewStaged: true });
+    await expect(interactive.confirm({ request_id: interactive.body.request_id, expected_revision: batch.revision,
+      note: interactive.body.note })).rejects.toThrow();
+    await expect(interactive.confirm({ ...interactive.body, note: "Different note" })).rejects.toThrow(/exact report review/i);
+    await expect(interactive.confirm({ ...interactive.body, expected_revision: batch.revision + 1 })).rejects.toThrow(/exact report review/i);
+    await expect(interactive.confirm(interactive.body, { ...interactive.request, host: "wrong.example.test" })).rejects.toThrow(/different Assistant session/i);
+    await expect(interactive.confirm(interactive.body, interactive.request, randomUUID())).rejects.toThrow(/exact report review/i);
+    await expect(interactive.confirm(interactive.body, interactive.request, batch.id, "publish")).rejects.toThrow(/only valid for reviewing/i);
+    const proof = { report_batch_id: batch.id, revision: batch.revision + 1, status: "reviewed" };
+    const [firstReview, retry] = await Promise.all([interactive.confirm(), interactive.confirm()]);
+    expect(firstReview).toEqual(proof);
+    expect(retry).toEqual(proof);
+    expect(await interactive.state()).toMatchObject({ status: "succeeded", receipt: { result: proof } });
+    batch = await database.selectFrom("grading_report_batches").selectAll().where("id", "=", batch.id).executeTakeFirstOrThrow();
+    expect(batch).toMatchObject({ status: "reviewed", revision: proof.revision, review_note: interactive.body.note });
     await reports.batchAction(admin, schoolId, batch.id, "publish", { expected_revision: batch.revision, note: "Corrected term report" });
+    await interactive.readOnly();
+    await expect(interactive.confirm()).resolves.toEqual(proof);
+    expect((await reports.reportDetail(admin, schoolId, batch.id)).batch).toMatchObject({ status: "published", revision: proof.revision + 1 });
     family = await reports.familyReports(guardian, schoolId, studentId);
     expect(family.reports[0]).toMatchObject({ sequence: 2, overall_percentage: "90.00", overall_grade: "P" });
     const releases = await pool.query("SELECT sequence,status FROM grading_report_batches WHERE scheme_id=$1 ORDER BY sequence", [scheme.id]);

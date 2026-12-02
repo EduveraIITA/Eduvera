@@ -7,7 +7,7 @@ import { createCampusApiClient, type CampusDownloadAdapter } from './api-client'
 
 export { ApiError } from './api-client';
 const client = createCampusApiClient({
-  origin: process.env.EXPO_PUBLIC_API_URL ?? (__DEV__ ? `http://${Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1'}:8000` : 'https://invalid.invalid'),
+  origin: process.env.EXPO_PUBLIC_API_URL ?? (__DEV__ ? `http://${Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1'}:8001` : 'https://invalid.invalid'),
   development: __DEV__,
   // The bundled Expo transport exposes bounded readable response streams on native.
   fetcher: (url, init) => nativeFetch(url, init),
