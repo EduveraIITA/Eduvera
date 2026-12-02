@@ -54,6 +54,8 @@
 !mobile/test/academic-offering-reports.test.ts
 !mobile/test/calendar-offering-read.test.ts
 !mobile/test/learning-offering-access.test.ts
+!mobile/test/assistant-composer-controls.test.ts
+!mobile/test/assistant-mode-session.test.ts
 !mobile/assets/
 !mobile/assets/**
 !mobile/public/
