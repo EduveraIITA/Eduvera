@@ -8293,7 +8293,7 @@
           }
         ]
       },
-      "evidence": "Mounted exact learner list and detail. Crossed owner or relationship denied; manual learner drafts stay protected where editable. Live Vertex in Chromium opened the bound published assignment from Today and verified both destinations. A fresh owning read retained revision 2 with zero submissions. Mounted v5 fixtures exercise private assignment response preparation, monitored draft save, and the human submission boundary. Full rendered Interactive v5 acceptance remains open.",
+      "evidence": "Mounted exact learner list and detail. Crossed owner or relationship denied; manual learner drafts stay protected where editable. Live Vertex in Chromium opened the bound published assignment from Today and verified both destinations. A fresh owning read retained revision 2 with zero submissions. Mounted v5 fixtures exercise private assignment response preparation, monitored draft save, and the human submission boundary. Live Vertex in Chromium verified a synthetic school self learner’s exact draft save and separately reviewed submission from Today. Six verified UI receipts and one human-review pause preceded one owning draft save and one immutable submitted attempt, with fresh owning readback for each.",
       "actions": [
         {
           "id": "open",
@@ -8471,9 +8471,11 @@
           "verification": {
             "kind": "mounted_component",
             "evidence": [
-              "mobile/test/learning-assignment-browse.test.ts"
+              "mobile/test/learning-assignment-browse.test.ts",
+              "artifacts/assistant-workspace-ui/assignment-work-interactive-chromium.json"
             ],
-            "limits": "Mounted Expo and transactional fixtures cover this binding. The latest rendered Interactive attempt stopped before setting the response. Positive full-flow Chromium, Android and native acceptance for v5 remains open."
+            "limits": "Rendered verification covers a synthetic school self learner in disposable PostgreSQL. Academic-person, Android, iOS simulator and physical iPhone v5 acceptance remain open.",
+            "rendered": "A correlated local comparison matched the exact requested response after editing the visible field. UI receipts excluded the private response text."
           },
           "verifier": "Exact eligible empty learner response and fresh owner. A local comparison verifies the requested verbatim text while preserving manual edits."
         },
@@ -8496,9 +8498,11 @@
             "kind": "mounted_component_and_transactional_owner",
             "evidence": [
               "mobile/test/learning-assignment-browse.test.ts",
-              "backend/test/learning-assignment-assistant.integration.test.ts"
+              "backend/test/learning-assignment-assistant.integration.test.ts",
+              "artifacts/assistant-workspace-ui/assignment-work-interactive-chromium.json"
             ],
-            "limits": "Mounted Expo and transactional fixtures cover this binding. The latest rendered Interactive attempt stopped before setting the response. Positive full-flow Chromium, Android and native acceptance for v5 remains open."
+            "limits": "Rendered verification covers a synthetic school self learner in disposable PostgreSQL. Academic-person, Android, iOS simulator and physical iPhone v5 acceptance remain open.",
+            "rendered": "Live Vertex left zero attempts after one monitored owning draft save. A fresh owning read verified draft revision 1."
           },
           "verifier": "Owning PUT consumes the exact admission and returns a correlated receipt. A fresh read verifies the draft revision, response and preserved attachment manifest."
         },
@@ -8521,9 +8525,11 @@
             "kind": "mounted_component_and_transactional_owner",
             "evidence": [
               "mobile/test/learning-assignment-browse.test.ts",
-              "backend/test/learning-assignment-assistant.integration.test.ts"
+              "backend/test/learning-assignment-assistant.integration.test.ts",
+              "artifacts/assistant-workspace-ui/assignment-work-interactive-chromium.json"
             ],
-            "limits": "Mounted Expo and transactional fixtures cover this binding. The latest rendered Interactive attempt stopped before setting the response. Positive full-flow Chromium, Android and native acceptance for v5 remains open."
+            "limits": "Rendered verification covers a synthetic school self learner in disposable PostgreSQL. Academic-person, Android, iOS simulator and physical iPhone v5 acceptance remain open.",
+            "rendered": "Live Vertex staged the exact saved submission. The human confirmed it and a fresh owning read verified one immutable attempt at draft revision 2."
           },
           "verifier": "Exact saved assignment, draft revision and attachment manifest. A human confirmation is required before the owning immutable attempt and receipt."
         }
@@ -8746,7 +8752,7 @@
           }
         ]
       },
-      "evidence": "Mounted exact learner list and detail. Crossed owner or relationship denied; manual learner drafts stay protected where editable. Mounted v5 fixtures exercise private assignment response preparation, monitored draft save, and the human submission boundary. Full rendered Interactive v5 acceptance remains open.",
+      "evidence": "Mounted exact learner list and detail. Crossed owner or relationship denied; manual learner drafts stay protected where editable. Mounted v5 fixtures exercise private assignment response preparation, monitored draft save, and the human submission boundary. The academic-person owner has mounted Expo fixture coverage. Its rendered v5 workflow, plus Android, iOS simulator and physical iPhone v5 acceptance, remains open.",
       "actions": [
         {
           "id": "open",
@@ -8926,7 +8932,7 @@
             "evidence": [
               "mobile/test/learning-assignment-browse.test.ts"
             ],
-            "limits": "Mounted Expo and transactional fixtures cover this binding. The latest rendered Interactive attempt stopped before setting the response. Positive full-flow Chromium, Android and native acceptance for v5 remains open."
+            "limits": "The academic-person owner has mounted Expo fixture coverage. Its rendered v5 workflow, plus Android, iOS simulator and physical iPhone v5 acceptance, remains open."
           },
           "verifier": "Exact eligible empty learner response and fresh owner. A local comparison verifies the requested verbatim text while preserving manual edits."
         },
@@ -8951,7 +8957,7 @@
               "mobile/test/learning-assignment-browse.test.ts",
               "backend/test/learning-assignment-assistant.integration.test.ts"
             ],
-            "limits": "Mounted Expo and transactional fixtures cover this binding. The latest rendered Interactive attempt stopped before setting the response. Positive full-flow Chromium, Android and native acceptance for v5 remains open."
+            "limits": "The academic-person owner has mounted Expo fixture coverage. Its rendered v5 workflow, plus Android, iOS simulator and physical iPhone v5 acceptance, remains open."
           },
           "verifier": "Owning PUT consumes the exact admission and returns a correlated receipt. A fresh read verifies the draft revision, response and preserved attachment manifest."
         },
@@ -8976,7 +8982,7 @@
               "mobile/test/learning-assignment-browse.test.ts",
               "backend/test/learning-assignment-assistant.integration.test.ts"
             ],
-            "limits": "Mounted Expo and transactional fixtures cover this binding. The latest rendered Interactive attempt stopped before setting the response. Positive full-flow Chromium, Android and native acceptance for v5 remains open."
+            "limits": "The academic-person owner has mounted Expo fixture coverage. Its rendered v5 workflow, plus Android, iOS simulator and physical iPhone v5 acceptance, remains open."
           },
           "verifier": "Exact saved assignment, draft revision and attachment manifest. A human confirmation is required before the owning immutable attempt and receipt."
         }
@@ -11559,12 +11565,14 @@
           "result": "Live Vertex in Chromium saved one exact draft through the API while Today remained open. The owning read confirmed the saved revision."
         },
         "interactive": {
-          "kind": "mounted_component_and_transactional_owner",
+          "kind": "mounted_component_transactional_owner_and_live_vertex_chromium_synthetic",
           "evidence": [
             "mobile/test/learning-assignment-browse.test.ts",
-            "backend/test/learning-assignment-assistant.integration.test.ts"
+            "backend/test/learning-assignment-assistant.integration.test.ts",
+            "artifacts/assistant-workspace-ui/assignment-work-interactive-chromium.json"
           ],
-          "limits": "Mounted Expo and transactional fixtures cover this binding. The latest rendered Interactive attempt stopped before setting the response. Positive full-flow Chromium, Android and native acceptance for v5 remains open."
+          "limits": "Rendered verification covers a synthetic school self learner in disposable PostgreSQL. Academic-person, Android, iOS simulator and physical iPhone v5 acceptance remain open.",
+          "result": "Live Vertex left zero attempts after one monitored owning draft save. A fresh owning read verified draft revision 1."
         },
         "read_only": {
           "kind": "mode_refusal",
@@ -11634,12 +11642,14 @@
           "result": "Live Vertex in Chromium staged the exact saved submission and one human confirmation produced one attempt with a matched receipt."
         },
         "interactive": {
-          "kind": "mounted_component_and_transactional_owner",
+          "kind": "mounted_component_transactional_owner_and_live_vertex_chromium_synthetic",
           "evidence": [
             "mobile/test/learning-assignment-browse.test.ts",
-            "backend/test/learning-assignment-assistant.integration.test.ts"
+            "backend/test/learning-assignment-assistant.integration.test.ts",
+            "artifacts/assistant-workspace-ui/assignment-work-interactive-chromium.json"
           ],
-          "limits": "Mounted Expo and transactional fixtures cover this binding. The latest rendered Interactive attempt stopped before setting the response. Positive full-flow Chromium, Android and native acceptance for v5 remains open."
+          "limits": "Rendered verification covers a synthetic school self learner in disposable PostgreSQL. Academic-person, Android, iOS simulator and physical iPhone v5 acceptance remain open.",
+          "result": "Live Vertex staged the exact saved submission. The human confirmed it and a fresh owning read verified one immutable attempt at draft revision 2."
         },
         "read_only": {
           "kind": "mode_refusal",
@@ -14719,9 +14729,11 @@
       "evidence": [
         "mobile/test/learning-assignment-browse.test.ts",
         "backend/test/learning-assignment-assistant.integration.test.ts",
-        "artifacts/assistant-workspace-ui/assignment-work-chat-read-only-chromium.json"
+        "artifacts/assistant-workspace-ui/assignment-work-chat-read-only-chromium.json",
+        "artifacts/assistant-workspace-ui/assignment-work-interactive-chromium.json"
       ],
-      "missingIntegration": "Assignment authoring, publication, reviewer decisions, handovers, and adding or removing attachments remain manual. Guardian and staff overview owners have published browsing only. Mounted Expo and transactional fixtures cover this binding. The latest rendered Interactive attempt stopped before setting the response. Positive full-flow Chromium, Android and native acceptance for v5 remains open."
+      "missingIntegration": "Assignment authoring, publication, reviewer decisions, handovers, and adding or removing attachments remain manual. Guardian and staff overview owners have published browsing only. Rendered verification covers a synthetic school self learner in disposable PostgreSQL. Academic-person, Android, iOS simulator and physical iPhone v5 acceptance remain open.",
+      "verification": "Live Vertex in Chromium verified a synthetic school self learner’s exact draft save and separately reviewed submission from Today. Six verified UI receipts and one human-review pause preceded one owning draft save and one immutable submitted attempt, with fresh owning readback for each."
     }
   ],
   "retiredActions": [

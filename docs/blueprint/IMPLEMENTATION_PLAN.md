@@ -566,10 +566,11 @@ Live Vertex used the exported Expo web app to open a synthetic
 and record its status. A separate
 [iPhone simulator run](../../artifacts/assistant-workspace-ui/exact-diary-return-iphone.json)
 verified the declared return from a retained Diary item to a different date.
-App2 serves conformance 266 from `5dbe652`. The authenticated mode-policy
-route now responds on the public origin. Device inventory confirmed build
-26 on the physical iPhone. Signed-in exercise of the three modes on that
-phone remains open. [Deployment run](https://github.com/EduveraIITA/Eduvera/actions/runs/46949817845).
+App2 released conformance 266 from `5dbe652` with the authenticated mode-policy
+route. Release `81d7b53` followed with the Assignments and Repair workflows
+and conformance 270. Device inventory confirmed build 27 on the physical
+iPhone. Signed-in exercise of the three modes on that phone remains open.
+[Deployment run](https://github.com/EduveraIITA/Eduvera/actions/runs/46967316068).
 
 
 Events and Reports add declared view selectors and reuse the current
@@ -632,10 +633,19 @@ draft saving and reviewed submission. Chat uses the owning API, while
 Interactive binds to the visible learner draft and review form. In isolated
 Chromium, live Vertex saved an exact Chat draft from Today and submitted it
 once after approval. Read-only refused the equivalent submission and the
-owning attempt count stayed zero. Learner and academic-person owner fixtures
-cover exact saved work. Staff authoring, feedback and attachment changes
-remain outside this increment.
+owning attempt count stayed zero. Interactive also saved from the visible
+learner editor and waited for the human's decision on the exact saved attempt.
+Learner and academic-person owner fixtures cover exact saved work. Staff
+authoring, feedback and attachment changes remain outside this increment.
 [Chat and Read-only evidence](../../artifacts/assistant-workspace-ui/assignment-work-chat-read-only-chromium.json).
+[Interactive evidence](../../artifacts/assistant-workspace-ui/assignment-work-interactive-chromium.json).
+
+The Assistant mode choices now use one composer button. The compact background
+follows the reply and composer height. iPhone swipe input uses the same
+policy and presentation handlers as the menu, including revocation on expand.
+Phone-width Chromium and mounted gestures passed. Actual iPhone swipe
+acceptance remains open.
+[Browser evidence](../../artifacts/assistant-workspace-ui/assistant-composer-browser.json).
 
 See the [route and task inventory](../../artifacts/assistant-workspace-ui/coverage-inventory.json)
 and [verification](../VERIFICATION.md#assistant-workspace-ui).

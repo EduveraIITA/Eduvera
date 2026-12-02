@@ -1,0 +1,46 @@
+{
+  "status": "passed",
+  "sha": "81d7b535fe88c711ed2c010219d3d7caa394cac9",
+  "revision": "thatcampus-dt-r-81d7b535fe88-46967316068-1",
+  "image": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:2c790f0826429a0aff558d69e442b2d4d10dbffd1bf4edd19ba8eb53c79730ac",
+  "buildId": "76389ded-0902-436e-a298-208e475806c6",
+  "candidateOrigin": "https://dt-candidate---thatcampus-dt-g4mo4unk4a-el.a.run.app",
+  "publicOrigin": "https://app2.thatcampus.com",
+  "migrationExecution": "thatcampus-dt-migrate-96zcc",
+  "before": {
+    "release": true,
+    "ready": true,
+    "expo": true,
+    "deepLink": true,
+    "scripts": 3,
+    "wasm": true,
+    "anonymousRefusal": true,
+    "nativeValidation": true
+  },
+  "after": {
+    "release": true,
+    "ready": true,
+    "expo": true,
+    "deepLink": true,
+    "scripts": 3,
+    "wasm": true,
+    "anonymousRefusal": true,
+    "nativeValidation": true
+  },
+  "publicSmoke": {
+    "release": true,
+    "ready": true,
+    "expo": true,
+    "deepLink": true,
+    "scripts": 3,
+    "wasm": true,
+    "anonymousRefusal": true,
+    "nativeValidation": true
+  },
+  "run": 46967316068,
+  "productionTrafficPercent": 100,
+  "policyRouteAnonymousStatus": 401,
+  "postgresTests": 253,
+  "mobileTests": 2188,
+  "releaseGuards": 45
+}

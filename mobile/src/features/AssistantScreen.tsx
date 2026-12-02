@@ -23,9 +23,9 @@ import { AssistantCommandStoppedBeforeDispatch, assistantDefinitiveRefusal, bind
 import { assistantChartKind, assistantChartValue, assistantLineSegments, groupWorkspaceUiRuns, parseAssistantStatus, parseAssistantThread, parseAssistantThreads } from '../lib/assistant-policy';
 import { assistantCampusNameAnswer, assistantCampusNameMessages, assistantInteriorSelectionAction, assistantInteriorSelectionMessages, assistantActionRecordMessages, assistantActionRecordSelected, assistantDecisionMessages, assistantDecisionSelected, assistantReportMessages, assistantReplyMessages, assistantReportSourceSelected, assistantPublicWebSourceMessages, assistantPublicWebSourceSelected } from '../lib/assistant-a2ui';
 import { ASSISTANT_A2UI_CATALOG } from '../lib/campus-a2ui';
-import { ControlButton, Disclosure, Facts, InfoDisclosure, SegmentedControl } from '../ui/DomainControls';
+import { ControlButton, Disclosure, Facts, InfoDisclosure } from '../ui/DomainControls';
 import { Alert } from '../ui/Alert';
-import { AssistantAnswer, CompactAnswer, ConversationBubble, ConversationCanvas, ConversationComposer, ConversationEmpty, ConversationHistory, ConversationSource, ConversationToolbar, ConversationTurn, ResponseCopyControl } from './assistant/AssistantConversationUI';
+import { AssistantAnswer, CompactAnswer, ConversationBubble, ConversationCanvas, ConversationComposer, ConversationEmpty, ConversationHistory, ConversationSource, ConversationToolbar, ConversationTurn, ResponseCopyControl, assistantSurfaceRadius } from './assistant/AssistantConversationUI';
 import { assertAssistantWriteReady, assistantChartDisplayPoints, assistantCompactPresentation, assistantCompactText, assistantInline, assistantLinkedThreadRequest, assistantPreferenceState, assistantRunAnswer, assistantSourceLabel, prepareAssistantConversationChange } from './assistant/conversation-presentation';
 import { assistantCopySnapshot, copyAssistantResponse } from './assistant/assistant-copy';
 import { CampusA2uiSurface } from './campus/CampusA2uiSurface';
@@ -39,7 +39,8 @@ import { extractLegacyWorkspaceContext, negotiateWorkspaceUiV2, sameWorkspaceCap
 type Props = { href: string; onNavigate: (href: string) => void; onCompactHeightChange?: (height: number) => void };
 type Pending = AssistantCommand;
 type StopTarget = { threadId: string; runId: string; binding?: string; policy?: AssistantPolicyReference; protocol?: WorkspaceUiProtocolVersion };
-const modeChoices = [{ value: 'chat', label: 'Chat' }, { value: 'interactive', label: 'Interactive' }, { value: 'read_only', label: 'Read-only' }] as const;
+const modeChoices = [{ value: 'interactive', label: 'Interactive' }, { value: 'chat', label: 'Chat' }, { value: 'read_only', label: 'Read-only' }] as const;
+const expandedModeChoices = modeChoices.filter(choice => choice.value !== 'interactive');
 const label = (value: string) => value.replaceAll('_', ' ').replace(/^./, letter => letter.toUpperCase());
 type JournalEntry = { pending: Pending | null; busy: boolean; loading?: Promise<void>; listeners: Set<() => void> };
 const journals = new Map<string, JournalEntry>();
@@ -610,6 +611,10 @@ function Conversation({ href, onNavigate, onCompactHeightChange, portal, accessP
   const hasCompactPreview = preview.mode === 'attention' || preview.mode === 'review' || hasAnswerPreview;
   const openFromComposer = (!hasCompactPreview || !!interiorSelection) && !loadingConversation && !working && !busy && !question && !campusDetail && !workspaceReview;
   const expandConversation = () => { setReplyFocus('full'); presentation.expand(); };
+  const collapseConversation = () => {
+    setReplyFocus(hasCompactPreview || openFromComposer ? 'mini' : null);
+    presentation.collapse();
+  };
   const restoreMiniFocus = replyFocus === 'mini' ? () => setReplyFocus(null) : undefined;
   const sendQuestion = () => {
     if (locked) return;
@@ -625,6 +630,8 @@ function Conversation({ href, onNavigate, onCompactHeightChange, portal, accessP
     });
   };
   const composer = <View style={{ gap: 8, minHeight: 0, flexShrink: 1, width: '100%', maxWidth: presentation.expanded ? 720 : 440, alignSelf: 'center' }}>
+    {!presentation.expanded ? <Glass testID="assistant-compact-backdrop" material="assistantBackdrop" pointerEvents="none" accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', top: -8, bottom: -8, left: -8, right: -8, borderRadius: assistantSurfaceRadius }} /> : null}
     {!presentation.expanded && workspaceReview ? <View style={{ gap: 4 }}>
       <Notice message={workspaceWork ? `Review this action in ${workspaceReviewPlace}.` : 'Dismiss this review before asking the Assistant to prepare it again.'} />
       <ControlButton title="Dismiss review" disabled={busy || !!pending || accessPaused} onPress={() => {
@@ -644,18 +651,18 @@ function Conversation({ href, onNavigate, onCompactHeightChange, portal, accessP
       onShowMap={() => { if (modes.permitsInteractive() && !copilot.interiorMapActive) onNavigate(copilot.interiorMapHref); }}
       onStop={() => copilot.cancelInteriorSelection(threadId, interiorSelection.step_id)}
       onSelect={selection => copilot.selectInteriorTarget(selection, interiorSelection.step_id, revealApp)} /> : null}
-    <SegmentedControl label="Assistant mode" currentLabel="current mode" value={mode.pending ? '' : reference ? mode.policy!.mode : !threadId && policySupported ? mode.wanted : ''}
-      options={presentation.expanded ? modeChoices.filter(choice => choice.value !== 'interactive') : modeChoices}
-      onChange={value => void selectMode(value as AssistantBehaviorMode)}
-      disabled={!policySupported || !modeReady || accessPaused} />
     <ConversationComposer value={question} onChange={setQuestion} locked={locked} busy={busy} working={working}
       stopDisabled={stopDisabled} status={composerStatus} onStop={() => void cancelRun()} loading={loadingConversation}
       onExpand={!presentation.expanded && openFromComposer ? expandConversation : undefined} restoreOpenFocus={restoreMiniFocus}
+      onSwipeExpand={!presentation.expanded ? expandConversation : undefined} onSwipeCollapse={presentation.expanded ? collapseConversation : undefined}
+      modeControl={{ value: mode.pending ? undefined : reference ? mode.policy!.mode : !threadId && policySupported ? mode.wanted : undefined,
+        pending: !!mode.pending, enabled: policySupported && modeReady && !accessPaused,
+        options: presentation.expanded ? expandedModeChoices : modeChoices, onChange: value => void selectMode(value) }}
       onSend={sendQuestion} />
   </View>;
   return <AssistantFrame canvas maxWidth={720} footer={composer} footerPadding={16} footerSeparator={false} onCompactHeightChange={onCompactHeightChange}>
     <View style={{ flex: presentation.expanded ? 1 : 0, minHeight: 0, display: presentation.expanded ? 'flex' : 'none' }} accessibilityElementsHidden={!presentation.expanded} importantForAccessibility={presentation.expanded ? 'auto' : 'no-hide-descendants'}>
-    <ConversationToolbar onHistory={() => setHistory(true)} onNew={createConversation} historyDisabled={busy} newDisabled={locked} onCollapse={() => { setReplyFocus(hasCompactPreview || openFromComposer ? 'mini' : null); presentation.collapse(); }} copyControl={copyControl} availableWidth={presentation.frame.width} focusTitle={presentation.expanded && replyFocus === 'full' ? () => setReplyFocus(null) : undefined} />
+    <ConversationToolbar onHistory={() => setHistory(true)} onNew={createConversation} historyDisabled={busy} newDisabled={locked} onCollapse={collapseConversation} copyControl={copyControl} availableWidth={presentation.frame.width} focusTitle={presentation.expanded && replyFocus === 'full' ? () => setReplyFocus(null) : undefined} />
     <ConversationCanvas visible={presentation.active && presentation.expanded} historyOpen={history} historyDismissal={historyDismissal} state={{ threadId, latestId: runs.at(-1)?.id ?? '', status: runs.at(-1)?.status ?? '', reviewId: attention || reviewId }} reviewRef={attention ? warningRef : reviewRef} refreshing={detail.isRefetching || threads.isRefetching} onRefresh={() => { void refresh().catch(cause => setError(cause instanceof Error ? cause.message : 'The current conversation could not refresh.')); }}>
       {attention ? <View ref={warningRef} collapsable={false} style={{ gap: 8 }}>
       {accessPaused ? <View style={{ gap: 4 }}><Notice tone="warning" message={`Account preference could not be rechecked. Your conversation and unsent question are retained; new requests and decisions are paused.${preferenceError ? ` ${preferenceError}` : ''}`} /><ControlButton title="Retry access check" busy={preferenceRefreshing} onPress={onPreferenceRetry} /></View> : null}

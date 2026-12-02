@@ -1,0 +1,212 @@
+{
+  "platform": "Chromium with the exported Expo app",
+  "mode": "interactive",
+  "fixture": "isolated synthetic school learner",
+  "stages": [
+    {
+      "stage": "monitored exact draft from visible control",
+      "revision": 1,
+      "attempts": 0,
+      "provider": "vertex"
+    },
+    {
+      "stage": "exact reviewed submission recorded once",
+      "draftRevision": 2,
+      "attempts": 1,
+      "provider": "vertex"
+    }
+  ],
+  "uiReceipts": [
+    {
+      "status": "verified",
+      "http": 200,
+      "step": 1,
+      "path": "/areas/messages/assignments",
+      "activeControls": [
+        [
+          "assignment-list",
+          false
+        ],
+        [
+          "assignment-row-1",
+          true
+        ]
+      ],
+      "activePath": "/areas/messages/assignments",
+      "valueMatched": false,
+      "leaksText": false
+    },
+    {
+      "status": "verified",
+      "http": 200,
+      "step": 2,
+      "path": "/areas/messages/assignments",
+      "activeControls": [
+        [
+          "assignment-detail",
+          false
+        ],
+        [
+          "assignment-back",
+          true
+        ],
+        [
+          "assignment-response",
+          true
+        ],
+        [
+          "save-assignment-draft",
+          false
+        ],
+        [
+          "review-submit-assignment",
+          false
+        ]
+      ],
+      "activePath": "/areas/messages/assignments",
+      "valueMatched": false,
+      "leaksText": false
+    },
+    {
+      "status": "verified",
+      "http": 200,
+      "step": 3,
+      "path": "/areas/messages/assignments",
+      "activeControls": [
+        [
+          "assignment-detail",
+          false
+        ],
+        [
+          "assignment-back",
+          false
+        ],
+        [
+          "assignment-response",
+          false
+        ],
+        [
+          "save-assignment-draft",
+          true
+        ],
+        [
+          "review-submit-assignment",
+          false
+        ]
+      ],
+      "activePath": "/areas/messages/assignments",
+      "valueMatched": true,
+      "leaksText": false
+    },
+    {
+      "status": "verified",
+      "http": 200,
+      "step": 4,
+      "path": "/areas/messages/assignments",
+      "activeControls": [
+        [
+          "assignment-detail",
+          false
+        ],
+        [
+          "assignment-back",
+          true
+        ],
+        [
+          "assignment-response",
+          false
+        ],
+        [
+          "save-assignment-draft",
+          false
+        ],
+        [
+          "review-submit-assignment",
+          true
+        ]
+      ],
+      "activePath": "/areas/messages/assignments",
+      "valueMatched": false,
+      "leaksText": false
+    },
+    {
+      "status": "verified",
+      "http": 200,
+      "step": 1,
+      "path": "/areas/messages/assignments",
+      "activeControls": [
+        [
+          "assignment-list",
+          false
+        ],
+        [
+          "assignment-row-1",
+          true
+        ]
+      ],
+      "activePath": "/areas/messages/assignments",
+      "valueMatched": false,
+      "leaksText": false
+    },
+    {
+      "status": "verified",
+      "http": 200,
+      "step": 2,
+      "path": "/areas/messages/assignments",
+      "activeControls": [
+        [
+          "assignment-detail",
+          false
+        ],
+        [
+          "assignment-back",
+          true
+        ],
+        [
+          "assignment-response",
+          false
+        ],
+        [
+          "save-assignment-draft",
+          false
+        ],
+        [
+          "review-submit-assignment",
+          true
+        ]
+      ],
+      "activePath": "/areas/messages/assignments",
+      "valueMatched": false,
+      "leaksText": false
+    },
+    {
+      "status": "awaiting_input",
+      "http": 200,
+      "step": 3,
+      "valueMatched": false,
+      "leaksText": false
+    }
+  ],
+  "owningCalls": [
+    {
+      "method": "PUT",
+      "http": 200,
+      "draftClaim": true,
+      "reviewClaim": false,
+      "manifestBound": true
+    },
+    {
+      "method": "POST",
+      "http": 200,
+      "draftClaim": false,
+      "reviewClaim": true,
+      "manifestBound": true
+    }
+  ],
+  "errors": [],
+  "scope": "Synthetic self learner on an isolated Live API. Production and hardware workflows were not exercised by this check.",
+  "previousRuns": [
+    "The destination initially advertised readiness before local recovery hydration, so the response appeared disabled.",
+    "After readiness was fixed, repeated setting exhausted the step allowance. The final run exposed the safe verified comparison to continuation and allowed the owning Save draft action with only one setter receipt."
+  ]
+}

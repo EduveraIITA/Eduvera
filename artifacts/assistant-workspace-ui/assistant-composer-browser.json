@@ -1,0 +1,267 @@
+{
+  "browser": "Chromium",
+  "fixture": "Disposable PostgreSQL school learner on loopback",
+  "checks": [
+    {
+      "name": "Read-only was retained across fresh browser; the test explicitly selected Chat",
+      "passed": true
+    },
+    {
+      "name": "Closed compact control and no initial submission",
+      "passed": true
+    },
+    {
+      "name": "Reused recorded Live Vertex reply for presentation checks",
+      "passed": true
+    },
+    {
+      "name": "Exact Light Chat composer tint",
+      "passed": true,
+      "detail": {
+        "color": "rgb(247, 247, 247)",
+        "alpha": "0.28"
+      }
+    },
+    {
+      "name": "Matching reply and composer backdrop at narrow widths",
+      "passed": true
+    },
+    {
+      "name": "Multiline input viewport at narrow width",
+      "passed": true,
+      "detail": {
+        "height": 60,
+        "scrollHeight": 60,
+        "scrollTop": 0,
+        "paddingTop": "6px",
+        "paddingBottom": "6px",
+        "lineHeight": "24px"
+      }
+    },
+    {
+      "name": "Mode trigger exposes aria-expanded while the menu is open",
+      "passed": true
+    },
+    {
+      "name": "Mode choice exposes the current Chat selection",
+      "passed": true
+    },
+    {
+      "name": "Compact keyboard-open, all choices and Escape focus restoration",
+      "passed": true
+    },
+    {
+      "name": "Exact Light Interactive composer tint",
+      "passed": true,
+      "detail": {
+        "color": "rgb(196, 221, 251)",
+        "alpha": "0.28"
+      }
+    },
+    {
+      "name": "Explicit Interactive selects policy without submitting the draft",
+      "passed": true
+    },
+    {
+      "name": "Touch swipes",
+      "skipped": "Assistant composer gestures are native iPhone only"
+    },
+    {
+      "name": "Expanded mode choices and Read-only policy after Interactive revocation",
+      "passed": true
+    },
+    {
+      "name": "Same unsent input restored after collapse with no extra messages or workspace/domain writes",
+      "passed": true
+    },
+    {
+      "name": "Exact Dark Read-only composer tint",
+      "passed": true,
+      "detail": {
+        "color": "rgb(49, 94, 70)",
+        "alpha": "0.28"
+      }
+    },
+    {
+      "name": "Dark compact backdrop keeps real blur and the shared geometry",
+      "passed": true
+    },
+    {
+      "name": "Exact Dark Interactive composer tint",
+      "passed": true,
+      "detail": {
+        "color": "rgb(46, 78, 119)",
+        "alpha": "0.28"
+      }
+    },
+    {
+      "name": "Exact Dark Chat composer tint",
+      "passed": true,
+      "detail": {
+        "color": "rgb(36, 39, 43)",
+        "alpha": "0.28"
+      }
+    },
+    {
+      "name": "Reduced transparency uses an opaque backdrop and no CSS blur",
+      "passed": true,
+      "detail": {
+        "background": "rgb(19, 21, 23)",
+        "filter": "none"
+      }
+    }
+  ],
+  "requests": [
+    {
+      "kind": "mode-policy",
+      "method": "PATCH",
+      "mode": "read_only"
+    },
+    {
+      "kind": "mode-policy",
+      "method": "PATCH",
+      "mode": "chat"
+    },
+    {
+      "kind": "mode-policy",
+      "method": "PATCH",
+      "mode": "interactive"
+    },
+    {
+      "kind": "mode-policy",
+      "method": "PATCH",
+      "mode": "chat"
+    },
+    {
+      "kind": "mode-policy",
+      "method": "PATCH",
+      "mode": "read_only"
+    },
+    {
+      "kind": "mode-policy",
+      "method": "PATCH",
+      "mode": "interactive"
+    },
+    {
+      "kind": "mode-policy",
+      "method": "PATCH",
+      "mode": "chat"
+    },
+    {
+      "kind": "mode-policy",
+      "method": "PATCH",
+      "mode": "read_only"
+    }
+  ],
+  "geometry": [
+    {
+      "size": "390x844",
+      "viewportWidth": 390,
+      "documentWidth": 390,
+      "composer": {
+        "left": 16,
+        "top": 672,
+        "right": 374,
+        "bottom": 762,
+        "width": 358,
+        "height": 90
+      },
+      "reply": {
+        "left": 17,
+        "top": 593,
+        "right": 373,
+        "bottom": 663,
+        "width": 356,
+        "height": 70
+      },
+      "backdrop": {
+        "left": 8,
+        "top": 560,
+        "right": 382,
+        "bottom": 770,
+        "width": 374,
+        "height": 210
+      },
+      "backdropFilter": "blur(13px)",
+      "backdropSurface": "rgba(255, 255, 255, 0.8)",
+      "backdropPointerEvents": "none",
+      "backdropRadius": "28px",
+      "composerRadius": "28px",
+      "reducedTransparency": false,
+      "normalTransparency": true
+    },
+    {
+      "size": "320x640",
+      "viewportWidth": 320,
+      "documentWidth": 320,
+      "composer": {
+        "left": 16,
+        "top": 468,
+        "right": 304,
+        "bottom": 558,
+        "width": 288,
+        "height": 90
+      },
+      "reply": {
+        "left": 17,
+        "top": 364,
+        "right": 303,
+        "bottom": 459,
+        "width": 286,
+        "height": 95
+      },
+      "backdrop": {
+        "left": 8,
+        "top": 331,
+        "right": 312,
+        "bottom": 566,
+        "width": 304,
+        "height": 235
+      },
+      "backdropFilter": "blur(13px)",
+      "backdropSurface": "rgba(255, 255, 255, 0.8)",
+      "backdropPointerEvents": "none",
+      "backdropRadius": "28px",
+      "composerRadius": "28px",
+      "reducedTransparency": false,
+      "normalTransparency": true
+    },
+    {
+      "size": "390x844 Dark",
+      "viewportWidth": 390,
+      "documentWidth": 390,
+      "composer": {
+        "left": 16,
+        "top": 672,
+        "right": 374,
+        "bottom": 762,
+        "width": 358,
+        "height": 90
+      },
+      "reply": {
+        "left": 17,
+        "top": 593,
+        "right": 373,
+        "bottom": 663,
+        "width": 356,
+        "height": 70
+      },
+      "backdrop": {
+        "left": 8,
+        "top": 560,
+        "right": 382,
+        "bottom": 770,
+        "width": 374,
+        "height": 210
+      },
+      "backdropFilter": "blur(13px)",
+      "backdropSurface": "rgba(19, 21, 23, 0.8)",
+      "backdropPointerEvents": "none",
+      "backdropRadius": "28px",
+      "composerRadius": "28px",
+      "reducedTransparency": false,
+      "normalTransparency": true
+    }
+  ],
+  "scope": "Rendered Expo web in isolated Chromium. Native gestures were checked in mounted fixtures."
+}
