@@ -276,29 +276,31 @@ describe.skipIf(!isolated)('authenticated A2UI input checkpoints through the exi
     const f = await fixture();
     complete.mockResolvedValueOnce(requestForm(publish));
     const { runId, checkpoint } = await f.waitForm(await f.send('Prepare a new campus date.'), publish, 'task_details');
-    const locked = deferred(), release = deferred();
-    const blocker = db.transaction().execute(async tx => {
-      await sql`SELECT id FROM agent_runs WHERE id=${runId}::uuid FOR UPDATE`.execute(tx);
-      locked.resolve();
-      await release.promise;
-    });
+    // Keep the fixture's lock holder and observer outside the two-connection HTTP pool.
+    const coordination = new DatabaseService();
     const requestId = randomUUID();
     const submit = () => f.submit(runId, checkpoint.input_id, { title, starts_on: date }, { requestId });
     const stop = () => f.stop(runId);
-    const queueSize = async (expected: number) => vi.waitFor(async () => {
-      const locks = await sql<{ count: number }>`SELECT count(*)::int AS count FROM pg_stat_activity
-        WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE '%agent_runs%'`.execute(db);
-      expect(locks.rows[0]?.count).toBe(expected);
-    }, { timeout: 5_000 });
     const queued: Array<ReturnType<typeof submit>> = [];
     try {
-      await locked.promise;
-      queued.push(winner === 'stop' ? stop() : submit());
-      await queueSize(1);
-      queued.push(winner === 'stop' ? submit() : stop());
-      await queueSize(2);
-      release.resolve();
-      await blocker;
+      await coordination.transaction().execute(async tx => {
+        const { rows: [blocker] } = await sql<{ pid: number }>`SELECT pg_backend_pid() AS pid
+          FROM agent_runs WHERE id=${runId}::uuid FOR UPDATE`.execute(tx);
+        const queueSize = (expected: number) => vi.waitFor(async () => {
+          const locks = await sql<{ count: number }>`WITH RECURSIVE waiting(pid) AS (
+            SELECT ${blocker!.pid}::int
+            UNION
+            SELECT activity.pid FROM pg_stat_activity activity
+            JOIN waiting holder ON holder.pid = ANY(pg_blocking_pids(activity.pid))
+            WHERE activity.datname = current_database() AND activity.wait_event_type = 'Lock'
+          ) SELECT count(*)::int - 1 AS count FROM waiting`.execute(coordination);
+          expect(locks.rows[0]?.count).toBe(expected);
+        }, { timeout: 5_000 });
+        queued.push(winner === 'stop' ? stop() : submit());
+        await queueSize(1);
+        queued.push(winner === 'stop' ? submit() : stop());
+        await queueSize(2);
+      });
       const [first, second] = await Promise.all(queued);
       const stopped = winner === 'stop' ? first! : second!;
       const supplied = winner === 'stop' ? second! : first!;
@@ -320,8 +322,8 @@ describe.skipIf(!isolated)('authenticated A2UI input checkpoints through the exi
       expect((await f.detail(runId)).input_request == null).toBe(true);
       expect(await f.domainRows()).toHaveLength(0);
     } finally {
-      release.resolve();
-      await Promise.allSettled([blocker, ...queued]);
+      await Promise.allSettled(queued);
+      await coordination.destroy();
     }
   });
 
