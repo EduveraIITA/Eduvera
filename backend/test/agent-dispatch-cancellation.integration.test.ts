@@ -83,7 +83,7 @@ describe.skipIf(!isolated)('Assistant Stop and durable application dispatch', ()
       return client.detail(request(user),thread);
     };
     const done=()=>runWorker.mock.results[0]?.value as Promise<void>;
-    return {boundary,release,writes,read,cancel,decide,disablePro,recover,done,close:async()=>{release.resolve();await done();await worker.onModuleDestroy();await client.onModuleDestroy();}};
+    return {boundary,release,writes,read,cancel,decide,disablePro,recover,done,close:async()=>{release.resolve();await done();worker.onModuleDestroy();client.onModuleDestroy();}};
   }
 
   it('prevents a monitored application write after Stop wins during fresh validation', async () => {
