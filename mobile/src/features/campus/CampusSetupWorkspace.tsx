@@ -9,7 +9,6 @@ import { ControlButton } from '../../ui/DomainControls';
 import { ExecutionBanner } from '../../ui/ExecutionBanner';
 import { MotionModal } from '../../ui/Motion';
 import { useTheme } from '../../ui/theme';
-import { useCopilotTarget } from '../../ui/CopilotProvider';
 import { NativeDockInsetsContext } from '../../ui/campus-tabs-options';
 import { useAssistantPresentation } from '../../ui/AssistantPresentation';
 
@@ -31,10 +30,6 @@ export function CampusSetupWorkspace({ campusName, phase, map, feedback, guidanc
   const wide = width >= 840;
   const assistant = useAssistantPresentation();
   const dock = useContext(NativeDockInsetsContext);
-  const visibleInApp = focused && assistant.active && assistant.mode !== 'fullscreen';
-  const campusTarget = useCopilotTarget('open_virtual_campus', { enabled: visibleInApp && phase !== 'interior', stage: 'after' });
-  const layoutTarget = useCopilotTarget('open_campus_layout', { enabled: visibleInApp && phase !== 'interior', stage: 'after' });
-  const interiorsTarget = useCopilotTarget('open_campus_interiors', { enabled: visibleInApp && phase === 'interior', stage: 'after' });
   const title = phase === 'facilities' ? 'Set up facilities' : phase === 'publication' ? 'Review and publish' : phase === 'interior' ? 'Map building interiors' : 'Virtual campus';
   const workspaceGuidance = <>{guidance}{editorGuidance}</>;
   const hasGuidance = !!guidance || !!editorGuidance;
@@ -52,10 +47,7 @@ export function CampusSetupWorkspace({ campusName, phase, map, feedback, guidanc
             <View style={[styles.header, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <Pressable accessibilityRole="button" accessibilityLabel={backLabel} disabled={locked}
                 onPress={close} style={styles.icon}><CaretLeftIcon size={22} color={colors.ink} /></Pressable>
-              <View ref={node => {
-                if (phase === 'interior') interiorsTarget(node);
-                else { campusTarget(node); layoutTarget(node); }
-              }} collapsable={false} style={styles.titleGroup}>
+              <View style={styles.titleGroup}>
                 <Text accessibilityRole="header" aria-level={1} style={[styles.title, { color: colors.ink }]}>{title}</Text>
                 <Text numberOfLines={1} style={[styles.subtitle, { color: colors.muted }]}>{campusName}</Text>
               </View>

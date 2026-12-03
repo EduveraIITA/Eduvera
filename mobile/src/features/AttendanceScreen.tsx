@@ -6,7 +6,6 @@ import type { ActivityRegisterPage } from '../../../packages/contracts/src/wire/
 import type { ActivityRegisterSummary } from '../../../packages/contracts/src/activity-register';
 import { registerCategories, registerCategory, registerGroup, registerKindLabel } from '../../../packages/contracts/src/activity-attendance-queue';
 import { assertWorkspaceManifestContext, normalizeWorkspaceManifest } from '../../../packages/contracts/src/workspace-normalizer';
-import { workspaceUiAttendanceProjectionHref } from '../../../packages/contracts/src/workspace-ui-navigation';
 import { attendanceOperationalSurface } from '../lib/attendance-access';
 import { academicAttendanceSource } from '../lib/academic-attendance';
 import { AcademicAttendanceScreen } from './AcademicAttendanceScreen';
@@ -19,15 +18,13 @@ import { apiFetch, captureApiContext, getApiOrigin } from '../lib/api';
 import { attendanceCommandRefused, attendanceResultMatches, prepareGuardedAttendanceCommand, type AttendanceTransportGuard, type RetainedAttendanceCommand } from '../lib/attendance-command-policy';
 import { useApi } from '../lib/query';
 import { attendanceDraftKey, newAttendanceCommand, readAttendanceDraft, removeAttendanceDraft, writeAttendanceDraft, type AttendanceCommand, type AttendanceDraftScope, type AttendanceMark, type AttendanceStatus } from '../lib/attendance-draft';
-import { Button, Empty, Field, LinkButton, Loading, Notice, Page, Row, Section } from '../ui/components';
+import { Button, Empty, Field, LinkButton, Loading, Notice, Page, Row } from '../ui/components';
 import { AttendanceChoice, AttendanceDateBar, AttendanceIconButton, AttendanceSearch, attendanceDateShift } from '../ui/AttendanceControls';
 import { AttendanceParticipantRow } from '../ui/AttendanceParticipantRow';
 import { ControlButton, Disclosure, SegmentedControl } from '../ui/DomainControls';
 import { AttendanceSheet } from './attendance/AttendanceSheet';
 import { useTheme } from '../ui/theme';
 import { themeRadii } from '../ui/theme-tokens';
-import { useWorkspaceUiSurface } from '../ui/WorkspaceUiProvider';
-import { workspaceUiInput, workspaceUiPress, workspaceUiSummary } from '../lib/workspace-ui-controls';
 
 type Props = { href: string; onNavigate: (href: string) => void };
 type Summary = { id: string; occurrence_id: string; title: string; starts_at: string; ends_at: string; time_zone: string; place_label: string | null; state: 'draft' | 'submitted' | 'locked'; revision: number; participant_count: number; recorded_count: number; can_record: boolean; availability_reason: string | null; queue_category?: string; entry_mode?: string; source_kind?: string; source?: { href: string; label: string }; finalization?: { state: string; reason: string; scheduled_at: string | null } };
@@ -75,8 +72,7 @@ export function AttendanceScreen(props: Props) {
 
 function RegisterQueue({ href, onNavigate, schoolId,surface }: Props & { schoolId: string;surface: WorkspaceAreaSurface }) {
   const query = paramsOf(href), page = numberOf(query.get('page')), requestedDate = dateOf(query.get('date'));
-  const registerQueue = href.split('?')[0] === '/areas/attendance/registers';
-  const projectionOnly = registerQueue && query.getAll('projection_only').length === 1 && query.get('projection_only') === '1';
+  const projectionOnly = query.getAll('projection_only').length === 1 && query.get('projection_only') === '1';
   const selectedDate = requestedDate && new Date(`${requestedDate}T12:00:00Z`).toISOString().slice(0, 10) === requestedDate ? requestedDate : undefined;
   const view = registerCategory(query.get('attendance_view')), kind = (query.get('activity_kind') ?? '').slice(0, 60);
   const [search, setSearch] = useState((query.get('search') ?? '').slice(0, 120));
@@ -86,29 +82,7 @@ function RegisterQueue({ href, onNavigate, schoolId,surface }: Props & { schoolI
   const list = useApi<ActivityRegisterPage>(`/api/v1/schools/${encodeURIComponent(schoolId)}/activities/registers?${request}`);
   const date = selectedDate ?? list.data?.date, counts = list.data?.counts;
   const destination = (values: Record<string, string>) => updateHref(href, { page: '', ...values });
-  const assistantDestination = (values: Record<string, string>) => workspaceUiAttendanceProjectionHref(destination(values));
   const change = (values: Record<string, string>) => onNavigate(destination(values));
-  const pages = list.data?.total_pages ?? 1;
-  useWorkspaceUiSurface(registerQueue ? {
-    feature: 'attendance.registers', href, title: 'Attendance registers',
-    state: list.isError ? 'blocked' : list.isFetching || !date || !list.data ? 'loading' : 'ready',
-    controls: date && list.data ? [
-      workspaceUiInput({ id: 'date', kind: 'date', label: 'Choose attendance date', value: date,
-        onChange: (next, { navigate }) => navigate(assistantDestination({ date: next })) }),
-      workspaceUiPress({ id: 'previous-day', label: 'Previous attendance day',
-        onPress: ({ navigate }) => navigate(assistantDestination({ date: attendanceDateShift(date, -1) })) }),
-      workspaceUiPress({ id: 'next-day', label: 'Next attendance day',
-        onPress: ({ navigate }) => navigate(assistantDestination({ date: attendanceDateShift(date, 1) })) }),
-      workspaceUiPress({ id: 'today', label: 'Today', enabled: !!requestedDate,
-        onPress: ({ navigate }) => navigate(assistantDestination({ date: '' })) }),
-      workspaceUiPress({ id: 'previous-page', label: 'Previous page', enabled: page > 1,
-        onPress: ({ navigate }) => navigate(assistantDestination({ page: String(page - 1) })) }),
-      workspaceUiPress({ id: 'next-page', label: 'Next page', enabled: page < pages,
-        onPress: ({ navigate }) => navigate(assistantDestination({ page: String(page + 1) })) }),
-      workspaceUiSummary({ id: 'registers', kind: 'table', label: 'Attendance registers',
-        summary: `${list.data.total} registers on ${date}. Page ${page} of ${pages}.` }),
-    ] : [],
-  } : undefined);
   const filtered = Boolean(query.get('search') || kind || view !== 'all'), showFilters = filtersOpen || Boolean(query.get('search') || kind);
   const clear = () => { setSearch(''); change({ search: '', attendance_view: '', activity_kind: '' }); };
   const stateLabel = (item: ActivityRegisterSummary) => item.occurrence_state === 'cancelled' ? 'Cancelled · history retained'

@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { offeringAcademicInput } from "./learning-offering-academic.js";
+import { assignmentResponseText } from "./assignment-response.contract.js";
+export { assignmentResponseCodeUnits } from "./assignment-response.contract.js";
 
 export const assignmentId = z.string().uuid();
 const text = (max: number) => z.string().trim().max(max).refine(value => !value.includes("\0"));
@@ -41,7 +43,7 @@ export const learningOfferingReceipts = {
   instructor: z.object({ id: assignmentId, revision: z.number().int().positive(), teaching_assignment_id: assignmentId }).strict(),
   end: z.object({ id: assignmentId, revision: z.number().int().positive(), record_id: assignmentId, record_revision: z.number().int().positive(), ends_on: z.iso.date() }).strict(),
 };
-export const learnerDraft = assignmentCommand.extend({ body: z.string().max(12000).refine(value => !value.includes("\0")) }).strict();
+export const learnerDraft = assignmentCommand.extend({ body: assignmentResponseText }).strict();
 export const assignmentUpload = assignmentCommand.extend({ file_id: assignmentId }).strict();
 export const assignmentSubmit = assignmentCommand.extend({ attempt_id: assignmentId }).strict();
 const assistantWorkPreconditions = {

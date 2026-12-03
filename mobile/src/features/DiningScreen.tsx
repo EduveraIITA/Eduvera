@@ -9,6 +9,7 @@ import type { DiningAction, DiningHistory, DiningIssue, DiningIssueDetail, Dinin
 import type { DiningPlan, DiningPlanDetail, DiningPlanPage, DiningResolvedDate } from '../../../packages/contracts/src/wire/features/dining/diningPlanApi';
 import { useSession } from '../auth/SessionProvider';
 import { useApi } from '../lib/query';
+import { sameCampusHref } from '../lib/back-policy';
 import { useOperationClock } from '../lib/use-operation-clock';
 import { OperationsTimeField } from './OperationsTimeField';
 import { useOperationContext } from '../lib/use-operation-context';
@@ -22,8 +23,6 @@ import { DiningDateWorkspace } from './DiningDate';
 import { DiningChoices } from './DiningChoices';
 import { DiningWeeklyEditor, DiningWeeklyView, type DiningWeeklyDraft } from './DiningWeekly';
 import { DiningCampusTimeField, useDiningTime } from './DiningTimeFields';
-import { diningAvailabilityHref, diningBrowseViews, useDiningBrowseOwner, useDiningListBrowse, useDiningMenuBrowse, useDiningServiceBrowse, type DiningBrowseOwner, type DiningBrowseState, type DiningDetailBrowse } from './DiningBrowseControls';
-import { useWorkspaceUiSurface } from '../ui/WorkspaceUiProvider';
 import { diningFold, diningInput, diningInstant } from '../../../packages/contracts/src/dining-time';
 import { Button, Empty, Field, ListGroup, Loading, Notice, Page, Row, SearchField, Section } from '../ui/components';
 import { ChoiceMenu, ControlButton, Disclosure, Facts, SegmentedControl } from '../ui/DomainControls';
@@ -34,6 +33,16 @@ const state = (value: string) => value.charAt(0).toUpperCase() + value.slice(1).
 function localDate(instant: string, zone: string) {
   try{const parts = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(instant));
   return ['year', 'month', 'day'].map(key => parts.find(part => part.type === key)?.value ?? '').join('-');}catch{return '';}
+}
+const diningViews = [{ value: 'today', label: 'By date' }, { value: 'services', label: 'Services' }];
+function diningAvailabilityHref(item: DiningAvailabilityPage['items'][number], to: (changes: Record<string, string | undefined>) => string) {
+  const id = item.source_kind === 'session' ? item.session_id : item.plan_id;
+  if (!item.href.startsWith('/areas/dining?') || !id || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iu.test(id)) return;
+  const date = item.local_date;
+  const route = item.source_kind === 'session' ? `/areas/dining?session_id=${id}` :
+    diningCalendarDate(date) && date >= '1900-01-01' && date <= '2200-12-31' ? `/areas/dining?series_id=${id}&date=${date}` : undefined;
+  if (!route || !sameCampusHref(item.href, route)) return;
+  return item.source_kind === 'session' ? to({ session_id: id }) : to({ series_id: id, date });
 }
 function DateChoice({ value, onChange, open, setOpen }: { value: string; onChange: (value: string) => void; open: boolean; setOpen(open: boolean): void }) {
   const selected = new Date(`${value}T12:00:00`);
@@ -58,7 +67,6 @@ function DiningBody({ href, onNavigate, schoolId }: DomainScreenProps & { school
   const backHref = issueId ? to({ issue_id: undefined, history_page: undefined }) : to({
     service_id: undefined, session_id: undefined, issue_id: undefined, plan_id: undefined, series_id: undefined, action: undefined, history_page: undefined,
   });
-  const owner = useDiningBrowseOwner(href);
   const write = useRecordedCommand({ captureOperation: useOperationContext(JSON.stringify([href, root])), scopeKey, root, domain: 'dining', onAccepted: async command => {
     const context = captureApiContext(),receipt=await apiFetch<{state:string;result?:unknown}>(command.confirmationPath!);context.assertCurrent();if(receipt.state!=='accepted'||!await acceptedRecordedResult(command,receipt.result))throw new Error('The exact Dining command receipt is not confirmed.');
     const body=JSON.parse(command.body) as {action?:string};
@@ -75,23 +83,14 @@ function DiningBody({ href, onNavigate, schoolId }: DomainScreenProps & { school
   const plan = useApi<DiningPlanDetail>(planId && !sessionId && !issueId && !seriesId ? `${root}/plans/${encodeURIComponent(planId)}?history_page=${historyPage}` : null);
   const date = params.get('date') ?? '';
   const resolved = useApi<DiningResolvedDate>(seriesId && /^\d{4}-\d{2}-\d{2}$/.test(date) && !sessionId && !issueId ? `${root}/plans/${encodeURIComponent(seriesId)}/dates/${encodeURIComponent(date)}` : null);
-  const detail = sessionId ? session : seriesId ? resolved : serviceId ? service : undefined;
-  const validSession = session.data && !session.data.recovery_only && !session.data.route_unavailable && !!session.data.published_at && session.data.id === sessionId;
-  const validResolved = resolved.data?.origin === 'plan_date' ? resolved.data.series_id === seriesId && resolved.data.local_date === date :
-    resolved.data?.origin === 'session' && !!resolved.data.session.published_at && !resolved.data.session.route_unavailable;
-  const validService = service.data?.id === serviceId && service.data?.sessions_pagination?.page === servicePage;
-  const detailState: DiningBrowseState = detail?.isPending || detail?.isFetching ? 'loading' :
-    detail?.isError || !(sessionId ? validSession : seriesId ? validResolved : validService) ? 'blocked' : 'ready';
-  const browse: DiningDetailBrowse | undefined = owner && detail && detailState === 'ready' ? { ...owner, state: detailState, backHref } : undefined;
-  useWorkspaceUiSurface(owner && detail && !browse ? { ...owner, state: detailState, title: 'Dining detail', controls: [] } : undefined);
   let content: React.ReactNode;
   if (action === 'new_service') content = <ServiceForm root={root} write={write} />;
   else if (issueId) content = issue.isPending ? <Loading /> : !issue.data ? <Empty title="This shortage could not be loaded" message={issue.error?.message} onRetry={() => { void issue.refetch(); }} /> : 'recovery_only' in issue.data && issue.data.recovery_only ? <DiningResponsibility key={issueId} root={root} source={issue.data} kind="issue" write={write} readError={issue.error?.message} /> : <IssueView key={issueId} root={root} issue={issue.data as DiningIssue} write={write} accepted={accepted} readError={issue.error?.message} onRetry={() => void issue.refetch()} historyPage={historyPage} change={change} />;
-  else if (sessionId) content = session.isPending ? <Loading /> : !session.data ? <Empty title="This dining record could not be loaded" message={session.error?.message} onRetry={() => { void session.refetch(); }} /> : session.data.recovery_only ? <DiningResponsibility key={sessionId} root={root} source={session.data} kind="session" write={write} readError={session.error?.message} /> : <SessionView key={sessionId} root={root} session={session.data} write={write} accepted={accepted} readError={session.error?.message} onRetry={() => void session.refetch()} historyPage={historyPage} change={change} browse={browse} />;
-  else if (seriesId) content = !/^\d{4}-\d{2}-\d{2}$/.test(date) ? <Empty title="Choose a valid dining date" message="Open a dated menu from Calendar or Dining." /> : resolved.isPending ? <Loading /> : !resolved.data ? <Empty title="The dated menu could not be loaded" message={resolved.error?.message} onRetry={() => { void resolved.refetch(); }} /> : <>{resolved.error?<Empty title="The dated menu could not refresh" message={`${resolved.error.message} Your unsaved action is kept.`} onRetry={()=>void resolved.refetch()}/>:null}<View style={resolved.error?{display:'none'}:undefined}><DiningDateWorkspace root={root} seriesId={seriesId} localDate={date} resolved={resolved.data} write={{...write,locked:write.locked||!!resolved.error}} accepted={accepted} browse={browse} sessionContent={resolved.data.origin==='session'?<SessionView key={resolved.data.session.id} root={root} session={resolved.data.session} write={write} accepted={accepted} readError={resolved.error?.message} onRetry={()=>void resolved.refetch()} historyPage={historyPage} change={change} browse={browse}/>:undefined}/></View></>;
+  else if (sessionId) content = session.isPending ? <Loading /> : !session.data ? <Empty title="This dining record could not be loaded" message={session.error?.message} onRetry={() => { void session.refetch(); }} /> : session.data.recovery_only ? <DiningResponsibility key={sessionId} root={root} source={session.data} kind="session" write={write} readError={session.error?.message} /> : <SessionView key={sessionId} root={root} session={session.data} write={write} accepted={accepted} readError={session.error?.message} onRetry={() => void session.refetch()} historyPage={historyPage} change={change} />;
+  else if (seriesId) content = !/^\d{4}-\d{2}-\d{2}$/.test(date) ? <Empty title="Choose a valid dining date" message="Open a dated menu from Calendar or Dining." /> : resolved.isPending ? <Loading /> : !resolved.data ? <Empty title="The dated menu could not be loaded" message={resolved.error?.message} onRetry={() => { void resolved.refetch(); }} /> : <>{resolved.error?<Empty title="The dated menu could not refresh" message={`${resolved.error.message} Your unsaved action is kept.`} onRetry={()=>void resolved.refetch()}/>:null}<View style={resolved.error?{display:'none'}:undefined}><DiningDateWorkspace root={root} seriesId={seriesId} localDate={date} resolved={resolved.data} write={{...write,locked:write.locked||!!resolved.error}} accepted={accepted} sessionContent={resolved.data.origin==='session'?<SessionView key={resolved.data.session.id} root={root} session={resolved.data.session} write={write} accepted={accepted} readError={resolved.error?.message} onRetry={()=>void resolved.refetch()} historyPage={historyPage} change={change}/>:undefined}/></View></>;
   else if (planId) content = plan.isPending ? <Loading /> : plan.error || !plan.data ? <Empty title="The weekly menu could not be loaded" message={plan.error?.message} onRetry={() => { void plan.refetch(); }} /> : <DiningWeeklyView root={root} plan={plan.data} write={write} accepted={accepted} change={change} history={!plan.data.recovery_only?<DiningHistoryView entries={plan.data.history} page={historyPage} hasMore={plan.data.history_pagination.has_more} onPage={page=>change({history_page:String(page)})}/>:undefined}/>;
-  else if (serviceId) content = service.isPending ? <Loading /> : service.error || !service.data ? <Empty title="This service could not be loaded" message={service.error?.message} onRetry={() => { void service.refetch(); }} /> : action === 'new_session' ? <SessionForm root={root} service={service.data} write={write} accepted={accepted}/> : action === 'edit_service' ? <ServiceForm root={root} initial={service.data} write={write} /> : <ServiceView root={root} service={service.data} write={write} historyPage={historyPage} servicePage={servicePage} change={change} to={to} onNavigate={onNavigate} browse={browse} />;
-  else content = <DiningList root={root} params={params} change={change} onNavigate={onNavigate} write={write} owner={owner} to={to} />;
+  else if (serviceId) content = service.isPending ? <Loading /> : service.error || !service.data ? <Empty title="This service could not be loaded" message={service.error?.message} onRetry={() => { void service.refetch(); }} /> : action === 'new_session' ? <SessionForm root={root} service={service.data} write={write} accepted={accepted}/> : action === 'edit_service' ? <ServiceForm root={root} initial={service.data} write={write} /> : <ServiceView root={root} service={service.data} write={write} historyPage={historyPage} servicePage={servicePage} change={change} to={to} onNavigate={onNavigate} />;
+  else content = <DiningList root={root} params={params} change={change} onNavigate={onNavigate} write={write} to={to} />;
   useScreenExitGuard({blocked:write.busy});useEffect(()=>{if(completedHref&&!write.busy&&!write.pending){setCompletedHref('');complete(completedHref);}},[completedHref,write.busy,write.pending,complete]);
   return <Page title={action === 'new_service' ? 'Add dining service' : action === 'new_session' ? 'Plan menu & hours' : 'Dining'} subtitle="Menus, serving hours and the people who keep things moving.">
     <CommandFeedback write={write} />
@@ -99,7 +98,7 @@ function DiningBody({ href, onNavigate, schoolId }: DomainScreenProps & { school
     {content}
   </Page>;
 }
-function DiningList({ root, params, change, onNavigate, write, owner, to }: { root: string; params: URLSearchParams; change: (values: Record<string, string | undefined>) => void; onNavigate: DomainScreenProps['onNavigate']; write: RecordedWrite; owner?: DiningBrowseOwner; to(values: Record<string, string | undefined>): string }) {
+function DiningList({ root, params, change, onNavigate, write, to }: { root: string; params: URLSearchParams; change: (values: Record<string, string | undefined>) => void; onNavigate: DomainScreenProps['onNavigate']; write: RecordedWrite; to(values: Record<string, string | undefined>): string }) {
   const time = useDiningTime(`${root}:directory`), timezone = time.timezone;
   const today = time.now && timezone ? localDate(time.now, timezone) : '';
   const requestedDate=params.get('date'),date=requestedDate?(diningCalendarDate(requestedDate)?requestedDate:''):today;
@@ -110,13 +109,9 @@ function DiningList({ root, params, change, onNavigate, write, owner, to }: { ro
   const selected = view === 'today' ? availability : list;
   const shift = (days: number) => change({ date: diningShiftDate(date, days), page: undefined });
   const hasMore = view === 'today' ? page < (availability.data?.total_pages ?? 1) : Boolean(list.data?.pagination.has_more);
-  const currentList = view === 'today' ? availability.data?.from === date && availability.data?.until === date && availability.data?.timezone === timezone && availability.data?.page === page : list.data?.pagination.page === page;
-  const listState: DiningBrowseState = selected.error ? 'blocked' : selected.isPending || selected.isFetching ? 'loading' : !currentList ? 'blocked' : 'ready';
-  useDiningListBrowse({ owner, state: listState, view, date, today, page, hasMore, availability: availability.data, services: list.data,
-    enabled: !write.locked && !write.pending && !write.busy && draft === search && !pickerOpen, to });
   return <>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-      <View style={{ flex: 1, minWidth: 200 }}><SegmentedControl label="Dining views" value={view} options={diningBrowseViews} onChange={value => change({ view: value, page: undefined })} /></View>
+      <View style={{ flex: 1, minWidth: 200 }}><SegmentedControl label="Dining views" value={view} options={diningViews} onChange={value => change({ view: value, page: undefined })} /></View>
       {view === 'services' && list.data?.can_manage ? <ControlButton title="Add service" kind="primary" disabled={write.locked} onPress={() => change({ action: 'new_service' })} /> : null}
     </View>
     {view === 'today' ? today&&date ? <><View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}><DateChoice value={date} open={pickerOpen} setOpen={setPickerOpen} onChange={value => change({ date: value, page: undefined })} /><ControlButton title="Previous day" kind="secondary" onPress={() => shift(-1)} /><ControlButton title="Today" kind="secondary" onPress={() => change({ date: today, page: undefined })} /><ControlButton title="Next day" kind="secondary" onPress={() => shift(1)} /></View><DomainText>Campus date · {timezone}</DomainText></> : null : <SearchField label="Find a dining service" placeholder="Find a service" value={draft} onChangeText={setDraft} onSubmit={() => change({ search: draft.trim(), page: undefined })} onClear={() => { setDraft(''); change({ search: undefined, page: undefined }); }} />}
@@ -131,11 +126,10 @@ function DiningList({ root, params, change, onNavigate, write, owner, to }: { ro
 function DiningHistoryView({ entries, page, hasMore, onPage }: { entries?: DiningHistory[]; page: number; hasMore?: boolean; onPage: (page: number) => void }) {
   return entries?.length || page > 1 ? <Disclosure title="Dining history" defaultOpen={page > 1}>{entries?.map(item => <Row key={item.id} variant="plain" title={state(item.action ?? 'Update')} detail={`${item.actor_label} · ${domainDate(item.recorded_at)}${item.note || item.reason ? `\n${item.note ?? item.reason}` : ''}`} />)}<DomainPages page={page} hasMore={Boolean(hasMore)} onChange={onPage} /></Disclosure> : null;
 }
-function ServiceView({ root, service, write, historyPage, servicePage, change, to, onNavigate, browse }: { root: string; service: DiningService; write: RecordedWrite; historyPage: number; servicePage: number; change: (values: Record<string, string | undefined>) => void; to(values: Record<string, string | undefined>): string; onNavigate: DomainScreenProps['onNavigate']; browse?: DiningDetailBrowse }) {
+function ServiceView({ root, service, write, historyPage, servicePage, change, to, onNavigate }: { root: string; service: DiningService; write: RecordedWrite; historyPage: number; servicePage: number; change: (values: Record<string, string | undefined>) => void; to(values: Record<string, string | undefined>): string; onNavigate: DomainScreenProps['onNavigate'] }) {
   const [planPage, setPlanPage] = useState(1);
   const plans = useApi<DiningPlanPage<DiningPlanDetail>>(service.menu_mode === 'native' || service.operations_mode === 'native' ? `${root}/plans?service_id=${encodeURIComponent(service.id)}&page=${planPage}` : null);
   const toSession = (id: string) => to({ service_id: undefined, service_page: undefined, session_id: id });
-  useDiningServiceBrowse({ browse, service, page: servicePage, enabled: !write.locked && !write.pending && !write.busy, to, toSession });
   const openSource = async () => { try { const url = new URL(service.source?.url ?? ''); if (url.protocol === 'https:' && !url.username && !url.password) await Linking.openURL(url.href); } catch { /* Invalid references remain visible as source text. */ } };
   return <>
     <Row title={service.name} detail={service.place?.label ?? 'Place chosen per date'} status={service.active ? 'Active' : 'Inactive'} icon="dining" />
@@ -178,7 +172,7 @@ function SessionForm({root,service,write,accepted}:{root:string;service:DiningSe
  if(weekly)return <DiningWeeklyEditor {...{root,service,write,accepted}} timezone={time.timezone} draft={{label,start,end,menu,operator,place}} onClose={()=>setWeekly(false)} onOnce={draft=>{setLabel(draft.label);setStart(draft.start);setEnd(draft.end);setMenu(draft.menu);setOperator(draft.operator);setPlace(draft.place);setWeekly(false);}}/>;
  return <Section title={service.name}><ChoiceMenu label="Repeat" value="once" options={[{value:'once',label:'Once'},{value:'weekly',label:'Weekly'}]} disabled={write.locked||!start||!end||!time.timezone||!service.allowed_actions.includes('create_plan')} onChange={value=>{if(value==='weekly')setWeekly(true);}}/><Field label="Date label" value={label} onChangeText={setLabel} maxLength={100} editable={!write.locked}/><DiningCampusTimeField label="Serving starts" value={start} onChange={setStart} timezone={time.timezone} fold={startFold} onFold={setStartFold} disabled={write.locked}/><DiningCampusTimeField label="Serving ends" value={end} onChange={setEnd} timezone={time.timezone} fold={endFold} onFold={setEndFold} disabled={write.locked}/><ControlButton title={`Responsible operator · ${operator.label}`} disabled={write.locked} onPress={()=>setPicking('people')}/><ControlButton title={`Serving place · ${place?.label??'Optional'}`} disabled={write.locked} onPress={()=>setPicking('spaces')}/>{place?<ControlButton title="No serving place" disabled={write.locked} onPress={()=>setPlace(null)}/>:null}{picking?<DiningChoices root={root} kind={picking} context={{service_id:service.id}} write={write} onClose={()=>setPicking(null)} onSelected={value=>{if(picking==='people')setOperator(value);else setPlace(value);setPicking(null);}}/>:null}{service.menu_mode==='native'?<Field label="Menu" value={menu} onChangeText={setMenu} maxLength={4000} multiline editable={!write.locked}/>:<DomainText>Menus stay in the existing system. This date records serving availability only.</DomainText>}<Notice message="This saves a draft for review. Publication does not open serving or reserve a venue."/>{error||time.error?<Notice tone="warning" message={error||time.error}/>:null}<ControlButton title="Save draft" kind="primary" busy={write.busy} disabled={write.locked||!valid||!service.allowed_actions.includes('create_session')} onPress={()=>{setError('');void write.run({kind:'session',path:`${root}/sessions`,body:{expected_revision:0,service_id:service.id,service_expected_revision:service.revision,label:label.trim(),operator_person_id:operator.id,space_id:place?.id??null,starts_at:startsAt,ends_at:endsAt,menu_text:service.menu_mode==='native'?menu.trim():''}});}}/></Section>;
 }
-function SessionView({ root, session, write, accepted, readError, onRetry, historyPage, change, browse }: { root: string; session: DiningSession; write: RecordedWrite; accepted: RecordedCommand | null; readError?: string; onRetry?(): void; historyPage: number; change(values: Record<string, string | undefined>): void; browse?: DiningDetailBrowse }) {
+function SessionView({ root, session, write, accepted, readError, onRetry, historyPage, change }: { root: string; session: DiningSession; write: RecordedWrite; accepted: RecordedCommand | null; readError?: string; onRetry?(): void; historyPage: number; change(values: Record<string, string | undefined>): void }) {
   const clock = useOperationClock(`${root}/sessions/${session.id}`), capture = useOperationContext(`${root}/sessions/${session.id}:${readError ?? ''}`);
   const [basis, setBasis] = useState(session), [action, setAction] = useState<DiningAction | 'report_issue' | null>(null), [note, setNote] = useState(''), [confirmed, setConfirmed] = useState(false), [count, setCount] = useState(String(session.count_total ?? 0)), [observed, setObserved] = useState('');
   const [menu, setMenu] = useState(session.menu_text), [start, setStart] = useState(session.starts_at), [end, setEnd] = useState(session.ends_at), [person, setPerson] = useState<DiningRef>(session.coordinator), [picking, setPicking] = useState(false), [title, setTitle] = useState(''), [preparing, setPreparing] = useState(false), [error, setError] = useState('');
@@ -190,7 +184,6 @@ function SessionView({ root, session, write, accepted, readError, onRetry, histo
   const needsReason = outsideHours || ['correct_count', 'pause', 'end', 'cancel', 'publish_changes'].includes(action ?? ''), locked = write.locked || preparing || !!readError;
   const dirty = !!action && (note.trim() || title.trim() || confirmed || counting && (count !== String(basis.count_total ?? 0) || observed !== observedSeed.current) || editing && (menu !== basis.menu_text || start !== basis.starts_at || end !== basis.ends_at));
   useScreenExitGuard({ blocked: write.busy || preparing, dirty: !!dirty && !write.pending, title: 'Leave this dining action?', message: 'Your unsaved note, count or menu changes will be discarded.' });
-  useDiningMenuBrowse(browse, { id: session.id, revision: session.revision, summary: state(session.state) }, !action && !picking && !locked && !write.pending && !write.busy);
   const valid = action && action !== 'reassign' && !stale && session.allowed_actions.includes(action) && confirmed && (!needsReason || note.trim().length >= 3) && (!needsClock || !!clock.now && (!counting || !!observed)) && (!counting || /^\d+$/.test(count) && Number(count) <= 10000000 && (action === 'correct_count' || Number(count) >= (basis.count_total ?? 0))) && (!editing || Date.parse(end) > Date.parse(start) && Date.parse(end) - Date.parse(start) <= 86400000) && (action !== 'report_issue' || title.trim().length >= 2);
   const begin = (next: DiningAction | 'report_issue') => { if (locked) return; setBasis(session); setAction(next); setConfirmed(false); setNote(''); setTitle(''); setCount(String(session.count_total ?? 0)); setMenu(session.menu_text); setStart(session.starts_at); setEnd(session.ends_at); if (clock.now) { setObserved(clock.now); observedSeed.current = clock.now; } setPerson(next === 'reassign' ? session.operator : session.coordinator); setError(''); };
   const close = () => dirty ? Alert.alert('Discard this unsaved dining action?', 'The saved menu and observations remain unchanged.', [{ text: 'Keep editing', style: 'cancel' }, { text: 'Discard action', style: 'destructive', onPress: () => setAction(null) }]) : setAction(null);

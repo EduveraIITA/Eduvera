@@ -1,21 +1,7 @@
 import type { ApiDiaryItem } from '../../../packages/contracts/src/wire/features/school/api';
-import { workspaceUiId } from '../../../packages/contracts/src/workspace-ui-protocol';
 import type { NativePendingAction, NativePendingInput } from './native-pending-action';
 
 const object = (value: unknown): Record<string, unknown> | null => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
-export function learningDiaryCompletionBasis(item: ApiDiaryItem | undefined | null) {
-  if (item?.item_type !== 'homework' || typeof item.completed !== 'boolean') return;
-  const revision = item.completion_revision;
-  if (revision !== null && !workspaceUiId(revision) || item.completed && revision === null) return;
-  return { completed: item.completed, revision };
-}
-
-export function learningDiaryWorkspaceCompletionMatches(value: unknown, itemId: string, studentId: string, completed: boolean, commandId: string) {
-  const receipt = object(value);
-  return receipt?.item_id === itemId && receipt.student_id === studentId && receipt.completed === completed &&
-    receipt.command_id === commandId && workspaceUiId(receipt.receipt_id);
-}
-
 export function learningDiaryCommand(item: ApiDiaryItem, studentId: string, kind: 'complete' | 'acknowledge' | 'note', note: string, noteId: string): NativePendingInput {
   if (!item.id || !studentId) throw new Error('The exact diary item and learner are required.');
   if (kind === 'complete') {

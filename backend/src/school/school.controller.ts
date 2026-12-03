@@ -2,11 +2,14 @@ import { RequirePermission } from "../roles/permissions.js";
 import { Controller, Delete, ForbiddenException, Get, HttpCode, Param, Patch, Post, Query, Req, Res } from "@nestjs/common";
 import { ApiCookieAuth, ApiTags } from "@nestjs/swagger";
 import type { FastifyReply } from "fastify";
+import { z } from "zod";
 import type { AuthenticatedRequest } from "../common/request.js";
 import { SchoolEventService } from "./school-event.service.js";
 import { SchoolService, type UploadInput } from "./school.service.js";
-import { hasDiaryWorkspaceReview } from "./diary-workspace-review.js";
-import { hasHomeworkWorkspaceAdmission } from "./homework-workspace-admission.js";
+const diaryLearnerInput = z.object({ student_id: z.string().optional() }).strict();
+const homeworkCommand = z.object({ command: z.unknown().optional() }).strict();
+const diaryNoteInput = diaryLearnerInput.extend({ body: z.unknown(), ...homeworkCommand.shape });
+const completeHomeworkInput = diaryLearnerInput.extend(homeworkCommand.shape);
 
 async function bodyAndUpload(request: AuthenticatedRequest): Promise<{ body: Record<string, unknown>; upload?: UploadInput }> {
   if (!request.isMultipart()) return { body: (request.body ?? {}) as Record<string, unknown> };
@@ -124,8 +127,8 @@ export class SchoolController {
 
   @Post("diary/:itemId/acknowledge/")
   async acknowledge(@Req() request: AuthenticatedRequest, @Res({ passthrough: true }) reply: FastifyReply, @Param("itemId") itemId: string) {
-    const result = hasDiaryWorkspaceReview(request.body) ? await this.school.acknowledgeWorkspaceDiary(request, itemId)
-      : await this.school.acknowledgeDiary(request.authUser, itemId, (request.body as { student_id?: string } | undefined)?.student_id);
+    const { student_id } = diaryLearnerInput.parse(request.body ?? {});
+    const result = await this.school.acknowledgeDiary(request.authUser, itemId, student_id);
     reply.status(result.created ? 201 : 200);
     return result.data;
   }
@@ -138,8 +141,8 @@ export class SchoolController {
   @Post("diary/:itemId/notes/")
   async note(@Req() request: AuthenticatedRequest, @Param("itemId") itemId: string) {
     this.practiceWritable(request);
-    const body = request.body as { student_id?: string; body?: unknown; command?: unknown };
-    return this.school.addDiaryNote(request.authUser, itemId, body?.student_id, body?.body, body?.command);
+    const { student_id, body, command } = diaryNoteInput.parse(request.body ?? {});
+    return this.school.addDiaryNote(request.authUser, itemId, student_id, body, command);
   }
 
   @Get("notifications/")
@@ -166,16 +169,15 @@ export class SchoolController {
   @HttpCode(200)
   completeHomework(@Req() request: AuthenticatedRequest, @Param("itemId") itemId: string) {
     this.practiceWritable(request);
-    if (hasHomeworkWorkspaceAdmission(request.body)) return this.school.setWorkspaceHomeworkCompleted(request, itemId, true);
-    const body = request.body as { student_id?: string; command?: unknown };
-    return this.school.setHomeworkCompleted(request.authUser, itemId, body?.student_id, true, body?.command);
+    const { student_id, command } = completeHomeworkInput.parse(request.body ?? {});
+    return this.school.setHomeworkCompleted(request.authUser, itemId, student_id, true, command);
   }
 
   @Delete("homework/:itemId/complete/")
   async reopenHomework(@Req() request: AuthenticatedRequest, @Param("itemId") itemId: string, @Query("student_id") studentId?: string) {
     this.practiceWritable(request);
-    if (hasHomeworkWorkspaceAdmission(request.body)) return this.school.setWorkspaceHomeworkCompleted(request, itemId, false, studentId);
-    return this.school.setHomeworkCompleted(request.authUser, itemId, studentId, false, (request.body as { command?: unknown } | undefined)?.command);
+    const { command } = homeworkCommand.parse(request.body ?? {});
+    return this.school.setHomeworkCompleted(request.authUser, itemId, studentId, false, command);
   }
 
   @Get("screens/parent/attendance/")

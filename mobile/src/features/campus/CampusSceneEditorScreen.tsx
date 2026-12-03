@@ -41,7 +41,7 @@ import { CampusAreaMap, type CampusAreaPoint } from './CampusAreaMap';
 import { CampusMapAreaReview, canGuideCampusFacilities, type CampusMapReviewHint, type CampusMapReviewHints } from './CampusMapAreaReview';
 import { CampusIndoorMapping, type CampusIndoorSave } from './CampusIndoorMapping';
 import type { PublicFloorPlanRequest } from './CampusIndoorPlanDiscovery';
-import { campusInteriorBuildings, campusInteriorSetupStage } from './campus-copilot-targets';
+import { campusInteriorBuildings, campusInteriorSetupStage } from './campus-interior-buildings';
 import { CampusSetupWorkspace } from './CampusSetupWorkspace';
 import { CampusControl } from './CampusWorkspace';
 import { PlusIcon } from 'phosphor-react-native/src/icons/Plus';

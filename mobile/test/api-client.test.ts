@@ -65,6 +65,19 @@ test('the client owns credential, world, cookie and transport policy headers', a
   client.bindApiSession(null, null); await client.apiFetch('/api/v1/auth/native/login/', { method: 'POST', body: '{}', headers: { Authorization: 'Bearer stale' } });
   assert.equal(new Headers(calls[2]!.init.headers).get('Authorization'), null);
 });
+test('Assistant input support is attached to its status, message, detail and exact input endpoints', async () => {
+  const { client, calls } = fixture();
+  for (const path of ['/api/v1/agent/status?portal=student', '/api/v1/agent/threads/thread', '/api/v1/agent/threads/thread/messages',
+    '/api/v1/agent/threads/thread/runs/run/input', '/api/v1/agent/threads/thread/runs/run/input/checkpoint',
+    '/api/v1/agent/threads/thread/actions/action', '/api/v1/notices']) await client.apiFetch(path);
+  assert.deepEqual(calls.map(call => new Headers(call.init.headers).get('x-thatcampus-assistant-input')), ['2', '2', '2', '2', '2', null, null]);
+});
+test('Assistant navigation negotiation is restricted to status, message and detail endpoints', async () => {
+  const { client, calls } = fixture();
+  for (const path of ['/api/v1/agent/status?portal=student', '/api/v1/agent/threads/thread', '/api/v1/agent/threads/thread/messages',
+    '/api/v1/agent/threads/thread/runs/run/input', '/api/v1/agent/threads/thread/actions/action', '/api/v1/workspace']) await client.apiFetch(path);
+  assert.deepEqual(calls.map(call => new Headers(call.init.headers).get('x-thatcampus-assistant-navigation')), ['1', '1', '1', null, null, null]);
+});
 test('public native auth ceremonies preserve existing bearer for server-side Simulation refusal', async () => {
   let expired = 0; const { client, calls } = fixture(() => Promise.resolve(json({ detail: 'Account changes require Live.' }, 403)));
   client.bindApiSession('simulation-credential', 'scenario:a:run:one'); client.setApiCallbacks(() => { expired++; }, () => {});

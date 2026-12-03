@@ -13,6 +13,7 @@ const requestSchema = z.object({
   surface: z.enum(["registers", "coordination", "thresholds"]),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use ISO date format YYYY-MM-DD.").optional(),
   case_id: z.string().uuid().optional(),
+  projection_only: z.literal("1").optional(),
 }).strict();
 
 function isRegisterAction(action: string) {
@@ -95,6 +96,7 @@ export class ResponsibilityAttendanceWorkspaceService {
       surface: string | undefined;
       date: string | undefined;
       case_id: string | undefined;
+      projection_only?: string;
     },
   ) {
     const parsed = requestSchema.parse(raw);
@@ -131,6 +133,7 @@ export class ResponsibilityAttendanceWorkspaceService {
       school_id: schoolId,
       date,
       current_local_date: reading.local_date,
+      projection_only: parsed.projection_only === "1",
       ...allowed.register,
     });
     const registers = model.mode === "daily_class"

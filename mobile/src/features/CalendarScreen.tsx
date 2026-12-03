@@ -5,24 +5,21 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useIsFocused } from 'expo-router';
 import type { WorkspaceManifest } from '../../../packages/contracts/src/workspace';
-import { workspaceUiCalendarDate, workspaceUiFeatureForRoute } from '../../../packages/contracts/src/workspace-ui-navigation';
 import type { CalendarCategory, CalendarEntry } from '../../../packages/contracts/src/wire/features/calendar/campusCalendarSources';
 import type { PublishedCampusDatesPage } from '../../../packages/contracts/src/wire/features/calendar/campusPublishedDates';
 import { useSession } from '../auth/SessionProvider';
 import { useApi } from '../lib/query';
 import { calendarDateRoot } from '../lib/calendar-date-policy';
 import { nativeCalendarAttention } from '../lib/calendar-attention';
-import { nativeCalendarChangeHref, nativeCalendarExactContextHref, nativeCalendarLocation } from '../lib/calendar-route';
+import { nativeCalendarChangeHref, nativeCalendarExactContextHref, nativeCalendarLocation, nativeCalendarPublicationHref } from '../lib/calendar-route';
 import { useCalendarAttention } from '../lib/use-calendar-attention';
 import { nativeCalendarDay, nativeCalendarMonthRange, nativeCalendarShiftMonth, nativeCalendarSourceLabels, nativeCalendarValidDate } from '../lib/native-calendar';
 import { nativeCalendarSourceScope, nativeCalendarTimetableDestination, nativeScheduleDestination, type NativeScheduleAccess } from '../lib/schedule-access';
-import { workspaceUiInput, workspaceUiPress, workspaceUiSummary } from '../lib/workspace-ui-controls';
 import { isInternalHref } from '../lib/api-policy';
 import { CalendarMonthGrid } from '../ui/CalendarMonthGrid';
 import { ChoiceMenu, ControlButton, Facts, InfoDisclosure } from '../ui/DomainControls';
 import { Empty, Loading, Notice, Page, SearchField, usePageScroll } from '../ui/components';
 import { Icon } from '../ui/Icon';
-import { useWorkspaceUiSurface } from '../ui/WorkspaceUiProvider';
 import { useTheme } from '../ui/theme';
 import { useNativeCampusCalendarSources } from './calendar/useNativeCampusCalendarSources';
 import { CalendarDateEditor } from './CalendarDateEditor';
@@ -80,41 +77,10 @@ function CalendarBody({ href, onNavigate, manifest, selected, options, onRefresh
   for (const entry of visible) { const day = entry.startsOn < resultFrom ? resultFrom : entry.startsOn; groups.set(day, [...groups.get(day) ?? [], entry]); }
   const currentEntry = data.entries.find(entry => entry.id === params.get('entry'));
   const incomplete = data.sources.some(source => source.state !== 'ready');
-  const requiredSources = data.sources.filter(source => source.key === 'dates' || source.key === 'milestones' || source.key === category);
-  const loading = requiredSources.some(source => source.state === 'loading' || source.fetching);
-  const blocked = requiredSources.some(source => source.state === 'error' || source.state === 'partial');
-  const workspaceFeature = workspaceUiFeatureForRoute(manifest.ui_features, 'calendar-browse', href);
+  const edition = params.has('calendar_action');
+  const publicationHref = nativeCalendarPublicationHref(href, date);
   const viewChoices = [{ value: 'month', label: 'Month' }, { value: 'list', label: 'List' }];
-  const datesSummary = `${shown.length} ${incomplete ? 'loaded ' : ''}important ${shown.length === 1 ? 'date' : 'dates'} ${wholeMonth ? 'this month' : `on ${date}`}. Page ${page} of ${pages}.${incomplete ? ' Some sources are still loading or unavailable.' : ''}`;
   const shiftMonth = (months: number) => nativeCalendarShiftMonth(date, months);
-  const previousMonth = workspaceFeature && workspaceUiCalendarDate(date) ? shiftMonth(-1) : '';
-  const nextMonth = workspaceFeature && workspaceUiCalendarDate(date) ? shiftMonth(1) : '';
-  useWorkspaceUiSurface(workspaceFeature && !data.denied && !pickerOpen && workspaceUiCalendarDate(date) ? {
-    feature: workspaceFeature.feature_id, href, title: 'Calendar',
-    state: loading ? 'loading' : blocked ? 'blocked' : 'ready',
-    controls: [
-      workspaceUiInput({ id: 'date', label: 'Choose calendar date', kind: 'date', value: date, enabled: !loading && !blocked,
-        onChange: (value, { navigate }) => workspaceUiCalendarDate(value) && navigate(destination({ date: value }, true)) }),
-      ...(!loading && !blocked ? [
-        workspaceUiPress({ id: 'previous-month', label: 'Previous month', enabled: workspaceUiCalendarDate(previousMonth),
-          onPress: ({ navigate }) => navigate(destination({ date: previousMonth }, true)) }),
-        workspaceUiPress({ id: 'next-month', label: 'Next month', enabled: workspaceUiCalendarDate(nextMonth),
-          onPress: ({ navigate }) => navigate(destination({ date: nextMonth }, true)) }),
-        ...(date !== today ? [workspaceUiPress({ id: 'today', label: 'Today',
-          onPress: ({ navigate }) => navigate(destination({ date: today }, true)) })] : []),
-        workspaceUiInput({ id: 'view', label: 'Calendar view', kind: 'select', value: view, choices: viewChoices,
-          onChange: (value, { navigate }) => viewChoices.some(choice => choice.value === value) && navigate(destination({ view: value })) }),
-        ...(pages > 1 ? [
-          workspaceUiPress({ id: 'previous-page', label: 'Previous page', enabled: page > 1,
-            onPress: ({ navigate }) => navigate(destination({ calendar_page: String(page - 1) })) }),
-          workspaceUiPress({ id: 'next-page', label: 'Next page', enabled: page < pages,
-            onPress: ({ navigate }) => navigate(destination({ calendar_page: String(page + 1) })) }),
-        ] : []),
-        workspaceUiSummary({ id: 'important-dates', kind: 'table', label: 'Important dates', summary: datesSummary }),
-      ] : []),
-    ],
-    ...(!loading && !blocked ? { summary: `${datesSummary} Times use ${scope.timeZone}.` } : {}),
-  } : undefined);
   const categoryColor: Record<CalendarCategory, string> = { milestones: colors.positive, dates: colors.positive, events: colors.link, assessments: colors.warning, services: colors.danger };
   const campus = options.find(option => option.kind === 'assigned') ?? options.find(option => option.kind === 'manage');
   const scopeOptions = options.filter(option => option.kind === 'self' || option.kind === 'dependent' || option === campus || option.kind === 'availability' && !campus);
@@ -124,14 +90,14 @@ function CalendarBody({ href, onNavigate, manifest, selected, options, onRefresh
   const timetableHref = nativeCalendarTimetableDestination(manifest, selected, timetableParams);
   const closeSearch = () => { setSearchOpen(false); change({ q: '' }); };
   if (data.denied) return <Page title="Calendar"><Empty title="Your Calendar access changed" message="Refresh to use your current campus access." onRetry={refresh} /></Page>;
-  if (params.has('calendar_action')) return <CalendarDateEditor {...{ href, date, onNavigate }} schoolId={scope.schoolId} />;
+  if (edition) return <CalendarDateEditor {...{ href, date, onNavigate }} schoolId={scope.schoolId} />;
   return <Page title="Calendar" refreshing={data.refreshing} onRefresh={refresh}>
     <View style={styles.calendar}>
       <View style={styles.contextBar}>{scopeOptions.length > 1 ? <ChoiceMenu label="Choose calendar scope" value={selectedScope} options={scopeOptions.map(option => ({ value: option.surface.key, label: labelFor(option) }))} onChange={value => { const option = scopeOptions.find(candidate => candidate.surface.key === value); if (option) onNavigate(nativeScheduleDestination(option.surface.href, params)); }} /> : <Text style={[styles.body, { color: colors.muted }]}>{labelFor(selected)}</Text>}{timetableHref ? <ControlButton title="Timetable" onPress={() => onNavigate(timetableHref)} /> : null}</View>
       <Text style={[styles.body, { color: colors.muted }]}>Important dates, deadlines and changes</Text>
       {attention.resolution === 'stale' && data.daysLoaded ? <Notice message="This calendar update no longer matches the campus day. It was not marked as opened." /> : attention.resolution === 'exact' ? <Notice message="This date matches the update you opened." /> : null}
       {opened.error ? <View style={{ gap: 8 }}><Notice tone="warning" message={opened.error} /><ControlButton title="Retry opening acknowledgement" onPress={opened.retry} /></View> : null}
-      {canManageDates ? <ControlButton title="Add important date" kind="primary" onPress={() => change({ calendar_action: 'publish', calendar_date_id: '' })} /> : null}
+      {canManageDates ? <ControlButton title="Add important date" kind="primary" onPress={() => onNavigate(publicationHref)} /> : null}
       <View style={styles.monthNavigation}>
         <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => change({ date: shiftMonth(-1) }, true)} style={styles.iconButton}><Icon name="back" size={20} muted /></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`Choose date, ${monthLabel(date)}`} onPress={() => setPickerOpen(true)} style={styles.monthButton}><Text style={[styles.monthTitle, { color: colors.ink }]}>{monthLabel(date)}</Text><View style={{ transform: [{ rotate: '90deg' }] }}><Icon name="chevron" size={15} muted /></View></Pressable>

@@ -12,8 +12,6 @@ import { assertWorkspaceManifestContext, normalizeWorkspaceManifest } from '../.
 import type { AssessmentDetail as Detail, AssessmentWorkspace, FamilyResults as FamilyResultsWire, OwnAssessmentResults } from '../../../packages/contracts/src/assessments';
 import type { FamilyReportCards, OwnReportCards } from '../../../packages/contracts/src/academic-reports';
 import { assessmentPrimaryResult, creditNumber, policyDescription, reportPrimaryResult, resultNumber } from '../../../packages/contracts/src/result-presentation';
-import type { WorkspaceUiFeature } from '../../../packages/contracts/src/workspace-ui';
-import { workspaceUiAcademicStaffOwnerMatchesHref, workspaceUiFeatureForRoute } from '../../../packages/contracts/src/workspace-ui-navigation';
 import { useSession } from '../auth/SessionProvider';
 import { captureApiContext, getApiOrigin } from '../lib/api';
 import { sameCampusHref } from '../lib/back-policy';
@@ -23,11 +21,9 @@ import { academicOfferingHref } from '../lib/academic-report-context';
 import { assessmentResultRelationships, reportRelationshipKey, resolveAssessmentResultRelationship } from '../lib/academic-report-policy';
 import { publishedOwnReportAttentionProof, publishedReportAttentionProof } from '../lib/report-attention';
 import { useReportAttention } from '../lib/use-report-attention';
-import { workspaceUiInput, workspaceUiPress, workspaceUiSummary } from '../lib/workspace-ui-controls';
 import { Button, Empty, Field, Loading, Notice, Page, Row, SearchField, Section } from '../ui/components';
 import { ChoiceMenu, ControlButton, Disclosure, Facts, InfoDisclosure } from '../ui/DomainControls';
 import { useTheme } from '../ui/theme';
-import { useWorkspaceUiSurface } from '../ui/WorkspaceUiProvider';
 import { PrintMarksheetControls } from './reports/PrintMarksheetControls';
 import { PolicyDetails } from './reports/AcademicReportForms';
 import { AssessmentAuthoringScreen } from './AssessmentAuthoringScreen';
@@ -35,7 +31,6 @@ import { AssessmentExamDay } from './AssessmentExamDayScreen';
 import { AssessmentEvidenceScreen } from './AssessmentEvidenceScreen';
 import { assessmentLifecycleInput,assessmentOperationAcceptedPath,assessmentOperationSaved,assessmentResultsInput } from '../lib/assessment-operations';
 import { AssessmentPages, AssessmentResultRow, AssessmentStatus, PublishedResultRow, PublishedResultSummary } from './assessments/AssessmentViews';
-import { assessmentPageControls, assessmentSearchControls } from './assessments/AssessmentBrowseControls';
 
 type Props = { href: string; onNavigate: (href: string) => void };
 type ResultDraft = { result_id: string; outcome: string; marks: string; grade: string; feedback: string; expected_revision: number; reason: string };
@@ -67,23 +62,20 @@ export function AssessmentsScreen(props: Props) {
   if (path.endsWith('/results') || path === '/areas/results') {
     const resultHref = path === '/areas/results' ? `/areas/assessments/results${q.size ? `?${q}` : ''}` : props.href;
     const options = assessmentResultRelationships(manifest), relationship = resolveAssessmentResultRelationship(manifest, resultHref), explicit = q.has('scope') || q.has('student_id') || q.has('person_id');
-    const workspaceFeature = !manifestQuery.isFetching && props.href === resultHref ? workspaceUiFeatureForRoute(manifest.ui_features, 'assessment-family-browse', resultHref) : undefined;
-    if (relationship) return <NativeFamilyResults key={`${scopeKey}:${reportRelationshipKey(relationship)}`} {...props} href={resultHref} schoolId={schoolId} {...(relationship.kind === 'mine' ? { personId: relationship.personId } : { studentId: relationship.studentId })} workspaceFeature={workspaceFeature} label={relationship.label} relationships={options.map(option => ({ value: reportRelationshipKey(option), label: option.label, href: option.href }))} />;
+    if (relationship) return <NativeFamilyResults key={`${scopeKey}:${reportRelationshipKey(relationship)}`} {...props} href={resultHref} schoolId={schoolId} {...(relationship.kind === 'mine' ? { personId: relationship.personId } : { studentId: relationship.studentId })} label={relationship.label} relationships={options.map(option => ({ value: reportRelationshipKey(option), label: option.label, href: option.href }))} />;
     return <Page title="Results">{!explicit && options.length ? <Section title="Whose results?">{options.map(option => <Row key={reportRelationshipKey(option)} title={option.label} icon={iconForDestination(option.href)} iconDestination={option.href} onPress={() => props.onNavigate(academicOfferingHref(option.href, props.href))} />)}</Section> : <Empty title="This result account is unavailable" message="The exact selected learner is no longer in your current relationships." />}<ScreenBack title="Back to assessments" fallbackHref={'/areas/assessments'} /></Page>;
   }
   const surface = path.endsWith('/manage') ? 'manage' : path.endsWith('/assigned') ? 'assigned' : '';
   if (!surface || !surfaces.some(item => item.key === surface)) return <Page title="Assessments"><Empty title="This assessment workspace is unavailable" /><ScreenBack title="Back to assessments" fallbackHref={'/areas/assessments'} /></Page>;
-  const workspaceFeature = !manifestQuery.isFetching ? workspaceUiFeatureForRoute(manifest.ui_features, 'assessment-staff-browse', props.href) : undefined;
-  return <AssignedAssessments key={`${scopeKey}:${surface}`} {...props} schoolId={schoolId} workspaceFeature={workspaceFeature} />;
+  return <AssignedAssessments key={`${scopeKey}:${surface}`} {...props} schoolId={schoolId} />;
 }
 
-export function NativeFamilyResults({ href, onNavigate, schoolId, studentId, personId, label, owningArea = 'assessments', relationships, workspaceFeature }: Props & { schoolId: string; studentId?: string; personId?: string; label: string; owningArea?: 'reports' | 'assessments'; relationships?: Array<{ value: string; label: string; href: string }>; workspaceFeature?: WorkspaceUiFeature }) {
+export function NativeFamilyResults({ href, onNavigate, schoolId, studentId, personId, label, owningArea = 'assessments', relationships }: Props & { schoolId: string; studentId?: string; personId?: string; label: string; owningArea?: 'reports' | 'assessments'; relationships?: Array<{ value: string; label: string; href: string }> }) {
   const q = queryOf(href), assessmentId = q.get('assessment_id'), publicationId = q.get('publication_id'), reportId = q.get('report_batch_id');
-  const reportBrowse = workspaceFeature?.definition?.id === 'report-family-progress';
   const target = personId && !studentId ? { personId } : studentId && !personId ? { studentId } : null;
   const suffix = target ? target.personId !== undefined ? `mine/?${new URLSearchParams({ person_id: target.personId })}` : `family/?${new URLSearchParams({ student_id: target.studentId })}` : null;
-  const results = useApi<FamilyResultsWire | OwnAssessmentResults>(suffix ? `/api/v1/schools/${encodeURIComponent(schoolId)}/assessments/${suffix}` : null, workspaceFeature ? { staleTime: 0 } : undefined);
-  const reports = useApi<FamilyReportCards | OwnReportCards>(suffix ? `/api/v1/schools/${encodeURIComponent(schoolId)}/academic-reports/${suffix}` : null, reportBrowse ? { staleTime: 0 } : undefined);
+  const results = useApi<FamilyResultsWire | OwnAssessmentResults>(suffix ? `/api/v1/schools/${encodeURIComponent(schoolId)}/assessments/${suffix}` : null);
+  const reports = useApi<FamilyReportCards | OwnReportCards>(suffix ? `/api/v1/schools/${encodeURIComponent(schoolId)}/academic-reports/${suffix}` : null);
   const [search, setSearch] = useState(q.get('result_search') ?? ''), [page, setPage] = useState(() => initialPage(q.get('result_page')));
   const [searchOpen, setSearchOpen] = useState(Boolean(q.get('result_search')));
   const [requestedYear, setYear] = useState(q.get('result_year') ?? '');
@@ -114,11 +106,6 @@ export function NativeFamilyResults({ href, onNavigate, schoolId, studentId, per
   const yearChoices = [{ value: 'all', label: 'All years' }, ...years.map(value => ({ value, label: value }))];
   const kindChoices = [{ value: 'all', label: 'All results' }, { value: 'term', label: 'Term reports' }, { value: 'assessment', label: 'Assessments' }];
   const pageRecords = (value: number) => records.slice((value - 1) * 10, value * 10);
-  const listId = reportBrowse ? 'term-report-list' : 'result-list';
-  const detailId = reportBrowse ? 'term-report-detail' : 'published-assessment-detail';
-  const listLabel = reportBrowse ? 'Published term reports' : 'Published assessments';
-  const detailLabel = reportBrowse ? 'Published term report detail' : 'Published assessment detail';
-  const resultListSummary = (value: number) => `${pageRecords(value).filter(record => reportBrowse ? 'report' in record : 'result' in record).length} ${reportBrowse ? 'term reports' : 'assessment publications'} on page ${value} of ${pages}.`;
   const backDestination = hrefWith(href, { assessment_id: '', publication_id: '', report_batch_id: '', attention_notification_id: '' });
   const resultDestination = (id: string, release: string, keepSearch: boolean) => hrefWith(href, {
     result_year: year, result_kind: kind, result_search: keepSearch ? search : '', result_page: String(currentPage),
@@ -131,54 +118,6 @@ export function NativeFamilyResults({ href, onNavigate, schoolId, studentId, per
     report_batch_id: id, assessment_id: '', publication_id: '',
   });
   const launchReport = <T,>(id: string, navigate: (destination: string) => T, keepSearch: boolean) => navigate(reportDestination(id, keepSearch));
-  const workspaceLoading = reportBrowse
-    ? reports.isPending || reports.isFetching || !selected && kind !== 'term' && (results.isPending || results.isFetching)
-    : results.isPending || results.isFetching || !selected && (reports.isPending || reports.isFetching);
-  const selectedReport = exactReport && reportData?.reports.filter(report => report.batch_id === reportId).length === 1 ? exactReport : undefined;
-  const selectedAssessment = exactResult && resultData?.results.filter(result => result.id === assessmentId && result.publication_id === publicationId).length === 1 ? exactResult : undefined;
-  const selectedPublication = reportBrowse ? selectedReport : selectedAssessment;
-  const workspaceReady = !workspaceLoading && (reportBrowse ? !reportUnavailable && !!reportData : !resultUnavailable && !!resultData) &&
-    (!selected || !!selectedPublication);
-  const supportedKind = (value: string) => value === 'all' || value === (reportBrowse ? 'term' : 'assessment');
-  const supportedYear = (value: string) => value === 'all' || !!(reportBrowse
-    ? reportData?.reports.some(report => report.academic_year === value) : resultData?.results.some(result => result.academic_year === value));
-  // The combined visible list can contain both kinds, with separate ownership
-  // and source checks for exact report and assessment releases.
-  useWorkspaceUiSurface(workspaceFeature && studentId && !invalidSelection && !(reportBrowse ? assessmentId || publicationId : reportId) && !q.has('attention_notification_id') ? {
-    feature: workspaceFeature.feature_id, href,
-    title: reportBrowse ? (selected ? 'Published term report' : 'Progress reports') : (selected ? 'Published assessment' : 'Assessment results'),
-    state: workspaceLoading ? 'loading' : workspaceReady ? 'ready' : 'blocked',
-    controls: !workspaceReady ? [] : selected && selectedPublication ? [
-      workspaceUiSummary({ id: detailId, kind: 'dialog', label: detailLabel, summary: `Release ${selectedPublication.sequence} is visible.` }),
-      workspaceUiPress({ id: 'back-to-results', label: 'Back to results', sourceKey: `${reportId ?? publicationId}:${selectedPublication.sequence}`,
-        acceptsDestination: next => next === backDestination,
-        onPress: ({ navigate }) => navigate(backDestination), verify: next => sameCampusHref(next.href, backDestination) && next.controls.some(control => control.id === listId) }),
-    ] : [
-      workspaceUiInput({ id: 'result-kind', label: 'Result type', kind: 'select', value: kind, choices: kindChoices.filter(option => supportedKind(option.value)),
-        onChange: value => { if (!supportedKind(value)) return false; changeKind(value); return true; } }),
-      workspaceUiInput({ id: 'result-year', label: 'Academic year', kind: 'select', value: year, choices: yearChoices.filter(option => supportedYear(option.value)),
-        onChange: value => { if (!supportedYear(value)) return false; changeYear(value); return true; } }),
-      ...assessmentSearchControls({ owner: 'result', open: searchOpen, value: search, toggle: toggleSearch, change: changeSearch }),
-      ...(supportedKind(kind) ? assessmentPageControls({ owner: 'result', page: currentPage, pages, change: setPage, listId, summaryFor: resultListSummary }) : []),
-      ...pageRecords(currentPage).flatMap((record, index) => {
-        if (records.filter(item => item.key === record.key).length !== 1) return [];
-        const publication = reportBrowse
-          ? 'report' in record && { release: record.report, destination: reportDestination(record.report.batch_id, false),
-            follow: (navigate: (href: string) => boolean) => launchReport(record.report.batch_id, navigate, false) }
-          : 'result' in record && { release: record.result, destination: resultDestination(record.result.id, record.result.publication_id, false),
-            follow: (navigate: (href: string) => boolean) => launchResult(record.result.id, record.result.publication_id, navigate, false) };
-        if (!publication) return [];
-        const { release, destination, follow } = publication;
-        if (!workspaceUiAcademicStaffOwnerMatchesHref(workspaceFeature, destination)) return [];
-        return [workspaceUiPress({ id: `${reportBrowse ? 'term-report' : 'published-assessment'}-${index + 1}`, kind: 'row',
-          label: `${reportBrowse ? 'Published term report' : 'Published assessment'} in row ${index + 1}`,
-          summary: `Release ${release.sequence}`, sourceKey: JSON.stringify([record.key, release.sequence]),
-          acceptsDestination: next => next === destination, onPress: ({ navigate }) => follow(navigate),
-          verify: next => sameCampusHref(next.href, destination) && next.controls.some(control => control.id === detailId) })];
-      }),
-      workspaceUiSummary({ id: listId, kind: 'table', label: listLabel, summary: resultListSummary(currentPage) }),
-    ],
-  } : undefined);
   if (invalidSelection) return <Page title="Results & progress"><ScreenBack fallbackHref={`/areas/${owningArea}`} title={`Back to ${owningArea}`} /><Empty title="This published selection is invalid" message="Choose one exact report or assessment publication. No different publication was selected." /></Page>;
   return <Page title={exactResult?.title ?? exactReport?.scheme_name ?? 'Results & progress'} subtitle={learner ? `${learner.first_name} ${learner.last_name}${currentClass ? ` · ${currentClass}` : ''}` : label} refreshing={results.isRefetching || reports.isRefetching} onRefresh={() => { void results.refetch(); void reports.refetch(); }}>
     <ScreenBack fallbackHref={selected ? backDestination : `/areas/${owningArea}`} title={selected ? 'Back to results' : `Back to ${owningArea}`} />
@@ -210,7 +149,7 @@ export function NativeFamilyResults({ href, onNavigate, schoolId, studentId, per
   </Page>;
 }
 
-function AssignedAssessments({ href, onNavigate, schoolId, workspaceFeature }: Props & { schoolId: string; workspaceFeature?: WorkspaceUiFeature }) {
+function AssignedAssessments({ href, onNavigate, schoolId }: Props & { schoolId: string }) {
   const q = queryOf(href), selectedId = q.get('assessment');
   const projection = !!selectedId && q.getAll('projection_only').length === 1 && q.get('projection_only') === '1';
   const workspace = useApi<AssessmentWorkspace>(assessmentWorkspacePath(schoolId));
@@ -224,45 +163,15 @@ function AssignedAssessments({ href, onNavigate, schoolId, workspaceFeature }: P
   const changeStatus = (value: string) => { setStatus(value); setPage(1); };
   const toggleSearch = () => { if (searchOpen) changeSearch(''); setSearchOpen(!searchOpen); };
   const assessmentChoices = assessmentStatuses.map(value => ({ value, label: `${assessmentStatusLabel(value)} · ${workspace.data?.assessments.filter(item => value === 'all' || item.status === value).length ?? 0}` }));
-  const assessmentDestination = (id: string, guided: boolean) => hrefWith(href, {
-    assessment: id, status, projection_only: guided ? '1' : '', ...(guided ? { assessment_page: String(currentPage) } : {}),
-  });
-  const launchAssessment = <T,>(id: string, navigate: (destination: string) => T, guided = false) => navigate(assessmentDestination(id, guided));
+  const openAssessment = (id: string) => onNavigate(hrefWith(href, { assessment: id, status, projection_only: '' }));
   const backDestination = hrefWith(href, { assessment: '', projection_only: '' });
   const pageItems = items.slice((currentPage - 1) * 10, currentPage * 10);
-  const assessmentListSummary = (value: number) => `${items.length} matching assessments. Page ${value} of ${pages}.`;
-  const workspaceLoading = workspace.isPending || workspace.isFetching;
-  const workspaceReady = !workspaceLoading && !workspace.isError && !!workspace.data && assessmentStatuses.includes(status);
-  const listRegistration = !invalidSelection && !selectedId && !q.has('create') && !q.has('edit') ? workspaceFeature : undefined;
   const accessLost = detail.isError && [401,403,404].includes(Number((detail.error as {status?: number})?.status));
   const usableDetail = detail.data?.assessment?.id === selectedId && detail.data;
-  const detailUnavailable = accessLost || !usableDetail;
-  useWorkspaceUiSurface(listRegistration ? {
-    feature: listRegistration.feature_id, href, title: 'Assessments', state: workspaceLoading ? 'loading' : workspaceReady ? 'ready' : 'blocked',
-    controls: !workspaceReady ? [] : [
-      workspaceUiInput({ id: 'assessment-status', label: 'Filter assessments', kind: 'select', value: status, choices: assessmentChoices,
-        onChange: value => { if (!assessmentStatuses.includes(value)) return false; changeStatus(value); return true; } }),
-      ...assessmentSearchControls({ owner: 'assessment', open: searchOpen, value: search, toggle: toggleSearch, change: changeSearch }),
-      ...assessmentPageControls({ owner: 'assessment', page: currentPage, pages, change: setPage, listId: 'assessment-list', summaryFor: assessmentListSummary }),
-      ...pageItems.flatMap((item, index) => {
-        if (items.filter(candidate => candidate.id === item.id).length !== 1) return [];
-        const destination = assessmentDestination(item.id, true);
-        if (!workspaceUiAcademicStaffOwnerMatchesHref(listRegistration, destination)) return [];
-        return [workspaceUiPress({ id: `assessment-row-${index + 1}`, kind: 'row', label: `Assessment in row ${index + 1}`,
-          summary: assessmentStatusLabel(item.status), sourceKey: JSON.stringify([item.id, item.status, item.revision]),
-          acceptsDestination: next => next === destination,
-          onPress: ({ navigate }) => launchAssessment(item.id, navigate, true),
-          verify: next => sameCampusHref(next.href, destination) && next.controls.some(control => control.id === 'assessment-detail') })];
-      }),
-      workspaceUiSummary({ id: 'assessment-list', kind: 'table', label: 'Assessments', summary: assessmentListSummary(currentPage) }),
-    ],
-  } : workspaceFeature && !invalidSelection && projection && (detail.isPending || detailUnavailable) ? {
-    feature: workspaceFeature.feature_id, href, title: 'Assessment detail', state: detail.isPending ? 'loading' : 'blocked', controls: [],
-  } : undefined);
   if (invalidSelection) return <Page title="Assessments"><Empty title="Choose one exact assessment" /></Page>;
   if (selectedId && ['schedule-amendment','confirm-schedule'].includes(q.get('edit') ?? '')) return <AssessmentScheduleAmendmentScreen href={href} schoolId={schoolId} assessmentId={selectedId} confirm={q.get('edit') === 'confirm-schedule'} />;
   if (['assessment','class-test','cycle'].includes(q.get('create') ?? '') || q.get('edit') === 'arrangements' && !!selectedId) return <AssessmentAuthoringScreen href={href} schoolId={schoolId} mode={q.get('edit') === 'arrangements' ? 'arrangements' : q.get('create') === 'cycle' ? 'cycle' : 'assessment'} assessmentId={selectedId ?? undefined} />;
-  if (selectedId) return detail.isPending ? <Page title="Assessment"><Loading /></Page> : accessLost || !usableDetail ? <Page title="Assessment"><ScreenBack title="Back to assessments" fallbackHref={backDestination} /><Empty title="Assessment unavailable" message={detail.error?.message ?? 'The returned assessment did not match this exact selection.'} onRetry={() => void detail.refetch()} /></Page> : <AssessmentDetail key={selectedId} {...{ href, onNavigate, schoolId, backDestination }} workspaceFeature={projection ? workspaceFeature?.feature_id : undefined} refreshing={detail.isFetching} initial={usableDetail} readFailure={detail.isError ? detail.error.message : ''} refresh={async () => { const transport = captureApiContext(); await detail.refetch({ throwOnError: true }); transport.assertCurrent(); await workspace.refetch(); transport.assertCurrent(); }} />;
+  if (selectedId) return detail.isPending ? <Page title="Assessment"><Loading /></Page> : accessLost || !usableDetail ? <Page title="Assessment"><ScreenBack title="Back to assessments" fallbackHref={backDestination} /><Empty title="Assessment unavailable" message={detail.error?.message ?? 'The returned assessment did not match this exact selection.'} onRetry={() => void detail.refetch()} /></Page> : <AssessmentDetail key={selectedId} {...{ href, onNavigate, schoolId, backDestination }} initial={usableDetail} readFailure={detail.isError ? detail.error.message : ''} refresh={async () => { const transport = captureApiContext(); await detail.refetch({ throwOnError: true }); transport.assertCurrent(); await workspace.refetch(); transport.assertCurrent(); }} />;
   return <Page title={workspace.data?.mode === 'admin' ? 'Assessment coordination' : 'Assessments & marking'} refreshing={workspace.isRefetching} onRefresh={() => void workspace.refetch()}>
     <ScreenBack title="Back to assessments" fallbackHref={'/areas/assessments'} />
     {workspace.isPending ? <Loading /> : workspace.isError ? <Empty title="Assessments could not load" message={workspace.error.message} onRetry={() => void workspace.refetch()} /> : <>
@@ -272,14 +181,14 @@ function AssignedAssessments({ href, onNavigate, schoolId, workspaceFeature }: P
         <ControlButton title={searchOpen ? 'Close search' : 'Search'} kind="secondary" onPress={toggleSearch} />
       </View>
       {searchOpen ? <SearchField label="Find an assessment" value={search} onChangeText={changeSearch} placeholder="Title, subject or class" /> : null}
-      <Section title="Assessments">{items.length ? pageItems.map(item => <Row key={item.id} title={item.title} detail={`${item.class_name} · ${item.subject_name}\n${item.scheduled_at ? formatCampusDateTime(item.scheduled_at, item.time_zone ?? workspace.data?.time_zone) : 'Not scheduled'}`} icon={iconForDestination(href)} iconDestination={href} onPress={() => launchAssessment(item.id, onNavigate)}><AssessmentStatus value={item.status} /></Row>) : <Empty title="No assessments in this view" />}</Section>
+      <Section title="Assessments">{items.length ? pageItems.map(item => <Row key={item.id} title={item.title} detail={`${item.class_name} · ${item.subject_name}\n${item.scheduled_at ? formatCampusDateTime(item.scheduled_at, item.time_zone ?? workspace.data?.time_zone) : 'Not scheduled'}`} icon={iconForDestination(href)} iconDestination={href} onPress={() => openAssessment(item.id)}><AssessmentStatus value={item.status} /></Row>) : <Empty title="No assessments in this view" />}</Section>
       <AssessmentPages page={currentPage} pages={pages} total={items.length} pageSize={10} onPage={setPage} />
     </>}
   </Page>;
 }
 
-function AssessmentDetail({ href, onNavigate, schoolId, initial, refresh, readFailure, backDestination, refreshing, workspaceFeature }: Props & {
-  schoolId: string; initial: Detail; refresh: () => Promise<void>; readFailure: string; backDestination: string; refreshing: boolean; workspaceFeature?: string;
+function AssessmentDetail({ href, onNavigate, schoolId, initial, refresh, readFailure, backDestination }: Props & {
+  schoolId: string; initial: Detail; refresh: () => Promise<void>; readFailure: string; backDestination: string;
 }) {
   const [baseline, setBaseline] = useState(initial);
   const { user, environment } = useSession(), { colors } = useTheme(), item = baseline.assessment;
@@ -316,16 +225,6 @@ function AssessmentDetail({ href, onNavigate, schoolId, initial, refresh, readFa
   const rows = baseline.results.filter(result => `${result.first_name} ${result.last_name}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())), pages = Math.max(1, Math.ceil(rows.length / 15)), currentPage = Math.min(page, pages);
   const loadSaved = () => Alert.alert('Read saved assessment?', pending ? 'The retained action will remain locked. Reading current state does not prove its exact command outcome.' : 'Local unsaved marks will be replaced by the current saved record.', [{ text: 'Keep this view', style: 'cancel' }, { text: 'Read saved', onPress: () => { setReading(true); void refresh().then(() => { if (!pending) { setBaseline(initial); setDrafts(initial.results.map(result => ({ result_id: result.id, outcome: result.outcome, marks: result.marks ?? '', grade: result.grade, feedback: result.feedback, expected_revision: result.revision, reason: '' }))); } }).catch(cause => setError(errorText(cause))).finally(() => setReading(false)); } }]);
   const evidenceId = queryOf(href).get('evidence_result');
-  const detailReady = !readFailure && !remoteChanged && !refreshing && !environment.unavailable;
-  useWorkspaceUiSurface(workspaceFeature && !evidenceId ? {
-    feature: workspaceFeature, href, title: 'Assessment detail', state: refreshing ? 'loading' : detailReady ? 'ready' : 'blocked',
-    controls: detailReady ? [
-      workspaceUiSummary({ id: 'assessment-detail', kind: 'dialog', label: 'Assessment detail', summary: assessmentStatusLabel(item.status) }),
-      workspaceUiPress({ id: 'back-to-assessments', label: 'Back to assessments', sourceKey: JSON.stringify([item.id, item.revision, item.status, initial.exam_operation?.sitting.revision]),
-        enabled: !writer.locked && !busy && !pending && !dirty && !note.trim() && !correcting && !examState.dirty && !examState.pending,
-        onPress: ({ navigate }) => navigate(backDestination), verify: next => sameCampusHref(next.href, backDestination) && next.controls.some(control => control.id === 'assessment-list') }),
-    ] : [],
-  } : undefined);
   if (evidenceId) return <AssessmentEvidenceScreen href={href} onNavigate={onNavigate} schoolId={schoolId} detail={baseline} resultId={evidenceId} refresh={refresh} readFailure={readFailure} />;
   return <Page title={item.title} subtitle={`${item.class_name} · ${item.subject_name} · ${item.cycle_name}`} onRefresh={() => { if (dirty || pending) loadSaved(); else void refresh(); }} refreshing={busy}>
     <ScreenBack title="Back to assessments" disabled={busy} fallbackHref={backDestination} />

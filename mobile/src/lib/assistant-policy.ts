@@ -1,5 +1,6 @@
-import type { AgentChartData, AgentPublicWebSource, AgentRun, AgentStatus, AgentThread, ThreadSummary } from '../../../packages/contracts/src/wire/features/assistant/agentApi';
-import { validWorkspaceUiProtocolVersions, validWorkspaceUiReviewVersions } from '../../../packages/contracts/src/workspace-ui-v2';
+import type { AgentChartData, AgentPublicWebSource, AgentRun, AgentRunLifecycle, AgentStatus, AgentThread, ThreadSummary } from '../../../packages/contracts/src/wire/features/assistant/agentApi';
+import { ASSISTANT_INPUT_REQUEST_VERSION, parseAssistantInputRequest } from '../../../packages/contracts/src/assistant-input-request';
+import { ASSISTANT_NAVIGATION_VERSION, parseAssistantNavigation } from '../../../packages/contracts/src/assistant-navigation';
 const uuid = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 const object = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const text = (value: unknown) => typeof value === 'string';
@@ -8,12 +9,41 @@ const fail = (): never => { throw new Error('The current assistant response coul
 export function parseAssistantStatus(value: unknown): AgentStatus {
   const data = object(value);
   if (!text(data.provider) || !text(data.model) || ['ready', 'local', 'pro_features_enabled', 'confirmation_required'].some(key => typeof data[key] !== 'boolean') || data.public_web_available !== undefined && typeof data.public_web_available !== 'boolean' || !Number.isSafeInteger(data.tools) || Number(data.tools) < 0) fail();
-  if (data.execution_policy_version !== undefined && typeof data.execution_policy_version !== 'string') fail();
-  if (data.ui_capability_protocols !== undefined && !validWorkspaceUiProtocolVersions(data.ui_capability_protocols)) fail();
-  if (data.ui_step_receipt_protocols !== undefined && !validWorkspaceUiProtocolVersions(data.ui_step_receipt_protocols)) fail();
-  if (data.ui_review_request_protocols !== undefined && !validWorkspaceUiReviewVersions(data.ui_review_request_protocols)) fail();
-  return data as unknown as AgentStatus;
+  if ((data.run_lifecycle_protocol === undefined || data.run_lifecycle_protocol === '1') &&
+      (data.input_request_protocol === undefined || data.input_request_protocol === ASSISTANT_INPUT_REQUEST_VERSION) &&
+      (data.navigation_protocol === undefined || data.navigation_protocol === ASSISTANT_NAVIGATION_VERSION)) return data as unknown as AgentStatus;
+  const { run_lifecycle_protocol, input_request_protocol, navigation_protocol, ...status } = data;
+  return { ...status, ...(run_lifecycle_protocol === '1' ? { run_lifecycle_protocol } : {}),
+    ...(input_request_protocol === ASSISTANT_INPUT_REQUEST_VERSION ? { input_request_protocol } : {}),
+    ...(navigation_protocol === ASSISTANT_NAVIGATION_VERSION ? { navigation_protocol } : {}) } as unknown as AgentStatus;
 }
+
+export function parseAssistantRunLifecycle(value: unknown, threadId: string, runId: string): AgentRunLifecycle {
+  const data = object(value);
+  if (Object.keys(data).length !== 4 || data.version !== '1' || !uuid(data.thread_id) || data.thread_id !== threadId ||
+      !uuid(data.run_id) || data.run_id !== runId || !['running', 'review', 'applying', 'settled', 'reconcile'].some(phase => phase === data.phase)) {
+    throw new Error('The current Assistant run status could not be verified.');
+  }
+  return data as unknown as AgentRunLifecycle;
+}
+
+type ActiveRunPhase = 'running' | 'applying';
+export function assistantRunPolling(runs: readonly AgentRun[], lightweight: boolean, fallbackRunId?: string): {
+  active?: { id: string; phase: ActiveRunPhase }; detailInterval: number | false;
+} {
+  const active = runs.filter(run => run.status === 'running' || run.action?.status === 'executing');
+  if (lightweight && active.length === 1 && active[0]!.id !== fallbackRunId) {
+    const run = active[0]!;
+    return { active: { id: run.id, phase: run.action?.status === 'executing' ? 'applying' : 'running' }, detailInterval: false };
+  }
+  return { detailInterval: active.length ? 1500 : runs.some(run => run.action?.status === 'pending') ? 10_000 : false };
+}
+
+export function assistantRunLifecycleInterval(phase: ActiveRunPhase, current: AgentRunLifecycle | undefined, reads: number): number | false {
+  if (current && current.phase !== phase) return false;
+  return reads <= 2 ? 350 : reads <= 4 ? 800 : 1500;
+}
+
 export function parseAssistantThreads(value: unknown): { threads: ThreadSummary[] } {
   const data = object(value);
   if (!Array.isArray(data.threads) || data.threads.length > 20) fail();
@@ -52,7 +82,16 @@ export function parseAssistantThread(value: unknown, id: string): AgentThread {
   const ids = new Set<string>();
   for (const value of data.runs as unknown[]) {
     const run = object(value);
-    if (!uuid(run.id) || ids.has(String(run.id)) || run.workspace_root_id !== undefined && (!uuid(run.workspace_root_id) || run.workspace_root_id === run.id) || ['question', 'answer', 'progress', 'provider', 'model'].some(key => !text(run[key])) || !instant(run.created_at) || !['running', 'completed', 'confirmation', 'failed', 'cancelled'].includes(String(run.status)) || !Array.isArray(run.evidence)) fail();
+    if (!uuid(run.id) || ids.has(String(run.id)) || ['question', 'answer', 'progress', 'provider', 'model'].some(key => !text(run[key])) || !instant(run.created_at) || !['running', 'completed', 'confirmation', 'failed', 'cancelled'].includes(String(run.status)) || !Array.isArray(run.evidence)) fail();
+    if (run.input_request !== undefined) {
+      const input = parseAssistantInputRequest(run.input_request);
+      if (!input || input.thread_id !== id || input.run_id !== run.id || run.status !== 'completed' || run.action !== null) fail();
+    }
+    if (run.navigation !== undefined) {
+      const navigation = parseAssistantNavigation(run.navigation);
+      if (!navigation || navigation.thread_id !== id || navigation.run_id !== run.id ||
+          run.status !== 'completed' || run.action !== null || run.input_request !== undefined) fail();
+    }
     ids.add(String(run.id));
     for (const value of run.evidence as unknown[]) { const source = object(value); if (['id', 'title', 'href', 'capability'].some(key => !text(source[key])) || !instant(source.retrieved_at)) fail(); if (source.chart !== undefined) parseAssistantChart(source.chart); }
     if (run.public_web_sources !== undefined && (!Array.isArray(run.public_web_sources) ||
@@ -62,18 +101,31 @@ export function parseAssistantThread(value: unknown, id: string): AgentThread {
       const action = object(run.action), input = object(action.input), labels = object(action.labels), receipt = object(action.receipt);
       if (!uuid(action.id) || !text(action.title) || !text(action.href) || !instant(action.expires_at) || !['pending', 'executing', 'succeeded', 'rejected', 'expired', 'stale', 'failed', 'uncertain'].includes(String(action.status)) || !action.input || !action.labels || typeof action.labels !== 'object' || Array.isArray(action.labels) || !text(input.basis_id) || input.body !== undefined && (!input.body || typeof input.body !== 'object' || Array.isArray(input.body)) || Object.values(labels).some(label => !text(label)) || action.receipt !== null && ['message', 'request_id', 'completed_at', 'href'].some(key => receipt[key] !== undefined && !text(receipt[key]))) fail();
       if (action.contract !== undefined) { const contract = object(action.contract); if (!text(contract.summary) || contract.confirmation_label !== undefined && !text(contract.confirmation_label)) fail(); }
-      if (action.review_location !== undefined && action.review_location !== 'workspace') fail();
+      if (action.reference_paths !== undefined && (!Array.isArray(action.reference_paths) || action.reference_paths.length > 64 ||
+        action.reference_paths.some(path => typeof path !== 'string' || path.length > 327 || !/^[a-z][a-z_0-9]*(?:\.(?:[a-z][a-z_0-9]*|\*)){0,7}$/u.test(path)))) fail();
       if (action.preview !== undefined) { const preview = object(action.preview); if (!text(preview.date) || !text(preview.register_note) || ['student', 'class_name', 'previous_status', 'status', 'reason', 'remarks'].some(key => preview[key] !== undefined && !text(preview[key])) || preview.records !== undefined && (!Array.isArray(preview.records) || preview.records.some(item => { const row = object(item); return !text(row.student) || ['status', 'remarks'].some(key => row[key] !== undefined && !text(row[key])); }))) fail(); }
     }
   }
   return data as unknown as AgentThread;
 }
 
-export function groupWorkspaceUiRuns(runs: readonly AgentRun[]): AgentRun[] {
-  const lastByRoot = new Map<string, number>();
-  runs.forEach((run, index) => lastByRoot.set(run.workspace_root_id ?? run.id, index));
-  return runs.filter((run, index) => lastByRoot.get(run.workspace_root_id ?? run.id) === index);
+const reviewCurrency = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
+export function assistantReviewFieldLabel(key: string) {
+  return key.replace(/_paise$/u, '').replaceAll('_',' ').replace(/^./u,letter=>letter.toUpperCase());
 }
+
+export function formatAssistantReviewValue(value: unknown, path: string, references: readonly string[], labels: Record<string,string>): string {
+  if (value === null || value === undefined) return 'Not set';
+  if (Array.isArray(value)) return value.map(item => formatAssistantReviewValue(item, `${path}.*`, references,labels)).join('\n');
+  if (typeof value === 'object') return Object.entries(value).map(([key,item]) => {
+    return `${assistantReviewFieldLabel(key)}: ${formatAssistantReviewValue(item,`${path}.${key}`,references,labels)}`;
+  }).join('\n');
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (typeof value === 'number' && Number.isSafeInteger(value) && path.endsWith('_paise')) return reviewCurrency.format(value / 100);
+  const text=String(value);
+  return references.includes(path) && Object.hasOwn(labels,text) ? labels[text]! : text;
+}
+
 /** Missing readings break the line. A null is never drawn as zero. */
 export function assistantLineSegments(chart: AgentChartData) {
   const maximum = chart.unit === 'percent' ? 100 : Math.max(1, ...chart.points.map(point => point.value ?? 0));

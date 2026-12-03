@@ -9,12 +9,12 @@ import * as temporal from '../src/lib/browser-temporal';
 
 const require = createRequire(import.meta.url), { JSDOM } = require('jsdom'), { createRoot } = require('react-dom/client');
 const zone = 'America/New_York', original = '2026-03-07T17:00:00.000Z', minimumDate = new Date('2026-03-07T16:00:00.000Z');
-async function mounted(platform: 'web' | 'ios' | 'android', run: (h: any) => Promise<void>) {
+async function mounted(platform: 'web' | 'ios' | 'android', run: (h: any) => Promise<void>, dateOnly = false) {
   const dom = new JSDOM('<div id="root"></div>');
   const previous = { window: globalThis.window, document: globalThis.document };
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
   let input: any, picker: any;
-  const exports: Record<string, React.ComponentType<any>> = {}, changed: string[] = [];
+  const exports: Record<string, React.ComponentType<any>> = {}, changed: string[] = [], editing: boolean[] = [];
   const Box = ({ children }: any) => React.createElement('div', null, children);
   const ControlButton = ({ title, onPress }: any) => React.createElement('button', { onClick: onPress }, title);
   const dependencies: Record<string, unknown> = {
@@ -26,7 +26,7 @@ async function mounted(platform: 'web' | 'ios' | 'android', run: (h: any) => Pro
     'react-native': { View: Box, Text: Box, Platform: { OS: platform } },
     '@react-native-community/datetimepicker': (props: any) => { picker = props; return null; },
     '../lib/browser-temporal': temporal,
-    './workspace-ui-widget': { useWorkspaceUiDate() {} },
+
     './DomainControls': { ControlButton }, './TemporalValueControl': { TemporalValueControl: () => null },
     './theme': { useTheme: () => ({ colors: {}, dark: false }) },
   };
@@ -35,12 +35,14 @@ async function mounted(platform: 'web' | 'ios' | 'android', run: (h: any) => Pro
   runInNewContext(ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText,
     { exports, Date, require(name: string) { assert.ok(name in dependencies, name); return dependencies[name]; } });
   function Form() {
-    const [value, setValue] = React.useState(original);
-    return React.createElement(exports.TemporalField!, { label: 'Exam time', mode: 'datetime', timeZone: zone, value, minimumDate, onChange(next: string) { changed.push(next); setValue(next); } });
+    const [value, setValue] = React.useState(dateOnly ? '2026-03-07' : original);
+    return React.createElement(exports.TemporalField!, { label: dateOnly ? 'Starts on' : 'Exam time', mode: dateOnly ? 'date' : 'datetime',
+      timeZone: zone, value, minimumDate: dateOnly ? undefined : minimumDate, onEditingChange(open: boolean) { editing.push(open); },
+      onChange(next: string) { changed.push(next); setValue(next); } });
   }
   const renderer = createRoot(dom.window.document.getElementById('root'));
   const h = {
-    changed, input: () => input, picker: () => picker, text: () => dom.window.document.body.textContent,
+    changed, editing, input: () => input, picker: () => picker, text: () => dom.window.document.body.textContent,
     select: (instant: string) => act(async () => picker.onValueChange({}, new Date(instant))),
     enter: (value: string) => act(async () => input.onChange({ target: { value } })),
     click: (title: string) => act(async () => {
@@ -51,6 +53,18 @@ async function mounted(platform: 'web' | 'ios' | 'android', run: (h: any) => Pro
   };
   try { await act(async () => renderer.render(React.createElement(Form))); await run(h); }
   finally { await act(async () => renderer.unmount()); Object.assign(globalThis, { ...previous, IS_REACT_ACT_ENVIRONMENT: false }); dom.window.close(); }
+}
+
+for (const platform of ['ios', 'android'] as const) {
+  test(`${platform} date picker reports human ownership until closed`, async () => mounted(platform, async h => {
+    await h.click('Starts on');
+    assert.deepEqual(h.editing, [true]);
+    assert.equal(h.picker().mode, 'date');
+    if (platform === 'ios') await h.click('Done');
+    else await act(async () => h.picker().onChange({ type: 'dismissed' }, new Date('2026-03-10T12:00:00')));
+    assert.deepEqual(h.editing, [true, false]);
+    assert.deepEqual(h.changed, []);
+  }, true));
 }
 
 test('web campus datetime clears stale values on DST rejection and preserves the input for correction', async () => mounted('web', async h => {

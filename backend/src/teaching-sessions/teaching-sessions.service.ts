@@ -31,8 +31,8 @@ export class TeachingSessionsService {
       state: source.state, source_fingerprint: source.source_fingerprint, lesson_state: state, href: teachingSessionHref(source.id,source.date) };
   }
 
-  async list(user: AuthUser, date: string, pageValue?: string) {
-    const page = sessionPage.parse(pageValue), all = await this.context.sources(this.db,user,date), authorized: TeachingAccess[] = [];
+  async list(user: AuthUser, date: string, pageValue?: string, projectionOnly = false) {
+    const page = sessionPage.parse(pageValue), all = await this.context.sources(this.db,user,date,projectionOnly), authorized: TeachingAccess[] = [];
     for (const source of all.sources) {
       try { authorized.push(await this.context.access(this.db,user,source)); }
       catch (cause) { if (!(cause instanceof ForbiddenException)) throw cause; }
@@ -47,12 +47,12 @@ export class TeachingSessionsService {
     }) };
   }
 
-  async open(user: AuthUser, date: string, selector: { occurrence_id?: string; class_section_id?: string; period_number?: string }, historyPage?: string) {
-    const opened = await this.context.open(user,date,selector); return this.detail(user,opened.id,opened.date,historyPage);
+  async open(user: AuthUser, date: string, selector: { occurrence_id?: string; class_section_id?: string; period_number?: string }, historyPage?: string, projectionOnly = false) {
+    const opened = await this.context.open(user,date,selector,projectionOnly); return this.detail(user,opened.id,opened.date,historyPage,projectionOnly);
   }
 
-  async detail(user: AuthUser, id: string, date: string, historyPageValue?: string) {
-    const access = await this.context.resolve(this.db,user,id,date), source = access.source, historyPage = sessionPage.parse(historyPageValue);
+  async detail(user: AuthUser, id: string, date: string, historyPageValue?: string, projectionOnly = false) {
+    const access = await this.context.resolve(this.db,user,id,date,false,projectionOnly), source = access.source, historyPage = sessionPage.parse(historyPageValue);
     const record = await this.db.selectFrom("teaching_sessions").selectAll().where("school_id","=",source.school_id).where("id","=",id).executeTakeFirst();
     let historyQuery = this.db.selectFrom("teaching_session_revisions as revision").innerJoin("school_people as person", join =>
       join.onRef("person.id","=","revision.actor_person_id").onRef("person.school_id","=","revision.school_id"))
@@ -65,7 +65,7 @@ export class TeachingSessionsService {
     if (!access.can_read_preparation) materialQuery = materialQuery.where("shared","=",true);
     const materials = await materialQuery.orderBy("created_at","desc").orderBy("id").limit(50).execute();
     const reported = record?.state === "reported", visible = reported || access.can_read_preparation;
-    const related = await this.related(user,access);
+    const related = await this.related(user,access,projectionOnly);
     return { session: this.summary(source,!access.can_read_preparation && record?.state === "prepared" ? "empty" : record?.state ?? "empty"),
       lesson: { revision: record?.revision ?? 0, state: !access.can_read_preparation && !reported ? "empty" : record?.state ?? "empty",
         topic: visible ? record?.topic ?? "" : "", learner_notes: visible ? record?.learner_notes ?? "" : "",
@@ -81,13 +81,13 @@ export class TeachingSessionsService {
       history: { items: history.slice(0,10).map(item => ({ revision: item.revision, state: item.state, topic: item.topic, learner_notes: item.learner_notes,
         reason: item.reason, recorded_at: iso(item.recorded_at), actor_name: item.actor_name,
         ...(access.can_read_preparation ? { preparation: item.preparation } : {}) })), page: historyPage, has_more: history.length > 10 },
-      previous_lesson: await this.previous(user,access), related,
+      previous_lesson: await this.previous(user,access,projectionOnly), related,
       availability_reason: source.state === "cancelled" ? "This session was cancelled. Recorded history is retained."
         : !access.can_manage && access.can_read_preparation ? "You can read this lesson; its current instructor records any changes."
           : !access.can_manage ? "Shared class resources and reported lesson notes." : null };
   }
 
-  private async previous(user: AuthUser, access: TeachingAccess) {
+  private async previous(user: AuthUser, access: TeachingAccess, projectionOnly: boolean) {
     const source = access.source;
     let query = this.db.selectFrom("teaching_sessions").select(["id","session_date","topic","learner_notes"])
       .where("school_id","=",source.school_id).where("state","=","reported").where("session_date","<",source.date)
@@ -97,7 +97,7 @@ export class TeachingSessionsService {
     else query = query.where(sql`source_evidence->>'plan_version_id'`,"=",String(source.source_evidence.plan_version_id));
     const rows = await query.orderBy("session_date","desc").orderBy("updated_at","desc").limit(5).execute();
     for (const row of rows) {
-      try { await this.context.resolve(this.db,user,row.id,row.session_date); return { id: row.id, date: row.session_date,
+      try { await this.context.resolve(this.db,user,row.id,row.session_date,false,projectionOnly); return { id: row.id, date: row.session_date,
         topic: row.topic, learner_notes: row.learner_notes, href: teachingSessionHref(row.id,row.session_date) }; }
       catch (cause) { if (!(cause instanceof ForbiddenException || cause instanceof NotFoundException)) throw cause; }
     }
@@ -136,15 +136,15 @@ export class TeachingSessionsService {
     return result;
   }
 
-  private async related(user: AuthUser, access: TeachingAccess) {
+  private async related(user: AuthUser, access: TeachingAccess, projectionOnly: boolean) {
     const source = access.source; let attendance: (Link & {grain:"daily_class"|"scheduled_session"|"activity"}) | null = null;
     if (source.source_kind === "activity" && this.attendanceWorkspace && source.occurrence_id) {
-      try { const detail = await this.attendanceWorkspace.openOccurrence(user,source.school_id,source.occurrence_id);
-        attendance = { href: `/areas/attendance/registers?${new URLSearchParams({date:source.date,register_id:detail.register.id}).toString()}`,
+      try { const detail = await this.attendanceWorkspace.openOccurrence(user,source.school_id,source.occurrence_id,projectionOnly);
+        if (detail.register) attendance = { href: `/areas/attendance/registers?${new URLSearchParams({date:source.date,register_id:detail.register.id}).toString()}`,
           label: "Activity attendance", grain: "activity" }; }
       catch (cause) { if (!(cause instanceof ForbiddenException || cause instanceof NotFoundException)) throw cause; }
     } else if (source.source_kind === "academic" && this.attendanceModel) {
-      try { const workspace = await this.attendanceModel.workspace(user,source.date);
+      try { const workspace = await this.attendanceModel.workspace(user,source.date,projectionOnly);
         if (workspace.mode === "scheduled_session") {
           const register = workspace.registers.find((row: {class_section_id:string;period_number:number}) => row.class_section_id === source.class_section_id && row.period_number === source.period_number);
           if (register) attendance = { href: `/areas/attendance/registers?${new URLSearchParams({date:source.date,session_id:String(register.session_id)}).toString()}`,

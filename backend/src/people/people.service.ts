@@ -25,7 +25,7 @@ const guardianSchema = z.discriminatedUnion("mode", [
     phone: z.string().trim().regex(/^\+?[0-9 ()-]{7,25}$/, "Enter a contact phone number."),
     email: z.union([z.email(), z.literal("")]).default("") }).strict(),
 ]);
-const intakeSchema = z.object({ school_id: z.string().uuid(), person: existingPersonReferenceSchema.optional(), first_name: name.optional().default(""),
+export const intakeSchema = z.object({ school_id: z.string().uuid(), person: existingPersonReferenceSchema.optional(), first_name: name.or(z.literal("")).default(""),
   last_name: z.string().trim().max(150).default(""), admission_number: z.string().trim().min(2).max(64).regex(/^[A-Za-z0-9/-]+$/).transform((v) => v.toUpperCase()),
   date_of_birth: z.iso.date().nullable().default(null), class_section_id: z.string().uuid(), term_id: z.string().uuid(),
   roll_number: z.number().int().min(1).max(32767), enrolled_on: z.iso.date(), guardian: guardianSchema.nullable().default(null),
@@ -43,13 +43,31 @@ const lifecycleCommon = z.object({
   school_id:z.string().uuid(), student_id:z.string().uuid(), expected_enrollment_id:z.string().uuid(),
   expected_revision:z.number().int().positive(), effective_on:z.iso.date(), reason:z.string().trim().min(3).max(500),
 });
-const lifecycleSchema = z.discriminatedUnion("action", [
+export const lifecycleSchema = z.discriminatedUnion("action", [
   lifecycleCommon.extend({action:z.literal("move_class"),target_class_section_id:z.string().uuid(),target_term_id:z.string().uuid(),roll_number:z.number().int().min(1).max(32767)}).strict(),
   lifecycleCommon.extend({action:z.literal("withdraw")}).strict(),
   lifecycleCommon.extend({action:z.literal("transfer_out")}).strict(),
 ]);
 type LifecycleInput = z.infer<typeof lifecycleSchema>;
 type LifecycleDraft = {id:string;school_id:string;student_id:string;created_by:string;expected_enrollment_id:string;expected_revision:number;action:LifecycleInput["action"];input:LifecycleInput;impact:unknown;expires_at:Date;committed_at:Date|null;result_enrollment_id:string|null};
+const reviewFingerprint = z.string().regex(/^[a-f0-9]{64}$/u);
+const reviewedEnrollment = <T extends z.ZodType>(input: T) => z.strictObject({
+  input, source_fingerprint: reviewFingerprint, idempotency_key: z.uuid(),
+});
+const independentIntake = intakeSchema.refine(input => !input.guardian && !input.can_authorize_leave,
+  'Guardian links and their authority must be reviewed separately.');
+const approvedIntakeSchema = reviewedEnrollment(independentIntake);
+const approvedLifecycleSchema = reviewedEnrollment(lifecycleSchema);
+export const enrollmentImpactSchema = z.strictObject({
+  attendance_registers: z.number().int().nonnegative(), submitted_registers: z.number().int().nonnegative(),
+  assessments: z.number().int().nonnegative(), transport_assignments: z.number().int().nonnegative(),
+  departure_plans: z.number().int().nonnegative(),
+});
+const fingerprint = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
+function ensureIdenticalReview(expected: string, actual: string | undefined) {
+  if (expected !== actual) throw new ConflictException('The exact enrollment review no longer matches. Review the current details again.');
+}
 
 @Injectable()
 export class PeopleService {
@@ -153,8 +171,9 @@ export class PeopleService {
   async lifecycle(user:AuthUser, studentIdValue:string, schoolIdValue:string) {
     const studentId=z.string().uuid().parse(studentIdValue);const schoolId=z.string().uuid().parse(schoolIdValue);
     await this.authorize(this.db,user,schoolId);
-    const student=(await sql<{id:string;today:string}>`SELECT s.id,(now() AT TIME ZONE school.timezone)::date::text AS today
-      FROM students s JOIN schools school ON school.id=s.school_id
+    const student=(await sql<{id:string;person_id:string;name:string;today:string}>`SELECT s.id,s.person_id,
+      trim(concat_ws(' ',p.first_name,p.last_name)) AS name,(now() AT TIME ZONE school.timezone)::date::text AS today
+      FROM students s JOIN schools school ON school.id=s.school_id JOIN school_people p ON p.id=s.person_id AND p.school_id=s.school_id
       WHERE s.id=${studentId}::uuid AND s.school_id=${schoolId}::uuid`.execute(this.db)).rows[0];
     if(!student) throw new NotFoundException("Student not found in this institution.");
     const history=(await sql`SELECT e.id,e.class_section_id,e.term_id,e.roll_number,e.enrolled_on::text,e.is_active,
@@ -163,18 +182,19 @@ export class PeopleService {
       FROM enrollments e JOIN class_sections c ON c.id=e.class_section_id JOIN academic_terms t ON t.id=e.term_id
       LEFT JOIN users actor ON actor.id=e.ended_by WHERE e.student_id=${studentId}::uuid
       ORDER BY e.is_active DESC,e.enrolled_on DESC,e.id DESC`.execute(this.db)).rows;
-    return {today:student.today,current:history.find((item:any)=>item.is_active)??null,history};
+    return {student_id:student.id,person_id:student.person_id,learner:student.name,today:student.today,current:history.find((item:any)=>item.is_active)??null,history};
   }
 
   private async validateLifecycle(db:Db,input:LifecycleInput,lock=false) {
-    const current=(await sql<{id:string;student_id:string;class_section_id:string;term_id:string;roll_number:number;revision:number;today:string;class_name:string;term_name:string;starts_on:string;ends_on:string}>`
-      SELECT e.id,e.student_id,e.class_section_id,e.term_id,e.roll_number,e.revision,
+    const current=(await sql<{id:string;student_id:string;learner:string;class_section_id:string;term_id:string;roll_number:number;revision:number;today:string;class_name:string;term_name:string;starts_on:string;ends_on:string}>`
+      SELECT e.id,e.student_id,trim(concat_ws(' ',p.first_name,p.last_name)) AS learner,e.class_section_id,e.term_id,e.roll_number,e.revision,
         (now() AT TIME ZONE school.timezone)::date::text AS today,concat('Class ',c.grade,c.section) AS class_name,
         t.name AS term_name,t.starts_on::text,t.ends_on::text
       FROM enrollments e JOIN students s ON s.id=e.student_id JOIN schools school ON school.id=s.school_id
+      JOIN school_people p ON p.id=s.person_id AND p.school_id=s.school_id
       JOIN class_sections c ON c.id=e.class_section_id JOIN academic_terms t ON t.id=e.term_id
       WHERE e.id=${input.expected_enrollment_id}::uuid AND e.student_id=${input.student_id}::uuid
-        AND s.school_id=${input.school_id}::uuid AND e.is_active ${lock?sql`FOR UPDATE OF e`:sql``}`.execute(db)).rows[0];
+        AND s.school_id=${input.school_id}::uuid AND e.is_active ${lock?sql`FOR UPDATE OF e FOR SHARE OF p`:sql``}`.execute(db)).rows[0];
     if(!current) throw new ConflictException("This student's current enrollment changed. Reload the profile and review again.");
     if(current.revision!==input.expected_revision) throw new ConflictException("This student's enrollment changed. Reload the profile and review again.");
     if(input.effective_on!==current.today) throw new BadRequestException("This first connected-student release applies changes today. Use class promotion for a future term.");
@@ -223,11 +243,53 @@ export class PeopleService {
     return {...draft,input,current:review.current,target:review.target,impact:review.impact};
   }
 
-  async commitLifecycle(req:AuthenticatedRequest,idValue:string) {
+  async evaluateLifecycle(user: AuthUser, studentId: string, value: unknown) {
+    const input = lifecycleSchema.parse(value);
+    if (input.student_id !== studentId) throw new BadRequestException('Choose the learner being reviewed.');
+    const learner = await this.lifecycle(user, studentId, input.school_id);
+    try {
+      const details = await this.validateLifecycle(this.db, input);
+      return { id: studentId, state: 'ready' as const, id_scope: input.school_id, details, source_fingerprint: fingerprint({ input, details }) };
+    } catch (error) {
+      if (!(error instanceof ConflictException || error instanceof BadRequestException)) throw error;
+      return { id: learner.student_id, state: 'blocked' as const, id_scope: input.school_id, reason: error.message };
+    }
+  }
+
+  async applyReviewedLifecycle(req: AuthenticatedRequest, studentId: string, value: unknown) {
+    const approved = approvedLifecycleSchema.parse(value);
+    if (approved.input.student_id !== studentId) throw new BadRequestException('Choose the learner being reviewed.');
+    const result = await this.commitLifecycleReview(req, approved.idempotency_key, approved);
+    return { ...result, review_id: approved.idempotency_key, school_id: approved.input.school_id };
+  }
+
+  commitLifecycle(req:AuthenticatedRequest,id:string) {
+    return this.commitLifecycleReview(req,id);
+  }
+
+  private async commitLifecycleReview(req:AuthenticatedRequest,idValue:string,approved?: z.infer<typeof approvedLifecycleSchema>) {
     const id=z.string().uuid().parse(idValue);
     return this.db.transaction().execute(async db=>{
+      const reviewRequestHash = approved && fingerprint(approved);
+      if (approved) {
+        await this.authorize(db,req.authUser,approved.input.school_id,true);
+        await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`enrollment-review:${id}`},0))`.execute(db);
+        const owned = await db.selectFrom('enrollments as enrollment').innerJoin('students as student','student.id','enrollment.student_id')
+          .select('enrollment.id').where('enrollment.id','=',approved.input.expected_enrollment_id)
+          .where('student.id','=',approved.input.student_id).where('student.school_id','=',approved.input.school_id).executeTakeFirst();
+        if (!owned) throw new NotFoundException('Enrollment not found in this institution.');
+      }
+      if (approved) await db.insertInto('student_enrollment_change_reviews').values({ id,
+        school_id:approved.input.school_id,student_id:approved.input.student_id,created_by:req.authUser.id,
+        expected_enrollment_id:approved.input.expected_enrollment_id,expected_revision:approved.input.expected_revision,
+        action:approved.input.action,input:approved.input,impact:{review_request_hash:reviewRequestHash},result_enrollment_id:null,
+      }).onConflict(conflict=>conflict.column('id').doNothing()).execute();
       const draft=(await sql<LifecycleDraft>`SELECT * FROM student_enrollment_change_reviews WHERE id=${id}::uuid AND created_by=${req.authUser.id}::uuid FOR UPDATE`.execute(db)).rows[0];
       if(!draft) throw new NotFoundException("Enrollment change review not found.");
+      if (approved) {
+        if (draft.school_id !== approved.input.school_id) throw new NotFoundException('Enrollment change review not found.');
+        ensureIdenticalReview(reviewRequestHash!, z.object({ review_request_hash: reviewFingerprint }).safeParse(draft.impact).data?.review_request_hash);
+      }
       await this.authorize(db,req.authUser,draft.school_id,true);
       await lockSchedule(db,draft.school_id);
       const ports = await this.requireAttachmentActor(db, req.authUser, draft.school_id);
@@ -236,6 +298,7 @@ export class PeopleService {
       const input=lifecycleSchema.parse(draft.input);
       await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`student-enrollment:${input.student_id}`},0))`.execute(db);
       const checked=await this.validateLifecycle(db,input,true);
+      if (approved) ensureIdenticalReview(approved.source_fingerprint,fingerprint({input,details:checked}));
       const now = executionNow().toISOString();
       const target = { kind: "enrollment", domain: "people", domain_id: input.expected_enrollment_id,
         label: "Learner enrollment", lifecycle_state: "active" as const, source_revision: checked.current.revision, metadata: {} };
@@ -269,7 +332,9 @@ export class PeopleService {
             AND slot.subject_id IS NOT NULL AND slot.slot_type='class' ON CONFLICT(student_id,subject_id,term_id) DO NOTHING`.execute(db);
       }
       const classIds=input.action==='move_class'?[checked.current.class_section_id,input.target_class_section_id]:[checked.current.class_section_id];
-      await sql`UPDATE student_enrollment_change_reviews SET committed_at=now(),result_enrollment_id=${resultEnrollmentId}::uuid WHERE id=${id}::uuid`.execute(db);
+      await sql`UPDATE student_enrollment_change_reviews SET committed_at=now(),result_enrollment_id=${resultEnrollmentId}::uuid,
+        impact=${reviewRequestHash ? JSON.stringify({...checked.impact,review_request_hash:reviewRequestHash}) : JSON.stringify(draft.impact)}::jsonb
+        WHERE id=${id}::uuid`.execute(db);
       const reopened=await this.participation.reconcileEnrollmentRostersInTransaction(db,req.authUser,input.school_id,rosterSource,req);
       for(const register of reopened) await db.insertInto("audit_events").values({school_id:input.school_id,actor_id:req.authUser.id,
         action:"attendance.register.roster_changed",target_type:"attendance_register",target_id:register.id,request_id:req.requestId,ip_hash:null,
@@ -371,23 +436,69 @@ export class PeopleService {
     return {...draft,input,...review};
   }
 
-  async commit(req: AuthenticatedRequest,idValue:string) {
+  async evaluateIntake(user: AuthUser, value: unknown) {
+    const input = independentIntake.parse(value);
+    await this.authorize(this.db,user,input.school_id);
+    const target = input.person
+      ? (await sql<{id:string}>`SELECT id FROM school_people WHERE school_id=${input.school_id}::uuid
+          AND id=${input.person.id}::uuid AND retired_at IS NULL`.execute(this.db)).rows[0]
+      : await this.db.selectFrom('class_sections').select('id').where('school_id','=',input.school_id).where('id','=',input.class_section_id).executeTakeFirst();
+    if (!target) throw new NotFoundException('Enrollment target not found in this institution.');
+    try {
+      const details = await this.validate(this.db,input);
+      return { id: target.id, id_scope: input.school_id, state: 'ready' as const,
+        learner: [input.first_name,input.last_name].filter(Boolean).join(' '), details, source_fingerprint: fingerprint({input,details}) };
+    } catch (error) {
+      if (!(error instanceof ConflictException || error instanceof BadRequestException)) throw error;
+      return { id: target.id, id_scope: input.school_id, state: 'blocked' as const, reason: error.message };
+    }
+  }
+
+  async applyReviewedIntake(req: AuthenticatedRequest, value: unknown) {
+    const approved = approvedIntakeSchema.parse(value);
+    const result = await this.commitIntakeReview(req,approved.idempotency_key,approved);
+    return { ...result, review_id: approved.idempotency_key, school_id: approved.input.school_id };
+  }
+
+  commit(req: AuthenticatedRequest,id:string) {
+    return this.commitIntakeReview(req,id);
+  }
+
+  private async commitIntakeReview(req: AuthenticatedRequest,idValue:string,approved?: z.infer<typeof approvedIntakeSchema>) {
     const id=z.string().uuid().parse(idValue);
     return this.db.transaction().execute(async(db)=>{
+      const reviewRequestHash = approved && fingerprint(approved);
+      let inserted = false;
+      if (approved) {
+        await this.authorize(db,req.authUser,approved.input.school_id,true);
+        await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`enrollment-intake:${id}`},0))`.execute(db);
+        inserted = (await sql`INSERT INTO people_intakes(id,school_id,created_by,input,expires_at)
+          VALUES(${id}::uuid,${approved.input.school_id}::uuid,${req.authUser.id}::uuid,${JSON.stringify(approved.input)}::jsonb,
+            ${executionNow().toISOString()}::timestamptz+interval '1 hour') ON CONFLICT (id) DO NOTHING RETURNING id`.execute(db)).rows.length === 1;
+      }
       const draft=(await sql<Draft>`SELECT * FROM people_intakes WHERE id=${id}::uuid AND created_by=${req.authUser.id}::uuid FOR UPDATE`.execute(db)).rows[0];
       if(!draft) throw new NotFoundException("Enrollment review not found.");
+      if (approved && draft.school_id !== approved.input.school_id) throw new NotFoundException('Enrollment review not found.');
       await this.authorize(db,req.authUser,draft.school_id,true);
       await lockSchedule(db,draft.school_id);
       const ports = await this.requireAttachmentActor(db, req.authUser, draft.school_id);
       if(draft.committed_student_id) {
+        if (approved) {
+          const recorded = (await sql<{request_hash:string}>`SELECT metadata->>'review_request_hash' AS request_hash FROM audit_events
+            WHERE school_id=${draft.school_id}::uuid AND actor_id=${req.authUser.id}::uuid AND action='people.student.enrolled'
+              AND target_type='student' AND target_id=${draft.committed_student_id}::uuid AND metadata->>'intake_id'=${id}`.execute(db)).rows[0];
+          ensureIdenticalReview(reviewRequestHash!,recorded?.request_hash);
+        }
         const stored = await db.selectFrom('students').select('person_id').where('id', '=', draft.committed_student_id).executeTakeFirstOrThrow();
         return {student_id:draft.committed_student_id, person_id: stored.person_id};
       }
+      if (approved && !inserted) throw new ConflictException('The exact enrollment review no longer matches. Review the current details again.');
       if(new Date(draft.expires_at).getTime()<executionNow().getTime()) throw new ConflictException("This review expired. Review the details again before saving.");
       const input=intakeSchema.parse(draft.input);
       // Serializes admission uniqueness across classes as well as concurrent commits.
       await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`admission:${input.school_id}:${input.admission_number}`},0))`.execute(db);
-      await this.validate(db,input,true);
+      const details = await this.validate(db,input,true);
+      if (approved) ensureIdenticalReview(approved.source_fingerprint,fingerprint({input,details}));
       const existing = input.person ? await lockAttachmentPerson(db, input.school_id, input.person) : undefined;
       const prepared = existing ? await preparePersonAttachment(db, ports, { school_id: input.school_id, actor_id: req.authUser.id,
         person: existing, command_type: 'people.learner.attach', source_domain: 'people', idempotency_key: `person-enrollment:${id}`,
@@ -432,7 +543,7 @@ export class PeopleService {
         WHERE t.class_section_id=${input.class_section_id}::uuid AND t.term_id=${input.term_id}::uuid AND t.subject_id IS NOT NULL AND t.slot_type='class'
         ON CONFLICT (student_id,subject_id,term_id) DO NOTHING`.execute(db);
       await sql`UPDATE people_intakes SET committed_student_id=${student.id}::uuid,committed_at=now(),input='{}'::jsonb WHERE id=${id}::uuid`.execute(db);
-      await db.insertInto("audit_events").values({school_id:input.school_id,actor_id:req.authUser.id,action:"people.student.enrolled",target_type:"student",target_id:student.id,request_id:req.requestId,ip_hash:null,metadata:{intake_id:id,guardian_id:guardianId,class_section_id:input.class_section_id,enrolled_on:input.enrolled_on}}).execute();
+      await db.insertInto("audit_events").values({school_id:input.school_id,actor_id:req.authUser.id,action:"people.student.enrolled",target_type:"student",target_id:student.id,request_id:req.requestId,ip_hash:null,metadata:{intake_id:id,guardian_id:guardianId,class_section_id:input.class_section_id,enrolled_on:input.enrolled_on,...(reviewRequestHash?{review_request_hash:reviewRequestHash}:{})}}).execute();
       const audience=(await sql<{user_id:string}>`SELECT DISTINCT m.user_id FROM school_memberships m
         WHERE m.school_id=${input.school_id}::uuid AND m.is_active AND (m.role='admin' OR
           (m.role='staff' AND EXISTS(SELECT 1 FROM timetable_slots t WHERE t.class_section_id=${input.class_section_id}::uuid AND t.term_id=${input.term_id}::uuid AND t.teacher_user_id=m.user_id)) OR

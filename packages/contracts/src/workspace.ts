@@ -1,5 +1,3 @@
-import type { WorkspaceUiCatalog } from "./workspace-ui.js";
-
 export type WorkspaceView = "today" | "work" | "areas" | "more";
 
 export type WorkspaceEnvironment =
@@ -185,6 +183,5 @@ export interface WorkspaceManifest {
   readonly work: WorkspaceWork;
   readonly areas: readonly WorkspaceArea[];
   readonly more: WorkspaceMore;
-  readonly ui_features?: WorkspaceUiCatalog;
   readonly freshness: WorkspaceFreshness;
 }

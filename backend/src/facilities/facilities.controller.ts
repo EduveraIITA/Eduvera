@@ -5,7 +5,6 @@ import type { AuthenticatedRequest } from '../common/request.js';
 import { attachmentContentDisposition } from '../common/attachment-headers.js';
 import type { RepairPhotoUpload } from './facilities-artifacts.js';
 import { FacilitiesService } from './facilities.service.js';
-import { hasFacilitiesWorkspaceReport } from './facilities-workspace-review.js';
 @Controller('api/v1/schools/:schoolId/facilities')
 export class FacilitiesController {
  constructor(private readonly facilities:FacilitiesService){}
@@ -15,7 +14,7 @@ export class FacilitiesController {
  @Post('settings') @HttpCode(200) saveSettings(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string){return this.facilities.saveSettings(req.authUser,school,req.body);}
  @Get('settings/confirmation') settingsConfirmation(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string,@Query('command_id') command:string){return this.facilities.confirmation(req.authUser,school,school,z.uuid().parse(command),true);}
  @Post('repairs') @HttpCode(200) report(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string){
-  return hasFacilitiesWorkspaceReport(req.body) ? this.facilities.reportWorkspaceReview(req,school) : this.facilities.report(req.authUser,school,req.body);
+  return this.facilities.report(req.authUser,school,req.body);
  }
  @Get('repairs/:id') detail(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string,@Param('id') id:string,@Query() query:Record<string,string>){return this.facilities.detail(req.authUser,school,z.uuid().parse(id),query);}
  @Get('repairs/:id/confirmation') confirmation(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string,@Param('id') id:string,@Query('command_id') command:string){return this.facilities.confirmation(req.authUser,school,z.uuid().parse(id),z.uuid().parse(command));}

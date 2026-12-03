@@ -28,9 +28,7 @@ import { DatabaseService } from "../database/database.service.js";
 import type { Database } from "../database/types.js";
 import { SchoolEventService } from "./school-event.service.js";
 import { classUpdates } from "./class-updates.js";
-import { ClassPracticeService, type HomeworkWorkspaceAdmission } from "./class-practice.service.js";
-import { resolveDiaryWorkspaceReview } from "./diary-workspace-review.js";
-import { resolveHomeworkWorkspaceAdmission } from "./homework-workspace-admission.js";
+import { ClassPracticeService } from "./class-practice.service.js";
 import {lockSchedule,protectPublishedPlans} from '../day-plans/schedule.js';
 import { assertSpacesNotResidential } from '../common/campus-space-use.js';
 import { attendanceDayPolicy, attendanceWorkspace } from '../attendance/attendance-workspace.js';
@@ -51,6 +49,12 @@ function diaryAcknowledgementRevision(item: DiarySource): string {
     item.author_id, item.title, item.body, item.due_at, item.published_at, item.created_at, item.requires_acknowledgement,
   ])).digest("hex");
 }
+function diaryNoteSourceRevision(item: DiarySource, studentId: string, enrollmentId: string): string {
+  return createHash("sha256").update(JSON.stringify(["diary-note-source.v1", diaryAcknowledgementRevision(item), studentId, enrollmentId])).digest("hex");
+}
+const exactDiaryNoteCommand = z.object({ command_id: z.uuid(), note_id: z.uuid() }).strict();
+const sourceBoundDiaryNoteCommand = exactDiaryNoteCommand.extend({ expected_note_source_revision: z.string().regex(/^[a-f0-9]{64}$/u) })
+  .refine(command => command.command_id === command.note_id);
 type NotificationBellRow = Pick<Selectable<Database["notifications"]>,
   "id" | "kind" | "title" | "body" | "link" | "metadata" | "read_at" | "created_at" | "attention_eligible">;
 type LeaveStatus = "draft" | "pending_guardian" | "authorized" | "declined" | "school_approved" | "school_rejected" | "withdrawn";
@@ -1190,14 +1194,15 @@ export class SchoolService {
     const practice=this.classPractice;
     if(!practice)throw new ConflictException("The current Diary authorization adapter is unavailable.");
     return this.db.transaction().execute(async tx=>{
-      const source = await practice.authorizeLearnerSource(tx, user, itemId, student.id);
+      const { item: source, enrollmentId } = await practice.authorizeLearnerDiaryContext(tx, user, itemId, student.id);
       const items = await this.diaryItems(student.id, source, undefined, undefined, itemId, tx);
       if (!items[0]) throw new NotFoundException("This diary item is unavailable in your current class.");
       const acknowledgement = source.requires_acknowledgement
         ? { acknowledgement_source_revision: diaryAcknowledgementRevision(source) } : {};
+      const noteSource = { note_source_revision: diaryNoteSourceRevision(source, student.id, enrollmentId) };
       return source.item_type === "homework"
-        ? { ...items[0], ...acknowledgement, ...await practice.completionBasis(tx, source.school_id, itemId, student.id) }
-        : { ...items[0], ...acknowledgement, completion_revision: undefined };
+        ? { ...items[0], ...acknowledgement, ...noteSource, ...await practice.completionBasis(tx, source.school_id, itemId, student.id) }
+        : { ...items[0], ...acknowledgement, ...noteSource, completion_revision: undefined };
     });
   }
 
@@ -1713,37 +1718,6 @@ export class SchoolService {
     });
   }
 
-  async acknowledgeWorkspaceDiary(request: AuthenticatedRequest, itemId: string) {
-    const user = request.authUser;
-    const review = await resolveDiaryWorkspaceReview(this.db, request, itemId);
-    const practice = this.classPractice;
-    if (!practice || !user.active_school_id) throw new ConflictException("The current Diary authorization adapter is unavailable.");
-    const schoolId = user.active_school_id;
-    return this.db.transaction().execute(async tx => {
-      let created = false;
-      const proof = review.acknowledgementId ? { acknowledgement_id: review.acknowledgementId }
-        : await review.consume(tx, async (expected, assertCurrent) => {
-          await this.lockDiaryAcknowledgement(tx, schoolId, itemId, review.studentId);
-          const source = await practice.authorizeLearnerSource(tx, user, itemId, review.studentId, true);
-          if (!source.requires_acknowledgement || diaryAcknowledgementRevision(source) !== expected.acknowledgement_source_revision) {
-            throw new ConflictException("This Diary item changed after review. Open the current item before acknowledging it.");
-          }
-          const existing = await tx.selectFrom("diary_acknowledgements").select("id")
-            .where("item_id", "=", itemId).where("student_id", "=", review.studentId).executeTakeFirst();
-          if (existing) throw new ConflictException("This Diary item was already acknowledged. Open it to verify its current state.");
-          await assertCurrent();
-          const row = await this.recordDiaryAcknowledgement(tx, user, schoolId, itemId, review.studentId);
-          created = true;
-          return { acknowledgement_id: row.id };
-        });
-      if (!created) await practice.authorizeLearnerSource(tx, user, itemId, review.studentId);
-      const row = await tx.selectFrom("diary_acknowledgements").selectAll().where("id", "=", proof.acknowledgement_id)
-        .where("item_id", "=", itemId).where("student_id", "=", review.studentId).where("acknowledged_by", "=", user.id).executeTakeFirst();
-      if (!row) throw new ConflictException("The saved Diary acknowledgement could not be verified.");
-      return this.diaryAcknowledgementResult(user, row, created);
-    });
-  }
-
   private async lockDiaryAcknowledgement(tx: Transaction<Database>, schoolId: string, itemId: string, studentId: string) {
     const namespace = executionEnvironmentStorage.getStore()?.namespace_id ?? `live:${schoolId}`;
     const key = `diary-acknowledgement:${namespace}:${itemId}:${studentId}`;
@@ -1777,7 +1751,7 @@ export class SchoolService {
     return created;
   }
 
-  private async diaryEventAudience(db: Db, student: StudentContext): Promise<string[]> {
+  private async diaryEventAudience(db: Db, student: Pick<StudentContext, "id" | "school_id">): Promise<string[]> {
     const audience = await sql<{ user_id: string }>`
       SELECT DISTINCT scoped.user_id FROM (
         SELECT learner.user_id
@@ -1798,7 +1772,7 @@ export class SchoolService {
     return audience.rows.map((row) => row.user_id);
   }
 
-  async setHomeworkCompleted(user: AuthUser, itemId: string, studentId: string | undefined, completed: boolean, command?: unknown, admission?: HomeworkWorkspaceAdmission) {
+  async setHomeworkCompleted(user: AuthUser, itemId: string, studentId: string | undefined, completed: boolean, command?: unknown) {
     const student = await this.studentForUser(user, studentId);
     const self = student.user_id === user.id;
     const guardian = await this.guardianRelationship(this.db, user.id, student.id);
@@ -1810,21 +1784,8 @@ export class SchoolService {
     if (!item) throw new NotFoundException("Homework not found.");
     const practice = this.classPractice;
     if (!practice) throw new ConflictException("The class practice command adapter is unavailable.");
-    if (admission && command === undefined) throw new BadRequestException("The exact admitted homework command is required.");
-    const result = await practice.complete(user, itemId, { ...practice.legacyCommand(command), student_id: student.id, completed }, admission);
-    return { item_id: result.item_id, student_id: result.student_id, completed: result.completed,
-      ...(result.receipt_id ? { command_id: result.command_id, receipt_id: result.receipt_id } : {}) };
-  }
-
-  async setWorkspaceHomeworkCompleted(request: AuthenticatedRequest, itemId: string, completed: boolean, queryStudentId?: string) {
-    const { studentId, command, admission } = await resolveHomeworkWorkspaceAdmission(this.db, request, itemId, completed, queryStudentId);
-    return this.setHomeworkCompleted(request.authUser, itemId, studentId, completed, command, admission);
-  }
-
-  async workspaceHomeworkCompletionReceipt(user: AuthUser, itemId: string, studentId: string, completed: boolean, commandId: string, expected: HomeworkWorkspaceAdmission["expected"]) {
-    const practice = this.classPractice;
-    if (!practice) throw new ConflictException("The class practice command adapter is unavailable.");
-    return practice.completionReceipt(user, itemId, { command_id: commandId, student_id: studentId, completed }, expected);
+    const result = await practice.complete(user, itemId, { ...practice.legacyCommand(command), student_id: student.id, completed });
+    return { item_id: result.item_id, student_id: result.student_id, completed: result.completed };
   }
 
   async addDiaryNote(user: AuthUser, itemId: string, studentId: string | undefined, bodyValue: unknown, command?: unknown) {
@@ -1833,6 +1794,19 @@ export class SchoolService {
     const self = student.user_id === user.id;
     const guardian = await this.guardianRelationship(this.db, user.id, student.id);
     if (!self && !guardian) throw new ForbiddenException("Only the student or a linked guardian may add a diary note.");
+    if (command && typeof command === "object" && Object.hasOwn(command, "expected_note_source_revision")) {
+      const exact = sourceBoundDiaryNoteCommand.parse(command);
+      const practice = this.classPractice;
+      if (!practice) throw new ConflictException("The current Diary authorization adapter is unavailable.");
+      return this.db.transaction().execute(async tx => {
+        const source = await this.lockDiaryNoteSource(tx, user, itemId, student.id, exact.expected_note_source_revision);
+        if (source.item_type === "homework") {
+          return practice.reviewedLearnerNote(tx, user, itemId, { command_id: exact.command_id, note_id: exact.note_id, student_id: student.id, body });
+        }
+        const note = await this.recordPublishedDiaryNote(tx, user, itemId, student, body, exact.note_id);
+        return { id: note.id, author_name: `${user.first_name} ${user.last_name}`.trim(), body: note.body, created_at: note.created_at };
+      });
+    }
     const enrollment = await this.enrollment(student.id);
     const item = await this.db.selectFrom("diary_items").select(["id", "item_type"]).where("id", "=", itemId)
       .where("class_section_id", "=", enrollment.class_section_id).where("term_id", "=", enrollment.term_id).where("published_at", "<=", executionNow()).executeTakeFirst();
@@ -1843,24 +1817,51 @@ export class SchoolService {
       const input = command as { note_id?: string } | undefined;
       return practice.note(user, itemId, { ...practice.legacyCommand(command), note_id: input?.note_id ?? randomUUID(), student_id: student.id, body });
     }
-    return this.db.transaction().execute(async (tx) => {
-      const note = await tx.insertInto("diary_notes").values({ item_id: itemId, student_id: student.id, author_id: user.id, body }).returningAll().executeTakeFirstOrThrow();
-      await this.events.enqueueUserEvent(tx, {
-        schoolId: student.school_id,
-        eventType: "diary.updated",
-        aggregateType: "diary_note",
-        aggregateId: note.id,
-        audienceUserIds: await this.diaryEventAudience(tx, student),
-        payload: {
-          diary_item_id: itemId,
-          student_id: student.id,
-          action: "note_added",
-          refresh: ["student.home", "student.diary", "parent.home", "parent.diary"],
-        },
-        idempotencyKey: `diary-note:${note.id}`,
-      });
+    const supplied = exactDiaryNoteCommand.safeParse(command);
+    const noteId = supplied.success && supplied.data.command_id === supplied.data.note_id ? supplied.data.note_id : undefined;
+    return this.db.transaction().execute(async tx => {
+      const note = await this.recordPublishedDiaryNote(tx, user, itemId, student, body, noteId);
       return { id: note.id, author_name: `${user.first_name} ${user.last_name}`.trim(), body: note.body, created_at: note.created_at };
     });
+  }
+
+  private async lockDiaryNoteSource(tx: Transaction<Database>, user: AuthUser, itemId: string, studentId: string, revision: string) {
+    if (!this.classPractice) throw new ConflictException("The current Diary authorization adapter is unavailable.");
+    const { item, enrollmentId } = await this.classPractice.authorizeLearnerDiaryContext(tx, user, itemId, studentId, true);
+    if (diaryNoteSourceRevision(item, studentId, enrollmentId) !== revision) {
+      throw new ConflictException("This Diary item changed after review. Open the current item before sending the private note.");
+    }
+    return item;
+  }
+
+  private async recordPublishedDiaryNote(tx: Transaction<Database>, user: AuthUser, itemId: string,
+    student: Pick<StudentContext, "id" | "school_id">, body: string, noteId?: string) {
+    const insert = tx.insertInto("diary_notes")
+      .values({ ...(noteId ? { id: noteId } : {}), item_id: itemId, student_id: student.id, author_id: user.id, body }).returningAll();
+    const note = noteId ? await insert.onConflict(conflict => conflict.column("id").doNothing()).executeTakeFirst()
+      : await insert.executeTakeFirstOrThrow();
+    if (!note) {
+      const retained = await tx.selectFrom("diary_notes").selectAll().where("id", "=", noteId!)
+        .where("item_id", "=", itemId).where("student_id", "=", student.id).where("author_id", "=", user.id)
+        .where("body", "=", body).executeTakeFirst();
+      if (!retained) throw new ConflictException("This private Diary note command belongs to another request.");
+      return retained;
+    }
+    await this.events.enqueueUserEvent(tx, {
+      schoolId: student.school_id,
+      eventType: "diary.updated",
+      aggregateType: "diary_note",
+      aggregateId: note.id,
+      audienceUserIds: await this.diaryEventAudience(tx, student),
+      payload: {
+        diary_item_id: itemId,
+        student_id: student.id,
+        action: "note_added",
+        refresh: ["student.home", "student.diary", "parent.home", "parent.diary"],
+      },
+      idempotencyKey: `diary-note:${note.id}`,
+    });
+    return note;
   }
 
   async notifications(user: AuthUser, rawPage: { limit?: string | undefined; cursor?: string | undefined } = {}) {

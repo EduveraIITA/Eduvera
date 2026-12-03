@@ -90,6 +90,22 @@ describe.runIf(enabled&&Boolean(targetUrl))("reviewed enrollment roster parity i
             admission_number:`WORLD-${randomUUID().slice(0,8)}`,class_section_id:f.classId,term_id:f.termId,roll_number:2,enrolled_on:f.day,guardian:null});
           const accepted=await branch.people.commit(req,review.id);
           expect(await branch.people.commit(req,review.id)).toEqual(accepted);
+          const reviewedInput={school_id:f.schoolId,first_name:"Captured reviewed intake",admission_number:`WORLD-${randomUUID().slice(0,8)}`,
+            class_section_id:f.classId,term_id:f.termId,roll_number:4,enrolled_on:f.day};
+          const reviewId=randomUUID();
+          const reviewedRows=(connection:Kysely<Database>)=>sql`SELECT committed_student_id FROM people_intakes WHERE id=${reviewId}::uuid`.execute(connection);
+          await expect(branch.people.evaluateIntake({...f.user,id:randomUUID()},reviewedInput)).rejects.toThrow();
+          const evaluated=await branch.people.evaluateIntake(f.user,reviewedInput);
+          expect(evaluated.state).toBe('ready');
+          if(evaluated.state!=='ready') throw new Error(evaluated.reason);
+          const exact={input:reviewedInput,source_fingerprint:evaluated.source_fingerprint,idempotency_key:reviewId};
+          expect((await reviewedRows(branch.connection)).rows).toHaveLength(0);
+          await expect(f.people.applyReviewedIntake(req,exact)).rejects.toThrow('selected execution data plane');
+          expect((await reviewedRows(db)).rows).toHaveLength(0);
+          const guarded=await branch.people.applyReviewedIntake(req,exact);
+          expect(guarded).toMatchObject({review_id:reviewId,school_id:f.schoolId,person_id:expect.any(String)});
+          expect(await branch.people.applyReviewedIntake(req,exact)).toEqual(guarded);
+          expect((await reviewedRows(branch.connection)).rows).toEqual([{committed_student_id:guarded.student_id}]);
           const values:Record<string,string>={admission_number:`WORLD-${randomUUID().slice(0,8)}`,first_name:"Captured import",last_name:"Learner",
             date_of_birth:"2014-04-12",class:"World roster",roll_number:"3",enrolled_on:f.day,guardian_key:"world-family",
             guardian_first_name:"Reported",guardian_last_name:"Guardian",guardian_phone:"9000012345",guardian_email:"",relationship:"guardian"};
@@ -102,8 +118,8 @@ describe.runIf(enabled&&Boolean(targetUrl))("reviewed enrollment roster parity i
           expect(imported?.students).toBe(1);
           for(const registerId of registerIds){
             const after=await branch.kernel.detail(f.user,f.schoolId,registerId);
-            expect(after.register).toMatchObject({state:"draft",revision:3});
-            expect(after.counts).toMatchObject({participants:3,recorded:1,unrecorded:2,present:1});
+            expect(after.register).toMatchObject({state:"draft",revision:4});
+            expect(after.counts).toMatchObject({participants:4,recorded:1,unrecorded:3,present:1});
           }
           const changed=await projection(branch.connection);
           expect(changed.entries).toEqual(original.entries);
@@ -111,21 +127,23 @@ describe.runIf(enabled&&Boolean(targetUrl))("reviewed enrollment roster parity i
           expect(proof).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({actor_user_id:f.user.id,source_domain:"people",
             required_capability:"people:manage",correlation_id:review.id}));
           expect(proof).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({actor_user_id:f.user.id,source_domain:"people",
+            required_capability:"people:manage",correlation_id:reviewId}));
+          expect(proof).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({actor_user_id:f.user.id,source_domain:"people",
             required_capability:"people:manage",correlation_id:staged.id}));
           const commands=(await sql<{environment_namespace_id:string;state:string}>`SELECT environment_namespace_id,state FROM campus_model_commands
             WHERE school_id=${f.schoolId}::uuid AND command_type='attendance.participation.roster_change'`.execute(branch.connection)).rows;
-          expect(commands).toHaveLength(4);expect(commands.every(row=>row.environment_namespace_id===branch.namespace&&row.state==="accepted")).toBe(true);
+          expect(commands).toHaveLength(6);expect(commands.every(row=>row.environment_namespace_id===branch.namespace&&row.state==="accepted")).toBe(true);
           const sessionScreen=await branch.sessions.screen(f.user,f.sessionId);
-          expect(sessionScreen.register).toMatchObject({state:"draft",revision:3});
-          expect(sessionScreen.roster).toHaveLength(3);
+          expect(sessionScreen.register).toMatchObject({state:"draft",revision:4});
+          expect(sessionScreen.roster).toHaveLength(4);
           await branch.sessions.save(f.user,f.sessionId,{expected_revision:sessionScreen.register.revision,
             records:sessionScreen.roster.map(row=>({student_id:row.id as string,status:row.status??"absent"}))},request(f.user));
           const dailyScreen=await branch.school.teacherAttendanceScreen(f.user,f.classId,f.day);
-          expect(dailyScreen.roster).toHaveLength(3);
+          expect(dailyScreen.roster).toHaveLength(4);
           await branch.connection.transaction().execute(tx=>branch.bridge.saveDailyRecordsInTransaction(tx,f.user,f.schoolId,f.classId,f.day,
-            {expected_revision:3,records:dailyScreen.roster.map(row=>({student_id:row.id,status:row.status??"absent"}))},request(f.user)));
+            {expected_revision:4,records:dailyScreen.roster.map(row=>({student_id:row.id,status:row.status??"absent"}))},request(f.user)));
           for(const registerId of registerIds)expect((await branch.kernel.detail(f.user,f.schoolId,registerId)).counts)
-            .toMatchObject({participants:3,recorded:3,present:1,absent:2});
+            .toMatchObject({participants:4,recorded:4,present:1,absent:3});
           const marked=await projection(branch.connection);
           expect(marked.entries).toEqual(expect.arrayContaining(original.entries));
           expect(marked.observations).toEqual(expect.arrayContaining(original.observations));

@@ -36,15 +36,31 @@ import {
 } from '../workspace/canonical-application-links.js';
 
 import { createCampusWorkspaceInput } from '../institution-onboarding/institution-onboarding.service.js';
-import { canPrepareCampus } from './agent-campus-workflow.js';
-import { workspaceAssignmentReadSchema } from '../workspace/workspace-ui-features/assignments.js';
+import { assignmentSourceSchema } from '../learning/assignment-source-projection.js';
 import { assistantLearnerDraft, assistantAssignmentSubmit } from '../learning/learning-assignment.contracts.js';
 import { assignmentWorkBasis, ASSIGNMENT_WORK_READ, assignmentDraftCapability, assignmentSubmitCapability } from './assignment-work.js';
+import { campusDatePublicationCapabilities } from './campus-date-publication.js';
+import { resourceLoanQuestionCapabilities } from './resource-loan-question.js';
+import { accommodationOfferCapabilities } from './accommodation-offer.js';
+import { academicParityCapabilities } from './academic-parity-catalogue.js';
+import { peopleParityCapabilities } from './people-parity-catalogue.js';
+import { financeParityCapabilities } from './finance-parity-catalogue.js';
+import { financeCorrectionCapabilities } from './finance-correction-catalogue.js';
+import { operationsParityCapabilities } from './operations-parity-catalogue.js';
+import { communicationsParityCapabilities } from './communications-parity-catalogue.js';
+import { assignmentParityCapabilities } from './assignment-parity-catalogue.js';
+import { attendanceParityCapabilities } from './attendance-parity-catalogue.js';
+import { diningParityCapabilities } from './dining-parity-catalogue.js';
+import { enrollmentParityCapabilities } from './enrollment-parity-catalogue.js';
+import { resultsReportsParityCapabilities } from './results-reports-parity-catalogue.js';
+import { projectAssignedDeparture, projectFamilyDeparture, projectManagedDeparture, projectManagedTrip } from './departure-parity-projections.js';
+import type { AssistantInputForm } from './assistant-input-definitions.js';
 
 export type Portal = 'principal' | 'teacher' | 'parent' | 'student';
 export interface AgentScope {
   userId:string; schoolId:string; portal:Portal; studentId:string|null; permissions:string[]; timezone:string;
   proFeaturesEnabled?:boolean;
+  institutionPermissions?: readonly string[];
   userDisplayName?:string;
   accountRole?:string;
   schoolName?:string;
@@ -54,17 +70,22 @@ export interface ApiCommand { method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE
 export interface Capability {
   name: string; title: string; domain: string; description: string; portals: Portal[];
   permission?: string; kind: 'read' | 'write' | 'handoff'; schema: z.ZodObject;
+  permissionScope?: 'institution';
   contract: CapabilityContract;
   toolSchema?: z.ZodObject;
   parseArguments?: (value: unknown) => Record<string, unknown>;
   modelProjection?: (value: any, input?: Record<string,unknown>) => unknown;
-  workspaceOnly?: boolean;
+  sourceProjection?: (raw: unknown, input: Record<string,unknown>, scope: AgentScope) => unknown;
+  receiptProjection?: (raw: unknown, input: Record<string,unknown>, scope: AgentScope, actionId: string) => unknown;
+  historySourceMatches?: (saved: unknown, current: unknown) => boolean;
+  discoveryHidden?: boolean;
   recordArguments?: (input: Record<string, unknown>) => unknown;
   observationSafety?: 'verified_read';
+  inputForm?: AssistantInputForm;
   prepare?: { read: string; input: (arguments_: any, scope: AgentScope) => Record<string,unknown>; bind: (arguments_: any, data: any, scope: AgentScope) => Record<string,unknown> };
   bindInput?: (input: any, basis: unknown) => Record<string,unknown>;
   request?: (input: any, scope: AgentScope, commandId?: string) => ApiCommand;
-  screen: (input: any, scope: AgentScope) => string;
+  screen: (input: any, scope: AgentScope, result?: unknown, basis?: unknown) => string;
   // IDs must come from an authorized read, not a name guessed by a model.
   fresh?: boolean;
 }
@@ -160,6 +181,7 @@ function departureScreenPath(scope: AgentScope, tripId?: string | null, query: R
 const catalogue: Capability[] = [];
 const retainedCapabilities: Capability[] = [];
 export const RETIRED_REPORT_RELEASE_ACTIONS = ['submit_report_cards','approve_report_cards','return_report_cards'] as const;
+export const RETIRED_LEARNER_INTAKE_ACTION = 'create_student';
 function read(name: string, title: string, domain: string, portals: Portal[], schema: z.ZodObject, path: string | ((i: any, s: AgentScope) => string), page: string | ((i: any, s: AgentScope) => string), query: (i: any, s: AgentScope) => Record<string, unknown> = i => i, permission?: string) {
   catalogue.push({ name, title, domain, description: title, portals, kind: 'read', schema, contract:observed(`Reads ${title.toLowerCase()} without changing school records.`), ...(permission ? { permission } : {}),
     request: (i, s) => ({ method: 'GET', path: typeof path === 'function' ? path(i, s) : path, query: query(i, s) }),
@@ -202,7 +224,9 @@ function write(name: string, title: string, domain: string, portals: Portal[], b
       // Run the original domain contract, including refinements, before proposing.
       const validated = bodySchema.parse(data) as Record<string, unknown>;
       return { method: options.method ?? 'POST', path: typeof path === 'function' ? path(i, s) : path, body: { ...validated,
-        ...(options.student ? familyQuery(s) : {}), ...(name === 'send_message' ? { client_id: commandId } : {}) } };
+        ...(options.student ? familyQuery(s) : {}), ...(name === 'send_message' ? { client_id: commandId } : {}),
+        ...(name === 'add_diary_note' && commandId ? { command: { command_id: commandId, note_id: commandId,
+          ...(i.note_source_revision ? { expected_note_source_revision: i.note_source_revision } : {}) } } : {}) } };
     }, screen: (i, s) => typeof page === 'function' ? page(i, s) : screenPath(s, page),
   });
 }
@@ -259,7 +283,7 @@ verifiedRead('workspace_attendance_registers', 'Current attendance register queu
   (_,scope)=>schoolPath(scope,'activities/registers'),
   input=>`/areas/attendance/registers?date=${input.date}`,
   input=>({ ...input, page_size:'8', projection_only:'1' }));
-catalogue.at(-1)!.workspaceOnly = true;
+catalogue.at(-1)!.discoveryHidden = true;
 const repairQueueInput = z.object({
   view:z.enum(['mine','all']).optional(), state:z.enum(['open','closed','all']).optional(),
   page:z.number().int().min(1).max(100000).optional(), search:z.string().max(80).optional(), repair_id:uuid.optional(),
@@ -268,12 +292,12 @@ verifiedRead('workspace_facilities_repairs', 'Current facilities repair workspac
   (input,scope)=>schoolPath(scope,input.repair_id ? `facilities/repairs/${input.repair_id}` : 'facilities/workspace'),
   input=>input.repair_id ? `/areas/facilities?repair_id=${input.repair_id}` : '/areas/facilities',
   input=>input.repair_id ? {} : { view:input.view, state:input.state, page:input.page, search:input.search });
-catalogue.at(-1)!.workspaceOnly = true;
+catalogue.at(-1)!.discoveryHidden = true;
 export const facilitiesReportRoute = z.object({ configured:z.boolean(), revision:z.number().int().nonnegative(),
   handler:z.object({id:uuid,label:z.string().max(180)}).nullable() });
 verifiedRead('facilities_report_route','Current repair reporting route and responsible person','facilities',all,empty,
   (_,s)=>schoolPath(s,'facilities/settings'),()=>'/areas/facilities',()=>({}));
-catalogue.at(-1)!.workspaceOnly = true;
+catalogue.at(-1)!.discoveryHidden = true;
 const repairReportDetails = z.object({ location_note:z.string().trim().min(3).max(300),
   problem:z.string().trim().min(3).max(2000) }).strict();
 const repairReportArguments = z.object({ body:repairReportDetails.extend({
@@ -282,6 +306,10 @@ catalogue.push({
   name:'report_repair',title:'Send a repair report',domain:'facilities',portals:all,kind:'write',
   description:'Prepare an exact repair report from the current signed-in reporter. Ask for the problem and location if missing. The selected campus reporting route and named handler are checked before the required review.',
   schema:repairReportArguments,toolSchema:repairReportDetails,
+  inputForm:{id:'facilities.repair-report',revision:1,title:'Repair report details',purpose:'task_details',fields:[
+    {id:'location_note',label:'Where is the issue?',kind:'text',required:true,min_length:3,max_length:300},
+    {id:'problem',label:'What needs repair?',kind:'long_text',required:true,min_length:3,max_length:2000},
+  ]},
   contract:reviewed('Sends the exact issue and location to the current campus repair handler.'),
   parseArguments:value=>({body:repairReportDetails.parse(value)}),
   prepare:{read:'facilities_report_route',input:()=>({}),bind:(args:{body:Record<string,unknown>},raw)=>{
@@ -303,8 +331,9 @@ verifiedRead('my_timetable', 'Published timetable for a date', 'timetable', fami
 verifiedRead('teacher_day_plan', 'My teaching schedule and cover assignments for a date', 'timetable', staff, z.object({date}).strict(), '/day-plans/teacher', 'timetable', (i, s) => ({ ...i, school_id: s.schoolId }), 'timetable.view');
 verifiedRead('published_campus_dates', 'Published important campus dates and cancellations for a selected month', 'timetable', all,
   z.object({ date: calendarBrowseDate, page: z.number().int().min(1).max(100000).optional() }).strict(),
-  (_, scope) => schoolPath(scope, 'campus-dates'), input => `/areas/calendar?date=${input.date}`, input => {
-    const from = `${String(input.date).slice(0, 7)}-01`;
+  (_, scope) => schoolPath(scope, 'campus-dates'), input => `/areas/calendar?date=${input.date}`,
+  input => {
+    const from = `${input.date.slice(0, 7)}-01`;
     const last = new Date(`${from}T00:00:00Z`);
     last.setUTCMonth(last.getUTCMonth() + 1, 0);
     return { from, until: last.toISOString().slice(0, 10), page: input.page ?? 1 };
@@ -316,6 +345,10 @@ catalogue.at(-1)!.modelProjection = value => {
   return { from: value?.from, until: value?.until, page: value?.page, total_pages: value?.total_pages,
     items: items.flatMap(item => { const parsed = fields.safeParse(item); return parsed.success ? [parsed.data] : []; }) };
 };
+catalogue.at(-1)!.inputForm = {id:'campus-date.month-filter',revision:1,title:'Calendar month',purpose:'read_parameters',fields:[
+  {id:'date',label:'Choose a day in the month',kind:'date',required:true},
+]};
+catalogue.push(...campusDatePublicationCapabilities);
 read('day_plan_options', 'Classes, subjects, staff and day plans for a date', 'timetable', ['principal'], z.object({ date }).strict(), '/day-plans/options', 'timetable', (i,s) => ({ ...i, school_id: s.schoolId }));
 read('day_plan_details', 'One day plan, periods and revision', 'timetable', staff, idInput, i => `/day-plans/${i.id}`, 'timetable', (_,s) => ({ school_id: s.schoolId }), 'timetable.view');
 write('prepare_day_plan', 'Prepare a draft change for one class and date', 'timetable', ['principal'], day.startSchema, '/day-plans', 'timetable');
@@ -343,11 +376,35 @@ verifiedRead('workspace_family_diary', 'Current learner Diary and exact publishe
     const days = 7 * 86_400_000;
     return { ...selected, date_from: new Date(noon - days).toISOString().slice(0, 10), date_to: new Date(noon + days).toISOString().slice(0, 10) };
   });
-catalogue.at(-1)!.workspaceOnly = true;
+catalogue.at(-1)!.discoveryHidden = true;
 write('complete_homework', 'Mark this homework complete', 'diary', family, empty, i => `/homework/${i.id}/complete`, 'diary', { id: true, student: true, contract:monitored('Changes only this homework completion flag and records a receipt.','reopen_homework') });
 write('reopen_homework', 'Mark this homework not yet complete', 'diary', family, empty, i => `/homework/${i.id}/complete`, 'diary', { id: true, student: true, method: 'DELETE', contract:monitored('Changes only this homework completion flag and records a receipt.','complete_homework') });
 write('acknowledge_diary', 'Acknowledge this diary item', 'diary', family, empty, i => `/diary/${i.id}/acknowledge`, 'diary', { id: true, student: true });
-write('add_diary_note', 'Send a note about this diary item', 'diary', family, z.object({ body: z.string().trim().min(2).max(2000) }), i => `/diary/${i.id}/notes`, 'diary', { id: true, student: true });
+const diaryNoteRevision = z.string().regex(/^[a-f0-9]{64}$/u);
+const diaryNoteTarget = z.object({ id:uuid, title:z.string().min(1).max(240), note_source_revision:diaryNoteRevision });
+const diaryNoteHref = (input:{id:string},scope:AgentScope) => `/areas/messages/diary?${new URLSearchParams({
+  scope:scope.portal==='parent'?'dependent':'self', ...familyQuery(scope), diary_item:input.id,
+}).toString()}`;
+verifiedRead('diary_note_target','Current published Diary item for a private note','diary',family,idInput,
+  input=>`/diary/${input.id}`,diaryNoteHref,(_,scope)=>familyQuery(scope));
+Object.assign(catalogue.at(-1)!, {
+  discoveryHidden:true,
+  sourceProjection(raw, input) {
+    const target=diaryNoteTarget.parse(raw);
+    if (target.id!==input.id) throw new ConflictException('The Diary item could not be rechecked.');
+    return target;
+  },
+} satisfies Partial<Capability>);
+const privateDiaryNote = z.object({ body:z.string().trim().min(2).max(2000).refine(value=>!/[\p{Cc}\p{Cs}]/u.test(value.replaceAll('\n','').replaceAll('\t',''))) });
+write('add_diary_note', 'Send a note about this diary item', 'diary', family, privateDiaryNote,
+  i=>`/diary/${i.id}/notes`,diaryNoteHref,{ id:true, student:true });
+const noteCapability = catalogue.at(-1)!;
+noteCapability.schema = noteCapability.schema.extend({ note_source_revision:diaryNoteRevision.optional() });
+noteCapability.recordArguments = input => ({ id:input.id });
+noteCapability.prepare = {
+  read:'diary_note_target', input:args=>({ id:args.id }),
+  bind:(args,raw)=>({ ...args, note_source_revision:diaryNoteTarget.parse(raw).note_source_revision }),
+};
 verifiedRead('leave_requests', 'Leave requests and current decisions', 'leave', family, z.object({ status: z.string().max(30).optional() }).strict(), '/leave-requests', 'leave', (i,s) => ({ ...i, ...familyQuery(s) }));
 read('leave_details', 'Details and permitted actions on a leave request', 'leave', family, idInput, i => `/leave-requests/${i.id}`, 'leave', () => ({}));
 write('request_leave', 'Submit a leave request', 'leave', family, z.object({ category: z.enum(['medical','family','travel','personal']), starts_on: date, ends_on: date, reason: z.string().min(5).max(2000) }), '/leave-requests', 'leave', { student: true });
@@ -358,11 +415,8 @@ read('followup_details','Read an attendance follow-up and its revision','followu
 write('create_followup','Ask a guardian about a recorded attendance concern','attendance',staff,followupInput,'/coordination/follow-ups',(_,s)=>screenPath(s,s.portal==='principal'?'followups':'attendance'),{permission:'followups.manage'});
 write('reply_to_followup','Send a guardian reply to an attendance follow-up','followups',['parent'],z.object({context:z.literal('guardian').default('guardian'),kind:z.literal('guardian_reply').default('guardian_reply'),body:z.string().min(3).max(1000),channel:z.literal('app').default('app'),expected_revision:z.number().int().positive(),idempotency_key:uuid}),i=>`/coordination/follow-ups/${i.id}/entries`,'attendance',{id:true});
 
-read('conversations', 'School messages and conversation IDs', 'messages', all, empty, '/chat/conversations', (_,s) => messageScreenPath(s), () => ({}), 'messages.view');
-verifiedRead('message_recipients', 'Permitted recipients for a new school conversation', 'messages', all, empty, '/chat/recipients', (_,s) => messageScreenPath(s), (_,s) => familyQuery(s), 'messages.view');
-read('conversation_messages', 'Read messages in a permitted conversation', 'messages', all, idInput, i => `/chat/conversations/${i.id}/messages`, (i,s) => messageScreenPath(s, i.id), () => ({}), 'messages.view');
+catalogue.push(...communicationsParityCapabilities);
 write('create_conversation', 'Start a school conversation with the selected recipient', 'messages', all, z.object({ school_id: uuid, recipient_id: uuid, student_id: uuid.optional(), title: z.string().max(180) }), '/chat/conversations', (_,s) => messageScreenPath(s), { student: true, permission: 'messages.send' });
-write('send_message', 'Send this exact message to the selected conversation', 'messages', all, z.object({ body: z.string().trim().min(1).max(4000), reply_to_id: uuid.optional() }), i => `/chat/conversations/${i.id}/messages`, (i,s) => messageScreenPath(s, i.id), { id: true, permission: 'messages.send' });
 write('edit_message','Edit my own message in a conversation','messages',all,z.object({conversation_id:uuid,body:z.string().trim().min(1).max(4000)}),i=>`/chat/conversations/${i.body.conversation_id}/messages/${i.id}`,(i,s)=>messageScreenPath(s,i.body.conversation_id),{id:true,method:'PATCH',permission:'messages.send'});
 write('mark_conversation_read','Mark this conversation read','messages',all,empty,i=>`/chat/conversations/${i.id}/read`,(i,s)=>messageScreenPath(s,i.id),{id:true,permission:'messages.view'});
 write('create_message_group','Create a school message group with the specified members','messages',staff,z.object({title:z.string().trim().min(3).max(180),group_type:z.enum(['student_group','parent_group','activity','staff','child_support','announcement']),member_ids:z.array(uuid).min(1).max(200),school_id:uuid,student_id:uuid.optional()}),'/chat/groups',(_,s)=>messageScreenPath(s),{permission:'groups.create'});
@@ -380,7 +434,8 @@ catalogue.at(-1)!.prepare = {
   read:'campus_workspace_capacity',
   input:()=>({}),
   bind(input,data) {
-    if (!canPrepareCampus(data)) throw new ForbiddenException('The account has no available campus workspace capacity.');
+    const capacity=z.object({count:z.number().int().nonnegative(),limit:z.number().int().nonnegative()}).safeParse(data);
+    if (!capacity.success || capacity.data.count>=capacity.data.limit) throw new ForbiddenException('The account has no available campus workspace capacity.');
     return input;
   },
 };
@@ -400,7 +455,7 @@ verifiedRead('workspace_events', 'Visible event list or exact event detail', 'ev
     limit:10, ...(i.status ? {status:i.status} : {}), ...(i.cursor ? {cursor:i.cursor} : {}),
     ...(i.from ? {from:i.from} : {}), ...(i.to ? {to:i.to} : {}),
   }) }));
-catalogue.at(-1)!.workspaceOnly = true;
+catalogue.at(-1)!.discoveryHidden = true;
 write('create_event', 'Prepare a school event draft', 'events', staff, event.createEventSchema, '/campus-events', (_,s) => eventScreenPath(s), { permission: 'events.manage' });
 write('save_event', 'Save event draft', 'events', staff, event.saveEventSchema, i => `/campus-events/${i.id}/save`, (i,s) => eventScreenPath(s, i.id), { id: true, permission: 'events.manage' });
 for (const action of ['publish','complete','discard'] as const) write(`${action}_event`, `${action} school event`, 'events', staff, event.eventActionSchema, i => `/campus-events/${i.id}/${action}`, (i,s) => eventScreenPath(s, i.id), { id: true, permission: 'events.manage' });
@@ -409,13 +464,13 @@ write('event_rsvp', 'Respond to event invitation', 'events', family, event.rsvpS
 
 const assignmentContextParameter = { class:'class_section_id', offering:'offering_id', self:'student_id', dependent:'student_id', person:'person_id' } as const;
 const assignmentToolArguments = z.object({
-  context:workspaceAssignmentReadSchema.shape.context.optional(), context_id:uuid.optional(),
-  page:workspaceAssignmentReadSchema.shape.page.optional(), id:uuid.optional(),
+  context:assignmentSourceSchema.shape.context.optional(), context_id:uuid.optional(),
+  page:assignmentSourceSchema.shape.page.optional(), id:uuid.optional(),
 }).strict().refine(input=>Boolean(input.context)===Boolean(input.context_id));
 export function assignmentSource(input: unknown, scope: AgentScope) {
   const parsed=assignmentToolArguments.parse(input);
   const context=parsed.context ?? (scope.portal==='parent' ? 'dependent' : scope.portal==='student' ? 'self' : undefined);
-  const source=workspaceAssignmentReadSchema.safeParse({
+  const source=assignmentSourceSchema.safeParse({
     ...parsed, context, context_id:parsed.context_id ?? scope.studentId, page:parsed.page ?? 1,
   });
   if (!source.success) throw new BadRequestException('Choose a current learning context to read published assignments.');
@@ -457,7 +512,7 @@ const assignmentWorkTarget = z.object({ id:uuid, context:z.enum(['self','person'
 const assignmentWorkInput = <T extends z.ZodType>(body:T) => z.object({ ...assignmentWorkTarget.shape, body, basis_id:uuid }).strict();
 const assignmentWriters: Portal[] = ['principal','teacher','student'];
 catalogue.push({name:ASSIGNMENT_WORK_READ,title:'Your current saved assignment work',domain:'diary',portals:assignmentWriters,kind:'read',
-  schema:assignmentWorkTarget,workspaceOnly:true,observationSafety:'verified_read',
+  schema:assignmentWorkTarget,discoveryHidden:true,observationSafety:'verified_read',
   description:'Checks the exact own assignment and saved draft revisions for a requested change.',
   contract:observed('Checks the learner’s current saved assignment work without changing it.'),
   request:assignmentReadRequest,screen:assignmentScreen,
@@ -511,11 +566,13 @@ verifiedRead('workspace_resources','Visible Resources list or exact detail','res
   (i,s)=>schoolPath(s,i.id ? `resources/loans/${i.id}` : i.holding_id ? 'resources/options' : 'resources/workspace'),
   i=>resourcesHref(i.id ? { view:i.view,loan_id:i.id } : i.holding_id ? { view:'items',holding_id:i.holding_id } : { view:i.view,state:i.state,page:i.page }),
   i=>i.id ? { view:i.view ?? 'loans' } : i.holding_id ? { holding_id:i.holding_id } : { view:i.view,state:i.state,page:i.page });
-catalogue.at(-1)!.workspaceOnly = true;
+catalogue.at(-1)!.discoveryHidden = true;
 verifiedRead('my_resource_borrowing','My borrowed items, due dates and loan status','resources',all,
   z.object({ state:z.enum(resourceBrowseStates).optional(),page:operationalBrowsePage }).strict(),
   (_,s)=>schoolPath(s,'resources/workspace'),i=>resourcesHref({ view:'mine',state:i.state,page:i.page }),
   i=>({ view:'mine',state:i.state,page:i.page }));
+catalogue.push(...resourceLoanQuestionCapabilities);
+catalogue.push(...accommodationOfferCapabilities);
 
 const diningReadDate = z.iso.date().refine(value => value >= '1900-01-01' && value <= '2200-12-31');
 const diningHref = (i:{ surface:string; date?:string; page?:number; id?:string }) => {
@@ -534,28 +591,52 @@ verifiedRead('workspace_dining','Visible Dining menus, services and exact publis
     i.surface==='service'?`services/${i.id}`:i.surface==='session'?`sessions/${i.id}`:`plans/${i.id}/dates/${i.date}`}`),
   diningHref,i=>i.surface==='availability'?{from:i.date,until:i.date,page:i.page}:
     i.surface==='services'?{view:'services',date:i.date,page:i.page}:i.surface==='service'?{page:i.page}:{});
-catalogue.at(-1)!.workspaceOnly = true;
+catalogue.at(-1)!.discoveryHidden = true;
 verifiedRead('dining_menus','Published dining menus and serving hours on a campus-local day','dining',all,
   z.object({ date:diningReadDate.optional(),page:operationalBrowsePage }).strict(),
   (_,s)=>schoolPath(s,'dining/availability'),(i,s)=>diningHref({surface:'availability',...i,date:i.date??schoolDate(s.timezone)}),
   (i,s)=>{ const selected=i.date??schoolDate(s.timezone);return {from:selected,until:selected,page:i.page}; });
 
-verifiedRead('assessments', 'Assessment cycles, assessments and permitted references', 'assessments', staff, empty, (_,s) => schoolPath(s,'assessments/workspace'), (_,s) => assessmentScreenPath(s), () => ({}), 'assessments.view');
+verifiedRead('assessments', 'Assessment cycles, assessments and permitted references', 'assessments', staff,
+  z.strictObject({ context_kind:z.enum(['class_term','learning_offering']).optional() }), (_,s) => schoolPath(s,'assessments/workspace'),
+  (_,s) => assessmentScreenPath(s), i=>i.context_kind==='learning_offering'?{academic_context:'offering_v1'}:{}, 'assessments.view');
 verifiedRead('assessment_details', 'Assessment details, result register and revision', 'assessments', staff, idInput, (i,s) => schoolPath(s,`assessments/${i.id}`), (i,s) => assessmentScreenPath(s, i.id), () => ({ projection_only:'1' }), 'assessments.view');
 verifiedRead('my_results', 'Published subject marks and assessment results', 'assessments', family, empty, (_,s) => schoolPath(s,'assessments/family'), (_,s) => assessmentScreenPath(s), (_,s) => familyQuery(s));
 verifiedRead('workspace_assessments', 'Visible assessment work and exact projected detail', 'assessments', staff,
   z.object({ id: uuid.optional() }).strict(), (i,s) => schoolPath(s,i.id ? `assessments/${i.id}` : 'assessments/workspace'),
   (i,s) => assessmentScreenPath(s,i.id), (i) => i.id ? { projection_only: '1' } : { academic_context: 'offering_v1' });
-catalogue.at(-1)!.workspaceOnly = true;
+catalogue.at(-1)!.discoveryHidden = true;
 verifiedRead('workspace_family_assessment_results', 'Visible published learner assessments', 'assessments', family,
   z.object({ id: uuid.optional(), publication_id: uuid.optional() }).strict()
     .refine(value => Boolean(value.id) === Boolean(value.publication_id)),
   (_,s) => schoolPath(s,'assessments/family'),
   (i,s) => assessmentResultsHref(relationshipScope(s)!,s.studentId!, [['assessment_id',i.id],['publication_id',i.publication_id]]),
   (_,s) => familyQuery(s));
-catalogue.at(-1)!.workspaceOnly = true;
+catalogue.at(-1)!.discoveryHidden = true;
 write('create_assessment_cycle', 'Create assessment cycle', 'assessments', ['principal'], cycleInput, (_,s) => schoolPath(s,'assessments/cycles'), (_,s) => assessmentScreenPath(s));
-write('create_assessment', 'Create assessment with examiner and moderator', 'assessments', ['principal'], assessmentInput, (_,s) => schoolPath(s,'assessments'), (_,s) => assessmentScreenPath(s));
+const [classAssessment,offeringAssessment]=assessmentInput.options;
+const assessmentCreationTool=classAssessment.omit({context_kind:true,offering_id:true,class_section_id:true,subject_id:true}).extend({
+  context_kind:z.enum(['class_term','learning_offering']).default('class_term'), class_section_id:uuid.optional(),
+  subject_id:uuid.optional(),offering_id:uuid.optional(),
+}).strict();
+const assessmentCreationReview=z.strictObject({body:assessmentCreationTool,basis_id:uuid});
+catalogue.push({ name:'create_assessment',title:'Create assessment with examiner and moderator',domain:'assessments',portals:['principal'],kind:'write',
+  description:'Prepare a draft assessment in a class or learning offering. Read the assessment workspace for the appropriate context to obtain the real cycle, scope, examiner and moderator. Ask for missing details.',
+  contract:reviewed('Creates the exact reviewed assessment draft in the selected academic context.','Create assessment'),
+  schema:assessmentCreationReview,toolSchema:assessmentCreationTool,
+  parseArguments(value) {
+    const input=assessmentCreationTool.parse(value);
+    const body=input.context_kind==='learning_offering' ? offeringAssessment.omit({idempotency_key:true}).strict().parse(input)
+      : classAssessment.strict().parse(input);
+    return {body};
+  },
+  request(input,scope,actionId) {
+    const {body}=assessmentCreationReview.parse(input);
+    const command=assessmentInput.parse(body.context_kind==='learning_offering' ? {...body,idempotency_key:actionId} : body);
+    return {method:'POST',path:schoolPath(scope,'assessments'),body:command};
+  },
+  screen:(_input,scope)=>assessmentScreenPath(scope),
+});
 write('save_marks', 'Save explicitly supplied marks and feedback', 'assessments', staff, resultsInput, (i,s) => schoolPath(s,`assessments/${i.id}/results`), (i,s) => assessmentScreenPath(s, i.id), { id: true, permission: 'assessments.mark' });
 for (const action of ['schedule','open-marking','submit','approve','return','publish','cancel'] as const) write(`${action.replace('-','_')}_assessment`, `${action} assessment register`, 'assessments', staff, actionInput, (i,s) => schoolPath(s,`assessments/${i.id}/actions/${action}`), (i,s) => assessmentScreenPath(s, i.id), { id: true, permission: 'assessments.view' });
 verifiedRead('report_cards', 'Report-card schemes and releases', 'reports', staff, empty, (_,s) => schoolPath(s,'academic-reports/workspace'), 'report-cards', () => ({ academic_context:'offering_v1' }), 'reports.comment');
@@ -566,12 +647,12 @@ verifiedRead('workspace_report_releases', 'Visible reports workspace and release
   z.object({ id:uuid.optional() }).strict(), (i,s) => schoolPath(s,i.id ? `academic-reports/batches/${i.id}` : 'academic-reports/workspace'),
   i => i.id ? `/areas/reports/remarks?batch=${i.id}` : '/areas/reports/remarks',
   i => i.id ? {} : { academic_context:'offering_v1' }, 'reports.comment');
-catalogue.at(-1)!.workspaceOnly = true;
+catalogue.at(-1)!.discoveryHidden = true;
 verifiedRead('workspace_family_report_releases', 'Visible published progress and exact report release', 'reports', family,
   z.object({ id:uuid.optional() }).strict(), (_,s) => schoolPath(s,'academic-reports/family'),
   (i,s) => `/areas/reports/progress?${new URLSearchParams({scope:relationshipScope(s)!,student_id:s.studentId!,
     ...(i.id ? {report_batch_id:i.id} : {})}).toString()}`, (_,s) => familyQuery(s));
-catalogue.at(-1)!.workspaceOnly = true;
+catalogue.at(-1)!.discoveryHidden = true;
 write('create_report_scheme', 'Create report-card scheme', 'reports', ['principal'], schemeInput, (_,s) => schoolPath(s,'academic-reports/schemes'), 'report-cards');
 write('save_report_subjects', 'Save report-card subject weighting', 'reports', ['principal'], subjectPlanInput, (i,s) => schoolPath(s,`academic-reports/schemes/${i.id}/subjects`), 'report-cards', { id: true, method: 'PUT' });
 write('activate_report_scheme', 'Activate report-card scheme', 'reports', ['principal'], revisionInput, (i,s) => schoolPath(s,`academic-reports/schemes/${i.id}/activate`), 'report-cards', { id: true });
@@ -637,7 +718,7 @@ for (const [name, title, href] of [
   ['workspace_staff_leave_review', 'Staff leave review projection', '/areas/responsibilities/leave?projection_only=1&view=review'],
 ] as const) {
   verifiedRead(name, title, 'staff', staff, empty, (_,s) => schoolPath(s,'staff/workspace'), () => href, () => ({ projection_only:'1' }));
-  catalogue.at(-1)!.workspaceOnly = true;
+  catalogue.at(-1)!.discoveryHidden = true;
 }
 write('create_staff_profile','Create a staff profile','staff',['principal'],profileInput,(_,s)=>schoolPath(s,'staff/profiles'),'staff');
 write('create_staff_leave_policy','Create a staff leave policy','staff',['principal'],policyInput,(_,s)=>schoolPath(s,'staff/leave-policies'),'staff');
@@ -649,34 +730,50 @@ write('assign_cover','Assign a replacement for an open coverage task','staff',['
 write('set_cover_fallback_policy','Set the deadline and automatic fallback for unfilled leave cover','staff',['principal'],coveragePolicyInput,(_,s)=>schoolPath(s,'staff/coverage-policy'),(_,s)=>screenPath(s,'staff',{section:'policies'}),{method:'PATCH'});
 write('respond_to_coverage','Accept or decline a cover request','staff',['teacher'],z.object({decision:z.enum(['accepted','declined']),note:z.string().max(500),expected_revision:z.number().int().positive()}),(i,s)=>schoolPath(s,`staff/coverage-tasks/${i.id}/response`),'responsibilities',{id:true});
 read('school_records', 'School terms, classes and subjects', 'records', staff, empty, (_,s) => schoolPath(s,'administration'), 'administration', () => ({}), 'sis.manage');
-read('find_students', 'Find students by name or admission number; use next_cursor for more. Basic identity/class by default. Use profile details only if the user specifically asks for birth date or guardian contacts.', 'records', staff, z.object({search:z.string().max(80).default(''),cursor:uuid.optional(),details:z.enum(['basic','profile']).default('basic')}).strict(), '/people/students', 'students', (i,s)=>({search:i.search,cursor:i.cursor,school_id:s.schoolId}), 'sis.manage');
+verifiedRead('find_students', 'Find students by name or admission number; use next_cursor for more. Basic identity/class by default. Use profile details only if the user specifically asks for birth date or guardian contacts.', 'records', staff, z.object({search:z.string().max(80).default(''),cursor:uuid.optional(),details:z.enum(['basic','profile']).default('basic')}).strict(), '/people/students', 'students', (i,s)=>({search:i.search,cursor:i.cursor,school_id:s.schoolId}), 'sis.manage');
+catalogue.at(-1)!.permissionScope='institution';
 catalogue.find(cap=>cap.name==='find_students')!.modelProjection=(data,input)=>input?.details==='profile'?data:{
-  ...data,results:data.results?.map((student:any)=>({id:student.id,name:student.name,first_name:student.first_name,last_name:student.last_name,admission_number:student.admission_number,class_name:student.class_name,roll_number:student.roll_number})),
+  ...data,results:data.results?.map((student:any)=>({id:student.id,person_id:student.person_id,name:student.name,first_name:student.first_name,last_name:student.last_name,admission_number:student.admission_number,class_name:student.class_name,roll_number:student.roll_number})),
 };
-read('enrollment_options', 'Class and term references for student enrollment', 'records', staff, empty, '/people/enrollment-options', 'students', (_,s)=>({school_id:s.schoolId}), 'sis.manage');
+verifiedRead('enrollment_options', 'Class and term references for student enrollment', 'records', staff, empty, '/people/enrollment-options', 'students', (_,s)=>({school_id:s.schoolId}), 'sis.manage');
+catalogue.at(-1)!.permissionScope='institution';
 for (const [kind,schema] of [['terms',operations.termSchema],['classes',operations.classSchema],['subjects',operations.subjectSchema]] as const) {
   write(`create_${kind}`, `Create school ${kind}`, 'records', staff, schema, (_,s) => schoolPath(s,`catalog/${kind}`), 'administration', { permission: 'sis.manage' });
 }
-write('create_student','Create a student record and enrollment','records',staff,operations.studentSchema,(_,s)=>schoolPath(s,'students'),'students',{permission:'sis.manage'});
-write('update_student','Update student name, admission number and birth date','records',staff,operations.studentUpdateSchema,(i,s)=>schoolPath(s,`students/${i.id}`),'students',{id:true,method:'PATCH',permission:'sis.manage'});
+write(RETIRED_LEARNER_INTAKE_ACTION,'Create a student record and enrollment','records',staff,operations.studentSchema,(_,s)=>schoolPath(s,'students'),'students',{permission:'sis.manage'});
+retainedCapabilities.push(catalogue.pop()!);
+write('update_student','Update student admission number and birth date','records',staff,operations.studentUpdateSchema,(i,s)=>schoolPath(s,`students/${i.id}`),'students',{id:true,method:'PATCH',permission:'sis.manage'});
+const studentEnrollmentUpdate=catalogue.at(-1)!;
+const studentEnrollmentTool=studentEnrollmentUpdate.toolSchema!.omit({ first_name:true,last_name:true });
+studentEnrollmentUpdate.toolSchema=studentEnrollmentTool;
+studentEnrollmentUpdate.parseArguments=value=>{
+  const { record_id, ...body }=studentEnrollmentTool.parse(value);
+  return { id:record_id,body };
+};
+studentEnrollmentUpdate.description='Update admission number and birth date for an existing student enrollment record. Read the exact student first. For names, use the canonical People name correction tool.';
 write('add_school_closure','Add a holiday or school closure','timetable',['principal'],z.object({term_id:uuid,starts_on:date,ends_on:date,kind:z.enum(['public_holiday','local_holiday','emergency_closure']),label:z.string().min(3).max(160),reason:z.string().min(3).max(500)}),'/principal/calendar/closures','calendar');
 write('set_teaching_target','Set curriculum teaching-time target','timetable',['principal'],z.object({term_id:uuid,class_section_id:uuid,subject_id:uuid,target_minutes:z.number().int().min(30).max(120000),expected_revision:z.number().int().nonnegative(),reason:z.string().min(3).max(500)}),'/principal/timetable/targets','timetable');
-read('fee_workspace', 'Invoices, payments and fee reviews', 'fees', all, empty, (_,s) => schoolPath(s,'fees/workspace'), 'fees', (_,s) => familyQuery(s), 'fees.manage');
-read('student_fees', 'Read invoices, outstanding balances, payments and fee reviews for one student. Use the student ID from find_students or another authorized record.', 'fees', staff,
+verifiedRead('fee_workspace', 'Invoices, payments and fee reviews', 'fees', all, empty, (_,s) => schoolPath(s,'fees/workspace'), 'fees', (_,s) => familyQuery(s), 'fees.manage');
+verifiedRead('student_fees', 'Read invoices, outstanding balances, payments and fee reviews for one student. Use the student ID from find_students or another authorized record.', 'fees', staff,
   z.object({student_id:uuid}).strict(), (_,s)=>schoolPath(s,'fees/workspace'), (i,s)=>screenPath(s,'fees',{student_id:i.student_id}), i=>({student_id:i.student_id}), 'fees.manage');
 catalogue.find(cap=>cap.name==='student_fees')!.title='Student fees';
 for(const name of ['student_fees','fee_workspace'])catalogue.find(cap=>cap.name===name)!.modelProjection=feeModelProjection;
-read('fee_students', 'Permitted students for school invoices', 'fees', staff, empty, (_,s) => schoolPath(s,'fees/students'), 'fees', () => ({}), 'fees.manage');
+verifiedRead('fee_students', 'Find eligible students for school invoices by name or admission number', 'fees', staff,
+  z.strictObject({ search: z.string().trim().max(80).default(''), cursor: uuid.optional() }), (_,s) => schoolPath(s,'fees/students'), 'fees', i => i, 'fees.manage');
 write('create_invoice', 'Create fee invoice', 'fees', staff, operations.invoiceSchema, (_,s) => schoolPath(s,'fees/invoices'), 'fees', { permission: 'fees.manage' });
 write('record_payment', 'Record a payment already received; does not transfer money', 'fees', staff, operations.paymentSchema, (i,s) => schoolPath(s,`fees/invoices/${i.id}/payments`), 'fees', { id: true, permission: 'fees.manage' });
 write('report_fee_payment','Report a payment already made for school verification; does not send money','fees',['parent'],feeRequestSchema.options[0],(i,s)=>schoolPath(s,`fees/invoices/${i.id}/reviews`),'fees',{id:true});
 write('query_fee_charge','Ask the school about an invoice charge','fees',['parent'],feeRequestSchema.options[1],(i,s)=>schoolPath(s,`fees/invoices/${i.id}/reviews`),'fees',{id:true});
 write('review_fee_submission','Respond to a fee query or verify an explicitly checked payment','fees',staff,feeDecisionSchema,(i,s)=>schoolPath(s,`fees/reviews/${i.id}/decision`),'fees',{id:true,permission:'fees.manage'});
 verifiedRead('published_policies', 'Published school policies', 'policies', all, empty, (_,s) => schoolPath(s,'governance/policies'), (_,s) => screenPath(s,s.portal === 'principal' ? 'governance' : 'policies'), () => ({}));
-read('my_transport', 'My child journey, approved arrangement and ride state', 'transport', family, empty, (_,s) => `/departure/${s.portal === 'student' ? 'student' : 'family'}`, (_,s) => departureScreenPath(s), (_,s) => familyQuery(s));
-read('assigned_journeys', 'My assigned transport rides and duty status', 'transport', staff, empty, '/departure/collector', (_,s) => departureScreenPath(s), () => ({}), 'departure.collect');
-read('transport_workspace', 'School routes, trips and departure requests', 'transport', ['principal'], empty, (_,s) => `/departure/schools/${s.schoolId}/workspace`, (_,s) => departureScreenPath(s), () => ({}), 'departure.manage');
-read('transport_trip','Planned journey, roster and duty revision','transport',['principal'],idInput,(i,s)=>`/departure/schools/${s.schoolId}/trips/${i.id}`,(i,s)=>departureScreenPath(s,i.id),()=>({}),'departure.manage');
+verifiedRead('my_transport', 'My selected learner’s journey, approved plan and ride state', 'transport', family, dateInput, (_,s) => `/departure/${s.portal === 'student' ? 'student' : 'family'}`, (_,s) => departureScreenPath(s), (i,s) => ({ ...i,...(s.portal==='parent'?familyQuery(s):{}) }));
+catalogue.at(-1)!.sourceProjection=projectFamilyDeparture;
+verifiedRead('assigned_journeys', 'My assigned transport rides and duty status at this campus', 'transport', staff, empty, '/departure/collector', (_,s) => departureScreenPath(s), () => ({}), 'departure.collect');
+catalogue.at(-1)!.sourceProjection=projectAssignedDeparture;
+verifiedRead('transport_workspace', 'School routes, scheduled trips, service patterns and plans', 'transport', ['principal'], empty, (_,s) => `/departure/schools/${s.schoolId}/workspace`, (_,s) => departureScreenPath(s), () => ({}), 'departure.manage');
+catalogue.at(-1)!.sourceProjection=projectManagedDeparture;
+verifiedRead('transport_trip','Planned journey, roster and duty revision','transport',['principal'],idInput,(i,s)=>`/departure/schools/${s.schoolId}/trips/${i.id}`,(i,s)=>departureScreenPath(s,i.id),()=>({}),'departure.manage');
+catalogue.at(-1)!.sourceProjection=projectManagedTrip;
 write('plan_transport_trip','Plan a dated ride on an existing route; does not start the bus','transport',['principal'],z.object({route_id:uuid,service_date:date,direction:z.enum(['to_institution','from_institution']),scheduled_departure_time:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),assigned_collector_user_id:uuid,backup_collector_user_id:uuid.nullable().optional()}),(_,s)=>`/departure/schools/${s.schoolId}/trips`,(_,s)=>departureScreenPath(s),{permission:'departure.manage'});
 write('plan_transport_service','Schedule recurring rides on an existing route','transport',['principal'],z.object({route_id:uuid,label:z.string().min(2).max(120),direction:z.enum(['to_institution','from_institution']),weekdays:z.array(z.number().int().min(1).max(7)).min(1).max(7),departure_time:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),primary_collector_user_id:uuid,backup_collector_user_id:uuid.nullable().optional(),valid_from:date,valid_until:date.nullable().optional()}),(_,s)=>`/departure/schools/${s.schoolId}/service-patterns`,(_,s)=>departureScreenPath(s),{permission:'departure.manage'});
 write('generate_transport_trips','Prepare dated rides from an existing service schedule, up to six weeks','transport',['principal'],z.object({from_date:date,to_date:date,pattern_id:uuid}),(_,s)=>`/departure/schools/${s.schoolId}/trips/generate`,(_,s)=>departureScreenPath(s),{permission:'departure.manage'});
@@ -690,7 +787,7 @@ for (const [name,title,domain,page,portals] of [
   ['account_security','Passwords, identity, MFA and account access changes require the secure account screen.','security','',all],
   ['attendance_reconciliation','Unexplained offline or paper attendance discrepancies require human reconciliation.','attendance','attendance',['principal']],
   ['staff_changes','Staff role, leave and responsibility changes use the reviewed Staff workflow.','staff','staff',staff],
-  ['student_enrollment','Enrollment, imports, guardians and authority changes use the reviewed student-record workflow.','records','students',staff],
+  ['student_enrollment','Bulk learner imports, guardian links and authority changes require the owning People workflow.','records','students',staff],
   ['event_consent','Consent and collection authority require the authorized guardian in the event screen.','events','events',family],
   ['leave_authorization','Guardian leave authorization requires the authorized guardian in the leave-request screen.','leave','leave',family],
   ['policy_changes','Policy drafting, publication and authority rules use the reviewed Governance workflow.','policies','governance',['principal']],
@@ -704,6 +801,10 @@ for (const [name,title,domain,page,portals] of [
         ? departureScreenPath(s)
         : screenPath(s,name === 'staff_changes' && s.portal === 'teacher' ? 'responsibilities' : page) });
 }
+
+catalogue.push(...peopleParityCapabilities,...financeParityCapabilities,...financeCorrectionCapabilities,...academicParityCapabilities,...operationsParityCapabilities);
+catalogue.push(...assignmentParityCapabilities,...attendanceParityCapabilities,...diningParityCapabilities,...enrollmentParityCapabilities);
+catalogue.push(...resultsReportsParityCapabilities);
 
 export const CAPABILITIES: readonly Capability[] = catalogue;
 // The register picker needs class context, not a second copy of every weekly slot.
@@ -740,11 +841,12 @@ export function verificationScreen(cap:Capability,input:any,scope:AgentScope,dat
   if (cap.domain==='leave') return screenPath(scope,'leave',{ leave_id:input.id??data?.id });
   if (['report_scheme','create_report_scheme','save_report_subjects','activate_report_scheme'].includes(cap.name)) return screenPath(scope,'report-cards',{ scheme:input.id??data?.id,view:'schemes' });
   if (cap.name==='generate_report_cards'||cap.name==='report_comment') return screenPath(scope,'report-cards',{ batch:cap.name==='report_comment'?input.id:data?.id,view:'releases' });
-  return cap.screen(input,scope);
+  return cap.screen(input,scope,data,basis);
 }
 export function availableCapabilities(scope: AgentScope, includeHistory = false) {
   return (includeHistory ? [...CAPABILITIES,...retainedCapabilities] : CAPABILITIES).filter(cap => cap.portals.includes(scope.portal)
     && (scope.portal !== 'teacher' || !cap.permission || scope.permissions.includes(cap.permission))
+    && (!cap.permissionScope || !cap.permission || scope.portal === 'principal' || scope.institutionPermissions?.includes(cap.permission))
     && (scope.proFeaturesEnabled !== false || isBasicAssistantCapability(cap.name)));
 }
 // Small, evidence-linked answers remain available without the Pro preview.
@@ -753,18 +855,46 @@ export function isBasicAssistantCapability(name: string) {
   return name === 'my_attendance' || name.endsWith('_overview');
 }
 export function capabilityTool(capability: Capability): ToolDefinition {
-  return { name: capability.name, description: modelToolDescription(capability), parameters: z.toJSONSchema(capability.toolSchema ?? capability.schema, { io: 'input', unrepresentable: 'any' }) };
+  const schema = capability.toolSchema ?? capability.schema;
+  return { name: capability.name, description: modelToolDescription(capability), parameters: z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }) };
 }
+/** Only typed references may use lookup labels. Free text is displayed verbatim. */
+const reviewReferences = new WeakMap<Capability,readonly string[]>();
+export function reviewReferencePaths(capability:Capability):readonly string[] {
+  const cached=reviewReferences.get(capability);
+  if (cached) return cached;
+  const body=capability.schema.shape.body;
+  const paths:string[]=[];
+  if (body instanceof z.ZodType) {
+    function visit(shape:z.core.JSONSchema._JSONSchema,path:string[]) {
+      if (typeof shape==='boolean' || path.length>8 || paths.length>=64) return;
+      if (path.length && (shape.format==='uuid' || shape.anyOf?.length===2 &&
+        shape.anyOf.some(branch=>branch.format==='uuid') && shape.anyOf.some(branch=>branch.type==='null'))) {
+        paths.push(path.join('.'));
+      }
+      for (const [key,child] of Object.entries(shape.properties??{})) {
+        if (/^[a-z][a-z_0-9]{0,39}$/u.test(key)) visit(child,[...path,key]);
+      }
+      if (shape.items && !Array.isArray(shape.items)) visit(shape.items,[...path,'*']);
+    }
+    visit(z.toJSONSchema(body,{io:'input',unrepresentable:'any'}),[]);
+  }
+  reviewReferences.set(capability,paths);
+  return paths;
+}
+
 export { capabilityManifest };
 export function findCapabilities(query: string, available: readonly Capability[], contextDomains: string[] = []) {
   const words = routingWords(query);
+  const normalized = query.toLowerCase().replace(/[^a-z0-9]+/gu,' ').trim();
   const explicit = intentDomains(query);
   const domains = explicit.length ? explicit : contextDomains.slice(-1);
   const preferred = domains.flatMap(domain=>domainStarters[domain]??[]);
-  const ranked = available.filter(cap => !cap.workspaceOnly).map(cap => {
+  const ranked = available.filter(cap => !cap.discoveryHidden).map(cap => {
     const tokens = new Set(routingWords(`${cap.name.replace(/_/g,' ')} ${cap.description}`));
     const preference = preferred.indexOf(cap.name);
-    const score = (domains.includes(cap.domain)?30:0) + (preference>=0?40-preference:0)
+    const exact=normalized !== '' && normalized === cap.name.replaceAll('_',' ');
+    const score = (exact?200:0) + (domains.includes(cap.domain)?30:0) + (preference>=0?40-preference:0)
       + words.reduce((sum,word)=>sum+(tokens.has(word)?2:0),0);
     return {cap,score};
   }).sort((a,b)=>b.score-a.score);

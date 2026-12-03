@@ -30,15 +30,32 @@ export const participantNameCorrectionSchema = z.object({
   first_name: z.string().trim().min(1).max(150), last_name: z.string().trim().max(150).default(""),
   expected_revision: z.number().int().positive(), reason: z.string().trim().min(3).max(500), idempotency_key: uuid,
 }).strict();
+export const groupPeopleSelection = z.strictObject({ person_ids: z.array(uuid).min(1).max(25)
+  .refine(ids => new Set(ids).size === ids.length, 'Select each person only once.') });
+export const groupReviewSelection = groupPeopleSelection.extend({
+  group: z.strictObject({ id:uuid,effective_on:z.iso.date() }).optional(),
+});
+const groupPersonRevision = z.strictObject({ id: uuid, revision: z.number().int().positive() });
+const revisionSelection = z.array(groupPersonRevision).max(25).refine(people => new Set(people.map(person=>person.id)).size===people.length,
+  'Each reviewed person must appear only once.');
+const rosterFingerprint = (people: Array<z.infer<typeof groupPersonRevision>>) =>
+  createHash('sha256').update(JSON.stringify(people.map(({id,revision})=>[id,revision]))).digest('hex');
 export const participationGroupSchema = z.object({
   name: z.string().trim().min(1).max(150), person_ids: z.array(uuid).min(1).max(2000),
   starts_on: z.iso.date(), ends_on: z.iso.date().nullable().optional().default(null), idempotency_key: uuid,
+  expected_people: z.array(groupPersonRevision).min(1).max(25).optional(),
 }).strict().refine((value) => new Set(value.person_ids).size === value.person_ids.length, "Select each person only once.")
+  .refine(value => !value.expected_people || (value.expected_people.length === value.person_ids.length &&
+    new Set(value.expected_people.map(person => person.id)).size === value.expected_people.length &&
+    value.expected_people.every(person => value.person_ids.includes(person.id))), 'Review every selected person.')
   .refine((value) => !value.ends_on || value.ends_on >= value.starts_on, "Group end must not precede its start.");
-const replaceMembersSchema = z.object({
+export const replaceMembersSchema = z.object({
   person_ids: z.array(uuid).min(1).max(2000), effective_on: z.iso.date(), expected_revision: z.number().int().positive(), idempotency_key: uuid,
-}).strict().refine((value) => new Set(value.person_ids).size === value.person_ids.length, "Select each person only once.");
-const profileCorrectionSchema = z.object({ expected_revision: z.number().int().positive(),
+  reviewed_people: z.strictObject({ previous_fingerprint:z.string().regex(/^[a-f0-9]{64}$/u),proposed:revisionSelection }).optional(),
+}).strict().refine((value) => new Set(value.person_ids).size === value.person_ids.length, "Select each person only once.")
+  .refine(value => !value.reviewed_people || (value.reviewed_people.proposed.length===value.person_ids.length &&
+    value.reviewed_people.proposed.every(person=>value.person_ids.includes(person.id))), 'Review every selected person.');
+export const profileCorrectionSchema = z.object({ expected_revision: z.number().int().positive(),
   contact_email: personContactEmail, contact_phone: personContactPhone,
   reason: z.string().trim().min(3).max(500), idempotency_key: uuid }).strict();
 const connectionCreateSchema = z.object({ type: z.literal("mentor_of"), target_person_id: uuid, starts_on: z.iso.date(),
@@ -263,10 +280,40 @@ export class ParticipationPeopleService {
     });
   }
 
-  private async peopleExist(db: Transaction<Database>, schoolId: string, ids: string[]) {
-    const rows = (await sql<{ id: string }>`SELECT id FROM school_people WHERE school_id=${schoolId}::uuid
+  private async peopleExist(db: Transaction<Database>, schoolId: string, ids: string[], expected?: Array<z.infer<typeof groupPersonRevision>>) {
+    const rows = (await sql<{ id: string; revision: number }>`SELECT id,revision FROM school_people WHERE school_id=${schoolId}::uuid
       AND id=ANY(${ids}::uuid[]) AND retired_at IS NULL FOR SHARE`.execute(db)).rows;
     if (rows.length !== ids.length) throw new BadRequestException("Choose active people from this institution.");
+    if (expected && expected.some(person => rows.find(row => row.id === person.id)?.revision !== person.revision)) {
+      throw new ConflictException('A selected person changed after review. Review the group again.');
+    }
+  }
+
+  async groupPeople(user: AuthUser, schoolId: string, raw: unknown) {
+    const { person_ids,group } = groupReviewSelection.parse(raw);
+    return this.db.transaction().execute(async db => {
+      await this.authorize(db,user,schoolId);
+      const rows = (await sql<{id:string;revision:number;label:string}>`SELECT id,revision,trim(concat_ws(' ',first_name,last_name)) AS label
+        FROM school_people WHERE school_id=${schoolId}::uuid AND id=ANY(${person_ids}::uuid[]) AND retired_at IS NULL ORDER BY id`.execute(db)).rows;
+      if (rows.length !== person_ids.length) throw new BadRequestException('Choose active people from this institution.');
+      if (!group) return { school_id:schoolId, people:rows };
+      const current = (await sql<GroupRow>`SELECT id,name,revision,is_active FROM participation_groups
+        WHERE school_id=${schoolId}::uuid AND id=${group.id}::uuid AND is_active`.execute(db)).rows[0];
+      if (!current) throw new NotFoundException('Group not found in this institution.');
+      const members = await this.reviewMembership(db,schoolId,group.id,group.effective_on);
+      return { school_id:schoolId,people:rows,group:{ id:current.id,name:current.name,revision:current.revision,
+        effective_on:group.effective_on,members:members.map(person=>person.label),membership_fingerprint:rosterFingerprint(members) } };
+    });
+  }
+
+  private async reviewMembership(db: Transaction<Database>, schoolId: string, id: string, date: string, lock = false) {
+    const rows = (await sql<{id:string;revision:number;label:string}>`SELECT p.id,p.revision,trim(concat_ws(' ',p.first_name,p.last_name)) AS label
+      FROM participation_group_members m JOIN school_people p ON p.school_id=m.school_id AND p.id=m.person_id
+      WHERE m.school_id=${schoolId}::uuid AND m.group_id=${id}::uuid AND p.retired_at IS NULL
+        AND m.starts_on<=${date}::date AND (m.ends_on IS NULL OR m.ends_on>=${date}::date)
+      ORDER BY p.id LIMIT 26 ${lock ? sql`FOR SHARE OF m,p` : sql``}`.execute(db)).rows;
+    if (rows.length>25) throw new ConflictException('Use the People workspace to review membership for groups larger than 25.');
+    return rows;
   }
 
   createGroup(req: AuthenticatedRequest, schoolId: string, raw: unknown) {
@@ -275,12 +322,12 @@ export class ParticipationPeopleService {
     return this.command(req, schoolId, input.idempotency_key, input,
       { kind: "participation_group", domain: "people", domain_id: id, label: input.name, lifecycle_state: "active", source_revision: 1, metadata: {} }, 0,
       async (db, prepared) => {
-        await this.peopleExist(db, schoolId, input.person_ids);
+        await this.peopleExist(db, schoolId, input.person_ids, input.expected_people);
         await sql`INSERT INTO participation_groups(id,school_id,name,created_by,created_at) VALUES(${id}::uuid,${schoolId}::uuid,${input.name},${req.authUser.id}::uuid,${executionNow().toISOString()}::timestamptz)`.execute(db);
         await sql`INSERT INTO participation_group_members(school_id,group_id,person_id,starts_on,ends_on,created_by,recorded_at)
           SELECT ${schoolId}::uuid,${id}::uuid,person_id,${input.starts_on}::date,${input.ends_on}::date,${req.authUser.id}::uuid,${executionNow().toISOString()}::timestamptz FROM unnest(${input.person_ids}::uuid[]) person_id`.execute(db);
         await this.projectMembers(db, req, schoolId, { id, name: input.name, revision: 1, is_active: true }, prepared);
-        return { id, name: input.name, revision: 1 };
+        return { id, name: input.name, revision: 1, ...(input.expected_people ? { review_id:input.idempotency_key,school_id:schoolId } : {}) };
       });
   }
 
@@ -296,7 +343,13 @@ export class ParticipationPeopleService {
         const current = (await sql<{ revision: number }>`SELECT revision FROM participation_groups WHERE school_id=${schoolId}::uuid AND id=${id}::uuid AND is_active FOR UPDATE`.execute(db)).rows[0];
         if (current?.revision !== input.expected_revision) throw new ConflictException("This group changed. Refresh before editing its membership.");
         if (input.effective_on < await this.today(db, schoolId)) throw new BadRequestException("Use today or a future membership date; historical rosters are retained.");
-        await this.peopleExist(db, schoolId, input.person_ids);
+        if (input.reviewed_people) {
+          const members = await this.reviewMembership(db,schoolId,id,input.effective_on,true);
+          if (rosterFingerprint(members)!==input.reviewed_people.previous_fingerprint) {
+            throw new ConflictException('The effective group membership changed after review.');
+          }
+        }
+        await this.peopleExist(db, schoolId, input.person_ids, input.reviewed_people?.proposed);
         const future = (await sql<{ latest_start: string | null }>`SELECT max(starts_on)::text AS latest_start FROM participation_group_members
           WHERE school_id=${schoolId}::uuid AND group_id=${id}::uuid AND starts_on>=${input.effective_on}::date`.execute(db)).rows[0]?.latest_start;
         if (future) throw new ConflictException(`Membership already starts on or after this date. Choose a date after ${future} rather than overwriting dated history.`);
@@ -308,7 +361,7 @@ export class ParticipationPeopleService {
         await this.projectMembers(db, req, schoolId, { id, name: group.name, revision: input.expected_revision + 1, is_active: true }, prepared, input.effective_on);
         await this.history(db, req, schoolId, "group_members", id, input.expected_revision + 1, input.effective_on,
           "Reviewed group membership change", { person_ids: input.person_ids });
-        return { id, revision: input.expected_revision + 1 };
+        return { id, revision: input.expected_revision + 1, ...(input.reviewed_people ? { review_id:input.idempotency_key,school_id:schoolId } : {}) };
       });
   }
 

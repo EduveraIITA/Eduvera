@@ -25,16 +25,16 @@ function fixture(): backPolicy.CampusNavigationState {
   const state = (key: string, type: string, index: number, routes: backPolicy.CampusNavigationRoute[]): backPolicy.CampusNavigationState => ({ key,type,index,routes,stale: false,routeKeySeq: 10,routeNames: [...new Set(routes.map(route => route.name))] });
   return state('root','stack',0,[{ key: 'campus',name: '(campus)',state: state('tabs','tab',0,[{ key: 'areas-tab',name: 'areas',state: state('areas-stack','stack',1,[{ key: 'areas-index',name: 'index' },{ key: 'visitor-form',name: '[...path]',params: { path: ['in-out','visits','new'] } }]) },{ key: 'more-tab',name: 'more',state: state('more-stack','stack',0,[{ key: 'more-index',name: 'index' }]) }]) }]);
 }
-type Harness = { back(): void; reset(): void; remove(): void; render(): Promise<void>; setBlocked(v: boolean): void; setPreserves(v: boolean): void; recheck(): void; text(): string; prompts: Button[][]; discarded(): number; disabled(): number; dispatches: { type: string; payload?: backPolicy.CampusNavigationState }[]; prevented(): boolean };
+type Harness = { back(): void; reset(): void; remove(): void; openRequestedScreen(href: string,assertCurrent: () => void): void; pushes: string[]; render(): Promise<void>; setBlocked(v: boolean): void; setPreserves(v: boolean): void; recheck(): void; text(): string; prompts: Button[][]; discarded(): number; disabled(): number; dispatches: { type: string; payload?: backPolicy.CampusNavigationState }[]; prevented(): boolean };
 async function harness(run: (h: Harness) => Promise<void>, localCallback = true) {
   const dom = new JSDOM('<div id="root"></div>'), old = { window: globalThis.window,document: globalThis.document,IS_REACT_ACT_ENVIRONMENT: (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT };
   Object.assign(globalThis,{ window: dom.window,document: dom.window.document,IS_REACT_ACT_ENVIRONMENT: true });
   const tree = fixture(), routeContext = createContext({ key: 'visitor-form' }), assistantOwner = createContext(false), session = { scopeKey: 'actor:campus:live',ready: true,status: 'authenticated',user: { id: 'actor' } };
   let discarded = 0, disabled = 0, prevented = false, remove!: (event: Removal) => void;
-  const prompts: Button[][] = [], dispatches: { type: string; payload?: backPolicy.CampusNavigationState }[] = [], navigation = { dispatch(action: { type: string; payload?: backPolicy.CampusNavigationState }) { dispatches.push(action); },setOptions() {} };
+  const pushes: string[] = [], prompts: Button[][] = [], dispatches: { type: string; payload?: backPolicy.CampusNavigationState }[] = [], navigation = { dispatch(action: { type: string; payload?: backPolicy.CampusNavigationState }) { dispatches.push(action); },setOptions() {} };
   const dependencies: Record<string,unknown> = {
     react: React,'react/jsx-runtime': require('react/jsx-runtime'),'react-native': { Platform: { OS: 'ios' },Keyboard: { dismiss() {} },BackHandler: { addEventListener() { return { remove() {} }; } } },
-    'expo-router': { useIsFocused: () => true,useNavigation: () => navigation,useRootNavigation: () => navigation,useRootNavigationState: () => tree,useRoute: () => useContext(routeContext),useRouter: () => ({ push() {},replace() {},setParams() {},back() {} }),useUnstableGlobalHref: () => '/areas/in-out/visits/new',usePreventRemove: (v: boolean, handler: (event: Removal) => void) => { prevented = v; remove = handler; return () => { disabled++; }; } },
+    'expo-router': { useIsFocused: () => true,useNavigation: () => navigation,useRootNavigation: () => navigation,useRootNavigationState: () => tree,useRoute: () => useContext(routeContext),useRouter: () => ({ push(href: string) { pushes.push(href); },replace() {},setParams() {},back() {} }),useUnstableGlobalHref: () => '/areas/in-out/visits/new',usePreventRemove: (v: boolean, handler: (event: Removal) => void) => { prevented = v; remove = handler; return () => { disabled++; }; } },
     '../auth/SessionProvider': { useSession: () => session },'../lib/api': { captureApiContext: () => ({ assertCurrent() {} }) },'../lib/campus-tabs': tabs,'../lib/tab-configuration': configuration,'../lib/navigation': { canonicalNativeHref },'../lib/back-policy': backPolicy,'../lib/assistant-presentation-policy': assistantPolicy,'../lib/assistant-overlay': overlay,
     './assistant-presentation-context': { useAssistantPresentationState: () => ({ mode: 'hidden',expanded: false,active: false,setExpanded() {},close() {},open() {} }) },'./assistant-overlay-context': { AssistantOverlayOwnerContext: assistantOwner },'./Alert': { Alert: { alert(_title: string,_message: string,buttons: Button[]) { prompts.push(buttons); } } },'../lib/back-browser-traversal': traversal,'../lib/back-presentation': presentation,
   };
@@ -49,7 +49,7 @@ async function harness(run: (h: Harness) => Promise<void>, localCallback = true)
   }
   const renderer = createRoot(dom.window.document.getElementById('root')!);
   const render = async () => { await act(async () => renderer.render(React.createElement(exports.BackNavigationProvider,null,React.createElement(routeContext.Provider,{ value: { key: 'visitor-form' } },React.createElement(Form))))); };
-  try { await render(); await run({ back: () => back.onPress(),reset: () => actions.reselectTab('/areas'),remove: () => remove({ data: { action: { type: 'POP' } },repeat() { dispatches.push({ type: 'SDK_REPEAT' }); } }),render,setBlocked: value => changeBlocked(value),setPreserves: value => changePreserves(value),recheck: () => { session.ready = false; session.status = 'loading'; },text: () => dom.window.document.body.textContent ?? '',prompts,discarded: () => discarded,disabled: () => disabled,dispatches,prevented: () => prevented }); }
+  try { await render(); await run({ back: () => back.onPress(),reset: () => actions.reselectTab('/areas'),remove: () => remove({ data: { action: { type: 'POP' } },repeat() { dispatches.push({ type: 'SDK_REPEAT' }); } }),openRequestedScreen: (href,assertCurrent) => actions.onAssistantNavigate(href,assertCurrent),pushes,render,setBlocked: value => changeBlocked(value),setPreserves: value => changePreserves(value),recheck: () => { session.ready = false; session.status = 'loading'; },text: () => dom.window.document.body.textContent ?? '',prompts,discarded: () => discarded,disabled: () => disabled,dispatches,prevented: () => prevented }); }
   finally { await act(async () => renderer.unmount()); Object.assign(globalThis,old); dom.window.close(); }
 }
 
@@ -69,3 +69,24 @@ test('local preservation never bypasses busy, session verification or another di
 test('a preservation flag without a local callback cannot exempt route Back', async () => harness(async h => {
   await act(async () => h.back()); assert.equal(h.prompts.length,1); assert.equal(h.discarded(),0); assert.equal(h.dispatches.length,0);
 },false));
+test('a requested Assistant destination is exact even when ordinary routing would infer Back and keeps the draft', async () => harness(async h => {
+  await act(async () => h.openRequestedScreen('/areas/in-out/visits',() => {}));
+  assert.deepEqual(h.pushes,['/areas/in-out/visits']);
+  assert.equal(h.dispatches.length,0);
+  assert.equal(h.prompts.length,0);
+  assert.match(h.text(),/Retained visitor draft/);
+}));
+test('Assistant navigation preserves the exact passive route and selectors', async () => harness(async h => {
+  const href = '/areas/timetable/schedule?date=2026-12-03&projection_only=1';
+  await act(async () => h.openRequestedScreen(href,() => {}));
+  assert.deepEqual(h.pushes,[href]);
+}));
+test('an Assistant destination checks ownership at the last push and respects the owning blocked guard', async () => harness(async h => {
+  let checks = 0;
+  await act(async () => h.openRequestedScreen('/areas/calendar',() => { if (++checks > 1) throw new Error('Scope stopped'); }));
+  assert.deepEqual(h.pushes,[]);
+  await act(async () => h.setBlocked(true));
+  await act(async () => h.openRequestedScreen('/areas/calendar',() => {}));
+  assert.deepEqual(h.pushes,[]);
+  assert.equal(h.discarded(),0);
+}));

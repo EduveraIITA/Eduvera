@@ -6,7 +6,6 @@ import { ControlButton } from './DomainControls';
 import type { TemporalFieldProps } from './TemporalField.types';
 import { TemporalValueControl } from './TemporalValueControl';
 import { useTheme } from './theme';
-import { useWorkspaceUiDate } from './workspace-ui-widget';
 
 export function TemporalField(props: TemporalFieldProps) {
   return props.mode === 'datetime' && props.timeZone
@@ -14,12 +13,12 @@ export function TemporalField(props: TemporalFieldProps) {
     : <DeviceTemporalField {...props} />;
 }
 
-function DeviceTemporalField({ label, mode, value, onChange, disabled, minimumDate, maximumDate, rowLabel, workspaceUi }: TemporalFieldProps) {
+function DeviceTemporalField({ label, mode, value, onChange, disabled, minimumDate, maximumDate, rowLabel,  onEditingChange }: TemporalFieldProps) {
   const [open, setOpen] = useState<'date' | 'time' | null>(null), date = new Date(mode === 'date' && browserCalendarDay(value) ? value + 'T12:00:00' : value || Date.now());
-  useWorkspaceUiDate(mode === 'date' ? workspaceUi : undefined, label, value, !!disabled || !!open, minimumDate, maximumDate);
   const change = (selected: Date) => onChange(mode === 'date' ? `${selected.getFullYear()}-${String(selected.getMonth() + 1).padStart(2, '0')}-${String(selected.getDate()).padStart(2, '0')}` : selected.toISOString());
+  const choose = (next: 'date' | 'time' | null) => { setOpen(next); onEditingChange?.(next !== null); };
   const display = mode === 'date' && browserCalendarDay(value) ? new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(date) : value || 'Choose';
-  return <View style={{ gap: 8 }}>{rowLabel ? <TemporalValueControl label={rowLabel} accessibilityLabel={label} value={display} disabled={disabled} onPress={() => setOpen('date')} /> : <ControlButton title={`${label}: ${value || 'Choose'}`} disabled={disabled} onPress={() => setOpen('date')} />}{open ? <><DateTimePicker mode={Platform.OS === 'ios' && mode === 'datetime' ? 'datetime' : open} value={Number.isFinite(date.getTime()) ? date : new Date()} disabled={disabled} minimumDate={minimumDate} maximumDate={maximumDate} onChange={(_event, selected) => { if (selected) change(selected); if (Platform.OS !== 'ios') setOpen(mode === 'datetime' && open === 'date' ? 'time' : null); }} />{Platform.OS === 'ios' ? <ControlButton title="Done" onPress={() => setOpen(null)} /> : null}</> : null}</View>;
+  return <View style={{ gap: 8 }}>{rowLabel ? <TemporalValueControl label={rowLabel} accessibilityLabel={label} value={display} disabled={disabled} onPress={() => choose('date')} /> : <ControlButton title={`${label}: ${value || 'Choose'}`} disabled={disabled} onPress={() => choose('date')} />}{open ? <><DateTimePicker mode={Platform.OS === 'ios' && mode === 'datetime' ? 'datetime' : open} value={Number.isFinite(date.getTime()) ? date : new Date()} disabled={disabled} minimumDate={minimumDate} maximumDate={maximumDate} onChange={(event, selected) => { if (selected && event.type !== 'dismissed') change(selected); if (Platform.OS !== 'ios') choose(event.type !== 'dismissed' && mode === 'datetime' && open === 'date' ? 'time' : null); }} />{Platform.OS === 'ios' ? <ControlButton title="Done" onPress={() => choose(null)} /> : null}</> : null}</View>;
 }
 
 function CampusDateTimeField({ label, value, onChange, disabled, minimumDate, maximumDate, rowLabel, timeZone }: TemporalFieldProps & { timeZone: string }) {

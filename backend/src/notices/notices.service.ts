@@ -13,6 +13,7 @@ import {
   createNoticeSchema,
   deliveryAttemptSchema,
   noticePortalSchema,
+  noticeReviewOperation,
   noticeWorkspaceScopeSchema,
   publishNoticeSchema,
   respondNoticeSchema,
@@ -81,6 +82,7 @@ interface ActorScope {
 interface CommandRow { request_hash: string; result: unknown }
 interface NoticeMutationResult { id: string; revision: number; status: NoticeStatus }
 interface PublishResult extends NoticeMutationResult { recipient_count: number }
+interface ReviewAudience { audience_hash: string; recipient_count: number; app_count: number }
 interface ResponseResult { id: string; recipient_id: string; recipient_revision: number; response_value: string | null }
 interface DeliveryResult { id: string; recipient_id: string; delivery_attempt_id: string; status: string }
 
@@ -179,16 +181,20 @@ export class NoticesService {
     const scope = "portal" in query
       ? await this.actorScope(this.db, user, query.portal, query.school_id)
       : await this.responsibilityScope(this.db, user, query.school_id);
+    return this.authoringReferences(this.db, user, scope);
+  }
+
+  private async authoringReferences(db: Db, user: AuthUser, scope: Pick<ActorScope, "school_id" | "role">) {
     const rows = scope.role === "admin" ? (await sql<{ id: string; name: string }>`
       SELECT section.id,concat('Class ',section.grade,section.section) AS name
       FROM class_sections section WHERE section.school_id=${scope.school_id}::uuid
       ORDER BY section.academic_year DESC,section.grade,section.section,section.id
-    `.execute(this.db)).rows : (await sql<{ id: string; name: string }>`
+    `.execute(db)).rows : (await sql<{ id: string; name: string }>`
       SELECT section.id,concat('Class ',section.grade,section.section) AS name
       FROM class_sections section WHERE section.school_id=${scope.school_id}::uuid
         AND staff_has_class_permission(section.school_id,${user.id}::uuid,'messages.send',section.id)
       ORDER BY section.academic_year DESC,section.grade,section.section,section.id
-    `.execute(this.db)).rows;
+    `.execute(db)).rows;
     return {
       school_id: scope.school_id,
       classes: rows,
@@ -287,6 +293,29 @@ export class NoticesService {
     return { ...notice, can_manage: false as const, audiences: [], recipient: { ...recipient, deliveries } };
   }
 
+  /** Current owner source for immutable action review. No recipients or
+   * deliveries are created, and the response carries no recipient identities. */
+  async review(user: AuthUser, idValue: string, rawQuery: Record<string, string | undefined>) {
+    const id = z.uuid().parse(idValue);
+    const { operation } = z.strictObject({ operation: noticeReviewOperation }).parse(rawQuery);
+    return this.db.transaction().setIsolationLevel("repeatable read").execute(async (db) => {
+      const notice = await this.notice(db, id);
+      const role = await this.assertManager(db, user, notice);
+      const audiences = await this.audiences(db, id);
+      const refs = await this.authoringReferences(db, user, { role, school_id: notice.school_id });
+      const audience_labels = audiences.map(audience => audience.kind === 'school_staff' ? 'School staff' : audience.kind === 'school_guardians'
+        ? 'School guardians' : `${refs.classes.find(row => row.id === audience.class_section_id)?.name ?? 'Assigned class'} guardians`);
+      let publication: ReviewAudience | null = null;
+      if (operation === "publish" && notice.status === "draft") {
+        this.validateDeadline(notice);
+        publication = await this.readCandidateAudience(db, notice, audiences);
+      }
+      const { school_id, title, body, response_mode, response_options, priority, due_at, status, revision } = notice;
+      return { id, school_id, title, body, response_mode, response_options, priority, due_at, status, revision, operation,
+        audiences, audience_labels, publication, can_manage: true as const, ...(operation === "edit" ? { edit_references: refs } : {}) };
+    });
+  }
+
   async create(request: AuthenticatedRequest, body: unknown) {
     const input = createNoticeSchema.parse(body);
     this.validateDeadline(input);
@@ -351,7 +380,7 @@ export class NoticesService {
       if (notice.status !== "draft") throw new ConflictException("This notice has already left draft state.");
       this.assertRevision(notice.revision, input.expected_revision);
       this.validateDeadline(notice);
-      await this.snapshotRecipients(db, notice, request.authUser.id);
+      await this.snapshotRecipients(db, notice, request.authUser.id, audiences, input.expected_audience_hash);
       const count = Number((await sql<{ count: string }>`SELECT count(*)::text AS count FROM school_notice_recipients WHERE notice_id=${id}::uuid`.execute(db)).rows[0]?.count ?? 0);
       if (!count) throw new BadRequestException("The selected audience currently has no recipients.");
       const updated = (await sql<NoticeRow>`UPDATE school_notices SET status='published',published_by=${request.authUser.id}::uuid,
@@ -732,14 +761,13 @@ export class NoticesService {
     return rows;
   }
 
-  private async snapshotRecipients(db: Db, notice: NoticeRow, actorId: string) {
-    await sql`
-      INSERT INTO school_notice_recipients(school_id,notice_id,recipient_key,recipient_role,user_id,
-        guardian_id,student_id,recipient_name,contact_phone,contact_email)
-      SELECT DISTINCT notice.school_id,notice.id,
-        'guardian:'||guardian.id::text||':student:'||student.id::text,'guardian',
-        CASE WHEN account.id IS NOT NULL AND membership.user_id IS NOT NULL THEN account.id END,
-        guardian.id,student.id,concat_ws(' ',person.first_name,person.last_name),person.contact_phone,person.contact_email
+  private recipientCandidates(noticeId: string) {
+    return sql`SELECT * FROM (
+      SELECT DISTINCT ON (guardian.id,student.id)
+        'guardian:'||guardian.id::text||':student:'||student.id::text AS recipient_key,'guardian'::text AS recipient_role,
+        CASE WHEN account.id IS NOT NULL AND membership.user_id IS NOT NULL THEN account.id END AS user_id,
+        guardian.id AS guardian_id,student.id AS student_id,concat_ws(' ',person.first_name,person.last_name) AS recipient_name,
+        person.contact_phone,person.contact_email
       FROM school_notices notice
       JOIN school_notice_audiences audience ON audience.notice_id=notice.id AND audience.audience_kind IN ('school_guardians','class_guardians')
       JOIN enrollments enrollment ON enrollment.is_active
@@ -752,14 +780,12 @@ export class NoticesService {
       LEFT JOIN users account ON account.id=guardian.user_id AND account.is_active
       LEFT JOIN school_memberships membership ON membership.user_id=account.id AND membership.school_id=student.school_id
         AND membership.role='guardian' AND membership.is_active
-      WHERE notice.id=${notice.id}::uuid
-      ON CONFLICT(notice_id,recipient_key) DO NOTHING
-    `.execute(db);
-    await sql`
-      INSERT INTO school_notice_recipients(school_id,notice_id,recipient_key,recipient_role,user_id,
-        recipient_name,contact_phone,contact_email)
-      SELECT DISTINCT ON (membership.user_id) notice.school_id,notice.id,'user:'||membership.user_id::text,
-        membership.role,membership.user_id,COALESCE(NULLIF(trim(concat_ws(' ',person.first_name,person.last_name)),''),trim(concat_ws(' ',account.first_name,account.last_name))),
+      WHERE notice.id=${noticeId}::uuid
+      ORDER BY guardian.id,student.id,person.id
+    ) guardians UNION ALL SELECT * FROM (
+      SELECT DISTINCT ON (membership.user_id) 'user:'||membership.user_id::text,
+        membership.role::text,membership.user_id,NULL::uuid,NULL::uuid,
+        COALESCE(NULLIF(trim(concat_ws(' ',person.first_name,person.last_name)),''),trim(concat_ws(' ',account.first_name,account.last_name))),
         COALESCE(person.contact_phone,''),COALESCE(NULLIF(person.contact_email,''),account.email)
       FROM school_notices notice
       JOIN school_notice_audiences audience ON audience.notice_id=notice.id AND audience.audience_kind='school_staff'
@@ -767,10 +793,43 @@ export class NoticesService {
       JOIN users account ON account.id=membership.user_id AND account.is_active
       LEFT JOIN staff_profiles profile ON profile.user_id=account.id AND profile.school_id=notice.school_id
       LEFT JOIN school_people person ON person.id=profile.person_id AND person.school_id=profile.school_id
-      WHERE notice.id=${notice.id}::uuid
-      ORDER BY membership.user_id,(membership.role='admin') DESC
-      ON CONFLICT(notice_id,recipient_key) DO NOTHING
-    `.execute(db);
+      WHERE notice.id=${noticeId}::uuid
+      ORDER BY membership.user_id,(membership.role='admin') DESC,person.id
+    ) staff`;
+  }
+
+  private candidateAudience(notice: NoticeRow, audiences: NoticeAudienceInput[]) {
+    return sql`SELECT encode(digest(jsonb_build_array('notice-publication-v1',${notice.school_id}::uuid,${notice.id}::uuid,
+        ${notice.revision}::int,${JSON.stringify(audiences)}::jsonb,
+        COALESCE(jsonb_agg(to_jsonb(candidate) ORDER BY candidate.recipient_key),'[]'::jsonb))::text,'sha256'),'hex') AS audience_hash,
+      count(*)::int AS recipient_count,count(candidate.user_id)::int AS app_count FROM candidates candidate`;
+  }
+
+  private async readCandidateAudience(db: Db, notice: NoticeRow, audiences: NoticeAudienceInput[]) {
+    return (await sql<ReviewAudience>`WITH candidates AS MATERIALIZED (${this.recipientCandidates(notice.id)})
+      ${this.candidateAudience(notice, audiences)}`.execute(db)).rows[0]!;
+  }
+
+  private async snapshotRecipients(db: Db, notice: NoticeRow, actorId: string, audiences: NoticeAudienceInput[], expectedHash?: string) {
+    // Verify and insert from the same statement snapshot. An audience update
+    // after resolution cannot switch the effect to a second selection.
+    const candidates = sql`WITH candidates AS MATERIALIZED (${this.recipientCandidates(notice.id)})`;
+    const insert = sql`INSERT INTO school_notice_recipients(school_id,notice_id,recipient_key,recipient_role,user_id,
+      guardian_id,student_id,recipient_name,contact_phone,contact_email)
+      SELECT ${notice.school_id}::uuid,${notice.id}::uuid,candidate.* FROM candidates candidate`;
+    if (expectedHash) {
+      const reviewed = (await sql<ReviewAudience & { inserted_count: number }>`
+        ${candidates}, audience AS (${this.candidateAudience(notice, audiences)}), inserted AS (
+          ${insert} CROSS JOIN audience WHERE audience.audience_hash=${expectedHash}
+          AND NOT EXISTS(SELECT 1 FROM school_notice_recipients WHERE notice_id=${notice.id}::uuid)
+          ON CONFLICT(notice_id,recipient_key) DO NOTHING RETURNING id
+        ) SELECT audience.*,(SELECT count(*)::int FROM inserted) AS inserted_count FROM audience`.execute(db)).rows[0]!;
+      if (reviewed.audience_hash !== expectedHash || reviewed.inserted_count !== reviewed.recipient_count) {
+        throw new ConflictException("The exact Update audience changed. Refresh the review before publishing.");
+      }
+    } else {
+      await sql`${candidates} ${insert} ON CONFLICT(notice_id,recipient_key) DO NOTHING`.execute(db);
+    }
     await sql`SELECT id FROM users WHERE id=${actorId}::uuid FOR SHARE`.execute(db);
   }
 

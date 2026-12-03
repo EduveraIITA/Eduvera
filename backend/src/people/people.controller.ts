@@ -11,10 +11,14 @@ export class PeopleController {
   @Get("students") list(@Req() req:AuthenticatedRequest,@Query() query:Record<string,string>){return this.people.list(req.authUser,query);}
   @Get("students/:id/enrollment-lifecycle") lifecycle(@Req() req:AuthenticatedRequest,@Param("id") id:string,@Query("school_id") schoolId:string){return this.people.lifecycle(req.authUser,id,schoolId);}
   @Post("students/:id/enrollment-change-reviews") @HttpCode(200) previewLifecycle(@Req() req:AuthenticatedRequest,@Param("id") id:string){return this.people.previewLifecycle(req,id,req.body);}
+  @Post("students/:id/enrollment-change-reviews/evaluate") @HttpCode(200) evaluateLifecycle(@Req() req:AuthenticatedRequest,@Param("id") id:string){return this.people.evaluateLifecycle(req.authUser,id,req.body);}
+  @Post("students/:id/enrollment-change-reviews/apply") @HttpCode(200) applyReviewedLifecycle(@Req() req:AuthenticatedRequest,@Param("id") id:string){return this.people.applyReviewedLifecycle(req,id,req.body);}
   @Post("enrollment-change-reviews/:id/commit") @HttpCode(200) commitLifecycle(@Req() req:AuthenticatedRequest,@Param("id") id:string){return this.people.commitLifecycle(req,id);}
   @Get("guardians") guardians(@Req() req:AuthenticatedRequest,@Query() query:Record<string,string>){return this.people.guardians(req.authUser,query);}
   @Get("enrollment-options") options(@Req() req:AuthenticatedRequest,@Query("school_id") schoolId:string){return this.people.options(req.authUser,schoolId);}
   @Post("enrollment-reviews") @HttpCode(200) preview(@Req() req:AuthenticatedRequest){return this.people.preview(req,req.body);}
+  @Post("enrollment-reviews/evaluate") @HttpCode(200) evaluateIntake(@Req() req:AuthenticatedRequest){return this.people.evaluateIntake(req.authUser,req.body);}
+  @Post("enrollment-reviews/apply") @HttpCode(200) applyReviewedIntake(@Req() req:AuthenticatedRequest){return this.people.applyReviewedIntake(req,req.body);}
   @Post("enrollment-reviews/:id/commit") @HttpCode(200) commit(@Req() req:AuthenticatedRequest,@Param("id") id:string){return this.people.commit(req,id);}
   @Post("guardian-links") @HttpCode(200) linkGuardian(@Req() req:AuthenticatedRequest){return this.people.linkGuardian(req,req.body);}
 }

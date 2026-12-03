@@ -1,13 +1,45 @@
 import { afterEach,describe,expect,it,vi } from 'vitest';
-import { AnthropicAgentModel,CompatibleAgentModel,GeminiAgentModel,OllamaAgentModel,OpenAIResponsesModel,createAgentModel,agentContextWindowTokens,agentSettings } from '../src/agent/providers.js';
+import { GeminiAgentModel,OllamaAgentModel,createAgentModel,agentContextWindowTokens,agentSettings } from '../src/agent/providers.js';
 import { ApiError, type GoogleGenAI, type GenerateContentResponse } from '@google/genai';
 import { ModelFailure } from '../src/agent/model-errors.js';
 import { campusSceneVertexSettings } from '../src/agent/vertex-auth.js';
-import { workspaceUiInput, workspaceUiTool } from '../src/agent/workspace-ui-tools.js';
+import { assistantInputTool, assistantInputToolArguments } from '../src/agent/assistant-input-checkpoints.js';
 const sdkClient=(generate:ReturnType<typeof vi.fn>,count=vi.fn().mockResolvedValue({totalTokens:123}))=>({models:{generateContent:generate,countTokens:count}} as unknown as Pick<GoogleGenAI,'models'>);
 const tool={name:'read_attendance',description:'Read attendance',parameters:{type:'object',properties:{},additionalProperties:false}};
 const signal=new AbortController().signal;
 afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();});
+
+type SdkProvider = 'openai' | 'anthropic' | 'openai-compatible';
+const testModel = 'configured-model';
+const testBase = 'https://model.example/v1';
+const testKey = 'fixture-model-key';
+
+function configuredSdkModel(provider: SdkProvider, base = testBase, key = testKey) {
+  vi.stubEnv('AGENT_PROVIDER', provider);
+  vi.stubEnv('AGENT_MODEL', testModel);
+  vi.stubEnv('AGENT_BASE_URL', base);
+  vi.stubEnv('AGENT_API_KEY', key);
+  return createAgentModel();
+}
+
+function openAIResponse(output: unknown[], status = 'completed', incompleteDetails: unknown = null) {
+  return Response.json({ id:'response-1', model:testModel, status, output, incomplete_details:incompleteDetails });
+}
+
+function openAIText(text: string) {
+  return { type:'message', role:'assistant', id:'message-1', content:[{ type:'output_text', text, annotations:[] }] };
+}
+
+function anthropicResponse(content: unknown[], stopReason = 'end_turn') {
+  return Response.json({ id:'message-1', type:'message', role:'assistant', model:testModel, stop_reason:stopReason,
+    content, usage:{ input_tokens:12, output_tokens:8 } });
+}
+
+function compatibleResponse(message: Record<string, unknown>, finishReason = 'stop') {
+  return Response.json({ id:'chat-1', model:testModel, choices:[{ index:0, finish_reason:finishReason,
+    message:{ role:'assistant', ...message } }] });
+}
+
 describe('provider-independent tool protocols',()=>{
   it('uses Vertex OAuth, counts tokens and reserves allowance before generation',async()=>{
     vi.stubEnv('AGENT_PROVIDER','vertex');vi.stubEnv('AGENT_ENABLED_UNTIL',new Date(Date.now()+86400000).toISOString());
@@ -20,37 +52,18 @@ describe('provider-independent tool protocols',()=>{
     expect(events).toEqual(['count','reserve','generate']);expect(budget).toHaveBeenCalledWith(123,2048);
     expect(generate.mock.calls[0]![0].config).toMatchObject({candidateCount:1,maxOutputTokens:2048,automaticFunctionCalling:{disable:true},toolConfig:{functionCallingConfig:{mode:'VALIDATED'}}});
   });
-  it('uses an object declaration for workspace controls only on Vertex',async()=>{
+  it('preserves the structured conversation form schema on Vertex and Gemini',async()=>{
     vi.stubEnv('AGENT_PROVIDER','vertex');vi.stubEnv('AGENT_ENABLED_UNTIL',new Date(Date.now()+86400000).toISOString());
     const generate=vi.fn().mockResolvedValue({candidates:[{finishReason:'STOP',content:{role:'model',parts:[{text:'Checked'}]}}]});
     const budget=vi.fn().mockResolvedValue(undefined);
     const vertex=new GeminiAgentModel('gemini-3.1-flash-lite','https://unused.test','','vertex',budget,sdkClient(generate));
     const gemini=new GeminiAgentModel('test','https://unused.test','key','gemini',undefined,sdkClient(generate));
-    const request=[{role:'user' as const,content:'Open my timetable'}];
-    await vertex.complete(request,[workspaceUiTool],signal);
-    await gemini.complete(request,[workspaceUiTool],signal);
-    const vertexSchema=generate.mock.calls[0]![0].config.tools[0].functionDeclarations[0].parametersJsonSchema;
-    const geminiSchema=generate.mock.calls[1]![0].config.tools[0].functionDeclarations[0].parametersJsonSchema;
-    expect(vertexSchema).toMatchObject({
-      type:'object', required:['operation'], additionalProperties:false,
-      properties:{operation:{enum:['search','open','inspect','act']}},
-    });
-    expect(vertexSchema).not.toHaveProperty('oneOf');
-    expect(geminiSchema).toEqual(workspaceUiTool.parameters);
-    expect(geminiSchema.oneOf).toHaveLength(4);
-  });
-  it('keeps required arguments and allowed fields specific to each workspace operation',()=>{
-    const feature='timetable.schedule', observationRevision='b79675d8-dbdf-485d-a21b-dff6f855dd2e';
-    const search={operation:'search',query:'timetable'};
-    const open={operation:'open',feature,context:{date:'2027-02-12'}};
-    const inspect={operation:'inspect',feature};
-    const act={operation:'act',feature,observationRevision,controlId:'next-day'};
-    for(const input of [search,open,inspect,act,{...act,value:false}])expect(workspaceUiInput.parse(input)).toEqual(input);
-    for(const input of [
-      {operation:'search'}, {...search,feature}, {operation:'open'}, {...open,context:{date:'tomorrow'}},
-      {...open,href:'/areas/timetable/schedule'}, {...inspect,context:open.context},
-      {...act,observationRevision:undefined}, {...act,controlId:undefined}, {...act,value:42},
-    ])expect(workspaceUiInput.safeParse(input).success).toBe(false);
+    const request=[{role:'user' as const,content:'Find my timetable'}];
+    for (const provider of [vertex,gemini]) await provider.complete(request,[assistantInputTool],signal);
+    for (const [input] of generate.mock.calls) {
+      expect(input.config.tools[0].functionDeclarations).toEqual([{name:assistantInputTool.name,
+        description:assistantInputTool.description,parametersJsonSchema:assistantInputTool.parameters}]);
+    }
   });
   it('requires the single matched action tool at the provider boundary',async()=>{
     vi.stubEnv('AGENT_PROVIDER','vertex');vi.stubEnv('AGENT_ENABLED_UNTIL',new Date(Date.now()+86400000).toISOString());
@@ -98,35 +111,70 @@ describe('provider-independent tool protocols',()=>{
     expect(JSON.parse(fetcher.mock.calls[0]![1].body).tools).toEqual([{type:'function',function:{name:tool.name,description:tool.description,parameters:tool.parameters}}]);
   });
   it('serializes compatible assistant calls and tool-call IDs',async()=>{
-    const fetcher=vi.fn().mockResolvedValue(new Response(JSON.stringify({choices:[{finish_reason:'stop',message:{content:'Checked'}}]})));
+    const call={id:'c1',type:'function',function:{name:tool.name,arguments:'{}'}};
+    const fetcher=vi.fn().mockResolvedValueOnce(compatibleResponse({content:null,tool_calls:[call]},'tool_calls'))
+      .mockResolvedValueOnce(compatibleResponse({content:'Checked'}));
     vi.stubGlobal('fetch',fetcher);
-    await new CompatibleAgentModel('local-custom','https://model.example/v1','key').complete([{role:'assistant',content:'',calls:[{id:'c1',name:tool.name,arguments:{}}]},{role:'tool',content:'{}',callId:'c1'}],[tool],signal,{required:[tool.name]});
-    const body=JSON.parse(fetcher.mock.calls[0]![1].body);expect(body.messages[0].tool_calls[0].function.arguments).toBe('{}');expect(body.messages[1].tool_call_id).toBe('c1');expect(body.parallel_tool_calls).toBe(false);
-    expect(body.tool_choice).toEqual({type:'function',function:{name:tool.name}});
+    const model=configuredSdkModel('openai-compatible');
+    const messages=[{role:'user' as const,content:'Check attendance'}];
+    const first=await model.complete(messages,[tool],signal,{required:[tool.name]});
+    expect(first.calls).toEqual([{id:'c1',name:tool.name,arguments:{}}]);
+    expect(JSON.parse(fetcher.mock.calls[0]![1].body).tool_choice).toEqual({type:'function',function:{name:tool.name}});
+    const result=await model.complete([...messages,{role:'assistant',content:first.text,calls:first.calls},
+      {role:'tool',content:'{"percentage":93}',callId:'c1',name:tool.name}],[tool],signal);
+    const body=JSON.parse(fetcher.mock.calls[1]![1].body);
+    expect(body.messages[1].tool_calls).toEqual([call]);
+    expect(body.messages[2]).toMatchObject({role:'tool',tool_call_id:'c1',content:'{"percentage":93}'});
+    expect(body.parallel_tool_calls).toBe(false);
+    expect(result.text).toBe('Checked');
   });
   it('retains native OpenAI reasoning and tool outputs without storing server-side',async()=>{
-    const output=[{type:'reasoning',id:'r1',summary:[]},{type:'function_call',id:'f1',call_id:'c1',name:tool.name,arguments:'{}'}];
-    const fetcher=vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({status:'completed',output}))).mockResolvedValueOnce(new Response(JSON.stringify({status:'completed',output:[{type:'message',content:[{type:'output_text',text:'Checked'}]}]})));
+    const reasoning={type:'reasoning',id:'r1',summary:[],encrypted_content:'opaque-reasoning-token'};
+    const call={type:'function_call',id:'f1',call_id:'c1',name:tool.name,arguments:'{}'};
+    const fetcher=vi.fn().mockResolvedValueOnce(openAIResponse([reasoning,call]))
+      .mockResolvedValueOnce(openAIResponse([openAIText('Checked')]));
     vi.stubGlobal('fetch',fetcher);
-    const provider=new OpenAIResponsesModel('configured-model','https://api.openai.com/v1','key');
+    const provider=configuredSdkModel('openai');
     const messages=[{role:'user' as const,content:'attendance'}];
     const first=await provider.complete(messages,[tool],signal);
-    const second=await provider.complete([...messages,{role:'assistant',content:'',calls:first.calls},{role:'tool',content:'{"percentage":93}',callId:'c1'}],[tool],signal);
-    const body=JSON.parse(fetcher.mock.calls[1]![1].body);expect(body.store).toBe(false);expect(body.input).toContainEqual(output[0]);expect(body.input).toContainEqual({type:'function_call_output',call_id:'c1',output:'{"percentage":93}'});expect(second.text).toBe('Checked');
+    expect(first).toEqual({text:'',calls:[{id:'c1',name:tool.name,arguments:{}}]});
+    const second=await provider.complete([...messages,{role:'assistant',content:first.text,calls:first.calls},
+      {role:'tool',content:'{"percentage":93}',callId:'c1',name:tool.name}],[tool],signal);
+    const firstBody=JSON.parse(fetcher.mock.calls[0]![1].body);
+    const body=JSON.parse(fetcher.mock.calls[1]![1].body);
+    expect(firstBody).toMatchObject({store:false,parallel_tool_calls:false,include:expect.arrayContaining(['reasoning.encrypted_content'])});
+    expect(body.store).toBe(false);
+    expect(body).not.toHaveProperty('previous_response_id');
+    expect(body.input).toContainEqual(expect.objectContaining(reasoning));
+    expect(body.input).toContainEqual(expect.objectContaining({type:'function_call',call_id:'c1',name:tool.name,arguments:'{}'}));
+    expect(body.input).toContainEqual({type:'function_call_output',call_id:'c1',output:'{"percentage":93}'});
+    expect(second.text).toBe('Checked');
   });
   it('fails closed on malformed arguments and incomplete responses',async()=>{
     vi.stubGlobal('fetch',vi.fn().mockResolvedValue(new Response(JSON.stringify({done:true,message:{tool_calls:[{function:{name:'bad',arguments:'invalid'}}]}}))));
     await expect(new OllamaAgentModel('qwen3:8b','http://localhost:11434').complete([],[],signal)).rejects.toThrow();
   });
   it('preserves Anthropic blocks and groups consecutive tool results',async()=>{
-    const content=[{type:'tool_use',id:'c1',name:tool.name,input:{}}];
-    const fetcher=vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({stop_reason:'tool_use',content}))).mockResolvedValueOnce(new Response(JSON.stringify({stop_reason:'end_turn',content:[{type:'text',text:'Checked'}]})));
+    const content=[{type:'thinking',thinking:'Provider reasoning',signature:'opaque-signature'},
+      {type:'tool_use',id:'c1',name:tool.name,input:{}},{type:'tool_use',id:'c2',name:tool.name,input:{}}];
+    const fetcher=vi.fn().mockResolvedValueOnce(anthropicResponse(content,'tool_use'))
+      .mockResolvedValueOnce(anthropicResponse([{type:'text',text:'Checked'}]));
     vi.stubGlobal('fetch',fetcher);
-    const provider=new AnthropicAgentModel('configured-model','https://api.anthropic.com/v1','key');
-    const first=await provider.complete([{role:'system',content:'Follow app rules'},{role:'user',content:'attendance'}],[tool],signal);
-    await provider.complete([{role:'system',content:'Follow app rules'},{role:'user',content:'attendance'},{role:'assistant',content:'',calls:first.calls},{role:'tool',content:'{}',callId:'c1'}],[tool],signal);
-    const body=JSON.parse(fetcher.mock.calls[1]![1].body);expect(body.system).toBe('Follow app rules');expect(body.messages[1].content).toEqual(content);expect(body.messages[2].content[0]).toMatchObject({type:'tool_result',tool_use_id:'c1'});
-    expect(fetcher.mock.calls[0]![1].headers['x-api-key']).toBe('key');
+    const provider=configuredSdkModel('anthropic');
+    const messages=[{role:'system' as const,content:'Follow app rules'},{role:'user' as const,content:'attendance'}];
+    const first=await provider.complete(messages,[tool],signal);
+    expect(first).toEqual({text:'',calls:['c1','c2'].map(id=>({id,name:tool.name,arguments:{}}))});
+    const result=await provider.complete([...messages,{role:'assistant',content:first.text,calls:first.calls},
+      {role:'tool',content:'{"percentage":93}',callId:'c1',name:tool.name},
+      {role:'tool',content:'{"percentage":86}',callId:'c2',name:tool.name}],[tool],signal);
+    const body=JSON.parse(fetcher.mock.calls[1]![1].body);
+    expect(body.system).toEqual([{type:'text',text:'Follow app rules'}]);
+    expect(body.messages[1].content).toEqual(content);
+    expect(body.messages[2]).toMatchObject({role:'user',content:[
+      {type:'tool_result',tool_use_id:'c1'},{type:'tool_result',tool_use_id:'c2'},
+    ]});
+    expect(body.messages).toHaveLength(3);
+    expect(result.text).toBe('Checked');
   });
   it('never silently falls back to a cloud provider',()=>{
     vi.stubEnv('AGENT_PROVIDER','openai');vi.stubEnv('AGENT_API_KEY','');
@@ -166,17 +214,220 @@ describe('provider-independent tool protocols',()=>{
   });
 });
 
+describe('direct AI SDK provider conformance',()=>{
+  const callId='input-request-1';
+  const args={capability:tool.name,known_arguments:{class_name:'"Primary" \\ Campus\nकक्षा 🎒'}};
+  const request=[{role:'user' as const,content:'Help me check attendance'}];
+  const availableTools=[assistantInputTool];
+  const formCall={type:'function_call',id:'item-1',call_id:callId,name:assistantInputTool.name,arguments:JSON.stringify(args)};
+  const compatibleCall={id:callId,type:'function',function:{name:assistantInputTool.name,arguments:JSON.stringify(args)}};
+  const anthropicCall={type:'tool_use',id:callId,name:assistantInputTool.name,input:args};
+  // Responses omits unsupported propertyNames. The owning Zod schema still validates keys.
+  const openAIFormSchema=structuredClone(assistantInputTool.parameters) as {
+    properties:{known_arguments:{propertyNames?:unknown}};
+  };
+  delete openAIFormSchema.properties.known_arguments.propertyNames;
+  const routes=[
+    {
+      provider:'openai', path:'/responses', credential:['authorization',`Bearer ${testKey}`],
+      offered:{type:'function',name:assistantInputTool.name,description:assistantInputTool.description,parameters:openAIFormSchema},
+      reply:()=>openAIResponse([formCall]),
+      malformed:()=>openAIResponse([{...formCall,arguments:'{"private provider payload"'}]),
+      truncated:()=>openAIResponse([formCall],'incomplete',{reason:'max_output_tokens'}),
+      refused:()=>openAIResponse([formCall,{...openAIText(''),content:[{type:'refusal',refusal:'private provider payload'}]}]),
+    },
+    {
+      provider:'anthropic', path:'/messages', credential:['x-api-key',testKey],
+      offered:{name:assistantInputTool.name,description:assistantInputTool.description,input_schema:assistantInputTool.parameters},
+      reply:()=>anthropicResponse([anthropicCall],'tool_use'),
+      malformed:()=>anthropicResponse([{...anthropicCall,input:['private provider payload']}],'tool_use'),
+      truncated:()=>anthropicResponse([anthropicCall],'max_tokens'),
+      refused:()=>anthropicResponse([anthropicCall,{type:'text',text:'private provider payload'}],'refusal'),
+    },
+    {
+      provider:'openai-compatible', path:'/chat/completions', credential:['authorization',`Bearer ${testKey}`],
+      offered:{type:'function',function:{name:assistantInputTool.name,description:assistantInputTool.description,parameters:assistantInputTool.parameters}},
+      reply:()=>compatibleResponse({content:null,tool_calls:[compatibleCall]},'tool_calls'),
+      malformed:()=>compatibleResponse({content:null,tool_calls:[{...compatibleCall,
+        function:{...compatibleCall.function,arguments:'{"private provider payload"'}}]},'tool_calls'),
+      truncated:()=>compatibleResponse({content:null,tool_calls:[compatibleCall]},'length'),
+      refused:()=>compatibleResponse({content:null,refusal:'private provider payload',tool_calls:[compatibleCall]},'tool_calls'),
+    },
+  ] as const;
+
+  it.each(routes)('returns the $provider tool proposal without executing it or making another request',async route=>{
+    const fetcher=vi.fn().mockResolvedValueOnce(route.reply());
+    vi.stubGlobal('fetch',fetcher);
+    const model=configuredSdkModel(route.provider,`${testBase}/`);
+    expect(model.provider).toBe(route.provider);
+    expect(await model.complete(request,availableTools,signal)).toEqual({text:'',calls:[{id:callId,name:assistantInputTool.name,arguments:args}]});
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    const [url,init]=fetcher.mock.calls[0]!;
+    expect(String(url)).toBe(`${testBase}${route.path}`);
+    expect(init).toMatchObject({method:'POST',redirect:'error'});
+    expect(new Headers(init.headers).get(route.credential[0])).toBe(route.credential[1]);
+    const body=JSON.parse(init.body);
+    expect(body).toMatchObject({model:testModel,tools:[route.offered]});
+    const sentSchema=route.provider==='anthropic' ? body.tools[0].input_schema
+      : route.provider==='openai' ? body.tools[0].parameters : body.tools[0].function.parameters;
+    expect(sentSchema).toEqual(route.provider==='openai' ? openAIFormSchema : assistantInputTool.parameters);
+  });
+
+  it.each(routes)('allows a batch of $provider tool proposals only when requested by the runner', async ({ provider }) => {
+    const reads = [tool, { ...tool, name: 'read_timetable', description: 'Read timetable' }];
+    const calls = reads.map(({ name }, index) => ({ id: `read-${index}`, name, arguments: {} }));
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(provider === 'openai'
+        ? openAIResponse(calls.map(({ id, name }) => ({ type: 'function_call', id: `item-${id}`, call_id: id, name, arguments: '{}' })))
+        : provider === 'anthropic'
+          ? anthropicResponse(calls.map(({ id, name }) => ({ type: 'tool_use', id, name, input: {} })), 'tool_use')
+          : compatibleResponse({ content: null, tool_calls: calls.map(({ id, name }) =>
+            ({ id, type: 'function', function: { name, arguments: '{}' } })) }, 'tool_calls'))
+      .mockResolvedValueOnce(provider === 'openai' ? openAIResponse([openAIText('Checked')])
+        : provider === 'anthropic' ? anthropicResponse([{ type: 'text', text: 'Checked' }])
+          : compatibleResponse({ content: 'Checked' }));
+    vi.stubGlobal('fetch', fetcher);
+
+    const model = configuredSdkModel(provider);
+    const options = { allowParallelReads: true };
+    const first = await model.complete(request, reads, signal, undefined, undefined, options);
+    expect(first.calls).toEqual(calls);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await model.complete([...request, { role: 'assistant', content: first.text, calls: first.calls },
+      ...calls.map(({ id, name }) => ({ role: 'tool' as const, content: '{}', callId: id, name }))],
+    reads, signal);
+
+    const [firstBody, secondBody] = fetcher.mock.calls.map(([, init]) => JSON.parse(init.body));
+    if (provider === 'anthropic') {
+      expect(firstBody.tool_choice).toMatchObject({ type: 'auto', disable_parallel_tool_use: false });
+      expect(secondBody.tool_choice).toMatchObject({ type: 'auto', disable_parallel_tool_use: true });
+      expect(secondBody.messages.at(-1).content.map((block: { tool_use_id: string }) => block.tool_use_id))
+        .toEqual(calls.map(call => call.id));
+    } else {
+      expect(firstBody.parallel_tool_calls).toBe(true);
+      expect(secondBody.parallel_tool_calls).toBe(false);
+      const results = provider === 'openai'
+        ? secondBody.input.filter((item: { type: string }) => item.type === 'function_call_output')
+        : secondBody.messages.filter((item: { role: string }) => item.role === 'tool');
+      expect(results.map((item: { call_id?: string; tool_call_id?: string }) => item.call_id ?? item.tool_call_id))
+        .toEqual(calls.map(call => call.id));
+    }
+  });
+
+  it.each(routes)('keeps a forced $provider tool choice serial', async route => {
+    const fetcher = vi.fn().mockResolvedValueOnce(route.reply());
+    vi.stubGlobal('fetch', fetcher);
+    const model = configuredSdkModel(route.provider);
+    await model.complete(request, availableTools, signal, { required: [assistantInputTool.name] }, undefined, { allowParallelReads: true });
+    const body = JSON.parse(fetcher.mock.calls[0]![1].body);
+    if (route.provider === 'anthropic') expect(body.tool_choice?.disable_parallel_tool_use).toBe(true);
+    else expect(body.parallel_tool_calls).toBe(false);
+  });
+
+  it('retains the app-owned form field-name validation for Responses-compatible schemas',()=>{
+    expect(assistantInputToolArguments.safeParse(args).success).toBe(true);
+    expect(assistantInputToolArguments.safeParse({capability:tool.name,known_arguments:{'untrusted field name':'value'}}).success).toBe(false);
+  });
+
+  it.each(routes)('rejects an uncorrelated $provider tool result before sending it',async route=>{
+    const fetcher=vi.fn().mockResolvedValueOnce(route.reply());
+    vi.stubGlobal('fetch',fetcher);
+    const model=configuredSdkModel(route.provider);
+    const first=await model.complete(request,availableTools,signal);
+    await expect(model.complete([...request,{role:'assistant',content:first.text,calls:first.calls},
+      {role:'tool',name:assistantInputTool.name,callId:'different-call',content:'{}'}],availableTools,signal))
+      .rejects.toMatchObject({code:'malformed_call'});
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([undefined,''])('does not invent a compatible tool call ID for %j',async id=>{
+    const fetcher=vi.fn().mockResolvedValueOnce(compatibleResponse({content:null,
+      tool_calls:[{...compatibleCall,id}]},'tool_calls'));
+    vi.stubGlobal('fetch',fetcher);
+    await expect(configuredSdkModel('openai-compatible').complete(request,availableTools,signal))
+      .rejects.toMatchObject({code:'malformed_call'});
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  for (const [scenario,code] of [['malformed','malformed_call'],['truncated','output_limit'],['refused','blocked']] as const) {
+    it.each(routes)(`rejects a ${scenario} $provider response without leaking the body or returning tools`,async route=>{
+      const fetcher=vi.fn().mockResolvedValueOnce(route[scenario]());
+      vi.stubGlobal('fetch',fetcher);
+      const result=configuredSdkModel(route.provider).complete(request,availableTools,signal);
+      await expect(result).rejects.toMatchObject({code});
+      await expect(result).rejects.not.toThrow('private provider payload');
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  it.each(routes)('keeps $provider errors redacted and makes one request on rate limit',async route=>{
+    const fetcher=vi.fn().mockResolvedValueOnce(new Response('private provider payload',{status:429}));
+    vi.stubGlobal('fetch',fetcher);
+    const result=configuredSdkModel(route.provider).complete(request,availableTools,signal);
+    await expect(result).rejects.toMatchObject({code:'http',status:429});
+    await expect(result).rejects.toThrow('Model service returned HTTP 429.');
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(routes)('rejects an oversized $provider response before SDK JSON parsing',async route=>{
+    const fetcher=vi.fn().mockResolvedValueOnce(new Response('x'.repeat(256001)));
+    vi.stubGlobal('fetch',fetcher);
+    await expect(configuredSdkModel(route.provider).complete(request,availableTools,signal))
+      .rejects.toMatchObject({code:'too_large'});
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(routes)('does not return a $provider tool proposal when Stop arrives during the request',async route=>{
+    const controller=new AbortController();
+    const fetcher=vi.fn().mockImplementationOnce(()=>{
+      controller.abort();
+      return Promise.resolve(route.reply());
+    });
+    vi.stubGlobal('fetch',fetcher);
+    await expect(configuredSdkModel(route.provider).complete(request,availableTools,controller.signal))
+      .rejects.toMatchObject({name:'AbortError'});
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it('supports a compatible loopback without adding a fabricated bearer token',async()=>{
+    const fetcher=vi.fn().mockResolvedValueOnce(compatibleResponse({content:'Checked'}));
+    vi.stubGlobal('fetch',fetcher);
+    const model=configuredSdkModel('openai-compatible','http://127.0.0.1:11434/v1','');
+    expect(await model.complete(request,[],signal)).toEqual({text:'Checked',calls:[]});
+    const [url,init]=fetcher.mock.calls[0]!;
+    expect(String(url)).toBe('http://127.0.0.1:11434/v1/chat/completions');
+    expect(new Headers(init.headers).has('authorization')).toBe(false);
+  });
+});
+
 describe('Gemini recovery through the official SDK',()=>{
   const good={candidates:[{finishReason:'STOP',content:{role:'model',parts:[{text:'Checked evidence'}]}}]} as GenerateContentResponse;
   it.each(['MALFORMED_FUNCTION_CALL','UNEXPECTED_TOOL_CALL','MAX_TOKENS'])('recovers %s without exposing or dispatching partial calls',async finishReason=>{
     vi.stubEnv('AGENT_PROVIDER','vertex');vi.stubEnv('AGENT_ENABLED_UNTIL',new Date(Date.now()+86400000).toISOString());
     const generate=vi.fn().mockResolvedValueOnce({candidates:[{finishReason,content:{role:'model',parts:[{functionCall:{name:'unsafe',args:{secret:'do not log'}}}]}}]}).mockResolvedValueOnce(good);
     const reserve=vi.fn().mockResolvedValue(undefined),diagnostic=vi.fn().mockResolvedValue(undefined);
-    const provider=new GeminiAgentModel('gemini-3.1-flash-lite','https://unused.test','','vertex',reserve,sdkClient(generate),diagnostic);
+    const count=vi.fn().mockResolvedValue({totalTokens:123});
+    const provider=new GeminiAgentModel('gemini-3.1-flash-lite','https://unused.test','','vertex',reserve,sdkClient(generate,count),diagnostic);
     expect((await provider.complete([{role:'user',content:'Analyze records'}],[tool],signal)).text).toBe('Checked evidence');
+    expect(count).toHaveBeenCalledTimes(2);
     expect(reserve).toHaveBeenCalledTimes(2);expect(diagnostic).toHaveBeenCalledWith(expect.objectContaining({attempt:1,retrying:true}));
     expect(JSON.stringify(diagnostic.mock.calls)).not.toContain('secret');
     expect(JSON.stringify(generate.mock.calls[1]![0].contents)).not.toContain('unsafe');
+  });
+  it('reuses an unchanged request token count and independently admits each generation attempt',async()=>{
+    vi.stubEnv('AGENT_PROVIDER','vertex');
+    vi.stubEnv('AGENT_ENABLED_UNTIL',new Date(Date.now()+86400000).toISOString());
+    const generate=vi.fn().mockRejectedValueOnce(new ApiError({status:503,message:'Private provider response'})).mockResolvedValueOnce(good);
+    const count=vi.fn().mockResolvedValue({totalTokens:125}), reserve=vi.fn().mockResolvedValue(undefined), timing=vi.fn();
+    const model=new GeminiAgentModel('gemini-3.8-flash','https://unused.test','','vertex',reserve,sdkClient(generate,count),undefined,timing);
+    await model.complete([{role:'user',content:'Private prompt'}],[tool],signal);
+    expect(count).toHaveBeenCalledTimes(1);
+    expect(reserve.mock.calls).toEqual([[125,4096],[125,4096]]);
+    expect(generate).toHaveBeenCalledTimes(2);
+    expect(timing.mock.calls.map(([event])=>[event.phase,event.attempt,event.succeeded])).toEqual([
+      ['count_tokens',1,true],['reserve_allowance',1,true],['generate',1,false],['reserve_allowance',2,true],['generate',2,true],
+    ]);
+    expect(JSON.stringify(timing.mock.calls)).not.toContain('Private');
   });
   it('retries 429 but never repeats the application tool result or loses its signature',async()=>{
     const signed={role:'model',parts:[{functionCall:{id:'read1',name:tool.name,args:{}},thoughtSignature:'opaque'}]};

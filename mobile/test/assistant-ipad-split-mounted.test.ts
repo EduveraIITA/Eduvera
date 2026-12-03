@@ -24,15 +24,15 @@ function tree(index = 0): backPolicy.CampusNavigationState {
     { key: 'areas-tab',name: 'areas',state: { key: 'areas-stack',type: 'stack',index: 0,routes: [{ key: 'areas-owner',name: '[...path]',params: { path: ['events','manage'],date: '2026-10-29' } }] } },
   ] } }] };
 }
-async function harness(run: (state: { get(): Presentation; render(): Promise<void>; navigate(index: number): Promise<void>; preference(value: { enabled: boolean; preview: boolean } | undefined,error?: ApiError): Promise<void>; session(status: string,scope?: string): Promise<void>; rotate(width: number,height: number): Promise<void> }) => Promise<void>) {
+async function harness(run: (state: { get(): Presentation; render(): Promise<void>; navigate(index: number): Promise<void>; preference(value: { enabled: boolean; preview: boolean } | undefined,error?: ApiError): Promise<void>; session(status: string,scope?: string): Promise<void>; rotate(width: number,height: number): Promise<void> }) => Promise<void>,isPad = true) {
   const dom = new JSDOM('<div id="root"></div>'), oldWindow = globalThis.window, oldDocument = globalThis.document;
   Object.assign(globalThis,{ window: dom.window,document: dom.window.document,IS_REACT_ACT_ENVIRONMENT: true });
-  let actualTree = tree(), size = { width: 744,height: 1133 }, actualSession = { scopeKey: 'actor:campus:live',status: 'authenticated',ready: true,user: { id: 'actor' },memberships: [],schoolId: 'campus',environment: { mode: 'live' } }, preference: { data: unknown; error: Error | undefined } = { data: { enabled: true,preview: true },error: undefined }, transportEpoch = 1;
+  let actualTree = tree(), size = isPad ? { width: 744,height: 1133 } : { width: 390,height: 844 }, actualSession = { scopeKey: 'actor:campus:live',status: 'authenticated',ready: true,user: { id: 'actor' },memberships: [],schoolId: 'campus',environment: { mode: 'live' } }, preference: { data: unknown; error: Error | undefined } = { data: { enabled: true,preview: true },error: undefined }, transportEpoch = 1;
   const dependencies: Record<string,unknown> = {
     'react': React,'react/jsx-runtime': require('react/jsx-runtime'),
-    'react-native': { AppState: { currentState: 'active' },Platform: { OS: 'ios',isPad: true },useWindowDimensions: () => size },
+    'react-native': { AppState: { currentState: 'active' },Platform: { OS: 'ios',isPad },useWindowDimensions: () => size },
     'expo-router': { useRootNavigationState: () => actualTree },
-    './AssistantExecutionProvider': { useAssistantExecutionSession: () => ({ leaveInteractive() {} }) },
+
     '../auth/SessionProvider': { useSession: () => actualSession },
     '../lib/assistant-access': { assistantPerspective: () => 'principal',assistantEntryAvailable: () => true },
     '../lib/query': { useApi: () => preference },
@@ -56,7 +56,9 @@ test('actual tablet presentation retains chat across app navigation, while app m
   await act(async () => h.get().open('campus','actor:campus:live'));
   await act(async () => h.get().setExpanded('campus','actor:campus:live',true,h.get().entryToken));
   assert.equal(h.get().mode,'split'); const beforeNavigation = h.get().captureOperation();
+  assert.equal(h.get().workspaceHref,'/work'); assert.equal(h.get().href,ASSISTANT_TAB_HREF);
   await h.navigate(1); assert.equal(h.get().active,true); assert.equal(h.get().expanded,true); assert.throws(beforeNavigation);
+  assert.equal(h.get().workspaceHref?.split('?')[0],'/areas/events/manage'); assert.equal(h.get().href,ASSISTANT_TAB_HREF);
   const afterNavigation = h.get().captureOperation(), token = h.get().entryToken;
   await act(async () => h.get().setExpanded('campus','actor:campus:live',false,token));
   assert.equal(h.get().active,true); assert.equal(h.get().mode,'compact'); assert.equal(h.get().entryToken,token); afterNavigation();
@@ -65,6 +67,30 @@ test('actual tablet presentation retains chat across app navigation, while app m
   await h.rotate(600,900); assert.equal(h.get().splitAxis,'vertical'); afterNavigation();
   await h.navigate(0); assert.throws(afterNavigation); assert.throws(beforeNavigation,'real Back never revives an old epoch'); assert.equal(h.get().active,true);
 }));
+
+test('the phone expands the same compact conversation over the new focused workspace', async () => harness(async h => {
+  await act(async () => h.get().open('campus','actor:campus:live'));
+  const previousOwner = h.get().captureOperation();
+  await h.navigate(1);
+  assert.equal(h.get().active,true);
+  assert.equal(h.get().mode,'compact');
+  assert.throws(previousOwner);
+
+  const { entryToken,href,requestRevision } = h.get();
+  const destination = h.get().captureOperation();
+  await act(async () => assert.equal(h.get().setExpanded('campus','actor:campus:live',true,entryToken),true));
+  assert.equal(h.get().active,true);
+  assert.equal(h.get().mounted,true);
+  assert.equal(h.get().mode,'fullscreen');
+  assert.equal(h.get().entryToken,entryToken);
+  assert.equal(h.get().href,href);
+  assert.equal(h.get().requestRevision,requestRevision);
+  destination();
+
+  await h.navigate(0);
+  assert.equal(h.get().active,false);
+  assert.throws(destination);
+},false));
 
 test('a canonical pane collapsed over a new real operating source offers lossless Close', async () => harness(async h => {
   await act(async () => h.get().open('campus','actor:campus:live',ASSISTANT_TAB_HREF + '?thread=exact'));

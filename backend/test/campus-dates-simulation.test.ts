@@ -49,12 +49,26 @@ describe.skipIf(!enabled || !target)("Campus Dates through the same owner in act
       assessmentIds: await store.selectFrom("assessments").select("id").where("school_id", "=", f.schoolId).orderBy("id").execute(),
       spaces: await store.selectFrom("campus_spaces").select(["id", "revision"]).where("school_id", "=", f.schoolId).orderBy("id").execute(),
     });
+    const threadId=randomUUID(), formRunId=randomUUID(), formId=randomUUID();
+    await db.transaction().execute(async tx=>{
+      await sql`INSERT INTO agent_threads(id,owner_id,school_id,portal)
+        VALUES(${threadId}::uuid,${f.owner.id}::uuid,${f.schoolId}::uuid,'principal')`.execute(tx);
+      await sql`INSERT INTO agent_runs(id,thread_id,client_id,question,status,provider,model)
+        VALUES(${formRunId}::uuid,${threadId}::uuid,${randomUUID()}::uuid,'Private Live Calendar form','completed','fixture','fixture')`.execute(tx);
+      await sql`INSERT INTO agent_input_requests(id,run_id,request,known_args,expires_at)
+        VALUES(${formId}::uuid,${formRunId}::uuid,
+          jsonb_build_object('input_id',${formId}::text,'run_id',${formRunId}::text),
+          '{"description":"Synthetic private Live form details"}'::jsonb,now()+interval '15 minutes')`.execute(tx);
+    });
     const structureBefore = await structuralState(db);
     const store = new SimulationSnapshotStore(source, requireIsolatedTestDatabaseUrl(target), 4), opened: DatabaseService[] = [];
     try {
       const snapshot = await store.capture(f.schoolId, f.now);
       expect(snapshot.counts.campus_dates).toBe(1);
       expect(snapshot.counts.campus_date_revisions).toBe(1);
+      // COW preserves the schema template while excluding private Assistant rows.
+      expect(snapshot.counts.agent_input_requests).toBe(0);
+      expect((await sql`SELECT id FROM agent_input_requests WHERE id=${formId}::uuid`.execute(db)).rows).toHaveLength(1);
       const capturedDates = snapshot.catalogue.tables.find(table => table.name === "campus_dates")!;
       const capturedHistory = snapshot.catalogue.tables.find(table => table.name === "campus_date_revisions")!;
       expect(capturedDates.foreign_keys.some(key => key.referenced_table === "academic_terms")).toBe(true);
@@ -76,7 +90,9 @@ describe.skipIf(!enabled || !target)("Campus Dates through the same owner in act
       };
       const world = await open(), sibling = await open();
       await world.run(async () => {
-        expect((await world.service.list(f.member, f.schoolId, { from: "2026-11-01", until: "2026-11-30" })).items).toEqual([original]);
+        const november = { from: "2026-11-01", until: "2026-11-30" };
+        expect(await world.service.list(f.member, f.schoolId, november)).toMatchObject({ items: [original], can_manage: false });
+        expect(await world.service.list(f.owner, f.schoolId, november)).toMatchObject({ items: [original], can_manage: true });
         const fields = { title: originalBody.title, description: originalBody.description, category_label: originalBody.category_label,
           starts_on: originalBody.starts_on, ends_on: originalBody.ends_on };
         const correction = { ...fields, idempotency_key: randomUUID(), expected_revision: 1, starts_on: "2026-11-26", ends_on: "2026-12-05",

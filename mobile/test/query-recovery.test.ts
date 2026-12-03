@@ -13,16 +13,37 @@ const previousWindow = globalThis.window;
 globalThis.window = { addEventListener() {}, removeEventListener() {} } as unknown as Window & typeof globalThis;
 const require = createRequire(import.meta.url), { QueryClient, QueryObserver, focusManager } = require('@tanstack/react-query') as typeof import('@tanstack/react-query');
 after(() => { focusManager.setFocused(undefined); if (previousWindow === undefined) Reflect.deleteProperty(globalThis, 'window'); else globalThis.window = previousWindow; });
-type Context = { scopeKey: string; status: string; environment: { mode?: 'live' | 'simulation'; unavailable?: boolean; virtual_clock?: { now: string } }; focused: boolean };
+type Context = { scopeKey: string; status: string; environment: { mode?: 'live' | 'simulation'; unavailable?: boolean; virtual_clock?: { now: string } }; focused: boolean; href?: string };
 const context = (): Context => ({ scopeKey: 'person:campus:live', status: 'authenticated', environment: {}, focused: true });
 const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
-function hook(fetcher: () => Promise<unknown>, current = context()) {
+function hook(fetcher: (path: string) => Promise<unknown>, current = context()) {
   const exports: Record<string, any> = {}, client = new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } });
   const source = ts.transpileModule(readFileSync(new URL('../src/lib/query.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const dependencies: Record<string, any> = { '@tanstack/react-query': { useQuery: (options: unknown) => options, useQueryClient: () => client }, 'expo-router': { useIsFocused: () => current.focused }, '../auth/SessionProvider': { useSession: () => current }, './api': { apiFetch: fetcher }, './api-client': { ApiConnectionError }, './api-policy': { isExecutionRequest } };
-  runInNewContext(source, { exports, require(name: string) { assert.ok(name in dependencies, name); return dependencies[name]; } });
+  const dependencies: Record<string, any> = { '@tanstack/react-query': { useQuery: (options: unknown) => options, useQueryClient: () => client }, 'expo-router': { useIsFocused: () => current.focused, useUnstableGlobalHref: () => current.href }, '../auth/SessionProvider': { useSession: () => current }, './api': { apiFetch: fetcher }, './api-client': { ApiConnectionError }, './api-policy': { isExecutionRequest } };
+  runInNewContext(source, { exports, URLSearchParams, require(name: string) { assert.ok(name in dependencies, name); return dependencies[name]; } });
   return { client, context: current, pollInterval: exports.campusReadPollInterval, options: (path = '/api/v1/workspace', options: Record<string, unknown> = {}) => exports.useApi(path, options) };
 }
+
+test('shared workspace reads use a separate passive projection on Assistant destinations only', async () => {
+  const paths: string[] = [];
+  const source = hook(async path => { paths.push(path); return { path }; });
+  source.client.setDefaultOptions({ queries: { gcTime: Infinity } });
+  const manual = source.options();
+  const read = observed(source.client, manual);
+  try {
+    assert.equal((await settled(read.observer)).status, 'success');
+    source.context.href = '/areas/calendar?date=2026-12-03&projection_only=1';
+    const passive = source.options();
+    assert.deepEqual(Array.from(passive.queryKey), [...Array.from(manual.queryKey), 'projection']);
+    read.observer.setOptions(passive);
+    assert.equal((await settled(read.observer)).status, 'success');
+    assert.deepEqual(paths, ['/api/v1/workspace', '/api/v1/workspace?projection_only=1']);
+    assert.equal(source.client.getQueryCache().findAll({ queryKey: manual.queryKey }).length, 2);
+    assert.deepEqual(Array.from(source.options('/api/v1/notifications/').queryKey), ['campus', source.context.scopeKey, '/api/v1/notifications/']);
+    source.context.href = '/areas/calendar?projection_only=1&projection_only=0';
+    assert.deepEqual(Array.from(source.options().queryKey), Array.from(manual.queryKey));
+  } finally { read.stop(); source.client.clear(); }
+});
 function observed(client: InstanceType<typeof QueryClient>, options: any) {
   // Preserve the production delay contract below; scale only elapsed time in
   // these deterministic failure/polling probes.

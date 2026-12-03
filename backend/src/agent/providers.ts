@@ -1,27 +1,31 @@
 import { z } from 'zod';
-import { VERTEX_ASSISTANT_MODEL, vertexAccessToken, vertexSettings } from './vertex-auth.js';
+import { VERTEX_ASSISTANT_MODEL, VertexGenAI, vertexSettings } from './vertex-auth.js';
 import { assertAgentEnabled, VERTEX_ASSISTANT_OUTPUT_TOKENS } from './limits.js';
 import { ModelFailure, type ModelDiagnostic } from './model-errors.js';
 import { ApiError, GoogleGenAI, FunctionCallingConfigMode, ThinkingLevel, type Content, type GenerateContentConfig, type Tool } from '@google/genai';
 import pRetry from 'p-retry';
+import { AiSdkAgentModel } from './ai-sdk-model.js';
 
 export type ModelBudget = (inputTokens: number, maxOutputTokens: number) => Promise<void>;
 export type AgentThinkingEffort = 'medium' | 'high';
+export type ModelTiming = { phase: 'count_tokens' | 'reserve_allowance' | 'generate'; attempt: number; elapsed_ms: number; succeeded: boolean };
+
 
 export interface ToolDefinition {
   name: string;
   description: string;
   parameters: Record<string, unknown>;
-  vertexParameters?: Record<string, unknown>;
 }
 export interface ToolCall { id: string; name: string; arguments: Record<string, unknown> }
 export interface ModelMessage { role: 'system' | 'user' | 'assistant' | 'tool'; content: string; calls?: ToolCall[]; callId?: string; name?: string }
 export interface ModelReply { text: string; calls: ToolCall[] }
 export interface ToolChoice { required: string[] }
+export type ModelToolOptions = { allowParallelReads?: boolean };
 export interface AgentModel {
   readonly provider: string;
   readonly model: string;
-  complete(messages: ModelMessage[], tools: ToolDefinition[], signal: AbortSignal, choice?:ToolChoice, thinkingEffort?:AgentThinkingEffort): Promise<ModelReply>;
+  complete(messages: ModelMessage[], tools: ToolDefinition[], signal: AbortSignal, choice?:ToolChoice,
+    thinkingEffort?:AgentThinkingEffort, options?:ModelToolOptions): Promise<ModelReply>;
 }
 
 const settings = z.object({
@@ -103,80 +107,49 @@ export class OllamaAgentModel implements AgentModel {
   }
 }
 
-export class CompatibleAgentModel implements AgentModel {
-  readonly provider = 'openai-compatible';
-  constructor(readonly model: string, private readonly base: string, private readonly key?: string) {}
-  async complete(messages: ModelMessage[], tools: ToolDefinition[], signal: AbortSignal, toolChoice?:ToolChoice): Promise<ModelReply> {
-    const response = await post(`${this.base.replace(/\/$/, '')}/chat/completions`, {
-      model: this.model, stream: false, temperature: 0, max_tokens: 1400, parallel_tool_calls: false,
-      tools: functions(tools), ...(toolChoice?.required.length?{tool_choice:toolChoice.required.length===1?{type:'function',function:{name:toolChoice.required[0]}}:'required'}:{}), messages: messages.map(message => ({ role: message.role, content: message.content,
-        ...(message.callId ? { tool_call_id: message.callId } : {}),
-        ...(message.calls?.length ? { tool_calls: message.calls.map(call => ({ id: call.id, type: 'function', function: { name: call.name, arguments: JSON.stringify(call.arguments) } })) } : {}),
-      })),
-    }, signal, this.key);
-    const choice = response.choices?.[0];
-    if (!choice?.message || choice.finish_reason === 'length') throw new Error('Incomplete model response.');
-    return { text: String(choice.message.content ?? '').slice(0, 12000), calls: (choice.message.tool_calls ?? []).map((call: any) => ({
-      id: String(call.id), name: String(call.function?.name ?? ''), arguments: argumentsObject(call.function?.arguments),
-    })) };
+const googleHttpOptions = { timeout:60_000,retryOptions:{ attempts:1 } };
+const vertexCountDeadlineMs = 4_000;
+const vertexGenerationDeadlines = {
+  lite: { attempt: 12_000, step: 28_000 },
+  flash: { attempt: 16_000, step: 36_000 },
+  high: { attempt: 24_000, step: 30_000 },
+};
+
+async function withProviderDeadline<T>(parent: AbortSignal, milliseconds: number, operation: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  parent.throwIfAborted();
+  const deadline = new AbortController();
+  const signal = AbortSignal.any([parent, deadline.signal]);
+  let onAbort: () => void = () => {};
+  const interrupted = new Promise<never>((_, reject) => {
+    onAbort = () => reject(signal.reason instanceof Error ? signal.reason : new Error('Model request interrupted.'));
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+  const timer = setTimeout(() => deadline.abort(new ModelFailure('timeout')), milliseconds);
+  timer.unref();
+  try {
+    // ADC or a transport can take time to acknowledge abort. Discard a response
+    // that arrives after its deadline even when the remote operation continues.
+    const result = await Promise.race([operation(signal), interrupted]);
+    signal.throwIfAborted();
+    return result;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', onAbort);
   }
 }
 
-/** Responses state is isolated per run. Retain opaque reasoning items between tool turns. */
-export class OpenAIResponsesModel implements AgentModel {
-  readonly provider = 'openai';
-  private input: unknown[] = [];
-  private consumed = 0;
-  constructor(readonly model: string, private readonly base: string, private readonly key: string) {}
-  async complete(messages: ModelMessage[], tools: ToolDefinition[], signal: AbortSignal, choice?:ToolChoice): Promise<ModelReply> {
-    for (const message of messages.slice(this.consumed)) {
-      if (message.role === 'assistant' && message.calls?.length) continue; // already retained as native output
-      if (message.role === 'tool') this.input.push({ type: 'function_call_output', call_id: message.callId, output: message.content });
-      else this.input.push({ role: message.role === 'system' ? 'developer' : message.role, content: message.content });
-    }
-    this.consumed = messages.length;
-    const response = await post(`${this.base.replace(/\/$/, '')}/responses`, {
-      model: this.model, input: this.input, store: false, parallel_tool_calls: false, max_output_tokens: 2500,
-      tools: tools.map(tool => ({ type: 'function', name: tool.name, description: tool.description, parameters: tool.parameters, strict: false })),
-      ...(choice?.required.length?{tool_choice:choice.required.length===1?{type:'function',name:choice.required[0]}:'required'}:{}),
-    }, signal, this.key);
-    if (response.status !== 'completed') throw new Error('Incomplete model response.');
-    const output: any[] = response.output ?? [];
-    this.input.push(...output);
-    return {
-      text: output.filter(item => item.type === 'message').flatMap(item => item.content ?? []).filter(item => item.type === 'output_text').map(item => item.text).join('\n').slice(0, 12000),
-      calls: output.filter(item => item.type === 'function_call').map(item => ({ id: item.call_id, name: item.name, arguments: argumentsObject(item.arguments) })),
-    };
+let sharedVertexClient: { key:string; client:VertexGenAI } | undefined;
+
+function vertexModelClient() {
+  const { project,location } = vertexSettings();
+  const key = JSON.stringify([project,location,process.env.GOOGLE_APPLICATION_CREDENTIALS]);
+  if (sharedVertexClient?.key !== key) {
+    sharedVertexClient = { key,client:new VertexGenAI({ vertexai:true,project,location,apiVersion:'v1',httpOptions:googleHttpOptions }) };
   }
+  return sharedVertexClient.client;
 }
-/** Keep native content blocks, including any opaque provider reasoning/signatures. */
-export class AnthropicAgentModel implements AgentModel {
-  readonly provider='anthropic';
-  private history:Array<{role:string;content:any[]}> = [];
-  private consumed=0;
-  constructor(readonly model:string,private readonly base:string,private readonly key:string) {}
-  async complete(messages:ModelMessage[],tools:ToolDefinition[],signal:AbortSignal,choice?:ToolChoice):Promise<ModelReply> {
-    for (const message of messages.slice(this.consumed)) {
-      if (message.role==='system'||(message.role==='assistant'&&message.calls?.length)) continue;
-      if (message.role==='tool') {
-        const block={type:'tool_result',tool_use_id:message.callId,content:message.content};
-        const last=this.history.at(-1);
-        if (last?.role==='user'&&last.content.every(item=>item.type==='tool_result')) last.content.push(block);
-        else this.history.push({role:'user',content:[block]});
-      } else this.history.push({role:message.role,content:[{type:'text',text:message.content}]});
-    }
-    this.consumed=messages.length;
-    const response=await post(`${this.base.replace(/\/$/,'')}/messages`,{
-      model:this.model,max_tokens:2000,system:messages.filter(message=>message.role==='system').map(message=>message.content).join('\n'),messages:this.history,
-      tools:tools.map(tool=>({name:tool.name,description:tool.description,input_schema:tool.parameters})),tool_choice:choice?.required.length===1?{type:'tool',name:choice.required[0],disable_parallel_tool_use:true}:{type:choice?.required.length?'any':'auto',disable_parallel_tool_use:true},
-    },signal,undefined,{'x-api-key':this.key,'anthropic-version':'2023-06-01'});
-    if (!['end_turn','tool_use','stop_sequence'].includes(response.stop_reason)) throw new Error('Incomplete model response.');
-    const content:any[]=response.content??[];
-    this.history.push({role:'assistant',content});
-    return {text:content.filter(item=>item.type==='text').map(item=>item.text).join('\n').slice(0,12000),calls:content.filter(item=>item.type==='tool_use').map(item=>({id:item.id,name:item.name,arguments:argumentsObject(item.input)}))};
-  }
-}
-/** Preserve complete model parts, including Gemini's opaque thought signatures. */
+
+/** Share SDK authentication across runs. Model history and opaque signatures stay run-local. */
 export class GeminiAgentModel implements AgentModel {
   private history:Content[] = [];
   private consumed=0;
@@ -186,13 +159,23 @@ export class GeminiAgentModel implements AgentModel {
   constructor(readonly model:string,private readonly base:string,private readonly key:string,
     readonly provider:'gemini'|'vertex'='gemini',private readonly budget?:ModelBudget,
     client?:Pick<GoogleGenAI,'models'>,
-    private readonly diagnostic?:(event:ModelDiagnostic)=>Promise<void>) {
-    // Official SDK owns REST serialization, authentication/refresh and typed responses.
-    // Disable hidden SDK retries: p-retry below reserves every billable attempt.
-    const httpOptions={timeout:60_000,retryOptions:{attempts:1}};
-    this.client=client ?? (provider==='vertex'
-      ? new GoogleGenAI({vertexai:true,project:vertexSettings().project,location:vertexSettings().location,apiVersion:'v1',httpOptions})
-      : new GoogleGenAI({apiKey:key,httpOptions:{...httpOptions,baseUrl:new URL(base).origin},apiVersion:new URL(base).pathname.replace(/^\//,'')}));
+    private readonly diagnostic?:(event:ModelDiagnostic)=>Promise<void>, private readonly timing?:(event:ModelTiming)=>void) {
+    // SDK retries are disabled: the orchestrator reserves every billable attempt.
+    this.client=client ?? (provider==='vertex' ? vertexModelClient()
+      : new GoogleGenAI({apiKey:key,httpOptions:{...googleHttpOptions,baseUrl:new URL(base).origin},apiVersion:new URL(base).pathname.replace(/^\//,'')}));
+  }
+
+  private async measure<T>(phase:ModelTiming['phase'], attempt:number, operation:()=>Promise<T>):Promise<T> {
+    if (!this.timing) return operation();
+    const started=performance.now();
+    let succeeded=false;
+    try {
+      const result=await operation();
+      succeeded=true;
+      return result;
+    } finally {
+      this.timing({phase,attempt,elapsed_ms:Math.round(performance.now()-started),succeeded});
+    }
   }
   private functionResponsePart(message:ModelMessage) {
     const nativeId=this.nativeIds.get(message.callId??'');
@@ -260,6 +243,7 @@ export class GeminiAgentModel implements AgentModel {
     const strict=this.provider==='vertex'&&this.model===VERTEX_ASSISTANT_MODEL;
     this.appendMessages(messages,strict);
     const high=strict&&thinkingEffort==='high';
+    const deadlines=high?vertexGenerationDeadlines.high:strict?vertexGenerationDeadlines.flash:vertexGenerationDeadlines.lite;
     const level=high?ThinkingLevel.HIGH:ThinkingLevel.MEDIUM;
     const outputTokens=strict?VERTEX_ASSISTANT_OUTPUT_TOKENS[thinkingEffort]:this.provider==='vertex'?2048:2500;
     const systemInstruction={parts:[{text:messages.filter(message=>message.role==='system').map(message=>message.content).join('\n')}]};
@@ -269,55 +253,76 @@ export class GeminiAgentModel implements AgentModel {
       automaticFunctionCalling:{disable:true},
       ...(strict?{thinkingConfig:{thinkingLevel:level}}:this.provider==='vertex'?{candidateCount:1,thinkingConfig:{thinkingLevel:ThinkingLevel.LOW}}:{}),
       ...(tools.length?{tools:[{functionDeclarations:tools.map(tool=>({name:tool.name,description:tool.description,
-        parametersJsonSchema:this.provider==='vertex' ? tool.vertexParameters ?? tool.parameters : tool.parameters}))}],
+        parametersJsonSchema:tool.parameters}))}],
         toolConfig:{functionCallingConfig:choice?.required.length
           ? {mode:FunctionCallingConfigMode.ANY,allowedFunctionNames:choice.required}
           : {mode:FunctionCallingConfigMode.VALIDATED}}}:{}),
     };
-    // Only model generation is retried. No application tool is dispatched here.
+    // Only provider requests are retried. No application tool is dispatched here.
     // Reserve every billable attempt, including failed/uncertain generations.
-    return pRetry(async()=>{
+    let counted: { request:string; tokens:number } | undefined;
+    let providerTimeouts=0;
+    const completeStep = (stepSignal:AbortSignal) => pRetry(async attempt=>{
       try {
-      signal.throwIfAborted();
-      const requestBytes=()=>Buffer.byteLength(JSON.stringify({contents:this.history,config}),'utf8');
-      if(requestBytes()>180000 && (!this.trimEarlierResults() || requestBytes()>180000))throw new ModelFailure('too_large');
-      if(this.provider==='vertex') {
-        assertAgentEnabled();
-        if(!this.budget)throw new Error('A durable cloud AI budget is required.');
-        const countInput=()=>this.client.models.countTokens({model:this.model,contents:this.history,config:{abortSignal:signal,systemInstruction:config.systemInstruction!,...(config.tools?{tools:config.tools as Tool[]}:{})}});
-        let count=await countInput();
-        if((count.totalTokens??0)>24000) {
-          if(this.trimEarlierResults())count=await countInput();
+        stepSignal.throwIfAborted();
+        const serializeRequest=()=>JSON.stringify({contents:this.history,config});
+        let request=serializeRequest();
+        if (Buffer.byteLength(request,'utf8')>180000) {
+          if(!this.trimEarlierResults())throw new ModelFailure('too_large');
+          request=serializeRequest();
+          if(Buffer.byteLength(request,'utf8')>180000)throw new ModelFailure('too_large');
         }
-        await this.budget(z.number().int().nonnegative().parse(count.totalTokens),outputTokens);
-        signal.throwIfAborted();
-      }
-    const response=await this.client.models.generateContent({model:this.model,contents:this.history,config});
-    if(Buffer.byteLength(JSON.stringify(response),'utf8')>256000)throw new ModelFailure('too_large');
-    const candidate=response.candidates?.[0];
-    const finish=String(candidate?.finishReason??'').replace(/^FINISH_REASON_/,'');
-    if(response.promptFeedback?.blockReason || ['SAFETY','RECITATION','BLOCKLIST','PROHIBITED_CONTENT','SPII','IMAGE_PROHIBITED_CONTENT'].includes(finish)) throw new ModelFailure('blocked');
-    if(finish==='MAX_TOKENS') throw new ModelFailure('output_limit');
-    if(['MALFORMED_FUNCTION_CALL','UNEXPECTED_TOOL_CALL'].includes(finish)) throw new ModelFailure('malformed_call');
-    if(finish!=='STOP'||!candidate?.content||!Array.isArray(candidate.content.parts))throw new ModelFailure('empty_response');
-    const parts=candidate.content.parts;
-    const functionParts=parts.filter(part=>part.functionCall);
-    const calls=functionParts.map((part,index)=>{
-      const call=part.functionCall!;const id=call.id??`call_${this.consumed}_${index}`;
-      if(!tools.some(tool=>tool.name===call.name))throw new ModelFailure('malformed_call');
-      try { return {id,name:call.name!,arguments:argumentsObject(call.args??{})}; }
-      catch { throw new ModelFailure('malformed_call'); }
-    });
-    if(strict&&new Set(calls.map(call=>call.id)).size!==calls.length)throw new ModelFailure('malformed_call');
-    const text=parts.filter(part=>typeof part.text==='string'&&!part.thought).map(part=>part.text).join('\n').slice(0,12000);
-    if(!text.trim()&&!calls.length)throw new ModelFailure('empty_response');
-    calls.forEach((call,index)=>this.nativeIds.set(call.id,functionParts[index]?.functionCall?.id));
-    this.history.push(candidate.content); // preserve all native signatures exactly
-    const reply={text,calls};
-    if(strict)this.previousReply=reply;
-    return reply;
+        if(this.provider==='vertex') {
+          assertAgentEnabled();
+          const reserve=this.budget;
+          if(!reserve)throw new Error('A durable cloud AI budget is required.');
+          const countInput=()=>this.measure('count_tokens',attempt,()=>withProviderDeadline(stepSignal,vertexCountDeadlineMs,async phaseSignal=>{
+            const count=await this.client.models.countTokens({model:this.model,contents:this.history,config:{abortSignal:phaseSignal,
+              systemInstruction:config.systemInstruction!,...(config.tools?{tools:config.tools as Tool[]}:{})}});
+            return z.number().int().nonnegative().parse(count.totalTokens);
+          }));
+          if (counted?.request!==request) {
+            let tokens=await countInput();
+            if(tokens>24000 && this.trimEarlierResults()) {
+              request=serializeRequest();
+              tokens=await countInput();
+            }
+            counted={request,tokens};
+          }
+          const inputTokens=counted.tokens;
+          stepSignal.throwIfAborted();
+          await this.measure('reserve_allowance',attempt,()=>reserve(inputTokens,outputTokens));
+          stepSignal.throwIfAborted();
+        }
+        const generate=(phaseSignal:AbortSignal)=>this.client.models.generateContent({model:this.model,contents:this.history,config:{...config,abortSignal:phaseSignal}});
+        const response=await this.measure('generate',attempt,()=>this.provider==='vertex'
+          ? withProviderDeadline(stepSignal,deadlines.attempt,generate) : generate(stepSignal));
+        stepSignal.throwIfAborted();
+        if(Buffer.byteLength(JSON.stringify(response),'utf8')>256000)throw new ModelFailure('too_large');
+        const candidate=response.candidates?.[0];
+        const finish=String(candidate?.finishReason??'').replace(/^FINISH_REASON_/,'');
+        if(response.promptFeedback?.blockReason || ['SAFETY','RECITATION','BLOCKLIST','PROHIBITED_CONTENT','SPII','IMAGE_PROHIBITED_CONTENT'].includes(finish)) throw new ModelFailure('blocked');
+        if(finish==='MAX_TOKENS') throw new ModelFailure('output_limit');
+        if(['MALFORMED_FUNCTION_CALL','UNEXPECTED_TOOL_CALL'].includes(finish)) throw new ModelFailure('malformed_call');
+        if(finish!=='STOP'||!candidate?.content||!Array.isArray(candidate.content.parts))throw new ModelFailure('empty_response');
+        const parts=candidate.content.parts;
+        const functionParts=parts.filter(part=>part.functionCall);
+        const calls=functionParts.map((part,index)=>{
+          const call=part.functionCall!;const id=call.id??`call_${this.consumed}_${index}`;
+          if(!tools.some(tool=>tool.name===call.name))throw new ModelFailure('malformed_call');
+          try { return {id,name:call.name!,arguments:argumentsObject(call.args??{})}; }
+          catch { throw new ModelFailure('malformed_call'); }
+        });
+        if(strict&&new Set(calls.map(call=>call.id)).size!==calls.length)throw new ModelFailure('malformed_call');
+        const text=parts.filter(part=>typeof part.text==='string'&&!part.thought).map(part=>part.text).join('\n').slice(0,12000);
+        if(!text.trim()&&!calls.length)throw new ModelFailure('empty_response');
+        calls.forEach((call,index)=>this.nativeIds.set(call.id,functionParts[index]?.functionCall?.id));
+        this.history.push(candidate.content); // preserve all native signatures exactly
+        const reply={text,calls};
+        if(strict)this.previousReply=reply;
+        return reply;
       } catch(error) {
-        signal.throwIfAborted();
+        stepSignal.throwIfAborted();
         if(error instanceof ApiError)throw new ModelFailure('http',error.status);
         if(error instanceof SyntaxError)throw new ModelFailure('invalid_json');
         if(error instanceof TypeError && /fetch|network/i.test(error.message))throw new ModelFailure('network');
@@ -325,50 +330,44 @@ export class GeminiAgentModel implements AgentModel {
       }
     },{
       // Escalation gets one generation attempt under the existing run budget.
-      retries:high?0:2,minTimeout:1000,maxTimeout:2500,randomize:true,signal,
-      shouldRetry:({error})=>error instanceof ModelFailure&&error.retryable,
+      retries:high?0:2,minTimeout:1000,maxTimeout:2500,randomize:true,signal:stepSignal,
+      shouldRetry:({error})=>error instanceof ModelFailure&&error.retryable&&providerTimeouts<2,
       onFailedAttempt:async({error,attemptNumber,retriesLeft})=>{
-      signal.throwIfAborted();
-      if(!(error instanceof ModelFailure))return;
-      const retrying=error.retryable&&retriesLeft>0;
-      await this.diagnostic?.({code:error.code,...(error.status?{status:error.status}:{}),attempt:attemptNumber,retrying});
-      // Discard invalid candidate entirely; never execute partial tool arguments.
-      if(retrying&&['malformed_call','output_limit','empty_response','invalid_json'].includes(error.code)) {
-        const text='The previous generation could not be used. Answer concisely using only declared tools with valid required arguments. Do not invent data or repeat any school action.';
-        // Keep strict function response batches intact on retries.
-        if(strict)systemInstruction.parts[0]!.text+=`\n\n${text}`;
-        else this.history.push({role:'user',parts:[{text}]});
-      }
+        stepSignal.throwIfAborted();
+        if(!(error instanceof ModelFailure))return;
+        if(error.code==='timeout')providerTimeouts++;
+        const retrying=error.retryable&&retriesLeft>0&&providerTimeouts<2;
+        await this.diagnostic?.({code:error.code,...(error.status?{status:error.status}:{}),attempt:attemptNumber,retrying});
+        // Discard invalid candidate entirely; never execute partial tool arguments.
+        if(retrying&&['malformed_call','output_limit','empty_response','invalid_json'].includes(error.code)) {
+          const text='The previous generation could not be used. Answer concisely using only declared tools with valid required arguments. Do not invent data or repeat any school action.';
+          // Keep strict function response batches intact on retries.
+          if(strict)systemInstruction.parts[0]!.text+=`\n\n${text}`;
+          else this.history.push({role:'user',parts:[{text}]});
+        }
       },
     });
+    return this.provider==='vertex' ? withProviderDeadline(signal,deadlines.step,completeStep) : completeStep(signal);
   }
 }
-export function createAgentModel(budget?:ModelBudget, diagnostic?:(event:ModelDiagnostic)=>Promise<void>): AgentModel {
+export function createAgentModel(budget?:ModelBudget, diagnostic?:(event:ModelDiagnostic)=>Promise<void>, timing?:(event:ModelTiming)=>void): AgentModel {
   const setting = agentSettings();
   if(setting.provider==='vertex') {
     if(!budget)throw new Error('A durable cloud AI budget is required.');
-    return new GeminiAgentModel(setting.model,setting.base,'','vertex',budget,undefined,diagnostic);
+    return new GeminiAgentModel(setting.model,setting.base,'','vertex',budget,undefined,diagnostic,timing);
   }
   if(setting.provider!=='ollama'&&setting.provider!=='openai-compatible'&&!setting.key)throw new Error('The configured cloud model has no API key.');
   if(!setting.model)throw new Error('Choose an explicit AGENT_MODEL for the configured provider.');
   if (setting.provider === 'ollama') return new OllamaAgentModel(setting.model, setting.base);
-  if (setting.provider === 'gemini') return new GeminiAgentModel(setting.model,setting.base,setting.key!,'gemini',undefined,undefined,diagnostic);
-  if (setting.provider === 'anthropic') {
-    if (!setting.key) throw new Error('The configured cloud model has no API key.');
-    return new AnthropicAgentModel(setting.model,setting.base,setting.key);
-  }
-  if (setting.provider === 'openai') {
-    if (!setting.key) throw new Error('The configured cloud model has no API key.');
-    return new OpenAIResponsesModel(setting.model, setting.base, setting.key);
-  }
-  return new CompatibleAgentModel(setting.model, setting.base, setting.key);
+  if (setting.provider === 'gemini') return new GeminiAgentModel(setting.model,setting.base,setting.key!,'gemini',undefined,undefined,diagnostic,timing);
+  return new AiSdkAgentModel(setting.provider, setting.model, setting.base, setting.key, timing);
 }
 
 export async function modelAvailability() {
   const setting = agentSettings();
   try { assertAgentEnabled(); } catch { return {provider:setting.provider,model:setting.model,ready:false,local:setting.provider==='ollama'}; }
   if(setting.provider==='vertex') {
-    try { await vertexAccessToken(AbortSignal.timeout(3000)); return {provider:'vertex',model:setting.model,ready:true,local:false}; }
+    try { await vertexModelClient().checkIdentity(AbortSignal.timeout(3000)); return {provider:'vertex',model:setting.model,ready:true,local:false}; }
     catch { return {provider:'vertex',model:setting.model,ready:false,local:false}; }
   }
   if (setting.provider !== 'ollama') return { provider: setting.provider, model: setting.model, ready: Boolean(setting.model) && (Boolean(setting.key) || setting.provider === 'openai-compatible'), local: false };

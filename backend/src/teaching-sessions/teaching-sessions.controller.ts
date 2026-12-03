@@ -5,6 +5,11 @@ import { attachmentContentDisposition } from "../common/attachment-headers.js";
 import { TeachingSessionsService } from "./teaching-sessions.service.js";
 import type { SessionUpload } from "./teaching-session.contracts.js";
 
+function passiveProjection(value: unknown) {
+  if (value !== undefined && value !== "1") throw new BadRequestException("projection_only must be 1 when supplied.");
+  return value === "1";
+}
+
 @Controller("api/v1/learning/sessions")
 export class TeachingSessionsController {
   constructor(private readonly sessions: TeachingSessionsService) {}
@@ -13,15 +18,16 @@ export class TeachingSessionsController {
     if (world?.mode === "simulation" && (world.unavailable || ["completed","stopped"].includes(world.run_status ?? "")))
       throw new ForbiddenException("This Simulation is read-only. The recorded lesson remains available.");
   }
-  @Get() list(@Req() req: AuthenticatedRequest,@Query("date") date: string,@Query("page") page?: string) {
-    return this.sessions.list(req.authUser,date,page);
+  @Get() list(@Req() req: AuthenticatedRequest,@Query("date") date: string,@Query("page") page?: string,@Query("projection_only") projection?: unknown) {
+    return this.sessions.list(req.authUser,date,page,passiveProjection(projection));
   }
   @Get("open") open(@Req() req: AuthenticatedRequest,@Query("date") date: string,
-    @Query() query: { occurrence_id?: string;class_section_id?: string;period_number?: string;history_page?: string }) {
-    return this.sessions.open(req.authUser,date,query,query.history_page);
+    @Query() query: { occurrence_id?: string;class_section_id?: string;period_number?: string;history_page?: string;projection_only?: unknown }) {
+    return this.sessions.open(req.authUser,date,query,query.history_page,passiveProjection(query.projection_only));
   }
-  @Get(":id") detail(@Req() req: AuthenticatedRequest,@Param("id") id: string,@Query("date") date: string,@Query("history_page") page?: string) {
-    return this.sessions.detail(req.authUser,id,date,page);
+  @Get(":id") detail(@Req() req: AuthenticatedRequest,@Param("id") id: string,@Query("date") date: string,
+    @Query("history_page") page?: string,@Query("projection_only") projection?: unknown) {
+    return this.sessions.detail(req.authUser,id,date,page,passiveProjection(projection));
   }
   @Get(":id/work-options") workOptions(@Req() req:AuthenticatedRequest,@Param("id") id:string,@Query("date") date:string,@Query("page") page?:string){
     if(!this.sessions.work)throw new ForbiddenException("This learning-work adapter is unavailable.");

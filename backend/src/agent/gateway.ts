@@ -1,30 +1,21 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { AgentScope, Capability } from './catalogue.js';
 import type { AgentChart } from './charts.js';
 import type { AuthUser } from '../common/request.js';
 import { InternalAgentDelegationService } from '../auth/internal-agent-delegation.js';
 
-import type { AssistantBehaviorMode } from '../../../packages/contracts/src/assistant-execution-policy-contract.js';
-import { capabilityOperation, requireAssistantOperation } from './assistant-mode-operations.js';
 
 /** Ephemeral transport credentials. Never store or include these in a model prompt. */
 export interface AgentCredentials {
   cookie?: string; csrf?: string; nativeToken?: string; delegatedUser?: AuthUser;
-  requestId: string; actorId: string; executionNamespace: string; behaviorMode?: AssistantBehaviorMode;
+  requestId: string; actorId: string; executionNamespace: string;
 }
 export interface Evidence { id: string; title: string; href: string; retrieved_at: string; capability: string; chart?:AgentChart }
 
-export function stableHash(value: unknown): string {
-  function sorted(item: unknown): unknown {
-    if (Array.isArray(item)) return item.map(sorted);
-    if (item && typeof item === 'object') return Object.fromEntries(Object.entries(item).sort(([a],[b]) => a.localeCompare(b)).map(([key,val]) => [key,sorted(val)]));
-    return item;
-  }
-  return createHash('sha256').update(JSON.stringify(sorted(value))).digest('hex');
-}
+export { stableHash } from './stable-hash.js';
 export function collectIds(value: unknown, ids = new Set<string>()): Set<string> {
   if (typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(value)) ids.add(value);
   else if (Array.isArray(value)) value.forEach(item => collectIds(item,ids));
@@ -46,10 +37,11 @@ export function assertKnownIds(input: unknown, known: Set<string>) {
 // owning application routes still resolve current responsibility/relationship
 // authority; accepting an evidence link never authorizes its records.
 const neutralEvidenceScreens = new Set([
-  '/areas/timetable/schedule', '/areas/calendar', '/areas/people/classes', '/areas/attendance/registers', '/areas/facilities',
-  '/areas/messages/conversations', '/areas/messages/diary', '/areas/messages/assignments',
+  '/work', '/areas/timetable/schedule', '/areas/timetable/session', '/areas/calendar', '/areas/people/classes', '/areas/people/participants', '/areas/people/records',
+  '/areas/attendance/registers', '/areas/facilities', '/areas/fees/ledger', '/areas/fees/account',
+  '/areas/messages/conversations', '/areas/messages/diary', '/areas/messages/assignments', '/areas/messages/updates',
   '/areas/assessments/assigned', '/areas/assessments/manage', '/areas/assessments/results',
-  '/areas/reports/remarks', '/areas/reports/progress', '/areas/dining', '/areas/resources',
+  '/areas/reports/remarks', '/areas/reports/progress', '/areas/dining', '/areas/resources', '/areas/accommodation',
   '/areas/events/assigned', '/areas/events/manage', '/areas/events/calendar',
   '/areas/departure/plan', '/areas/departure/manage', '/areas/departure/operate',
   '/areas/insights', '/areas/insights/review', '/areas/insights/learning-review',
@@ -76,8 +68,6 @@ export function assertLocalScreen(path: string): string {
 export class AgentGateway {
   constructor(private readonly adapter: HttpAdapterHost,private readonly delegations:InternalAgentDelegationService) {}
   async dispatch(capability: Capability, input: unknown, scope: AgentScope, credentials: AgentCredentials, actionId?: string) {
-    requireAssistantOperation(credentials.behaviorMode ?? 'chat',
-      capability.kind === 'write' ? 'dispatch_effect' : capabilityOperation(capability));
     if (!capability.request || capability.kind === 'handoff') throw new ForbiddenException('This action must be completed in the app.');
     if (capability.kind === 'write' && !actionId) throw new ForbiddenException('An approved action is required.');
     if (credentials.actorId !== scope.userId || !['live:global',`live:${scope.schoolId}`].includes(credentials.executionNamespace)) {

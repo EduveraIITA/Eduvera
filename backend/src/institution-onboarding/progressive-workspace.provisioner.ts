@@ -16,7 +16,6 @@ export interface ProgressiveWorkspaceAccount {
 }
 
 type WorkspaceCreationIntent = { requestId: string; name: string };
-export type WorkspaceCreationReview = { expectedCapacity: CampusWorkspaceCapacity; assertCurrent(): Promise<void> };
 
 @Injectable()
 export class ProgressiveWorkspaceProvisioner {
@@ -39,27 +38,17 @@ export class ProgressiveWorkspaceProvisioner {
   }
 
   async createForAccount(db: Transaction<Database>, account: ProgressiveWorkspaceAccount, timezone: string,
-    intent?: WorkspaceCreationIntent, review?: WorkspaceCreationReview) {
+    intent?: WorkspaceCreationIntent) {
     await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`progressive-workspace:${account.id}`},0))`.execute(db);
     if (intent) {
       const prior = await this.createdWorkspaceReceipt(db, account.id, intent);
-      if (prior) {
-        if (review) throw new ConflictException("This request already created a campus outside the current review.");
-        return prior.school_id;
-      }
-    }
-    if (review) {
-      const capacity = await this.capacityForAccount(db, account.id);
-      if (capacity.count !== review.expectedCapacity.count || capacity.limit !== review.expectedCapacity.limit) {
-        throw new ConflictException("Your available campus workspaces changed. Review the current capacity again.");
-      }
+      if (prior) return prior.school_id;
     }
     const available = (await sql<{ slot: number }>`SELECT candidate.slot FROM generate_series(1,${ACCOUNT_CAMPUS_LIMIT}::int) AS candidate(slot)
       WHERE NOT EXISTS (SELECT 1 FROM progressive_onboarding_workspaces
         WHERE provisioned_for_account_id=${account.id}::uuid AND provisioned_account_slot=candidate.slot)
       ORDER BY candidate.slot LIMIT 1`.execute(db)).rows[0];
     if (!available) throw new ConflictException(`This account has reached its limit of ${ACCOUNT_CAMPUS_LIMIT} campus workspaces.`);
-    await review?.assertCurrent();
     const id = randomUUID();
     const internalCode = `workspace-${id.replaceAll("-", "").slice(0, 22)}`;
     const created = (await sql<{ id: string }>`INSERT INTO schools(

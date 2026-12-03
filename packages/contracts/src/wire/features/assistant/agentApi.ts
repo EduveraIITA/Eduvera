@@ -1,5 +1,8 @@
 /** Shared declaration-only contracts used by the universal frontend.
  * Keep domain authority and HTTP execution with the owning services. */
+import type { AssistantInputRequest } from '../../../assistant-input-request-contract.js';
+import type { AssistantNavigationResult } from '../../../assistant-navigation-contract.js';
+
 export interface AgentChartData {
   interval?:'monthly'|'weekly';
   kind:'line'|'bar'|'donut'; title:string; scope:string; from:string; to:string; unit:'percent'|'records';
@@ -13,7 +16,7 @@ export interface AgentPublicWebSource { id:string; title:string; url:string; des
 
 export interface AgentAction {
   capability?: string;
-  review_location?: 'workspace';
+  reference_paths?: readonly string[];
   assignment_preview?: { title: string; revision: number; response: string; files: Array<{original_name:string; size_bytes:number}> };
   contract?: {
     version:string; effect:'low_impact'|'consequential'; control:'monitored'|'approval'; presentation:'receipt'|'action_review';
@@ -29,10 +32,18 @@ export interface AgentAction {
   receipt: { message?: string; request_id?: string; completed_at?: string; href?: string } | null;
 }
 
-export interface AgentRun { id:string; question:string; answer:string; status:'running'|'completed'|'confirmation'|'failed'|'cancelled'; progress:string; provider:string; model:string; evidence:AgentSource[]; public_web_sources?:AgentPublicWebSource[]; action:AgentAction|null; created_at:string; workspace_root_id?:string }
+export interface AgentRun { id:string; question:string; answer:string; status:'running'|'completed'|'confirmation'|'failed'|'cancelled'; progress:string; provider:string; model:string; evidence:AgentSource[]; public_web_sources?:AgentPublicWebSource[]; action:AgentAction|null; created_at:string; input_request?:AssistantInputRequest; navigation?:AssistantNavigationResult }
 
 export interface AgentThread { id:string; title:string; runs:AgentRun[] }
 
+/** A wake-up hint for the exact owned run. Use thread detail to display results or approvals. */
+export interface AgentRunLifecycle {
+  version: '1';
+  thread_id: string;
+  run_id: string;
+  phase: 'running' | 'review' | 'applying' | 'settled' | 'reconcile';
+}
+
 export interface ThreadSummary { id:string; title:string; updated_at:string }
 
-export interface AgentStatus { provider:string; model:string; ready:boolean; public_web_available?:boolean; execution_policy_version?:string; ui_capability_protocols?:string[]; ui_step_receipt_protocols?:string[]; ui_review_request_protocols?:string[]; local:boolean; tools:number; pro_features_enabled:boolean; confirmation_required:boolean; capability_contract?:{version:string;controls:Record<string,number>} }
+export interface AgentStatus { provider:string; model:string; ready:boolean; public_web_available?:boolean; run_lifecycle_protocol?:'1'; input_request_protocol?:'2'; navigation_protocol?:'1'; local:boolean; tools:number; pro_features_enabled:boolean; confirmation_required:boolean; capability_contract?:{version:string;controls:Record<string,number>} }

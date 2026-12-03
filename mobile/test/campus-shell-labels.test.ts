@@ -22,21 +22,21 @@ function shell(width: number,height: number,expanded = false,isPad = width > 700
   const active = options.assistantActive ?? expanded;
   const flatten = (value: unknown): Record<string,unknown> => Array.isArray(value) ? Object.assign({},...value.map(flatten)) : value && typeof value === 'object' ? value as Record<string,unknown> : {};
   const dependencies: Record<string,unknown> = {
-    'react': { useMemo: (read: () => unknown) => read(),useState: (value: unknown) => { const index = states.length; const initial = index === 2 ? options.barHeight ?? value : index === 6 ? options.compactHeight ?? value : value; states.push(initial); return [initial,(next: unknown) => { states[index] = typeof next === 'function' ? next(states[index]) : next; }]; },useRef: (value: unknown) => ({ current: value }),useCallback: (fn:unknown) => fn,useEffect() {} },'react/jsx-runtime': require('react/jsx-runtime'),
+    'react': { useMemo: (read: () => unknown) => read(),useState: (value: unknown) => { const index = states.length; const initial = index === 2 ? options.barHeight ?? value : index === 6 ? options.compactHeight ?? value : value; states.push(initial); return [initial,(next: unknown) => { states[index] = typeof next === 'function' ? next(states[index]) : next; }]; },useRef: (value: unknown) => ({ current: value }),useCallback: (fn:unknown) => fn,useEffect() {},useLayoutEffect() {} },'react/jsx-runtime': require('react/jsx-runtime'),
     'react-native': { View,Text,Pressable,Image: Symbol('Image'),Platform: { OS: 'ios',isPad },StyleSheet: { create: (value: unknown) => value,flatten,hairlineWidth: .5 },useWindowDimensions: () => ({ width,height }) },
     'expo-router': { Link: Symbol('Link'),Redirect: Symbol('Redirect'),Tabs,usePathname: () => '/today',useGlobalSearchParams: () => ({}) },
     '../auth/SessionProvider': { useSession: () => ({ status: 'authenticated',ready: true,scopeKey: 'actor:campus:live',user: { id: 'actor' },memberships: [{ school_id: 'campus',school_name: 'Campus' }],schoolId: 'campus',environment: { mode: 'live' } }) },
     '../lib/query': { useApi: (route: string) => ({ data: route === '/api/v1/auth/pro-features/' ? { enabled: options.assistantEnabled ?? true,preview: true } : undefined,error: route === '/api/v1/auth/pro-features/' && options.assistantErrorStatus ? new ApiError(options.assistantErrorStatus) : undefined }) },
-    '../lib/copilot': {},'../lib/campus-tabs': { campusTabs,campusTabForHref: () => campusTabs[0] },
+    '../lib/campus-tabs': { campusTabs,campusTabForHref: () => campusTabs[0] },
     '../lib/assistant-layout': { assistantLayout,assistantVisibleHeight },'../lib/dock-geometry': { iosDockGeometry },'./OperatingPane': { OperatingPaneContext: { Provider: Symbol('OperatingPane') } },
     '../lib/assistant-access': { assistantPerspective: () => 'principal',assistantEntryAvailable: () => options.assistantEligible ?? true },
-    '../../../packages/contracts/src/workspace-ui-navigation': { workspaceUiOpenMatchesHref: () => false }, '../../../packages/contracts/src/workspace-normalizer': {},
+     '../../../packages/contracts/src/workspace-normalizer': {},
     './assistant-presentation-context': { useAssistantPresentationState: () => ({ expanded,mode: assistantLayout({ width,height,expanded,isPad }).mode }) },
     '../lib/assistant-presentation-policy': { assistantPresentationPermitted },'../lib/api': { ApiError },
     './theme': { useTheme: () => ({ colors: {},dark: false }) },'react-native-safe-area-context': { SafeAreaView: View,useSafeAreaInsets: () => ({ top: 59,bottom: 34,left: 0,right: 0 }) },
-    './Glass': { Glass: View },'./CampusTabs': { CampusTabs: Tabs },'./campus-tabs-options': { NativeDockMetricsContext: { Provider: Symbol('DockMetricsProvider') }, NativeDockInsetsContext: { Provider: NativeDockInsets } }, './CopilotPointer':{CopilotPointer:()=>null}, './CopilotProvider': {CopilotStatusBar:()=>null,useCopilot:()=>({acceptingMapSelection:()=>false}),useCopilotAction:()=>{},useCopilotTakeOver:()=>()=>{}},'./AssistantOverlayHost': { AssistantOverlayHost: Overlay },
+    './Glass': { Glass: View },'./CampusTabs': { CampusTabs: Tabs },'./campus-tabs-options': { NativeDockMetricsContext: { Provider: Symbol('DockMetricsProvider') }, NativeDockInsetsContext: { Provider: NativeDockInsets } },  './AssistantOverlayHost': { AssistantOverlayHost: Overlay },
     './AssistantPresentation': { useAssistantPresentation: () => ({ active,open() { actions.open++; },close() { actions.close++; } }) },
-    './WorkspaceUiProvider': { useWorkspaceUi: () => ({ takeOver() {} }), useWorkspaceUiNavigator() {} },
+
     './native-tab-insets-context': { NativeTabInsetsContext: { Provider: Symbol('InsetProvider') }, FloatingDockInsetsContext: { Provider: Symbol('FloatingInsetProvider') } },
     './Icon': { Icon: Symbol('Icon') },'./AssistantMark': { AssistantMark },
     './components': { Button: Symbol('Button'),Empty: Symbol('Empty'),Loading: Symbol('Loading'),Page: Symbol('Page') },

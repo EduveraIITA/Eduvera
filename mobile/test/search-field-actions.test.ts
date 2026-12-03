@@ -16,7 +16,7 @@ const dependencies: Record<string, any> = {
   './native-tab-insets-context': {}, './campus-tabs-options': {}, './theme': { useTheme: () => ({ colors: { row: '#eee', surface: '#fff', surfaceSoft: '#eee', border: '#777', ink: '#111', muted: '#555' } }) },
   './Icon': { Icon: () => null }, './ExecutionBanner': {}, './theme-tokens': { themeRadii: { radiusControl: 16 } }, './AssistantMark': { BrandLoadingIcon: () => null },
   './native-screen-insets': {}, '../lib/campus-workspace-layout': {}, './BackNavigation': {},
-  './workspace-ui-widget': { useWorkspaceUiField() {}, useWorkspaceUiPress() {}, useWorkspaceUiSummary() {} },
+
 };
 runInNewContext(compiled, { exports, require: (name: string) => { assert.ok(name in dependencies, name); return dependencies[name]; } });
 function parts(value: any): any[] { return !value || typeof value !== 'object' ? [] : [value, ...React.Children.toArray(value.props?.children).flatMap(parts)]; }

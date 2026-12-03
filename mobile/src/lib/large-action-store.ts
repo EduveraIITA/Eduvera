@@ -8,14 +8,18 @@ let opening: Promise<Database> | undefined;
 async function database(): Promise<Database> {
   if (!opening) opening = (async () => {
     const [SQLite, SecureStore, Crypto, Files] = await Promise.all([import('expo-sqlite'), import('./device-storage'), import('expo-crypto'), import('expo-file-system')]);
-    const existing = new Files.File(SQLite.defaultDatabaseDirectory!, name);
+    const directory = SQLite.defaultDatabaseDirectory;
+    if (typeof directory !== 'string' || !directory.startsWith('/') || directory.startsWith('//')) throw new Error('The retained action storage directory is unavailable. Nothing was sent.');
+    // SQLite exposes a native path. Expo FileSystem needs a file URI to inspect it on Android.
+    const directoryUri = `file://${directory.split('/').map(part => encodeURIComponent(part)).join('/')}`;
+    const existing = new Files.File(directoryUri, name);
     const hadData = existing.exists && existing.size > 0;
     let key = await SecureStore.getItemAsync(secretKey);
     // A missing device key never replaces a database containing retained work.
     if (!key && hadData) throw new Error('The retained action encryption key is unavailable. Its database was preserved.');
     if (!key) { key = Array.from(await Crypto.getRandomBytesAsync(32), byte => byte.toString(16).padStart(2,'0')).join(''); await SecureStore.setItemAsync(secretKey,key,{keychainAccessible:SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY}); }
     if (!/^[a-f0-9]{64}$/.test(key)) throw new Error('The retained action encryption key could not be verified.');
-    const db = await SQLite.openDatabaseAsync(name);
+    const db = await SQLite.openDatabaseAsync(name, undefined, directory);
     try {
       const cipher = await db.getFirstAsync<Record<string, unknown>>('PRAGMA cipher_version');
       if (!cipher || !Object.values(cipher).some(value => typeof value === 'string' && value.length > 0)) throw new Error('Encrypted action storage is unavailable in this build. Nothing was sent.');

@@ -301,13 +301,11 @@ test('active literal journal callers require exact browser admission; new omissi
   assert.deepEqual([...literals.get('gate.language.v1')!], ['lib/gate-operator-policy.ts']); literals.delete('gate.language.v1');
   assert.deepEqual([...staticKeys].map(([key, files]) => [key, [...files]]).sort(), [
     ['thatcampus.appearance', ['ui/theme-storage.ts']],
-    ['thatcampus.assistant-read-only', ['lib/assistant-mode-preference.ts', 'lib/assistant-mode-preference.web.ts']],
     ['thatcampus.attendance.database-key', ['lib/attendance-draft.ts']],
     ['thatcampus.journals.database-key', ['lib/large-action-store.ts']],
     ['thatcampus.native-session.v1', ['auth/SessionProvider.tsx']],
   ]);
   assert.match(readFileSync(resolve(root, 'ui/theme-storage.web.ts'), 'utf8'), /localStorage/);
-  assert.match(readFileSync(resolve(root, 'lib/assistant-mode-preference.web.ts'), 'utf8'), /Non-secret browser preference only/);
   assert.match(readFileSync(resolve(root, 'lib/gate-language-storage.web.ts'), 'utf8'), /Non-secret browser preference only/);
   assert.match(readFileSync(resolve(root, 'lib/attendance-draft.web.ts'), 'utf8'), /createBrowserAttendanceDraftStorage/);
   assert.match(readFileSync(resolve(root, 'lib/large-action-store.web.ts'), 'utf8'), /createBrowserDeviceStorage|device-storage\.web/);

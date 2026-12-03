@@ -4,8 +4,6 @@ import { useSession } from '../auth/SessionProvider';
 import { apiFetch } from '../lib/api';
 import { isInternalHref } from '../lib/api-policy';
 import { Button, Empty, Loading, Notice, Page, Row, Section } from '../ui/components';
-import { useWorkspaceUiSurface } from '../ui/WorkspaceUiProvider';
-import { workspaceUiPress, workspaceUiSummary } from '../lib/workspace-ui-controls';
 
 type Props = { href: string; onNavigate: (href: string) => void };
 type Notification = { id: string; kind: string; title: string; body: string; link: string; metadata?: Record<string, unknown>;
@@ -18,7 +16,7 @@ export function NotificationsScreen(props: Props) {
   const { scopeKey } = useSession();
   return <NotificationList key={scopeKey} {...props} />;
 }
-function NotificationList({ href, onNavigate }: Props) {
+function NotificationList({ onNavigate }: Props) {
   const { scopeKey, status, environment } = useSession();
   const client = useQueryClient();
   const [busy, setBusy] = useState(''), [error, setError] = useState('');
@@ -49,25 +47,11 @@ function NotificationList({ href, onNavigate }: Props) {
   }
   const items = query.data?.pages.flatMap(page => page.results) ?? [];
   const unread = query.data?.pages[0]?.unread_count;
-  const pages = query.data?.pages.length ?? 0;
   const loadEarlier = () => {
     if (!query.hasNextPage || query.isFetchingNextPage || query.isRefetching) return false;
     void query.fetchNextPage({ cancelRefetch: false });
     return true;
   };
-  const summary = (count: number) => `Loaded ${count} pages of campus updates.`;
-  useWorkspaceUiSurface(href === '/more/notifications' ? {
-    feature: 'account.notifications', href, title: 'Notifications',
-    state: environment.unavailable || query.isError ? 'blocked' : query.isPending || query.isRefetching ? 'loading' : 'ready',
-    controls: pages ? [
-      workspaceUiSummary({ id: 'notification-list', kind: 'table', label: 'Campus updates', summary: summary(pages) }),
-      ...(query.hasNextPage ? [workspaceUiPress({ id: 'earlier-updates', label: 'Earlier updates',
-        enabled: !query.isFetchingNextPage && !busy, onPress: loadEarlier,
-        verify: next => next.controls.some(control => control.id === 'notification-list' && control.value === summary(pages + 1)),
-      })] : []),
-    ] : [],
-    ...(unread !== undefined ? { summary: `${unread} unread updates.` } : {}),
-  } : undefined);
   return <Page title="Notifications" subtitle={unread === undefined ? 'Updates from your campus' : unread ? `${unread} unread` : 'You’re all caught up'} refreshing={query.isRefetching} onRefresh={() => void query.refetch()}>
     {error ? <Notice tone="danger" message={error} /> : null}
     {environment.unavailable ? <Empty title="Simulation is unavailable" message="Recover the selected world or return to Live before opening notifications." />

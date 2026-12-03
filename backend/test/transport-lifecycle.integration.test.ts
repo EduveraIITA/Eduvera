@@ -7,6 +7,7 @@ import { DatabaseService } from "../src/database/database.service.js";
 import { DepartureCoordinationService } from "../src/departure-coordination/departure-coordination.service.js";
 import { SchoolEventService } from "../src/school/school-event.service.js";
 import { TransportRetentionService } from "../src/departure-coordination/transport-retention.service.js";
+import { projectAssignedDeparture, projectFamilyDeparture, projectManagedDeparture, projectManagedTrip } from "../src/agent/departure-parity-projections.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
 
 const isolated=process.env.TEST_DATABASE_ISOLATED==="true";
@@ -83,6 +84,34 @@ describe.skipIf(!isolated)("transport lifecycle and privacy",()=>{
     service=new DepartureCoordinationService(db,new SchoolEventService(db),bridge as any);
   });
   afterAll(async()=>{await db?.destroy();await pool.end();});
+
+  it('projects exact Assistant journey sources without other learners, campuses or tracking data', async()=>{
+    const f=await fixture('to_institution');
+    const response=(value:unknown):unknown=>JSON.parse(JSON.stringify(value));
+    const scope={schoolId:f.school,userId:f.parent.id,studentId:f.learnerIds[0]!,portal:'parent' as const,permissions:[],timezone:'Asia/Kolkata'};
+    const family=response(await service.family(f.parent,scope.studentId));
+    const visible=projectFamilyDeparture(family,{},scope);
+    expect(visible).toMatchObject({student:{id:scope.studentId},journeys:[expect.objectContaining({id:f.trip.id})]});
+    expect(JSON.stringify(visible)).not.toContain(f.learnerIds[1]);
+    expect(visible).not.toHaveProperty('children');
+    expect(visible.journeys[0]).not.toHaveProperty('latitude');
+    expect(()=>projectFamilyDeparture(family,{}, {...scope,studentId:randomUUID()})).toThrow(/selected/);
+    const office={...scope,userId:f.admin.id,studentId:null,portal:'principal' as const};
+    expect(projectManagedDeparture(response(await service.workspace(f.admin,f.school)),{},office)).toMatchObject({
+      routes:[expect.objectContaining({id:f.route.id,stops:[expect.objectContaining({id:f.stop})]})],
+      trips:[expect.objectContaining({id:f.trip.id})],
+    });
+    const journey=projectManagedTrip(response(await service.journey(f.admin,f.school,f.trip.id)),{id:f.trip.id},office);
+    expect(journey.roster).toHaveLength(2);
+    expect(journey).not.toHaveProperty('location');
+    const assigned=await service.collectorWorkspace(f.collector);
+    const colleague={id:randomUUID(),school_id:randomUUID(),name:'Different campus'};
+    const own=projectAssignedDeparture(response({...assigned,colleagues:[...assigned.colleagues,colleague]}),{},
+      {...scope,userId:f.collector.id,studentId:null,portal:'teacher'});
+    expect(own.trips).toHaveLength(1);
+    expect(own.colleagues).not.toContainEqual(colleague);
+    expect(own.trips[0]).not.toHaveProperty('roster');
+  });
 
   it("loads exact plan and trip targets outside the default operations window",async()=>{
     const f=await fixture("to_institution");

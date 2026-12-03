@@ -1,7 +1,7 @@
 /* eslint-disable */
 // @ts-nocheck
 import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
-import { operatingRules } from "../operating-rules/rules.js";
+import { operatingRules, type RulesDb } from "../operating-rules/rules.js";
 import {
   BadRequestException,
   ConflictException,
@@ -9,7 +9,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, unlink, writeFile, readEnvironmentStoredFile } from "../common/environment-files.js";
 import { basename, extname, join } from "node:path";
 import { sql } from "kysely";
@@ -46,6 +46,7 @@ const messageSchema = z.object({
   body: z.string().trim().max(4000).optional().default(""),
   client_id: uuid.optional(),
   reply_to_id: uuid.optional(),
+  expected_delivery_revision: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
 });
 const reportSchema = z.object({
   reason: z.string().trim().min(3).max(500),
@@ -223,9 +224,11 @@ export class ChatService {
     return user.active_school_id;
   }
 
-  private async conversationForUser(user: AuthUser, conversationId: string, action = "messages.view") {
+  private async conversationForUser(user: AuthUser, conversationId: string, action = "messages.view", selectedStudentId?: string) {
     if (!uuid.safeParse(conversationId).success) throw new NotFoundException("Conversation not found.");
+    if (selectedStudentId !== undefined && !uuid.safeParse(selectedStudentId).success) throw new NotFoundException("Conversation not found.");
     const schoolId = await this.selectedSchoolId(user);
+    if (selectedStudentId) await this.assertStudentScope(this.db, schoolId, user.id, action, selectedStudentId);
     const result = await sql<any>`
       SELECT c.*, cp.last_read_at, cp.joined_at, cp.is_muted
       FROM chat_conversations c
@@ -234,6 +237,7 @@ export class ChatService {
         AND membership.user_id=${user.id}::uuid AND membership.is_active
       WHERE c.id=${conversationId}::uuid AND cp.user_id=${user.id}::uuid AND cp.is_active
         AND c.school_id=${schoolId}::uuid
+        ${selectedStudentId ? sql`AND (c.context_student_id IS NULL OR c.context_student_id=${selectedStudentId}::uuid)` : sql``}
         AND chat_actor_is_current_participant(c.school_id,${user.id}::uuid,${action},c.id)
       LIMIT 1
     `.execute(this.db);
@@ -296,6 +300,51 @@ export class ChatService {
     const posting = await conversationWritePolicy(this.db, conversation, user.id);
     return { ...conversation, can_post: conversation.can_post && posting.allowed,
       posting_restriction: posting.allowed ? null : posting.reason ?? "Messaging is not currently available." };
+  }
+
+  private async messageRecipients(db: RulesDb, conversation: { id: string; school_id: string; context_student_id: string | null }, senderId: string) {
+    return (await sql<{ id: string; name: string; relationship_scope: MessageRelationshipScope | null }>`
+      SELECT target.id, concat_ws(' ', target.first_name, target.last_name) AS name,
+        CASE
+          WHEN EXISTS (SELECT 1 FROM students student WHERE student.id=${conversation.context_student_id}::uuid
+            AND student.school_id=${conversation.school_id}::uuid AND student.user_id=target.id) THEN 'self'
+          WHEN EXISTS (SELECT 1 FROM parents guardian JOIN guardian_relationships relationship ON relationship.guardian_id=guardian.id
+            WHERE guardian.user_id=target.id AND relationship.school_id=${conversation.school_id}::uuid
+              AND relationship.student_id=${conversation.context_student_id}::uuid) THEN 'dependent'
+          ELSE NULL
+        END::text AS relationship_scope
+      FROM chat_participants participant JOIN users target ON target.id=participant.user_id
+      WHERE participant.conversation_id=${conversation.id}::uuid AND participant.user_id<>${senderId}::uuid AND participant.is_active
+        AND chat_actor_is_current_participant(${conversation.school_id}::uuid,target.id,'messages.view',${conversation.id}::uuid)
+      ORDER BY target.id`.execute(db)).rows;
+  }
+
+  private async deliveryReview(db: RulesDb, conversation: {
+    id: string; school_id: string; context_student_id: string | null; title: string; kind: string; posting_mode: string;
+  }, targets: Awaited<ReturnType<ChatService['messageRecipients']>>, replyToId?: string, lockReply = false) {
+    if (!targets.length) throw new ConflictException("There are no current recipients in this conversation.");
+    const replyQuery = replyToId ? db.selectFrom("chat_messages").select(["id", "sender_id", "body", "is_deleted", "updated_at"])
+      .where("conversation_id", "=", conversation.id).where("id", "=", replyToId) : undefined;
+    const reply = await (lockReply ? replyQuery?.forShare() : replyQuery)?.executeTakeFirst();
+    if (replyToId && (!reply || reply.is_deleted)) throw new NotFoundException("The replied-to message is no longer available in this conversation.");
+    const targetLabel = conversation.kind === "direct" && targets.length === 1 ? targets[0].name : conversation.title;
+    return {
+      id: conversation.id, school_id: conversation.school_id, context_student_id: conversation.context_student_id,
+      title: conversation.title || targetLabel || "Conversation", recipient_count: targets.length,
+      recipient_label: targetLabel || "Current conversation members",
+      ...(reply ? { reply: { id: reply.id, preview: reply.body.slice(0, 160) } } : {}),
+      delivery_revision: createHash("sha256").update(JSON.stringify([
+        conversation.id, conversation.school_id, conversation.context_student_id, conversation.title, conversation.kind,
+        conversation.posting_mode, targets, reply ?? null,
+      ])).digest("hex"),
+    };
+  }
+
+  async messageSendReview(user: AuthUser, conversationId: string, studentId?: string, replyToId?: string) {
+    if (replyToId !== undefined && !uuid.safeParse(replyToId).success) throw new NotFoundException("The replied-to message was not found.");
+    const conversation = await this.conversationForUser(user, conversationId, "messages.send", studentId);
+    assertChatPolicy(await conversationWritePolicy(this.db, conversation, user.id));
+    return this.deliveryReview(this.db, conversation, await this.messageRecipients(this.db, conversation, user.id), replyToId);
   }
 
   /** Complete read-only unread projection used by composed attention endpoints. */
@@ -562,8 +611,8 @@ export class ChatService {
     return { id: conversation.id, created: true };
   }
 
-  async messages(user: AuthUser, conversationId: string, before?: string, cursor?: string, throughCursor?: string) {
-    const conversation = await this.conversationForUser(user, conversationId);
+  async messages(user: AuthUser, conversationId: string, before?: string, cursor?: string, throughCursor?: string, studentId?: string) {
+    const conversation = await this.conversationForUser(user, conversationId, "messages.view", studentId);
     const rules = await operatingRules(this.db, conversation.school_id);
     if (before !== undefined && cursor !== undefined) throw new BadRequestException("Use either before or cursor, not both.");
     if (before !== undefined && throughCursor !== undefined) throw new BadRequestException("Use either before or through_cursor, not both.");
@@ -695,7 +744,19 @@ export class ChatService {
 
     try {
       const created = await this.db.transaction().execute(async (tx) => {
-        assertChatPolicy(await conversationWritePolicy(tx, conversation, user.id, Boolean(upload), true));
+        if (data.expected_delivery_revision) await readChatPolicy(tx, conversation.school_id, true);
+        const current = data.expected_delivery_revision
+          ? await tx.selectFrom("chat_conversations").selectAll().where("id", "=", conversationId)
+            .where("school_id", "=", conversation.school_id).forUpdate().executeTakeFirstOrThrow()
+          : conversation;
+        assertChatPolicy(await conversationWritePolicy(tx, current, user.id, Boolean(upload), true));
+        const reviewedTargets = data.expected_delivery_revision ? await this.messageRecipients(tx, current, user.id) : undefined;
+        if (reviewedTargets) {
+          const review = await this.deliveryReview(tx, current, reviewedTargets, data.reply_to_id, true);
+          if (review.delivery_revision !== data.expected_delivery_revision) {
+            throw new ConflictException("The conversation recipients or replied-to message changed. Review the send again.");
+          }
+        }
         const rules = await operatingRules(tx, conversation.school_id);
         if (upload && (!allowedAttachments.has(upload.mimetype) || upload.data.length === 0 || upload.data.length > rules.message_attachment_mb * 1024 * 1024)) {
           throw new BadRequestException(`Attachments must be an image, PDF, DOC, or DOCX file up to ${rules.message_attachment_mb} MB.`);
@@ -726,39 +787,7 @@ export class ChatService {
           .where("user_id", "=", user.id)
           .execute();
 
-        const targets = (await sql<{
-          id: string;
-          relationship_scope: MessageRelationshipScope | null;
-        }>`
-          SELECT target.id,
-            CASE
-              WHEN ${conversation.context_student_id ?? null}::uuid IS NULL THEN NULL
-              WHEN EXISTS (
-                SELECT 1
-                FROM students student
-                WHERE student.id=${conversation.context_student_id ?? null}::uuid
-                  AND student.school_id=${conversation.school_id}::uuid
-                  AND student.user_id=target.id
-              ) THEN 'self'
-              WHEN EXISTS (
-                SELECT 1
-                FROM parents guardian
-                JOIN guardian_relationships relationship ON relationship.guardian_id=guardian.id
-                WHERE guardian.user_id=target.id
-                  AND relationship.school_id=${conversation.school_id}::uuid
-                  AND relationship.student_id=${conversation.context_student_id ?? null}::uuid
-              ) THEN 'dependent'
-              ELSE NULL
-            END::text AS relationship_scope
-          FROM chat_participants participant
-          JOIN users target ON target.id=participant.user_id
-          WHERE participant.conversation_id=${conversationId}::uuid
-            AND participant.user_id<>${user.id}::uuid
-            AND participant.is_active
-            AND chat_actor_is_current_participant(
-              ${conversation.school_id}::uuid,target.id,'messages.view',${conversationId}::uuid
-            )
-        `.execute(tx)).rows;
+        const targets = reviewedTargets ?? await this.messageRecipients(tx, current, user.id);
         if (targets.length) {
           await tx.insertInto("notifications").values(targets.map((target) => ({
             recipient_id: target.id,
@@ -767,19 +796,19 @@ export class ChatService {
             body: data.body ? data.body.slice(0, 180) : `Attachment: ${basename(upload?.filename ?? "File")}`,
             link: conversationLink(
               conversationId,
-              conversation.context_student_id,
+              current.context_student_id,
               target.relationship_scope,
             ),
             metadata: {
               conversation_id: conversationId,
-              student_id: conversation.context_student_id,
+              student_id: current.context_student_id,
               relationship_scope: target.relationship_scope,
               notification_scope: "chat_conversation",
             },
           }))).execute();
         }
         await this.events.enqueueUserEvent(tx, {
-          schoolId: conversation.school_id,
+          schoolId: current.school_id,
           eventType: "chat.updated",
           aggregateType: "chat_conversation",
           aggregateId: conversationId,
@@ -794,7 +823,7 @@ export class ChatService {
         await tx.insertInto("audit_events").values({
           action: "chat.message.sent",
           actor_id: user.id,
-          school_id: conversation.school_id,
+          school_id: current.school_id,
           target_type: "chat_message",
           target_id: message.id,
           request_id: request.requestId,
@@ -802,7 +831,7 @@ export class ChatService {
           metadata: { conversation_id: conversationId, has_attachment: Boolean(upload) },
         }).execute();
         await this.model.record(tx, {
-          school_id: conversation.school_id,
+          school_id: current.school_id,
           actor_user_id: user.id,
           audience_user_ids: targets.map((target) => target.id),
           event_type: "communication.message.sent",
@@ -814,8 +843,8 @@ export class ChatService {
           subject_kind: "communication_message",
           subject_label: "School message",
           payload: {
-            conversation_kind: conversation.kind,
-            has_student_context: Boolean(conversation.context_student_id),
+            conversation_kind: current.kind,
+            has_student_context: Boolean(current.context_student_id),
             has_attachment: Boolean(upload),
             is_reply: Boolean(data.reply_to_id),
             recipient_count: targets.length,

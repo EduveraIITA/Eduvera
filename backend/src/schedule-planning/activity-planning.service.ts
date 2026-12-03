@@ -808,6 +808,11 @@ export class ActivityPlanningService {
     });
   }
 
+  /** Project the published schedule for a viewer without retaining occurrences. */
+  projectOccurrences(schoolId: string, from: string, until: string, query: ActivityOccurrenceQuery = {}): Promise<ActivityOccurrence[]> {
+    return this.engine.expand(this.db, schoolId, from, until, undefined, query);
+  }
+
   async ensureOccurrences(schoolId: string, from: string, until: string, transaction?: PlanningDb, query: ActivityOccurrenceQuery = {}): Promise<ActivityOccurrence[]> {
     const work = async (db: PlanningDb) => {
       const occurrences = await this.engine.expand(db, schoolId, from, until, undefined, query);
@@ -877,7 +882,7 @@ export class ActivityPlanningService {
     const mayReview = (occurrence: ActivityOccurrence) => Boolean(personId && occurrence.reviewer_person_id === personId && operatorAuthority?.can_review);
     const range = activityOccurrenceRangeInput.parse(query);
     const expanded = range.projection_only
-      ? await this.engine.expand(this.db, schoolId, range.from, range.until)
+      ? await this.projectOccurrences(schoolId, range.from, range.until)
       : await this.ensureOccurrences(schoolId, range.from, range.until);
     const matching=expanded.filter(occurrence=>range.state==='all'||occurrence.state===range.state);
     const all = manager ? matching : matching.filter(occurrence => occurrence.recorder_person_id === personId

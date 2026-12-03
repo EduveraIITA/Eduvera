@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { basename, join } from "node:path";
 import { Readable } from "node:stream";
-import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { sql, type Transaction } from "kysely";
 import { jsonArrayFrom } from "kysely/helpers/postgres";
-import type { AuthenticatedRequest, AuthUser } from "../common/request.js";
+import type { AuthUser } from "../common/request.js";
 import { DatabaseService } from "../database/database.service.js";
 import type { Database } from "../database/types.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
@@ -13,14 +13,13 @@ import { config } from "../config.js";
 import {
   assignmentCommand, learningAssignmentDraft, assignmentId, assignmentLimits, assignmentPublication, assignmentReceipts,
   offeringAssignmentReceipts, assignmentReview, assignmentSubmit, assignmentUpload, learnerDraft, assistantLearnerDraft,
-  assistantAssignmentSubmit, type AssignmentAssistantReceipt, type AssignmentAssistantWork, type AssignmentUpload,
+  assistantAssignmentSubmit, type AssignmentAssistantWork, type AssignmentUpload,
 } from "./learning-assignment.contracts.js";
 import { LearningAssignmentContextService, type AssignmentSource } from "./learning-assignment-context.service.js";
 import { assignmentHash, LearningAssignmentModelService, type AssignmentRoute } from "./learning-assignment-model.service.js";
 import { assignmentHandoverReferences, currentAssignmentAttempt } from "./learning-assignment-handover-state.js";
 import { readAssignmentsReadiness, searchAssignmentReadinessContexts, type AssignmentContextKind } from "./learning-assignment-readiness.js";
 import { retainAssignmentsContinuation } from "../institution-onboarding/operating-resume.js";
-import { resolveWorkspaceAssignmentWork } from "./learning-assignment-workspace.js";
 
 const pageOf = (value?: string) => { const page = Number(value ?? 1); if (!Number.isInteger(page) || page < 1 || page > 10000) throw new BadRequestException("Choose a valid page."); return page; };
 export const assignmentHref = (source: Pick<AssignmentSource, "id" | "class_section_id" | "context_kind" | "offering_id">, studentId?: string, family?: "self" | "dependent") =>
@@ -76,6 +75,12 @@ export class LearningAssignmentsService {
       .where(eb => eb.or([eb.and([eb("author_id", "=", user.id), eb("author_person_id", "=", school.actor.person_id), eb.val(grants.some(item => item.can_publish))]),
         eb.and([eb("reviewer_id", "=", user.id), eb("reviewer_person_id", "=", school.actor.person_id), eb("state", "=", "published"), eb.val(grants.some(item => item.can_review))])]))
       .orderBy("updated_at", "desc").orderBy("id").limit(11).offset((page - 1) * 10).execute();
+    const reviewers = await this.offeringReviewers(tx, school, offeringId);
+    return { context: "offering" as const, offering, timezone: school.timezone, can_create: grants.some(item => item.can_publish), can_general: true, terms: [], subjects: [], reviewers,
+      items: items.slice(0, 10), page, has_more: items.length > 10 };
+  }
+
+  private async offeringReviewers(tx: Transaction<Database>, school: { id: string; today: string }, offeringId: string) {
     const eligible = (await sql<{ person_id: string; name: string }>`SELECT person.id AS person_id,concat_ws(' ',person.first_name,person.last_name) AS name
       FROM learning_offering_teaching_assignments appointment JOIN school_people person ON person.id=appointment.person_id AND person.school_id=appointment.school_id
       WHERE appointment.school_id=${school.id}::uuid AND appointment.offering_id=${offeringId}::uuid
@@ -86,8 +91,7 @@ export class LearningAssignmentsService {
       const actor = await this.model.identityPort().resolvePersonAgent(tx, { school_id: school.id, person_id: candidate.person_id, at: executionNow().toISOString() });
       if (actor.acting) reviewers.push({ ...candidate, id: actor.user_id, subject_id: null });
     }
-    return { context: "offering" as const, offering, timezone: school.timezone, can_create: grants.some(item => item.can_publish), can_general: true, terms: [], subjects: [], reviewers,
-      items: items.slice(0, 10), page, has_more: items.length > 10 };
+    return reviewers;
   }
 
   async list(user: AuthUser, query: { class_section_id?: string; student_id?: string; offering_id?: string; person_id?: string; page?: string }) {
@@ -109,7 +113,14 @@ export class LearningAssignmentsService {
         .where(eb => eb.or([eb("author_id", "=", user.id), eb.and([eb("reviewer_id", "=", user.id), eb("state", "=", "published")])]))
         .where(eb => eb.or(access.grants.map(grant => grant.subject_id ? eb("subject_id", "=", grant.subject_id) : eb.val(true))))
         .orderBy("updated_at", "desc").orderBy("id").limit(11).offset((page - 1) * 10).execute();
-      const terms = await tx.selectFrom("academic_terms").select(["id", "name"]).where("school_id", "=", access.school.id)
+      return { context: "class" as const, ...await this.classAuthoringOptions(tx, access), can_create: true,
+        items: items.slice(0, 10), page, has_more: items.length > 10 };
+    });
+  }
+
+  private async classAuthoringOptions(tx: Transaction<Database>, access: Awaited<ReturnType<LearningAssignmentContextService["teacher"]>>) {
+    const classId = access.section.id;
+    const terms = await tx.selectFrom("academic_terms").select(["id", "name"]).where("school_id", "=", access.school.id)
         .where("academic_year", "=", access.section.academic_year).where("starts_on", "<=", access.school.today).where("ends_on", ">=", access.school.today).orderBy("starts_on", "desc").execute();
       const subjects = await tx.selectFrom("subjects").select(["id", "name"]).where("school_id", "=", access.school.id).orderBy("name").execute();
       const reviewers = (await sql<{ id: string; name: string; subject_id: string | null }>`SELECT DISTINCT account.id,concat_ws(' ',person.first_name,person.last_name) AS name,binding.subject_id
@@ -122,11 +133,9 @@ export class LearningAssignmentsService {
           AND ${access.school.today}::date>=binding.starts_on AND (binding.ends_on IS NULL OR ${access.school.today}::date<=binding.ends_on)
           AND campus_model_account_person_is_active(binding.school_id,account.id,person.id,${executionNow()}::timestamptz)
         ORDER BY name,account.id`.execute(tx)).rows;
-      return { context: "class" as const, class_section: { id: classId, label: `Class ${access.section.grade}${access.section.section}` },
-        timezone: access.school.timezone, can_create: true, can_general: access.grants.some(grant => !grant.subject_id), terms,
-        subjects: subjects.filter(subject => access.grants.some(grant => !grant.subject_id || grant.subject_id === subject.id)), reviewers,
-        items: items.slice(0, 10), page, has_more: items.length > 10 };
-    });
+    return { class_section: { id: classId, label: `Class ${access.section.grade}${access.section.section}` },
+      timezone: access.school.timezone, can_general: access.grants.some(grant => !grant.subject_id), terms,
+      subjects: subjects.filter(subject => access.grants.some(grant => !grant.subject_id || grant.subject_id === subject.id)), reviewers };
   }
 
   async save(user: AuthUser, raw: unknown) {
@@ -201,7 +210,7 @@ export class LearningAssignmentsService {
     });
   }
 
-  async detail(user: AuthUser, id: string, studentId?: string, pageValue?: string) {
+  async detail(user: AuthUser, id: string, studentId?: string, pageValue?: string, includeAuthoringOptions = false) {
     return this.db.transaction().execute(async tx => {
       const source = await this.context.source(tx, user, assignmentId.parse(id));
       if (studentId) return this.workDetail(tx, user, source, assignmentId.parse(studentId));
@@ -219,8 +228,14 @@ export class LearningAssignmentsService {
           count(*) FILTER(WHERE status='submitted') OVER()::int AS needs_review FROM people ORDER BY name,id LIMIT 10 OFFSET ${(page - 1) * 10}`.execute(tx)).rows : [];
       if (page > 1 && !roster.length) throw new BadRequestException("This page is unavailable. Return to the first page.");
       const publicationRoster = source.state === "draft" ? await this.publicationRoster(tx, source, access.school.today) : undefined;
+      const canEdit = source.state === "draft" && source.author_id === user.id;
+      const authoringOptions = includeAuthoringOptions && canEdit ? 'offering' in access
+        ? { context: "offering" as const, offering: { id: access.offering.id, name: access.offering.name }, timezone: access.school.timezone,
+          can_general: true, terms: [], subjects: [], reviewers: await this.offeringReviewers(tx, access.school, access.offering.id), can_create: true }
+        : { context: "class" as const, ...await this.classAuthoringOptions(tx, access), can_create: true }
+        : undefined;
       return { item: source, context: source.context_kind === "learning_offering" ? "offering" as const : "class" as const, can_review: source.reviewer_id === user.id,
-        can_edit: source.state === "draft" && source.author_id === user.id, timezone: access.school.timezone,
+        can_edit: canEdit, timezone: access.school.timezone, ...(authoringOptions ? { authoring_options: authoringOptions } : {}),
         publication_preview: publicationRoster ? { count: publicationRoster.length, audience_hash: assignmentHash(publicationRoster) } : null,
         progress: { items: roster.map(({ id, name, status }) => ({ id, name, status })), total: roster[0]?.total ?? 0,
           submitted: roster[0]?.submitted ?? 0, needs_review: roster[0]?.needs_review ?? 0, page, has_more: page * 10 < (roster[0]?.total ?? 0) } };
@@ -341,79 +356,16 @@ export class LearningAssignmentsService {
     }
   }
 
-  async confirmWorkspaceWork(request: AuthenticatedRequest, id: string, learnerId: string, raw: unknown, kind: AssignmentAssistantWork["kind"]) {
-    const user = request.authUser;
-    const resolved = await resolveWorkspaceAssignmentWork(this.db, request, id, learnerId, raw, kind, () =>
-      this.db.transaction().execute(async tx => {
-        const source = await this.context.source(tx, user, id);
-        await this.context.family(tx, user, learnerId, source, true);
-        return source.context_kind;
-      }));
-    const { work } = resolved;
-    const outcome = await this.db.transaction().execute(async tx => {
-      const accepted = resolved.outcome ?? await resolved.consume(tx, async assertCurrent => {
-        await sql`SAVEPOINT assignment_workspace_effect`.execute(tx);
-        try {
-          const source = await this.context.source(tx, user, id, "share");
-          if (source.context_kind !== work.context_kind) throw new ConflictException("The assignment context changed. Review the current work again.");
-          const result = work.kind === "save_draft" ? await this.saveWorkIn(tx, user, id, learnerId, work.body, assertCurrent)
-            : await this.submitIn(tx, user, id, learnerId, work.body, assertCurrent);
-          const { replayed, ...receipt } = result;
-          if (replayed) throw new ConflictException("This exact assignment command has already finished. Check its result.");
-          await sql`RELEASE SAVEPOINT assignment_workspace_effect`.execute(tx);
-          return receipt;
-        } catch (error) {
-          if (!(error instanceof HttpException) || ![400, 401, 403, 404, 409, 422].includes(error.getStatus())) throw error;
-          await sql`ROLLBACK TO SAVEPOINT assignment_workspace_effect`.execute(tx);
-          await sql`RELEASE SAVEPOINT assignment_workspace_effect`.execute(tx);
-          return { refusal: { status: error.getStatus(), message: error.message } };
-        }
-      });
-      if (!("refusal" in accepted)) await this.verifyWorkspaceWork(tx, user, work, accepted);
-      return accepted;
-    });
-    if ("refusal" in outcome) throw new HttpException(outcome.refusal.message, outcome.refusal.status);
-    return outcome;
-  }
-
-  private async verifyWorkspaceWork(tx: Transaction<Database>, user: AuthUser, work: AssignmentAssistantWork, outcome: AssignmentAssistantReceipt) {
-    const { assignment_id: id, learner_id: studentId, body } = work;
-    const source = await this.context.source(tx, user, id, "share");
-    if (source.context_kind !== work.context_kind) throw new ConflictException("The assignment context changed. Check the saved work.");
-    await this.context.family(tx, user, studentId, source, true);
-    const schema = work.kind === "save_draft" ? workReceipts(source).work : workReceipts(source).submitted;
-    const accepted = schema.parse(await this.model.acceptedWorkReceipt(tx, user, source, work.kind === "save_draft" ? "work.save" : "submit",
-      body, { id, studentId, ...body }));
-    const owningLearner = "student_id" in accepted ? accepted.student_id : accepted.person_id;
-    const exact = accepted.id === id && owningLearner === studentId && accepted.revision === body.expected_revision + 1 &&
-      assignmentHash(accepted) === assignmentHash(schema.parse(outcome));
-    if (!exact) throw new ConflictException("The saved assignment receipt could not be verified. Check the current work.");
-    if (work.kind === "submit") {
-      const submitted = workReceipts(source).submitted.parse(accepted);
-      const attempt = await tx.selectFrom("learning_assignment_attempts").select(["id", "attempt_number", "manifest_hash", "submitted_at"])
-        .where("school_id", "=", source.school_id).where("assignment_id", "=", id).where("learner_id", "=", studentId)
-        .where("id", "=", work.body.attempt_id).where("submitted_by", "=", user.id).where("draft_revision", "=", body.expected_revision)
-        .executeTakeFirst();
-      if (!attempt || submitted.attempt_id !== attempt.id || submitted.attempt_number !== attempt.attempt_number ||
-          attempt.manifest_hash !== body.expected_manifest_hash || submitted.manifest_hash !== attempt.manifest_hash ||
-          submitted.submitted_at !== attempt.submitted_at.toISOString()) {
-        throw new ConflictException("The submitted assignment receipt could not be verified. Check the exact attempt.");
-      }
-    }
-  }
-
   async saveWork(user: AuthUser, id: string, studentId: string, raw: unknown) {
     const data = hasAssistantWorkPreconditions(raw) ? assistantLearnerDraft.parse(raw) : learnerDraft.parse(raw);
     return this.db.transaction().execute(tx => this.saveWorkIn(tx, user, id, studentId, data));
   }
 
   private async saveWorkIn(tx: Transaction<Database>, user: AuthUser, id: string, studentId: string,
-    data: ReturnType<typeof learnerDraft.parse> | ReturnType<typeof assistantLearnerDraft.parse>, assertCurrent?: () => Promise<unknown>) {
+    data: ReturnType<typeof learnerDraft.parse> | ReturnType<typeof assistantLearnerDraft.parse>) {
     const work = await this.lockWork(tx, user, id, studentId), source = { ...work.source, revision: work.draft?.revision ?? 0 };
-    if (assertCurrent) await assertCurrent();
     const prepared = await this.model.prepare(tx, user, source, "work.save", data, { id, studentId, ...data }, [learnerRef(source, studentId)], true);
     if (prepared.status === "completed") {
-      if (assertCurrent) throw new ConflictException("This exact draft was already saved. Check its recorded result.");
       return { ...workReceipts(source).work.parse(prepared.metadata), replayed: true };
     }
     this.editable(work);
@@ -422,7 +374,6 @@ export class LearningAssignmentsService {
       const files = await this.draftFiles(tx, work.source, studentId);
       this.assertAssistantDraft(work, data, draftManifestHash(work.draft?.body ?? "", files));
     }
-    if (assertCurrent) await assertCurrent();
     const saved = await tx.insertInto("learning_assignment_drafts").values({ school_id: source.school_id, assignment_id: id, ...learnerValues(source, studentId),
       body: data.body, revision: source.revision + 1, updated_by: user.id, updated_at: executionNow() }).onConflict(oc => oc.columns(["school_id", "assignment_id", "learner_id"])
       .doUpdateSet({ body: data.body, revision: source.revision + 1, updated_by: user.id, updated_at: executionNow() })).returning(["revision", "updated_at"]).executeTakeFirstOrThrow();
@@ -501,12 +452,10 @@ export class LearningAssignmentsService {
   }
 
   private async submitIn(tx: Transaction<Database>, user: AuthUser, id: string, studentId: string,
-    data: ReturnType<typeof assignmentSubmit.parse> | ReturnType<typeof assistantAssignmentSubmit.parse>, assertCurrent?: () => Promise<unknown>) {
+    data: ReturnType<typeof assignmentSubmit.parse> | ReturnType<typeof assistantAssignmentSubmit.parse>) {
     const work = await this.lockWork(tx, user, id, studentId), source = { ...work.source, revision: work.draft?.revision ?? 0 };
-    if (assertCurrent) await assertCurrent();
     const prepared = await this.model.prepare(tx, user, source, "submit", data, { id, studentId, ...data }, [learnerRef(source, studentId)], true);
     if (prepared.status === "completed") {
-      if (assertCurrent) throw new ConflictException("This exact work was already submitted. Check its recorded result.");
       return { ...workReceipts(source).submitted.parse(prepared.metadata), replayed: true };
     }
     this.editable(work);
@@ -532,10 +481,8 @@ export class LearningAssignmentsService {
     if ("expected_assignment_revision" in data && work.source.cutoff_at && executionNow() > work.source.cutoff_at) {
       throw new ConflictException("The submission cutoff has passed. Your saved draft is retained; contact your teacher.");
     }
-    if (assertCurrent) await assertCurrent();
     const revisionRoute: AssignmentRoute = work.last ? { behaviour_version_id: work.last.revision_route_version_id, subscription_id: work.last.revision_subscription_id, selector_key: work.last.revision_selector_key }
       : await this.model.route(tx, user, { ...work.source, revision: source.revision }, "revision", user.id, data.command_id);
-    if (assertCurrent) await assertCurrent();
     const attempt = await tx.insertInto("learning_assignment_attempts").values({ id: data.attempt_id, school_id: source.school_id, assignment_id: id, ...learnerValues(source, studentId),
       attempt_number: (work.last?.attempt_number ?? 0) + 1, body: work.draft.body, manifest_hash: manifestHash,
       submitted_by: user.id, submitted_at: executionNow(), draft_revision: work.draft.revision, review_message_id: null, revision_message_id: null,

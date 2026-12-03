@@ -5,6 +5,10 @@ export type NativeScheduleKind = 'self' | 'dependent' | 'assigned' | 'manage' | 
 export interface NativeScheduleAccess {
   area: WorkspaceArea; surface: WorkspaceAreaSurface; kind: NativeScheduleKind; studentId?: string; relationshipLabel?: string;
 }
+
+export function nativeScheduleReadDenied(error: unknown) {
+  return error instanceof Error && 'status' in error && (error.status === 401 || error.status === 403);
+}
 function relationship(surface: WorkspaceAreaSurface, prefix: 'calendar' | 'schedule') {
   const match = surface.key.match(new RegExp(`^${prefix}:(self|dependent):(.+)$`));
   if (!match) return null;

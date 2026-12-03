@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { projectDiningBrowse,projectResourceBrowse } from '../src/agent/operational-browse-sources.js';
 import { CAPABILITIES,findCapabilities,type AgentScope } from '../src/agent/catalogue.js';
-import { assistantOperationAllowed,capabilityOperation } from '../src/agent/assistant-mode-operations.js';
+import { canVerifyHistoricalSource } from '../src/agent/history-source-verification.js';
 
 const id='f7169af8-adb8-4342-8d64-7f2131c32348';
 const other='a7169af8-adb8-4342-8d64-7f2131c32348';
@@ -15,13 +15,11 @@ const session={ id:other,revision:2,state:'published',published_at:starts_at,rou
   menu_text:'Private draft',coordinator:{id:other},issues:[{note:'private'}] };
 
 describe('operational browse evidence',()=>{
-  it('routes bounded API reads to the owning queries in Chat and Read-only',()=>{
+  it('routes bounded API reads to the owning queries and verifies read-only source access',()=>{
     for (const [query,name] of [['What is on the dining menu?','dining_menus'],['What have I borrowed?','my_resource_borrowing']] as const) {
       const capability=findCapabilities(query,CAPABILITIES.filter(c=>c.portals.includes(scope.portal))).find(c=>c.name===name)!;
       expect(capability).toBeDefined();
-      const operation=capabilityOperation(capability);
-      expect(assistantOperationAllowed('chat',operation)).toBe(true);
-      expect(assistantOperationAllowed('read_only',operation)).toBe(true);
+      expect(canVerifyHistoricalSource(capability)).toBe(true);
       expect(capability.request!({},scope).method).toBe('GET');
     }
     const resource=CAPABILITIES.find(c=>c.name==='workspace_resources')!;

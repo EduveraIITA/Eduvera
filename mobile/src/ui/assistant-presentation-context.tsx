@@ -8,14 +8,15 @@ import { ApiError, captureApiContext } from '../lib/api';
 import { canonicalNativeHref } from '../lib/navigation';
 import { focusedCampusRoute, campusHrefForRoute, isFocusedCampusAncestor, type CampusNavigationState } from '../lib/back-policy';
 import { assistantPresentationPermitted, assistantPresentationUnavailable } from '../lib/assistant-presentation-policy';
-import { currentAssistantOverlay, assertAssistantOverlayLease, type AssistantOverlayEntry } from '../lib/assistant-overlay';
+import { currentAssistantOverlay, assistantOverlayMatches, assertAssistantOverlayLease, type AssistantOverlayEntry } from '../lib/assistant-overlay';
 import { assistantLayout } from '../lib/assistant-layout';
 import { ASSISTANT_TAB_HREF } from '../lib/campus-tabs';
-import { useAssistantExecutionSession } from './AssistantExecutionProvider';
+
+export type AssistantPresentationMode = 'compact' | 'fullscreen' | 'split';
 
 export interface AssistantFrame { width: number; height: number }
 type Presentation = {
-  active: boolean; mounted: boolean; expanded: boolean; mode: 'compact' | 'fullscreen' | 'split'; splitAxis: 'horizontal' | 'vertical' | null; entryToken: string; requestRevision: number; href: string; canonical: boolean; frame: AssistantFrame;
+  active: boolean; mounted: boolean; expanded: boolean; mode: 'compact' | 'fullscreen' | 'split'; splitAxis: 'horizontal' | 'vertical' | null; entryToken: string; requestRevision: number; href: string; workspaceHref?: string; canonical: boolean; frame: AssistantFrame;
   open(caller: string,scope: string,href?: string,forceIntent?: boolean): void; setExpanded(caller: string,scope: string,value: boolean,expectedToken?: string): boolean; close(caller: string,scope: string,expectedToken?: string): void;
   captureOperation(expectedToken?: string): () => void; setFrame(frame: AssistantFrame): void;
 };
@@ -24,7 +25,6 @@ const Context = createContext<Presentation>({ active: false,mounted: false,expan
 /** One body stays mounted above the actual retained workspace. Entries only label
  * its visibility; Expo remains the sole owner of route chronology and keys. */
 export function AssistantPresentationProvider({ children }: React.PropsWithChildren) {
-  const execution = useAssistantExecutionSession();
   const window = useWindowDimensions(), tablet = Platform.OS === 'ios' && Platform.isPad === true;
   const session = useSession(), tree = useRootNavigationState() as CampusNavigationState | undefined, focused = focusedCampusRoute(tree);
   const href = focused && tree ? campusHrefForRoute(tree,focused.key) : undefined;
@@ -47,9 +47,8 @@ export function AssistantPresentationProvider({ children }: React.PropsWithChild
   const sequence = useRef(0);
   useEffect(() => {
     if (!retired || !entry?.open) return;
-    execution.leaveInteractive();
     setState(previous => ({ ...previous,pinnedKey: null,entries: new Map([...previous.entries,[entry.key,{ ...entry,open: false,nonce: ++sequence.current }]]) }));
-  },[retired,entry?.key,entry?.nonce,entry?.open,execution]);
+  },[retired,entry?.key,entry?.nonce,entry?.open]);
   useEffect(() => {
     if (!tree) return;
     const keys = new Set<string>(); const visit = (value: CampusNavigationState | undefined) => { for (const route of value?.routes ?? []) { keys.add(route.key); visit(route.state); } }; visit(tree);
@@ -65,13 +64,12 @@ export function AssistantPresentationProvider({ children }: React.PropsWithChild
     try { captureApiContext().assertCurrent(); } catch { return null; }
     return value;
   }
-  const value: Presentation = { active,mounted: state.scope === session.scopeKey && state.mounted,expanded,mode: layout.mode,splitAxis: layout.axis,entryToken: token,requestRevision: state.requestRevision,href: state.scope === session.scopeKey ? state.href : ASSISTANT_TAB_HREF,canonical: !!entry?.canonical,frame,
+  const value: Presentation = { active,mounted: state.scope === session.scopeKey && state.mounted,expanded,mode: layout.mode,splitAxis: layout.axis,entryToken: token,requestRevision: state.requestRevision,href: state.scope === session.scopeKey ? state.href : ASSISTANT_TAB_HREF,...(focus ? { workspaceHref: focus.href } : {}),canonical: !!entry?.canonical,frame,
     open(caller,scope,requested,forceIntent = false) {
       const value = allowed(caller,scope); if (!value?.focus || requested === undefined && !value.permitted) return;
       const canonical = requested !== undefined, nextHref = canonical ? canonicalNativeHref(requested) : state.href;
       if (!nextHref.startsWith(ASSISTANT_TAB_HREF) || ![undefined,'?','#'].includes(nextHref[ASSISTANT_TAB_HREF.length])) return;
       if (!forceIntent && value.active && value.entry?.href === nextHref && value.entry.canonical === canonical) return;
-      execution.leaveInteractive();
       current.current = { ...value,active: false,token: '' };
       const next: AssistantOverlayEntry = { key: value.focus.key,scope,sourceHref: value.focus.href,href: nextHref,nonce: ++sequence.current,open: true,expanded: canonical && value.permitted,canonical };
       setState(previous => ({ scope,entries: new Map([...(previous.scope === scope ? previous.entries : []),[next.key,next]]),pinnedKey: !next.expanded || tablet ? next.key : null,mounted: true,requestRevision: canonical ? next.nonce : previous.requestRevision,href: nextHref }));
@@ -79,8 +77,10 @@ export function AssistantPresentationProvider({ children }: React.PropsWithChild
     setExpanded(caller,scope,expanded,expectedToken) {
       const value = allowed(caller,scope); if (!value?.entry || !value.active || expectedToken !== undefined && expectedToken !== value.token || expanded && !value.permitted) return false;
       if (!value.focus) return false;
-      if (expanded) execution.leaveInteractive();
-      const next = { ...value.entry,expanded,...(!expanded ? { key: value.focus.key,sourceHref: value.focus.href,canonical: value.entry.canonical && value.focus.href.split(/[?#]/)[0] === ASSISTANT_TAB_HREF } : {}) };
+      // Compact chat can outlive the route that opened it. Bind fullscreen to
+      // the focused route before releasing the compact pin on a phone.
+      const rebind = !expanded || (!tablet && !assistantOverlayMatches(value.entry,value.focus));
+      const next = { ...value.entry,expanded,...(rebind ? { key: value.focus.key,sourceHref: value.focus.href,canonical: value.entry.canonical && value.focus.href.split(/[?#]/)[0] === ASSISTANT_TAB_HREF } : {}) };
       setState(previous => {
         const entries = new Map(previous.entries);
         if (next.key !== value.entry!.key) entries.set(value.entry!.key,{ ...value.entry!,open: false });
@@ -92,7 +92,6 @@ export function AssistantPresentationProvider({ children }: React.PropsWithChild
     close(caller,scope,expectedToken) {
       const value = allowed(caller,scope); if (!value?.entry || !value.active || expectedToken !== undefined && expectedToken !== value.token) return;
       // Closing is lossless: the body remains mounted and no router entry moves.
-      execution.leaveInteractive();
       current.current = { ...value,active: false,token: '' };
       setState(previous => ({ ...previous,pinnedKey: null,entries: new Map([...previous.entries,[value.entry!.key,{ ...value.entry!,open: false,nonce: ++sequence.current }]]) }));
     },

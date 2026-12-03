@@ -73,7 +73,10 @@ export const updateNoticeSchema = z.object({
 export const publishNoticeSchema = z.object({
   expected_revision: z.number().int().positive(),
   idempotency_key: z.string().uuid(),
+  expected_audience_hash: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
 }).strict();
+
+export const noticeReviewOperation = z.enum(["edit", "publish", "cancel"]);
 
 export const cancelNoticeSchema = z.object({
   expected_revision: z.number().int().positive(),

@@ -160,6 +160,7 @@ export class AttendanceModelService {
     school_id: string;
     date: string;
     current_local_date: string;
+    projection_only?: boolean;
     view_all: boolean;
     record_all: boolean;
     view_class_ids: readonly string[];
@@ -175,7 +176,7 @@ export class AttendanceModelService {
         registers: [],
       };
     }
-    await this.materialize(this.db, input.school_id, date);
+    if (!input.projection_only) await this.materialize(this.db, input.school_id, date);
     const result = await sql<any>`SELECT register.id AS session_id,register.class_section_id,
         register.schedule_slot_id,register.scheduled_teacher_id,teacher.username AS scheduled_teacher_username,
         'Class '||section.grade||section.section AS class_name,section.grade,section.section,

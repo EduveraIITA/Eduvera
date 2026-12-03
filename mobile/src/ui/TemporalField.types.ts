@@ -1,4 +1,3 @@
-import type { WorkspaceUiFieldDescriptor } from './workspace-ui-widget';
 
 export interface TemporalFieldProps {
   label: string; mode: 'date' | 'datetime'; value: string; onChange(value: string): void;
@@ -9,5 +8,5 @@ export interface TemporalFieldProps {
   rowLabel?: string;
   /** Browser field focus reports active manual editing to the owning screen. */
   onEditingChange?(editing: boolean): void;
-  workspaceUi?: WorkspaceUiFieldDescriptor;
+  
 }

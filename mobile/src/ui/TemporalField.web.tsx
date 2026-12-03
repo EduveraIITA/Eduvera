@@ -3,10 +3,8 @@ import { Text, View } from 'react-native';
 import { browserCalendarDay, browserLocalDateTime, browserLocalDateTimeIso } from '../lib/browser-temporal';
 import { useTheme } from './theme';
 import type { TemporalFieldProps } from './TemporalField.types';
-import { useWorkspaceUiDate } from './workspace-ui-widget';
-export function TemporalField({ label, mode, value, onChange, disabled, minimumDate, maximumDate, rowLabel, timeZone, workspaceUi, onEditingChange }: TemporalFieldProps) {
+export function TemporalField({ label, mode, value, onChange, disabled, minimumDate, maximumDate, rowLabel, timeZone,  onEditingChange }: TemporalFieldProps) {
   const { colors, dark } = useTheme(), [invalid, setInvalid] = useState(false), [invalidValue, setInvalidValue] = useState('');
-  useWorkspaceUiDate(mode === 'date' ? workspaceUi : undefined, label, value, !!disabled, minimumDate, maximumDate);
   const zone = mode === 'datetime' ? timeZone : undefined;
   const inputValue = mode === 'date' ? value : value ? browserLocalDateTime(value, zone) : zone ? invalidValue : '';
   return <View style={{ gap: 6 }}><Text style={{ color: colors.muted, fontSize: 14, lineHeight: 20 }}>{rowLabel ?? label}</Text>{createElement('input', {

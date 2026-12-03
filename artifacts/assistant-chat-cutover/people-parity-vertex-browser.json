@@ -1,0 +1,15 @@
+{
+  "browser": "headless Chrome",
+  "backend": "compiled local AppModule",
+  "fixture": "authenticated isolated synthetic campus",
+  "provider": "live Vertex",
+  "model": "gemini-3.1-flash-lite",
+  "test": "People name correction through the ordinary owning API",
+  "owning_call": "PATCH /schools/{schoolId}/people/participants/{personId}",
+  "approved_once": true,
+  "snapshot_unchanged_before_review": true,
+  "post_confirm_revision_increment": 1,
+  "visible_receipt": true,
+  "response_to_review_ms": 8812,
+  "confirmed_to_receipt_ms": 576
+}

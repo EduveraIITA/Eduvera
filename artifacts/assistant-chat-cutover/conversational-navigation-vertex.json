@@ -1,0 +1,44 @@
+{
+  "browser": "headless Chrome",
+  "backend": "compiled local AppModule",
+  "fixture": "authenticated isolated synthetic campus",
+  "provider": "live Vertex",
+  "model": "gemini-3.1-flash-lite",
+  "assistant_screen_keys": [
+    {
+      "version": "1",
+      "screen_key": "/today"
+    },
+    {
+      "version": "1",
+      "screen_key": "/today"
+    },
+    {
+      "version": "1",
+      "screen_key": "/more/virtual-campus"
+    }
+  ],
+  "visited": [
+    "/login",
+    "/login",
+    "/today",
+    "/today",
+    "/more/virtual-campus",
+    "/areas/calendar"
+  ],
+  "explanation_with_choice_stayed_on_origin": true,
+  "follow_up_opened": "/more/virtual-campus",
+  "compound_opened": "/areas/calendar",
+  "response_ms": [
+    8740,
+    17934,
+    10264
+  ],
+  "fixture_domain_rows_unchanged": [
+    "campus dates",
+    "campus layouts",
+    "attendance registers"
+  ],
+  "domain_write_requests": 0,
+  "passive_workspace_read": true
+}

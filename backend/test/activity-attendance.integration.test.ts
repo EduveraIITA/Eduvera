@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Kysely, PostgresDialect, sql, type Transaction } from "kysely";
 import { Pool, types } from "pg";
 import { afterAll, describe, expect, it } from "vitest";
-import { capabilityOperation, requireAssistantOperation } from "../src/agent/assistant-mode-operations.js";
+import { canVerifyHistoricalSource } from "../src/agent/history-source-verification.js";
 import { availableCapabilities, type AgentScope } from "../src/agent/catalogue.js";
 import { ActivityAttendanceService } from "../src/attendance/activity-attendance.service.js";
 import { AcademicParticipationBridge } from "../src/attendance/academic-participation-bridge.service.js";
@@ -123,7 +123,7 @@ function assistantReadRequest(name: string, fixture: { user: AuthUser; schoolId:
     portal: "principal", studentId: null, permissions: [], timezone: "Asia/Kolkata", proFeaturesEnabled: true };
   const capability = availableCapabilities(scope).find((entry) => entry.name === name);
   if (!capability?.request) throw new Error(`Missing attendance test capability ${name}.`);
-  requireAssistantOperation("read_only", capabilityOperation(capability));
+  expect(canVerifyHistoricalSource(capability)).toBe(true);
   const command = capability.request(capability.schema.parse({ date }), scope);
   expect(command).toMatchObject({ method: "GET", query: { projection_only: "1" } });
   return command;
@@ -217,7 +217,8 @@ describe.skipIf(!enabled)("one person-based participation lifecycle with real Po
       expect(initialized).toMatchObject({ academic_sessions: 1, activity_registers: 1, source_bindings: 1 });
       const read = await workspace.list(f.user, f.schoolId, queue.query);
       expect(read.registers).toEqual([expect.objectContaining({
-        title: expect.stringContaining("Foundations"), source_kind: "scheduled_session", recorded_count: 0,
+        id: manual.registers[0]!.id, title: expect.stringContaining("Foundations"), source_kind: "scheduled_session",
+        entry_mode: "participation", recorded_count: 0,
       })]);
       expect(await attendanceReadState(f.schoolId, f.today)).toEqual(initialized);
     });

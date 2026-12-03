@@ -93,6 +93,8 @@ export interface ApiDiaryItem {
   acknowledged: boolean;
   /** Only an exact published item provides a current acknowledgement basis. */
   acknowledgement_source_revision?: string;
+  /** Only an exact published item provides a current private-note review basis. */
+  note_source_revision?: string;
   completed: boolean | null;
   completed_at: string | null;
   /** Exact homework detail only. An absent value has no current completion basis. */

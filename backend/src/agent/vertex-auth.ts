@@ -1,15 +1,24 @@
-import { GoogleAuth } from 'google-auth-library';
+import { GoogleGenAI } from '@google/genai';
 import { ModelFailure } from './model-errors.js';
 
-const auth = new GoogleAuth({scopes:['https://www.googleapis.com/auth/cloud-platform']});
-// ADC uses the attached service identity in Cloud Run and the gcloud ADC login
-// on the developer Mac. Google's library owns refresh; credentials stay server-side.
-export async function vertexAccessToken(signal: AbortSignal): Promise<string> {
-  signal.throwIfAborted();
-  const token=await auth.getAccessToken().catch(()=>{throw new ModelFailure('identity');});
-  signal.throwIfAborted();
-  if(!token)throw new ModelFailure('identity');
-  return token;
+export class VertexGenAI extends GoogleGenAI {
+  async checkIdentity(signal: AbortSignal) {
+    signal.throwIfAborted();
+    let removeAbortListener = () => {};
+    const deadline = new Promise<never>((_, reject) => {
+      const abort = () => reject(new ModelFailure('identity'));
+      signal.addEventListener('abort', abort, { once: true });
+      removeAbortListener = () => signal.removeEventListener('abort', abort);
+    });
+    try {
+      // The SDK owns ADC refresh. Bound the readiness wait even when ADC keeps refreshing.
+      const headers = await Promise.race([this.apiClient.getAuthHeaders(), deadline]);
+      signal.throwIfAborted();
+      if (!/^Bearer \S/i.test(headers.get('authorization') ?? '')) throw new ModelFailure('identity');
+    } finally {
+      removeAbortListener();
+    }
+  }
 }
 
 export const VERTEX_ASSISTANT_MODEL = 'gemini-3.8-flash';

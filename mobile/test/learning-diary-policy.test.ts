@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ApiDiaryItem } from '../../packages/contracts/src/wire/features/school/api';
-import { learningDiaryCommand, learningDiaryCompletionBasis, learningDiaryRefreshPath, learningDiaryWorkspaceCompletionMatches } from '../src/lib/learning-diary-policy';
+import { learningDiaryCommand, learningDiaryRefreshPath } from '../src/lib/learning-diary-policy';
 import { NativePendingActionJournal, type NativePendingAction, type NativePendingInput, type NativePendingScope } from '../src/lib/native-pending-action';
 
 const item = { id: 'diary', item_type: 'homework', completed: false, requires_acknowledgement: true, acknowledged: false } as ApiDiaryItem;
@@ -23,18 +23,6 @@ test('homework completion and reopening bind the exact learner and requested sta
 });
 test('missing completion evidence cannot be coerced into a completion command', () => {
   for (const value of [{...item,completed:null},{...item,item_type:'note' as const}]) assert.throws(() => learningDiaryCommand(value,'learner','complete','','note'));
-});
-test('Interactive requires an explicit revision basis and an exact owning command receipt', () => {
-  assert.deepEqual(learningDiaryCompletionBasis({ ...item, completion_revision: null }), { completed: false, revision: null });
-  assert.deepEqual(learningDiaryCompletionBasis({ ...item, completed: true, completion_revision: command }), { completed: true, revision: command });
-  for (const value of [item, { ...item, completion_revision: 'invalid' }, { ...item, completed: true, completion_revision: null }]) {
-    assert.equal(learningDiaryCompletionBasis(value), undefined);
-  }
-  const receipt = { item_id: 'diary', student_id: 'learner', completed: true, command_id: command, receipt_id: '00000000-0000-4000-8000-000000000002' };
-  assert.equal(learningDiaryWorkspaceCompletionMatches(receipt, 'diary', 'learner', true, command), true);
-  for (const invalid of [{ student_id: 'sibling' }, { item_id: 'other' }, { completed: false }, { command_id: 'other' }, { receipt_id: undefined }]) {
-    assert.equal(learningDiaryWorkspaceCompletionMatches({ ...receipt, ...invalid }, 'diary', 'learner', true, command), false);
-  }
 });
 test('homework notes retain the original note ID and verify the owning receipt', () => {
   const input = learningDiaryCommand(item,'learner','note','  What should I bring?  ','original-note'), action = retained(input);

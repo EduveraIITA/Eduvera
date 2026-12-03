@@ -2,7 +2,6 @@ import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Param, Pa
 import type { FastifyReply } from "fastify";
 import type { AuthenticatedRequest } from "../common/request.js";
 import { LearningAssignmentsService } from "./learning-assignments.service.js";
-import { hasWorkspaceAssignmentWork } from "./learning-assignment-workspace.js";
 import type { AssignmentUpload } from "./learning-assignment.contracts.js";
 import { attachmentContentDisposition } from "../common/attachment-headers.js";
 
@@ -15,12 +14,13 @@ export class LearningAssignmentsController {
     if (!body || typeof body !== "object" || !("assignment_id" in body) || body.assignment_id !== id) throw new BadRequestException("Open the exact assignment before saving.");
     return this.assignments.save(req.authUser, body);
   }
-  @Get(":id/") detail(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Query("student_id") studentId?: string, @Query("page") page?: string) { return this.assignments.detail(req.authUser, id, studentId, page); }
+  @Get(":id/") detail(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Query("student_id") studentId?: string, @Query("page") page?: string, @Query("authoring") authoring?: string) {
+    return this.assignments.detail(req.authUser, id, studentId, page, authoring === "1");
+  }
   @Post(":id/publish/") @HttpCode(200) publish(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body() body: unknown) { return this.assignments.publish(req.authUser, id, body); }
   @Get([":id/work/:studentId/", ":id/people/:studentId/"]) work(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Param("studentId") studentId: string) { return this.assignments.detail(req.authUser, id, studentId); }
   @Put([":id/work/:studentId/", ":id/people/:studentId/"]) saveWork(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Param("studentId") studentId: string, @Body() body: unknown) {
-    return hasWorkspaceAssignmentWork(body) ? this.assignments.confirmWorkspaceWork(req, id, studentId, body, "save_draft")
-      : this.assignments.saveWork(req.authUser, id, studentId, body);
+    return this.assignments.saveWork(req.authUser, id, studentId, body);
   }
   @Post([":id/work/:studentId/files/", ":id/people/:studentId/files/"]) @HttpCode(200) async upload(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Param("studentId") studentId: string) {
     if (!req.isMultipart()) throw new BadRequestException("Choose one attachment using multipart form data.");
@@ -44,8 +44,7 @@ export class LearningAssignmentsController {
     return reply.send(file.stream);
   }
   @Post([":id/work/:studentId/submit/", ":id/people/:studentId/submit/"]) @HttpCode(200) submit(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Param("studentId") studentId: string, @Body() body: unknown) {
-    return hasWorkspaceAssignmentWork(body) ? this.assignments.confirmWorkspaceWork(req, id, studentId, body, "submit")
-      : this.assignments.submit(req.authUser, id, studentId, body);
+    return this.assignments.submit(req.authUser, id, studentId, body);
   }
   @Post([":id/work/:studentId/review/", ":id/people/:studentId/review/"]) @HttpCode(200) review(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Param("studentId") studentId: string, @Body() body: unknown) { return this.assignments.review(req.authUser, id, studentId, body); }
 }

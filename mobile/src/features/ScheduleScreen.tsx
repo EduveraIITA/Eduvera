@@ -1,12 +1,9 @@
 import { ScreenBack } from '../ui/BackNavigation';
-import { useWorkspaceUiSurface, type WorkspaceUiControl } from '../ui/WorkspaceUiProvider';
-import { workspaceUiInput, workspaceUiPress, workspaceUiSummary } from '../lib/workspace-ui-controls';
 import React, { createElement, useMemo, useState } from 'react';
 import { Linking, Platform, Pressable, Text, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { assertWorkspaceManifestContext, normalizeWorkspaceManifest } from '../../../packages/contracts/src/workspace-normalizer';
 import type { WorkspaceManifest } from '../../../packages/contracts/src/workspace';
-import { workspaceUiFeatureForRoute } from '../../../packages/contracts/src/workspace-ui-navigation';
+import { assertWorkspaceManifestContext, normalizeWorkspaceManifest } from '../../../packages/contracts/src/workspace-normalizer';
 import { useSession } from '../auth/SessionProvider';
 import { useApi } from '../lib/query';
 import { nativeRelationshipTimetableMatches, nativeRelationshipTimetablePath, nativeScheduleDestination, nativeScheduleOptions, resolveNativeScheduleAccess, type NativeScheduleAccess } from '../lib/schedule-access';
@@ -35,32 +32,6 @@ function ScheduleDateControl({ date, onChange }: { date: string; onChange: (date
 function ScheduleDateNavigation({ date, today, onChange }: { date: string; today: string; onChange: (date: string) => void }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Pressable accessibilityRole="button" accessibilityLabel="Previous day" onPress={() => onChange(shift(date, -1))} style={{ minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="back" size={20} muted /></Pressable><View style={{ flex: 1, minWidth: 0 }}><ScheduleDateControl date={date} onChange={onChange} /></View><Pressable accessibilityRole="button" accessibilityLabel="Next day" onPress={() => onChange(shift(date, 1))} style={{ minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="arrow" size={20} muted /></Pressable>{date !== today ? <ControlButton title="Today" onPress={() => onChange(today)} /> : null}</View>;
 }
-function scheduleDateControls(date: string, today: string, destination: (value: string) => string): WorkspaceUiControl[] {
-  const controls: WorkspaceUiControl[] = [
-    workspaceUiInput({ id: 'date', kind: 'date', label: 'Select timetable date', value: date,
-      acceptsDestination: (href, value) => typeof value === 'string' && validDate(value) && href === destination(value),
-      onChange: (value, { navigate }) => validDate(value) && navigate(destination(value)) }),
-    workspaceUiPress({ id: 'previous-day', label: 'Previous day', onPress: ({ navigate }) => navigate(destination(shift(date, -1))) }),
-    workspaceUiPress({ id: 'next-day', label: 'Next day', onPress: ({ navigate }) => navigate(destination(shift(date, 1))) }),
-  ];
-  if (date !== today) controls.push(workspaceUiPress({ id: 'today', label: 'Today', onPress: ({ navigate }) => navigate(destination(today)) }));
-  return controls;
-}
-type AgendaRow = { label: string; detail: string; href: string };
-function scheduleRows(label: string, rows: AgendaRow[]): WorkspaceUiControl[] {
-  const limit = 25;
-  const controls: WorkspaceUiControl[] = [
-    workspaceUiSummary({ id: 'schedule-items', kind: 'table', label,
-      summary: `${rows.length} displayed${rows.length > limit ? ` (first ${limit} listed below)` : ''}` }),
-  ];
-  rows.slice(0, limit).forEach((row, index) => {
-    controls.push(workspaceUiPress({ id: `schedule-item-${index + 1}`, kind: 'row', label: row.label, summary: row.detail, sourceKey: row.href,
-      onPress: ({ navigate }) => navigate(row.href),
-      verify: observation => observation.controls.some(control => control.id === 'schedule-item-detail') }));
-  });
-  return controls;
-}
-
 export function ScheduleScreen(props: Props) {
   const { schoolId, scopeKey, user, environment } = useSession();
   const manifest = useApi<unknown>(schoolId ? '/api/v1/workspace' : null);
@@ -71,11 +42,6 @@ export function ScheduleScreen(props: Props) {
   const options = resolved ? nativeScheduleOptions(resolved, props.href) : [];
   const selected = resolved ? resolveNativeScheduleAccess(resolved, props.href) : null;
   const query = new URLSearchParams(props.href.split('#')[0]!.split('?')[1] ?? '');
-  useWorkspaceUiSurface(props.href.split(/[?#]/)[0] === '/areas/timetable/schedule' &&
-    (!selected || manifest.isError || !resolved) ? {
-      feature: 'timetable.schedule', href: props.href, title, controls: [],
-      state: manifest.isPending && !!schoolId ? 'loading' : 'blocked',
-    } : undefined);
   if (!schoolId) return <Page title="Calendar"><Empty title="Choose a campus" message="Your agenda follows your active campus." /></Page>;
   if (manifest.isPending) return <Page title={title}><Loading /></Page>;
   if (manifest.isError || !resolved) return <Page title={title}><Empty title="Schedule access could not be confirmed" message={manifest.error?.message} onRetry={() => void manifest.refetch()} /></Page>;
@@ -93,7 +59,7 @@ export function ScheduleScreen(props: Props) {
   const zone = environment.virtual_clock?.time_zone ?? resolved.context.time_zone ?? 'UTC';
   if (props.href.split('#')[0]!.split('?')[0] === '/areas/calendar') return <CalendarScreen key={`${scopeKey}:${selected.surface.key}`} {...props} manifest={resolved} options={options} selected={selected} onRefreshAccess={() => { void manifest.refetch(); }} />;
   const common = { ...props, schoolId, selected, options, zone };
-  if(selected.kind==='assigned'&&query.get('source')==='academic')return <AcademicScheduleScreen key={`${scopeKey}:${props.href}`} {...props} schoolId={schoolId} timeZone={zone} assistantFeature={workspaceUiFeatureForRoute(resolved.ui_features, 'timetable-teaching', props.href)?.feature_id}/>;
+  if(selected.kind==='assigned'&&query.get('source')==='academic')return <AcademicScheduleScreen key={`${scopeKey}:${props.href}`} {...props} schoolId={schoolId} timeZone={zone}/>;
   return selected.kind === 'self' || selected.kind === 'dependent'
     ? <RelationshipAgenda key={`${scopeKey}:${selected.surface.key}:${props.href}`} {...common} manifest={resolved} />
     : <Agenda key={`${scopeKey}:${selected.surface.key}:${props.href}`} {...common} />;
@@ -124,13 +90,6 @@ function RelationshipAgenda({ href, onNavigate, schoolId, selected, options, zon
   const other = manifest.areas.find(area => area.key === 'calendar')?.surfaces.find(surface => surface.key === `calendar:${selected.kind}:${selected.studentId}`);
   const periodTime = (period: PublishedPeriod) => `${period.starts_at.slice(0, 5)} – ${period.ends_at.slice(0, 5)}`;
   const periodLabel = (period: PublishedPeriod) => period.display_title || period.subject?.name || `Period ${period.period_number}`;
-  const assistantFeature = workspaceUiFeatureForRoute(manifest.ui_features, 'timetable-relationship', href)?.feature_id;
-  useWorkspaceUiSurface(assistantFeature ? {
-    feature: assistantFeature, href, title: 'Timetable',
-    state: timetable.isError ? 'blocked' : timetable.isFetching ? 'loading' : data?.selected_date === date ? 'ready' : 'blocked',
-    summary: `Published timetable for ${date}. Times use ${zone}.`,
-    controls: scheduleDateControls(date, today, dateDestination),
-  } : undefined);
   return <Page title="Timetable" subtitle={`${selected.relationshipLabel ?? (selected.kind === 'self' ? 'My schedule' : 'Learner schedule')}${data?.class_name ? ` · ${data.class_name}` : ''}`} refreshing={timetable.isRefetching || days.isRefetching} onRefresh={() => { void timetable.refetch(); void days.refetch(); }}>
     <ScheduleChoices href={href} onNavigate={onNavigate} options={options} selected={selected} />
     <ScheduleDateNavigation date={date} today={today} onChange={changeDate} />
@@ -152,8 +111,11 @@ function Agenda({ href, onNavigate, schoolId, selected: access, options, zone }:
   const requested = query.get('date'), date = validDate(requested) ? requested : today;
   const page = Math.max(1, Number.parseInt(query.get('calendar_page') ?? query.get('page') ?? '1', 10) || 1);
   const selectedId = query.get('occurrence_id') ?? '';
+  const projectionOnly = query.getAll('projection_only').length === 1 && query.get('projection_only') === '1';
   const [linkError, setLinkError] = useState('');
-  const occurrences = useApi<OccurrencePage>(date ? `/api/v1/schools/${encodeURIComponent(schoolId)}/activities/occurrences?${new URLSearchParams({ from: date, until: date, page: String(page), page_size: '25', state: 'expected' })}` : null);
+  const occurrences = useApi<OccurrencePage>(date ? `/api/v1/schools/${encodeURIComponent(schoolId)}/activities/occurrences?${new URLSearchParams({
+    from: date, until: date, page: String(page), page_size: '25', state: 'expected', ...(projectionOnly ? { projection_only: '1' } : {}),
+  })}` : null);
   const days = useApi<{ results: CampusDay[] }>(date ? `/api/v1/calendar/days/?${new URLSearchParams({ school_id: schoolId, from: date, to: date })}` : null);
   const selected = !occurrences.isError ? occurrences.data?.items.find(item => item.id === selectedId) : undefined;
   const dateDestination = (next: string) => hrefWith(href, { date: next, calendar_page: '', page: '', occurrence_id: '' });
@@ -164,27 +126,6 @@ function Agenda({ href, onNavigate, schoolId, selected: access, options, zone }:
   const scopeQuery = () => { const result = new URLSearchParams(query); result.delete('occurrence_id'); result.delete('calendar_page'); result.delete('page'); return result; };
   const sourceHref = (target: string) => { const current = scopeQuery(), next = new URLSearchParams(target.split('?')[1] ?? ''); for (const [key, value] of current) if (!next.has(key)) next.set(key, value); return `${target.split('?')[0]}${next.size ? `?${next}` : ''}`; };
   const occurrencePlace = (item: Occurrence) => item.space_label || item.location_label || (item.location_kind === 'online' ? 'Online' : 'Not assigned');
-  const activityControls: WorkspaceUiControl[] = selected ? [workspaceUiSummary({
-    id: 'schedule-item-detail', kind: 'dialog', label: selected.title,
-    summary: `${selected.local_date} · ${interval(selected)} · ${occurrencePlace(selected)}`,
-  })] : scheduleRows('Activities starting today', (occurrences.data?.items ?? []).map(item => ({
-    label: item.title, detail: `${interval(item)} · ${item.purpose.replaceAll('_', ' ')} · ${occurrencePlace(item)}`, href: rowDestination(item.id),
-  })));
-  if (!selected && ((occurrences.data?.total_pages ?? 1) > 1 || page > 1)) {
-    activityControls.push(
-      workspaceUiPress({ id: 'previous-activities', label: 'Previous activities', enabled: page > 1,
-        onPress: ({ navigate }) => navigate(pageDestination(page - 1)) }),
-      workspaceUiPress({ id: 'next-activities', label: 'Next activities', enabled: page < (occurrences.data?.total_pages ?? 1),
-        onPress: ({ navigate }) => navigate(pageDestination(page + 1)) }),
-    );
-  }
-  useWorkspaceUiSurface({
-    feature: 'timetable.schedule', href, title: 'Timetable',
-    state: !date || occurrences.isError ? 'blocked' : occurrences.isFetching ? 'loading'
-      : !occurrences.data || selectedId && !selected ? 'blocked' : 'ready',
-    summary: date ? `Published activities for ${date}. Times use ${zone}.` : undefined,
-    controls: date && today ? [...scheduleDateControls(date, today, dateDestination), ...activityControls] : [],
-  });
   return <Page title="Timetable" subtitle={`${access.surface.label}${date ? ` · ${new Intl.DateTimeFormat(undefined, { dateStyle: 'full' }).format(dateValue)}` : ''}`} refreshing={occurrences.isRefetching || days.isRefetching} onRefresh={() => { void occurrences.refetch(); void days.refetch(); }}>
     <ScheduleChoices href={href} onNavigate={onNavigate} options={options} selected={access} />
     {!date ? <Empty title="Campus time could not load" /> : <>

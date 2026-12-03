@@ -16,7 +16,6 @@ export const FAST_TEST_FILES = [
   "agent-contracts.test.ts",
   "operational-browse-sources.test.ts",
   "agent-ui.test.ts",
-  "agent-campus-building.test.ts",
   "analytics-metrics.test.ts",
   "assessment-report-events.test.ts",
   "assessment-result-input.test.ts",
@@ -79,7 +78,6 @@ export const FAST_TEST_FILES = [
   "typed-notification-producer-links.test.ts",
   "unified-activity-planning.test.ts",
   "visit-onboarding-identity.test.ts",
-  "workspace-assignment-browse.test.ts",
   "workspace-manifest.test.ts",
   // These validate migration text/structure; actual upgrades remain in full.
   "assessment-report-realtime.migration.test.ts",

@@ -9,7 +9,7 @@ import {
   type TemporalContextPort,
 } from "../campus-model-core/temporal-context.port.js";
 import type { ExecutionEnvironmentView } from "../auth/session-execution-environment.js";
-import type { AuthenticatedRequest, AuthUser } from "../common/request.js";
+import type { AuthUser } from "../common/request.js";
 import { RequestsService, type WorkspaceRequestContext } from "../requests/requests.service.js";
 import type { RequestInboxItem } from "../requests/requests.types.js";
 import {
@@ -33,7 +33,6 @@ import {
   type WorkspaceWorkRecord,
 } from "./workspace.contracts.js";
 import { WorkspaceRepository } from "./workspace.repository.js";
-import { WORKSPACE_UI_ACADEMIC_STAFF_HEADER, WORKSPACE_UI_ASSIGNMENTS_HEADER, WORKSPACE_UI_ASSIGNMENT_WORK_HEADER, WORKSPACE_UI_DECLARED_ROUTES_HEADER, WORKSPACE_UI_DINING_RESOURCES_HEADER, projectWorkspaceUiCatalog, type WorkspaceUiCatalog } from "./workspace-ui-discovery.js";
 import { ActivityWorkspaceProjection } from "./activity-workspace.projection.js";
 import { StaffLeaveWorkProjection, type StaffLeaveDiscovery, type StaffLeaveWaitingRecord } from "../staff-operations/staff-leave-work.projection.js";
 import { LearningAssignmentsService } from "../learning/learning-assignments.service.js";
@@ -1085,23 +1084,6 @@ function manifestRevision(snapshot: WorkspaceRepositorySnapshot, items: readonly
   return `workspace-${createHash("sha256").update(sources.join("|")).digest("hex").slice(0, 20)}`;
 }
 
-function workspaceUiCatalog(snapshot: WorkspaceRepositorySnapshot, environmentView: ExecutionEnvironmentView, publicDemo: boolean, discovery: WorkspaceAreaDiscovery,
-  academicStaff: boolean, declaredRoutes: boolean, diningResources: boolean, assignmentsBrowse: boolean, assignmentWorkControls: boolean): WorkspaceUiCatalog {
-  const limited = snapshot.access_scope === 'assigned_work';
-  const authorizedAreas = areas(snapshot, [], discovery).filter(area => !limited || area.key === 'facilities' || area.key === 'in-out');
-  const groups = moreGroups(snapshot, environmentView).filter(group => !limited || group.key === 'account');
-  const setup = limited ? [] : setupLinks(snapshot);
-  return projectWorkspaceUiCatalog({
-    revision: manifestRevision(snapshot, [], [JSON.stringify(authorizedAreas), JSON.stringify({ groups, setup }), publicDemo ? 'public-demo' : 'signed-in',
-      academicStaff ? 'academic-staff-1' : 'academic-staff-0', declaredRoutes ? 'declared-routes-1' : 'declared-routes-0', diningResources ? 'dining-resources-1' : 'dining-resources-0',
-      ...(assignmentsBrowse ? ['assignments-browse-1'] : []),
-      ...(assignmentWorkControls ? ['assignment-work-1'] : [])]),
-    context: { access_scope: limited ? 'assigned_work' : 'campus' },
-    areas: authorizedAreas,
-    more: { groups, setup },
-  }, publicDemo, academicStaff, declaredRoutes, diningResources, assignmentsBrowse, assignmentWorkControls);
-}
-
 @Injectable()
 export class WorkspaceService {
   // Shared across manifests, not one budget per request: concurrent tabs must
@@ -1128,22 +1110,6 @@ export class WorkspaceService {
     @Optional() private readonly electives?: LearningElectiveChangeService,
     @Optional() private readonly assessments?: AssessmentsService,
   ) {}
-
-  async uiFeatures(request: AuthenticatedRequest): Promise<WorkspaceUiCatalog> {
-    if (request.internalAgentDelegation) throw new ForbiddenException('App controls require the original ThatCampus session.');
-    if (request.executionEnvironmentView?.mode !== 'live') {
-      throw new ForbiddenException('App controls are available only in Live.');
-    }
-    // Capability discovery only needs current authority. Loading Today may
-    // materialize upcoming occurrences and attendance registers for that view.
-    const { schoolId, snapshot } = await this.workspaceSnapshot(request.authUser, request.executionEnvironment, request.executionEnvironmentView);
-    const reading = this.clock.read({ institution_id: schoolId, time_zone: snapshot.institution.timezone });
-    const { discovery } = await this.workspaceDiscovery(request.authUser, snapshot, reading.instant);
-    return workspaceUiCatalog(snapshot, request.executionEnvironmentView, request.publicDemo === true, discovery,
-      request.headers?.[WORKSPACE_UI_ACADEMIC_STAFF_HEADER] === '1', request.headers?.[WORKSPACE_UI_DECLARED_ROUTES_HEADER] === '1',
-      request.headers?.[WORKSPACE_UI_DINING_RESOURCES_HEADER] === '1', request.headers?.[WORKSPACE_UI_ASSIGNMENTS_HEADER] === '1',
-      request.headers?.[WORKSPACE_UI_ASSIGNMENT_WORK_HEADER] === '1');
-  }
 
   /** Reuse the domain owners' current capability projections without loading operational queues. */
   private async workspaceDiscovery(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date): Promise<{ discovery: WorkspaceAreaDiscovery; nativeSources: string[] }> {
@@ -1214,18 +1180,15 @@ export class WorkspaceService {
     user: AuthUser,
     executionEnvironment: ExecutionEnvironment | null,
     environmentView: ExecutionEnvironmentView,
-    publicDemo = false,
-    academicStaff = false,
-    declaredRoutes = false,
-    diningResources = false,
-    assignmentsBrowse = false,
-    assignmentWorkControls = false,
+    options: { navigationOnly?: boolean } = {},
   ) {
     const { schoolId, snapshot: sourceSnapshot } = await this.workspaceSnapshot(user, executionEnvironment, environmentView);
     const reading = this.clock.read({ institution_id: schoolId, time_zone: sourceSnapshot.institution.timezone });
     const at = reading.instant;
     const limited = sourceSnapshot.access_scope === 'assigned_work';
-    const activity = !limited && this.activities ? await this.activities.load(user, sourceSnapshot, at, reading.local_date) : { assignments: [], now: [], next: [], work: [] };
+    const activity = !limited && this.activities
+      ? await this.activities.load(user, sourceSnapshot, at, reading.local_date, options.navigationOnly)
+      : { assignments: [], now: [], next: [], work: [] };
     const snapshot = { ...sourceSnapshot, assignments: [...sourceSnapshot.assignments, ...activity.assignments] };
     const discoveryRead = this.workspaceDiscovery(user, sourceSnapshot, at);
     const electiveCandidates: ElectiveFinanceWorkCandidate[] = snapshot.messages.flatMap(message => {
@@ -1372,9 +1335,6 @@ export class WorkspaceService {
         setup,
         other,
       },
-      ...(!limited && environmentView.mode === 'live' ? {
-        ui_features: workspaceUiCatalog(sourceSnapshot, environmentView, publicDemo, discovery, academicStaff, declaredRoutes, diningResources, assignmentsBrowse, assignmentWorkControls),
-      } : {}),
       freshness: {
         state: "current" as const,
         as_of: asOf,

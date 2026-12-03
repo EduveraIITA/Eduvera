@@ -28,120 +28,342 @@ retirements and replacement owners.
 
 ## Evidence rules
 
-<a id="assistant-workspace-ui"></a>
+### Assistant
 
-### Assistant workspace UI
+The current Assistant uses owning APIs through a single conversation in compact,
+fullscreen and split. Test authenticated Chat with the relevant workspace unopened.
+Use the actual owning API or isolated local fixture to verify the reported result.
+An exact in-chat review must leave the business record unchanged until confirmation.
+Exercise Stop before dispatch, an already-claimed outcome, lost/duplicate responses,
+expired or foreign forms, true authority loss and attempts to use earlier app-control
+requests. Verify that ordinary app operations still work in their selected world.
+Test explicit navigation from a different workspace and verify the destination in
+the visible router. Check ambiguity, current scope, Stop, retained drafts and
+passive owner reads separately from the Assistant's chat response.
 
-| Verification surface | Observed result | Limits |
+The current Chromium check used a production Expo web export and an authenticated
+synthetic campus on PostgreSQL 17. Mini and expanded shared the unsent draft and
+offered only conversation controls. From Today, the Assistant asked for a Calendar
+title in A2UI v2. Continue prepared a separate exact approval with zero owning
+records. Confirm created one record and rendered its receipt. The composer
+returned to ready and the workspace stayed on Today. The model used the real
+Ollama transport with controlled responses. [Browser receipt](../artifacts/assistant-chat-cutover/browser.json)
+
+The current iPhone 16 Pro simulator on iOS 18.4 authenticated against the same
+isolated API. XCTest opened mini from Today, kept the unsent question through
+expansion, sent one message, rendered the controlled reply and collapsed back to
+Today. Both presentations offered the same conversation controls. Native A2UI
+approval and Android runtime checks remain open for this cutover.
+[Simulator receipt](../artifacts/assistant-chat-cutover/iphone.json)
+
+In a separate authenticated loopback check, live Vertex answered a general
+question and fetched a published synthetic Assignment with its workspace unopened.
+Both answers matched current authenticated readback and left the underlying record
+unchanged. The two samples settled in 28.3 and 6.6 seconds. Token counting took
+20.8 seconds on the slow general sample. Production latency and performance
+changes require separate measurement.
+[Vertex receipt](../artifacts/assistant-chat-cutover/vertex.json)
+
+The focused PostgreSQL run passed 65 cases across 13 suites. It covered old
+request rejection, unconfirmed and recorded history, Stop versus API dispatch,
+source visibility, A2UI expiry and retry, and exact Calendar, Diary, Assignment,
+Facilities, Reports, Resources and Accommodation operations. The selected-world
+class practice check verified manual publication, completion and private notes
+with unchanged Live and sibling records. The Assistant rejected selected-world
+requests before reaching Live. Backend fast tests passed 607 cases. Expo passed
+2,087 mobile tests and web, iOS and Android production exports. The deployment
+guards passed 38 checks. Backend build, both TypeScript checks, focused lint
+and Simulation conformance revision 286 passed. The disposable databases and
+services were removed. Production and physical-device acceptance remain open.
+
+The AI SDK Core provider pilot is a separate backend change. The OpenAI Responses,
+Anthropic Messages and OpenAI-compatible Chat Completions adapters use the SDK.
+Fixture coverage includes provider-specific tool schema translation, call/result
+correlation, malformed responses, output limits, refusals and redacted provider
+failures. The final provider suite passed all 65 cases. Fast backend tests passed
+607 cases. The focused run passed 125 cases across five suites with a
+disposable PostgreSQL 17 database, including 65 provider fixture cases, 45
+contract cases, eight Chat runtime cases, six Stop/dispatch cases and one
+Assistant controller test. The latter used the SDK against a controlled loopback
+model endpoint and exercised exact Calendar review, one owning API write and
+idempotent receipt recovery. A follow-up on the final joined case verified that
+selected Simulation was refused before any provider request, gateway dispatch or
+run persistence. That follow-up passed 31 cases across the joined, structured
+input and native transport suites. These test sets overlap. The disposable database
+was dropped with zero clients. [Provider fixtures](../backend/test/agent-providers.test.ts),
+[joined Calendar and Simulation test](../backend/test/agent-ai-sdk-review.integration.test.ts)
+
+The backend TypeScript build passed with output staged outside the workspace.
+Full backend typecheck and scoped lint passed. The Simulation fingerprint audit
+reported the expected platform runtime source change and zero boundary errors.
+Simulation conformance was resealed and verified at revision 287. The Vertex and
+UI receipts above predate the pilot. Live inference on the SDK adapters,
+first-response benchmarks, client streaming, browser/device checks and deployment
+acceptance remain open for the pilot.
+
+The first-turn form increment passed 94 focused cases across six backend suites
+and all 607 fast backend tests. The focused suites covered negotiated form
+discovery, ordinary and stale approval flows, Stop, Simulation refusal, and the
+shared Vertex client with exact pre-generation reservation. Backend typecheck,
+scoped lint, staged build and Simulation conformance revision 288 passed.
+
+In the joined live Vertex smoke, the local Assistant controller and owning
+Calendar API used Gemini 3.1 Flash-Lite and disposable PostgreSQL 17. Advice
+settled in 4.21 seconds. The publication and month-selection forms took 2.29 and
+2.84 seconds, one generation each. Submitted publication details reached exact
+review in 0.24 seconds with zero further generations and zero writes. Explicit
+confirmation published one synthetic date, and retry returned its receipt.
+The subsequent Calendar read found that date through the owning API. An
+exploratory request for a date range fell outside the existing month form and
+opened no form. These are isolated observations, with production latency and
+device validation still open. The fixture database was dropped with zero
+clients. [Live timing and outcome receipt](../artifacts/assistant-chat-cutover/vertex-first-turn-forms.json)
+
+The capability-scoped skills increment passed 609 fast backend cases and 33
+focused cases across five suites on disposable PostgreSQL 17. Contract tests
+covered exact tool prerequisites, a maximum of three skills per call, and one
+placement per skill. The Assistant runner used a controlled model and owning
+API fixtures to verify that late discovery adds relevant attendance guidance and
+that learner timetable calls omit staff attendance and principal analysis
+guidance. All 10 runtime cases passed on the final rerun. The disposable database
+was dropped with zero clients. [Contract fixtures](../backend/test/agent-contracts.test.ts),
+[Assistant runner fixtures](../backend/test/agent-chat-runtime.integration.test.ts)
+
+Backend typecheck, scoped lint and staged build passed. The Simulation audit
+reported zero boundary errors and verified conformance revision 290. The earlier
+rendered-device receipts predate this increment. Browser, iPhone and deployment
+verification remain open for this increment.
+
+A paired live Vertex check compared the current skill guidance with the preceding
+implementation reconstructed in a temporary source copy. Both used Gemini 3.1
+Flash-Lite, fresh synthetic conversations, the same owning API paths, and two
+phrasings each of five tasks. The new version loaded attendance guidance after
+discovery twice and supplied no staff guidance on either student timetable
+request. Within the 48-second observation window, the baseline passed 7 of 10
+trials and the current version passed 6 of 10. Across the five pairs that passed
+on both versions, median backend completion was 5.0 and 11.4 seconds respectively.
+Current Assignment submission passed both runs with one exact approved write
+per run. The baseline passed one. Vertex phase failures and the fixture allowance
+limited the guardian runs. None staged or executed a guardian action. The fixture
+was dropped with zero clients. The check establishes narrower guidance exposure
+and records observed task outcomes. Production latency and repeatability remain
+open. [Paired live-model receipt](../artifacts/assistant-chat-cutover/vertex-skill-comparison.json)
+
+The historical latency trial tested bounded local Vertex waits and
+feature-specific result formatters. It recorded 3.152 seconds for a direct
+Calendar list and 238 ms for a Calendar form result when those formatters
+skipped a model answer. The Calendar and personal timetable formatters and
+their response switch were removed. The validated A2UI read form still calls
+the owning API and uses the shared read summary path. These historical direct
+presentation timings do not describe the current path.
+
+In that trial's 16.419-second Calendar comparison, the first generation took
+8.164 seconds to select the Calendar read and the second took 7.721 seconds to
+answer from its result. Both succeeded on their first attempt. Token counting
+took 344 ms, allowance reservations took 8 ms, and the remaining 182 ms covered
+unmeasured work including app orchestration, the Calendar API and observation
+polling. The receipt measures elapsed Vertex request time without distinguishing
+network transit, provider queueing and model work inside it. Two other runs of
+the same analytical prompt completed in 3.928 seconds and 25.507 seconds. The
+slowest waited through a first-attempt generation timeout. Separately, a
+controlled transport stall was interrupted at 12.0 seconds and the real Vertex
+retry completed the advice turn in 16.7 seconds overall. The fixture kept its
+synthetic domain rows unchanged and was dropped with zero active clients.
+Production and device timing remain open.
+[Historical live timing receipt](../artifacts/assistant-chat-cutover/vertex-latency-guard-and-read-path.json)
+
+At the formatter trial's revision 292, 609 fast backend cases, 73 provider
+cases, 34 PostgreSQL cases and 134 mobile Assistant source cases passed. Scoped
+backend lint, typecheck, the staged build and Simulation conformance passed.
+These totals validate the historical revision.
+
+On the shared read path, the 609 fast backend cases and 34 isolated PostgreSQL
+cases passed. The integration runs verified that Calendar and timetable results
+reach the model, an accepted A2UI read has no effect tools, a late read cannot
+add evidence after Stop, and exact approval still gates the domain write.
+Scoped lint, typecheck, staged build and Simulation conformance revision 294
+passed. Live Vertex Flash-Lite completed the same synthetic Calendar list in
+21.204 seconds after a generation timeout and retry. The comparison failed in
+26.104 seconds after both attempts at the first generation timed out before
+the Calendar read. Neither trial sent a write. The fixture was dropped with
+zero clients. These live samples do not establish a latency improvement.
+[Earlier shared-read timing receipt](../artifacts/assistant-chat-cutover/vertex-shared-read-smoke.json)
+
+The parallel-read increment passed 609 fast backend cases, 79 provider,
+readiness and timeout cases, and 39 isolated PostgreSQL cases. The five new
+runner cases prove dispatch overlap, result and evidence correlation when reads
+finish in reverse, isolation of one denied read, cross-worker Stop, dependent
+reads remaining serial, and a mixed batch retaining exact review. A synthetic
+live Vertex Flash-Lite turn requested both Calendar reads in one model response.
+The read batch took 23 ms and the turn completed in 4.754 seconds with two
+successful generations and both verified sources. The fixture domain rows
+remained unchanged and its database was dropped with zero clients.
+[Live parallel-read receipt](../artifacts/assistant-chat-cutover/vertex-parallel-read-smoke.json)
+
+The direct Vertex diagnostic confirmed the sampled Flash-Lite path sends Low.
+Five Low requests produced three completions in 0.932–1.964 seconds and two
+14-second timeouts. Five Minimal requests produced four completions in
+1.793–13.980 seconds and one 14-second timeout. The requests used synthetic
+inputs without the application database or API execution. A correct 37-token
+Minimal answer took 13.980 seconds. Warm pre-fetch SDK time and post-header
+response handling were each at most five milliseconds on completed requests.
+Google Cloud Monitoring independently reported 42 Standard/shared invocation
+latency observations in a single project-wide hour, with the median in a
+1.225–1.470-second histogram bucket and the 95th percentile in a
+22.645–27.174-second bucket. Those aggregates cover project-wide traffic.
+The two measurements cover total invocation or round-trip time. The sample
+supports retaining the current thinking setting pending a larger evaluation.
+[Direct Vertex and Cloud Monitoring receipt](../artifacts/assistant-chat-cutover/vertex-thinking-latency-probe.json)
+
+Scoped backend lint, typecheck, staged build and Simulation conformance
+revision 295 passed. The Assistant remains Live-only. The existing
+selected-world isolation fixture passed with no change to Simulation
+capabilities. OpenAI Responses, Anthropic and compatible provider proposal
+flags were verified through HTTP fixtures. Physical device, production and
+live non-Vertex verification remain open.
+
+### Assistant screen navigation
+
+Navigation protocol `1` adds a negotiated public view key and a permission-
+filtered navigation outcome to the existing Assistant conversation. The key is
+a hint about the focused workspace. It carries no record IDs or values. Exact
+explicit requests can open an eligible destination through the existing Expo
+router. An ambiguous match requires a user selection. Chat effects still use
+the owning APIs and exact review. See the [Assistant contract](blueprint/SCHOOL_AGENT.md#screen-context-and-navigation).
+
+The final checks passed 2,101 mobile cases, 609 fast backend cases and 51
+isolated PostgreSQL Assistant integration cases, including all 12 navigation
+cases. A separate 17-case fixture and PostgreSQL selection checked discovery,
+passive activity projection and authenticated Teaching Session HTTP. The
+mounted Assistant and router fixtures covered Stop, background/focus changes,
+recovery and retained drafts. The PostgreSQL suite covered source permission
+loss, wrong session, ambiguity and cancellation. Explicit passive Teaching
+Session reads left registers unchanged. Backend and mobile type checks, shared
+navigation contract type checking, scoped backend lint, backend compilation,
+Expo web/iOS/Android exports and Simulation conformance revision 298 passed.
+
+An isolated signed-in Chrome run used the compiled AppModule and Expo web
+export. From Today, compact chat opened Calendar and Virtual Campus. Fullscreen
+chat then opened Notifications. The requests carried the current public view
+keys, and Virtual Campus left its draft editor closed. The workspace loaded
+through its passive projection with zero domain write requests or model
+generations. Campus date, layout and attendance-register counts stayed unchanged.
+The synthetic fixture database was dropped with zero connected clients.
+[Browser receipt](../artifacts/assistant-chat-cutover/screen-navigation-browser.json)
+
+The Assistant remains Live-only. The isolated backend refusal test checks
+Simulation before workspace lookup. Dynamic records
+without an authorized discovery link, protected Care detail, editor/action
+launchers and occurrence routes requiring register initialization remain outside
+automatic navigation. Coverage is based on the reachable workspace catalogue,
+and the browser run exercises representative screens.
+
+Conversational navigation uses the same wire protocol. The mounted mobile and
+isolated backend regressions cover a natural follow-up, an explanation with a
+screen suggestion, privacy of Today and Work labels, stale or forged intent and
+keys, draft preservation and Stop before a staged destination is published.
+The full mobile suite passed 2,103 cases. The fast backend suite passed 609
+cases. The focused backend selection passed 65 cases, including 19 navigation
+cases and the existing Chat, approval and recovery paths. Type checking, scoped
+backend lint, backend compilation and Simulation conformance revision 302
+passed.
+
+In Chrome against the compiled AppModule, an explanation with a link stayed on
+Today. “Yes, let’s look at that together” opened Virtual Campus. A compound
+open-and-explain request then opened Calendar. The tested domain row counts
+stayed unchanged and no domain write request was sent. The model decisions in
+this run came from a loopback HTTP fixture.
+[Conversational browser receipt](../artifacts/assistant-chat-cutover/conversational-navigation-fixture.json)
+
+The same signed-in Chrome flow passed with live Vertex Gemini 3.1 Flash-Lite
+and isolated synthetic campus data. The explanation offered a link in 8.740 s.
+The follow-up moved to Virtual Campus in 17.934 s, and the compound question
+opened Calendar in 10.264 s. The fixture confirmed a rendered destination and
+checked that all sampled domain rows stayed unchanged. These three observations
+are a functional check and do not establish a latency target. Physical device,
+simulator and production execution were outside the check.
+[Live conversational browser receipt](../artifacts/assistant-chat-cutover/conversational-navigation-vertex.json)
+
+### Assistant API coverage
+
+The catalogue grew from 214 to 270 registrations across 26 domains. It contains
+138 reads, 119 reviewed writes, three monitored writes and ten human handoffs.
+Twenty-nine reads are internal review sources. The model can discover up to
+231 API capabilities across roles, including 86 of 115 verified effect-free
+reads. The current frontend/owner comparison finds exact method-and-route
+overlap for 177 of 571 first-party owning routes traced from Expo, up from 147.
+The count measures route shapes. A shared path can cover multiple permission
+checks or request-body variants. The inventory records unresolved call sites,
+internal sources, manual boundaries and effective authority separately.
+[Endpoint inventory](../artifacts/assistant-chat-cutover/api-contract-inventory/frontend-endpoints.csv) ·
+[Assistant tools](../artifacts/assistant-chat-cutover/api-contract-inventory/assistant-tools.csv) ·
+[Machine-readable comparisons](../artifacts/assistant-chat-cutover/api-contract-inventory/contract-details.json)
+
+The [earlier probe](../artifacts/assistant-chat-cutover/api-coverage-audit.json)
+recorded suppressed results and reviews when the People lookup source was
+unverified. The increment verifies that source, adds canonical person and group
+search and exact corrections, verifies scoped fee and departure reads, and
+replaces legacy Chat reads with exact selected-campus/learner projections.
+A terminal effect whose record has moved out of an earlier search can retain a
+minimal receipt only when the exact owning source and current authority can
+still be rechecked. Unverified answers and unrelated evidence stay withheld.
+Edited message content is withheld even if its message ID still exists. Old
+pending text sends with no exact recipient proof are marked stale rather than
+replayed. The new review captures current recipients, reply, and owning-side
+revision. Existing conduct and delivery rules still apply.
+
+| Area | Current Assistant coverage | Main remaining coverage |
 | --- | --- | --- |
-| Disposable PostgreSQL 17 | 117 focused checks passed. Mode revision and exact client/grant checks, child scope, held dispatch, Stop races, permission denial, receipt replay and late evidence after revocation. Projection-only reads left attendance records and scheduled jobs unchanged. | Three opt-in selected-world checks across Attendance and Staff were skipped. Assistant execution remains Live-only. |
-| Whole Assistant HTTP fixture | 32 existing tests passed with a controlled model and owning APIs. Homework completion wrote once with a monitored receipt. A reviewed notification and reviewed attendance change persisted only after exact confirmation. | The disposable demo fixture used scratch-only adjustments for published event seed order and an obsolete assessment-gallery seed conflict target. |
-| Live Vertex | Chat read the timetable without workspace access. Read-only checked notifications and refused to mark them read. A separate Chat review created one synthetic campus through the owning API after explicit confirmation. The retry returned the same receipt. | Isolated loopback API and synthetic campus only. Live Vertex did not establish parity across domains and roles. [Live receipt](../artifacts/assistant-workspace-ui/execution-modes-live.json) |
-| Rendered Chromium | Compact and fullscreen used one composer. Read-only survived a reload, expansion across a held acknowledgement invalidated Interactive, and Chat did not navigate. A separate managed v2 journey held admission on Profile, then opened Timetable and changed the date through the visible controls without another message. | Controlled Assistant responses with authenticated owning APIs. [Managed journey](../artifacts/assistant-workspace-ui/managed-v2-browser.json). Earlier owning browser workflow ran dated Timetable navigation, manual campus edit retention and Stop/takeover. [Current selector](../artifacts/assistant-workspace-ui/mode-selector-browser.json) and [earlier workflow](../artifacts/assistant-workspace-ui/verification.json) |
-| iPhone simulator | Live Vertex opened Attendance from Today and selected December 4 after an explicit date step and one Next day action. The durable journal recorded three admitted and applied steps. | iOS 27.0 and a synthetic account. The final projection qualifier was checked separately in Chromium. [iPhone receipt](../artifacts/assistant-workspace-ui/managed-v2-iphone.json) and [Attendance projection](../artifacts/assistant-workspace-ui/attendance-projection-browser.json) |
-| iPad simulator | The split view kept the workspace visible. Only Chat and Read-only were offered while expanded. Collapse preserved the unsent draft and restored the Interactive option. | iOS 27.0 using the local Expo app, real isolated backend and app-owned deep link. [Simulator receipt](../artifacts/assistant-workspace-ui/mode-selector-ipad.json) |
-| Current v2 receipts | 93 checks passed across policy, workspace, legacy AG-UI, cancellation and capability contract suites. They exercised an exact fresh receipt, rejection of a different replay, revoked late evidence, expiry after service restart, and Jan 31 advancing to Feb 28. | Disposable PostgreSQL 17 and controlled model responses. |
-| Current v2 Chromium | From Profile, held the first admission, opened Timetable and selected December 7. One submitted question produced two actual admissions and two verified steps. A deliberately lost successful receipt response returned the same continuation on retry. | Real authenticated Assistant backend and PostgreSQL, with a controlled Ollama-compatible model. [Browser receipt](../artifacts/assistant-workspace-ui/step-receipts-chromium.json) |
-| Diary owner and Simulation | 11 PostgreSQL cases passed, including a selected-world copy-on-write check with unchanged Live state. The mounted Diary verified the authorized learner's exact item before reporting readiness. | This owner baseline predates the Interactive admission bridge. [Owner tests](../backend/test/class-practice.integration.test.ts) |
-| Interactive homework fixtures | The owning PostgreSQL tests verified each direction, wrong app and learner, stale manual changes, both Stop race outcomes, duplicate delivery, and a lost UI receipt followed by historical reconciliation. Managed cancellation fenced the original journal, and the receipt rejected a different origin after revocation. The selected Simulation kept manual effects within its world and denied the marked Live command. | Mounted and PostgreSQL fixtures exercised the ownership and transaction boundaries. [Admission tests](../backend/test/homework-workspace-admission.integration.test.ts) and [protocol tests](../backend/test/agent-workspace-ui.integration.test.ts) |
-| Interactive homework in Chromium with Live Vertex | From Today, each request discovered Diary, opened the exact published homework, and used the visible completion or reopening control. Each journey returned three verified v2 receipts and one authoritative owning receipt. | Synthetic self learner in a disposable database. The first completion visual assertion matched two elements. The HTTP receipt and durable journal independently confirmed the change. The reopening visual assertion passed. [Browser evidence](../artifacts/assistant-workspace-ui/interactive-homework-chromium.json) |
-| Interactive homework on iPhone simulator | Live Vertex completed and reopened the synthetic homework from Today. Both XCTest runs observed the changed Diary status. Each journal retained three verified v2 receipts and one committed effect. | iOS 27.0 with a separate synthetic learner. A run from the open item to a dated list stopped before dispatch when navigation returned to an undated list. [iPhone evidence](../artifacts/assistant-workspace-ui/interactive-homework-iphone.json) |
-| Dated Diary return on iPhone simulator | From synthetic homework detail retained over the undated December 2 list, Live Vertex opened December 3. XCTest observed the loaded list with the exact new date. PostgreSQL recorded a verified fresh owner with no homework completion. | The first model run chose the undated entry and did not dispatch a date step. Both attempts are retained in the [simulator receipt](../artifacts/assistant-workspace-ui/exact-diary-return-iphone.json). |
-| Staff and assessment browse fixtures | Mounted checks exercised delayed list/detail loading, stale manual edits, denied ownership, takeovers, selector changes, exact family publication and no private field exposure. PostgreSQL checked exact route and learner scope alongside existing assessment and staff rules. | Synthetic fixtures. Device testing for assessment and staff browsing and live model testing for staff browsing remain open. [Assessment](../mobile/test/assessment-workspace-browse.test.ts), [staff](../mobile/test/staff-work-browse-mounted.test.ts), [return navigation](../mobile/test/assistant-exact-return-navigation.test.ts) and [workspace scope](../backend/test/workspace-ui-discovery.integration.test.ts). |
-| Assessment browsing in Chromium with Live Vertex | From Today, the Assistant opened Assessment coordination and the exact synthetic assessment detail. Two verified client receipts matched durable PostgreSQL entries and the final answer reported Draft. The owning revision was unchanged. | The first browser assertion checked its receipt handler too early. The rendered detail, both correlated HTTP receipts and the terminal durable result are retained. An additional live prompt returned the status from the list without opening the detail. [Chromium evidence](../artifacts/assistant-workspace-ui/assessment-browse-chromium.json). |
-| Interactive campus review fixtures | The exact name was verified in the app projection before the correlated pause staged an approval. An identical pause returned the same pending review, the ordinary conversation endpoint refused confirmation, and the original onboarding path committed the approval and receipt together. Journal checks covered rollback, duplicate confirmation, Stop before dispatch and Stop racing a committed result. | Isolated PostgreSQL 17, controlled model responses and mounted Account fixtures. [Protocol](../backend/test/agent-workspace-ui.integration.test.ts), [journal](../backend/test/workspace-campus-review-journal.integration.test.ts), [onboarding](../backend/test/progressive-workspace-review.integration.test.ts) and [mounted Account](../mobile/test/campus-workspace-review.test.ts) |
-| Interactive campus review in Chromium with Live Vertex | From Today, the Assistant opened Your campuses, verified the exact name and displayed the human review. The campus count changed from one to two after the user confirmed. Keep editing in a separate run retained the draft and dismissed the approval with zero creation requests. | Synthetic principals in isolated PostgreSQL. The owning action and newly created workspace matched the same receipt. [Browser evidence](../artifacts/assistant-workspace-ui/interactive-campus-review-chromium.json) |
-| Interactive campus review on iPhone simulator | Live Vertex presented the exact campus name in the native review. The human confirmation produced one committed owning receipt and selected the new campus. A separate XCTest verified Starting points. | iOS 27.0 and a separate synthetic principal. The first harness expected the campus name on the setup screen and failed that assertion. The setup screen uses a generic heading. [Simulator evidence](../artifacts/assistant-workspace-ui/interactive-campus-review-iphone.json) |
-| Events in Chromium with Live Vertex | From Today, Interactive opened the exact synthetic learner Event and verified each destination. Human Back returned to the same Events list. The Event revision and RSVP stayed unchanged. | [Browser and durable evidence](../artifacts/assistant-workspace-ui/interactive-events-chromium.json). Coordination, assigned and dependent variants have mounted and owner fixture coverage. Native date picker and hardware checks remain open. |
-| Reports in Chromium with Live Vertex | From Today, Interactive opened the exact draft Report release. Two verified receipts matched durable entries, and a separate fresh read confirmed the completed answer and unchanged revision. | An early browser polling assertion missed the terminal result. See the [rendered and source evidence](../artifacts/assistant-workspace-ui/reports-browse-chromium.json). Family and native rendered flows remain open. |
-| Diary review fixtures | Owning PostgreSQL checks exercised concurrent self and dependent confirmation, stale published content, revoked guardian authority, missing marker, grant expiry, retry, Read-only and selected-Simulation isolation. The mounted scene waits for the exact human determination before sending the owning request. | All records and changes belong to disposable synthetic fixtures. [Owning tests](../backend/test/diary-workspace-review.integration.test.ts) and [mounted tests](../mobile/test/learning-diary-workspace.test.ts). |
-| Diary review in Chromium with Live Vertex | From Today, the Assistant discovered Diary, opened the exact synthetic update and staged review after two verified steps. The human confirmation produced one acknowledgement, one matching durable receipt and one event. A separate focused-item run also verified the corrected Diary label. | Earlier attempts stopped at discovery, delayed readiness or invalid model arguments. [Browser and database evidence](../artifacts/assistant-workspace-ui/interactive-diary-ack-chromium.json). |
-| Diary review on iPhone simulator with Live Vertex | The exact native review committed once after the human tap. On a different item, the refreshed build showed the corrected Diary labels and Cancel dismissed the review with zero acknowledgement rows or receipts. | The first native request stopped after opening the list. The passing confirmation started from a human-selected item. [Native evidence and screenshots](../artifacts/assistant-workspace-ui/interactive-diary-ack-iphone.json). |
-| Report release review in Chromium with live Vertex | From Today, the Assistant opened the exact draft, filled the visible note and verified it with a redacted comparison. Three verified receipts preceded one admitted pause. The human press produced one authoritative review receipt and an independent read showed revision 2 and status Reviewed. | Synthetic data in disposable PostgreSQL. The earlier Chat names are covered by separate controlled integration tests. [Chromium evidence](../artifacts/assistant-workspace-ui/interactive-report-release-review-chromium.json) |
-| Report release review on iPhone simulator with live Vertex | From Today, the current Expo app navigated to the synthetic draft, prepared the exact quoted note, presented the native confirmation and saved after the Review press. XCTest observed the refreshed release. A separate database witness recorded one matching owning receipt, revision 2 and no publication. | The first attempt required a software keyboard. A second attempt caught a punctuation mismatch in an unquoted note and stopped before approval. The retry used the current app bundle from Metro. [Native evidence](../artifacts/assistant-workspace-ui/interactive-report-release-review-iphone-simulator.json) |
-| Dining and Resources fixtures | Mounted owners exercised dated menu navigation, delayed sources, exact loans and items, protected manual drafts, takeover and permission denial. Bounded API projections use existing owning reads. | The mounted fixtures cover more roles and controls than the rendered browser journeys. Device acceptance remains open. [Dining](../mobile/test/dining-workspace-browse.test.ts), [Resources](../mobile/test/resource-workspace-browse.test.ts), [owning read projections](../backend/test/operational-browse-sources.test.ts) |
-| Dining and Resources in Chromium with live Vertex | Two independent journeys opened the exact published Dining menu and exact Resources loan from Today. Each produced two verified receipts and a terminal answer. Fresh owning reads confirmed unchanged revisions. The same published menu was read through its owning API in Chat and Read-only while Account stayed open. Both API checks recorded zero workspace control requests and zero domain mutations. | Initial test assertions missed the rendered result and a repeated run reached the synthetic actor’s normal hourly limit. The corrected checks passed with a fresh fixture and unchanged limits. [Chromium evidence](../artifacts/assistant-workspace-ui/interactive-operational-browse-chromium.json) |
-| Repair report fixtures | PostgreSQL exercised exact ownership, retained retry, changed routing, lost permission, refusal and rollback, and Read-only. Mounted fixtures exercised manual edit protection, delayed lifecycle changes, takeover, Cancel and the ordinary manual send. | The shared exchange test verifies both compatibility markers on the Assistant-originated owning request. The ordinary selected-world repair and external work suites still pass. [PostgreSQL](../backend/test/facilities-workspace-review.integration.test.ts), [mounted Expo controls](../mobile/test/facilities-workspace-review.test.ts), [exchange](../mobile/test/workspace-ui-exchange.test.ts). |
-| Interactive repair report in Chromium with live Vertex | From Today, Interactive opened Repairs and the visible form, verified both fields through redacted comparisons and stopped for the exact human review. The human Send created one revision-1 Reported repair. The fresh owning record agreed with the durable Assistant receipt. | The first human send returned 403 because the scoped exchange omitted compatibility markers. The retest sent both negotiated markers for the bound owning request. This was isolated synthetic data. [Browser evidence](../artifacts/assistant-workspace-ui/repair-report-interactive-chromium.json). |
-| Repair report in Chat and Read-only with live Vertex | Chat prepared the exact review with Today open. The human confirmation committed one report. PostgreSQL verified the exact location and problem, one owning receipt and the matching Assistant action. Read-only produced no write proposal and left the record count unchanged. | The pre-fix confirmation compared raw settings with the stored projection and incorrectly refused unchanged settings. The regression retest verifies both an unchanged source and a changed intake revision. [Browser evidence](../artifacts/assistant-workspace-ui/repair-report-chat-read-only-chromium.json), [confirmation regression](../backend/test/agent-workspace-ui.integration.test.ts). |
-| Interactive repair report on iPhone simulator with live Vertex | The signed build ran from Today on iOS 27.0. XCTest verified the exact location and issue before Send and observed Reported after the press. PostgreSQL matched four verified steps, one review pause, one report and one owning receipt. | Earlier attempts caught missing simulator SecureStore entitlements and an incompatible loopback TLS certificate. The passing test used an Xcode-signed build and a root trusted only in the QA simulator. [Simulator evidence](../artifacts/assistant-workspace-ui/repair-report-interactive-iphone-simulator.json). |
-| Local repair and Assignment release checks | Conformance 268, backend and mobile typecheck, 629 backend fast tests and 2,181 mobile tests passed. The final quiet PostgreSQL run passed all 70 selected cases. The lint gate accepted 42 exact unchanged baseline issues and found zero new issues. | A concurrent run had two timeouts before the successful retest. The two ordinary Facilities COW cases also passed. Physical-device, Android and Assignment simulator acceptance remain open for this increment. |
-| Assignments fixtures and Chromium with live Vertex | Mounted owners cover class, offering, self, dependent and academic-person scope, delayed reads, denial, takeover and protected drafts. In Chromium, Chat and Read-only returned the published title without leaving Today. Interactive opened the exact learner list and detail with two verified receipts. An owning read confirmed revision 2 and zero submitted attempts. | Rendered verification used a synthetic self learner in disposable PostgreSQL. Other roles have fixture coverage. [Browser evidence](../artifacts/assistant-workspace-ui/assignments-browse-chromium.json), [mounted fixtures](../mobile/test/learning-assignment-browse.test.ts), [owning projection](../backend/test/workspace-assignment-browse.test.ts). |
-| Assignment work in Chat and Read-only with live Vertex | From Today, Chat saved the exact private draft with one monitored receipt. Read-only refused submission and the owning attempt count stayed zero. Chat showed the saved response for exact human review and the owning record confirmed one matching attempt. | Synthetic learner in isolated PostgreSQL. This checks the API route with Assignments unopened. [Chromium evidence](../artifacts/assistant-workspace-ui/assignment-work-chat-read-only-chromium.json). |
-| Interactive Assignment work in Chromium with live Vertex | From Today, Interactive opened the exact assignment, verified one private field edit and saved the draft through the visible control. In a separate run the approval paused on the same saved draft, and the human confirmed one submission. The owning PUT and POST returned matched receipts and the fresh read showed one attempt. | Isolated synthetic self learner. Earlier runs caught premature readiness during journal hydration and repeated field entry. Assignment work on native hardware, Android and the academic-person variant remains unverified at runtime. [Chromium evidence](../artifacts/assistant-workspace-ui/assignment-work-interactive-chromium.json). |
-| Assignment work PostgreSQL fixtures | Exact learner ownership, stale manual edits and publication revisions, ordered file manifests, receipt recovery, duplicate delivery and revoked execution were exercised through the owning Learning paths. | The journal and owning commands ran against disposable PostgreSQL. File selection and staff authoring remain manual. [Owning and journal tests](../backend/test/learning-assignment-assistant.integration.test.ts). |
-| App2 Assistant policy release | Commit `5dbe652` received all traffic after the immutable image, one migration execution and public smoke passed. `/readyz` reported ready and the new mode-policy route returned the expected authentication error. CI passed 253 PostgreSQL checks and 2,170 mobile checks. | This release predates the Assignments and repair review increment. Production model and signed-in physical-device acceptance are separate. [Deployment run](https://github.com/EduveraIITA/Eduvera/actions/runs/46949817845). |
-| App2 Assignments and Repair release | Commit `81d7b53` and conformance 270 received all traffic. The exact release went through candidate smoke, one migration execution and public smoke. `/releasez` matched the commit, `/readyz` reported ready and anonymous policy access returned 401. CI passed 253 PostgreSQL, 2,188 mobile and 45 release guard checks. | Live Vertex task evidence above used an isolated fixture. Production probes were anonymous and signed-in hardware behavior awaits user verification. [Deployment run](https://github.com/EduveraIITA/Eduvera/actions/runs/46967316068) · [Release receipt](../artifacts/assistant-workspace-ui/app2-assignment-repair-release.json). |
-| Physical iPhone 15 build 27 | Signed Release build 27 installed in place over build 26 and launched. The device inventory verified the exact build. | The app points to App2. The signing profile expires December 3, 2026 at 21:44 IST. Signed-in hardware workflows await user verification. [Installation evidence](../artifacts/assistant-workspace-ui/physical-iphone-build27.json) |
-| Superseded iPhone composer | Signed build 28 installed and launched with the initial mini mode menu and swipe controls. The companion web release was cancelled during verification ahead of deployment. | The owner then moved mode selection to full chat and restored the mini composer. [Installation evidence](../artifacts/assistant-workspace-ui/physical-iphone-build28.json) · [Cancelled run](https://github.com/EduveraIITA/Eduvera/actions/runs/46971240837). |
-| Full-only Assistant mode menu | The full mobile suite passed 2,191 checks. In Chromium at 320 and 390 pixels, mini retained its neutral single row. The full menu supported keyboard focus, and the same draft and input survived mode selection and collapse. Interactive obtained its grant only after mini was active. Holding the acknowledgement kept Send disabled. Re-expansion revoked the late grant, and Read-only survived ordinary collapse. No mode change sent a message or dispatched a workspace action. | Synthetic isolated account and a separate Live Vertex read from Today with Assignments unopened. [Rendered evidence](../artifacts/assistant-workspace-ui/assistant-full-composer-browser.json) · [Mode tests](../mobile/test/assistant-mode-session.test.ts). |
-| Physical iPhone 15 build 29 | The signed full-only composer update installed in place over build 28 and launched. Device inventory reported the exact build. | Signed-in hardware use awaits the user's check. The embedded signing profile expires December 3, 2026 at 21:44 IST. [Installation evidence](../artifacts/assistant-workspace-ui/physical-iphone-build29.json). |
-| Physical iPhone 15 build 26 | Signed Release build 26 installed over build 25 in place. Device inventory confirmed build 26 and DeviceControl launched it. | The route returned 404 at installation. The subsequent app2 release provides the route. Signed-in mode acceptance on hardware remains open. The embedded signing profile expires December 3, 2026 at 21:44 IST. [Installation evidence](../artifacts/assistant-workspace-ui/physical-iphone-build26.json) |
-| Physical iPhone 15 installation | Signed Release build 25 replaced build 24 in place. Strict signature and Expo ABI checks passed. The installed app contains the new review binding and the launched process was observed. | The owner observed the mode-enforcement banner. At that installation the reference app2 router returned 404 before model invocation. Hardware workflow acceptance remains open. The embedded development profile expires December 3, 2026 at 21:44 IST. [Installation evidence](../artifacts/assistant-workspace-ui/physical-iphone-build25.json) |
-| Current v2 iPhone | Live Vertex opened Calendar from Today, selected December 3, and used Next month once. The date January 3 was verified through two admitted, independently correlated receipts. | iOS 27.0 and the isolated Live fixture. Calendar can verify a date selection with a separate optional source still unavailable. [iPhone receipt](../artifacts/assistant-workspace-ui/step-receipts-iphone-calendar.json) |
-| Source and build | 620 backend fast checks and 2,130 mobile checks passed. Mounted fixtures exercised assigned, teaching, self and dependent timetable owners, delayed data, wrong-date partial results, and Notifications pagination. Web, iOS and Android exports completed. | Fixtures and exports cannot demonstrate hardware acceptance or remaining task parity. |
+| Calendar, timetable and teaching | Campus dates and exact publication review, daily plans, staff month/year teaching summaries, session details, reviewed preparation, explicit coverage report and text/link material | Remaining combined Calendar sources, binary teaching resources, linking class or offering work and additional planning variants. [Academic bindings](../backend/src/agent/academic-parity-catalogue.ts) |
+| Attendance | Recorded activity attendance, passive class and course register discovery and history, reviewed marking, submission, finalization and reopening of saved registers | Initialization of new registers, event/exam-specific workflows and offline reconciliation. Staff supply actual observed marks. [Attendance bindings](../backend/src/agent/attendance-parity-catalogue.ts) |
+| Assignments and Diary | Published work, learner drafts and submissions, class and course staff authoring and publication, exact attempt feedback and reviewer handover, homework flags and private Diary notes | Binary attachments, learning offering setup and elective changes. Numerical marking belongs to Assessments. [Assignment bindings](../backend/src/agent/assignment-parity-catalogue.ts) |
+| Assessments and Reports | Scoped dates and readiness, published self results and progress across class and course, assessment drafts, reviewed marks and eligible course-learner remarks | Sitting amendments, grading-policy tools, remaining staff and family source variants and live provider acceptance for assessment creation. Physical exam observations stay human-owned. [Results and Reports bindings](../backend/src/agent/results-reports-parity-catalogue.ts) |
+| People and enrollment | Directory, reviewed name/contact corrections, exact new learner intake and attachment of an existing person, current class move, withdrawal and transfer, participation group creation and bounded dated membership changes | Bulk import, term promotion, hierarchy moves, large roster replacements and canonical-only Chat identities for accounts outside existing eligibility. Account and guardian authority stay with humans. [Enrollment and group bindings](../backend/src/agent/enrollment-parity-catalogue.ts) |
+| Staff, leave and Work | Staff workspace and reviewed leave, coverage and responsibility responses, exact passive staff Work projection | Wider cross-role inbox, native authorization-sensitive leave scheduling and reviewer routing, onboarding and balances. Guardian consent stays in the app. [Staff review APIs](../backend/src/staff-operations/staff-operations.controller.ts) |
+| Messaging, Updates and notifications | Scoped messages, recipients and policy, exact reviewed text send, Update draft creation/editing, recipient-bound publication, cancellation and notification mark-read | Conversation edits, recipient acknowledgements/responses, assisted physical delivery, and files. Safeguarding remains human-owned. [Communications bindings](../backend/src/agent/communications-parity-catalogue.ts) |
+| Fees | Verified balances/receipts, selected-learner payment plans, reviewed requests/withdrawals and named Finance decisions, single posted charge corrections | Bulk charge collections and corrections, recorded receipt replacements, cross-role person accounts and remaining settlement workflows. A correction records no refund. [Finance bindings](../backend/src/agent/finance-parity-catalogue.ts) · [Charge correction](../backend/src/agent/finance-correction-catalogue.ts) |
+| Facilities and Virtual Campus | Scoped repair search and progress, reviewed repair report and progress updates, campus directory and reviewed workspace creation | Repair assignment and formal verification, richer map and place sources and layout handling. Physical inspection and external access stay with owners. [Operations bindings](../backend/src/agent/operations-parity-catalogue.ts) |
+| Resources, Dining and Accommodation | Managed loans, due-time changes and private borrowing question replies and resolution, Dining plan/session reads and reviewed dated menu changes, managed room and place reads and existing resident tools | Resources issue/return/custody, Dining session creation and weekly plan editing, serving records, Accommodation placement, move, setup and custody. [Dining bindings](../backend/src/agent/dining-parity-catalogue.ts) · [Borrowing bindings](../backend/src/agent/resource-loan-question.ts) |
+| Departure, Gate and Events | Scoped departure and journey projections, including campus-filtered staff rides and active learner scope, existing reviewed scheduling and event operations | Route/visit setup and ordinary event checklist bindings, plus remaining exact planning operations. Live coordinates, identity proof, physical handover and safety decisions remain with humans. [Departure projections](../backend/src/agent/departure-parity-projections.ts) |
+| Account, policy and setup | Published policy read and separate Assistant memory controls | Ordinary profile and setup work remains partial. Authentication, MFA, consent, policy acknowledgement, safeguarding and authority decisions remain human-owned. [Assistant contract](blueprint/SCHOOL_AGENT.md#domain-authority-and-effects) |
 
-The [route and task inventory](../artifacts/assistant-workspace-ui/coverage-inventory.json)
-covers 49 explicit NativeRoute branches, 23 Expo route files, 164 catalogue
-entries, 36 managed variants with 372 action and observation entries, and nine legacy
-controls. Many manual operations still need an Assistant binding. The self and
-dependent Diary expose v2 Interactive homework completion and reopening.
-Exercise the exact mounted owner, stale completion revision, admission
-revocation, receipt recovery and manual path through the
-[mounted Diary](../mobile/test/learning-diary-workspace.test.ts) and
-[PostgreSQL admission fixtures](../backend/test/homework-workspace-admission.integration.test.ts).
+The current isolated Assistant and contract selection passed 151 cases across
+13 files with one opt-in case excluded from the ordinary suite. The fast backend
+suite passed 610 cases and the mobile suite passed 2,103. Backend and mobile
+type checks, staged backend compilation, scoped lint, Expo web export and
+the Simulation conformance lock check at revision 306 also passed. The
+Assignment owner checks verified class and course work and reviewer handover.
+The Attendance selection included 31 owner cases with the captured-world tests
+enabled. People passed the guarded enrollment and existing profile/group COW
+checks. The separate opt-in Notices check passed approved publication and exact
+replay in one captured world. People and Notices checks verified unchanged
+Live and sibling records. The Assistant remains Live-only.
+Ordinary message sends, Update publication and participation group changes can keep
+using their existing parameters. The owner checks the additional source
+commitments only when the guarded requests supply them.
 
-The Interactive workspace review opt-in is separate from v2 step receipts.
-Older detail clients omit the workspace approval. A current client shows the
-exact human confirmation only after the server records the pause. Before a
-successful campus switch, onboarding records the owning result in the
-original conversation history. Android device and physical hardware acceptance
-remain open. Git checks were deferred because the local worktree points into
-protected storage. The remote reference documentation was inspected through
-GitHub. Current source work stayed in the permitted tree.
+The earlier signed-in Chrome check with live Vertex prepared the exact canonical People name
+correction in 8.812 s against a synthetic campus. The source revision stayed
+unchanged until the in-chat confirmation. The existing People API advanced it
+once, and Chrome showed the recorded receipt 576 ms after the confirmation.
+This live check covers one completed path. The other new bindings were tested
+with isolated fixtures or inspected in source. Device and production checks
+were outside this increment.
+[Live People review and receipt](../artifacts/assistant-chat-cutover/people-parity-vertex-browser.json)
 
-The homework increment passed 47 focused PostgreSQL and transport checks, 620
-backend fast tests, 2,137 mobile tests, both type checks, focused lint and
-Simulation conformance. The default backend run without fixture configuration
-also reported missing database setup and failures in separate schedule, floor
-plan, external source privacy and visit presentation suites.
-The campus review increment passed 44 focused PostgreSQL checks, 620 backend
-fast tests, 2,141 mobile tests, both type checks, focused lint and Simulation
-conformance. Expo Android exported successfully.
-The assessment, staff and exact-return increment passed 43 focused PostgreSQL
-tests, 620 fast backend tests, 2,154 mobile tests, both type checks, focused
-backend lint and Simulation conformance 263. Expo web exported and ran against
-the isolated backend. Assistant execution and the new managed destinations
-remain Live-only. The ordinary selected-Simulation domain screens retain
-their existing owners and authorization. No physical-device acceptance is
-established by the simulator or browser runs.
+The current Expo web build and compiled local API passed a signed-in Chrome
+publication with live Vertex Gemini 3.1 Flash-Lite. The exact saved Dining
+menu stayed a draft until its in-chat confirmation, advanced one revision
+through the owning API and displayed the recorded receipt. Serving data stayed
+unchanged. Review appeared in 42.413 seconds and the receipt appeared 19.057
+seconds after confirmation. This sample establishes function without meeting
+a latency target. Earlier menu-review wording produced a text follow-up in
+the browser. Physical devices and production were outside this verification.
+[Live Dining review and receipt](../artifacts/assistant-chat-cutover/dining-publication-vertex-browser.json)
 
-The Events, Reports and Diary acknowledgement increment passed 37 focused
-PostgreSQL cases, 621 fast backend tests, 2,162 mobile tests, both type
-checks, focused lint and Simulation conformance 264. The ordinary Diary
-acknowledgement was also tested in a selected copy-on-write Simulation,
-with the Live and sibling records unchanged. The older 11-case Events demo
-suite did not run in the unseeded database. A separate disposable seed
-attempt stopped because its generated SQL inserts locations into an
-already published event. The self-contained Event owner test and exact
-live browser flow both ran. Git checks remain deferred under the protected
-worktree metadata rule.
-
-
-
-The Reports review and operational browse increment passed 68 focused
-checks across ten suites using disposable PostgreSQL and controlled-model
-fixtures. The initial combined pass under simulator setup load reported four
-protocol failures, including a database checkout timeout. All four passed on
-focused retry, then the serial run passed in full. The latest backend fast suite passed 625 checks and the mobile suite
-passed 2,170 checks. Both TypeScript checks, focused lint, the Expo web export and
-Simulation conformance 266 passed. The conformance update covers the
-changed source fingerprint. Assistant admission stays Live-only and the new
-owning browse reads create no operational records. The physical build
-installed successfully. Release simulator compilation hit the Expo module
-scanner deadline. The Debug simulator installation recovered and the current
-Expo bundle passed the native report review through Metro. Dining and
-Resources native acceptance and the Android device pass remain open.
+Earlier browser, simulator, Vertex and installation receipts are retained as
+[historical evidence](../artifacts/assistant-workspace-ui/). They describe their
+original versions. The former mounted route and task inventory is historical.
 
 The [phone-only navigation research brief](blueprint/CAMPUS_VISUAL_SCENES.md#research-problem-and-completion-goal)
 and [receipt](../artifacts/indoor-navigation-planning-20261030/research-brief.json)

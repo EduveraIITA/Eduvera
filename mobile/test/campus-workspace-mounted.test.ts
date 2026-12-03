@@ -106,19 +106,16 @@ test('native dock exclusion belongs to the details frame, while fullscreen and a
 });
 
 
-test('Copilot can locate the exact map Search control while manual search still works', async () => {
+test('the visible campus map Search control opens its manual search panel', async () => {
   const Screen = workspace(() => true);
   await mounted(async (container, renderer) => {
-    let target: HTMLButtonElement | null = null;
     const opened: string[] = [];
     await act(async () => renderer.render(React.createElement(Screen, {
       ...props(), expanded: false, panel: null, map: () => null,
-      searchTarget: (node: HTMLButtonElement | null) => { target = node; },
       onPanel: (name: string) => opened.push(name),
     })));
     const button = container.querySelector<HTMLButtonElement>('button[aria-label="Find a place"]');
     assert.ok(button);
-    assert.equal(target, button);
     await act(async () => button.click());
     assert.deepEqual(opened, ['search']);
   });

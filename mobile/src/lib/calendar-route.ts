@@ -35,6 +35,11 @@ export function nativeCalendarChangeHref(href: string, values: Record<string, st
   return `${path}${params.size ? `?${params}` : ''}${moving ? '' : hash}`;
 }
 
+/** Keep the browsed civil date as the entry context, independent of any date edited in the form. */
+export function nativeCalendarPublicationHref(href: string, date: string) {
+  return nativeCalendarChangeHref(href, { date, calendar_action: 'publish', calendar_date_id: '' });
+}
+
 export function nativeCalendarDateReturnHref(href: string, item?: { id: string; starts_on: string }): string {
   const { path, params, hash } = nativeCalendarLocation(href);
   params.delete('calendar_action'); params.delete('calendar_date_id');

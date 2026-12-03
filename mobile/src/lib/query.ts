@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useIsFocused } from 'expo-router';
+import { useIsFocused, useUnstableGlobalHref } from 'expo-router';
 import { useSession } from '../auth/SessionProvider';
 import { apiFetch } from './api';
 import { ApiConnectionError } from './api-client';
@@ -12,10 +12,18 @@ export function campusReadPollInterval(status: 'pending' | 'error' | 'success', 
 
 export function useApi<T>(path: string | null, options: { refetchInterval?: number | false; staleTime?: number } = {}) {
   const { scopeKey, status, environment } = useSession();
-  const focused = useIsFocused(), client = useQueryClient(), queryKey = ['campus', scopeKey, path] as const;
+  const focused = useIsFocused(), href = useUnstableGlobalHref(), client = useQueryClient();
+  // Opening a projected destination can mount both the owning screen and its
+  // shell. Keep their manifest reads passive without changing manual routes or
+  // unrelated endpoint behavior. Separate cache entries still share invalidation.
+  const projectionFlags = path === '/api/v1/workspace' && href
+    ? new URLSearchParams(href.split('#')[0]?.split('?')[1]).getAll('projection_only')
+    : [];
+  const projection = projectionFlags.length === 1 && projectionFlags[0] === '1';
+  const queryKey = ['campus', scopeKey, path, ...(projection ? ['projection'] : [])] as const;
   return useQuery<T, Error>({
     queryKey,
-    queryFn: ({ signal }) => apiFetch<T>(path!, { signal }),
+    queryFn: ({ signal }) => apiFetch<T>(projection ? '/api/v1/workspace?projection_only=1' : path!, { signal }),
     enabled: focused && !!path && status === 'authenticated' && (!environment.unavailable || !isExecutionRequest(path)),
     staleTime: options.staleTime ?? 15_000,
     // Only an initial read gets a bounded transport retry. A cached source must

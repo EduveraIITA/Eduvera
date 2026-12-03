@@ -29,6 +29,12 @@ export class NoticesController {
     return this.notices.detail(request.authUser, id, query);
   }
 
+  @Get(":id/action-review")
+  @RequirePermission("messages.send")
+  review(@Req() request: AuthenticatedRequest, @Param("id") id: string, @Query() query: Record<string, string | undefined>) {
+    return this.notices.review(request.authUser, id, query);
+  }
+
   @Post()
   @HttpCode(200)
   @RequirePermission("messages.send")

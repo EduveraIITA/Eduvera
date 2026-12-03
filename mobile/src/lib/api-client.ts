@@ -1,5 +1,5 @@
-import { WORKSPACE_UI_ASSIGNMENT_WORK_HEADER, WORKSPACE_UI_REPORT_REVIEW_HEADER, WORKSPACE_UI_REPAIR_REVIEW_HEADER } from '../../../packages/contracts/src/workspace-ui-v2';
-import { WORKSPACE_UI_ACADEMIC_STAFF_HEADER, WORKSPACE_UI_ASSIGNMENTS_HEADER, WORKSPACE_UI_DECLARED_ROUTES_HEADER, WORKSPACE_UI_DINING_RESOURCES_HEADER } from '../../../packages/contracts/src/workspace-ui-navigation';
+import { ASSISTANT_INPUT_REQUEST_HEADER, ASSISTANT_INPUT_REQUEST_VERSION } from '../../../packages/contracts/src/assistant-input-request';
+import { ASSISTANT_NAVIGATION_HEADER, ASSISTANT_NAVIGATION_VERSION } from '../../../packages/contracts/src/assistant-navigation';
 import { campusRequestTimeoutMs, isExecutionRequest, isInternalHref, normalizeApiOrigin, safeDownloadFilename } from './api-policy';
 import { assertGateIdentityImage, gateIdentityImagePath, GATE_IDENTITY_IMAGE_MAX_BYTES } from './gate-operator-policy';
 
@@ -135,17 +135,11 @@ export function createCampusApiClient(options: CampusApiOptions) {
     try {
       const headers = new Headers(init.headers);
       headers.delete('Authorization'); headers.delete('Cookie'); headers.delete('X-ThatCampus-Execution-Environment');
-      // A declaration of compatible installed owners, not a policy or a grant.
-      if (path.startsWith('/api/v1/agent/') || /^\/api\/v1\/workspace\/?(?:\?|$)/u.test(path)) {
-        headers.set(WORKSPACE_UI_ACADEMIC_STAFF_HEADER, '1');
-        headers.set(WORKSPACE_UI_DECLARED_ROUTES_HEADER, '1');
-        headers.set(WORKSPACE_UI_DINING_RESOURCES_HEADER, '1');
-        headers.set(WORKSPACE_UI_ASSIGNMENTS_HEADER, '1');
-        headers.set(WORKSPACE_UI_ASSIGNMENT_WORK_HEADER, '1');
-        if (path.startsWith('/api/v1/agent/')) {
-          headers.set(WORKSPACE_UI_REPORT_REVIEW_HEADER, '1');
-          headers.set(WORKSPACE_UI_REPAIR_REVIEW_HEADER, '1');
-        }
+      if (/^\/api\/v1\/agent\/(?:status|threads\/[^/?]+(?:\/messages|\/runs\/[^/?]+\/input(?:\/[^/?]+)?)?)\/?(?:\?|$)/u.test(path)) {
+        headers.set(ASSISTANT_INPUT_REQUEST_HEADER, ASSISTANT_INPUT_REQUEST_VERSION);
+      }
+      if (/^\/api\/v1\/agent\/(?:status|threads\/[^/?]+(?:\/messages)?)\/?(?:\?|$)/u.test(path)) {
+        headers.set(ASSISTANT_NAVIGATION_HEADER, ASSISTANT_NAVIGATION_VERSION);
       }
       if (options.cookieSession) headers.delete('X-CSRFToken');
       headers.set('Accept', binary ? 'application/octet-stream, application/pdf, image/*, text/plain, text/csv' : 'application/json');

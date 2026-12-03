@@ -6,16 +6,6 @@ import { effectiveScheduleSchema, type WorkspaceRecord, type WorkspaceRepository
 import { WorkspaceController } from "../src/workspace/workspace.controller.js";
 import { workHref, WorkspaceService } from "../src/workspace/workspace.service.js";
 import { upcomingWorkspaceRecords } from "../src/workspace/upcoming-workspace.projection.js";
-import {
-  projectWorkspaceUiCatalog,
-  resolveWorkspaceUiFeature,
-  searchWorkspaceUiFeatures,
-  workspaceUiControlSupported,
-  workspaceUiFeatureMatchesAgentContext,
-  workspaceUiFeatureMatchesHref,
-  workspaceUiFeatureOpenMatchesHref,
-  workspaceUiObservationReadInput,
-} from "../src/workspace/workspace-ui-discovery.js";
 
 const ids = {
   school: "00000000-0000-4000-8000-000000000001",
@@ -107,7 +97,7 @@ function service(snapshot: WorkspaceRepositorySnapshot, dependencies?: {
   };
 }
 
-describe("Assistant workspace UI discovery", () => {
+describe("workspace HTTP boundary", () => {
   const live = liveSessionExecutionEnvironment(ids.school);
   const request = {
     authUser: user,
@@ -115,284 +105,28 @@ describe("Assistant workspace UI discovery", () => {
     executionEnvironmentView: live.view,
   } as AuthenticatedRequest;
 
-  it("finds cross-route controls and distinguishes menu links from executable UI features", async () => {
-    const activity = { load: vi.fn() };
-    const { instance, repository } = service(base, { activities: activity });
-    const catalog = await instance.uiFeatures(request);
-    expect(repository.load).toHaveBeenCalledWith(expect.objectContaining({
-      user_id: ids.user, school_id: ids.school, at: instant, execution_environment: live.environment,
-    }));
-    expect(searchWorkspaceUiFeatures(catalog, "show timetable for a date").at(0)).toMatchObject({
-      feature_id: "timetable.schedule", actions: ["open", "inspect", "act"],
-      owning_read: { capability: "scheduled_activities", scope: "assigned" },
-      authorization: { source: "workspace_surface", capability_keys: ["schedule.manage"], scope_kinds: ["institution"] },
-    });
-    expect(searchWorkspaceUiFeatures(catalog, "open admissions")[0]).toMatchObject({
-      feature_id: "people.records", href: "/areas/people/records", navigation: "manifest", actions: ["open"], controls: [], owning_read: null,
-    });
-    expect(searchWorkspaceUiFeatures(catalog, "open termite")).toEqual([]);
-    expect(resolveWorkspaceUiFeature(catalog, "more.security")).toMatchObject({ navigation: "handoff", actions: [] });
-    expect(searchWorkspaceUiFeatures(catalog, "add a new campus")).toContainEqual(expect.objectContaining({
-      feature_id: "account.campuses", href: "/more/account/campuses",
-      owning_read: { capability: "campus_workspace_capacity", scope: "account" },
-      authorization: { source: "current_account", capability_keys: [], scope_kinds: [] },
-    }));
-    expect(searchWorkspaceUiFeatures(catalog, "termite")).toEqual([]);
-    expect(activity.load).not.toHaveBeenCalled();
-  });
-
-  it("includes the same authority catalogue in the Live workspace response and scopes demo and contained responses", async () => {
+  it("serves ordinary authorized destinations and ignores retired execution negotiation headers", async () => {
     const { instance } = service(base);
     const controller = new WorkspaceController(instance);
-    const manifest = await controller.manifest(request);
-    expect(manifest.ui_features).toEqual(await instance.uiFeatures(request));
-    expect(resolveWorkspaceUiFeature(manifest.ui_features!, "account.campuses")).toBeDefined();
-    const demo = await controller.manifest({ ...request, publicDemo: true });
-    expect(resolveWorkspaceUiFeature(demo.ui_features!, "timetable.schedule")).toBeDefined();
-    expect(resolveWorkspaceUiFeature(demo.ui_features!, "account.campuses")).toBeUndefined();
-    expect(demo.ui_features?.revision).not.toBe(manifest.ui_features?.revision);
+    const normal = await controller.manifest(request);
+    const oldClient = await controller.manifest({ ...request, headers: {
+      'x-thatcampus-ui-capabilities': '2',
+      'x-thatcampus-ui-declared-routes': '1',
+      'x-thatcampus-ui-owning-review': '1',
+    } });
 
-    const restricted = service({ ...base, access_scope: "assigned_work" }).instance;
-    expect(await new WorkspaceController(restricted).manifest(request)).not.toHaveProperty("ui_features");
-    expect(await controller.manifest({
-      ...request, executionEnvironmentView: { mode: "simulation", institution_id: ids.school, scenario_id: ids.scope, run_id: ids.message,
-        namespace_id: "unavailable", expires_at: null, unavailable: true, unavailable_reason: "run_unavailable" },
-    })).not.toHaveProperty("ui_features");
+    expect(oldClient).toEqual({ ...normal, generated_at: expect.any(String) });
+    expect(oldClient).not.toHaveProperty("ui_features");
+    expect(oldClient.areas.find(area => area.key === 'timetable')?.surfaces).toContainEqual(
+      expect.objectContaining({ href: '/areas/timetable/schedule' }),
+    );
   });
 
-  it("resolves only authorized context and assigns row controls within the observed timetable page", async () => {
-    const catalog = await service(base).instance.uiFeatures(request);
-    const selected = resolveWorkspaceUiFeature(catalog, "timetable.schedule", { date: "2026-11-28" })!;
-    expect(selected.href).toBe("/areas/timetable/schedule?date=2026-11-28");
-    expect(resolveWorkspaceUiFeature(catalog, "timetable.schedule", { date: "2026-02-30" })).toBeUndefined();
-    expect(resolveWorkspaceUiFeature(catalog, "timetable.schedule", { date: "2026-11-28", student_id: ids.student })).toBeUndefined();
-    expect(resolveWorkspaceUiFeature(catalog, "https://example.test")).toBeUndefined();
-    expect(workspaceUiFeatureMatchesHref(selected, `${selected.href}&occurrence_id=${ids.message}`)).toBe(true);
-    expect(workspaceUiFeatureMatchesHref(selected, `${selected.href}&date=2026-11-29`)).toBe(false);
-    expect(workspaceUiFeatureMatchesHref(selected, `${selected.href}&source=academic`)).toBe(false);
-    expect(workspaceUiFeatureMatchesHref(selected, `${selected.href}&scope=dependent&student_id=${ids.student}`)).toBe(false);
-    expect(workspaceUiFeatureMatchesHref(selected, `//example.test${selected.href}`)).toBe(false);
-    expect(workspaceUiFeatureOpenMatchesHref(selected, selected.href)).toBe(true);
-    expect(workspaceUiFeatureOpenMatchesHref(selected, `${selected.href}&calendar_page=2`)).toBe(false);
-    expect(workspaceUiControlSupported(selected, "date")).toBe(true);
-    expect(workspaceUiControlSupported(selected, "previous-activities")).toBe(true);
-    expect(workspaceUiControlSupported(selected, "next-activities")).toBe(true);
-    expect(workspaceUiControlSupported(selected, "schedule-item-25")).toBe(true);
-    expect(workspaceUiControlSupported(selected, "schedule-item-26")).toBe(false);
-    expect(workspaceUiControlSupported(selected, "schedule-item-01")).toBe(false);
-    expect(workspaceUiControlSupported(selected, "schedule-items")).toBe(false);
-    const account = resolveWorkspaceUiFeature(catalog, "account.campuses")!;
-    expect(workspaceUiControlSupported(account, "start-campus-form")).toBe(true);
-    expect(workspaceUiControlSupported(account, "campus-name")).toBe(true);
-    expect(workspaceUiControlSupported(account, "submit")).toBe(false);
-    expect(workspaceUiFeatureMatchesHref(account, `${account.href}?school=${ids.school}`)).toBe(false);
-  });
-
-  it("resolves the current Calendar owner with its exact bound selector and only read-navigation acts", async () => {
-    const catalog = await service(base).instance.uiFeatures(request);
-    const destination = resolveWorkspaceUiFeature(catalog, "calendar.manage")!;
-    expect(destination).toMatchObject({ href: "/areas/calendar?surface=manage", navigation: "managed",
-      context: [{ key: "surface", kind: "bound", required: true }, { key: "date", kind: "date", required: false }],
-      actions: ["open", "inspect", "act"], owning_read: { capability: "published_campus_dates" } });
-    expect(workspaceUiFeatureOpenMatchesHref(destination, destination.href)).toBe(true);
-    expect(workspaceUiFeatureOpenMatchesHref(destination, "/areas/calendar?surface=assigned")).toBe(false);
-    expect(workspaceUiFeatureOpenMatchesHref(destination, `${destination.href}&surface=manage`)).toBe(false);
-    const dated = `${destination.href}&date=2026-11-28`;
-    expect(resolveWorkspaceUiFeature(catalog, destination.feature_id, { date: "2026-11-28" })?.href).toBe(dated);
-    expect(workspaceUiFeatureOpenMatchesHref(destination, dated)).toBe(true);
-    expect(workspaceUiFeatureOpenMatchesHref(destination, `${destination.href}&date=2201-01-01`)).toBe(false);
-    expect(workspaceUiFeatureMatchesHref(destination, `${dated}&view=list&calendar_page=2`)).toBe(true);
-    expect(workspaceUiFeatureMatchesHref(destination, `${dated}&attention_notification_id=${ids.message}`)).toBe(false);
-    expect(workspaceUiFeatureMatchesHref(destination, `${dated}&calendar_action=publish`)).toBe(false);
-    expect(workspaceUiObservationReadInput(destination, { feature: destination.feature_id,
-      href: `${dated}&view=list&calendar_page=2`, revision: ids.message, title: "Calendar", controls: [] })).toEqual({ date: "2026-11-28" });
-    expect(resolveWorkspaceUiFeature(catalog, destination.feature_id, { surface: "assigned" })).toBeUndefined();
-    expect(workspaceUiControlSupported(destination, "next-month")).toBe(true);
-    expect(workspaceUiControlSupported(destination, "publish")).toBe(false);
-  });
-
-  it("negotiates declared event and report owners while keeping exact scope and side-effecting attention out", () => {
-    const authority = { capabilities:["events.manage"],scopes:[{kind:"institution" as const,id:ids.school}] };
-    const reportAuthority = { ...authority,capabilities:["reports.comment"] };
-    const source = { revision:"test",context:{access_scope:"campus"},more:{groups:[]},areas:[
-      { key:"events",label:"Events",href:"/areas/events",description:"Campus events",icon:"calendar",attention_count:0,
-        ...authority,surfaces:[
-          { key:"manage",label:"Event coordination",href:"/areas/events/manage",description:"Events",...authority },
-          { key:"attention",label:"Attention",href:`/areas/events/manage?attention_notification_id=${ids.message}`,description:"Attention",...authority },
-        ] },
-      { key:"reports",label:"Reports",href:"/areas/reports",description:"Reports",icon:"report",attention_count:0,
-        ...reportAuthority,surfaces:[{key:"remarks",label:"Reports & remarks",href:"/areas/reports/remarks",description:"Report releases",...reportAuthority}] },
-    ] };
-    const legacy = projectWorkspaceUiCatalog(source,false,true);
-    expect(resolveWorkspaceUiFeature(legacy,"events.manage")).toMatchObject({navigation:"manifest",controls:[]});
-    const modern = projectWorkspaceUiCatalog(source,false,true,true);
-    const event = resolveWorkspaceUiFeature(modern,"events.manage")!;
-    expect(event).toMatchObject({navigation:"managed",owner_route:{version:1},owning_read:{capability:"workspace_events"}});
-    const detail = `${event.href}?event_id=${ids.message}`;
-    const observations = { feature:event.feature_id,title:"Event detail",href:detail,controls:[],revision:ids.scope };
-    expect(workspaceUiObservationReadInput(event,observations)).toEqual({id:ids.message});
-    expect(workspaceUiFeatureOpenMatchesHref(event,detail)).toBe(false);
-    expect(workspaceUiObservationReadInput(event,{...observations,href:`${detail}&cursor=${ids.scope}`})).toEqual({id:ids.message});
-    expect(workspaceUiObservationReadInput(event,{...observations,href:`${event.href}?from=2026-12-04T00%3A00%3A00.000Z&to=2026-12-03T00%3A00%3A00.000Z`})).toBeUndefined();
-    expect(resolveWorkspaceUiFeature(modern,"events.attention")).toMatchObject({navigation:"handoff"});
-    const report=resolveWorkspaceUiFeature(modern,"reports.remarks")!;
-    expect(workspaceUiObservationReadInput(report,{...observations,feature:report.feature_id,href:`${report.href}?batch=${ids.message}&release_page=2`})).toEqual({id:ids.message});
-    expect(workspaceUiFeatureMatchesHref(report,`${report.href}?view=schemes`)).toBe(false);
-  });
-
-  it("negotiates Dining and exact Resources owners independently of earlier declared routes", () => {
-    const mine = { capabilities:["resources.view"], scopes:[{kind:"self" as const}] };
-    const dining = { capabilities:["dining.view"], scopes:[{kind:"self" as const}] };
-    const source = { revision:"test",context:{access_scope:"campus"},more:{groups:[]},areas:[
-      { key:"resources",label:"Resources",href:"/areas/resources",description:"Resources",icon:"briefcase",attention_count:0,
-        ...mine,surfaces:[{key:"mine",label:"My borrowing",href:"/areas/resources?view=mine",description:"Borrowing",...mine}] },
-      { key:"dining",label:"Dining",href:"/areas/dining",description:"Dining",icon:"food",attention_count:0,
-        ...dining,surfaces:[{key:"services",label:"Dining services",href:"/areas/dining",description:"Menus",...dining}] },
-    ] };
-    const older = projectWorkspaceUiCatalog(source,false,true,true);
-    expect(resolveWorkspaceUiFeature(older,"resources.mine")).toMatchObject({navigation:"manifest",controls:[]});
-    expect(resolveWorkspaceUiFeature(older,"dining.services")).toMatchObject({navigation:"manifest",controls:[]});
-    const current = projectWorkspaceUiCatalog(source,false,true,true,true);
-    const borrowing = resolveWorkspaceUiFeature(current,"resources.mine")!;
-    const menu = resolveWorkspaceUiFeature(current,"dining.services",{date:"2026-12-02"})!;
-    expect(resolveWorkspaceUiFeature(current,"resources.loans")).toBeUndefined();
-    const observation = { feature:borrowing.feature_id, title:"Detail", href:borrowing.href, controls:[],revision:ids.agent };
-    const mineDetail = `${borrowing.href}&loan_id=${ids.scope}`;
-    expect(workspaceUiFeatureOpenMatchesHref(borrowing,mineDetail)).toBe(false);
-    expect(workspaceUiObservationReadInput(borrowing,{...observation,href:mineDetail})).toEqual({id:ids.scope,view:"mine"});
-    expect(workspaceUiObservationReadInput(borrowing,{...observation,href:mineDetail.replace("view=mine","view=items")})).toBeUndefined();
-    const menuObservation = {...observation,feature:menu.feature_id,href:`${menu.href}&page=2`};
-    expect(workspaceUiObservationReadInput(menu,menuObservation)).toEqual({surface:"availability",date:"2026-12-02",page:2});
-    expect(workspaceUiObservationReadInput(menu,{...menuObservation,href:`${menu.href}&session_id=${ids.scope}&series_id=${ids.agent}`})).toBeUndefined();
-    expect(workspaceUiObservationReadInput(menu,{...menuObservation,href:`${menu.href}&action=save`})).toBeUndefined();
-  });
-
-  it("opens the Attendance queue only in projection view and lets the Assistant inspect the manually opened queue", () => {
-    const queue = "/areas/attendance/registers";
-    const coordination = "/areas/attendance/coordination";
-    const authority = { capabilities: ["attendance.view"], scopes: [{ kind: "institution" as const, id: ids.school }] };
-    const catalog = projectWorkspaceUiCatalog({ revision: "test", context: { access_scope: "campus" }, more: { groups: [] },
-      areas: [{ key: "attendance", label: "Attendance", href: "/areas/attendance", description: "Attendance", icon: "attendance", attention_count: 0,
-        ...authority, surfaces: [
-          { key: "registers", label: "Registers", href: queue, description: "Attendance registers", ...authority },
-          { key: "coordination", label: "Follow-up", href: coordination, description: "Attendance coordination", ...authority },
-          { key: "detail", label: "Register detail", href: `${queue}?register_id=${ids.scope}`, description: "Open exact register", ...authority },
-        ] }],
-    }, false);
-    const feature = resolveWorkspaceUiFeature(catalog, "attendance.registers")!;
-    expect(feature).toMatchObject({ href: `${queue}?projection_only=1`, navigation: "managed" });
-    expect(workspaceUiFeatureOpenMatchesHref(feature, `${queue}?projection_only=1&date=2026-11-28`)).toBe(true);
-    expect(resolveWorkspaceUiFeature(catalog, feature.feature_id, { date: "2026-11-28" })?.href)
-      .toBe(`${queue}?projection_only=1&date=2026-11-28`);
-    expect(workspaceUiFeatureMatchesHref(feature, `${queue}?date=2026-11-28&page=2&search=field+trip`)).toBe(true);
-    expect(workspaceUiFeatureMatchesHref(feature, `${queue}?projection_only=1&page=2&date=2026-11-28`)).toBe(true);
-    expect(workspaceUiFeatureOpenMatchesHref(feature, `${queue}?date=2026-11-28`)).toBe(false);
-    for (const href of [`${queue}?projection_only=0`, `${queue}?projection_only=1&projection_only=1`, `${queue}?register_id=${ids.scope}`]) {
-      expect(workspaceUiFeatureOpenMatchesHref(feature, href)).toBe(false);
-      expect(workspaceUiFeatureMatchesHref(feature, href)).toBe(false);
-    }
-    for (const id of ["attendance.coordination", "attendance.detail"]) {
-      const manual = resolveWorkspaceUiFeature(catalog, id)!;
-      expect(manual).toMatchObject({ navigation: "handoff", actions: [] });
-      expect(workspaceUiFeatureOpenMatchesHref(manual, manual.href)).toBe(false);
-    }
-  });
-
-  it("takes Facilities from its current native authority and does not call operational work reads during discovery", async () => {
-    const facilities = { discovery: vi.fn().mockResolvedValue({ can_manage: false, can_report: true, has_repairs: false }), work: vi.fn() };
-    const { instance } = service({ ...base, membership_roles: ["member"] }, { facilities });
-    const catalog = await instance.uiFeatures(request);
-    const repairs = resolveWorkspaceUiFeature(catalog, "facilities.repairs")!;
-    expect(repairs).toMatchObject({ navigation: "managed", authorization: { capability_keys: ["facilities.view"], scope_kinds: ["self"] } });
-    expect(workspaceUiFeatureOpenMatchesHref(repairs, "/areas/facilities?action=report")).toBe(false);
-    expect(workspaceUiFeatureMatchesHref(repairs, "/areas/facilities?action=report")).toBe(true);
-    expect(workspaceUiFeatureMatchesHref(repairs, `/areas/facilities?action=report&repair_id=${ids.message}`)).toBe(false);
-    expect(workspaceUiControlSupported(repairs, "start-repair-report")).toBe(true);
-    expect(workspaceUiControlSupported(repairs, "send-repair-report")).toBe(false);
-    expect(facilities.work).not.toHaveBeenCalled();
-    facilities.discovery.mockResolvedValue({ can_manage: false, can_report: false, has_repairs: false });
-    expect(resolveWorkspaceUiFeature(await instance.uiFeatures(request), "facilities.repairs")).toBeUndefined();
-  });
-
-  it("uses class-scoped action keys without implying an institution-wide grant", async () => {
-    const { instance } = service({ ...base, membership_roles: ["staff"], assignments: [{
-      id: ids.responsibility, owner_agent_id: ids.agent, capability_key: "timetable", action_key: "timetable.view",
-      scope: { kind: "class", id: ids.scope, label: "Class A" },
-      effective_from: "2026-10-01T00:00:00.000Z", effective_until: null, effective_schedule: null,
-      authority_source_kind: "appointment", authority_source_ref: ids.scope, fallback_agent_id: null,
-      source_domain: "timetable", source_record_id: ids.scope, source_revision: 1, revision: 1, projection_source: "canonical",
-    }] });
-    const catalog = await instance.uiFeatures({ ...request, authUser: { ...user, role: "staff" } });
-    const feature = resolveWorkspaceUiFeature(catalog, "timetable.schedule")!;
-    expect(feature.authorization).toEqual({ source: "workspace_surface", capability_keys: ["timetable.view"], scope_kinds: ["class"] });
-    expect(JSON.stringify(feature)).not.toContain(ids.scope);
-  });
-
-  it("discovers only non-mutating Notifications controls from the active account", async () => {
-    const { instance } = service(base);
-    const catalog = await instance.uiFeatures(request);
-    const feature = resolveWorkspaceUiFeature(catalog, "account.notifications")!;
-    expect(feature).toMatchObject({ navigation: "managed", owning_read: { capability: "notifications", scope: "account" } });
-    expect(workspaceUiControlSupported(feature, "earlier-updates")).toBe(true);
-    expect(workspaceUiControlSupported(feature, "read-notification")).toBe(false);
-    expect(workspaceUiFeatureMatchesHref(feature, "/more/notifications?item=1")).toBe(false);
-    expect(resolveWorkspaceUiFeature(await instance.uiFeatures({ ...request, publicDemo: true }), "account.notifications")).toBeUndefined();
-  });
-
-  it("binds each owning read to the observation's authorized route and date", async () => {
-    const catalog = await service(base).instance.uiFeatures(request);
-    const timetable = resolveWorkspaceUiFeature(catalog, "timetable.schedule")!;
-    const account = resolveWorkspaceUiFeature(catalog, "account.campuses")!;
-    const date = { id: "date", label: "Date", kind: "date" as const, enabled: true, value: "2026-11-28" };
-    const observation = { feature: timetable.feature_id, href: `${timetable.href}?calendar_page=2`, revision: ids.message, title: "Timetable", controls: [date] };
-    expect(workspaceUiObservationReadInput(timetable, observation)).toEqual({ date: "2026-11-28", page: 2 });
-    expect(workspaceUiObservationReadInput(timetable, { ...observation, href: `${timetable.href}?date=2026-11-29` })).toBeUndefined();
-    expect(workspaceUiObservationReadInput(timetable, { ...observation, href: `${timetable.href}?scope=dependent` })).toBeUndefined();
-    expect(workspaceUiObservationReadInput(account, observation)).toBeUndefined();
-    expect(workspaceUiObservationReadInput(account, { ...observation, feature: account.feature_id, href: account.href, controls: [] })).toEqual({});
-  });
-
-  it("drops revoked contributions and does not offer generic controls for relationship-only or public demo access", async () => {
+  it("rejects a request for the wrong institution before querying the workspace", async () => {
     const { instance, repository } = service(base);
-    expect(resolveWorkspaceUiFeature(await instance.uiFeatures(request), "timetable.schedule")).toBeDefined();
-    repository.load.mockResolvedValue({ ...base, membership_roles: ["guardian"], relationships: [{
-      relationship: "dependent", student_id: ids.student, student_label: "Fixture learner",
-      class_section_id: ids.scope, class_label: "Class A", enrollment_revision: 1,
-    }] });
-    const relationshipOnly = await instance.uiFeatures({ ...request, publicDemo: true });
-    expect(resolveWorkspaceUiFeature(relationshipOnly, "timetable.schedule")).toBeUndefined();
-    expect(resolveWorkspaceUiFeature(relationshipOnly, "account.campuses")).toBeUndefined();
-    expect(searchWorkspaceUiFeatures(relationshipOnly, "admission")).toEqual([]);
-    const dependent = relationshipOnly.features.find(feature => feature.href === `/areas/timetable/schedule?scope=dependent&student_id=${ids.student}`)!;
-    expect(dependent).toMatchObject({ navigation: "manifest", actions: ["open"], controls: [], owning_read: null });
-    expect(dependent.feature_id).not.toContain(ids.student);
-    expect(workspaceUiFeatureMatchesAgentContext(dependent, ids.student)).toBe(true);
-    expect(workspaceUiFeatureMatchesAgentContext(dependent, ids.scope)).toBe(false);
-    expect(workspaceUiFeatureMatchesAgentContext(dependent, null)).toBe(false);
-    const full = await instance.uiFeatures(request);
-    const managed = full.features.find(feature => feature.href === dependent.href)!;
-    expect(managed).toMatchObject({ navigation: "managed", definition: { id: "timetable-relationship", variant: "dependent" },
-      owning_read: { capability: "my_timetable" } });
-    const date = "2026-11-28";
-    const dated = resolveWorkspaceUiFeature(full, managed.feature_id, { date })!;
-    expect(dated.href).toEqual(`${managed.href}&date=${date}`);
-    expect(workspaceUiFeatureOpenMatchesHref(managed, dated.href)).toBe(true);
-    expect(workspaceUiFeatureOpenMatchesHref(managed, dated.href.replace(ids.student, ids.scope))).toBe(false);
-    const observed = { feature: managed.feature_id, href: dated.href, title: "Timetable", revision: ids.message, controls: [] };
-    expect(workspaceUiObservationReadInput(managed, observed)).toEqual({ date });
-    expect(workspaceUiObservationReadInput(managed, { ...observed, href: dated.href.replace(ids.student, ids.scope) })).toBeUndefined();
-  });
-
-  it("rejects requests bound to another or unavailable world before reading the workspace", async () => {
-    const { instance, repository } = service(base);
-    await expect(instance.uiFeatures({ ...request, internalAgentDelegation: true })).rejects.toThrow("original ThatCampus session");
-    await expect(instance.uiFeatures({
+    await expect(new WorkspaceController(instance).manifest({
       ...request, executionEnvironmentView: { mode: "live", institution_id: ids.student, namespace_id: `live:${ids.student}` },
     })).rejects.toThrow("does not match this institution");
-    await expect(instance.uiFeatures({
-      ...request, executionEnvironmentView: { mode: "simulation", institution_id: ids.school, scenario_id: ids.scope, run_id: ids.message,
-        namespace_id: "unavailable", expires_at: null, unavailable: true, unavailable_reason: "run_unavailable" },
-    })).rejects.toThrow("only in Live");
     expect(repository.load).not.toHaveBeenCalled();
   });
 });

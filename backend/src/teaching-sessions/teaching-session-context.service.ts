@@ -41,7 +41,7 @@ export class TeachingSessionContextService {
     return { ...school, actor, today: new Intl.DateTimeFormat("en-CA", { timeZone: school.timezone }).format(executionNow()) };
   }
 
-  async sources(db: SessionDb, user: AuthUser, dateValue: string) {
+  async sources(db: SessionDb, user: AuthUser, dateValue: string, projectionOnly = false) {
     const date = sessionDate.parse(dateValue), school = await this.account(db, user);
     const rows = (await sql<{
       id: string; occurrence_key: string; class_section_id: string; term_id: string; subject_id: string | null; period_number: number;
@@ -88,7 +88,9 @@ export class TeachingSessionContextService {
     // Academic sources above already come from the effective schedule owner.
     // Only materialize the native activity sources consumed by this composition;
     // opening a lesson must not expand every academic roster for that day.
-    const native = await this.planning.ensureOccurrences(school.id, date, date, db === this.db ? undefined : db, { source: "activity" });
+    const native = projectionOnly
+      ? await this.planning.projectOccurrences(school.id, date, date, { source: "activity" })
+      : await this.planning.ensureOccurrences(school.id, date, date, db === this.db ? undefined : db, { source: "activity" });
     for (const occurrence of native.filter(item => item.source === "activity" && item.purpose === "teaching" && item.local_date === date)) {
       const lead = occurrence.participants.find(item => item.participation_role === "lead");
       const evidence = { occurrence_id: occurrence.id, plan_version_id: occurrence.plan_version_id, source_ref: occurrence.source_ref,
@@ -158,8 +160,8 @@ export class TeachingSessionContextService {
       can_read_preparation: instructor, participant, grants };
   }
 
-  async resolve(db: SessionDb, user: AuthUser, idValue: string, date: string, writing = false) {
-    const id = sessionUuid.parse(idValue), all = await this.sources(db,user,date), source = all.sources.find(item => item.id === id);
+  async resolve(db: SessionDb, user: AuthUser, idValue: string, date: string, writing = false, projectionOnly = false) {
+    const id = sessionUuid.parse(idValue), all = await this.sources(db,user,date,projectionOnly), source = all.sources.find(item => item.id === id);
     if (!source) throw new NotFoundException("This dated teaching session is no longer available. Open the current timetable.");
     return this.access(db,user,source,writing);
   }
@@ -168,20 +170,20 @@ export class TeachingSessionContextService {
     return this.resolve(db,user,id,date,writing);
   }
 
-  private async selected(user: AuthUser, date: string, selector: { occurrence_id?: string; class_section_id?: string; period_number?: string }) {
+  private async selected(user: AuthUser, date: string, selector: { occurrence_id?: string; class_section_id?: string; period_number?: string }, projectionOnly = false) {
     const native = Boolean(selector.occurrence_id), academic = Boolean(selector.class_section_id || selector.period_number);
     if (native === academic || academic && (!selector.class_section_id || !selector.period_number)) throw new BadRequestException("Choose one exact session source.");
     if (native) sessionUuid.parse(selector.occurrence_id); else sessionUuid.parse(selector.class_section_id);
     const period = Number(selector.period_number);
     if (academic && (!Number.isInteger(period) || period < 1 || period > 24)) throw new BadRequestException("Choose the exact scheduled period.");
-    const all = await this.sources(this.db,user,date), source = all.sources.find(item => native ? item.occurrence_id === selector.occurrence_id
+    const all = await this.sources(this.db,user,date,projectionOnly), source = all.sources.find(item => native ? item.occurrence_id === selector.occurrence_id
       : item.source_kind === "academic" && item.class_section_id === selector.class_section_id && item.period_number === period);
     if (!source) throw new NotFoundException("The selected teaching session is unavailable.");
     await this.access(this.db,user,source); return source;
   }
 
-  async open(user: AuthUser, date: string, selector: { occurrence_id?: string; class_section_id?: string; period_number?: string }) {
-    const source = await this.selected(user, date, selector);
+  async open(user: AuthUser, date: string, selector: { occurrence_id?: string; class_section_id?: string; period_number?: string }, projectionOnly = false) {
+    const source = await this.selected(user, date, selector, projectionOnly);
     return { id: source.id, date: source.date, href: teachingSessionHref(source.id,source.date) };
   }
 

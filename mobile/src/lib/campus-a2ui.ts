@@ -1,15 +1,17 @@
 export const CAMPUS_A2UI_BASIC_CATALOG = 'https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json';
 export const ASSISTANT_A2UI_CATALOG = 'https://thatcampus.com/a2ui/catalogs/assistant/v1';
-export type CampusA2uiCatalog = typeof CAMPUS_A2UI_BASIC_CATALOG | typeof ASSISTANT_A2UI_CATALOG;
+export const ASSISTANT_INPUT_A2UI_CATALOG = 'https://thatcampus.com/a2ui/catalogs/assistant-input/v1';
+export type CampusA2uiCatalog = typeof CAMPUS_A2UI_BASIC_CATALOG | typeof ASSISTANT_A2UI_CATALOG | typeof ASSISTANT_INPUT_A2UI_CATALOG;
 const MAX_MESSAGES = 32;
 const MAX_COMPONENTS = 128;
 const MAX_DEPTH = 12;
 const ACTION_NAMES = ['focus_feature', 'accept_place_hint', 'review_places', 'answer_indoor_question', 'skip_indoor_question',
   'open_floor_plan_source', 'use_public_floor_plan'] as const;
-const ASSISTANT_ACTION_NAMES = ['open_assistant_source', 'open_assistant_action', 'confirm_assistant_action', 'dismiss_assistant_action', 'answer_campus_detail', 'choose_interior_building', 'show_interior_map', 'stop_interior_setup', 'open_public_web_source'] as const;
+const ASSISTANT_ACTION_NAMES = ['open_assistant_source', 'open_assistant_action', 'confirm_assistant_action', 'dismiss_assistant_action', 'open_public_web_source'] as const;
+const ASSISTANT_INPUT_ACTIONS = ['submit_assistant_input', 'dismiss_assistant_input'] as const;
 
 type DataModel = Record<string, unknown>;
-type ActionName = typeof ACTION_NAMES[number] | typeof ASSISTANT_ACTION_NAMES[number];
+type ActionName = typeof ACTION_NAMES[number] | typeof ASSISTANT_ACTION_NAMES[number] | typeof ASSISTANT_INPUT_ACTIONS[number];
 
 export interface CampusA2uiActionMessage {
   version: '1.0';
@@ -25,7 +27,7 @@ export interface CampusA2uiActionMessage {
 
 export interface CampusA2uiComponent extends Record<string, unknown> {
   id: string;
-  component: 'Column' | 'Row' | 'Card' | 'Divider' | 'Text' | 'TextField' | 'ChoicePicker' | 'Button' | 'ReportChart' | 'ReportSource';
+  component: 'Column' | 'Row' | 'Card' | 'Divider' | 'Text' | 'TextField' | 'ChoicePicker' | 'DateField' | 'Button' | 'ReportChart' | 'ReportSource';
 }
 
 export interface CampusA2uiSurfaceState {
@@ -95,6 +97,7 @@ function a2uiComponent(value: unknown, catalogId: CampusA2uiCatalog): value is C
     && (value['@catalogId'] === undefined || value['@catalogId'] === catalogId)
     && typeof value.component === 'string'
     && (['Column', 'Row', 'Card', 'Divider', 'Text', 'TextField', 'ChoicePicker', 'Button'].includes(value.component)
+      || (catalogId === ASSISTANT_INPUT_A2UI_CATALOG && value.component === 'DateField')
       || (catalogId === ASSISTANT_A2UI_CATALOG && ['ReportChart', 'ReportSource'].includes(value.component)));
 }
 
@@ -163,7 +166,7 @@ export function readCampusA2uiSurfaces(messages: readonly unknown[], catalog: Ca
 }
 
 function isActionName(name: unknown, catalog: CampusA2uiCatalog): name is ActionName {
-  const actions = catalog === ASSISTANT_A2UI_CATALOG ? ASSISTANT_ACTION_NAMES : ACTION_NAMES;
+  const actions = catalog === ASSISTANT_INPUT_A2UI_CATALOG ? ASSISTANT_INPUT_ACTIONS : catalog === ASSISTANT_A2UI_CATALOG ? ASSISTANT_ACTION_NAMES : ACTION_NAMES;
   return actions.some(allowed => allowed === name);
 }
 

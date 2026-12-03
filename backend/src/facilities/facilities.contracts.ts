@@ -14,7 +14,7 @@ export const facilitiesReport=facilitiesCommand.extend({expected_revision:z.lite
  .refine(value=>Boolean(value.space_id||value.holding_id||value.location_note.length>=3),'Choose a place or resource, or describe the location.')
  .refine(value=>!value.asset_impact||Boolean(value.holding_id),'A shared asset status needs one exact mapped item.');
 export const facilitiesIntakeRevision=z.number().int().positive();
-export const facilitiesWorkspaceReportInput=z.object({
+export const sourceBoundFacilitiesReport=z.object({
  command_id:facilitiesReport.shape.command_id,expected_revision:facilitiesReport.shape.expected_revision,
  problem:facilitiesReport.shape.problem,space_id:z.null(),holding_id:z.null(),
  location_note:facilitiesReport.shape.location_note.unwrap().min(3),urgent:z.literal(false),asset_impact:z.null(),

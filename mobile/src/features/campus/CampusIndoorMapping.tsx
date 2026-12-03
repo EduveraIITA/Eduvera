@@ -20,7 +20,7 @@ import { CampusIndoorPlanDiscovery, type PublicFloorPlanRequest } from './Campus
 import { CampusMapCanvas, initialCampusCamera } from './CampusMapCanvas';
 import { CampusSetupWorkspace } from './CampusSetupWorkspace';
 import { CampusSceneResourcePicker } from './CampusSceneResourcePicker';
-import { campusInteriorBuildings, findCampusInteriorBuilding } from './campus-copilot-targets';
+import { campusInteriorBuildings, findCampusInteriorBuilding } from './campus-interior-buildings';
 
 type IndoorItem = CampusIndoorItemReview & { elementIds: string[]; individualPins?: boolean };
 type IndoorRoom = Omit<CampusIndoorRoomReview, 'items'> & { items: IndoorItem[] };

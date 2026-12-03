@@ -10,35 +10,30 @@ import { BrandLoadingIcon } from './AssistantMark';
 import { SearchField } from './components';
 import { DisclosureBody } from './DisclosureBody';
 import { MotionModal, useDisclosureMotion } from './Motion';
-import { useWorkspaceUiChoice, useWorkspaceUiPress, type WorkspaceUiChoiceDescriptor, type WorkspaceUiPressDescriptor } from './workspace-ui-widget';
 
 /** Compact controls keep the same 44-point touch area as the native chrome. */
-export function ControlButton({ title, onPress, kind = 'secondary', disabled, busy, workspaceUi }: { title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'danger'; disabled?: boolean; busy?: boolean; workspaceUi?: WorkspaceUiPressDescriptor }) {
+export function ControlButton({ title, onPress, kind = 'secondary', disabled, busy }: { title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'danger'; disabled?: boolean; busy?: boolean;  }) {
   const { colors } = useTheme();
-  useWorkspaceUiPress(kind === 'danger' ? undefined : workspaceUi, title, !!(disabled || busy));
   const foreground = kind === 'primary' ? colors.onAction : kind === 'danger' ? colors.danger : colors.link;
   return <Pressable accessibilityRole="button" accessibilityState={{ disabled: disabled || busy, busy }} disabled={disabled || busy} onPress={onPress} style={({ pressed }) => [styles.control, { backgroundColor: kind === 'primary' ? colors.action : kind === 'danger' ? colors.dangerSoft : 'transparent', opacity: disabled || busy ? .45 : pressed ? .65 : 1 }]}>{busy ? <BrandLoadingIcon size={18} onFilledAction={kind === 'primary'} /> : null}<Text style={[styles.controlText, { color: foreground }]}>{title}</Text></Pressable>;
 }
 
 export interface ControlOption { value: string; label: string; count?: number }
-export function SegmentedControl({ label, value, options, onChange, disabled, workspaceUi, currentLabel }: { label: string; value: string; options: readonly ControlOption[]; onChange: (value: string) => void; disabled?: boolean; workspaceUi?: WorkspaceUiChoiceDescriptor; currentLabel?: string }) {
+export function SegmentedControl({ label, value, options, onChange, disabled,  currentLabel }: { label: string; value: string; options: readonly ControlOption[]; onChange: (value: string) => void; disabled?: boolean;  currentLabel?: string }) {
   const { colors } = useTheme();
-  useWorkspaceUiChoice(workspaceUi, label, value, options, !!disabled);
   return <View accessibilityLabel={label} style={[styles.segments, { backgroundColor: colors.row }]}>{options.map(option => <Pressable key={option.value} accessibilityRole="button" accessibilityLabel={currentLabel && option.value === value ? `${option.label}, ${currentLabel}` : option.label} accessibilityState={{ selected: option.value === value, disabled }} disabled={disabled} onPress={() => onChange(option.value)} style={({ pressed }) => [styles.segment, { backgroundColor: value === option.value ? colors.surface : 'transparent', opacity: disabled ? .45 : pressed ? .65 : 1 }]}><Text style={[styles.controlText, { color: value === option.value ? colors.link : colors.muted, textAlign: 'center' }]}>{option.label}</Text>{option.count !== undefined ? <Text style={[styles.count, { backgroundColor: colors.surfaceSoft, color: colors.muted }]}>{option.count}</Text> : null}</Pressable>)}</View>;
 }
 
 /** Short iOS choices use UIKit's sheet/popover. Long choices stay searchable. */
-export function ChoiceMenu({ label, value, options, onChange, disabled, workspaceUi, onHumanInteraction }: { label: string; value: string; options: readonly ControlOption[]; onChange: (value: string) => void; disabled?: boolean; workspaceUi?: WorkspaceUiChoiceDescriptor; onHumanInteraction?: () => void }) {
+export function ChoiceMenu({ label, value, options, onChange, disabled }: { label: string; value: string; options: readonly ControlOption[]; onChange: (value: string) => void; disabled?: boolean }) {
   const { colors, dark } = useTheme();
   const [open, setOpen] = useState(false), [search, setSearch] = useState(''), [page, setPage] = useState(1);
   const anchor = useRef<ComponentRef<typeof View>>(null), mounted = useRef(true), currentOptions = useRef(options), currentChoice = useRef({ disabled, onChange });
   currentOptions.current = options; currentChoice.current = { disabled, onChange };
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const selected = options.find(option => option.value === value);
-  useWorkspaceUiChoice(workspaceUi, label, selected?.value ?? '', options, !!disabled || open);
   const choose = (next: string) => { if (mounted.current && !currentChoice.current.disabled && currentOptions.current.some(option => option.value === next)) { setOpen(false); currentChoice.current.onChange(next); } };
   const show = () => {
-    onHumanInteraction?.();
     setSearch(''); setPage(1);
     if (Platform.OS === 'ios' && options.length <= 8) {
       const node = findNodeHandle(anchor.current);
@@ -46,8 +41,7 @@ export function ChoiceMenu({ label, value, options, onChange, disabled, workspac
     } else setOpen(true);
   };
   if (Platform.OS === 'web') return createElement('select', { 'aria-label': label, title: label, disabled, value: selected?.value ?? '',
-    onPointerDown: onHumanInteraction, onKeyDown: onHumanInteraction,
-    onChange: (event: { target: { value: string } }) => { onHumanInteraction?.(); choose(event.target.value); },
+    onChange: (event: { target: { value: string } }) => choose(event.target.value),
     style: { maxWidth: '100%', minWidth: 72, minHeight: 44, padding: '8px 12px', border: `1px solid ${colors.border}`, borderRadius: 16, backgroundColor: colors.row, color: colors.ink, fontSize: 16, fontFamily: 'inherit', colorScheme: dark ? 'dark' : 'light' } }, [!selected ? createElement('option', { key: 'placeholder', value: '', disabled: true }, label) : null, ...options.map(option => createElement('option', { key: option.value, value: option.value }, option.label + (option.count === undefined ? '' : ` · ${option.count}`)))]);
   const filtered = options.filter(option => option.label.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   return <>

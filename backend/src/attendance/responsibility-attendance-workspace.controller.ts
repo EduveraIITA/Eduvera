@@ -12,12 +12,13 @@ export class ResponsibilityAttendanceWorkspaceController {
     @Query("surface") surface?: string,
     @Query("date") date?: string,
     @Query("case_id") caseId?: string,
+    @Query("projection_only") projectionOnly?: string,
   ) {
     return this.attendance.workspace(
       request.authUser,
       request.executionEnvironment,
       request.executionEnvironmentView,
-      { surface, date, case_id: caseId },
+      { surface, date, case_id: caseId, ...(projectionOnly !== undefined ? { projection_only: projectionOnly } : {}) },
     );
   }
 }

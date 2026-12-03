@@ -19,12 +19,16 @@ export function useAssistantPresentation(options: { available?: boolean } = {}) 
     const commit = () => presentation.open(route.key,scopeKey,href,force);
     if (previous.searchParams.get('student_id') !== next.searchParams.get('student_id')) assistantIntent(commit); else commit();
   };
-  return { active: presentation.active,entryToken: presentation.entryToken,requestRevision: presentation.requestRevision,href: presentation.href,frame: presentation.frame,mode: presentation.mode,splitAxis: presentation.splitAxis,
+  return { active: presentation.active,entryToken: presentation.entryToken,requestRevision: presentation.requestRevision,href: presentation.href,workspaceHref: presentation.workspaceHref,frame: presentation.frame,mode: presentation.mode,splitAxis: presentation.splitAxis,
     expanded: presentation.expanded && options.available !== false,setExpanded,expand: () => setExpanded(true),collapse: () => setExpanded(false),
     close: () => presentation.close(route.key,scopeKey,presentation.entryToken),canClose: !presentation.canonical,
     open: () => presentation.open(route.key,scopeKey),
     openCanonical: (href: string) => canonical(href,false),requestCanonical: (href: string) => canonical(href,true),
-    captureOperation: (_source?: string) => presentation.captureOperation(presentation.entryToken),onNavigate: (href: string) => { try { presentation.captureOperation(presentation.entryToken)(); } catch { return; } onAssistantNavigate(href); } };
+    captureOperation: (_source?: string) => presentation.captureOperation(presentation.entryToken),
+    onNavigate: (href: string, assertRequestedNavigation?: () => void) => {
+      try { presentation.captureOperation(presentation.entryToken)(); assertRequestedNavigation?.(); } catch { return; }
+      onAssistantNavigate(href,assertRequestedNavigation);
+    } };
 }
 /** Exact owning conversation source + scope/focus/AppState/API + overlay entry.
  * Expansion is lossless; close/tab/source/account changes invalidate the lease. */

@@ -1,35 +1,32 @@
 import { describe,expect,it } from 'vitest';
 import { BadRequestException,ForbiddenException,ConflictException } from '@nestjs/common';
-import { CAPABILITIES,availableCapabilities,capabilityManifest,capabilityTool,findCapabilities,verificationScreen,type AgentScope } from '../src/agent/catalogue.js';
+import { CAPABILITIES,availableCapabilities,capabilityManifest,capabilityTool,findCapabilities,reviewReferencePaths,verificationScreen,type AgentScope } from '../src/agent/catalogue.js';
 import { CAPABILITY_CONTRACT_VERSION,summarizeCapabilityPolicy } from '../src/agent/capability-contract.js';
-import { AssistantModeRestricted, assistantOperationAllowed, capabilityOperation, requireAssistantOperation } from '../src/agent/assistant-mode-operations.js';
+import { canVerifyHistoricalSource } from '../src/agent/history-source-verification.js';
 import { assertKnownIds,assertLocalScreen,redactEvidence,stableHash } from '../src/agent/gateway.js';
 import { compactModelData,toolFailureCode } from '../src/agent/agent.service.js';
 import { recordReferences, resolveReferences, reportsUnverifiedWrite, schoolDate } from '../src/agent/references.js';
-import { timetableNavigationDate } from '../src/agent/timetable-navigation.js';
 import { attendanceArguments } from '../src/agent/attendance-intent.js';
 import { conversationSummaryPrompt,needsConversationCompaction,needsStoredConversationCompaction,serializedTurn,turnsToCompact } from '../src/agent/conversation-memory.js';
-import { agentSystemPrompt,responsePrompt,skillPrompt } from '../src/agent/agent-prompts.js';
+import { agentSystemPrompt,responsePrompt } from '../src/agent/agent-prompts.js';
+import { AGENT_SKILLS, withAgentSkills } from '../src/agent/agent-skills.js';
 import { conversationRoutingQuery } from '../src/agent/tool-routing.js';
 import { recordRevision } from '../src/agent/revisions.js';
 import { assertDurableMemoryIntent,assertMemoryEvidence,assertMemoryValueGrounded,longTermMemoryPrompt,sanitizeMemoryValue,userIdentityPrompt,userMemoryChangeSchema,userMemoryTool } from '../src/agent/long-term-memory.js';
+import { z } from 'zod';
 const school='f7169af8-adb8-4342-8d64-7f2131c32348';
 const child='a7169af8-adb8-4342-8d64-7f2131c32348';
 const scope:AgentScope={userId:school,schoolId:school,portal:'teacher',studentId:null,permissions:['ai.use','attendance.view'],timezone:'Asia/Kolkata'};
 describe('agent capability boundary',()=>{
-  it('evaluates workflow effects and draft preparation from the trusted contract under Read-only',()=>{
+  it('classifies workflow effects and draft creation as writes, excluding them from passive source verification',()=>{
     const writes=['read_notification','prepare_day_plan','prepare_academic_year','prepare_repeating_timetable',
       'complete_homework','reopen_homework','create_campus_workspace','plan_transport_service'];
     for (const name of writes) {
       const capability=CAPABILITIES.find(entry=>entry.name===name)!;
-      expect(capabilityOperation(capability)).toBe('prepare_effect');
-      expect(assistantOperationAllowed('read_only',capabilityOperation(capability))).toBe(false);
-      expect(assistantOperationAllowed('interactive',capabilityOperation(capability))).toBe(false);
+      expect(capability.kind).toBe('write');
+      expect(capability.contract.effect).not.toBe('observe');
+      expect(canVerifyHistoricalSource(capability)).toBe(false);
     }
-    expect(assistantOperationAllowed('read_only','manage_memory')).toBe(false);
-    expect(assistantOperationAllowed('read_only','reconcile')).toBe(true);
-    expect(() => requireAssistantOperation('read_only','prepare_effect')).toThrow(AssistantModeRestricted);
-    expect(toolFailureCode(new AssistantModeRestricted('Read-only'))).toBe('mode_restricted');
   });
   it('distinguishes missing details and conflicts from actual permission failures',()=>{
     expect(toolFailureCode(new BadRequestException('Missing correction reason'))).toBe('validation');
@@ -37,13 +34,18 @@ describe('agent capability boundary',()=>{
     expect(toolFailureCode(new ForbiddenException('Not assigned'))).toBe('access_denied');
     expect(toolFailureCode(Object.assign(new BadRequestException('API rejected'),{appStatus:403}))).toBe('access_denied');
   });
-  it('uses campus-local calendar dates and leaves ambiguous or compound tasks to the agent',()=>{
-    expect(timetableNavigationDate('Open today timetable','2026-11-28')).toBe('2026-11-28');
-    expect(timetableNavigationDate('Take me to tomorrow’s agenda','2026-12-31')).toBe('2027-01-01');
-    expect(timetableNavigationDate('28th','2026-11-28','2027-02-01')).toBe('2027-02-28');
-    expect(timetableNavigationDate('31st','2026-11-28','2027-02-01')).toBeUndefined();
-    expect(timetableNavigationDate('28th','2026-11-28')).toBeUndefined();
-    expect(timetableNavigationDate('Show the timetable and cancel math','2026-11-28')).toBeUndefined();
+  it('projects both owning assessment creation variants with an exact review and generated course command key',()=>{
+    const create=CAPABILITIES.find(cap=>cap.name==='create_assessment')!;
+    const authority={...scope,portal:'principal' as const};
+    const body={cycle_id:school,title:'Synthetic quiz',assessment_kind:'quiz',maximum_marks:10,examiner_user_id:school,moderator_user_id:child};
+    expect(capabilityTool(create).parameters).toHaveProperty('properties.title');
+    const classInput=create.parseArguments!({...body,class_section_id:school,subject_id:child});
+    expect(create.request!({...classInput,basis_id:child},authority,school)).toMatchObject({method:'POST',body:{context_kind:'class_term',class_section_id:school,subject_id:child}});
+    const courseInput=create.parseArguments!({...body,context_kind:'learning_offering',offering_id:child});
+    expect(create.request!({...courseInput,basis_id:child},authority,school)).toMatchObject({method:'POST',body:{context_kind:'learning_offering',offering_id:child,idempotency_key:school}});
+    expect(create.contract.control).toBe('approval');
+    expect(()=>create.parseArguments!({...body,context_kind:'learning_offering',offering_id:child,class_section_id:school})).toThrow();
+    expect(()=>create.parseArguments!({...body,context_kind:'learning_offering',offering_id:child,idempotency_key:child})).toThrow();
   });
   it('discovers the published activity schedule and actual register through ordinary user wording',()=>{
     const available=availableCapabilities({...scope,portal:'principal'});
@@ -56,7 +58,7 @@ describe('agent capability boundary',()=>{
   });
   it('grounds Calendar months and learner Diary detail in their existing authorized reads',()=>{
     const calendar=CAPABILITIES.find(cap=>cap.name==='published_campus_dates')!;
-    expect(assistantOperationAllowed('read_only',capabilityOperation(calendar))).toBe(true);
+    expect(canVerifyHistoricalSource(calendar)).toBe(true);
     expect(calendar.request!(calendar.schema.parse({date:'2028-02-29'}),scope)).toMatchObject({method:'GET',
       path:`/schools/${scope.schoolId}/campus-dates`,query:{from:'2028-02-01',until:'2028-02-29',page:1}});
     expect(calendar.schema.safeParse({date:'1899-12-31'}).success).toBe(false);
@@ -67,7 +69,7 @@ describe('agent capability boundary',()=>{
       .toEqual({...pagination,items:[entry]});
     const diary=CAPABILITIES.find(cap=>cap.name==='workspace_family_diary')!;
     const parent={...scope,portal:'parent' as const,studentId:child};
-    expect(diary.workspaceOnly).toBe(true);
+    expect(diary.discoveryHidden).toBe(true);
     expect(diary.request!(diary.schema.parse({date:'2026-12-01'}),parent)).toEqual({method:'GET',path:'/screens/parent/diary',
       query:{student_id:child,date:'2026-12-01'}});
     expect(diary.request!(diary.schema.parse({diary_item:school}),parent)).toEqual({method:'GET',path:`/diary/${school}`,
@@ -79,7 +81,7 @@ describe('agent capability boundary',()=>{
     const student={...parent,portal:'student' as const};
     const teacher={...scope,portal:'teacher' as const,studentId:null};
     const cap=findCapabilities('List published assignments',availableCapabilities(parent)).find(item=>item.name==='workspace_learning_assignments')!;
-    expect(assistantOperationAllowed('read_only',capabilityOperation(cap))).toBe(true);
+    expect(canVerifyHistoricalSource(cap)).toBe(true);
     expect(cap.request!({},parent)).toEqual({method:'GET',path:'/learning/assignments/',query:{student_id:child,page:1}});
     expect(cap.request!({id:school},student)).toEqual({method:'GET',path:`/learning/assignments/${school}/work/${child}/`});
     expect(assertLocalScreen(cap.screen({id:school},student))).toBe(`/areas/messages/assignments?scope=self&student_id=${child}&assignment=${school}`);
@@ -121,8 +123,6 @@ describe('agent capability boundary',()=>{
     expect(system).toContain('The app enforces permissions');
     expect(system).toContain('Conversation does not always require a tool or an action');
     expect(system).toContain('only when an app result establishes it');
-    expect(skillPrompt(['attendance'])).toContain('attendance-observations-v1');
-    expect(skillPrompt(['attendance'])).not.toContain('principal-analysis-v1');
     const openingStyle=responsePrompt({portal:'principal'},true);
     const continuingStyle=responsePrompt({portal:'teacher'},false);
     expect(openingStyle).toContain('warm, concise, personal and professional');
@@ -135,6 +135,36 @@ describe('agent capability boundary',()=>{
     expect(continuingStyle).toContain('without another greeting');
     expect(continuingStyle).toContain('For a staff member');
     expect(CAPABILITIES.every(capability=>!/(?:never invent|explicitly supplied observations)/i.test(capability.title))).toBe(true);
+  });
+  it('adds each relevant skill once while preserving the exact offered tool set and schemas',()=>{
+    const active=availableCapabilities({...scope,portal:'principal'});
+    const names=['activity_attendees','scheduled_activities','record_attendance','principal_analytics','workspace_learning_assignments'];
+    const offered=names.map(name=>capabilityTool(active.find(capability=>capability.name===name)!));
+    const guided=withAgentSkills(offered);
+    const instructions=guided.map(tool=>tool.description).join('\n');
+    expect(guided.map(tool=>[tool.name,tool.parameters])).toEqual(offered.map(tool=>[tool.name,tool.parameters]));
+    expect(instructions.match(/\[Skill schedule-and-register@2\]/g)).toHaveLength(1);
+    expect(instructions).toContain('list the scheduled activities, then read attendee marks');
+    expect(instructions).toContain('[Skill attendance-observations-v1@2]');
+    expect(instructions).toContain('[Skill principal-analysis-v1@2]');
+    expect(instructions).not.toContain('[Skill assignment-workflow@1]');
+    const refocused=withAgentSkills(offered,['workspace_learning_assignments']).map(tool=>tool.description).join('\n');
+    expect(refocused).toContain('[Skill assignment-workflow@1]');
+    expect(refocused).not.toContain('[Skill principal-analysis-v1@2]');
+    expect(withAgentSkills([offered[4]!])[0]?.description).toContain('[Skill assignment-workflow@1]');
+    expect(offered.every(tool=>!tool.description.includes('[Skill '))).toBe(true);
+    expect(new Set(AGENT_SKILLS.map(skill=>skill.id)).size).toBe(AGENT_SKILLS.length);
+  });
+  it('loads only skill steps with the exact eligible prerequisites on family and staff tool batches',()=>{
+    const parent=availableCapabilities({...scope,portal:'parent',studentId:child});
+    const parentTools=parent.filter(capability=>['my_timetable','workspace_learning_assignments'].includes(capability.name)).map(capabilityTool);
+    const family=withAgentSkills(parentTools).map(tool=>tool.description).join('\n');
+    expect(family).toContain('[Skill assignment-workflow@1]');
+    expect(family).not.toMatch(/draft-save receipt|current saved draft and attachment manifest|show_activity_attendees|\[Skill attendance-observations/);
+    const schedule=CAPABILITIES.find(capability=>capability.name==='scheduled_activities')!;
+    const guide=withAgentSkills([capabilityTool(schedule)])[0]?.description;
+    expect(guide).toContain('campus-local date');
+    expect(guide).not.toMatch(/attendee marks|authorized academic class registers/);
   });
   it('keeps long-term memory bounded, explicit and outside authority',()=>{
     expect(userMemoryTool.parameters).toMatchObject({type:'object',additionalProperties:false});
@@ -366,4 +396,14 @@ describe('agent capability boundary',()=>{
     expect(cap('principal_review').screen({topic:'fees',date:'2026-10-07'},{...scope,portal:'principal',studentId:null,accountRole:'admin'})).toBe('/areas/insights/finance?scope=institution&date=2026-10-07');
     expect(verificationScreen(cap('insights'),{period:'90',chart:'results_comparison'},{...scope,portal:'student',studentId:child})).toBe('/areas/insights/results?scope=self&student_id='+child+'&period=90');
   });
+});
+
+it('marks only typed record references in exact review inputs',()=>{
+  const owner=CAPABILITIES.find(capability=>capability.name==='add_diary_note')!;
+  expect(reviewReferencePaths(owner)).toEqual([]);
+  for (const name of ['publish_campus_date','correct_campus_date','cancel_campus_date']) {
+    expect(reviewReferencePaths(CAPABILITIES.find(capability=>capability.name===name)!)).toEqual([]);
+  }
+  const shape=z.object({body:z.object({target:z.uuid().nullable(),remarks:z.string(),rows:z.array(z.object({student_id:z.uuid(),name:z.string()}))})});
+  expect(reviewReferencePaths({...owner,schema:shape})).toEqual(['target','rows.*.student_id']);
 });

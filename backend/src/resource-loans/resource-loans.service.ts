@@ -1,6 +1,7 @@
 import { ConflictException,ForbiddenException,Injectable,NotFoundException,UnprocessableEntityException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { sql,type Selectable,type Transaction } from 'kysely';
+import type { z } from 'zod';
 import { executionNow } from '../campus-model-core/execution-time.runtime.js';
 import type { AuthUser } from '../common/request.js';
 import { DatabaseService } from '../database/database.service.js';
@@ -9,13 +10,15 @@ import { institutionSchoolPermission,institutionSchoolPermissionForUser } from '
 import { retainOperatingDestination } from '../institution-onboarding/operating-resume.js';
 import { InstitutionSetupService } from '../institution-setup/institution-setup.service.js';
 import { ResourceLoansAccess } from './resource-loans.access.js';
-import { ResourceLoansModel } from './resource-loans.model.js';
+import { ResourceLoansModel,resourceLoanHash } from './resource-loans.model.js';
 import { resourceLoanIssue,resourceLoanReturn,resourceLoanDue,resourceLoanCustody,resourceLoanCustodianOptions,resourceLoanQuestion,resourceLoanReply,resourceLoanList,resourceLoanItem,resourceLoanOptions,resourceLoanHref,type ResourceLoanWorkRecord } from './resource-loans.contracts.js';
 import type { ResourceLoanTable,ResourceLoanAction,ResourceLoanReceiptTable } from './resource-loans.types.js';
 type Tx=Transaction<Database>;type Loan=Selectable<ResourceLoanTable>;
 type Balance={id:string;kind:string;label:string;quantity:number;returned_quantity:number;outstanding_quantity:number;condition:'usable'|'damaged'|'held'};
 const iso=(value:Date|string|null)=>value===null?null:new Date(value).toISOString();
 const label=(first:string,last:string)=>`${first} ${last}`.trim();
+const questionRouteRevision=(loan:Loan,recipient:{person_id:string;user_id:string})=>
+ resourceLoanHash({loan_id:loan.id,school_id:loan.school_id,revision:loan.revision,person_id:recipient.person_id,user_id:recipient.user_id});
 @Injectable()
 export class ResourceLoansService {
  constructor(private readonly db:DatabaseService,private readonly access:ResourceLoansAccess,private readonly model:ResourceLoansModel,private readonly topology:InstitutionSetupService) {}
@@ -103,6 +106,18 @@ export class ResourceLoansService {
    throw new ForbiddenException('This record is unavailable in My borrowing.');
   if(view==='loans'&&!await this.access.manages(tx,user,schoolId))throw new ForbiddenException('The Resources operator queue is unavailable.');
   return this.detailIn(tx,user,loan);
+ });}
+ questionPreflight(user:AuthUser,schoolId:string,id:string){return this.db.transaction().execute(async tx=>{
+  const actor=await this.access.campus(tx,user,schoolId),loan=await this.loan(tx,schoolId,id);
+  if(actor.person_id!==loan.borrower_person_id)throw new ForbiddenException('Only this exact borrower can prepare a private question or return claim.');
+  const summary=await this.summary(tx,loan);
+  let delivery_revision:string|null=null;
+  if (!summary.question_count) {
+   try { delivery_revision=questionRouteRevision(loan,await this.recipient(tx,loan)); }
+   catch(error) { if(!(error instanceof ConflictException||error instanceof ForbiddenException))throw error; }
+  }
+  return {id:loan.id,title:summary.title,asset_tag:summary.asset_tag,revision:loan.revision,issued_at:summary.issued_at,
+   custodian:summary.custodian,outstanding_count:summary.outstanding_count,has_open_question:summary.question_count>0,delivery_revision};
  });}
  private async item(tx:Tx,schoolId:string,id:string,lock=false) {
   if(lock)await tx.selectFrom('campus_resource_holdings').select('id').where('school_id','=',schoolId).where('id','=',id).forUpdate().executeTakeFirstOrThrow();
@@ -267,7 +282,9 @@ export class ResourceLoansService {
   });
  }
  async ask(user:AuthUser,schoolId:string,id:string,body:unknown) {
-  const input=resourceLoanQuestion.parse(body);return this.db.transaction().execute(async tx=>{
+  const input=resourceLoanQuestion.parse(body);return this.db.transaction().execute(tx=>this.askIn(tx,user,schoolId,id,input));
+ }
+ private async askIn(tx:Tx,user:AuthUser,schoolId:string,id:string,input:z.infer<typeof resourceLoanQuestion>) {
    const actor=await this.access.campus(tx,user,schoolId);let loan=await this.loan(tx,schoolId,id,true);
    if(actor.person_id!==loan.borrower_person_id)throw new ForbiddenException('Only this exact borrower can submit its private question or return claim.');
    const prepared=await this.model.prepare(tx,user,actor,loan,'question_asked',input,loan.revision,{borrower_person_id:loan.borrower_person_id});if(prepared.replay)return this.detailIn(tx,user,loan);
@@ -276,13 +293,17 @@ export class ResourceLoansService {
    if(claimed&&(claimed<loan.issued_at||claimed>executionNow()))throw new UnprocessableEntityException('A reported return claim must be between issue and the current selected-world time.');
    let recipient:{person_id:string;user_id:string};
    try{recipient=await this.recipient(tx,loan);}catch(error){if(error instanceof ConflictException||error instanceof ForbiddenException)throw new UnprocessableEntityException('The named custodian cannot currently receive this question. No question was sent; ask the campus to restore the exact custodian’s access.');throw error;}
+   if(input.expected_question_route_revision && input.expected_question_route_revision!==questionRouteRevision(loan,recipient))
+    throw new ConflictException('The recipient changed. Review the current custodian before sending a question.');
+   if(input.expected_question_route_revision && claimed &&
+      !(await this.balances(tx,schoolId,id)).some(part=>part.outstanding_quantity>0))
+    throw new ConflictException('Only report a physical return on an outstanding loan.');
    loan=await this.advance(tx,loan);
    const question=await tx.insertInto('resource_loan_questions').values({id:randomUUID(),school_id:schoolId,loan_id:id,reporter_person_id:actor.person_id,kind:input.kind,note:input.note,revision:loan.revision,created_at:executionNow(),resolved_at:null,claimed_return_at:claimed}).returningAll().executeTakeFirstOrThrow();
    const route=await this.model.configureQuestion(tx,user,loan,question.id,input.command_id,recipient);
    const receipt=await this.receipt(tx,user,loan,actor.person_id,prepared.prepared.command_id,'question_asked',{question_id:question.id,note:input.note,recorded_at:question.created_at});
    const result=await this.model.finish(tx,user,loan,receipt,prepared.prepared,[user.id,recipient.user_id],route);
    await tx.updateTable('resource_loan_questions').set({coordination_receipt:result.route}).where('id','=',question.id).execute();return this.detailIn(tx,user,loan);
-  });
  }
  async answer(user:AuthUser,schoolId:string,id:string,questionId:string,body:unknown,resolve=false) {
   const input=resourceLoanReply.parse(body);return this.db.transaction().execute(async tx=>{

@@ -24,8 +24,8 @@ export class MatrixChatService extends ChatService {
     return { ...result, transport: state === 'captured_in_simulation' ? 'simulation' : delivery.has(result.id) ? 'matrix' : 'legacy',
       transport_state: state ?? 'stored' };
   }
-  override async messages(user: AuthUser, conversationId: string, before?: string, cursor?: string, throughCursor?: string) {
-    const result = await super.messages(user,conversationId,before,cursor,throughCursor);
+  override async messages(user: AuthUser, conversationId: string, before?: string, cursor?: string, throughCursor?: string, studentId?: string) {
+    const result = await super.messages(user,conversationId,before,cursor,throughCursor,studentId);
     const delivery = await this.matrix.deliveryForMessages(result.results.map(message => message.id));
     return { ...result, results: result.results.map(message => {
       const state = delivery.get(message.id);

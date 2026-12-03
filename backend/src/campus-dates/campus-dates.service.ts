@@ -30,7 +30,11 @@ export class CampusDatesService {
     if (!member) throw new ForbiddenException("Current institution membership is required.");
   }
   private async manages(tx: Tx, user: AuthUser, school: string) {
-    try { await institutionSchoolPermission(tx, user, school, "calendar.manage"); return true; }
+    try {
+      await institutionSchoolPermission(tx, user, school, "calendar.manage");
+      const actor = await this.identities.resolveAccountEndpoint(tx, { school_id: school, user_id: user.id, at: executionNow().toISOString() });
+      return actor.acting;
+    }
     catch (error) { if (error instanceof ForbiddenException) return false; throw error; }
   }
   async list(user: AuthUser, school: string, query: unknown) {
@@ -54,7 +58,10 @@ export class CampusDatesService {
   async cancel(user: AuthUser, school: string, id: string, body: unknown) { return this.change(user, school, "cancelled", z.uuid().parse(id), cancelCampusDateInput.parse(body)); }
   private async change(user: AuthUser, school: string, action: "published" | "corrected" | "cancelled", id: string,
     input: z.infer<typeof publishCampusDateInput> | z.infer<typeof correctCampusDateInput> | z.infer<typeof cancelCampusDateInput>) {
-    return this.db.transaction().execute(async tx => {
+    return this.db.transaction().execute(tx=>this.changeIn(tx,user,school,action,id,input));
+  }
+  private async changeIn(tx:Tx,user:AuthUser,school:string,action:"published"|"corrected"|"cancelled",id:string,
+    input: z.infer<typeof publishCampusDateInput> | z.infer<typeof correctCampusDateInput> | z.infer<typeof cancelCampusDateInput>) {
       await this.member(tx, user, school, true);
       const authority = await institutionSchoolPermission(tx, user, school, "calendar.manage", true);
       const actor = await this.identities.resolveAccountEndpoint(tx, { school_id: school, user_id: user.id, at: executionNow().toISOString() });
@@ -85,6 +92,5 @@ export class CampusDatesService {
         request_id: input.idempotency_key, ip_hash: null, metadata: { revision: item.revision, command_id: command.prepared.command_id } }).execute();
       await this.model.finish(tx, user, item, action, command.prepared);
       return item;
-    });
   }
 }

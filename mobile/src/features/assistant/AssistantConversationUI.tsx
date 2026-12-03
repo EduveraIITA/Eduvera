@@ -12,8 +12,7 @@ import { ArrowsInSimpleIcon } from 'phosphor-react-native/src/icons/ArrowsInSimp
 import { ArrowsOutSimpleIcon } from 'phosphor-react-native/src/icons/ArrowsOutSimple';
 import { CopyIcon } from 'phosphor-react-native/src/icons/Copy';
 import { CheckIcon } from 'phosphor-react-native/src/icons/Check';
-import { CaretUpIcon } from 'phosphor-react-native/src/icons/CaretUp';
-import type { AssistantBehaviorMode } from '../../../../packages/contracts/src/assistant-execution-policy';
+import type { AssistantPresentationMode } from '../../ui/assistant-presentation-context';
 import type { AgentSource, ThreadSummary } from '../../../../packages/contracts/src/wire/features/assistant/agentApi';
 import { AssistantMark, BrandLoadingIcon } from '../../ui/AssistantMark';
 import { Empty, Loading } from '../../ui/components';
@@ -26,14 +25,6 @@ import type { AgentChartData } from '../../../../packages/contracts/src/wire/fea
 import { isInternalHref } from '../../lib/api-policy';
 
 export const assistantSurfaceRadius = themeRadii.radiusFeature;
-
-export interface AssistantComposerModeControl {
-  value?: AssistantBehaviorMode;
-  enabled: boolean;
-  pending: boolean;
-  options: readonly { value: AssistantBehaviorMode; label: string }[];
-  onChange: (mode: AssistantBehaviorMode) => void;
-}
 
 export function ConversationToolbar({ onHistory, onNew, historyDisabled, newDisabled, onCollapse, copyControl, availableWidth, focusTitle }: { onHistory: () => void; onNew: () => void; historyDisabled: boolean; newDisabled: boolean; onCollapse?: () => void; copyControl?: React.ReactNode; availableWidth?: number; focusTitle?: () => void }) {
   const { colors } = useTheme(), { fontScale } = useWindowDimensions(), narrow = !!availableWidth && availableWidth < 360 * Math.max(1, fontScale);
@@ -66,41 +57,17 @@ function UtilityButton({ label, hint, children, onPress, disabled, controlRef }:
   return <Pressable ref={controlRef} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.utilityButton, { opacity: disabled ? .4 : pressed ? .6 : 1 }]}>{children}</Pressable>;
 }
 
-function focusAssistControl(control: ComponentRef<typeof Pressable> | null) {
-  if (Platform.OS === 'web') control?.focus();
-  else {
-    const handle = findNodeHandle(control);
-    if (typeof handle === 'number') AccessibilityInfo.setAccessibilityFocus(handle);
-  }
-}
-
-export function ConversationComposer({ value, onChange, locked, busy, working, stopDisabled, onSend, onStop, status, loading, onExpand,
-  restoreOpenFocus, modeControl }: {
+export function ConversationComposer({ value, onChange, locked, busy, working, stopAvailable, stopDisabled, onSend, onStop, status, loading, onExpand,
+  restoreOpenFocus, presentation, sendDisabled }: {
   value: string; onChange: (value: string) => void; locked: boolean; busy: boolean;
-  working?: string; stopDisabled: boolean; onSend: () => void; onStop: () => void; status?: string;
+  working?: string; stopAvailable?: boolean; stopDisabled: boolean; onSend: () => void; onStop: () => void; status?: string;
   loading?: boolean; onExpand?: () => void; restoreOpenFocus?: () => void;
-  modeControl?: AssistantComposerModeControl;
+  presentation: AssistantPresentationMode; sendDisabled?: boolean;
 }) {
   const { colors } = useTheme(), [height, setHeight] = useState(36), input = useRef<ComponentRef<typeof TextInput>>(null);
-  const [chooseMode, setChooseMode] = useState(false);
-  const modeButton = useRef<ComponentRef<typeof Pressable>>(null), firstModeChoice = useRef<ComponentRef<typeof Pressable>>(null);
   const running = !!working;
+  const expanded = presentation !== 'compact', stoppable = running || !!stopAvailable;
   const openControl = useRef<ComponentRef<typeof Pressable>>(null);
-  const menuOpen = !!modeControl?.enabled && modeControl.options.length > 0 && chooseMode;
-  const selectedMode = modeControl?.options.find(option => option.value === modeControl.value);
-  const modeLabel = selectedMode?.label ?? (modeControl?.pending ? 'Changing mode…' : 'Assistant mode');
-  const closeMenu = () => { setChooseMode(false); focusAssistControl(modeButton.current); };
-  useEffect(() => { if (!modeControl?.enabled) setChooseMode(false); }, [modeControl?.enabled]);
-  useEffect(() => {
-    if (!menuOpen) return;
-    focusAssistControl(firstModeChoice.current);
-    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); closeMenu(); }
-    };
-    window.addEventListener('keydown', escape);
-    return () => window.removeEventListener('keydown', escape);
-  }, [menuOpen]);
   useEffect(() => {
     if (!onExpand || !restoreOpenFocus) return;
     if (Platform.OS === 'web') openControl.current?.focus();
@@ -120,38 +87,23 @@ export function ConversationComposer({ value, onChange, locked, busy, working, s
     const next = assistantComposerHeight(node.scrollHeight);
     node.style.height = `${next}px`; setHeight(next);
   };
-  const expanded = !!modeControl;
   useEffect(() => { if (!value) setHeight(36); if (!running) resizeWeb(); }, [value, running, expanded]);
   useEffect(() => {
     if (working && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(working);
   }, [working]);
-  const canSend = !locked && !running && !!value.trim();
-  const send = () => { if (canSend) { setChooseMode(false); onSend(); } };
+  const canSend = !locked && !sendDisabled && !stoppable && !!value.trim();
+  const send = () => { if (canSend) onSend(); };
   const expandButton = onExpand ? <UtilityButton label="Open conversation" onPress={onExpand} controlRef={openControl}>
     <ArrowsOutSimpleIcon size={18} color={colors.muted} />
   </UtilityButton> : null;
-  const sendButton = <Pressable accessibilityRole="button" accessibilityLabel={running ? 'Stop request' : 'Send question'}
-    accessibilityState={{ disabled: running ? stopDisabled : !canSend, busy }} disabled={running ? stopDisabled : !canSend}
-    onPress={running ? () => { setChooseMode(false); onStop(); } : send}
-    style={({ pressed }) => [styles.sendButton, { backgroundColor: running ? colors.row : colors.action, opacity: (running ? stopDisabled : !canSend) ? .55 : pressed ? .7 : 1 }]}>
-    {running ? <SquareIcon size={17} weight="fill" color={colors.ink} /> : busy ? <BrandLoadingIcon size={20} onFilledAction /> : <ArrowUpIcon size={22} color={colors.onAction} weight="bold" />}
+  const sendButton = <Pressable accessibilityRole="button" accessibilityLabel={stoppable ? 'Stop request' : 'Send question'}
+    accessibilityState={{ disabled: stoppable ? stopDisabled : !canSend, busy }} disabled={stoppable ? stopDisabled : !canSend}
+    onPress={stoppable ? onStop : send}
+    style={({ pressed }) => [styles.sendButton, { backgroundColor: stoppable ? colors.row : colors.action, opacity: (stoppable ? stopDisabled : !canSend) ? .55 : pressed ? .7 : 1 }]}>
+    {stoppable ? <SquareIcon size={17} weight="fill" color={colors.ink} /> : busy ? <BrandLoadingIcon size={20} onFilledAction /> : <ArrowUpIcon size={22} color={colors.onAction} weight="bold" />}
   </Pressable>;
   return <View style={{ gap: 8 }}>
     {status && !running ? <Text accessibilityLiveRegion="polite" style={[styles.caption, { color: colors.muted, paddingHorizontal: 4 }]}>{status}</Text> : null}
-    {menuOpen && modeControl ? <View accessibilityLabel="Assistant mode choices" onAccessibilityEscape={closeMenu}
-      style={[styles.modeMenu, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      {modeControl.options.map((option, index) => {
-        const selected = option.value === modeControl.value;
-        return <Pressable key={option.value} ref={selected || !selectedMode && index === 0 ? firstModeChoice : undefined}
-          accessibilityRole="button" accessibilityState={{ selected }} {...(Platform.OS === 'web' ? { 'aria-pressed': selected } : {})} onPress={() => {
-            closeMenu();
-            if (!selected || modeControl.pending) modeControl.onChange(option.value);
-          }} style={({ pressed }) => [styles.modeChoice, { backgroundColor: selected || pressed ? colors.row : 'transparent' }]}>
-          <Text style={[styles.modeText, { color: colors.ink }]}>{option.label}</Text>
-          {selected ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><CheckIcon size={16} color={colors.ink} /></View> : null}
-        </Pressable>;
-      })}
-    </View> : null}
     <View style={[styles.composer, running && styles.composerRunning, expanded && styles.composerExpanded, { borderColor: colors.border }]}>
       <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
         <Glass material="assistant" style={[StyleSheet.absoluteFill, { borderRadius: assistantSurfaceRadius }]} />
@@ -160,19 +112,10 @@ export function ConversationComposer({ value, onChange, locked, busy, working, s
         <BrandLoadingIcon size={18} />
         <Text accessibilityLiveRegion="polite" numberOfLines={2} style={[styles.workingLabel, { color: colors.muted }]}>{working}</Text>
       </View> : null}
-      <TextInput ref={input} accessibilityLabel="Ask Assistant" accessibilityHint={Platform.OS === 'web' ? 'Enter to send. Shift and Enter for a new line.' : 'Write your question, then use Send question.'} value={value} onChangeText={onChange} onFocus={() => setChooseMode(false)} multiline maxLength={4000} editable={!locked && !running} accessibilityElementsHidden={running} importantForAccessibility={running ? 'no-hide-descendants' : 'auto'} placeholder={loading ? 'Loading conversation…' : 'Ask anything…'} placeholderTextColor={colors.muted} underlineColorAndroid="transparent" textAlignVertical="top" onLayout={running ? undefined : resizeWeb} onContentSizeChange={event => { if (Platform.OS !== 'web' && !running) setHeight(assistantComposerHeight(event.nativeEvent.contentSize.height)); }}
+      <TextInput ref={input} accessibilityLabel="Ask Assistant" accessibilityHint={Platform.OS === 'web' ? 'Enter to send. Shift and Enter for a new line.' : 'Write your question, then use Send question.'} value={value} onChangeText={onChange} multiline maxLength={4000} editable={!locked && !running} accessibilityElementsHidden={running} importantForAccessibility={running ? 'no-hide-descendants' : 'auto'} placeholder={loading ? 'Loading conversation…' : 'Ask anything…'} placeholderTextColor={colors.muted} underlineColorAndroid="transparent" textAlignVertical="top" onLayout={running ? undefined : resizeWeb} onContentSizeChange={event => { if (Platform.OS !== 'web' && !running) setHeight(assistantComposerHeight(event.nativeEvent.contentSize.height)); }}
         {...(Platform.OS === 'web' ? { numberOfLines: 1, onKeyPress: (event: { nativeEvent: { key?: string; shiftKey?: boolean; isComposing?: boolean; keyCode?: number; repeat?: boolean }; preventDefault?: () => void }) => { if (assistantShouldSendKey(event.nativeEvent, canSend)) { event.preventDefault?.(); send(); } } } : {})}
         style={[styles.input, expanded && styles.inputExpanded, Platform.OS === 'web' && styles.composerForeground, { color: colors.ink, height, display: running ? 'none' : 'flex' }]} />
-      {modeControl ? <View style={[styles.composerActions, Platform.OS === 'web' && styles.composerForeground]}>
-        <Pressable ref={modeButton} accessibilityRole="button"
-          accessibilityLabel={selectedMode ? `Assistant mode, ${selectedMode.label}, current mode` : modeLabel}
-          aria-expanded={menuOpen} aria-busy={modeControl.pending}
-          accessibilityState={{ disabled: !modeControl.enabled || !modeControl.options.length, expanded: menuOpen, busy: modeControl.pending }}
-          disabled={!modeControl.enabled || !modeControl.options.length} onPress={() => setChooseMode(!menuOpen)}
-          style={({ pressed }) => [styles.modeButton, { backgroundColor: colors.row, opacity: !modeControl.enabled ? .55 : pressed ? .7 : 1 }]}>
-          <Text style={[styles.modeText, { color: colors.ink }]}>{modeLabel}</Text>
-          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={menuOpen ? styles.modeCaretOpen : undefined}><CaretUpIcon size={14} color={colors.muted} /></View>
-        </Pressable>
+      {expanded ? <View style={[styles.composerActions, Platform.OS === 'web' && styles.composerForeground]}>
         {sendButton}
       </View> : expandButton}
       {expanded ? null : sendButton}
@@ -350,15 +293,10 @@ const styles = StyleSheet.create({
   caption: { fontSize: 14, lineHeight: 21 }, body: { fontSize: 16, lineHeight: 25 },
   composer: { minHeight: 56, borderRadius: assistantSurfaceRadius, borderWidth: StyleSheet.hairlineWidth, paddingLeft: 18, paddingRight: 5, paddingVertical: 5, flexDirection: 'row', alignItems: 'flex-end', gap: 8, overflow: 'hidden' },
   composerExpanded: { flexDirection: 'column', alignItems: 'stretch', paddingLeft: 12, paddingRight: 12, paddingVertical: 8, gap: 4 },
-  composerActions: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  composerActions: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
   input: { flex: 1, minWidth: 0, minHeight: 36, maxHeight: 96, fontSize: 16, lineHeight: 24, paddingVertical: 6, paddingHorizontal: 0, alignSelf: 'center' },
   inputExpanded: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', alignSelf: 'stretch', paddingHorizontal: 4 },
   sendButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  modeButton: { minHeight: 44, minWidth: 44, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, borderRadius: themeRadii.radiusControl },
-  modeMenu: { alignSelf: 'flex-start', minWidth: 164, maxWidth: '100%', borderRadius: themeRadii.radiusControl, borderWidth: StyleSheet.hairlineWidth, padding: 4 },
-  modeChoice: { minHeight: 44, borderRadius: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
-  modeText: { fontSize: 14, lineHeight: 20, fontWeight: '600', flexShrink: 1 },
-  modeCaretOpen: { transform: [{ rotate: '180deg' }] },
   canvas: { flex: 1, minHeight: 0 }, transcript: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 12 }, transcriptContent: { width: '100%', maxWidth: 680, alignSelf: 'center', flexGrow: 1, gap: 28 }, turn: { gap: 16 }, question: { maxWidth: '88%', alignSelf: 'flex-end', borderRadius: 28, paddingVertical: 12, paddingHorizontal: 16 }, latestMark: { paddingLeft: 16, minHeight: 30, justifyContent: 'center', marginBottom: -8 }, latestAnswer: { borderRadius: 28, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 12, gap: 16 }, earlierAnswer: { paddingHorizontal: 4, gap: 16 },
   empty: { flexGrow: 1, justifyContent: 'center', alignItems: 'flex-start', gap: 12, paddingVertical: 28, paddingHorizontal: 4 }, emptyTitle: { fontSize: 20, lineHeight: 27, fontWeight: '600' },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 20, paddingRight: 12, paddingVertical: 8 }, sheetTitle: { flex: 1, fontSize: 20, lineHeight: 27, fontWeight: '600' }, sheetContent: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 40, gap: 16 }, thread: { minHeight: 72, paddingVertical: 12, paddingHorizontal: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderRadius: 16, gap: 4 }, threadTitle: { fontSize: 16, lineHeight: 23, fontWeight: '600' },

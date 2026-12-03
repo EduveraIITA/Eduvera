@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Kysely, PostgresDialect } from "kysely";
+import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool, types } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { hashPassword } from "../src/auth/password.js";
@@ -26,6 +26,37 @@ interface Manifest { areas: Array<{ key: string; surfaces: Array<{ key: string; 
 describe.runIf(enabled)("teaching through the compiled authenticated ordinary application", () => {
   beforeAll(() => app.start(sourceUrl), 30_000);
   afterAll(async () => { await app.stop(); await db.destroy(); }, 10_000);
+  it("opens authorized teaching sessions without preparing an attendance register", async () => {
+    const password = `Teaching-${randomUUID()}!`, f = await createTeachingSessionFixture(db, { passwordHash: await hashPassword(password) });
+    await f.allowClass();
+    await f.allowCampus();
+    const attendanceRole = await f.roles.save(f.owner, f.schoolId, { name: "Test lesson attendance recorder", context_kind: "institution",
+      permissions: ["attendance.view", "attendance.record", "attendance.review"] });
+    await f.roles.assign(f.owner, f.schoolId, { role_id: attendanceRole.id, staff_profile_id: f.teacherProfile.id, starts_on: new Date().toISOString().slice(0, 10) });
+    const { occurrence } = await f.native({ attendance_mode: "roll_call", recorder_person_id: f.teacherProfile.person_id, reviewer_person_id: f.teacherProfile.person_id });
+    const counts = async () => (await sql<{ registers: number; lessons: number }>`SELECT
+      (SELECT count(*)::int FROM activity_attendance_registers WHERE school_id=${f.schoolId}::uuid AND occurrence_id=${occurrence.id}::uuid) AS registers,
+      (SELECT count(*)::int FROM teaching_sessions WHERE school_id=${f.schoolId}::uuid) AS lessons`.execute(db)).rows[0];
+    const teacher = app.session(), other = app.session();
+    await teacher.login(f.teacher.email, password, f.schoolId);
+    await other.login(f.otherTeacher.email, password, f.schoolId);
+    const root = "/api/v1/learning/sessions", projection = `date=${f.date}&projection_only=1`;
+    expect(await counts()).toEqual({ registers: 0, lessons: 0 });
+    const records = await teacher.json<{ items: Array<{ id: string; title: string }> }>(`${root}?${projection}`);
+    const exact = records.items.find(item => item.title === occurrence.title);
+    expect(exact).toBeDefined();
+    const opened = await teacher.json<Detail>(`${root}/open?${projection}&occurrence_id=${occurrence.id}`);
+    expect(opened.session.id).toBe(exact?.id);
+    expect(opened.capabilities.can_manage).toBe(true);
+    expect(opened.related.attendance).toBeNull();
+    expect((await teacher.json<Detail>(`${root}/${opened.session.id}?${projection}`)).session.id).toBe(opened.session.id);
+    expect((await other.request(`${root}/${opened.session.id}?${projection}`)).status).toBe(403);
+    expect((await teacher.request(`${root}?${projection}&projection_only=0`)).status).toBe(400);
+    expect(await counts()).toEqual({ registers: 0, lessons: 0 });
+    const ordinary = await teacher.json<Detail>(`${root}/${opened.session.id}?date=${f.date}`);
+    expect(ordinary.related.attendance).toMatchObject({ grain: "activity" });
+    expect(await counts()).toEqual({ registers: 1, lessons: 0 });
+  }, 45_000);
   it("opens one exact session, saves preparation and a shared code resource, then enforces privacy, CSRF and revocation", async () => {
     // Fictional identity setup only. Every lesson action below uses normal
     // authenticated cookies, CSRF and server-selected Live environment guards.

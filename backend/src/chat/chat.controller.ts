@@ -75,7 +75,10 @@ export class ChatController {
     @Req() request: AuthenticatedRequest,
     @Param("conversationId") conversationId: string,
     @Query("student_id") studentId?: string,
+    @Query("for_send") forSend?: string,
+    @Query("reply_to_id") replyToId?: string,
   ) {
+    if (forSend === "1") return this.chat.messageSendReview(request.authUser, conversationId, studentId, replyToId);
     return this.chat.conversation(request.authUser, conversationId, studentId);
   }
 
@@ -111,8 +114,11 @@ export class ChatController {
     @Query("before") before?: string,
     @Query("cursor") cursor?: string,
     @Query("through_cursor") throughCursor?: string,
+    @Query("student_id") studentId?: string,
   ) {
-    return this.chat.messages(request.authUser, conversationId, before, cursor, throughCursor);
+    return studentId === undefined
+      ? this.chat.messages(request.authUser, conversationId, before, cursor, throughCursor)
+      : this.chat.messages(request.authUser, conversationId, before, cursor, throughCursor, studentId);
   }
 
   @Post("conversations/:conversationId/messages/")

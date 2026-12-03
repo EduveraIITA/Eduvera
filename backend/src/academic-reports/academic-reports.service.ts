@@ -3,8 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { z } from "zod";
-import type { AuthenticatedRequest, AuthUser } from "../common/request.js";
-import type { WorkspaceReportReleaseReviewInput, WorkspaceReportReleaseReviewProof } from "../agent/workspace-ui-journal.js";
+import type { AuthUser } from "../common/request.js";
 import { DatabaseService } from "../database/database.service.js";
 import type { Database } from "../database/types.js";
 import { hasScopedSchoolPermission, schoolPermission } from "../roles/authorization.js";
@@ -18,7 +17,6 @@ import { offeringAcademicContext, offeringAcademicReferences } from "../learning
 import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from "../campus-model-core/human-agent-identity.port.js";
 import { calculateCreditGpa, evaluatePolicyPercentage, gradingPolicyConfigurationSchema, gradingPolicySnapshotSchema, latestCourseAttempts, policySemanticFingerprint, roundGradeValue,
   type GradingCreditCourse, type GradingPolicySnapshot } from "./grading-policy.js";
-import { reportBatchActionInput, resolveReportWorkspaceReview } from "./report-workspace-review.js";
 
 type Db = Kysely<Database> | Transaction<Database>;
 const uuid = z.string().uuid();
@@ -70,6 +68,7 @@ const subjectPlanInput = z.object({
   components: z.array(componentInput).min(1).max(20),
 });
 const revisionInput = z.object({ expected_revision: z.coerce.number().int().positive(), note: z.string().trim().max(1000).default(""), idempotency_key: uuid.optional() });
+const reportBatchActionInput = revisionInput.extend({ note: z.string().trim().min(3, "Add a note for this action.").max(1000) }).strict();
 const generateInput = z.object({ expected_revision: z.coerce.number().int().positive(), correction_reason: z.string().trim().max(500).default(""), idempotency_key: uuid.optional() });
 export { schemeInput, subjectPlanInput, revisionInput, generateInput, commentInput, policyInput, reportBatchActionInput };
 const reportBatchActions = z.enum(["review", "publish", "cancel"]);
@@ -832,73 +831,19 @@ export class AcademicReportsService {
     const operation = reportBatchActions.safeParse(action);
     if (!operation.success) throw new NotFoundException();
     await this.principal(user, schoolId);
-    const data = revisionInput.parse(body);
-    if (!reportBatchActionInput.shape.note.safeParse(data.note).success) throw new BadRequestException("Add a note for this action.");
+    const data = reportBatchActionInput.parse(body);
     const result = await this.db.transaction().execute(db => this.applyBatchAction(db, user, schoolId, batchId, operation.data, data));
     return this.unwrap(result);
   }
 
-  async reviewWorkspaceReport(request: AuthenticatedRequest, schoolId: string, batchId: string, action: string, body: unknown) {
-    if (action !== "review") throw new ForbiddenException("This workspace review is only valid for reviewing a draft release.");
-    const review = await resolveReportWorkspaceReview(this.db, request, schoolId, batchId, body);
-    const { authUser } = request;
-    const data = {
-      expected_revision: review.input.expected_revision, note: review.input.note, idempotency_key: review.input.request_id,
-    };
-    const outcome = await this.db.transaction().execute(async tx => {
-      const confirmed = review.outcome ?? await review.consume(tx, async assertCurrent => {
-        const result = await this.applyBatchAction(tx, authUser, schoolId, batchId, "review", data, assertCurrent);
-        if (isRefusal(result)) {
-          const { status, response } = result.grading_command_refusal;
-          const message = typeof response === "string" ? response
-            : typeof response.message === "string" ? response.message : "The report owner refused this release review.";
-          return { refusal: { status, message } };
-        }
-        if (result.id !== batchId || result.status !== "reviewed" || result.revision !== data.expected_revision + 1) {
-          throw new ConflictException("The report owner did not confirm this exact release review.");
-        }
-        return { report_batch_id: result.id, revision: result.revision, status: "reviewed" };
-      });
-      await this.principal(authUser, schoolId, tx);
-      if (!("refusal" in confirmed)) await this.verifyWorkspaceReportReview(tx, authUser, schoolId, review.input, confirmed, data);
-      return confirmed;
-    });
-    if ("refusal" in outcome) throw new HttpException(outcome.refusal.message, outcome.refusal.status);
-    return outcome;
-  }
-
-  private async verifyWorkspaceReportReview(db: Transaction<Database>, user: AuthUser, schoolId: string,
-    input: WorkspaceReportReleaseReviewInput, proof: WorkspaceReportReleaseReviewProof, payload: ReportBatchActionData) {
-    const command = await this.receipts?.readDomainCommandReceipt(db, {
-      school_id: schoolId, actor_user_id: user.id, source_domain: "academic_reports",
-      handler_key: "academic_reports.report.review", handler_version: 1, idempotency_key: `grading:${user.id}:${input.request_id}`,
-    });
-    if (command?.state !== "completed" || command.receipt.terminal_state !== "accepted" ||
-        command.command_type !== "academic_reports.report.review" || command.target.kind !== "grading_report_batch" ||
-        command.target.domain_id !== input.batch_id || command.expected_revision !== input.expected_revision ||
-        command.safe_context.request_hash !== gradingRequestHash(payload)) {
-      throw new ConflictException("The saved report release review could not be verified.");
-    }
-    const retained = command.receipt.metadata.result;
-    const owned = z.object({ id: uuid, school_id: uuid, status: z.literal("reviewed"), revision: z.number().int().positive(),
-      reviewed_by: uuid, review_note: z.string() }).safeParse(retained);
-    if (!owned.success || owned.data.id !== input.batch_id || owned.data.school_id !== schoolId ||
-        owned.data.reviewed_by !== user.id || owned.data.review_note !== input.note || proof.report_batch_id !== input.batch_id ||
-        owned.data.revision !== proof.revision || owned.data.revision !== input.expected_revision + 1 || proof.status !== "reviewed") {
-      throw new ConflictException("The saved report release review could not be verified.");
-    }
-  }
-
   private async applyBatchAction(db: Transaction<Database>, user: AuthUser, schoolId: string, batchId: string,
-    action: z.infer<typeof reportBatchActions>, data: ReportBatchActionData, assertCurrent?: () => Promise<unknown>) {
+    action: z.infer<typeof reportBatchActions>, data: ReportBatchActionData) {
     await this.principal(user, schoolId, db);
     const batch = await db.selectFrom("grading_report_batches").selectAll().where("id", "=", batchId).where("school_id", "=", schoolId).forUpdate().executeTakeFirst();
     if (!batch) throw new NotFoundException("Report batch not found.");
     const policy = this.policySnapshot(batch.result_policy);
     const scheme = await db.selectFrom("grading_schemes").selectAll().where("id", "=", batch.scheme_id).executeTakeFirstOrThrow();
     if (policy?.configuration.result_format === "gpa") await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${schoolId}:grading-programme:${scheme.programme_key}`},0))`.execute(db);
-    if (assertCurrent) await assertCurrent();
-    let applied = false;
     const effects = async () => {
       if (batch.revision !== data.expected_revision) throw new ConflictException("This report batch changed. Refresh before continuing.");
       let next = batch.status;
@@ -988,19 +933,12 @@ export class AcademicReportsService {
         if (!['draft', 'reviewed'].includes(batch.status)) throw new ConflictException("A published report batch cannot be cancelled.");
         next = "cancelled";
       }
-      if (assertCurrent) await assertCurrent();
       const updated = await db.updateTable("grading_report_batches").set({ ...update, status: next }).where("id", "=", batchId).returningAll().executeTakeFirstOrThrow();
       await this.audit(db, user, schoolId, batch.scheme_id, batchId, `report.${action}`, batch.status, next, { note: data.note });
       await this.emitUpdated(db,updated,scheme.class_section_id,action,action === "publish");
-      applied = true;
       return updated;
     };
-    const result = await this.reportCommand(db, user, schoolId, { id: batch.id, kind: "grading_report_batch", name: scheme.name, revision: data.expected_revision, currentRevision: batch.revision }, `report.${action}`, data, effects, policy);
-
-    if (assertCurrent && !applied && !isRefusal(result)) {
-      throw new ConflictException("This release already has an owning review. Check its recorded status.");
-    }
-    return result;
+    return this.reportCommand(db, user, schoolId, { id: batch.id, kind: "grading_report_batch", name: scheme.name, revision: data.expected_revision, currentRevision: batch.revision }, `report.${action}`, data, effects, policy);
   }
 
   async familyReports(user: AuthUser, schoolId: string, studentId: string) {

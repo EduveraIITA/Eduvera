@@ -15,8 +15,15 @@ export const resourceLoanReturn=resourceLoanCommand.extend({observed_at:z.iso.da
 export const resourceLoanDue=resourceLoanCommand.extend({due_at:z.iso.datetime({offset:true}),reason:z.string().trim().min(3).max(1000)}).strict();
 export const resourceLoanCustody=resourceLoanCommand.extend({custodian_person_id:uuid,reason:z.string().trim().min(3).max(1000)}).strict();
 export const resourceLoanCustodianOptions=z.object({search:z.string().trim().max(80).default(''),page:z.coerce.number().int().min(1).max(100000).default(1)}).strict();
-export const resourceLoanQuestion=resourceLoanCommand.extend({kind:z.enum(['question','returned_claim']),note:z.string().trim().min(3).max(2000),claimed_return_at:z.iso.datetime({offset:true}).nullable().default(null)}).strict()
- .refine(value=>(value.kind==='returned_claim')===(value.claimed_return_at!==null),'A returned claim needs its reported physical date; an ordinary question does not.');
+const questionFields={kind:z.enum(['question','returned_claim']),note:z.string().trim().min(3).max(2000),claimed_return_at:z.iso.datetime({offset:true}).nullable().default(null)};
+const consistentQuestion=(value:{kind:string;claimed_return_at:string|null})=>(value.kind==='returned_claim')===(value.claimed_return_at!==null);
+const questionTimeMessage='A returned claim needs its reported physical date; an ordinary question does not.';
+export const resourceLoanQuestionDetails=z.strictObject(questionFields).refine(consistentQuestion,questionTimeMessage);
+export const resourceLoanQuestionRouteRevision=z.string().regex(/^[a-f0-9]{64}$/u);
+export const resourceLoanQuestion=resourceLoanCommand.extend({...questionFields,expected_question_route_revision:resourceLoanQuestionRouteRevision.optional()}).strict()
+ .refine(consistentQuestion,questionTimeMessage);
+export const resourceLoanQuestionReceipt=z.strictObject({id:uuid,revision:z.number().int().positive(),
+ question_id:uuid,recipient_person_id:uuid,delivery:z.literal('custodian_work_queue')});
 export const resourceLoanReply=resourceLoanCommand.extend({note:z.string().trim().min(3).max(2000)}).strict();
 export const resourceLoanList=z.object({view:z.enum(['loans','items','mine']).default('loans'),state:z.enum(['all','outstanding','overdue','returned','questions']).default('all'),
  search:z.string().trim().max(80).default(''),page:z.coerce.number().int().min(1).max(100000).default(1)}).strict();

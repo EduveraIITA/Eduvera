@@ -1,11 +1,30 @@
 import { ConflictException } from '@nestjs/common';
 import { z } from 'zod';
 import { assignmentLimits, learnerDraft } from '../learning/learning-assignment.contracts.js';
-import { projectWorkspaceAssignmentBasis, type workspaceAssignmentReadSchema } from '../workspace/workspace-ui-features/assignments.js';
+import { projectWorkspaceAssignmentBasis, type assignmentSourceSchema } from '../learning/assignment-source-projection.js';
+import type { WorkflowSkill } from './agent-skills.js';
 
 export const ASSIGNMENT_WORK_READ = 'assignment_work_basis';
 export const assignmentDraftCapability = 'save_assignment_draft';
 export const assignmentSubmitCapability = 'submit_assignment';
+
+export const assignmentWorkflowSkill: WorkflowSkill = {
+  id: 'assignment-workflow', revision: 1,
+  steps: [
+    {
+      requires: ['workspace_learning_assignments'],
+      guidance: 'Resolve the published assignment and its current status in the authorized learner, class or offering context. Keep the instructions and due date separate from progress or submitted evidence.',
+    },
+    {
+      requires: [assignmentDraftCapability],
+      guidance: 'Preserve the learner’s exact response in the private draft. Distinguish a recorded draft-save receipt from handing in.',
+    },
+    {
+      requires: [assignmentSubmitCapability],
+      guidance: 'For handing in, resolve the exact assignment and review the current saved draft and attachment manifest through the supported flow. Keep the review decision with the user and use its receipt to establish submission.',
+    },
+  ],
+};
 
 const manifestHash = z.string().regex(/^[a-f0-9]{64}$/u);
 const files = z.array(z.object({ original_name: z.string().max(255), size_bytes: z.number().int().nonnegative() })).max(assignmentLimits.files);
@@ -26,7 +45,7 @@ export const assignmentWorkBasis = z.object({
 }).strict();
 
 /** The same owning read backs initial review, exact dispatch and source recovery. */
-export function assignmentWorkProjection(raw: unknown, source: z.infer<typeof workspaceAssignmentReadSchema>, schoolId: string, studentId: string | null) {
+export function assignmentWorkProjection(raw: unknown, source: z.infer<typeof assignmentSourceSchema>, schoolId: string, studentId: string | null) {
   if (!source.id || source.context!=='self' && source.context!=='person') throw new ConflictException('Open your own exact assignment first.');
   projectWorkspaceAssignmentBasis(raw,source,schoolId,studentId);
   const parsed=ownedWork.safeParse(raw);

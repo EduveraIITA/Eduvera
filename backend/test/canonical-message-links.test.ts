@@ -45,7 +45,7 @@ describe("canonical responsibility-composed Messages links", () => {
 
   it("derives notification relationship scope from authoritative links rather than account role", () => {
     expect(chatService).toContain("relationship.school_id=${conversation.school_id}::uuid");
-    expect(chatService).toContain("relationship.student_id=${conversation.context_student_id ?? null}::uuid");
+    expect(chatService).toContain("relationship.student_id=${conversation.context_student_id}::uuid");
     expect(chatService).not.toContain("portalForRole");
     expect(chatService).not.toMatch(/conversationLink\([^\n]*\.role/);
   });

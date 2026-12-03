@@ -91,7 +91,9 @@ export class ResourceLoansModel {
    if(previous?.message_open)await this.coordination.supersedeDomainMessage(tx,{school_id:loan.school_id,command_id:prepared.command_id,message_id:previous.message_id,previous_event_id:previous.event_id,previous_source_revision:previous.source_revision,resulting_event_id:result.event_id,required_capability:'resource_loans.manage',occurred_at:at,idempotency_key:`resource-custody-supersede:${prepared.command_id}`});
    route={...result,event_type:event.event_type,source_revision:loan.revision,recipient_person_id:questionRoute.recipient_person_id};
   } else await this.journal.recordAcceptedEvent(tx,{...event,audience_user_ids:[user.id]});
-  await this.complete(tx,loan.school_id,prepared,loan.revision,outbox.id,{id:loan.id,revision:loan.revision});
+  const questionReceipt=receipt.action==='question_asked'&&receipt.question_id&&questionRoute
+   ? {question_id:receipt.question_id,recipient_person_id:questionRoute.recipient_person_id,delivery:'custodian_work_queue'} : {};
+  await this.complete(tx,loan.school_id,prepared,loan.revision,outbox.id,{id:loan.id,revision:loan.revision,...questionReceipt});
   await tx.insertInto('event_outbox').values({school_id:loan.school_id,event_type:'resources.updated',aggregate_type:'resource_loan',aggregate_id:loan.id,
    audience_user_ids:[...new Set(audience)],payload:{...payload,refresh:['resources','workspace','attention']},idempotency_key:`resource-loan:${prepared.command_id}:refresh`,created_at:executionNow(),notification_user_ids:[],notification_payload:null}).execute();
   return {route,outbox_id:outbox.id};

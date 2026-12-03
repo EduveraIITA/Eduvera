@@ -6,10 +6,6 @@ import { useSession } from '../auth/SessionProvider';
 import { useCampusNavigation } from '../ui/BackNavigation';
 import { nativeRouteHref } from '../lib/route-state';
 import { resolveNativeAreaDestination } from '../lib/native-area-destination';
-import { sameCampusHref } from '../lib/back-policy';
-import { useWorkspaceUiSurface } from '../ui/WorkspaceUiProvider';
-import { workspaceUiManifestDestination } from '../../../packages/contracts/src/workspace-ui-navigation';
-import type { WorkspaceUiFeature } from '../../../packages/contracts/src/workspace-ui';
 import { useApi } from '../lib/query';
 import { assertWorkspaceManifestContext, normalizeWorkspaceManifest } from '../../../packages/contracts/src/workspace-normalizer';
 import { Button, Empty, Loading, Notice, Page, Row, Section } from '../ui/components';
@@ -117,31 +113,7 @@ export function NativeRoute({ section }: { section: 'areas' | 'work' | 'more' })
     : <AreaDestination {...props} />;
   return <Fragment key={`${session.scopeKey}:${path}`}>
     {body}
-    <ManifestWorkspaceUiDestinations href={href} implemented={body.type !== AreaDestination} />
   </Fragment>;
-}
-
-function ManifestWorkspaceUiDestinations({ href, implemented }: { href: string; implemented: boolean }) {
-  const { user, schoolId, environment } = useSession();
-  const workspace = useApi<unknown>(schoolId && environment.mode === 'live' ? '/api/v1/workspace' : null);
-  const manifest = useMemo(() => {
-    if (!workspace.data || workspace.isError || !user || !schoolId) return;
-    try {
-      const value = normalizeWorkspaceManifest(workspace.data);
-      assertWorkspaceManifestContext(value, { actorUserId: user.id, institutionId: schoolId, environment });
-      return value;
-    } catch { return undefined; }
-  }, [workspace.data, workspace.isError, user, schoolId, environment]);
-  if (!manifest || (!implemented && resolveNativeAreaDestination(manifest, href).state !== 'landing')) return null;
-  const catalog = manifest.ui_features;
-  return catalog?.features.flatMap(feature =>
-    sameCampusHref(feature.href, href) && workspaceUiManifestDestination(catalog, feature.feature_id, feature.href)
-      ? [<ManifestWorkspaceUiDestination key={feature.feature_id} feature={feature} />] : []) ?? null;
-}
-
-function ManifestWorkspaceUiDestination({ feature }: { feature: WorkspaceUiFeature }) {
-  useWorkspaceUiSurface({ feature: feature.feature_id, href: feature.href, title: feature.label, state: 'ready', controls: [] });
-  return null;
 }
 
 function AreaDestination({ href, onNavigate }: { href: string; onNavigate: (href: string) => void }) {

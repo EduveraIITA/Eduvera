@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, Optional } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { sql } from "kysely";
 import { z } from "zod";
 import type { AuthUser } from "../common/request.js";
@@ -126,7 +126,9 @@ export class ActivityAttendanceWorkspaceService {
     const page = composed.items.slice((input.page - 1) * input.page_size, input.page * input.page_size);
     // Materialize only the bounded visible page. Loading a queue must not create
     // thousands of empty registers or issue per-person/detail queries off-screen.
-    if (!input.projection_only) {
+    if (input.projection_only) {
+      await this.linkRetainedAcademicRegisters(user, schoolId, date, page);
+    } else {
       for (const item of page) if (item.source_kind === "activity") {
         const id = await this.attendance.ensureRegister(schoolId, item.occurrence_id);
         item.id = id;
@@ -136,17 +138,46 @@ export class ActivityAttendanceWorkspaceService {
         const prepared = item.source_kind==='daily_class'
           ? await this.academic.prepareDaily(user,schoolId,item.id.slice('legacy:daily_class:'.length).split(':')[0]!,date,true)
           : await this.db.transaction().execute((tx) => this.academic!.prepareSessionInTransaction(tx,user,schoolId,item.id.slice('legacy:scheduled_session:'.length),true));
-        const detail = await this.attendance.detail(user,schoolId,prepared.register_id);
-        item.id=prepared.register_id;item.occurrence_id=detail.register.occurrence_id;item.entry_mode='participation';
-        item.title=detail.register.title;item.starts_at=detail.register.starts_at;item.ends_at=detail.register.ends_at;
-        item.time_zone=detail.register.time_zone;
-        item.state=detail.register.state;item.revision=detail.register.revision;item.participant_count=detail.counts.participants;
-        item.recorded_count=detail.counts.recorded;item.can_record=detail.capabilities.can_record;item.can_review=detail.capabilities.can_review;
-        item.availability_reason=detail.availability_reason;
+        this.setAcademicSummary(item, await this.attendance.detail(user,schoolId,prepared.register_id));
       }
     }
     return { date, page: input.page, page_size: input.page_size, total, total_pages: totalPages, registers: page,
       counts: composed.counts, available_kinds: composed.available_kinds, unfiltered_total: composed.unfiltered_total };
+  }
+
+  /** A passive queue may link an existing exact register without migrating or
+   * opening an academic occurrence. Match only the already authorized page. */
+  private async linkRetainedAcademicRegisters(user: AuthUser, schoolId: string, date: string, page: ActivityAttendanceSummary[]) {
+    const academic = new Map(page.filter(item => item.source_kind === 'daily_class' || item.source_kind === 'scheduled_session')
+      .map(item => [item.id, item]));
+    if (academic.size === 0) return;
+    const linked = (await sql<{ id: string; queue_key: string }>`WITH retained AS (
+      SELECT link.register_id AS id, CASE WHEN link.source_kind='daily_class'
+        THEN 'legacy:daily_class:'||occurrence.context_ref::text||':'||occurrence.local_date::text
+        ELSE 'legacy:scheduled_session:'||link.source_id END AS queue_key
+      FROM activity_attendance_source_contexts link
+      JOIN activity_attendance_registers register ON register.school_id=link.school_id AND register.id=link.register_id
+      JOIN schedule_activity_occurrences occurrence ON occurrence.school_id=register.school_id AND occurrence.id=register.occurrence_id
+      WHERE link.school_id=${schoolId}::uuid AND link.state='active' AND occurrence.source='academic'
+        AND link.source_kind IN ('daily_class','scheduled_session') AND occurrence.local_date=${date}::date
+    ) SELECT id,queue_key FROM retained WHERE queue_key=ANY(${[...academic.keys()]}::text[])`.execute(this.db)).rows;
+    for (const item of linked) {
+      const summary = academic.get(item.queue_key);
+      if (!summary || linked.some(other => other.queue_key === item.queue_key && other.id !== item.id)) continue;
+      try {
+        this.setAcademicSummary(summary, await this.attendance.detail(user, schoolId, item.id));
+      } catch (error) {
+        if (!(error instanceof ForbiddenException || error instanceof NotFoundException || error instanceof ConflictException)) throw error;
+      }
+    }
+  }
+
+  private setAcademicSummary(item: ActivityAttendanceSummary, detail: Awaited<ReturnType<ActivityAttendanceService['detail']>>) {
+    const { register, counts, capabilities, availability_reason } = detail;
+    Object.assign(item, { id: register.id, occurrence_id: register.occurrence_id, entry_mode: 'participation',
+      title: register.title, starts_at: register.starts_at, ends_at: register.ends_at, time_zone: register.time_zone,
+      state: register.state, revision: register.revision, participant_count: counts.participants, recorded_count: counts.recorded,
+      can_record: capabilities.can_record, can_review: capabilities.can_review, availability_reason });
   }
 
   /**

@@ -13,27 +13,14 @@ import { practiceCommand, practiceCompletion, practiceId, practiceNote, publishP
 
 type Db = Kysely<Database> | Transaction<Database>;
 type Binding = { source_id: string; revision: number; subject_id: string | null; starts_on: string; ends_on: string | null };
-type PracticeCompletionInput = ReturnType<typeof practiceCompletion.parse>;
+type PracticeNoteInput = ReturnType<typeof practiceNote.parse>;
 export type HomeworkCompletionBasis = {
   completed: boolean;
   completed_at: Date | null;
   completion_revision: string | null;
 };
-export type HomeworkWorkspaceAdmission = {
-  expected: Pick<HomeworkCompletionBasis, "completed" | "completion_revision">;
-  /** Acquires the Assistant policy and run locks before the owning completion lock. */
-  consume(db: Transaction<Database>, request: Readonly<PracticeCompletionInput & {
-    school_id: string;
-    actor_user_id: string;
-    item_id: string;
-  }>): Promise<void>;
-};
 function localDate(timezone: string) { return new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(executionNow()); }
 function pageOf(value?: string) { const page = Number(value ?? 1); if (!Number.isInteger(page) || page < 1 || page > 1000) throw new BadRequestException("Choose a valid page."); return page; }
-function completionPayload(data: PracticeCompletionInput, expected?: HomeworkWorkspaceAdmission["expected"]) {
-  return expected === undefined ? data : { ...data, expected_completed: expected.completed, expected_completion_revision: expected.completion_revision };
-}
-
 /** Diary owns immutable class instructions and reported completion, not submissions or grades. */
 @Injectable()
 export class ClassPracticeService {
@@ -94,7 +81,7 @@ export class ClassPracticeService {
     practiceId.parse(studentId);
     const school = await this.school(db, user);
     await this.acting(db,user,school.id);
-    const student = (await sql<{ id: string; self: boolean; guardian: boolean }>`SELECT student.id,
+    const student = (await sql<{ id: string; self: boolean; guardian: boolean; enrollment_id: string }>`SELECT student.id,enrollment.id AS enrollment_id,
       (student.user_id=${user.id}::uuid AND EXISTS(SELECT 1 FROM school_memberships self_member WHERE self_member.user_id=${user.id}::uuid
         AND self_member.school_id=student.school_id AND self_member.is_active AND self_member.role='student'
         ${lock ? sql`FOR SHARE OF self_member` : sql``})) AS self,
@@ -112,7 +99,8 @@ export class ClassPracticeService {
         AND ${school.today}::date BETWEEN term.starts_on AND term.ends_on LIMIT 1
       ${lock ? sql`FOR SHARE OF student,enrollment,term` : sql``}`.execute(db)).rows[0];
     if (!student || !student.self && !student.guardian) throw new ForbiddenException("Only this learner or a current linked guardian may update their practice.");
-    return student;
+    const { enrollment_id: enrollmentId, ...authority } = student;
+    return { authority, enrollmentId };
   }
 
   private async audience(db: Db, item: { school_id: string; class_section_id: string; term_id: string }, studentId?: string) {
@@ -133,14 +121,18 @@ export class ClassPracticeService {
       WHERE (${studentId ?? null}::uuid IS NULL OR student.id=${studentId ?? null}::uuid)`.execute(db)).rows.map(row => row.id);
   }
 
-  async authorizeLearnerSource(db:Transaction<Database>,user:AuthUser,id:string,studentId:string, lock = false){
+  async authorizeLearnerDiaryContext(db:Transaction<Database>,user:AuthUser,id:string,studentId:string, lock = false){
     practiceId.parse(id);
     const school=await this.school(db,user);
     const source=db.selectFrom("diary_items").selectAll().where("id","=",id).where("school_id","=",school.id).where("published_at","<=",executionNow());
     const item=await (lock ? source.forShare() : source).executeTakeFirst();
     if(!item)throw new NotFoundException("Diary item unavailable.");
-    await this.learner(db,user,item,studentId,lock);
-    return item;
+    const { enrollmentId } = await this.learner(db,user,item,studentId,lock);
+    return { item,enrollmentId };
+  }
+
+  async authorizeLearnerSource(db: Transaction<Database>, user: AuthUser, id: string, studentId: string, lock = false) {
+    return (await this.authorizeLearnerDiaryContext(db,user,id,studentId,lock)).item;
   }
 
   /** Called after the exact diary source and relationship have been authorized. */
@@ -153,32 +145,6 @@ export class ClassPracticeService {
         AND event.payload->>'student_id'=${studentId}
         ORDER BY event.sequence DESC LIMIT 1) AS completion_revision`.execute(db)).rows[0]!;
     return { ...row, completed: row.completed_at !== null };
-  }
-
-  /** Read an exact accepted action after an interrupted response or later reversal. */
-  async completionReceipt(user: AuthUser, id: string, body: unknown, expected?: HomeworkWorkspaceAdmission["expected"]) {
-    const data = practiceCompletion.parse(body);
-    return this.db.transaction().execute(async db => {
-      const { item } = await this.source(db, user, id);
-      await this.learner(db, user, item, data.student_id);
-      const retained = await this.receipts.readDomainCommandReceipt(db, {
-        school_id: item.school_id, actor_user_id: user.id, source_domain: "learning_diary",
-        handler_key: "learning.class_practice", handler_version: 1, idempotency_key: `practice:${user.id}:${data.command_id}`,
-      });
-      if (!retained) return null;
-      const hash = createHash("sha256").update(JSON.stringify(completionPayload(data, expected))).digest("hex");
-      if (retained.target.domain !== "learning_diary" || retained.target.kind !== "learning_work"
-        || retained.target.domain_id !== id || retained.command_type !== `learning.practice.${data.completed ? "complete" : "reopen"}`
-        || retained.expected_revision !== 1 || retained.safe_context.payload_hash !== hash) {
-        throw new ConflictException("This practice command was already used for different work.");
-      }
-      if (retained.state !== "completed" || retained.receipt.terminal_state !== "accepted") return null;
-      const { metadata } = retained.receipt;
-      if (metadata.practice_id !== id || metadata.student_id !== data.student_id || metadata.completed !== data.completed) {
-        throw new ConflictException("The received practice result did not match this action.");
-      }
-      return { command_id: data.command_id, receipt_id: retained.receipt.command_id, item_id: id, student_id: data.student_id, completed: data.completed };
-    });
   }
 
   private async prepare(db: Transaction<Database>, user: AuthUser, item: { id: string; school_id: string; class_section_id: string; title: string },
@@ -332,60 +298,51 @@ export class ClassPracticeService {
 
   async note(user: AuthUser, id: string, body: unknown, teacherReply = false) {
     const data = practiceNote.parse(body);
-    return this.db.transaction().execute(async db => {
-      const { item } = await this.source(db, user, id);
-      let authority: unknown[];
-      if (teacherReply) {
-        const access = await this.teacher(db, user, item.class_section_id, item.subject_id);
-        await this.currentTerm(db,item.term_id,item.school_id,access.school.today);
-        if (item.author_id !== user.id) throw new ForbiddenException("Only the authorized practice author may reply.");
-        const messaging = (await sql<{ id: string }>`SELECT source_id AS id FROM staff_role_bindings WHERE school_id=${item.school_id}::uuid
-          AND user_id=${user.id}::uuid AND context_kind='class' AND scope_id=${item.class_section_id}::uuid AND role_active AND status='active'
-          AND ${access.school.today}::date>=starts_on AND (ends_on IS NULL OR ${access.school.today}::date<=ends_on)
-          AND (subject_id IS NULL OR subject_id=${item.subject_id}::uuid)
-          AND 'messages.send'=ANY(permissions) ORDER BY source_id`.execute(db)).rows;
-        if (!messaging.length) throw new ForbiddenException("Your current class messaging assignment is unavailable.");
-        const learner = await db.selectFrom("students").innerJoin("enrollments", "enrollments.student_id", "students.id").select("students.id")
-          .where("students.id", "=", data.student_id).where("students.school_id", "=", item.school_id)
-          .where("enrollments.class_section_id", "=", item.class_section_id).where("enrollments.term_id", "=", item.term_id).where("enrollments.is_active", "=", true)
-          .where("enrollments.enrolled_on", "<=", access.school.today).where(eb => eb.or([eb("enrollments.inactive_from", "is", null), eb("enrollments.inactive_from", ">", access.school.today)])).executeTakeFirst();
-        if (!learner) throw new NotFoundException("Learner unavailable in this class.");
-        if (!await db.selectFrom("diary_notes").select("id").where("item_id", "=", id).where("student_id", "=", data.student_id).executeTakeFirst()) throw new BadRequestException("There is no private learner thread to reply to yet.");
-        authority = [...access.bindings, ...messaging];
-      } else authority = [await this.learner(db, user, item, data.student_id)];
-      const prepared = await this.prepare(db, user, item, teacherReply ? "note.reply" : "note.add", data, data, authority);
-      if (prepared.status === "completed") return { id: data.note_id, replayed: true };
-      await db.insertInto("diary_notes").values({ id: data.note_id, item_id: id, student_id: data.student_id, author_id: user.id, body: data.body, created_at: executionNow() }).execute();
-      await this.emit(db, item, teacherReply ? "replied" : "note_added", prepared.command_id, data.student_id);
-      await this.finish(db, item.school_id, prepared.command_id, id, { note_id: data.note_id });
-      return { id: data.note_id, replayed: false };
-    });
+    return this.db.transaction().execute(db => this.writeNote(db, user, id, data, teacherReply));
   }
 
-  async complete(user: AuthUser, id: string, body: unknown, admission?: HomeworkWorkspaceAdmission) {
+  reviewedLearnerNote(db: Transaction<Database>, user: AuthUser, id: string, body: unknown) {
+    return this.writeNote(db, user, id, practiceNote.parse(body), false);
+  }
+
+  private async writeNote(db: Transaction<Database>, user: AuthUser, id: string, data: PracticeNoteInput, teacherReply: boolean) {
+    const { item } = await this.source(db, user, id);
+    let authority: unknown[];
+    if (teacherReply) {
+      const access = await this.teacher(db, user, item.class_section_id, item.subject_id);
+      await this.currentTerm(db,item.term_id,item.school_id,access.school.today);
+      if (item.author_id !== user.id) throw new ForbiddenException("Only the authorized practice author may reply.");
+      const messaging = (await sql<{ id: string }>`SELECT source_id AS id FROM staff_role_bindings WHERE school_id=${item.school_id}::uuid
+        AND user_id=${user.id}::uuid AND context_kind='class' AND scope_id=${item.class_section_id}::uuid AND role_active AND status='active'
+        AND ${access.school.today}::date>=starts_on AND (ends_on IS NULL OR ${access.school.today}::date<=ends_on)
+        AND (subject_id IS NULL OR subject_id=${item.subject_id}::uuid)
+        AND 'messages.send'=ANY(permissions) ORDER BY source_id`.execute(db)).rows;
+      if (!messaging.length) throw new ForbiddenException("Your current class messaging assignment is unavailable.");
+      const learner = await db.selectFrom("students").innerJoin("enrollments", "enrollments.student_id", "students.id").select("students.id")
+        .where("students.id", "=", data.student_id).where("students.school_id", "=", item.school_id)
+        .where("enrollments.class_section_id", "=", item.class_section_id).where("enrollments.term_id", "=", item.term_id).where("enrollments.is_active", "=", true)
+        .where("enrollments.enrolled_on", "<=", access.school.today).where(eb => eb.or([eb("enrollments.inactive_from", "is", null), eb("enrollments.inactive_from", ">", access.school.today)])).executeTakeFirst();
+      if (!learner) throw new NotFoundException("Learner unavailable in this class.");
+      if (!await db.selectFrom("diary_notes").select("id").where("item_id", "=", id).where("student_id", "=", data.student_id).executeTakeFirst()) throw new BadRequestException("There is no private learner thread to reply to yet.");
+      authority = [...access.bindings, ...messaging];
+    } else authority = [(await this.learner(db, user, item, data.student_id)).authority];
+    const prepared = await this.prepare(db, user, item, teacherReply ? "note.reply" : "note.add", data, data, authority);
+    if (prepared.status === "completed") return { id: data.note_id, replayed: true };
+    await db.insertInto("diary_notes").values({ id: data.note_id, item_id: id, student_id: data.student_id, author_id: user.id, body: data.body, created_at: executionNow() }).execute();
+    await this.emit(db, item, teacherReply ? "replied" : "note_added", prepared.command_id, data.student_id);
+    await this.finish(db, item.school_id, prepared.command_id, id, { note_id: data.note_id });
+    return { id: data.note_id, replayed: false };
+  }
+
+  async complete(user: AuthUser, id: string, body: unknown) {
     const data = practiceCompletion.parse(body);
     return this.db.transaction().execute(async db => {
-      if (admission) {
-        if (executionEnvironmentStorage.getStore()?.kind === "simulation" || !user.active_school_id) {
-          throw new ForbiddenException("Interactive practice actions require an active Live campus.");
-        }
-        practiceId.parse(id);
-        if (admission.expected.completed === data.completed) throw new ConflictException("The requested completion state was already observed.");
-        await admission.consume(db, { ...data, school_id: user.active_school_id, actor_user_id: user.id, item_id: id });
-      }
       const { item } = await this.source(db, user, id);
-      const relationship = await this.learner(db, user, item, data.student_id);
+      const { authority: relationship } = await this.learner(db, user, item, data.student_id);
       await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`practice-completion:${item.school_id}:${id}:${data.student_id}`},0))`.execute(db);
-      const prepared = await this.prepare(db, user, item, data.completed ? "complete" : "reopen", data, completionPayload(data, admission?.expected), [relationship]);
-      const result = { item_id: id, student_id: data.student_id, completed: data.completed,
-        ...(admission ? { command_id: data.command_id, receipt_id: prepared.command_id } : {}) };
+      const prepared = await this.prepare(db, user, item, data.completed ? "complete" : "reopen", data, data, [relationship]);
+      const result = { item_id: id, student_id: data.student_id, completed: data.completed };
       if (prepared.status === "completed") return { ...result, replayed: true };
-      if (admission) {
-        const current = await this.completionBasis(db, item.school_id, id, data.student_id);
-        if (current.completed !== admission.expected.completed || current.completion_revision !== admission.expected.completion_revision) {
-          throw new ConflictException("This homework completion changed after it was observed. Refresh before continuing.");
-        }
-      }
       const changed = data.completed ? await db.insertInto("homework_completions").values({ item_id: id, student_id: data.student_id, completed_by: user.id, completed_at: executionNow() })
         .onConflict(conflict => conflict.columns(["item_id", "student_id"]).doNothing()).returning("item_id").executeTakeFirst()
         : await db.deleteFrom("homework_completions").where("item_id", "=", id).where("student_id", "=", data.student_id).returning("item_id").executeTakeFirst();

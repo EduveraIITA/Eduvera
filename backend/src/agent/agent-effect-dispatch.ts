@@ -46,7 +46,7 @@ export function claimAgentEffectDispatch(
 ): Promise<boolean> {
   return db.transaction().execute(async tx => {
     if (input.signal?.aborted) return false;
-    // Account preference changes acquire the user row before the run.
+    // Account and session changes acquire the user row before the run.
     const user = (await sql<{ enabled: boolean }>`SELECT pro_features_enabled AS enabled FROM users
       WHERE id=${input.userId}::uuid AND is_active FOR SHARE`.execute(tx)).rows[0];
     if (!user?.enabled) throw new ForbiddenException('Turn on Pro features in your profile to use this assistant feature.');

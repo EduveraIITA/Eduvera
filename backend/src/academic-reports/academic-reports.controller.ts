@@ -2,7 +2,6 @@ import { Body, Controller, Get, Param, Post, Put, Query, Req } from "@nestjs/com
 import type { AuthenticatedRequest } from "../common/request.js";
 import { RequirePermission } from "../roles/permissions.js";
 import { AcademicReportsService } from "./academic-reports.service.js";
-import { hasReportWorkspaceReview } from "./report-workspace-review.js";
 
 @Controller("api/v1/schools/:schoolId/academic-reports")
 export class AcademicReportsController {
@@ -78,7 +77,6 @@ export class AcademicReportsController {
 
   @Post("batches/:batchId/actions/:action/")
   action(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("batchId") batchId: string, @Param("action") action: string, @Body() body: unknown) {
-    return hasReportWorkspaceReview(body) ? this.reports.reviewWorkspaceReport(req, schoolId, batchId, action, body)
-      : this.reports.batchAction(req.authUser, schoolId, batchId, action, body);
+    return this.reports.batchAction(req.authUser, schoolId, batchId, action, body);
   }
 }

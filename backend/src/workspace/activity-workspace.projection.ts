@@ -17,7 +17,7 @@ export class ActivityWorkspaceProjection {
     private readonly attendance: ActivityAttendanceService,
     @Inject(HUMAN_AGENT_IDENTITY_PORT) private readonly identities: HumanAgentIdentityPort) {}
 
-  async load(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date, date: string): Promise<{
+  async load(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date, date: string, navigationOnly = false): Promise<{
     assignments: ResponsibilityAssignmentProjection[]; now: WorkspaceRecord[]; next: WorkspaceRecord[]; work: WorkspaceWorkRecord[];
   }> {
     const schoolId = snapshot.institution.id;
@@ -36,7 +36,10 @@ export class ActivityWorkspaceProjection {
     // Academic/event/exam Today facts already come from their owning temporal
     // projection. Do not expand and retain campus-wide rosters that this
     // activity contribution immediately discards, especially on a cold fork.
-    const occurrences = await this.planning.ensureOccurrences(schoolId, shifted(date, -1), shifted(date, 7), undefined, { source: "activity" });
+    const from = shifted(date, -1), until = shifted(date, 7);
+    const occurrences = navigationOnly
+      ? await this.planning.projectOccurrences(schoolId, from, until, { source: "activity" })
+      : await this.planning.ensureOccurrences(schoolId, from, until, undefined, { source: "activity" });
     const records = await this.db.transaction().execute(async (tx) => {
       const plans = (await sql<{ id: string; activity_title: string; revision: number; published_at: Date; ends_on: string | null; recorder_person_id: string | null; reviewer_person_id: string | null }>`
         SELECT DISTINCT version.id,version.activity_title,version.revision,version.published_at,version.ends_on::text,
@@ -92,12 +95,20 @@ export class ActivityWorkspaceProjection {
         source_revision: 1, revision: 1, projection_source: "canonical" });
     }
     const now: WorkspaceRecord[] = [], next: WorkspaceRecord[] = [];
+    const existingRegisters = new Map<string, string>();
+    if (navigationOnly && participantOccurrences.length) {
+      const ids = participantOccurrences.map(occurrence => occurrence.id);
+      const registers = (await sql<{ id: string; occurrence_id: string }>`SELECT id,occurrence_id
+        FROM activity_attendance_registers WHERE school_id=${schoolId}::uuid AND occurrence_id=ANY(${sql.val(ids)}::uuid[])`.execute(this.db)).rows;
+      for (const register of registers) existingRegisters.set(register.occurrence_id, register.id);
+    }
     for (const occurrence of participantOccurrences) {
       if (Date.parse(occurrence.ends_at) <= at.getTime()) continue;
       const current = Date.parse(occurrence.starts_at) <= at.getTime();
       const canOpenRegister = occurrence.attendance_mode !== "none"
         && (occurrence.recorder_person_id === actor.person_id && authority?.record || occurrence.reviewer_person_id === actor.person_id && authority?.review);
-      const registerId = canOpenRegister ? await this.attendance.ensureRegister(schoolId, occurrence.id) : null;
+      const registerId = !canOpenRegister ? null : navigationOnly
+        ? existingRegisters.get(occurrence.id) : await this.attendance.ensureRegister(schoolId, occurrence.id);
       const teachingScope = authority?.teach || occurrence.context_ref && snapshot.assignments.some(assignment =>
         assignment.action_key === "learning.sessions.manage" && assignment.scope.kind === "class" && assignment.scope.id === occurrence.context_ref);
       const canTeach = occurrence.purpose === "teaching" && teachingScope

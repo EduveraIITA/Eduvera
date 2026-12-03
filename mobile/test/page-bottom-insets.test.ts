@@ -29,7 +29,7 @@ function components(overlap: number, measurements: unknown[] = []) {
     ...primitives(overlap,measurements),'expo-router/react-navigation':{HeaderShownContext:header},'react-native-safe-area-context':{},
     './theme':{useTheme:()=>({colors:{canvas:'#fff',row:'#eee',border:'#bbb'}})},'./Icon':{},'./ExecutionBanner':{ExecutionBanner:'banner'},'./theme-tokens':{themeRadii:{}},'./AssistantMark':{},
     './native-screen-insets':{NativeScreenInsetsProvider:'insets',useNativeScreenInsets:()=>({bottom:0})},'../lib/campus-workspace-layout':{},'./BackNavigation':{usePageNavigationTitle(){}},
-    './workspace-ui-widget':{useWorkspaceUiField(){},useWorkspaceUiPress(){},useWorkspaceUiSummary(){}},
+
   });
 }
 test('ordinary pages keep a full scrolling viewport; UIKit adjusts the floating native tab clearance',()=>{
@@ -58,7 +58,6 @@ test('compact chat layout passes touches through every transparent full-height w
  const regular=components(0).PageBody({children:'Review',footerPadding:20,footerSeparator:true,maxWidth:920});
  assert.equal(regular.props.pointerEvents,'auto','ordinary form/pinned footer hit testing stays unchanged');
 });
-
 
 test('a visit invitation yields to typing without unmounting its owning action or changing pinned composers',()=>{
  const props={children:'Movement form',footer:React.createElement('button',null,'Invite visitors'),footerPadding:20,footerSeparator:false,maxWidth:700};
@@ -89,36 +88,6 @@ test('compact clearance extends native content scrolling and leaves the physical
   assert.deepEqual(reports, [92], 'the shell only subtracts the physical nav tray for the mini');
 });
 
-test('native copilot scroll reveals a field above the tray and the open mini together', async () => {
-  const frame = { x: 0, y: 100, width: 393, height: 700 };
-  const input = { x: 16, y: 620, width: 360, height: 44 };
-  const viewport = {}, contents = {};
-  const inputNode = { measureLayout(ancestor: object, measured: (x: number, y: number) => void) {
-    assert.equal(ancestor, contents);
-    measured(16, 600);
-  } };
-  const dependency = primitives(168);
-  let offset = 80;
-  const usePageReveal = load('../src/ui/use-page-reveal.ts', {
-    ...dependency, './Motion': { useReducedMotion: () => true },
-    '../lib/copilot-target': {
-      measureCopilotTarget: async (node: object) => node === viewport ? frame : { ...input, y: input.y + 80 - offset },
-      copilotWait: async () => undefined,
-    },
-  }).usePageReveal;
-  const { scrollRef, reveal } = usePageReveal();
-  const scrollRequests: unknown[] = [];
-  scrollRef.current = {
-    getNativeScrollRef: () => viewport, getInnerViewRef: () => contents,
-    scrollTo: (options: { y: number }) => { offset = options.y; scrollRequests.push(options); },
-  };
-  await reveal(inputNode, new AbortController().signal);
-  assert.equal(scrollRequests.length, 1);
-  const [{ y, animated }] = scrollRequests as { y: number; animated: boolean }[];
-  assert.equal(y, 218);
-  assert.equal(animated, false);
-});
-
 test('the same compact footer reports one-line and three-line heights without adding the tab twice', () => {
   const measured: number[] = [];
   const frame = components(0).PageBody({
@@ -136,73 +105,4 @@ test('the same compact footer reports one-line and three-line heights without ad
     assert.equal(scroll.props.contentInsetAdjustmentBehavior, 'automatic');
   }
   assert.deepEqual(measured, [107, 152, 107]);
-});
-
-test('an in-flight native reveal corrects when the open reply grows', async () => {
-  const frame = { x: 0, y: 100, width: 393, height: 700 };
-  const viewport = {}, contents = {};
-  const input = { measureLayout(_ancestor: object, measured: (x: number, y: number) => void) { measured(16, 600); } };
-  const latestDock = { current: { bar: 90, assistant: 88 } };
-  let offset = 80;
-  const dependency = primitives(88);
-  const makeRef = dependency.react.useRef;
-  dependency.react.useRef = (value: unknown) =>
-    typeof value === 'object' && value !== null && 'bar' in value ? latestDock : makeRef(value);
-  const usePageReveal = load('../src/ui/use-page-reveal.ts', {
-    ...dependency, './Motion': { useReducedMotion: () => true },
-    '../lib/copilot-target': {
-      measureCopilotTarget: async (node: object) => node === viewport ? frame
-        : { x: 16, y: frame.y + 600 - offset, width: 360, height: 44 },
-      copilotWait: async () => { if (latestDock.current.assistant === 88) latestDock.current = { bar: 90, assistant: 168 }; },
-    },
-  }).usePageReveal;
-  const { scrollRef, reveal } = usePageReveal();
-  const positions: number[] = [];
-  scrollRef.current = {
-    getNativeScrollRef: () => viewport, getInnerViewRef: () => contents,
-    scrollTo: ({ y }: { y: number }) => { offset = y; positions.push(y); },
-  };
-  await reveal(input, new AbortController().signal);
-  assert.deepEqual(positions, [138, 218]);
-});
-
-test('a long browser reveal completes before indicating a target still outside the viewport', async () => {
-  const frame = { x: 0, y: 0, width: 393, height: 350 };
-  let offset = 0;
-  const movements: string[] = [];
-  const viewport = {
-    get scrollTop() { return offset; },
-    scrollBy({ top, behavior }: { top: number; behavior: string }) {
-      movements.push(behavior);
-      offset += top - 222;
-    },
-    scrollTo({ top, behavior }: { top: number; behavior: string }) {
-      if (top === offset) {
-        movements.push('freeze');
-        // A final compositor tick can land before the freeze takes effect.
-        offset += 80;
-      } else {
-        movements.push(behavior);
-        offset = top;
-      }
-    },
-  };
-  const dependency = primitives(0);
-  dependency['react-native'].Platform.OS = 'web';
-  const dock = dependency['./campus-tabs-options'].NativeDockInsetsContext;
-  const useContext = dependency.react.useContext;
-  dependency.react.useContext = (context: unknown) => context === dock ? { bar: 0, assistant: 0 } : useContext(context);
-  const usePageReveal = load('../src/ui/use-page-reveal.ts', {
-    ...dependency, './Motion': { useReducedMotion: () => false },
-    '../lib/copilot-target': {
-      measureCopilotTarget: async (node: object) => node === viewport ? frame
-        : { x: 16, y: 1800 - offset, width: 360, height: 44 },
-      copilotWait: async () => undefined,
-    },
-  }).usePageReveal;
-  const { scrollRef, reveal } = usePageReveal();
-  scrollRef.current = { getNativeScrollRef: () => viewport };
-  await reveal({}, new AbortController().signal);
-  assert.deepEqual(movements, ['smooth', 'freeze', 'instant']);
-  assert.equal(offset, 1510);
 });

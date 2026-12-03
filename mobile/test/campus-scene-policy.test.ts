@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NativePendingActionJournal, validateNativePendingAction, type NativePendingAction, type NativePendingScope } from '../src/lib/native-pending-action';
 import { campusSceneActionAllowed, definitiveCampusImportFailure, nativeSceneDocument, campusSceneSourceState, campusSceneEditorFocus, retainedCampusMapBoundary } from '../src/lib/campus-scene-policy';
-import { campusInteriorBuildings, campusInteriorSetupStage, findCampusInteriorBuilding } from '../src/features/campus/campus-copilot-targets';
+import { campusInteriorBuildings, campusInteriorSetupStage, findCampusInteriorBuilding } from '../src/features/campus/campus-interior-buildings';
 import type { CampusSceneDocument, CampusSceneSpace } from '../../packages/contracts/src/campus-scenes/types';
 const campus='10000000-0000-4000-8000-000000000001',sceneId='10000000-0000-4000-8000-000000000002',key='10000000-0000-4000-8000-000000000003';
 const scope:NativePendingScope={actorId:'actor',schoolId:'school',mode:'simulation',namespaceId:'world',origin:'https://campus.test'},root=`/api/v1/schools/school/campus-scenes/${campus}/`;
@@ -81,7 +81,7 @@ test('opening an exact indoor element selects its recorded floor and plan mode',
  assert.deepEqual(campusSceneEditorFocus(indoor,'osm_way_42'),{selected:'osm_way_42',floor:null,mode:'2.5d'});
  assert.deepEqual(campusSceneEditorFocus(indoor,'missing'),{selected:null,floor:null,mode:'2.5d'});
 });
-test('Assistant opens the next available interior setup step for the selected campus',()=>{
+test('Campus setup opens the next available interior setup step for the selected campus',()=>{
  const building={...document.elements[0]!,space_id:sceneId};
  const linked={...document,elements:[building]};
  const active=[{id:sceneId,status:'active' as const}];

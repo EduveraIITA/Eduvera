@@ -109,6 +109,13 @@ describe.skipIf(!enabled || !target)("canonical-person offering selected-world o
         expect(await world.assignments.save(f.instructor.actor, draft)).toMatchObject({ ...saved, replayed: true });
         const preview = await world.assignments.detail(f.instructor.actor, branchOnly.assignment_id);
         if (preview.context !== "offering" || !preview.publication_preview) throw new Error("Expected a run-local offering publication preview.");
+        expect(preview).not.toHaveProperty("authoring_options");
+        const authoring = await world.assignments.detail(f.instructor.actor, branchOnly.assignment_id, undefined, undefined, true);
+        expect(authoring).toMatchObject({ authoring_options: {
+          context: "offering", offering: { id: branchOnly.offering_id },
+          reviewers: [{ id: f.instructor.actor.id, person_id: f.instructor.id }],
+        } });
+        await expect(world.assignments.detail(f.owner, branchOnly.assignment_id, undefined, undefined, true)).rejects.toThrow();
         const publication = { command_id: randomUUID(), expected_revision: saved.revision, audience_hash: preview.publication_preview.audience_hash };
         const accepted = await world.assignments.publish(f.instructor.actor, branchOnly.assignment_id, publication);
         expect(await world.assignments.publish(f.instructor.actor, branchOnly.assignment_id, publication)).toMatchObject({ ...accepted, replayed: true });

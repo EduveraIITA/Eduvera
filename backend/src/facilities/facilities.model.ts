@@ -24,16 +24,6 @@ export class FacilitiesModel {
   @Inject(COORDINATION_RUNTIME_PORT) readonly coordination:CoordinationRuntimePort) {}
  private key(user:string,command:string){return `facilities:${user}:${command}`;}
  retained(tx:Tx,user:AuthUser,schoolId:string,commandId:string){return this.receipts.readDomainCommandReceipt(tx,{school_id:schoolId,actor_user_id:user.id,source_domain:'facilities',handler_key:'facilities.commands',handler_version:1,idempotency_key:this.key(user.id,commandId)});}
- async acceptedReportCommand(tx:Tx,user:AuthUser,actor:ActingHumanAgentIdentity,school:string,body:{command_id:string;expected_revision:0}){
-  const retained=await this.retained(tx,user,school,body.command_id);
-  const payloadHash=hash({target_id:body.command_id,action:'reported',...body});
-  if(retained?.state==='completed'&&retained.receipt.terminal_state==='accepted'&&retained.actor_agent_id===actor.agent_id&&
-    retained.command_type==='facilities.reported'&&retained.target.kind==='facility_repair'&&retained.target.domain==='facilities'&&
-    retained.target.domain_id===body.command_id&&retained.expected_revision===body.expected_revision&&retained.safe_context.payload_hash===payloadHash&&
-    retained.receipt.resulting_revision===1&&retained.receipt.metadata.id===body.command_id&&retained.receipt.metadata.action==='reported'&&
-    retained.receipt.metadata.revision===1&&retained.receipt.domain_event_id)return retained.receipt.command_id;
-  throw new ConflictException('The original repair report could not be verified. Check its saved receipt.');
- }
  async prepare(tx:Tx,user:AuthUser,actor:ActingHumanAgentIdentity,target:{id:string;school_id:string;revision:number;rule_id?:string;coordination_receipt?:unknown},
   action:FacilitiesAction|'rule_configured',body:{command_id:string;expected_revision:number;[key:string]:unknown},capability:string,authority:unknown,validUntil:string|null=null) {
   const payloadHash=hash({target_id:target.id,action,...body}),retained=await this.retained(tx,user,target.school_id,body.command_id),kind=action==='rule_configured'?'facility_rule':'facility_repair';

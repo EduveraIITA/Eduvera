@@ -401,6 +401,14 @@ test('a real path parent returns while sibling details open and reordered query 
   assert.equal(sameCampusHref('/areas/timetable/?date=one', '/areas/timetable?date=one'), true);
 });
 
+test('query-addressed events retain the list in history and classify exact Back as a return', () => {
+  const list = '/areas/events/calendar?scope=self&student_id=' + 'learner-1' + '&cursor=' + 'event-1';
+  const detail = list + '&event_id=' + 'event-2';
+  assert.equal(campusTransitionKind(list, detail), 'open');
+  assert.equal(campusTransitionKind(detail, list), 'return');
+  assert.equal(campusTransitionKind(list, list.replace('event-1', 'event-2')), 'update');
+});
+
 test('removing one nested query detail returns without dropping the retained outer identity', () => {
   assert.equal(campusTransitionKind('/areas/timetable?period_id=p&occurrence_id=o&search=Ada', '/areas/timetable?period_id=p&search=Ada'), 'return');
   assert.deepEqual(campusBackFallback('/areas/timetable?period_id=p&occurrence_id=o&search=Ada'), { href: '/areas/timetable?period_id=p&search=Ada', title: 'Timetable' });

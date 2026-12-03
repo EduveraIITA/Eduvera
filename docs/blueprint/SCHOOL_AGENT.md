@@ -1,8 +1,8 @@
 # ThatCampus AI — conversation and execution contract
 
 ThatCampus Assistant reads authorized records and completes supported tasks in
-conversation or through registered controls in the visible workspace. The Campus
-Model Core and the owning domain services retain authority over campus records.
+conversation through authenticated domain APIs. The Campus Model Core and the
+owning domain services retain authority over campus records.
 
 This is the maintained behavior/configuration contract. Current source, focused
 tests and the delivery record establish implementation; historical release totals,
@@ -17,10 +17,12 @@ tool uses the existing authenticated domain API and its membership, relationship
 scope, time, revision and workflow rules. Tenant/person/child scope is injected
 from the validated session/thread, never chosen by the model.
 
-The active capability contract is `2026-10-09.2`. The local inventory records
-155 entries spanning 66 autonomous reads, 2 monitored actions, 77 reviewed
-actions and 10 human handoffs. Effective availability combines mode, current authority, record
-scope, a compatible binding and, for UI actions, an eligible mounted owner.
+The active capability contract is `2026-10-09.2`. Effective availability combines
+the signed-in user's current authority, exact record scope and a compatible API
+binding. The Assistant discovers relevant registered capabilities on demand.
+Institution-wide discovery requires the same institution scope as the owner.
+A collection search or topic match can suggest a tool. It cannot make an
+unseen record, mismatched child or hidden authority executable.
 
 | Effect | Control |
 | --- | --- |
@@ -39,6 +41,11 @@ invented recipients, dates, amounts, marks, physical observations or audit reaso
 
 Every effect binds a preceding authorized source and its hash/revision. Confirmed
 commands are claimed atomically; duplicate confirmations never dispatch twice.
+Some exact sources use an effect-free owning calculation behind POST. The
+operation's verified effect determines whether it can be used as a source.
+A capability can validate and minimize the owning API receipt before success is
+recorded. A response with an incorrect record, version or command correlation
+leaves an admitted action uncertain and does not permit replay.
 A domain write acquires its durable dispatch claim only after current validation.
 Stop and the dispatch claim serialize on the same run. Before the claim, Stop
 ends the run and prevents the write, even when another worker is still validating.
@@ -66,15 +73,54 @@ returns the latest 20 threads and 50 turns per selected thread; older retained
 history is not a claim that older-history pagination or deletion UI is complete.
 
 Before displaying an old answer or placing it in model context, refresh its sources
-through current APIs. Revoked or narrowed access hides old answer/chart evidence;
-a narrower paged result may conservatively hide it. Conversation memory must not
-become a way around record permissions. Native protocol state and opaque reasoning
-signatures stay within the bounded run, not the user-visible transcript.
+through compatible current APIs. Withhold protected content, charts and actions
+when the source cannot be reverified. Report actual authority loss as an access change. A missing compatible safe read,
+unavailable record or temporary lookup failure has its own outcome and leaves the
+saved history intact. A narrower paged result may conservatively hide earlier evidence.
+Conversation memory does not bypass record permissions. Native protocol state
+and opaque reasoning signatures stay within the bounded run.
 
 Prompts separate stable policy, current authorization/time scope, intent, relevant
 domain skill, response style, permission-filtered tool schemas and untrusted data.
-Human-facing titles are separate from instructions; internal prompts, probes and
-provider errors are not ordinary user conversation. Rejected/expired/stale/failed/
+Human-facing titles are separate from instructions. Internal prompts, probes and
+provider errors stay server-side. Conversational turns use the configured model
+through the same authorized orchestration, including greetings. For clients that
+negotiate conversation input, the model sees the form purpose and field IDs with
+the authorized tools already offered in the turn. Discovery supplies the same
+metadata when a needed capability is outside that selection. The exact action
+review still governs consequential changes. PostgreSQL owns run recovery and
+approval state. Vertex readiness uses the same SDK authentication client as
+inference and stops waiting after three seconds. Model history stays isolated to
+each run. Each generation attempt reserves allowance before dispatch. Identical retries can retain the
+provider token count within that generation. Changed inputs require a new count.
+Debug timing reports request preparation, count, allowance and generation with
+no prompt or student content.
+
+Conversation reads use the same model and tool loop across features. When a
+request needs campus data, the model selects an authorized read, the owning API
+returns the data, and the model uses that evidence to answer or continue. An
+accepted A2UI read form supplies validated parameters for the owning API, then
+the Assistant can summarize the result. If that optional explanation fails, the
+verified source remains available. Evidence admission rechecks current authority
+and the active run after the read returns. Workflow skills guide tool selection
+within the same model call.
+
+The runner can fetch a batch of up to four independent, explicitly verified
+reads concurrently. All tools must have been offered in that turn, and every
+input must validate against the scope and record references available before the
+batch. Dependent reads, mixed batches and unverified sources follow the ordinary
+serial path. The runner correlates results and admits evidence in call order.
+A failed read does not invalidate a successful sibling. Stop fences further
+dispatch and evidence admission. An owning read already in flight can finish
+without feeding a new model step. Review, write and human-input controls still
+use their existing serial flow.
+
+Active runs can negotiate a bounded lifecycle
+projection independently of AG-UI. The polling response contains
+only the exact owned run and phase. A transition triggers an authorized detail
+refresh for the answer, sources and review. Older servers and projection errors
+fall back to detail polling. Pending idle reviews still refresh their authority.
+Rejected/expired/stale/failed/
 uncertain proposals become truthful app-owned outcomes, never reusable arguments
 or authorization. Preserve natural user turns and their newest explicit corrections;
 do not require magic retry phrases or infer intent from a historical assistant
@@ -87,311 +133,118 @@ tool arguments; label the summary non-evidence. Keep recent turns verbatim.
 Compaction failure preserves unsummarized turns rather than inventing authority.
 The app still refreshes every source before a record answer or effect.
 
-### Execution policy
+### Domain skills
 
-| Behavior | Where it is available | What the Assistant can do |
-| --- | --- | --- |
-| Chat | Compact, fullscreen and split | Ground and execute supported tasks through their owning APIs. Collect details and exact reviews in the conversation. |
-| Interactive | Compact, after explicit activation | Operate one visible registered control at a time. Obtain supporting reads and use the owning screen's handlers. |
-| Read-only | Compact, fullscreen and split | Read, analyze and propose in conversation. Uses operations explicitly checked for actual read effects. |
+`backend/src/agent/agent-skills.ts` assembles application-owned workflow guidance with
+stable skill IDs and independent revisions. Each step names the exact tools it
+requires. The server includes a step only when those tools are offered in the
+current model call, and adds each applicable skill once to a relevant tool
+description, up to three skills per call. After `find_tools` changes the offered
+set, the same projection prioritizes guidance relevant to the most recent
+successful discovery when more than three skills qualify. The prompt version
+tracks this change independently of the capability and transport contracts.
 
-The server owns policy version 1 independently of the capability contract and
-AG-UI. `GET/PATCH /api/v1/agent/threads/:id/execution-policy` resolves the current
-mode and admits idempotent, expected-revision transitions even during a
-pending review. Each request binds to its original policy and Live authority.
-Interactive has an expiring grant for the originating authenticated client,
-view session and generation. Recovery shows past work. A new Interactive
-effect needs a current explicit grant. Legacy API-only Chat can run where
-the account's effective mode permits it.
+The current skills cover schedule and class registers, attendance observations,
+principal analytics and assignments. The Assignment adapter defines guidance for
+published work, a private draft save and exact submission review. The catalogue
+and owning APIs continue to decide availability, evidence, effects and human approval.
+When adding a skill, use the owning domain contract and registered tools for
+each step. Keep shared conversation and approval guidance in the base prompt.
 
-Expanding, backgrounding or taking over fences UI actions locally before
-server acknowledgement. The server revokes future admissions and reports
-already-claimed operations through their ordinary receipts. Collapsing Chat
-keeps Chat. Read-only stays selected across presentation and scope changes,
-with access rechecked before further work. Manual controls use normal user
-authority. Read-only also blocks saving business drafts, marking items read,
-persistent memory and job changes, action preparation, and exact approval
-execution. Conversation storage, usage, auditing, and reconciliation of past
-Assistant work remain available. Projection-only schedule and Attendance reads
-avoid lazy initialization. The visible Assistant Attendance route uses the
-stored queue. **Open full registers** is an ordinary user action that can load
-upcoming duties. Assessment detail omits dynamic invitation delivery enrichment,
-and Staff projection skips deadline reconciliation and delivery readiness.
-Manual entry follows the owning screen's ordinary request.
+### Conversation and execution
 
-The runtime prompt uses the shared Assistant instructions plus one effective
-mode block. Model text, conversation details, memory, and client evidence have
-zero authority to change mode or confirm an effect.
+Compact, fullscreen and split share one Assistant conversation and execution
+path. The configured model explains, answers or requests a registered owning
+API capability through the server. Giving task details starts preparation.
+Consequential effects wait for an explicit in-conversation confirmation of the
+exact action. Authorized reads and capability-approved monitored effects follow
+their existing controls. A handoff can include an authorized source or destination
+link that the user chooses to open. The app can also open a screen when the user
+directly requests navigation.
 
-The expanded composer contains the mode choices and labels the acknowledged
-mode. Chat and Read-only can be selected there directly. Choosing Interactive
-explicitly opens mini chat and requests a fresh grant after that presentation
-is active. The transition keeps the current draft and conversation. Future
-work starts with a new user submission after policy confirmation.
+Each request resolves the current Live account, campus and learner scope at the
+server. The domain owner rechecks scope and source before any effect. Stop uses
+the durable dispatch boundary, and only a verified owning outcome establishes
+completion. The existing AG-UI HTTP events remain available for ordinary
+conversation/status. Older app-control and mode endpoints are retired. Obsolete
+requests fail closed. Stored conversation history and already recorded outcomes
+remain available when current source access can be verified. Unresolved earlier
+work is reconciled as stopped or uncertain according to its dispatch evidence.
+
+### Screen context and navigation
+
+Navigation protocol `1` is negotiated independently of A2UI. A supported
+client can send a public view key for the workspace focused under the
+conversation. The model receives a bounded screen label. IDs from the current
+URL, form fields, workspace records and visual contents stay out of that hint.
+Use the authorized owning APIs to answer questions about the view's data.
+
+An exact direct request can resolve without a model. For natural requests or
+follow-ups such as “Could we look at that while you explain?”, the conversation
+runner can find authorized menu destinations and present them alongside a normal
+answer. The model receives short public labels, descriptions and keys from its
+current search. Private Today and Work record titles and route selectors stay
+outside model discovery. The server only accepts the keys from that search.
+An unambiguous move needs a clear instruction or acceptance in the latest user
+message. Explanations can offer links, and ambiguous matches show choices.
+A completed turn can publish a single navigation result. A prior suggestion,
+pending form, action review or record effect grants no automatic follow-up move.
+Lookup uses the passive workspace projection. Some exact detail
+views require an owning record link. Message threads opened from the Assistant
+leave read status alone and expose a manual mark-read control. Teaching Sessions
+opened this way project their scheduled details without materializing attendance.
+Virtual Campus opens its published view and leaves layout setup to the user.
+Restricted Care details, attendance occurrences without a retained register,
+and views launched with editor or action parameters stay with their owning
+workspaces. Search includes authorized menu entries and published record links.
+It does not search the full record inventory or identify the contents of a modal.
+
+The server ties the result to the originating run, thread and client request.
+Thread detail projects it only for the latest completed request in the same
+session and scope, after rechecking the authorized workspace. The focused
+client can use a fresh result once through the existing guarded navigation
+stack. Stop, backgrounding, focus or session changes, and recovery retire the
+client's automatic opening authority. The client retains drafts and offers an
+explicit link when there is still a current eligible destination. Results say
+whether the app found a destination. A server response alone cannot confirm an
+open. No permission changes or screen controls are part of this protocol.
+The Assistant retains its Live-only eligibility.
 
 ### Compact and expanded presentation
 
 With Pro enabled, the Assistant control in shared navigation toggles the compact
-conversation over the retained workspace. The latest reply opens the full
-conversation when activated and copies the full plain-text reply on a long
-press. A screen-reader copy action and full conversation copy control use the
-same acknowledged clipboard path. When there is no reply to open, the compact
-composer offers an Open conversation control beside Send or Stop. While a
-request or local app action is working, the composer centers
-current progress and its animated Assistant mark beside Stop. An idle reply
-shows its Assistant mark outside the top-left corner. During a mounted UI
-action, the pointer marks the relevant control. Stop interrupts local actions
-and asks the server to cancel a running request using its exact confirmed
-identity.
+conversation over the retained workspace. Activating the latest reply opens the
+full conversation. Pressing it and holding copies the full plain-text reply.
+Keyboard and accessibility actions keep the same acknowledged copy behavior.
+While a request is working, its progress and Stop remain in the composer.
 
 On iPhone, the expanded conversation hides workspace navigation and header.
-iPad opens the conversation beside the app when the window can fit both and
-stacks the panes in narrower multitasking windows. The compact reply and
-input have their own surfaces. The composer uses Liquid Glass on supported
-Apple systems and respects the system transparency setting.
-Collapse restores the compact view and retains the conversation, unsent question
-and pending-request recovery. Native phone Back collapses the full conversation.
-App Back and Assistant source links follow the guarded navigation chronology.
-The full conversation contains approval and report details.
+iPad opens the conversation beside the app when the window fits both and stacks
+the panes in narrower multitasking windows. The compact reply and input retain
+their shared theme and use Liquid Glass where supported. Collapsing or expanding
+preserves the conversation, unsent question and pending review. The full
+conversation contains approval and report details.
 
-Assistant replies, report charts, source links and approval controls in the
-conversation use a bounded A2UI 1.0 catalog. The renderer binds report source and
-decision events to the exact current server-owned evidence or action. Chart
-data, available routes and authority still come from the existing owners.
-Virtual Campus facility review and room description open as a task inside the same
-Assistant surface when enabled. Map pins are placed on the exact retained map
-and the app can resume the task without choosing a new campus or floor.
-The Assistant can use the current authorized Virtual Campus directory to open
-setup. Further settings and actions need their own contract, scope and review.
+### A2UI forms, approvals and results
 
-### App copilot protocol
+Validated A2UI 1.0 surfaces support structured input, source links, charts and
+exact decisions. The application owns the component catalogue, field schema and
+authorized actions. A control can only submit the current form or the exact
+server-owned decision. Changing a detail requires a fresh review.
 
-The authenticated Live Assistant continues to use AG-UI 1.0 HTTP event batches,
-A2UI for conversation content, and the existing Expo CopilotProvider for visible
-controls. Mode, UI context and step receipts negotiate independently. A
-client can opt into typed step receipts by echoing `stepReceipts=2` from
-the authenticated UI capability offer. The `workspace_ui_v2` event carries
-one exact command, action schema identity, input hash, sequence and original
-grant. The app validates the live source before asking the server to admit it.
-AG-UI still correlates the call and its arguments by the same call identity.
-Earlier v2-context clients retain their one-shot admission and prior command
-and result formats. V1 clients retain their established wire format.
-[AG-UI tool calls](https://github.com/ag-ui-protocol/ag-ui/blob/main/docs/spec/1.0/events/tool-calls.mdx)
+Conversation input protocol `2` is independently negotiated. Registered definitions
+cover Calendar publication, Facilities repair intake and a published Calendar
+date filter. The renderer builds the form from its validated descriptor and
+submits the exact values on Continue. The server binds the form to its original
+thread, run, account, session, campus, learner and expiry and checks the current
+source again on resume. Write details can prepare a separate approval. Stop,
+dismissal and an accepted replacement question retire waiting input. Same-key
+retries reconcile the single durable continuation. Older forms require a new
+request. Ordinary conversation remains available for simple questions and details.
+[A2UI data binding](https://a2ui.org/concepts/data-binding/)
 
-Workspace review has a separate opt-in. The status response advertises
-`ui_review_request_protocols: ['1', '2']`. The authenticated capability
-handshake requests the highest supported `review_requests` version alongside
-`step_receipts=2`. The admitted context echoes the chosen version. Version 1
-supports campus creation review. Version 2 retains it and adds Diary
-acknowledgement. Conversation detail uses the matching
-`X-ThatCampus-UI-Review-Requests` header. Older clients receive only supported
-review projections. Review metadata does not grant execution authority.
-
-Feature-authored definitions add searchable descriptions, routes, permissions,
-required context, observations and action schemas to the existing workspace
-manifest. The runtime resolves discoverability, reachability and current
-execution independently. Mounted bindings register focus, action-specific
-readiness, owner scope and revisions. Only allowlisted projections leave the
-owning screen. Private editable values stay local. The app verifies a result
-from a fresh observable state and rechecks sources through owning reads before
-continuation. Client evidence can establish visible state. Persisted changes
-require domain receipts.
-
-The shared adapters cover assigned, teaching, self and dependent timetable
-dates, assigned timetable activity browsing, Attendance dates and queue,
-Facilities filtering and repair preparation, Notifications browsing, and
-campus draft preparation and exact human review. Calendar adds date, month, view and page navigation
-for each contributed campus or learner variant. Required sources gate that
-action. When a separate source fails, the observation describes the loaded
-subset and preserves the visible warning. An unavailable required source
-produces a partial result for the selected date and ends continuation.
-Diary reads and browses the exact authorized learner, with visible paging and
-item details. The self and dependent variants expose Report completed and
-Undo reported completion under the existing monitored capability policy.
-Private notes still lack an Interactive binding. An exact published update
-can present its existing consequential acknowledgement review.
-Manifest-only routes provide authorized destinations. Their other controls
-still need integration.
-
-The legacy campus controls retain their exact input checks, visible targets,
-and LangGraph PostgreSQL checkpoints for campus preparation and interior
-selection. They operate only while a grant is current. When a campus name is
-missing, the Assistant asks for it before operating the visible editor. Chat
-continues to prepare an exact review through the existing workspace creation
-API. The public-floor-plan and interior selection shortcuts retain their owning
-manual gates. The nine compatibility controls are tracked in the coverage inventory.
-
-A declared navigation ticket retires the source lease and correlates the
-expected route and owner with the operation. The focused destination reports
-its own readiness under a new lease. Manual navigation, edited fields,
-ambiguous owners and changed authority block stale actions.
-
-`POST .../workspace-ui-receipt` carries the source identity, a fresh projection
-when available, and the execution and verification outcomes. The journal binds
-the result to the original admission and deduplicates identical retries.
-Only a verified current result starts a continuation. A stopped or expired
-step can retain bounded historical evidence without acquiring a new lease.
-Recovery distinguishes an expired unadmitted control from admitted work with
-an unconfirmed outcome.
-Both cancellation endpoints stop a managed flow through its original bound
-workspace journal. Stored receipts remain bound to the originating authenticated
-session and server origin even after Interactive is revoked.
-
-Interactive homework requires negotiated v2 step receipts. The same visible
-Diary handler submits the Assistant's scoped command to the owning endpoint.
-The owner consumes admission and rechecks current policy, authority and the
-exact learner, item and completion revision in the write transaction. A manual
-change followed by a reversal changes the revision and invalidates the original
-step. One root run can attempt one domain effect. Verified completion or
-reopening requires both the owning Model Core receipt and a fresh Diary
-observation. After revocation or settlement, the journal can reconcile a
-matching historical Core receipt without replaying the effect or continuing.
-Stop reports whether it prevented an offered homework change or the owning
-transaction committed first.
-
-Interactive campus creation uses the visible Your campuses form. The app
-verifies the exact prepared name against the same mounted field. A correlated
-`awaiting_input` receipt stages the existing durable approval and pauses the
-Assistant's run. The response returns `review_staged: true` and an empty
-continuation. Account then presents its exact human confirmation. Editing the
-name, leaving the focused form, revoking the mode, dismissing the review or
-stopping the run invalidates the pending decision. The conversation can dismiss
-a workspace review. The authenticated owning onboarding request alone can
-confirm it from the form.
-
-The owning request consumes the original approval under the policy and
-workspace locks, rechecks capacity under the account's provisioning lock,
-and commits campus creation and the authoritative receipt in the same
-transaction. An identical confirmed retry returns the owning receipt. One
-domain effect per root run still applies. Changing the active campus ends the
-old operation. The app starts setup through its existing handoff and the
-Assistant does not continue under the previous campus grant. Ordinary manual
-creation and Chat review use their existing controls.
-
-Assessment browsing reuses the existing staff and family owners. Interactive
-opens a staff list or exact projection-only detail and can browse the current
-self or dependent learner's published assessment releases. The family owner
-verifies the learner and publication together. The registered observations
-expose bounded counts, selected filters and safe status. Marks, feedback,
-learner identities, staff notes and search field contents stay out of the
-model observation. Full examination detail, term reports, canonical
-person-linked results and product effects such as marking and publication
-remain manual in the workspace.
-
-Staff Work has two Assistant-safe destinations. My responsibilities
-shows the current actor's work and authorized assignment counts. Staff leave
-review shows the current reviewer's pending and past queue with bounded counts.
-Both use the owning projection-only read. Ordinary Staff Work reads can reconcile
-coverage deadlines, so the Assistant hands those destinations over for manual use.
-Staff decisions, replies, personal leave, coverage and setup still lack
-Interactive bindings. Ordinary authorized workspace controls keep their
-existing routes and rules.
-
-The client opts into these installed browsing definitions when loading the
-workspace manifest and using managed v2. An earlier client receives compatible
-assessment navigation and manual staff handoffs. The opt-in grants no authority
-and does not change the capability-policy or AG-UI protocol version.
-
-For a declared return, the app reuses an actual retained entry when its full
-destination matches the ticket. A different or unavailable Back entry causes
-a guarded replacement to the exact requested route. Normal human Back keeps
-its current history behavior. Dirty state, takeover and mode revocation still
-prevent dispatch.
-
-Events and Reports use a shared versioned mounted-route selector contract.
-Search returns scoped feature summaries through either discovery tool, and
-Interactive can open those exact contributions. The app opens the canonical
-entry. Additional selectors describe only current mounted filters, pages
-and exact records. They do not become arbitrary model-supplied destinations.
-The manifest and agent requests negotiate this capability separately through
-`X-ThatCampus-UI-Declared-Routes: 1`. Older clients retain navigation. The
-ordinary attention routes stay manual because opening them can mark an alert
-read. After committed navigation, the runtime subscribes to the focus and
-readiness changes for the normal owning-query window. It continues as soon as
-the exact owner is ready and cancels on revocation.
-
-Event coordination, assigned Events and exact learner Events support visible
-status, date, paging and detail controls. Report releases and published
-learner term reports support scoped browse and exact release detail. These
-flows use existing read-only domain endpoints. Event operating and financial
-actions, report writes and canonical person-only progress currently remain
-manual. Interactive observations do not expose marks, private remarks or
-unregistered record content.
-
-For a Diary update, version 2 stages an exact learner, item and published
-content revision. The existing acknowledgement endpoint rechecks the current
-actor, source and mode under its owning locks. The original review is
-consumed in the same transaction as the acknowledgement row, its event and
-the durable review receipt. The user must confirm on the actual Diary item.
-A retry can return the existing receipt. A manual-first acknowledgement,
-stale content or revocation cannot complete the pending review. A previous
-recorded acknowledgement remains historical evidence. Ordinary manual
-acknowledgement stays available in both selected worlds.
-
-The compact dock, fullscreen conversation and iPad split retain the same
-conversation and workspace. The pointer follows the measured visible control.
-Stop and takeover remain available while it works. The provider and its API
-stay Live-only. Same-owner manual homework in selected Simulation continues
-to use the isolated world and its own authority.
-
-Report release reviews use review protocol 3 inside the existing v2 command
-and receipt transport. The installed client declares support before the
-server offers that review version. It verifies the local note through a
-bounded comparison in the receipt, then displays the owning report form's
-exact review. The administrator's decision binds the draft, revision and
-note. Academic Reports checks authorization, completeness and independent
-review again inside the owning transaction. A retry returns the retained
-outcome. Publish and Cancel are separate Chat approvals. The former Chat
-submit, approve and return actions retain history. Unclaimed earlier
-proposals expire as stale.
-
-The Dining and Resources browse owners opt in separately from the report
-review. They declare bounded routes and use their current authorized
-queries to verify the destination. Dining publishes only bounded menu and
-hour information to Chat. Resources Chat reads the actor's own borrowing.
-Resources operator and personal views use separate permissions, and exact
-personal detail checks the actor's current borrower or custodian binding.
-Read-only admits these checked API reads. Its policy continues to exclude
-workspace controls. These changes leave selected-Simulation manual
-workflows under their current owners.
-
-Repair report review uses separately negotiated review version 4 in the same
-v2 execution and receipt flow. Chat prepares a review through the owning
-Facilities API. Interactive prepares the location and problem through the
-visible form, verifies both values without exposing their contents in the UI
-receipt, and waits for a human to send the exact text-only self-report. The
-owning command rechecks the current reporter, intake recipient and revision
-inside the transaction and retains one exact outcome. The ordinary manual
-form retains its existing actions. Photos, linked spaces or items, assisted
-reporters, urgent reports and later repair operations need separate adapters.
-Read-only excludes both repair staging and submission. The Assistant review
-path is Live-only. Ordinary repair commands still follow their selected world.
-
-Assignments opt in through their own client declaration. Published list and
-detail owners bind the exact class, teaching offering, self learner, dependent
-or canonical academic person. The owning read returns bounded published headers
-and authorized aggregate progress. Chat and Read-only can read the current
-learner or child without opening Assignments. On-demand search resolves current
-authorized teaching classes, offerings and academic-self contexts without
-requiring the user to supply internal IDs.
-
-Assignment work uses review version 5 within workspace protocol v2. Chat can
-save the learner's private draft as a monitored effect or prepare the exact
-review for already-saved work. Interactive uses the visible learner response,
-Save draft and Review & submit attempt controls. The human confirms the saved
-text and ordered attachment manifest through the owning review. Saving and
-submitting take separate runs. The learner, assignment revision, draft revision
-and manifest are checked again inside the owning transaction. The historical
-receipt cannot authorize a retry that changes work a second time. Private draft
-and attachment contents stay outside model observations. Read-only cannot
-change a draft or queue a submission. The Assistant remains Live-only and the
-ordinary owner retains its selected-world behavior. Staff authoring, grading,
-attachment changes and reviewer handovers still need separate bindings.
-
-The [coverage inventory](../../artifacts/assistant-workspace-ui/coverage-inventory.json)
-records the active catalogue, registered controls, route branches and remaining
-bindings. End-to-end verification is tracked in
-[Verification](../VERIFICATION.md#assistant-workspace-ui).
+Live Assistant execution remains separate from selected Simulation. Ordinary
+workspace controls retain their domain-owned selected-world behavior.
 
 ### Public web browsing
 
@@ -483,6 +336,18 @@ automatic model download or public tunnel to unauthenticated Ollama.
 | OpenAI-compatible | `openai-compatible` | Explicit model and compatible endpoint; remote credentials where required. |
 | Optional local Ollama | `ollama` | Existing local service/model; code fallback is `qwen3:8b` at loopback port 11434, not the deployment recommendation. |
 
+OpenAI Responses, Anthropic Messages and OpenAI-compatible Chat Completions use
+AI SDK Core v7 through the existing `AGENT_PROVIDER` setting. Requests go directly
+to the configured provider endpoint. Each call generates one model step and
+returns tool proposals for ThatCampus to validate and dispatch. ThatCampus
+continues to own the capability catalogue, approvals, run limits and outcome
+reconciliation. OpenAI Responses omits the unsupported `propertyNames` keyword
+from its tool schema. ThatCampus still validates those keys against the canonical
+schema. Gemini and Vertex keep the official Google GenAI adapter, and
+Ollama keeps its native adapter. The evaluated AI SDK Vertex adapter dropped
+function call and result IDs in a protocol fixture. Tool-result correlation
+remains required for any future adapter migration.
+
 These settings are separate from older `AI_PROVIDER`/`OLLAMA_MODEL` copilot/photo
 configuration. Non-loopback endpoints require HTTPS, no embedded URL credentials
 or redirects. Keys, ADC and tokens remain server-only, outside source/chat/logs/UI.
@@ -499,9 +364,10 @@ service outages retain their own handling. Existing deterministic workflows can
 still run directly, and the run, tool and spending limits continue to apply.
 
 Campus image/map inference uses Gemini 3.1 Flash-Lite, which is also an explicit
-Assistant rollback setting. The models share the configured daily and monthly
-ledger. The Assistant reserves against its configured output ceiling before
-each billable attempt.
+Assistant rollback setting. The Assistant requests Low when configured to use
+Flash-Lite. The models share the configured daily and monthly ledger. The
+Assistant reserves against its configured output ceiling before each billable
+attempt.
 
 Cloud/provider status must distinguish configuration/auth readiness from an actual
 successful inference. Before use, approve data handling and evaluate the exact
@@ -513,9 +379,14 @@ Gemini/Vertex uses official `@google/genai` with native response parts and thoug
 signatures, matching function response names/IDs and grouped consecutive tool results.
 SDK automatic tool execution is disabled; application validation owns every effect.
 Bounded jittered generation retries use `p-retry`, at most three attempts per
-generation within the same total model-call allowance. SDK retries are disabled so
-each billable attempt has a durable reservation. Never automatically retry writes,
-blocked content, permission/identity failure or permanent request errors.
+model step, with at most one retry after a provider timeout. Exact Vertex token
+counting has a four-second deadline. Vertex generation has a 12-second attempt
+and 28-second step deadline on Flash-Lite, and 16/36 seconds on Flash Medium.
+Flash High permits one attempt with 24/30-second deadlines. These are local
+wait limits. A cancelled or late provider response cannot drive app work, and
+every dispatched billable attempt keeps its durable reservation. SDK retries
+are disabled. Never automatically retry writes, blocked content,
+permission/identity failure or permanent request errors.
 Diagnostics retain safe failure categories, not provider bodies or credentials.
 
 ## Access, resource and deployment limits
@@ -548,21 +419,10 @@ Private agent tables retain RLS and revoked direct browser/PUBLIC grants; a
 non-owner production runtime/RLS validation remains a separate gate, not implied
 by successful application permission tests.
 
-Use LangGraph TypeScript with PostgreSQL for the campus creation and building
-selection handoffs.
-Its [checkpoints](https://docs.langchain.com/oss/javascript/langgraph/checkpointers)
-and [interrupts](https://docs.langchain.com/oss/javascript/langgraph/interrupts)
-fit the existing database and support continuation across calls to separate
-server instances. LangGraph exposes a
-[TypeScript AG-UI adapter](https://www.npmjs.com/package/@ag-ui/langgraph).
-Google ADK has a
-[native Node AG-UI adapter](https://docs.ag-ui.com/integrations/google-adk-js),
-[TypeScript A2A and MCP tools](https://adk.dev/api-reference/typescript/), and a
-[model adapter interface](https://adk.dev/api-reference/typescript/classes/BaseLlm.html).
-The decision favors the established PostgreSQL checkpoint path and retaining our
-existing provider implementations. The app continues to own tool negotiation,
-authority checks, evidence, spending and confirmation. The existing MCP-backed
-search stays behind its scoped adapter. External A2A peers require their own
+The server uses the existing PostgreSQL run, approval and recovery records
+for API Chat. Its provider adapter handles model inference. The app owns tool
+selection, authority, evidence, spending and exact confirmation. Public search
+continues through its bounded source adapter. External peers require their own
 identity and authority review.
 
 ## External messaging transport
@@ -584,6 +444,9 @@ Reads and monitored low-impact effects use one-use 15-second in-process delegati
 to existing internal HTTP contracts, not stored browser cookies or bypassed API
 guards. Consequential effects await app review at the exact thread; provider reply
 text is never confirmation. Web and channels share AI limits.
+Approval transfer from a delegated Telegram request to a native app session
+requires a separate verified handoff. In-app Chat approvals use their originating
+authenticated session.
 
 Telegram is disabled by default. Enable only with `TELEGRAM_BOT_ENABLED`,
 `TELEGRAM_BOT_TOKEN`, random `TELEGRAM_WEBHOOK_SECRET`, trusted HTTPS `PUBLIC_URL`

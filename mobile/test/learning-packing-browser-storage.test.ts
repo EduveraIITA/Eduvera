@@ -10,7 +10,6 @@ import { IDBFactory } from 'fake-indexeddb';
 import { scopeIdentity } from '../src/lib/api-policy';
 import { createBrowserDeviceStorage } from '../src/lib/device-storage-browser';
 import * as diaryPolicy from '../src/lib/learning-diary-policy';
-import * as workspaceProtocol from '../../packages/contracts/src/workspace-ui-protocol';
 
 const require = createRequire(import.meta.url), { JSDOM } = require('jsdom'), { createRoot } = require('react-dom/client');
 const crypto = webcrypto as unknown as Crypto, hash = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -47,9 +46,9 @@ async function mount(factory: IDBFactory, session: Context, run: (h: any) => Pro
     '../lib/native-pending-action': { useNativePendingAction: () => ({ locked: false, busy: false, error: '', action: null, run() { domainEffects++; throw new Error('A private packing check must not report completion.'); }, recover() { domainEffects++; throw new Error('No packing server command exists.'); } }) },
     '../lib/use-operation-context': { useOperationContext: () => () => () => undefined },
     '../lib/learning-diary-policy': diaryPolicy, '../lib/learning-authoring-policy': {},
-    '../../../packages/contracts/src/workspace-ui-protocol': workspaceProtocol,
+
     '../ui/Alert': { Alert: { alert() { assert.fail('Packing must not open a workspace review.'); } } },
-    '../lib/workspace-ui-controls': {}, '../ui/WorkspaceUiProvider': { useWorkspaceUiSurface(surface: unknown) { assert.equal(surface, undefined); } },
+
     '../ui/components': { Page: children, Section: ({ title, children }: any) => React.createElement('section', null, React.createElement('h2', null, title), children), Notice: ({ message }: any) => React.createElement('p', null, message), Row: ({ title }: any) => React.createElement('div', null, title), Empty: ({ title }: any) => React.createElement('p', null, title) },
     '../ui/DomainControls': { Disclosure: children, SegmentedControl: () => null },
     '../ui/BackNavigation': { useCampusNavigation: () => ({ onNavigate() {} }), useScreenExitGuard() {} }, '../ui/TemporalField': { TemporalField: () => null },

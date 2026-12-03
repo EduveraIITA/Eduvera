@@ -8,37 +8,27 @@ import { learningResourceEnvelope, learningSessionMaterials, learningWorkRefresh
 import { learningAuthoringObsolete } from '../lib/learning-authoring-policy';
 import { LearningOfferingsHub, LearningOfferingPanel } from './LearningOfferings';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Linking, Platform, Switch, Text, View } from 'react-native';
+import { Linking, Platform, Switch, Text, View } from 'react-native';
 import { Alert } from '../ui/Alert';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { TemporalField } from '../ui/TemporalField';
 import * as Crypto from 'expo-crypto';
-import { useQueryClient } from '@tanstack/react-query';
 import { pickPrivateFile, readPrivateFile, removePrivateFile } from '../lib/private-file';
 import { assertWorkspaceManifestContext, normalizeWorkspaceManifest } from '../../../packages/contracts/src/workspace-normalizer';
-import type { WorkspaceUiFeature } from '../../../packages/contracts/src/workspace-ui';
-import { workspaceAssignmentResponse, workspaceUiId } from '../../../packages/contracts/src/workspace-ui-protocol';
-import { workspaceUiDeclaredOwnerMatchesHref, workspaceUiFeatureForRoute } from '../../../packages/contracts/src/workspace-ui-navigation';
+import { assignmentResponseCodeUnits } from '../../../packages/contracts/src/assignment-response';
 import type { TeachingSessionItem as Session, TeachingSessionDetail as SessionDetail, TeachingMaterial } from '../../../packages/contracts/src/wire/features/teaching-sessions/api';
 import type { AssignmentList, AssignmentFile, AssignmentWork, AssignmentClassDetail as AssignmentClass } from '../../../packages/contracts/src/wire/features/learning/assignmentApi';
 import { useSession } from '../auth/SessionProvider';
-import { apiFetch, captureApiContext, downloadCampusFile, getApiOrigin } from '../lib/api';
-import { sameCampusHref } from '../lib/back-policy';
+import { captureApiContext, downloadCampusFile, getApiOrigin } from '../lib/api';
 import { useNativePendingAction, type NativePendingInput } from '../lib/native-pending-action';
 import { useApi } from '../lib/query';
 import { useOperationContext } from '../lib/use-operation-context';
-import { workspaceUiEffectPress, workspaceUiInput, workspaceUiPress, workspaceUiSummary } from '../lib/workspace-ui-controls';
-import type { WorkspaceUiReviewAction } from '../lib/workspace-ui-runtime';
 import { LearningElectiveChange } from './LearningElectiveChange';
 import { Button, Empty, Field, ListGroup, Loading, Notice, Page, Row, Section } from '../ui/components';
 import { ControlButton, Disclosure, Facts, InfoDisclosure, SegmentedControl } from '../ui/DomainControls';
 import { DomainText } from './ResourcesScreen';
 import { useTheme } from '../ui/theme';
-import { useWorkspaceUiSurface } from '../ui/WorkspaceUiProvider';
-import { assignmentBrowseBack, assignmentBrowseDetailMatches, assignmentBrowseListMatches, assignmentBrowsePageControls,
-  assignmentBrowsePageLimit, isAssignmentBrowseScope, publishedAssignmentMatches } from './LearningAssignmentBrowseControls';
-import { assignmentDraftBasis, assignmentDraftInput, assignmentDraftManifest, assignmentSubmitInput, assignmentSubmitReceiptMatches,
-  assignmentWorkReceiptMatches, type AssignmentWorkOwner } from './LearningAssignmentWorkControls';
+import { assignmentDraftInput, assignmentSubmitInput } from './assignment-work-input';
 
 type Props = { href: string; onNavigate: (href: string) => void };
 type PickedFile = { uri: string; name: string; type: string; size: number; hash: string };
@@ -109,24 +99,23 @@ export function LearningScreen(props: Props) {
   if (path.includes('/session')) return <TeachingSessions key={`${scopeKey}:${props.href}`} {...props} date={date} />;
   const prefix = assignments ? 'assignments' : 'diary', surfaces = manifest.areas.flatMap(area => area.surfaces).filter(surface => surface.key.startsWith(`${prefix}:`));
   const scope = q.get('scope'), id = scope === 'class' ? q.get('class_section_id') : scope === 'offering' ? q.get('offering_id') : scope === 'person' ? q.get('person_id') : q.get('student_id');
-  const workspaceFeature = assignments && !query.isFetching ? workspaceUiFeatureForRoute(manifest.ui_features, 'assignments-browse', props.href) : undefined;
   if (assignments && scope === 'review_handover') return <LearningAssignmentHandovers key={`${scopeKey}:review-handovers:${props.href}`} {...props} />;
   if (assignments && scope === 'elective_change') return <LearningElectiveChange key={`${scopeKey}:elective:${props.href}`} {...props} />;
   const expected = `${prefix}:${scope}:${id}`;
   if (assignments && !scope && !id) return <LearningOfferingsHub {...props} surfaces={surfaces} />;
-  if (assignments && scope === 'offering' && id) return <LearningOfferingPanel key={`${scopeKey}:offering:${id}`} id={id} {...props} renderContent={(header, offeringReady) => <Assignments {...props} schoolId={schoolId} scope={scope} identityId={id} header={header} workspaceFeature={workspaceFeature} parentReady={offeringReady} />} />;
-  if (assignments && scope === 'person' && id) return <Assignments key={`${scopeKey}:person:${id}`} {...props} schoolId={schoolId} scope={scope} identityId={id} workspaceFeature={workspaceFeature} />;
+  if (assignments && scope === 'offering' && id) return <LearningOfferingPanel key={`${scopeKey}:offering:${id}`} id={id} {...props} renderContent={header => <Assignments {...props} schoolId={schoolId} scope={scope} identityId={id} header={header} />} />;
+  if (assignments && scope === 'person' && id) return <Assignments key={`${scopeKey}:person:${id}`} {...props} schoolId={schoolId} scope={scope} identityId={id} />;
   if (!scope && !id) return <Page title={assignments ? 'Assignments' : 'Diary & practice'}><Section title="Available to you">{surfaces.filter(surface => surface.key !== 'assignments:setup').map(surface => <Row key={surface.key} title={surface.label} detail={surface.description} icon="learning" onPress={() => props.onNavigate(surface.href)} />)}{!surfaces.length ? <Empty title="No learning context is currently available" /> : null}</Section></Page>;
   if (!id || !surfaces.some(surface => surface.key === expected)) return <Page title="Learning"><Empty title="This learning context is unavailable" message="The exact class, learning group or relationship is no longer available. No different learner was selected." /><Button title="Open Areas" kind="secondary" onPress={() => props.onNavigate('/areas')} /></Page>;
-  return assignments ? <Assignments key={`${scopeKey}:${scope}:${id}`} {...props} schoolId={schoolId} scope={scope!} identityId={id} workspaceFeature={workspaceFeature} /> : scope === 'class' ? <LearningClassPractice key={`${scopeKey}:${scope}:${id}`} href={props.href} classId={id} /> : <LearningPersonalDiary key={`${scopeKey}:${scope}:${id}:${date}`} href={props.href} studentId={id} self={scope === 'self'} date={date}
-    workspaceFeature={workspaceUiFeatureForRoute(manifest.ui_features, 'diary-relationship', props.href)?.feature_id} />;
+  return assignments ? <Assignments key={`${scopeKey}:${scope}:${id}`} {...props} schoolId={schoolId} scope={scope!} identityId={id} /> : scope === 'class' ? <LearningClassPractice key={`${scopeKey}:${scope}:${id}`} href={props.href} classId={id} /> : <LearningPersonalDiary key={`${scopeKey}:${scope}:${id}:${date}`} href={props.href} studentId={id} self={scope === 'self'} date={date} />;
 }
 
 function TeachingSessions({ href, onNavigate, date }: Props & { date: string }) {
   const q = qOf(href), selection = nativeTeachingSelection(q), page = pageOf(q.get('page')), historyPage = pageOf(q.get('history_page'));
+  const projection: Record<string, string> = q.getAll('projection_only').length === 1 && q.get('projection_only') === '1' ? { projection_only: '1' } : {};
   const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(`${date}T12:00:00Z`)) && new Date(`${date}T12:00:00Z`).toISOString().slice(0, 10) === date;
-  const list = useApi<{ date: string; items: Session[]; total_pages: number }>(validDate && selection === null ? `/api/v1/learning/sessions?${new URLSearchParams({ date, page: String(page) })}` : null);
-  const detailParams = new URLSearchParams({ date, history_page: String(historyPage) });
+  const list = useApi<{ date: string; items: Session[]; total_pages: number }>(validDate && selection === null ? `/api/v1/learning/sessions?${new URLSearchParams({ date, page: String(page), ...projection })}` : null);
+  const detailParams = new URLSearchParams({ date, history_page: String(historyPage), ...projection });
   if (selection && !('session_id' in selection)) for (const [key, value] of Object.entries(selection)) if (value) detailParams.set(key, value);
   const detail = useApi<SessionDetail>(validDate && selection ? 'session_id' in selection ? `/api/v1/learning/sessions/${encodeURIComponent(selection.session_id!)}?${detailParams}` : `/api/v1/learning/sessions/open?${detailParams}` : null);
   if (!validDate || selection === false) return <Page title="Teaching sessions"><Empty title="This session link is incomplete" message="Open the exact current session from Timetable." /><Button title="Open timetable" kind="secondary" onPress={() => onNavigate('/areas/timetable/schedule')} /></Page>;
@@ -180,102 +169,54 @@ function SessionWorkspace({ href, onNavigate, initial, refresh, historyPage }: P
   </Page>;
 }
 
-function Assignments({ href, onNavigate, schoolId, scope, identityId, header, workspaceFeature, parentReady = true }: Props & {
-  schoolId: string; scope: string; identityId: string; header?: React.ReactNode; workspaceFeature?: WorkspaceUiFeature; parentReady?: boolean;
+function Assignments({ href, onNavigate, schoolId, scope, identityId, header }: Props & {
+  schoolId: string; scope: string; identityId: string; header?: React.ReactNode;
 }) {
   const q = qOf(href), page = pageOf(q.get('page')), id = q.get('assignment'), person = scope === 'person' || scope === 'offering', learnerId = scope === 'class' || scope === 'offering' ? q.get('learner') : identityId;
   const listParams = new URLSearchParams({ page: String(page), [scope === 'class' ? 'class_section_id' : scope === 'offering' ? 'offering_id' : scope === 'person' ? 'person_id' : 'student_id']: identityId });
-  const list = useApi<AssignmentList>(`/api/v1/learning/assignments/?${listParams}`, workspaceFeature && !id ? { staleTime: 0 } : undefined);
+  const list = useApi<AssignmentList>(`/api/v1/learning/assignments/?${listParams}`);
   const path = id ? `/api/v1/learning/assignments/${encodeURIComponent(id)}/${learnerId ? `${person ? 'people' : 'work'}/${encodeURIComponent(learnerId)}/` : ''}` : '';
-  const detail = useApi<AssignmentWork | AssignmentClass>(id ? `${path}?page=${page}` : null, workspaceFeature && id ? { staleTime: 0 } : undefined);
+  const detail = useApi<AssignmentWork | AssignmentClass>(id ? `${path}?page=${page}` : null);
   const title = detail.data?.item?.title ?? 'Assignments';
   const composing = q.get('create') === 'assignment' || q.get('edit') === 'assignment';
   const assignmentDestination = (value: string) => hrefWith(href, { assignment: value, learner: '', page: '' });
   const pageDestination = (value: number) => hrefWith(href, { page: String(value) });
   const backDestination = assignmentDestination('');
-  const owner = workspaceFeature && isAssignmentBrowseScope(scope) && workspaceFeature.definition?.variant === scope && !composing &&
-    !q.has('learner') && page <= assignmentBrowsePageLimit ? { feature: workspaceFeature, scope } : undefined;
-  const read = id ? detail : list;
-  const loading = !parentReady || read.isPending || read.isFetching;
-  const classDetail = detail.data && 'progress' in detail.data ? detail.data : undefined;
-  const workDetail = detail.data && !('progress' in detail.data) ? detail.data : undefined;
-  const mountedList = owner && !id && !loading && !list.isError && assignmentBrowseListMatches(list.data, owner.scope, identityId, page) ? list.data : undefined;
-  const publishedRows = owner && mountedList ? mountedList.items.flatMap((item, index) => {
-    if (!publishedAssignmentMatches(item, owner.scope, schoolId, identityId) || mountedList.items.filter(candidate => candidate.id === item.id).length !== 1) return [];
-    const destination = assignmentDestination(item.id);
-    if (!workspaceUiDeclaredOwnerMatchesHref(owner.feature, destination)) return [];
-    return [workspaceUiPress({ id: `assignment-row-${index + 1}`, label: `Published assignment in row ${index + 1}`, kind: 'row',
-      sourceKey: `${item.id}:${item.revision}`, acceptsDestination: next => sameCampusHref(next, destination),
-      onPress: ({ navigate }) => navigate(assignmentDestination(item.id)),
-      verify: next => sameCampusHref(next.href, destination) && next.controls.some(control => control.id === 'assignment-detail') })];
-  }) : [];
-  const validDetail = owner && id && !loading && !detail.isError && assignmentBrowseDetailMatches(detail.data, owner.scope, schoolId, identityId, id, page);
-  // Keep learner detail registration with the draft owner, which can see dirty
-  // or retained work. Staff overview never registers individual learner rows.
-  const registerHere = owner && (!validDetail || !workDetail);
-  useWorkspaceUiSurface(registerHere ? {
-    feature: owner.feature.feature_id, href, title: id ? 'Published assignment detail' : 'Assignments',
-    state: loading ? 'loading' : mountedList || validDetail ? 'ready' : 'blocked',
-    controls: mountedList ? [
-      workspaceUiSummary({ id: 'assignment-list', label: 'Published assignments', kind: 'table', summary: `${publishedRows.length} published assignments shown on page ${page}.` }),
-      ...publishedRows, ...assignmentBrowsePageControls(owner.feature, page, mountedList.has_more, pageDestination, 'assignment-list'),
-    ] : validDetail && classDetail ? [
-      workspaceUiSummary({ id: 'assignment-detail', label: 'Published assignment detail', kind: 'dialog',
-        summary: `${classDetail.progress.needs_review} to review. ${classDetail.progress.submitted} of ${classDetail.progress.total} submitted. Page ${page}.` }),
-      ...assignmentBrowsePageControls(owner.feature, page, classDetail.progress.has_more, pageDestination, 'assignment-detail'),
-      assignmentBrowseBack(backDestination, `${classDetail.item.id}:${classDetail.item.revision}`),
-    ] : [],
-  } : undefined);
   if (composing) {
     if (!list.data || id && !detail.data) return <Page title="Assignment draft">{list.isError || detail.isError ? <Empty title="The current assignment context could not load" onRetry={() => { void list.refetch(); if (id) void detail.refetch(); }} /> : <Loading />}</Page>;
     const initial = id && detail.data && 'progress' in detail.data && detail.data.can_edit && detail.data.item.state === 'draft' ? detail.data.item : undefined;
     if (!list.data.can_create || id && !initial) return <Page title="Assignment draft"><Empty title="This assignment draft cannot currently be edited" /></Page>;
     return <LearningAssignmentComposer key={id ?? 'new-assignment'} href={href} parentHref={hrefWith(href,{ create: '', edit: '' })} list={{ ...list.data, can_create: list.data.can_create && !list.isError && !detail.isError }} initial={initial} />;
   }
-  if (id) return detail.isPending ? <Page title={title}><Loading /></Page> : detail.isError || !detail.data ? <Page title={title}><Empty title="Assignment unavailable" message={detail.error?.message} onRetry={() => void detail.refetch()} /></Page> : 'progress' in detail.data ? <Page title={title}><ScreenBack title="Back to assignments" fallbackHref={backDestination} /><Row title="Instructions" detail={detail.data.item.instructions} />{detail.data.can_edit && detail.data.item.state === 'draft' ? <Button title="Edit and publish draft" onPress={() => onNavigate(hrefWith(href,{ edit: 'assignment' }))} /> : null}<Notice message={`${detail.data.progress.needs_review} to review · ${detail.data.progress.submitted} of ${detail.data.progress.total} submitted`} /><Section title="Learner work">{detail.data.progress.items.map(learner => <Row key={learner.id} title={learner.name} status={nice(learner.status)} onPress={detail.data!.can_review ? () => onNavigate(hrefWith(href, { learner: learner.id, page: '' })) : undefined} />)}</Section><PageButtons page={page} hasMore={detail.data.progress.has_more} onPage={value => onNavigate(pageDestination(value))} /></Page> : <AssignmentWorkspace key={`${id}:${learnerId ?? 'self'}`} {...{ href, onNavigate, backDestination }} initial={detail.data} path={path} workspaceFeature={validDetail ? owner?.feature : undefined} refresh={async () => { const result = await detail.refetch({ throwOnError: true }); if (!result.data || 'progress' in result.data || result.data.item.id !== id) throw new Error('The saved assignment did not match this work.'); return result.data; }} />;
+  if (id) return detail.isPending ? <Page title={title}><Loading /></Page> : detail.isError || !detail.data ? <Page title={title}><Empty title="Assignment unavailable" message={detail.error?.message} onRetry={() => void detail.refetch()} /></Page> : 'progress' in detail.data ? <Page title={title}><ScreenBack title="Back to assignments" fallbackHref={backDestination} /><Row title="Instructions" detail={detail.data.item.instructions} />{detail.data.can_edit && detail.data.item.state === 'draft' ? <Button title="Edit and publish draft" onPress={() => onNavigate(hrefWith(href,{ edit: 'assignment' }))} /> : null}<Notice message={`${detail.data.progress.needs_review} to review · ${detail.data.progress.submitted} of ${detail.data.progress.total} submitted`} /><Section title="Learner work">{detail.data.progress.items.map(learner => <Row key={learner.id} title={learner.name} status={nice(learner.status)} onPress={detail.data!.can_review ? () => onNavigate(hrefWith(href, { learner: learner.id, page: '' })) : undefined} />)}</Section><PageButtons page={page} hasMore={detail.data.progress.has_more} onPage={value => onNavigate(pageDestination(value))} /></Page> : <AssignmentWorkspace key={`${id}:${learnerId ?? 'self'}`} {...{ href, onNavigate, backDestination }} initial={detail.data} path={path} refresh={async () => { const result = await detail.refetch({ throwOnError: true }); if (!result.data || 'progress' in result.data || result.data.item.id !== id) throw new Error('The saved assignment did not match this work.'); return result.data; }} />;
   return <Page title="Assignments" subtitle={list.data?.offering?.name ?? list.data?.class_section?.label ?? list.data?.learner?.name ?? list.data?.student?.name} refreshing={list.isRefetching} onRefresh={() => void list.refetch()}>{header}{list.data?.can_create && !list.isError ? <Button title="New assignment" onPress={() => onNavigate(hrefWith(href,{ create: 'assignment', assignment: '', learner: '' }))} /> : null}{list.isPending ? <Loading /> : list.isError ? <Empty title="Assignments could not load" message={list.error.message} onRetry={() => void list.refetch()} /> : list.data?.items.length ? <Section title="Assignments"><ListGroup><View style={{ paddingHorizontal: 16 }}>{list.data.items.map((item, index) => <Row key={item.id} variant="plain" separator={index > 0} title={item.title} detail={item.state === 'draft' ? 'Private assignment draft' : item.due_at ? `Due ${new Date(item.due_at).toLocaleString()}` : 'No due date'} status={nice(item.state)} icon="learning" onPress={() => onNavigate(assignmentDestination(item.id))} />)}</View></ListGroup></Section> : <Empty title="No assignments published in this context" />}<PageButtons page={page} hasMore={list.data?.has_more === true} onPage={value => onNavigate(pageDestination(value))} /></Page>;
 }
-function AssignmentWorkspace({ href, onNavigate, initial, path, refresh, backDestination, workspaceFeature }: Props & {
-  initial: AssignmentWork; path: string; refresh: () => Promise<AssignmentWork>; backDestination: string; workspaceFeature?: WorkspaceUiFeature;
+function AssignmentWorkspace({ href, onNavigate, initial, path, refresh, backDestination }: Props & {
+  initial: AssignmentWork; path: string; refresh: () => Promise<AssignmentWork>; backDestination: string;
 }) {
   const [source, setSource] = useState(initial), [body, setBody] = useState(initial.draft?.body ?? ''), [feedback, setFeedback] = useState(''), [decision, setDecision] = useState<'reviewed' | 'request_changes'>('reviewed'), [localError, setLocalError] = useState('');
-  const [assistantBusy, setAssistantBusy] = useState(false);
-  const latestInputs = useRef({ body, feedback }), assistantBody = useRef<string | undefined>(undefined), manualVersion = useRef(0);
-  const assignmentFlight = useRef(false), filePicker = useRef(false), humanReview = useRef(false), alive = useRef(true);
-  latestInputs.current = { body, feedback };
+  const filePicker = useRef(false), humanReview = useRef(false);
   const { colors } = useTheme();
-  const { scopeKey, schoolId, environment } = useSession(), cache = useQueryClient();
   const readPath = `${path}?page=${qOf(href).get('page') ?? '1'}`;
-  const captureAction = useOperationContext(JSON.stringify([href, readPath]));
   const write = useLearningWrite(refresh, href, readPath), dirty = body !== (source.draft?.body ?? '');
-  const changeBody = (value: string, assistant = false) => {
-    latestInputs.current.body = value;
-    assistantBody.current = assistant ? value : undefined;
-    if (!assistant) manualVersion.current++;
-    setBody(value);
-  };
-  const changeFeedback = (value: string) => { latestInputs.current.feedback = value; setFeedback(value); };
   const conflict = (initial.draft?.revision ?? 0) > (source.draft?.revision ?? 0) || initial.item.revision > source.item.revision || initial.attempts[0]?.id !== source.attempts[0]?.id;
-  const learner = initial.learner ?? initial.student, disabled = write.locked || conflict || assistantBusy;
-  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const learner = initial.learner ?? initial.student, disabled = write.locked || conflict;
   useEffect(() => {
     if (!dirty && !feedback && !write.locked && initial !== source && initial.item.revision >= source.item.revision &&
         (initial.draft?.revision ?? 0) >= (source.draft?.revision ?? 0)) {
-      assistantBody.current = undefined;
       setSource(initial);
       setBody(initial.draft?.body ?? '');
     }
   }, [initial, dirty, feedback, write.locked, source]);
-  const accept = (next: AssignmentWork) => { assistantBody.current = undefined; setSource(next); setBody(next.draft?.body ?? ''); setFeedback(''); };
+  const accept = (next: AssignmentWork) => { setSource(next); setBody(next.draft?.body ?? ''); setFeedback(''); };
   const identity = (revision = source.draft?.revision ?? 0) => ({ kind: 'assignment' as const, sourceId: source.item.id, revision });
   const save = () => {
-    if (assignmentFlight.current || humanReview.current || filePicker.current) return;
+    if (humanReview.current || filePicker.current) return;
     void write.run(identity(), { endpoint: path, method: 'PUT', body: assignmentDraftInput(body, source.draft?.revision ?? 0) }, accept);
   };
   const attach = async () => {
-    if (assignmentFlight.current || humanReview.current || filePicker.current) return;
+    if (humanReview.current || filePicker.current) return;
     filePicker.current = true;
-    manualVersion.current++;
     setLocalError('');
     try {
       const transport = captureApiContext(), selected = await chooseFile(); transport.assertCurrent();
@@ -288,56 +229,6 @@ function AssignmentWorkspace({ href, onNavigate, initial, path, refresh, backDes
   const reviewCurrent = async () => { try { const latest = await refresh(); Alert.alert('Review current assignment', `${latest.item.title} · ${nice(latest.state)}\nYour local text is retained until you choose.`, [{ text: 'Keep this view', style: 'cancel' }, { text: 'Use saved work', onPress: () => { accept(latest); write.reviewed(); } }, ...(latest.can_write ? [{ text: 'Keep my response', onPress: () => { setSource(latest); write.reviewed(); } }] : [])]); } catch (cause) { setLocalError(errorText(cause)); } };
   const download = (file: AssignmentFile) => void downloadCampusFile(`${path}files/${encodeURIComponent(file.id)}/`, file.original_name).catch(cause => setLocalError(errorText(cause)));
 
-  const scope = workspaceFeature?.definition?.variant;
-  const assignmentOwner: AssignmentWorkOwner | undefined = environment.mode === 'live' && schoolId && initial.learner &&
-    (scope === 'self' || scope === 'person') && workspaceFeature?.controls.some(control => control.control_id === 'assignment-response')
-    ? { scope, learnerId: initial.learner.id, schoolId, assignmentId: initial.item.id } : undefined;
-  const basis = assignmentOwner && assignmentDraftBasis(source, assignmentOwner);
-  const currentBasis = assignmentOwner && assignmentDraftBasis(initial, assignmentOwner);
-  // The published detail can render before its retained writer knows whether an
-  // earlier command is pending. Wait for that guard before advertising work.
-  const workHydrating = !!assignmentOwner && !!currentBasis && initial.can_write === true && write.ready === false;
-  const writable = !!basis && !!currentBasis && basis.revision === currentBasis.revision && basis.manifestHash === currentBasis.manifestHash &&
-    !disabled && initial.can_write === true && source.can_write === true && source.item.revision === initial.item.revision;
-  const canReviewSubmit = writable && initial.can_submit === true && !dirty && basis.revision > 0 && (!!body.trim() || source.files.length > 0);
-  const currentWork = useRef({ writable, canReviewSubmit, revision: source.item.revision, basis });
-  currentWork.current = { writable, canReviewSubmit, revision: source.item.revision, basis };
-  const available = () => !write.isLocked() && !filePicker.current && !humanReview.current && !assignmentFlight.current;
-  const contextKind = scope === 'person' ? 'learning_offering' : 'class_term';
-  const verifiedSave = useRef<number | undefined>(undefined);
-  const sourceKey = JSON.stringify([source.item.id, source.item.revision, basis?.revision, basis?.manifestHash, source.attempts[0]?.id]);
-  const hash = (text: string) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, text);
-
-  function checkSource(assertOperation: () => void, invocation: Pick<WorkspaceUiReviewAction, 'assertCurrent' | 'signal'>) {
-    assertOperation();
-    invocation.assertCurrent();
-    if (!alive.current || invocation.signal.aborted || AppState.currentState !== 'active') throw new Error('This assignment action is no longer current.');
-  }
-  function checkDraft(expectedBody: string, version: number) {
-    const current = currentWork.current;
-    if (!basis || !current.writable || current.revision !== source.item.revision || current.basis?.revision !== basis.revision ||
-        current.basis.manifestHash !== basis.manifestHash || latestInputs.current.body !== expectedBody || manualVersion.current !== version ||
-        latestInputs.current.feedback || write.isLocked() || filePicker.current) throw new Error('The assignment draft changed. Your work is retained.');
-  }
-  async function readCurrentBasis(owner: AssignmentWorkOwner, expectedRevision: number, manifestHash: string, assertCurrent: () => void, signal: AbortSignal) {
-    const fresh = await apiFetch<AssignmentWork>(readPath, { signal });
-    assertCurrent();
-    const draft = assignmentDraftBasis(fresh, owner);
-    if (!draft || !fresh.can_write || fresh.item.revision !== source.item.revision || draft.revision !== expectedRevision ||
-        draft.manifestHash !== manifestHash) throw new Error('The saved assignment or its exact draft changed. Review the current work.');
-    return fresh;
-  }
-  function installFreshWork(fresh: AssignmentWork, expectedBody: string, version: number) {
-    cache.setQueryData(['campus', scopeKey, readPath], fresh);
-    setSource(fresh);
-    if (latestInputs.current.body === expectedBody && manualVersion.current === version) {
-      assistantBody.current = undefined;
-      latestInputs.current.body = fresh.draft?.body ?? '';
-      setBody(latestInputs.current.body);
-      return true;
-    }
-    return false;
-  }
   function showSubmitReview(response: string, files: AssignmentFile[], confirm: () => void, dismiss: () => void) {
     const preview = response.trim() ? `${response.slice(0, 250)}${response.length > 250 ? '…' : ''}\n` : '';
     Alert.alert('Submit this exact attempt?', `${preview}${files.length} attached files. Submitted text and files are retained unchanged; another attempt opens only when the reviewer requests changes.`, [
@@ -346,165 +237,20 @@ function AssignmentWorkspace({ href, onNavigate, initial, path, refresh, backDes
     ], { cancelable: true, onDismiss: dismiss });
   }
   function manualSubmit() {
-    if (!available()) return;
+    if (write.isLocked() || filePicker.current || humanReview.current) return;
     humanReview.current = true;
     showSubmitReview(body, source.files, () => {
       if (!humanReview.current) return;
       humanReview.current = false;
-      if (assignmentFlight.current || filePicker.current) return;
+      if (filePicker.current) return;
       void write.run(identity(), { endpoint: `${path}submit/`, body: assignmentSubmitInput(source.draft?.revision ?? 0, Crypto.randomUUID()) }, accept);
     }, () => { humanReview.current = false; });
   }
-  function stageSubmit(invocation: WorkspaceUiReviewAction) {
-    const { review, signal, claim } = invocation;
-    if (review.kind !== 'assignment_submit' || signal.aborted || !assignmentOwner || !basis || !canReviewSubmit || !available() ||
-        review.assignmentId !== assignmentOwner.assignmentId || review.learnerId !== assignmentOwner.learnerId ||
-        review.contextKind !== contextKind || review.expectedAssignmentRevision !== source.item.revision ||
-        review.expectedDraftRevision !== basis.revision || review.manifestHash !== basis.manifestHash ||
-        !workspaceUiId(review.actionId) || !workspaceUiId(review.attemptId)) return;
-    const expires = Date.parse(review.expiresAt);
-    if (!Number.isFinite(expires) || expires <= Date.now()) return;
-    const assertOperation = captureAction(), version = manualVersion.current;
-    const assertCurrent = () => checkSource(assertOperation, invocation);
-    const assertReview = () => {
-      assertCurrent();
-      checkDraft(body, version);
-      if (!currentWork.current.canReviewSubmit || expires <= Date.now()) throw new Error('This assignment review is no longer current.');
-    };
-    return () => new Promise<undefined>((resolve, reject) => {
-      assertReview();
-      assignmentFlight.current = true;
-      let decided = false;
-      const once = () => {
-        if (decided) return false;
-        decided = true;
-        clearTimeout(timer);
-        signal.removeEventListener('abort', stop);
-        return true;
-      };
-      const stop = () => { if (once()) { assignmentFlight.current = false; resolve(undefined); } };
-      const dismiss = () => {
-        if (!once()) return;
-        assignmentFlight.current = false;
-        if (signal.aborted) resolve(undefined);
-        else void invocation.dismiss().then(() => resolve(undefined), reject);
-      };
-      const confirm = async () => {
-        if (!once()) return;
-        try {
-          assertReview();
-          const current = await readCurrentBasis(assignmentOwner, basis.revision, basis.manifestHash, assertReview, signal);
-          if (current.can_submit !== true || await hash(assignmentDraftManifest(basis.body, current.files)) !== basis.manifestHash) {
-            throw new Error('The current assignment or saved submission manifest changed.');
-          }
-          assertReview();
-          const pending = invocation.send(`${path}submit/`, { method: 'POST', body: JSON.stringify({
-            ...assignmentSubmitInput(basis.revision, review.attemptId), command_id: review.actionId,
-            expected_assignment_revision: review.expectedAssignmentRevision, expected_manifest_hash: review.manifestHash, workspace_review: claim,
-          }) });
-          setAssistantBusy(true);
-          setLocalError('');
-          const proof = assignmentSubmitReceiptMatches(await pending, assignmentOwner, basis.revision + 1, review.attemptId, review.manifestHash);
-          if (!proof) throw new Error('The exact submitted attempt could not be confirmed. Check the saved Assistant result.');
-          assertCurrent();
-          const fresh = await apiFetch<AssignmentWork>(readPath, { signal });
-          assertCurrent();
-          const attempt = fresh.attempts?.find(value => value.id === review.attemptId);
-          if (!assignmentDraftBasis(fresh, assignmentOwner) || attempt?.manifest_hash !== review.manifestHash ||
-              attempt.attempt_number !== proof.attemptNumber || attempt.submitted_at !== proof.submittedAt) {
-            throw new Error('The exact submitted attempt could not be loaded. Check the saved Assistant result.');
-          }
-          installFreshWork(fresh, body, version);
-          resolve(undefined);
-        } catch (cause) {
-          if (!signal.aborted && alive.current) setLocalError(errorText(cause));
-          reject(cause);
-        } finally {
-          assignmentFlight.current = false;
-          if (alive.current) setAssistantBusy(false);
-        }
-      };
-      const timer = setTimeout(dismiss, Math.max(0, expires - Date.now()));
-      signal.addEventListener('abort', stop, { once: true });
-      showSubmitReview(basis.body, source.files, () => void confirm(), dismiss);
-    });
-  }
-
-  useScreenExitGuard({ dirty: (dirty || !!feedback) && !write.action, blocked: write.busy || assistantBusy, title: 'Leave unsaved work?', message: 'Only saved work is retained. Private drafts are visible only to the learner.' });
-  useWorkspaceUiSurface(workspaceFeature ? () => ({
-    feature: workspaceFeature.feature_id, href, title: 'Published assignment detail', state: workHydrating ? 'loading' : 'ready',
-    controls: [workspaceUiSummary({ id: 'assignment-detail', label: 'Published assignment detail', kind: 'dialog', summary: 'The exact published assignment is visible.' }),
-      assignmentBrowseBack(backDestination, JSON.stringify([initial.item.id, initial.item.revision, initial.draft?.revision, initial.attempts[0]?.id]),
-        !write.locked && !dirty && !feedback && !conflict && latestInputs.current.body === body &&
-        latestInputs.current.feedback === feedback && !assistantBusy && !write.isLocked() && !filePicker.current && !humanReview.current),
-      ...(assignmentOwner && basis ? [
-        ...(source.item.submission_mode === 'files' ? [] : [workspaceUiInput({
-          id: 'assignment-response', label: 'Your response', kind: 'text', value: body, sourceKey,
-          enabled: writable && !basis.body && !body && manualVersion.current === 0 && latestInputs.current.body === body,
-          onChange(value, action) {
-            action.assertCurrent();
-            if (!available() || !workspaceAssignmentResponse(value) || value === body || latestInputs.current.body !== body ||
-                manualVersion.current !== 0 || body) return false;
-            changeBody(value, true);
-            return true;
-          },
-        })]),
-        workspaceUiEffectPress({
-          id: 'save-assignment-draft', label: 'Save draft', sourceKey,
-          enabled: writable && dirty && assistantBody.current === body && latestInputs.current.body === body && !feedback,
-          async onPress(invocation) {
-            const { admission, claim, signal } = invocation;
-            if (admission.kind !== 'assignment_draft_save' || !available() || !writable || !dirty || assistantBody.current !== body ||
-                admission.assignmentId !== assignmentOwner.assignmentId || admission.learnerId !== assignmentOwner.learnerId ||
-                admission.contextKind !== contextKind || admission.expectedAssignmentRevision !== source.item.revision ||
-                admission.expectedDraftRevision !== basis.revision || admission.manifestHash !== basis.manifestHash) return false;
-            const assertOperation = captureAction(), version = manualVersion.current;
-            const assertCurrent = () => checkSource(assertOperation, invocation);
-            const assertReady = () => { assertCurrent(); checkDraft(body, version); if (assistantBody.current !== body) throw new Error('Your current response needs fresh review.'); };
-            assignmentFlight.current = true;
-            verifiedSave.current = undefined;
-            try {
-              assertReady();
-              const authoredHash = await hash(body);
-              assertReady();
-              if (authoredHash !== admission.bodyHash) return false;
-              const current = await readCurrentBasis(assignmentOwner, basis.revision, basis.manifestHash, assertReady, signal);
-              const expectedSaved = await hash(assignmentDraftManifest(body, current.files));
-              assertReady();
-              const pending = invocation.send(path, { method: 'PUT', body: JSON.stringify({
-                ...assignmentDraftInput(body, basis.revision), command_id: admission.commandId, expected_assignment_revision: admission.expectedAssignmentRevision,
-                expected_manifest_hash: admission.manifestHash, workspace_effect: claim,
-              }) });
-              setAssistantBusy(true);
-              setLocalError('');
-              if (!assignmentWorkReceiptMatches(await pending, assignmentOwner, basis.revision + 1)) return false;
-              invocation.recordOwningReceipt();
-              assertCurrent();
-              const fresh = await apiFetch<AssignmentWork>(readPath, { signal });
-              assertCurrent();
-              const saved = assignmentDraftBasis(fresh, assignmentOwner);
-              if (saved?.revision !== basis.revision + 1 || saved.body !== body || saved.manifestHash !== expectedSaved) return false;
-              verifiedSave.current = saved.revision;
-              return installFreshWork(fresh, body, version);
-            } catch (cause) {
-              if (!signal.aborted && alive.current) setLocalError(errorText(cause));
-              throw cause;
-            } finally {
-              assignmentFlight.current = false;
-              if (alive.current) setAssistantBusy(false);
-            }
-          },
-          verify: next => sameCampusHref(next.href, href) && verifiedSave.current === basis.revision + 1 &&
-            currentWork.current.basis?.revision === verifiedSave.current && next.controls.some(control => control.id === 'assignment-detail'),
-        }),
-        { id: 'review-submit-assignment', label: 'Review & submit attempt', kind: 'button' as const, sourceKey, enabled: canReviewSubmit, stageReview: stageSubmit },
-      ] : []),
-    ],
-  }) : undefined);
+  useScreenExitGuard({ dirty: (dirty || !!feedback) && !write.action, blocked: write.busy, title: 'Leave unsaved work?', message: 'Only saved work is retained. Private drafts are visible only to the learner.' });
   return <Page title={initial.item.title} subtitle={learner?.name}><ScreenBack title="Back to assignment list" disabled={write.busy} fallbackHref={backDestination} /><Notice message={nice(initial.state)} /><Row title="Instructions" detail={initial.item.instructions} /><Notice message={`${initial.item.due_at ? `Due ${new Date(initial.item.due_at).toLocaleString()}` : 'No due date'}${initial.item.cutoff_at ? ` · Submissions close ${new Date(initial.item.cutoff_at).toLocaleString()}` : ' · Late submission remains available where permitted'}`} />{write.resumeHref ? <Button title="Return to retained learning action" kind="secondary" onPress={() => onNavigate(write.resumeHref!)} /> : null}{write.error || localError ? <Notice tone="danger" message={write.error || localError} /> : null}{write.recovery === 'unknown' || write.recovery === 'accepted' ? <Button title={write.recovery === 'unknown' ? write.inspectOnly ? 'Inspect saved state' : 'Retry identical action' : 'Refresh saved work'} busy={write.busy} onPress={() => void write.recover()} /> : null}{conflict || write.recovery === 'obsolete' ? <><Notice tone="warning" message="Saved work changed. Your local text is retained. Review the current version before continuing." /><Button title="Review current work" kind="secondary" disabled={write.busy} onPress={() => void reviewCurrent()} /></> : null}
-    {initial.can_write ? <Section title="Your private draft">{initial.item.submission_mode !== 'files' ? <Field label="Your response" value={body} onChangeText={changeBody} multiline maxLength={12000} editable={!disabled} /> : null}<Notice message={dirty ? 'Unsaved text' : source.draft?.updated_at ? `Saved ${new Date(source.draft.updated_at).toLocaleString()}` : 'Your draft has not been saved yet.'} />{source.files.map(file => <Row key={file.id} title={file.original_name} detail={`${Math.ceil(file.size_bytes / 1024)} KB`} onPress={() => download(file)}><Button title="Remove from draft" kind="secondary" disabled={disabled} onPress={() => { const values = { expected_revision: source.draft?.revision ?? 0 }; void write.run(identity(), { endpoint: `${path}files/${encodeURIComponent(file.id)}/`, method: 'DELETE', body: values }, accept); }} /></Row>)}<View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><Button title="Save draft" kind="secondary" disabled={disabled} busy={write.busy} onPress={save} />{initial.item.submission_mode !== 'text' ? <Button title="Attach file" kind="secondary" disabled={disabled || dirty || !source.draft?.revision || source.files.length >= 3} onPress={() => void attach()} /> : null}<Button title="Review & submit attempt" disabled={disabled || dirty || !source.draft?.revision || initial.can_submit === false || !body.trim() && !source.files.length} onPress={manualSubmit} /></View>{initial.item.submission_mode !== 'text' ? <Notice message="Save your draft before attaching files. Up to 3 files per attempt · 5 MiB each · PDF, images or UTF-8 text/code. Uploading does not submit an attempt." /> : null}</Section> : <Notice message="Only the learner can write or submit a private draft. Submitted attempts and feedback are shown according to your current access." />}
+    {initial.can_write ? <Section title="Your private draft">{initial.item.submission_mode !== 'files' ? <Field label="Your response" value={body} onChangeText={setBody} multiline maxLength={assignmentResponseCodeUnits} editable={!disabled} /> : null}<Notice message={dirty ? 'Unsaved text' : source.draft?.updated_at ? `Saved ${new Date(source.draft.updated_at).toLocaleString()}` : 'Your draft has not been saved yet.'} />{source.files.map(file => <Row key={file.id} title={file.original_name} detail={`${Math.ceil(file.size_bytes / 1024)} KB`} onPress={() => download(file)}><Button title="Remove from draft" kind="secondary" disabled={disabled} onPress={() => { const values = { expected_revision: source.draft?.revision ?? 0 }; void write.run(identity(), { endpoint: `${path}files/${encodeURIComponent(file.id)}/`, method: 'DELETE', body: values }, accept); }} /></Row>)}<View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><Button title="Save draft" kind="secondary" disabled={disabled} busy={write.busy} onPress={save} />{initial.item.submission_mode !== 'text' ? <Button title="Attach file" kind="secondary" disabled={disabled || dirty || !source.draft?.revision || source.files.length >= 3} onPress={() => void attach()} /> : null}<Button title="Review & submit attempt" disabled={disabled || dirty || !source.draft?.revision || initial.can_submit === false || !body.trim() && !source.files.length} onPress={manualSubmit} /></View>{initial.item.submission_mode !== 'text' ? <Notice message="Save your draft before attaching files. Up to 3 files per attempt · 5 MiB each · PDF, images or UTF-8 text/code. Uploading does not submit an attempt." /> : null}</Section> : <Notice message="Only the learner can write or submit a private draft. Submitted attempts and feedback are shown according to your current access." />}
     <Section title="Submitted attempts">{initial.attempts.length ? initial.attempts.map(attempt => <Section key={attempt.id} title={`Attempt ${attempt.attempt_number}`}><Notice message={`${new Date(attempt.submitted_at).toLocaleString()}${attempt.late ? ' · Submitted late' : ''}`} />{attempt.body ? <Text selectable style={{ color: colors.ink, fontSize: 16, lineHeight: 24 }}>{attempt.body}</Text> : null}{attempt.files.map(file => <Row key={file.id} title={file.original_name} detail={`${Math.ceil(file.size_bytes / 1024)} KB`} onPress={() => download(file)} />)}{attempt.review ? <Row title={attempt.review.decision === 'request_changes' ? 'Changes requested' : 'Reviewed'} detail={`${attempt.review.feedback}\n${new Date(attempt.review.reviewed_at).toLocaleString()}`} /> : <Notice message="Submitted · Awaiting the named reviewer" />}<Disclosure title="Submission receipt"><Row variant="plain" title={`Attempt ${attempt.id}`} detail={`SHA-256 ${attempt.manifest_hash}`} /></Disclosure></Section>) : <Empty title="No submitted attempts yet" />}</Section>
-    {initial.can_review && initial.attempts[0] ? <Section title={`Review attempt ${initial.attempts[0].attempt_number}`}><Field label="Feedback" value={feedback} onChangeText={changeFeedback} multiline maxLength={4000} editable={!disabled} /><SegmentedControl label="Assignment review decision" value={decision} options={[{ value: 'reviewed', label: 'Reviewed' }, ...(initial.can_request_changes !== false && (initial.item.max_attempts === null || initial.attempts[0].attempt_number < initial.item.max_attempts) ? [{ value: 'request_changes', label: 'Request changes' }] : [])]} disabled={disabled} onChange={value => setDecision(value as typeof decision)} /><Button title={decision === 'reviewed' ? 'Finish review' : 'Send revision request'} disabled={disabled || !feedback.trim()} onPress={() => { const latest = source.attempts[0]!; const values = { expected_revision: latest.attempt_number, attempt_id: latest.id, review_id: Crypto.randomUUID(), decision, feedback }; void write.run(identity(latest.attempt_number), { endpoint: `${path}review/`, body: values }, accept); }} /></Section> : null}{initial.submission_blocked_reason ? <Notice message={initial.submission_blocked_reason} tone="warning" /> : null}
+    {initial.can_review && initial.attempts[0] ? <Section title={`Review attempt ${initial.attempts[0].attempt_number}`}><Field label="Feedback" value={feedback} onChangeText={setFeedback} multiline maxLength={4000} editable={!disabled} /><SegmentedControl label="Assignment review decision" value={decision} options={[{ value: 'reviewed', label: 'Reviewed' }, ...(initial.can_request_changes !== false && (initial.item.max_attempts === null || initial.attempts[0].attempt_number < initial.item.max_attempts) ? [{ value: 'request_changes', label: 'Request changes' }] : [])]} disabled={disabled} onChange={value => setDecision(value as typeof decision)} /><Button title={decision === 'reviewed' ? 'Finish review' : 'Send revision request'} disabled={disabled || !feedback.trim()} onPress={() => { const latest = source.attempts[0]!; const values = { expected_revision: latest.attempt_number, attempt_id: latest.id, review_id: Crypto.randomUUID(), decision, feedback }; void write.run(identity(latest.attempt_number), { endpoint: `${path}review/`, body: values }, accept); }} /></Section> : null}{initial.submission_blocked_reason ? <Notice message={initial.submission_blocked_reason} tone="warning" /> : null}
   </Page>;
 }
 

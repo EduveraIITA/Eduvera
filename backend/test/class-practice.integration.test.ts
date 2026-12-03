@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool, types } from "pg";
 import { afterAll, describe, expect, it, vi } from "vitest";
+import { SchoolController } from "../src/school/school.controller.js";
 import { RequestsService } from "../src/requests/requests.service.js";
 import { executionEnvironmentStorage } from "../src/campus-model-core/execution-time.runtime.js";
 import { createLiveExecutionEnvironment } from "../src/campus-model-core/execution-environment.runtime.js";
@@ -46,40 +47,21 @@ describe.skipIf(!enabled)("class practice native publication and reported comple
     expect(work.find(item => item.id === `homework_completion:${f.learner.id}:${accepted.id}`)).toMatchObject({ occurs_at: null,
       href: expect.stringContaining(`date=${input.date}`) });
   });
-  it("checks the exact observed homework state and looks up its committed receipt without repeating the effect", async () => {
+  it("retains the exact completion command across simultaneous retries and a later guardian reopening", async () => {
     const f = await createClassPracticeFixture(db), item = await f.practice.publish(f.teacher, f.input());
-    const initial = { completed: false, completion_revision: null };
-    expect(await f.school.exactDiaryItem(f.learner.actor, item.id, f.learner.id)).toMatchObject(initial);
-    await f.school.setHomeworkCompleted(f.learner.actor, item.id, f.learner.id, true, { command_id: randomUUID() });
-    await f.school.setHomeworkCompleted(f.guardian, item.id, f.learner.id, false, { command_id: randomUUID() });
-    const withSameVisibleState = await f.school.exactDiaryItem(f.learner.actor, item.id, f.learner.id);
-    expect(withSameVisibleState).toMatchObject({ completed: false, completion_revision: expect.any(String) });
-
-    const commandId = randomUUID(), actor = f.learner.actor, learner = f.learner.id;
-    expect(await f.school.workspaceHomeworkCompletionReceipt(actor, item.id, learner, true, commandId, initial)).toBeNull();
-    const consume = (_transaction: unknown, request: object) => {
-      expect(request).toEqual({ actor_user_id: actor.id, school_id: f.schoolId, item_id: item.id, student_id: learner, command_id: commandId, completed: true });
-      return Promise.resolve();
-    };
-    await expect(f.school.setHomeworkCompleted(actor, item.id, learner, true, { command_id: commandId }, { expected: initial, consume }))
-      .rejects.toThrow("changed after it was observed");
-    expect(await f.school.workspaceHomeworkCompletionReceipt(actor, item.id, learner, true, commandId, initial)).toBeNull();
-    const expected = { completed: false, completion_revision: withSameVisibleState.completion_revision! };
-    await expect(f.school.setHomeworkCompleted(actor, item.id, learner, true, { command_id: commandId }, {
-      expected, consume: () => Promise.reject(new Error("The exact Assistant command was stopped.")),
-    })).rejects.toThrow("stopped");
-    expect(await f.school.workspaceHomeworkCompletionReceipt(actor, item.id, learner, true, commandId, expected)).toBeNull();
-
-    const response = await f.school.setHomeworkCompleted(actor, item.id, learner, true, { command_id: commandId }, { expected, consume });
-    const accepted = await f.school.workspaceHomeworkCompletionReceipt(actor, item.id, learner, true, commandId, expected);
-    expect(accepted).toEqual({ command_id: commandId, receipt_id: expect.any(String), item_id: item.id, student_id: learner, completed: true });
-    expect(response).toEqual(accepted);
-    await expect(f.school.workspaceHomeworkCompletionReceipt(actor, item.id, learner, true, commandId, initial)).rejects.toThrow("different work");
-    await expect(f.school.workspaceHomeworkCompletionReceipt(actor, item.id, learner, false, commandId, expected)).rejects.toThrow("different work");
-    await expect(f.school.workspaceHomeworkCompletionReceipt(f.secondLearner.actor, item.id, learner, true, commandId, expected)).rejects.toThrow();
+    const actor = f.learner.actor, learner = f.learner.id, command = { command_id: randomUUID() };
+    expect(await f.school.exactDiaryItem(actor, item.id, learner)).toMatchObject({ completed: false, completion_revision: null });
+    const complete = () => f.school.setHomeworkCompleted(actor, item.id, learner, true, command);
+    const accepted = { item_id: item.id, student_id: learner, completed: true };
+    expect(await Promise.all([complete(), complete()])).toEqual([accepted, accepted]);
+    await expect(f.school.setHomeworkCompleted(actor, item.id, learner, false, command)).rejects.toThrow("different work");
+    await expect(f.school.setHomeworkCompleted(f.secondLearner.actor, item.id, learner, true, command)).rejects.toThrow();
     await f.school.setHomeworkCompleted(f.guardian, item.id, learner, false, { command_id: randomUUID() });
-    expect(await f.school.workspaceHomeworkCompletionReceipt(actor, item.id, learner, true, commandId, expected)).toEqual(accepted);
-    expect(await f.school.exactDiaryItem(actor, item.id, learner)).toMatchObject({ completed: false });
+    expect(await complete()).toEqual(accepted);
+    expect(await f.school.exactDiaryItem(actor, item.id, learner)).toMatchObject({ completed: false, completion_revision: expect.any(String) });
+    const events=await db.selectFrom("event_outbox").select("payload").where("school_id","=",f.schoolId)
+      .where("aggregate_type","=","homework_completion").orderBy("sequence").execute();
+    expect(events.map(row => (row.payload as {action:string}).action)).toEqual(["completed","reopened"]);
   });
   it("keeps each learner thread private, retains teacher replies and never copies private text into Core or events", async () => {
     const f = await createClassPracticeFixture(db), item = await f.practice.publish(f.teacher, f.input());
@@ -222,17 +204,28 @@ describe.skipIf(!enabled)("class practice native publication and reported comple
         expect((await sql<{ok:boolean}>`SELECT 'learning.work.publish'=ANY(staff_role_allowed_permissions('class')) AS ok`.execute(world.database)).rows[0]?.ok).toBe(true);
         const reviewRequest={authUser:f.learner.actor,headers:{},body:{student_id:f.learner.id,request_id:randomUUID(),
           workspace_review:{thread_id:randomUUID(),run_id:randomUUID(),root_id:randomUUID(),call_id:randomUUID()}}} as unknown as AuthenticatedRequest;
-        await expect(world.school.acknowledgeWorkspaceDiary(reviewRequest,acknowledgement.id)).rejects.toThrow("original Live Interactive review");
+        const controller=new SchoolController(world.school,world.events);
+        await expect(controller.acknowledge(reviewRequest,{} as never,acknowledgement.id)).rejects.toThrow();
         const manual=await world.school.acknowledgeDiary(f.learner.actor,acknowledgement.id,f.learner.id);
         expect(manual.created).toBe(true);
         expect(await world.school.acknowledgeDiary(f.learner.actor,acknowledgement.id,f.learner.id)).toEqual({...manual,created:false});
-        expect(await world.school.exactDiaryItem(f.learner.actor,acknowledgement.id,f.learner.id)).toMatchObject({acknowledged:true});
+        const update=await world.school.exactDiaryItem(f.learner.actor,acknowledgement.id,f.learner.id);
+        expect(update).toMatchObject({acknowledged:true,notes:[]});
+        const noteId=randomUUID(),note="Synthetic private question in this scenario.";
+        await expect(controller.note({...reviewRequest,body:{
+          ...(reviewRequest.body as Record<string,unknown>),body:note,expected_note_source_revision:update.note_source_revision,
+        }},acknowledgement.id)).rejects.toThrow();
+        const noteCommand={command_id:noteId,note_id:noteId};
+        const savedNote=await world.school.addDiaryNote(f.learner.actor,acknowledgement.id,f.learner.id,note,noteCommand);
+        expect(savedNote).toMatchObject({id:noteId,body:note});
+        expect(await world.school.addDiaryNote(f.learner.actor,acknowledgement.id,f.learner.id,note,noteCommand)).toEqual(savedNote);
+        expect(await world.school.exactDiaryItem(f.learner.actor,acknowledgement.id,f.learner.id))
+          .toMatchObject({note_source_revision:update.note_source_revision,notes:[{id:noteId,body:note}]});
         const item=await world.practice.publish(f.teacher,input);
         expect(await world.practice.publish(f.teacher,input)).toMatchObject({id:item.id,replayed:true});
-        await expect(world.school.setHomeworkCompleted(f.learner.actor,item.id,f.learner.id,true,{command_id:randomUUID()}, {
-          expected: { completed:false, completion_revision:null },
-          consume: () => Promise.reject(new Error("A Simulation write must not consume Live Assistant admission.")),
-        })).rejects.toThrow("active Live campus");
+        expect(()=>controller.completeHomework({...reviewRequest,body:{student_id:f.learner.id,command:{command_id:randomUUID()},
+          workspace_admission:{thread_id:randomUUID()},
+        }},item.id)).toThrow();
         const complete={command_id:randomUUID()};
         await world.school.setHomeworkCompleted(f.learner.actor,item.id,f.learner.id,true,complete);
         await world.school.addDiaryNote(f.learner.actor,item.id,f.learner.id,"Private scenario question",{command_id:randomUUID(),note_id:randomUUID()});
@@ -258,7 +251,7 @@ describe.skipIf(!enabled)("class practice native publication and reported comple
         const check=async()=>{
           expect((await selected.practice.list(f.teacher,f.classId)).items.map(item=>item.id)).toEqual([liveItem.id]);
           expect(await selected.school.exactDiaryItem(f.learner.actor,liveItem.id,f.learner.id)).toMatchObject({completed:false,notes:[]});
-          expect(await selected.school.exactDiaryItem(f.learner.actor,acknowledgement.id,f.learner.id)).toMatchObject({acknowledged:false});
+          expect(await selected.school.exactDiaryItem(f.learner.actor,acknowledgement.id,f.learner.id)).toMatchObject({acknowledged:false,notes:[]});
           await expect(selected.school.exactDiaryItem(f.learner.actor,input.practice_id,f.learner.id)).rejects.toThrow();
           const database="database" in selected?selected.database:db;
           expect(await database.selectFrom("diary_notes").select("id").where("item_id","=",input.practice_id).execute()).toEqual([]);
@@ -268,5 +261,5 @@ describe.skipIf(!enabled)("class practice native publication and reported comple
       }
       expect((await db.selectFrom("staff_responsibility_types").select("capability_permissions").where("id","=",f.roleId).executeTakeFirstOrThrow()).capability_permissions).toEqual(["learning.work.publish","messages.view","messages.send"]);
     }finally{await Promise.all(opened.map(database=>database.destroy()));await store.pool.end();}
-  },120_000);
+  },240_000);
 });
