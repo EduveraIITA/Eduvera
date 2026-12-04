@@ -343,9 +343,18 @@ describe.runIf(enabled)('scheduled operators and explicit attendance participati
     await branch.context.planning.publish(request(f.user),f.schoolId,draft.id,{idempotency_key:randomUUID(),expected_revision:1});
     const occurrence=(await branch.context.planning.ensureOccurrences(f.schoolId,f.day,f.day)).find(row=>row.plan_version_id===draft.id)!;
     expect(occurrence.participants.find(person=>person.person_id===f.owner.person_id)?.attendance_expected).toBe(true);
-    const register=await branch.context.attendance.ensureRegister(f.schoolId,occurrence.id);
-    await branch.context.attendance.submitRecords(f.user,f.schoolId,register,{expected_revision:0,
-     records:[{person_id:f.learner,status:'present'},{person_id:f.owner.person_id,status:'present'}]},request(f.user));
+    const first=await branch.context.attendance.initialMarkPreview(f.user,f.schoolId,occurrence.id,{});
+    expect(first).toMatchObject({existing_register_id:null,participants:2});
+    const initial={source_fingerprint:first.source_fingerprint,
+     records:[{person_id:f.learner,status:'present'},{person_id:f.owner.person_id,status:'present'}]};
+    const command=request(f.user);
+    const accepted=await branch.context.attendance.initialMarks(f.user,f.schoolId,occurrence.id,initial,command);
+    expect(accepted).toMatchObject({register:{state:'draft',revision:1},counts:{recorded:2}});
+    expect(await branch.context.attendance.initialMarks(f.user,f.schoolId,occurrence.id,initial,command)).toEqual(accepted);
+    const opened=await branch.context.attendance.initialMarkPreview(f.user,f.schoolId,occurrence.id,{});
+    const register=opened.existing_register_id!;
+    expect(register).toBeTruthy();
+    await branch.context.attendance.transition(f.user,f.schoolId,register,'submit',{expected_revision:1},request(f.user));
     expect((await branch.context.attendance.detail(f.user,f.schoolId,register)).counts.recorded).toBe(2);
     const worldSnapshot:WorkspaceRepositorySnapshot={institution:{id:f.schoolId,name:'Disposable campus',timezone:'UTC'},
      membership_roles:['admin'],realm_id:'unused-by-presentation',environment_namespace_id:'unused-by-presentation',
@@ -360,10 +369,14 @@ describe.runIf(enabled)('scheduled operators and explicit attendance participati
      {expected_revision:submitted.register.revision},request(f.user));
     expect((await branch.context.attendance.pendingActivityReviews(f.user,f.schoolId)).map(item=>item.register_id)).toEqual([register]);
     expect((await sql<{count:number}>`SELECT count(*)::int AS count FROM schedule_versions WHERE id=${draft.id}::uuid`.execute(db)).rows[0]!.count).toBe(0);
+    const capturedRegisters=async(connection:Kysely<Database>)=>(await sql<{count:number}>`SELECT count(*)::int AS count
+      FROM activity_attendance_registers WHERE occurrence_id=${occurrence.id}::uuid`.execute(connection)).rows[0]!.count;
+    expect(await capturedRegisters(db)).toBe(0);
     await sibling.run(async()=>{
      const copied=await sql<{count:number}>`SELECT count(*)::int AS count FROM schedule_versions
       WHERE id=${draft.id}::uuid`.execute(sibling.database);
      expect(copied.rows[0]!.count).toBe(0);
+     expect(await capturedRegisters(sibling.database)).toBe(0);
     });
    });
    expect((await f.run(()=>f.attendance.detail(f.user,f.schoolId,original.registerId))).counts)

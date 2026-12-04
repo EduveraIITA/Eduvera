@@ -56,7 +56,7 @@ interface Thread { id: string; owner_id: string; school_id: string; portal: Port
 interface Run { id: string; thread_id: string; question: string; answer: string; status: string; progress: string; provider: string; model: string; evidence: Evidence[]; created_at: Date; finished_at: Date | null }
 interface ConversationTurn extends Run,MemoryTurn { action_status:string|null; action_capability:string|null }
 interface Step { id: string; run_id: string; capability: string; kind: string; input: Record<string, unknown>; result: unknown; snapshot_hash: string; created_at: Date }
-interface Action { id: string; run_id: string; capability: string; input: Record<string, unknown>; basis_step_id: string; status: string; receipt: unknown; expires_at: Date; created_at: Date; contract_version:string; effect_class:'low_impact'|'consequential'; control_mode:'monitored'|'approval' }
+interface Action { id: string; run_id: string; capability: string; input: Record<string, unknown>; basis_step_id: string; status: string; receipt: unknown; expires_at: Date; created_at: Date; dispatch_claimed_at:Date|null; contract_version:string; effect_class:'low_impact'|'consequential'; control_mode:'monitored'|'approval' }
 type WorkspaceNavigationTurn = { context: AssistantWorkspaceContext; clientId: string };
 const activeInputRefusal = (error: unknown) => error instanceof ForbiddenException || error instanceof UnauthorizedException ||
   error instanceof ConflictException || error instanceof NotFoundException;
@@ -1521,7 +1521,51 @@ export class AgentService implements OnModuleDestroy {
     return result;
   }
 
-  async decide(request:AuthenticatedRequest,threadId:string,actionId:string) {
+  private async recoveredReviewReceipt(action:Action,scope:AgentScope,credentials:AgentCredentials,requestScope:ChatRunScope) {
+    const available=availableCapabilities(scope);
+    const capability=available.find(cap=>cap.name===action.capability && cap.kind==='write');
+    const recovery=capability?.recoverEffect;
+    if (!capability || !recovery || !capability.prepare) return;
+    if (action.contract_version!==capability.contract.version || action.effect_class!==capability.contract.effect
+      || action.control_mode!==capability.contract.control) return;
+    const source=available.find(cap=>cap.name===capability.prepare?.read && canVerifyHistoricalSource(cap));
+    const proof=available.find(cap=>cap.name===recovery.read && cap.discoveryHidden && canVerifyHistoricalSource(cap));
+    if (!source || !proof) return;
+    await assertChatRun(this.db,action.run_id,requestScope);
+    const basis=(await sql<Step>`SELECT * FROM agent_tool_steps WHERE id=${action.basis_step_id}::uuid
+      AND run_id=${action.run_id}::uuid AND kind='read' AND capability=${source.name}`.execute(this.db)).rows[0];
+    if (!basis) return;
+    const current=await this.currentSourceRead(source,basis.input,scope,credentials);
+    if (!current.available) return;
+    capability.schema.parse(action.input);
+    const check=await this.currentSourceRead(proof,proof.schema.parse(recovery.input(action.input,action.id)),scope,credentials);
+    if (!check.available) return;
+    const result=recovery.bind(check.data,action.input,current.data);
+    if (result===undefined) return;
+    return { title:capability.title,message:'The app confirmed this action.',...actionReceiptLink(capability,action.input,scope,result,basis.result),
+      completed_at:new Date().toISOString(),request_id:credentials.requestId,result };
+  }
+
+  private async recordReviewedAction(action:Action,scope:AgentScope,credentials:AgentCredentials,status:string,
+    receipt:Record<string,unknown>,dispatched:boolean,recoveredScope?:ChatRunScope) {
+    const recorded = await this.db.transaction().execute(async tx => {
+      if (recoveredScope) await assertChatRun(tx,action.run_id,recoveredScope,true);
+      await sql`SELECT id FROM agent_runs WHERE id=${action.run_id}::uuid FOR UPDATE`.execute(tx);
+      const changed = (await sql<Pick<Action,'status'|'receipt'>>`UPDATE agent_actions SET status=${status},receipt=${JSON.stringify(receipt)}::jsonb,finished_at=now()
+        WHERE id=${action.id}::uuid AND (status='executing' OR status='uncertain' AND ${dispatched})
+        AND (NOT ${Boolean(recoveredScope)} OR dispatch_claimed_at IS NOT NULL) RETURNING status,receipt`.execute(tx)).rows[0];
+      if (!changed) return undefined;
+      await sql`UPDATE agent_runs SET status='completed',answer=${status === 'succeeded' ? 'Done. The app confirmed your action.' : String(receipt.message)},
+        progress=${status === 'succeeded' ? 'Complete' : 'Check result'},finished_at=now()
+        WHERE id=${action.run_id}::uuid AND (status='confirmation' OR status='completed' AND ${dispatched})`.execute(tx);
+      return changed;
+    });
+    if (!recorded) return (await sql<Pick<Action,'status'|'receipt'>>`SELECT status,receipt FROM agent_actions WHERE id=${action.id}::uuid`.execute(this.db)).rows[0]!;
+    await this.log(scope,`agent.action.${status}`,action.run_id,credentials.requestId,{ action_id:action.id,capability:action.capability });
+    return recorded;
+  }
+
+  async decide(request:AuthenticatedRequest,threadId:string,actionId:string):Promise<{status:string;receipt?:unknown}> {
     this.requireCurrentChatRequest(request);
     const { scope } = await this.owned(request,threadId); z.string().uuid().parse(actionId);
     const { decision } = z.strictObject({ decision:z.enum(['confirm','reject']) }).parse(request.body);
@@ -1530,7 +1574,14 @@ export class AgentService implements OnModuleDestroy {
     const action = (await sql<Action>`SELECT action.* FROM agent_actions action JOIN agent_runs run ON run.id=action.run_id
       WHERE action.id=${actionId}::uuid AND run.thread_id=${threadId}::uuid`.execute(this.db)).rows[0];
     if (!action) throw new NotFoundException('Action not found.');
-    if (action.status !== 'pending') return { status:action.status,receipt:action.receipt };
+    if (action.status !== 'pending') {
+      if (decision==='confirm' && action.dispatch_claimed_at && ['executing','uncertain'].includes(action.status)) {
+        const credentials=this.credentials(request);
+        const recovered=await this.recoveredReviewReceipt(action,scope,credentials,requestScope);
+        if (recovered) return this.recordReviewedAction(action,scope,credentials,'succeeded',recovered,true,requestScope);
+      }
+      return { status:action.status,receipt:action.receipt };
+    }
     if (decision === 'confirm') {
       if (action.capability===assignmentSubmitCapability && !offeredAssistantInput(request)) {
         throw new ForbiddenException('Update the app to display the exact assignment submission review.');
@@ -1582,24 +1633,13 @@ export class AgentService implements OnModuleDestroy {
       status='succeeded'; receipt={ title:capability.title,message:'The app confirmed this action.',...actionReceiptLink(capability,action.input,scope,result,basis.result),completed_at:new Date().toISOString(),request_id:credentials.requestId,result };
     } catch(error) {
       const appStatus = (error as {appStatus?:number})?.appStatus;
-      if (dispatched && (!appStatus || appStatus>=500)) status='uncertain';
+      if (dispatched && (!appStatus || appStatus>=500)) {
+        const recovered=await this.recoveredReviewReceipt(action,scope,credentials,requestScope).catch(()=>undefined);
+        if (recovered) return this.recordReviewedAction(action,scope,credentials,'succeeded',recovered,true,requestScope);
+        status='uncertain';
+      }
       receipt={ message:status === 'uncertain' ? 'The connection ended before the outcome was confirmed. Check the affected screen before trying again.' : safeFailure(error),request_id:credentials.requestId };
     }
-    const recorded = await this.db.transaction().execute(async tx => {
-      await sql`SELECT id FROM agent_runs WHERE id=${action.run_id}::uuid FOR UPDATE`.execute(tx);
-      const changed = (await sql<Pick<Action,'status'|'receipt'>>`UPDATE agent_actions SET status=${status},receipt=${JSON.stringify(receipt)}::jsonb,finished_at=now()
-        WHERE id=${actionId}::uuid AND (status='executing' OR status='uncertain' AND ${dispatched}) RETURNING status,receipt`.execute(tx)).rows[0];
-      if (!changed) return undefined;
-      await sql`UPDATE agent_runs SET status='completed',answer=${status === 'succeeded' ? 'Done. The app confirmed your action.' : String(receipt.message)},
-        progress=${status === 'succeeded' ? 'Complete' : 'Check result'},finished_at=now()
-        WHERE id=${action.run_id}::uuid AND (status='confirmation' OR status='completed' AND ${dispatched})`.execute(tx);
-      return changed;
-    });
-    if (!recorded) {
-      const current=(await sql<Pick<Action,'status'|'receipt'>>`SELECT status,receipt FROM agent_actions WHERE id=${actionId}::uuid`.execute(this.db)).rows[0]!;
-      return current;
-    }
-    await this.log(scope,`agent.action.${status}`,action.run_id,credentials.requestId,{ action_id:actionId,capability:action.capability });
-    return recorded;
+    return this.recordReviewedAction(action,scope,credentials,status,receipt,dispatched);
   }
 }

@@ -17,6 +17,17 @@ export class ActivityAttendanceController {
     return this.workspace.openOccurrence(request.authUser, schoolId, id, view === "recorded");
   }
 
+  @Get("for-occurrence/:occurrenceId/first-marks")
+  initialMarkPreview(@Req() request: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("occurrenceId") id: string, @Query() query: unknown) {
+    return this.attendance.initialMarkPreview(request.authUser, schoolId, id, query);
+  }
+
+  @Post("for-occurrence/:occurrenceId/first-marks")
+  @HttpCode(200)
+  initialMarks(@Req() request: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("occurrenceId") id: string) {
+    return this.attendance.initialMarks(request.authUser, schoolId, id, request.body, request);
+  }
+
   @Get(":registerId")
   detail(@Req() request: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("registerId") id: string) {
     return this.attendance.detail(request.authUser, schoolId, id);

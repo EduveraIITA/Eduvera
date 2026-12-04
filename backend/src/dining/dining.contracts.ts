@@ -56,8 +56,16 @@ export const diningSessionInput = z
     starts_at: z.iso.datetime({ offset: true }),
     ends_at: z.iso.datetime({ offset: true }),
     menu_text: text(4000),
+    expected_draft_basis: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
   })
   .strict();
+export const diningSessionDraftBasisInput = diningSessionInput.pick({
+  operator_person_id: true, space_id: true, starts_at: true, ends_at: true,
+}).partial({ operator_person_id: true }).extend({
+  space_id: id.optional(),
+  no_place: z.literal("1").optional(),
+}).refine(({ space_id, no_place }) => !space_id || !no_place,
+  "Choose an exact serving place or leave the place unset.");
 export const diningActionInput = z
   .object({
     ...command,

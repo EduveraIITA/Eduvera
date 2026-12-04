@@ -187,6 +187,14 @@ export class DiningController {
   ) {
     return this.dining.createSession(r.authUser, z.uuid().parse(s), r.body);
   }
+  @Get("services/:id/session-draft-basis") sessionDraftBasis(
+    @Req() r: AuthenticatedRequest,
+    @Param("schoolId") s: string,
+    @Param("id") id: string,
+    @Query() q: Record<string, string>,
+  ) {
+    return this.dining.sessionDraftBasis(r.authUser, z.uuid().parse(s), z.uuid().parse(id), q);
+  }
   @Get("sessions/:id") detail(
     @Req() r: AuthenticatedRequest,
     @Param("schoolId") s: string,

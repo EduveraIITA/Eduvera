@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { createHash } from "node:crypto";
 import { sql, type Selectable, type Transaction } from "kysely";
 import { DatabaseService } from "../database/database.service.js";
 import type { Database } from "../database/types.js";
@@ -15,7 +16,7 @@ import {
   assertSpacesNotResidential,
 } from "../common/campus-space-use.js";
 import { retainOperatingDestination } from "../institution-onboarding/operating-resume.js";
-import type { HumanAgentIdentityResolution } from "../campus-model-core/human-agent-identity.port.js";
+import type { ActingHumanAgentIdentity, HumanAgentIdentityResolution } from "../campus-model-core/human-agent-identity.port.js";
 import { DiningAccess } from "./dining.access.js";
 import { DiningModel, type DiningSourceKind } from "./dining.model.js";
 import { DiningWeeklyService } from "./dining-weekly.service.js";
@@ -23,6 +24,7 @@ import { diningDateValue } from "./dining-weekly.resolver.js";
 import {
   diningServiceInput,
   diningSessionInput,
+  diningSessionDraftBasisInput,
   diningActionInput,
   diningIssueInput,
   diningIssueActionInput,
@@ -652,6 +654,58 @@ export class DiningService {
       return { id, kind: "service" as const, revision: row.revision };
     });
   }
+  async sessionDraftBasis(user: AuthUser, school: string, id: string, raw: unknown) {
+    const input = diningSessionDraftBasisInput.parse(raw);
+    return this.db.transaction().execute(async tx => {
+      const actor = await this.access.campus(tx, user, school);
+      const service = await this.serviceRow(tx, school, id);
+      const manager = await this.access.manages(tx, user, school);
+      this.assertSessionDraftAuthority(actor, service, manager);
+      const placeId = input.no_place ? null : input.space_id ?? service.space_id;
+      const window = await this.window(tx, school, input.starts_at, input.ends_at);
+      return this.reviewedSessionDraftBasis(tx, actor, service, manager,
+        input.operator_person_id ?? service.coordinator_person_id, placeId, window);
+    });
+  }
+  private assertSessionDraftAuthority(actor: ActingHumanAgentIdentity, service: Service, manager: boolean) {
+    if (!manager && actor.person_id !== service.coordinator_person_id) {
+      throw new ForbiddenException("This service's coordinator or explicit dining setup authority is required.");
+    }
+  }
+  private async reviewedSessionDraftBasis(
+    tx: Tx, actor: ActingHumanAgentIdentity, service: Service, manager: boolean,
+    operatorId: string, placeId: string | null, window: { starts_at: Date; ends_at: Date },
+  ) {
+    if (!service.active || service.menu_mode !== "native") {
+      throw new ConflictException("Choose an active Dining service with a campus-owned menu.");
+    }
+    const school = service.school_id;
+    const [coordinator, operator, place] = await Promise.all([
+      this.endpoint(tx, school, service.coordinator_person_id),
+      this.endpoint(tx, school, operatorId),
+      this.place(tx, school, placeId),
+    ]);
+    if (!coordinator.acting || !operator.acting) {
+      throw new BadRequestException("Choose responsible people with current campus app access.");
+    }
+    if (place?.kind === "virtual") {
+      throw new BadRequestException("Choose a physical serving place.");
+    }
+    const identity = (person: ActingHumanAgentIdentity) => ({
+      person_id: person.person_id, label: person.label, endpoint_id: person.endpoint_id,
+    });
+    const basis = {
+      id: service.id, revision: service.revision, name: service.name,
+      coordinator: { id: coordinator.person_id, label: coordinator.label },
+      operator: { id: operator.person_id, label: operator.label },
+      place: place ? { id: place.id, label: place.path.map(item => item.label).join(" / ") } : null,
+    };
+    const basis_hash = createHash("sha256").update(JSON.stringify({
+      ...basis, school, manager, actor: identity(actor), coordinator: identity(coordinator),
+      operator: identity(operator), place_revision: place?.revision ?? null, window,
+    })).digest("hex");
+    return { ...basis, basis_hash };
+  }
   async createSession(user: AuthUser, school: string, raw: unknown) {
     const body = diningSessionInput.parse(raw),
       id = body.command_id;
@@ -660,10 +714,7 @@ export class DiningService {
       const actor = await this.access.campus(tx, user, school),
         service = await this.serviceRow(tx, school, body.service_id, true),
         manager = await this.access.manages(tx, user, school);
-      if (!manager && actor.person_id !== service.coordinator_person_id)
-        throw new ForbiddenException(
-          "This service's coordinator or explicit dining setup authority is required.",
-        );
+      this.assertSessionDraftAuthority(actor, service, manager);
       const existing = await tx
         .selectFrom("dining_sessions")
         .selectAll()
@@ -726,11 +777,19 @@ export class DiningService {
         throw new BadRequestException(
           "Keep the external menu at its source instead of creating an editable local copy.",
         );
-      await this.requirePerson(tx, school, service.coordinator_person_id);
-      await this.requirePerson(tx, school, body.operator_person_id);
-      await this.place(tx, school, body.space_id);
       const at = executionNow(),
         window = await this.window(tx, school, body.starts_at, body.ends_at);
+      if (body.expected_draft_basis) {
+        const latest = await this.reviewedSessionDraftBasis(tx, actor, service, manager,
+          body.operator_person_id, body.space_id, window);
+        if (latest.basis_hash !== body.expected_draft_basis) {
+          throw new ConflictException("The Dining service, responsible people or place changed. Review the current draft again.");
+        }
+      } else {
+        await this.requirePerson(tx, school, service.coordinator_person_id);
+        await this.requirePerson(tx, school, body.operator_person_id);
+        await this.place(tx, school, body.space_id);
+      }
       const row = await tx
         .insertInto("dining_sessions")
         .values({

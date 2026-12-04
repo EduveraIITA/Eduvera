@@ -5,7 +5,7 @@ import type { EXECUTION_EFFECT_KINDS } from "../campus-model-core/execution-effe
  * rewrite a stale lock unless this number is increased first, so accepting
  * platform drift always leaves a reviewed Simulation change in the diff.
  */
-export const SIMULATION_CONFORMANCE_REVISION = 309 as const;
+export const SIMULATION_CONFORMANCE_REVISION = 312 as const;
 
 export const SIMULATION_DATA_PLANE_CAPABILITIES = Object.freeze([
   "snapshot",
@@ -526,10 +526,16 @@ export const SIMULATION_SAFETY_EVIDENCE = Object.freeze([
     proves: "Teaching Session summaries and exact current exam reads preserve authorization in Live. Private preparation, explicitly reported coverage and shared text or link material use existing reviewed handlers and current source checks. Stale and duplicate decisions preserve the owning outcome without recording attendance." },
   { id: "safety:assistant-operations-parity", kind: "real_postgres", test_file: "backend/test/agent-operations-parity.integration.test.ts",
     proves: "The existing Live owners serve scoped repair, borrowing, accommodation and Dining projections. Reviewed repair progress, loan due time, borrowing-question resolution and dated menu publication dispatch only to their current owners. Closing a question does not record a return. Publication does not reserve a venue, open service or record serving counts." },
+  { id: "safety:assistant-facilities-acceptance", kind: "real_postgres", test_file: "backend/test/agent-facilities-acceptance.integration.test.ts",
+    proves: "The named handler can accept a current reported repair through the existing exact review and Facilities action. Unauthorized actors and stale reviews cannot dispatch. After an ambiguous response or restart, only a matching owning command receipt can settle the original action. Missing or mismatched proof retains uncertainty and never replays the POST." },
+  { id: "safety:assistant-visit-planning", kind: "real_postgres", test_file: "backend/test/agent-visit-planning.integration.test.ts",
+    proves: "The guarded Agent Gateway uses the ordinary Visit owner to list and inspect Live plans within current institution authority. Bounded outputs retain planned time, destination, party size and status. Unrelated roles, foreign records, campus or selected-world changes cannot disclose data. Guest identities, free-text purposes and observed movements stay outside the Assistant projection." },
   { id: "safety:assistant-staff-assignment-parity", kind: "real_postgres", test_file: "backend/test/agent-assignment-parity.integration.test.ts",
     proves: "Synthetic Live class and course assignment owners preserve exact private drafts, reviewed publication, authorized submitted attempts and qualitative feedback. Reviewed handover reissues outstanding work to an existing eligible reviewer without exposing submitted text to setup staff. Stale and duplicate decisions preserve owning state. This validates the Assistant boundary, not a second Simulation Assistant." },
   { id: "safety:assistant-participation-parity", kind: "real_postgres", test_file: "backend/test/agent-attendance-parity.integration.test.ts",
-    proves: "Synthetic Live staff resolve already adopted class or course registers passively, review explicit attendance marks and use exact submit, finalize and reopen commands. Another learner remains unknown when omitted. Stale and mismatched receipts fail closed; a duplicate cannot replay an effect. Opening a new register and physical or externally observed attendance have distinct owners." },
+    proves: "Synthetic Live staff resolve adopted registers passively and review exact marks, submit, finalize and reopen commands. A passive first-mark roster creates no register. Current appointed recorders can save explicit first observations atomically on a published generic roll-call occurrence. Omitted learners stay unknown. A competing manual opening makes review stale, and a mismatched receipt never replays an effect. Event, examination and legacy academic source initialization have separate owners." },
+  { id: "safety:assistant-dining-draft", kind: "real_postgres", test_file: "backend/test/agent-dining-draft.integration.test.ts",
+    proves: "Synthetic Live staff discover owner-scoped choices, review one dated Dining draft and receive its exact native receipt. A changed Dining service or no-longer-eligible place blocks the draft. A duplicate confirmation retains one draft. The action does not publish availability, reserve a venue, open service or record meals." },
   { id: "safety:assistant-results-reports-parity", kind: "real_postgres", test_file: "backend/test/agent-results-reports-parity.integration.test.ts",
     proves: "The Assistant reads a signed-in learner's current canonical course results and report in the published grading format without returning another learner's data or hidden percentage. Exact institution-administrator course remarks preserve the other field, reject a changed source and return one native receipt. The current Simulation owner remains separate from Live-only Assistant operation." },
   { id: "safety:assigned-insights-authority", kind: "real_postgres", test_file: "backend/test/analytics.integration.test.ts",

@@ -154,12 +154,13 @@ jobs:
             await symlink(resolve('node_modules'), join(directory, 'node_modules'), 'dir');
             const files = [
               'native-auth-session', 'visit-onboarding', 'visit-onboarding-http', 'participation-event-current-scope', 'participation-account-state',
-              'chat-class-source', 'activity-attendance-history', 'activity-attendance', 'activity-plan-started-revision', 'enrollment-roster-world',
+              'chat-class-source', 'activity-attendance-history', 'activity-attendance', 'activity-attendance-roles', 'activity-plan-started-revision', 'enrollment-roster-world',
               'unified-activity-planning', 'requests-attendance-declines', 'notification-bell', 'database-pool-telemetry', 'teaching-session-source-scope',
               'teaching-sessions', 'teaching-sessions-files-worlds',
               'academic-catalogue-recovery', 'academic-catalogue-recovery-http', 'learning-assignment-handover', 'learning-assignment-handover-worlds',
               'domain-message-supersession', 'learning-assignments', 'learning-assignment-files-worlds', 'exam-schedule-amendments', 'exam-operations',
               'simulation-branch-concurrency', 'floor-plan-onboarding-lifecycle', 'agent-chat-runtime', 'agent-dispatch-cancellation', 'agent-structured-input', 'agent-resource-loan-question',
+              'agent-attendance-parity', 'agent-dining-draft', 'agent-facilities-acceptance', 'agent-visit-planning',
               'agent-campus-date-publication', 'agent-accommodation-offer', 'learning-assignment-assistant',
               'agent-diary-note', 'agent-channel-source-privacy', 'class-practice',
               'facilities-source-bound-report', 'progressive-workspace-creation',

@@ -1,0 +1,40 @@
+{
+  "status": "passed",
+  "sha": "0d0693c467c4a5c9b4cfe705df3cc56291b3c505",
+  "revision": "thatcampus-dt-r-0d0693c467c4-47165751940-1",
+  "image": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:fc79adf77ab37cc715326e18527f8a38737952e9d2f170f6e91826f73386cc4c",
+  "buildId": "1be17623-6a70-4218-910f-7c040bf0c1db",
+  "candidateOrigin": "https://dt-candidate---thatcampus-dt-g4mo4unk4a-el.a.run.app",
+  "publicOrigin": "https://app2.thatcampus.com",
+  "migrationExecution": "thatcampus-dt-migrate-t9mlb",
+  "before": {
+    "release": true,
+    "ready": true,
+    "expo": true,
+    "deepLink": true,
+    "scripts": 3,
+    "wasm": true,
+    "anonymousRefusal": true,
+    "nativeValidation": true
+  },
+  "after": {
+    "release": true,
+    "ready": true,
+    "expo": true,
+    "deepLink": true,
+    "scripts": 3,
+    "wasm": true,
+    "anonymousRefusal": true,
+    "nativeValidation": true
+  },
+  "publicSmoke": {
+    "release": true,
+    "ready": true,
+    "expo": true,
+    "deepLink": true,
+    "scripts": 3,
+    "wasm": true,
+    "anonymousRefusal": true,
+    "nativeValidation": true
+  }
+}

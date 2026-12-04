@@ -294,7 +294,11 @@ describe("attendance Campus Model convergence", () => {
     const prepareSession = academicBridgeSource.slice(academicBridgeSource.indexOf("  async prepareSessionInTransaction("),
       academicBridgeSource.indexOf("  async prepareSessionForParticipantInTransaction("));
     expect(prepareSession.indexOf("await lockSchedule")).toBeLessThan(prepareSession.indexOf("pg_advisory_xact_lock"));
-    const mutate = participationSource.slice(participationSource.indexOf("  private async mutate("), participationSource.indexOf("      const access = await this.access"));
+    const mutateStart = participationSource.indexOf("  private async mutate(");
+    const mutateAccess = participationSource.indexOf("      const access = await this.access", mutateStart);
+    expect(mutateStart).toBeGreaterThanOrEqual(0);
+    expect(mutateAccess).toBeGreaterThan(mutateStart);
+    const mutate = participationSource.slice(mutateStart, mutateAccess);
     expect(mutate.indexOf("this.lockAcademicMutationSchedule")).toBeLessThan(mutate.indexOf("pg_advisory_xact_lock"));
     expect(mutate.indexOf("pg_advisory_xact_lock")).toBeLessThan(mutate.indexOf("this.register(tx, schoolId, id, true)"));
     // Canonical delegation is owned by attendance-runtime-ownership.test.ts;

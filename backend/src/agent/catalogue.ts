@@ -53,6 +53,7 @@ import { attendanceParityCapabilities } from './attendance-parity-catalogue.js';
 import { diningParityCapabilities } from './dining-parity-catalogue.js';
 import { enrollmentParityCapabilities } from './enrollment-parity-catalogue.js';
 import { resultsReportsParityCapabilities } from './results-reports-parity-catalogue.js';
+import { visitPlanningCapabilities } from './visit-planning-capabilities.js';
 import { projectAssignedDeparture, projectFamilyDeparture, projectManagedDeparture, projectManagedTrip } from './departure-parity-projections.js';
 import type { AssistantInputForm } from './assistant-input-definitions.js';
 
@@ -77,6 +78,11 @@ export interface Capability {
   modelProjection?: (value: any, input?: Record<string,unknown>) => unknown;
   sourceProjection?: (raw: unknown, input: Record<string,unknown>, scope: AgentScope) => unknown;
   receiptProjection?: (raw: unknown, input: Record<string,unknown>, scope: AgentScope, actionId: string) => unknown;
+  recoverEffect?: {
+    read: string;
+    input: (reviewed: Record<string,unknown>, actionId: string) => Record<string,unknown>;
+    bind: (receipt: unknown, reviewed: Record<string,unknown>, currentSource: unknown) => Record<string,unknown> | undefined;
+  };
   historySourceMatches?: (saved: unknown, current: unknown) => boolean;
   discoveryHidden?: boolean;
   recordArguments?: (input: Record<string, unknown>) => unknown;
@@ -805,6 +811,7 @@ for (const [name,title,domain,page,portals] of [
 catalogue.push(...peopleParityCapabilities,...financeParityCapabilities,...financeCorrectionCapabilities,...academicParityCapabilities,...operationsParityCapabilities);
 catalogue.push(...assignmentParityCapabilities,...attendanceParityCapabilities,...diningParityCapabilities,...enrollmentParityCapabilities);
 catalogue.push(...resultsReportsParityCapabilities);
+catalogue.push(...visitPlanningCapabilities);
 
 export const CAPABILITIES: readonly Capability[] = catalogue;
 // The register picker needs class context, not a second copy of every weekly slot.

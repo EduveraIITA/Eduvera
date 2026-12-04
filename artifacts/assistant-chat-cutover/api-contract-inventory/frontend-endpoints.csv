@@ -427,7 +427,7 @@ mobile/src/lib/gate-command.ts:25",,,backend/src/gate/gate.controller.ts:29 Gate
 GET,/api/v1/gate/schools/{schoolId}/students,handler_matched,transport,,mobile/src/features/GateManagement.tsx:33,q={search},Student[],backend/src/gate/gate.controller.ts:17 GateController.students,"Param schoolId: string, Query q: inferred",service.students,,
 GET,/api/v1/gate/schools/{schoolId}/students/{studentId},handler_matched,transport,,"mobile/src/features/GateManagement.tsx:112
 mobile/src/features/GateManagement.tsx:60",,Student,backend/src/gate/gate.controller.ts:19 GateController.student,"Param schoolId: string, Param studentId: string",service.student,,
-GET,/api/v1/gate/schools/{schoolId}/visit-arrangements,handler_matched,transport,,mobile/src/features/GateScreen.tsx:193,{value},{ visits: Array<Visit | SharedVisit>; timezone: string; pagination: { page: number; total_pages: number; total: number } },backend/src/gate/visit-arrangements.controller.ts:10 VisitArrangementsController.workspace,"Param schoolId: string, Query query: unknown",service.workspace,,
+GET,/api/v1/gate/schools/{schoolId}/visit-arrangements,handler_matched,transport,,mobile/src/features/GateScreen.tsx:193,{value},{ visits: Array<Visit | SharedVisit>; timezone: string; pagination: { page: number; total_pages: number; total: number } },backend/src/gate/visit-arrangements.controller.ts:10 VisitArrangementsController.workspace,"Param schoolId: string, Query query: unknown",service.workspace,list_campus_visit_plans,
 POST,/api/v1/gate/schools/{schoolId}/visit-arrangements,handler_matched,transport,,"mobile/src/features/GateVisitEditor.tsx:54
 mobile/src/lib/gate-command.ts:168
 mobile/src/lib/gate-command.ts:25",,,backend/src/gate/visit-arrangements.controller.ts:12 VisitArrangementsController.create,"Param schoolId: string, Body body: unknown",service.create,,
@@ -449,7 +449,7 @@ mobile/src/features/GateScreen.tsx:205
 mobile/src/features/GateVisitEditor.tsx:39
 mobile/src/lib/gate-command.ts:186
 mobile/src/lib/gate-command.ts:44",,"VisitDetail
-VisitDetail | SharedDetail",backend/src/gate/visit-arrangements.controller.ts:13 VisitArrangementsController.detail,"Param schoolId: string, Param id: string",service.detail,,
+VisitDetail | SharedDetail",backend/src/gate/visit-arrangements.controller.ts:13 VisitArrangementsController.detail,"Param schoolId: string, Param id: string",service.detail,read_campus_visit_plan,
 POST,/api/v1/gate/schools/{schoolId}/visit-arrangements/{id}/cancel,handler_matched,transport,,"mobile/src/lib/gate-command.ts:168
 mobile/src/lib/gate-command.ts:25",,,backend/src/gate/visit-arrangements.controller.ts:15 VisitArrangementsController.cancel,"Param schoolId: string, Param id: string, Body body: unknown",service.cancel,,
 GET,/api/v1/gate/schools/{schoolId}/visit-arrangements/{id}/commands/{commandId},handler_matched,transport,,"mobile/src/features/GateScreen.tsx:205
@@ -834,17 +834,17 @@ GET,/api/v1/schools/{schoolId}/activities/registers/for-occurrence/{occurrenceId
 GET,/api/v1/schools/{schoolId}/activities/registers/{registerId},handler_matched,transport,,"mobile/src/features/AttendanceEvidenceScreen.tsx:33
 mobile/src/features/AttendanceScreen.tsx:116
 mobile/src/features/AttendanceScreen.tsx:186
-mobile/src/lib/attendance-evidence-command.ts:17",,Register,backend/src/attendance/activity-attendance.controller.ts:21 ActivityAttendanceController.detail,"Param schoolId: string, Param registerId: string",attendance.detail,participation_register_detail,participation_register_review_basis
-POST,/api/v1/schools/{schoolId}/activities/registers/{registerId}/evidence,handler_matched,transport,,mobile/src/lib/attendance-evidence-command.ts:17,,,backend/src/attendance/activity-attendance.controller.ts:58 ActivityAttendanceController.evidence,"Param schoolId: string, Param registerId: string",attendance.evidence,,
-POST,/api/v1/schools/{schoolId}/activities/registers/{registerId}/evidence/{evidenceId}/decision,handler_matched,transport,,mobile/src/lib/attendance-evidence-command.ts:17,,,backend/src/attendance/activity-attendance.controller.ts:64 ActivityAttendanceController.decideEvidence,"Param schoolId: string, Param registerId: string, Param evidenceId: string",attendance.decideEvidence,,
-POST,/api/v1/schools/{schoolId}/activities/registers/{registerId}/finalize,handler_matched,transport,,mobile/src/features/AttendanceScreen.tsx:194,,Register,backend/src/attendance/activity-attendance.controller.ts:46 ActivityAttendanceController.finalize,"Param schoolId: string, Param registerId: string",attendance.transition,finalize_participation_register,
+mobile/src/lib/attendance-evidence-command.ts:17",,Register,backend/src/attendance/activity-attendance.controller.ts:32 ActivityAttendanceController.detail,"Param schoolId: string, Param registerId: string",attendance.detail,participation_register_detail,participation_register_review_basis
+POST,/api/v1/schools/{schoolId}/activities/registers/{registerId}/evidence,handler_matched,transport,,mobile/src/lib/attendance-evidence-command.ts:17,,,backend/src/attendance/activity-attendance.controller.ts:69 ActivityAttendanceController.evidence,"Param schoolId: string, Param registerId: string",attendance.evidence,,
+POST,/api/v1/schools/{schoolId}/activities/registers/{registerId}/evidence/{evidenceId}/decision,handler_matched,transport,,mobile/src/lib/attendance-evidence-command.ts:17,,,backend/src/attendance/activity-attendance.controller.ts:75 ActivityAttendanceController.decideEvidence,"Param schoolId: string, Param registerId: string, Param evidenceId: string",attendance.decideEvidence,,
+POST,/api/v1/schools/{schoolId}/activities/registers/{registerId}/finalize,handler_matched,transport,,mobile/src/features/AttendanceScreen.tsx:194,,Register,backend/src/attendance/activity-attendance.controller.ts:57 ActivityAttendanceController.finalize,"Param schoolId: string, Param registerId: string",attendance.transition,finalize_participation_register,
 PUT,/api/v1/schools/{schoolId}/activities/registers/{registerId}/finalize,frontend_candidate,transport,,mobile/src/features/AttendanceScreen.tsx:194,,Register,,,,,
-GET,/api/v1/schools/{schoolId}/activities/registers/{registerId}/history,handler_matched,transport,,mobile/src/features/AttendanceScreen.tsx:139,page={historyPage}&page_size=20,{ history: Array<{ id: string; action: string; name: string | null; status: string | null; actor_name: string; reason: string | null; recorded_at: string }>; total_pages: number },backend/src/attendance/activity-attendance.controller.ts:26 ActivityAttendanceController.history,"Param schoolId: string, Param registerId: string, Query query: unknown",attendance.history,participation_register_history,
+GET,/api/v1/schools/{schoolId}/activities/registers/{registerId}/history,handler_matched,transport,,mobile/src/features/AttendanceScreen.tsx:139,page={historyPage}&page_size=20,{ history: Array<{ id: string; action: string; name: string | null; status: string | null; actor_name: string; reason: string | null; recorded_at: string }>; total_pages: number },backend/src/attendance/activity-attendance.controller.ts:37 ActivityAttendanceController.history,"Param schoolId: string, Param registerId: string, Query query: unknown",attendance.history,participation_register_history,
 POST,/api/v1/schools/{schoolId}/activities/registers/{registerId}/marks,frontend_candidate,transport,,mobile/src/features/AttendanceScreen.tsx:194,,Register,,,,,
-PUT,/api/v1/schools/{schoolId}/activities/registers/{registerId}/marks,handler_matched,transport,,mobile/src/features/AttendanceScreen.tsx:194,,Register,backend/src/attendance/activity-attendance.controller.ts:31 ActivityAttendanceController.marks,"Param schoolId: string, Param registerId: string",attendance.marks,save_participation_marks,
-POST,/api/v1/schools/{schoolId}/activities/registers/{registerId}/reopen,handler_matched,transport,,mobile/src/features/AttendanceScreen.tsx:194,,Register,backend/src/attendance/activity-attendance.controller.ts:52 ActivityAttendanceController.reopen,"Param schoolId: string, Param registerId: string",attendance.transition,reopen_participation_register,
+PUT,/api/v1/schools/{schoolId}/activities/registers/{registerId}/marks,handler_matched,transport,,mobile/src/features/AttendanceScreen.tsx:194,,Register,backend/src/attendance/activity-attendance.controller.ts:42 ActivityAttendanceController.marks,"Param schoolId: string, Param registerId: string",attendance.marks,save_participation_marks,
+POST,/api/v1/schools/{schoolId}/activities/registers/{registerId}/reopen,handler_matched,transport,,mobile/src/features/AttendanceScreen.tsx:194,,Register,backend/src/attendance/activity-attendance.controller.ts:63 ActivityAttendanceController.reopen,"Param schoolId: string, Param registerId: string",attendance.transition,reopen_participation_register,
 PUT,/api/v1/schools/{schoolId}/activities/registers/{registerId}/reopen,frontend_candidate,transport,,mobile/src/features/AttendanceScreen.tsx:194,,Register,,,,,
-POST,/api/v1/schools/{schoolId}/activities/registers/{registerId}/submit,handler_matched,transport,,mobile/src/features/AttendanceScreen.tsx:194,,Register,backend/src/attendance/activity-attendance.controller.ts:37 ActivityAttendanceController.submit,"Param schoolId: string, Param registerId: string","attendance.submitRecords
+POST,/api/v1/schools/{schoolId}/activities/registers/{registerId}/submit,handler_matched,transport,,mobile/src/features/AttendanceScreen.tsx:194,,Register,backend/src/attendance/activity-attendance.controller.ts:48 ActivityAttendanceController.submit,"Param schoolId: string, Param registerId: string","attendance.submitRecords
 attendance.transition",submit_participation_register,
 PUT,/api/v1/schools/{schoolId}/activities/registers/{registerId}/submit,frontend_candidate,transport,,mobile/src/features/AttendanceScreen.tsx:194,,Register,,,,,
 GET,/api/v1/schools/{schoolId}/administration,handler_matched,transport,,"mobile/src/features/InstitutionSetupScreen.tsx:16
@@ -981,19 +981,19 @@ mobile/src/lib/native-calendar.ts:227
 mobile/src/lib/native-calendar.ts:280",{value},"DiningAvailabilityPage
 T",backend/src/dining/dining.controller.ts:28 DiningController.availability,"Param schoolId: string, Query q: Record<string, string>",dining.availability,dining_menus,workspace_dining
 GET,/api/v1/schools/{schoolId}/dining/confirmation,handler_matched,transport,,"mobile/src/features/DiningScreen.tsx:71
-mobile/src/lib/recorded-command.ts:23",,{state:string;result?:unknown},backend/src/dining/dining.controller.ts:252 DiningController.confirmation,"Param schoolId: string, Query source_id: string, Query command_id: string",dining.confirmation,,
+mobile/src/lib/recorded-command.ts:23",,{state:string;result?:unknown},backend/src/dining/dining.controller.ts:260 DiningController.confirmation,"Param schoolId: string, Query source_id: string, Query command_id: string",dining.confirmation,,
 GET,/api/v1/schools/{schoolId}/dining/issues/{id},handler_matched,transport,,"mobile/src/features/DiningResponsibility.tsx:18
 mobile/src/features/DiningScreen.tsx:229
 mobile/src/features/DiningScreen.tsx:76
 mobile/src/features/DiningScreen.tsx:82",history_page={historyPage},"DiningIssueDetail
 DiningSessionDetail | DiningIssueDetail
-{id:string;revision:number}",backend/src/dining/dining.controller.ts:227 DiningController.issue,"Param schoolId: string, Param id: string, Query q: Record<string, string>",dining.issueDetail,dining_issue_status,
+{id:string;revision:number}",backend/src/dining/dining.controller.ts:235 DiningController.issue,"Param schoolId: string, Param id: string, Query q: Record<string, string>",dining.issueDetail,dining_issue_status,
 POST,/api/v1/schools/{schoolId}/dining/issues/{id}/actions,handler_matched,inferred,,"mobile/src/features/DiningResponsibility.tsx:18
-mobile/src/features/DiningScreen.tsx:229",,,backend/src/dining/dining.controller.ts:240 DiningController.actIssue,"Param schoolId: string, Param id: string",dining.actIssue,,
+mobile/src/features/DiningScreen.tsx:229",,,backend/src/dining/dining.controller.ts:248 DiningController.actIssue,"Param schoolId: string, Param id: string",dining.actIssue,,
 GET,/api/v1/schools/{schoolId}/dining/options,handler_matched,transport,,"mobile/src/features/DiningChoices.tsx:17
 mobile/src/features/DiningChoices.tsx:22
 mobile/src/features/DiningScreen.tsx:148","service_id={initialId}
-{value}",DiningOptions,backend/src/dining/dining.controller.ts:158 DiningController.options,"Param schoolId: string, Query q: Record<string, string>",dining.options,,
+{value}",DiningOptions,backend/src/dining/dining.controller.ts:158 DiningController.options,"Param schoolId: string, Query q: Record<string, string>",dining.options,find_dining_draft_choices,
 GET,/api/v1/schools/{schoolId}/dining/plans,handler_matched,transport,,mobile/src/features/DiningScreen.tsx:131,service_id={serviceId}&page={planPage},DiningPlanPage<DiningPlanDetail>,backend/src/dining/dining.controller.ts:41 DiningController.plans,"Param schoolId: string, Query q: Record<string, string>",dining.plans,dining_weekly_plans,
 GET,/api/v1/schools/{schoolId}/dining/plans/{id},handler_matched,trace,preflight,"mobile/src/features/DiningScreen.tsx:61
 mobile/src/features/DiningScreen.tsx:83
@@ -1009,14 +1009,14 @@ POST,/api/v1/schools/{schoolId}/dining/services,handler_matched,inferred,,mobile
 GET,/api/v1/schools/{schoolId}/dining/services/{id},handler_matched,trace,preflight,"mobile/src/features/DiningScreen.tsx:61
 mobile/src/features/DiningScreen.tsx:80
 mobile/src/features/DiningWeekly.tsx:30",page={servicePage}&history_page={historyPage},DiningService,backend/src/dining/dining.controller.ts:171 DiningController.service,"Param schoolId: string, Param id: string, Query q: Record<string, string>",dining.service,dining_service_sessions,workspace_dining
-POST,/api/v1/schools/{schoolId}/dining/sessions,handler_matched,inferred,,mobile/src/features/DiningScreen.tsx:173,,,backend/src/dining/dining.controller.ts:184 DiningController.createSession,Param schoolId: string,dining.createSession,,
+POST,/api/v1/schools/{schoolId}/dining/sessions,handler_matched,inferred,,mobile/src/features/DiningScreen.tsx:173,,,backend/src/dining/dining.controller.ts:184 DiningController.createSession,Param schoolId: string,dining.createSession,create_dining_menu_draft,
 GET,/api/v1/schools/{schoolId}/dining/sessions/{id},handler_matched,transport,,"mobile/src/features/DiningResponsibility.tsx:18
 mobile/src/features/DiningScreen.tsx:193
 mobile/src/features/DiningScreen.tsx:81",history_page={historyPage}&page={value},"DiningSessionDetail
-DiningSessionDetail | DiningIssueDetail",backend/src/dining/dining.controller.ts:190 DiningController.detail,"Param schoolId: string, Param id: string, Query q: Record<string, string>",dining.detail,dining_dated_service_details,"dining_session_menu_source, workspace_dining"
+DiningSessionDetail | DiningIssueDetail",backend/src/dining/dining.controller.ts:198 DiningController.detail,"Param schoolId: string, Param id: string, Query q: Record<string, string>",dining.detail,dining_dated_service_details,"dining_session_menu_source, workspace_dining"
 POST,/api/v1/schools/{schoolId}/dining/sessions/{id}/actions,handler_matched,inferred,,"mobile/src/features/DiningResponsibility.tsx:18
-mobile/src/features/DiningScreen.tsx:198",,,backend/src/dining/dining.controller.ts:203 DiningController.act,"Param schoolId: string, Param id: string",dining.act,"amend_published_dining_menu, cancel_dated_dining_menu, publish_dining_menu, save_dining_menu_draft",
-POST,/api/v1/schools/{schoolId}/dining/sessions/{id}/issues,handler_matched,inferred,,mobile/src/features/DiningScreen.tsx:198,,,backend/src/dining/dining.controller.ts:215 DiningController.reportIssue,"Param schoolId: string, Param id: string",dining.reportIssue,,
+mobile/src/features/DiningScreen.tsx:198",,,backend/src/dining/dining.controller.ts:211 DiningController.act,"Param schoolId: string, Param id: string",dining.act,"amend_published_dining_menu, cancel_dated_dining_menu, publish_dining_menu, save_dining_menu_draft",
+POST,/api/v1/schools/{schoolId}/dining/sessions/{id}/issues,handler_matched,inferred,,mobile/src/features/DiningScreen.tsx:198,,,backend/src/dining/dining.controller.ts:223 DiningController.reportIssue,"Param schoolId: string, Param id: string",dining.reportIssue,,
 GET,/api/v1/schools/{schoolId}/dining/workspace,handler_matched,transport,,"mobile/src/features/DiningScreen.tsx:107
 mobile/src/features/DiningScreen.tsx:73","view=services&search=&page=1
 {value}",DiningWorkspace,backend/src/dining/dining.controller.ts:151 DiningController.workspace,"Param schoolId: string, Query q: Record<string, string>",dining.workspace,find_dining_services,workspace_dining
@@ -1081,13 +1081,13 @@ mobile/src/features/FacilitiesScreen.tsx:396
 mobile/src/features/FacilitiesScreen.tsx:53
 mobile/src/features/FacilitiesScreen.tsx:78
 mobile/src/features/FacilitiesScreen.tsx:80","history_page=1
-history_page={historyPage}",RepairDetail,backend/src/facilities/facilities.controller.ts:19 FacilitiesController.detail,"Param schoolId: string, Param id: string, Query query: Record<string,string>",facilities.detail,facilities_repair_progress,workspace_facilities_repairs
+history_page={historyPage}",RepairDetail,backend/src/facilities/facilities.controller.ts:19 FacilitiesController.detail,"Param schoolId: string, Param id: string, Query query: Record<string,string>",facilities.detail,facilities_repair_progress,"facilities_repair_acceptance_source, workspace_facilities_repairs"
 POST,/api/v1/schools/{schoolId}/facilities/repairs/{id}/actions,handler_matched,inferred,,"mobile/src/features/FacilitiesExternal.tsx:41
 mobile/src/features/FacilitiesExternal.tsx:53
-mobile/src/features/FacilitiesScreen.tsx:402",,,backend/src/facilities/facilities.controller.ts:21 FacilitiesController.act,"Param schoolId: string, Param id: string",facilities.act,update_facilities_repair_progress,
+mobile/src/features/FacilitiesScreen.tsx:402",,,backend/src/facilities/facilities.controller.ts:21 FacilitiesController.act,"Param schoolId: string, Param id: string",facilities.act,"accept_facilities_repair, update_facilities_repair_progress",
 GET,/api/v1/schools/{schoolId}/facilities/repairs/{id}/confirmation,handler_matched,transport,,"mobile/src/features/FacilitiesScreen.tsx:64
 mobile/src/features/FacilitiesScreen.tsx:85
-mobile/src/lib/recorded-command.ts:24",command_id={clientId},,backend/src/facilities/facilities.controller.ts:20 FacilitiesController.confirmation,"Param schoolId: string, Param id: string, Query command_id: string",facilities.confirmation,,
+mobile/src/lib/recorded-command.ts:24",command_id={clientId},,backend/src/facilities/facilities.controller.ts:20 FacilitiesController.confirmation,"Param schoolId: string, Param id: string, Query command_id: string",facilities.confirmation,,facilities_repair_acceptance_receipt
 POST,/api/v1/schools/{schoolId}/facilities/repairs/{id}/external-access,handler_matched,inferred,,mobile/src/features/FacilitiesExternal.tsx:48,,,backend/src/facilities/facilities.controller.ts:22 FacilitiesController.grantExternal,"Param schoolId: string, Param id: string",facilities.grantExternal,,
 POST,/api/v1/schools/{schoolId}/facilities/repairs/{id}/external-access/{assignmentId}/activate,handler_matched,inferred,,mobile/src/features/FacilitiesExternal.tsx:53,,,backend/src/facilities/facilities.controller.ts:23 FacilitiesController.activateExternal,"Param schoolId: string, Param id: string, Param assignmentId: string",facilities.activateExternal,,
 POST,/api/v1/schools/{schoolId}/facilities/repairs/{id}/external-access/{assignmentId}/end,handler_matched,inferred,,mobile/src/features/FacilitiesExternal.tsx:48,,,backend/src/facilities/facilities.controller.ts:24 FacilitiesController.endExternal,"Param schoolId: string, Param id: string, Param assignmentId: string",facilities.endExternal,,

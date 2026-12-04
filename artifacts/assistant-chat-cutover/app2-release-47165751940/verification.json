@@ -1,0 +1,39 @@
+{
+  "run": "https://github.com/EduveraIITA/Eduvera/actions/runs/47165751940",
+  "sha": "0d0693c467c4a5c9b4cfe705df3cc56291b3c505",
+  "conformance": {
+    "revision": 309,
+    "fingerprint": "sha256:f47a804aa91b21ca459e9bfbd3873adceb6b04c950df492c472a267cf61c71ec"
+  },
+  "checks": {
+    "postgres": {
+      "postgresTests": 308,
+      "passed": 308,
+      "skipped": 0,
+      "todo": 0
+    },
+    "backendFast": 610,
+    "sourceAuth": 37,
+    "mobile": 2103,
+    "releaseGuards": 45,
+    "acceptedUnchangedLintErrors": 42
+  },
+  "publicReadback": {
+    "checkedAt": "2026-12-03T18:03:56.897Z",
+    "identity": {
+      "release_sha": "0d0693c467c4a5c9b4cfe705df3cc56291b3c505",
+      "environment": "production"
+    },
+    "readiness": {
+      "status": "ready",
+      "database": "ok",
+      "events": "ok"
+    },
+    "unauthenticatedAssistantStatus": 401
+  },
+  "coverage": {
+    "authenticatedHostedAssistant": false,
+    "physicalBuild30Installed": false,
+    "localCoverageIncrementIncluded": false
+  }
+}

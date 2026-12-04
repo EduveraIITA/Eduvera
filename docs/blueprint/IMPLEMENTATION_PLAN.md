@@ -535,7 +535,11 @@ Assignment guidance covers published work, private drafts and reviewed
 submissions through the existing Learning capabilities.
 
 The [Assistant API coverage inventory](../VERIFICATION.md#assistant-api-coverage)
-records 270 active registrations and the exact Expo-to-owner route comparison.
+records 270 registrations in the app2 release snapshot and 281 in the current
+workspace, with the exact Expo-to-owner route comparison.
+The app2 web and API release is serving `0d0693c467c4` after CI, migration and
+public smoke. Native build 30 compiled for this origin. It still needs a renewed
+development profile before in-place iPhone installation. [Release verification](../VERIFICATION.md#isolated-app2-deployment)
 Staff can use class and course Assignment drafts, publication, submitted-work
 review and eligible reviewer handovers. The Assistant also supports passive
 register discovery with reviewed Attendance transitions, canonical Learner
@@ -545,10 +549,16 @@ corrections, published Updates, dated Dining menus and borrowing questions.
 All effects use the Assistant's one-effect review flow and the owning service.
 New bindings verify the owner's exact result before reporting success. The
 earlier learner-creation tool is historical and pending versions require fresh
-review through People.
+review through People. The next local increment saves first observed marks for
+an already published generic activity or course, creates a one-time Dining
+draft, lists or opens authorized visit plans, and records a handler's acceptance
+of an assigned repair. Writes use one reviewed owning command. A lost repair
+response can reconcile against the original owning receipt without sending the
+write twice. The four additions are separate from the release snapshot.
 
-Coverage remains partial. Prioritize fresh Attendance register initialization,
-Assessment and Reports staff setup variants, canonical-only Chat eligibility,
+Coverage remains partial. Prioritize event and examination Attendance,
+legacy academic register initialization, Assessment and Reports staff setup
+variants, canonical-only Chat eligibility,
 remaining eligible fees, facility and campus service operations, and recipient
 responses. Bulk imports, binary uploads and mixed-owner workflows need their
 own verified bindings or orchestration. For each, verify authorized and denied

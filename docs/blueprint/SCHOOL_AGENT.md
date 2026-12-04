@@ -58,6 +58,12 @@ requires exact receipt/domain verification, not blind replay. Domain idempotency
 is used where supported, never claimed universally. Only app-generated receipts
 prove effects; model completion wording is not evidence.
 
+A reviewed binding can opt in to reconciliation through an authorized,
+verified-effect-free owning receipt read. It must prove the originally claimed
+command against its stored review and current source access. An ambiguous
+dispatch or repeat of the exact decision may settle a proven outcome. An
+absent or conflicting receipt leaves it uncertain and sends no command again.
+
 Keep original owner/person/world and command commitments through recovery. A
 failed refresh after acceptance must not offer a fresh write. Permission loss,
 Pro disable, expiry and source changes fail closed. Physical attendance,

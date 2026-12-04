@@ -1,6 +1,6 @@
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { z } from 'zod';
-import { diningActionInput, diningHref, diningMode } from '../dining/dining.contracts.js';
+import { diningActionInput, diningHref, diningMode, diningSessionInput } from '../dining/dining.contracts.js';
 import { observed, reviewed } from './capability-contract.js';
 import type { Capability, Portal } from './catalogue.js';
 
@@ -20,6 +20,30 @@ const source = z.object({ ...target.shape, revision, state: z.string(), menu_mod
 const staged = target.extend({ basis_id: z.uuid(), expected_revision: revision,
   body: menuChange.extend({ service: z.string(), current: menuSnapshot.extend({ state: z.string() }), scheduled_occurrence: z.boolean() }) });
 const result = z.object({ ...target.shape, kind: z.literal('session'), revision });
+const draftBasisName = 'dining_session_draft_basis';
+const choice = z.object({ id: z.uuid(), label: z.string() });
+const choiceInput = target.extend({ search: z.string().trim().max(120).optional(),
+  page: z.number().int().min(1).max(100_000).optional() });
+const choicePage = z.object({
+  people: z.array(choice.extend({ has_app: z.boolean() })).max(25), people_has_more: z.boolean(),
+  spaces: z.array(choice).max(25), spaces_has_more: z.boolean(), page: z.number().int().positive(),
+});
+const draftFields = diningSessionInput.pick({ label: true, menu_text: true, starts_at: true, ends_at: true });
+const draftBasisInput = target.extend({
+  ...draftFields.pick({ starts_at: true, ends_at: true }).shape,
+  operator_person_id: z.uuid().optional(), space_id: z.uuid().nullable().optional(),
+});
+const draftTool = draftBasisInput.extend(draftFields.pick({ label: true, menu_text: true }).shape);
+const draftBasis = target.extend({
+  revision, name: z.string(), coordinator: choice, operator: choice, place: choice.nullable(),
+  basis_hash: z.string().regex(/^[a-f0-9]{64}$/u),
+});
+const draftReview = target.extend({
+  basis_id: z.uuid(), service_revision: revision, operator_person_id: z.uuid(), space_id: z.uuid().nullable(),
+  expected_draft_basis: draftBasis.shape.basis_hash,
+  body: draftFields.extend({ service: z.string(), coordinator: z.string(), operator: z.string(), serving_place: z.string() }),
+});
+const diningServiceHref = (id: string) => `/areas/dining?service_id=${encodeURIComponent(id)}`;
 
 const copy = {
   save: ['save_dining_menu_draft', 'Save changes to a dated Dining draft',
@@ -97,6 +121,81 @@ function menuEffect(action: MenuAction): Capability {
 }
 
 export const diningParityCapabilities: readonly Capability[] = [
+  {
+    name: 'find_dining_draft_choices', title: 'Find Dining draft operators and places', domain: 'dining',
+    portals: staff, kind: 'read', observationSafety: 'verified_read', schema: choiceInput,
+    description: 'Find authorized Dining operator and serving place choices for one service. Search by a given name, surname, or place name, and use the exact IDs from the results.',
+    contract: observed('Reads bounded operator and place choices from the Dining service.'),
+    request(input, scope) {
+      const { id, search, page } = choiceInput.parse(input);
+      return { method: 'GET', path: `/schools/${scope.schoolId}/dining/options`, query: { service_id: id, search, page } };
+    },
+    sourceProjection(raw, input) {
+      const selected = choiceInput.parse(input), data = choicePage.parse(raw);
+      if (data.page !== (selected.page ?? 1)) throw new ConflictException('The Dining results do not match the requested page.');
+      return { service_id: selected.id, page: data.page, operators: data.people.filter(person => person.has_app).map(person => choice.parse(person)),
+        serving_places: data.spaces, more_operators: data.people_has_more, more_places: data.spaces_has_more };
+    },
+    screen: input => diningServiceHref(input.id),
+  },
+  {
+    name: draftBasisName, title: 'Current Dining draft creation source', domain: 'dining', portals: staff, kind: 'read',
+    discoveryHidden: true, observationSafety: 'verified_read', schema: draftBasisInput,
+    description: 'Resolves current service authority, responsible people, serving place and service revision for one Dining draft.',
+    contract: observed('Checks the exact service and choices without creating a Dining draft.'),
+    request(input, scope) {
+      const { id, space_id, ...query } = draftBasisInput.parse(input);
+      return { method: 'GET', path: `/schools/${scope.schoolId}/dining/services/${id}/session-draft-basis`,
+        query: { ...query, ...(space_id === null ? { no_place: '1' } : { space_id }) } };
+    },
+    sourceProjection(raw, input) {
+      const latest = draftBasis.parse(raw), selected = draftBasisInput.parse(input);
+      if (latest.id !== selected.id || (selected.operator_person_id !== undefined && latest.operator.id !== selected.operator_person_id)
+        || (selected.space_id !== undefined && (latest.place?.id ?? null) !== selected.space_id)) {
+        throw new ConflictException('The Dining source does not match the selected service, operator and place.');
+      }
+      return latest;
+    },
+    screen: input => diningServiceHref(input.id),
+  },
+  {
+    name: 'create_dining_menu_draft', title: 'Create a dated Dining menu draft', domain: 'dining', portals: staff, kind: 'write',
+    schema: draftReview, toolSchema: draftTool,
+    description: 'Prepare a one-time draft with a label, explicit offset start and end, and the requested campus-owned menu text. Find the service first. Use find_dining_draft_choices for a specific operator or place. Without an explicit choice, use the current service coordinator and usual place. An explicit null place means no serving place. The draft stays unpublished.',
+    contract: reviewed('Save one private dated Dining menu draft. This does not publish the menu, open serving or reserve a venue.', 'Save Dining draft'),
+    parseArguments: raw => draftTool.parse(raw),
+    recordArguments: input => ({ id: input.id, operator_person_id: input.operator_person_id, space_id: input.space_id }),
+    prepare: {
+      read: draftBasisName,
+      input: input => draftBasisInput.strip().parse(input),
+      bind(raw, source) {
+        const requested = draftTool.parse(raw), current = draftBasis.parse(source);
+        return { id: current.id, service_revision: current.revision, operator_person_id: current.operator.id,
+          space_id: current.place?.id ?? null, expected_draft_basis: current.basis_hash,
+          body: { ...draftFields.strip().parse(requested), service: current.name, coordinator: current.coordinator.label,
+            operator: current.operator.label, serving_place: current.place?.label ?? 'No serving place' } };
+      },
+    },
+    request(input, scope, actionId) {
+      const exact = draftReview.parse(input);
+      return { method: 'POST', path: `/schools/${scope.schoolId}/dining/sessions`, body: diningSessionInput.parse({
+        ...draftFields.strip().parse(exact.body), command_id: actionId, expected_revision: 0, service_id: exact.id,
+        service_expected_revision: exact.service_revision, operator_person_id: exact.operator_person_id,
+        space_id: exact.space_id, expected_draft_basis: exact.expected_draft_basis,
+      }) };
+    },
+    receiptProjection(raw, _input, _scope, actionId) {
+      const receipt = result.parse(raw);
+      if (receipt.id !== actionId || receipt.revision !== 1) {
+        throw new Error('The Dining receipt does not identify the reviewed draft.');
+      }
+      return { ...receipt, action: 'created', state: 'draft' };
+    },
+    screen(input, _scope, raw) {
+      const receipt = result.safeParse(raw);
+      return receipt.success ? diningHref(receipt.data.id) : diningServiceHref(input.id);
+    },
+  },
   {
     name: sourceName, title: 'Current Dining menu publication source', domain: 'dining', portals: staff, kind: 'read',
     discoveryHidden: true, observationSafety: 'verified_read', schema: target,

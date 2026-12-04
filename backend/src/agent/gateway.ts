@@ -44,6 +44,7 @@ const neutralEvidenceScreens = new Set([
   '/areas/reports/remarks', '/areas/reports/progress', '/areas/dining', '/areas/resources', '/areas/accommodation',
   '/areas/events/assigned', '/areas/events/manage', '/areas/events/calendar',
   '/areas/departure/plan', '/areas/departure/manage', '/areas/departure/operate',
+  '/areas/in-out/visits',
   '/areas/insights', '/areas/insights/review', '/areas/insights/learning-review',
   '/areas/insights/followups', '/areas/insights/operations', '/areas/insights/finance',
   '/more/virtual-campus', '/more/account/campuses', '/more/setup/institution/campus',

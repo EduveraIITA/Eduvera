@@ -87,12 +87,19 @@ describe.runIf(isolated)('Assistant Attendance through the owning registers', ()
       expect(scope.userId).toBe(user.id);
       const command = capability.request!(input, scope, actionId);
       const prefix = `/schools/${schoolId}/activities/registers`;
-      const [id, operation] = command.path.slice(prefix.length + 1).split('/');
+      const [id, operation, subresource] = command.path.slice(prefix.length + 1).split('/');
       if (!command.path.startsWith(prefix)) throw new Error('Only the exact Attendance API is bound in this fixture.');
       const query = Object.fromEntries(Object.entries(command.query ?? {}).filter(([,value]) => value !== undefined)
         .map(([key,value]) => [key,String(value)]));
       const req = request(command.body, actionId);
       const owner = owners.controller;
+      if (id === 'for-occurrence' && operation && subresource === 'first-marks') {
+        if (command.method === 'GET') return owner.initialMarkPreview(req, schoolId, operation, query);
+        if (command.method !== 'POST' || !actionId) throw new Error('First marks require a reviewed command identity.');
+        writes(command, actionId);
+        const response = await owner.initialMarks(req, schoolId, operation);
+        return receiptOverride ? receiptOverride(response) : response;
+      }
       if (command.method === 'GET') {
         if (!id) { expect(query.projection_only).toBe('1'); return owner.list(req, schoolId, query); }
         if (operation === 'history') return owner.history(req, schoolId, id, query);
@@ -126,7 +133,7 @@ describe.runIf(isolated)('Assistant Attendance through the owning registers', ()
       overrideReceipt: (project: typeof receiptOverride) => { receiptOverride = project; } };
   }
 
-  async function course() {
+  async function scheduledCourse() {
     const f = await createAcademicOfferingFixture(db);
     const owners = attendanceOwners(db, f);
     const date = f.date(2), title = 'Fictional course roll call';
@@ -141,9 +148,135 @@ describe.runIf(isolated)('Assistant Attendance through the owning registers', ()
       await f.planning.publish(academicRequest(f.owner), f.schoolId, draft.id, { idempotency_key: randomUUID(), expected_revision: draft.revision });
       return f.planning.ensureOccurrences(f.schoolId, date, date);
     });
-    const id = await run(() => owners.attendance.ensureRegister(f.schoolId, occurrence!.id));
-    return { ...f, ...owners, date, title, id, run, chat: await assistant(owners, f.owner, f.schoolId, run) };
+    return { ...f, ...owners, date, title, occurrenceId: occurrence!.id, run };
   }
+
+  async function course() {
+    const f = await scheduledCourse();
+    const id = await f.run(() => f.attendance.ensureRegister(f.schoolId, f.occurrenceId));
+    return { ...f, id, chat: await assistant(f, f.owner, f.schoolId, f.run) };
+  }
+
+  function occurrenceRegisters(schoolId: string, occurrenceId: string) {
+    return sql<{ id: string; revision: number }>`SELECT id,revision FROM activity_attendance_registers
+      WHERE school_id=${schoolId}::uuid AND occurrence_id=${occurrenceId}::uuid`.execute(db).then(result => result.rows);
+  }
+
+  function prepareFirstMark(f: Awaited<ReturnType<typeof scheduledCourse>>, chat: Awaited<ReturnType<typeof assistant>>) {
+    return chat.runWith('I observed Sana present. Save this first roll-call mark.',
+      modelCall('find_tools', { query: 'find_attendance_registers' }),
+      modelCall('find_attendance_registers', { date: f.date, search: f.title }),
+      modelCall('find_tools', { query: 'read_initial_activity_roster' }),
+      modelCall('read_initial_activity_roster', { id: f.occurrenceId, search: 'Sana' }),
+      modelCall('find_tools', { query: 'record_initial_activity_marks' }),
+      modelCall('record_initial_activity_marks', { occurrence_id: f.occurrenceId,
+        records: [{ person_id: f.learner.id, status: 'present', remarks: 'I saw Sana at roll call.' }] }));
+  }
+
+  it('saves the exact first mark and opens one draft only after review, then replays the native receipt once', async () => {
+    const f = await scheduledCourse(), chat = await assistant(f, f.owner, f.schoolId, f.run);
+    const registers = () => occurrenceRegisters(f.schoolId, f.occurrenceId);
+    expect(await registers()).toEqual([]);
+    const unauthorized = academicRequest(f.instructor.actor);
+    await expect(f.run(() => f.controller.initialMarkPreview(unauthorized, f.schoolId, f.occurrenceId, {})))
+      .rejects.toThrow('not part of your current appointment');
+    const preview = await f.run(() => f.controller.initialMarkPreview(academicRequest(f.owner), f.schoolId, f.occurrenceId, { search: 'Sana' }));
+    expect(preview).toMatchObject({ existing_register_id: null, participants: 2, matches: 1,
+      people: [{ id: f.learner.id, name: expect.stringContaining('Sana') }] });
+    const read = await prepareFirstMark(f, chat);
+    const action = await vi.waitFor(async () => { const result = await read(); expect(result.action?.status, result.answer).toBe('pending'); return result.action!; }, { timeout: 5000 });
+    expect(action).toMatchObject({ input: { id: f.occurrenceId, body: { activity: f.title,
+      records: [{ name: expect.stringContaining('Sana'), status: 'present' }] } } });
+    expect(await registers()).toEqual([]);
+    expect(chat.writes).not.toHaveBeenCalled();
+    const accepted = await chat.confirm(action.id);
+    expect(accepted).toMatchObject({ status: 'succeeded', receipt: { result: {
+      occurrence_id: f.occurrenceId, revision: 1, recorded: 1, unrecorded: 1, state: 'draft',
+    } } });
+    expect(await chat.confirm(action.id)).toEqual(accepted);
+    expect(chat.writes).toHaveBeenCalledTimes(1);
+    const command = chat.writes.mock.calls[0]![0].body;
+    const nativeRequest = (body: unknown, key = action.id) => ({
+      ...academicRequest(f.owner), body, headers: { 'idempotency-key': key },
+    });
+    const replay = await f.run(() => f.controller.initialMarks(nativeRequest(command), f.schoolId, f.occurrenceId));
+    expect(replay).toMatchObject({ register: { revision: 1, state: 'draft' }, counts: { recorded: 1, unrecorded: 1 },
+      roster: expect.arrayContaining([expect.objectContaining({ person_id: f.secondLearner.id, status: null })]) });
+    await expect(f.run(() => f.controller.initialMarks(nativeRequest({ ...command, records: [
+      { person_id: f.learner.id, status: 'absent' },
+    ] }), f.schoolId, f.occurrenceId))).rejects.toThrow('different attendance action');
+    await expect(f.run(() => f.controller.initialMarks(nativeRequest(command, randomUUID()), f.schoolId, f.occurrenceId)))
+      .rejects.toThrow('already open');
+    await sql`UPDATE schedule_activity_occurrences SET state='cancelled',revision=revision+1
+      WHERE school_id=${f.schoolId}::uuid AND id=${f.occurrenceId}::uuid`.execute(db);
+    expect(await f.run(() => f.controller.initialMarks(nativeRequest(command), f.schoolId, f.occurrenceId))).toEqual(replay);
+    await expect(f.run(() => f.controller.initialMarks(nativeRequest(command, randomUUID()), f.schoolId, f.occurrenceId)))
+      .rejects.toThrow('activity was cancelled');
+    await expect(f.run(() => f.controller.initialMarks({
+      ...nativeRequest(command), authUser: f.instructor.actor,
+    }, f.schoolId, f.occurrenceId))).rejects.toThrow('activity was cancelled');
+    const retained = await registers();
+    expect(retained).toEqual([{ id: expect.any(String), revision: 1 }]);
+    const revisions = await sql<{ person_id: string; status: string }>`SELECT person_id,new_status AS status
+      FROM activity_attendance_entry_revisions WHERE register_id=${retained[0]!.id}::uuid`.execute(db);
+    expect(revisions.rows).toEqual([{ person_id: f.learner.id, status: 'present' }]);
+  });
+
+  it('rejects a manual opening during review without writing marks, and rejects a stale owning request', async () => {
+    const f = await scheduledCourse(), chat = await assistant(f, f.owner, f.schoolId, f.run);
+    const read = await prepareFirstMark(f, chat);
+    const action = await vi.waitFor(async () => { const result = await read(); expect(result.action?.status, result.answer).toBe('pending'); return result.action!; }, { timeout: 5000 });
+    const opened = await f.run(() => f.workspace.openOccurrence(f.owner, f.schoolId, f.occurrenceId));
+    expect(opened.counts.recorded).toBe(0);
+    expect(await chat.confirm(action.id)).toMatchObject({ status: 'stale' });
+    expect(chat.writes).not.toHaveBeenCalled();
+    expect(await occurrenceRegisters(f.schoolId, f.occurrenceId)).toEqual([{ id: opened.register.id, revision: 0 }]);
+    const preview = await f.run(() => f.controller.initialMarkPreview(academicRequest(f.owner), f.schoolId, f.occurrenceId, {}));
+    const request = { ...academicRequest(f.owner), headers: { 'idempotency-key': randomUUID() }, body: {
+      source_fingerprint: preview.source_fingerprint, records: [{ person_id: f.learner.id, status: 'late' }],
+    } };
+    await expect(f.run(() => f.controller.initialMarks(request, f.schoolId, f.occurrenceId))).rejects.toThrow('already open');
+    expect((await f.run(() => f.attendance.detail(f.owner, f.schoolId, opened.register.id))).counts.recorded).toBe(0);
+  });
+
+  it('serializes competing first recordings so only the winning review can write', async () => {
+    const f = await scheduledCourse(), recorder = academicRequest(f.owner);
+    const preview = await f.run(() => f.controller.initialMarkPreview(recorder, f.schoolId, f.occurrenceId, {}));
+    const dispatch = (status: 'present' | 'late') => f.run(() => f.controller.initialMarks({
+      ...recorder, headers: { 'idempotency-key': randomUUID() }, body: {
+        source_fingerprint: preview.source_fingerprint, records: [{ person_id: f.learner.id, status }],
+      },
+    }, f.schoolId, f.occurrenceId));
+    const results = await Promise.allSettled([dispatch('present'), dispatch('late')]);
+    const accepted = results.filter(result => result.status === 'fulfilled');
+    expect(accepted).toHaveLength(1);
+    expect(results.find(result => result.status === 'rejected')).toMatchObject({ reason: expect.objectContaining({
+      message: expect.stringContaining('already open'),
+    }) });
+    const retained = await occurrenceRegisters(f.schoolId, f.occurrenceId);
+    expect(retained).toEqual([{ id: expect.any(String), revision: 1 }]);
+    const state = await f.run(() => f.attendance.detail(f.owner, f.schoolId, retained[0]!.id));
+    expect(state).toMatchObject({ register: { revision: 1 }, counts: { recorded: 1, unrecorded: 1 } });
+  });
+
+  it('refuses marks for unlisted people, changed sources and cancelled activity without creating a register', async () => {
+    const f = await scheduledCourse(), manager = academicRequest(f.owner);
+    const source = await f.run(() => f.controller.initialMarkPreview(manager, f.schoolId, f.occurrenceId, {}));
+    const dispatch = (personId: string, request = manager) => f.run(() => f.controller.initialMarks({
+      ...request, headers: { 'idempotency-key': randomUUID() }, body: {
+        source_fingerprint: source.source_fingerprint, records: [{ person_id: personId, status: 'present' }],
+      },
+    }, f.schoolId, f.occurrenceId));
+    await expect(dispatch(f.learner.id, academicRequest(f.instructor.actor))).rejects.toThrow('not part of your current appointment');
+    await expect(dispatch(randomUUID())).rejects.toThrow('outside this activity');
+    await sql`UPDATE schedule_activity_occurrences SET revision=revision+1
+      WHERE school_id=${f.schoolId}::uuid AND id=${f.occurrenceId}::uuid`.execute(db);
+    await expect(dispatch(f.learner.id)).rejects.toThrow('reviewed activity, roster or recording source changed');
+    await sql`UPDATE schedule_activity_occurrences SET state='cancelled'
+      WHERE school_id=${f.schoolId}::uuid AND id=${f.occurrenceId}::uuid`.execute(db);
+    await expect(dispatch(f.learner.id)).rejects.toThrow('activity was cancelled');
+    expect(await occurrenceRegisters(f.schoolId, f.occurrenceId)).toEqual([]);
+  });
 
   it('previews an exact course roster, submits observed marks, then finalizes and reopens through distinct reviews', async () => {
     const f = await course();

@@ -41,6 +41,20 @@ export const participationMarksSchema = z.object({
     context.addIssue({ code: "custom", path: ["records"], message: "Record each participant only once." });
   }
 });
+const initialPeople = z.array(z.uuid()).min(1).max(100).refine(ids => new Set(ids).size === ids.length);
+export const initialAttendanceStatuses = z.enum(["present", "absent", "late", "excused"]);
+export const initialAttendanceRecords = participationMarksSchema.shape.records.element.extend({
+  status: initialAttendanceStatuses,
+}).array().min(1).max(100).refine(records => new Set(records.map(record => record.person_id)).size === records.length,
+  "Record each participant only once.");
+export const initialAttendanceMarksSchema = z.strictObject({
+  source_fingerprint: z.string().regex(/^[a-f0-9]{64}$/u),
+  records: initialAttendanceRecords,
+});
+export const initialAttendancePreviewQuery = attendancePageSchema.omit({ date: true, page_size: true }).extend({
+  search: z.string().trim().max(120).default(""),
+  people: z.string().max(3700).transform(value => value.split(",")).pipe(initialPeople).optional(),
+}).refine(query => !query.people || !query.search && query.page === 1, "Use either roster search or exact selected people.");
 export const participationTransitionSchema = z.object({
   expected_revision: z.number().int().min(0),
   reason: z.string().trim().min(3).max(500).optional(),

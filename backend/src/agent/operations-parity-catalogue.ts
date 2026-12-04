@@ -6,6 +6,7 @@ import { accommodationRoom } from '../facilities/accommodation/accommodation.con
 import { resourceLoanDue, resourceLoanList } from '../resource-loans/resource-loans.contracts.js';
 import { observed, reviewed } from './capability-contract.js';
 import type { AgentScope, Capability, Portal } from './catalogue.js';
+import { stableHash } from './stable-hash.js';
 
 const all: Portal[] = ['principal', 'teacher', 'parent', 'student'];
 const operators: Portal[] = ['principal', 'teacher'];
@@ -87,6 +88,34 @@ const repairUpdateReview = target.extend({
   basis_id: uuid,
   body: repairUpdateFields.safeExtend({ expected_revision: revision, repair: z.string(), previous_status: z.string() }),
 });
+const repairAcceptanceSource = 'facilities_repair_acceptance_source';
+const repairAcceptanceReceipt = 'facilities_repair_acceptance_receipt';
+const repairAcceptanceTool = target.extend({ note: facilitiesAction.shape.note });
+const repairAcceptanceState = repairItem.pick({ id: true, revision: true, title: true, place: true, location_note: true, state: true })
+  .extend({ handler: ref, route_unavailable: z.boolean(), allowed_actions: z.object({ accept: z.boolean() }) });
+const repairAcceptanceReview = target.extend({
+  basis_id: uuid,
+  handler_id: uuid,
+  body: z.strictObject({
+    note: facilitiesAction.shape.note, expected_revision: revision, repair: display(160), current_handler: display(180),
+    location: display(300), previous_status: z.literal('reported'),
+  }),
+});
+const acceptedRepair = target.extend({ revision, state: z.literal('accepted') });
+const repairActionHistory = z.array(z.object({ revision, action: z.string(), state: z.string(), note: z.string() })).max(10);
+const repairAcceptanceResponse = acceptedRepair.extend({
+  handler: ref,
+  history: repairActionHistory,
+}).strip();
+const repairAcceptanceDetail = repairAcceptanceState.extend({ history: repairActionHistory });
+const repairAcceptanceBasis = repairAcceptanceState.extend({
+  accepted_revisions: z.array(z.object({ revision, note_hash: z.string().regex(/^[a-f0-9]{64}$/u) })).max(10),
+});
+const repairAcceptanceReceiptInput = target.extend({ command_id: uuid });
+const repairAcceptanceConfirmation = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('accepted'), result: target.extend({ revision, action: z.string() }).strip() }),
+  z.object({ state: z.enum(['not_found', 'pending', 'not_accepted']) }),
+]);
 
 const loanQueueInput = z.strictObject({
   state: resourceLoanList.shape.state.optional(), search: resourceLoanList.shape.search.optional(), page: page.optional(),
@@ -207,6 +236,85 @@ export const operationsParityCapabilities: readonly Capability[] = [
       const { id, body: { status, wait_reason, note, expected_finish_at, expected_revision } } = repairUpdateReview.parse(input);
       return { method: 'POST', path: schoolPath(scope, `facilities/repairs/${id}/actions`),
         body: facilitiesAction.parse({ status, wait_reason, note, expected_finish_at, expected_revision, action: 'update', command_id: actionId }) };
+    },
+    screen: input => facilitiesHref(input.id),
+  },
+  withReadPolicy({
+    name: repairAcceptanceSource, title: 'Current named repair acceptance source', domain: 'facilities',
+    portals: all, schema: target, discoveryHidden: true,
+    description: 'Checks the exact repair, named handler and readiness for accepting responsibility.',
+    request(input, scope) { return { method: 'GET', path: schoolPath(scope, `facilities/repairs/${target.parse(input).id}`) }; },
+    screen: input => facilitiesHref(target.parse(input).id),
+    sourceProjection(raw, input) {
+      assertOrdinaryRead(raw);
+      const { history, ...repair } = repairAcceptanceDetail.parse(raw);
+      assertExact(repair.id, input.id);
+      const accepted_revisions = history.filter(item => item.action === 'accepted' && item.state === 'accepted')
+        .map(({ revision, note }) => ({ revision, note_hash: stableHash(note) }));
+      return { ...repair, accepted_revisions };
+    },
+  }),
+  withReadPolicy({
+    name: repairAcceptanceReceipt, title: 'Retained receipt for accepting repair responsibility', domain: 'facilities',
+    portals: all, schema: repairAcceptanceReceiptInput, discoveryHidden: true,
+    description: 'Checks the exact owning command receipt for the original signed-in handler.',
+    request(input, scope) {
+      const { id, command_id } = repairAcceptanceReceiptInput.parse(input);
+      return { method: 'GET', path: schoolPath(scope, `facilities/repairs/${id}/confirmation`), query: { command_id } };
+    },
+    screen: input => facilitiesHref(input.id),
+    sourceProjection(raw, input) {
+      const receipt = repairAcceptanceConfirmation.parse(raw);
+      if (receipt.state === 'accepted') assertExact(receipt.result.id, input.id);
+      return receipt;
+    },
+  }),
+  {
+    name: 'accept_facilities_repair', title: 'Accept responsibility for an assigned repair', domain: 'facilities',
+    portals: all, kind: 'write', schema: repairAcceptanceReview, toolSchema: repairAcceptanceTool,
+    description: 'Use an authorized Facilities lookup to find the exact reported repair assigned to the signed-in user. Prepare that user’s acceptance of responsibility and include a note only if they supplied one.',
+    contract: reviewed('Records your acceptance of responsibility for the assigned repair. Work and verification remain separate.', 'Accept repair responsibility'),
+    parseArguments: raw => repairAcceptanceTool.parse(raw),
+    recordArguments: input => ({ id: input.id }),
+    prepare: {
+      read: repairAcceptanceSource,
+      input: input => ({ id: input.id }),
+      bind(raw, source) {
+        const { id, note } = repairAcceptanceTool.parse(raw), repair = repairAcceptanceBasis.parse(source);
+        assertExact(repair.id, id);
+        if (!repair.allowed_actions.accept) throw new ForbiddenException('The current named handler must accept this reported repair.');
+        if (repair.state !== 'reported' || repair.route_unavailable) throw new ConflictException('This repair is no longer ready to accept.');
+        return { id, handler_id: repair.handler.id, body: { note, repair: repair.title, expected_revision: repair.revision,
+          current_handler: repair.handler.label, location: repair.place?.label ?? repair.location_note, previous_status: repair.state } };
+      },
+    },
+    request(input, scope, actionId) {
+      const { id, body: { note, expected_revision } } = repairAcceptanceReview.parse(input);
+      return { method: 'POST', path: schoolPath(scope, `facilities/repairs/${id}/actions`),
+        body: facilitiesAction.parse({ note, expected_revision, action: 'accept', command_id: actionId }) };
+    },
+    receiptProjection(raw, input) {
+      const exact = repairAcceptanceReview.parse(input), result = repairAcceptanceResponse.parse(raw);
+      const receipt = result.history.find(item => item.revision === exact.body.expected_revision + 1);
+      if (result.id !== exact.id || result.revision !== exact.body.expected_revision + 1 || result.handler.id !== exact.handler_id
+        || receipt?.action !== 'accepted' || receipt.state !== 'accepted' || receipt.note !== exact.body.note) {
+        throw new Error('The Facilities response does not prove the reviewed repair acceptance.');
+      }
+      return { id: result.id, revision: result.revision, action: 'accepted', state: result.state };
+    },
+    recoverEffect: {
+      read: repairAcceptanceReceipt,
+      input: (input, actionId) => ({ id: input.id, command_id: actionId }),
+      bind(raw, input, currentSource) {
+        const exact = repairAcceptanceReview.parse(input), receipt = repairAcceptanceConfirmation.parse(raw);
+        if (receipt.state !== 'accepted') return;
+        const { id, revision, action } = receipt.result;
+        const current = repairAcceptanceBasis.parse(currentSource);
+        if (id === exact.id && current.id === exact.id && revision === exact.body.expected_revision + 1 && action === 'accepted'
+          && current.accepted_revisions.some(item => item.revision === revision && item.note_hash === stableHash(exact.body.note))) {
+          return { id, revision, action, state: 'accepted' };
+        }
+      },
     },
     screen: input => facilitiesHref(input.id),
   },

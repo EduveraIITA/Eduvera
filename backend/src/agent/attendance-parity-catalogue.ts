@@ -1,7 +1,8 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { z } from 'zod';
 import {
-  attendanceQueueSchema, participationMarksSchema, participationStatusSchema, participationTransitionSchema,
+  attendanceQueueSchema, initialAttendanceMarksSchema, initialAttendanceRecords,
+  participationMarksSchema, participationStatusSchema, participationTransitionSchema,
 } from '../attendance/activity-attendance.contracts.js';
 import { observed, reviewed } from './capability-contract.js';
 import type { AgentScope, Capability, Portal } from './catalogue.js';
@@ -198,10 +199,132 @@ function registerEffect(definition: {
   };
 }
 
+const initialRosterInput = target.extend({ page: page.optional(), search: z.string().trim().max(120).optional() });
+const initialSelectedInput = target.extend({ person_ids: z.array(uuid).min(1).max(100) });
+const initialMarkTool = z.strictObject({ occurrence_id: uuid, records: initialAttendanceRecords });
+const initialRecord = initialAttendanceRecords.element.extend({ name: label(220) });
+const initialSource = z.object({
+  occurrence_id: uuid, title: label(180), starts_at: time, time_zone: label(100), date: z.iso.date(),
+  existing_register_id: uuid.nullable(), source_fingerprint: initialAttendanceMarksSchema.shape.source_fingerprint,
+  participants: count, matches: count, page,
+  people: z.array(z.object({ id: uuid, name: label(220), requirement: z.enum(['required', 'optional']) })).max(100),
+});
+const initialMarkReview = target.extend({
+  basis_id: uuid,
+  source_fingerprint: initialSource.shape.source_fingerprint,
+  body: z.strictObject({ activity: z.string(), starts_at: time, time_zone: z.string(), date: z.iso.date(),
+    records: z.array(initialRecord).min(1).max(100) }),
+});
+const initialBasisName = 'initial_activity_attendance_basis';
+const initialMarksPath = (scope: AgentScope, id: string) => schoolPath(scope, 'for-occurrence', `${id}/first-marks`);
+
+function exactInitialSource(raw: unknown, id: string) {
+  const source = initialSource.parse(raw);
+  if (source.occurrence_id !== id) throw new ConflictException('Attendance returned a different scheduled activity.');
+  return source;
+}
+
+function initialRosterScreen(data: unknown) {
+  const source = initialSource.pick({ date: true, existing_register_id: true }).safeParse(data);
+  return registerHref(source.success ? { date: source.data.date,
+    ...(source.data.existing_register_id ? { id: source.data.existing_register_id } : {}) } : {});
+}
+
+const initialAttendanceCapabilities = [
+  read({
+    name: 'read_initial_activity_roster', title: 'Read an exact scheduled activity before its first attendance',
+    description: 'Find named participants and the roster size for an assigned roll-call activity without opening a register. Use the exact scheduled occurrence ID from Attendance or Timetable. If a register already exists, use its saved register ID instead.',
+    schema: initialRosterInput, permission: 'attendance.record',
+    request(input, scope) {
+      const { id, page, search } = initialRosterInput.parse(input);
+      return { method: 'GET', path: initialMarksPath(scope, id), query: { page, search } };
+    },
+    sourceProjection(raw, input) {
+      const { id, page } = initialRosterInput.parse(input), source = exactInitialSource(raw, id);
+      if (source.page !== (page ?? 1) || source.people.length > 20) throw new ConflictException('Attendance returned a different roster page.');
+      const { source_fingerprint, ...publicSource } = source;
+      void source_fingerprint;
+      return publicSource;
+    },
+    historySourceMatches: (saved, current) => stableHash(saved) === stableHash(current),
+    screen: (_input, _scope, data) => initialRosterScreen(data),
+  }),
+  read({
+    name: initialBasisName, title: 'Exact source for the first observed attendance marks',
+    description: 'Recheck only the selected eligible people, current recording authority and the published activity before saving its first marks.',
+    schema: initialSelectedInput, permission: 'attendance.record', discoveryHidden: true,
+    request(input, scope) {
+      const { id, person_ids } = initialSelectedInput.parse(input);
+      return { method: 'GET', path: initialMarksPath(scope, id), query: { people: [...person_ids].sort().join(',') } };
+    },
+    sourceProjection(raw, input) {
+      const { id, person_ids } = initialSelectedInput.parse(input), source = exactInitialSource(raw, id);
+      const selected = new Set(person_ids);
+      if (source.people.some(row => !selected.has(row.id))) throw new ConflictException('Attendance returned a different participant selection.');
+      return source;
+    },
+    screen: (_input, _scope, data) => initialRosterScreen(data),
+  }),
+  {
+    name: 'record_initial_activity_marks', title: 'Save first observed attendance for a scheduled activity',
+    description: 'Use only when the user explicitly asks to save marks and supplied each observed status. Look up the exact scheduled roll-call activity and the selected people in read_initial_activity_roster. Saves only these individual marks. Others stay unrecorded and the register stays a draft. If a register already exists, use the ordinary saved register action.',
+    domain: 'attendance', portals: staff, permission: 'attendance.record', kind: 'write',
+    schema: initialMarkReview, toolSchema: initialMarkTool,
+    contract: reviewed('Saves the selected observed marks on this exact scheduled activity. Everyone else remains unrecorded and the register stays a draft.', 'Save first attendance marks'),
+    parseArguments(value) {
+      const { occurrence_id: id, records } = initialMarkTool.parse(value);
+      return { id, records };
+    },
+    recordArguments(input) {
+      const { occurrence_id, records } = initialMarkTool.parse({ occurrence_id: input.id, records: input.records });
+      return { id: occurrence_id, people: records.map(row => row.person_id) };
+    },
+    prepare: {
+      read: initialBasisName,
+      input(input: { id: string; records: z.infer<typeof initialAttendanceRecords> }) {
+        return { id: input.id, person_ids: input.records.map(row => row.person_id) };
+      },
+      bind(input: { id: string; records: z.infer<typeof initialAttendanceRecords> }, raw: unknown) {
+        const source = exactInitialSource(raw, input.id);
+        if (source.existing_register_id) throw new ConflictException('This register is already open. Use its saved register action.');
+        const records = input.records.map(mark => {
+          const person = source.people.find(candidate => candidate.id === mark.person_id);
+          if (!person) throw new ConflictException('A selected person is no longer in the expected roster.');
+          return { ...mark, name: person.name };
+        });
+        return { id: input.id, source_fingerprint: source.source_fingerprint,
+          body: { activity: source.title, starts_at: source.starts_at, time_zone: source.time_zone, date: source.date, records } };
+      },
+    },
+    request(input, scope) {
+      const { id, source_fingerprint, body } = initialMarkReview.parse(input);
+      return { method: 'POST', path: initialMarksPath(scope, id), body: initialAttendanceMarksSchema.parse({
+        source_fingerprint, records: body.records.map(({ person_id, status, remarks }) => ({ person_id, status, remarks })),
+      }) };
+    },
+    receiptProjection(raw, input) {
+      const { id, body } = initialMarkReview.parse(input);
+      const result = register.extend({ register: registerHeader.extend({ occurrence_id: uuid }) }).parse(raw);
+      if (result.register.occurrence_id !== id || result.register.source_kind !== 'activity'
+        || result.register.revision !== 1 || result.register.state !== 'draft' || result.counts.recorded !== body.records.length
+        || body.records.some(mark => !result.roster.some(row => row.person_id === mark.person_id && row.status === mark.status && row.remarks === mark.remarks))) {
+        throw new ConflictException('The Attendance response did not confirm these exact first marks.');
+      }
+      return { id: result.register.id, occurrence_id: id, revision: result.register.revision,
+        state: result.register.state, recorded: result.counts.recorded, unrecorded: result.counts.unrecorded };
+    },
+    screen(input, _scope, result) {
+      const { body } = initialMarkReview.parse(input);
+      const id = z.object({ id: uuid }).safeParse(result);
+      return registerHref({ date: body.date, ...(id.success ? { id: id.data.id } : {}) });
+    },
+  },
+] satisfies Capability[];
+
 export const attendanceParityCapabilities: readonly Capability[] = [
   read({
     name: 'find_attendance_registers', title: 'Find attendance registers by date', schema: queueInput,
-    description: 'Find accessible registers for a campus-local date, optionally by activity name, type or queue state. Returns only retained register IDs. Dates and rosters are separate from observed attendance. A scheduled item without a saved register must first be opened in Attendance.',
+    description: 'Find accessible registers for a campus-local date, optionally by activity name, type or queue state. An uninitialized roll-call activity may return a scheduled occurrence ID for its first observed marks. Academic and event/examination variants use their own workflows.',
     request(input, scope) {
       return { method: 'GET', path: schoolPath(scope), query: { ...queueInput.parse(input), projection_only: '1', page_size: 8 } };
     },
@@ -211,7 +334,9 @@ export const attendanceParityCapabilities: readonly Capability[] = [
       if (result.date !== input.date || result.page !== (input.page ?? 1)) throw new ConflictException('Attendance returned a different date or page.');
       return { ...result, registers: result.registers.map(({ id, occurrence_id, entry_mode, ...row }) => ({ ...row,
         id: entry_mode === 'participation' && id !== occurrence_id && uuid.safeParse(id).success ? id : null,
-        access: entry_mode === 'owning_domain' ? 'owning_event_or_exam' : entry_mode === 'participation' && id !== occurrence_id ? 'saved_register' : 'open_in_attendance',
+        ...(row.source_kind === 'activity' && id === occurrence_id && row.can_record && uuid.safeParse(occurrence_id).success ? { initial_occurrence_id: occurrence_id } : {}),
+        access: entry_mode === 'owning_domain' ? 'owning_event_or_exam' : entry_mode === 'participation' && id !== occurrence_id ? 'saved_register'
+          : row.source_kind === 'activity' && row.can_record ? 'initial_marks_available' : 'open_in_attendance',
       })) };
     },
     screen: input => registerHref(queueInput.parse(input)),
@@ -281,4 +406,5 @@ export const attendanceParityCapabilities: readonly Capability[] = [
     description: 'Prepare reopening of an exact final register for its appointed reviewer. Copy the user’s actual reason. Reopening does not change any person’s mark or accept evidence.',
     toolSchema: markToolFields.omit({ records: true }).extend({ reason: transitionReason.unwrap() }),
   }),
+  ...initialAttendanceCapabilities,
 ];

@@ -12,7 +12,7 @@
       "POST": 286,
       "PUT": 12
     },
-    "visible_model_tool_route_overlap_with_frontend_owning_routes": 177,
+    "visible_model_tool_route_overlap_with_frontend_owning_routes": 181,
     "frontend_inventory_rows": 733,
     "frontend_rows_by_resolution": {
       "path_reference": 63,
@@ -32,11 +32,11 @@
       "OPEN": 4
     },
     "frontend_rows_linked_to_owning_handlers": 590,
-    "frontend_rows_matching_a_catalogue_route": 197,
+    "frontend_rows_matching_a_catalogue_route": 202,
     "frontend_original_dynamic_call_sites": 56,
     "dynamic_call_sites_without_a_matching_source_trace": 17,
-    "catalogue_registrations": 270,
-    "catalogue_with_exact_frontend_route_match": 222,
+    "catalogue_registrations": 281,
+    "catalogue_with_exact_frontend_route_match": 229,
     "runner_model_tools": 8
   },
   "interpretation": [
@@ -10439,7 +10439,9 @@
           }
         ],
         "resolution": "handler_matched",
-        "model_tools_on_exact_route": [],
+        "model_tools_on_exact_route": [
+          "list_campus_visit_plans"
+        ],
         "internal_reads_on_exact_route": []
       },
       {
@@ -10850,7 +10852,9 @@
           }
         ],
         "resolution": "handler_matched",
-        "model_tools_on_exact_route": [],
+        "model_tools_on_exact_route": [
+          "read_campus_visit_plan"
+        ],
         "internal_reads_on_exact_route": []
       },
       {
@@ -21540,7 +21544,7 @@
             "method": "GET",
             "path": "/api/v1/schools/:schoolId/activities/registers/:registerId",
             "file": "backend/src/attendance/activity-attendance.controller.ts",
-            "line": 21,
+            "line": 32,
             "controller": "ActivityAttendanceController",
             "handler": "detail",
             "inputs": [
@@ -21598,7 +21602,7 @@
             "method": "POST",
             "path": "/api/v1/schools/:schoolId/activities/registers/:registerId/evidence",
             "file": "backend/src/attendance/activity-attendance.controller.ts",
-            "line": 58,
+            "line": 69,
             "controller": "ActivityAttendanceController",
             "handler": "evidence",
             "inputs": [
@@ -21654,7 +21658,7 @@
             "method": "POST",
             "path": "/api/v1/schools/:schoolId/activities/registers/:registerId/evidence/:evidenceId/decision",
             "file": "backend/src/attendance/activity-attendance.controller.ts",
-            "line": 64,
+            "line": 75,
             "controller": "ActivityAttendanceController",
             "handler": "decideEvidence",
             "inputs": [
@@ -21717,7 +21721,7 @@
             "method": "POST",
             "path": "/api/v1/schools/:schoolId/activities/registers/:registerId/finalize",
             "file": "backend/src/attendance/activity-attendance.controller.ts",
-            "line": 46,
+            "line": 57,
             "controller": "ActivityAttendanceController",
             "handler": "finalize",
             "inputs": [
@@ -21800,7 +21804,7 @@
             "method": "GET",
             "path": "/api/v1/schools/:schoolId/activities/registers/:registerId/history",
             "file": "backend/src/attendance/activity-attendance.controller.ts",
-            "line": 26,
+            "line": 37,
             "controller": "ActivityAttendanceController",
             "handler": "history",
             "inputs": [
@@ -21885,7 +21889,7 @@
             "method": "PUT",
             "path": "/api/v1/schools/:schoolId/activities/registers/:registerId/marks",
             "file": "backend/src/attendance/activity-attendance.controller.ts",
-            "line": 31,
+            "line": 42,
             "controller": "ActivityAttendanceController",
             "handler": "marks",
             "inputs": [
@@ -21942,7 +21946,7 @@
             "method": "POST",
             "path": "/api/v1/schools/:schoolId/activities/registers/:registerId/reopen",
             "file": "backend/src/attendance/activity-attendance.controller.ts",
-            "line": 52,
+            "line": 63,
             "controller": "ActivityAttendanceController",
             "handler": "reopen",
             "inputs": [
@@ -22024,7 +22028,7 @@
             "method": "POST",
             "path": "/api/v1/schools/:schoolId/activities/registers/:registerId/submit",
             "file": "backend/src/attendance/activity-attendance.controller.ts",
-            "line": 37,
+            "line": 48,
             "controller": "ActivityAttendanceController",
             "handler": "submit",
             "inputs": [
@@ -26529,7 +26533,7 @@
             "method": "GET",
             "path": "/api/v1/schools/:schoolId/dining/confirmation",
             "file": "backend/src/dining/dining.controller.ts",
-            "line": 252,
+            "line": 260,
             "controller": "DiningController",
             "handler": "confirmation",
             "inputs": [
@@ -26613,7 +26617,7 @@
             "method": "GET",
             "path": "/api/v1/schools/:schoolId/dining/issues/:id",
             "file": "backend/src/dining/dining.controller.ts",
-            "line": 227,
+            "line": 235,
             "controller": "DiningController",
             "handler": "issue",
             "inputs": [
@@ -26682,7 +26686,7 @@
             "method": "POST",
             "path": "/api/v1/schools/:schoolId/dining/issues/:id/actions",
             "file": "backend/src/dining/dining.controller.ts",
-            "line": 240,
+            "line": 248,
             "controller": "DiningController",
             "handler": "actIssue",
             "inputs": [
@@ -26784,7 +26788,9 @@
           }
         ],
         "resolution": "handler_matched",
-        "model_tools_on_exact_route": [],
+        "model_tools_on_exact_route": [
+          "find_dining_draft_choices"
+        ],
         "internal_reads_on_exact_route": []
       },
       {
@@ -27285,7 +27291,9 @@
           }
         ],
         "resolution": "handler_matched",
-        "model_tools_on_exact_route": [],
+        "model_tools_on_exact_route": [
+          "create_dining_menu_draft"
+        ],
         "internal_reads_on_exact_route": []
       },
       {
@@ -27327,7 +27335,7 @@
             "method": "GET",
             "path": "/api/v1/schools/:schoolId/dining/sessions/:id",
             "file": "backend/src/dining/dining.controller.ts",
-            "line": 190,
+            "line": 198,
             "controller": "DiningController",
             "handler": "detail",
             "inputs": [
@@ -27399,7 +27407,7 @@
             "method": "POST",
             "path": "/api/v1/schools/:schoolId/dining/sessions/:id/actions",
             "file": "backend/src/dining/dining.controller.ts",
-            "line": 203,
+            "line": 211,
             "controller": "DiningController",
             "handler": "act",
             "inputs": [
@@ -27460,7 +27468,7 @@
             "method": "POST",
             "path": "/api/v1/schools/:schoolId/dining/sessions/:id/issues",
             "file": "backend/src/dining/dining.controller.ts",
-            "line": 215,
+            "line": 223,
             "controller": "DiningController",
             "handler": "reportIssue",
             "inputs": [
@@ -28502,6 +28510,7 @@
           "facilities_repair_progress"
         ],
         "internal_reads_on_exact_route": [
+          "facilities_repair_acceptance_source",
           "workspace_facilities_repairs"
         ]
       },
@@ -28573,6 +28582,7 @@
         ],
         "resolution": "handler_matched",
         "model_tools_on_exact_route": [
+          "accept_facilities_repair",
           "update_facilities_repair_progress"
         ],
         "internal_reads_on_exact_route": []
@@ -28649,7 +28659,9 @@
         ],
         "resolution": "handler_matched",
         "model_tools_on_exact_route": [],
-        "internal_reads_on_exact_route": []
+        "internal_reads_on_exact_route": [
+          "facilities_repair_acceptance_receipt"
+        ]
       },
       {
         "method": "POST",
@@ -41667,21 +41679,21 @@
   "assistant": {
     "capability_contract_version": "2026-10-09.2",
     "summary": {
-      "entries": 270,
-      "domains": 26,
+      "entries": 281,
+      "domains": 27,
       "by_control": {
-        "autonomous": 138,
-        "approval": 119,
+        "autonomous": 146,
+        "approval": 122,
         "monitored": 3,
         "handoff": 10
       },
-      "visible_api_entries": 231,
+      "visible_api_entries": 238,
       "handoff_entries": 10,
-      "internal_entries": 29,
-      "source_verified_reads": 115,
+      "internal_entries": 33,
+      "source_verified_reads": 123,
       "runner_tools": 8,
-      "route_variants": 289,
-      "unique_route_patterns": 236,
+      "route_variants": 300,
+      "unique_route_patterns": 244,
       "missing_route": []
     },
     "definitions": {
@@ -41782,7 +41794,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 235
+          "line": 241
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -41884,7 +41896,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 235
+          "line": 241
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -41985,7 +41997,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 235
+          "line": 241
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -42088,7 +42100,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 235
+          "line": 241
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -42218,7 +42230,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 238
+          "line": 244
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -42313,7 +42325,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 239
+          "line": 245
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -42417,7 +42429,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 240
+          "line": 246
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -42546,7 +42558,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 241
+          "line": 247
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -42677,7 +42689,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 242
+          "line": 248
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -42872,7 +42884,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 244
+          "line": 250
         },
         "requires_preparation_read": "student_attendance",
         "app_form": null,
@@ -42974,7 +42986,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 269
+          "line": 275
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -43104,7 +43116,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 270
+          "line": 276
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -43335,7 +43347,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 271
+          "line": 277
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -43463,7 +43475,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 273
+          "line": 279
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -43585,7 +43597,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 276
+          "line": 282
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -43756,7 +43768,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 279
+          "line": 285
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -43971,7 +43983,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 291
+          "line": 297
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -44066,7 +44078,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 298
+          "line": 304
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -44224,7 +44236,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 306
+          "line": 312
         },
         "requires_preparation_read": "facilities_report_route",
         "app_form": {
@@ -44413,7 +44425,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 330
+          "line": 336
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -44530,7 +44542,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 331
+          "line": 337
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -44661,7 +44673,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 332
+          "line": 338
         },
         "requires_preparation_read": null,
         "app_form": {
@@ -45638,7 +45650,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 352
+          "line": 358
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -45756,7 +45768,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 353
+          "line": 359
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -45891,7 +45903,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 354
+          "line": 360
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -46247,7 +46259,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 355
+          "line": 361
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -46380,7 +46392,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 356
+          "line": 362
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -46513,7 +46525,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 356
+          "line": 362
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -46709,7 +46721,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 357
+          "line": 363
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -46811,7 +46823,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 358
+          "line": 364
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -47007,7 +47019,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 359
+          "line": 365
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -47179,7 +47191,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 360
+          "line": 366
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -47513,7 +47525,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 361
+          "line": 367
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -47648,7 +47660,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 362
+          "line": 368
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -47783,7 +47795,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 362
+          "line": 368
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -47913,7 +47925,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 364
+          "line": 370
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -48134,7 +48146,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 365
+          "line": 371
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -48262,7 +48274,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 380
+          "line": 386
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -48392,7 +48404,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 381
+          "line": 387
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -48522,7 +48534,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 382
+          "line": 388
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -48638,7 +48650,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 388
+          "line": 394
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -48783,7 +48795,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 399
+          "line": 405
         },
         "requires_preparation_read": "diary_note_target",
         "app_form": null,
@@ -48892,7 +48904,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 408
+          "line": 414
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -49001,7 +49013,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 409
+          "line": 415
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -49169,7 +49181,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 410
+          "line": 416
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -49310,7 +49322,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 411
+          "line": 417
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -49421,7 +49433,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 413
+          "line": 419
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -49541,7 +49553,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 414
+          "line": 420
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -49704,7 +49716,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 415
+          "line": 421
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -49885,7 +49897,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 416
+          "line": 422
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -52745,7 +52757,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 419
+          "line": 425
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -52910,7 +52922,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 420
+          "line": 426
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -53039,7 +53051,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 421
+          "line": 427
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -53221,7 +53233,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 422
+          "line": 428
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -53346,7 +53358,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 423
+          "line": 429
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -53474,7 +53486,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 424
+          "line": 430
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -53568,7 +53580,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 426
+          "line": 432
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -53656,7 +53668,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 428
+          "line": 434
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -53781,7 +53793,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 430
+          "line": 436
         },
         "requires_preparation_read": "campus_workspace_capacity",
         "app_form": null,
@@ -53900,7 +53912,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 443
+          "line": 449
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -53994,7 +54006,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 444
+          "line": 450
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -54123,7 +54135,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 445
+          "line": 451
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -54343,7 +54355,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 448
+          "line": 454
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -55074,7 +55086,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 459
+          "line": 465
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -55830,7 +55842,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 460
+          "line": 466
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -55968,7 +55980,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 461
+          "line": 467
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -56106,7 +56118,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 461
+          "line": 467
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -56244,7 +56256,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 461
+          "line": 467
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -56408,7 +56420,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 462
+          "line": 468
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -56563,7 +56575,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 463
+          "line": 469
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -56861,7 +56873,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 503
+          "line": 509
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -57047,7 +57059,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 514
+          "line": 520
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -57295,7 +57307,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 524
+          "line": 530
         },
         "requires_preparation_read": "assignment_work_basis",
         "app_form": null,
@@ -57548,7 +57560,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 524
+          "line": 530
         },
         "requires_preparation_read": "assignment_work_basis",
         "app_form": null,
@@ -57828,7 +57840,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 561
+          "line": 567
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -57965,7 +57977,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 570
+          "line": 576
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -59614,7 +59626,7 @@
                 "method": "GET",
                 "path": "/api/v1/schools/:schoolId/dining/sessions/:id",
                 "file": "backend/src/dining/dining.controller.ts",
-                "line": 190,
+                "line": 198,
                 "controller": "DiningController",
                 "handler": "detail",
                 "inputs": [
@@ -59703,7 +59715,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 586
+          "line": 592
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -59831,7 +59843,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 595
+          "line": 601
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -59945,7 +59957,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 600
+          "line": 606
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -60067,7 +60079,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 603
+          "line": 609
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -60165,7 +60177,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 604
+          "line": 610
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -60327,7 +60339,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 605
+          "line": 611
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -60448,7 +60460,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 609
+          "line": 615
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -60642,7 +60654,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 616
+          "line": 622
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -61102,7 +61114,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 623
+          "line": 629
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -61385,7 +61397,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 640
+          "line": 646
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -61547,7 +61559,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 641
+          "line": 647
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -61709,7 +61721,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 641
+          "line": 647
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -61871,7 +61883,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 641
+          "line": 647
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -62033,7 +62045,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 641
+          "line": 647
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -62195,7 +62207,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 641
+          "line": 647
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -62357,7 +62369,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 641
+          "line": 647
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -62519,7 +62531,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 641
+          "line": 647
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -62615,7 +62627,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 642
+          "line": 648
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -62713,7 +62725,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 643
+          "line": 649
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -62825,7 +62837,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 644
+          "line": 650
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -62939,7 +62951,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 645
+          "line": 651
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -63093,7 +63105,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 646
+          "line": 652
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -63204,7 +63216,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 651
+          "line": 657
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -63605,7 +63617,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 656
+          "line": 662
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -63952,7 +63964,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 657
+          "line": 663
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -64106,7 +64118,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 658
+          "line": 664
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -64260,7 +64272,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 659
+          "line": 665
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -64465,7 +64477,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 661
+          "line": 667
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -64627,7 +64639,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 676
+          "line": 682
         },
         "requires_preparation_read": "report_release",
         "app_form": null,
@@ -64789,7 +64801,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 676
+          "line": 682
         },
         "requires_preparation_read": "report_release",
         "app_form": null,
@@ -64951,7 +64963,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 676
+          "line": 682
         },
         "requires_preparation_read": "report_release",
         "app_form": null,
@@ -65271,7 +65283,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 703
+          "line": 709
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -65503,7 +65515,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 704
+          "line": 710
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -65678,7 +65690,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 706
+          "line": 712
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -65775,7 +65787,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 714
+          "line": 720
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -65879,7 +65891,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 715
+          "line": 721
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -65983,7 +65995,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 717
+          "line": 723
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -66087,7 +66099,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 718
+          "line": 724
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -66346,7 +66358,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 723
+          "line": 729
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -66587,7 +66599,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 724
+          "line": 730
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -66781,7 +66793,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 725
+          "line": 731
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -66947,7 +66959,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 726
+          "line": 732
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -67085,7 +67097,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 727
+          "line": 733
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -67250,7 +67262,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 728
+          "line": 734
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -67411,7 +67423,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 729
+          "line": 735
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -67620,7 +67632,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 730
+          "line": 736
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -67785,7 +67797,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 731
+          "line": 737
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -67877,7 +67889,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 732
+          "line": 738
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -68008,7 +68020,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 733
+          "line": 739
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -68100,7 +68112,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 738
+          "line": 744
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -68289,7 +68301,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 740
+          "line": 746
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -68469,7 +68481,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 740
+          "line": 746
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -68665,7 +68677,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 740
+          "line": 746
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -68846,7 +68858,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 745
+          "line": 751
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -69033,7 +69045,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 754
+          "line": 760
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -69216,7 +69228,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 755
+          "line": 761
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -69335,7 +69347,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 756
+          "line": 762
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -69468,7 +69480,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 757
+          "line": 763
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -69590,7 +69602,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 761
+          "line": 767
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -69768,7 +69780,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 763
+          "line": 769
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -69948,7 +69960,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 764
+          "line": 770
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -70146,7 +70158,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 765
+          "line": 771
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -70299,7 +70311,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 766
+          "line": 772
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -70472,7 +70484,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 767
+          "line": 773
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -70566,7 +70578,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 768
+          "line": 774
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -70721,7 +70733,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 769
+          "line": 775
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -70812,7 +70824,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 771
+          "line": 777
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -70914,7 +70926,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 773
+          "line": 779
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -71028,7 +71040,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 775
+          "line": 781
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -71238,7 +71250,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 777
+          "line": 783
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -71507,7 +71519,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 778
+          "line": 784
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -71662,7 +71674,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 779
+          "line": 785
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -71853,7 +71865,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 780
+          "line": 786
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -72015,7 +72027,7 @@
         ],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 781
+          "line": 787
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -72066,7 +72078,7 @@
         "routes": [],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 785
+          "line": 791
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -72115,7 +72127,7 @@
         "routes": [],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 786
+          "line": 792
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -72166,7 +72178,7 @@
         "routes": [],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 787
+          "line": 793
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -72214,7 +72226,7 @@
         "routes": [],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 788
+          "line": 794
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -72263,7 +72275,7 @@
         "routes": [],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 789
+          "line": 795
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -72312,7 +72324,7 @@
         "routes": [],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 790
+          "line": 796
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -72361,7 +72373,7 @@
         "routes": [],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 791
+          "line": 797
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -72410,7 +72422,7 @@
         "routes": [],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 792
+          "line": 798
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -72458,7 +72470,7 @@
         "routes": [],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 793
+          "line": 799
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -72509,7 +72521,7 @@
         "routes": [],
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 794
+          "line": 800
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -76610,7 +76622,7 @@
         ],
         "source": {
           "file": "backend/src/agent/operations-parity-catalogue.ts",
-          "line": 152
+          "line": 181
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -76733,7 +76745,7 @@
         ],
         "source": {
           "file": "backend/src/agent/operations-parity-catalogue.ts",
-          "line": 172
+          "line": 201
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -76977,7 +76989,7 @@
         ],
         "source": {
           "file": "backend/src/agent/operations-parity-catalogue.ts",
-          "line": 184
+          "line": 213
         },
         "requires_preparation_read": "facilities_repair_progress",
         "app_form": null,
@@ -76985,6 +76997,448 @@
         "model_result_projection": false,
         "owning_source_projection": false,
         "owning_receipt_projection": false,
+        "exact_frontend_routes": [
+          "POST /api/v1/schools/{schoolId}/facilities/repairs/{id}/actions"
+        ]
+      },
+      {
+        "name": "facilities_repair_acceptance_source",
+        "title": "Current named repair acceptance source",
+        "domain": "facilities",
+        "kind": "read",
+        "control": "autonomous",
+        "description": "Checks the exact repair, named handler and readiness for accepting responsibility.",
+        "portals": [
+          "principal",
+          "teacher",
+          "parent",
+          "student"
+        ],
+        "permission": null,
+        "contract": {
+          "version": "2026-10-09.2",
+          "effect": "observe",
+          "control": "autonomous",
+          "presentation": "answer",
+          "summary": "Current named repair acceptance source"
+        },
+        "permission_scope": null,
+        "visibility": "internal_only",
+        "source_verified": true,
+        "basic_subset": false,
+        "negotiation": null,
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "record_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "routes": [
+          {
+            "method": "GET",
+            "path": "/api/v1/schools/{schoolId}/facilities/repairs/{recordId}",
+            "query_keys": [],
+            "request_body_keys": [],
+            "portals": [
+              "principal",
+              "teacher",
+              "parent",
+              "student"
+            ],
+            "examples_source": "request descriptor called with synthetic arguments only",
+            "owning_handlers": [
+              {
+                "method": "GET",
+                "path": "/api/v1/schools/:schoolId/facilities/repairs/:id",
+                "file": "backend/src/facilities/facilities.controller.ts",
+                "line": 19,
+                "controller": "FacilitiesController",
+                "handler": "detail",
+                "inputs": [
+                  {
+                    "in": "Req",
+                    "parameter": "req",
+                    "type": "AuthenticatedRequest"
+                  },
+                  {
+                    "in": "Param",
+                    "name": "schoolId",
+                    "parameter": "school",
+                    "type": "string"
+                  },
+                  {
+                    "in": "Param",
+                    "name": "id",
+                    "parameter": "id",
+                    "type": "string"
+                  },
+                  {
+                    "in": "Query",
+                    "parameter": "query",
+                    "type": "Record<string,string>"
+                  }
+                ],
+                "service_calls": [
+                  "facilities.detail"
+                ],
+                "decorators": []
+              }
+            ]
+          }
+        ],
+        "source": {
+          "file": "backend/src/agent/operations-parity-catalogue.ts",
+          "line": 243
+        },
+        "requires_preparation_read": null,
+        "app_form": null,
+        "server_binds_evidence_revision": false,
+        "model_result_projection": false,
+        "owning_source_projection": true,
+        "owning_receipt_projection": false,
+        "exact_frontend_routes": [
+          "GET /api/v1/schools/{schoolId}/facilities/repairs/{id}"
+        ]
+      },
+      {
+        "name": "facilities_repair_acceptance_receipt",
+        "title": "Retained receipt for accepting repair responsibility",
+        "domain": "facilities",
+        "kind": "read",
+        "control": "autonomous",
+        "description": "Checks the exact owning command receipt for the original signed-in handler.",
+        "portals": [
+          "principal",
+          "teacher",
+          "parent",
+          "student"
+        ],
+        "permission": null,
+        "contract": {
+          "version": "2026-10-09.2",
+          "effect": "observe",
+          "control": "autonomous",
+          "presentation": "answer",
+          "summary": "Retained receipt for accepting repair responsibility"
+        },
+        "permission_scope": null,
+        "visibility": "internal_only",
+        "source_verified": true,
+        "basic_subset": false,
+        "negotiation": null,
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "command_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "required": [
+            "id",
+            "command_id"
+          ],
+          "additionalProperties": false
+        },
+        "record_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "command_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "required": [
+            "id",
+            "command_id"
+          ],
+          "additionalProperties": false
+        },
+        "routes": [
+          {
+            "method": "GET",
+            "path": "/api/v1/schools/{schoolId}/facilities/repairs/{recordId}/confirmation",
+            "query_keys": [
+              "command_id"
+            ],
+            "request_body_keys": [],
+            "portals": [
+              "principal",
+              "teacher",
+              "parent",
+              "student"
+            ],
+            "examples_source": "request descriptor called with synthetic arguments only",
+            "owning_handlers": [
+              {
+                "method": "GET",
+                "path": "/api/v1/schools/:schoolId/facilities/repairs/:id/confirmation",
+                "file": "backend/src/facilities/facilities.controller.ts",
+                "line": 20,
+                "controller": "FacilitiesController",
+                "handler": "confirmation",
+                "inputs": [
+                  {
+                    "in": "Req",
+                    "parameter": "req",
+                    "type": "AuthenticatedRequest"
+                  },
+                  {
+                    "in": "Param",
+                    "name": "schoolId",
+                    "parameter": "school",
+                    "type": "string"
+                  },
+                  {
+                    "in": "Param",
+                    "name": "id",
+                    "parameter": "id",
+                    "type": "string"
+                  },
+                  {
+                    "in": "Query",
+                    "name": "command_id",
+                    "parameter": "command",
+                    "type": "string"
+                  }
+                ],
+                "service_calls": [
+                  "facilities.confirmation"
+                ],
+                "decorators": []
+              }
+            ]
+          }
+        ],
+        "source": {
+          "file": "backend/src/agent/operations-parity-catalogue.ts",
+          "line": 258
+        },
+        "requires_preparation_read": null,
+        "app_form": null,
+        "server_binds_evidence_revision": false,
+        "model_result_projection": false,
+        "owning_source_projection": true,
+        "owning_receipt_projection": false,
+        "exact_frontend_routes": [
+          "GET /api/v1/schools/{schoolId}/facilities/repairs/{id}/confirmation"
+        ]
+      },
+      {
+        "name": "accept_facilities_repair",
+        "title": "Accept responsibility for an assigned repair",
+        "domain": "facilities",
+        "kind": "write",
+        "control": "approval",
+        "description": "Use an authorized Facilities lookup to find the exact reported repair assigned to the signed-in user. Prepare that user’s acceptance of responsibility and include a note only if they supplied one.",
+        "portals": [
+          "principal",
+          "teacher",
+          "parent",
+          "student"
+        ],
+        "permission": null,
+        "contract": {
+          "version": "2026-10-09.2",
+          "effect": "consequential",
+          "control": "approval",
+          "presentation": "action_review",
+          "summary": "Records your acceptance of responsibility for the assigned repair. Work and verification remain separate.",
+          "confirmationLabel": "Accept repair responsibility"
+        },
+        "permission_scope": null,
+        "visibility": "model_discoverable",
+        "source_verified": false,
+        "basic_subset": false,
+        "negotiation": null,
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "note": {
+              "default": "",
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "record_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "basis_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "handler_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "body": {
+              "type": "object",
+              "properties": {
+                "note": {
+                  "default": "",
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "expected_revision": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "repair": {
+                  "type": "string"
+                },
+                "current_handler": {
+                  "type": "string"
+                },
+                "location": {
+                  "type": "string"
+                },
+                "previous_status": {
+                  "type": "string",
+                  "const": "reported"
+                }
+              },
+              "required": [
+                "expected_revision",
+                "repair",
+                "current_handler",
+                "location",
+                "previous_status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "id",
+            "basis_id",
+            "handler_id",
+            "body"
+          ],
+          "additionalProperties": false
+        },
+        "routes": [
+          {
+            "method": "POST",
+            "path": "/api/v1/schools/{schoolId}/facilities/repairs/{recordId}/actions",
+            "query_keys": [],
+            "request_body_keys": [
+              "action",
+              "command_id",
+              "expected_revision",
+              "note",
+              "wait_reason"
+            ],
+            "portals": [
+              "principal",
+              "teacher",
+              "parent",
+              "student"
+            ],
+            "examples_source": "request descriptor called with synthetic arguments only",
+            "owning_handlers": [
+              {
+                "method": "POST",
+                "path": "/api/v1/schools/:schoolId/facilities/repairs/:id/actions",
+                "file": "backend/src/facilities/facilities.controller.ts",
+                "line": 21,
+                "controller": "FacilitiesController",
+                "handler": "act",
+                "inputs": [
+                  {
+                    "in": "Req",
+                    "parameter": "req",
+                    "type": "AuthenticatedRequest"
+                  },
+                  {
+                    "in": "Param",
+                    "name": "schoolId",
+                    "parameter": "school",
+                    "type": "string"
+                  },
+                  {
+                    "in": "Param",
+                    "name": "id",
+                    "parameter": "id",
+                    "type": "string"
+                  }
+                ],
+                "service_calls": [
+                  "facilities.act"
+                ],
+                "decorators": [
+                  "HttpCode"
+                ]
+              }
+            ]
+          }
+        ],
+        "source": {
+          "file": "backend/src/agent/operations-parity-catalogue.ts",
+          "line": 273
+        },
+        "requires_preparation_read": "facilities_repair_acceptance_source",
+        "app_form": null,
+        "server_binds_evidence_revision": false,
+        "model_result_projection": false,
+        "owning_source_projection": false,
+        "owning_receipt_projection": true,
         "exact_frontend_routes": [
           "POST /api/v1/schools/{schoolId}/facilities/repairs/{id}/actions"
         ]
@@ -77121,7 +77575,7 @@
         ],
         "source": {
           "file": "backend/src/agent/operations-parity-catalogue.ts",
-          "line": 214
+          "line": 322
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -77250,7 +77704,7 @@
         ],
         "source": {
           "file": "backend/src/agent/operations-parity-catalogue.ts",
-          "line": 229
+          "line": 337
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -77439,7 +77893,7 @@
         ],
         "source": {
           "file": "backend/src/agent/operations-parity-catalogue.ts",
-          "line": 241
+          "line": 349
         },
         "requires_preparation_read": "managed_resource_loan_terms",
         "app_form": null,
@@ -77556,7 +78010,7 @@
         ],
         "source": {
           "file": "backend/src/agent/operations-parity-catalogue.ts",
-          "line": 273
+          "line": 381
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -77670,7 +78124,7 @@
         ],
         "source": {
           "file": "backend/src/agent/operations-parity-catalogue.ts",
-          "line": 288
+          "line": 396
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -77793,7 +78247,7 @@
         ],
         "source": {
           "file": "backend/src/agent/operations-parity-catalogue.ts",
-          "line": 300
+          "line": 408
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -77928,7 +78382,7 @@
         ],
         "source": {
           "file": "backend/src/agent/operations-parity-catalogue.ts",
-          "line": 314
+          "line": 422
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -78058,7 +78512,7 @@
         ],
         "source": {
           "file": "backend/src/agent/operations-parity-catalogue.ts",
-          "line": 330
+          "line": 438
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -78181,7 +78635,7 @@
         ],
         "source": {
           "file": "backend/src/agent/operations-parity-catalogue.ts",
-          "line": 346
+          "line": 454
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -78279,7 +78733,7 @@
                 "method": "GET",
                 "path": "/api/v1/schools/:schoolId/dining/sessions/:id",
                 "file": "backend/src/dining/dining.controller.ts",
-                "line": 190,
+                "line": 198,
                 "controller": "DiningController",
                 "handler": "detail",
                 "inputs": [
@@ -78316,7 +78770,7 @@
         ],
         "source": {
           "file": "backend/src/agent/operations-parity-catalogue.ts",
-          "line": 359
+          "line": 467
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -78402,7 +78856,7 @@
                 "method": "GET",
                 "path": "/api/v1/schools/:schoolId/dining/issues/:id",
                 "file": "backend/src/dining/dining.controller.ts",
-                "line": 227,
+                "line": 235,
                 "controller": "DiningController",
                 "handler": "issue",
                 "inputs": [
@@ -78439,7 +78893,7 @@
         ],
         "source": {
           "file": "backend/src/agent/operations-parity-catalogue.ts",
-          "line": 382
+          "line": 490
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -81277,7 +81731,7 @@
         "domain": "attendance",
         "kind": "read",
         "control": "autonomous",
-        "description": "Find accessible registers for a campus-local date, optionally by activity name, type or queue state. Returns only retained register IDs. Dates and rosters are separate from observed attendance. A scheduled item without a saved register must first be opened in Attendance.",
+        "description": "Find accessible registers for a campus-local date, optionally by activity name, type or queue state. An uninitialized roll-call activity may return a scheduled occurrence ID for its first observed marks. Academic and event/examination variants use their own workflows.",
         "portals": [
           "principal",
           "teacher"
@@ -81430,7 +81884,7 @@
         ],
         "source": {
           "file": "backend/src/agent/attendance-parity-catalogue.ts",
-          "line": 203
+          "line": 326
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -81530,7 +81984,7 @@
                 "method": "GET",
                 "path": "/api/v1/schools/:schoolId/activities/registers/:registerId",
                 "file": "backend/src/attendance/activity-attendance.controller.ts",
-                "line": 21,
+                "line": 32,
                 "controller": "ActivityAttendanceController",
                 "handler": "detail",
                 "inputs": [
@@ -81562,7 +82016,7 @@
         ],
         "source": {
           "file": "backend/src/agent/attendance-parity-catalogue.ts",
-          "line": 220
+          "line": 345
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -81657,7 +82111,7 @@
                 "method": "GET",
                 "path": "/api/v1/schools/:schoolId/activities/registers/:registerId/history",
                 "file": "backend/src/attendance/activity-attendance.controller.ts",
-                "line": 26,
+                "line": 37,
                 "controller": "ActivityAttendanceController",
                 "handler": "history",
                 "inputs": [
@@ -81694,7 +82148,7 @@
         ],
         "source": {
           "file": "backend/src/agent/attendance-parity-catalogue.ts",
-          "line": 239
+          "line": 364
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -81794,7 +82248,7 @@
                 "method": "GET",
                 "path": "/api/v1/schools/:schoolId/activities/registers/:registerId",
                 "file": "backend/src/attendance/activity-attendance.controller.ts",
-                "line": 21,
+                "line": 32,
                 "controller": "ActivityAttendanceController",
                 "handler": "detail",
                 "inputs": [
@@ -81826,7 +82280,7 @@
         ],
         "source": {
           "file": "backend/src/agent/attendance-parity-catalogue.ts",
-          "line": 254
+          "line": 379
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -82077,7 +82531,7 @@
                 "method": "PUT",
                 "path": "/api/v1/schools/:schoolId/activities/registers/:registerId/marks",
                 "file": "backend/src/attendance/activity-attendance.controller.ts",
-                "line": 31,
+                "line": 42,
                 "controller": "ActivityAttendanceController",
                 "handler": "marks",
                 "inputs": [
@@ -82109,7 +82563,7 @@
         ],
         "source": {
           "file": "backend/src/agent/attendance-parity-catalogue.ts",
-          "line": 261
+          "line": 386
         },
         "requires_preparation_read": "participation_register_review_basis",
         "app_form": null,
@@ -82359,7 +82813,7 @@
                 "method": "POST",
                 "path": "/api/v1/schools/:schoolId/activities/registers/:registerId/submit",
                 "file": "backend/src/attendance/activity-attendance.controller.ts",
-                "line": 37,
+                "line": 48,
                 "controller": "ActivityAttendanceController",
                 "handler": "submit",
                 "inputs": [
@@ -82394,7 +82848,7 @@
         ],
         "source": {
           "file": "backend/src/agent/attendance-parity-catalogue.ts",
-          "line": 267
+          "line": 392
         },
         "requires_preparation_read": "participation_register_review_basis",
         "app_form": null,
@@ -82600,7 +83054,7 @@
                 "method": "POST",
                 "path": "/api/v1/schools/:schoolId/activities/registers/:registerId/finalize",
                 "file": "backend/src/attendance/activity-attendance.controller.ts",
-                "line": 46,
+                "line": 57,
                 "controller": "ActivityAttendanceController",
                 "handler": "finalize",
                 "inputs": [
@@ -82634,7 +83088,7 @@
         ],
         "source": {
           "file": "backend/src/agent/attendance-parity-catalogue.ts",
-          "line": 273
+          "line": 398
         },
         "requires_preparation_read": "participation_register_review_basis",
         "app_form": null,
@@ -82841,7 +83295,7 @@
                 "method": "POST",
                 "path": "/api/v1/schools/:schoolId/activities/registers/:registerId/reopen",
                 "file": "backend/src/attendance/activity-attendance.controller.ts",
-                "line": 52,
+                "line": 63,
                 "controller": "ActivityAttendanceController",
                 "handler": "reopen",
                 "inputs": [
@@ -82875,7 +83329,7 @@
         ],
         "source": {
           "file": "backend/src/agent/attendance-parity-catalogue.ts",
-          "line": 279
+          "line": 404
         },
         "requires_preparation_read": "participation_register_review_basis",
         "app_form": null,
@@ -82885,6 +83339,1080 @@
         "owning_receipt_projection": true,
         "exact_frontend_routes": [
           "POST /api/v1/schools/{schoolId}/activities/registers/{registerId}/reopen"
+        ]
+      },
+      {
+        "name": "read_initial_activity_roster",
+        "title": "Read an exact scheduled activity before its first attendance",
+        "domain": "attendance",
+        "kind": "read",
+        "control": "autonomous",
+        "description": "Find named participants and the roster size for an assigned roll-call activity without opening a register. Use the exact scheduled occurrence ID from Attendance or Timetable. If a register already exists, use its saved register ID instead.",
+        "portals": [
+          "principal",
+          "teacher"
+        ],
+        "permission": "attendance.record",
+        "contract": {
+          "version": "2026-10-09.2",
+          "effect": "observe",
+          "control": "autonomous",
+          "presentation": "answer",
+          "summary": "Read an exact scheduled activity before its first attendance"
+        },
+        "permission_scope": null,
+        "visibility": "model_discoverable",
+        "source_verified": true,
+        "basic_subset": false,
+        "negotiation": null,
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "search": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "record_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            },
+            "search": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "routes": [
+          {
+            "method": "GET",
+            "path": "/api/v1/schools/{schoolId}/activities/registers/for-occurrence/{recordId}/first-marks",
+            "query_keys": [
+              "page",
+              "search"
+            ],
+            "request_body_keys": [],
+            "portals": [
+              "principal",
+              "teacher"
+            ],
+            "examples_source": "request descriptor called with synthetic arguments only",
+            "owning_handlers": [
+              {
+                "method": "GET",
+                "path": "/api/v1/schools/:schoolId/activities/registers/for-occurrence/:occurrenceId/first-marks",
+                "file": "backend/src/attendance/activity-attendance.controller.ts",
+                "line": 21,
+                "controller": "ActivityAttendanceController",
+                "handler": "initialMarkPreview",
+                "inputs": [
+                  {
+                    "in": "Req",
+                    "parameter": "request",
+                    "type": "AuthenticatedRequest"
+                  },
+                  {
+                    "in": "Param",
+                    "name": "schoolId",
+                    "parameter": "schoolId",
+                    "type": "string"
+                  },
+                  {
+                    "in": "Param",
+                    "name": "occurrenceId",
+                    "parameter": "id",
+                    "type": "string"
+                  },
+                  {
+                    "in": "Query",
+                    "parameter": "query",
+                    "type": "unknown"
+                  }
+                ],
+                "service_calls": [
+                  "attendance.initialMarkPreview"
+                ],
+                "decorators": []
+              }
+            ]
+          }
+        ],
+        "source": {
+          "file": "backend/src/agent/attendance-parity-catalogue.ts",
+          "line": 235
+        },
+        "requires_preparation_read": null,
+        "app_form": null,
+        "server_binds_evidence_revision": false,
+        "model_result_projection": false,
+        "owning_source_projection": true,
+        "owning_receipt_projection": false,
+        "exact_frontend_routes": []
+      },
+      {
+        "name": "initial_activity_attendance_basis",
+        "title": "Exact source for the first observed attendance marks",
+        "domain": "attendance",
+        "kind": "read",
+        "control": "autonomous",
+        "description": "Recheck only the selected eligible people, current recording authority and the published activity before saving its first marks.",
+        "portals": [
+          "principal",
+          "teacher"
+        ],
+        "permission": "attendance.record",
+        "contract": {
+          "version": "2026-10-09.2",
+          "effect": "observe",
+          "control": "autonomous",
+          "presentation": "answer",
+          "summary": "Exact source for the first observed attendance marks"
+        },
+        "permission_scope": null,
+        "visibility": "internal_only",
+        "source_verified": true,
+        "basic_subset": false,
+        "negotiation": null,
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "person_ids": {
+              "minItems": 1,
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            }
+          },
+          "required": [
+            "id",
+            "person_ids"
+          ],
+          "additionalProperties": false
+        },
+        "record_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "person_ids": {
+              "minItems": 1,
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            }
+          },
+          "required": [
+            "id",
+            "person_ids"
+          ],
+          "additionalProperties": false
+        },
+        "routes": [
+          {
+            "method": "GET",
+            "path": "/api/v1/schools/{schoolId}/activities/registers/for-occurrence/{recordId}/first-marks",
+            "query_keys": [
+              "people"
+            ],
+            "request_body_keys": [],
+            "portals": [
+              "principal",
+              "teacher"
+            ],
+            "examples_source": "request descriptor called with synthetic arguments only",
+            "owning_handlers": [
+              {
+                "method": "GET",
+                "path": "/api/v1/schools/:schoolId/activities/registers/for-occurrence/:occurrenceId/first-marks",
+                "file": "backend/src/attendance/activity-attendance.controller.ts",
+                "line": 21,
+                "controller": "ActivityAttendanceController",
+                "handler": "initialMarkPreview",
+                "inputs": [
+                  {
+                    "in": "Req",
+                    "parameter": "request",
+                    "type": "AuthenticatedRequest"
+                  },
+                  {
+                    "in": "Param",
+                    "name": "schoolId",
+                    "parameter": "schoolId",
+                    "type": "string"
+                  },
+                  {
+                    "in": "Param",
+                    "name": "occurrenceId",
+                    "parameter": "id",
+                    "type": "string"
+                  },
+                  {
+                    "in": "Query",
+                    "parameter": "query",
+                    "type": "unknown"
+                  }
+                ],
+                "service_calls": [
+                  "attendance.initialMarkPreview"
+                ],
+                "decorators": []
+              }
+            ]
+          }
+        ],
+        "source": {
+          "file": "backend/src/agent/attendance-parity-catalogue.ts",
+          "line": 253
+        },
+        "requires_preparation_read": null,
+        "app_form": null,
+        "server_binds_evidence_revision": false,
+        "model_result_projection": false,
+        "owning_source_projection": true,
+        "owning_receipt_projection": false,
+        "exact_frontend_routes": []
+      },
+      {
+        "name": "record_initial_activity_marks",
+        "title": "Save first observed attendance for a scheduled activity",
+        "domain": "attendance",
+        "kind": "write",
+        "control": "approval",
+        "description": "Use only when the user explicitly asks to save marks and supplied each observed status. Look up the exact scheduled roll-call activity and the selected people in read_initial_activity_roster. Saves only these individual marks. Others stay unrecorded and the register stays a draft. If a register already exists, use the ordinary saved register action.",
+        "portals": [
+          "principal",
+          "teacher"
+        ],
+        "permission": "attendance.record",
+        "contract": {
+          "version": "2026-10-09.2",
+          "effect": "consequential",
+          "control": "approval",
+          "presentation": "action_review",
+          "summary": "Saves the selected observed marks on this exact scheduled activity. Everyone else remains unrecorded and the register stays a draft.",
+          "confirmationLabel": "Save first attendance marks"
+        },
+        "permission_scope": null,
+        "visibility": "model_discoverable",
+        "source_verified": false,
+        "basic_subset": false,
+        "negotiation": null,
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "occurrence_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "records": {
+              "minItems": 1,
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "person_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "present",
+                      "absent",
+                      "late",
+                      "excused"
+                    ]
+                  },
+                  "remarks": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "person_id",
+                  "status"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "occurrence_id",
+            "records"
+          ],
+          "additionalProperties": false
+        },
+        "record_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "basis_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "source_fingerprint": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "body": {
+              "type": "object",
+              "properties": {
+                "activity": {
+                  "type": "string"
+                },
+                "starts_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "time_zone": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "records": {
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "person_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "present",
+                          "absent",
+                          "late",
+                          "excused"
+                        ]
+                      },
+                      "remarks": {
+                        "default": "",
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "person_id",
+                      "status",
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "activity",
+                "starts_at",
+                "time_zone",
+                "date",
+                "records"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "id",
+            "basis_id",
+            "source_fingerprint",
+            "body"
+          ],
+          "additionalProperties": false
+        },
+        "routes": [
+          {
+            "method": "POST",
+            "path": "/api/v1/schools/{schoolId}/activities/registers/for-occurrence/{recordId}/first-marks",
+            "query_keys": [],
+            "request_body_keys": [
+              "records",
+              "source_fingerprint"
+            ],
+            "portals": [
+              "principal",
+              "teacher"
+            ],
+            "examples_source": "request descriptor called with synthetic arguments only",
+            "owning_handlers": [
+              {
+                "method": "POST",
+                "path": "/api/v1/schools/:schoolId/activities/registers/for-occurrence/:occurrenceId/first-marks",
+                "file": "backend/src/attendance/activity-attendance.controller.ts",
+                "line": 27,
+                "controller": "ActivityAttendanceController",
+                "handler": "initialMarks",
+                "inputs": [
+                  {
+                    "in": "Req",
+                    "parameter": "request",
+                    "type": "AuthenticatedRequest"
+                  },
+                  {
+                    "in": "Param",
+                    "name": "schoolId",
+                    "parameter": "schoolId",
+                    "type": "string"
+                  },
+                  {
+                    "in": "Param",
+                    "name": "occurrenceId",
+                    "parameter": "id",
+                    "type": "string"
+                  }
+                ],
+                "service_calls": [
+                  "attendance.initialMarks"
+                ],
+                "decorators": [
+                  "HttpCode"
+                ]
+              }
+            ]
+          }
+        ],
+        "source": {
+          "file": "backend/src/agent/attendance-parity-catalogue.ts",
+          "line": 269
+        },
+        "requires_preparation_read": "initial_activity_attendance_basis",
+        "app_form": null,
+        "server_binds_evidence_revision": false,
+        "model_result_projection": false,
+        "owning_source_projection": false,
+        "owning_receipt_projection": true,
+        "exact_frontend_routes": []
+      },
+      {
+        "name": "find_dining_draft_choices",
+        "title": "Find Dining draft operators and places",
+        "domain": "dining",
+        "kind": "read",
+        "control": "autonomous",
+        "description": "Find authorized Dining operator and serving place choices for one service. Search by a given name, surname, or place name, and use the exact IDs from the results.",
+        "portals": [
+          "principal",
+          "teacher"
+        ],
+        "permission": null,
+        "contract": {
+          "version": "2026-10-09.2",
+          "effect": "observe",
+          "control": "autonomous",
+          "presentation": "answer",
+          "summary": "Reads bounded operator and place choices from the Dining service."
+        },
+        "permission_scope": null,
+        "visibility": "model_discoverable",
+        "source_verified": true,
+        "basic_subset": false,
+        "negotiation": null,
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "search": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "record_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "search": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100000
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "routes": [
+          {
+            "method": "GET",
+            "path": "/api/v1/schools/{schoolId}/dining/options",
+            "query_keys": [
+              "page",
+              "search",
+              "service_id"
+            ],
+            "request_body_keys": [],
+            "portals": [
+              "principal",
+              "teacher"
+            ],
+            "examples_source": "request descriptor called with synthetic arguments only",
+            "owning_handlers": [
+              {
+                "method": "GET",
+                "path": "/api/v1/schools/:schoolId/dining/options",
+                "file": "backend/src/dining/dining.controller.ts",
+                "line": 158,
+                "controller": "DiningController",
+                "handler": "options",
+                "inputs": [
+                  {
+                    "in": "Req",
+                    "parameter": "r",
+                    "type": "AuthenticatedRequest"
+                  },
+                  {
+                    "in": "Param",
+                    "name": "schoolId",
+                    "parameter": "s",
+                    "type": "string"
+                  },
+                  {
+                    "in": "Query",
+                    "parameter": "q",
+                    "type": "Record<string, string>"
+                  }
+                ],
+                "service_calls": [
+                  "dining.options"
+                ],
+                "decorators": []
+              }
+            ]
+          }
+        ],
+        "source": {
+          "file": "backend/src/agent/dining-parity-catalogue.ts",
+          "line": 125
+        },
+        "requires_preparation_read": null,
+        "app_form": null,
+        "server_binds_evidence_revision": false,
+        "model_result_projection": false,
+        "owning_source_projection": true,
+        "owning_receipt_projection": false,
+        "exact_frontend_routes": [
+          "GET /api/v1/schools/{schoolId}/dining/options"
+        ]
+      },
+      {
+        "name": "dining_session_draft_basis",
+        "title": "Current Dining draft creation source",
+        "domain": "dining",
+        "kind": "read",
+        "control": "autonomous",
+        "description": "Resolves current service authority, responsible people, serving place and service revision for one Dining draft.",
+        "portals": [
+          "principal",
+          "teacher"
+        ],
+        "permission": null,
+        "contract": {
+          "version": "2026-10-09.2",
+          "effect": "observe",
+          "control": "autonomous",
+          "presentation": "answer",
+          "summary": "Checks the exact service and choices without creating a Dining draft."
+        },
+        "permission_scope": null,
+        "visibility": "internal_only",
+        "source_verified": true,
+        "basic_subset": false,
+        "negotiation": null,
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "starts_at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "ends_at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "operator_person_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "space_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "starts_at",
+            "ends_at"
+          ],
+          "additionalProperties": false
+        },
+        "record_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "starts_at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "ends_at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "operator_person_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "space_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "starts_at",
+            "ends_at"
+          ],
+          "additionalProperties": false
+        },
+        "routes": [
+          {
+            "method": "GET",
+            "path": "/api/v1/schools/{schoolId}/dining/services/{recordId}/session-draft-basis",
+            "query_keys": [
+              "ends_at",
+              "no_place",
+              "operator_person_id",
+              "space_id",
+              "starts_at"
+            ],
+            "request_body_keys": [],
+            "portals": [
+              "principal",
+              "teacher"
+            ],
+            "examples_source": "request descriptor called with synthetic arguments only",
+            "owning_handlers": [
+              {
+                "method": "GET",
+                "path": "/api/v1/schools/:schoolId/dining/services/:id/session-draft-basis",
+                "file": "backend/src/dining/dining.controller.ts",
+                "line": 190,
+                "controller": "DiningController",
+                "handler": "sessionDraftBasis",
+                "inputs": [
+                  {
+                    "in": "Req",
+                    "parameter": "r",
+                    "type": "AuthenticatedRequest"
+                  },
+                  {
+                    "in": "Param",
+                    "name": "schoolId",
+                    "parameter": "s",
+                    "type": "string"
+                  },
+                  {
+                    "in": "Param",
+                    "name": "id",
+                    "parameter": "id",
+                    "type": "string"
+                  },
+                  {
+                    "in": "Query",
+                    "parameter": "q",
+                    "type": "Record<string, string>"
+                  }
+                ],
+                "service_calls": [
+                  "dining.sessionDraftBasis"
+                ],
+                "decorators": []
+              }
+            ]
+          }
+        ],
+        "source": {
+          "file": "backend/src/agent/dining-parity-catalogue.ts",
+          "line": 142
+        },
+        "requires_preparation_read": null,
+        "app_form": null,
+        "server_binds_evidence_revision": false,
+        "model_result_projection": false,
+        "owning_source_projection": true,
+        "owning_receipt_projection": false,
+        "exact_frontend_routes": []
+      },
+      {
+        "name": "create_dining_menu_draft",
+        "title": "Create a dated Dining menu draft",
+        "domain": "dining",
+        "kind": "write",
+        "control": "approval",
+        "description": "Prepare a one-time draft with a label, explicit offset start and end, and the requested campus-owned menu text. Find the service first. Use find_dining_draft_choices for a specific operator or place. Without an explicit choice, use the current service coordinator and usual place. An explicit null place means no serving place. The draft stays unpublished.",
+        "portals": [
+          "principal",
+          "teacher"
+        ],
+        "permission": null,
+        "contract": {
+          "version": "2026-10-09.2",
+          "effect": "consequential",
+          "control": "approval",
+          "presentation": "action_review",
+          "summary": "Save one private dated Dining menu draft. This does not publish the menu, open serving or reserve a venue.",
+          "confirmationLabel": "Save Dining draft"
+        },
+        "permission_scope": null,
+        "visibility": "model_discoverable",
+        "source_verified": false,
+        "basic_subset": false,
+        "negotiation": null,
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "starts_at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "ends_at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            "operator_person_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "space_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "label": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "menu_text": {
+              "default": "",
+              "type": "string",
+              "maxLength": 4000
+            }
+          },
+          "required": [
+            "id",
+            "starts_at",
+            "ends_at",
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        "record_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "basis_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "service_revision": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "operator_person_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "space_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "expected_draft_basis": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "body": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 100
+                },
+                "menu_text": {
+                  "default": "",
+                  "type": "string",
+                  "maxLength": 4000
+                },
+                "starts_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "ends_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "service": {
+                  "type": "string"
+                },
+                "coordinator": {
+                  "type": "string"
+                },
+                "operator": {
+                  "type": "string"
+                },
+                "serving_place": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "label",
+                "starts_at",
+                "ends_at",
+                "service",
+                "coordinator",
+                "operator",
+                "serving_place"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "id",
+            "basis_id",
+            "service_revision",
+            "operator_person_id",
+            "space_id",
+            "expected_draft_basis",
+            "body"
+          ],
+          "additionalProperties": false
+        },
+        "routes": [
+          {
+            "method": "POST",
+            "path": "/api/v1/schools/{schoolId}/dining/sessions",
+            "query_keys": [],
+            "request_body_keys": [
+              "command_id",
+              "ends_at",
+              "expected_draft_basis",
+              "expected_revision",
+              "label",
+              "menu_text",
+              "operator_person_id",
+              "service_expected_revision",
+              "service_id",
+              "space_id",
+              "starts_at"
+            ],
+            "portals": [
+              "principal",
+              "teacher"
+            ],
+            "examples_source": "request descriptor called with synthetic arguments only",
+            "owning_handlers": [
+              {
+                "method": "POST",
+                "path": "/api/v1/schools/:schoolId/dining/sessions",
+                "file": "backend/src/dining/dining.controller.ts",
+                "line": 184,
+                "controller": "DiningController",
+                "handler": "createSession",
+                "inputs": [
+                  {
+                    "in": "Req",
+                    "parameter": "r",
+                    "type": "AuthenticatedRequest"
+                  },
+                  {
+                    "in": "Param",
+                    "name": "schoolId",
+                    "parameter": "s",
+                    "type": "string"
+                  }
+                ],
+                "service_calls": [
+                  "dining.createSession"
+                ],
+                "decorators": [
+                  "HttpCode"
+                ]
+              }
+            ]
+          }
+        ],
+        "source": {
+          "file": "backend/src/agent/dining-parity-catalogue.ts",
+          "line": 162
+        },
+        "requires_preparation_read": "dining_session_draft_basis",
+        "app_form": null,
+        "server_binds_evidence_revision": false,
+        "model_result_projection": false,
+        "owning_source_projection": false,
+        "owning_receipt_projection": true,
+        "exact_frontend_routes": [
+          "POST /api/v1/schools/{schoolId}/dining/sessions"
         ]
       },
       {
@@ -82957,7 +84485,7 @@
                 "method": "GET",
                 "path": "/api/v1/schools/:schoolId/dining/sessions/:id",
                 "file": "backend/src/dining/dining.controller.ts",
-                "line": 190,
+                "line": 198,
                 "controller": "DiningController",
                 "handler": "detail",
                 "inputs": [
@@ -82994,7 +84522,7 @@
         ],
         "source": {
           "file": "backend/src/agent/dining-parity-catalogue.ts",
-          "line": 101
+          "line": 200
         },
         "requires_preparation_read": null,
         "app_form": null,
@@ -83196,7 +84724,7 @@
                 "method": "POST",
                 "path": "/api/v1/schools/:schoolId/dining/sessions/:id/actions",
                 "file": "backend/src/dining/dining.controller.ts",
-                "line": 203,
+                "line": 211,
                 "controller": "DiningController",
                 "handler": "act",
                 "inputs": [
@@ -83230,7 +84758,7 @@
         ],
         "source": {
           "file": "backend/src/agent/dining-parity-catalogue.ts",
-          "line": 25
+          "line": 49
         },
         "requires_preparation_read": "dining_session_menu_source",
         "app_form": null,
@@ -83409,7 +84937,7 @@
                 "method": "POST",
                 "path": "/api/v1/schools/:schoolId/dining/sessions/:id/actions",
                 "file": "backend/src/dining/dining.controller.ts",
-                "line": 203,
+                "line": 211,
                 "controller": "DiningController",
                 "handler": "act",
                 "inputs": [
@@ -83443,7 +84971,7 @@
         ],
         "source": {
           "file": "backend/src/agent/dining-parity-catalogue.ts",
-          "line": 28
+          "line": 52
         },
         "requires_preparation_read": "dining_session_menu_source",
         "app_form": null,
@@ -83645,7 +85173,7 @@
                 "method": "POST",
                 "path": "/api/v1/schools/:schoolId/dining/sessions/:id/actions",
                 "file": "backend/src/dining/dining.controller.ts",
-                "line": 203,
+                "line": 211,
                 "controller": "DiningController",
                 "handler": "act",
                 "inputs": [
@@ -83679,7 +85207,7 @@
         ],
         "source": {
           "file": "backend/src/agent/dining-parity-catalogue.ts",
-          "line": 31
+          "line": 55
         },
         "requires_preparation_read": "dining_session_menu_source",
         "app_form": {
@@ -83873,7 +85401,7 @@
                 "method": "POST",
                 "path": "/api/v1/schools/:schoolId/dining/sessions/:id/actions",
                 "file": "backend/src/dining/dining.controller.ts",
-                "line": 203,
+                "line": 211,
                 "controller": "DiningController",
                 "handler": "act",
                 "inputs": [
@@ -83907,7 +85435,7 @@
         ],
         "source": {
           "file": "backend/src/agent/dining-parity-catalogue.ts",
-          "line": 34
+          "line": 58
         },
         "requires_preparation_read": "dining_session_menu_source",
         "app_form": {
@@ -88668,6 +90196,248 @@
         "exact_frontend_routes": [
           "PUT /api/v1/schools/{schoolId}/academic-reports/batches/{batchId}/learners/{learnerId}/comments"
         ]
+      },
+      {
+        "name": "list_campus_visit_plans",
+        "title": "Campus visit plans",
+        "domain": "visits",
+        "kind": "read",
+        "control": "autonomous",
+        "description": "List saved visit windows, destinations, planned party sizes and plan status in the active campus. Pages contain at most ten. Visit plans describe arrangements before, during or after the planned window. They never establish entry permission, a reservation, or actual attendance. Guest identities and operational evidence are outside this capability.",
+        "portals": [
+          "principal",
+          "teacher"
+        ],
+        "permission": "gate.manage",
+        "contract": {
+          "version": "2026-10-09.2",
+          "effect": "observe",
+          "control": "autonomous",
+          "presentation": "answer",
+          "summary": "Campus visit plans"
+        },
+        "permission_scope": "institution",
+        "visibility": "model_discoverable",
+        "source_verified": true,
+        "basic_subset": false,
+        "negotiation": null,
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "view": {
+              "default": "upcoming",
+              "type": "string",
+              "enum": [
+                "upcoming",
+                "past",
+                "cancelled",
+                "all"
+              ]
+            },
+            "page": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 2147483647
+            }
+          },
+          "additionalProperties": false
+        },
+        "record_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "view": {
+              "default": "upcoming",
+              "type": "string",
+              "enum": [
+                "upcoming",
+                "past",
+                "cancelled",
+                "all"
+              ]
+            },
+            "page": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 2147483647
+            }
+          },
+          "additionalProperties": false
+        },
+        "routes": [
+          {
+            "method": "GET",
+            "path": "/api/v1/gate/schools/{schoolId}/visit-arrangements",
+            "query_keys": [
+              "page",
+              "view"
+            ],
+            "request_body_keys": [],
+            "portals": [
+              "principal"
+            ],
+            "examples_source": "request descriptor called with synthetic arguments only",
+            "owning_handlers": [
+              {
+                "method": "GET",
+                "path": "/api/v1/gate/schools/:schoolId/visit-arrangements",
+                "file": "backend/src/gate/visit-arrangements.controller.ts",
+                "line": 10,
+                "controller": "VisitArrangementsController",
+                "handler": "workspace",
+                "inputs": [
+                  {
+                    "in": "Req",
+                    "parameter": "request",
+                    "type": "AuthenticatedRequest"
+                  },
+                  {
+                    "in": "Param",
+                    "name": "schoolId",
+                    "parameter": "school",
+                    "type": "string"
+                  },
+                  {
+                    "in": "Query",
+                    "parameter": "query",
+                    "type": "unknown"
+                  }
+                ],
+                "service_calls": [
+                  "service.workspace"
+                ],
+                "decorators": []
+              }
+            ]
+          }
+        ],
+        "source": {
+          "file": "backend/src/agent/visit-planning-capabilities.ts",
+          "line": 63
+        },
+        "requires_preparation_read": null,
+        "app_form": null,
+        "server_binds_evidence_revision": false,
+        "model_result_projection": false,
+        "owning_source_projection": true,
+        "owning_receipt_projection": false,
+        "exact_frontend_routes": [
+          "GET /api/v1/gate/schools/{schoolId}/visit-arrangements"
+        ]
+      },
+      {
+        "name": "read_campus_visit_plan",
+        "title": "Exact campus visit plan",
+        "domain": "visits",
+        "kind": "read",
+        "control": "autonomous",
+        "description": "Read the saved window, destination, planned party size and plan status for a visit ID from campus visit results. The result describes the plan. For guest details, sharing, or observed movements, the user can open the owning app screen.",
+        "portals": [
+          "principal",
+          "teacher"
+        ],
+        "permission": "gate.manage",
+        "contract": {
+          "version": "2026-10-09.2",
+          "effect": "observe",
+          "control": "autonomous",
+          "presentation": "answer",
+          "summary": "Exact campus visit plan"
+        },
+        "permission_scope": "institution",
+        "visibility": "model_discoverable",
+        "source_verified": true,
+        "basic_subset": false,
+        "negotiation": null,
+        "input_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "record_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "routes": [
+          {
+            "method": "GET",
+            "path": "/api/v1/gate/schools/{schoolId}/visit-arrangements/{recordId}",
+            "query_keys": [],
+            "request_body_keys": [],
+            "portals": [
+              "principal"
+            ],
+            "examples_source": "request descriptor called with synthetic arguments only",
+            "owning_handlers": [
+              {
+                "method": "GET",
+                "path": "/api/v1/gate/schools/:schoolId/visit-arrangements/:id",
+                "file": "backend/src/gate/visit-arrangements.controller.ts",
+                "line": 13,
+                "controller": "VisitArrangementsController",
+                "handler": "detail",
+                "inputs": [
+                  {
+                    "in": "Req",
+                    "parameter": "request",
+                    "type": "AuthenticatedRequest"
+                  },
+                  {
+                    "in": "Param",
+                    "name": "schoolId",
+                    "parameter": "school",
+                    "type": "string"
+                  },
+                  {
+                    "in": "Param",
+                    "name": "id",
+                    "parameter": "id",
+                    "type": "string"
+                  }
+                ],
+                "service_calls": [
+                  "service.detail"
+                ],
+                "decorators": []
+              }
+            ]
+          }
+        ],
+        "source": {
+          "file": "backend/src/agent/visit-planning-capabilities.ts",
+          "line": 89
+        },
+        "requires_preparation_read": null,
+        "app_form": null,
+        "server_binds_evidence_revision": false,
+        "model_result_projection": false,
+        "owning_source_projection": true,
+        "owning_receipt_projection": false,
+        "exact_frontend_routes": [
+          "GET /api/v1/gate/schools/{schoolId}/visit-arrangements/{id}"
+        ]
       }
     ],
     "runner_tools": [
@@ -89164,7 +90934,7 @@
         "name": "retired_report_actions",
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 183
+          "line": 189
         },
         "kind": "historical_only",
         "description": "Previously saved report actions can retain display history. They are not model tools and cannot dispatch.",
@@ -89178,7 +90948,7 @@
         "name": "retired_learner_intake",
         "source": {
           "file": "backend/src/agent/catalogue.ts",
-          "line": 184
+          "line": 190
         },
         "kind": "historical_only",
         "description": "Legacy learner intake remains readable through history. New intake uses the current reviewed People owner.",

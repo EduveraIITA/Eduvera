@@ -286,12 +286,14 @@ simulator and production execution were outside the check.
 
 ### Assistant API coverage
 
-The catalogue grew from 214 to 270 registrations across 26 domains. It contains
-138 reads, 119 reviewed writes, three monitored writes and ten human handoffs.
-Twenty-nine reads are internal review sources. The model can discover up to
-231 API capabilities across roles, including 86 of 115 verified effect-free
-reads. The current frontend/owner comparison finds exact method-and-route
-overlap for 177 of 571 first-party owning routes traced from Expo, up from 147.
+The current workspace contains 281 registrations across 27 domains. The app2
+release snapshot contains 270. The local catalogue contains 146 reads, 122
+reviewed writes, three monitored writes and ten human handoffs. Thirty-three
+reads are internal review or receipt sources. The model can discover up to 238
+API capabilities across roles, including 90 of 123 verified effect-free reads.
+The current frontend/owner comparison finds exact method-and-route overlap for
+181 of 571 first-party owning routes traced from Expo. The release snapshot
+matches 177.
 The count measures route shapes. A shared path can cover multiple permission
 checks or request-body variants. The inventory records unresolved call sites,
 internal sources, manual boundaries and effective authority separately.
@@ -315,19 +317,19 @@ revision. Existing conduct and delivery rules still apply.
 | Area | Current Assistant coverage | Main remaining coverage |
 | --- | --- | --- |
 | Calendar, timetable and teaching | Campus dates and exact publication review, daily plans, staff month/year teaching summaries, session details, reviewed preparation, explicit coverage report and text/link material | Remaining combined Calendar sources, binary teaching resources, linking class or offering work and additional planning variants. [Academic bindings](../backend/src/agent/academic-parity-catalogue.ts) |
-| Attendance | Recorded activity attendance, passive class and course register discovery and history, reviewed marking, submission, finalization and reopening of saved registers | Initialization of new registers, event/exam-specific workflows and offline reconciliation. Staff supply actual observed marks. [Attendance bindings](../backend/src/agent/attendance-parity-catalogue.ts) |
+| Attendance | Recorded activity attendance, passive class and course register discovery and history, reviewed marking, submission, finalization and reopening of saved registers. The local increment adds exact first marks for published generic roll-call activities and courses. | First-mark paths for legacy academic registers and event/exam-specific owners, plus offline reconciliation. Staff supply observed marks. [Attendance bindings](../backend/src/agent/attendance-parity-catalogue.ts) |
 | Assignments and Diary | Published work, learner drafts and submissions, class and course staff authoring and publication, exact attempt feedback and reviewer handover, homework flags and private Diary notes | Binary attachments, learning offering setup and elective changes. Numerical marking belongs to Assessments. [Assignment bindings](../backend/src/agent/assignment-parity-catalogue.ts) |
 | Assessments and Reports | Scoped dates and readiness, published self results and progress across class and course, assessment drafts, reviewed marks and eligible course-learner remarks | Sitting amendments, grading-policy tools, remaining staff and family source variants and live provider acceptance for assessment creation. Physical exam observations stay human-owned. [Results and Reports bindings](../backend/src/agent/results-reports-parity-catalogue.ts) |
 | People and enrollment | Directory, reviewed name/contact corrections, exact new learner intake and attachment of an existing person, current class move, withdrawal and transfer, participation group creation and bounded dated membership changes | Bulk import, term promotion, hierarchy moves, large roster replacements and canonical-only Chat identities for accounts outside existing eligibility. Account and guardian authority stay with humans. [Enrollment and group bindings](../backend/src/agent/enrollment-parity-catalogue.ts) |
 | Staff, leave and Work | Staff workspace and reviewed leave, coverage and responsibility responses, exact passive staff Work projection | Wider cross-role inbox, native authorization-sensitive leave scheduling and reviewer routing, onboarding and balances. Guardian consent stays in the app. [Staff review APIs](../backend/src/staff-operations/staff-operations.controller.ts) |
 | Messaging, Updates and notifications | Scoped messages, recipients and policy, exact reviewed text send, Update draft creation/editing, recipient-bound publication, cancellation and notification mark-read | Conversation edits, recipient acknowledgements/responses, assisted physical delivery, and files. Safeguarding remains human-owned. [Communications bindings](../backend/src/agent/communications-parity-catalogue.ts) |
 | Fees | Verified balances/receipts, selected-learner payment plans, reviewed requests/withdrawals and named Finance decisions, single posted charge corrections | Bulk charge collections and corrections, recorded receipt replacements, cross-role person accounts and remaining settlement workflows. A correction records no refund. [Finance bindings](../backend/src/agent/finance-parity-catalogue.ts) · [Charge correction](../backend/src/agent/finance-correction-catalogue.ts) |
-| Facilities and Virtual Campus | Scoped repair search and progress, reviewed repair report and progress updates, campus directory and reviewed workspace creation | Repair assignment and formal verification, richer map and place sources and layout handling. Physical inspection and external access stay with owners. [Operations bindings](../backend/src/agent/operations-parity-catalogue.ts) |
-| Resources, Dining and Accommodation | Managed loans, due-time changes and private borrowing question replies and resolution, Dining plan/session reads and reviewed dated menu changes, managed room and place reads and existing resident tools | Resources issue/return/custody, Dining session creation and weekly plan editing, serving records, Accommodation placement, move, setup and custody. [Dining bindings](../backend/src/agent/dining-parity-catalogue.ts) · [Borrowing bindings](../backend/src/agent/resource-loan-question.ts) |
-| Departure, Gate and Events | Scoped departure and journey projections, including campus-filtered staff rides and active learner scope, existing reviewed scheduling and event operations | Route/visit setup and ordinary event checklist bindings, plus remaining exact planning operations. Live coordinates, identity proof, physical handover and safety decisions remain with humans. [Departure projections](../backend/src/agent/departure-parity-projections.ts) |
+| Facilities and Virtual Campus | Scoped repair search and progress, reviewed repair report and progress updates, campus directory and reviewed workspace creation. The local increment adds exact acceptance of an assigned repair and owning receipt reconciliation. | Repair assignment and formal verification, richer map and place sources and layout handling. Physical inspection and external access stay with owners. [Operations bindings](../backend/src/agent/operations-parity-catalogue.ts) |
+| Resources, Dining and Accommodation | Managed loans, due-time changes and private borrowing question replies and resolution, Dining plan/session reads and reviewed dated menu changes, managed room/place reads and existing resident tools. The local increment adds one-time Dining draft creation through exact service, operator and place choices. | Resources issue/return/custody, weekly Dining plan editing and serving records, Accommodation placement, move, setup and custody. [Dining bindings](../backend/src/agent/dining-parity-catalogue.ts) · [Borrowing bindings](../backend/src/agent/resource-loan-question.ts) |
+| Departure, Gate and Events | Scoped departure and journey projections, including campus-filtered staff rides and active learner scope, existing reviewed scheduling and event operations. The local increment adds scoped visit plan list and detail from the two owning Expo APIs. | Route and visit setup, remaining planning operations and event checklist writes. Checklist items lack a trusted classification for separating preparation from sensitive declarations. Live coordinates, identity proof, physical handover and safety decisions remain with humans. [Departure projections](../backend/src/agent/departure-parity-projections.ts) · [Visit bindings](../backend/src/agent/visit-planning-capabilities.ts) |
 | Account, policy and setup | Published policy read and separate Assistant memory controls | Ordinary profile and setup work remains partial. Authentication, MFA, consent, policy acknowledgement, safeguarding and authority decisions remain human-owned. [Assistant contract](blueprint/SCHOOL_AGENT.md#domain-authority-and-effects) |
 
-The current isolated Assistant and contract selection passed 151 cases across
+The earlier isolated Assistant and contract selection passed 151 cases across
 13 files with one opt-in case excluded from the ordinary suite. The fast backend
 suite passed 610 cases and the mobile suite passed 2,103. Backend and mobile
 type checks, staged backend compilation, scoped lint, Expo web export and
@@ -360,6 +362,28 @@ seconds after confirmation. This sample establishes function without meeting
 a latency target. Earlier menu-review wording produced a text follow-up in
 the browser. Physical devices and production were outside this verification.
 [Live Dining review and receipt](../artifacts/assistant-chat-cutover/dining-publication-vertex-browser.json)
+
+The subsequent local increment passed 35 isolated Assistant/Attendance owner
+tests with three opt-in cases excluded from the ordinary selection. Its separate
+COW owner test verified passive opening, run-local first marks and ordinary
+submission with unchanged Live and sibling records. The Dining selection passed
+14 isolated tests, and two existing Dining COW owner cases passed separately.
+Visit planning passed 76 focused cases across the guarded Assistant, native
+transport, contracts and existing Gate owner, with the optional native Visit
+COW case passing separately. Facilities acceptance and receipt recovery passed
+71 isolated PostgreSQL cases with the two-connection application pool, including
+the original Stop/dispatch cases and both queued A2UI race orders. Two native
+Facilities COW cases passed separately. The local backend fast suite passed 610 cases,
+type checking passed and Simulation conformance seal 312 verified. The new
+Assistant bindings remain Live-only. Existing native Simulation owners retain
+their isolated paths. Hosted, live-model and device checks for the local
+coverage increment are pending. [Visit integration](../backend/test/agent-visit-planning.integration.test.ts) · [Facilities integration](../backend/test/agent-facilities-acceptance.integration.test.ts)
+
+Release build 30 compiled for iPhone with the app2 origin and current Chat
+navigation contract. The iPhone 15 was connected and reported build 29. The
+last matching profile expired on 3 December and Xcode reported no signed-in
+account for provisioning, leaving build 30 unsigned. The device installation
+and authenticated on-device acceptance remain open. [Build evidence](../artifacts/assistant-chat-cutover/iphone-build-30-unsigned.json)
 
 Earlier browser, simulator, Vertex and installation receipts are retained as
 [historical evidence](../artifacts/assistant-workspace-ui/). They describe their
@@ -837,6 +861,18 @@ recovery gap and needs a separate test and repair.
 ## Isolated app2 deployment
 
 `https://app2.thatcampus.com` serves the isolated DT backend and sole Expo web app through dedicated edge/Cloud Run resources, identities, separate Live/Simulation databases on shared PostgreSQL 17 and private persistent files. The owner chose to retain the shared server and existing limits: no new server, resize or pool/concurrency increase. Old ERP and maintained Mac development remain separate targets. Operations and code-versus-data rollback belong to the [DT runbook](../deploy/dt/README.md).
+
+Conformance **309** serves app2 from `0d0693c467c4a5c9b4cfe705df3cc56291b3c505`
+at 100% traffic on revision `thatcampus-dt-r-0d0693c467c4-47165751940-1`.
+The one-attempt migration `thatcampus-dt-migrate-t9mlb` succeeded and candidate,
+post-migration and public smoke passed. The public readback confirmed the release
+identity, database and event readiness and the anonymous Assistant boundary.
+CI passed all 308 isolated PostgreSQL tests with zero skips, 610 fast backend
+tests, 37 source/auth tests, 2,103 mobile tests, 45 release guards and the Expo
+web export. Both A2UI queue orders passed with the two-connection application
+pool using separate fixture coordination connections. The lint gate accepted
+42 unchanged existing errors. Authenticated hosted Assistant and physical build
+30 checks remain open. [Actions run](https://github.com/EduveraIITA/Eduvera/actions/runs/47165751940) · [Release receipt](../artifacts/assistant-chat-cutover/app2-release-47165751940/release.json) · [CI and public readback](../artifacts/assistant-chat-cutover/app2-release-47165751940/verification.json)
 
 Conformance **241** serves app2 from `519afb470687404a4a70094ba38400a8539738cc`
 and Cloud Run revision `thatcampus-dt-r-519afb470687-46060541268-1`. The

@@ -1,0 +1,25 @@
+{
+  "version": "0.1.0",
+  "build": "30",
+  "bundleIdentifier": "app.thatcampus.mobile",
+  "embeddedOrigin": "https://app2.thatcampus.com",
+  "legacyModeSelectorAbsent": true,
+  "navigationContractPresent": true,
+  "bundleSha256": "efe22fcf3cfb4999255602dfab308121323ee279e224582c20492e9a10ae3c84",
+  "manifestSourceFileCount": 743,
+  "manifestSourceSha256": "80a1c7a249efee37af8714bf59d38b2f577d661f23e7ed97478a2dcbb9031b8e",
+  "driftedSources": [],
+  "status": "compiled_unsigned",
+  "device": {
+    "model": "iPhone 15",
+    "connected": true,
+    "installedBuild": "29",
+    "build30Installed": false
+  },
+  "signing": {
+    "previousProfileExpiredAt": "2026-12-03T16:14:26Z",
+    "validMatchingProfileFound": false,
+    "xcodeReportedNoAccounts": true
+  },
+  "appDataRemoved": false
+}

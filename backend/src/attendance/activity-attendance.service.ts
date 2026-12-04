@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { z } from "zod";
 import type { AuthenticatedRequest, AuthUser } from "../common/request.js";
@@ -22,6 +23,7 @@ import { authorizedEnrollmentRosterSource, type EnrollmentRosterChangeSource } f
 import { lockSchedule } from "../day-plans/schedule.js";
 import {
   attendanceHistorySchema, participationCounts, participationEvidenceDecisionSchema, participationEvidenceSchema,
+  initialAttendanceMarksSchema, initialAttendancePreviewQuery,
   participationMarksSchema, participationRosterFingerprint, participationTransitionSchema,
   type ParticipationRegisterState, type ParticipationRosterRow, type ParticipationStatus, type ParticipationCaptureSources,
   type ActivityAttendanceSummary,
@@ -73,6 +75,13 @@ export interface PendingActivityReview {
 }
 const iso = (value: Date | string | null) => value === null ? null : new Date(value).toISOString();
 const fingerprint = (rows: readonly RosterSource[]) => createHash("sha256").update(participationRosterFingerprint(rows)).digest("hex");
+const participationRequestHash = (id: string, operation: Operation, input: unknown) =>
+  createHash("sha256").update(JSON.stringify({ id, operation, input })).digest("hex");
+function participationCommandKey(request: AuthenticatedRequest) {
+  const header = request.headers["idempotency-key"], key = Array.isArray(header) ? header[0] : header;
+  if (!key || !/^[A-Za-z0-9._:-]{8,128}$/.test(key)) throw new BadRequestException("A valid Idempotency-Key header is required.");
+  return key;
+}
 
 /**
  * Attendance owns participation decisions, not the person's affiliation or the
@@ -162,6 +171,34 @@ export class ActivityAttendanceService {
     return transaction ? read(transaction) : this.db.transaction().execute(read);
   }
 
+  private async occurrenceAuthority(tx: Tx, user: AuthUser, { school_id, occurrence_id, timezone }: Pick<RegisterRow, "school_id" | "occurrence_id" | "timezone">,
+    actor: { administrator: boolean; person_id: string }) {
+    const mandates = (await sql<{ action: "record" | "review"; source_ref: string; source_revision: number; appointed_by: string }>`
+      SELECT appointment.action,appointment.source_ref,appointment.source_revision,appointment.appointed_by
+      FROM schedule_activity_occurrence_recorders appointment
+      JOIN schedule_activity_occurrences occurrence ON occurrence.id=appointment.occurrence_id AND occurrence.school_id=appointment.school_id
+      LEFT JOIN schedule_versions version ON version.id=occurrence.plan_version_id AND version.school_id=occurrence.school_id
+      WHERE appointment.school_id=${school_id}::uuid AND appointment.occurrence_id=${occurrence_id}::uuid
+        AND appointment.person_id=${actor.person_id}::uuid AND occurrence.state='expected'
+        AND (occurrence.source='academic' OR version.state='published'
+          OR (version.state='cancelled' AND occurrence.starts_at<version.cancelled_at))
+      ORDER BY appointment.action,appointment.source_ref,appointment.source_revision,appointment.appointed_by
+      FOR SHARE OF appointment`.execute(tx)).rows;
+    const institution = (await sql<{ record: boolean; review: boolean }>`SELECT
+      ${actor.administrator} OR staff_has_resource_permission(${school_id}::uuid,${user.id}::uuid,
+        'attendance.record','institution',${school_id}::uuid,(${executionNow()}::timestamptz AT TIME ZONE ${timezone})::date) AS record,
+      ${actor.administrator} OR staff_has_resource_permission(${school_id}::uuid,${user.id}::uuid,
+        'attendance.review','institution',${school_id}::uuid,(${executionNow()}::timestamptz AT TIME ZONE ${timezone})::date) AS review`.execute(tx)).rows[0]!;
+    const canRecord = institution.record && mandates.some((mandate) => mandate.action === "record");
+    const canReview = institution.review && mandates.some((mandate) => mandate.action === "review");
+    const sourceRefs: Array<Record<string, unknown>> = mandates.map((mandate) => ({
+      kind: "published_occurrence_appointment", ...mandate, occurrence_id,
+    }));
+    if (canRecord || canReview) sourceRefs.push({ kind: "current_institution_attendance_authority", school_id,
+      administrator: actor.administrator, recording: institution.record, review: institution.review });
+    return { canRecord, canReview, sourceRefs };
+  }
+
   private async access(tx: Tx, user: AuthUser, register: RegisterRow): Promise<Access> {
     const membership = await this.member(tx, user, register.school_id);
     const legacy = (await sql<{ state: string }>`SELECT state FROM activity_attendance_source_contexts
@@ -177,28 +214,10 @@ export class ActivityAttendanceService {
       return { person_id: identity.person_id, can_view: owning.can_view, can_record: owning.can_record,
         can_review: owning.can_review, source_refs: owning.source_refs, owning };
     }
-    const mandates = (await sql<{ action: "record" | "review"; source_ref: string; source_revision: number; appointed_by: string }>`
-      SELECT appointment.action,appointment.source_ref,appointment.source_revision,appointment.appointed_by
-      FROM schedule_activity_occurrence_recorders appointment
-      JOIN schedule_activity_occurrences occurrence ON occurrence.id=appointment.occurrence_id AND occurrence.school_id=appointment.school_id
-      LEFT JOIN schedule_versions version ON version.id=occurrence.plan_version_id AND version.school_id=occurrence.school_id
-      WHERE appointment.school_id=${register.school_id}::uuid AND appointment.occurrence_id=${register.occurrence_id}::uuid
-        AND appointment.person_id=${identity.person_id}::uuid AND occurrence.state='expected'
-        AND (occurrence.source='academic' OR version.state='published'
-          OR (version.state='cancelled' AND occurrence.starts_at<version.cancelled_at))
-      FOR SHARE OF appointment`.execute(tx)).rows;
-    const institution = (await sql<{ record: boolean; review: boolean }>`SELECT
-      ${membership.administrator} OR staff_has_resource_permission(${register.school_id}::uuid,${user.id}::uuid,
-        'attendance.record','institution',${register.school_id}::uuid,(${executionNow()}::timestamptz AT TIME ZONE ${register.timezone})::date) AS record,
-      ${membership.administrator} OR staff_has_resource_permission(${register.school_id}::uuid,${user.id}::uuid,
-        'attendance.review','institution',${register.school_id}::uuid,(${executionNow()}::timestamptz AT TIME ZONE ${register.timezone})::date) AS review`.execute(tx)).rows[0]!;
-    let canRecord = institution.record && mandates.some((mandate) => mandate.action === "record");
-    let canReview = institution.review && mandates.some((mandate) => mandate.action === "review");
-    const sourceRefs: Array<Record<string, unknown>> = mandates.map((mandate) => ({
-      kind: "published_occurrence_appointment", ...mandate, occurrence_id: register.occurrence_id,
-    }));
-    if (canRecord || canReview) sourceRefs.push({ kind: "current_institution_attendance_authority", school_id: register.school_id,
-      administrator: membership.administrator, recording: institution.record, review: institution.review });
+    const native = await this.occurrenceAuthority(tx, user, register,
+      { administrator: membership.administrator, person_id: identity.person_id });
+    const { sourceRefs } = native;
+    let { canRecord, canReview } = native;
     let academicView = false;
     if (register.source === "academic" && register.context_ref) {
       const academic = (await sql<{ view: boolean; record: boolean; review: boolean }>`SELECT
@@ -252,16 +271,118 @@ export class ActivityAttendanceService {
       ORDER BY person_id`.execute(db)).rows;
   }
 
-  private async participationPolicy(db: Db, schoolId: string) {
+  private async participationPolicy(db: Db, schoolId: string, lock = false) {
     const policy = (await sql<{ revision: number; attendance_finalization_mode: "automatic" | "principal_review";
       attendance_auto_finalize_minutes: number; updated_by: string | null; updated_at: Date }>`SELECT revision,attendance_finalization_mode,
-        attendance_auto_finalize_minutes,updated_by,updated_at FROM institution_operating_rules WHERE school_id=${schoolId}::uuid`.execute(db)).rows[0];
+        attendance_auto_finalize_minutes,updated_by,updated_at FROM institution_operating_rules WHERE school_id=${schoolId}::uuid
+        ${lock ? sql`FOR SHARE` : sql``}`.execute(db)).rows[0];
     const configured = Boolean(policy && policy.revision > 0 && policy.updated_by);
     return { revision: configured ? policy!.revision : 0,
       snapshot: { finalization_mode: configured ? policy!.attendance_finalization_mode : "principal_review" as const,
         auto_finalize_minutes: configured ? policy!.attendance_auto_finalize_minutes : 0,
         configuration_state: configured ? "configured" as const : "manual_fallback" as const,
         approved_by: configured ? policy!.updated_by : null, approved_at: configured ? iso(policy!.updated_at) : null } };
+  }
+
+  private async initialSource(tx: Tx, user: AuthUser, schoolId: string, occurrenceId: string, lock = false) {
+    const actor = await this.readerContext(user, schoolId, tx);
+    const occurrence = (await sql<{
+      occurrence_id: string; school_id: string; title: string; starts_at: Date; ends_at: Date;
+      local_date: string; timezone: string; revision: number; state: "expected" | "cancelled";
+    }>`SELECT occurrence.id AS occurrence_id,occurrence.school_id,occurrence.title,occurrence.starts_at,occurrence.ends_at,
+        occurrence.local_date::text,occurrence.timezone,occurrence.revision,occurrence.state
+      FROM schedule_activity_occurrences occurrence
+      WHERE occurrence.school_id=${schoolId}::uuid AND occurrence.id=${occurrenceId}::uuid
+        AND occurrence.source='activity' AND occurrence.attendance_mode='roll_call'
+      ${lock ? sql`FOR UPDATE OF occurrence` : sql``}`.execute(tx)).rows[0];
+    if (!occurrence) throw new NotFoundException("No published roll-call activity could be opened for these marks.");
+    if (occurrence.state !== "expected") throw new ConflictException("This activity was cancelled; its existing evidence is retained.");
+    const authority = await this.occurrenceAuthority(tx, user, occurrence, actor);
+    if (!authority.canRecord) throw new ForbiddenException("Recording this register is not part of your current appointment.");
+    if (executionNow().getTime() < new Date(occurrence.starts_at).getTime()) throw new BadRequestException("Attendance opens when this activity starts.");
+
+    const roster = await this.sourceRoster(tx, schoolId, occurrenceId);
+    const policy = await this.participationPolicy(tx, schoolId, lock);
+    const existing = (await sql<{ id: string }>`SELECT id FROM activity_attendance_registers
+      WHERE school_id=${schoolId}::uuid AND occurrence_id=${occurrenceId}::uuid`.execute(tx)).rows[0];
+    const rosterFingerprint = fingerprint(roster);
+    const sourceFingerprint = createHash("sha256").update(JSON.stringify({ occurrence, actor_id: actor.person_id,
+      authority: authority.sourceRefs, policy, roster: rosterFingerprint, labels: roster.map(row => row.label) })).digest("hex");
+    return { occurrence, roster, policy, existing, rosterFingerprint, sourceFingerprint, actorPersonId: actor.person_id };
+  }
+
+  async initialMarkPreview(user: AuthUser, schoolValue: string, occurrenceValue: string, rawQuery: unknown) {
+    const schoolId = z.uuid().parse(schoolValue), occurrenceId = z.uuid().parse(occurrenceValue);
+    const query = initialAttendancePreviewQuery.parse(rawQuery);
+    return this.db.transaction().execute(async tx => {
+      const { occurrence, roster, existing, sourceFingerprint } = await this.initialSource(tx, user, schoolId, occurrenceId);
+      const selected = query.people ? new Set(query.people) : null, search = query.search.toLowerCase();
+      const matches = roster.filter(row => selected ? selected.has(row.person_id) : row.label.toLowerCase().includes(search))
+        .sort((first, second) => first.label.localeCompare(second.label) || first.person_id.localeCompare(second.person_id));
+      const pageSize = 20;
+      return {
+        occurrence_id: occurrence.occurrence_id, title: occurrence.title, starts_at: iso(occurrence.starts_at)!,
+        time_zone: occurrence.timezone, date: occurrence.local_date, existing_register_id: existing?.id ?? null,
+        source_fingerprint: sourceFingerprint, participants: roster.length, matches: matches.length, page: query.page,
+        people: (selected ? matches : matches.slice((query.page - 1) * pageSize, query.page * pageSize))
+          .map(({ person_id, label, requirement }) => ({ id: person_id, name: label, requirement })),
+      };
+    });
+  }
+
+  async initialMarks(user: AuthUser, schoolValue: string, occurrenceValue: string, body: unknown, request: AuthenticatedRequest) {
+    const schoolId = z.uuid().parse(schoolValue), occurrenceId = z.uuid().parse(occurrenceValue);
+    const input = initialAttendanceMarksSchema.parse(body), key = participationCommandKey(request);
+    const marks = participationMarksSchema.parse({ expected_revision: 0, records: input.records });
+    marks.records.sort((left, right) => left.person_id.localeCompare(right.person_id));
+    const nativeInput = (actorPersonId: string) => ({ ...marks, initial_source_fingerprint: input.source_fingerprint,
+      initial_actor_person_id: actorPersonId });
+    return this.db.transaction().execute(async tx => {
+      await lockSchedule(tx, schoolId);
+      // Cancellation prevents a new recording. A currently authorized viewer
+      // can still recover their exact already-accepted command as evidence.
+      const retained = (await sql<{ register_id: string; request_hash: string; result_body: unknown }>`
+        SELECT command.register_id,command.request_hash,command.result_body FROM activity_attendance_commands command
+        JOIN activity_attendance_registers register ON register.school_id=command.school_id AND register.id=command.register_id
+        JOIN schedule_activity_occurrences occurrence ON occurrence.school_id=register.school_id AND occurrence.id=register.occurrence_id
+        WHERE command.school_id=${schoolId}::uuid AND command.actor_id=${user.id}::uuid AND command.idempotency_key=${key} AND command.operation='marks'
+          AND occurrence.id=${occurrenceId}::uuid AND occurrence.source='activity' AND occurrence.attendance_mode='roll_call'
+          AND occurrence.state='cancelled'`.execute(tx)).rows[0];
+      if (retained) {
+        const current = await this.register(tx, schoolId, retained.register_id);
+        const access = await this.access(tx, user, current);
+        if (!access.can_view) throw new ForbiddenException("This attendance register is outside your current responsibilities.");
+        if (retained.request_hash !== participationRequestHash(current.id, "marks", nativeInput(access.person_id))) {
+          throw new ConflictException("This Idempotency-Key was used for a different attendance action.");
+        }
+        return retained.result_body;
+      }
+      const { occurrence, roster, policy, existing, rosterFingerprint, sourceFingerprint, actorPersonId } =
+        await this.initialSource(tx, user, schoolId, occurrenceId, true);
+      // A separately opened register is a new source. Only a retry of this
+      // actor's original command can enter the kernel's exact receipt replay.
+      if (existing) {
+        const retry = (await sql`SELECT 1 FROM activity_attendance_commands WHERE school_id=${schoolId}::uuid
+          AND register_id=${existing.id}::uuid AND actor_id=${user.id}::uuid
+          AND operation='marks' AND idempotency_key=${key}`.execute(tx)).rows.length;
+        if (!retry) throw new ConflictException("This register is already open. Refresh attendance before saving changes.");
+      } else {
+        if (input.source_fingerprint !== sourceFingerprint) throw new ConflictException("The reviewed activity, roster or recording source changed.");
+        const available = new Set(roster.map(row => row.person_id));
+        if (marks.records.some(row => !available.has(row.person_id))) throw new BadRequestException("A person is outside this activity's reviewed roster.");
+      }
+      const id = existing?.id ?? await this.ensureRegister(schoolId, occurrenceId, tx);
+      if (!existing) {
+        const created = await this.register(tx, schoolId, id);
+        if (created.roster_fingerprint !== rosterFingerprint || created.roster_source_revision !== occurrence.revision
+          || created.policy_revision !== policy.revision || !isDeepStrictEqual(created.policy_snapshot, policy.snapshot)) {
+          // The register is in this transaction and will roll back along with the marks.
+          throw new ConflictException("The reviewed roster or operating policy changed while opening this activity.");
+        }
+      }
+      return this.mutate(user, schoolId, id, "marks", nativeInput(actorPersonId), request,
+        (transaction, register, _access, revision) => this.applyMarks(transaction, register, user, marks, revision, request.requestId), tx);
+    });
   }
 
   async ensureRegister(schoolId: string, occurrenceId: string, transaction?: Tx): Promise<string> {
@@ -465,9 +586,8 @@ export class ActivityAttendanceService {
     adapter?: ParticipationOwningAdapter,
   ) {
     const schoolId = z.string().uuid().parse(schoolValue), id = z.string().uuid().parse(idValue);
-    const rawKey = request.headers["idempotency-key"], key = Array.isArray(rawKey) ? rawKey[0] : rawKey;
-    if (!key || !/^[A-Za-z0-9._:-]{8,128}$/.test(key)) throw new BadRequestException("A valid Idempotency-Key header is required.");
-    const requestHash = createHash("sha256").update(JSON.stringify({ id, operation, input })).digest("hex");
+    const key = participationCommandKey(request);
+    const requestHash = participationRequestHash(id, operation, input);
     const executeCommand = async (tx: Tx) => {
       // Academic source adapters and People take this lock before any class,
       // projection or canonical row. Direct kernel entry must use that order too.
