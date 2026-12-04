@@ -160,7 +160,7 @@ jobs:
               'academic-catalogue-recovery', 'academic-catalogue-recovery-http', 'learning-assignment-handover', 'learning-assignment-handover-worlds',
               'domain-message-supersession', 'learning-assignments', 'learning-assignment-files-worlds', 'exam-schedule-amendments', 'exam-operations',
               'simulation-branch-concurrency', 'floor-plan-onboarding-lifecycle', 'agent-chat-runtime', 'agent-dispatch-cancellation', 'agent-structured-input', 'agent-resource-loan-question',
-              'agent-attendance-parity', 'agent-dining-draft', 'agent-facilities-acceptance', 'agent-visit-planning',
+              'agent-attendance-parity', 'agent-dining-draft', 'agent-facilities-acceptance', 'agent-visit-planning', 'agent-principal-overview',
               'agent-campus-date-publication', 'agent-accommodation-offer', 'learning-assignment-assistant',
               'agent-diary-note', 'agent-channel-source-privacy', 'class-practice',
               'facilities-source-bound-report', 'progressive-workspace-creation',

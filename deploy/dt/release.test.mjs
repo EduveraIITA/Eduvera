@@ -256,16 +256,16 @@ test('one maintained workflow verifies only active applications, uses pinned OID
   await assert.rejects(access(new URL('../../.github/workflows/digital-twin.yml', import.meta.url)), /ENOENT/u);
 });
 
-test('the owned PostgreSQL gate requires all 61 files, explicit temporary HTTP build and bounded existing database targets', async () => {
+test('the owned PostgreSQL gate requires all 62 files, explicit temporary HTTP build and bounded existing database targets', async () => {
   const require = createRequire(new URL('../../mobile/package.json', import.meta.url)), yaml = require('js-yaml');
   const workflow = yaml.load(await readFile(new URL('../../.github/workflows/digital-twin-deploy.yml', import.meta.url), 'utf8'));
   const step = workflow.jobs.verify.steps.find(row => row.name === 'Native identity, role revocation and real isolated-world regressions');
   const declaration = step.run.match(/const files = (\[[\s\S]*?\])\.map\(name => `test\/\$\{name\}\.integration\.test\.ts`\);/u);
   assert.ok(declaration, 'Regression inventory must remain explicit');
   const names = Array.from(runInNewContext(declaration[1]));
-  assert.equal(names.length, 61); assert.equal(new Set(names).size, 61);
+  assert.equal(names.length, 62); assert.equal(new Set(names).size, 62);
   for (const name of ['agent-campus-date-publication', 'agent-accommodation-offer', 'learning-assignment-assistant', 'agent-diary-note', 'agent-channel-source-privacy', 'class-practice',
-    'activity-attendance-roles', 'agent-attendance-parity', 'agent-dining-draft', 'agent-facilities-acceptance', 'agent-visit-planning', 'facilities-source-bound-report',
+    'activity-attendance-roles', 'agent-attendance-parity', 'agent-dining-draft', 'agent-facilities-acceptance', 'agent-visit-planning', 'agent-principal-overview', 'facilities-source-bound-report',
     'progressive-workspace-creation']) assert.ok(names.includes(name), name);
   for (const name of ['native-auth-session', 'academic-catalogue-recovery', 'academic-catalogue-recovery-http', 'learning-assignment-handover', 'learning-assignment-handover-worlds', 'domain-message-supersession', 'learning-assignments', 'learning-assignment-files-worlds', 'exam-schedule-amendments', 'exam-operations', 'simulation-branch-concurrency', 'floor-plan-onboarding-lifecycle', 'agent-chat-runtime', 'agent-dispatch-cancellation', 'agent-structured-input', 'agent-resource-loan-question', 'account-mail-delivery', 'account-mail-http', 'invitation-queue', 'native-google-locks', 'learning-elective-change', 'learning-elective-change-worlds', 'academic-offering-cycle', 'academic-offering-worlds', 'academic-offering-http', 'assessments', 'academic-reports', 'academic-history-integrity', 'grading-policy-worlds', 'assessment-evidence-integrity', 'assessment-result-worlds', 'assessment-correction-worlds'])
     assert.ok(names.includes(name), name);

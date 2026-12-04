@@ -339,8 +339,9 @@ export class SchoolController {
   }
 
   @Get("screens/principal/home/")
-  principalHome(@Req() request: AuthenticatedRequest, @Query("date") date?: string) {
-    return this.school.principalHomeScreen(request.authUser, date);
+  principalHome(@Req() request: AuthenticatedRequest, @Query("date") date?: string, @Query("projection_only") projectionOnly?: string) {
+    return projectionOnly === "1" ? this.school.principalHomeSummary(request.authUser, date)
+      : this.school.principalHomeScreen(request.authUser, date);
   }
 
   @Get("screens/principal/timetable/")

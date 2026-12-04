@@ -5,7 +5,7 @@ import type { EXECUTION_EFFECT_KINDS } from "../campus-model-core/execution-effe
  * rewrite a stale lock unless this number is increased first, so accepting
  * platform drift always leaves a reviewed Simulation change in the diff.
  */
-export const SIMULATION_CONFORMANCE_REVISION = 312 as const;
+export const SIMULATION_CONFORMANCE_REVISION = 313 as const;
 
 export const SIMULATION_DATA_PLANE_CAPABILITIES = Object.freeze([
   "snapshot",
@@ -530,6 +530,8 @@ export const SIMULATION_SAFETY_EVIDENCE = Object.freeze([
     proves: "The named handler can accept a current reported repair through the existing exact review and Facilities action. Unauthorized actors and stale reviews cannot dispatch. After an ambiguous response or restart, only a matching owning command receipt can settle the original action. Missing or mismatched proof retains uncertainty and never replays the POST." },
   { id: "safety:assistant-visit-planning", kind: "real_postgres", test_file: "backend/test/agent-visit-planning.integration.test.ts",
     proves: "The guarded Agent Gateway uses the ordinary Visit owner to list and inspect Live plans within current institution authority. Bounded outputs retain planned time, destination, party size and status. Unrelated roles, foreign records, campus or selected-world changes cannot disclose data. Guest identities, free-text purposes and observed movements stay outside the Assistant projection." },
+  { id: "safety:assistant-principal-overview", kind: "real_postgres", test_file: "backend/test/agent-principal-overview.integration.test.ts",
+    proves: "The authorized School owner returns a versioned passive campus attendance and academic timetable overview. The Assistant retains and rechecks the exact owner date before delivering the completed answer. Foreign scope, permission loss or incompatible historical sources cannot disclose the stored answer. Model requests, rechecks and history do not create product records." },
   { id: "safety:assistant-staff-assignment-parity", kind: "real_postgres", test_file: "backend/test/agent-assignment-parity.integration.test.ts",
     proves: "Synthetic Live class and course assignment owners preserve exact private drafts, reviewed publication, authorized submitted attempts and qualitative feedback. Reviewed handover reissues outstanding work to an existing eligible reviewer without exposing submitted text to setup staff. Stale and duplicate decisions preserve owning state. This validates the Assistant boundary, not a second Simulation Assistant." },
   { id: "safety:assistant-participation-parity", kind: "real_postgres", test_file: "backend/test/agent-attendance-parity.integration.test.ts",

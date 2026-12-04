@@ -32,6 +32,7 @@ import { ClassPracticeService } from "./class-practice.service.js";
 import {lockSchedule,protectPublishedPlans} from '../day-plans/schedule.js';
 import { assertSpacesNotResidential } from '../common/campus-space-use.js';
 import { attendanceDayPolicy, attendanceWorkspace } from '../attendance/attendance-workspace.js';
+import { principalHomeSummaryContract, type PrincipalHomeSummary } from './principal-home-summary.js';
 import { findAttendanceStudents, studentAttendanceInput, studentAttendanceSearch } from '../attendance/student-attendance.js';
 import { OperatingDayService } from "../operating-day/operating-day.service.js";
 import { EXECUTION_CLOCK_PORT, type ExecutionClockPort } from "../campus-model-core/execution-clock.port.js";
@@ -3309,7 +3310,7 @@ export class SchoolService {
     return { date: selectedDate, class: screen.class, register: screen.register, submissions: submissions.rows, revisions: revisions.rows };
   }
 
-  async principalHomeScreen(user: AuthUser, selectedDateValue?: string) {
+  private async principalHomeAttendance(user: AuthUser, selectedDateValue?: string) {
     const membership = await this.requireSchoolRole(user, ["admin"]);
     const selectedDate = selectedDateValue ?? await this.schoolLocalDate(membership.school_id);
     if (!datePattern.test(selectedDate)) throw new BadRequestException("Use ISO date format YYYY-MM-DD.");
@@ -3370,6 +3371,39 @@ export class SchoolService {
       WHERE cs.school_id=${membership.school_id}::uuid
       ORDER BY cs.grade, cs.section
     `.execute(this.db);
+    const operationalRows = classes.rows.filter((row) => classContext.has(row.id));
+    const dueRows = operationalRows.filter((row) => classContext.get(row.id)?.can_mark);
+    const totals = dueRows.reduce((result, row) => ({
+      students: result.students + Number(row.student_count), marked: result.marked + Number(row.marked_count),
+      scored: result.scored + Number(row.scored_count), attending: result.attending + Number(row.attending_count),
+      absent: result.absent + Number(row.absent_count), late: result.late + Number(row.late_count),
+      excused: result.excused + Number(row.excused_count),
+    }), { students: 0, marked: 0, scored: 0, attending: 0, absent: 0, late: 0, excused: 0 });
+    const summary = {
+      ...totals,
+      attendance_percentage: totals.scored ? Math.round(totals.attending * 10_000 / totals.scored) / 100 : 0,
+      classes_total: dueRows.length,
+      classes_submitted: dueRows.filter((row) => ["submitted", "locked"].includes(row.register_state) && classContext.get(row.id)?.submission_authorized !== false).length,
+    };
+    return { membership, selectedDate, classContext, operationalRows, dueRows, summary, classRows: classes.rows };
+  }
+
+  async principalHomeSummary(user: AuthUser, date?: string): Promise<PrincipalHomeSummary> {
+    const { membership, selectedDate, classRows, summary } = await this.principalHomeAttendance(user, date);
+    return {
+      contract: principalHomeSummaryContract,
+      school_id: membership.school_id,
+      date: selectedDate,
+      attendance: summary,
+      timetable: {
+        scheduled_slots: classRows.reduce((sum, row) => sum + Number(row.timetable_slots), 0),
+        unassigned_class_slots: classRows.reduce((sum, row) => sum + Number(row.unassigned_slots), 0),
+      },
+    };
+  }
+
+  async principalHomeScreen(user: AuthUser, selectedDateValue?: string) {
+    const { membership, selectedDate, classContext, operationalRows, dueRows, summary } = await this.principalHomeAttendance(user, selectedDateValue);
     const exceptions = await sql<any>`
       WITH scores AS (
         SELECT st.id, st.admission_number, u.first_name, u.last_name, cs.id AS class_section_id, cs.grade, cs.section,
@@ -3385,14 +3419,6 @@ export class SchoolService {
       WHERE recorded_days >= 5 AND points*100.0/NULLIF(recorded_days,0) < attendance_threshold
       ORDER BY percentage, grade, section LIMIT 20
     `.execute(this.db);
-    const operationalRows = classes.rows.filter((row) => classContext.has(row.id));
-    const dueRows = operationalRows.filter((row) => classContext.get(row.id)?.can_mark);
-    const totals = dueRows.reduce((result, row) => ({
-      students: result.students + Number(row.student_count), marked: result.marked + Number(row.marked_count),
-      scored: result.scored + Number(row.scored_count), attending: result.attending + Number(row.attending_count),
-      absent: result.absent + Number(row.absent_count), late: result.late + Number(row.late_count),
-      excused: result.excused + Number(row.excused_count),
-    }), { students: 0, marked: 0, scored: 0, attending: 0, absent: 0, late: 0, excused: 0 });
     const [followupActions, eventActions, operatingDay] = await Promise.all([
       this.followupHomeActions(user, "staff"),
       this.staffEventHomeActions(user, membership.school_id, "principal"),
@@ -3439,7 +3465,7 @@ export class SchoolService {
     return {
       date: selectedDate,
       principal: { id: user.id, name: `${user.first_name} ${user.last_name}`.trim() },
-      summary: { ...totals, attendance_percentage: totals.scored ? Math.round(totals.attending * 10_000 / totals.scored) / 100 : 0, classes_total: dueRows.length, classes_submitted: dueRows.filter((row) => ["submitted", "locked"].includes(row.register_state) && classContext.get(row.id)?.submission_authorized !== false).length },
+      summary,
       classes: operationalRows.map((row) => ({ ...classContext.get(row.id), ...row, name: `Class ${row.grade}${row.section}`, submission_status: classContext.get(row.id)?.submission_status ?? "not_started", attendance_percentage: Number(row.scored_count) ? Math.round(Number(row.attending_count) * 10_000 / Number(row.scored_count)) / 100 : 0 })),
       exceptions: exceptions.rows.map((row) => ({ ...row, name: `${row.first_name} ${row.last_name}`.trim(), class_name: `Class ${row.grade}${row.section}`, percentage: Number(row.percentage), threshold: Number(row.attendance_threshold) })),
       home_actions: sortHomeActions(allHomeActions).slice(0, 6),

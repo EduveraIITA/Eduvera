@@ -479,13 +479,16 @@ export class AgentService implements OnModuleDestroy {
       if (!available.includes(capability)) return {visible:false,reason:'permission'};
       // History is passive and only uses effect-free owner reads.
       if (!canVerifyHistoricalSource(capability)) return {visible:false,reason:'adapter'};
-      const key=step.capability+stableHash(step.input);
-      if(!freshReads.has(key)) {
-        const retainedInput=capability.schema.safeParse(step.input);
-        freshReads.set(key,retainedInput.success
-          ? this.currentSourceRead(capability,retainedInput.data,scope,credentials)
-          : Promise.resolve({available:false,reason:'adapter'}));
+      if (capability.historySourceSchema && !capability.historySourceSchema.safeParse(step.result).success) {
+        return {visible:false,reason:'adapter'};
       }
+      const retainedInput=capability.schema.safeParse(step.input);
+      if(!retainedInput.success)return {visible:false,reason:'adapter'};
+      const replayInput=capability.historySourceInput
+        ? capability.schema.safeParse(capability.historySourceInput(retainedInput.data,step.result)) : retainedInput;
+      if(!replayInput.success)return {visible:false,reason:'adapter'};
+      const key=step.capability+stableHash(replayInput.data);
+      if(!freshReads.has(key))freshReads.set(key,this.currentSourceRead(capability,replayInput.data,scope,credentials));
       const fresh=await freshReads.get(key)!;
       if(!fresh.available)return { visible:false, reason:fresh.reason };
       // Aggregate endpoints can return 200 with a narrower set after reassignment.

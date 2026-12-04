@@ -24,6 +24,7 @@ import { schoolDate } from './references.js';
 import { recordRevision } from './revisions.js';
 import { principalReportInput, principalReviewInput } from '../analytics/agent-report-contracts.js';
 import { chartChoice } from './charts.js';
+import { principalHomeSummarySchema } from '../school/principal-home-summary.js';
 import { capabilityManifest, humanOnly, modelToolDescription, monitored, observed, reviewed, type CapabilityContract } from './capability-contract.js';
 import {feeModelProjection} from './fee-projection.js';
 import { messageConversationsHref } from '../chat/chat-links.js';
@@ -83,6 +84,8 @@ export interface Capability {
     input: (reviewed: Record<string,unknown>, actionId: string) => Record<string,unknown>;
     bind: (receipt: unknown, reviewed: Record<string,unknown>, currentSource: unknown) => Record<string,unknown> | undefined;
   };
+  historySourceSchema?: z.ZodType;
+  historySourceInput?: (input: Record<string, unknown>, retained: unknown) => unknown;
   historySourceMatches?: (saved: unknown, current: unknown) => boolean;
   discoveryHidden?: boolean;
   recordArguments?: (input: Record<string, unknown>) => unknown;
@@ -238,8 +241,25 @@ function write(name: string, title: string, domain: string, portals: Portal[], b
 }
 
 // Authorized screen projections, not unrestricted database searches.
-for (const portal of all) {
-  read(`${portal}_overview`, `${portal === 'principal' ? 'School' : 'My'} overview for ${portal}`, 'overview', [portal], dateInput, `/screens/${portal}/home`, portal === 'parent' ? 'home' : '', (i, s) => ({ ...i, ...familyQuery(s) }), portal === 'teacher' ? 'timetable.view' : undefined);
+verifiedRead('principal_overview', 'Campus attendance and timetable overview', 'overview', ['principal'],
+  z.strictObject({ date: z.iso.date().optional() }), '/screens/principal/home', '', input => ({ ...input, projection_only: '1' }));
+const principalOverview = catalogue.at(-1)!;
+principalOverview.description = 'Summarize the school-local day (or a specified date). Attendance counts cover classes where attendance is due. Timetable counts cover the academic classes in the overview. Zero counts do not imply there are no other campus events, visits or activities.';
+principalOverview.historySourceSchema = principalHomeSummarySchema;
+principalOverview.historySourceInput = (input, retained) => ({ date: input.date ?? principalHomeSummarySchema.parse(retained).date });
+principalOverview.sourceProjection = (raw, input, scope) => {
+  const summary = principalHomeSummarySchema.parse(raw);
+  if (summary.school_id !== scope.schoolId || (input.date !== undefined && summary.date !== input.date)) {
+    throw new ConflictException('The overview could not be verified for the selected campus and date.');
+  }
+  return summary;
+};
+principalOverview.historySourceMatches = (saved, current) => {
+  const previous = principalHomeSummarySchema.safeParse(saved), fresh = principalHomeSummarySchema.safeParse(current);
+  return previous.success && fresh.success && previous.data.school_id === fresh.data.school_id && previous.data.date === fresh.data.date;
+};
+for (const portal of all.filter(portal => portal !== 'principal')) {
+  read(`${portal}_overview`, `My overview for ${portal}`, 'overview', [portal], dateInput, `/screens/${portal}/home`, portal === 'parent' ? 'home' : '', (i, s) => ({ ...i, ...familyQuery(s) }), portal === 'teacher' ? 'timetable.view' : undefined);
 }
 read('my_attendance', 'Recorded attendance, minimum, and subject attendance', 'attendance', family, empty, (_, s) => `/screens/${s.portal}/attendance`, 'attendance', (_, s) => familyQuery(s));
 read('subject_attendance', 'Attendance by subject', 'attendance', family, empty, '/students/attendance/subjects', 'attendance', (_, s) => familyQuery(s));
