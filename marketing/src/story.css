@@ -270,7 +270,7 @@
 .preview-device { display:block; flex:none; width:min(77%,335px); margin:0; padding:5px; border:1px solid #c0cde1; border-radius:26px; background:#f6f8fb; box-shadow:0 10px 40px #2444882e; overflow:hidden; cursor:zoom-in; }
 .preview-device img { width:100%; height:auto; display:block; border-radius:20px; }
 .preview-expand { position:absolute; right:12px; bottom:12px; display:grid; place-items:center; width:44px; height:44px; border:1px solid var(--line); border-radius:50%; background:var(--surface); color:var(--ink); cursor:zoom-in; box-shadow:0 3px 14px #17244018; }
-.tour-section { display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1fr); align-items:center; gap:12px clamp(32px,6vw,92px); padding-block:clamp(48px,7vw,96px); scroll-margin-top:74px; }
+.tour-section { display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1fr); align-items:center; gap:12px clamp(32px,6vw,92px); padding-block:clamp(48px,7vw,96px); }
 .tour-intro h2 { font-size:clamp(40px,4.4vw,62px); font-weight:600; letter-spacing:-.065em; line-height:1.06; margin:0 0 32px; }
 .tour-intro h2 span { color:var(--blue); }
 .tour-intro label { display:block; font-size:13px; font-weight:650; margin-bottom:8px; }
