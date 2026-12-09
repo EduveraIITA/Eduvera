@@ -1,7 +1,7 @@
 import { showcaseUrl } from './showcase-media.mjs';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowRight, ArrowsOut, CalendarBlank, CaretDown, Check, ChatsCircle, ClipboardText, Pause, Play, ShieldCheck, SlidersHorizontal, Sparkle, UsersThree } from '@phosphor-icons/react';
-import { motion, useReducedMotion } from 'motion/react';
+import { ArrowRight, ArrowsOut, CaretDown, Check, Pause, Play, ShieldCheck, SlidersHorizontal, Sparkle, UsersThree } from '@phosphor-icons/react';
+import { useReducedMotion } from 'motion/react';
 import { ShowcaseLines } from './ShowcaseLines';
 
 type DemoName = 'attendance' | 'timetable' | 'family' | 'ai-context' | 'ai-sources';
@@ -67,12 +67,12 @@ function DemoFilm({name, paused}:{name:DemoName; paused:boolean}) {
   useEffect(() => { if(paused) largeVideo.current?.pause(); }, [paused]);
   function toggle() { setManual(true); setLocalPaused(playing); }
   return <div className={`demo-film demo-${name}`} ref={frame}>
-    <div className="demo-device">
-      <video ref={video} src={near?showcaseUrl(`/demos/${name}.mp4`):undefined} poster={near?showcaseUrl(`/demos/${name}-poster.webp`):undefined} width={demo.width} height={demo.height} muted loop playsInline preload="none" aria-label={demo.label} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onError={()=>setFailed(true)}/>
-    </div>
     <div className="film-controls">
       <button type="button" onClick={toggle} disabled={paused || failed} aria-label={`${playing?'Pause':'Play'} ${demo.label.toLowerCase()}`}>{playing?<Pause weight="fill" size={14}/>:<Play weight="fill" size={14}/>}<span>{playing?'Pause':'Play'}</span></button>
       <button type="button" onClick={()=>setExpanded(true)} aria-label={`Enlarge ${demo.label.toLowerCase()}`}><ArrowsOut size={16}/><span>Enlarge</span></button>
+    </div>
+    <div className="demo-device">
+      <video ref={video} src={near?showcaseUrl(`/demos/${name}.mp4`):undefined} poster={near?showcaseUrl(`/demos/${name}-poster.webp`):undefined} width={demo.width} height={demo.height} muted loop playsInline preload="none" aria-label={demo.label} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onError={()=>setFailed(true)}/>
     </div>
     {failed&&<p className="film-fallback">Preview unavailable. Explore the screen gallery below.</p>}
     <dialog ref={dialog} className="film-dialog" aria-label={demo.label} onCancel={()=>setExpanded(false)} onClick={event=>{if(event.target===event.currentTarget)setExpanded(false);}}>
@@ -83,28 +83,34 @@ function DemoFilm({name, paused}:{name:DemoName; paused:boolean}) {
   </div>;
 }
 
+const walkthroughs: {name:DemoName; title:string}[] = [
+  {name:'attendance',title:'Attendance registers'},
+  {name:'timetable',title:'Daily timetable'},
+  {name:'family',title:'Family timetable'},
+  {name:'ai-context',title:'Ask the Assistant'},
+  {name:'ai-sources',title:'Check an AI source'},
+];
+
 export function Capabilities({paused}:{paused:boolean}) {
-  const reduce=useReducedMotion();
-  const reveal = paused||reduce ? {} : {whileInView:{y:[18,0]},viewport:{once:true,amount:.15},transition:{type:'spring' as const,stiffness:80,damping:22}};
-  return <section className="story-section section" id="in-action">
-    <div className="story-heading"><span className="eyebrow">See the school day in motion</span><h2>Less chasing.<br/><span>More moving forward.</span></h2><p>From the first register to the next family update, see how the everyday work comes together.</p></div>
-    <div className="story-grid">
-      <motion.article className="feature-scene attendance-scene" {...reveal}>
-        <div className="scene-copy"><ClipboardText size={26} aria-hidden="true"/><h3>Know exactly<br/>where to act.</h3><p>See which classes still need attendance and which registers are ready for review.</p><ol className="workflow-steps"><li><span>Find the priority</span><small>Registers grouped by status</small></li><li><span>See the detail</span><small>Learners recorded in each class</small></li><li><span>Follow through</span><small>Filter to the registers awaiting review</small></li></ol><a className="text-link" href="#features">Explore attendance <ArrowRight size={18}/></a></div>
-        <div className="scene-stage"><ShowcaseLines paused={paused}/><DemoFilm name="attendance" paused={paused}/></div>
-      </motion.article>
-      <motion.article className="feature-scene timetable-scene" {...reveal}>
-        <div className="scene-copy"><CalendarBlank size={26} aria-hidden="true"/><h3>A place for<br/>every lesson.</h3><p>Switch between Day and Week, then open a lesson to see its room and teacher.</p></div>
-        <div className="scene-stage"><ShowcaseLines paused={paused}/><DemoFilm name="timetable" paused={paused}/></div>
-      </motion.article>
-      <motion.article className="feature-scene family-scene" {...reveal}>
-        <div className="scene-copy"><ChatsCircle size={26} aria-hidden="true"/><h3>Bring families<br/>into the picture.</h3><p>Follow a child’s day from the current lesson to their timetable and classroom.</p></div>
-        <div className="scene-stage"><ShowcaseLines paused={paused}/><DemoFilm name="family" paused={paused}/></div>
-      </motion.article>
-    </div>
-    <div className="ai-film-section"><div className="ai-film-copy"><span className="eyebrow">ThatCampus AI</span><h3>Ask in context.<br/><span>Keep people in control.</span></h3><p>Open the Assistant from Today, expand its attendance answer and check the register it used.</p><ul><li><Check size={17}/> Answers grounded in school records</li><li><Check size={17}/> Source checks stay visible</li><li><Check size={17}/> Earlier conversations stay in reach</li></ul></div><div className="ai-film-grid"><ShowcaseLines paused={paused} dark/><DemoFilm name="ai-context" paused={paused}/><DemoFilm name="ai-sources" paused={paused}/></div></div>
-    <p className="demo-provenance">Walkthroughs use the app2 mobile interface with sample school data. The Assistant conversation is illustrative.</p>
-  </section>;
+ const [name,setName] = useState<DemoName>('attendance');
+ return <section className="tour-section section" id="in-action" aria-labelledby="tour-heading">
+  <div className="tour-intro">
+   <h2 id="tour-heading">Walk through<br/><span>a school day.</span></h2>
+   <label htmlFor="tour-choice">Choose a walkthrough</label>
+   <div className="tour-picker">
+    <select id="tour-choice" value={name} onChange={event=>setName(event.target.value as DemoName)}>
+     {walkthroughs.map(item=><option key={item.name} value={item.name}>{item.title}</option>)}
+    </select>
+    <CaretDown size={18} aria-hidden="true"/>
+   </div>
+   <p className="tour-summary" aria-live="polite">{demos[name].description}</p>
+  </div>
+  <div className="tour-stage">
+   <ShowcaseLines paused={paused}/>
+   <DemoFilm key={name} name={name} paused={paused}/>
+  </div>
+  <p className="demo-provenance">Recorded with sample school data.{name.startsWith('ai-')?' The Assistant conversation is illustrative.':''}</p>
+ </section>;
 }
 
 const roles=[

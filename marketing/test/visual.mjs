@@ -18,6 +18,7 @@ const labels={'attendance':'attendance walkthrough','timetable':'timetable walkt
 const filmControl=(page,name,action)=>page.locator(`.demo-${name}`).getByRole('button',{name:`${action} ${labels[name]}`,exact:true});
 const inlineVideo=name=>`.demo-${name} .demo-device video`;
 async function visibleFilm(page,name) {
+ await page.getByLabel('Choose a walkthrough').selectOption(name);
  await page.locator(inlineVideo(name)).scrollIntoViewIfNeeded();
  await page.waitForFunction(selector=>Boolean(document.querySelector(selector)?.getAttribute('src')),inlineVideo(name));
  assert.equal(await page.locator(inlineVideo(name)).getAttribute('src'),showcaseUrl(`/demos/${name}.mp4`));
@@ -41,8 +42,20 @@ try{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('http://127.0.0.1:8081/',{waitUntil:'networkidle'});
   assert.equal(await page.locator('h1').textContent(),'A school day.Working together.');
-  assert.equal(await page.locator(inlineVideo('family')).getAttribute('src'),null,`${name}: below-fold video loaded before it was near view`);
+  assert.equal(await page.locator(inlineVideo('family')).count(),0,`${name}: unselected film mounted`);
+  const firstFilm=page.locator(inlineVideo('attendance'));
+  if(await firstFilm.evaluate(video=>video.getBoundingClientRect().top>innerHeight+160)){
+   assert.equal(await firstFilm.getAttribute('src'),null,`${name}: distant video loaded before it was near view`);
+  }
   await page.screenshot({path:`screenshots/${name}-hero.png`});
+  for(const [role,screen] of Object.entries({Principal:'overview',Teacher:'teacher',Parent:'family',Student:'student'})){
+   const group=page.getByRole('group',{name:'Preview a campus role'});
+   await group.getByRole('button',{name:role,exact:true}).click();
+   assert.equal(await group.getByRole('button',{name:role,exact:true}).getAttribute('aria-pressed'),'true');
+   await page.getByRole('button',{name:`Enlarge ${role} home screen`}).click();
+   await page.getByRole('dialog',{name:`${screen} screenshot`}).waitFor();
+   await page.keyboard.press('Escape');
+  }
   for(const demo of names) {
    await visibleFilm(page,demo);
    await waitForPlayback(page,demo,reducedMotion!=='reduce');
@@ -55,7 +68,10 @@ try{
    }
    await page.screenshot({path:`screenshots/${name}-${demo}-film.png`});
   }
-  assert(await page.locator(inlineVideo('attendance')).evaluate(video=>video.paused),`${name}: offscreen video kept playing`);
+  assert.equal(await page.locator(inlineVideo('attendance')).count(),0);
+  await visibleFilm(page,'attendance');
+  await page.locator('#contact').scrollIntoViewIfNeeded();
+  await waitForPlayback(page,'attendance',false);
   if(reducedMotion!=='reduce') {
    await page.getByRole('button',{name:'Pause motion',exact:true}).click();
    assert.equal(await page.getByRole('button',{name:'Resume motion',exact:true}).getAttribute('aria-pressed'),'true');
@@ -63,7 +79,7 @@ try{
     await visibleFilm(page,demo);await waitForPlayback(page,demo,false);
     assert(!(await filmControl(page,demo,'Play').isEnabled()),`${demo}: manual playback bypassed global pause`);
    }
-   assert(await page.locator('.demo-device video').evaluateAll((videos,count)=>videos.length===count&&videos.every(video=>video.paused),names.length));
+   assert(await page.locator('.demo-device video').evaluateAll(videos=>videos.length===1&&videos.every(video=>video.paused)));
    await page.getByRole('button',{name:'Resume motion',exact:true}).click();
    await visibleFilm(page,'family');
    await waitForPlayback(page,'family',true);

@@ -5,6 +5,10 @@ v1.0, 15 September 2026, supplied by Abhishek. The repository-root PDF is the pr
 blueprint reference; consult its relevant sections for each development increment.
 Explicit user decisions and documented architecture decisions clarify its application.
 
+## Marketing homepage mobile preview — 9 December 2026
+
+The homepage preview opens a full-size app2 Today screenshot for any of the four campus roles. A single walkthrough picker gives access to attendance, timetables, family schedules and both Assistant recordings. All screens use the existing verified sample captures. Review this preview before promoting it to the public website.
+
 ## Current-system integration boundary — 18 October 2026
 
 The owner selected `main` as the authority for continued product development and

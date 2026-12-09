@@ -45,19 +45,23 @@ function Reveal({children,className=''}:{children:ReactNode;className?:string}) 
  const reduce = useReducedMotion();
  return <motion.div className={className} initial={false} whileInView={reduce?undefined:{y:[20,0],opacity:[0.65,1]}} viewport={{once:true,amount:0.15}} transition={{duration:0.7,ease:[0.22,1,0.36,1]}}>{children}</motion.div>;
 }
-function HeroScreens({onOpen,still}:{onOpen:OpenScreen;still:boolean}) {
- const target = useRef<HTMLDivElement>(null);
- const reduce = useReducedMotion();
- const {scrollYProgress} = useScroll({target,offset:['start end','end start']});
- const sideY = useTransform(scrollYProgress,[0,1],[38,-45]);
- const centerY = useTransform(scrollYProgress,[0,1],[0,-28]);
- const leftRotate = useTransform(scrollYProgress,[0,1],[-10,-5]);
- const rightRotate = useTransform(scrollYProgress,[0,1],[10,5]);
- const isStill=reduce||still;
- return <div ref={target} className="hero-stage" aria-label="Real ThatCampus application screens">
-  <motion.div className="hero-phone hero-phone-left" style={isStill?{rotate:-8}:{y:sideY,rotate:leftRotate}}><ScreenButton name="attendance" onOpen={onOpen} priority/></motion.div>
-  <motion.div className="hero-phone hero-phone-right" style={isStill?{rotate:8}:{y:sideY,rotate:rightRotate}}><ScreenButton name="family" onOpen={onOpen} priority/></motion.div>
-  <motion.div className="hero-phone hero-phone-center" style={isStill?undefined:{y:centerY}}><ScreenButton name="overview" onOpen={onOpen} priority/></motion.div>
+function HeroScreens({onOpen}:{onOpen:OpenScreen}) {
+ const views = [
+  {role:'Principal',screen:'overview'}, {role:'Teacher',screen:'teacher'},
+  {role:'Parent',screen:'family'}, {role:'Student',screen:'student'},
+ ] as const;
+ const [selected,setSelected] = useState<ScreenKey>('overview');
+ return <div className="workspace-preview">
+  <div className="preview-roles" role="group" aria-label="Preview a campus role">
+   {views.map(({role,screen})=><button type="button" key={screen} aria-pressed={selected===screen}
+    onClick={()=>setSelected(screen)}>{role}</button>)}
+  </div>
+  <div className="preview-window">
+   <button type="button" className="preview-device" onClick={()=>onOpen(selected)} aria-label={`Enlarge ${views.find(view=>view.screen===selected)?.role} home screen`}>
+    <ScreenImage name={selected} priority/>
+   </button>
+   <button className="preview-expand" type="button" onClick={()=>onOpen(selected)} aria-label="Show full home screen"><ArrowsOut size={18}/></button>
+  </div>
  </div>;
 }
 const workflows = [
@@ -145,7 +149,7 @@ export function App({pathname='/'}:{pathname?:string}) {
  return <MotionConfig reducedMotion={still?'always':'user'}><a className="skip" href="#main">Skip to content</a>
   <header className="site-header"><div className="nav-inner"><Brand/><nav id="site-navigation" aria-label="Main navigation" className={menu?'nav open':'nav'}>{['Features','Solutions','About','Contact'].map(name=><a key={name} href={`${awayFromHome?'/':''}#${name==='Features'?'in-action':name==='Solutions'?'institution-solutions':name.toLowerCase()}`} onClick={()=>setMenu(false)}>{name}</a>)}</nav><div className="header-actions"><a className="login" href={config?.loginUrl||initialLogin}>School login <ArrowUpRight size={15} aria-hidden="true"/></a><a className="button primary header-demo" href={config?.demoUrl||initialDemo}>Try the app <ArrowRight size={15}/></a><button id="menu-toggle" className="menu-button" aria-label={menu?'Close navigation':'Open navigation'} aria-expanded={menu} aria-controls="site-navigation" onClick={()=>setMenu(!menu)}>{menu?<X size={23}/>:<List size={23}/>}</button></div></div></header>
   {legal?<div id="main"><Legal kind={pathname==='/privacy'?'privacy':'terms'}/></div>:solution?<SearchLanding page={solution} config={config}/>:<main id="main">
-   <section className="campus-hero"><HeroGhostFibers paused={still}/><div className="campus-hero-grid section"><div className="campus-hero-copy"><span className="hero-signature">Not just any campus. That campus.</span><h1>A school day.<br/><span>Working together.</span></h1><p>Attendance, schedules and family communication, connected in one workspace for the people who run your school.</p><div className="campus-hero-actions"><a className="button primary" href={config?.demoUrl||initialDemo}>Try the public demo <ArrowRight size={17}/></a><a className="text-link" href="#contact">Book a personal walkthrough <ArrowRight size={15} aria-hidden="true"/></a></div></div><div className="campus-hero-visual"><HeroScreens onOpen={setScreen} still={still}/></div></div><div className="hero-under section"><span>Choose principal, teacher, parent or student.</span><span>No account. Sample data. Read-only.</span></div></section>
+   <section className="campus-hero"><HeroGhostFibers paused={still}/><div className="campus-hero-grid section"><div className="campus-hero-copy"><span className="hero-signature">School management</span><h1>A school day.<br/><span>Working together.</span></h1><p>Take attendance, check the next lesson and keep families in the loop. Everyone starts with their own view.</p><div className="campus-hero-actions"><a className="button primary" href="#in-action"><Play size={15} weight="fill" aria-hidden="true"/> Watch walkthroughs</a><a className="text-link" href={config?.demoUrl||initialDemo}>Try the app <ArrowUpRight size={16} aria-hidden="true"/></a></div></div><div className="campus-hero-visual"><HeroScreens onOpen={setScreen}/></div></div></section>
    <Capabilities paused={still}/><RoleBenefits renderScreen={name=><ScreenButton name={name} onOpen={setScreen}/>}/><Solutions/>
    <section className="screen-library section" aria-label="Detailed product screens"><details id="screen-library"><summary><div><span>Want a closer look?</span><h2>Explore the actual workspaces.</h2></div><span className="library-action">Open screen gallery <CaretRight size={20}/></span></summary><ProductTour onOpen={setScreen}/><Planning onOpen={setScreen} still={still}/><ConnectedPeople onOpen={setScreen}/><MorePossibilities/></details></section>
    <About/><Enquiry config={config} refresh={refresh}/>
