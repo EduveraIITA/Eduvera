@@ -1,3 +1,4 @@
+import { showcaseUrl } from './showcase-media.mjs';
 import { ArrowRight, Check } from '@phosphor-icons/react';
 import type { Config } from './Enquiry';
 import type { SolutionPage } from './seo';
@@ -12,16 +13,16 @@ function ProductProof({ page }: { page: SolutionPage }) {
       {[
         ['ai-context', 'Open the mobile Assistant and expand an answer about an attendance register.'],
         ['ai-sources', 'Check the source for an attendance answer and view conversation history.'],
-      ].map(([name, label]) => <video key={name} controls playsInline preload="metadata" poster={`/demos/${name}-poster.webp`} width="430" height="760" aria-label={label}>
-        <source src={`/demos/${name}.mp4`} type="video/mp4"/>
+      ].map(([name, label]) => <video key={name} controls playsInline preload="metadata" poster={showcaseUrl(`/demos/${name}-poster.webp`)} width="430" height="760" aria-label={label}>
+        <source src={showcaseUrl(`/demos/${name}.mp4`)} type="video/mp4"/>
         {label}
       </video>)}
     </div>;
   }
   const wide = page.screenWidth > 1000;
   return <picture>
-    <source media="(max-width: 767px)" srcSet={`/screens/${page.screen.replace(/-desktop$/,'')}-small.webp`} width={430} height={900}/>
-    <img className={wide ? 'is-wide' : ''} src={`/screens/${page.screen}.webp`} width={page.screenWidth} height={page.screenHeight} alt={page.screenAlt} fetchPriority="high" decoding="async"/>
+    <source media="(max-width: 767px)" srcSet={showcaseUrl(`/screens/${page.screen.replace(/-desktop$/,'')}-small.webp`)} width={430} height={900}/>
+    <img className={wide ? 'is-wide' : ''} src={showcaseUrl(`/screens/${page.screen}.webp`)} width={page.screenWidth} height={page.screenHeight} alt={page.screenAlt} fetchPriority="high" decoding="async"/>
   </picture>;
 }
 

@@ -1,3 +1,4 @@
+import { showcaseUrl } from '../src/showcase-media.mjs';
 import {chromium} from 'playwright';
 import {Pool} from 'pg';
 import {createServer} from 'node:http';
@@ -22,7 +23,7 @@ try{
   await page.locator('nav').getByRole('link',{name:'Features',exact:true}).click();assert.equal(new URL(page.url()).hash,'#in-action');
   assert.equal(await page.locator('.demo-film').count(),5);
   await page.locator('.demo-attendance .demo-device video').scrollIntoViewIfNeeded();
-  await page.waitForFunction(()=>document.querySelector('.demo-attendance .demo-device video')?.getAttribute('src')==='/demos/attendance.mp4');
+  await page.waitForFunction(url=>document.querySelector('.demo-attendance .demo-device video')?.getAttribute('src')===url,showcaseUrl('/demos/attendance.mp4'));
   assert(await page.locator('.demo-device video').evaluateAll(videos=>videos.every(video=>video.paused)),`${name}: reduced motion did not suppress autoplay`);
   for(const role of ['Principal','Teacher','Parent','Student']){const tab=page.getByRole('tab',{name:role,exact:true});await tab.click();assert.equal(await tab.getAttribute('aria-selected'),'true');assert(await page.locator('#role-panel').isVisible());}
   const gallery=page.locator('details#screen-library');await gallery.locator(':scope > summary').click();

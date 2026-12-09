@@ -1,3 +1,4 @@
+import { showcaseUrl } from './showcase-media.mjs';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, ArrowsOut, CalendarBlank, CaretDown, Check, ChatsCircle, ClipboardText, Pause, Play, ShieldCheck, SlidersHorizontal, Sparkle, UsersThree } from '@phosphor-icons/react';
 import { motion, useReducedMotion } from 'motion/react';
@@ -67,7 +68,7 @@ function DemoFilm({name, paused}:{name:DemoName; paused:boolean}) {
   function toggle() { setManual(true); setLocalPaused(playing); }
   return <div className={`demo-film demo-${name}`} ref={frame}>
     <div className="demo-device">
-      <video ref={video} src={near?`/demos/${name}.mp4`:undefined} poster={near?`/demos/${name}-poster.webp`:undefined} width={demo.width} height={demo.height} muted loop playsInline preload="none" aria-label={demo.label} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onError={()=>setFailed(true)}/>
+      <video ref={video} src={near?showcaseUrl(`/demos/${name}.mp4`):undefined} poster={near?showcaseUrl(`/demos/${name}-poster.webp`):undefined} width={demo.width} height={demo.height} muted loop playsInline preload="none" aria-label={demo.label} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onError={()=>setFailed(true)}/>
     </div>
     <div className="film-controls">
       <button type="button" onClick={toggle} disabled={paused || failed} aria-label={`${playing?'Pause':'Play'} ${demo.label.toLowerCase()}`}>{playing?<Pause weight="fill" size={14}/>:<Play weight="fill" size={14}/>}<span>{playing?'Pause':'Play'}</span></button>
@@ -76,7 +77,7 @@ function DemoFilm({name, paused}:{name:DemoName; paused:boolean}) {
     {failed&&<p className="film-fallback">Preview unavailable. Explore the screen gallery below.</p>}
     <dialog ref={dialog} className="film-dialog" aria-label={demo.label} onCancel={()=>setExpanded(false)} onClick={event=>{if(event.target===event.currentTarget)setExpanded(false);}}>
       <div className="film-dialog-heading"><div><strong>{demo.label}</strong><p>{isAiStory?'Illustrative ThatCampus AI interaction':'Recorded in the ThatCampus demo app'}</p></div><button className="button secondary" autoFocus onClick={()=>setExpanded(false)}>Close</button></div>
-      {expanded&&<video ref={largeVideo} src={`/demos/${name}.mp4`} poster={`/demos/${name}-poster.webp`} width={demo.width} height={demo.height} controls playsInline preload="metadata" aria-label={demo.label}/>}
+      {expanded&&<video ref={largeVideo} src={showcaseUrl(`/demos/${name}.mp4`)} poster={showcaseUrl(`/demos/${name}-poster.webp`)} width={demo.width} height={demo.height} controls playsInline preload="metadata" aria-label={demo.label}/>}
       <p>{demo.description} Sample school data; this preview does not change records.</p>
     </dialog>
   </div>;

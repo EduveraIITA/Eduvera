@@ -1,3 +1,4 @@
+import { showcaseUrl } from './src/showcase-media.mjs';
 import {createServer} from 'vite';
 import {readFile,writeFile} from 'node:fs/promises';
 import {createElement} from 'react';
@@ -23,8 +24,8 @@ function graph(pathname,page){
  if(pathname==='/')nodes.push({'@type':'WebSite','@id':`${origin}/#website`,url:`${origin}/`,name:'ThatCampus',publisher:{'@id':`${origin}/#organization`},inLanguage:'en-IN'});
  if(pathname.startsWith('/school-')||pathname==='/parent-communication-app'||pathname==='/ai-assistant-for-schools')nodes.push({'@type':'BreadcrumbList','@id':`${canonical}#breadcrumb`,itemListElement:[{'@type':'ListItem',position:1,name:'ThatCampus',item:`${origin}/`},{'@type':'ListItem',position:2,name:page.title.replace(/ \| ThatCampus$/,''),item:canonical}]});
  if(pathname==='/ai-assistant-for-schools')nodes.push(
-  {'@type':'VideoObject',name:'ThatCampus AI: attendance context',description:'The assistant identifies an overdue attendance register, answers a follow-up and prepares a reminder for human review.',thumbnailUrl:`${origin}/demos/ai-context-poster.webp`,uploadDate:'2026-10-15T00:00:00+05:30',duration:'PT6S',contentUrl:`${origin}/demos/ai-context.mp4`,publisher:{'@id':`${origin}/#organization`}},
-  {'@type':'VideoObject',name:'ThatCampus AI: sources and review',description:'The assistant keeps source checks visible beside a proposed school action that still requires human approval.',thumbnailUrl:`${origin}/demos/ai-sources-poster.webp`,uploadDate:'2026-10-15T00:00:00+05:30',duration:'PT6S',contentUrl:`${origin}/demos/ai-sources.mp4`,publisher:{'@id':`${origin}/#organization`}},
+  {'@type':'VideoObject',name:'ThatCampus AI: attendance context',description:'The assistant identifies an overdue attendance register, answers a follow-up and prepares a reminder for human review.',thumbnailUrl:origin+showcaseUrl('/demos/ai-context-poster.webp'),uploadDate:'2026-10-15T00:00:00+05:30',duration:'PT6S',contentUrl:origin+showcaseUrl('/demos/ai-context.mp4'),publisher:{'@id':`${origin}/#organization`}},
+  {'@type':'VideoObject',name:'ThatCampus AI: sources and review',description:'The assistant keeps source checks visible beside a proposed school action that still requires human approval.',thumbnailUrl:origin+showcaseUrl('/demos/ai-sources-poster.webp'),uploadDate:'2026-10-15T00:00:00+05:30',duration:'PT6S',contentUrl:origin+showcaseUrl('/demos/ai-sources.mp4'),publisher:{'@id':`${origin}/#organization`}},
  );
  return {'@context':'https://schema.org','@graph':nodes};
 }

@@ -9,7 +9,7 @@ node capture-product.mjs
 node capture-motion.mjs
 ```
 
-The scripts use the exported app on an offline origin. A fixture provides four sample roles, their workspace, attendance registers, timetable and an illustrative Assistant thread. Playwright records actual UI interactions and fails on missing fixtures or runtime errors. After visual review, update the media hashes in `marketing/test/showcase-baseline.json`.
+The scripts use the exported app on an offline origin. A fixture provides four sample roles, their workspace, attendance registers, timetable and an illustrative Assistant thread. Playwright records actual UI interactions and fails on missing fixtures or runtime errors. After visual review, update the media hashes in `marketing/src/showcase-media.json`. The site uses each hash to refresh cached copies when a capture changes.
 
 ## October 2026 capture history
 
