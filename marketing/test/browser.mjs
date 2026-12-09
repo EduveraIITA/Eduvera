@@ -21,7 +21,8 @@ try{
   if(width<768){await page.getByRole('button',{name:'Open navigation'}).click();}
   for(const name of ['Features','Solutions','About','Contact'])assert(await page.locator('nav').getByRole('link',{name,exact:true}).isVisible());
   await page.locator('nav').getByRole('link',{name:'Features',exact:true}).click();assert.equal(new URL(page.url()).hash,'#in-action');
-  assert.equal(await page.locator('.demo-film').count(),5);
+  assert.equal(await page.locator('#tour-choice option').count(),5);
+  assert.equal(await page.locator('.demo-film').count(),1);
   await page.locator('.demo-attendance .demo-device video').scrollIntoViewIfNeeded();
   await page.waitForFunction(url=>document.querySelector('.demo-attendance .demo-device video')?.getAttribute('src')===url,showcaseUrl('/demos/attendance.mp4'));
   assert(await page.locator('.demo-device video').evaluateAll(videos=>videos.every(video=>video.paused)),`${name}: reduced motion did not suppress autoplay`);

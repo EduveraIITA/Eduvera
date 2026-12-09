@@ -15,12 +15,15 @@ try{
   assert.equal(await page.locator('header .login').getAttribute('href'),login);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.screenshot({path:`screenshots/preview-${width}.png`,fullPage:true});
-  assert.equal(await page.locator('.demo-film').count(),5);
+  assert.equal(await page.locator('#tour-choice option').count(),5);
+  assert.equal(await page.locator('.demo-film').count(),1);
   for(const name of ['attendance','timetable','family','ai-context','ai-sources']){
+   await page.getByLabel('Choose a walkthrough').selectOption(name);
    const video=page.locator(`.demo-${name} .demo-device video`);await video.scrollIntoViewIfNeeded();
    await page.waitForFunction(selector=>Boolean(document.querySelector(selector)?.getAttribute('src')),`.demo-${name} .demo-device video`);
    assert.equal(await video.getAttribute('src'),showcaseUrl(`/demos/${name}.mp4`));assert(await video.evaluate(element=>element.paused));
   }
+  await page.getByLabel('Choose a walkthrough').selectOption('attendance');
   const expand=page.getByRole('button',{name:'Enlarge attendance walkthrough',exact:true});await expand.click();
   const filmDialog=page.getByRole('dialog',{name:'Attendance walkthrough',exact:true});await filmDialog.waitFor({state:'visible'});
   assert(await filmDialog.locator('video').isVisible());await page.keyboard.press('Escape');await filmDialog.waitFor({state:'hidden'});
