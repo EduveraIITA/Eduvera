@@ -93,7 +93,7 @@ const walkthroughs: {name:DemoName; title:string}[] = [
 
 export function Capabilities({paused}:{paused:boolean}) {
  const [name,setName] = useState<DemoName>('attendance');
- return <section className="tour-section section" id="in-action" aria-labelledby="tour-heading">
+ return <section className="walkthrough-section section" id="in-action" aria-labelledby="tour-heading">
   <div className="tour-intro">
    <h2 id="tour-heading">Walk through<br/><span>a school day.</span></h2>
    <label htmlFor="tour-choice">Choose a walkthrough</label>
