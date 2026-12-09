@@ -1,5 +1,7 @@
 # Public website product story — 15 October 2026
 
+For current app2 media and reproduction instructions, see [Website product captures](MOTION_CAPTURE.md). The original story below records the October implementation.
+
 Historical release record. The latest owner-requested presentation is documented
 in [MOTION_STORY.md](MOTION_STORY.md); its recorded demos extend the real-screen
 approach while preserving this release's original gallery assets and functions.
@@ -36,8 +38,7 @@ To refresh with the synthetic local demo running on port 8000:
 cd marketing
 npm ci
 npx playwright install chromium
-node capture-product.mjs
-node encode-screens.mjs
+APP2_WEB_EXPORT=/path/to/app2/mobile/dist node capture-product.mjs
 ```
 
 Use `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` only if a system Chromium is needed.

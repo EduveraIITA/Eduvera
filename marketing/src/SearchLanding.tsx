@@ -10,8 +10,8 @@ function ProductProof({ page }: { page: SolutionPage }) {
   if (page.path === '/ai-assistant-for-schools') {
     return <div className="search-ai-proof" aria-label="ThatCampus AI product demonstrations">
       {[
-        ['ai-context', 'ThatCampus AI finds an overdue attendance register and prepares a reminder for review.'],
-        ['ai-sources', 'ThatCampus AI keeps source checks visible beside a proposed action.'],
+        ['ai-context', 'Open the mobile Assistant and expand an answer about an attendance register.'],
+        ['ai-sources', 'Check the source for an attendance answer and view conversation history.'],
       ].map(([name, label]) => <video key={name} controls playsInline preload="metadata" poster={`/demos/${name}-poster.webp`} width="430" height="760" aria-label={label}>
         <source src={`/demos/${name}.mp4`} type="video/mp4"/>
         {label}
@@ -20,7 +20,7 @@ function ProductProof({ page }: { page: SolutionPage }) {
   }
   const wide = page.screenWidth > 1000;
   return <picture>
-    <source media="(max-width: 767px)" srcSet={`/screens/${page.screen}-small.webp`}/>
+    <source media="(max-width: 767px)" srcSet={`/screens/${page.screen.replace(/-desktop$/,'')}-small.webp`} width={430} height={900}/>
     <img className={wide ? 'is-wide' : ''} src={`/screens/${page.screen}.webp`} width={page.screenWidth} height={page.screenHeight} alt={page.screenAlt} fetchPriority="high" decoding="async"/>
   </picture>;
 }
