@@ -1,3 +1,4 @@
+import { showcaseUrl } from './showcase-media.mjs';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, ArrowUpRight, ArrowsOut, CalendarBlank, Check, CaretRight, List, Pause, Play, Sparkle, X } from '@phosphor-icons/react';
 import { motion, MotionConfig, useReducedMotion, useScroll, useTransform } from 'motion/react';
@@ -29,10 +30,11 @@ function Brand(){return <a className="brand" href="/" aria-label="ThatCampus hom
 function ScreenImage({name,priority=false,full=false}:{name:ScreenKey;priority?:boolean;full?:boolean}) {
  const screen = screens[name];
  const wide = name==='insights'||name==='planner';
- const mobile = <img src={`/screens/${screen.src}.webp`} srcSet={full?undefined:`/screens/${screen.src}-small.webp 430w, /screens/${screen.src}.webp 860w`} sizes={full?undefined:'(max-width: 767px) 80vw, 320px'} width={860} height={1800} alt={screen.alt} loading={priority?'eager':'lazy'} fetchPriority={priority?'high':'auto'} decoding="async"/>;
+ const imageUrl = (suffix = '') => showcaseUrl(`/screens/${screen.src}${suffix}.webp`);
+ const mobile = <img src={imageUrl()} srcSet={full?undefined:`${imageUrl('-small')} 430w, ${imageUrl()} 860w`} sizes={full?undefined:'(max-width: 767px) 80vw, 320px'} width={860} height={1800} alt={screen.alt} loading={priority?'eager':'lazy'} fetchPriority={priority?'high':'auto'} decoding="async"/>;
  if (!wide) return mobile;
  return <picture>
-  <source media="(min-width: 768px)" srcSet={full?`/screens/${screen.src}-desktop.webp`:`/screens/${screen.src}-desktop-small.webp 800w, /screens/${screen.src}-desktop.webp 1920w`} sizes="(max-width: 1100px) 100vw, 1100px" width={1920} height={1307}/>
+  <source media="(min-width: 768px)" srcSet={full?imageUrl('-desktop'):`${imageUrl('-desktop-small')} 800w, ${imageUrl('-desktop')} 1920w`} sizes="(max-width: 1100px) 100vw, 1100px" width={1920} height={1307}/>
   {mobile}
  </picture>;
 }

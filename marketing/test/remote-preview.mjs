@@ -1,3 +1,4 @@
+import { showcaseUrl } from '../src/showcase-media.mjs';
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
@@ -18,7 +19,7 @@ try{
   for(const name of ['attendance','timetable','family','ai-context','ai-sources']){
    const video=page.locator(`.demo-${name} .demo-device video`);await video.scrollIntoViewIfNeeded();
    await page.waitForFunction(selector=>Boolean(document.querySelector(selector)?.getAttribute('src')),`.demo-${name} .demo-device video`);
-   assert.equal(await video.getAttribute('src'),`/demos/${name}.mp4`);assert(await video.evaluate(element=>element.paused));
+   assert.equal(await video.getAttribute('src'),showcaseUrl(`/demos/${name}.mp4`));assert(await video.evaluate(element=>element.paused));
   }
   const expand=page.getByRole('button',{name:'Enlarge attendance walkthrough',exact:true});await expand.click();
   const filmDialog=page.getByRole('dialog',{name:'Attendance walkthrough',exact:true});await filmDialog.waitFor({state:'visible'});

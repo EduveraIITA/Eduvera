@@ -1,3 +1,4 @@
+import { showcaseUrl } from '../src/showcase-media.mjs';
 import {chromium} from 'playwright';
 import {createServer} from 'node:http';
 import {mkdir} from 'node:fs/promises';
@@ -19,7 +20,7 @@ const inlineVideo=name=>`.demo-${name} .demo-device video`;
 async function visibleFilm(page,name) {
  await page.locator(inlineVideo(name)).scrollIntoViewIfNeeded();
  await page.waitForFunction(selector=>Boolean(document.querySelector(selector)?.getAttribute('src')),inlineVideo(name));
- assert.equal(await page.locator(inlineVideo(name)).getAttribute('src'),`/demos/${name}.mp4`);
+ assert.equal(await page.locator(inlineVideo(name)).getAttribute('src'),showcaseUrl(`/demos/${name}.mp4`));
 }
 async function waitForPlayback(page,name,playing) {
  await page.waitForFunction(({selector,playing})=>{
@@ -73,7 +74,7 @@ try{
   const filmDialog=page.getByRole('dialog',{name:'Attendance walkthrough',exact:true});
   await filmDialog.waitFor({state:'visible'});
   assert(await filmDialog.locator('video').isVisible());
-  assert.equal(await filmDialog.locator('video').getAttribute('src'),'/demos/attendance.mp4');
+  assert.equal(await filmDialog.locator('video').getAttribute('src'),showcaseUrl('/demos/attendance.mp4'));
   assert(await filmDialog.getByRole('button',{name:'Close',exact:true}).evaluate(button=>button===document.activeElement));
   await waitForPlayback(page,'attendance',false);
   await page.keyboard.press('Escape');await filmDialog.waitFor({state:'hidden'});
@@ -84,7 +85,7 @@ try{
    const screen={Principal:'work',Teacher:'teacher',Parent:'family',Student:'student'}[role];
    await page.locator('.role-proof').getByRole('button',{name:`Enlarge ${screen} screenshot`}).click();
    await page.getByRole('dialog',{name:`${screen} screenshot`}).waitFor();
-   assert.equal(await page.locator('.screen-dialog-image img').getAttribute('src'),`/screens/${screen}.webp`);
+   assert.equal(await page.locator('.screen-dialog-image img').getAttribute('src'),showcaseUrl(`/screens/${screen}.webp`));
    await page.keyboard.press('Escape');
   }
   await page.getByRole('tab',{name:'Student',exact:true}).press('Home');
