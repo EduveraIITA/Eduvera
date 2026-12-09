@@ -81,6 +81,11 @@ try{
   for(const role of ['Principal','Teacher','Parent','Student']) {
    const tab=page.getByRole('tab',{name:role,exact:true});await tab.click();
    assert.equal(await tab.getAttribute('aria-selected'),'true');assert(await page.locator('#role-panel').isVisible());
+   const screen={Principal:'work',Teacher:'teacher',Parent:'family',Student:'student'}[role];
+   await page.locator('.role-proof').getByRole('button',{name:`Enlarge ${screen} screenshot`}).click();
+   await page.getByRole('dialog',{name:`${screen} screenshot`}).waitFor();
+   assert.equal(await page.locator('.screen-dialog-image img').getAttribute('src'),`/screens/${screen}.webp`);
+   await page.keyboard.press('Escape');
   }
   await page.getByRole('tab',{name:'Student',exact:true}).press('Home');
   assert.equal(await page.getByRole('tab',{name:'Principal',exact:true}).getAttribute('aria-selected'),'true');

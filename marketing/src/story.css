@@ -62,8 +62,8 @@
 .attendance-scene .text-link { font-size:13px; }
 .timetable-scene { background:linear-gradient(150deg,var(--surface) 10%,#eaf4ff); }
 .timetable-scene .scene-stage { padding:55px 25px 15px; margin-top:16px; }
-.timetable-scene .demo-film { width:100%; }
-.timetable-scene .demo-device { border-radius:13px; border-width:4px; transform:perspective(1200px) rotateY(-7deg) rotateX(3deg); transform-origin:center; }
+.timetable-scene .demo-film { width:min(245px,100%); }
+
 .scene-footnote { padding:0 30px 25px; font-size:11px; text-align:center; }
 .family-scene { background:linear-gradient(150deg,var(--surface),#e9f8fa); }
 .family-scene .scene-stage { padding:34px 20px 28px; }
@@ -88,9 +88,9 @@
 #role-panel ul { list-style:none; margin:25px 0 0; padding:0; display:grid; gap:14px; }
 #role-panel li { display:flex; align-items:flex-start; gap:10px; font-size:12px; line-height:1.7; }
 #role-panel li svg { color:var(--blue); margin-top:2px; }
-.role-proof { height:440px; overflow:hidden; padding:28px 22px 0; border-radius:24px; background:var(--soft); }
-.role-proof img { width:275px; margin:auto; border-radius:20px 20px 0 0; box-shadow:var(--shadow); }
-.role-proof-wide img { width:760px; max-width:none; border-radius:12px 0 0 0; }
+.role-proof { display:grid; place-items:center; padding:24px; border-radius:24px; background:var(--soft); }
+.role-proof .screen-button { width:min(265px,100%); border-radius:22px; box-shadow:var(--shadow); }
+
 .student-principle { padding:22px 14px; }
 .student-principle>svg { color:var(--blue); margin-bottom:20px; }
 .student-principle h3 { font-size:36px; line-height:1.15; }
@@ -207,8 +207,8 @@
   #role-panel h3 { font-size:28px; }
   #role-panel>p { font-size:14px; }
   #role-panel li { font-size:12px; }
-  .role-proof { height:370px; padding:18px 18px 0; }
-  .role-proof-wide img { width:650px; }
+  .role-proof { padding:18px; }
+
   .fit-section { grid-template-columns:1fr; padding-block:50px 60px; gap:26px; }
   .fit-intro h2 { font-size:36px; }
   .fit-intro>p { font-size:14px; margin-top:20px; }
@@ -241,3 +241,11 @@
   .timetable-scene .demo-device { transform:none; }
 }
 .ai-film-section{display:grid;grid-template-columns:.8fr 1.2fr;gap:56px;margin-top:52px;padding:58px;border-radius:30px;background:#071a3a;color:#fff;overflow:hidden}.ai-film-copy{align-self:center}.ai-film-copy h3{font-size:clamp(32px,4vw,52px);line-height:1.08;letter-spacing:-.055em}.ai-film-copy h3 span{color:#9eb8e8}.ai-film-copy p{margin-top:20px;color:#c8d5eb;font-size:15px;line-height:1.7}.ai-film-copy ul{display:grid;margin:24px 0 0;padding:0;gap:11px;list-style:none}.ai-film-copy li{display:flex;gap:9px;align-items:center;color:#dce7fa;font-size:12px}.ai-film-copy li svg{color:#68d9cf}.ai-film-grid{display:flex;align-items:center;justify-content:center;gap:18px}.ai-film-grid .demo-film{width:min(230px,48%)}.ai-film-grid .demo-device{box-shadow:0 26px 60px #0008}@media(max-width:780px){.ai-film-section{grid-template-columns:1fr;padding:34px 22px;gap:30px}.ai-film-grid{gap:10px}.ai-film-grid .demo-film{width:50%}.ai-film-copy h3{font-size:35px}}
+
+@media (max-width:767px) {
+  .planning-stage .desktop-screen { max-width:300px; margin-inline:auto; }
+  .planning-stage .desktop-screen .screen-button { max-height:none; }
+  .workflow-wide .workflow-visual { height:auto; }
+  .workflow-wide .workflow-visual .screen-button { max-width:280px; }
+  .screen-dialog-image.wide { max-width:430px; padding:0; }
+}

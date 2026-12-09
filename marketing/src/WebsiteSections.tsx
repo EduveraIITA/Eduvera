@@ -1,15 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, ArrowsOut, CalendarBlank, CaretDown, Check, ChatsCircle, ClipboardText, Pause, Play, ShieldCheck, SlidersHorizontal, Sparkle, UsersThree } from '@phosphor-icons/react';
 import { motion, useReducedMotion } from 'motion/react';
 import { ShowcaseLines } from './ShowcaseLines';
 
 type DemoName = 'attendance' | 'timetable' | 'family' | 'ai-context' | 'ai-sources';
 const demos = {
-  attendance: {label:'Attendance walkthrough', description:'Switch from period to class grouping, expand Class 7A and open its Mathematics register.', width:430, height:760},
-  timetable: {label:'Timetable walkthrough', description:'Explore a class timetable and switch between its day and week views.', width:1440, height:900},
-  family: {label:'Family walkthrough', description:'Explore a parent’s school-day overview and linked attendance information.', width:430, height:760},
-  'ai-context': {label:'AI attendance walkthrough', description:'See the assistant identify the next overdue register, answer a follow-up and prepare a reminder for review.', width:430, height:760},
-  'ai-sources': {label:'AI review walkthrough', description:'See how source checks and human approval stay visible beside the assistant’s proposed action.', width:430, height:760},
+  attendance: {label:'Attendance walkthrough', description:'Filter the day’s registers by Awaiting review and To record, then return to the full list.', width:430, height:760},
+  timetable: {label:'Timetable walkthrough', description:'Switch between Day and Week and open a Mathematics lesson.', width:430, height:760},
+  family: {label:'Family walkthrough', description:'Open a child’s timetable from Today and check the room for Science.', width:430, height:760},
+  'ai-context': {label:'AI attendance walkthrough', description:'Open the Assistant from Today and expand a sample answer about the Class 7A register.', width:430, height:760},
+  'ai-sources': {label:'AI review walkthrough', description:'Inspect the source for the attendance answer and open conversation history.', width:430, height:760},
 };
 
 /** Bounded product media, never an authenticated iframe or a mutable live record. */
@@ -89,41 +89,35 @@ export function Capabilities({paused}:{paused:boolean}) {
     <div className="story-heading"><span className="eyebrow">See the school day in motion</span><h2>Less chasing.<br/><span>More moving forward.</span></h2><p>From the first register to the next family update, see how the everyday work comes together.</p></div>
     <div className="story-grid">
       <motion.article className="feature-scene attendance-scene" {...reveal}>
-        <div className="scene-copy"><ClipboardText size={26} aria-hidden="true"/><h3>Know exactly<br/>where to act.</h3><p>Start with the whole school. Choose a class. Reach the register that needs attention.</p><ol className="workflow-steps"><li><span>Find the priority</span><small>Registers grouped by class or period</small></li><li><span>See the detail</span><small>Submission status at the source</small></li><li><span>Follow through</span><small>Open the register and its recorded decisions</small></li></ol><a className="text-link" href="#features">Explore attendance <ArrowRight size={18}/></a></div>
+        <div className="scene-copy"><ClipboardText size={26} aria-hidden="true"/><h3>Know exactly<br/>where to act.</h3><p>See which classes still need attendance and which registers are ready for review.</p><ol className="workflow-steps"><li><span>Find the priority</span><small>Registers grouped by status</small></li><li><span>See the detail</span><small>Learners recorded in each class</small></li><li><span>Follow through</span><small>Filter to the registers awaiting review</small></li></ol><a className="text-link" href="#features">Explore attendance <ArrowRight size={18}/></a></div>
         <div className="scene-stage"><ShowcaseLines paused={paused}/><DemoFilm name="attendance" paused={paused}/></div>
       </motion.article>
       <motion.article className="feature-scene timetable-scene" {...reveal}>
-        <div className="scene-copy"><CalendarBlank size={26} aria-hidden="true"/><h3>A place for<br/>every lesson.</h3><p>See classes in the context of the day. Move between the detail and the whole week.</p></div>
+        <div className="scene-copy"><CalendarBlank size={26} aria-hidden="true"/><h3>A place for<br/>every lesson.</h3><p>Switch between Day and Week, then open a lesson to see its room and teacher.</p></div>
         <div className="scene-stage"><ShowcaseLines paused={paused}/><DemoFilm name="timetable" paused={paused}/></div>
-        <p className="scene-footnote">Timeline view available in Experimental settings.</p>
       </motion.article>
       <motion.article className="feature-scene family-scene" {...reveal}>
-        <div className="scene-copy"><ChatsCircle size={26} aria-hidden="true"/><h3>Bring families<br/>into the picture.</h3><p>Attendance, lessons and requests in a view built around their child.</p></div>
+        <div className="scene-copy"><ChatsCircle size={26} aria-hidden="true"/><h3>Bring families<br/>into the picture.</h3><p>Follow a child’s day from the current lesson to their timetable and classroom.</p></div>
         <div className="scene-stage"><ShowcaseLines paused={paused}/><DemoFilm name="family" paused={paused}/></div>
       </motion.article>
     </div>
-    <div className="ai-film-section"><div className="ai-film-copy"><span className="eyebrow">ThatCampus AI</span><h3>Ask in context.<br/><span>Keep people in control.</span></h3><p>See a connected attendance workflow: the assistant finds the next overdue register, names who needs a follow-up and prepares a reminder without sending it.</p><ul><li><Check size={17}/> Answers grounded in school records</li><li><Check size={17}/> Source checks stay visible</li><li><Check size={17}/> Proposed changes still require review</li></ul></div><div className="ai-film-grid"><ShowcaseLines paused={paused} dark/><DemoFilm name="ai-context" paused={paused}/><DemoFilm name="ai-sources" paused={paused}/></div></div>
-    <p className="demo-provenance">App walkthroughs use synthetic school data. The AI examples are illustrative product interactions; the public demo does not run a model. Play, pause or enlarge any walkthrough.</p>
+    <div className="ai-film-section"><div className="ai-film-copy"><span className="eyebrow">ThatCampus AI</span><h3>Ask in context.<br/><span>Keep people in control.</span></h3><p>Open the Assistant from Today, expand its attendance answer and check the register it used.</p><ul><li><Check size={17}/> Answers grounded in school records</li><li><Check size={17}/> Source checks stay visible</li><li><Check size={17}/> Earlier conversations stay in reach</li></ul></div><div className="ai-film-grid"><ShowcaseLines paused={paused} dark/><DemoFilm name="ai-context" paused={paused}/><DemoFilm name="ai-sources" paused={paused}/></div></div>
+    <p className="demo-provenance">Walkthroughs use the app2 mobile interface with sample school data. The Assistant conversation is illustrative.</p>
   </section>;
 }
 
 const roles=[
-  {name:'Principal',screen:'insights-desktop',title:'The bigger picture. The next action.',description:'Attendance patterns, assessment results and operational attention in one leadership workspace.',points:['See institution and class-level trends','Find the work behind the numbers','Give your team role-specific access']},
+  {name:'Principal',screen:'work',title:'The bigger picture. The next action.',description:'Open Work to find the registers and requests that need your attention.',points:['See what needs you','Check what is waiting','Open the relevant register']},
   {name:'Teacher',screen:'teacher',title:'Start with your day already organised.',description:'Move from your teaching schedule to the right class register, with school updates close at hand.',points:['Your classes and registers together','School conversations in one place','Less searching between lessons']},
   {name:'Parent',screen:'family',title:'Stay close to their school day.',description:'See attendance, schedules and requests in a workspace built around your family.',points:['A view for each linked child','Leave requests and school updates','The day’s lessons at a glance']},
-  {name:'Student',screen:'teacher',title:'A clearer day for every learner.',description:'Class schedules, school updates and attendance information are available according to the institution’s setup.',points:['No student phone needed for core workflows','Adults can manage operational records','Student access is shaped by the institution']},
+  {name:'Student',screen:'student',title:'A clearer day for every learner.',description:'Class schedules, school updates and attendance information are available according to the institution’s setup.',points:['No student phone needed for core workflows','Adults can manage operational records','Student access is shaped by the institution']},
 ] as const;
-export function RoleBenefits(){
+export function RoleBenefits({renderScreen}:{renderScreen:(name:typeof roles[number]['screen'])=>ReactNode}){
   const [active,setActive]=useState(0); const role=roles[active];
   return <section className="role-section section" id="role-workspaces"><div className="story-heading"><h2>One campus.<br/><span>Every perspective.</span></h2><p>The same school day, organised around what each person needs to do.</p></div>
     <div className="role-workspace"><div className="role-navigation"><div className="role-tabs" role="tablist" aria-label="Campus roles">{roles.map((item,i)=><button key={item.name} id={`role-${i}`} role="tab" aria-selected={active===i} aria-controls="role-panel" tabIndex={active===i?0:-1} onClick={()=>setActive(i)} onKeyDown={event=>{let next=i;if(event.key==='ArrowRight'||event.key==='ArrowDown')next=(i+1)%4;else if(event.key==='ArrowLeft'||event.key==='ArrowUp')next=(i+3)%4;else if(event.key==='Home')next=0;else if(event.key==='End')next=3;else return;event.preventDefault();setActive(next);document.getElementById(`role-${next}`)?.focus();}}>{item.name}<ArrowRight size={18}/></button>)}</div>
       <div id="role-panel" role="tabpanel" aria-labelledby={`role-${active}`} tabIndex={0}><h3>{role.title}</h3><p>{role.description}</p><ul>{role.points.map(point=><li key={point}><Check size={17}/>{point}</li>)}</ul></div></div>
-      <div className={`role-proof ${active===0?'role-proof-wide':''}`}>
-        {active===3
-          ? <div className="student-principle"><UsersThree size={48} weight="duotone"/><h3>People first.<br/>Devices optional.</h3><p>The student is at the centre of the school day. A personal phone doesn’t have to be.</p><a className="text-link" href="#contact">Book a walkthrough <ArrowRight size={18}/></a></div>
-          : <img key={role.screen} src={`/screens/${role.screen}.webp`} width={active===0?1920:860} height={active===0?1307:1800} loading="lazy" alt={`Real ${role.name.toLowerCase()} workspace with sample school data`}/>
-        }
-      </div>
+      <div className="role-proof">{renderScreen(role.screen)}</div>
     </div>
   </section>;
 }

@@ -1,55 +1,44 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
-import { mkdir, readFile } from 'node:fs/promises';
+import sharp from 'sharp';
+import { openSample, origin } from './capture/offline-app.mjs';
 
-// Captures the actual application UI against the local, synthetic CIS demo.
-// No production accounts, browser profiles or institutional records are used.
-const origin = 'http://127.0.0.1:8000';
-const browser = await chromium.launch({headless:true, executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH});
-await mkdir('screenshots/source', {recursive:true});
+const directory = process.env.APP2_WEB_EXPORT;
+assert(directory, 'Set APP2_WEB_EXPORT to the local app2 Expo web export');
+const browser = await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH});
+const schedule = '/areas/timetable/schedule?scope=self&student_id=sample-learner&date=2026-12-09';
+const insights = '/areas/insights/attendance?scope=institution';
+const screens = [
+  ['overview','admin','/today','Morning attendance'],
+  ['attendance','admin','/areas/attendance/registers','To record'],
+  ['family','parent','/today','Aarav’s school day'],
+  ['teacher','staff','/today','Mathematics · Class 7A'],
+  ['student','student','/today','Mathematics'],
+  ['work','admin','/work','Work'],
+  ['insights','admin',insights,'Recorded attendance'],
+  ['insights-desktop','admin',insights,'Recorded attendance'],
+  ['planner','student',schedule,'Published periods'],
+  ['planner-desktop','student',schedule,'Published periods'],
+];
 try {
- for (const [role, portal, pages] of [
-  ['admin','principal', [['overview',''],['attendance','/attendance'],['planner','/timetable'],['insights','/insights']]],
-  ['parent','parent', [['family','']]],
-  ['staff','teacher', [['teacher','']]],
- ]) {
-  const context = await browser.newContext({viewport:{width:430,height:900},deviceScaleFactor:2,reducedMotion:'reduce'});
-  await context.request.get(origin+'/api/v1/auth/csrf/');
-  const token = (await context.cookies(origin)).find(c=>c.name==='csrftoken')?.value;
-  const login = await context.request.post(origin+'/api/v1/auth/demo-session/',{data:{role},headers:{'X-CSRFToken':token}});
-  if(!login.ok()) throw new Error(`Demo login failed: ${login.status()}`);
-  const page = await context.newPage();
-  for (const [name,path] of pages) {
-   await page.goto(`${origin}/${portal}${path}`,{waitUntil:'domcontentloaded'});
-   await page.waitForTimeout(2200);
-   if(name==='planner') {
-    await page.getByRole('combobox',{name:'Filter by class'}).selectOption({label:'Class 7A'});
-    await page.getByText('Day',{exact:true}).click();
-    await page.waitForTimeout(800);
-   }
-   // Restore the repository's original synthetic portrait when a developer's
-   // local upload is absent. No student record is changed.
-   if(name==='family') {
-    const portrait='data:image/png;base64,'+(await readFile('../frontend/public/assets/aarav-sharma.png')).toString('base64');
-    await page.evaluate(async(portrait)=>{
-     for(const img of document.images) if(!img.naturalWidth) img.src=portrait;
-     await Promise.all(Array.from(document.images).map(img=>img.decode().catch(()=>{})));
-    },portrait);
-   }
-   await page.screenshot({path:`screenshots/source/${name}.png`});
-   console.log(name, (await page.locator('body').innerText()).slice(0,1400));
+  await mkdir('public/screens',{recursive:true});
+  for (const [name,role,path,heading] of screens) {
+    const wide = name.endsWith('-desktop');
+    const viewport = wide ? {width:1440,height:980} : {width:430,height:900};
+    const {page,context,errors}=await openSample(browser,directory,role,viewport,2);
+    try {
+      await page.goto(origin+path);
+      await page.getByRole('heading',{name:heading,exact:true}).waitFor();
+      await page.getByRole('button',{name:'Assistant',exact:true}).waitFor();
+      if(name==='work') await page.getByRole('button',{name:/Task, Mathematics register/}).waitFor();
+      await page.evaluate(()=>document.fonts.ready);
+      const png = await page.screenshot();
+      assert.deepEqual(errors,[]);
+      for(const [suffix,width] of [['',wide?1920:860],['-small',wide?800:430]]) {
+        await sharp(png).resize({width}).webp({quality:88,effort:6}).toFile('public/screens/'+name+suffix+'.webp');
+      }
+      console.log('Captured',name);
+    } finally { await context.close(); }
   }
-  if (portal==='principal') {
-   await page.setViewportSize({width:1440,height:980});
-   await page.goto(`${origin}/principal/insights`,{waitUntil:'domcontentloaded'});
-   await page.waitForTimeout(2200);
-   await page.screenshot({path:'screenshots/source/insights-desktop.png'});
-   await page.goto(`${origin}/principal/timetable`,{waitUntil:'domcontentloaded'});
-   await page.waitForTimeout(1800);
-   await page.getByRole('combobox',{name:'Filter by class'}).selectOption({label:'Class 7A'});
-   await page.getByText('Week',{exact:true}).click();
-   await page.waitForTimeout(800);
-   await page.screenshot({path:'screenshots/source/planner-desktop.png'});
-  }
-  await context.close();
- }
 } finally { await browser.close(); }

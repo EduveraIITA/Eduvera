@@ -1,6 +1,17 @@
-# Motion capture assets — 15 October 2026
+# Website product captures
 
-## Current presentation decision
+The December 2026 previews use the Expo mobile web release reported by app2 at commit `6edff86f652cd1d0b0079bb11552c0f581f7f7de`. All five films use the phone viewport. The gallery also has desktop captures of the timetable and attendance trends.
+
+To reproduce the captures, build the Expo web export from that commit with `npm ci --prefix packages/contracts`, `npm ci --prefix mobile` and `npm --prefix mobile run export:web`. In the website checkout, install the marketing dependencies, Playwright Chromium and ffmpeg. From `marketing/`, set `APP2_WEB_EXPORT` to the absolute path of the resulting `mobile/dist` directory and run:
+
+```sh
+node capture-product.mjs
+node capture-motion.mjs
+```
+
+The scripts use the exported app on an offline origin. A fixture provides four sample roles, their workspace, attendance registers, timetable and an illustrative Assistant thread. Playwright records actual UI interactions and fails on missing fixtures or runtime errors. After visual review, update the media hashes in `marketing/test/showcase-baseline.json`.
+
+## October 2026 capture history
 
 The owner's latest explicit decision restores the previous video preview, with
 spring ribbons, the elastic timetable grid and orbital backgrounds. The later

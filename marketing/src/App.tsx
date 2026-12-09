@@ -13,15 +13,15 @@ import { HeroGhostFibers } from './HeroGhostFibers';
 import { SearchLanding } from './SearchLanding';
 import { solutionByPath, solutionPages } from './seo';
 
-// Product showcases below are preserved from the verified live Stage source.
-// DESIGN_VARIANCE 7 / MOTION_INTENSITY 6 / VISUAL_DENSITY 3.
 const screens = {
- overview: {src:'overview',alt:'ThatCampus principal overview showing registers to submit, attendance follow-ups and the school pulse'},
- attendance: {src:'attendance',alt:'ThatCampus attendance registers grouped by period, with submission status for each class'},
- family: {src:'family',alt:'ThatCampus parent home showing a child’s attendance, leave request and today’s lessons'},
- teacher: {src:'teacher',alt:'ThatCampus teacher home showing today’s classes and attendance registers'},
- insights: {src:'insights-desktop',alt:'ThatCampus desktop insights with institution totals, attendance trends and assessment results'},
- planner: {src:'planner-desktop',alt:'ThatCampus experimental weekly timetable with subjects positioned by lesson time and duration'},
+ overview: {src:'overview',alt:'Principal Today screen with morning attendance and registers needing attention'},
+ attendance: {src:'attendance',alt:'Attendance registers grouped by To record, Awaiting review and Final'},
+ family: {src:'family',alt:'Parent Today screen with Aarav’s current lesson, timetable and school visit request'},
+ teacher: {src:'teacher',alt:'Teacher Today screen with the current Mathematics lesson and a shortcut to attendance'},
+ student: {src:'student',alt:'Student Today screen with the current lesson, timetable and science worksheet'},
+ work: {src:'work',alt:'Principal Work screen with the Needs me and Waiting queues'},
+ insights: {src:'insights',alt:'Attendance trends with recorded student-days, a trend chart and class breakdown'},
+ planner: {src:'planner',alt:'Student timetable showing published periods, classrooms and teachers for the selected day'},
 } as const;
 type ScreenKey = keyof typeof screens;
 type OpenScreen = (key:ScreenKey)=>void;
@@ -29,7 +29,12 @@ function Brand(){return <a className="brand" href="/" aria-label="ThatCampus hom
 function ScreenImage({name,priority=false,full=false}:{name:ScreenKey;priority?:boolean;full?:boolean}) {
  const screen = screens[name];
  const wide = name==='insights'||name==='planner';
- return <img src={`/screens/${screen.src}.webp`} srcSet={full?undefined:`/screens/${screen.src}-small.webp ${wide?800:430}w, /screens/${screen.src}.webp ${wide?1920:860}w`} sizes={full?undefined:wide?'(max-width: 767px) 100vw, 1100px':'(max-width: 767px) 220px, 320px'} width={wide?1920:860} height={wide?1307:1800} alt={screen.alt} loading={priority?'eager':'lazy'} fetchPriority={priority?'high':'auto'} decoding="async"/>;
+ const mobile = <img src={`/screens/${screen.src}.webp`} srcSet={full?undefined:`/screens/${screen.src}-small.webp 430w, /screens/${screen.src}.webp 860w`} sizes={full?undefined:'(max-width: 767px) 80vw, 320px'} width={860} height={1800} alt={screen.alt} loading={priority?'eager':'lazy'} fetchPriority={priority?'high':'auto'} decoding="async"/>;
+ if (!wide) return mobile;
+ return <picture>
+  <source media="(min-width: 768px)" srcSet={full?`/screens/${screen.src}-desktop.webp`:`/screens/${screen.src}-desktop-small.webp 800w, /screens/${screen.src}-desktop.webp 1920w`} sizes="(max-width: 1100px) 100vw, 1100px" width={1920} height={1307}/>
+  {mobile}
+ </picture>;
 }
 function ScreenButton({name,onOpen,className='',priority=false}:{name:ScreenKey;onOpen:OpenScreen;className?:string;priority?:boolean}){
  return <button type="button" className={`screen-button ${className}`} onClick={()=>onOpen(name)} aria-label={`Enlarge ${name} screenshot`}><ScreenImage name={name} priority={priority}/></button>;
@@ -54,7 +59,7 @@ function HeroScreens({onOpen,still}:{onOpen:OpenScreen;still:boolean}) {
  </div>;
 }
 const workflows = [
- {name:'Attendance',key:'attendance' as const,title:'Every class. Every learner. A clearer picture.',body:'Open a period. Find the class. See which registers need attention, then follow through to the individual learner.',points:['Daily or subject-wise registers','Corrections with a recorded history','Follow-ups that lead to an outcome']},
+ {name:'Attendance',key:'attendance' as const,title:'Every class. Every learner. A clearer picture.',body:'Filter the day’s registers to see which classes still need attendance and which are ready for review.',points:['Daily or subject-wise registers','Corrections with a recorded history','Follow-ups that lead to an outcome']},
  {name:'Insights',key:'insights' as const,title:'See the pattern. Know where to focus.',body:'Attendance trends, assessment results and teaching coverage come together in one leadership view.',points:['Institution and class-level views','Trends grounded in recorded data','Clear routes to the work behind the numbers']},
  {name:'For teachers',key:'teacher' as const,title:'Your day, already organised.',body:'Today’s classes and the work that needs your attention, ready when you arrive. Less searching between lessons.',points:['A personal teaching schedule','Direct access to each class register','Classroom work and school updates together']},
  {name:'For families',key:'family' as const,title:'Closer to their school day.',body:'Attendance, lesson schedules and requests in one familiar place. Parents can see what’s happening and what needs a response.',points:['A view for each linked child','Leave requests and school communication','The day’s activities at a glance']},
@@ -83,9 +88,9 @@ function Planning({onOpen,still}:{onOpen:OpenScreen;still:boolean}) {
  const rotateX=useTransform(scrollYProgress,[0,1],[9,0]);
  const scale=useTransform(scrollYProgress,[0,1],[0.94,1]);
  return <section className="planning-section">
-  <div className="section"><Reveal className="section-intro"><span className="eyebrow">A little more room to plan</span><h2>Give every lesson<br/><span>its place.</span></h2><p>See the week. Open a class. Plan in the space between.<br className="desktop-break"/> A timeline that puts time back in perspective.</p></Reveal>
+  <div className="section"><Reveal className="section-intro"><span className="eyebrow">A little more room to plan</span><h2>Give every lesson<br/><span>its place.</span></h2><p>See the day’s lessons, open a period and check the room and teacher.</p></Reveal>
    <div className="planning-stage" ref={target}><motion.div className="desktop-screen" style={reduce||still?undefined:{rotateX,scale}}><ScreenButton name="planner" onOpen={onOpen}/></motion.div></div>
-   <div className="planning-caption"><span><CalendarBlank size={20} aria-hidden="true"/> Daily plans. Weekly schedules. One connected calendar.</span><small>Timeline experience available in Experimental settings.</small></div>
+   <div className="planning-caption"><span><CalendarBlank size={20} aria-hidden="true"/> Daily plans. Weekly schedules. One connected calendar.</span></div>
   </div>
  </section>;
 }
@@ -139,7 +144,7 @@ export function App({pathname='/'}:{pathname?:string}) {
   <header className="site-header"><div className="nav-inner"><Brand/><nav id="site-navigation" aria-label="Main navigation" className={menu?'nav open':'nav'}>{['Features','Solutions','About','Contact'].map(name=><a key={name} href={`${awayFromHome?'/':''}#${name==='Features'?'in-action':name==='Solutions'?'institution-solutions':name.toLowerCase()}`} onClick={()=>setMenu(false)}>{name}</a>)}</nav><div className="header-actions"><a className="login" href={config?.loginUrl||initialLogin}>School login <ArrowUpRight size={15} aria-hidden="true"/></a><a className="button primary header-demo" href={config?.demoUrl||initialDemo}>Try the app <ArrowRight size={15}/></a><button id="menu-toggle" className="menu-button" aria-label={menu?'Close navigation':'Open navigation'} aria-expanded={menu} aria-controls="site-navigation" onClick={()=>setMenu(!menu)}>{menu?<X size={23}/>:<List size={23}/>}</button></div></div></header>
   {legal?<div id="main"><Legal kind={pathname==='/privacy'?'privacy':'terms'}/></div>:solution?<SearchLanding page={solution} config={config}/>:<main id="main">
    <section className="campus-hero"><HeroGhostFibers paused={still}/><div className="campus-hero-grid section"><div className="campus-hero-copy"><span className="hero-signature">Not just any campus. That campus.</span><h1>A school day.<br/><span>Working together.</span></h1><p>Attendance, schedules and family communication, connected in one workspace for the people who run your school.</p><div className="campus-hero-actions"><a className="button primary" href={config?.demoUrl||initialDemo}>Try the public demo <ArrowRight size={17}/></a><a className="text-link" href="#contact">Book a personal walkthrough <ArrowRight size={15} aria-hidden="true"/></a></div></div><div className="campus-hero-visual"><HeroScreens onOpen={setScreen} still={still}/></div></div><div className="hero-under section"><span>Choose principal, teacher, parent or student.</span><span>No account. Sample data. Read-only.</span></div></section>
-   <Capabilities paused={still}/><RoleBenefits/><Solutions/>
+   <Capabilities paused={still}/><RoleBenefits renderScreen={name=><ScreenButton name={name} onOpen={setScreen}/>}/><Solutions/>
    <section className="screen-library section" aria-label="Detailed product screens"><details id="screen-library"><summary><div><span>Want a closer look?</span><h2>Explore the actual workspaces.</h2></div><span className="library-action">Open screen gallery <CaretRight size={20}/></span></summary><ProductTour onOpen={setScreen}/><Planning onOpen={setScreen} still={still}/><ConnectedPeople onOpen={setScreen}/><MorePossibilities/></details></section>
    <About/><Enquiry config={config} refresh={refresh}/>
    <button className="page-motion-control" aria-pressed={still} onClick={()=>setStill(!still)}>{still?<Play size={14} weight="fill"/>:<Pause size={14} weight="fill"/>}{still?'Resume motion':'Pause motion'}</button>
