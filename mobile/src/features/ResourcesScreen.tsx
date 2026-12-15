@@ -15,10 +15,11 @@ import { useApi } from '../lib/query';
 import { apiFetch, captureApiContext, getApiOrigin } from '../lib/api';
 import { useRecordedCommand } from '../lib/recorded-command';
 import { useNativePendingAction } from '../lib/native-pending-action';
+import { setupCsvAccepted, setupCsvRefreshPath } from '../lib/setup-csv';
 import { acceptedResourceItemBatch, confirmedResourceSetupChange, currentResourceReturns, resourceReceivableParts, resourceReturnBody } from '../lib/resources-policy';
 import { useOperationClock } from '../lib/use-operation-clock';
 import { useOperationContext } from '../lib/use-operation-context';
-import { ResourceCatalogue, ResourceItemEditor } from './ResourceCatalog';
+import { ResourceCatalogue, ResourceItemEditor, type ResourceTypeImportResult } from './ResourceCatalog';
 import { ResourceCustodyEditor } from './ResourceCustody';
 import { resourceQuestionDetails, type ResourceQuestionDetails, type ResourceQuestionEditor } from './ResourceQuestionDraft';
 import { NativePeopleCreate, NativePeopleBulkCreate } from './PeopleScreen';
@@ -86,6 +87,7 @@ function ResourcesWorkspace({ href, onNavigate, schoolId }: DomainScreenProps & 
   const session = useSession(), { scopeKey } = session, client = useQueryClient();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [catalogueSaved, setCatalogueSaved] = useState(0), [loanSaved, setLoanSaved] = useState(0), [createdItem, setCreatedItem] = useState<{ id: string; label: string; quantity: number } | null>(null), [catalogueReadError, setCatalogueReadError] = useState('');
+  const [resourceTypeImport, setResourceTypeImport] = useState<ResourceTypeImportResult>();
   const [completedHref, setCompletedHref] = useState(''), [transferredLoan, setTransferredLoan] = useState('');
   const { complete } = useCampusNavigation(href);
   const params = domainParams(href), loanId = params.get('loan_id'), issuing = params.get('action') === 'issue', adding = params.get('action') === 'item', setup = params.get('view') === 'setup';
@@ -101,10 +103,31 @@ function ResourcesWorkspace({ href, onNavigate, schoolId }: DomainScreenProps & 
   const refreshResources = () => client.invalidateQueries({ queryKey: ['campus', scopeKey], predicate: query => typeof query.queryKey[2] === 'string' && (query.queryKey[2].startsWith(root) || query.queryKey[2] === setupRoot), refetchType: 'none' });
   const catalogue = useNativePendingAction<InstitutionSetup>({captureOperation: useOperationContext(JSON.stringify([href, setupRoot])),  domain: 'resources', ownerHref: href, refreshPath: setupRoot,
     scope: { actorId: session.user!.id, schoolId, origin: getApiOrigin(), mode: session.environment.mode, namespaceId: session.environment.namespace_id ?? null },
-    resolveRefreshPath: (value, action) => { const row = confirmedResourceSetupChange(value, schoolId, action.method === 'PATCH' ? action.source?.sourceId : undefined); if (action.method === 'PATCH' && row.revision! <= action.source!.revision) throw new Error('The catalogue did not advance the reviewed source revision.');
+    resolveRefreshPath: (value, action) => { if (action.source?.kind === 'setup_csv_import') return setupCsvRefreshPath(value, action);
+      const row = confirmedResourceSetupChange(value, schoolId, action.method === 'PATCH' ? action.source?.sourceId : undefined); if (action.method === 'PATCH' && row.revision! <= action.source!.revision) throw new Error('The catalogue did not advance the reviewed source revision.');
       if (action.payload.kind === 'json' && !confirmsEquipmentDetails(row, JSON.parse(action.payload.body))) throw new Error('The catalogue did not confirm the submitted equipment details.');
       return setupRoot; },
-    accepted: async (value, assertActive) => { assertActive(); if (value.school.id !== schoolId) throw new Error('The catalogue belongs to another campus.'); const options = await apiFetch<ResourceOptions>(`${root}/options`); assertActive(); await refreshResources(); assertActive(); client.setQueryData(['campus', scopeKey, setupRoot], value); client.setQueryData(['campus', scopeKey, `${root}/options`], options); setCatalogueSaved(current => current + 1); },
+    accepted: async (value, assertActive, action) => {
+      assertActive();
+      const imported = action.source?.kind === 'setup_csv_import' ? setupCsvAccepted(value, action) : null;
+      const latest = imported ? await apiFetch<InstitutionSetup>(setupRoot) : value;
+      assertActive();
+      if (latest.school.id !== schoolId) throw new Error('The catalogue belongs to another institution.');
+      if (imported) {
+        await refreshResources();
+        assertActive();
+        client.setQueryData(['campus', scopeKey, setupRoot], latest);
+        setResourceTypeImport({ commandId: action.clientId, count: imported.count });
+        return;
+      }
+      const options = await apiFetch<ResourceOptions>(`${root}/options`);
+      assertActive();
+      await refreshResources();
+      assertActive();
+      client.setQueryData(['campus', scopeKey, setupRoot], latest);
+      client.setQueryData(['campus', scopeKey, `${root}/options`], options);
+      setCatalogueSaved(current => current + 1);
+    },
   });
   const write = useRecordedCommand({ captureOperation: useOperationContext(JSON.stringify([href, root])), scopeKey, domain: 'resources', root, acceptsItemResult: acceptedResourceItemBatch, onAccepted: async command => {
     const context = captureApiContext();
@@ -148,7 +171,7 @@ function ResourcesWorkspace({ href, onNavigate, schoolId }: DomainScreenProps & 
   const recordBack = domainHref('/areas/resources', params, { loan_id: undefined, holding_id: undefined, question_id: undefined, action: undefined });
   return <Page title={issuing ? 'Issue item' : adding ? 'Add an item' : setup ? 'Resource catalogue' : loanId ? (!detail.isError && detail.data?.id === loanId ? detail.data.title : 'Borrowing record') : holdingId ? 'Resource item' : 'Resources & borrowing'} refreshing={detail.isRefetching} onRefresh={loanId ? () => { void detail.refetch(); } : undefined} scrollRef={scroll}>
     <CommandFeedback write={write} />
-    {catalogue.error ? <Notice tone="warning" message={catalogue.error} /> : null}{catalogueReadError ? <Notice tone="warning" message={catalogueReadError} /> : null}{catalogue.action ? <Section title="Retained catalogue action">{retainedCatalogue ? <Row title={retainedCatalogue.name ?? 'Catalogue record'} detail={`${catalogue.action.method === 'PATCH' ? 'Update' : 'Create'} · ${retainedCatalogue.code || resourceTagLabel(retainedCatalogue.asset_tag) || 'Exact selected item'}${retainedCatalogue.expected_revision ? ` · Reviewed revision ${retainedCatalogue.expected_revision}` : ''}`} /> : null}<Notice message={catalogue.canDiscardSetup ? 'Discard the retained request or refresh its saved record if it already completed.' : 'Inspect the current catalogue before continuing with this earlier save.'} /><DiscardRetainedSetupWrite writer={catalogue} /><Button title={catalogue.resumeHref ? 'Return to original catalogue action' : catalogue.action.phase === 'accepted' ? 'Refresh saved catalogue' : 'Inspect current catalogue'} busy={catalogue.busy} disabled={catalogue.blocked} onPress={() => { void recoverCatalogue(); }} /></Section> : null}
+    {catalogue.error ? <Notice tone="warning" message={catalogue.error} /> : null}{catalogueReadError ? <Notice tone="warning" message={catalogueReadError} /> : null}{catalogue.action ? <Section title="Retained catalogue action">{retainedCatalogue ? <Row title={retainedCatalogue.name ?? 'Catalogue record'} detail={`${catalogue.action.method === 'PATCH' ? 'Update' : 'Create'} · ${retainedCatalogue.code || resourceTagLabel(retainedCatalogue.asset_tag) || 'Exact selected item'}${retainedCatalogue.expected_revision ? ` · Reviewed revision ${retainedCatalogue.expected_revision}` : ''}`} /> : null}<Notice message={catalogue.canDiscardSetup ? 'Discard the retained request or refresh its saved record if it already completed.' : 'Inspect the current catalogue before continuing with this earlier save.'} /><DiscardRetainedSetupWrite writer={catalogue} /><Button title={catalogue.resumeHref ? 'Return to original catalogue action' : catalogue.action.phase === 'accepted' ? 'Refresh saved catalogue' : catalogue.action.source?.kind === 'setup_csv_import' ? 'Recover identical original request' : 'Inspect current catalogue'} busy={catalogue.busy} disabled={catalogue.blocked} onPress={() => { void recoverCatalogue(); }} /></Section> : null}
     {issuing || adding || setup || loanId || holdingId ? <ScreenBack title={stayBackHref ? 'Back to stay' : 'Back to resources'} preferFallback={!!stayBackHref} disabled={write.busy || catalogue.busy} fallbackHref={stayBackHref ?? (issuing || adding || setup ? domainHref('/areas/resources', params, { action: undefined, loan_id: undefined, holding_id: undefined, question_id: undefined, view: undefined, access_stay_id: undefined }) : recordBack)} /> : null}
     {createdItem && !issuing && !adding ? <Section title="Copies added"><Row title={createdItem.label} detail={`${createdItem.quantity} separate ${createdItem.quantity === 1 ? 'copy' : 'copies'} accepted. The first copy can be selected for an issue.`} /><Button title="Issue the first copy" disabled={locked} onPress={() => change({ action: 'issue', holding_id: createdItem.id, loan_id: undefined, view: undefined })} /></Section> : null}
     {issuing ? stayPath && stay.isPending ? <Loading />
@@ -156,7 +179,7 @@ function ResourcesWorkspace({ href, onNavigate, schoolId }: DomainScreenProps & 
         ? <Empty title="Temporary access issue is unavailable" message="Return to the stay to review its access arrangement or link a saved loan." />
         : <ResourceIssue key={stayId ?? 'ordinary-issue'} href={href} root={root} setupRoot={setupRoot} write={sharedWrite} legacy={catalogue} saved={catalogueSaved} createdItem={createdItem} initialHoldingId={params.get('holding_id')} initialCampusId={params.get('campus_id') ?? ''} stay={stayId ? stay.data as StayRecord : undefined} stayPath={stayPath} />
       : adding ? <ResourceItemEditor root={root} setupRoot={setupRoot} write={sharedWrite} legacy={catalogue} saved={catalogueSaved} onCancel={() => change({ action: undefined })} />
-      : setup ? <ResourceCatalogue setupRoot={setupRoot} write={catalogue} locked={locked} saved={catalogueSaved} />
+      : setup ? <ResourceCatalogue setupRoot={setupRoot} write={catalogue} locked={locked} saved={catalogueSaved} resourceTypeImport={resourceTypeImport} />
       : loanId ? loanId !== transferredLoan && !detail.isPending && !detail.error && detail.data ? <ResourceLoan key={detail.data.id} root={root} loan={detail.data} write={sharedWrite} saved={loanSaved} href={href} />
         : <ResourceLoanPending loading={loanLoading} transferred={loanId === transferredLoan} error={detail.error?.message} onRetry={() => { void detail.refetch(); }} />
       : holdingId ? <ResourceItemDetail href={href} root={root} id={holdingId} locked={locked} onNavigate={onNavigate} />

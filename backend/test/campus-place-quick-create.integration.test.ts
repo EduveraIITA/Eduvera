@@ -66,6 +66,54 @@ describe.skipIf(!enabled)("canonical place creation for progressive attendance",
     return { schoolId, user, personId: actor.person_id };
   }
 
+  it("imports institution resource types before campus setup, with exact replay and operating evidence per type", async () => {
+    const { schoolId, user } = await fixture();
+    const rows = [
+      { name: "Portable projector", code: "PORTABLE-PROJECTOR", category: "display", tracking_mode: "individual", unit_label: "projectors", is_active: true },
+      { name: "Training desks", code: "TRAINING-DESKS", category: "furniture", tracking_mode: "pooled", unit_label: "desks", is_active: false },
+    ];
+    const input = { kind: "resource_types", command_id: randomUUID(), rows };
+    const retainedRequest = () => ({ ...request(user), headers: { "x-thatcampus-retained-action": input.command_id } });
+    const [receipt, replay] = await Promise.all([
+      setup.importSetupCsv(user, schoolId, input, retainedRequest()), setup.importSetupCsv(user, schoolId, input, retainedRequest()),
+    ]);
+    expect(replay).toEqual(receipt);
+    expect(await setup.setupCsvReceipt(user, schoolId, input.command_id)).toEqual(receipt);
+    expect(receipt).toEqual({ command_id: input.command_id, school_id: schoolId, kind: "resource_types",
+      rows: rows.map(row => ({ ...row, id: expect.any(String) })) });
+    expect(await setup.workspace(user, schoolId)).toMatchObject({ supports_resource_type_csv: true, campuses: [], holdings: [],
+      resource_types: expect.arrayContaining(rows.map(row => expect.objectContaining(row))) });
+    const audit = await db.selectFrom("institution_setup_audits").select("target_id")
+      .where("school_id", "=", schoolId).where("action", "=", "resource_type.created").execute();
+    expect(audit).toHaveLength(2);
+    const changeEvents = await db.selectFrom("event_outbox").select("aggregate_id")
+      .where("school_id", "=", schoolId).where("aggregate_type", "=", "campus_resource_type").execute();
+    expect(changeEvents.map(event => event.aggregate_id).sort()).toEqual(audit.map(row => row.target_id).sort());
+    await expect(setup.importSetupCsv(user, schoolId, { ...input, rows: rows.slice(0, 1) }, retainedRequest())).rejects.toThrow("different import");
+  });
+
+  it("rejects a resource type CSV with conflicting codes, untrusted scope or a discarded request without a partial write", async () => {
+    const { schoolId, user } = await fixture();
+    const outsider = await fixture();
+    const row = { name: "Storage carts", code: "STORAGE-CARTS", category: "furniture", tracking_mode: "pooled", unit_label: "carts", is_active: true };
+    const existing = { ...row, name: "Distribution carts", code: "DISTRIBUTION-CARTS" };
+    await setup.createResourceType(user, schoolId, existing, request(user));
+    const input = { kind: "resource_types", command_id: randomUUID(), rows: [row, existing] };
+    await expect(setup.importSetupCsv(user, schoolId, input, request(user))).rejects.toThrow("already exists. No rows were imported.");
+    await expect(setup.importSetupCsv(user, schoolId, { ...input, rows: [row, { ...row, code: row.code.toLowerCase() }] }, request(user)))
+      .rejects.toThrow("unique code");
+    await expect(setup.importSetupCsv(user, schoolId, { ...input, campus_id: randomUUID() }, request(user))).rejects.toThrow();
+    await expect(setup.importSetupCsv(user, schoolId, { ...input, rows: Array.from({ length: 101 }, () => row) }, request(user))).rejects.toThrow();
+    await expect(setup.importSetupCsv(outsider.user, schoolId, input, request(outsider.user))).rejects.toThrow("administrator membership");
+    await expect(setup.importSetupCsv(user, schoolId, { ...input, rows: [row] }, {
+      ...request(user), headers: { "x-thatcampus-retained-action": randomUUID() },
+    })).rejects.toThrow("does not match");
+    expect(await setup.discardSetupWrite(user, schoolId, input.command_id)).toMatchObject({ status: "discarded" });
+    await expect(setup.importSetupCsv(user, schoolId, { ...input, rows: [row] }, request(user))).rejects.toThrow("discarded");
+    await expect(setup.setupCsvReceipt(user, schoolId, input.command_id)).rejects.toThrow("unavailable");
+    expect((await setup.workspace(user, schoolId)).resource_types).toEqual([expect.objectContaining(existing)]);
+  });
+
   it.each([
     ["Asia/Kolkata", "2037-06-15T18:30:00.000Z"],
     ["America/Los_Angeles", "2037-06-16T07:00:00.000Z"],
@@ -253,6 +301,9 @@ describe.skipIf(!enabled)("canonical place creation for progressive attendance",
     const csvEquipment = { kind: "equipment", campus_id: livePlace.campus_id, command_id: randomUUID(), rows: [
       { name: "Scenario seats", resource_type_code: "SEATS", place_code: "SCENARIO-ROOM", quantity: 24, asset_tag: null },
     ] };
+    const csvTypes = { kind: "resource_types", command_id: randomUUID(), rows: [
+      { name: "Branch projector", code: "SCENARIO-PROJECTOR", category: "display", tracking_mode: "individual", unit_label: "projectors", is_active: true },
+    ] };
     const sourceInput = { command_id: randomUUID(), kind: "device", label: "Branch-only gate reader",
       external_ref: randomUUID(), capabilities: ["observe:gate.movement"], scope_type: "institution", scope_id: null };
     const livePrepared = await preparedProjection(user, schoolId);
@@ -291,6 +342,10 @@ describe.skipIf(!enabled)("canonical place creation for progressive attendance",
       const equipment = await setup.importSetupCsv(user, schoolId, csvEquipment, request(user));
       expect(await setup.setupCsvReceipt(user, schoolId, csvEquipment.command_id)).toEqual(equipment);
       expect(await setup.importSetupCsv(user, schoolId, csvEquipment, request(user))).toEqual(equipment);
+      const types = await setup.importSetupCsv(user, schoolId, csvTypes, request(user));
+      expect(types).toMatchObject({ kind: "resource_types", rows: [expect.objectContaining(csvTypes.rows[0]!)] });
+      expect(await setup.setupCsvReceipt(user, schoolId, csvTypes.command_id)).toEqual(types);
+      expect(await setup.importSetupCsv(user, schoolId, csvTypes, request(user))).toEqual(types);
       const revised = await setup.updateAsset(user, schoolId, capturedHolding.id, {
         ...seats, next_inspection_on: "2027-11-02", expected_revision: capturedHolding.revision,
       }, request(user));
@@ -300,6 +355,7 @@ describe.skipIf(!enabled)("canonical place creation for progressive attendance",
       expect(await setup.observationSourceReceipt(user, schoolId, sourceInput.command_id)).toEqual(approved);
       const current = await setup.workspace(user, schoolId);
       expect(current.observation_sources).toContainEqual(expect.objectContaining({ id: approved.id }));
+      expect(current.resource_types).toContainEqual(expect.objectContaining(csvTypes.rows[0]!));
       const room = current.spaces.find(row => row.code === "SCENARIO-ROOM");
       expect(room).toMatchObject({ capacity: 24, parent_space_id: current.spaces.find(row => row.code === "SCENARIO-BLOCK")?.id });
       expect(current.holdings).toContainEqual(expect.objectContaining({ space_id: room?.id, quantity: 24 }));
@@ -309,6 +365,10 @@ describe.skipIf(!enabled)("canonical place creation for progressive attendance",
     expect((await setup.workspace(user, schoolId)).holdings).toEqual([unchangedHolding]);
     expect((await scope.run(siblingEnvironment, () => setup.workspace(user, schoolId))).holdings).toEqual([unchangedHolding]);
     await expect(setup.setupCsvReceipt(user, schoolId, csvEquipment.command_id)).rejects.toThrow("unavailable");
+    await expect(setup.setupCsvReceipt(user, schoolId, csvTypes.command_id)).rejects.toThrow("unavailable");
+    await expect(scope.run(siblingEnvironment, () => setup.setupCsvReceipt(user, schoolId, csvTypes.command_id))).rejects.toThrow("unavailable");
+    expect((await setup.workspace(user, schoolId)).resource_types).toEqual([expect.objectContaining({ id: seatType.id })]);
+    expect((await scope.run(siblingEnvironment, () => setup.workspace(user, schoolId))).resource_types).toEqual([expect.objectContaining({ id: seatType.id })]);
     await expect(setup.observationSourceReceipt(user, schoolId, sourceInput.command_id)).rejects.toThrow("unavailable");
     await expect(scope.run(siblingEnvironment, () => setup.observationSourceReceipt(user, schoolId, sourceInput.command_id))).rejects.toThrow("unavailable");
     expect((await setup.workspace(user, schoolId)).observation_sources).toEqual([]);

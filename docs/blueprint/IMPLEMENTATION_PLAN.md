@@ -127,6 +127,12 @@ Release 215 restricts teaching-context horizon expansion to activity sources, pr
 
 The [8 November functional audit](../../artifacts/core-functionality-audit/review.json) records the pre-closure serving release215. Director, student and faculty [ordinary native-API tours](../../artifacts/core-functionality-audit/cloud-personas.json) pass with five/four/four concurrent map reads in 3154/2768/3165ms, expected management refusals and owned-session revocation. Main-pool metrics show zero held/waiting clients at both observations and zero recorded acquisition failures; these counters do not cover every Simulation pool or establish uninterrupted availability. The [readiness probe](../../artifacts/core-functionality-audit/cloud-readiness.json) returns onboarding/profile successfully, optional SMS unavailable and Assistant `ready=false`. [Current flags](../../artifacts/core-functionality-audit/provider-config.json) show transactional email disabled and the Vertex allowance expired at `2026-11-08T00:00:00Z`. No email, SMS, inference or domain command was dispatched. Distribution is deferred by the owner while core closure is prioritized.
 
+### Resource catalogue setup
+
+Add resource type uses the same reviewed CSV flow for up to 100 institution-wide
+types. It keeps the manual form draft, rejects duplicate codes without a partial
+save, and recovers the original batch through its receipt.
+
 ## Core functionality closure
 
 Owner direction, 8 November: defer TestFlight and finish bounded operating journeys.

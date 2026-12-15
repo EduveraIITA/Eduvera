@@ -1,5 +1,6 @@
 import { classLabel } from '../common/class-label.js';
 import { setupCsvSchema, type SetupCsv } from './topology-csv.contracts.js';
+import { resourceTypeCreate, resourceTypeUpdate, type ResourceTypeCreate } from './resource-type.contracts.js';
 import { campusSpaceKinds, isCampusHomeRoomKind } from './campus-space-kinds.js';
 import { hostelEligibility } from '../facilities/accommodation/hostel-eligibility.js';
 import { preventDiscardedWrite, recordRetainedWrite, retainedWriteState } from "./retained-write.js";
@@ -81,13 +82,6 @@ const quickSpaceCreate = z.object({ ...spaceFields, campus_id: uuid.optional(),
   .refine(examCapacityFits, { message: examCapacityMessage, path: ["exam_capacity"] }).refine(hasHostelRulesOnlyOnHostel, hostelRuleMessage);
 const spaceUpdate = z.object({ ...spaceFields, expected_revision: z.number().int().positive() }).strict()
   .refine(examCapacityFits, { message: examCapacityMessage, path: ["exam_capacity"] }).refine(hasHostelRulesOnlyOnHostel, hostelRuleMessage);
-const typeFields = {
-  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9_-]{0,39}$/), name: z.string().trim().min(2).max(120),
-  category: z.enum(["computer", "display", "tablet", "lab_equipment", "furniture", "vehicle", "network", "safety", "other"]),
-  tracking_mode: z.enum(["pooled", "individual"]), unit_label: z.string().trim().min(1).max(32), is_active: z.boolean().default(true),
-};
-const typeCreate = z.object(typeFields).strict();
-const typeUpdate = z.object({ ...typeFields, expected_revision: z.number().int().positive() }).strict();
 const equipmentText = z.string().trim().min(1).max(120).refine(value => !value.includes(String.fromCharCode(0))).nullable().optional();
 const equipmentDate = z.iso.date().refine(value => !value.startsWith('0000-')).nullable().optional();
 const holdingFields = {
@@ -299,7 +293,7 @@ export class InstitutionSetupService {
       { key: "classes", label: "Class campuses", complete: classes.length === 0 || assignedClasses === classes.length, detail: `${assignedClasses}/${classes.length} assigned` },
       { key: "staff", label: "Staff campuses", complete: locatedStaff === currentStaff.length, detail: `${locatedStaff}/${currentStaff.length} assigned` },
     ];
-    return { school, campuses, spaces, supports_class_creation_placement: true, supports_setup_csv: true, supports_source_receipts: true, supports_equipment_details: true, supports_room_exam_setup: true, supports_hostel_eligibility: true, resource_types: resourceTypes,
+    return { school, campuses, spaces, supports_class_creation_placement: true, supports_setup_csv: true, supports_resource_type_csv: true, supports_source_receipts: true, supports_equipment_details: true, supports_room_exam_setup: true, supports_hostel_eligibility: true, resource_types: resourceTypes,
       holdings: holdings.map(holding => holding.quantity === 1 && holding.unit_label === "items"
         ? { ...holding, unit_label: "item" } : holding), classes: classLocations, staff, history, activity, signals, observation_sources: observationSources, readiness,
       summary: { campuses: activeCampuses.length, spaces: spaces.filter((item) => item.status === "active").length,
@@ -601,24 +595,46 @@ export class InstitutionSetupService {
   async createResourceType(user: AuthUser, schoolId: string, body: unknown, request: Request) { return this.saveResourceType(user, schoolId, null, body, request); }
   async updateResourceType(user: AuthUser, schoolId: string, id: string, body: unknown, request: Request) { return this.saveResourceType(user, schoolId, id, body, request); }
   private async saveResourceType(user: AuthUser, schoolId: string, id: string | null, body: unknown, request: Request) {
-    const data = id ? typeUpdate.parse(body) : typeCreate.parse(body);
-    const expected: number | undefined = "expected_revision" in data ? Number(data.expected_revision) : undefined;
-    const values = { code: data.code, name: data.name, category: data.category, tracking_mode: data.tracking_mode, unit_label: data.unit_label, is_active: data.is_active };
-    const row = await this.db.transaction().execute(async (db) => { await this.requireAdmin(user, schoolId, db); await this.admitSetupWrite(db, user, schoolId, request); await lockCampusSpaceUse(db,schoolId);
+    const update = id ? resourceTypeUpdate.parse(body) : null;
+    const data = update ?? resourceTypeCreate.parse(body);
+    const row = await this.db.transaction().execute(async db => {
+      await this.requireAdmin(user, schoolId, db);
+      await this.admitSetupWrite(db, user, schoolId, request);
+      await lockCampusSpaceUse(db, schoolId);
       const institution = await db.selectFrom("schools").select(["id", "name"]).where("id", "=", schoolId).executeTakeFirstOrThrow();
-      if (id && data.tracking_mode === "pooled") {
-        const serialized = await db.selectFrom("campus_resource_holdings").select("id").where("school_id", "=", schoolId)
-          .where("resource_type_id", "=", id).where("serial_number", "is not", null).executeTakeFirst();
-        if (serialized) throw new ConflictException("Clear or reclassify the individual serial numbers before changing this resource type to pooled tracking.");
-      }
-      const saved = id ? await db.updateTable("campus_resource_types").set({ ...values, updated_by: user.id }).where("id", "=", id).where("school_id", "=", schoolId).where("revision", "=", expected!).returningAll().executeTakeFirst()
-        : await db.insertInto("campus_resource_types").values({ school_id: schoolId, ...values, created_by: user.id, updated_by: user.id }).returningAll().executeTakeFirst();
-      if (!saved) throw new ConflictException(id ? "Resource type changed. Refresh and review the latest version." : "Resource type could not be created.");
-      const typeRef = this.ref("campus_topology", saved.id);
-      const institutionRef = this.ref("institutions", institution.id);
-      await this.setupEvent(db, { schoolId, actorId: user.id, action: id ? "resource_type.updated" : "resource_type.created", targetType: "campus_resource_type", targetId: saved.id, requestId: request.requestId,
-        model: { target: typeRef, entities: [this.institutionEntity(institution), this.resourceTypeEntity(saved)], relationships: [this.setRelationship({ type: "defined_by", source: typeRef, target: institutionRef, effectiveFrom: this.time(id ? undefined : saved.created_at), sourceRecordId: saved.id, sourceRevision: saved.revision })], expectedRevision: id ? expected ?? null : 0, resultingRevision: saved.revision, safeContext: { category: saved.category, tracking_mode: saved.tracking_mode } } }); return saved; });
+      return this.saveResourceTypeIn(db, user, institution, data, id && update ? { id, revision: update.expected_revision } : null, request.requestId);
+    });
     await this.externalAudit(`institution.setup.resource_type.${id ? "updated" : "created"}`, request, user, schoolId, "campus_resource_type", row.id); return row;
+  }
+
+  private async saveResourceTypeIn(db: Transaction<Database>, user: AuthUser, institution: { id: string; name: string },
+    data: ResourceTypeCreate, update: { id: string; revision: number } | null, requestId?: string) {
+    const schoolId = institution.id;
+    const values = { code: data.code, name: data.name, category: data.category, tracking_mode: data.tracking_mode, unit_label: data.unit_label, is_active: data.is_active };
+    if (update && data.tracking_mode === "pooled") {
+      const serialized = await db.selectFrom("campus_resource_holdings").select("id").where("school_id", "=", schoolId)
+        .where("resource_type_id", "=", update.id).where("serial_number", "is not", null).executeTakeFirst();
+      if (serialized) throw new ConflictException("Clear or reclassify the individual serial numbers before changing this resource type to pooled tracking.");
+    }
+    const saved = update
+      ? await db.updateTable("campus_resource_types").set({ ...values, updated_by: user.id })
+        .where("id", "=", update.id).where("school_id", "=", schoolId).where("revision", "=", update.revision).returningAll().executeTakeFirst()
+      : await db.insertInto("campus_resource_types").values({ school_id: schoolId, ...values, created_by: user.id, updated_by: user.id }).returningAll().executeTakeFirst();
+    if (!saved) throw new ConflictException(update ? "Resource type changed. Refresh and review the latest version." : "Resource type could not be created.");
+    const typeRef = this.ref("campus_topology", saved.id);
+    const institutionRef = this.ref("institutions", schoolId);
+    await this.setupEvent(db, {
+      schoolId, actorId: user.id, action: update ? "resource_type.updated" : "resource_type.created",
+      targetType: "campus_resource_type", targetId: saved.id, requestId,
+      model: {
+        target: typeRef, entities: [this.institutionEntity(institution), this.resourceTypeEntity(saved)],
+        relationships: [this.setRelationship({ type: "defined_by", source: typeRef, target: institutionRef,
+          effectiveFrom: this.time(update ? undefined : saved.created_at), sourceRecordId: saved.id, sourceRevision: saved.revision })],
+        expectedRevision: update?.revision ?? 0, resultingRevision: saved.revision,
+        safeContext: { category: saved.category, tracking_mode: saved.tracking_mode },
+      },
+    });
+    return saved;
   }
 
   async createAsset(user: AuthUser, schoolId: string, body: unknown, request: Request) { return this.saveHolding(user, schoolId, null, body, request); }
@@ -784,20 +800,14 @@ export class InstitutionSetupService {
         const state = await retainedWriteState(db, scope);
         const retained = await this.readSetupCsvReceipt(db, user.id, schoolId, data.command_id);
         if (retained) {
-          if (retained.payload_hash !== hash) throw new ConflictException("This import key belongs to different rows or a different campus.");
+          if (retained.payload_hash !== hash) throw new ConflictException("This import key belongs to a different import.");
           return retained.result;
         }
         if (state) throw new ConflictException("This import key is already used or discarded.");
-        await this.lockPlaceCreationContext(db, user, schoolId);
-        const campus = await this.campus(schoolId, data.campus_id, db);
-        if (campus.status !== "active") throw new UnprocessableEntityException("Choose an active campus.");
-        const existing = await db.selectFrom("campus_spaces").select(["id", "code", "status"])
-          .where("school_id", "=", schoolId).where("campus_id", "=", campus.id).execute();
-        const places = new Map(existing.map(place => [place.code, place]));
-        const saved = data.kind === "spaces"
-          ? await this.importSpaces(db, user, schoolId, data, places)
-          : await this.importEquipment(db, user, schoolId, data, places);
-        const result = { command_id: data.command_id, school_id: schoolId, campus_id: campus.id, kind: data.kind, rows: saved };
+        const saved = data.kind === "resource_types"
+          ? { rows: await this.importResourceTypes(db, user, schoolId, data) }
+          : await this.importCampusRows(db, user, schoolId, data);
+        const result = { command_id: data.command_id, school_id: schoolId, kind: data.kind, ...saved };
         await db.insertInto("institution_setup_audits").values({
           school_id: schoolId, actor_id: user.id, target_id: data.command_id, target_type: "setup_csv_import",
           action: "setup.csv.imported", metadata: { payload_hash: hash, result },
@@ -807,11 +817,47 @@ export class InstitutionSetupService {
       });
     } catch (error) {
       const problem = error as { code?: string; constraint?: string };
+      if (problem.code === "23505" && problem.constraint === "campus_resource_types_school_id_code_key") {
+        throw new UnprocessableEntityException("A resource type code already exists. No rows were imported.");
+      }
       if (problem.code === "23505" && ["campus_spaces_campus_id_code_key", "campus_resource_holdings_asset_tag_idx"].includes(problem.constraint ?? "")) {
         throw new UnprocessableEntityException("A place code or asset tag already exists. No rows were imported.");
       }
       throw error;
     }
+  }
+
+  private async importCampusRows(db: Transaction<Database>, user: AuthUser, schoolId: string,
+    data: Exclude<SetupCsv, { kind: "resource_types" }>) {
+    await this.lockPlaceCreationContext(db, user, schoolId);
+    const campus = await this.campus(schoolId, data.campus_id, db);
+    if (campus.status !== "active") throw new UnprocessableEntityException("Choose an active campus.");
+    const existing = await db.selectFrom("campus_spaces").select(["id", "code", "status"])
+      .where("school_id", "=", schoolId).where("campus_id", "=", campus.id).execute();
+    const places = new Map(existing.map(place => [place.code, place]));
+    const rows = data.kind === "spaces"
+      ? await this.importSpaces(db, user, schoolId, data, places)
+      : await this.importEquipment(db, user, schoolId, data, places);
+    return { campus_id: campus.id, rows };
+  }
+
+  private async importResourceTypes(db: Transaction<Database>, user: AuthUser, schoolId: string,
+    data: Extract<SetupCsv, { kind: "resource_types" }>) {
+    await lockCampusSpaceUse(db, schoolId);
+    const institution = await db.selectFrom("schools").select(["id", "name"]).where("id", "=", schoolId).executeTakeFirstOrThrow();
+    const codes = data.rows.map(row => row.code);
+    if (new Set(codes).size !== codes.length) {
+      throw new UnprocessableEntityException("Each new resource type needs a unique code. No rows were imported.");
+    }
+    const existing = await db.selectFrom("campus_resource_types").select("code")
+      .where("school_id", "=", schoolId).where("code", "in", codes).executeTakeFirst();
+    if (existing) throw new UnprocessableEntityException(`Resource type code ${existing.code} already exists. No rows were imported.`);
+    const result = [];
+    for (const row of data.rows) {
+      const saved = await this.saveResourceTypeIn(db, user, institution, row, null, data.command_id);
+      result.push({ ...row, id: saved.id });
+    }
+    return result;
   }
 
   private async importSpaces(db: Transaction<Database>, user: AuthUser, schoolId: string,

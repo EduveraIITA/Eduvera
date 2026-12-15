@@ -2,7 +2,7 @@ import { campusPlaceLabel } from '../lib/campus-place-label';
 import { resourceTagLabel, workspaceStatusLabel } from '../lib/workspace-labels';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import type { CampusEquipmentDetails, CampusResourceHolding, CampusResourceType, InstitutionSetup } from '../../../packages/contracts/src/institution';
+import { campusResourceCategories, type CampusEquipmentDetails, type CampusResourceHolding, type CampusResourceType, type InstitutionSetup } from '../../../packages/contracts/src/institution';
 import type { ResourceOptions } from '../../../packages/contracts/src/wire/features/resources/resourceApi';
 import { useApi } from '../lib/query';
 import type { useNativePendingAction } from '../lib/native-pending-action';
@@ -12,13 +12,15 @@ import { topologyHoldingCreateBody } from '../lib/campus-topology';
 import { useOperationContext } from '../lib/use-operation-context';
 import { apiFetch } from '../lib/api';
 import { resourceLocationBody } from '../lib/resource-operations';
+import { setupCsvPath } from '../lib/setup-csv';
+import { CampusSetupCsv } from './CampusSetupCsv';
 import { Alert } from '../ui/Alert';
 import { ScreenBack, useScreenExitGuard } from '../ui/BackNavigation';
-import { ChoiceMenu, Disclosure, LabeledSwitch } from '../ui/DomainControls';
+import { ChoiceMenu, ControlButton, Disclosure, LabeledSwitch } from '../ui/DomainControls';
 import { equipmentCatalogueRows, equipmentDateFields, equipmentDetailsBody, equipmentTextFields } from '../lib/equipment-details';
 import { TemporalField } from '../ui/TemporalField';
 import { Icon } from '../ui/Icon';
-import { Button, Empty, Field, Loading, Notice, Row, SearchField, Section } from '../ui/components';
+import { Button, Empty, Field, Loading, Notice, Row, SearchField, Section, usePageScroll } from '../ui/components';
 import { useTheme } from '../ui/theme';
 
 const equipmentPresets = [
@@ -31,6 +33,7 @@ const equipmentPresets = [
 
 type LegacyWrite = ReturnType<typeof useNativePendingAction<InstitutionSetup>>;
 type ItemWrite = ReturnType<typeof useRecordedCommand>;
+export type ResourceTypeImportResult = { commandId: string; count: number };
 function Copy({ children }: { children: React.ReactNode }) { const { colors } = useTheme(); return <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 21 }}>{children}</Text>; }
 
 export function ResourceItemEditor({ root, setupRoot, write, legacy, saved, onCancel }: { root: string; setupRoot: string; write: ItemWrite; legacy: LegacyWrite; saved: number; onCancel(): void }) {
@@ -54,7 +57,7 @@ export function ResourceItemEditor({ root, setupRoot, write, legacy, saved, onCa
   </Section>;
 }
 
-export function ResourceCatalogue({ setupRoot, write, locked, saved }: { setupRoot: string; write: LegacyWrite; locked: boolean; saved: number }) {
+export function ResourceCatalogue({ setupRoot, write, locked, saved, resourceTypeImport }: { setupRoot: string; write: LegacyWrite; locked: boolean; saved: number; resourceTypeImport?: ResourceTypeImportResult }) {
   const query = useApi<InstitutionSetup>(setupRoot);
   const [editor, setEditor] = useState<{ mode: 'type' | 'holding'; id?: string } | null>(null), [search, setSearch] = useState(''), [page, setPage] = useState(1);
   if (query.isPending) return <Loading />;
@@ -63,8 +66,9 @@ export function ResourceCatalogue({ setupRoot, write, locked, saved }: { setupRo
   const filtered = equipmentCatalogueRows(data, data.holdings, search);
   const pages = Math.max(1, Math.ceil(filtered.length / 10));
   const currentPage = Math.min(page, pages);
-  if (editor) return <ResourceTopologyEditor key={`${editor.mode}:${editor.id ?? 'new'}`} mode={editor.mode} id={editor.id} setupRoot={setupRoot} catalogue={data} write={write} locked={locked} saved={saved} onClose={() => setEditor(null)} />;
+  if (editor) return <ResourceTopologyEditor key={`${editor.mode}:${editor.id ?? 'new'}`} mode={editor.mode} id={editor.id} setupRoot={setupRoot} catalogue={data} write={write} locked={locked} saved={saved} resourceTypeImport={resourceTypeImport} onClose={() => setEditor(null)} />;
   return <>
+    {resourceTypeImport && !write.busy && !write.action ? <Notice tone="success" message={`${resourceTypeImport.count} resource ${resourceTypeImport.count === 1 ? 'type' : 'types'} imported.`} /> : null}
     <Notice message="Types and item status belong to the campus catalogue. Changing them does not establish a return or clear a damage record." />
     <Section title="Existing items">
       <SearchField variant="pill" label="Find catalogue item" placeholder="Name, tag, serial number or location" value={search} onChangeText={value => { setSearch(value); setPage(1); }} />
@@ -78,8 +82,11 @@ export function ResourceCatalogue({ setupRoot, write, locked, saved }: { setupRo
   </>;
 }
 
-export function ResourceTopologyEditor({ mode, id, setupRoot, catalogue, write, locked: ownerLocked, saved, onClose, initialCampusId, onReload }: { mode: 'type' | 'holding' | 'campus'; id?: string; setupRoot: string; catalogue: InstitutionSetup; write: LegacyWrite; locked: boolean; saved: number; onClose(): void; initialCampusId?: string; onReload?:()=>Promise<void> }) {
+export function ResourceTopologyEditor({ mode, id, setupRoot, catalogue, write, locked: ownerLocked, saved, onClose, initialCampusId, onReload, resourceTypeImport }: { mode: 'type' | 'holding' | 'campus'; id?: string; setupRoot: string; catalogue: InstitutionSetup; write: LegacyWrite; locked: boolean; saved: number; onClose(): void; initialCampusId?: string; onReload?:()=>Promise<void>; resourceTypeImport?: ResourceTypeImportResult }) {
   const [preparing,setPreparing]=useState(false),pending=useRef(false),capture=useOperationContext(`${setupRoot}:${mode}:${id??'new'}`),locked=ownerLocked||preparing;
+  const [importing, setImporting] = useState<{ previousCommandId?: string } | null>(null);
+  const scrollToTop = usePageScroll();
+  useEffect(() => { if (mode === 'type' && !id) scrollToTop(); }, [mode, id, importing, scrollToTop]);
   const row = mode === 'type' ? catalogue.resource_types.find(value => value.id === id) : mode === 'holding' ? catalogue.holdings.find(value => value.id === id) : undefined;
   const [reviewed, setReviewed] = useState<CampusResourceType | CampusResourceHolding | undefined>(row);
   const [name, setName] = useState(row?.name ?? ''), [code, setCode] = useState(mode === 'type' ? (row as CampusResourceType | undefined)?.code ?? '' : ''), [category, setCategory] = useState((row as CampusResourceType | undefined)?.category ?? 'other'), [tracking, setTracking] = useState((row as CampusResourceType | undefined)?.tracking_mode ?? 'individual'), [unit, setUnit] = useState((row as CampusResourceType | undefined)?.unit_label ?? 'items'), [active, setActive] = useState((row as CampusResourceType | undefined)?.is_active ?? true);
@@ -144,14 +151,27 @@ export function ResourceTopologyEditor({ mode, id, setupRoot, catalogue, write, 
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'The catalogue change could not be reviewed.'); }finally{pending.current=false;setPreparing(false);}
   }
   if (id && !row) return <Empty title="This exact catalogue record is unavailable" message="Refresh the catalogue before editing another record." />;
+  if (importing) {
+    const completed = !write.busy && !write.action && resourceTypeImport && resourceTypeImport.commandId !== importing.previousCommandId;
+    return <CampusSetupCsv kind="resource_types" data={catalogue} capture={capture}
+      locked={locked || !catalogue.supports_resource_type_csv} busy={write.busy} retained={!!write.action}
+      count={completed ? resourceTypeImport.count : undefined} onClose={() => setImporting(null)} onSave={value => {
+        if (value.kind !== 'resource_types' || locked || !catalogue.supports_resource_type_csv) return;
+        void write.run({ endpoint: setupCsvPath(catalogue.school.id), body: value, serverKey: 'command_id',
+          source: { kind: 'setup_csv_import', sourceId: catalogue.school.id, revision: 0 } });
+      }} />;
+  }
   return <Section title={mode === 'campus' ? 'Add first campus' : mode === 'type' ? id ? 'Edit resource type' : 'Add resource type' : id?'Edit equipment item':'Add equipment item'}>
     <ScreenBack title={mode === 'campus' ? 'Back to item' : 'Back to catalogue'} priority={mode === 'campus' ? 20 : 10} onPress={onClose} />
     {changed ? <><Notice tone="warning" message="This record changed. Your entries were kept. Review the current record before saving them." /><Row title={row?.name ?? 'Unavailable'} detail={`Current revision ${row?.revision ?? 'unavailable'}`} /><Button title="Review current record with these entries" kind="secondary" disabled={locked} onPress={review} /></> : null}
+    {mode === 'type' && !id && catalogue.supports_resource_type_csv ? <View style={{ flexDirection: 'row' }}>
+      <ControlButton title="Upload CSV" disabled={locked} onPress={() => setImporting({ previousCommandId: resourceTypeImport?.commandId })} />
+    </View> : null}
     {!id && mode !== 'campus' && availablePresets.length ? <ChoiceMenu label="Equipment presets" showLabel
       value={mode === 'type' ? code : typeId} options={[{ value: '', label: 'Choose a preset' }, ...availablePresets]} disabled={locked} onChange={applyPreset} /> : null}
     <Field label="Name" value={name} onChangeText={setName} maxLength={mode === 'type' ? 120 : 160} editable={!locked} />
     {mode !== 'holding' ? <Field label="Code" value={code} onChangeText={setCode} autoCapitalize="characters" maxLength={mode === 'campus' ? 32 : 40} editable={!locked} /> : null}
-    {mode === 'type' ? <><ChoiceMenu label="Category" value={category} options={['computer', 'display', 'tablet', 'lab_equipment', 'furniture', 'vehicle', 'network', 'safety', 'other'].map(value => ({ value, label: value.replaceAll('_', ' ') }))} disabled={locked} onChange={value => setCategory(value as typeof category)} /><ChoiceMenu label="Tracking" value={tracking} options={[{ value: 'individual', label: 'Individual copies' }, { value: 'pooled', label: 'Pooled quantity' }]} disabled={locked} onChange={value => setTracking(value as typeof tracking)} /><Copy>Pooled holdings remain visible but cannot be issued as exact copies.</Copy><Field label="Unit label" value={unit} onChangeText={setUnit} maxLength={32} editable={!locked} /><LabeledSwitch label="Resource type is active" value={active} onChange={setActive} disabled={locked} /></> : mode === 'holding' ? <><ChoiceMenu label="Campus" value={campus} options={catalogue.campuses.filter(value => value.status === 'active' || value.id === original?.campus_id).map(value => ({ value: value.id, label: value.name }))} disabled={locked} onChange={value => { setCampus(value); setSpace(''); setConfirmed(false); }} /><ChoiceMenu label="Resource type" value={typeId} options={catalogue.resource_types.filter(value => value.is_active || value.id === original?.resource_type_id).map(value => ({ value: value.id, label: `${value.name} · ${value.tracking_mode === 'individual' ? 'Individual' : 'Quantity'}` }))} disabled={locked} onChange={value => { setTypeId(value); if (catalogue.resource_types.find(type => type.id === value)?.tracking_mode === 'individual') setQuantity('1'); setConfirmed(false); }} /><ChoiceMenu label="Located in" value={space} options={[{ value: '', label: 'Campus inventory' }, ...catalogue.spaces.filter(value => value.campus_id === campus && (value.status === 'active' || value.id === original?.space_id)).map(value => ({ value: value.id, label: campusPlaceLabel(value, catalogue.spaces, catalogue.campuses) }))]} disabled={locked} onChange={value => { setSpace(value); setConfirmed(false); }} /><Copy>Saving checks the current item and any active loan.</Copy><Field label={selectedType?.tracking_mode==='individual' ? 'Asset tag · required' : 'Asset tag'} value={automaticTag ? '' : tag} placeholder={automaticTag ? resourceTagLabel(tag) : undefined} onChangeText={setTag} maxLength={80} editable={!locked} />{needsAssetTag?<Copy>Enter a unique tag for this individual copy.</Copy>:null}<Field label="Quantity" value={selectedType?.tracking_mode === 'individual' ? '1' : quantity} onChangeText={setQuantity} keyboardType="number-pad" editable={!locked && selectedType?.tracking_mode !== 'individual'} /><ChoiceMenu label="State" value={state} options={['available', 'unavailable', 'retired'].map(value => ({ value, label: value.replace(/^./, value => value.toUpperCase()) }))} disabled={locked} onChange={value => setState(value as typeof state)} /><Field label="Notes" value={notes} onChangeText={setNotes} maxLength={500} multiline editable={!locked} /></> : <Copy>Creates only a named campus location in {catalogue.school.timezone}; no buildings or rooms are required.</Copy>}
+    {mode === 'type' ? <><ChoiceMenu label="Category" value={category} options={campusResourceCategories.map(value => ({ value, label: value.replaceAll('_', ' ') }))} disabled={locked} onChange={value => setCategory(value as typeof category)} /><ChoiceMenu label="Tracking" value={tracking} options={[{ value: 'individual', label: 'Individual copies' }, { value: 'pooled', label: 'Pooled quantity' }]} disabled={locked} onChange={value => setTracking(value as typeof tracking)} /><Copy>Pooled holdings remain visible but cannot be issued as exact copies.</Copy><Field label="Unit label" value={unit} onChangeText={setUnit} maxLength={32} editable={!locked} /><LabeledSwitch label="Resource type is active" value={active} onChange={setActive} disabled={locked} /></> : mode === 'holding' ? <><ChoiceMenu label="Campus" value={campus} options={catalogue.campuses.filter(value => value.status === 'active' || value.id === original?.campus_id).map(value => ({ value: value.id, label: value.name }))} disabled={locked} onChange={value => { setCampus(value); setSpace(''); setConfirmed(false); }} /><ChoiceMenu label="Resource type" value={typeId} options={catalogue.resource_types.filter(value => value.is_active || value.id === original?.resource_type_id).map(value => ({ value: value.id, label: `${value.name} · ${value.tracking_mode === 'individual' ? 'Individual' : 'Quantity'}` }))} disabled={locked} onChange={value => { setTypeId(value); if (catalogue.resource_types.find(type => type.id === value)?.tracking_mode === 'individual') setQuantity('1'); setConfirmed(false); }} /><ChoiceMenu label="Located in" value={space} options={[{ value: '', label: 'Campus inventory' }, ...catalogue.spaces.filter(value => value.campus_id === campus && (value.status === 'active' || value.id === original?.space_id)).map(value => ({ value: value.id, label: campusPlaceLabel(value, catalogue.spaces, catalogue.campuses) }))]} disabled={locked} onChange={value => { setSpace(value); setConfirmed(false); }} /><Copy>Saving checks the current item and any active loan.</Copy><Field label={selectedType?.tracking_mode==='individual' ? 'Asset tag · required' : 'Asset tag'} value={automaticTag ? '' : tag} placeholder={automaticTag ? resourceTagLabel(tag) : undefined} onChangeText={setTag} maxLength={80} editable={!locked} />{needsAssetTag?<Copy>Enter a unique tag for this individual copy.</Copy>:null}<Field label="Quantity" value={selectedType?.tracking_mode === 'individual' ? '1' : quantity} onChangeText={setQuantity} keyboardType="number-pad" editable={!locked && selectedType?.tracking_mode !== 'individual'} /><ChoiceMenu label="State" value={state} options={['available', 'unavailable', 'retired'].map(value => ({ value, label: value.replace(/^./, value => value.toUpperCase()) }))} disabled={locked} onChange={value => setState(value as typeof state)} /><Field label="Notes" value={notes} onChangeText={setNotes} maxLength={500} multiline editable={!locked} /></> : <Copy>Creates only a named campus location in {catalogue.school.timezone}; no buildings or rooms are required.</Copy>}
     {mode === 'holding' && (catalogue.supports_equipment_details || detailsDirty) ? <>
       <Disclosure title="Equipment details">
         {equipmentTextFields.filter(([key]) => key !== 'serial_number' || selectedType?.tracking_mode === 'individual' || !!details.serial_number)

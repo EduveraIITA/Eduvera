@@ -1,10 +1,9 @@
-import type { CampusResourceHolding, CampusResourceType } from '../../../packages/contracts/src/institution';
+import { campusResourceCategories, campusResourceTrackingModes, type CampusResourceHolding, type CampusResourceType } from '../../../packages/contracts/src/institution';
 import type { ResourceCondition, ResourceItemCreation, ResourceLoanDetail } from '../../../packages/contracts/src/wire/features/resources/resourceApi';
 import type { RecordedCommand } from './recorded-command';
 
 const uuid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 const conditions = ['usable', 'damaged', 'held'];
-const categories = ['computer', 'display', 'tablet', 'lab_equipment', 'furniture', 'vehicle', 'network', 'safety', 'other'];
 export type ResourceReceived = Record<string, { quantity: string; condition: ResourceCondition }>;
 
 export function currentResourceReturns(loan: ResourceLoanDetail) {
@@ -81,9 +80,11 @@ export async function acceptedResourceItemBatch(command: RecordedCommand, result
 
 export function resourceTypeBody(input: { code: string; name: string; category: string; tracking_mode: string; unit_label: string; is_active: boolean }, current?: CampusResourceType) {
   const code = input.code.trim().toUpperCase(), name = input.name.trim(), unit = input.unit_label.trim();
-  if (!/^[A-Z0-9][A-Z0-9_-]{0,39}$/.test(code) || name.length < 2 || name.length > 120 || unit.length < 1 || unit.length > 32 || !categories.includes(input.category) || !['pooled', 'individual'].includes(input.tracking_mode)) throw new Error('Review the type code, name, category, tracking and unit label.');
+  const category = campusResourceCategories.find(value => value === input.category);
+  const tracking = campusResourceTrackingModes.find(value => value === input.tracking_mode);
+  if (!/^[A-Z0-9][A-Z0-9_-]{0,39}$/.test(code) || name.length < 2 || name.length > 120 || name.includes('\0') || unit.length < 1 || unit.length > 32 || unit.includes('\0') || !category || !tracking) throw new Error('Review the type code, name, category, tracking and unit label.');
   if (current && (!uuid(current.id) || !Number.isSafeInteger(current.revision) || current.revision < 1)) throw new Error('The current resource type could not be confirmed.');
-  return { ...input, code, name, unit_label: unit, ...(current ? { expected_revision: current.revision } : {}) };
+  return { code, name, category, tracking_mode: tracking, unit_label: unit, is_active: input.is_active, ...(current ? { expected_revision: current.revision } : {}) };
 }
 export function resourceHoldingBody(current: CampusResourceHolding, values: { name: string; asset_tag: string; quantity: string; state: string; notes: string }) {
   const name = values.name.trim(), tag = values.asset_tag.trim();

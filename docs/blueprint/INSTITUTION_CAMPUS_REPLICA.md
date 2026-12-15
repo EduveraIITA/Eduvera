@@ -63,6 +63,15 @@ Rules:
 
 `campus_resource_holdings` places that type at a campus and optionally a space. Individual holdings may carry an asset tag and always have quantity one; pooled holdings carry quantity. State is deliberately bounded to available, unavailable or retired. Maintenance workflows and financial asset accounting remain outside this module.
 
+The Add resource type form also accepts a UTF-8 CSV file or pasted text with up
+to 100 types. Types belong to the institution's catalogue and are available
+across its campuses. Use `name,code,category,tracking_mode,unit_label,is_active`.
+Name and code need values. Blank optional cells use the manual form defaults.
+Review shows the normalized values before submission. A duplicate code anywhere
+in the file or catalogue rejects the entire import. The batch uses the existing
+catalogue authorization and type writer, records the ordinary per-type events,
+and returns the original receipt on exact retry. It creates no equipment holdings.
+
 ### Effective-dated placements
 
 `class_campus_placements` assigns an academic class/cohort to a campus and optional home space for an effective period. `staff_campus_assignments` does the same for staff and supports more than one concurrent campus while allowing only one current primary campus.

@@ -1,0 +1,22 @@
+{
+  "origin": "http://localhost:8082",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "fixture": "synthetic preview account",
+  "downloadedTemplate": true,
+  "duplicatePrevented": true,
+  "noWritesBeforeConfirmation": true,
+  "manualDraftPreserved": true,
+  "resourceCatalogueUploadedRows": 2,
+  "inventoryUnchanged": true,
+  "campusSetupPastedRows": 1,
+  "responseLossRecoveredExactReceipt": true,
+  "preview": {
+    "conformanceRevision": 561,
+    "loopbackApi": true,
+    "expoStatus": 200,
+    "anonymousApiStatus": 401
+  }
+}

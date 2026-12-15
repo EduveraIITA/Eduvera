@@ -54,9 +54,12 @@ export interface CampusSpace {
   capacity: number | null; is_accessible: boolean; is_bookable: boolean; status: "active" | "inactive"; revision: number;
 }
 
+export const campusResourceCategories = ['computer', 'display', 'tablet', 'lab_equipment', 'furniture', 'vehicle', 'network', 'safety', 'other'] as const;
+export const campusResourceTrackingModes = ['individual', 'pooled'] as const;
+
 export interface CampusResourceType {
-  id: string; school_id: string; code: string; name: string; category: "computer" | "display" | "tablet" | "lab_equipment" | "furniture" | "vehicle" | "network" | "safety" | "other";
-  tracking_mode: "pooled" | "individual"; unit_label: string; is_active: boolean; revision: number;
+  id: string; school_id: string; code: string; name: string; category: typeof campusResourceCategories[number];
+  tracking_mode: typeof campusResourceTrackingModes[number]; unit_label: string; is_active: boolean; revision: number;
 }
 
 /** Omitted by older catalogue servers. An explicit null clears a saved value. */
@@ -86,6 +89,7 @@ export interface CampusObservationSource {
 
 export interface InstitutionSetup {
   supports_setup_csv?: true;
+  supports_resource_type_csv?: true;
   supports_source_receipts?: true;
   supports_equipment_details?: true;
   supports_room_exam_setup?: true;

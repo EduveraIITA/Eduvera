@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { InstitutionSetup } from '../../packages/contracts/src/institution';
-import { readSetupCsv, setupCsvAccepted, setupCsvPath, setupCsvPlaceLabeler, setupCsvRefreshPath, setupCsvTemplate } from '../src/lib/setup-csv';
+import { readSetupCsv, reviewSetupCsv, setupCsvAccepted, setupCsvPath, setupCsvPlaceLabeler, setupCsvRefreshPath, setupCsvTemplate } from '../src/lib/setup-csv';
 import { validateNativePendingAction, type NativePendingAction, type NativePendingScope } from '../src/lib/native-pending-action';
 
 const school = '10000000-0000-4000-8000-000000000001', campus = '10000000-0000-4000-8000-000000000002';
@@ -41,12 +41,56 @@ test('download templates use the exact accepted columns with no sample records',
   for (const [kind, rows] of [
     ['spaces', 'Science Block,BLOCK,building,,'],
     ['equipment', 'Projector,PROJECTOR,ROOM,1,AV-01'],
+    ['resource_types', 'Tripod,TRIPOD,other,individual,items,true'],
   ] as const) {
     const template = setupCsvTemplate(kind);
-    assert.equal(template.name, `campus-${kind}-template.csv`);
+    assert.equal(template.name, `campus-${kind.replace('_', '-')}-template.csv`);
     assert.throws(() => readSetupCsv(kind, template.text), /Import between 1 and 100 rows/);
     assert.equal(readSetupCsv(kind, template.text + rows).rows.length, 1);
   }
+});
+
+test('resource type CSV uses catalogue validation and supports reviewed defaults without a campus', () => {
+  const header = setupCsvTemplate('resource_types').text;
+  const input = readSetupCsv('resource_types', header + '"Tripod, large",tripod,,,,\r\nLaptop,laptop,computer,pooled,devices,FALSE');
+  assert.deepEqual(input.rows, [
+    { name: 'Tripod, large', code: 'TRIPOD', category: 'other', tracking_mode: 'individual', unit_label: 'items', is_active: true },
+    { name: 'Laptop', code: 'LAPTOP', category: 'computer', tracking_mode: 'pooled', unit_label: 'devices', is_active: false },
+  ]);
+  const catalogue = { campuses: [], resource_types: [] } as unknown as InstitutionSetup;
+  assert.doesNotThrow(() => reviewSetupCsv(input, catalogue));
+  assert.throws(() => reviewSetupCsv(input, { ...catalogue, resource_types: [{ code: 'LAPTOP', is_active: false }] as InstitutionSetup['resource_types'] }), /LAPTOP is already in use/);
+  assert.throws(() => readSetupCsv('resource_types', header + 'Tripod,TRIPOD,other,individual,items,yes'), /Row 2:.*true or false/);
+  assert.throws(() => readSetupCsv('resource_types', header + 'Tripod,TRIPOD,invalid,individual,items,true'), /Row 2:/);
+  assert.throws(() => readSetupCsv('resource_types', header + `${'X'.repeat(121)},CODE,,,,`), /Row 2:/);
+  assert.throws(() => readSetupCsv('resource_types', header + 'Tripod,TRIPOD,,,,\r\n'.repeat(101)), /100 data rows/);
+  const duplicate = readSetupCsv('resource_types', header + 'Tripod,TRIPOD,,,,\r\nTripod copy,tripod,,,,');
+  assert.throws(() => reviewSetupCsv(duplicate, catalogue), /TRIPOD is already in use/);
+});
+
+test('resource type CSV recovery validates institution scope and the exact receipt', () => {
+  const input = readSetupCsv('resource_types', setupCsvTemplate('resource_types').text + 'Tripod,TRIPOD,,,,');
+  const payload = { ...input, command_id: key };
+  const action: NativePendingAction = {
+    version: 1, domain: 'resources', scope, clientId: key, ownerHref: '/areas/resources?view=setup',
+    endpoint: setupCsvPath(school), refreshPath: setupCsvPath(school).replace('imports/', ''),
+    method: 'POST', phase: 'unknown', replayPolicy: 'same_request', fencedSetupWrite: true,
+    source: { kind: 'setup_csv_import', sourceId: school, revision: 0 }, createdAt: '2026-12-13T10:00:00Z',
+    payload: { kind: 'json', body: JSON.stringify(payload) },
+  };
+  assert.ok(validateNativePendingAction(action, scope, 'resources'));
+  const withCampus = { ...action, payload: { kind: 'json' as const, body: JSON.stringify({ ...payload, campus_id: campus }) } };
+  assert.equal(validateNativePendingAction(withCampus, scope, 'resources'), false);
+  assert.equal(validateNativePendingAction({ ...action, source: { ...action.source!, sourceId: campus } }, scope, 'resources'), false);
+  const invalidRow = { ...action, payload: { kind: 'json' as const, body: JSON.stringify({ ...payload, rows: [{ ...input.rows[0], is_active: 'true' }] }) } };
+  assert.equal(validateNativePendingAction(invalidRow, scope, 'resources'), false);
+  const receipt = { command_id: key, school_id: school, kind: 'resource_types', rows: [{ ...input.rows[0], id: child }] };
+  const accepted = { ...action, phase: 'accepted' as const, refreshPath: setupCsvRefreshPath(receipt, action) };
+  assert.ok(validateNativePendingAction(accepted, scope, 'resources'));
+  assert.deepEqual(setupCsvAccepted(receipt, accepted), { count: 1, kind: 'resource_types', campusId: null });
+  assert.throws(() => setupCsvAccepted({ ...receipt, campus_id: null }, accepted));
+  assert.throws(() => setupCsvAccepted({ ...receipt, school_id: campus }, accepted));
+  assert.throws(() => setupCsvAccepted({ ...receipt, rows: [{ ...receipt.rows[0], unit_label: 'different' }] }, accepted));
 });
 
 test('CSV review qualifies a proposed floor against its saved building in the selected campus', () => {

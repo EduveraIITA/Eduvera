@@ -30,7 +30,7 @@ import { LabeledSwitch, ChoiceMenu, ControlButton, Disclosure, Facts, SegmentedC
 import { TemporalField } from '../ui/TemporalField';
 import { Empty, Field, Loading, Notice, Page, Row, SearchField, Section } from '../ui/components';
 import { NativePlaceCreate } from './CanonicalSpaceCreate';
-import { ResourceTopologyEditor } from './ResourceCatalog';
+import { ResourceTopologyEditor, type ResourceTypeImportResult } from './ResourceCatalog';
 import { DomainPages, DomainText } from './ResourcesScreen';
 
 type Props={href:string;onNavigate(href:string):void;initialCampusId?:string};
@@ -50,6 +50,7 @@ function TopologyWorkspace({href,onNavigate,schoolId,initialCampusId}:Props&{sch
  const importParam=params.getAll('csv').length===1?params.get('csv'):null;
  const importKind=importParam==='spaces'||importParam==='equipment'?importParam:null;
  const [importCount,setImportCount]=useState<number>();
+ const [resourceTypeImport, setResourceTypeImport] = useState<ResourceTypeImportResult>();
 
  const session=useSession(),root=`/api/v1/schools/${encodeURIComponent(schoolId)}/institution-setup/`,query=useApi<InstitutionSetup>(root),client=useQueryClient(),capture=useOperationContext(root),[campus,setCampus]=useState(initialCampusId??params.get('campus_id')??''),[view,setView]=useState<string>(initialSection),[editor,setEditor]=useState<Editor|null>(classId?{kind:'class',id:classId}:null),[createSpace,setCreateSpace]=useState(false),[initialParent,setInitialParent]=useState<string|undefined>(),[search,setSearch]=useState(''),[page,setPage]=useState(1),[saved,setSaved]=useState(0),[error,setError]=useState('');
  const [expandedPlaces,setExpandedPlaces]=useState<ReadonlySet<string>>(()=>new Set());
@@ -77,6 +78,10 @@ function TopologyWorkspace({href,onNavigate,schoolId,initialCampusId}:Props&{sch
    await client.invalidateQueries({queryKey:['campus',session.scopeKey],refetchType:'none'});
    assertCurrent();
    client.setQueryData(['campus',session.scopeKey,root],latest);
+   if(imported?.kind==='resource_types') {
+     setResourceTypeImport({ commandId: action.clientId, count: imported.count });
+     return;
+   }
    if(imported)setImportCount(imported.count);
    if(action.source?.kind==='campus_creation'&&action.payload.kind==='json'&&!initialCampusId){
      const code=JSON.parse(action.payload.body).code,created=latest.campuses.find(row=>row.code===code);
@@ -92,7 +97,7 @@ function TopologyWorkspace({href,onNavigate,schoolId,initialCampusId}:Props&{sch
  if(query.isPending)return <Loading/>;if(!data||query.error||malformed)return <Empty title="Campus setup unavailable" message={query.error?.message||malformed} onRetry={()=>void query.refetch()}/>;
  const selected=campus?data.campuses.find(c=>c.id===campus):data.campuses.find(c=>c.is_primary)??data.campuses[0],campusId=selected?.id??'',active=data.campuses.filter(c=>c.status==='active'),locked=write.locked;
  const statusAction=async(source:CampusObservationSource,status:'active'|'suspended'|'revoked')=>{if(locked)return;setError('');try{const assertCurrent=capture(),fresh=await reload();assertCurrent();const current=fresh.observation_sources.find(s=>s.id===source.id&&s.revision===source.revision&&s.status===source.status);if(!current||!(current.status==='active'&&status==='suspended'||current.status==='suspended'&&['active','revoked'].includes(status)))throw new Error('This source changed. Review its exact current status.');await write.run({endpoint:`${root}observation-sources/${source.id}/status/`,method:'PATCH',serverKey:fresh.supports_source_receipts?'command_id':null,replayPolicy:fresh.supports_source_receipts?'same_request':'inspect_only',body:{expected_revision:source.revision,status},source:{kind:'topology_source_status',sourceId:source.id,revision:source.revision}});}catch(cause){setError(cause instanceof Error?cause.message:'The source status could not be reviewed.');}};
- const feedback=<>{error||write.error?<Notice tone="warning" message={error||write.error}/>:null}{!createSpace?<DiscardRetainedSetupWrite writer={write}/>:null}{write.resumeHref?<ControlButton title="Open the retained Resources action" onPress={()=>onNavigate(write.resumeHref!)}/>:write.action?<><Notice message={write.action.replayPolicy==='inspect_only'?write.canDiscardSetup ? 'Discard the retained request or refresh its saved record if it already completed.' : 'Inspect current setup before continuing with this earlier save.':'The exact original request is retained, including its request key.'}/><ControlButton title={write.action.source?.kind==='canonical_space_creation'?'Recover in the original place creator':write.action.phase==='accepted'?'Refresh saved campus setup':write.action.replayPolicy==='same_request'?'Recover identical original request':'Inspect current campus setup'} busy={write.busy} onPress={()=>{if(write.action?.source?.kind==='canonical_space_creation')setCreateSpace(true);else void write.recover();}}/></>:null}</>;
+ const feedback=<>{resourceTypeImport&&!editor&&!write.busy&&!write.action?<Notice tone="success" message={`${resourceTypeImport.count} resource ${resourceTypeImport.count===1?'type':'types'} imported.`}/>:null}{error||write.error?<Notice tone="warning" message={error||write.error}/>:null}{!createSpace?<DiscardRetainedSetupWrite writer={write}/>:null}{write.resumeHref?<ControlButton title="Open the retained Resources action" onPress={()=>onNavigate(write.resumeHref!)}/>:write.action?<><Notice message={write.action.replayPolicy==='inspect_only'?write.canDiscardSetup ? 'Discard the retained request or refresh its saved record if it already completed.' : 'Inspect current setup before continuing with this earlier save.':'The exact original request is retained, including its request key.'}/><ControlButton title={write.action.source?.kind==='canonical_space_creation'?'Recover in the original place creator':write.action.phase==='accepted'?'Refresh saved campus setup':write.action.replayPolicy==='same_request'?'Recover identical original request':'Inspect current campus setup'} busy={write.busy} onPress={()=>{if(write.action?.source?.kind==='canonical_space_creation')setCreateSpace(true);else void write.recover();}}/></>:null}</>;
  if(importKind&&selected&&(data.supports_setup_csv||write.action?.source?.kind==='setup_csv_import')){
    const backHref='/more/setup/institution/campus?'+new URLSearchParams({campus_id:campusId,section:importKind==='equipment'?'equipment':'places'});
    return <>{feedback}<CampusSetupCsv kind={importKind} campus={selected} data={data} count={!write.action&&!write.busy?importCount:undefined}
@@ -114,7 +119,7 @@ function TopologyWorkspace({href,onNavigate,schoolId,initialCampusId}:Props&{sch
    }catch(cause){setError(cause instanceof Error?cause.message:'The created place could not be refreshed.');}})();}}/></>;
 
  const placementQueue=unplacedOnly&&(view==='classes'||view==='people');
- if(editor)return <>{feedback}{editor.kind==='type'||editor.kind==='holding'?<ResourceTopologyEditor key={`${editor.kind}:${editor.id??'new'}`} mode={editor.kind} id={editor.id} setupRoot={root} catalogue={data} write={write} locked={locked} saved={saved} initialCampusId={campusId} onReload={async()=>{await reload();}} onClose={()=>setEditor(null)}/>:<TopologyRecordEditor key={`${editor.kind}:${editor.id??'new'}`} editor={editor} data={data} campusId={placementQueue&&active.length!==1?'':campusId} root={root} write={write} reload={reload} onClose={()=>setEditor(null)}/>}</>;
+ if(editor)return <>{feedback}{editor.kind==='type'||editor.kind==='holding'?<ResourceTopologyEditor key={`${editor.kind}:${editor.id??'new'}`} mode={editor.kind} id={editor.id} setupRoot={root} catalogue={data} write={write} locked={locked} saved={saved} resourceTypeImport={resourceTypeImport} initialCampusId={campusId} onReload={async()=>{await reload();}} onClose={()=>setEditor(null)}/>:<TopologyRecordEditor key={`${editor.kind}:${editor.id??'new'}`} editor={editor} data={data} campusId={placementQueue&&active.length!==1?'':campusId} root={root} write={write} reload={reload} onClose={()=>setEditor(null)}/>}</>;
  if(campus&&!selected)return <>{feedback}<Empty title="This exact campus is unavailable" message="Choose an existing campus to continue."/><ChoiceMenu label="Campus" value="" options={[{value:'',label:'Choose campus'},...data.campuses.map(c=>({value:c.id,label:c.name}))]} onChange={setCampus}/></>;
  if(!selected)return <>{feedback}<Notice message="Add the smallest named campus location that people need. Buildings, rooms and equipment can be added as needed."/><ControlButton title="Add first campus" kind="primary" disabled={locked} onPress={()=>setEditor({kind:'campus'})}/><ControlButton title="Add first named place" disabled={locked} onPress={()=>{setInitialParent(undefined);setCreateSpace(true);}}/></>;
  const localSpaces=data.spaces.filter(s=>s.campus_id===campusId),holdings=data.holdings.filter(h=>h.campus_id===campusId);

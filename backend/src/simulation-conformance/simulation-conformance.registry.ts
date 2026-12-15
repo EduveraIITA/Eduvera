@@ -5,7 +5,7 @@ import type { EXECUTION_EFFECT_KINDS } from "../campus-model-core/execution-effe
  * rewrite a stale lock unless this number is increased first, so accepting
  * platform drift always leaves a reviewed Simulation change in the diff.
  */
-export const SIMULATION_CONFORMANCE_REVISION = 560 as const;
+export const SIMULATION_CONFORMANCE_REVISION = 561 as const;
 
 export const SIMULATION_DATA_PLANE_CAPABILITIES = Object.freeze([
   "snapshot",
@@ -413,7 +413,7 @@ export const SIMULATION_CONFORMANCE_EVIDENCE = Object.freeze([
     test_file: "backend/test/campus-place-quick-create.integration.test.ts",
     module_classes: ["InstitutionSetupModule"],
     capabilities: ["queries", "commands"],
-    proves: "The canonical place command creates a first campus or another place only in the selected PostgreSQL world and replays the same result. A seminar hall can become a home room in the branch while a generic place cannot. Reviewed CSV places and equipment use the same owners and keep their exact receipts and parent or holding links inside the selected branch. Editing a captured holding’s inspection date or a room’s exam capacity and AV notes advances its revision only in the selected branch. An observation source approval and its exact receipt stay in the selected world. Live and a sibling keep their earlier places, holdings and class locations. This is direct owning-service and copy-on-write evidence, without an HTTP or realtime claim.",
+    proves: "The canonical place command creates a first campus or another place only in the selected PostgreSQL world and replays the same result. A seminar hall can become a home room in the branch while a generic place cannot. Reviewed CSV places and equipment use the same owners and keep their exact receipts and parent or holding links inside the selected branch. Reviewed resource-type CSV uses the institution catalogue even before a first campus exists. Its commands and exact receipts stay in the selected branch, and Live and a sibling retain their original catalogue. Editing a captured holding’s inspection date or a room’s exam capacity and AV notes advances its revision only in the selected branch. An observation source approval and its exact receipt stay in the selected world. Live and a sibling keep their earlier places, holdings and class locations. This is direct owning-service and copy-on-write evidence, without an HTTP or realtime claim.",
   },
   {
     id: "world:explicit-attendance-participation",
@@ -1045,6 +1045,11 @@ export const SIMULATION_FRONTEND_ENVIRONMENT_FILES = Object.freeze([
   "mobile/src/features/StaffCommandPolicy.ts",
   "mobile/src/features/StaffCsvImportScreen.tsx",
   "mobile/src/lib/staff-csv.ts",
+  "mobile/src/features/CampusSetupCsv.tsx",
+  "mobile/src/features/CampusTopologyScreen.tsx",
+  "mobile/src/features/ResourceCatalog.tsx",
+  "mobile/src/features/ResourcesScreen.tsx",
+  "mobile/src/lib/setup-csv.ts",
   "mobile/src/features/ScheduleScreen.tsx",
   "mobile/src/ui/BackNavigation.tsx",
   "mobile/src/ui/CampusShell.tsx",

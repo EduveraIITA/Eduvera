@@ -1,19 +1,22 @@
-import { campusSpaceKinds, type CampusSpaceKind, type InstitutionSetup } from '../../../packages/contracts/src/institution';
+import { campusSpaceKinds, type CampusResourceType, type CampusSpaceKind, type InstitutionSetup } from '../../../packages/contracts/src/institution';
 import { parsePeopleDelimited } from '../../../packages/contracts/src/peopleBulkImport';
 import { campusPlaceLabel } from './campus-place-label';
 import type { NativePendingAction, NativePendingScope } from './native-pending-action';
+import { resourceTypeBody } from './resources-policy';
 
 export const setupCsvLimit = 64 * 1024;
-export type SetupCsvKind = 'spaces' | 'equipment';
+export type SetupCsvKind = 'spaces' | 'equipment' | 'resource_types';
 export const setupCsvColumns = {
   spaces: ['name', 'code', 'kind', 'parent_code', 'capacity'],
   equipment: ['name', 'resource_type_code', 'place_code', 'quantity', 'asset_tag'],
+  resource_types: ['name', 'code', 'category', 'tracking_mode', 'unit_label', 'is_active'],
 } as const;
 type SpaceRow = { name: string; code: string; kind: CampusSpaceKind; parent_code: string | null; capacity: number | null };
 type EquipmentRow = { name: string; resource_type_code: string; place_code: string | null; quantity: number; asset_tag: string | null };
-export type SetupCsvRows = { kind: 'spaces'; rows: SpaceRow[] } | { kind: 'equipment'; rows: EquipmentRow[] };
+type ResourceTypeRow = Omit<CampusResourceType, 'id' | 'school_id' | 'revision'>;
+export type SetupCsvRows = { kind: 'spaces'; rows: SpaceRow[] } | { kind: 'equipment'; rows: EquipmentRow[] } | { kind: 'resource_types'; rows: ResourceTypeRow[] };
 export function setupCsvTemplate(kind: SetupCsvKind) {
-  return { name: `campus-${kind}-template.csv`, text: setupCsvColumns[kind].join(',') + '\r\n' };
+  return { name: `campus-${kind.replace('_', '-')}-template.csv`, text: setupCsvColumns[kind].join(',') + '\r\n' };
 }
 
 export function setupCsvPlaceLabeler(value: SetupCsvRows, data: Pick<InstitutionSetup, 'spaces'>, campusId: string) {
@@ -78,6 +81,12 @@ export function readSetupCsv(kind: SetupCsvKind, text: string): SetupCsvRows {
       parent_code: values.parent_code ? requiredCode(values.parent_code) : null,
       capacity: values.capacity ? wholeNumber(values.capacity, 100000) : null };
   })) };
+  if (kind === 'resource_types') return { kind, rows: records.map(row => reformat(row, values => {
+    const active = values.is_active!.toLowerCase();
+    if (active && active !== 'true' && active !== 'false') throw new Error('Use true or false for is_active.');
+    return resourceTypeBody({ name: values.name!, code: values.code!, category: values.category!.toLowerCase() || 'other',
+      tracking_mode: values.tracking_mode!.toLowerCase() || 'individual', unit_label: values.unit_label || 'items', is_active: active !== 'false' });
+  })) };
   return { kind, rows: records.map(row => reformat(row, values => {
     if (values.asset_tag!.length > 80) throw new Error('Use an asset tag of up to 80 characters.');
     return { name: values.name!, resource_type_code: requiredCode(values.resource_type_code!),
@@ -86,7 +95,15 @@ export function readSetupCsv(kind: SetupCsvKind, text: string): SetupCsvRows {
   })) };
 }
 
-export function reviewSetupCsv(value: SetupCsvRows, data: InstitutionSetup, campusId: string) {
+export function reviewSetupCsv(value: SetupCsvRows, data: InstitutionSetup, campusId?: string) {
+  if (value.kind === 'resource_types') {
+    const codes = new Set(data.resource_types.map(type => type.code));
+    for (const row of value.rows) {
+      if (codes.has(row.code)) throw new Error(`Resource type code ${row.code} is already in use.`);
+      codes.add(row.code);
+    }
+    return;
+  }
   if (!data.campuses.some(campus => campus.id === campusId && campus.status === 'active')) throw new Error('Choose a current active campus.');
   const spaces = new Map(data.spaces.filter(space => space.campus_id === campusId).map(space => [space.code, space]));
   if (value.kind === 'spaces') {
@@ -128,11 +145,17 @@ export const setupCsvReceiptPath = (action: NativePendingAction) => setupCsvPath
 
 function importIntent(action: NativePendingAction) {
   const body = action.payload.kind === 'json' ? object(JSON.parse(action.payload.body)) : null;
-  if (!body || Object.keys(body).length !== 4 || body.command_id !== action.clientId || !uuid(body.campus_id) ||
-      action.source?.sourceId !== body.campus_id || (body.kind !== 'spaces' && body.kind !== 'equipment') ||
+  if (!body || body.command_id !== action.clientId || (body.kind !== 'spaces' && body.kind !== 'equipment' && body.kind !== 'resource_types') ||
       !Array.isArray(body.rows) || body.rows.length < 1 || body.rows.length > 100) throw new Error('The exact setup import request is unavailable.');
+  const kind = body.kind;
+  const campusId = kind === 'resource_types' ? null : body.campus_id;
+  if (kind === 'resource_types'
+    ? Object.keys(body).length !== 3 || Object.hasOwn(body, 'campus_id') || action.source?.sourceId !== action.scope.schoolId
+    : Object.keys(body).length !== 4 || !uuid(campusId) || action.source?.sourceId !== campusId) {
+    throw new Error('The exact setup import request is unavailable.');
+  }
   // Revalidate the bounded projection before a retained request can dispatch.
-  const columns = setupCsvColumns[body.kind];
+  const columns = setupCsvColumns[kind];
   const code = (value: unknown) => typeof value === 'string' && requiredCode(value) === value;
   const optionalCode = (value: unknown) => value === null || code(value);
   const positive = (value: unknown, maximum: number) =>
@@ -143,7 +166,7 @@ function importIntent(action: NativePendingAction) {
         typeof row.name !== 'string' || row.name.trim() !== row.name || row.name.length < 2 || row.name.length > 160 || row.name.includes('\0')) {
       throw new Error('A retained import row is malformed.');
     }
-    const valid = body.kind === 'spaces'
+    const valid = kind === 'resource_types' ? exactResourceTypeRow(row) : kind === 'spaces'
       ? code(row.code) && optionalCode(row.parent_code) && (row.capacity === null || positive(row.capacity, 100000)) &&
         campusSpaceKinds.includes(row.kind as CampusSpaceKind)
       : code(row.resource_type_code) && optionalCode(row.place_code) && positive(row.quantity, 1000000) &&
@@ -151,7 +174,15 @@ function importIntent(action: NativePendingAction) {
           row.asset_tag.length >= 1 && row.asset_tag.length <= 80 && !row.asset_tag.includes('\0'));
     if (!valid) throw new Error('A retained import row is malformed.');
   }
-  return { campusId: body.campus_id, kind: body.kind, rows: body.rows as Record<string, unknown>[] };
+  return { campusId, kind, rows: body.rows as Record<string, unknown>[] };
+}
+
+function exactResourceTypeRow(row: Record<string, unknown>) {
+  if (typeof row.code !== 'string' || typeof row.name !== 'string' || typeof row.category !== 'string' ||
+      typeof row.tracking_mode !== 'string' || typeof row.unit_label !== 'string' || typeof row.is_active !== 'boolean') return false;
+  const normalized = resourceTypeBody({ code: row.code, name: row.name, category: row.category, tracking_mode: row.tracking_mode,
+    unit_label: row.unit_label, is_active: row.is_active });
+  return Object.entries(normalized).every(([key, value]) => row[key] === value);
 }
 
 export function setupCsvActionAllowed(action: NativePendingAction, scope: NativePendingScope) {
@@ -167,7 +198,8 @@ export function setupCsvActionAllowed(action: NativePendingAction, scope: Native
 export function setupCsvAccepted(value: unknown, action: NativePendingAction) {
   const { campusId, kind, rows } = importIntent(action), result = object(value);
   if (!result || result.command_id !== action.clientId || result.school_id !== action.scope.schoolId ||
-      result.campus_id !== campusId || result.kind !== kind || !Array.isArray(result.rows) || result.rows.length !== rows.length) {
+      (kind === 'resource_types' ? Object.hasOwn(result, 'campus_id') : result.campus_id !== campusId) ||
+      result.kind !== kind || !Array.isArray(result.rows) || result.rows.length !== rows.length) {
     throw new Error('The exact setup import receipt could not be confirmed.');
   }
   const ids = new Set<string>();
@@ -175,7 +207,8 @@ export function setupCsvAccepted(value: unknown, action: NativePendingAction) {
   for (const [index, expected] of rows.entries()) {
     const row = object(result.rows[index]);
     if (!row || !uuid(row.id) || ids.has(row.id) || Object.entries(expected).some(([key, value]) => row[key] !== value) ||
-        (kind === 'spaces' ? expected.parent_code === null ? row.parent_space_id !== null : !uuid(row.parent_space_id)
+        (kind === 'resource_types' ? Object.keys(row).length !== setupCsvColumns.resource_types.length + 1
+          : kind === 'spaces' ? expected.parent_code === null ? row.parent_space_id !== null : !uuid(row.parent_space_id)
           : !uuid(row.resource_type_id) || (expected.place_code === null ? row.space_id !== null : !uuid(row.space_id)))) {
       throw new Error('The saved setup import contains different rows.');
     }

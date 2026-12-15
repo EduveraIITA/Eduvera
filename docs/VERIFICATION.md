@@ -7,6 +7,29 @@ cleanup itself did not run product tests, change data, deploy code or certify a
 device. Use the [contract map](blueprint/README.md) for the owning requirements and
 the [implementation plan](blueprint/IMPLEMENTATION_PLAN.md) for current priorities.
 
+## Resource type CSV import
+
+The Add resource type form offers Upload CSV in Campus Setup and Resources
+Catalogue. It reuses the native document picker and local template adapter,
+then checks the CSV before presenting the existing batch review. A header-only
+template gives the six accepted columns. UTF-8 quoting and embedded commas
+use the existing delimited parser. [Expo DocumentPicker](https://docs.expo.dev/versions/latest/sdk/document-picker/) · [CSV format](https://www.rfc-editor.org/rfc/rfc4180.html#section-2)
+
+The isolated browser preview at 390 × 844 downloaded the template, rejected a
+duplicate code, uploaded and reviewed a file from Resources Catalogue, and
+recovered a lost save response from Campus Setup without creating a duplicate.
+The single-record draft survived opening
+the import, and the catalogue changed only after confirmation. Holdings stayed
+unchanged. The 12 isolated PostgreSQL cases include a first import without a
+campus, exact replay, a changed retry, permission denial, atomic duplicate
+rejection and selected-world writes that remain absent from Live and a sibling.
+The 2,253 mobile tests, TypeScript checks, web export and Simulation conformance
+revision 561 passed.
+Native picking and hosted deployment were not run in this increment.
+[Browser receipt](../artifacts/beta-polish-local/resource-type-csv-browser.json) ·
+[Mobile-width review](../artifacts/beta-polish-local/resource-type-csv-review-390.png) ·
+[Live and Simulation integration tests](../backend/test/campus-place-quick-create.integration.test.ts)
+
 <a id="documentation-recovery"></a>
 
 ## Documentation recovery
