@@ -228,7 +228,7 @@ describe.skipIf(!enabled)('Floor-plan onboarding to exact asset repair lifecycle
       };
       const before = await state(db, f.schoolId);
       expect(await f.importer.capabilities(f.user, f.schoolId, f.campusId)).toMatchObject({
-        indoor_guidance: { available: true }, image_analysis: { available: false },
+        indoor_guidance: { available: true }, image_analysis: { available: true },
       });
       await expect(f.importer.guideIndoors(f.borrower, f.schoolId, f.campusId, input)).rejects.toThrow(/administrator/);
       await expect(f.importer.guideIndoors(f.user, f.schoolId, f.campusId, { ...input,
