@@ -1,4 +1,5 @@
-import { executionNow } from "../campus-model-core/execution-time.runtime.js";
+import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
+import { executionNamespaceForSchool } from "../campus-model-core/operational-realm.js";
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { mkdir, writeFile, readEnvironmentStoredFile } from "../common/environment-files.js";
 import { join } from 'node:path';
@@ -6,6 +7,7 @@ import { config } from '../config.js';
 import { validateVisitorPhoto, type VisitorPhotoUpload } from './visitor-photo.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { sql, type Transaction } from 'kysely';
+import type { GatePickupExitReceipt, GatePickupExitReview } from '../../../packages/contracts/src/wire/features/gate/pickup-exit.js';
 import { z } from 'zod';
 import type { AuthUser } from '../common/request.js';
 import type { Database } from '../database/types.js';
@@ -13,14 +15,30 @@ import { DatabaseService } from '../database/database.service.js';
 import { hasScopedSchoolPermission } from '../roles/authorization.js';
 import { hashPassword } from '../auth/password.js';
 import { SchoolEventService } from '../school/school-event.service.js';
+import { correctVisitorMovement, findVisitorMovementCorrection, visitorCorrectionReferenceExists, type VisitorMovementReview } from './visitor-movement-correction.js';
+import { reopenCorrectedOutingReturn, reviewOutingReturnCorrection } from '../departure-coordination/residential-outing-return-correction.js';
+import { replaceCorrectedPickupPlan, restoreOutingBeforePickup } from '../departure-coordination/pickup-exit-correction.js';
+import { assertNoUnreadyOutingPickup, assertOutingMovement, gateResidentialOuting, outingMovementHash, priorOutingMovement, recordOutingMovement } from '../departure-coordination/residential-outing-movement.js';
 import { OBSERVATION_INGRESS_PORT, type ObservationIngressPort } from '../campus-model-core/observation-ingress.port.js';
-import { assertGateTransition, assertPassUsable, gateTokenHash, newGateToken } from './gate.rules.js';
+import { assertGateTransition, assertPassUsable, gateTokenHash, gateVisitorHref, newGateToken, visitorApprovalHref } from './gate.rules.js';
 type Db=DatabaseService|Transaction<Database>;
+
+function guardianPickupTokenHash(school: string, token: string) {
+ const namespace = executionNamespaceForSchool(school, executionEnvironmentStorage.getStore());
+ return gateTokenHash(token, `guardian-pickup:${namespace}`);
+}
 interface Person {id:string;name:string;avatar_url:string;admission_number:string;class_label:string;direction:string|null;plan_id:string|null;plan_revision:number|null;plan_state:string|null;mode:string|null;authority_id:string|null;collector_name:string|null;collector_photo:string|null}
 interface GateStaff {id:string;name:string;avatar_url:string;staff_code:string;designation:string;department:string;direction:'in'|'out'|null;last_movement_at:Date|null;revision:number}
-interface GateActivity {id:string;kind:'student'|'staff'|'visitor';person_id:string;name:string;avatar_url:string|null;detail:string;direction:'in'|'out';occurred_at:Date;state:string|null}
-interface Pass {id:string;student_id:string;plan_id:string|null;kind:'student'|'pickup';expires_at:Date;used_at:Date|null;revoked_at:Date|null}
-interface VisitorRecord {id:string;school_id:string;name:string;phone:string;purpose:string;host_user_id:string|null;photo_key:string|null;photo_type:string|null;photo_hash:string|null;category:string;recorded_by:string;decided_by:string|null;state:string;revision:number;request_id:string|null;created_at:Date;expires_at:Date;decided_at:Date|null;checked_in_at:Date|null;checked_out_at:Date|null;host_name?:string;school_name?:string}
+interface GateActivity {id:string;kind:'student'|'staff'|'visitor';person_id:string;name:string;avatar_url:string|null;detail:string;direction:'in'|'out';occurred_at:Date;state:string|null;corrected_at:Date|null;is_latest:boolean;outing_return:{id:string;revision:number}|null;visitor_revision:number|null;pickup_exit:GatePickupExitReview|null}
+interface Pass {id:string;student_id:string;plan_id:string|null;plan_revision:number|null;guardian_bound:boolean;created_by:string;kind:'student'|'pickup';expires_at:Date;used_at:Date|null;revoked_at:Date|null}
+interface VisitorRecord {id:string;school_id:string;name:string;phone:string;purpose:string;host_user_id:string|null;photo_key:string|null;photo_type:string|null;photo_hash:string|null;category:string;recorded_by:string;decided_by:string|null;state:string;revision:number;request_id:string|null;created_at:Date;expires_at:Date;decided_at:Date|null;checked_in_at:Date|null;checked_out_at:Date|null;decision_revision:number|null;host_name?:string;school_name?:string;decided_by_label?:string|null}
+export interface VisitorApprovalWorkRecord {
+ id:string;
+ school_id:string;
+ revision:number;
+ created_at:string;
+ host:{user_id:string;label:string;available:boolean};
+}
 const visitorWorkspaceQuerySchema=z.object({
  visitor_page:z.coerce.number().int().min(1).max(2_147_483_647).default(1),
  visitor_filter:z.enum(['all','active','pending','approved','inside','closed']).default('all'),
@@ -30,11 +48,23 @@ interface VisitorWorkspacePage {
  all:number;active:number;pending:number;approved:number;inside:number;closed:number;
  page:number;total:number;total_pages:number;visitors:VisitorRecord[];
 }
-function visitorView(v:VisitorRecord) {
+function visitorDecision(v:VisitorRecord) {
+ if(!v.host_user_id||!v.decided_at||!v.decided_by)return null;
+ const revision=v.decision_revision;
+ if(revision===null)return null;
+ return {visitor_id:v.id,school_id:v.school_id,action:v.state==='denied'?'deny':'approve',revision};
+}
+function visitorView(v:VisitorRecord, at=executionNow()) {
+ const expired = new Date(v.expires_at).getTime() <= at.getTime();
+ const approval = v.host_user_id ? {
+  state: v.state === 'pending' ? expired ? 'expired' : 'pending' : v.state === 'denied' ? 'denied' : 'approved',
+  decided_at: v.decided_at,
+  decided_by_label: v.decided_by_label ?? null,
+ } : null;
  return {id:v.id,school_id:v.school_id,name:v.name,phone:v.phone,purpose:v.purpose,host_user_id:v.host_user_id,
   photo_url:v.photo_key?`/api/v1/gate/schools/${v.school_id}/visitors/${v.id}/photo/`:null,category:v.category,host_name:v.host_name,school_name:v.school_name,revision:v.revision,created_at:v.created_at,expires_at:v.expires_at,
-  decided_at:v.decided_at,checked_in_at:v.checked_in_at,checked_out_at:v.checked_out_at,
-  state:['pending','approved'].includes(v.state)&&new Date(v.expires_at).getTime()<=executionNow().getTime()?'expired':v.state};
+  decided_at:v.decided_at,checked_in_at:v.checked_in_at,checked_out_at:v.checked_out_at,approval,
+  state:['pending','approved'].includes(v.state)&&expired?'expired':v.state};
 }
 @Injectable()
 export class GateService {
@@ -65,7 +95,8 @@ export class GateService {
    FROM students s JOIN school_people p ON p.id=s.person_id
    LEFT JOIN LATERAL (SELECT cs.grade,cs.section FROM enrollments e JOIN class_sections cs ON cs.id=e.class_section_id
      WHERE e.student_id=s.id AND e.is_active ORDER BY e.enrolled_on DESC LIMIT 1) c ON true
-   LEFT JOIN LATERAL (SELECT direction FROM gate_events ge WHERE ge.student_id=s.id ORDER BY occurred_at DESC,id DESC LIMIT 1) g ON true
+   LEFT JOIN LATERAL (SELECT direction FROM gate_events ge WHERE ge.student_id=s.id
+     AND gate_movement_is_effective(ge.id,NULL,now()) ORDER BY occurred_at DESC,id DESC LIMIT 1) g ON true
    LEFT JOIN schools sc ON sc.id=s.school_id
    LEFT JOIN departure_plans dp ON dp.student_id=s.id AND dp.school_id=s.school_id AND dp.is_current AND dp.service_date=(now() AT TIME ZONE sc.timezone)::date
    LEFT JOIN departure_collection_authorities ca ON ca.id=dp.authority_id
@@ -121,6 +152,7 @@ export class GateService {
     ORDER BY e.enrolled_on DESC,e.id DESC LIMIT 1
    ) c ON true
    LEFT JOIN LATERAL (SELECT ge.direction FROM gate_events ge WHERE ge.student_id=m.id
+    AND gate_movement_is_effective(ge.id,NULL,now())
     ORDER BY ge.occurred_at DESC,ge.id DESC LIMIT 1) g ON true
    ORDER BY m.first_name,m.last_name,m.id`.execute(this.db)).rows;
  }
@@ -128,7 +160,8 @@ export class GateService {
   await this.access(user,school);z.uuid().parse(id);
   const student=(await this.people(this.db,school,'',id))[0];
   if(!student)throw new NotFoundException('Student not found.');
-  return student;
+  return { ...student, residential_outing: await this.db.transaction().execute(tx =>
+    gateResidentialOuting(tx,school,id,student.plan_id,student.plan_revision)) };
  }
  async staff(user:AuthUser,school:string,q:string) {
   await this.access(user,school);
@@ -140,6 +173,7 @@ export class GateService {
    FROM staff_profiles profile JOIN school_people person ON person.id=profile.person_id AND person.school_id=profile.school_id
    LEFT JOIN LATERAL (SELECT event.direction,event.occurred_at FROM gate_staff_events event
      WHERE event.school_id=profile.school_id AND event.staff_profile_id=profile.id
+     AND gate_movement_is_effective(NULL,event.id,now())
      ORDER BY event.occurred_at DESC,event.id DESC LIMIT 1) movement ON true
    WHERE profile.school_id=${school}::uuid AND profile.status='active'
     AND (lower(concat(person.first_name,' ',person.last_name)) LIKE ${pattern} ESCAPE '\\'
@@ -153,6 +187,7 @@ export class GateService {
    FROM staff_profiles profile JOIN school_people person ON person.id=profile.person_id AND person.school_id=profile.school_id
    LEFT JOIN LATERAL (SELECT event.direction,event.occurred_at FROM gate_staff_events event
      WHERE event.school_id=profile.school_id AND event.staff_profile_id=profile.id
+     AND gate_movement_is_effective(NULL,event.id,now())
      ORDER BY event.occurred_at DESC,event.id DESC LIMIT 1) movement ON true
    WHERE profile.school_id=${school}::uuid AND profile.id=${id}::uuid AND profile.status='active'`.execute(db)).rows[0];
   if(!profile)throw new NotFoundException('Active staff profile not found.');
@@ -178,6 +213,134 @@ export class GateService {
    await this.audit(tx,user,school,`staff_${b.direction}`,row.id);
    return{id:row.id,saved:true};
   });
+ }
+ private async correctionAccess(user:AuthUser,school:string,tx:Db) {
+  if(user.active_school_id&&user.active_school_id!==school) throw new ForbiddenException('Choose the current campus before correcting a movement.');
+  await this.admin(user,school,tx);
+  await this.access(user,school,tx);
+ }
+ private async correctionReceipt(tx:Db,user:AuthUser,school:string,id:string) {
+  const row=await tx.selectFrom('gate_movement_corrections').selectAll()
+   .where('school_id','=',school).where('id','=',id).where('actor_user_id','=',user.id).executeTakeFirst();
+  if(!row) return null;
+  const outing=(await sql<{id:string;revision:number;state:'away'|'approved'}>`SELECT outing_id id,revision,state
+    FROM residential_outing_receipts WHERE school_id=${school}::uuid AND gate_correction_id=${id}::uuid`.execute(tx)).rows[0];
+  const pickup:GatePickupExitReceipt|undefined=row.pickup_handover_id&&row.reviewed_plan_revision&&row.replacement_plan_id&&row.replacement_plan_state ? {
+   handover_id:row.pickup_handover_id,plan_revision:row.reviewed_plan_revision,replacement_plan_id:row.replacement_plan_id,
+   replacement_state:row.replacement_plan_state,outing:outing?{id:outing.id,revision:outing.revision}:null,
+  } : undefined;
+  return {id:row.id,movement_id:row.student_event_id??row.staff_event_id!,
+   kind:row.student_event_id?'student' as const:'staff' as const,recorded_at:row.recorded_at,reason:row.reason,
+   ...(outing?.state==='away'?{outing_return:outing}:{}),...(pickup?{pickup_exit:pickup}:{})};
+ }
+ async movementCorrectionConfirmation(user:AuthUser,school:string,id:string) {
+  z.uuid().parse(id);
+  return this.db.transaction().execute(async tx=>{
+   await this.correctionAccess(user,school,tx);
+   const result=await this.correctionReceipt(tx,user,school,id)??await findVisitorMovementCorrection(tx,school,user.id,id);
+   return result?{state:'accepted',result}:{state:'not_found'};
+  });
+ }
+ async correctMovement(user:AuthUser,school:string,body:unknown) {
+  const input=z.object({command_id:z.uuid(),movement_id:z.uuid(),kind:z.enum(['student','staff','visitor']),
+   reason:z.string().trim().min(3).max(500),
+   outing_return:z.object({id:z.uuid(),expected_revision:z.number().int().positive()}).strict().optional(),
+   visitor_movement:z.object({direction:z.enum(['in','out']),expected_revision:z.number().int().positive()}).strict().optional(),
+   pickup_exit:z.object({handover_id:z.uuid(),plan_revision:z.number().int().positive(),
+    outing:z.object({id:z.uuid(),revision:z.number().int().positive()}).strict().nullable()}).strict().optional(),
+  }).strict().parse(body);
+  if((input.kind==='visitor')!==Boolean(input.visitor_movement)) throw new BadRequestException('Review the exact visitor movement before continuing.');
+  if(input.outing_return && input.kind!=='student') throw new BadRequestException('An outing return requires a student movement.');
+  if(input.pickup_exit && (input.kind!=='student'||input.outing_return)) throw new BadRequestException('Review one exact pickup exit.');
+  return this.db.transaction().execute(async tx=>{
+   await this.lock(tx,school);
+   await this.correctionAccess(user,school,tx);
+   if(input.kind==='visitor') return this.correctVisitorRecord(tx,user,school,input,input.visitor_movement!);
+   const replay=await this.correctionReceipt(tx,user,school,input.command_id);
+   if(replay){
+    if(replay.movement_id!==input.movement_id||replay.kind!==input.kind||replay.reason!==input.reason||
+      replay.outing_return?.id!==input.outing_return?.id ||
+      (replay.outing_return && replay.outing_return.revision!==Number(input.outing_return?.expected_revision)+1)||
+      replay.pickup_exit?.handover_id!==input.pickup_exit?.handover_id||replay.pickup_exit?.plan_revision!==input.pickup_exit?.plan_revision||
+      replay.pickup_exit?.outing?.id!==input.pickup_exit?.outing?.id||
+      (replay.pickup_exit?.outing && replay.pickup_exit.outing.revision!==Number(input.pickup_exit?.outing?.revision)+1))
+     throw new ConflictException('This reference belongs to a different gate correction.');
+    return replay;
+   }
+   if(await tx.selectFrom('gate_movement_corrections').select('id').where('id','=',input.command_id).executeTakeFirst() ||
+      await visitorCorrectionReferenceExists(tx,input.command_id))
+    throw new ConflictException('This reference belongs to a different gate correction.');
+   const source=input.kind==='student'
+    ? await tx.selectFrom('gate_events as event').innerJoin('students as student','student.id','event.student_id')
+      .select(['event.id','event.direction','event.command_id','event.occurred_at','event.student_id as person_id'])
+      .where('student.school_id','=',school).where('event.id','=',input.movement_id).executeTakeFirst()
+    : await tx.selectFrom('gate_staff_events').select(['id','direction','command_id','occurred_at','staff_profile_id as person_id'])
+      .where('school_id','=',school).where('id','=',input.movement_id).executeTakeFirst();
+   if(!source) throw new NotFoundException('This gate movement is unavailable.');
+   if((input.kind==='student'&&source.direction==='out')!==Boolean(input.pickup_exit))
+    throw new BadRequestException('Student exits require school review of the exact pickup handover.');
+   const at=executionNow();
+   const latest=input.kind==='student'
+    ? await tx.selectFrom('gate_events').select('id').where('student_id','=',source.person_id)
+      .where(sql<boolean>`gate_movement_is_effective(id,NULL,${at})`).orderBy('occurred_at','desc').orderBy('id','desc').executeTakeFirst()
+    : await tx.selectFrom('gate_staff_events').select('id').where('school_id','=',school).where('staff_profile_id','=',source.person_id)
+      .where(sql<boolean>`gate_movement_is_effective(NULL,id,${at})`).orderBy('occurred_at','desc').orderBy('id','desc').executeTakeFirst();
+   if(latest?.id!==source.id || source.occurred_at>at)
+    throw new BadRequestException('This movement is no longer the latest effective record. Review the current gate history.');
+   if(input.pickup_exit && !await hasScopedSchoolPermission(tx,user.id,school,'departure.manage','institution',school))
+    throw new ForbiddenException('Departure management permission is required to correct a pickup exit.');
+   const replacement=input.pickup_exit
+    ? await replaceCorrectedPickupPlan(tx,school,user.id,source.person_id,source.id,input.pickup_exit,at) : null;
+   const outing=input.kind==='student'&&source.direction==='in'
+    ? await reviewOutingReturnCorrection(tx,school,source.person_id,source.id,at,input.outing_return) : null;
+   await tx.insertInto('gate_movement_corrections').values({
+    id:input.command_id,school_id:school,student_event_id:input.kind==='student'?source.id:null,
+    staff_event_id:input.kind==='staff'?source.id:null,actor_user_id:user.id,reason:input.reason,recorded_at:at,
+    ...(input.pickup_exit&&replacement?{pickup_handover_id:input.pickup_exit.handover_id,reviewed_plan_revision:input.pickup_exit.plan_revision,
+     replacement_plan_id:replacement.id,replacement_plan_state:replacement.state}:{}),
+   }).execute();
+   if(replacement) await restoreOutingBeforePickup(tx,school,user.id,input.command_id,source.id,replacement,input.reason,at);
+   if(outing) await reopenCorrectedOutingReturn(tx,school,user.id,input.command_id,outing,source.id,input.reason,at);
+   await this.observationIngress.transitionObservations(tx,{school_id:school,
+    source_type:input.kind==='student'?'gate.movement':'gate.staff_movement',
+    source_ref:source.command_id??source.id,source_record_id:source.id,state:'superseded'});
+   await this.audit(tx,user,school,'movement_corrected',input.command_id);
+   if(input.kind==='student') {
+    const currentGuardians=await this.movementGuardians(tx,school,source.person_id);
+    const outingGuardian=outing?.guardian_user_id??replacement?.outing?.guardian_user_id;
+    const guardians=outingGuardian?currentGuardians.filter(actor=>actor===outingGuardian):currentGuardians;
+    await this.events.enqueueUserEvent(tx,{schoolId:school,eventType:'departure.updated',aggregateType:'gate_event',
+     aggregateId:source.id,audienceUserIds:guardians,idempotencyKey:`gate-correction:${input.command_id}`,
+     payload:{student_id:source.person_id,action:'movement_corrected',...(outing||replacement?{refresh:['notifications','departure','attention']}: {})},notificationUserIds:guardians,
+     notificationPayload:{kind:'general',title:outing?'Outing return corrected':replacement?'Pickup exit corrected':'Gate entry corrected',
+      body:replacement?'The school corrected a recorded pickup. Check the current departure plan or contact your school.':outing?'The school corrected a recorded return. Review the current outing or contact the residential team.':'The school corrected an earlier gate entry. Check the current gate record or contact your school.',
+      link:`/areas/departure/plan?scope=dependent&student_id=${source.person_id}${outing?`&outing=${outing.id}`:''}`,metadata:{school_id:school,student_id:source.person_id}}});
+   }
+   return (await this.correctionReceipt(tx,user,school,input.command_id))!;
+  });
+ }
+ private async correctVisitorRecord(tx:Transaction<Database>,user:AuthUser,school:string,
+  input:{command_id:string;movement_id:string;reason:string},review:VisitorMovementReview) {
+  const replay=await findVisitorMovementCorrection(tx,school,user.id,input.command_id);
+  if(replay){
+   if(replay.movement_id!==input.movement_id||replay.reason!==input.reason||
+      replay.visitor_movement.direction!==review.direction||replay.visitor_movement.revision!==review.expected_revision+1)
+    throw new ConflictException('This reference belongs to a different gate correction.');
+   return replay;
+  }
+  if(await visitorCorrectionReferenceExists(tx,input.command_id) ||
+     await tx.selectFrom('gate_movement_corrections').select('id').where('id','=',input.command_id).executeTakeFirst())
+   throw new ConflictException('This reference belongs to a different gate correction.');
+  const corrected=await correctVisitorMovement(tx,school,user.id,input.movement_id,input.command_id,input.reason,review,executionNow());
+  await this.observationIngress.transitionObservations(tx,{school_id:school,source_type:'gate.visitor_movement',
+   source_ref:corrected.sourceRef,source_record_id:corrected.sourceRecordId,state:'superseded'});
+  await this.audit(tx,user,school,'visitor_movement_corrected',input.command_id);
+  const visitor=(await sql<VisitorRecord>`SELECT * FROM gate_visitors WHERE school_id=${school}::uuid AND id=${input.movement_id}::uuid`.execute(tx)).rows[0]!;
+  await this.visitorChanged(tx,visitor,'corrected');
+  return (await findVisitorMovementCorrection(tx,school,user.id,input.command_id))!;
+ }
+ private async movementGuardians(tx:Db,school:string,student:string) {
+  return (await sql<{user_id:string}>`SELECT DISTINCT p.user_id FROM parents p JOIN guardian_relationships gr ON gr.guardian_id=p.id JOIN school_memberships m ON m.user_id=p.user_id AND m.school_id=gr.school_id AND m.role='guardian' AND m.is_active WHERE gr.student_id=${student}::uuid AND gr.school_id=${school}::uuid AND p.user_id IS NOT NULL`.execute(tx)).rows.map(g=>g.user_id);
  }
  async workspace(user:AuthUser,school:string,query:unknown={}) {
   await this.access(user,school);
@@ -209,33 +372,62 @@ export class GateService {
      created_at DESC,id DESC LIMIT ${pageSize} OFFSET (SELECT (page-1)*${pageSize} FROM page)
    ) visit),'[]'::jsonb) visitors FROM counts CROSS JOIN page`.execute(this.db)).rows[0]!;
   const {all,active,pending,approved,inside,closed,page,total,total_pages,visitors}=visitorPage;
-  const focusedVisitor=selected.visitor_id?(await sql<VisitorRecord>`SELECT v.*,u.first_name||' '||u.last_name host_name
+  const focusedVisitor=selected.visitor_id?(await sql<VisitorRecord>`SELECT v.*,u.first_name||' '||u.last_name host_name,
+   decider.first_name||' '||decider.last_name decided_by_label
    FROM gate_visitors v LEFT JOIN users u ON u.id=v.host_user_id
+   LEFT JOIN users decider ON decider.id=v.decided_by
    WHERE v.school_id=${school}::uuid AND v.id=${selected.visitor_id}::uuid`.execute(this.db)).rows[0]:undefined;
   const hosts=await this.db.selectFrom('school_memberships as m').innerJoin('users as u','u.id','m.user_id').select(['u.id','u.first_name','u.last_name']).distinct().where('m.school_id','=',school).where('m.is_active','=',true).where('u.is_active','=',true).where('m.role','in',['admin','staff']).execute();
   const office=await this.db.selectFrom('school_contacts').select(['name','phone']).where('school_id','=',school).where('phone','!=','').orderBy('priority').executeTakeFirst();
+  const pickupAccess=await hasScopedSchoolPermission(this.db,user.id,school,'departure.manage','institution',school);
   const activity=(await sql<GateActivity>`WITH rows AS (
     SELECT 'student'::text kind,event.id::text id,student.id::text person_id,concat(person.first_name,' ',person.last_name) name,
       COALESCE(NULLIF(student.avatar_url,''),person.avatar_url) avatar_url,COALESCE(class.grade||' '||class.section,'Student') detail,
-      event.direction,event.occurred_at,NULL::text state
+      event.direction,event.occurred_at,NULL::text state,correction.recorded_at corrected_at,
+      CASE WHEN outing.id IS NOT NULL THEN jsonb_build_object('id',outing.id,'revision',outing.revision) END outing_return,
+      NULL::int visitor_revision,
+      CASE WHEN plan.id IS NOT NULL THEN jsonb_build_object('handover_id',handover.id,'plan_revision',plan.revision,'outing',
+        CASE WHEN pickup_outing.id IS NOT NULL THEN jsonb_build_object('id',pickup_outing.id,'revision',pickup_outing.revision) END) END pickup_exit,
+      NOT EXISTS(SELECT 1 FROM gate_events newer WHERE newer.student_id=event.student_id
+        AND (newer.occurred_at,newer.id)>(event.occurred_at,event.id)
+        AND gate_movement_is_effective(newer.id,NULL,now())) is_latest
     FROM gate_events event JOIN students student ON student.id=event.student_id
     JOIN school_people person ON person.id=student.person_id AND person.school_id=student.school_id
+    LEFT JOIN gate_movement_corrections correction ON correction.school_id=student.school_id AND correction.student_event_id=event.id
+    LEFT JOIN residential_outings outing ON outing.school_id=student.school_id AND outing.student_id=student.id
+      AND outing.return_event_id=event.id AND outing.state='returned'
+    LEFT JOIN departure_handovers handover ON ${pickupAccess} AND handover.school_id=student.school_id AND handover.gate_event_id=event.id
+    LEFT JOIN departure_plans plan ON plan.school_id=handover.school_id AND plan.id=handover.plan_id AND plan.is_current AND plan.state='completed'
+    LEFT JOIN residential_outings pickup_outing ON pickup_outing.school_id=student.school_id AND pickup_outing.student_id=student.id
+      AND pickup_outing.exit_event_id=event.id AND pickup_outing.state='away'
     LEFT JOIN LATERAL (SELECT section.grade,section.section FROM enrollments enrollment JOIN class_sections section ON section.id=enrollment.class_section_id
       WHERE enrollment.student_id=student.id AND enrollment.is_active AND section.school_id=${school}::uuid
       ORDER BY enrollment.enrolled_on DESC,enrollment.id DESC LIMIT 1) class ON true
     WHERE student.school_id=${school}::uuid
     UNION ALL
     SELECT 'staff',event.id::text,profile.id::text,concat(person.first_name,' ',person.last_name),person.avatar_url,
-      COALESCE(NULLIF(profile.designation,''),'Staff'),event.direction,event.occurred_at,NULL::text
+      COALESCE(NULLIF(profile.designation,''),'Staff'),event.direction,event.occurred_at,NULL::text,correction.recorded_at,NULL::jsonb,NULL::int,NULL::jsonb,
+      NOT EXISTS(SELECT 1 FROM gate_staff_events newer WHERE newer.school_id=event.school_id AND newer.staff_profile_id=event.staff_profile_id
+        AND (newer.occurred_at,newer.id)>(event.occurred_at,event.id)
+        AND gate_movement_is_effective(NULL,newer.id,now()))
     FROM gate_staff_events event JOIN staff_profiles profile ON profile.id=event.staff_profile_id AND profile.school_id=event.school_id
-    JOIN school_people person ON person.id=profile.person_id AND person.school_id=profile.school_id WHERE event.school_id=${school}::uuid
+    JOIN school_people person ON person.id=profile.person_id AND person.school_id=profile.school_id
+    LEFT JOIN gate_movement_corrections correction ON correction.school_id=event.school_id AND correction.staff_event_id=event.id
+    WHERE event.school_id=${school}::uuid
     UNION ALL
     SELECT 'visitor',visitor.id::text,visitor.id::text,visitor.name,NULL::text,visitor.category,
       CASE WHEN visitor.checked_out_at IS NOT NULL THEN 'out' ELSE 'in' END,
-      COALESCE(visitor.checked_out_at,visitor.checked_in_at),visitor.state
+      COALESCE(visitor.checked_out_at,visitor.checked_in_at),visitor.state,NULL::timestamptz,NULL::jsonb,
+      visitor.revision,NULL::jsonb,visitor.state IN ('inside','out')
     FROM gate_visitors visitor WHERE visitor.school_id=${school}::uuid AND visitor.checked_in_at IS NOT NULL
+    UNION ALL
+    SELECT 'visitor',correction.id::text,visitor.id::text,visitor.name,NULL::text,visitor.category,correction.direction,
+      correction.occurred_at,visitor.state,correction.recorded_at,NULL::jsonb,NULL::int,NULL::jsonb,false
+    FROM gate_visitor_movement_corrections correction
+    JOIN gate_visitors visitor ON visitor.school_id=correction.school_id AND visitor.id=correction.visitor_id
+    WHERE correction.school_id=${school}::uuid
   ) SELECT * FROM rows ORDER BY occurred_at DESC,id DESC LIMIT 50`.execute(this.db)).rows;
-  return {office:office??null,visitors:visitors.map(visitorView),focused_visitor:focusedVisitor?visitorView(focusedVisitor):null,hosts:hosts.map(h=>({id:h.id,name:`${h.first_name} ${h.last_name}`})),pending,activity,
+  return {office:office??null,visitors:visitors.map(visitor=>visitorView(visitor)),focused_visitor:focusedVisitor?visitorView(focusedVisitor):null,hosts:hosts.map(h=>({id:h.id,name:`${h.first_name} ${h.last_name}`.trim() || 'Campus host'})),pending,activity,
    visitor_counts:{all,active,pending,approved,inside,closed},
    visitor_pagination:{page,page_size:pageSize,total,total_pages,has_previous:page>1,has_next:page<total_pages,filter:selected.visitor_filter}};
  }
@@ -253,19 +445,56 @@ export class GateService {
    const person=(await this.people(tx,school,'',b.student_id))[0]!;
    if(b.kind==='pickup' && (!person.plan_id || person.plan_state!=='ready' || !['guardian_pickup','authorized_collector','independent_departure'].includes(person.mode??''))) throw new ConflictException('School must approve the arrangement and mark the student ready first.');
    if(b.kind==='pickup'&&!await this.collectionCurrent(tx,school,person))throw new ForbiddenException('Pickup authority was revoked or has expired.');
-   // A parent may display only their own currently approved guardian collection pass.
    if(!isAdmin && b.kind==='pickup') {
-    const own=(await sql<{allowed:boolean}>`SELECT EXISTS(SELECT 1 FROM departure_collection_authorities ca JOIN guardian_relationships gr ON gr.id=ca.guardian_relationship_id JOIN parents p ON p.id=gr.guardian_id WHERE ca.id=${person.authority_id}::uuid AND p.user_id=${user.id}::uuid AND ca.status='active') allowed`.execute(tx)).rows[0]?.allowed;
-    if(!own) throw new ForbiddenException('The school must issue this pass to the approved collecting person.');
+    if(!person.plan_id||!person.plan_revision) throw new ForbiddenException('The school must issue this pass to the approved collecting person.');
+    return this.replaceGuardianPickupPass(tx,user,school,{student_id:b.student_id,plan_id:person.plan_id,expected_revision:person.plan_revision});
    }
    const token=newGateToken(),expires=new Date(executionNow().getTime()+(b.kind==='student'?365*86400000:15*60000));
-   const result=(await sql<{id:string}>`INSERT INTO gate_qr_passes(school_id,student_id,plan_id,token_hash,kind,expires_at,created_by) VALUES(${school}::uuid,${b.student_id}::uuid,${b.kind==='pickup'?person.plan_id:null}::uuid,${gateTokenHash(token)},${b.kind},${expires},${user.id}::uuid) RETURNING id`.execute(tx)).rows[0]!;
+   const result=(await sql<{id:string}>`INSERT INTO gate_qr_passes(school_id,student_id,plan_id,plan_revision,token_hash,kind,expires_at,created_by) VALUES(${school}::uuid,${b.student_id}::uuid,${b.kind==='pickup'?person.plan_id:null}::uuid,${b.kind==='pickup'?person.plan_revision:null},${gateTokenHash(token)},${b.kind},${expires},${user.id}::uuid) RETURNING id`.execute(tx)).rows[0]!;
    await this.audit(tx,user,school,'pass_issued',result.id);
    return {qr:token,expires_at:expires,kind:b.kind,name:person.name};
   });
  }
+ async issueGuardianPickupPass(user:AuthUser,school:string,body:unknown) {
+  const input=z.object({student_id:z.uuid(),plan_id:z.uuid(),expected_revision:z.number().int().positive()}).strict().parse(body);
+  return this.db.transaction().execute(async tx=>{
+   await this.lock(tx,school);
+   return this.replaceGuardianPickupPass(tx,user,school,input);
+  });
+ }
+ private async replaceGuardianPickupPass(tx:Transaction<Database>,user:AuthUser,school:string,
+  input:{student_id:string;plan_id:string;expected_revision:number}) {
+  if(!user.is_active||user.active_school_id!==school) throw new ForbiddenException('Choose the learner’s institution before opening a pickup pass.');
+  const at=executionNow();
+  if(!await this.guardianPickupCurrent(tx,school,input.student_id,input.plan_id,input.expected_revision,user.id,at))
+   throw new ForbiddenException('A current school-approved collection by this guardian is required.');
+  const person=(await this.people(tx,school,'',input.student_id))[0];
+  if(!person) throw new NotFoundException('This pickup is unavailable.');
+  const token=newGateToken(), expires=new Date(at.getTime()+15*60_000);
+  await sql`UPDATE gate_qr_passes SET revoked_at=${at} WHERE school_id=${school}::uuid AND plan_id=${input.plan_id}::uuid
+   AND created_by=${user.id}::uuid AND used_at IS NULL AND revoked_at IS NULL`.execute(tx);
+  const pass=(await sql<{id:string}>`INSERT INTO gate_qr_passes(school_id,student_id,plan_id,plan_revision,guardian_bound,token_hash,kind,expires_at,created_by)
+   VALUES(${school}::uuid,${input.student_id}::uuid,${input.plan_id}::uuid,${input.expected_revision},true,${guardianPickupTokenHash(school,token)},'pickup',${expires},${user.id}::uuid) RETURNING id`.execute(tx)).rows[0]!;
+  await this.audit(tx,user,school,'guardian_pickup_pass_issued',pass.id);
+  return {qr:token,expires_at:expires,kind:'pickup' as const,name:person.name.trim(),student_id:input.student_id,
+   plan_id:input.plan_id,plan_revision:input.expected_revision};
+ }
+ private async guardianPickupCurrent(db:Db,school:string,student:string,plan:string,revision:number,guardian:string,at=executionNow()) {
+  return (await sql<{allowed:boolean}>`SELECT guardian_pickup_pass_current(${school}::uuid,${student}::uuid,${plan}::uuid,
+   ${revision}::int,${guardian}::uuid,${at}::timestamptz) AS allowed`.execute(db)).rows[0]?.allowed===true;
+ }
+ private async assertCurrentPickupPass(db:Db,school:string,student:Person,p:Pass) {
+  if(student.plan_id!==p.plan_id || student.plan_state!=='ready' ||
+    (p.plan_revision!==null && p.plan_revision!==student.plan_revision))
+   throw new ConflictException('The pickup arrangement has changed. Contact the school office.');
+  if(!await this.collectionCurrent(db,school,student) || (p.guardian_bound && (!p.plan_id || !p.plan_revision ||
+    !await this.guardianPickupCurrent(db,school,student.id,p.plan_id,p.plan_revision,p.created_by))))
+   throw new ForbiddenException('Pickup authority was revoked or has expired.');
+ }
  private async pass(db:Db,school:string,token:string) {
-  const p=(await sql<Pass>`SELECT * FROM gate_qr_passes WHERE school_id=${school}::uuid AND token_hash=${gateTokenHash(token)} FOR UPDATE`.execute(db)).rows[0];
+  const p=(await sql<Pass>`SELECT * FROM gate_qr_passes WHERE school_id=${school}::uuid AND (
+    (guardian_bound AND token_hash=${guardianPickupTokenHash(school,token)}) OR
+    (NOT guardian_bound AND token_hash=${gateTokenHash(token)})) FOR UPDATE`.execute(db)).rows[0];
   if(!p) throw new NotFoundException('QR pass not found in this school.'); assertPassUsable(p); return p;
  }
  async scan(user:AuthUser,school:string,body:unknown) {
@@ -276,23 +505,36 @@ export class GateService {
    if(visitor){if(!['approved','inside'].includes(visitor.state)||new Date(visitor.pass_expires_at).getTime()<=executionNow().getTime()||(visitor.state==='approved'&&new Date(visitor.expires_at).getTime()<=executionNow().getTime())) throw new ConflictException('Visitor pass expired or was already used.');return {visitor:visitorView(visitor),kind:'visitor' as const};}
    const p=await this.pass(tx,school,b.qr); const student=(await this.people(tx,school,'',p.student_id))[0];
    if(!student) throw new NotFoundException('Student not found.');
-   if(p.kind==='pickup' && (student.plan_id!==p.plan_id || student.plan_state!=='ready')) throw new ConflictException('The pickup arrangement has changed. Contact the school office.');
-   if(p.kind==='pickup'&&!await this.collectionCurrent(tx,school,student))throw new ForbiddenException('Pickup authority was revoked or has expired.');
-   return {student,kind:p.kind};});
+   if(p.kind==='pickup') await this.assertCurrentPickupPass(tx,school,student,p);
+   const outing=await gateResidentialOuting(tx,school,student.id,student.plan_id,student.plan_revision);
+   if(p.kind==='pickup' && outing?.state!=='approved') await assertNoUnreadyOutingPickup(tx,school,student.id,p.plan_id);
+   return {student:{...student,residential_outing:outing},kind:p.kind};});
  }
  async movement(user:AuthUser,school:string,body:unknown) {
-  const b=z.object({student_id:z.uuid(),direction:z.enum(['in','out']),qr:z.string().max(100).optional(),command_id:z.uuid(),identity_verified:z.literal(true),gate:z.string().trim().min(1).max(80).default('Main gate')}).parse(body);
+  const b=z.object({student_id:z.uuid(),direction:z.enum(['in','out']),qr:z.string().max(100).optional(),command_id:z.uuid(),identity_verified:z.literal(true),gate:z.string().trim().min(1).max(80).default('Main gate'),residential_outing:z.object({id:z.uuid(),expected_revision:z.number().int().positive()}).strict().optional()}).parse(body);
   return this.db.transaction().execute(async tx=>{
    await this.lock(tx,school); await this.access(user,school,tx);
    const previous=await tx.selectFrom('gate_events').select(['id','student_id','direction','recorded_by']).where('command_id','=',b.command_id).executeTakeFirst();
-   if(previous){if(previous.student_id!==b.student_id || previous.direction!==b.direction || previous.recorded_by!==user.id) throw new ConflictException('Movement reference was already used.');return {id:previous.id,saved:true};}
+   const outingHash=outingMovementHash(b);
+   if(previous){
+    if(previous.student_id!==b.student_id || previous.direction!==b.direction || previous.recorded_by!==user.id)
+     throw new ConflictException('Movement reference was already used.');
+    const outing=await priorOutingMovement(tx,school,user.id,b.command_id,outingHash,!!b.residential_outing);
+    return {id:previous.id,saved:true,...(outing?{residential_outing:outing}:{})};
+   }
    const person=(await this.people(tx,school,'',b.student_id))[0]; if(!person) throw new NotFoundException('Student not found.');
    const p=b.qr?await this.pass(tx,school,b.qr):null;
    if(p && p.student_id!==b.student_id) throw new BadRequestException('QR does not match this student.');
    assertGateTransition(person.direction??undefined,b.direction);
+   const currentOuting=await gateResidentialOuting(tx,school,b.student_id,person.plan_id,person.plan_revision,true);
+   const outing=assertOutingMovement(currentOuting,b.direction,b.residential_outing);
    if(p?.kind==='pickup' && b.direction!=='out') throw new BadRequestException('Pickup QR is for exit only.');
+   const movementId=randomUUID();
+   let observedAt:Date;
    if(b.direction==='out') {
+    if(!outing) await assertNoUnreadyOutingPickup(tx,school,b.student_id,person.plan_id);
     if(!p || p.kind!=='pickup' || person.plan_id!==p.plan_id || person.plan_state!=='ready') throw new ConflictException('A current approved pickup QR is required for exit.');
+    await this.assertCurrentPickupPass(tx,school,person,p);
     const plan=await tx.selectFrom('departure_plans').selectAll().where('school_id','=',school).where('id','=',p.plan_id!).where('is_current','=',true).forUpdate().executeTakeFirstOrThrow();
     if(!['guardian_pickup','authorized_collector','independent_departure'].includes(plan.mode)) throw new BadRequestException('Use the school transport workflow for this departure.');
     let snapshot:Record<string,unknown>={};
@@ -300,12 +542,15 @@ export class GateService {
      const a=await tx.selectFrom('departure_collection_authorities').selectAll().where('id','=',plan.authority_id!).where('school_id','=',school).where('student_id','=',b.student_id).where('status','=','active').where('valid_from','<=',plan.service_date).where(eb=>eb.or([eb('valid_until','is',null),eb('valid_until','>=',plan.service_date)])).executeTakeFirst();
      if(!a) throw new ForbiddenException('Pickup authority was revoked or has expired.');snapshot={authority_id:a.id,revision:a.revision};
     }
-    await tx.insertInto('departure_handovers').values({school_id:school,plan_id:plan.id,student_id:b.student_id,outcome:plan.mode==='independent_departure'?'departed_independently':'handed_over',authority_id:plan.authority_id,authority_snapshot:snapshot,evidence_method:'in_person_verification',note:'QR checked and identity verified at gate',occurred_at:executionNow(),recorded_by:user.id}).execute();
-    await tx.updateTable('departure_plans').set({state:'completed',revision:plan.revision+1,updated_at:executionNow()}).where('id','=',plan.id).execute();
+    observedAt=executionNow();
+    await tx.insertInto('departure_handovers').values({school_id:school,plan_id:plan.id,student_id:b.student_id,outcome:plan.mode==='independent_departure'?'departed_independently':'handed_over',authority_id:plan.authority_id,authority_snapshot:snapshot,evidence_method:'in_person_verification',note:'QR checked and identity verified at gate',occurred_at:observedAt,recorded_by:user.id,gate_event_id:movementId}).execute();
+    await tx.updateTable('departure_plans').set({state:'completed',revision:plan.revision+1,updated_at:observedAt}).where('id','=',plan.id).execute();
     await sql`UPDATE gate_qr_passes SET used_at=now() WHERE id=${p.id}::uuid`.execute(tx);
+   } else {
+    observedAt=executionNow();
    }
-   const observedAt=executionNow();
-   const row=await tx.insertInto('gate_events').values({student_id:b.student_id,direction:b.direction,gate:b.gate,source:'gatekeeper',device_reference:'',occurred_at:observedAt,recorded_by:user.id,command_id:b.command_id}).returning('id').executeTakeFirstOrThrow();
+   const row=await tx.insertInto('gate_events').values({id:movementId,student_id:b.student_id,direction:b.direction,gate:b.gate,source:'gatekeeper',device_reference:'',occurred_at:observedAt,recorded_by:user.id,command_id:b.command_id}).returning('id').executeTakeFirstOrThrow();
+   const outingReceipt=outing?await recordOutingMovement(tx,school,user.id,b.command_id,outingHash,outing,row.id,observedAt):undefined;
    const student=await tx.selectFrom('students as student')
     .innerJoin('school_people as person','person.id','student.person_id')
     .select(['student.id','student.admission_number','person.first_name','person.last_name','person.revision'])
@@ -329,19 +574,59 @@ export class GateService {
     domain_event_id:null,
    }]);
    await this.audit(tx,user,school,b.direction,row.id);
-   const guardians=(await sql<{user_id:string}>`SELECT DISTINCT p.user_id FROM parents p JOIN guardian_relationships gr ON gr.guardian_id=p.id JOIN school_memberships m ON m.user_id=p.user_id AND m.school_id=gr.school_id AND m.role='guardian' AND m.is_active WHERE gr.student_id=${b.student_id}::uuid AND gr.school_id=${school}::uuid AND p.user_id IS NOT NULL`.execute(tx)).rows.map(g=>g.user_id);
+   const guardians=await this.movementGuardians(tx,school,b.student_id);
    await this.events.enqueueUserEvent(tx,{schoolId:school,eventType:'departure.updated',aggregateType:'gate_event',aggregateId:row.id,audienceUserIds:guardians,idempotencyKey:`gate:${row.id}`,payload:{student_id:b.student_id,direction:b.direction},notificationUserIds:guardians,notificationPayload:{kind:'general',title:b.direction==='in'?'Student entered school':'Student left school',body:`${person.name} ${b.direction==='in'?'entered':'left'} through ${b.gate}.`,link:`/areas/departure/plan?scope=dependent&student_id=${b.student_id}`,metadata:{school_id:school,student_id:b.student_id}}});
-   return {id:row.id,saved:true};
+   return {id:row.id,saved:true,...(outingReceipt?{residential_outing:outingReceipt}:{})};
   });
  }
  async approvals(user:AuthUser) {
+  const at=executionNow();
   const rows=(await sql<VisitorRecord>`SELECT v.*,s.name school_name,u.first_name||' '||u.last_name host_name
    FROM gate_visitors v JOIN schools s ON s.id=v.school_id JOIN users u ON u.id=v.host_user_id AND u.is_active
-   WHERE v.host_user_id=${user.id}::uuid AND v.state='pending' AND v.expires_at>now()
+   WHERE v.host_user_id=${user.id}::uuid AND v.state='pending' AND v.expires_at>${at}
     AND (${user.active_school_id??null}::uuid IS NULL OR v.school_id=${user.active_school_id??null}::uuid)
     AND EXISTS(SELECT 1 FROM school_memberships m WHERE m.school_id=v.school_id AND m.user_id=${user.id}::uuid AND m.is_active AND m.role IN ('staff','admin'))
    ORDER BY v.created_at,v.id LIMIT 30`.execute(this.db)).rows;
-  return rows.map(visitorView);
+  return rows.map(visitor=>visitorView(visitor,at));
+ }
+ async visitorApproval(user:AuthUser,school:string,id:string) {
+  z.uuid().parse(school);z.uuid().parse(id);
+  const unavailable = () => new NotFoundException('This visitor approval is unavailable.');
+  if(user.active_school_id&&user.active_school_id!==school)throw unavailable();
+  const row=(await sql<VisitorRecord>`SELECT v.*,host.first_name||' '||host.last_name host_name,
+   decider.first_name||' '||decider.last_name decided_by_label
+   FROM gate_visitors v JOIN users host ON host.id=v.host_user_id
+   LEFT JOIN users decider ON decider.id=v.decided_by
+   WHERE v.school_id=${school}::uuid AND v.id=${id}::uuid AND EXISTS(
+    SELECT 1 FROM school_memberships member JOIN users actor ON actor.id=member.user_id AND actor.is_active
+    WHERE member.school_id=v.school_id AND member.user_id=${user.id}::uuid AND member.is_active
+     AND (member.role='admin' OR (member.role='staff' AND v.host_user_id=actor.id))
+   )`.execute(this.db)).rows[0];
+  if(!row)throw unavailable();
+  const visitor=visitorView(row);
+  return {visitor,can_decide:visitor.state==='pending'};
+ }
+ async approvalWork(user:AuthUser,school:string):Promise<{needs_me:VisitorApprovalWorkRecord[];waiting:VisitorApprovalWorkRecord[]}> {
+  z.uuid().parse(school);
+  const needs_me:VisitorApprovalWorkRecord[]=[],waiting:VisitorApprovalWorkRecord[]=[];
+  if(user.active_school_id&&user.active_school_id!==school)return {needs_me,waiting};
+  const at=executionNow();
+  const desk=await hasScopedSchoolPermission(this.db,user.id,school,'gate.manage','institution',school);
+  const rows=(await sql<{id:string;revision:number;created_at:Date;host_user_id:string;host_name:string;host_available:boolean;recorded_by:string}>`
+   SELECT v.id,v.revision,v.created_at,v.recorded_by,host.id host_user_id,host.first_name||' '||host.last_name host_name,
+    host.is_active AND EXISTS(SELECT 1 FROM school_memberships m
+     WHERE m.user_id=host.id AND m.school_id=v.school_id AND m.is_active AND m.role IN ('staff','admin')) host_available
+   FROM gate_visitors v JOIN users host ON host.id=v.host_user_id
+   WHERE v.school_id=${school}::uuid AND v.state='pending' AND v.expires_at>${at}
+     AND (v.host_user_id=${user.id}::uuid OR (${desk} AND v.recorded_by=${user.id}::uuid))
+   ORDER BY v.created_at,v.id`.execute(this.db)).rows;
+  for(const row of rows) {
+   const item={id:row.id,school_id:school,revision:row.revision,created_at:new Date(row.created_at).toISOString(),
+    host:{user_id:row.host_user_id,label:row.host_name,available:row.host_available}};
+   if(row.host_user_id===user.id&&row.host_available)needs_me.push(item);
+   else if(desk&&row.recorded_by===user.id)waiting.push(item);
+  }
+  return {needs_me,waiting};
  }
  private async visitorChanged(tx:Db,v:VisitorRecord,action:string) {
   const audience=(await sql<{user_id:string}>`SELECT DISTINCT m.user_id FROM school_memberships m
@@ -350,15 +635,15 @@ export class GateService {
     AND (m.user_id=${v.host_user_id}::uuid OR m.role='admin'
       OR staff_has_resource_permission(m.school_id,m.user_id,'gate.manage','institution',m.school_id))`.execute(tx)).rows.map(row=>row.user_id);
   const requested=action==='requested';
-  const labels:Record<string,string>={requested:'Visitor approval requested',approve:'Visitor approved',deny:'Visitor declined',in:'Visitor checked in',out:'Visitor checked out'};
+  const labels:Record<string,string>={requested:'Visitor approval requested',approve:'Visitor approved',deny:'Visitor declined',in:'Visitor checked in',out:'Visitor checked out',corrected:'Visitor movement corrected'};
   await this.events.enqueueUserEvent(tx,{schoolId:v.school_id,eventType:'gate.visitor.updated',aggregateType:'gate_visitor',aggregateId:v.id,
    audienceUserIds:audience,payload:{visitor_id:v.id,revision:v.revision,action,refresh:['gate','notifications']},
    idempotencyKey:`gate-visitor:${v.id}:${v.revision}`,notificationUserIds:requested&&v.host_user_id?[v.host_user_id]:['approve','deny'].includes(action)?[v.recorded_by]:v.host_user_id?[v.host_user_id]:[],
    notificationPayload:{kind:'general',title:labels[action],body:requested?`${v.name} is waiting at the gate. ${v.purpose}`:`${v.name} · ${labels[action]}`,
     link:requested
-      ? `/work/in-out/approvals?visitor=${encodeURIComponent(v.id)}&school=${encodeURIComponent(v.school_id)}`
+      ? visitorApprovalHref(v.school_id,v.id)
       : ['approve','deny'].includes(action)
-        ? `/areas/in-out/operate?section=visitors&visitor=${encodeURIComponent(v.id)}`
+        ? gateVisitorHref(v.id)
         : `/areas/in-out/operate?section=records&visitor=${encodeURIComponent(v.id)}`,
     metadata:{school_id:v.school_id,visitor_id:v.id}}});
  }
@@ -429,7 +714,9 @@ export class GateService {
    if(decision){
     const member=await tx.selectFrom('school_memberships as m').innerJoin('users as u','u.id','m.user_id').select('m.role').where('m.school_id','=',school).where('m.user_id','=',user.id).where('m.is_active','=',true).where('u.is_active','=',true).where('m.role','in',['staff','admin']).executeTakeFirst();
     if(!member||(member.role!=='admin'&&v.host_user_id!==user.id)||(user.active_school_id&&user.active_school_id!==school))throw new ForbiddenException('Only the requested host or a school administrator can decide this request.');
-    if(b.expected_revision!==undefined&&v.state===state&&v.decided_by===user.id&&v.revision===b.expected_revision+1)return {saved:true,visitor:visitorView(v)};
+    const retained=visitorDecision(v);
+    if(b.expected_revision!==undefined&&retained?.action===action&&v.decided_by===user.id&&retained.revision===b.expected_revision+1)
+     return {saved:true,visitor:visitorView(v),decision:retained};
    }else await this.access(user,school,tx);
    if(b.expected_revision!==undefined&&b.expected_revision!==v.revision)throw new ConflictException('Visitor request changed. Refresh and review the current status.');
    if((decision||action==='in')&&new Date(v.expires_at).getTime()<=executionNow().getTime())throw new ConflictException('Visitor request expired. Ask the gate desk for a new request.');
@@ -442,7 +729,7 @@ export class GateService {
     WHERE id=${id}::uuid AND school_id=${school}::uuid RETURNING *`.execute(tx)).rows[0]!;
    if(action==='in'||action==='out')await this.recordVisitorMovementObservation(tx,updated,action,user.id);
    await this.audit(tx,user,school,`visitor_${action}`,id);await this.visitorChanged(tx,updated,action);
-   return {saved:true,visitor:visitorView({...updated,host_name:v.host_name??''})};
+   return {saved:true,visitor:visitorView({...updated,host_name:v.host_name??''}),...(decision?{decision:visitorDecision(updated)}:{})};
   });
  }
  async visitorPass(user:AuthUser,school:string,id:string) {

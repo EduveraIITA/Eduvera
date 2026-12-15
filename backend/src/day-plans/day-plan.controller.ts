@@ -35,8 +35,9 @@ export class DayPlanController {
     @Query("school_id") school: string,
     @Query("start") start: string,
     @Query("end") end: string,
+    @Query("campus_id") campus?: string,
   ) {
-    return this.plans.teacherSummary(req.authUser, school, start, end);
+    return this.plans.teacherSummary(req.authUser, school, start, end, campus);
   }
   @Get("admin/summary") adminSummary(
     @Req() req: AuthenticatedRequest,

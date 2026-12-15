@@ -1,3 +1,4 @@
+import { dailyRegisterDeadline } from '../operating-rules/campus-daily-register-deadline.js';
 import { sql, type Kysely, type Transaction } from "kysely";
 import type { Database } from "../database/types.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
@@ -29,6 +30,11 @@ export interface AttendanceClassWorkspace {
   date_open: boolean;
   can_mark: boolean;
   availability_reason: string | null;
+  campus_id?: string | null;
+  campus_label?: string | null;
+  daily_occurs_at?: Date;
+  submission_due_at?: Date;
+  submission_escalates_at?: Date;
 }
 
 export async function attendanceDayPolicy(
@@ -75,7 +81,7 @@ export async function attendanceDayPolicy(
  * One school-scoped batch query; no per-class network/database requests.
  */
 export async function attendanceWorkspace(
-  db: Kysely<Database>, schoolId: string, userId: string, role: string, date: string,
+  db: Kysely<Database>, schoolId: string, userId: string, role: string, date: string, includeDailyDeadline = false,
 ): Promise<AttendanceClassWorkspace[]> {
   const result = await sql<AttendanceClassWorkspace>`
     WITH today AS MATERIALIZED (
@@ -112,7 +118,7 @@ export async function attendanceWorkspace(
       WHERE e.is_active AND e.enrolled_on<=${date}::date
       GROUP BY e.class_section_id, e.term_id
     )
-    SELECT cs.id AS class_section_id, 'Class ' || cs.grade || cs.section AS class_name,
+    SELECT cs.id AS class_section_id, academic_class_label(cs.cohort_kind,cs.grade,cs.section) AS class_name,
       cs.grade, cs.section, cs.room_number, t.id AS term_id, t.name AS term_name, t.academic_year,
       l.starts_at, l.ends_at, COALESCE(l.periods_today,0)::int AS periods_today,
       COALESCE(r.student_count,0)::int AS student_count, COALESCE(r.marked_count,0)::int AS marked_count,
@@ -152,6 +158,10 @@ export async function attendanceWorkspace(
         WHEN ${role}<>'admin' AND NOT COALESCE(l.substitute,false) AND NOT staff_has_class_permission(${schoolId}::uuid,${userId}::uuid,'attendance.record',cs.id,${date}::date) THEN 'Your assignment does not allow recording attendance for this class on this date.'
         ELSE NULL
       END AS availability_reason
+      ${includeDailyDeadline ? sql`,deadline_campus.id AS campus_id,deadline_campus.name AS campus_label,
+        ((${date}::date + COALESCE(l.starts_at,time '12:00')) AT TIME ZONE school.timezone) AS daily_occurs_at,
+        deadline.due_at AS submission_due_at,deadline.due_at
+        +make_interval(mins => COALESCE(deadline_institution.attendance_overdue_escalation_minutes,60)) AS submission_escalates_at` : sql``}
     FROM class_sections cs JOIN schools school ON school.id=cs.school_id
     JOIN academic_terms t ON t.school_id=cs.school_id AND t.academic_year=cs.academic_year
       AND ${date}::date BETWEEN t.starts_on AND t.ends_on
@@ -159,6 +169,8 @@ export async function attendanceWorkspace(
     LEFT JOIN records r ON r.class_section_id=cs.id AND r.term_id=t.id
     LEFT JOIN attendance_registers reg ON reg.class_section_id=cs.id AND reg.term_id=t.id AND reg.date=${date}::date
     LEFT JOIN users actor ON actor.id=reg.submitted_by
+    ${includeDailyDeadline ? sql`${dailyRegisterDeadline(sql`${date}::date`, sql`cs.id`)}
+      LEFT JOIN institution_operating_rules deadline_institution ON deadline_institution.school_id=school.id` : sql``}
     WHERE cs.school_id=${schoolId}::uuid
       AND (COALESCE(l.instructional_slots,0)>0 OR reg.id IS NOT NULL)
       AND (${role}='admin' OR COALESCE(l.substitute,false) OR staff_has_class_permission(${schoolId}::uuid,${userId}::uuid,'attendance.view',cs.id,${date}::date))

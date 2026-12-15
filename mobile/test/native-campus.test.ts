@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { CampusSceneDirectory, CampusScenePublished } from '../../packages/contracts/src/campus-scenes/contracts';
 import type { CampusSceneDocument, CampusSceneElement } from '../../packages/contracts/src/campus-scenes/types';
 import type { CampusMapAsset } from '../../packages/contracts/src/campus-operation';
-import { nativeCampusRoutePath, nativeCampusBuildingPage, nativeCampusSceneInstant, nativeCampusDisplay, nativeCampusPage, nativeCampusPlacePage, nativeCampusPlaceSelection, nativeCampusProjectionMatches, nativeCampusPublicationMatches, selectNativeCampus } from '../src/lib/native-campus';
+import { nativeCampusRoutePath, nativeCampusBuildingPage, nativeCampusSceneInstant, nativeCampusDisplay, nativeCampusPage, nativeCampusPlacePage, nativeCampusPlaceSelection, nativeCampusProjectionMatches, nativeCampusPublicationMatches, nativeCampusSearchPage, selectNativeCampus } from '../src/lib/native-campus';
 
 const building: CampusSceneElement = { id: 'building-a', kind: 'building', label: 'Learning building', space_id: 'place-a', floor_id: null,
   review_state: 'reviewed', geometry: { type: 'polygon', points: [{ x: 50, y: 80 }, { x: 130, y: 80 }, { x: 130, y: 140 }, { x: 50, y: 140 }] } };
@@ -157,3 +157,12 @@ test('scene lighting uses only the confirmed Simulation clock and never wall tim
 });
 
 test('both mounted campus owners retain their current navigator during presentation changes',()=>{assert.equal(nativeCampusRoutePath('/areas/campus-view?map_search=room'),'/areas/campus-view');assert.equal(nativeCampusRoutePath('/more/virtual-campus?campus_id=main'),'/more/virtual-campus');assert.equal(nativeCampusRoutePath('/areas/campus-viewer'),'/more/virtual-campus');});
+
+
+test('campus search combines place ancestry and code and finds reviewed safety fixtures',()=>{
+  const searchable={...scene,elements:scene.elements.map(item=>item.id===fixture.id
+    ? {...item,label:'Fire Extinguisher',asset_key:'fire_extinguisher' as CampusSceneElement['asset_key']}:item)};
+  assert.deepEqual(nativeCampusSearchPage(searchable,places,'Upper place-a',1).rows.map(row=>row.placeId),['floor-upper']);
+  assert.deepEqual(nativeCampusSearchPage(searchable,places,'fire extinguisher',1).rows.map(row=>row.elementId),[fixture.id]);
+  assert.deepEqual(nativeCampusSearchPage({...scene,elements:[{...fixture,review_state:'needs_review'}]},places,'fire extinguisher',1).rows,[]);
+});

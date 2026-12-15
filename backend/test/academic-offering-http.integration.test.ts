@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hasScopedSchoolPermission } from '../src/roles/authorization.js';
 import { hashPassword } from '../src/auth/password.js';
 import type { DatabaseService } from '../src/database/database.service.js';
 import type { Database } from '../src/database/types.js';
@@ -50,6 +51,191 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
     await app.start(source,{compiledRoot,publicUrl:'https://academic-http.example.test'});
   },30000);
   afterAll(async()=>{await app.stop();await db.destroy();},10000);
+  it('creates a department-linked programme and binds a course while preserving its reporting key', async () => {
+    const password = `Synthetic-programme-${randomUUID()}!`;
+    const f = await createAcademicOfferingFixture(db as DatabaseService, { passwordHash: await hashPassword(password) });
+    const foreign = await createAcademicOfferingFixture(db as DatabaseService);
+    const owner = app.session(), learner = app.session();
+    await owner.login(f.owner.username, password, f.schoolId);
+    await learner.login(f.learner.actor.username, password, f.schoolId);
+    const chart = `/api/v1/schools/${f.schoolId}/organization`;
+    const department = { id: randomUUID(), parent_id: null, kind: 'department', name: 'Computing',
+      description: '', tone: 'blue', head_staff_id: null, member_ids: [] };
+    const graph = (revision: number, nodes: unknown[]) => ({ expected_revision: revision, request_id: randomUUID(), nodes });
+    await owner.json(chart, 'PUT', graph(0, [department]));
+    const root = '/api/v1/learning/offerings/', id = randomUUID(), path = root + 'programmes/' + id + '/';
+    const input = { request_id: randomUUID(), expected_revision: 0, code: 'MTECH-DATA-ENGINEERING',
+      name: 'Data Engineering', award: 'MTech', department_id: department.id };
+    expect((await learner.request(root + 'programmes/')).status).toBe(403);
+    expect((await learner.request(path, 'PUT', input)).status).toBe(403);
+    expect((await owner.request(path, 'PUT', { ...input, department_id: randomUUID() })).status).toBe(400);
+    const saved = await owner.json(path, 'PUT', input);
+    expect(saved).toMatchObject({ id, revision: 1, school_id: f.schoolId, department_id: department.id });
+    expect(await owner.json(path, 'PUT', input)).toEqual(saved);
+    expect((await owner.request(path, 'PUT', { ...input, name: 'Conflicting name' })).status).toBe(409);
+    expect((await owner.request(chart, 'PUT', graph(1, []))).status).toBe(409);
+    await owner.json(chart, 'PUT', graph(1, [{ ...department, name: 'School of Computing' }]));
+    expect(await owner.json(root + 'programmes/')).toMatchObject({ programmes: [
+      expect.objectContaining({ id, department_name: 'School of Computing' }),
+    ] });
+    await db.insertInto('learning_offerings').values(Array.from({length:12},(_,index)=>({
+      id:randomUUID(),school_id:f.schoolId,created_at:new Date(),updated_at:new Date(),name:`AAA Basic Group ${String(index).padStart(2,'0')}`,state:'active' as const,revision:1,created_by:f.owner.id,
+    }))).execute();
+    const catalogue = (search:string) => root + '?' + new URLSearchParams({kind:'course',search}).toString();
+    expect(await owner.json(root)).toMatchObject({items:expect.arrayContaining([expect.objectContaining({name:'AAA Basic Group 00'})]),has_more:true});
+    const courses = await owner.json<{items:Array<{id:string;academic_context:unknown}>;has_more:boolean}>(catalogue(''));
+    expect(courses.items.map(item=>item.id)).toContain(f.source.id);
+    expect(courses.items.every(item=>item.academic_context!==null)).toBe(true);
+    expect(courses.has_more).toBe(false);
+    expect(await owner.json(catalogue('AAA Basic Group'))).toMatchObject({items:[],has_more:false});
+    expect((await owner.request(root+'?kind=unrecognized')).status).toBe(400);
+    const original = f.courses.find(row => row.id === f.source.id)!;
+    const course = root + f.source.id + '/academic-context/';
+    const legacyInput = { term_id: original.term_id, subject_id: original.subject_id, course_code: original.course_code,
+      credits: Number(original.credits), programme_key: input.code };
+    const academic_context = { ...legacyInput, programme_id: id,
+      contact_hours: { lecture: 2.25, tutorial: 0, practical: 3.5 } };
+    const reviewed = { expected_revision: 1, command_id: randomUUID(), academic_context };
+    expect((await owner.request(course, 'POST', { ...reviewed, academic_context: { ...academic_context, programme_id: foreign.source.id } })).status).toBe(400);
+    expect((await owner.request(course, 'POST', { ...reviewed, command_id: randomUUID(),
+      academic_context: { ...academic_context, programme_key: 'DIFFERENT-KEY' } })).status).toBe(400);
+    for (const hours of [{ lecture: 2 }, { lecture: -1, tutorial: 0, practical: 0 },
+      { lecture: 1.001, tutorial: 0, practical: 0 }, { lecture: 168, tutorial: 0.01, practical: 0 }]) {
+      expect((await owner.request(course, 'POST', { ...reviewed, command_id: randomUUID(),
+        academic_context: { ...academic_context, contact_hours: hours } })).status).toBe(400);
+    }
+    const accepted = { ...reviewed, command_id: randomUUID() };
+    expect(await owner.json(course, 'POST', accepted)).toMatchObject({ revision: 2, academic_context: { ...academic_context, department_name: 'School of Computing' } });
+    expect(await owner.json(course, 'POST', accepted)).toMatchObject({ revision: 2, replayed: true });
+    expect((await owner.request(course, 'POST', { ...accepted,
+      academic_context: { ...academic_context, contact_hours: { lecture: 1, tutorial: 0, practical: 0 } } })).status).toBe(409);
+    for (const search of [original.course_code.toLowerCase(),'Data Engineering','School of Computing']) {
+      expect(await owner.json(catalogue(search))).toMatchObject({items:expect.arrayContaining([expect.objectContaining({id:f.source.id})])});
+      expect(await learner.json(catalogue(search))).toMatchObject({items:[expect.objectContaining({id:f.source.id})]});
+    }
+    const inaccessible = f.courses.find(row=>row.id===f.destination.id)!;
+    expect(await learner.json(catalogue(inaccessible.course_code))).toMatchObject({items:[],has_more:false});
+    expect(await owner.json(course, 'POST', { command_id: randomUUID(), expected_revision: 2, academic_context: legacyInput }))
+      .toMatchObject({ revision: 3, academic_context });
+    expect((await owner.request(path, 'PUT', { ...input, request_id: randomUUID(), expected_revision: 1, code: 'REKEY' })).status).toBe(400);
+    expect(await owner.json(path, 'PUT', { ...input, request_id: randomUUID(), expected_revision: 1, name: 'Data Engineering and Systems' }))
+      .toMatchObject({ revision: 2, code: input.code });
+    expect(await learner.json(root + f.source.id + '/')).toMatchObject({
+      academic_context: { programme_id: id, programme_key: input.code, programme_name: 'Data Engineering and Systems', department_name: 'School of Computing', contact_hours: academic_context.contact_hours },
+    });
+    expect(await owner.json(root + f.destination.id + '/')).toMatchObject({ academic_context: { programme_id: null, programme_key: input.code, contact_hours: null } });
+    const planner = '/api/v1/schools/' + f.schoolId + '/activities/catalogue';
+    expect(await owner.json(planner)).toMatchObject({ offerings: expect.arrayContaining([
+      expect.objectContaining({ id: f.source.id, academic_context: expect.objectContaining({ contact_hours: academic_context.contact_hours }) }),
+    ]) });
+    expect(await owner.json(course, 'POST', { command_id: randomUUID(), expected_revision: 3,
+      academic_context: { ...academic_context, contact_hours: null } }))
+      .toMatchObject({ revision: 4, academic_context: { credits: academic_context.credits, contact_hours: null } });
+  }, 60_000);
+
+  it('uses the exact course room campus for term admission and rechecks the rule at publication', async () => {
+    const password = `Course-window-${randomUUID()}!`;
+    const f = await createAcademicOfferingFixture(db as DatabaseService, { passwordHash: await hashPassword(password) });
+    const owner = app.session();
+    await owner.login(f.owner.username, password, f.schoolId);
+    const root = `/api/v1/schools/${f.schoolId}`;
+    const branch = async (name: string, code: string) => {
+      const campus = await owner.json<{ id: string }>(`${root}/institution-setup/campuses/`, 'POST', { name, code, campus_type: 'branch' });
+      const room = await owner.json<{ id: string }>(`${root}/institution-setup/spaces/`, 'POST', {
+        campus_id: campus.id, name: 'Lab 101', code: 'LAB-101', kind: 'laboratory',
+      });
+      return { campus, room };
+    };
+    const north = await branch('North Campus', 'NORTH'), south = await branch('South Campus', 'SOUTH');
+    const path = `${root}/activities/plans`;
+    expect(await owner.json(`${root}/activities/catalogue`)).toMatchObject({ spaces: expect.arrayContaining([
+      { id: north.room.id, label: 'North Campus › Lab 101 (LAB-101)' },
+      { id: south.room.id, label: 'South Campus › Lab 101 (LAB-101)' },
+    ]) });
+    const day = f.date(2);
+    const body = { idempotency_key: randomUUID(), title: 'Distributed systems practical', purpose: 'teaching',
+      timezone: 'UTC', starts_on: day, ends_on: day, recurrence: 'once', starts_at: '14:00', ends_at: '15:00',
+      offering_id: f.source.id, lead_person_id: f.instructor.id, space_id: north.room.id, location_kind: 'on_campus' };
+    const draft = await owner.json<State>(path, 'POST', body);
+    const term = f.courses.find(course => course.id === f.source.id)!;
+    const rule = `${root}/campus-term-windows/${term.term_id}/${north.campus.id}`;
+    const before = await owner.json<{ term_revision: number }>(rule);
+    const setWindow = (expected_revision: number, override: { starts_on: string; ends_on: string } | null) =>
+      owner.json(rule, 'PUT', { request_id: randomUUID(), expected_revision, expected_term_revision: before.term_revision, override });
+    await setWindow(0, { starts_on: f.date(4), ends_on: f.date(12) });
+    const publishPath = `${path}/${draft.id}/publish`;
+    const denied = await owner.request(publishPath, 'POST', { idempotency_key: randomUUID(), expected_revision: draft.revision });
+    expect(denied.status).toBe(400);
+    expect(await denied.text()).toContain('Course dates at North Campus');
+    expect(await owner.json(`${path}/${draft.id}`)).toMatchObject({ state: 'draft', revision: draft.revision });
+    expect(await owner.json(path, 'POST', body)).toEqual(draft);
+    const blocked = await owner.request(path, 'POST', { ...body, idempotency_key: randomUUID() });
+    expect(blocked.status).toBe(400);
+    expect(await blocked.text()).toContain(f.date(4));
+    expect(await owner.json(path, 'POST', { ...body, idempotency_key: randomUUID(), space_id: south.room.id })).toMatchObject({ state: 'draft' });
+    expect(await owner.json(path, 'POST', { ...body, idempotency_key: randomUUID(), space_id: null,
+      location_kind: 'online', location_label: 'Online practical' })).toMatchObject({ state: 'draft' });
+    await setWindow(1, null);
+    expect(await owner.json(publishPath, 'POST', { idempotency_key: randomUUID(), expected_revision: draft.revision }))
+      .toMatchObject({ state: 'published' });
+  }, 60_000);
+
+  it('publishes lab batches using the dated intersection and retains the captured roster after group edits', async () => {
+    const password = `Lab-batch-${randomUUID()}!`;
+    const f = await createAcademicOfferingFixture(db as DatabaseService, { passwordHash: await hashPassword(password) });
+    const nonEnrolled = await f.member('Not enrolled in this course');
+    const owner = app.session(), learner = app.session(), second = app.session();
+    await owner.login(f.owner.username, password, f.schoolId);
+    await learner.login(f.learner.actor.username, password, f.schoolId);
+    await second.login(f.secondLearner.actor.username, password, f.schoolId);
+    const groupRoot = `/api/v1/schools/${f.schoolId}/people/participation-groups`;
+    const addGroup = (name: string, person_ids: string[], starts_on = f.date(-2)) =>
+      owner.json<{ id: string }>(groupRoot, 'POST', { name, person_ids, starts_on, ends_on: null, idempotency_key: randomUUID() });
+    const a1 = await addGroup('Lab A1', [f.learner.id, nonEnrolled.id]);
+    const a2 = await addGroup('Lab A2', [f.secondLearner.id]);
+    const late = await addGroup('Late lab batch', [f.secondLearner.id], f.date(4));
+    const root = `/api/v1/schools/${f.schoolId}/activities`;
+    const path = root + '/plans';
+    const catalogue = await owner.json<{ timezone: string }>(root + '/catalogue');
+    expect(catalogue).toMatchObject({ supports_course_lab_batches: true });
+    const day = f.date(2);
+    const oldEdit = { idempotency_key: randomUUID(), title: 'Course lab A1', purpose: 'teaching',
+      timezone: catalogue.timezone, starts_on: day, ends_on: day, recurrence: 'once',
+      starts_at: '14:00', ends_at: '15:00', offering_id: f.source.id,
+      lead_person_id: f.instructor.id, attendance_mode: 'none' };
+    const body = { ...oldEdit, lab_batch_id: a1.id };
+    expect((await learner.request(path, 'POST', body)).status).toBe(403);
+    expect((await owner.request(path, 'POST', { ...body, idempotency_key: randomUUID(), lab_batch_id: randomUUID() })).status).toBe(400);
+    const draft = await owner.json<State>(path, 'POST', body);
+    expect(draft).toMatchObject({ offering_id: f.source.id, lab_batch_id: a1.id, lab_batch_name: 'Lab A1' });
+    expect(await owner.json(path, 'POST', body)).toEqual(draft);
+    expect((await owner.request(path + '/' + draft.id, 'PUT', { ...oldEdit, title: 'Legacy title',
+      expected_revision: draft.revision, idempotency_key: randomUUID() })).status).toBe(400);
+    const publish = (id: string, revision: number) =>
+      owner.json(path + '/' + id + '/publish', 'POST', { expected_revision: revision, idempotency_key: randomUUID() });
+    expect(await publish(draft.id, draft.revision)).toMatchObject({ state: 'published', lab_batch_id: a1.id });
+    const other = await owner.json<State>(path, 'POST', { ...body, idempotency_key: randomUUID(), title: 'Course lab A2',
+      lab_batch_id: a2.id, starts_at: '15:30', ends_at: '16:30' });
+    expect(await publish(other.id, other.revision)).toMatchObject({ state: 'published', lab_batch_id: a2.id });
+    const empty = await owner.json<State>(path, 'POST', { ...body, idempotency_key: randomUUID(),
+      lab_batch_id: late.id, starts_at: '17:30', ends_at: '18:30' });
+    expect((await owner.request(path + '/' + empty.id + '/publish', 'POST', { expected_revision: empty.revision, idempotency_key: randomUUID() })).status).toBe(400);
+    await owner.json(groupRoot + '/' + a1.id + '/members', 'PATCH', { expected_revision: 1, effective_on: day,
+      person_ids: [f.secondLearner.id], idempotency_key: randomUUID() });
+    const transfer = await owner.json<{ schedule: { impacts: Array<{ plan_id: string; lab_batch_revision: number }> } }>(
+      '/api/v1/learning/elective-changes/preview', 'POST', { selection: { ...f.selection, effective_on: day } });
+    expect(transfer.schedule.impacts).toMatchObject([{ plan_id: draft.id, lab_batch_revision: 2 }]);
+    const range = root + '/occurrences?from=' + day + '&until=' + day;
+    const visible = async (session: typeof learner) => (await session.json<{ items: Array<{ plan_version_id: string }> }>(range)).items;
+    expect(await visible(learner)).toEqual(expect.arrayContaining([expect.objectContaining({ plan_version_id: draft.id })]));
+    expect(await visible(learner)).not.toEqual(expect.arrayContaining([expect.objectContaining({ plan_version_id: other.id })]));
+    expect(await visible(second)).toEqual(expect.arrayContaining([expect.objectContaining({ plan_version_id: other.id })]));
+    expect(await visible(second)).not.toEqual(expect.arrayContaining([expect.objectContaining({ plan_version_id: draft.id })]));
+    const roster = await sql<{ person_id: string; source_kind: string }>`SELECT person_id,source_kind FROM schedule_plan_roster_sources
+      WHERE version_id=${draft.id}::uuid AND participation_role='participant' ORDER BY source_kind`.execute(db);
+    expect(roster.rows).toEqual([{ person_id: f.learner.id, source_kind: 'group' }, { person_id: f.learner.id, source_kind: 'learning_offering' }]);
+  }, 60000);
+
   it('plans, amends and completes a course practical through the ordinary exam API using frozen canonical learners',async()=>{
     const password=`Academic-Exam-${randomUUID()}!`,passwordHash=await hashPassword(password);
     const f=await createAcademicOfferingFixture(db as DatabaseService,{passwordHash});
@@ -59,6 +245,11 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
     await db.insertInto('school_memberships').values({school_id:f.schoolId,user_id:duty.actor.id,role:'staff',is_active:true}).execute();
     await db.updateTable('users').set({password_hash:passwordHash}).where('id','=',duty.actor.id).execute();
     const exam=await prepareOfferingExam(db as DatabaseService,f,'manual','practical',duty);
+    const south = await db.insertInto('institution_campuses').values({school_id:f.schoolId,name:'South Academic campus',
+      code:'SOUTH-ACADEMIC',campus_type:'branch',timezone:campusTimeZone,created_by:f.owner.id,updated_by:f.owner.id})
+      .returning('id').executeTakeFirstOrThrow();
+    const { campus_id: north } = await db.selectFrom('campus_spaces').select('campus_id').where('id','=',exam.original.id).executeTakeFirstOrThrow();
+    await db.updateTable('campus_spaces').set({campus_id:south.id}).where('id','=',exam.replacement.id).execute();
     const owner=app.session(),examiner=app.session(),invigilator=app.session(),learner=app.session();
     for(const [session,actor] of [[owner,f.owner],[examiner,f.instructor.actor],[invigilator,duty.actor],[learner,f.learner.actor]] as const) {
       await session.login(actor.email,password,f.schoolId);
@@ -77,6 +268,19 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
     ]});
     const launcher=await invigilator.json<WorkspaceManifest>('/api/v1/workspace');
     expect(launcher.areas.find(row=>row.key==='assessments')?.surfaces).toContainEqual(expect.objectContaining({key:'assigned',href:'/areas/assessments/assigned'}));
+    const dutyItems = async (session: IsolatedHttpSession, campusId?: string | null) => {
+      const manifest = await session.json<{work:{items:Array<{kind:string;href:string}>}}>('/api/v1/workspace/' + (campusId ? `?campus_id=${campusId}` : ''));
+      return manifest.work.items.filter(item => item.kind === 'offer' &&
+        new URL(item.href, 'https://thatcampus.invalid').searchParams.get('assessment') === initial.id);
+    };
+    expect(await dutyItems(invigilator)).toHaveLength(1);
+    expect(await dutyItems(invigilator, north)).toEqual([expect.objectContaining({
+      title: exam.input.title, subject_label: 'Academic campus › Exam Hall',
+      core_trace: {message_ids: [expect.any(String)]},
+      source: expect.objectContaining({kind:'assessment_sitting_invigilator',action:'respond'}),
+    })]);
+    expect(await dutyItems(invigilator, south.id)).toEqual([]);
+    expect(await dutyItems(learner)).toEqual([]);
     const acceptDuty=async()=>{
       const {viewer_assignment:offer}=await invigilator.json<CourseExamDetail>(`${sittingPath}/`);
       await invigilator.json(`${sittingPath}/invigilators/${offer.id}/response/`,'POST',{command_id:randomUUID(),expected_revision:offer.revision,decision:'accepted'});
@@ -129,9 +333,15 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
     const changed=await owner.json<CourseExamDetail>(`${amendmentPath}/`,'POST',command);
     expect(changed).toMatchObject({schedule_state:'awaiting_confirmation',sitting:{id:ready.sitting.id,space_id:exam.replacement.id}});
     expect(await owner.json(`${amendmentPath}/`,'POST',command)).toEqual(changed);
+    expect(await dutyItems(invigilator, north)).toEqual([]);
+    expect(await dutyItems(invigilator, south.id)).toEqual([expect.objectContaining({
+      subject_label: 'South Academic campus › Computing Lab',
+      core_trace: {message_ids: [expect.any(String)]},
+    })]);
     const confirmation={expected_assessment_revision:changed.assessment.revision,expected_sitting_revision:changed.sitting.revision,reason:'Confirm the accepted revised practical.'};
     expect((await owner.request(`${amendmentPath}/confirm/`,'POST',{...confirmation,command_id:randomUUID()})).status).toBe(409);
     await acceptDuty();
+    expect(await dutyItems(invigilator, south.id)).toEqual([]);
     const confirmed=await owner.json<CourseExamDetail>(`${amendmentPath}/confirm/`,'POST',{...confirmation,command_id:randomUUID()});
     const current=await invigilator.json<CourseExamDetail>(`${sittingPath}/`);
     expect(current).toMatchObject({time_zone:campusTimeZone,assessment:{time_zone:campusTimeZone,scheduled_at:changes.scheduled_at},sitting:{starts_at:changes.scheduled_at}});
@@ -233,6 +443,21 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
       expect((await learner.request(`${courseCalendar}&person_id=${f.secondLearner.id}`)).status).toBe(403);
       expect((await learner.request(calendarPath)).status,'The installed legacy generic-member calendar contract is unchanged.').toBe(403);
       state=await action(owner,state,'open-marking');
+      if (!created.length) await db.transaction().execute(async tx => {
+        const assigned = (await sql<{ assigned_at: Date }>`SELECT assigned_at FROM assessment_staff_assignments
+          WHERE assessment_id=${initial.id}::uuid AND user_id=${f.instructor.actor.id}::uuid`.execute(tx)).rows[0]!;
+        if (assigned.assigned_at.getUTCHours() >= 10) await sql`SET LOCAL TIME ZONE 'Pacific/Kiritimati'`.execute(tx);
+        else await sql`SET LOCAL TIME ZONE 'Pacific/Pago_Pago'`.execute(tx);
+        const dates = (await sql<{ starts_on: string; session_day: string; campus_day: string }>`
+          SELECT binding.starts_on::text,assignment.assigned_at::date::text AS session_day,
+            campus_permission_date(assignment.school_id,assignment.assigned_at)::text AS campus_day
+          FROM assessment_staff_assignments assignment JOIN staff_role_bindings binding ON binding.school_id=assignment.school_id
+            AND binding.context_kind='assessment' AND binding.scope_id=assignment.assessment_id AND binding.user_id=assignment.user_id
+          WHERE assignment.assessment_id=${initial.id}::uuid AND assignment.user_id=${f.instructor.actor.id}::uuid`.execute(tx)).rows[0]!;
+        expect(dates.session_day).not.toBe(dates.campus_day);
+        expect(dates.starts_on).toBe(dates.campus_day);
+        expect(await hasScopedSchoolPermission(tx, f.instructor.actor.id, f.schoolId, 'assessments.view', 'assessment', initial.id)).toBe(true);
+      });
       const detail=await instructor.json<AssessmentDetail>(`${assessmentRoot}/${initial.id}/`);
       expect(detail.results.length).toBeGreaterThan(0);expect(detail.results.every(row=>row.student_id===null&&row.learner_id===row.person_id)).toBe(true);
       expect(detail.results.map(row=>row.person_id)).toEqual(expect.arrayContaining([f.secondLearner.id]));
@@ -296,10 +521,10 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
       await owner.json(`/api/v1/learning/offerings/${offeringId}/instructors/${remaining.current_instructor.id}/end/`,'POST',{command_id:randomUUID(),expected_revision:remaining.current_instructor.revision,reason:'End remaining teaching appointments to verify current first-assessment discovery.'});
     }
 
-    const counts=(await sql<{classes:number;students:number;staff:number}>`SELECT
+    const counts=(await sql<{classes:number;students:number;unrelated_staff:number}>`SELECT
       (SELECT count(*)::int FROM class_sections WHERE school_id=${f.schoolId}::uuid) AS classes,
       (SELECT count(*)::int FROM students WHERE school_id=${f.schoolId}::uuid) AS students,
-      (SELECT count(*)::int FROM staff_profiles WHERE school_id=${f.schoolId}::uuid) AS staff`.execute(db)).rows[0]!;expect(counts).toEqual({classes:0,students:0,staff:0});
+      (SELECT count(*)::int FROM staff_profiles WHERE school_id=${f.schoolId}::uuid AND user_id IS DISTINCT FROM ${f.owner.id}::uuid) AS unrelated_staff`.execute(db)).rows[0]!;expect(counts).toEqual({classes:0,students:0,unrelated_staff:0});
     expect((await instructor.json<AssessmentWorkspace>(`${assessmentRoot}/workspace/?academic_context=offering_v1`)).can_plan_class_test).toBe(false);
     // Retaining a named examiner reference never preserves revoked authority.
     await db.updateTable('staff_responsibility_types').set({is_active:false}).where('school_id','=',f.schoolId).where('code','=','internal_examiner').execute();

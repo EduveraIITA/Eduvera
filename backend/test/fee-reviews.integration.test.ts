@@ -271,7 +271,7 @@ describe.skipIf(!isolated)("fee payment claims and review", () => {
       payload: { action: "fee_instructions_updated", revision: 1, refresh: ["fees", "parent.home", "principal.home"] },
     });
   });
-  it("loads an exact open gateway review beyond the 100-row workspace cap with current school access", async () => {
+  it("discovers and opens older provider exceptions with current school authority", async () => {
     const invoiceId = await invoice();
     const targetOrderId = randomUUID();
     await pool.query(`
@@ -279,16 +279,30 @@ describe.skipIf(!isolated)("fee payment claims and review", () => {
         id,school_id,invoice_id,created_by,amount_paise,key_id,
         provider_order_id,provider_payment_id,state,created_at,checked_at
       )
-      SELECT CASE WHEN n=101 THEN $4::uuid ELSE gen_random_uuid() END,
+      SELECT CASE WHEN n=102 THEN $4::uuid ELSE gen_random_uuid() END,
         $1::uuid,$2::uuid,$3::uuid,100,'rzp_test_exact_detail',
-        'order_'||gen_random_uuid()::text,'payment_'||gen_random_uuid()::text,
-        'review_required',now()-(n*interval '1 minute'),now()-(n*interval '1 minute')
-      FROM generate_series(1,101) AS generated(n)
+        'order_'||gen_random_uuid()::text,CASE WHEN n=1 THEN NULL WHEN n=102 THEN 'payment_older_exception_'||$4::text ELSE 'payment_'||gen_random_uuid()::text END,
+        CASE WHEN n=1 THEN 'created' ELSE 'review_required' END,now()-(n/2*interval '1 minute'),now()-(n/2*interval '1 minute')
+      FROM generate_series(1,102) AS generated(n)
     `, [school, invoiceId, admin.id, targetOrderId]);
 
     const workspace = await service.workspace(admin, school);
     expect(workspace.gateway_payments).toHaveLength(100);
     expect((workspace.gateway_payments as Array<{ id: string }>).some((item) => item.id === targetOrderId)).toBe(false);
+    const selectedAdmin = { ...admin, active_school_id: school };
+    const first = await service.gatewayPaymentReviews(selectedAdmin, school, { invoice_id: invoiceId, limit: 50 });
+    expect(first.results).toHaveLength(50);
+    expect(first.results.every(item => item.state === "review_required")).toBe(true);
+    const second = await service.gatewayPaymentReviews(selectedAdmin, school, { invoice_id: invoiceId, cursor: first.next_cursor, limit: 50 });
+    expect(second.results).toHaveLength(50);
+    const third = await service.gatewayPaymentReviews(selectedAdmin, school, { invoice_id: invoiceId, cursor: second.next_cursor, limit: 50 });
+    expect(third.results).toEqual([expect.objectContaining({ id: targetOrderId, invoice_id: invoiceId })]);
+    expect(third.next_cursor).toBeNull();
+    expect(new Set([...first.results, ...second.results, ...third.results].map(item => item.id)).size).toBe(101);
+    await expect(service.gatewayPaymentReviews(selectedAdmin, school, { search: "OLDER_EXCEPTION" })).resolves
+      .toEqual({ results: [expect.objectContaining({ id: targetOrderId })], next_cursor: null });
+    await expect(service.gatewayPaymentReviews({ ...parent, active_school_id: school }, school, {})).rejects.toThrow(/Finance recording access/);
+    await expect(service.gatewayPaymentReviews(selectedAdmin, school, { cursor: randomUUID() })).rejects.toThrow(/page is unavailable/);
     await expect(service.gatewayPaymentReview(admin, school, targetOrderId)).resolves.toMatchObject({
       id: targetOrderId,
       invoice_id: invoiceId,

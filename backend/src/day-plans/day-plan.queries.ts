@@ -2,8 +2,12 @@ import { sql } from "kysely";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import type { AuthUser } from "../common/request.js";
 import type { PlanDb } from "./contracts.js";
-import { authorize, dayContext, getPlan, periods } from "./repository.js";
-import { scheduleConflicts } from "./schedule.js";
+import { authorize, dayContext, getPlan, periods, scheduledStaffPeople } from "./repository.js";
+import { effectiveSchedule, effectiveTeacherSchedule, scheduleConflicts } from "./schedule.js";
+import { dayPlanTermIssues } from "./campus-term-impact.js";
+import { classCampusView } from '../common/class-campus-view.js';
+import { planningPlaces } from '../common/campus-place-trail.js';
+import { timetableCampusChoices, timetablePeriodCampus } from '../common/timetable-period-campus.js';
 export async function planDetail(
   db: PlanDb,
   user: AuthUser,
@@ -30,12 +34,16 @@ export async function planDetail(
   const published = plan.published_version
     ? await periods(db, id, plan.published_version)
     : [];
+  const effective = await effectiveSchedule(db, schoolId, plan.date);
+  const termWindowIssues = plan.draft_version ? await dayPlanTermIssues(db, plan, rows,
+    effective.filter(row => row.class_section_id === plan.class_section_id)) : [];
   return {
     ...plan,
     versions,
     selected_version: selected,
     periods: rows,
     published_periods: published,
+    term_window_issues: termWindowIssues,
     context: await dayContext(db, schoolId, plan.date),
     conflicts: await scheduleConflicts(
       db,
@@ -43,6 +51,7 @@ export async function planDetail(
       plan.date,
       plan.class_section_id,
       rows,
+      effective,
     ),
   };
 }
@@ -64,7 +73,7 @@ export async function planOptions(
       draft_version: number | null;
       published_version: number | null;
       unresolved: number;
-    }>`SELECT cs.id,concat('Class ',cs.grade,cs.section) AS name,cs.room_number,t.id AS term_id,d.id AS plan_id,d.revision,d.draft_version,d.published_version,
+    }>`SELECT cs.id,academic_class_label(cs.cohort_kind,cs.grade,cs.section) AS name,cs.room_number,t.id AS term_id,d.id AS plan_id,d.revision,d.draft_version,d.published_version,
     (SELECT count(*)::int FROM day_plan_periods p WHERE p.plan_id=d.id AND p.version=d.published_version AND NOT p.cancelled AND p.coverage_status IN ('unassigned','pending','declined')) AS unresolved
     FROM class_sections cs JOIN academic_terms t ON t.school_id=cs.school_id AND t.academic_year=cs.academic_year AND ${date}::date BETWEEN t.starts_on AND t.ends_on
     LEFT JOIN day_plans d ON d.class_section_id=cs.id AND d.date=${date}::date WHERE cs.school_id=${schoolId}::uuid ORDER BY cs.grade,cs.section`.execute(
@@ -80,16 +89,27 @@ export async function planOptions(
     )
   ).rows;
   const schedule = (
-    await sql`SELECT e.*,CASE WHEN u.id IS NOT NULL THEN concat_ws(' ',u.first_name,u.last_name) ELSE NULL END AS teacher_name,0 AS response_revision,'' AS response_note,NULL AS response_source,NULL AS responded_at FROM effective_school_schedule(${schoolId}::uuid,${date}::date) e LEFT JOIN users u ON u.id=e.teacher_user_id ORDER BY e.starts_at,e.period_number`.execute(
-      db,
-    )
+    await sql<{ teacher_person_id: string | null }>`SELECT e.id,e.class_section_id,e.term_id,e.weekday,e.period_number,e.starts_at,e.ends_at,e.title,
+      e.slot_type,e.room,e.teacher_user_id,e.teacher_person_id,e.teacher_designation,e.subject_id,e.materials,e.cancelled,
+      e.day_plan_id,e.plan_version,e.notice,e.coverage_status,e.space_id,
+      CASE WHEN u.id IS NOT NULL THEN concat_ws(' ',u.first_name,u.last_name)
+        WHEN person.id IS NOT NULL THEN concat_ws(' ',person.first_name,NULLIF(person.last_name,'')) END AS teacher_name,
+      0 AS response_revision,'' AS response_note,NULL AS response_source,NULL AS responded_at
+      FROM (${effectiveTeacherSchedule(schoolId,date)}) e
+      LEFT JOIN users u ON u.id=e.teacher_user_id
+      LEFT JOIN school_people person ON person.id=e.teacher_person_id AND person.school_id=${schoolId}::uuid
+      ORDER BY e.starts_at,e.period_number`.execute(db)
   ).rows;
+  const draftedPeople = (await sql<{ teacher_person_id: string }>`SELECT DISTINCT period.teacher_person_id
+      FROM day_plans plan JOIN day_plan_periods period ON period.plan_id=plan.id AND period.version=plan.draft_version
+      WHERE plan.school_id=${schoolId}::uuid AND plan.date=${date}::date AND period.teacher_person_id IS NOT NULL`.execute(db)).rows;
+  const retainedPeople = [...schedule, ...draftedPeople].flatMap(period => period.teacher_person_id ? [period.teacher_person_id] : []);
   const scheduleSources = (
     await sql<{ id:string; class_section_id:string; term_id:string; revision:number; starts_on:string; ends_on:string }>`
       SELECT DISTINCT ON(version.class_section_id,version.term_id)
         version.id,version.class_section_id,version.term_id,version.revision,version.starts_on,version.ends_on
       FROM schedule_versions version
-      WHERE version.school_id=${schoolId}::uuid AND version.state='published'
+      WHERE version.school_id=${schoolId}::uuid AND version.state='published' AND version.planning_origin='academic'
         AND ${date}::date BETWEEN version.starts_on AND version.ends_on
       ORDER BY version.class_section_id,version.term_id,version.baseline ASC,version.starts_on DESC
     `.execute(db)
@@ -101,8 +121,10 @@ export async function planOptions(
     .orderBy("name")
     .execute();
   return {
-    classes,
+    ...await classCampusView(db, schoolId, date, classes),
+    period_places: await planningPlaces(db, schoolId, 'school_period'),
     teachers,
+    offline_teachers: await scheduledStaffPeople(db, schoolId, retainedPeople, true),
     subjects,
     schedule,
     schedule_sources: scheduleSources,
@@ -117,7 +139,8 @@ export async function teacherDay(
 ) {
   await authorize(db, user, schoolId, "staff");
   const rows = (
-    await sql`SELECT e.*,concat('Class ',c.grade,c.section) AS class_name,p.response_revision,p.response_note,p.response_source,p.responded_at,
+    await sql<{ campus_id: string | null; campus_name: string | null }>`SELECT e.*,academic_class_label(c.cohort_kind,c.grade,c.section) AS class_name,p.response_revision,p.response_note,p.response_source,p.responded_at,
+    period_campus.id AS campus_id,period_campus.name AS campus_name,
     CASE WHEN e.day_plan_id IS NOT NULL THEN d.owner_id ELSE NULL END AS owner_id,
     CASE WHEN owner.id IS NOT NULL THEN concat_ws(' ',owner.first_name,owner.last_name) ELSE NULL END AS owner_name,
     CASE WHEN e.slot_type='class' AND NOT e.cancelled AND e.coverage_status IN ('accepted','not_required')
@@ -129,6 +152,7 @@ export async function teacherDay(
       ELSE NULL END AS teaching_session_href
     FROM effective_school_schedule(${schoolId}::uuid,${date}::date) e JOIN class_sections c ON c.id=e.class_section_id
     LEFT JOIN day_plan_periods p ON p.id=e.id LEFT JOIN day_plans d ON d.id=e.day_plan_id LEFT JOIN users owner ON owner.id=d.owner_id
+    ${timetablePeriodCampus(schoolId, sql`${date}::date`, 'e')}
     WHERE e.teacher_user_id=${user.id}::uuid ORDER BY e.starts_at,e.period_number`.execute(
       db,
     )
@@ -139,13 +163,13 @@ export async function teacherDay(
         version.id,version.class_section_id,version.term_id,version.revision,version.starts_on,version.ends_on
       FROM schedule_versions version
       JOIN schedule_periods period ON period.version_id=version.id
-      WHERE version.school_id=${schoolId}::uuid AND version.state='published'
+      WHERE version.school_id=${schoolId}::uuid AND version.state='published' AND version.planning_origin='academic'
         AND ${date}::date BETWEEN version.starts_on AND version.ends_on
         AND period.teacher_user_id=${user.id}::uuid
       ORDER BY version.class_section_id,version.term_id,version.baseline ASC,version.starts_on DESC
     `.execute(db)
   ).rows;
-  return { date, periods: rows, schedule_sources: scheduleSources, context: await dayContext(db, schoolId, date) };
+  return { date, periods: rows, campuses: timetableCampusChoices(rows), schedule_sources: scheduleSources, context: await dayContext(db, schoolId, date) };
 }
 
 export async function teacherSummary(
@@ -154,10 +178,10 @@ export async function teacherSummary(
   schoolId: string,
   start: string,
   end: string,
+  campusId?: string,
 ) {
   await authorize(db, user, schoolId, "staff");
-  const days = (
-    await sql<{
+  type Day = {
       date: string;
       periods: number;
       classes: number;
@@ -165,24 +189,31 @@ export async function teacherSummary(
       accepted: number;
       declined: number;
       cancelled: number;
-    }>`WITH days AS (
+  };
+  const projected = (await sql<{ days: Day[]; campuses: Array<{ id: string; name: string }> }>`WITH days AS (
       SELECT generate_series(${start}::date,${end}::date,'1 day')::date AS day
+    ), assignments AS MATERIALIZED (
+      SELECT d.day,e.id,e.class_section_id,e.cancelled,e.coverage_status,period_campus.id AS campus_id,period_campus.name AS campus_name
+      FROM days d CROSS JOIN LATERAL (
+        SELECT * FROM effective_school_schedule(${schoolId}::uuid,d.day) WHERE teacher_user_id=${user.id}::uuid
+      ) e
+      ${timetablePeriodCampus(schoolId, sql`d.day`, 'e')}
+    ), dated AS (
+      SELECT d.day::text AS date,
+        count(e.id) FILTER (WHERE NOT e.cancelled)::int AS periods,
+        count(DISTINCT e.class_section_id) FILTER (WHERE e.id IS NOT NULL AND NOT e.cancelled)::int AS classes,
+        count(e.id) FILTER (WHERE e.coverage_status='pending' AND NOT e.cancelled)::int AS pending,
+        count(e.id) FILTER (WHERE e.coverage_status='accepted' AND NOT e.cancelled)::int AS accepted,
+        count(e.id) FILTER (WHERE e.coverage_status='declined' AND NOT e.cancelled)::int AS declined,
+        count(e.id) FILTER (WHERE e.cancelled)::int AS cancelled
+      FROM days d LEFT JOIN assignments e ON e.day=d.day AND (${campusId ?? null}::uuid IS NULL OR e.campus_id=${campusId ?? null}::uuid)
+      GROUP BY d.day
     )
-    SELECT d.day::text AS date,
-      count(e.id) FILTER (WHERE NOT e.cancelled)::int AS periods,
-      count(DISTINCT e.class_section_id) FILTER (WHERE e.id IS NOT NULL AND NOT e.cancelled)::int AS classes,
-      count(e.id) FILTER (WHERE e.coverage_status='pending' AND NOT e.cancelled)::int AS pending,
-      count(e.id) FILTER (WHERE e.coverage_status='accepted' AND NOT e.cancelled)::int AS accepted,
-      count(e.id) FILTER (WHERE e.coverage_status='declined' AND NOT e.cancelled)::int AS declined,
-      count(e.id) FILTER (WHERE e.cancelled)::int AS cancelled
-    FROM days d
-    LEFT JOIN LATERAL (
-      SELECT * FROM effective_school_schedule(${schoolId}::uuid,d.day)
-      WHERE teacher_user_id=${user.id}::uuid
-    ) e ON true
-    GROUP BY d.day
-    ORDER BY d.day`.execute(db)
-  ).rows;
+    SELECT (SELECT jsonb_agg(dated ORDER BY date) FROM dated) AS days,
+      COALESCE((SELECT jsonb_agg(campus ORDER BY name,id) FROM (
+        SELECT DISTINCT campus_id AS id,campus_name AS name FROM assignments WHERE campus_id IS NOT NULL
+      ) campus),'[]'::jsonb) AS campuses`.execute(db)).rows[0]!;
+  const { days, campuses } = projected;
   const totals = days.reduce(
     (sum, day) => ({
       periods: sum.periods + day.periods,
@@ -201,7 +232,7 @@ export async function teacherSummary(
       cancelled: 0,
     },
   );
-  return { start, end, days, totals };
+  return { start, end, days, totals, campuses, campus_id: campusId ?? null };
 }
 
 export async function adminSummary(

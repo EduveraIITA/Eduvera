@@ -43,6 +43,7 @@ let admin: AuthenticatedRequest,
   parent: AuthenticatedRequest,
   student: AuthenticatedRequest;
 let offset = 1;
+const fixtureActorIds: string[] = [];
 const request = (u: AuthUser) =>
   ({
     authUser: u,
@@ -98,21 +99,19 @@ beforeAll(async () => {
   coverage = createStaffCoverageReconciliationTestDouble();
   school = new SchoolService(db, events, coverage);
   service = new DayPlanService(db, events, school, coverage);
-  const users = (
-    await pool.query<AuthUser>(
-      "SELECT * FROM users WHERE username IN ('kavita.staff','pooja.parent','suresh.staff') OR role='admin' ORDER BY created_at",
-    )
-  ).rows;
-  admin = request(users.find((u) => u.role === "admin")!);
-  teacher = request(users.find((u) => u.username === "kavita.staff")!);
-  parent = request(users.find((u) => u.username === "pooja.parent")!);
-  const second = (
-    await pool.query<AuthUser>(
-      "SELECT * FROM users WHERE role='staff' AND is_active AND id<>$1 ORDER BY created_at LIMIT 1",
-      [teacher.authUser.id],
-    )
-  ).rows[0]!;
-  other = request(second);
+  const actor = async (role: AuthUser["role"], firstName: string) => {
+    const key = `day-${randomUUID()}`;
+    const result = await pool.query<AuthUser>(
+      "INSERT INTO users(username,email,password_hash,first_name,last_name,role) VALUES($1,$2,'!',$3,'Test',$4) RETURNING *",
+      [key, `${key}@example.invalid`, firstName, role],
+    );
+    fixtureActorIds.push(result.rows[0]!.id);
+    return request(result.rows[0]!);
+  };
+  admin = await actor("admin", "Planning");
+  teacher = await actor("staff", "Kavita");
+  other = await actor("staff", "Suresh");
+  parent = await actor("parent", "Pooja");
   schoolId = (
     await pool.query(
       "INSERT INTO schools(name,code,timezone) VALUES('Day plan test school',$1,'Asia/Kolkata') RETURNING id",
@@ -185,7 +184,7 @@ beforeAll(async () => {
     [studentId, classA, termId, today],
   );
   parentId = (
-    await pool.query("SELECT id FROM parents WHERE user_id=$1", [
+    await pool.query("INSERT INTO parents(user_id) VALUES($1) RETURNING id", [
       parent.authUser.id,
     ])
   ).rows[0].id;
@@ -219,6 +218,7 @@ afterAll(async () => {
       "DELETE FROM guardian_school_profiles WHERE school_id=$1",
       [schoolId],
     );
+    await pool.query("DELETE FROM chat_conversations WHERE school_id=$1", [schoolId]);
     await pool.query("DELETE FROM class_sections WHERE school_id=$1", [
       schoolId,
     ]);
@@ -232,6 +232,8 @@ afterAll(async () => {
     if (studentUser)
       await pool.query("DELETE FROM users WHERE id=$1", [studentUser]);
   }
+  if (parentId) await pool.query("DELETE FROM parents WHERE id=$1", [parentId]);
+  if (fixtureActorIds.length) await pool.query("DELETE FROM users WHERE id=ANY($1::uuid[])", [fixtureActorIds]);
   await db?.destroy();
   await pool.end();
 });

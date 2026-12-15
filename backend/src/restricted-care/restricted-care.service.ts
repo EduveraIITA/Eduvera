@@ -1,3 +1,4 @@
+import { accountDisplayName } from '../common/person-display-name.js';
 import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
@@ -15,6 +16,10 @@ type Db = Kysely<Database> | Transaction<Database>;
 type StaffRole = "admin" | "staff";
 type CaseAccess = { assignment_role: "reporter" | "owner" | "backup" | "contributor" | "reviewer"; access_level: "intake_only" | "full" };
 export interface RestrictedCareDiscovery { can_report: boolean; can_manage_team: boolean; has_assignments: boolean }
+
+export function restrictedCareCaseHref(caseId: string, revision: number) {
+  return `/areas/care/concerns?section=cases&case=${caseId}&case_revision=${revision}`;
+}
 
 const uuid = z.string().uuid();
 const date = z.iso.date();
@@ -107,6 +112,7 @@ export class RestrictedCareService {
       .where("member.is_active", "=", true).where("member.role", "in", ["admin", "staff"]).where("account.is_active", "=", true)
       .where(sql<boolean>`campus_model_account_person_is_active(${schoolId}::uuid,assignment.user_id,NULL,${executionNow()}::timestamptz)`).execute();
     const audience = [...new Set(recipients.map((item) => item.user_id))];
+    const href = restrictedCareCaseHref(caseId, revision);
     return db.insertInto("event_outbox").values({
       school_id: schoolId, event_type: eventType, aggregate_type: "restricted_care_case", aggregate_id: caseId,
       audience_user_ids: audience, payload: { case_id: caseId, revision, refresh: ["safeguarding", "notifications", "attention"] },
@@ -115,8 +121,8 @@ export class RestrictedCareService {
         kind: "general",
         title: "Protected care case updated",
         body: "Open the restricted care workspace for the latest authorized update.",
-        staff_link: `/areas/care/concerns?section=cases&case=${caseId}&case_revision=${revision}`,
-        admin_link: `/areas/care/concerns?section=cases&case=${caseId}&case_revision=${revision}`,
+        staff_link: href,
+        admin_link: href,
         attention_eligible: true,
         attention_module: "safeguarding",
         attention_source_kind: "restricted_care_update",
@@ -162,7 +168,7 @@ export class RestrictedCareService {
 
   private async handlerOptions(db: Db, schoolId: string, care: { intake_route: string; ordinary_handler_involved: boolean; reported_by: string; owner_user_id: string }) {
     return (await sql<{ id: string; name: string; role_kind: string }>`SELECT DISTINCT ON (assignment.user_id) assignment.user_id AS id,
-        trim(concat_ws(' ',account.first_name,account.last_name)) AS name,assignment.role_kind
+        ${accountDisplayName('account','Safeguarding team member')} AS name,assignment.role_kind
       FROM restricted_care_role_assignments assignment JOIN users account ON account.id=assignment.user_id AND account.is_active
       JOIN school_memberships member ON member.school_id=assignment.school_id AND member.user_id=assignment.user_id AND member.is_active AND member.role IN ('admin','staff')
       JOIN schools campus ON campus.id=assignment.school_id
@@ -226,7 +232,7 @@ export class RestrictedCareService {
         care.urgency,care.concern_category,care.safety_state,care.status,care.reporting_state,care.opened_at,
         care.last_activity_at,care.revision,assignment.assignment_role,assignment.access_level,
         COALESCE(NULLIF(trim(concat_ws(' ',person.first_name,person.last_name)),''),NULLIF(trim(concat_ws(' ',student_user.first_name,student_user.last_name)),''),'Child not selected') AS subject_name,
-        concat_ws(' ',owner.first_name,owner.last_name) AS owner_name
+        ${accountDisplayName('owner','Case owner')} AS owner_name
       FROM restricted_care_case_assignments assignment
       JOIN restricted_care_cases care ON care.id=assignment.case_id AND care.school_id=assignment.school_id
       LEFT JOIN students student ON student.id=care.student_id
@@ -235,7 +241,7 @@ export class RestrictedCareService {
       JOIN users owner ON owner.id=care.owner_user_id
       WHERE assignment.school_id=${schoolId}::uuid AND assignment.user_id=${user.id}::uuid AND assignment.revoked_at IS NULL
       ORDER BY CASE care.urgency WHEN 'urgent' THEN 1 WHEN 'priority' THEN 2 ELSE 3 END,care.last_activity_at DESC`.execute(this.db);
-    const routeStatus = await sql<{ route_kind: "primary" | "alternate"; available: number }>`SELECT route_kind,count(*)::int AS available
+    const routeStatus = await sql<{ route_kind: "primary" | "alternate"; available: number }>`SELECT route_kind,count(DISTINCT role_assignment.user_id)::int AS available
       FROM restricted_care_role_assignments role_assignment
       JOIN school_memberships membership ON membership.school_id=role_assignment.school_id AND membership.user_id=role_assignment.user_id
         AND membership.is_active AND membership.role IN ('admin','staff')
@@ -262,13 +268,13 @@ export class RestrictedCareService {
           OR EXISTS (SELECT 1 FROM timetable_slots slot WHERE slot.class_section_id=enrollment.class_section_id
             AND slot.term_id=enrollment.term_id AND slot.teacher_user_id=${user.id}::uuid)
         ) ORDER BY name LIMIT 250`.execute(this.db);
-    const team = role === "admin" ? await sql<Record<string, unknown>>`SELECT assignment.*,concat_ws(' ',member.first_name,member.last_name) AS member_name,
+    const team = role === "admin" ? await sql<Record<string, unknown>>`SELECT assignment.*,${accountDisplayName('member','Campus team member')} AS member_name,
         member.email,creator.first_name AS creator_first_name,creator.last_name AS creator_last_name
       FROM restricted_care_role_assignments assignment JOIN users member ON member.id=assignment.user_id
       JOIN users creator ON creator.id=assignment.created_by WHERE assignment.school_id=${schoolId}::uuid
       ORDER BY (assignment.status='active') DESC,assignment.route_kind,assignment.role_kind,assignment.created_at DESC`.execute(this.db) : { rows: [] };
     const candidates = role === "admin" ? await sql<Record<string, unknown>>`SELECT DISTINCT membership.user_id AS id,
-        concat_ws(' ',member.first_name,member.last_name) AS name,member.email,membership.role
+        ${accountDisplayName('member','Campus team member')} AS name,member.email,membership.role
       FROM school_memberships membership JOIN users member ON member.id=membership.user_id AND member.is_active
       WHERE membership.school_id=${schoolId}::uuid AND membership.is_active AND membership.role IN ('admin','staff')
         AND campus_model_account_person_is_active(${schoolId}::uuid,membership.user_id,NULL,${executionNow()}::timestamptz)
@@ -282,6 +288,26 @@ export class RestrictedCareService {
       },
       legal_notice: "This workspace records restricted operational evidence. It does not determine whether reporting is legally required and must not delay immediate external help.",
     };
+  }
+
+  /** Work gets only exact open owner assignments and opaque routing metadata. */
+  async ownerWork(user: AuthUser, schoolId: string) {
+    try {
+      await this.membership(user, schoolId);
+    } catch (error) {
+      if (error instanceof ForbiddenException) return [];
+      throw error;
+    }
+    return this.db.selectFrom("restricted_care_cases as care")
+      .innerJoin("restricted_care_case_assignments as assignment", join => join
+        .onRef("assignment.school_id", "=", "care.school_id")
+        .onRef("assignment.case_id", "=", "care.id")
+        .onRef("assignment.user_id", "=", "care.owner_user_id"))
+      .select(["care.id", "care.revision", sql<boolean>`(care.urgency = 'urgent' OR care.safety_state = 'immediate_action_required')`.as("requires_immediate_attention")])
+      .where("care.school_id", "=", schoolId).where("care.owner_user_id", "=", user.id)
+      .where("care.status", "!=", "closed").where("assignment.assignment_role", "=", "owner")
+      .where("assignment.access_level", "=", "full").where("assignment.revoked_at", "is", null)
+      .orderBy("care.last_activity_at", "desc").orderBy("care.id").execute();
   }
 
   /** Navigation eligibility only. No protected case contents or identifiers are
@@ -302,9 +328,9 @@ export class RestrictedCareService {
   async orphanedCases(user: AuthUser, schoolId: string, requestedPage: unknown = 1) {
     await this.admin(user, schoolId);
     const page = z.coerce.number().int().min(1).max(100_000).parse(requestedPage);
-    type RecoveryRow = Pick<Selectable<RestrictedCareCaseTable>, "id" | "owner_user_id" | "intake_route" | "revision" | "ordinary_handler_involved" | "reported_by"> & { first_name: string; last_name: string };
+    type RecoveryRow = Pick<Selectable<RestrictedCareCaseTable>, "id" | "owner_user_id" | "intake_route" | "revision" | "ordinary_handler_involved" | "reported_by"> & { owner_name: string };
     const rows = (await sql<{ total: number; cases: RecoveryRow[] }>`WITH orphaned AS (
-      SELECT care.id,care.owner_user_id,care.intake_route,care.revision,care.ordinary_handler_involved,care.reported_by,owner.first_name,owner.last_name
+      SELECT care.id,care.owner_user_id,care.intake_route,care.revision,care.ordinary_handler_involved,care.reported_by,${accountDisplayName('owner','Case owner')} AS owner_name
       FROM restricted_care_cases care JOIN users owner ON owner.id=care.owner_user_id
       WHERE care.school_id=${schoolId}::uuid AND care.status<>'closed' AND NOT EXISTS (
         SELECT 1 FROM restricted_care_case_assignments assignment
@@ -320,7 +346,7 @@ export class RestrictedCareService {
     const result = [];
     for (const care of rows.cases) {
       result.push({ id: care.id, revision: care.revision, intake_route: care.intake_route,
-        owner_name: `${care.first_name} ${care.last_name}`.trim(), candidates: await this.handlerOptions(this.db, schoolId, care) });
+        owner_name: care.owner_name, candidates: await this.handlerOptions(this.db, schoolId, care) });
     }
     return { cases: result, page, total: rows.total, pages: Math.max(1, Math.ceil(rows.total / 10)) };
   }
@@ -415,8 +441,8 @@ export class RestrictedCareService {
     const access = await this.caseAccess(user, schoolId, caseId);
     const careCase = await sql<Record<string, unknown>>`SELECT care.*,
         COALESCE(NULLIF(trim(concat_ws(' ',person.first_name,person.last_name)),''),NULLIF(trim(concat_ws(' ',student_user.first_name,student_user.last_name)),''),'Child not selected') AS subject_name,
-        student.admission_number,concat_ws(' ',owner.first_name,owner.last_name) AS owner_name,
-        concat_ws(' ',reporter.first_name,reporter.last_name) AS reporter_name
+        student.admission_number,${accountDisplayName('owner','Case owner')} AS owner_name,
+        ${accountDisplayName('reporter','Reporting team member')} AS reporter_name
       FROM restricted_care_cases care LEFT JOIN students student ON student.id=care.student_id
       LEFT JOIN school_people person ON person.id=student.person_id LEFT JOIN users student_user ON student_user.id=student.user_id
       JOIN users owner ON owner.id=care.owner_user_id JOIN users reporter ON reporter.id=care.reported_by
@@ -441,7 +467,7 @@ export class RestrictedCareService {
       reference: this.decrypt(report.reference_ciphertext, report.reference_iv, report.reference_tag, `${schoolId}:${caseId}:${report.id}:external_report`),
     }));
     const audits = await sql<Record<string, unknown>>`SELECT audit.id,audit.action,audit.metadata,audit.created_at,
-        concat_ws(' ',actor.first_name,actor.last_name) AS actor_name FROM restricted_care_audits audit
+        ${accountDisplayName('actor','Campus team member')} AS actor_name FROM restricted_care_audits audit
       JOIN users actor ON actor.id=audit.actor_id WHERE audit.school_id=${schoolId}::uuid AND audit.case_id=${caseId}::uuid
       ORDER BY audit.created_at DESC LIMIT 80`.execute(this.db);
     const handoverCandidates = access.assignment_role === "owner" && item.status !== "closed"

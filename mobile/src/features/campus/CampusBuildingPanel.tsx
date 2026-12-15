@@ -1,3 +1,4 @@
+import { resourceTagLabel } from '../../lib/workspace-labels';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ArrowLeftIcon } from 'phosphor-react-native/src/icons/ArrowLeft';
@@ -63,7 +64,7 @@ function BuildingContents({ building, scene, places, assets, selectedSpaceId, se
   };
   const mapped = (node: BuildingExplorerNode) => node.kind === 'resource' || (node.place.kind === 'floor' ? mappedFloors.has(node.place.id) : Boolean(node.elementId));
   const note = (node: BuildingExplorerNode) => node.kind === 'resource'
-    ? [node.asset.asset_tag?.trim(), buildingExplorerResourceStatus(node.asset)].filter(Boolean).join(' · ')
+    ? [resourceTagLabel(node.asset.asset_tag), buildingExplorerResourceStatus(node.asset)].filter(Boolean).join(' · ')
     : !mapped(node) ? 'Not mapped' : node.place.kind === 'floor' ? 'Floor plan' : node.place.kind.replaceAll('_', ' ');
   const choose = (node: BuildingExplorerNode) => {
     setSelectedId(node.id); setRepairPage(1);

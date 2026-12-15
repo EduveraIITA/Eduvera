@@ -1,3 +1,4 @@
+import { accountDisplayName } from '../common/person-display-name.js';
 import { BadRequestException, NotFoundException } from "@nestjs/common";
 import { sql, type Transaction } from "kysely";
 import { z } from "zod";
@@ -51,7 +52,7 @@ const statuses = ["present", "absent", "late", "excused", "half_day", "no_show",
 export async function readAttendanceActivities(tx: Transaction<Database>, configured: Pick<ConfiguredCommandPort, "listRecordedSoftwareActors">,
   scope: AttendanceHistoryScope, input: { page: number; page_size: number; view?: "activities" | undefined; batch?: string | undefined }, softwareSchema: boolean) {
   const batch = input.batch ? decodeAttendanceActivity(input.batch, scope) : undefined;
-  const humanName = sql`COALESCE(NULLIF(trim(concat_ws(' ',actor.first_name,actor.last_name)),''),NULLIF(trim(actor.username),''),'Recorded account')`;
+  const humanName = accountDisplayName('actor', 'Recorded account', true);
   const source = sql`raw_history AS (
     SELECT 'decision:'||revision.id::text AS id,'decision'::text AS action,revision.person_id,roster.label AS name,
       revision.previous_status,revision.new_status AS status,revision.previous_remarks,revision.new_remarks AS remarks,revision.reason,

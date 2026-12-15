@@ -45,7 +45,14 @@ export async function periods(
   version: number,
 ): Promise<StoredPeriod[]> {
   return (
-    await sql<StoredPeriod>`SELECT p.*,m.user_id AS teacher_user_id,CASE WHEN u.id IS NOT NULL THEN concat_ws(' ',u.first_name,u.last_name) ELSE NULL END AS teacher_name FROM day_plan_periods p LEFT JOIN school_memberships m ON m.id=p.teacher_membership_id LEFT JOIN users u ON u.id=m.user_id WHERE p.plan_id=${planId}::uuid AND p.version=${version} ORDER BY p.starts_at,p.period_number`.execute(
+    await sql<StoredPeriod>`SELECT p.*,membership.user_id AS teacher_user_id,
+      CASE WHEN account.id IS NOT NULL THEN concat_ws(' ',account.first_name,account.last_name)
+           WHEN person.id IS NOT NULL THEN concat_ws(' ',person.first_name,NULLIF(person.last_name,'')) END AS teacher_name
+      FROM day_plan_periods p
+      LEFT JOIN school_memberships membership ON membership.id=p.teacher_membership_id
+      LEFT JOIN users account ON account.id=membership.user_id
+      LEFT JOIN school_people person ON person.school_id=p.school_id AND person.id=p.teacher_person_id
+      WHERE p.plan_id=${planId}::uuid AND p.version=${version} ORDER BY p.starts_at,p.period_number`.execute(
       db,
     )
   ).rows;
@@ -86,6 +93,35 @@ export async function activeTeachers(
     );
   return new Map(rows.map((r) => [r.user_id, r.id]));
 }
+export async function scheduledStaffPeople(db: PlanDb, schoolId: string, ids: string[], includeAvailable = false) {
+  return (await sql<{ id: string; name: string; retained_only: boolean }>`
+    WITH eligible AS (
+      SELECT person.id,concat_ws(' ',person.first_name,NULLIF(person.last_name,'')) AS name,
+        EXISTS(SELECT 1 FROM school_memberships membership JOIN users account ON account.id=membership.user_id
+          WHERE membership.school_id=staff.school_id AND membership.user_id=staff.user_id
+            AND membership.role='staff' AND membership.is_active AND account.is_active) AS has_teaching_account
+      FROM staff_profiles staff JOIN school_people person ON person.school_id=staff.school_id AND person.id=staff.person_id
+      WHERE staff.school_id=${schoolId}::uuid AND staff.status='active' AND person.retired_at IS NULL
+    )
+    SELECT DISTINCT id,name,has_teaching_account AS retained_only FROM eligible
+    WHERE id=ANY(${ids}::uuid[]) OR (${includeAvailable} AND NOT has_teaching_account)
+    ORDER BY name,id
+  `.execute(db)).rows;
+}
+
+export async function validateScheduledStaffPeople(db: PlanDb, schoolId: string, rows: readonly Pick<PlanPeriod, "teacher_person_id">[]) {
+  const ids = [...new Set(rows.flatMap(period => period.teacher_person_id ? [period.teacher_person_id] : []))];
+  if (!ids.length) return;
+  const active = (await sql<{ id: string }>`SELECT person.id
+    FROM staff_profiles staff JOIN school_people person ON person.school_id=staff.school_id AND person.id=staff.person_id
+    WHERE staff.school_id=${schoolId}::uuid AND person.id=ANY(${ids}::uuid[])
+      AND staff.status='active' AND person.retired_at IS NULL
+    ORDER BY person.id FOR SHARE OF staff,person`.execute(db)).rows;
+  if (new Set(active.map(person => person.id)).size !== ids.length) {
+    throw new BadRequestException("Choose current staff from this institution.");
+  }
+}
+
 export async function validatePeriodSpaces(db: PlanDb, schoolId: string, rows: readonly { space_id?: string | null | undefined }[]) {
   const spaceIds = [...new Set(rows.flatMap(period => period.space_id ? [period.space_id] : []))];
   if (!spaceIds.length) return;
@@ -116,6 +152,7 @@ export async function insertPeriods(
   if (rows.some((p) => p.subject_id && !subjects.includes(p.subject_id)))
     throw new BadRequestException("Select a subject belonging to this school.");
   await validatePeriodSpaces(db, plan.school_id, rows);
+  await validateScheduledStaffPeople(db, plan.school_id, rows);
   const data = rows.map((p) => ({
     ...p,
     // Label-only clients explicitly leave the canonical destination unknown.
@@ -125,9 +162,9 @@ export async function insertPeriods(
       ? teachers.get(p.teacher_user_id)
       : null,
   }));
-  await sql`INSERT INTO day_plan_periods(school_id,plan_id,version,period_number,starts_at,ends_at,title,slot_type,room,teacher_membership_id,cancelled,materials,subject_id,space_id)
-    SELECT ${plan.school_id}::uuid,${plan.id}::uuid,${version},p.period_number,p.starts_at::time,p.ends_at::time,p.title,p.slot_type,p.room,p.teacher_membership_id::uuid,p.cancelled,p.materials,p.subject_id::uuid,p.space_id::uuid
-    FROM jsonb_to_recordset(${JSON.stringify(data)}::jsonb) AS p(period_number smallint,starts_at text,ends_at text,title text,slot_type text,room text,teacher_membership_id text,cancelled boolean,materials text[],subject_id text,space_id text)`.execute(
+  await sql`INSERT INTO day_plan_periods(school_id,plan_id,version,period_number,starts_at,ends_at,title,slot_type,room,teacher_membership_id,cancelled,materials,subject_id,space_id,teacher_person_id)
+    SELECT ${plan.school_id}::uuid,${plan.id}::uuid,${version},p.period_number,p.starts_at::time,p.ends_at::time,p.title,p.slot_type,p.room,p.teacher_membership_id::uuid,p.cancelled,p.materials,p.subject_id::uuid,p.space_id::uuid,p.teacher_person_id::uuid
+    FROM jsonb_to_recordset(${JSON.stringify(data)}::jsonb) AS p(period_number smallint,starts_at text,ends_at text,title text,slot_type text,room text,teacher_membership_id text,cancelled boolean,materials text[],subject_id text,space_id text,teacher_person_id text)`.execute(
     db,
   );
 }

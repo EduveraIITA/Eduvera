@@ -1,8 +1,21 @@
 /** Shared declaration-only contracts used by the universal frontend.
  * Keep domain authority and HTTP execution with the owning services. */
-export interface GateActivity {id:string;kind:'student'|'staff'|'visitor';person_id:string;name:string;avatar_url:string|null;detail:string;direction:'in'|'out';occurred_at:string;state:string|null}
+import type { GatePickupExitReview } from './pickup-exit.js';
 
-export interface Visitor {id:string;name:string;phone?:string;purpose:string;state:'pending'|'approved'|'denied'|'inside'|'out'|'expired';school_id:string;school_name?:string;photo_url?:string|null;category?:string;host_user_id?:string|null;host_name?:string;revision:number;created_at?:string;expires_at?:string;checked_in_at?:string;checked_out_at?:string}
+export interface GateActivity {id:string;kind:'student'|'staff'|'visitor';person_id:string;name:string;avatar_url:string|null;detail:string;direction:'in'|'out';occurred_at:string;state:string|null;corrected_at?:string|null;is_latest?:boolean;outing_return?:{id:string;revision:number}|null;visitor_revision?:number|null;pickup_exit?:GatePickupExitReview|null}
+
+export interface Visitor {id:string;name:string;phone?:string;purpose:string;state:'pending'|'approved'|'denied'|'inside'|'out'|'expired';school_id:string;school_name?:string;photo_url?:string|null;category?:string;host_user_id?:string|null;host_name?:string|null;revision:number;created_at?:string;expires_at?:string;checked_in_at?:string|null;checked_out_at?:string|null;approval?:VisitorApprovalState|null}
+
+export interface VisitorApprovalState {
+  state: 'pending' | 'approved' | 'denied' | 'expired';
+  decided_at: string | null;
+  decided_by_label: string | null;
+}
+
+export interface VisitorApproval {
+  visitor: Visitor;
+  can_decide: boolean;
+}
 
 export type VisitorFilter = 'all'|'active'|'pending'|'approved'|'inside'|'closed';
 

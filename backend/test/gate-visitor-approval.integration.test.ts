@@ -5,7 +5,10 @@ import { DatabaseService } from '../src/database/database.service.js';
 import { CampusModelCoreService } from '../src/campus-model-core/campus-model-core.service.js';
 import { GateService } from '../src/gate/gate.service.js';
 import { SchoolEventService } from '../src/school/school-event.service.js';
+import { hashPassword } from '../src/auth/password.js';
+import { visitorApprovalWork } from '../src/workspace/gate-approval-work.projection.js';
 import type { AuthUser } from '../src/common/request.js';
+import { IsolatedAppHttp } from './isolated-app-http.test-support.js';
 import { requireIsolatedTestDatabaseUrl } from './test-database.js';
 
 const suite=process.env.TEST_DATABASE_ISOLATED==='true'?describe:describe.skip;
@@ -118,5 +121,105 @@ suite('visitor approval delivery and current host authority',()=>{
   await query('UPDATE school_memberships SET is_active=true WHERE user_id=$1 AND school_id=$2',[host.id,school]);
   await expect(gate.visitor(guard,school,request(),{data:Buffer.from('<svg/>'),mimetype:'image/png'})).rejects.toThrow(/JPEG or PNG/);
  });
+
+ it('routes only the exact current host and the recording desk to their respective sides',async()=>{
+  const pending=await gate.visitor(guard,school,request());
+  const hostWork=(await gate.approvalWork(host,school)).needs_me.find(row=>row.id===pending.id)!;
+  const waiting=(await gate.approvalWork(guard,school)).waiting.find(row=>row.id===pending.id)!;
+  expect(visitorApprovalWork(hostWork,'needs_me')).toMatchObject({
+   direction:'needs_me',state:'action_required',href:`/work/in-out/approvals?visitor=${pending.id}&school=${school}`,
+   owner:{user_id:host.id},source:{id:pending.id,revision:1},
+  });
+  const desk=visitorApprovalWork(waiting,'waiting');
+  expect(desk).toMatchObject({direction:'waiting',status_label:'Waiting for Host Test',href:`/areas/in-out/operate?section=visitors&visitor=${pending.id}`});
+  expect(JSON.stringify(desk)).not.toContain(pending.phone);
+  expect(JSON.stringify(desk)).not.toContain(pending.name);
+  expect(JSON.stringify(desk)).not.toContain(pending.purpose);
+  expect((await gate.approvalWork(unrelated,school)).needs_me).toEqual([]);
+  expect((await gate.approvalWork(admin,school)).waiting).toEqual([]);
+  expect((await gate.approvalWork({...host,active_school_id:otherSchool},school)).needs_me).toEqual([]);
+  await expect(gate.visitorApproval(guard,school,pending.id)).rejects.toThrow(/unavailable/);
+  await expect(gate.visitorApproval(unrelated,school,pending.id)).rejects.toThrow(/unavailable/);
+  await expect(gate.visitorApproval({...host,active_school_id:otherSchool},school,pending.id)).rejects.toThrow(/unavailable/);
+  expect(await gate.visitorApproval(host,school,pending.id)).toMatchObject({can_decide:true,visitor:{id:pending.id,approval:{state:'pending'}}});
+  await gate.visitorAction(host,school,pending.id,'approve',{expected_revision:1});
+  expect((await gate.approvalWork(host,school)).needs_me).not.toContainEqual(hostWork);
+  expect((await gate.approvalWork(guard,school)).waiting).not.toContainEqual(waiting);
+  await gate.visitorAction(guard,school,pending.id,'in',{expected_revision:2});
+  expect(await gate.visitorAction(host,school,pending.id,'approve',{expected_revision:1})).toMatchObject({
+   saved:true,visitor:{state:'inside',revision:3},decision:{visitor_id:pending.id,school_id:school,action:'approve',revision:2},
+  });
+  await expect(gate.visitorAction(admin,school,pending.id,'approve',{expected_revision:1})).rejects.toThrow(/changed/);
+  expect((await query("SELECT count(*)::int total FROM event_outbox WHERE aggregate_id=$1 AND payload->>'action'='approve'",[pending.id])).total).toBe(1);
+  const exact=await gate.visitorApproval(host,school,pending.id);
+  expect(exact).toMatchObject({can_decide:false,visitor:{state:'inside',revision:3,approval:{state:'approved',decided_by_label:'Host Test'}}});
+  expect((await gate.workspace(guard,school,{visitor_id:pending.id})).focused_visitor).toMatchObject({
+   id:pending.id,state:'inside',approval:{state:'approved',decided_by_label:'Host Test'},
+  });
+ });
+
+ it('can open the selected request outside the inbox page and still tell expired, declined and revoked cases apart',async()=>{
+  await pool.query(`INSERT INTO gate_visitors(school_id,name,phone,purpose,host_user_id,recorded_by,request_id,state,created_at,expires_at)
+   SELECT $1,'Synthetic earlier visitor','12345678','Fixture',$2,$3,gen_random_uuid(),'pending',
+    clock_timestamp()-interval '1 hour',clock_timestamp()+interval '1 day' FROM generate_series(1,32)`,[school,host.id,guard.id]);
+  const late=await gate.visitor(guard,school,request());
+  expect((await gate.approvals(host)).some(row=>row.id===late.id)).toBe(false);
+  expect((await gate.visitorApproval(host,school,late.id)).can_decide).toBe(true);
+  await gate.visitorAction(host,school,late.id,'deny',{expected_revision:1});
+  expect(await gate.visitorApproval(host,school,late.id)).toMatchObject({can_decide:false,visitor:{approval:{state:'denied'}}});
+
+  const expiring=await gate.visitor(guard,school,request());
+  await query("UPDATE gate_visitors SET expires_at=clock_timestamp()-interval '1 second' WHERE id=$1",[expiring.id]);
+  expect(await gate.visitorApproval(host,school,expiring.id)).toMatchObject({can_decide:false,visitor:{approval:{state:'expired'}}});
+
+  const pending=await gate.visitor(guard,school,request());
+  await query('UPDATE school_memberships SET is_active=false WHERE user_id=$1 AND school_id=$2',[host.id,school]);
+  try {
+   await expect(gate.visitorApproval(host,school,pending.id)).rejects.toThrow(/unavailable/);
+   expect((await gate.approvalWork(host,school)).needs_me).toEqual([]);
+   const stranded=(await gate.approvalWork(guard,school)).waiting.find(row=>row.id===pending.id)!;
+   expect(visitorApprovalWork(stranded,'waiting')).toMatchObject({state:'route_unavailable',owner:{user_id:null}});
+   expect((await gate.visitorApproval(admin,school,pending.id)).can_decide).toBe(true);
+  } finally {
+   await query('UPDATE school_memberships SET is_active=true WHERE user_id=$1 AND school_id=$2',[host.id,school]);
+  }
+ });
+
+ it('carries an exact request from the desk to the host Work inbox and back to the recorded desk result over HTTP',async()=>{
+  const app=new IsolatedAppHttp(),password=`GateFixture!${randomUUID()}`;
+  const compiledRoot=process.env.GATE_APPROVAL_HTTP_COMPILED_ROOT;
+  const target=requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL);
+  try {
+   await query('UPDATE users SET password_hash=$1, email_verified_at=coalesce(email_verified_at,now()) WHERE id=ANY($2::uuid[])',
+    [await hashPassword(password),[host.id,guard.id,unrelated.id]]);
+   await app.start(target,compiledRoot?{compiledRoot}:{});
+   const hostSession=app.session(),deskSession=app.session(),other=app.session();
+   await hostSession.login(host.email,password,school);
+   await deskSession.login(guard.email,password,school);
+   await other.login(unrelated.email,password,school);
+   const root=`/api/v1/gate/schools/${school}`;
+   const visitor=await deskSession.json<{id:string}>(`${root}/visitors/`,'POST',request());
+   const exact=`${root}/visitor-approvals/${visitor.id}/`;
+   const work=async (session:typeof hostSession)=>{
+    const manifest=await session.json<{work:{items:Array<{href:string;direction:string;source?:{id:string}}>}}>('/api/v1/workspace/');
+    return manifest.work.items.find(item=>item.source?.id===visitor.id);
+   };
+   expect(await work(hostSession)).toMatchObject({href:`/work/in-out/approvals?visitor=${visitor.id}&school=${school}`,direction:'needs_me'});
+   expect(await work(deskSession)).toMatchObject({href:`/areas/in-out/operate?section=visitors&visitor=${visitor.id}`,direction:'waiting'});
+   expect(await work(other)).toBeUndefined();
+   expect((await other.request(exact)).status).toBe(404);
+   expect((await deskSession.request(exact)).status).toBe(404);
+   expect(await hostSession.json(exact)).toMatchObject({can_decide:true,visitor:{id:visitor.id,approval:{state:'pending'}}});
+   await hostSession.json(`${root}/visitors/${visitor.id}/approve/`,'POST',{expected_revision:1});
+   expect(await hostSession.json(exact)).toMatchObject({can_decide:false,visitor:{id:visitor.id,approval:{state:'approved'}}});
+   expect(await work(hostSession)).toBeUndefined();
+   expect(await work(deskSession)).toBeUndefined();
+   expect(await deskSession.json(`${root}/workspace/?visitor_id=${visitor.id}`)).toMatchObject({
+    focused_visitor:{id:visitor.id,state:'approved',approval:{state:'approved',decided_by_label:'Host Test'}},
+   });
+  } finally {
+   await app.stop();
+  }
+ },60_000);
 
 });

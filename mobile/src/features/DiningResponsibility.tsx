@@ -5,10 +5,10 @@ import { useOperationContext } from '../lib/use-operation-context';
 import { diningRecoveryBody, reviewedDiningSource } from '../lib/dining-session-operations';
 import { useScreenExitGuard } from '../ui/BackNavigation';
 import { Alert } from '../ui/Alert';
-import { ControlButton } from '../ui/DomainControls';
+import { LabeledSwitch, ControlButton } from '../ui/DomainControls';
 import { Field, Notice, Section } from '../ui/components';
 import { DiningChoices } from './DiningChoices';
-import { LabeledSwitch, type RecordedWrite } from './ResourcesScreen';
+import { type RecordedWrite } from './ResourcesScreen';
 /** Recovery receives only source/revision/capability metadata, never a menu or report. */
 export function DiningResponsibility({ root, source, kind, write, readError, onClose }: { root: string; source: DiningSessionDetail | DiningIssueDetail; kind: 'session' | 'issue'; write: RecordedWrite; readError?: string; onClose?(): void }) {
   const [basis, setBasis] = useState(source), [operator, setOperator] = useState<DiningRef | null>(null), [coordinator, setCoordinator] = useState<DiningRef | null>(null), [picking, setPicking] = useState<'operator' | 'coordinator' | null>(null), [note, setNote] = useState(''), [confirmed, setConfirmed] = useState(false), [preparing, setPreparing] = useState(false), [error, setError] = useState('');

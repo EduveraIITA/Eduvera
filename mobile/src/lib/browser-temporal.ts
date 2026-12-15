@@ -1,4 +1,5 @@
 import { diningInput, diningTimeOptions } from '../../../packages/contracts/src/dining-time';
+import { workspaceDateLabel } from './workspace-labels';
 
 const pad = (value: number, width = 2) => String(value).padStart(width, '0');
 export function browserCalendarDay(value: string) {
@@ -13,6 +14,33 @@ export function browserLocalDateTime(value: string | Date, timeZone?: string) {
   }
   return `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}${date.getMilliseconds() ? '.' + pad(date.getMilliseconds(), 3) : ''}`;
 }
+
+/** Minute input projection. The source instant is kept until the user edits. */
+export function browserLocalMinute(value: string | Date, timeZone?: string, lowerBound = false) {
+  const epoch = new Date(value).getTime();
+  if (!Number.isFinite(epoch)) return '';
+  const minute = lowerBound ? Math.ceil(epoch / 60_000) : Math.floor(epoch / 60_000);
+  return browserLocalDateTime(new Date(minute * 60_000), timeZone).slice(0, 16);
+}
+export function campusTimeResolution(wallTime: string, timeZone: string, minimum?: Date, maximum?: Date) {
+  try {
+    const instants = diningTimeOptions(wallTime, timeZone);
+    const allowed = instants.filter(instant => {
+      const date = new Date(instant);
+      return !(minimum && date < minimum || maximum && date > maximum);
+    });
+    const choices = instants.length > 1 ? allowed.map(value => {
+      const occurrence = value === instants[0] ? 'Earlier occurrence' : 'Later occurrence';
+      const offset = new Intl.DateTimeFormat('en-IN', { timeZone, timeZoneName: 'shortOffset' })
+        .formatToParts(new Date(value)).find(part => part.type === 'timeZoneName')?.value;
+      return { value, label: offset ? `${occurrence} · ${offset}` : `${occurrence} · ${value.slice(11)}` };
+    }) : [];
+    return { instant: instants.length === 1 ? allowed[0] ?? null : null, choices };
+  } catch {
+    return { instant: null, choices: [] };
+  }
+}
+
 /** Interpret a wall time in the chosen zone. Legacy controls default to device time. */
 export function browserLocalDateTimeIso(value: string, minimum?: Date, maximum?: Date, timeZone?: string) {
   if (timeZone) {
@@ -34,7 +62,9 @@ export function browserLocalDateTimeIso(value: string, minimum?: Date, maximum?:
 export function formatCampusDateTime(value: string | Date, timeZone = 'UTC') {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return 'Time unavailable';
-  const options = { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' } as const;
-  try { return new Intl.DateTimeFormat(undefined, { ...options, timeZone }).format(date); }
-  catch { return new Intl.DateTimeFormat(undefined, { ...options, timeZone: 'UTC' }).format(date); }
+  try {
+    const zoneName = new Intl.DateTimeFormat('en-IN', { timeZone, timeZoneName: 'short' })
+      .formatToParts(date).find(part => part.type === 'timeZoneName')?.value ?? timeZone;
+    return `${workspaceDateLabel(date.toISOString(), { timeZone, time: true })} ${zoneName}`;
+  } catch { return 'Time unavailable'; }
 }

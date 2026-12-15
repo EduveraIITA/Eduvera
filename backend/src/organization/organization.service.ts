@@ -36,7 +36,7 @@ export class OrganizationService {
       const staff = await tx.selectFrom("staff_profiles as staff").innerJoin("school_people as person", join => join.onRef("person.id", "=", "staff.person_id").onRef("person.school_id", "=", "staff.school_id"))
         .select(["staff.id", "person.first_name", "person.last_name", "staff.designation", "staff.status", "person.avatar_url"])
         .where("staff.school_id", "=", schoolId).orderBy("person.first_name").orderBy("person.last_name").execute();
-      return { revision: structure?.revision ?? 0, nodes, staff, can_edit: true };
+      return { revision: structure?.revision ?? 0, nodes, staff, can_edit: true, supports_department_paths: true as const };
     });
   }
 
@@ -46,6 +46,7 @@ export class OrganizationService {
     const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
     return this.db.transaction().execute(async tx => {
       const membershipId = await this.authorize(tx, user, schoolId);
+      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`roles:${schoolId}`},0))`.execute(tx);
       await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`organization:${schoolId}`},0))`.execute(tx);
       const replay = (await sql<{ revision: number; request_hash: string; nodes: OrganizationNode[] }>`
         SELECT revision,request_hash,nodes FROM organization_structure_revisions
@@ -58,6 +59,19 @@ export class OrganizationService {
       const current = (await sql<{ revision: number }>`SELECT revision FROM organization_structures
         WHERE school_id=${schoolId}::uuid FOR UPDATE`.execute(tx)).rows[0]!;
       if (current.revision !== input.expected_revision) throw new ConflictException("The organization changed since you opened it. Your draft is preserved; reload the latest structure before saving again.");
+      const remainingDepartments = input.nodes.filter(node => node.kind === "department").map(node => node.id);
+      const linkedProgramme = (await sql`SELECT 1 FROM academic_programmes
+        WHERE school_id=${schoolId}::uuid AND department_id IS NOT NULL AND NOT (department_id=ANY(${remainingDepartments}::uuid[]))
+        LIMIT 1`.execute(tx)).rows.length;
+      if (linkedProgramme) throw new ConflictException("Move or unlink the programmes assigned to a department before removing it.");
+
+      const stillAssigned = (await sql`SELECT 1 FROM staff_responsibility_assignments assignment
+        WHERE assignment.school_id=${schoolId}::uuid AND assignment.department_id IS NOT NULL
+          AND assignment.status IN ('offered','active')
+          AND (assignment.ends_on IS NULL OR assignment.ends_on>=campus_permission_date(assignment.school_id))
+          AND NOT (assignment.department_id=ANY(${remainingDepartments}::uuid[]))
+        LIMIT 1`.execute(tx)).rows.length > 0;
+      if (stillAssigned) throw new ConflictException("End the department's timetable appointments before removing it or changing its type.");
       const staffIds = [...new Set(input.nodes.flatMap(node => [...node.member_ids, ...(node.head_staff_id ? [node.head_staff_id] : [])]))];
       if (staffIds.length) {
         const staff = await tx.selectFrom("staff_profiles").select(["id", "status"])
@@ -67,8 +81,8 @@ export class OrganizationService {
         const previous = (await sql<{ staff_id: string; node_id: string }>`SELECT staff_id,node_id FROM organization_node_members WHERE school_id=${schoolId}::uuid
           UNION SELECT head_staff_id,id FROM organization_nodes WHERE school_id=${schoolId}::uuid AND head_staff_id IS NOT NULL`.execute(tx)).rows;
         for (const node of input.nodes) for (const id of [...node.member_ids, ...(node.head_staff_id ? [node.head_staff_id] : [])]) {
-          if (staff.find(person => person.id === id)?.status !== "active" && !previous.some(link => link.staff_id === id && link.node_id === node.id)) {
-            throw new BadRequestException("Only active staff can be added to a reporting node.");
+          if (staff.find(person => person.id === id)?.status === "inactive" && !previous.some(link => link.staff_id === id && link.node_id === node.id)) {
+            throw new BadRequestException("Inactive staff cannot be newly linked to a reporting node.");
           }
         }
       }
@@ -83,7 +97,10 @@ export class OrganizationService {
         safe_context: { node_count: input.nodes.length, request_hash: requestHash, changes_access: false, changes_governance: false },
       });
       if (command.status !== "ready") throw new ConflictException("This command already has an outcome. Reload the structure.");
-      // One aggregate replacement under the lock; prior revisions remain immutable.
+      // Write the membership table explicitly so a selected world materializes and
+      // replaces its own captured links even when the new member lists are empty.
+      // Prior structure revisions remain immutable.
+      await sql`DELETE FROM organization_node_members WHERE school_id=${schoolId}::uuid`.execute(tx);
       await sql`DELETE FROM organization_nodes WHERE school_id=${schoolId}::uuid`.execute(tx);
       for (const [index, node] of input.nodes.entries()) {
         await sql`INSERT INTO organization_nodes(school_id,id,parent_id,kind,name,description,tone,head_staff_id,sort_order)

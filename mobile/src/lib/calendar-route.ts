@@ -40,11 +40,12 @@ export function nativeCalendarPublicationHref(href: string, date: string) {
   return nativeCalendarChangeHref(href, { date, calendar_action: 'publish', calendar_date_id: '' });
 }
 
-export function nativeCalendarDateReturnHref(href: string, item?: { id: string; starts_on: string }): string {
+export function nativeCalendarDateReturnHref(href: string, item?: { starts_on: string }): string {
   const { path, params, hash } = nativeCalendarLocation(href);
-  params.delete('calendar_action'); params.delete('calendar_date_id');
+  params.delete('calendar_action'); params.delete('calendar_date_id'); params.delete('entry');
   if (item) {
-    params.set('date', item.starts_on); params.set('entry', `milestones:${item.id}`); params.delete('calendar_page');
+    params.set('date', item.starts_on);
+    for (const key of ['calendar_page', 'q', 'type']) params.delete(key);
     for (const key of calendarAttentionKeys) params.delete(key);
   }
   return `${path}${params.size ? `?${params}` : ''}${item ? '' : hash}`;

@@ -5,6 +5,7 @@ import { DatabaseService } from '../database/database.service.js';
 import type { Database } from '../database/types.js';
 import type { AuthenticatedRequest } from '../common/request.js';
 import { executionEnvironmentStorage } from '../campus-model-core/execution-time.runtime.js';
+import { hasGeneratedFounderEndpoint, refreshHumanAgentLabels } from '../campus-model-core/human-agent-account-projections.js';
 import { config } from '../config.js';
 import { AccountPhoneDelivery } from './account-phone-delivery.js';
 import { normalizeContactPhone, personalProfileSchema, phoneConfirmSchema, phoneStartSchema, sanitizedProfilePhoto } from './personal-profile.contracts.js';
@@ -54,7 +55,10 @@ export class PersonalProfileService {
       const nameChanged = input.name !== `${account.first_name} ${account.last_name}`.trim();
       if (nameChanged && (!input.name || input.name.length > 150 || /\p{Cc}/u.test(input.name))) throw new BadRequestException('Enter a name of up to 150 characters, without control characters.');
       if (current.revision !== input.expected_revision) throw new ConflictException('Your profile changed in another session. Reload it before saving.');
-      if (nameChanged) await tx.updateTable('users').set({first_name:input.name,last_name:'',updated_at:new Date()}).where('id','=',request.authUser.id).execute();
+      if (nameChanged) {
+        await tx.updateTable('users').set({first_name:input.name,last_name:'',updated_at:new Date()}).where('id','=',request.authUser.id).execute();
+        if (request.executionEnvironmentView?.mode === 'live') await this.syncFounderName(tx, request.authUser.id, account, input.name);
+      }
       await sql`UPDATE auth_personal_profiles SET revision=revision+1,contact_phone=${phone},education_background=${input.education_background},
         phone_verified_at=${phone === current.contact_phone ? current.phone_verified_at : null},
         photo_override=${photo === undefined ? current.photo_override : true},photo_bytes=${photo === undefined ? current.photo_bytes : photo},
@@ -63,6 +67,22 @@ export class PersonalProfileService {
       await this.audit(tx, request, 'auth.personal_profile.changed', { fields: [...(nameChanged ? ['account_name'] : []), 'contact_phone', 'education_background', ...(photo === undefined ? [] : ['photo'])], scope: 'account' });
       return this.view(await this.profile(tx, request.authUser.id), request, nameChanged ? {...request.authUser,first_name:input.name,last_name:''} : request.authUser);
     });
+  }
+  private async syncFounderName(tx: Transaction<Database>, userId: string, previous: { first_name: string; last_name: string }, name: string) {
+    // Only copy into a generated founder profile that still has its account-derived
+    // name. Independently edited campus identities and historical labels stay put.
+    const changed = (await sql<{ school_id: string; id: string }>`UPDATE school_people person
+      SET first_name=${name},last_name='',revision=person.revision+1
+      FROM schools school
+      WHERE person.school_id=school.id AND school.created_by_user_id=${userId}::uuid
+        AND school.onboarding_model='progressive_private' AND person.retired_at IS NULL
+        AND (
+          (person.first_name=${previous.first_name.trim()} AND person.last_name=${previous.last_name.trim()})
+          OR (person.first_name IN ('Account owner','Campus administrator') AND person.last_name='')
+        )
+        AND ${hasGeneratedFounderEndpoint(sql.ref('school.id'), sql.ref('person.id'), userId)}
+      RETURNING person.school_id,person.id`.execute(tx)).rows;
+    await refreshHumanAgentLabels(tx, changed, name);
   }
   private hash(challenge: string, code: string) { return createHmac('sha256', config().COOKIE_SECRET).update(`account-phone:${challenge}:${code}`).digest('hex'); }
   async requestCode(request: AuthenticatedRequest) {
@@ -108,7 +128,7 @@ export class PersonalProfileService {
       await this.audit(tx, request, 'auth.contact_phone.verified', { scope: 'account', challenge_id: challenge.id });
       return { profile: this.view(await this.profile(tx, request.authUser.id), request) };
     });
-    if ('error' in result) throw new HttpException(result.error!, result.status!);
+    if ('error' in result) throw new HttpException(result.error, result.status!);
     return result.profile;
   }
   private async audit(tx: Transaction<Database>, request: AuthenticatedRequest, action: string, metadata: Record<string, unknown>) {

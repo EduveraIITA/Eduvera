@@ -1,7 +1,11 @@
+import { WorkspaceCampusProvider } from './WorkspaceCampusContext';
+import { betaDestinationVisible } from '../lib/beta-availability';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Keyboard, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { Link, Redirect, usePathname, type Href } from 'expo-router';
+import { Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Link, Redirect, usePathname, useUnstableGlobalHref, type Href } from 'expo-router';
 import { useSession } from '../auth/SessionProvider';
+import { nativeAuthDestination } from '../auth/auth-entry';
+import { canRetainScopedRead } from '../lib/scoped-read-policy';
 import { useApi } from '../lib/query';
 import { campusTabs, campusTabForHref } from '../lib/campus-tabs';
 import { assistantEntryAvailable, assistantPerspective } from '../lib/assistant-access';
@@ -11,7 +15,7 @@ import { assistantPresentationPermitted } from '../lib/assistant-presentation-po
 import { ApiError } from '../lib/api';
 import { assistantLayout, assistantVisibleHeight } from '../lib/assistant-layout';
 import { iosDockGeometry } from '../lib/dock-geometry';
-import { OperatingPaneContext } from './OperatingPane';
+import { OperatingPaneContext, OperatingPaneNavigationContext } from './OperatingPane';
 import { useTheme } from './theme';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Glass } from './Glass';
@@ -36,6 +40,8 @@ export function CampusShell() {
   const layout = assistantLayout({ width: shellWidth,height: tablet && expanded && shellWidth < 721 ? assistantVisibleHeight(shellHeight,shellFrame.screenY,keyboardTop) : shellHeight,isPad: tablet,expanded });
   const split = mode === 'split', fullscreen = mode === 'fullscreen';
   const [compactHeight, setCompactHeight] = useState(0);
+  const [paneNavigationOwner, setPaneNavigationOwner] = useState<symbol | null>(null);
+  const hideWorkspaceNavigation = fullscreen || paneNavigationOwner !== null;
   const compactInset = assistantPresentation.active && mode === 'compact' ? compactHeight : 0;
   const measureShell = () => shell.current?.measureInWindow((_x,y) => { if (mounted.current) setShellFrame(previous => previous.screenY === y ? previous : { ...previous,screenY: y }); });
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; },[]);
@@ -46,8 +52,9 @@ export function CampusShell() {
     const hidden = Keyboard.addListener('keyboardWillHide',() => setKeyboardTop(null));
     return () => { changed.remove(); hidden.remove(); };
   },[tablet,expanded,layout.axis]);
-  const pathname = usePathname(), desktop = Platform.OS === 'web' ? width >= 960 : layout.sidebar, back = useHeaderBack();
-  const iosDock = Platform.OS === 'ios', nativeBarVisible = iosDock && !desktop && !fullscreen;
+  const pathname = usePathname(), currentHref = useUnstableGlobalHref(), desktop = Platform.OS === 'web' ? width >= 960 : layout.sidebar, back = useHeaderBack();
+  const sidebarVisible = desktop && !hideWorkspaceNavigation;
+  const iosDock = Platform.OS === 'ios', nativeBarVisible = iosDock && !desktop && !hideWorkspaceNavigation;
   const nativeDockInsets = useMemo(() => ({
     bar: nativeBarVisible ? barHeight : 0,
     assistant: iosDock ? compactInset : 0,
@@ -63,20 +70,25 @@ export function CampusShell() {
   };
   const workspace = useApi<unknown>(session.schoolId ? '/api/v1/workspace' : null);
   const notifications = useApi<{ unread_count: number }>('/api/v1/notifications/?limit=1');
-  const preference = useApi<{ enabled: boolean }>('/api/v1/auth/pro-features/');
+  const preference = useApi<{ enabled: boolean }>(betaDestinationVisible('/areas/assistant') ? '/api/v1/auth/pro-features/' : null);
   const manifest = useMemo(() => {
-    if (!workspace.data || !session.user || !session.schoolId) return null;
+    if (!workspace.data || !canRetainScopedRead(workspace.data, workspace.error) || !session.user || !session.schoolId) return null;
     try { const value = normalizeWorkspaceManifest(workspace.data); assertWorkspaceManifestContext(value, { actorUserId: session.user.id, institutionId: session.schoolId, environment: session.environment }); return value; }
     catch { return null; }
-  }, [workspace.data, session.user, session.schoolId, session.environment]);
+  }, [workspace.data, workspace.error, session.user, session.schoolId, session.environment]);
   if (session.status === 'loading' && !session.user) return <Page title="Opening your campus"><Loading /></Page>;
   if (session.status !== 'authenticated' && !session.user) return <Redirect href="/" />;
-  const verifying = session.status !== 'authenticated' || tabConfigurationBusy || preference.isPending;
+  if (session.status === 'authenticated' && !session.schoolId && !pathname.startsWith('/more/account') && pathname !== '/more/app-feedback') {
+    const entry = nativeAuthDestination(session, currentHref);
+    if (entry.startsWith('/more/account/campuses?choose=1')) return <Redirect href={entry as Href} />;
+  }
+  const feedbackAvailable = session.status === 'authenticated' && session.environment.mode === 'live' && !session.environment.unavailable && !session.publicDemo;
+  const verifying = session.status !== 'authenticated' || tabConfigurationBusy;
   const institution = manifest?.context.institution_label ?? session.memberships.find(item => item.school_id === session.schoolId)?.school_name ?? 'Your campus';
   const crest = institution.split(/\s+/).filter(Boolean).map(word => word[0]).join('').slice(0, 3).toUpperCase();
   const workCount = manifest?.work.counts?.needs_me ?? 0;
   const unread = Number.isSafeInteger(notifications.data?.unread_count) ? notifications.data!.unread_count : 0;
-  const assistant = assistantPresentationPermitted(assistantEntryAvailable(session.environment,true,assistantPerspective(session.user,session.memberships,session.schoolId)),preference.data,preference.error instanceof ApiError ? preference.error.status : undefined);
+  const assistant = betaDestinationVisible('/areas/assistant') && assistantPresentationPermitted(assistantEntryAvailable(session.environment,true,assistantPerspective(session.user,session.memberships,session.schoolId)),preference.data,preference.error instanceof ApiError ? preference.error.status : undefined);
   const destinations = campusTabs.filter(item => item.name !== '(assistant)' || desktop && assistant), physicalBottom = !(split && layout.axis === 'vertical');
   const dock = iosDockGeometry({ width: layout.app.width,height: dockHeight,bottom: safeInsets.bottom,left: safeInsets.left,right: safeInsets.right,count: destinations.length,physicalBottom,assistantBubble: !desktop && assistant,border: Platform.OS === 'web' ? 1 : 0 });
   const toggleAssistant = () => {
@@ -93,24 +105,37 @@ export function CampusShell() {
   })}</View>;
   return <View style={{ flex: 1, minHeight: 0 }}>
     <View ref={shell} collapsable={false} {...(verifying && Platform.OS === 'web' ? { inert: true } : {})} pointerEvents={verifying ? 'none' : 'auto'} accessibilityElementsHidden={verifying} importantForAccessibility={verifying ? 'no-hide-descendants' : 'auto'} onLayout={({ nativeEvent: { layout } }) => { setShellFrame(previous => previous.width === layout.width && previous.height === layout.height ? previous : { ...previous,width: layout.width,height: layout.height }); measureShell(); }} style={[styles.frame, { backgroundColor: colors.canvas }]}>
-      {desktop && !fullscreen ? <SafeAreaView edges={['top','left','bottom']} style={{ width: 244 }}><Glass style={[styles.sidebar, { borderColor: colors.border,flex: 1 }]}>{brand}{nav}<View style={styles.scope}><Text style={[styles.support, { color: colors.muted }]}>Your workspace</Text><Text style={{ color: colors.ink, fontSize: 14, lineHeight: 21, fontWeight: '600' }}>{institution}</Text><Text style={[styles.support, { color: colors.muted }]}>Tools available through your responsibilities.</Text></View><Image source={dark ? require('../../assets/wordmark-dark.png') : require('../../assets/wordmark-light.png')} resizeMode="contain" accessibilityLabel="Powered by ThatCampus" style={{ width: 90, height: 54, alignSelf: 'flex-start' }} /></Glass></SafeAreaView> : null}
+      {sidebarVisible ? <SafeAreaView edges={['top','left','bottom']} style={styles.sidebarFrame}>
+        <Glass style={[styles.sidebar, { borderColor: colors.border }]}>
+          <ScrollView style={styles.sidebarScroll} contentContainerStyle={styles.sidebarContents}>
+            {brand}
+            {nav}
+            <View style={styles.scope}>
+              <Text style={[styles.support, { color: colors.muted }]}>Your workspace</Text>
+              <Text style={{ color: colors.ink, fontSize: 14, lineHeight: 21, fontWeight: '600' }}>{institution}</Text>
+              <Text style={[styles.support, { color: colors.muted }]}>Tools available through your responsibilities.</Text>
+            </View>
+            <Image source={dark ? require('../../assets/wordmark-dark.png') : require('../../assets/wordmark-light.png')} resizeMode="contain" accessibilityLabel="Powered by ThatCampus" style={{ width: 90, height: 54, alignSelf: 'flex-start' }} />
+          </ScrollView>
+        </Glass>
+      </SafeAreaView> : null}
       <View style={[styles.workspace,{ flexDirection: split && layout.axis === 'horizontal' ? 'row' : 'column' }]}>
-        <View style={[styles.operating,split ? layout.axis === 'horizontal' ? { flex: 0,width: Math.max(0,layout.app.width - (desktop ? 244 : 0)) } : { flex: 0,height: layout.app.height } : undefined]}>
+        <View style={[styles.operating,split ? layout.axis === 'horizontal' ? { flex: 0,width: Math.max(0,layout.app.width - (sidebarVisible ? 244 : 0)) } : { flex: 0,height: layout.app.height } : undefined]}>
           {!fullscreen && Platform.OS === 'web' ? <View onLayout={({ nativeEvent: { layout } }) => setHeaderHeight(previous => previous === layout.height ? previous : layout.height)} style={[styles.header, { borderColor: colors.border }]}>
             {detail ? <Glass style={styles.backSurface}><Pressable accessibilityRole="button" accessibilityLabel={destination === 'Back' ? 'Go back' : `Back to ${destination}`} accessibilityState={{ disabled: back.disabled }} disabled={back.disabled} onPress={back.onPress} style={[styles.back, { opacity: back.disabled ? .45 : 1 }]}><Icon name="back" size={22} /><Text numberOfLines={1} style={{ flexShrink: 1, color: colors.link, fontSize: 17, fontWeight: '600' }}>{destination}</Text></Pressable></Glass> : null}
             {!desktop && !detail ? brand : <View style={{ flex: 1 }} />}
-            <Glass style={styles.actions}><Link href="/more/notifications" onPress={follow('/more/notifications')} asChild><Pressable accessibilityRole="link" accessibilityLabel={`Notifications${unread > 0 ? `, ${unread} unread` : ''}`} style={styles.utility}><Icon name="notifications" size={24} />{unread > 0 ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.notificationBadge, { backgroundColor: colors.danger }]}><Text style={{ color: colors.onAction, fontSize: 10, fontWeight: '700' }}>{unread > 99 ? '99+' : unread}</Text></View> : null}</Pressable></Link><Link href="/more/account" onPress={follow('/more/account')} asChild><Pressable accessibilityRole="link" accessibilityLabel="Open account" style={styles.utility}><Icon name="profile" size={24} /></Pressable></Link></Glass>
+            <Glass style={styles.actions}><Link href="/more/notifications" onPress={follow('/more/notifications')} asChild><Pressable accessibilityRole="link" accessibilityLabel={`Notifications${unread > 0 ? `, ${unread} unread` : ''}`} style={styles.utility}><Icon name="notifications" size={24} />{unread > 0 ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.notificationBadge, { backgroundColor: colors.danger }]}><Text style={{ color: colors.onAction, fontSize: 10, fontWeight: '700' }}>{unread > 99 ? '99+' : unread}</Text></View> : null}</Pressable></Link>{feedbackAvailable ? <Link href="/more/app-feedback" onPress={follow('/more/app-feedback')} asChild><Pressable accessibilityRole="link" accessibilityLabel="Send app feedback" style={styles.utility}><Icon name="app-feedback" size={24} /></Pressable></Link> : null}<Link href="/more/account" onPress={follow('/more/account')} asChild><Pressable accessibilityRole="link" accessibilityLabel="Open account" style={styles.utility}><Icon name="profile" size={24} /></Pressable></Link></Glass>
           </View> : null}
           <View style={[styles.content, !iosDock && compactInset > 0 && { marginBottom: compactInset }]} onLayout={({ nativeEvent: { layout } }) => setPane(previous => previous.width === layout.width && previous.height === layout.height ? previous : { width: layout.width,height: layout.height })}>
             <View {...(assistantPresentation.active && fullscreen && Platform.OS === 'web' ? { inert: true } : {})} pointerEvents={assistantPresentation.active && fullscreen ? 'none' : 'auto'} accessibilityElementsHidden={assistantPresentation.active && fullscreen} importantForAccessibility={assistantPresentation.active && fullscreen ? 'no-hide-descendants' : 'auto'} style={{ flex: 1,minHeight: 0 }}>
-              <OperatingPaneContext.Provider value={pane}><NativeTabInsetsContext.Provider value={!desktop && !fullscreen}>
-                <NativeDockInsetsContext.Provider value={nativeDockInsets}><NativeDockMetricsContext.Provider value={reportNativeBar}><CampusTabs key={session.scopeKey} hidden={fullscreen} sidebar={desktop} blocked={verifying || tabSelectionBlocked} assistant={assistant} workCount={workCount} activeRoot={root} onTabPress={selectTab} onAssistantPress={toggleAssistant} /></NativeDockMetricsContext.Provider></NativeDockInsetsContext.Provider>
-              </NativeTabInsetsContext.Provider></OperatingPaneContext.Provider>
+              <OperatingPaneNavigationContext.Provider value={setPaneNavigationOwner}><OperatingPaneContext.Provider value={pane}><NativeTabInsetsContext.Provider value={!desktop && !hideWorkspaceNavigation}>
+                <NativeDockInsetsContext.Provider value={nativeDockInsets}><NativeDockMetricsContext.Provider value={reportNativeBar}><WorkspaceCampusProvider key={session.scopeKey} href={currentHref} campuses={manifest?.context.campuses ?? []} resourceManagement={Boolean(manifest?.areas.some(area => area.key === 'resources' && area.capabilities.includes('resources.manage')))}><CampusTabs key={session.scopeKey} hidden={hideWorkspaceNavigation} sidebar={desktop} blocked={verifying || tabSelectionBlocked} assistant={assistant} workCount={workCount} activeRoot={root} onTabPress={selectTab} onAssistantPress={toggleAssistant} /></WorkspaceCampusProvider></NativeDockMetricsContext.Provider></NativeDockInsetsContext.Provider>
+              </NativeTabInsetsContext.Provider></OperatingPaneContext.Provider></OperatingPaneNavigationContext.Provider>
             </View>
           </View>
-          {!iosDock && !desktop && !fullscreen ? <SafeAreaView pointerEvents="box-none" onLayout={({ nativeEvent: { layout } }) => setBarHeight(previous => previous === layout.height ? previous : layout.height)} edges={{ left: 'maximum',right: 'maximum',bottom: physicalBottom ? iosDock ? 'maximum' : 'additive' : 'off' }} style={[styles.bottomSafe,iosDock ? { position: 'absolute',left: 0,right: 0,bottom: 0 } : undefined,{ paddingHorizontal: dock.horizontal },iosDock ? { paddingBottom: dock.bottomPadding } : undefined]}><View style={[styles.dockRow,{ maxWidth: dock.maximumWidth,gap: dock.controlGap,marginBottom: iosDock ? dock.surfaceBottomMargin : 0 }]}><Glass onLayout={({ nativeEvent: { layout } }) => setDockHeight(previous => previous === layout.height ? previous : layout.height)} style={[styles.bottomBar, { borderColor: colors.border,minHeight: dock.minimumTabHeight + dock.interior * 2,padding: dock.interior,paddingTop: dock.interior,paddingBottom: dock.interior },iosDock ? { borderRadius: dock.surfaceRadius,borderCurve: 'continuous',borderTopWidth: 0 } : undefined]}>{nav}</Glass>{assistant ? <Glass style={{ width: dock.bubbleSize,height: dock.bubbleSize,padding: dock.interior,borderRadius: dock.bubbleSize / 2,borderCurve: 'circular',flexShrink: 0 }}><Pressable accessibilityRole="button" accessibilityLabel="Assistant" accessibilityHint={assistantPresentation.active ? 'Close the Assistant bubble' : 'Open the Assistant bubble'} accessibilityState={{ expanded: assistantPresentation.active }} onPress={toggleAssistant} style={{ flex: 1,minWidth: 44,minHeight: 44,alignItems: 'center',justifyContent: 'center',borderRadius: (dock.bubbleSize - dock.interior * 2) / 2,borderCurve: 'circular',backgroundColor: assistantPresentation.active && !iosDock ? colors.row : 'transparent' }}><AssistantMark size={36} /></Pressable></Glass> : null}</View></SafeAreaView> : null}
+          {!iosDock && !desktop && !hideWorkspaceNavigation ? <SafeAreaView pointerEvents="box-none" onLayout={({ nativeEvent: { layout } }) => setBarHeight(previous => previous === layout.height ? previous : layout.height)} edges={{ left: 'maximum',right: 'maximum',bottom: physicalBottom ? iosDock ? 'maximum' : 'additive' : 'off' }} style={[styles.bottomSafe,iosDock ? { position: 'absolute',left: 0,right: 0,bottom: 0 } : undefined,{ paddingHorizontal: dock.horizontal },iosDock ? { paddingBottom: dock.bottomPadding } : undefined]}><View style={[styles.dockRow,{ maxWidth: dock.maximumWidth,gap: dock.controlGap,marginBottom: iosDock ? dock.surfaceBottomMargin : 0 }]}><Glass onLayout={({ nativeEvent: { layout } }) => setDockHeight(previous => previous === layout.height ? previous : layout.height)} style={[styles.bottomBar, { borderColor: colors.border,minHeight: dock.minimumTabHeight + dock.interior * 2,padding: dock.interior,paddingTop: dock.interior,paddingBottom: dock.interior },iosDock ? { borderRadius: dock.surfaceRadius,borderCurve: 'continuous',borderTopWidth: 0 } : undefined]}>{nav}</Glass>{assistant ? <Glass style={{ width: dock.bubbleSize,height: dock.bubbleSize,padding: dock.interior,borderRadius: dock.bubbleSize / 2,borderCurve: 'circular',flexShrink: 0 }}><Pressable accessibilityRole="button" accessibilityLabel="Assistant" accessibilityHint={assistantPresentation.active ? 'Close the Assistant bubble' : 'Open the Assistant bubble'} accessibilityState={{ expanded: assistantPresentation.active }} onPress={toggleAssistant} style={{ flex: 1,minWidth: 44,minHeight: 44,alignItems: 'center',justifyContent: 'center',borderRadius: (dock.bubbleSize - dock.interior * 2) / 2,borderCurve: 'circular',backgroundColor: assistantPresentation.active && !iosDock ? colors.row : 'transparent' }}><AssistantMark size={36} /></Pressable></Glass> : null}</View></SafeAreaView> : null}
         </View>
-        <AssistantOverlayHost layout={layout} onCompactHeightChange={setCompactHeight} compactInsets={{ top: Platform.OS === 'web' ? headerHeight : 0,bottom: desktop ? 0 : barHeight }} />
+        <AssistantOverlayHost layout={layout} onCompactHeightChange={setCompactHeight} compactInsets={{ top: Platform.OS === 'web' ? headerHeight : 0,bottom: desktop || hideWorkspaceNavigation ? 0 : barHeight }} />
 
       </View>
     </View>
@@ -120,7 +145,9 @@ export function CampusShell() {
 
 const styles = StyleSheet.create({
   frame: { flex: 1, minHeight: 0, flexDirection: 'row' }, workspace: { flex: 1, minWidth: 0, minHeight: 0 }, operating: { flex: 1,minWidth: 0,minHeight: 0 },
-  sidebar: { width: 244, padding: 20, gap: 30, borderRightWidth: StyleSheet.hairlineWidth }, brand: { flexDirection: 'row', alignItems: 'center', gap: 9, minWidth: 0, flexShrink: 1 }, crest: { width: 37, height: 37, borderRadius: 11, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }, institution: { flexShrink: 1, fontSize: 14, lineHeight: 20, fontWeight: '600' },
+  sidebarFrame: { width: 244, minHeight: 0 }, sidebar: { flex: 1, minHeight: 0, borderRightWidth: StyleSheet.hairlineWidth },
+  sidebarScroll: { flex: 1, minHeight: 0 }, sidebarContents: { flexGrow: 1, padding: 20, gap: 30 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 9, minWidth: 0, flexShrink: 1 }, crest: { width: 37, height: 37, borderRadius: 11, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }, institution: { flexShrink: 1, fontSize: 14, lineHeight: 20, fontWeight: '600' },
   sideNavigation: { gap: 8 }, sideItem: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, minHeight: 52, borderRadius: 16, gap: 12 }, sideLabel: { fontSize: 16, lineHeight: 23, fontWeight: '600' }, scope: { marginTop: 'auto', gap: 8 }, support: { fontSize: 12, lineHeight: 18 },
   backSurface: { maxWidth: '55%', flexShrink: 1, borderRadius: 24 }, back: { minHeight: 44, minWidth: 44, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10 },
   header: { minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, gap: 8 }, actions: { flexDirection: 'row', marginLeft: 'auto', gap: 4, paddingHorizontal: 4, borderRadius: 24, flexShrink: 0 }, utility: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 }, notificationBadge: { position: 'absolute', top: 2, right: 0, minWidth: 17, height: 17, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' }, content: { flex: 1, minHeight: 0 },

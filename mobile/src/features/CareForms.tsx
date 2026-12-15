@@ -3,7 +3,7 @@ import { Switch, Text, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from '../auth/SessionProvider';
 import { apiFetch } from '../lib/api';
-import { careActionBody, careAttentionProof, careAvailableActions, careHref, careIntakeBody, careLabel, careRoot, newCareIntake, parseCareDetail, type CareActionKind, type CareCaseDetail, type CareReceipt } from '../lib/care-native';
+import { careActionBody, careAttentionProof, careAvailableActions, careHref, careIntakeBody, careIntakeRouteConfigured, careIntakeRouteUnavailable, careLabel, careRoot, newCareIntake, parseCareDetail, type CareActionKind, type CareCaseDetail, type CareReceipt } from '../lib/care-native';
 import { useCareRead } from '../lib/use-care-native';
 import { usePolicyAttention } from '../lib/use-policy-attention';
 import { useScreenExitGuard } from '../ui/BackNavigation';
@@ -23,11 +23,12 @@ export function CareIntakePane(props: CarePaneProps) {
   const preparingRef = useRef(false);
   const reference = controller.references.find(value => value.slot === 'intake'), review = controller.reviewNeeded.includes('intake');
   const locked = !available || !controller.ready || controller.blocked || controller.busy || !!reference || preparing || review;
+  const routeConfigured = careIntakeRouteConfigured(workspace, form.intake_route);
   const clearPrivate = () => { setForm(newCareIntake()); controller.journal.dropPrivate('intake'); };
   useScreenExitGuard({ blocked: controller.busy || preparing, dirty: !!form.details.trim() || !!reference && controller.journal.hasPrivate(reference), title: 'Leave this protected draft?', message: 'Unsaved protected text and its callable retry details stay only in this Care session. Leaving discards them. Opaque references remain for checking an unconfirmed save; do not submit a replacement.', onLeave: clearPrivate });
   const accepted = async (receipt: CareReceipt) => { await refreshWorkspace(); setForm(newCareIntake()); setPreparing(false); onSavedNavigate(careHref(href, { section: 'cases', caseId: receipt.id })); };
   const save = async () => {
-    if (locked || preparingRef.current) return; preparingRef.current = true; const original = { ...form }; setPreparing(true); setError('');
+    if (locked || !routeConfigured || preparingRef.current) return; preparingRef.current = true; const original = { ...form }; setPreparing(true); setError('');
     try {
       const assertCurrent = controller.capture(), latest = await refreshWorkspace(); assertCurrent();
       const prepared = careIntakeBody(original, latest, schoolId);
@@ -42,6 +43,7 @@ export function CareIntakePane(props: CarePaneProps) {
       <Section title="Who and how"><ChoiceMenu label="Child or student · optional" value={form.student_id} disabled={locked} options={[{ value: '', label: 'Not selected / not in my assigned list' }, ...workspace.eligible_students.map(student => ({ value: student.id, label: `${student.name || 'Name unavailable'} · ${student.admission_number}` }))]} onChange={value => set('student_id', value)} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><View style={{ flex: 1 }}><CareText>The ordinary handler may be involved. This forces the protected alternate route.</CareText></View><Switch accessibilityLabel="The ordinary handler may be involved" disabled={locked} value={form.ordinary_handler_involved} onValueChange={value => setForm(previous => ({ ...previous, ordinary_handler_involved: value, ...(value ? { intake_route: 'alternate' } : {}) }))} /></View>
         <ChoiceMenu label="Recipient route" value={form.intake_route} disabled={locked || form.ordinary_handler_involved} options={[{ value: 'primary', label: `Primary route · ${workspace.routes.primary} available` }, { value: 'alternate', label: `Alternate route · ${workspace.routes.alternate} available` }]} onChange={value => set('intake_route', value)} />
+        {!routeConfigured ? <Notice tone="warning" message={careIntakeRouteUnavailable(form.intake_route)} /> : null}
         <ChoiceMenu label="How it came to you" value={form.source_kind} options={options(['staff_observation', 'child_disclosure', 'guardian_report', 'student_report', 'anonymous', 'other'])} disabled={locked} onChange={value => set('source_kind', value)} />
         <ChoiceMenu label="Concern category" value={form.concern_category} options={options(['sexual_safety', 'physical_safety', 'emotional_wellbeing', 'neglect', 'bullying', 'cyber_safety', 'other'])} disabled={locked} onChange={value => set('concern_category', value)} />
         <ChoiceMenu label="Operational urgency" value={form.urgency} options={options(['urgent', 'priority', 'routine'])} disabled={locked} onChange={value => set('urgency', value)} />
@@ -49,7 +51,7 @@ export function CareIntakePane(props: CarePaneProps) {
       </Section>
       <Section title="Protected intake note"><Field label="Factual intake note" value={form.details} onChangeText={value => set('details', value)} editable={!locked} multiline maxLength={6000} autoCorrect={false} spellCheck={false} autoComplete="off" textContentType="none" placeholder="Exact words where possible, what you observed, when it occurred and immediate actions already taken. Avoid assumptions or diagnosis." /><CareText>This draft stays only in this active Care session. No protected note is placed in device recovery storage.</CareText></Section>
       {error ? <Notice tone="warning" message={error} /> : null}
-      {review ? <ControlButton title="Review latest routes" onPress={() => { void refreshWorkspace().then(() => controller.journal.reviewed('intake')).catch(cause => setError(errorText(cause))); }} /> : !reference ? <ControlButton title="Record concern" kind="primary" busy={preparing || controller.busy} disabled={locked || form.details.trim().length < 20} onPress={() => void save()} /> : null}
+      {review ? <ControlButton title="Review latest routes" onPress={() => { void refreshWorkspace().then(() => controller.journal.reviewed('intake')).catch(cause => setError(errorText(cause))); }} /> : !reference ? <ControlButton title="Record concern" kind="primary" busy={preparing || controller.busy} disabled={locked || !routeConfigured || form.details.trim().length < 20} onPress={() => void save()} /> : null}
     </>}
   </>;
 }

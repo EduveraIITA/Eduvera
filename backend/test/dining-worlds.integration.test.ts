@@ -12,6 +12,8 @@ import { simulationRequestEnvironment } from "../src/database/simulation-world.s
 import { readDiningReadiness, resolveDiningContinuation } from "../src/institution-onboarding/dining-readiness.js";
 import { createDiningFixture, diningServices } from "./dining.test-support.js";
 import { resourceLoanRequest } from "./resource-loans.test-support.js";
+import { diningTodayRecords } from "../src/workspace/dining-workspace.projection.js";
+import { addDiningDays } from "../src/dining/dining-weekly.resolver.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
 
 const enabled = process.env.TEST_DATABASE_ISOLATED === "true";
@@ -42,6 +44,35 @@ async function openWorld(store: SimulationSnapshotStore, snapshot: StoredSimulat
 }
 
 describe.skipIf(!enabled || !target)("Dining through actual isolated COW worlds", () => {
+  it("shows a cross-zone service in the owning actor's selected world only", async () => {
+    const f = await createDiningFixture(db), store = new SimulationSnapshotStore(source,requireIsolatedTestDatabaseUrl(target),2);
+    const date = addDiningDays(f.now.slice(0,10),2);
+    const localDate = addDiningDays(date,1), instant = new Date(`${date}T13:00:00Z`);
+    try {
+      const sourceSnapshot = await store.capture(f.schoolId,f.now);
+      const world = await openWorld(store,sourceSnapshot,f.schoolId);
+      try {
+        await world.run(async()=>{
+          const service = await world.dining.saveService(f.user,f.schoolId,{...command(0),name:"Branch breakfast",coordinator_person_id:f.custodianPersonId});
+          const draft = await world.dining.savePlan(f.user,f.schoolId,{
+            ...command(0),service_id:service.id,service_expected_revision:service.revision,
+            label:"Cross-zone branch service",timezone:"Pacific/Auckland",starts_on:localDate,ends_on:null,
+            days:[{weekday:new Date(localDate+"T12:00:00Z").getUTCDay()||7,menu_text:"Synthetic meal",starts_at:"00:30",ends_at:"03:30",
+              end_day_offset:0,space_id:null,operator_person_id:f.borrowerPersonId,start_fold:"reject",end_fold:"reject"}],
+          });
+          await world.dining.publishPlan(f.user,f.schoolId,draft.id,{...command(draft.revision),note:"Reviewed branch breakfast."});
+        });
+        await world.runAt(instant.toISOString(),async()=>{
+          const availability = await world.dining.ownedAvailability(f.borrower,f.schoolId,{from:date,until:date});
+          expect(diningTodayRecords(availability,instant).now).toEqual([expect.objectContaining({title:"Cross-zone branch service",local_date:localDate})]);
+        });
+        await f.run(async()=>{
+          expect((await f.dining.ownedAvailability(f.borrower,f.schoolId,{from:date,until:date})).items).toEqual([]);
+        });
+      } finally { await world.database.destroy(); }
+    } finally { await store.pool.end(); }
+  },120_000);
+
   it("reuses an open-ended weekly plan while isolating one-date exceptions and non-reserving context", async () => {
     const f = await createDiningFixture(db), store = new SimulationSnapshotStore(source, requireIsolatedTestDatabaseUrl(target), 3);
     const opened: DatabaseService[] = [];
@@ -82,6 +113,17 @@ describe.skipIf(!enabled || !target)("Dining through actual isolated COW worlds"
       const world = await openWorld(store, snapshot, f.schoolId), sibling = await openWorld(store, snapshot, f.schoolId);
       opened.push(world.database, sibling.database);
       await world.run(async () => {
+        const choices = await world.dining.options(f.user, f.schoolId, { search: "WEEKLY-HALL" });
+        const hall = choices.spaces.find(choice => choice.label.endsWith("Fictional weekly dining hall (WEEKLY-HALL)"));
+        if (!hall) throw new Error("Captured serving place is missing");
+        const current = await world.database.selectFrom("campus_spaces").select(["campus_id", "revision"])
+          .where("school_id", "=", f.schoolId).where("id", "=", hall.id).executeTakeFirstOrThrow();
+        await world.topology.updateSpace(f.user, f.schoolId, hall.id, {
+          campus_id: current.campus_id, expected_revision: current.revision,
+          name: "Branch-only dining hall", code: "WEEKLY-HALL", kind: "other",
+        }, resourceLoanRequest(f.user));
+        const renamed = await world.dining.options(f.user, f.schoolId, { search: "Branch-only" });
+        expect(renamed.spaces).toEqual([{ id: hall.id, label: "Resources room › Branch-only dining hall (WEEKLY-HALL)" }]);
         const before = await world.dining.availability(f.borrower, f.schoolId, { from: date, until: nextDate, page: 1 });
         const next = before.items.find(item => item.local_date === nextDate);
         const body = { command_id: randomUUID(), expected_plan_version_id: planId, expected_plan_revision: revision,
@@ -118,6 +160,8 @@ describe.skipIf(!enabled || !target)("Dining through actual isolated COW worlds"
         expect(cancelled.items.find(item => item.local_date === nextDate)).toEqual(next);
       });
       const unchanged = async (services: ReturnType<typeof diningServices>) => {
+        expect((await services.dining.options(f.user, f.schoolId, { search: "WEEKLY-HALL" })).spaces)
+          .toEqual([expect.objectContaining({ label: "Resources room › Fictional weekly dining hall (WEEKLY-HALL)" })]);
         const view = await services.dining.availability(f.borrower, f.schoolId, { from: date, until: nextDate, page: 1 });
         expect(view.items).toHaveLength(2);
         expect(view.items.every(item => item.session_id === null && item.menu_text.startsWith("Fictional menu for weekday"))).toBe(true);

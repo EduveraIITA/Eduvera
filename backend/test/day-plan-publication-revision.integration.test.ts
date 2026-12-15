@@ -1,3 +1,6 @@
+import { AccessRolesService } from "../src/roles/access-roles.service.js";
+import { readCampusPolicyAccess } from "../src/roles/campus-policy-access.js";
+import { readCampusTermWindow, writeCampusTermWindow } from "../src/schedule-planning/campus-term-windows.js";
 import { createHash, randomUUID } from "node:crypto";
 import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool, types } from "pg";
@@ -54,6 +57,23 @@ describe.skipIf(!enabled)("published day-plan identity under accepted teaching c
       coverage_record_id: cover.id, coverage_status: "accepted", space_id: place.id };
     const effective = async (database: DatabaseService) => (await effectiveSchedule(database, f.schoolId, f.date)).filter(row => row.class_section_id === f.classId);
     expect((await run(() => effective(db)))[0]).toMatchObject(expected);
+    const verifyTimetableCampus = async (database: DatabaseService, dayPlans: DayPlanService, name: string) => {
+      expect(await dayPlans.options(f.owner, f.schoolId, f.date)).toMatchObject({
+        period_places: expect.arrayContaining([expect.objectContaining({ id: place.id, label: `${name} › Seminar 101 (S101)` })]),
+        schedule: expect.arrayContaining([expect.objectContaining({ class_section_id: f.classId,
+          teacher_user_id: f.otherTeacher.id, coverage_status: 'accepted', space_id: place.id })]),
+      });
+      expect(await dayPlans.teacher(f.otherTeacher, f.schoolId, f.date)).toMatchObject({
+        campuses: [{ id: campus.id, name }], periods: [expect.objectContaining({ campus_id: campus.id, teacher_user_id: f.otherTeacher.id })],
+      });
+      expect(await dayPlans.teacherSummary(f.otherTeacher, f.schoolId, f.date, f.date, campus.id)).toMatchObject({
+        campus_id: campus.id, campuses: [{ id: campus.id, name }], totals: { periods: 1 },
+      });
+      expect(await classPracticeServices(database).school.timetableScreen(f.learner.actor, 'day', undefined, f.date)).toMatchObject({
+        campuses: [{ id: campus.id, name }], days: [{ periods: [expect.objectContaining({ campus_id: campus.id })] }],
+      });
+    };
+    await run(() => verifyTimetableCampus(db, f.dayPlans, 'Teaching campus'));
     expect((await run(() => live.context.sources(db, f.learner.actor, f.date))).sources[0]).toMatchObject({ is_cover: true, scheduled_teacher_id: f.otherTeacher.id });
     const draftCycle = async (database: DatabaseService, dayPlans: DayPlanService) => {
       const opened = await dayPlans.start(teachingRequest(f.owner), { school_id: f.schoolId, class_section_id: f.classId, date: f.date, idempotency_key: randomUUID() });
@@ -72,6 +92,14 @@ describe.skipIf(!enabled)("published day-plan identity under accepted teaching c
     };
     await run(() => draftCycle(db, f.dayPlans));
     const liveRevision = (await sql<{ revision: number }>`SELECT revision FROM day_plans WHERE id=${started.id}::uuid`.execute(db)).rows[0]!.revision;
+    const assigned = await run(async () => {
+      const roles = new AccessRolesService(db);
+      const profile = await db.selectFrom("staff_profiles").select("id").where("school_id", "=", f.schoolId)
+        .where("user_id", "=", f.otherTeacher.id).executeTakeFirstOrThrow();
+      const role = await roles.save(f.owner, f.schoolId, { name: "Manage teaching campus dates", context_kind: "campus",
+        permissions: ["schedule.campus.terms.manage"] });
+      return roles.assign(f.owner, f.schoolId, { role_id: role.id, staff_profile_id: profile.id, scope_id: campus.id, scope_kind: "campus", starts_on: f.date });
+    });
     if (!target) return;
     const store = new SimulationSnapshotStore(source, requireIsolatedTestDatabaseUrl(target), 3), opened: DatabaseService[] = [], namespaces: string[] = [];
     try {
@@ -94,6 +122,52 @@ describe.skipIf(!enabled)("published day-plan identity under accepted teaching c
           run: <T>(operation: () => Promise<T>) => executionEnvironmentStorage.run(environment, operation) };
       };
       const world = await open(), sibling = await open(); await world.run(() => draftCycle(world.database, world.dayPlans));
+      await world.run(async () => {
+        await world.database.updateTable('institution_campuses').set({ name: 'Branch teaching campus' })
+          .where('school_id', '=', f.schoolId).where('id', '=', campus.id).execute();
+        await verifyTimetableCampus(world.database, world.dayPlans, 'Branch teaching campus');
+      });
+      await world.run(async () => {
+        const req = teachingRequest(f.owner);
+        const appointee = teachingRequest(f.otherTeacher);
+        expect(await readCampusPolicyAccess(world.database, f.otherTeacher, f.schoolId)).toMatchObject({
+          campuses: [{ id: campus.id, term_windows: true, qr_check_in: false }],
+        });
+        const source = await readCampusTermWindow(world.database, appointee, f.schoolId, f.termId, campus.id);
+        const nextDay = new Date(Date.parse(f.date + "T12:00:00Z") + 86400000).toISOString().slice(0, 10);
+        await writeCampusTermWindow(world.database, appointee, f.schoolId, f.termId, campus.id, {
+          request_id: randomUUID(), expected_revision: source.revision, expected_term_revision: source.term_revision,
+          override: { starts_on: nextDay, ends_on: source.institution_term.ends_on },
+        });
+        const command = () => ({ school_id: f.schoolId, idempotency_key: randomUUID() });
+        const draft = await world.dayPlans.start(req, { ...command(), class_section_id: f.classId, date: f.date });
+        const before = await world.dayPlans.detail(f.owner, draft.id, f.schoolId);
+        expect(before.term_window_issues).toEqual([]);
+        const original = before.periods.map(comparable);
+        const revised = await world.dayPlans.save(req, draft.id, { ...command(), expected_revision: draft.revision,
+          periods: original.map(row => ({ ...row, starts_at: "08:05" })), reason: "Test a new campus visit", notice: "" });
+        expect((await world.dayPlans.detail(f.owner, draft.id, f.schoolId)).term_window_issues)
+          .toEqual([expect.objectContaining({ period_number: 1, campus_name: 'Branch teaching campus' })]);
+        await expect(world.dayPlans.publish(req, draft.id, { ...command(), expected_revision: revised.revision }))
+          .rejects.toThrow('outside the term dates');
+        const corrected = await world.dayPlans.save(req, draft.id, { ...command(), expected_revision: revised.revision,
+          periods: original.map(row => ({ ...row, cancelled: true })), reason: "Cancel the existing period", notice: "" });
+        await world.dayPlans.publish(req, draft.id, { ...command(), expected_revision: corrected.revision });
+        expect((await effective(world.database))[0]).toMatchObject({ cancelled: true });
+        await world.database.updateTable("staff_responsibility_assignments").set({ status: "revoked" })
+          .where("id", "=", assigned.id).execute();
+        await expect(readCampusTermWindow(world.database, appointee, f.schoolId, f.termId, campus.id)).rejects.toThrow("appointment");
+      });
+      expect(await run(() => readCampusTermWindow(db, teachingRequest(f.owner), f.schoolId, f.termId, campus.id)))
+        .toMatchObject({ revision: 0, override: null });
+      expect(await sibling.run(() => readCampusTermWindow(sibling.database, teachingRequest(f.owner), f.schoolId, f.termId, campus.id)))
+        .toMatchObject({ revision: 0, override: null });
+      for (const selected of [{ run, database: db }, sibling]) {
+        expect(await selected.run(() => readCampusPolicyAccess(selected.database, f.otherTeacher, f.schoolId)))
+          .toMatchObject({ campuses: [{ id: campus.id, term_windows: true, qr_check_in: false }] });
+      }
+      await run(() => verifyTimetableCampus(db, f.dayPlans, 'Teaching campus'));
+      await sibling.run(() => verifyTimetableCampus(sibling.database, sibling.dayPlans, 'Teaching campus'));
       expect((await run(() => effective(db)))[0]).toMatchObject(expected);
       expect((await sibling.run(() => effective(sibling.database)))[0]).toMatchObject(expected);
       expect((await sql<{ revision: number }>`SELECT revision FROM day_plans WHERE id=${started.id}::uuid`.execute(db)).rows[0]?.revision).toBe(liveRevision);

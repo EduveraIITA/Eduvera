@@ -49,7 +49,7 @@ async function mount(factory: IDBFactory, session: Context, run: (h: any) => Pro
 
     '../ui/Alert': { Alert: { alert() { assert.fail('Packing must not open a workspace review.'); } } },
 
-    '../ui/components': { Page: children, Section: ({ title, children }: any) => React.createElement('section', null, React.createElement('h2', null, title), children), Notice: ({ message }: any) => React.createElement('p', null, message), Row: ({ title }: any) => React.createElement('div', null, title), Empty: ({ title }: any) => React.createElement('p', null, title) },
+    '../ui/components': { Page: children, ListGroup: children, Section: ({ title, children }: any) => React.createElement('section', null, React.createElement('h2', null, title), children), Notice: ({ message }: any) => React.createElement('p', null, message), Row: ({ title }: any) => React.createElement('div', null, title), Empty: ({ title }: any) => React.createElement('p', null, title) },
     '../ui/DomainControls': { Disclosure: children, SegmentedControl: () => null },
     '../ui/BackNavigation': { useCampusNavigation: () => ({ onNavigate() {} }), useScreenExitGuard() {} }, '../ui/TemporalField': { TemporalField: () => null },
     '../ui/theme': { useTheme: () => ({ colors: { ink: '#111' } }) },

@@ -1,9 +1,14 @@
-import { Controller, Get, Post, Param, Req, Module, ForbiddenException, ConflictException, HttpCode } from "@nestjs/common";
+import { Controller, Get, Post, Put, Param, Req, Module, ForbiddenException, ConflictException, HttpCode } from "@nestjs/common";
 import { z } from "zod";
 import { sql } from "kysely";
 import { DatabaseService } from "../database/database.service.js";
 import type { AuthenticatedRequest, AuthUser } from "../common/request.js";
 import { operatingRules, rulesSchema, type RulesDb } from "./rules.js";
+import { authorizeCampusPolicy, CAMPUS_DAILY_DEADLINE_MANAGE, CAMPUS_EVENT_OBSERVATION_MANAGE, CAMPUS_EVENT_WINDOW_MANAGE, CAMPUS_QR_MANAGE } from "../roles/campus-policy-access.js";
+import { campusQrAttendanceRules, campusQrRuleInput, saveCampusQrRule } from "./campus-qr-rules.js";
+import { eventWindowInput, readCampusEventWindow, saveCampusEventWindow } from "./campus-event-attendance-window.js";
+import { institutionEventObservationPolicy, observationWindowInput, observationWindowSchema, readCampusObservationWindow, saveCampusObservationWindow } from "./campus-event-observation-window.js";
+import { campusDailyDeadlineInput, readCampusDailyDeadline, saveCampusDailyDeadline } from "./campus-daily-register-deadline.js";
 import { readChatPolicy } from "../chat/chat-policy.js";
 
 const categorySchema = z.enum(["events", "departure", "messages"]);
@@ -13,8 +18,7 @@ const eventCategorySchema = z.object({
   expected_domain_revision: z.number().int().min(0),
   event_entry_hours_before: z.number().int().min(0).max(168),
   event_staff_hours_after: z.number().int().min(0).max(720),
-  observation_hours_before: z.number().int().min(0).max(168),
-  observation_hours_after: z.number().int().min(0).max(168),
+  ...observationWindowSchema.shape,
 }).strict();
 const departureCategorySchema = z.object({
   expected_workflow_revision: z.number().int().min(0),
@@ -108,13 +112,90 @@ export class OperatingRulesController {
     return operatingRules(this.db, schoolId);
   }
 
+  @Get(":schoolId/campuses/:campusId/qr-attendance")
+  async getCampusQrRule(@Req() req: AuthenticatedRequest, @Param("schoolId") value: string, @Param("campusId") campusValue: string) {
+    const schoolId = z.uuid().parse(value), campusId = z.uuid().parse(campusValue);
+    return this.db.transaction().setIsolationLevel("repeatable read").execute(async db => {
+      await authorizeCampusPolicy(db, req.authUser, schoolId, campusId, CAMPUS_QR_MANAGE);
+      return campusQrAttendanceRules(db, schoolId, campusId);
+    });
+  }
+
+  @Put(":schoolId/campuses/:campusId/qr-attendance")
+  async putCampusQrRule(@Req() req: AuthenticatedRequest, @Param("schoolId") value: string, @Param("campusId") campusValue: string) {
+    const schoolId = z.uuid().parse(value), campusId = z.uuid().parse(campusValue);
+    const input = campusQrRuleInput.parse(req.body);
+    return this.db.transaction().execute(async db => {
+      await db.selectFrom("schools").select("id").where("id", "=", schoolId).forUpdate().executeTakeFirst();
+      await authorizeCampusPolicy(db, req.authUser, schoolId, campusId, CAMPUS_QR_MANAGE, true);
+      return saveCampusQrRule(db, schoolId, campusId, req.authUser.id, input);
+    });
+  }
+
+  @Get(":schoolId/campuses/:campusId/event-attendance")
+  async getCampusEventWindow(@Req() req: AuthenticatedRequest, @Param("schoolId") value: string, @Param("campusId") campusValue: string) {
+    const schoolId = z.uuid().parse(value), campusId = z.uuid().parse(campusValue);
+    return this.db.transaction().setIsolationLevel("repeatable read").execute(async db => {
+      await authorizeCampusPolicy(db, req.authUser, schoolId, campusId, CAMPUS_EVENT_WINDOW_MANAGE);
+      return readCampusEventWindow(db, schoolId, campusId);
+    });
+  }
+
+  @Put(":schoolId/campuses/:campusId/event-attendance")
+  async putCampusEventWindow(@Req() req: AuthenticatedRequest, @Param("schoolId") value: string, @Param("campusId") campusValue: string) {
+    const schoolId = z.uuid().parse(value), campusId = z.uuid().parse(campusValue);
+    const input = eventWindowInput.parse(req.body);
+    return this.db.transaction().execute(async db => {
+      await db.selectFrom("schools").select("id").where("id", "=", schoolId).forUpdate().executeTakeFirst();
+      await authorizeCampusPolicy(db, req.authUser, schoolId, campusId, CAMPUS_EVENT_WINDOW_MANAGE, true);
+      return saveCampusEventWindow(db, schoolId, campusId, req.authUser.id, input);
+    });
+  }
+
+  @Get(":schoolId/campuses/:campusId/daily-register-deadline")
+  async getCampusDailyDeadline(@Req() req: AuthenticatedRequest, @Param("schoolId") value: string, @Param("campusId") campusValue: string) {
+    const schoolId = z.uuid().parse(value), campusId = z.uuid().parse(campusValue);
+    return this.db.transaction().setIsolationLevel("repeatable read").execute(async db => {
+      await authorizeCampusPolicy(db, req.authUser, schoolId, campusId, CAMPUS_DAILY_DEADLINE_MANAGE);
+      return readCampusDailyDeadline(db, schoolId, campusId);
+    });
+  }
+
+  @Get(":schoolId/campuses/:campusId/event-observation")
+  async getCampusObservationWindow(@Req() req: AuthenticatedRequest, @Param("schoolId") value: string, @Param("campusId") campusValue: string) {
+    const schoolId = z.uuid().parse(value), campusId = z.uuid().parse(campusValue);
+    return this.db.transaction().setIsolationLevel("repeatable read").execute(async db => {
+      await authorizeCampusPolicy(db, req.authUser, schoolId, campusId, CAMPUS_EVENT_OBSERVATION_MANAGE);
+      return readCampusObservationWindow(db, schoolId, campusId);
+    });
+  }
+
+  @Put(":schoolId/campuses/:campusId/event-observation")
+  async putCampusObservationWindow(@Req() req: AuthenticatedRequest, @Param("schoolId") value: string, @Param("campusId") campusValue: string) {
+    const schoolId = z.uuid().parse(value), campusId = z.uuid().parse(campusValue);
+    const input = observationWindowInput.parse(req.body);
+    return this.db.transaction().execute(async db => {
+      await db.selectFrom("schools").select("id").where("id", "=", schoolId).forUpdate().executeTakeFirst();
+      await authorizeCampusPolicy(db, req.authUser, schoolId, campusId, CAMPUS_EVENT_OBSERVATION_MANAGE, true);
+      return saveCampusObservationWindow(db, schoolId, campusId, req.authUser.id, input);
+    });
+  }
+
+  @Put(":schoolId/campuses/:campusId/daily-register-deadline")
+  async putCampusDailyDeadline(@Req() req: AuthenticatedRequest, @Param("schoolId") value: string, @Param("campusId") campusValue: string) {
+    const schoolId = z.uuid().parse(value), campusId = z.uuid().parse(campusValue);
+    const input = campusDailyDeadlineInput.parse(req.body);
+    return this.db.transaction().execute(async db => {
+      await db.selectFrom("schools").select("id").where("id", "=", schoolId).forUpdate().executeTakeFirst();
+      await authorizeCampusPolicy(db, req.authUser, schoolId, campusId, CAMPUS_DAILY_DEADLINE_MANAGE, true);
+      return saveCampusDailyDeadline(db, schoolId, campusId, req.authUser.id, input);
+    });
+  }
+
   private async categoryState(db: RulesDb, schoolId: string, category: Category) {
     const workflow = await operatingRules(db, schoolId);
     if (category === "events") {
-      const domain = (await sql<{ observation_hours_before: number; observation_hours_after: number; revision: number }>`
-        SELECT observation_hours_before,observation_hours_after,revision
-        FROM campus_event_attendance_policies WHERE school_id=${schoolId}::uuid
-      `.execute(db)).rows[0] ?? { observation_hours_before: 2, observation_hours_after: 4, revision: 0 };
+      const domain = await institutionEventObservationPolicy(db, schoolId);
       return { category, workflow, domain };
     }
     if (category === "departure") {

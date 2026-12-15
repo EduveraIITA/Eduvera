@@ -1,5 +1,6 @@
+import { placeCodeLabel } from './workspace-labels';
 import { examScheduleActionAllowed } from './assessment-schedule-amendments';
-import type { AssessmentDetail, AssessmentWorkspace } from '../../../packages/contracts/src/assessments';
+import type { AssessmentDetail, AssessmentSpace, AssessmentWorkspace } from '../../../packages/contracts/src/assessments';
 import type { NativePendingAction, NativePendingScope } from './native-pending-action';
 
 const object = (value: unknown): Record<string, unknown> | null => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
@@ -14,7 +15,7 @@ export const assessmentAuthoringRoot = (school: string) => `/api/v1/schools/${en
 /** Older installed clients retain the class-only response by default. */
 export const assessmentWorkspacePath = (school: string) => `${assessmentAuthoringRoot(school)}/workspace/?academic_context=offering_v1`;
 export type AssessmentAuthoringMode = 'assessment' | 'cycle' | 'arrangements';
-export type AssessmentPlanDraft = { cycle: string; classId: string; subject: string; offering?: string; kind: string; title: string; maximum: string; policy: string; weight: string; scheduled: string; duration: string; venue: string; instructions: string; evidence: string; examiner: string; moderator: string; space: string; invigilators: string[] };
+export type AssessmentPlanDraft = { cycle: string; classId: string; subject: string; offering?: string; kind: string; title: string; maximum: string; policy: string; weight: string; scheduled: string; duration: string; venue: string; instructions: string; evidence: string; examiner: string; moderator: string; pilot?: boolean; space: string; invigilators: string[] };
 export type AssessmentCycleDraft = { term: string; name: string; code: string; label: string; start: string; end: string };
 export type AssessmentArrangementsDraft = Pick<AssessmentPlanDraft,'scheduled'|'duration'|'space'|'invigilators'>;
 export function assessmentAuthoringChoices(workspace: AssessmentWorkspace, cycleId: string, classId: string) {
@@ -41,7 +42,13 @@ export function assessmentPlanPayload(workspace: AssessmentWorkspace, input: Ass
   const physical = physicalAssessmentKind(input.kind);
   if (offering && !physical && (input.space || input.invigilators.length)) throw new Error('Choose a physical assessment type to assign a room and invigilators.');
   if (input.title.trim().length < 2 || input.title.length > 160 || input.instructions.length > 2000 || input.venue.length > 160 || !['none','optional','required'].includes(input.evidence)) throw new Error('Review the assessment title, instructions and evidence choice.');
-  if (input.examiner === input.moderator || !references.staff.some(value => value.id === input.moderator) || workspace.mode === 'admin' && !references.staff.some(value => value.id === input.examiner)) throw new Error('Choose different current people as examiner and independent moderator.');
+  if (input.pilot) {
+    if (workspace.mode !== 'admin' || workspace.pilot_single_reviewer_available !== true || input.examiner !== actorId || input.moderator) {
+      throw new Error('A single-reviewer pilot requires you to be the only active member of staff with app access.');
+    }
+  } else if (input.examiner === input.moderator || !references.staff.some(value => value.id === input.moderator) || workspace.mode === 'admin' && !references.staff.some(value => value.id === input.examiner)) {
+    throw new Error('Choose different current people as examiner and independent moderator.');
+  }
   if (input.policy && !options.policies.some(value => value.id === input.policy)) throw new Error('The selected active grading policy is no longer available.');
   if (!Number.isFinite(Date.parse(input.scheduled))) throw new Error('Choose the assessment date and time.');
   if (workspace.mode === 'staff' || input.offering) {
@@ -53,7 +60,7 @@ export function assessmentPlanPayload(workspace: AssessmentWorkspace, input: Ass
   }
   const arrangements = physical ? timing(input,references,now) : null;
   if (!/^\d+$/.test(input.duration) || Number(input.duration) < 1 || Number(input.duration) > 1440) throw new Error('Choose an assessment duration from 1 to 1440 minutes.');
-  return { cycle_id: input.cycle, class_section_id: input.offering ? null : input.classId, subject_id: input.subject, ...(input.offering ? { context_kind: 'learning_offering', offering_id: input.offering } : {}), title: input.title.trim(), assessment_kind: input.kind, maximum_marks: decimal(input.maximum,100000,'maximum marks'), grading_policy_id: input.policy || null, weight_percent: input.weight ? decimal(input.weight,100,'the weight percentage') : null, scheduled_at: new Date(input.scheduled).toISOString(), duration_minutes: Number(input.duration), venue: physical ? options.spaces.find(value => value.id === input.space)!.name : input.venue.trim(), space_id: arrangements?.space_id ?? null, invigilator_user_ids: arrangements?.invigilator_user_ids ?? [], instructions: input.instructions.trim(), evidence_requirement: input.evidence, examiner_user_id: input.examiner, moderator_user_id: input.moderator };
+  return { cycle_id: input.cycle, class_section_id: input.offering ? null : input.classId, subject_id: input.subject, ...(input.offering ? { context_kind: 'learning_offering', offering_id: input.offering } : {}), title: input.title.trim(), assessment_kind: input.kind, maximum_marks: decimal(input.maximum,100000,'maximum marks'), grading_policy_id: input.policy || null, weight_percent: input.weight ? decimal(input.weight,100,'the weight percentage') : null, scheduled_at: new Date(input.scheduled).toISOString(), duration_minutes: Number(input.duration), venue: physical ? options.spaces.find(value => value.id === input.space)!.name : input.venue.trim(), space_id: arrangements?.space_id ?? null, invigilator_user_ids: arrangements?.invigilator_user_ids ?? [], instructions: input.instructions.trim(), evidence_requirement: input.evidence, examiner_user_id: input.examiner, moderator_user_id: input.pilot ? null : input.moderator, ...(input.pilot ? { pilot_single_reviewer: true } : {}) };
 }
 export function assessmentCyclePayload(workspace: AssessmentWorkspace, input: AssessmentCycleDraft) {
   if (workspace.mode !== 'admin') throw new Error('Your current assessment workspace cannot create cycles.');
@@ -73,7 +80,7 @@ export function assessmentAuthoringRefreshPath(value: unknown, action: NativePen
   const receipt = object(value), source = action.source, body = action.payload.kind === 'json' ? object(JSON.parse(action.payload.body)) : null;
   const root = assessmentAuthoringRoot(action.scope.schoolId);
   if (source?.kind === 'assessment_creation' && body?.context_kind === 'learning_offering') {
-    if (!receipt || action.replayPolicy !== 'same_request' || body.idempotency_key !== action.clientId || receipt.command_id !== action.clientId || receipt.action !== 'assessment.create' || !uuid(receipt.id) || receipt.school_id !== action.scope.schoolId || receipt.revision !== 1 || receipt.class_section_id !== null || ['context_kind','offering_id','cycle_id','subject_id','title','assessment_kind','grading_policy_id','duration_minutes','instructions','evidence_requirement','examiner_user_id','moderator_user_id','venue'].some(key => receipt[key] !== body[key]) || Number(receipt.maximum_marks) !== body.maximum_marks || (receipt.weight_percent == null ? null : Number(receipt.weight_percent)) !== body.weight_percent || !sameInstant(receipt.scheduled_at, body.scheduled_at)) throw new Error('The course assessment receipt did not confirm the exact reviewed command.');
+    if (!receipt || action.replayPolicy !== 'same_request' || body.idempotency_key !== action.clientId || receipt.command_id !== action.clientId || receipt.action !== 'assessment.create' || !uuid(receipt.id) || receipt.school_id !== action.scope.schoolId || receipt.revision !== 1 || receipt.class_section_id !== null || ['context_kind','offering_id','cycle_id','subject_id','title','assessment_kind','grading_policy_id','duration_minutes','instructions','evidence_requirement','examiner_user_id','moderator_user_id','venue'].some(key => receipt[key] !== body[key]) || Boolean(receipt.pilot_single_reviewer) !== (body.pilot_single_reviewer === true) || Number(receipt.maximum_marks) !== body.maximum_marks || (receipt.weight_percent == null ? null : Number(receipt.weight_percent)) !== body.weight_percent || !sameInstant(receipt.scheduled_at, body.scheduled_at)) throw new Error('The course assessment receipt did not confirm the exact reviewed command.');
     if (physicalAssessmentKind(String(body.assessment_kind))) {
       const sitting = object(receipt.sitting);
       if (!sitting || !uuid(sitting.id) || sitting.assessment_id !== receipt.id || sitting.school_id !== action.scope.schoolId || sitting.space_id !== body.space_id || sitting.revision !== 1 || !sameInstant(sitting.starts_at, body.scheduled_at)) throw new Error('The course examination receipt did not confirm the reviewed room and start time.');
@@ -86,7 +93,7 @@ export function assessmentAuthoringRefreshPath(value: unknown, action: NativePen
     return `${root}/workspace/?cycle_id=${receipt.id}`;
   }
   if (source.kind === 'assessment_creation' && [root,root+'/'].includes(action.endpoint)) {
-    if (!uuid(receipt.id) || receipt.school_id !== action.scope.schoolId || receipt.revision !== 1 || receipt.status !== 'draft' || ['cycle_id','class_section_id','subject_id','title','assessment_kind','grading_policy_id','duration_minutes','instructions','evidence_requirement'].some(key => receipt[key] !== body[key]) || Number(receipt.maximum_marks) !== body.maximum_marks || !sameInstant(receipt.scheduled_at,body.scheduled_at)) throw new Error('The new assessment did not match the reviewed class, subject and instructions.');
+    if (!uuid(receipt.id) || receipt.school_id !== action.scope.schoolId || receipt.revision !== 1 || receipt.status !== 'draft' || ['cycle_id','class_section_id','subject_id','title','assessment_kind','grading_policy_id','duration_minutes','instructions','evidence_requirement'].some(key => receipt[key] !== body[key]) || Boolean(receipt.pilot_single_reviewer) !== (body.pilot_single_reviewer === true) || Number(receipt.maximum_marks) !== body.maximum_marks || !sameInstant(receipt.scheduled_at,body.scheduled_at)) throw new Error('The new assessment did not match the reviewed class, subject and instructions.');
     if (physicalAssessmentKind(String(body.assessment_kind))) { const sitting = object(receipt.sitting); if (!sitting || !uuid(sitting.id) || sitting.assessment_id !== receipt.id || sitting.school_id !== action.scope.schoolId || sitting.space_id !== body.space_id || sitting.revision !== 1) throw new Error('The created examination sitting did not match the reviewed space.'); }
     return `${root}/${receipt.id}/`;
   }
@@ -109,7 +116,7 @@ export function assessmentAuthoringAccepted(value: unknown, action: NativePendin
   const item = object(latest.assessment), id = read.pathname.slice(root.length+1).replace(/\/$/,'');
   if (!uuid(id) || read.pathname !== `${root}/${id}/` || item?.id !== id || !Number.isSafeInteger(item.revision) || Number(item.revision) < 1 || !Array.isArray(latest.results) || !Array.isArray(latest.publications) || !['admin','examiner'].includes(String(latest.viewer_role))) throw new Error('The current assessment did not match the accepted source and authority.');
   if (source.kind === 'assessment_creation') {
-    if (['cycle_id','class_section_id','subject_id','title','assessment_kind','examiner_user_id','moderator_user_id', ...(body.context_kind === 'learning_offering' ? ['context_kind','offering_id'] : [])].some(key => item[key] !== body[key]) || Number(item.maximum_marks) !== body.maximum_marks) throw new Error('The accepted assessment differs from the original reviewed plan.');
+    if (['cycle_id','class_section_id','subject_id','title','assessment_kind','examiner_user_id','moderator_user_id', ...(body.context_kind === 'learning_offering' ? ['context_kind','offering_id'] : [])].some(key => item[key] !== body[key]) || Boolean(item.pilot_single_reviewer) !== (body.pilot_single_reviewer === true) || Number(item.maximum_marks) !== body.maximum_marks) throw new Error('The accepted assessment differs from the original reviewed plan.');
     if (body.context_kind === 'learning_offering' && physicalAssessmentKind(String(body.assessment_kind))) {
       const operation = object(latest.exam_operation), sitting = object(operation?.sitting);
       const offered = Array.isArray(operation?.invigilators) ? operation.invigilators.map(object).filter(value => value && value.status !== 'revoked').map(value => value!.user_id) : [];
@@ -123,6 +130,11 @@ export function assessmentAuthoringAccepted(value: unknown, action: NativePendin
   return { kind: 'assessment', id, title: String(item.title) };
 }
 
+function validReviewers(body: Record<string, unknown>, actorId: string) {
+  if (body.pilot_single_reviewer === true) return body.examiner_user_id === actorId && body.moderator_user_id === null;
+  return body.pilot_single_reviewer === undefined && uuid(body.moderator_user_id) && body.moderator_user_id !== body.examiner_user_id;
+}
+
 export function assessmentAuthoringActionAllowed(record: NativePendingAction, scope: NativePendingScope): boolean {
   if(examScheduleActionAllowed(record,scope))return true;
   try {
@@ -133,15 +145,29 @@ export function assessmentAuthoringActionAllowed(record: NativePendingAction, sc
         const validArrangements = physicalAssessmentKind(String(body.assessment_kind))
           ? uuid(body.space_id) && validInvigilators(body.invigilator_user_ids) && typeof body.scheduled_at === 'string' && Number.isFinite(Date.parse(body.scheduled_at)) && Number.isInteger(body.duration_minutes) && Number(body.duration_minutes) >= 1 && Number(body.duration_minutes) <= 1440
           : body.space_id === null && Array.isArray(body.invigilator_user_ids) && body.invigilator_user_ids.length === 0;
-        return record.domain === 'assessments' && record.method === 'POST' && record.endpoint === root + '/' && record.replayPolicy === 'same_request' && body.idempotency_key === record.clientId && record.source.sourceId === scope.schoolId && record.source.revision === 0 && body.class_section_id === null && ['offering_id','cycle_id','subject_id','examiner_user_id','moderator_user_id'].every(key => uuid(body[key])) && assessmentKindOptions.some(value => value.value === body.assessment_kind) && validArrangements && Object.keys(body).every(key => ['context_kind','offering_id','idempotency_key','cycle_id','class_section_id','subject_id','title','assessment_kind','maximum_marks','grading_policy_id','weight_percent','scheduled_at','duration_minutes','venue','instructions','evidence_requirement','examiner_user_id','moderator_user_id','space_id','invigilator_user_ids'].includes(key)) && read.origin === 'https://thatcampus.invalid' && !read.search && (record.phase !== 'accepted' && read.pathname === root + '/workspace/' || read.pathname.startsWith(root + '/') && uuid(read.pathname.slice(root.length + 1, -1)) && read.pathname.endsWith('/'));
+        return record.domain === 'assessments' && record.method === 'POST' && record.endpoint === root + '/' && record.replayPolicy === 'same_request' && body.idempotency_key === record.clientId && record.source.sourceId === scope.schoolId && record.source.revision === 0 && body.class_section_id === null && ['offering_id','cycle_id','subject_id','examiner_user_id'].every(key => uuid(body[key])) && validReviewers(body, scope.actorId) && assessmentKindOptions.some(value => value.value === body.assessment_kind) && validArrangements && Object.keys(body).every(key => ['context_kind','offering_id','idempotency_key','cycle_id','class_section_id','subject_id','title','assessment_kind','maximum_marks','grading_policy_id','weight_percent','scheduled_at','duration_minutes','venue','instructions','evidence_requirement','examiner_user_id','moderator_user_id','pilot_single_reviewer','space_id','invigilator_user_ids'].includes(key)) && read.origin === 'https://thatcampus.invalid' && !read.search && (record.phase !== 'accepted' && read.pathname === root + '/workspace/' || read.pathname.startsWith(root + '/') && uuid(read.pathname.slice(root.length + 1, -1)) && read.pathname.endsWith('/'));
       }
     }
     if (record.domain !== 'assessments' || record.method !== 'POST' || record.payload.kind !== 'json' || record.replayPolicy !== 'inspect_only' || !record.source) return false;
     const root = assessmentAuthoringRoot(scope.schoolId), source = record.source, body = object(JSON.parse(record.payload.body)), read = new URL(record.refreshPath,'https://thatcampus.invalid');
     if (!body || read.origin !== 'https://thatcampus.invalid' || ['school_id','command_id','idempotency_key','client_id'].some(key => key in body)) return false;
     if (record.endpoint === `${root}/cycles/`) return source.kind === 'assessment_cycle' && source.sourceId === scope.schoolId && source.revision === 0 && Object.keys(body).every(key => ['term_id','name','code','starts_on','ends_on','result_label'].includes(key)) && uuid(body.term_id) && read.pathname === `${root}/workspace/` && [...read.searchParams.keys()].every(key => key === 'cycle_id') && read.searchParams.getAll('cycle_id').length <= 1 && (record.phase === 'accepted' ? uuid(read.searchParams.get('cycle_id')) : !read.search || uuid(read.searchParams.get('cycle_id')));
-    if (record.endpoint === `${root}/`) return source.kind === 'assessment_creation' && source.sourceId === scope.schoolId && source.revision === 0 && Object.keys(body).every(key => ['cycle_id','class_section_id','subject_id','title','assessment_kind','maximum_marks','grading_policy_id','weight_percent','scheduled_at','duration_minutes','venue','instructions','evidence_requirement','examiner_user_id','moderator_user_id','space_id','invigilator_user_ids'].includes(key)) && ['cycle_id','class_section_id','subject_id','examiner_user_id','moderator_user_id'].every(key => uuid(body[key])) && !read.search && (record.phase !== 'accepted' && read.pathname === `${root}/workspace/` || read.pathname.startsWith(root+'/') && uuid(read.pathname.slice(root.length+1).replace(/\/$/,'')) && read.pathname.endsWith('/'));
+    if (record.endpoint === `${root}/`) return source.kind === 'assessment_creation' && source.sourceId === scope.schoolId && source.revision === 0 && Object.keys(body).every(key => ['cycle_id','class_section_id','subject_id','title','assessment_kind','maximum_marks','grading_policy_id','weight_percent','scheduled_at','duration_minutes','venue','instructions','evidence_requirement','examiner_user_id','moderator_user_id','pilot_single_reviewer','space_id','invigilator_user_ids'].includes(key)) && ['cycle_id','class_section_id','subject_id','examiner_user_id'].every(key => uuid(body[key])) && validReviewers(body, scope.actorId) && !read.search && (record.phase !== 'accepted' && read.pathname === `${root}/workspace/` || read.pathname.startsWith(root+'/') && uuid(read.pathname.slice(root.length+1).replace(/\/$/,'')) && read.pathname.endsWith('/'));
     const match = new RegExp(`^${root}/([0-9a-f-]{36})/sitting/arrangements/$`,'i').exec(record.endpoint);
     return !!match && uuid(match[1]) && source.kind === 'assessment_arrangements' && source.sourceId === match[1] && uuid(source.fingerprint) && Number.isSafeInteger(source.revision) && source.revision > 0 && body.expected_assessment_revision === source.revision && Number.isSafeInteger(body.expected_sitting_revision) && Number(body.expected_sitting_revision) > 0 && uuid(body.space_id) && Array.isArray(body.invigilator_user_ids) && body.invigilator_user_ids.length >= 1 && body.invigilator_user_ids.length <= 20 && new Set(body.invigilator_user_ids).size === body.invigilator_user_ids.length && body.invigilator_user_ids.every(uuid) && Object.keys(body).every(key => ['expected_assessment_revision','expected_sitting_revision','scheduled_at','duration_minutes','space_id','invigilator_user_ids'].includes(key)) && read.pathname === `${root}/${match[1]}/` && !read.search;
   } catch { return false; }
+}
+
+export function examRoomCapacityLabel(room: AssessmentSpace) {
+  const capacity = room.exam_capacity ?? room.capacity;
+  return capacity == null ? 'Capacity not recorded' : `${capacity} exam ${capacity === 1 ? 'seat' : 'seats'}`;
+}
+
+export function examRoomLocationLabel(room: Pick<AssessmentSpace, 'name' | 'code' | 'campus_name' | 'location_label'>) {
+  const location = room.location_label || [room.campus_name, room.name].filter(Boolean).join(' › ');
+  return room.code ? `${location} (${placeCodeLabel(room.code)})` : location;
+}
+
+export function examRoomChoice(room: AssessmentSpace) {
+  return { value: room.id, label: [examRoomLocationLabel(room), examRoomCapacityLabel(room)].join(' · ') };
 }

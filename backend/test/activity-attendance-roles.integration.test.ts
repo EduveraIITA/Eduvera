@@ -312,6 +312,12 @@ describe.runIf(enabled)('scheduled operators and explicit attendance participati
  it.runIf(Boolean(targetUrl))('uses the same roster and command path in an isolated Simulation without changing Live or a sibling',async()=>{
   const f=await fixture(),target=requireIsolatedTestDatabaseUrl(targetUrl);
   const team=await teamMembership(f);
+  const north = await db.insertInto('institution_campuses').values({ school_id: f.schoolId, name: 'North review campus', code: 'NORTH',
+    campus_type: 'main', created_by: f.user.id, updated_by: f.user.id }).returning('id').executeTakeFirstOrThrow();
+  const south = await db.insertInto('institution_campuses').values({ school_id: f.schoolId, name: 'South review campus', code: 'SOUTH',
+    campus_type: 'branch', created_by: f.user.id, updated_by: f.user.id }).returning('id').executeTakeFirstOrThrow();
+  const room = await db.insertInto('campus_spaces').values({ school_id: f.schoolId, campus_id: north.id, name: 'Review room',
+    code: 'ROOM', kind: 'classroom', is_bookable: true, created_by: f.user.id, updated_by: f.user.id }).returning('id').executeTakeFirstOrThrow();
   const original=await f.run(()=>f.publish('Captured participation'));
   const store=new SimulationSnapshotStore(sourceUrl,target,4),opened:Kysely<Database>[]=[];
   try{
@@ -339,7 +345,8 @@ describe.runIf(enabled)('scheduled operators and explicit attendance participati
     expect(submitted.counts).toMatchObject({participants:1,late:1,recorded:1});
     const draft=await branch.context.planning.create(request(f.user),f.schoolId,{idempotency_key:randomUUID(),title:'Run-local explicit team participation',
      purpose:'training',timezone:'UTC',starts_on:f.day,recurrence:'once',starts_at:'11:00',ends_at:'12:00',person_ids:[f.learner],
-     group_ids:[`team:${team.id}`],lead_person_id:f.owner.person_id,recorder_person_id:f.owner.person_id,reviewer_person_id:f.owner.person_id,attendance_mode:'roll_call'});
+     group_ids:[`team:${team.id}`],lead_person_id:f.owner.person_id,recorder_person_id:f.owner.person_id,reviewer_person_id:f.owner.person_id,attendance_mode:'roll_call',
+     location_kind:'on_campus',space_id:room.id});
     await branch.context.planning.publish(request(f.user),f.schoolId,draft.id,{idempotency_key:randomUUID(),expected_revision:1});
     const occurrence=(await branch.context.planning.ensureOccurrences(f.schoolId,f.day,f.day)).find(row=>row.plan_version_id===draft.id)!;
     expect(occurrence.participants.find(person=>person.person_id===f.owner.person_id)?.attendance_expected).toBe(true);
@@ -361,8 +368,15 @@ describe.runIf(enabled)('scheduled operators and explicit attendance participati
      acting_agent_id:null,owner_agent_ids:[],assignments:[],messages:[],relationships:[]};
     const today=await new ActivityWorkspaceProjection(branch.database as DatabaseService,branch.context.planning,branch.context.attendance,branch.context.core)
      .load(f.user,worldSnapshot,new Date(`${f.day}T11:30:00.000Z`),f.day);
-    expect(today.now).toEqual([expect.objectContaining({detail:'Scheduled activity · 2 expected participants'})]);
+    expect(today.now).toEqual([expect.objectContaining({detail:'Scheduled at Review room · 2 expected participants'})]);
     expect(today.work).toHaveLength(2);
+    const projection = new ActivityWorkspaceProjection(branch.database as DatabaseService, branch.context.planning, branch.context.attendance, branch.context.core);
+    const northWork = await projection.load(f.user, worldSnapshot, new Date(`${f.day}T11:30:00.000Z`), f.day, true, north.id);
+    const southWork = await projection.load(f.user, worldSnapshot, new Date(`${f.day}T11:30:00.000Z`), f.day, true, south.id);
+    expect(northWork.work).toHaveLength(2);
+    expect(southWork.work.map(item => item.id)).toEqual([`activity-attendance-review:${original.registerId}`]);
+    expect(southWork.assignments).toEqual(northWork.assignments);
+
     expect(today.work).toEqual(expect.arrayContaining([expect.objectContaining({
      href:`/areas/attendance/registers?date=${f.day}&register_id=${original.registerId}`,status_label:'Awaiting review'})]));
     await branch.context.attendance.transition(f.user,f.schoolId,original.registerId,'finalize',

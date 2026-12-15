@@ -2,6 +2,7 @@ import type { CampusSceneWorkspace } from '../../../packages/contracts/src/campu
 import type { CampusSceneDocument } from '../../../packages/contracts/src/campus-scenes/types';
 import type { NativePendingAction, NativePendingScope } from './native-pending-action';
 import type { CampusAreaPoint } from '../features/campus/CampusAreaMapPolicy';
+import { campusImageMatchesUpload, campusImageMaxBytes, isCampusImageUploadMime } from './campus-scene-image';
 const uuid = (v:unknown):v is string => typeof v==='string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
 const elementId=(v:unknown):v is string=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(v);
 const object=(v:unknown):Record<string,unknown>|null=>v!==null&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:null;
@@ -14,6 +15,13 @@ export function nativeSceneDocument(v:unknown):v is CampusSceneDocument {
  if (source?.drawn_boundary !== undefined && !campusMapBoundary(source.drawn_boundary)) return false;
  if (source?.map_coverage !== undefined && (source.kind !== 'open_map' || source.drawn_boundary === undefined ||
   !['boundary_only_unavailable','boundary_only_empty'].includes(String(source.map_coverage)))) return false;
+ if (source?.map_evidence !== undefined) {
+  const evidence = object(source.map_evidence);
+  if (!evidence || !keys(evidence, ['named_features','buildings_with_levels','buildings_without_levels','public_research'])
+   || !['named_features','buildings_with_levels','buildings_without_levels'].every(key => integer(evidence[key]) && evidence[key] <= 2000)
+   || evidence.public_research !== undefined && !['not_requested','unavailable','limited','no_results','completed','simulation'].includes(String(evidence.public_research))) return false;
+ }
+
  return !!d&&d.schema_version===1&&text(d.name,160)&&!!bounds&&['width','height'].every(k=>typeof bounds[k]==='number'&&Number.isFinite(bounds[k])&&Number(bounds[k])>0)&&['relative','metres'].includes(String(bounds.unit))&&!!source&&['manual','aerial_image','site_plan','name_search','open_map'].includes(String(source.kind))&&text(source.label,200)&&Array.isArray(d.elements)&&d.elements.length<=2000&&new Set(d.elements.map((e:unknown)=>object(e)?.id)).size===d.elements.length&&d.elements.every((v:unknown)=>{const e=object(v),g=object(e?.geometry);return !!e&&elementId(e.id)&&typeof e.label==='string'&&e.label.length<=160&&['building','room','road','path','tree','fixture','surface'].includes(String(e.kind))&&['reviewed','needs_review'].includes(String(e.review_state))&&!!g&&['polygon','polyline','point'].includes(String(g.type))&&Array.isArray(g.points)&&g.points.length>0&&g.points.length<=500&&g.points.every((v:unknown)=>{const p=object(v);return p&&typeof p.x==='number'&&typeof p.y==='number'&&Number.isFinite(p.x)&&Number.isFinite(p.y);})&&[e.space_id,e.floor_id,e.holding_id].every(id=>id==null||uuid(id))&&(e.parent_element_id==null||elementId(e.parent_element_id));});
 }
 export function canStartCampusMapSetup(workspace: CampusSceneWorkspace | undefined, campusId: string, confirmed: boolean): boolean {
@@ -31,7 +39,7 @@ export function canResumeCampusMapSetup(workspace: CampusSceneWorkspace | undefi
  const scene = workspace.scene;
  if (!scene || scene.published !== null || scene.published_version !== null || !nativeSceneDocument(scene.draft)) return false;
  const source = scene.draft.source;
- return (source.kind === 'open_map' && (source.provider === 'OpenStreetMap / Overpass' || source.map_coverage !== undefined))
+ return (source.kind === 'open_map' && (source.provider === 'OpenStreetMap / Overpass' || source.provider === 'OpenStreetMap / OpenFreeMap' || source.map_coverage !== undefined))
   || (source.kind === 'manual' && source.label === 'Fictional campus map' && source.attribution === 'ThatCampus fictional Simulation map');
 }
 
@@ -68,7 +76,7 @@ export function campusSceneActionAllowed(record:NativePendingAction,scope:Native
  if(record.continuation!==undefined&&match[2]!=='imports/floor-plan-download'){const c=object(record.continuation),f=object(c?.newFloor),body=record.payload.kind==='json'?object(JSON.parse(record.payload.body)):null,t=object(body?.target);if(match[2]!=='imports'||!c||c.kind!=='floor_plan'||!uuid(c.buildingId)||(c.floorId!==null&&!uuid(c.floorId))||!nativeSceneDocument(c.baseDocument)||c.newFloor!==undefined&&(!f||!text(f.name,160)||typeof f.code!=='string'||f.code.length>40)||body?.kind!=='image'||body.purpose!=='floor_plan'||t?.building_id!==c.buildingId||(t?.floor_id??null)!==c.floorId)return false;}
  const action=match[2];if(record.method!==(action==='draft'?'PUT':'POST'))return false;
  if(action==='images') {
-   if(record.payload.kind!=='multipart'||!keys(record.payload.fields,['idempotency_key','rights_confirmed'])||record.payload.fields.idempotency_key!==record.clientId||record.payload.fields.rights_confirmed!=='true'||!['image/png','image/jpeg','image/webp'].includes(record.payload.file.type)||record.payload.file.size>4*1024*1024)return false;
+   if(record.payload.kind!=='multipart'||!keys(record.payload.fields,['idempotency_key','rights_confirmed'])||record.payload.fields.idempotency_key!==record.clientId||record.payload.fields.rights_confirmed!=='true'||!isCampusImageUploadMime(record.payload.file.type)||record.payload.file.size>campusImageMaxBytes)return false;
  }else{
  if(record.payload.kind!=='json')return false; const body=object(JSON.parse(record.payload.body));if(!body||body.idempotency_key!==record.clientId)return false;
  if(['draft','reviewed-places'].includes(action)){if(body.expected_revision!==record.source.revision||!nativeSceneDocument(body.document)||!keys(body,action==='draft'?['idempotency_key','expected_revision','document']:['idempotency_key','expected_revision','document','rows']))return false;if(action==='reviewed-places'&&(!Array.isArray(body.rows)||!body.rows.length||body.rows.length>2000))return false;}
@@ -86,9 +94,16 @@ export function campusSceneActionAllowed(record:NativePendingAction,scope:Native
     continuation.buildingId!==target.building_id||continuation.floorId!==(target.floor_id??null)||!text(continuation.floorLabel,160))return false;
  }
  else if(action==='imports'){
- if(body.kind==='geojson'){if(!keys(body,['idempotency_key','kind','text','label','attribution','rights_confirmed'])||!text(body.text,2*1024*1024)||!text(body.label,160)||!text(body.attribution,500)||body.rights_confirmed!==true)return false;JSON.parse(body.text);}
+ if(body.kind==='markup'){if(!keys(body,['idempotency_key','kind','text','label'])||!text(body.text,48000)||!text(body.label,160))return false;}
+ else if(body.kind==='geojson'){if(!keys(body,['idempotency_key','kind','text','label','attribution','rights_confirmed'])||!text(body.text,2*1024*1024)||!text(body.label,160)||!text(body.attribution,500)||body.rights_confirmed!==true)return false;JSON.parse(body.text);}
  else if(body.kind==='location'){const l=object(body.location);if(!keys(body,['idempotency_key','kind','location','radius_metres'])||!l||!text(l.id,100)||!text(l.name,200)||typeof l.latitude!=='number'||typeof l.longitude!=='number'||!Number.isFinite(l.latitude)||!Number.isFinite(l.longitude)||l.source!=='OpenStreetMap'||!integer(body.radius_metres,100)||body.radius_metres>1200)return false;}
- else if(body.kind==='map_area'){if(!keys(body,['idempotency_key','kind','label','boundary'])||!text(body.label,160)||!campusMapBoundary(body.boundary))return false;}
+ else if(body.kind==='map_area'){
+   const research=object(body.research);
+   if(!keys(body,['idempotency_key','kind','label','boundary','research'])||!text(body.label,160)||!campusMapBoundary(body.boundary))return false;
+   if(body.research!==undefined&&(!research||!keys(research,['name','planUrl'])||
+     !text(research.name,120)||research.name.trim().length<3||
+     (research.planUrl!==undefined&&!text(research.planUrl,500))))return false;
+ }
  else if(body.kind==='image'){if(!keys(body,['idempotency_key','kind','image_asset_id','label','source_kind','instructions','purpose','target'])||!uuid(body.image_asset_id)||!text(body.label,160)||!['aerial_image','site_plan'].includes(String(body.source_kind))||typeof body.instructions!=='string'||body.instructions.length>1000)return false;const t=object(body.target);if(body.purpose!==undefined&&(body.purpose!=='floor_plan'||body.source_kind!=='site_plan'||!t||!uuid(t.building_id)||!integer(t.expected_building_revision,1)||!!t.floor_id!==!!t.expected_floor_revision||t.floor_id&&(!uuid(t.floor_id)||!integer(t.expected_floor_revision,1))))return false;if(body.purpose===undefined&&body.target!==undefined)return false;}
  else return false;
  }
@@ -106,7 +121,7 @@ export function campusSceneActionAllowed(record:NativePendingAction,scope:Native
    const source=new URL(r.source_url);
    if(source.protocol!=='https:'||source.username||source.password||source.port)return false;
  }
- else if(action==='images'){const i=object(r.image);if(!i||i.id!==record.clientId||record.payload.kind!=='multipart'||!integer(i.width,1)||!integer(i.height,1)||i.byte_size!==record.payload.file.size||!text(i.mime_type,80)||i.sha256!==record.payload.file.hash)return false;}
+ else if(action==='images'){const i=object(r.image);if(!i||i.id!==record.clientId||record.payload.kind!=='multipart'||!campusImageMatchesUpload(i,record.payload.file))return false;}
  }
  return true;
  }catch{return false;}

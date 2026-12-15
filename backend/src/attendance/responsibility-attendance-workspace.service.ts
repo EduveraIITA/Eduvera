@@ -122,10 +122,11 @@ export class ResponsibilityAttendanceWorkspaceService {
     }
     const date = parsed.date ?? reading.local_date;
     const allowed = authority(snapshot.assignments, schoolId);
+    const campusPatterns = parsed.surface === "thresholds" && snapshot.is_campus_admin === true;
     const surfaceAssignments = snapshot.assignments.filter((assignment) => parsed.surface !== "coordination"
       ? isRegisterAction(assignment.action_key) && actionScope(assignment, schoolId)
       : isCoordinationAction(assignment.action_key) && actionScope(assignment, schoolId));
-    if (!surfaceAssignments.length) {
+    if (!surfaceAssignments.length && !campusPatterns) {
       throw new ForbiddenException("This Attendance responsibility is no longer assigned to you.");
     }
 
@@ -133,10 +134,10 @@ export class ResponsibilityAttendanceWorkspaceService {
       school_id: schoolId,
       date,
       current_local_date: reading.local_date,
-      projection_only: parsed.projection_only === "1",
+      projection_only: parsed.surface === "thresholds" || parsed.projection_only === "1",
       ...allowed.register,
     });
-    const registers = model.mode === "daily_class"
+    const registers = parsed.surface === "thresholds" ? [] : model.mode === "daily_class"
       ? await this.attendance.dailyRegisters({
         school_id: schoolId,
         date,
@@ -156,10 +157,13 @@ export class ResponsibilityAttendanceWorkspaceService {
       ? await this.attendance.thresholds({
         school_id: schoolId,
         date,
-        access: allowed.register,
+        access: { ...allowed.register, view_all: allowed.register.view_all || campusPatterns },
       })
       : null;
     const surfaceScopes = surfaceAssignments.map((assignment) => assignment.scope);
+    if (campusPatterns) surfaceScopes.push({ kind: "institution", id: schoolId, label: snapshot.institution.name });
+    const capabilities = surfaceAssignments.map(assignment => assignment.action_key);
+    if (campusPatterns) capabilities.push("attendance.thresholds.view");
 
     return {
       surface: parsed.surface,
@@ -170,8 +174,9 @@ export class ResponsibilityAttendanceWorkspaceService {
       registers,
       continuity,
       thresholds,
+      ...(parsed.surface === "thresholds" ? { register_navigation: { all: allowed.register.view_all, class_ids: allowed.register.view_class_ids } } : {}),
       authority: {
-        capabilities: [...new Set(surfaceAssignments.map((assignment) => assignment.action_key))].sort(),
+        capabilities: [...new Set(capabilities)].sort(),
         scopes: [...new Map(surfaceScopes.map((scope: WorkspaceScope) => [
           `${scope.kind}:${scope.id ?? ""}`,
           scope,

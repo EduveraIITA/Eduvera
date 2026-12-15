@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from "../campus-model-core/human-agent-identity.port.js";
 import type { Database } from "../database/types.js";
+import { insertOperationalStaffProfile } from "../staff-operations/operational-staff-profile.js";
 
 export const ACCOUNT_CAMPUS_LIMIT = 10;
 export type CampusWorkspaceCapacity = { count: number; limit: number };
@@ -61,12 +62,17 @@ export class ProgressiveWorkspaceProvisioner {
     await sql`INSERT INTO school_memberships(user_id,school_id,role)
       VALUES(${account.id}::uuid,${created.id}::uuid,'admin')`.execute(db);
     const person = (await sql<{ id: string }>`INSERT INTO school_people(school_id,first_name,last_name,contact_email)
-      VALUES(${created.id}::uuid,${account.first_name || "Account owner"},${account.last_name || ""},${account.email}) RETURNING id`.execute(db)).rows[0]!;
-    await this.identities.linkAccountEndpoint(db, {
+      VALUES(${created.id}::uuid,${account.first_name.trim() || (account.last_name.trim() ? "" : "Campus administrator")},${account.last_name.trim()},${account.email}) RETURNING id`.execute(db)).rows[0]!;
+    const at = executionNow().toISOString();
+    const founder = await this.identities.linkAccountEndpoint(db, {
       school_id: created.id, person_id: person.id, user_id: account.id, actor_user_id: account.id,
-      effective_from: executionNow().toISOString(), effective_until: null, source_domain: "institution_onboarding",
+      effective_from: at, effective_until: null, source_domain: "institution_onboarding",
       source_record_id: created.id, source_revision: 1,
-      metadata: { relationship: "private_workspace_owner", provisional: true },
+      metadata: { relationship: "private_workspace_owner" },
+    });
+    await insertOperationalStaffProfile(db, {
+      school_id: created.id, user_id: account.id, person_id: founder.person_id, actor_user_id: account.id,
+      staff_kind: "non_teaching", designation: "Campus administrator",
     });
     const workspace = (await sql<{ id: string }>`INSERT INTO progressive_onboarding_workspaces(
       school_id,owner_user_id,provisioned_for_account_id,provisioned_account_slot,provision_request_id,provision_request_name,profile_named)

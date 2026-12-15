@@ -172,11 +172,13 @@ export function nativeCalendarAssessmentEntries(items: readonly CalendarAssessme
       || item.context_kind !== undefined && !['class_term', 'learning_offering'].includes(item.context_kind)
       || item.context_kind === 'learning_offering' && (!identifier(item.offering_id) || !identifier(item.subject_id))
       || item.context_kind === 'class_term' && item.offering_id != null
+      || item.cancelled !== undefined && typeof item.cancelled !== 'boolean'
       || item.duration_minutes !== null && (!Number.isFinite(item.duration_minutes) || item.duration_minutes < 0)) invalid('Assessments returned an invalid dated record.');
     const endsAt = new Date(Date.parse(item.scheduled_at) + (item.duration_minutes ?? 0) * 60_000).toISOString();
     return { id: `assessments:${item.id}`, category: 'assessments', sourceId: item.id, title: item.title,
       ...entryDates(item.scheduled_at, endsAt, scope.timeZone), startsAt: item.scheduled_at, ...(item.duration_minutes ? { endsAt } : {}), allDay: false,
       location: item.venue || undefined, summary: [item.subject_name, item.class_name].filter(Boolean).join(' · ') || undefined,
+      ...(item.cancelled ? { status: 'Cancelled' } : {}),
       href: nativeCalendarSourceHref(scope.assessmentHref, 'assessments', item.id) };
   }));
 }
@@ -201,9 +203,10 @@ export function nativeCalendarServiceEntries(items: DiningAvailabilityPage['item
   return deduplicate(entries);
 }
 
-function pageMatches(response: PublishedCampusDatesPage | DiningAvailabilityPage, page: number, from: string, until: string) {
+function pageMatches(response: PublishedCampusDatesPage | DiningAvailabilityPage, page: number, from: string, until: string, allowZeroPages = false) {
+  const emptyFirstPage = allowZeroPages && page === 1 && response?.total_pages === 0 && response.total === 0 && response.items?.length === 0;
   if (!response || !Array.isArray(response.items) || response.page !== page || !positive(response.page_size) || !nonnegative(response.total)
-    || !positive(response.total_pages) || page > response.total_pages || response.from !== from || response.until !== until
+    || (!emptyFirstPage && (!positive(response.total_pages) || page > response.total_pages)) || response.from !== from || response.until !== until
     || response.items.length > response.page_size) invalid('A calendar source returned an incomplete or mismatched page. Refresh this source.');
 }
 function contributedSource(scope: CampusCalendarScope, category: 'events' | 'assessments') {
@@ -267,7 +270,7 @@ export async function loadNativeCalendarSource(category: CalendarCategory, scope
   }
   if (category === 'assessments') {
     contributedSource(scope, category);
-    const params = new URLSearchParams({ from, to: until, academic_context: 'offering_v1' });
+    const params = new URLSearchParams({ from, to: until, academic_context: 'offering_v1', calendar_status: '1' });
     if (scope.studentId) params.set('student_id', scope.studentId); else if (scope.personId) params.set('person_id', scope.personId);
     const result = await read<{ items: CalendarAssessmentDate[] }>(`/api/v1/schools/${encodeURIComponent(scope.schoolId)}/assessments/calendar/?${params}`);
     if (!result || !Array.isArray(result.items)) invalid('Assessments returned an incomplete response.');
@@ -278,7 +281,7 @@ export async function loadNativeCalendarSource(category: CalendarCategory, scope
   let totals: string | undefined;
   for (let page = 1; page <= pageLimit; page++) {
     const response = await read<DiningAvailabilityPage>(`/api/v1/schools/${encodeURIComponent(scope.schoolId)}/dining/availability?${new URLSearchParams({ from, until, page: String(page) })}`);
-    pageMatches(response, page, from, until);
+    pageMatches(response, page, from, until, true);
     if (response.timezone !== scope.timeZone || response.warnings !== undefined && !Array.isArray(response.warnings)) invalid('Service changes did not match the selected Calendar context.');
     const currentTotals = `${response.total}:${response.page_size}:${response.total_pages}`;
     if (totals && totals !== currentTotals) partial = true; totals = currentTotals;

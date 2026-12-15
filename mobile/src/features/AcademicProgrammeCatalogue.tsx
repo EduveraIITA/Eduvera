@@ -1,0 +1,92 @@
+import { useState } from 'react';
+import { randomUUID } from 'expo-crypto';
+import type { AcademicProgramme, AcademicProgrammeCatalogue } from '../../../packages/contracts/src/wire/features/learning/programmeApi';
+import { useSession } from '../auth/SessionProvider';
+import { canRetainScopedRead } from "../lib/scoped-read-policy";
+import { useApi } from '../lib/query';
+import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
+import { Alert } from '../ui/Alert';
+import { ChoiceMenu, ControlButton } from '../ui/DomainControls';
+import { Button, Empty, Field, ListGroup, Loading, Notice, Page, Row, Section } from '../ui/components';
+import { SetupCommandStatus, useSetupCommand, type SetupWriter } from './SetupCommand';
+import { academicProgrammeFieldsValid } from './SetupCommandPolicy';
+
+const coursesHref = '/areas/messages/assignments?view=courses';
+const programmesHref = '/areas/messages/assignments?view=programmes';
+type Draft = Pick<AcademicProgramme, 'code' | 'name' | 'award' | 'department_id'>;
+
+export function AcademicProgrammeCatalogueScreen({ href, onNavigate }: { href: string; onNavigate(href: string): void }) {
+  const { schoolId, scopeKey } = useSession();
+  return schoolId ? <ProgrammeWorkspace key={scopeKey} schoolId={schoolId} href={href} onNavigate={onNavigate} /> : <Page title="Programmes"><Empty title="Choose an institution" /></Page>;
+}
+
+function ProgrammeWorkspace({ schoolId, href, onNavigate }: { schoolId: string; href: string; onNavigate(href: string): void }) {
+  const query = useApi<AcademicProgrammeCatalogue>('/api/v1/learning/offerings/programmes/');
+  const writer = useSetupCommand(schoolId, href);
+  const navigation = useCampusNavigation(href);
+  const edit = new URLSearchParams(href.split('?')[1]).get('programme');
+  const data = query.data?.school_id === schoolId ? query.data : undefined;
+  const selected = data?.programmes.find(item => item.id === edit);
+  return <Page title={edit === 'new' ? 'Add programme' : selected?.name ?? 'Programmes'} refreshing={query.isRefetching} onRefresh={() => void query.refetch()}>
+    <ScreenBack preferFallback title={edit ? 'Programmes' : 'Courses & learning groups'} fallbackHref={edit ? programmesHref : coursesHref} disabled={writer.busy} />
+    <SetupCommandStatus writer={writer} />
+    {query.isPending ? <Loading /> : !data || !canRetainScopedRead(data, query.error) ? <Empty title="Programme access could not load" message={query.error?.message} onRetry={() => void query.refetch()} />
+      : <>{query.isError ? <Notice tone="warning" message="Refresh the programme catalogue before saving." /> : null}
+        {edit ? selected || edit === 'new'
+          ? <ProgrammeEditor key={edit} initial={selected} data={data} writer={writer}
+            locked={query.isError} onDone={() => navigation.complete(programmesHref)} />
+          : <Empty title="This programme is unavailable" />
+          : <><Button title="Add programme" disabled={writer.locked || query.isError} onPress={() => onNavigate(programmesHref + '&programme=new')} />
+            {data.programmes.length ? <ListGroup inset>
+              {data.programmes.map((item, index) => <Row key={item.id} title={item.name}
+                detail={[item.code, item.award, item.department_name].filter(Boolean).join(' · ')} variant="plain" separator={index > 0}
+                onPress={() => onNavigate(programmesHref + '&programme=' + item.id)} />)}
+            </ListGroup> : <Empty title="No programmes yet" />}</>}
+      </>}
+  </Page>;
+}
+
+function ProgrammeEditor({ initial, data, writer, locked, onDone }: {
+  initial?: AcademicProgramme; data: AcademicProgrammeCatalogue; writer: SetupWriter; locked: boolean; onDone(): void;
+}) {
+  const [id] = useState(() => initial?.id ?? randomUUID());
+  const [basis, setBasis] = useState(initial), [draft, setDraft] = useState<Draft>(() => fieldsFrom(initial));
+  const latest = basis ? data.programmes.find(item => item.id === id) : undefined;
+  const stale = !!basis && latest?.revision !== basis.revision;
+  const values = { code: draft.code.trim().toUpperCase(), name: draft.name.trim(), award: draft.award.trim(), department_id: draft.department_id };
+  const dirty = JSON.stringify(draft) !== JSON.stringify(fieldsFrom(basis));
+  const disabled = locked || writer.locked || stale;
+  useScreenExitGuard({ dirty: dirty && !writer.pending, message: 'Discard these unsaved programme details?' });
+  const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft(old => ({ ...old, [key]: value }));
+  return <Section title="Programme details">
+    <Field label="Programme name" value={draft.name} editable={!disabled} maxLength={120} onChangeText={value => set('name', value)} />
+    <Field label="Programme code" value={draft.code} editable={!disabled && !basis} maxLength={80} autoCapitalize="characters" onChangeText={value => set('code', value)} />
+    <Field label="Degree or award · optional" value={draft.award} editable={!disabled} maxLength={100} onChangeText={value => set('award', value)} />
+    <ChoiceMenu label="Department" showLabel value={draft.department_id ?? ''} disabled={disabled}
+      options={[{ value: '', label: 'No department' }, ...data.departments.map(item => ({ value: item.id, label: item.name }))]}
+      onChange={value => set('department_id', value || null)} />
+    {stale && latest ? <><Notice tone="warning" message="The programme changed while you were editing." />
+      <ControlButton title="Load saved programme" disabled={writer.locked} onPress={() => Alert.alert('Discard these edits?', 'Load the current programme details.', [
+        { text: 'Keep editing', style: 'cancel' }, { text: 'Load details', onPress: () => { setBasis(latest); setDraft(fieldsFrom(latest)); } },
+      ])} /></> : null}
+    <Button title="Review programme" disabled={disabled || !dirty || !academicProgrammeFieldsValid(values)} onPress={() => {
+      const department = data.departments.find(item => item.id === values.department_id);
+      Alert.alert(`Save ${values.name}?`, [values.code, values.award, department?.name].filter(Boolean).join(' · '), [
+        { text: 'Keep editing', style: 'cancel' },
+        { text: 'Save programme', onPress: () => {
+          void writer.run({ operation: 'academicProgramme', resource: id, method: 'PUT', body: { ...values, expected_revision: basis?.revision ?? 0 } })
+            .then(result => {
+              if (!result) return;
+              setBasis(result as AcademicProgramme);
+              setDraft(fieldsFrom(result as AcademicProgramme));
+              onDone();
+            });
+        } },
+      ]);
+    }} />
+  </Section>;
+}
+
+function fieldsFrom(source?: AcademicProgramme): Draft {
+  return { code: source?.code ?? '', name: source?.name ?? '', award: source?.award ?? '', department_id: source?.department_id ?? null };
+}

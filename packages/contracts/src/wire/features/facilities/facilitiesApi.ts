@@ -7,7 +7,7 @@ export type RepairAction = "accept" | "assign" | "update" | "complete" | "verify
 
 export type RepairWait = "parts" | "contractor" | "approval" | "access" | "other";
 
-export interface FacilitiesPerson { id: string; label: string; revision?: number; has_app_access?: boolean; can_manage?: boolean }
+export interface FacilitiesPerson { id: string; label: string; revision?: number; has_app_access?: boolean; active_staff?: boolean; can_manage?: boolean }
 
 export interface RepairExternalAccess {
   id: string; person: FacilitiesPerson & { revision: number; has_app_access: boolean };
@@ -20,6 +20,9 @@ export interface RepairExternalAccess {
 export interface FacilitiesSettings {
   revision: number; handler_person_id: string | null; verifier_mode: "reporter" | "handler" | "named";
   verifier_person_id: string | null; emergency_contact: string; can_manage: boolean; configured: boolean;
+  offline_worker?: FacilitiesPerson | null;
+  urgent_acceptance_reminder_minutes?: number | null;
+  urgent_acceptance_escalation_minutes?: number | null;
   handler?: FacilitiesPerson | null; verifier?: FacilitiesPerson | null;
 }
 
@@ -41,6 +44,7 @@ export interface RepairHistory {
 export interface RepairPhoto { id: string; file_name: string; content_type: string; size: number; created_at: string; href: string }
 
 export interface RepairDetail extends RepairSummary {
+  offline_worker?: FacilitiesPerson | null;
   external_view?: boolean; external_access?: RepairExternalAccess | null; can_invite_external?: boolean;
   asset_impact?: "not_working" | "degraded" | null;
   problem: string; urgent: boolean; recorder: FacilitiesPerson; verifier: FacilitiesPerson;
@@ -54,13 +58,17 @@ export interface RepairDetail extends RepairSummary {
 }
 
 export interface FacilitiesPage {
+  campuses?: Array<{ id: string; name: string }>;
   view: "mine" | "all"; repairs: RepairSummary[]; can_report: boolean; can_manage: boolean; settings: FacilitiesSettings;
   totals: { open: number; awaiting_verification: number; closed: number }; pagination: { page: number; page_size: number; total: number };
 }
 
+interface FacilitiesPlaceOption { id: string; label: string; location_label?: string }
+interface FacilitiesHoldingOption extends FacilitiesPlaceOption { asset_tag: string | null; map_status_supported?: boolean }
+
 export interface FacilitiesOptions {
-  actor: { person_id: string; label: string }; people: FacilitiesPerson[]; places: Array<{ id: string; label: string }>;
-  holdings: Array<{ id: string; label: string; asset_tag: string | null; map_status_supported?: boolean }>; settings: FacilitiesSettings;
-  selected?: { holding: { id: string; label: string; asset_tag: string | null; map_status_supported?: boolean } | null; place: { id: string; label: string } | null };
+  actor: { person_id: string; label: string }; people: FacilitiesPerson[]; places: FacilitiesPlaceOption[]; campuses?: Array<{ id: string; name: string }>;
+  holdings: FacilitiesHoldingOption[]; settings: FacilitiesSettings;
+  selected?: { holding: FacilitiesHoldingOption | null; place: FacilitiesPlaceOption | null };
   pagination: { page: number; page_size: number; people_has_more: boolean; places_has_more: boolean; holdings_has_more: boolean };
 }

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AgentLimitError } from '../src/agent/limits.js';
 import { CampusSceneImportProvider, imageDraft, imageSceneBounds } from '../src/campus-scene-import/scene-import.provider.js';
 import { boundMapFeatures } from '../src/campus-scene-import/scene-import.bounds.js';
 import { sceneImportSchema, sceneLookupSchema } from '../src/campus-scene-import/scene-import.contracts.js';
@@ -17,6 +18,23 @@ const fixtureBuilding = { type:'way', id:120, tags:{ building:'yes', name:'Libra
 const image = {label:'Synthetic plan',imageId:'10e8534c-477a-4bcc-b65e-83f64700c405',width:1200,height:600,sourceKind:'site_plan' as const};
 afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();});
 describe('Campus import boundaries',()=>{
+  it('reports the AI allowance separately from an unavailable public research provider', async () => {
+    vi.stubEnv('AGENT_PROVIDER', 'vertex');
+    vi.stubEnv('AGENT_ENABLED', 'true');
+    vi.stubEnv('CAMPUS_MAP_IMPORT_ENABLED', 'true');
+    vi.stubEnv('AGENT_GOOGLE_PROJECT', 'campus-import-test');
+    vi.stubEnv('AGENT_GOOGLE_LOCATION', 'global');
+    vi.stubEnv('CAMPUS_MAP_AI_ENABLED_UNTIL', '2099-01-01T00:00:00Z');
+    const fetch = vi.fn().mockRejectedValue(new Error('No provider call may follow a rejected reservation'));
+    vi.stubGlobal('fetch', fetch);
+    const reserve = vi.fn().mockRejectedValue(new AgentLimitError());
+    const result = await new CampusSceneImportProvider().mapHints([], reserve, {
+      name:'Library campus', planUrl:'https://school.edu/campus-plan.pdf', search:()=>Promise.resolve([]),
+    });
+    expect(result).toEqual({hints:[],research:{status:'limited',suggestions:[]}});
+    expect(reserve).toHaveBeenCalledTimes(1);
+    expect(fetch).not.toHaveBeenCalled();
+  });
   it('requests public floor plans only through the fixed search API and filters for the exact school, building and floor', async () => {
     const host = 'willow-research.edu';
     const matching = 'Learning block Ground floor plan';

@@ -7,7 +7,15 @@ type ChunkAdapter = { get(key: string): Promise<string | null>; set(key: string,
 type Snapshot = { classId: string; date: string; cachedAt: string; screen: TeacherAttendanceResponse };
 type Capture = AttendanceOfflineCapture & { paused?: boolean; error?: string };
 type Document = { version: 1; scope: NativePendingScope; deviceId: string; snapshots: Snapshot[]; captures: Capture[]; denied: string[] };
-export type AttendanceOfflineState = { ready: boolean; blocked: boolean; busy: boolean; error: string; pending: Capture[] };
+export type AttendanceOfflineState = {
+  ready: boolean; blocked: boolean; busy: boolean; error: string; pending: Capture[];
+  storageFailure: 'empty_store_unavailable' | 'retained_unreadable' | null;
+};
+
+export function attendanceOnlineWriteAvailable(state: AttendanceOfflineState, classId: string, date: string) {
+  return state.ready && !state.busy && (!state.blocked || state.storageFailure === 'empty_store_unavailable')
+    && !state.pending.some(capture => capture.classSectionId === classId && capture.date === date);
+}
 const uuid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 const entryKey = (classId: string, date: string) => `${classId}:${date}`;
 const message = (cause: unknown) => cause instanceof Error ? cause.message : 'The retained offline attendance could not be confirmed.';
@@ -19,7 +27,7 @@ export function createAttendanceOfflineChunkStore(adapter: ChunkAdapter, prefix:
   const slot = prefix + '.manifest';
   const manifest = (raw: string) => { const value = JSON.parse(raw) as { version: number; commit: string; parts: number; hash: string }; if (value.version !== 1 || !uuid(value.commit) || !Number.isSafeInteger(value.parts) || value.parts < 1 || value.parts > 8192 || !/^[a-f0-9]{64}$/.test(value.hash)) throw new Error('The offline attendance manifest is unreadable. Its bytes were kept.'); return value; };
   return {
-    async read() { const raw = await adapter.get(slot); if (!raw) return null; const saved = manifest(raw), parts: string[] = []; for (let index = 0; index < saved.parts; index++) { const part = await adapter.get(`${prefix}.${saved.commit}.${index}`); if (part === null) throw new Error('An encrypted offline attendance chunk is missing. Its original data was kept.'); parts.push(part); } const value = parts.join(''); if (await adapter.digest(value) !== saved.hash) throw new Error('Offline attendance failed its integrity check. Its original data was kept.'); return value; },
+    async read() { const raw = await adapter.get(slot); if (raw === null) return null; const saved = manifest(raw), parts: string[] = []; for (let index = 0; index < saved.parts; index++) { const part = await adapter.get(`${prefix}.${saved.commit}.${index}`); if (part === null) throw new Error('An encrypted offline attendance chunk is missing. Its original data was kept.'); parts.push(part); } const value = parts.join(''); if (await adapter.digest(value) !== saved.hash) throw new Error('Offline attendance failed its integrity check. Its original data was kept.'); return value; },
     async write(value) {
       const characters = Array.from(value); if (characters.length > maxCharacters) throw new Error('Secure offline attendance storage is full. Sync retained captures before downloading more rosters.');
       const parts: string[] = []; for (let index = 0; index < characters.length; index += 256) parts.push(characters.slice(index, index + 256).join('')); if (!parts.length) parts.push('');
@@ -32,37 +40,72 @@ export function createAttendanceOfflineChunkStore(adapter: ChunkAdapter, prefix:
 
 export class AttendanceOfflineQueue {
   private data: Document | null = null;
-  private state: AttendanceOfflineState = { ready: false, blocked: false, busy: false, error: '', pending: [] };
+  private state: AttendanceOfflineState = { ready: false, blocked: false, busy: false, error: '', pending: [], storageFailure: null };
   private subscribers = new Set<(state: AttendanceOfflineState) => void>();
   private operations: Promise<unknown> = Promise.resolve();
   private hydration?: Promise<void>;
+  private recovery: Promise<void> | null = null;
+  private sawPersistedDocument = false;
   constructor(private options: { scope: NativePendingScope; storage: Storage; randomId(): string; digest(value: string): Promise<string> }) {}
   snapshot() { return this.state; }
   subscribe(callback: (state: AttendanceOfflineState) => void) { this.subscribers.add(callback); callback(this.state); return () => { this.subscribers.delete(callback); }; }
   private publish(changes: Partial<AttendanceOfflineState>) { this.state = { ...this.state, ...changes }; for (const subscriber of this.subscribers) subscriber(this.state); }
   private serialize<T>(operation: () => Promise<T>): Promise<T> { const result = this.operations.then(operation, operation); this.operations = result.catch(() => {}); return result; }
-  private async commit(data: Document) { const serialized = JSON.stringify(data); if (Array.from(serialized).length > maxCharacters) { const error = new Error('Secure offline attendance storage is full. Sync retained captures before downloading more rosters.'); this.publish({ error: error.message }); throw error; } try { await this.options.storage.write(serialized); this.data = data; this.publish({ pending: detached(data.captures), error: '' }); } catch (cause) { this.publish({ blocked: true, error: message(cause) }); throw cause; } }
+  private async commit(data: Document) { const serialized = JSON.stringify(data); if (Array.from(serialized).length > maxCharacters) { const error = new Error('Secure offline attendance storage is full. Sync retained captures before downloading more rosters.'); this.publish({ error: error.message }); throw error; } try { await this.options.storage.write(serialized); this.data = data; this.publish({ pending: detached(data.captures), error: '' }); } catch (cause) { this.publish({ blocked: true, storageFailure: 'retained_unreadable', error: message(cause) }); throw cause; } }
   private requireData() { if (!this.state.ready || this.state.blocked || !this.data) throw new Error(this.state.error || 'Secure offline attendance is not ready. Nothing was sent.'); return detached(this.data); }
-  hydrate() { if (!this.hydration) this.hydration = this.serialize(async () => { try {
-    const raw = await this.options.storage.read();
-    if (!raw) { await this.commit({ version: 1, scope: this.options.scope, deviceId: `native-${this.options.randomId()}`, snapshots: [], captures: [], denied: [] }); }
-    else {
-      const value = JSON.parse(raw) as Document;
-      if (value.version !== 1 || nativePendingScopeKey(value.scope) !== nativePendingScopeKey(this.options.scope) || !/^native-[0-9a-f-]{36}$/i.test(value.deviceId) || !Array.isArray(value.snapshots) || value.snapshots.length > 8 || !Array.isArray(value.captures) || value.captures.length > 16 || !Array.isArray(value.denied) || value.denied.some(key => typeof key !== 'string')) throw new Error('Offline attendance does not match this exact account, campus, world and server. Its data was kept.');
-      for (const snapshot of value.snapshots) if (!attendanceOfflineScreenMatches(snapshot.screen, value.scope, snapshot.classId, snapshot.date)) throw new Error('A retained roster is invalid. Its data was kept.');
-      const keys = new Set<string>();
-      for (const capture of value.captures) {
-        const body = JSON.parse(capture.body), key = entryKey(capture.classSectionId, capture.date);
-        if (capture.version !== 1 || !uuid(capture.id) || nativePendingScopeKey(capture.scope) !== nativePendingScopeKey(value.scope) || !['queued', 'received'].includes(capture.phase) || !attendanceOfflineScreenMatches(capture.screen, value.scope, capture.classSectionId, capture.date) || body.class_section_id !== capture.classSectionId || body.date !== capture.date || body.expected_revision !== capture.screen.register.revision || capture.requestHash !== await this.options.digest(attendanceOfflineHashInput(body)) || keys.has(key)) throw new Error('A retained offline capture is invalid. Its original data was kept.');
-        const normalized = attendanceOfflineBody(value.scope, capture.screen, { ...body, idempotency_key: capture.id }, value.deviceId, capture.createdAt);
-        if (JSON.stringify(normalized) !== capture.body) throw new Error('A retained offline capture changed after preparation. Its data was kept.');
-        if (capture.phase === 'received') { if (!capture.receipt || !['accepted', 'quarantined', 'rejected'].includes(attendanceOfflineReceipt(capture.receipt, capture).status)) throw new Error('The retained offline receipt is incomplete.'); }
-        keys.add(key);
+  hydrate() {
+    return this.hydration ??= this.serialize(() => this.readPersisted());
+  }
+  recover() {
+    if (!this.state.blocked) return this.hydrate();
+    if (this.recovery) return this.recovery;
+    this.publish({ busy: true });
+    this.recovery = this.serialize(() => this.readPersisted()).finally(() => {
+      this.recovery = null;
+      this.publish({ busy: false });
+    });
+    return this.recovery;
+  }
+  private async readPersisted() {
+    let confirmedEmpty = false;
+    try {
+      const raw = await this.options.storage.read();
+      if (raw === null) {
+        if (this.sawPersistedDocument) throw new Error('The saved device observations could not be found. No data was cleared.');
+        confirmedEmpty = true;
+        await this.commit({ version: 1, scope: this.options.scope, deviceId: `native-${this.options.randomId()}`, snapshots: [], captures: [], denied: [] });
+      } else {
+        this.sawPersistedDocument = true;
+        const value = JSON.parse(raw) as Document;
+        if (value.version !== 1 || nativePendingScopeKey(value.scope) !== nativePendingScopeKey(this.options.scope) || !/^native-[0-9a-f-]{36}$/i.test(value.deviceId) || !Array.isArray(value.snapshots) || value.snapshots.length > 8 || !Array.isArray(value.captures) || value.captures.length > 16 || !Array.isArray(value.denied) || value.denied.some(key => typeof key !== 'string')) throw new Error('Offline attendance does not match this exact account, campus, world and server. Its data was kept.');
+        for (const snapshot of value.snapshots) if (!attendanceOfflineScreenMatches(snapshot.screen, value.scope, snapshot.classId, snapshot.date)) throw new Error('A retained roster is invalid. Its data was kept.');
+        const keys = new Set<string>();
+        for (const capture of value.captures) {
+          const body = JSON.parse(capture.body), key = entryKey(capture.classSectionId, capture.date);
+          if (capture.version !== 1 || !uuid(capture.id) || nativePendingScopeKey(capture.scope) !== nativePendingScopeKey(value.scope) || !['queued', 'received'].includes(capture.phase) || !attendanceOfflineScreenMatches(capture.screen, value.scope, capture.classSectionId, capture.date) || body.class_section_id !== capture.classSectionId || body.date !== capture.date || body.expected_revision !== capture.screen.register.revision || capture.requestHash !== await this.options.digest(attendanceOfflineHashInput(body)) || keys.has(key)) throw new Error('A retained offline capture is invalid. Its original data was kept.');
+          const normalized = attendanceOfflineBody(value.scope, capture.screen, { ...body, idempotency_key: capture.id }, value.deviceId, capture.createdAt);
+          if (JSON.stringify(normalized) !== capture.body) throw new Error('A retained offline capture changed after preparation. Its data was kept.');
+          if (capture.phase === 'received') { if (!capture.receipt || !['accepted', 'quarantined', 'rejected'].includes(attendanceOfflineReceipt(capture.receipt, capture).status)) throw new Error('The retained offline receipt is incomplete.'); }
+          keys.add(key);
+        }
+        this.data = value; this.publish({ pending: detached(value.captures) });
       }
-      this.data = value; this.publish({ pending: detached(value.captures) });
+      this.sawPersistedDocument = true;
+      this.publish({ ready: true, blocked: false, storageFailure: null, error: '' });
+    } catch (cause) {
+      if (confirmedEmpty) {
+        // A failing initialization may have written a manifest before its acknowledgement was lost.
+        try {
+          confirmedEmpty = await this.options.storage.read() === null;
+          if (!confirmedEmpty) this.sawPersistedDocument = true;
+        } catch { confirmedEmpty = false; }
+      }
+      this.publish({
+        ready: true, blocked: true, error: message(cause),
+        storageFailure: confirmedEmpty ? 'empty_store_unavailable' : 'retained_unreadable',
+      });
     }
-    this.publish({ ready: true });
-  } catch (cause) { this.publish({ ready: true, blocked: true, error: message(cause) }); } }); return this.hydration; }
+  }
   async cacheSnapshot(screen: TeacherAttendanceResponse, now: string) { return this.serialize(async () => { const data = this.requireData(), local = screen as AttendanceOfflineScreen; if (local.local_capture || local.offline_snapshot || !attendanceOfflineScreenMatches(screen, data.scope)) throw new Error('Only an authoritative server roster can be downloaded.'); const key = entryKey(screen.class.id, screen.date); data.snapshots = data.snapshots.filter(item => entryKey(item.classId, item.date) !== key); data.snapshots.push({ classId: screen.class.id, date: screen.date, cachedAt: now, screen: detached(screen) }); while (data.snapshots.length > 8) data.snapshots.shift(); data.denied = data.denied.filter(item => item !== key); await this.commit(data); }); }
   async deny(classId: string, date: string) { return this.serialize(async () => { const data = this.requireData(), key = entryKey(classId, date); if (!data.denied.includes(key)) data.denied.push(key); data.snapshots = data.snapshots.filter(item => entryKey(item.classId, item.date) !== key); await this.commit(data); }); }
   view(classId: string, date: string, fresh: TeacherAttendanceResponse): AttendanceOfflineScreen { const capture = this.data?.captures.find(item => item.classSectionId === classId && item.date === date); return capture ? attendanceOfflineOverlay(capture) : fresh; }
@@ -118,7 +161,9 @@ export function attendanceOfflineQueue(scope: NativePendingScope) {
       const digest = (value: string) => crypto.digestStringAsync(crypto.CryptoDigestAlgorithm.SHA256, value), prefix = `thatcampus.attendance-offline.${await digest(key)}`;
       const store = createAttendanceOfflineChunkStore({ get: storage.getItemAsync, set: (name, value) => storage.setItemAsync(name, value, { keychainAccessible: storage.WHEN_UNLOCKED_THIS_DEVICE_ONLY }), remove: storage.deleteItemAsync, randomId: crypto.randomUUID, digest }, prefix), queue = new AttendanceOfflineQueue({ scope, storage: store, randomId: crypto.randomUUID, digest });
       await queue.hydrate(); return queue;
-    }); queues.set(key, promise);
+    });
+    queues.set(key, promise);
+    void promise.catch(() => { if (queues.get(key) === promise) queues.delete(key); });
   }
   return promise;
 }

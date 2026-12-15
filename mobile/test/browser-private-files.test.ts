@@ -8,6 +8,7 @@ import { pendingFileUriAllowed, leaveFileUriAllowed } from '../src/lib/private-f
 import { privateUploadForm } from '../src/lib/upload-form.web';
 import { facilitiesPhotoMetadata } from '../src/lib/facilities-native';
 import { leaveFileType } from '../src/lib/attendance-leave-policy';
+import { campusImageFileMetadata } from '../src/lib/campus-scene-image';
 
 const crypto = webcrypto as unknown as Crypto, scope = JSON.stringify(['actor', 'campus', 'simulation', 'run-a', 'https://campus.example']);
 const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
@@ -84,4 +85,20 @@ test('private previews preserve MIME type and exact bytes, then revoke their loc
   } finally { preview.release(); }
   await assert.rejects(fetch(preview.uri));
   assert.deepEqual((await files.read(staged.uri)).bytes, bytes);
+});
+
+test('a generic PNG from the campus picker previews with its detected MIME and stages the original bytes', async () => {
+  const { files } = fixture();
+  const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82]);
+  const chosen = files.addPicked(new Blob([png], { type: 'application/octet-stream' }), 'campus.PNG', '');
+  const read = await files.read(chosen.uri);
+  const image = campusImageFileMetadata(chosen.name, read.bytes);
+  const preview = await files.preview(chosen.uri, image.type);
+  try {
+    const response = await fetch(preview.uri);
+    assert.equal(response.headers.get('content-type'), 'image/png');
+    assert.deepEqual(new Uint8Array(await response.arrayBuffer()), png);
+  } finally { preview.release(); }
+  const staged = await files.stage({ uri: chosen.uri, ...image, hash: hash(png) }, scope, 'pending');
+  assert.equal((await files.read(staged.uri)).type, 'image/png');
 });

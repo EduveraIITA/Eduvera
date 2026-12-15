@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { AssessmentWorkspace } from '../../packages/contracts/src/assessments';
 import type { ActivityCatalogue, ActivityPlanInput } from '../../packages/contracts/src/wire/features/activities/api';
-import { courseContextInput } from '../src/lib/learning-academic-context';
+import { courseContextInput, courseContextMatches } from '../src/lib/learning-academic-context';
 import { learningOfferingRefreshPath } from '../src/lib/learning-offering-policy';
 import { assessmentPlanPayload, assessmentAuthoringRefreshPath, assessmentAuthoringAccepted, type AssessmentPlanDraft } from '../src/lib/assessment-authoring';
 import { scheduleActivityInput, scheduleActivityLeadChoices } from '../src/lib/schedule-planning-policy';
@@ -16,6 +16,18 @@ const scope: NativePendingScope = {schoolId:school,actorId:actor,mode:'live',nam
 const references = {terms:[{id:term,name:context.term_name,academic_year:context.academic_year,starts_on:context.starts_on,ends_on:context.ends_on}],subjects:[{id:subject,name:context.subject_name,color:context.color,icon:context.icon}]};
 test('optional course setup binds current identities, precision and reviewed programme without inventing classes', () => {
   assert.deepEqual(courseContextInput({term,subject,code:' cs501 ',credits:'4.1250',programme:' mtech-cs '},references), {term_id:term,subject_id:subject,course_code:'CS501',credits:4.125,programme_key:'MTECH-CS'});
+});
+test('course programme selection and receipt require its canonical identifier as well as the reporting key', () => {
+  const programme = { id: id(23), name: 'Computer Science', code: 'MTECH-CS', award: 'MTech', department_name: 'Computing' };
+  const catalog = { ...references, programmes: [programme] };
+  const draft = { term, subject, code: 'CS501', credits: '4', programme: programme.code, programmeId: programme.id };
+  const reviewed = courseContextInput(draft, catalog);
+  assert.deepEqual(reviewed, { term_id: term, subject_id: subject, course_code: 'CS501', credits: 4,
+    programme_key: programme.code, programme_id: programme.id });
+  assert.throws(() => courseContextInput({ ...draft, programmeId: id(24) }, catalog));
+  assert.throws(() => courseContextInput({ ...draft, programme: 'OTHER' }, catalog));
+  assert.equal(courseContextMatches({ ...context, programme_id: id(24) }, reviewed), false);
+  assert.equal(courseContextMatches({ ...context, programme_id: programme.id }, reviewed), true);
 });
 test('course setup rejects stale or ambiguous catalogue identities and invalid credits', () => {
   const draft={term,subject,code:'CS501',credits:'4',programme:''};
@@ -63,4 +75,49 @@ test('teaching plans use one dated course roster and reject mixed lists, foreign
   const basic={...scoped,offerings:[{...course,academic_context:null,current_instructor:{person_id:instructor,name:'Learning instructor'}}]};
   assert.equal(scheduleActivityInput({...plan,ends_on:null,timezone:'UTC',lead_person_id:instructor},basic).ends_on,null);
   assert.equal(scheduleActivityInput({...plan,ends_on:null,timezone:'UTC'},basic).timezone,'UTC');
+});
+
+test('weekly hours distinguish unspecified and explicit zero and require exact receipt evidence', () => {
+  const catalog = { ...references, supports_contact_hours: true as const };
+  const draft = { term, subject, code: 'CS501', credits: '4', programme: 'MTECH-CS' };
+  const missing = courseContextInput(draft, catalog);
+  assert.equal(missing.contact_hours, null);
+  const blank = { lecture: '', tutorial: '', practical: '' };
+  const explicit = courseContextInput({ ...draft, contactHours: { ...blank, lecture: '0' } }, catalog);
+  assert.deepEqual(explicit.contact_hours, { lecture: 0, tutorial: 0, practical: 0 });
+  const legacy = courseContextInput(draft, references);
+  assert.equal(Object.hasOwn(legacy, 'contact_hours'), false);
+  assert.equal(courseContextMatches({ ...context, contact_hours: explicit.contact_hours }, legacy), true);
+  assert.equal(courseContextMatches({ ...context, contact_hours: explicit.contact_hours }, missing), false);
+  assert.equal(courseContextMatches({ ...context, contact_hours: null }, missing), true);
+  assert.equal(courseContextMatches({ ...context, contact_hours: { lecture: 1, tutorial: 0, practical: 0 } }, explicit), false);
+  assert.throws(() => courseContextInput({ ...draft, contactHours: { ...blank, lecture: '1' } }, references));
+  for (const lecture of ['168.01', '0.001', '-1', '1e2']) {
+    assert.throws(() => courseContextInput({ ...draft, contactHours: { ...blank, lecture } }, catalog));
+  }
+  assert.throws(() => courseContextInput({ ...draft, contactHours: { ...blank, lecture: '168', practical: '0.01' } }, catalog));
+});
+
+test('course lab participants must be a current reusable group for a configured course', () => {
+  const batch = id(75);
+  const catalogue: ActivityCatalogue = {
+    school_id: school, timezone: 'UTC', can_manage: true, supports_course_lab_batches: true,
+    people: [], recorders: [], reviewers: [], spaces: [], classes: [], subjects: [], terms: [],
+    groups: [{ id: 'group:' + batch, label: 'A1', kind: 'group' }],
+    offerings: [course], purposes: ['teaching'],
+  };
+  const plan: ActivityPlanInput = {
+    title: 'A1 practical', purpose: 'teaching', description: '', timezone: 'UTC',
+    starts_on: '2026-11-10', ends_on: '2026-11-10', recurrence: 'once', weekdays: [],
+    starts_at: '09:00', ends_at: '10:00', end_day_offset: 0, space_id: null,
+    person_ids: [], group_ids: [], lead_person_id: null, recorder_person_id: null, reviewer_person_id: null,
+    attendance_mode: 'none', class_section_id: null, term_id: null, subject_id: null,
+    offering_id: offering, lab_batch_id: batch,
+  };
+  assert.equal(scheduleActivityInput(plan, catalogue).lab_batch_id, batch);
+  assert.equal(scheduleActivityInput({ ...plan, lab_batch_id: null }, catalogue).lab_batch_id, null);
+  assert.throws(() => scheduleActivityInput(plan, { ...catalogue, supports_course_lab_batches: undefined }));
+  assert.throws(() => scheduleActivityInput({ ...plan, offering_id: null }, catalogue));
+  assert.throws(() => scheduleActivityInput({ ...plan, lab_batch_id: id(76) }, catalogue));
+  assert.throws(() => scheduleActivityInput(plan, { ...catalogue, offerings: [{ ...course, academic_context: null }] }));
 });

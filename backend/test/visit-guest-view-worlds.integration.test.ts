@@ -12,6 +12,7 @@ import { initializeSimulationResources, SimulationResourceStore } from '../src/d
 import { SimulationSnapshotStore, type StoredSimulationSnapshot } from '../src/database/simulation-snapshot-store.js';
 import { simulationRequestEnvironment } from '../src/database/simulation-world.service.js';
 import type { Database } from '../src/database/types.js';
+import { resourceLoanRequest } from './resource-loans.test-support.js';
 import { requireIsolatedTestDatabaseUrl } from './test-database.js';
 import { createVisitGuestFixture, visitGuestCommand, visitGuestLater, visitGuestServices } from './visit-guest-view.test-support.js';
 
@@ -45,6 +46,9 @@ describe.runIf(enabled && Boolean(target))('Private visitor self-service in actu
     const original = await f.run(() => f.sharing.sharedDetail(guest, f.schoolId, f.visit.id));
     const originalRefresh = await db.selectFrom('event_outbox').select('payload').where('school_id', '=', f.schoolId)
       .where('event_type', '=', 'gate.visit_shared.updated').executeTakeFirstOrThrow();
+    const otherCampus = await f.topology.createCampus(f.user, f.schoolId, {
+      name: 'Other visit destination', code: 'VISIT-OTHER', campus_type: 'branch',
+    }, resourceLoanRequest(f.user));
     const store = new SimulationSnapshotStore(source, requireIsolatedTestDatabaseUrl(target), 3), opened: DatabaseService[] = [], namespaces: string[] = [];
     try {
       const snapshot = await store.capture(f.schoolId, f.now);
@@ -62,6 +66,11 @@ describe.runIf(enabled && Boolean(target))('Private visitor self-service in actu
           starts_at: visitGuestLater(f.now, 200), ends_at: visitGuestLater(f.now, 300) });
         let detail = await world.sharing.ask(guest, f.schoolId, f.visit.id, { ...visitGuestCommand(0),
           share_id: sharing.current!.id, note: 'PRIVATE branch-only question about the changed meeting time.' });
+        const firstScope = { campus_id: f.campusId }, secondScope = { campus_id: otherCampus.id };
+        expect((await world.sharing.work(f.user, f.schoolId, firstScope)).needs_me.map(item => item.id)).toEqual([detail.question!.id]);
+        expect((await world.sharing.work(f.user, f.schoolId, secondScope)).needs_me).toEqual([]);
+        expect((await world.sharing.work(guest, f.schoolId, firstScope)).waiting.map(item => item.id)).toEqual([detail.question!.id]);
+        expect((await world.sharing.work(guest, f.schoolId, secondScope)).waiting).toEqual([]);
         detail = await world.sharing.reply(f.user, f.schoolId, f.visit.id, detail.question!.id,
           { ...visitGuestCommand(detail.question!.revision), note: 'The coordinator confirms the revised time in this rehearsal.' });
         expect(detail.question).toMatchObject({ state: 'answered', revision: 2 });
@@ -78,10 +87,12 @@ describe.runIf(enabled && Boolean(target))('Private visitor self-service in actu
       });
       await f.run(async () => {
         expect(await f.sharing.sharedDetail(guest, f.schoolId, f.visit.id)).toEqual(original);
+        expect((await f.sharing.work(f.user, f.schoolId, { campus_id: f.campusId })).needs_me).toEqual([]);
         expect(await db.selectFrom('gate_visit_questions').select('id').where('school_id', '=', f.schoolId).execute()).toEqual([]);
       });
       await sibling.runAt(f.now, async () => {
         expect(await sibling.sharing.sharedDetail(guest, f.schoolId, f.visit.id)).toEqual(original);
+        expect((await sibling.sharing.work(f.user, f.schoolId, { campus_id: f.campusId })).needs_me).toEqual([]);
         expect(await sibling.database.selectFrom('gate_visit_questions').select('id').where('school_id', '=', f.schoolId).execute()).toEqual([]);
       });
       await sibling.runAt(input.ends_at, async () => {

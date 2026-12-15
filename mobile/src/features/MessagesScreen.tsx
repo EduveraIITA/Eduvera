@@ -1,3 +1,4 @@
+import { countLabel } from '../lib/workspace-labels';
 import { useOperationContext } from '../lib/use-operation-context';
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -71,6 +72,8 @@ function ConversationDirectory({ href, onNavigate }: Props) {
   const canCreateGroups = !access.isError && access.data?.permissions.includes('groups.create') === true, canStartMessage = !access.isError && access.data?.permissions.includes('messages.send') === true;
   const [search, setSearch] = useState(query.get('q') ?? query.get('search') ?? '');
   const [contactSearch, setContactSearch] = useState(''), [selectedIds, setSelectedIds] = useState<string[]>([]), [title, setTitle] = useState(''), [groupType, setGroupType] = useState<ChatGroupType>('student_group'), [localError, setLocalError] = useState('');
+  useScreenExitGuard({ dirty: compose === 'group' && Boolean(title.trim() || selectedIds.length || groupType !== 'student_group'),
+    draftSignature: JSON.stringify([title, groupType, selectedIds]), title: 'Leave the new group?', message: 'Your unsubmitted group details will be discarded.' });
   const path = withQuery('/api/v1/chat/conversations/', { pagination: 'cursor', q: query.get('q') ?? query.get('search') ?? '', cursor, student_id: studentId });
   const list = useApi<DirectoryPage>(path, { refetchInterval: 10_000 }), policy = useApi<ChatPolicy>('/api/v1/chat/policy/');
   const recipients = useApi<{ results: ChatRecipient[] }>(compose === 'direct' || compose === 'group' && canCreateGroups ? withQuery('/api/v1/chat/recipients/', { purpose: compose, student_id: studentId }) : null);
@@ -90,13 +93,13 @@ function ConversationDirectory({ href, onNavigate }: Props) {
     let transport: ReturnType<typeof captureApiContext>; try { transport = captureApiContext(); } catch { return; } setLocalError('');
     try { createdHref.current = ''; const body = nativeGroupConversation({ schoolId: schoolId!, title, groupType, memberIds: selectedIds, studentId, canManage: policy.data?.can_manage === true }, recipients.data.results); const saved = await write.run({ endpoint: '/api/v1/chat/groups/', body, replayPolicy: 'inspect_only' }); transport.assertCurrent(); if (saved) openCreatedConversation(); } catch (cause) { try { transport.assertCurrent(); setLocalError(errorText(cause)); } catch {} }
   };
-  return <Page title={compose === 'direct' ? 'New message' : compose === 'group' ? 'Create group' : 'Messages'} subtitle={studentId ? 'Conversations for the selected learner' : 'Campus conversations'} refreshing={list.isRefetching} onRefresh={() => void list.refetch()}>
+  return <Page title={compose === 'direct' ? 'New message' : compose === 'group' ? 'Create group' : 'Messages'} subtitle={studentId ? 'Learner conversations' : undefined} refreshing={list.isRefetching} onRefresh={() => void list.refetch()}>
     <RetainedMessageAction write={write} onNavigate={onNavigate} onRecovered={openCreatedConversation} onInspected={() => void list.refetch()} />
     {localError ? <Notice tone="danger" message={localError} /> : null}
     {compose ? <>
       <ScreenBack title="Back to conversations" fallbackHref={hrefWith(href, { compose: '' })} />
       {access.isPending ? <Loading /> : compose !== 'direct' && compose !== 'group' || compose === 'group' && !canCreateGroups || compose === 'direct' && !canStartMessage ? <Empty title="This conversation action is unavailable" message="Open a current action from your Messages workspace." /> : <>
-        <InfoDisclosure title="Who you can contact"><DomainText>Only currently approved campus contacts are shown. The service rechecks communication rules and relationships when you create the conversation.</DomainText></InfoDisclosure>
+        <InfoDisclosure title="Who you can contact"><DomainText>Your campus sets who you can contact.</DomainText></InfoDisclosure>
         {policy.isPending ? <Loading /> : !policyReady ? <Empty title="Communication policy could not be confirmed" message={policy.error?.message} onRetry={() => void policy.refetch()} /> : null}
         {compose === 'group' ? <><Field label="Group name" value={title} onChangeText={setTitle} maxLength={180} editable={!write.locked} /><ChoiceMenu label="Group type" value={groupType} options={nativeChatGroupKinds(policy.data?.can_manage === true, studentId).map(kind => ({ value: kind, label: chatGroupLabels[kind] }))} disabled={write.locked} onChange={value => { setGroupType(value as ChatGroupType); setSelectedIds([]); }} />{groupType === 'parent_group' || groupType === 'announcement' ? <Notice message="Only moderators can post in this group." /> : null}</> : null}
         <SearchField label="Find an approved contact" value={contactSearch} onChangeText={value => setContactSearch(value.slice(0, 120))} placeholder="Name or contact detail" disabled={write.locked} />
@@ -104,12 +107,14 @@ function ConversationDirectory({ href, onNavigate }: Props) {
         {compose === 'group' ? <Button title="Create group" busy={write.busy} disabled={write.locked || !policyReady || recipients.isError || title.trim().length < 3 || !selectedIds.length} onPress={() => void createGroup()} /> : null}
       </>}
     </> : <>
-      {access.isError ? <Notice tone="warning" message="Conversation creation access could not be confirmed. Existing conversations remain available." /> : null}
+      {access.isError ? <Notice tone="warning" message="Start a conversation after access is confirmed. You can still view existing messages." /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><ControlButton title="New message" kind="primary" disabled={write.locked || !canStartMessage} onPress={() => onNavigate(hrefWith(href, { compose: 'direct' }))} />{canCreateGroups ? <ControlButton title="Create group" disabled={write.locked} onPress={() => onNavigate(hrefWith(href, { compose: 'group' }))} /> : null}</View>
-      {!access.isError && access.data?.permissions.includes('safeguarding.review') ? <ControlButton title="Review reported messages" onPress={() => onNavigate('/areas/care/concerns?section=message_reports')} /> : null}
       <SearchField label="Find a conversation" value={search} onChangeText={value => setSearch(value.slice(0, 120))} placeholder="Name or group" onSubmit={() => onNavigate(hrefWith(href, { q: search.trim(), cursor: '' }))} onClear={() => { setSearch(''); onNavigate(hrefWith(href, { q: '', search: '', cursor: '' })); }} />
       {list.isPending ? <Loading /> : list.isError || list.data && !validList ? <Empty title="Messages could not load" message={list.error?.message ?? 'The returned conversations did not match this campus and learner.'} onRetry={() => void list.refetch()} /> : !list.data?.results.length ? <Empty title={search ? 'No matching conversations' : 'No conversations yet'} message={search ? 'Try another name or clear the search.' : 'Start a message with an approved campus contact.'} /> : <Section title="Conversations"><ListGroup><View style={{ paddingHorizontal: 16 }}>{list.data.results.map((conversation, index) => <Row key={conversation.id} variant="plain" separator={index > 0} icon="messages" title={conversation.title} detail={`${conversation.last_message || 'No messages yet'}${conversation.student_name ? `\nAbout ${conversation.student_name}` : ''}`} status={conversation.unread_count > 0 ? `${conversation.unread_count} unread` : conversation.kind === 'announcement' ? 'Announcement' : undefined} onPress={() => onNavigate(hrefWith(href, { conversation: conversation.id, compose: '' }))} />)}</View></ListGroup></Section>}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{cursor ? <Button title="Latest conversations" kind="secondary" onPress={() => onNavigate(hrefWith(href, { cursor: '' }))} /> : null}{validList && !list.isError && list.data?.has_more && list.data.next_cursor ? <Button title="More conversations" kind="secondary" onPress={() => onNavigate(hrefWith(href, { cursor: list.data!.next_cursor! }))} /> : null}</View>
+      {!access.isError && access.data?.permissions.includes('safeguarding.review') ? <InfoDisclosure title="Moderation">
+        <ControlButton title="Review reported messages" onPress={() => onNavigate('/areas/care/concerns?section=message_reports')} />
+      </InfoDisclosure> : null}
     </>}
   </Page>;
 }
@@ -172,7 +177,7 @@ function Thread({ href, onNavigate, id }: Props & { id: string }) {
       <Pressable accessibilityRole="button" accessibilityLabel="Send message" accessibilityState={{ disabled: write.locked || picking || !draft.trim() && !file || !!file && (!policyReady || !policy.data?.attachments_enabled), busy: write.busy }} disabled={write.locked || picking || !draft.trim() && !file || !!file && (!policyReady || !policy.data?.attachments_enabled)} onPress={() => void send()} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.action, justifyContent: 'center', alignItems: 'center', opacity: write.locked || picking || !draft.trim() && !file || !!file && (!policyReady || !policy.data?.attachments_enabled) ? .45 : pressed ? .65 : 1 })}>{write.busy ? <BrandLoadingIcon size={20} onFilledAction /> : <ArrowUpIcon size={22} color={colors.onAction} weight="bold" />}</Pressable>
     </View>
   </View> : null : <Notice message={conversation.data?.posting_restriction || (conversation.data?.posting_mode === 'moderators' ? 'Only moderators can post in this conversation.' : 'You currently have read access to this conversation.')} />;
-  return <Page footer={composer} title={!invalidConversation ? conversation.data?.title ?? 'Conversation' : 'Conversation'} subtitle={!invalidConversation && conversation.data?.student_name ? `About ${conversation.data.student_name}` : !invalidConversation && conversation.data?.kind === 'group' ? `${conversation.data.member_count} members` : undefined} refreshing={messages.isRefetching || conversation.isRefetching} onRefresh={() => { void messages.refetch(); void conversation.refetch(); }}>
+  return <Page footer={composer} title={!invalidConversation ? conversation.data?.title ?? 'Conversation' : 'Conversation'} subtitle={!invalidConversation && conversation.data?.student_name ? `About ${conversation.data.student_name}` : !invalidConversation && conversation.data?.kind === 'group' ? countLabel(conversation.data.member_count, 'member') : undefined} refreshing={messages.isRefetching || conversation.isRefetching} onRefresh={() => { void messages.refetch(); void conversation.refetch(); }}>
     <ScreenBack title="Back to messages" fallbackHref={conversationListHref(href)} />
     <RetainedMessageAction write={write} onNavigate={onNavigate} onRecovered={() => { const kind = nativeChatRetainedKind(write.action); if (kind === 'edit' || kind === 'report') finishMessageAction(kind); else clearComposer(); }} onInspected={() => { void messages.refetch(); void conversation.refetch(); }} />
     {error ? <Notice tone="danger" message={error} /> : null}{resultNotice ? <Notice tone="success" message={resultNotice} /> : null}
@@ -203,28 +208,41 @@ export function MessageReportsScreen(props: Props) {
   return reportId ? <MessageReportDetail key={`${scopeKey}:${reportId}`} {...props} reportId={reportId} /> : <MessageReportQueue key={`${scopeKey}:${props.href}`} {...props} />;
 }
 function MessageReportQueue({ href, onNavigate }: Props) {
-  const q = queryOf(href), status = q.get('report_status') ?? '', page = Math.max(1, Number.parseInt(q.get('page') ?? '1', 10) || 1);
-  const validStatus = ['', 'open', 'under_review', 'resolved', 'dismissed'].includes(status);
-  const path = withQuery('/api/v1/chat/reports/', { status: validStatus ? status : '' });
-  const query = useApi<{ results: NativeChatReport[]; summary: Record<NativeChatReportStatus, number> }>(validStatus ? path : null);
-  const [search, setSearch] = useState(''), [filters, setFilters] = useState(false);
+  const { schoolId } = useSession();
+  const q = queryOf(href), status = q.get('report_status') ?? '', cursor = q.get('report_cursor') ?? '', term = q.get('report_q') ?? '';
+  const validFilter = ['', 'open', 'under_review', 'resolved', 'dismissed'].includes(status) && cursor.length <= 256 && term.length <= 120;
+  const path = withQuery('/api/v1/chat/reports/', { status, limit: '20', cursor, q: term });
+  const query = useApi<{ school_id: string; results: NativeChatReport[]; summary: Record<NativeChatReportStatus, number>; next_cursor: string | null }>(validFilter ? path : null);
+  const [search, setSearch] = useState(term), [filters, setFilters] = useState(Boolean(status || term));
   const write = useMessageWrite(href, path, async () => { await query.refetch({ throwOnError: true }); });
-  const valid = !query.isError && query.data?.results.every(report => nativeChatReportMatches(report, report.id));
-  const reports = valid ? query.data!.results.filter(report => `${report.sender_name} ${report.reporter_name} ${report.conversation_title} ${report.reason}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())) : [];
-  const pages = Math.max(1, Math.ceil(reports.length / 12)), currentPage = Math.min(page, pages);
-  const knownTotal = query.data ? status ? query.data.summary[status as NativeChatReportStatus] : Object.values(query.data.summary).reduce((sum, count) => sum + count, 0) : 0;
+  const current = !query.isError && query.data?.school_id === schoolId && Array.isArray(query.data?.results)
+    && query.data.results.every(report => nativeChatReportMatches(report, report.id)) ? query.data : undefined;
+  const filterBy = (values: Record<string, string>) => onNavigate(hrefWith(href, { ...values, page: '', report_cursor: '' }));
   return <Page title="Message reports" subtitle="Private campus review" refreshing={query.isRefetching} onRefresh={() => void query.refetch()}>
     <RetainedMessageAction write={write} onNavigate={onNavigate} onInspected={() => void query.refetch()} />
-    <Notice message="Only reports available to your current review responsibility are shown. Reporting a concern does not establish what happened." />
     <ControlButton title={filters ? 'Close filters' : 'Filter reports'} onPress={() => setFilters(!filters)} />
-    {filters ? <><ChoiceMenu label="Report status" value={status} options={['', 'open', 'under_review', 'resolved', 'dismissed'].map(value => ({ value, label: value ? value.replaceAll('_', ' ').replace(/^./, letter => letter.toUpperCase()) : 'All reports' }))} onChange={value => onNavigate(hrefWith(href, { report_status: value, page: '' }))} /><SearchField label="Find within loaded reports" value={search} onChangeText={value => setSearch(value.slice(0, 120))} placeholder="Person, conversation or reason" /></> : null}
-    {!validStatus ? <Empty title="This report filter is invalid" /> : query.isPending ? <Loading /> : !valid ? <Empty title="Reports could not load" message={query.error?.message} onRetry={() => void query.refetch()} /> : <><Section title={`${knownTotal} ${status ? status.replaceAll('_', ' ') : ''} reports`}>{reports.length ? reports.slice((currentPage - 1) * 12, currentPage * 12).map(report => <Row key={report.id} title={report.conversation_title || 'Reported conversation'} detail={`${report.sender_name} · reported by ${report.reporter_name}\n${report.reason}\n${new Date(report.created_at).toLocaleString()}`} status={report.status.replaceAll('_', ' ')} onPress={() => onNavigate(hrefWith(href, { report: report.id }))} />) : <Empty title="No matching reports" />}</Section>{knownTotal > query.data!.results.length ? <Notice tone="warning" message={`Showing the latest ${query.data!.results.length} of ${knownTotal} reports. An older report can still be opened from its exact notification or saved link.`} /> : null}{pages > 1 ? <View style={{ flexDirection: 'row', gap: 8 }}><Button title="Previous reports" kind="secondary" disabled={currentPage <= 1} onPress={() => onNavigate(hrefWith(href, { page: String(currentPage - 1) }))} /><Button title="More reports" kind="secondary" disabled={currentPage >= pages} onPress={() => onNavigate(hrefWith(href, { page: String(currentPage + 1) }))} /></View> : null}</>}
+    {filters ? <><ChoiceMenu label="Report status" value={status}
+      options={['', 'open', 'under_review', 'resolved', 'dismissed'].map(value => ({ value, label: value ? value.replaceAll('_', ' ').replace(/^./, letter => letter.toUpperCase()) : 'All reports' }))}
+      onChange={value => filterBy({ report_status: value })} />
+      <SearchField label="Find a report" value={search} onChangeText={value => setSearch(value.slice(0, 120))}
+        placeholder="Person, conversation or reason" onSubmit={() => filterBy({ report_q: search.trim() })}
+        onClear={() => { setSearch(''); filterBy({ report_q: '' }); }} /></> : null}
+    {!validFilter ? <Empty title="This report filter is invalid" /> : query.isPending ? <Loading />
+      : !current ? <Empty title="Reports could not load" message={query.error?.message ?? 'The server did not confirm this campus review queue.'} onRetry={() => void query.refetch()} />
+      : !current.results.length ? <Empty title="No matching reports" />
+      : <Section title="Reports"><ListGroup inset>{current.results.map((report, index) => <Row key={report.id} variant="plain" separator={index > 0}
+        title={report.conversation_title || 'Reported conversation'} detail={`${report.sender_name} · reported by ${report.reporter_name}\n${report.reason}\n${new Date(report.created_at).toLocaleString()}`}
+        status={report.status.replaceAll('_', ' ')} onPress={() => onNavigate(hrefWith(href, { report: report.id }))} />)}</ListGroup></Section>}
+    {cursor || current?.next_cursor ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {cursor ? <ControlButton title="First page" onPress={() => filterBy({})} /> : null}
+      {current?.next_cursor ? <ControlButton title="More reports" onPress={() => onNavigate(hrefWith(href, { report_cursor: current.next_cursor! }))} /> : null}
+    </View> : null}
   </Page>;
 }
 function MessageReportDetail({ href, onNavigate, reportId }: Props & { reportId: string }) {
-  const { user } = useSession(), path = `/api/v1/chat/reports/${encodeURIComponent(reportId)}/`, query = useApi<NativeChatReport>(path);
+  const { user, schoolId } = useSession(), path = `/api/v1/chat/reports/${encodeURIComponent(reportId)}/`, query = useApi<NativeChatReport>(path);
   const [baseline, setBaseline] = useState<NativeChatReport | null>(null), [note, setNote] = useState(''), [assignee, setAssignee] = useState(''), [days, setDays] = useState('7'), [notice, setNotice] = useState(''), [error, setError] = useState(''), [reviewerChoices, setReviewerChoices] = useState(false), [moreActions, setMoreActions] = useState(false);
-  const current = !query.isError && nativeChatReportMatches(query.data, reportId) ? query.data : null;
+  const current = !query.isError && nativeChatReportMatches(query.data, reportId) && query.data.school_id === schoolId ? query.data : null;
   const currentReportRef = useRef(current); currentReportRef.current = current;
   const reviewers = useApi<{ results: NativeChatReviewer[] }>(current?.can_assign ? '/api/v1/chat/reports/reviewers/' : null);
   const write = useMessageWrite(href, path, null, { resolveRefreshPath: nativeChatModerationReadPath, accepted: (latest) => { if (!nativeChatReportMatches(latest, reportId)) throw new Error('The refreshed report did not match this exact private review.'); setBaseline(latest); setAssignee(latest.assigned_to ?? ''); setNote(''); setDays('7'); setNotice('The review service saved this action. Current saved details are shown.'); } });

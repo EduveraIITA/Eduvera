@@ -8,13 +8,14 @@ import { sceneVisibleElements } from '../../../packages/contracts/src/campus-sce
 import type { SceneEvidenceGroup, SceneEvidenceMarker } from '../../../packages/contracts/src/campus-scenes/sceneEvidence.types';
 
 /** The response has no scope field: its exact school/campus/room request owns scope. */
-export function campusPooledRoomResources(value:unknown,spaceId:string,page:number):SceneResourceOptions|null{
+export function campusRoomResources(value:unknown,spaceId:string,page:number,mode:'pooled'|'all'='all'):SceneResourceOptions|null{
   if(!value||typeof value!=='object'||!spaceId||!Number.isSafeInteger(page)||page<1)return null;
   const row=value as SceneResourceOptions;
   if(row.page!==page||row.page_size!==20||!Number.isSafeInteger(row.total)||row.total<0||!Array.isArray(row.items)||row.items.length>20||row.items.length>row.total||new Set(row.items.map(item=>item?.id)).size!==row.items.length)return null;
-  if(row.items.some(item=>!item||typeof item.id!=='string'||!item.id||typeof item.name!=='string'||!item.name.trim()||item.space_id!==spaceId||item.tracking_mode!=='pooled'||!Number.isSafeInteger(item.quantity)||(item.quantity??0)<=0||typeof item.unit_label!=='string'||!item.unit_label.trim()||!['available','unavailable'].includes(item.state)))return null;
+  if(row.items.some(item=>!item||typeof item.id!=='string'||!item.id||typeof item.name!=='string'||!item.name.trim()||item.space_id!==spaceId||!['individual','pooled'].includes(item.tracking_mode??'')||mode==='pooled'&&item.tracking_mode!=='pooled'||item.tracking_mode==='individual'&&(item.quantity!==1||!item.asset_tag)||!Number.isSafeInteger(item.quantity)||(item.quantity??0)<=0||typeof item.unit_label!=='string'||!item.unit_label.trim()||!['available','unavailable'].includes(item.state)))return null;
   return row;
 }
+export const campusPooledRoomResources=(value:unknown,spaceId:string,page:number)=>campusRoomResources(value,spaceId,page,'pooled');
 /** Record counts remain record counts; only known canonical ancestry places them. */
 export function campusMemberMarkers(scene:CampusSceneDocument,places:CampusScenePublished['places'],campusId:string,layer:'none'|'classes'|'events'|'maintenance',data:CampusOperationalProjection|undefined,floorId:string|null):{markers:SceneEvidenceMarker[];groups:SceneEvidenceGroup[]}{
   if(!data||layer==='none')return{markers:[],groups:[]};

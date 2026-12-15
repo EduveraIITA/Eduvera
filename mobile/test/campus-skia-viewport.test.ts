@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { clampSceneViewport, fitSceneViewport, sceneViewportInsets, zoomSceneViewport, type SceneBounds, type SceneSize, type SceneViewport } from '../../packages/contracts/src/campus-scenes/sceneGeometry';
-import { campusViewportConstraints, constrainCampusSkiaViewport, zoomCampusSkiaViewport } from '../src/features/campus/skia/campusSkiaViewport';
+import { campusViewportConstraints, campusWheelZoomMultiplier, constrainCampusSkiaViewport, revealCampusViewportSelection, zoomCampusSkiaViewport } from '../src/features/campus/skia/campusSkiaViewport';
 
 const sizes: SceneSize[] = [
   { width: 390, height: 290, topInset: 108, bottomInset: 12 },
@@ -93,9 +93,61 @@ test('unclamped pinch preserves the world coordinate under the fingers', () => {
   near((focal.y - after.y) / after.scale, world.y, 'focal world y');
 });
 
+test('wheel steps normalize input units, zoom in either direction and support small pinch deltas', () => {
+  const scaleFor = (mode: number, delta: number, pinch = false) => campusWheelZoomMultiplier(mode, delta, 640, pinch);
+  near(scaleFor(0, -48), scaleFor(1, -3), 'pixel and line input');
+  near(scaleFor(0, -120) * scaleFor(0, 120), 1, 'reciprocal directions');
+  assert.ok(scaleFor(0, -.5, true) > scaleFor(0, -.5));
+  assert.equal(scaleFor(2, 1), .5);
+  assert.equal(scaleFor(2, -1e9), 2);
+  assert.equal(scaleFor(0, Infinity), 1);
+});
+
+test('opening an inspector nudges footprints that fit and keeps an anchor for oversized selections', () => {
+  const bounds = { x: 0, y: 0, width: 1440, height: 800 };
+  const size = { width: 1440, height: 800, leftInset: 310, rightInset: 342, topInset: 70, bottomInset: 235, allowFitPan: true };
+  const limits = campusViewportConstraints(size, bounds, fitSceneViewport(size, bounds).scale);
+  const before = { x: 30, y: 20, scale: 1 };
+  const target = { anchor: { x: 1180, y: 655 }, box: { x: 1080, y: 605, width: 200, height: 100 } };
+  assert.deepEqual(revealCampusViewportSelection(before, target, limits, { right: true, bottom: false }), { x: -206, y: 20, scale: 1 });
+  assert.deepEqual(revealCampusViewportSelection(before, target, limits, { right: false, bottom: true }), { x: 30, y: -164, scale: 1 });
+  const revealed = revealCampusViewportSelection(before, target, limits, { right: true, bottom: true });
+  assert.deepEqual(revealed, { x: -206, y: -164, scale: 1 });
+  assert.equal(revealCampusViewportSelection(revealed, target, limits, { right: true, bottom: true }), revealed);
+  const visible = { anchor: { x: 580, y: 330 }, box: { x: 480, y: 280, width: 200, height: 100 } };
+  assert.equal(revealCampusViewportSelection(before, visible, limits, { right: true, bottom: true }), before);
+  assert.equal(revealCampusViewportSelection(before, target, limits, { right: false, bottom: false }), before);
+  const oversized = { ...target, box: { x: 10, y: 10, width: 1400, height: 780 } };
+  assert.deepEqual(revealCampusViewportSelection(before, oversized, limits, { right: true, bottom: true }), { x: -106, y: -114, scale: 1 });
+});
+
 test('gesture worklets do not mutate captured limits, viewport or authored bounds', () => {
   const size = sizes[3], box = structuredClone(bounds[1]), fit = fitSceneViewport(size, box), limits = campusViewportConstraints(size, box, fit.scale);
   const viewport = { ...fit }, before = structuredClone({ viewport, limits, box });
   constrainCampusSkiaViewport(viewport, limits); zoomCampusSkiaViewport(viewport, 300, 400, 1.5, limits);
   assert.deepEqual({ viewport, limits, box }, before);
+});
+
+test('panning at Fit can center each edge of the editor drawing beyond the palette and tray', () => {
+  const editorSizes: SceneSize[] = [
+    { width: 1024, height: 680, leftInset: 344, topInset: 65, bottomInset: 210, allowFitPan: true },
+    { width: 390, height: 740, topInset: 105, bottomInset: 302, allowFitPan: true },
+  ];
+  for (const size of editorSizes) for (const box of bounds) {
+    const inset = sceneViewportInsets(size), fit = fitSceneViewport(size, box);
+    const limits = campusViewportConstraints(size, box, fit.scale);
+    const expectedCenter = { x: inset.left + inset.width / 2, y: inset.top + inset.height / 2 };
+    for (const direction of [-1, 1]) {
+      const delta = { ...fit, x: direction * 1e6, y: direction * 1e6 };
+      const panned = constrainCampusSkiaViewport(delta, limits);
+      const cornerX = direction < 0 ? box.x + box.width : box.x;
+      const cornerY = direction < 0 ? box.y + box.height : box.y;
+      near(panned.x + fit.scale * cornerX, expectedCenter.x, 'corner x');
+      near(panned.y + fit.scale * cornerY, expectedCenter.y, 'corner y');
+      assert.equal(panned.scale, fit.scale);
+      sameViewport(panned, clampSceneViewport(delta, size, box), 'editor CPU/UI pan parity');
+      sameViewport(zoomCampusSkiaViewport(panned, expectedCenter.x, expectedCenter.y, 1.4, limits),
+        zoomSceneViewport(panned, expectedCenter, 1.4, size, box), 'editor CPU/UI pinch parity');
+    }
+  }
 });

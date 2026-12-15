@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { gateVisitorHref, visitorApprovalHref } from "../src/gate/gate.rules.js";
 import {
   assessmentResultsHref,
   eventWorkHref,
@@ -90,8 +91,10 @@ describe("typed notification producer links", () => {
 
   it("routes visitor coordination to exact neutral work and operating records", () => {
     const gate = source("gate", "gate.service.ts");
-    expect(gate).toContain("/work/in-out/approvals?visitor=");
-    expect(gate).toContain("/areas/in-out/operate?section=visitors&visitor=");
+    expect(gate).toMatch(/visitorApprovalHref\(v\.school_id,\s*v\.id\)/);
+    expect(gate).toContain("gateVisitorHref(v.id)");
+    expect(visitorApprovalHref("school-1", "visitor-1")).toBe("/work/in-out/approvals?visitor=visitor-1&school=school-1");
+    expect(gateVisitorHref("visitor-1")).toBe("/areas/in-out/operate?section=visitors&visitor=visitor-1");
     expect(gate).toContain("/areas/in-out/operate?section=records&visitor=");
     expect(gate).not.toContain("link:requested?`/?visitor_request=");
   });

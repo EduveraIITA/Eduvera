@@ -1,5 +1,7 @@
+import { CAMPUS_INSIGHTS_VIEW, isCampusRulePermission } from "../roles/campus-policy-access.js";
+import { DepartureCoordinationService } from "../departure-coordination/departure-coordination.service.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
-import { BadRequestException, ForbiddenException, Inject, Injectable, Optional } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Inject, Injectable, Optional, UnprocessableEntityException } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import type { ExecutionEnvironment } from "../campus-model-core/execution-environment.contracts.js";
 import { EXECUTION_CLOCK_PORT, type ExecutionClockPort } from "../campus-model-core/execution-clock.port.js";
@@ -10,7 +12,7 @@ import {
 } from "../campus-model-core/temporal-context.port.js";
 import type { ExecutionEnvironmentView } from "../auth/session-execution-environment.js";
 import type { AuthUser } from "../common/request.js";
-import { RequestsService, type WorkspaceRequestContext } from "../requests/requests.service.js";
+import { RequestsService, type InvigilationOfferPlace, type WorkspaceRequestContext } from "../requests/requests.service.js";
 import type { RequestInboxItem } from "../requests/requests.types.js";
 import {
   allWorkspaceAreaDefinitions,
@@ -21,6 +23,7 @@ import {
 import {
   effectiveScheduleSchema,
   type EffectiveSchedule,
+  type LegacyAcademicOccurrence,
   type OwnedMessageProjection,
   type RelationshipAreaProjection,
   type ResponsibilityAssignmentProjection,
@@ -38,8 +41,10 @@ import { StaffLeaveWorkProjection, type StaffLeaveDiscovery, type StaffLeaveWait
 import { LearningAssignmentsService } from "../learning/learning-assignments.service.js";
 import { FinanceArrangementsReadService } from "../operations/finance-arrangements.read.js";
 import { NativeFeeReviewsService } from "../operations/native-fee-reviews.service.js";
-import { accommodationWork, assignmentWork, diningWork, facilitiesWork, financeArrangementWork, hasNativeWorkflowProjection, nativeFeeReviewWork, resourceLoanWork, visitQuestionWork } from "./workflow-work.projection.js";
+import { accommodationWork, assignmentWork, diningWork, facilitiesVerifiedWork, facilitiesWork, financeArrangementWork, hasNativeWorkflowProjection, nativeFeeReviewWork, resourceLoanWork, visitQuestionWork } from "./workflow-work.projection.js";
 import { ResourceLoansService } from "../resource-loans/resource-loans.service.js";
+import { GateService } from "../gate/gate.service.js";
+import { visitorApprovalWork } from "./gate-approval-work.projection.js";
 import { FacilitiesService } from "../facilities/facilities.service.js";
 import { AccommodationService } from "../facilities/accommodation/accommodation.service.js";
 import { DiningService } from "../dining/dining.service.js";
@@ -160,26 +165,35 @@ function relativeDue(target: string, at: Date): string {
   return `Due in ${hours} hr`;
 }
 
-function work(message: OwnedMessageProjection, at: Date, timeZone: string, electiveSource?: ElectiveFinanceWorkSource): WorkspaceWorkRecord {
+function work(message: OwnedMessageProjection, at: Date, timeZone: string, electiveSource?: ElectiveFinanceWorkSource,
+  invigilation?: InvigilationOfferPlace): WorkspaceWorkRecord {
   const deadline = message.response_due_at ?? message.expires_at;
   const remaining = deadline ? new Date(deadline).getTime() - at.getTime() : Number.POSITIVE_INFINITY;
   const urgency = deadline && remaining <= 0
     ? (message.expires_at && new Date(message.expires_at).getTime() <= at.getTime() ? "critical" : "overdue")
     : remaining <= 2 * 60 * 60 * 1000 ? "due_soon" : "normal";
-  const href = workHref(message, electiveSource);
+  const href = invigilation
+    ? query("/areas/assessments/assigned", { assessment: invigilation.assessment_id, focus: "invigilation" })
+    : workHref(message, electiveSource);
   const routeUnavailable = href.includes("unavailable=");
   return {
     id: message.id,
     kind: message.message_kind,
     urgency,
-    title: message.subject,
-    detail: routeUnavailable
-      ? `${message.summary} Its domain record link is unavailable; review it from Work.`
-      : message.summary,
+    title: invigilation?.title ?? message.subject,
+    ...(!invigilation ? { detail: routeUnavailable
+      ? `${message.summary} The linked action is unavailable.`
+      : message.summary } : {}),
+    ...(invigilation?.location_label ? { subject_label: invigilation.location_label } : {}),
+    ...(invigilation ? {
+      source: invigilationWorkSource(invigilation.assignment_id, invigilation.revision),
+      core_trace: { message_ids: [message.id] },
+    } : {}),
     status_label: routeUnavailable ? "Source unavailable" : message.state === "acknowledged" ? "Seen · response needed" : "Response needed",
     ...(deadline ? { due_label: relativeDue(deadline, at), time_label: relativeDue(deadline, at) } : {}),
     href,
-    action_label: routeUnavailable ? "Review in Work" : electiveSource ? "Review financial impact" : message.message_kind === "offer" ? "Review offer" : message.message_kind === "request" ? "Review request" : "Open task",
+    ...(routeUnavailable ? { direction: "waiting" as const, state: "route_unavailable" as const } : {}),
+    action_label: routeUnavailable ? "View status" : electiveSource ? "Review financial impact" : message.message_kind === "offer" ? "Review offer" : message.message_kind === "request" ? "Review request" : "Open task",
     source_label: electiveSource ? "Course change" : message.source_domain.replaceAll("_", " "),
     due_at: deadline,
     created_at: message.queued_at,
@@ -218,6 +232,10 @@ const requestKinds = new Set([
   "transport_swap_approval",
 ]);
 
+const invigilationWorkSource = (id: string, revision: number | null) => ({
+  domain: "assessments", kind: "assessment_sitting_invigilator", id, action: "respond", revision,
+});
+
 function requestWork(item: RequestInboxItem, at: Date, timeZone: string): WorkspaceWorkRecord {
   // A leave start date is not a reviewer SLA. The Core message, when present,
   // retains the configured response deadline and wins the same-source merge.
@@ -238,17 +256,27 @@ function requestWork(item: RequestInboxItem, at: Date, timeZone: string): Worksp
     urgency,
     title: item.title,
     detail: item.detail,
+    ...(item.subject_label ? { subject_label: item.subject_label } : {}),
     status_label: item.status_label,
     ...(deadline ? { due_label: relativeDue(deadline, at), time_label: relativeDue(deadline, at) } : {}),
     href: item.href,
     action_label: item.action_label,
-    source_label: item.category.replaceAll("_", " "),
+    source_label: item.kind === "restricted_care_case" ? "Student care" : item.category.replaceAll("_", " "),
     due_at: deadline,
     created_at: item.created_at,
     occurs_at: item.occurs_at,
     ...(item.kind === "staff_leave_review" ? {
       source: { domain: "staff_operations", kind: "staff_leave_request", id: item.source_id, action: "decide", revision: null },
     } : {}),
+    ...(item.kind === "restricted_care_case" ? {
+      direction: "needs_me",
+      state: "action_required",
+      source: { domain: "restricted_care", kind: "restricted_care_case", id: item.source_id, action: "review", revision: item.source_revision ?? null },
+    } : {}),
+    ...(item.kind === "policy_acknowledgement" ? {
+      source: { domain: "governance", kind: "policy_version", id: item.source_id, action: "acknowledge", revision: item.source_revision ?? null },
+    } : {}),
+    ...(item.kind === "assessment_invigilation" ? { source: invigilationWorkSource(item.source_id, null) } : {}),
     ...(sourceAt && !Number.isNaN(Date.parse(sourceAt)) ? {
       source_at: new Intl.DateTimeFormat("en", { timeZone, hour: "numeric", minute: "2-digit" }).format(new Date(sourceAt)),
     } : {}),
@@ -385,7 +413,7 @@ function assignmentCoversClass(
 
 function operatingDayRecords(
   snapshot: WorkspaceRepositorySnapshot,
-  occurrences: readonly CampusOperatingDayOccurrence[],
+  occurrences: readonly (CampusOperatingDayOccurrence | LegacyAcademicOccurrence)[],
   at: Date,
   localDate: string,
 ) {
@@ -397,7 +425,8 @@ function operatingDayRecords(
     const ends = new Date(occurrence.ends_at).getTime();
     if (!Number.isFinite(starts) || !Number.isFinite(ends) || ends <= starts) continue;
     const timeLabel = `${occurrenceTime(occurrence.starts_at, snapshot.institution.timezone)}–${occurrenceTime(occurrence.ends_at, snapshot.institution.timezone)}`;
-    const owned = Boolean(snapshot.acting_agent_id
+    const legacy = "legacy_period_id" in occurrence ? occurrence : null;
+    const owned = legacy ? legacy.viewer_teaches : Boolean(snapshot.acting_agent_id
       && occurrence.responsible_agent_id === snapshot.acting_agent_id);
     if (owned) {
       const recordAssignment = snapshot.assignments.find((assignment) => assignment.action_key === "attendance.record"
@@ -430,7 +459,7 @@ function operatingDayRecords(
             ? query("/areas/timetable/session", { date: localDate, class_section_id: occurrence.class_domain_id, period_number: String(occurrence.period_number) })
             : recordAssignment
             ? query("/areas/attendance/registers", { date: localDate, class_section_id: occurrence.class_domain_id })
-            : query("/areas/timetable/schedule", { date: localDate, class_section_id: occurrence.class_domain_id }),
+            : query("/areas/timetable/schedule", { date: localDate, class_section_id: occurrence.class_domain_id, source: legacy ? "academic" : null }),
           action_label: teachingAssignment ? "Open session" : recordAssignment ? "Open register" : "Open timetable",
           source_label: occurrence.source_domain === "day_plan" ? "Published day plan" : "Published timetable",
           tone: starts <= at.getTime() && ends > at.getTime() ? "info" : "neutral",
@@ -458,6 +487,7 @@ function operatingDayRecords(
             scope: relationship.relationship,
             student_id: relationship.student_id,
             date: localDate,
+            period_id: legacy?.legacy_period_id ?? null,
           }),
           action_label: "Open timetable",
           source_label: occurrence.source_domain === "day_plan" ? "Published day plan" : "Published timetable",
@@ -499,13 +529,14 @@ interface WorkspaceAreaDiscovery {
   readonly diningDiscovery: DiningDiscovery;
   readonly staffDiscovery: StaffLeaveDiscovery;
   readonly visitsDiscovery: VisitsDiscovery;
+  readonly departureDiscovery: { can_manage: boolean };
   readonly careDiscovery: RestrictedCareDiscovery;
   readonly assessmentDiscovery: { has_assigned: boolean; can_plan_course: boolean };
 }
 
 function areas(snapshot: WorkspaceRepositorySnapshot, workItems: readonly WorkspaceWorkRecord[], {
   hasExistingFinanceAuthority, assignmentDiscovery, financeDiscovery, resourcesDiscovery, facilitiesDiscovery, accommodationDiscovery,
-  diningDiscovery, staffDiscovery, visitsDiscovery, careDiscovery, assessmentDiscovery,
+  diningDiscovery, staffDiscovery, visitsDiscovery, careDiscovery, assessmentDiscovery, departureDiscovery,
 }: WorkspaceAreaDiscovery): WorkspaceArea[] {
   const definitions = allWorkspaceAreaDefinitions();
   const accumulators = new Map<string, AreaAccumulator>();
@@ -662,6 +693,10 @@ function areas(snapshot: WorkspaceRepositorySnapshot, workItems: readonly Worksp
     }
     if (key === "timetable") {
       if (capability === "learning.sessions.manage") return [{ key: "sessions", label: "Teaching sessions", description: "Prepare, teach and return to your session records", href: "/areas/timetable/session" }];
+      if (isCampusRulePermission(capability)) {
+        return [{ key: "campus-rules", label: "Campus rules", description: "Term dates and attendance rules for your assigned campuses", href: "/areas/timetable/campus-rules" }];
+      }
+      if (capability === "schedule.scope.view") return [{ key: "scope-area", label: "Schedules I oversee", description: "Published lessons for your campus, building or department appointments", href: "/areas/timetable/schedule?surface=scope-area" }];
       const canPlan = /(^|\.)(manage|plan|publish|configure)$/.test(capability);
       const schedule = { key: "schedule", label: "My schedule", description: "Current and upcoming sessions", href: "/areas/timetable/schedule" };
       if (!canPlan) return [schedule];
@@ -724,6 +759,11 @@ function areas(snapshot: WorkspaceRepositorySnapshot, workItems: readonly Worksp
         : { key: "assigned", label: "Assigned events", description: "Activities and event work assigned to you", href: "/areas/events/assigned" }];
     }
     if (key === "reports") return [{ key: "remarks", label: "Reports & remarks", description: "Authorized learning reports and remarks", href: "/areas/reports/remarks" }];
+    if (key === "insights" && capability === CAMPUS_INSIGHTS_VIEW) return contributedScopes.flatMap(scope => scope.kind === "campus" && scope.id ? [{
+      key: `campus:${scope.id}`, label: `${scope.label ?? 'Campus'} insights`,
+      description: "Aggregate attendance, learning and staffing for this campus",
+      href: query("/areas/insights", { scope: "campus", campus_id: scope.id }),
+    }] : []);
     if (key === "insights") return [capability === "insights.manage"
       ? { key: "institution", label: "Institution insights", description: "Institution, attendance, learning, operations and finance review", href: "/areas/insights?scope=institution" }
       : { key: "assigned", label: "My work insights", description: "Trends within your current attendance and assessment responsibility", href: "/areas/insights?scope=assigned" }];
@@ -774,7 +814,7 @@ function areas(snapshot: WorkspaceRepositorySnapshot, workItems: readonly Worksp
     // Keep navigation eligibility identical to the existing schedule/calendar
     // authority. This projects the same evidence; it does not grant Calendar or
     // Timetable actions, infer a role, or consult another execution environment.
-    if (key === "timetable" && capability !== "learning.sessions.manage") add("calendar", capability, scopes, relationship);
+    if (key === "timetable" && capability !== "learning.sessions.manage" && capability !== "schedule.scope.view" && !isCampusRulePermission(capability)) add("calendar", capability, scopes, relationship);
   };
 
   for (const assignment of snapshot.assignments) {
@@ -827,6 +867,8 @@ function areas(snapshot: WorkspaceRepositorySnapshot, workItems: readonly Worksp
   if (visitsDiscovery.has_registered) add("in-out", "gate.visits.registered", [{ kind: "self", label: "My registered visits" }]);
   if (visitsDiscovery.can_manage) add("in-out", "gate.manage",
     [{ kind: "institution", id: snapshot.institution.id, label: snapshot.institution.name }]);
+  if (departureDiscovery.can_manage) add("departure", "departure.manage",
+    [{ kind: "institution", id: snapshot.institution.id, label: snapshot.institution.name }]);
   // The Care owner contributes entry/receipt/team eligibility only. No child,
   // allegation, case identifier or broad case-reading grant enters the manifest.
   if (careDiscovery.can_report) add("care", "restricted_care.intake", [{ kind: "self", label: "My protected concerns" }]);
@@ -873,7 +915,7 @@ function areas(snapshot: WorkspaceRepositorySnapshot, workItems: readonly Worksp
   }
   if (assignmentDiscovery.can_setup) add("messages", "learning.assignments.setup",
     [{ kind: "institution", id: snapshot.institution.id, label: snapshot.institution.name }], null, [{
-      key: "assignments:setup", label: "Assignments", description: "Start a learning group and appoint its teaching responsibility",
+      key: "assignments:setup", label: "Learning groups", description: "Start a learning group and appoint its teaching responsibility",
       href: "/areas/messages/assignments",
     }]);
   if ((assessmentDiscovery.has_assigned || assessmentDiscovery.can_plan_course) && !snapshot.membership_roles.includes("admin")) add("assessments",
@@ -893,7 +935,16 @@ function areas(snapshot: WorkspaceRepositorySnapshot, workItems: readonly Worksp
     // These services already accept current institution administrators. Expose
     // their setup/read surfaces without inventing recording appointments.
     add("people", "sis.manage", [institutionScope]);
-    add("attendance", "attendance.view", [institutionScope]);
+    if (snapshot.is_campus_admin) {
+      add("attendance", "attendance.registers.view", [institutionScope], null, [{
+        key: "registers", label: "Registers", description: "View campus registers; recording and review follow their assignments",
+        href: "/areas/attendance/registers?projection_only=1",
+      }]);
+      add("attendance", "attendance.thresholds.view", [institutionScope], null, [{
+        key: "thresholds", label: "Attendance patterns", description: "Review learners below the configured attendance minimum",
+        href: "/areas/attendance/thresholds",
+      }]);
+    }
     // The assessment/report owners already authorize this active administrator
     // relationship; these surfaces reflect it without appointing an examiner.
     add("assessments", "assessments.moderate", [institutionScope]);
@@ -1078,7 +1129,9 @@ function manifestRevision(snapshot: WorkspaceRepositorySnapshot, items: readonly
     snapshot.environment_namespace_id,
     ...nativeSources,
     ...snapshot.assignments.map((item) => `${item.id}:${item.revision}:${item.source_revision}`).sort(),
-    ...snapshot.relationships.map((item) => `${item.relationship}:${item.student_id}:${item.enrollment_revision ?? 0}`).sort(),
+    ...snapshot.relationships.map((item) => JSON.stringify([
+      item.relationship, item.student_id, item.enrollment_revision ?? 0, item.class_section_id, item.class_label,
+    ])).sort(),
     ...items.map((item) => `${item.id}:${item.status_label ?? ""}:${item.urgency}:${item.direction ?? "needs_me"}:${item.source?.revision ?? ""}`).sort(),
   ];
   return `workspace-${createHash("sha256").update(sources.join("|")).digest("hex").slice(0, 20)}`;
@@ -1109,6 +1162,8 @@ export class WorkspaceService {
     @Optional() private readonly care?: RestrictedCareService,
     @Optional() private readonly electives?: LearningElectiveChangeService,
     @Optional() private readonly assessments?: AssessmentsService,
+    @Optional() private readonly gate?: GateService,
+    @Optional() private readonly departure?: DepartureCoordinationService,
   ) {}
 
   /** Reuse the domain owners' current capability projections without loading operational queues. */
@@ -1127,7 +1182,7 @@ export class WorkspaceService {
       }
     }
     const [assignmentReadiness, financeDiscovery, resourcesDiscovery, facilitiesDiscovery, accommodationDiscovery,
-      diningDiscovery, visitsDiscovery, careDiscovery, assessmentDiscovery, staffDiscovery] = await Promise.all([
+      diningDiscovery, visitsDiscovery, careDiscovery, assessmentDiscovery, staffDiscovery, departureDiscovery] = await Promise.all([
       this.projectionReads.run(() => !limited && this.learning ? this.learning.readiness(user) : null),
       this.projectionReads.run(() => !limited && this.financeArrangements?.discovery ? this.financeArrangements.discovery(user, schoolId) : { can_record_charge: false, accounts: [] }),
       this.projectionReads.run(() => !limited && this.resources ? this.resources.discovery(user, schoolId) : { can_manage: false, can_issue: false, borrower: false, has_loans: false }),
@@ -1140,10 +1195,11 @@ export class WorkspaceService {
       this.projectionReads.run(() => !limited && this.staffLeave ? this.staffLeave.discovery(user, schoolId, at) : {
         has_personal_staff_work: false, can_review_staff_leave: false, coverage_available: false, source_revisions: [],
       } satisfies StaffLeaveDiscovery),
+      this.projectionReads.run(() => !limited && this.departure ? this.departure.discovery(user, schoolId) : { can_manage: false }),
     ]);
     nativeSources.push(...Object.entries({ finance: financeDiscovery, resources: resourcesDiscovery, facilities: facilitiesDiscovery,
       accommodation: accommodationDiscovery, dining: diningDiscovery, visits: visitsDiscovery, care: careDiscovery,
-      assessment: assessmentDiscovery, staff: staffDiscovery }).map(([domain, discovery]) => `${domain}-discovery:${JSON.stringify(discovery)}`));
+      assessment: assessmentDiscovery, staff: staffDiscovery, departure: departureDiscovery }).map(([domain, discovery]) => `${domain}-discovery:${JSON.stringify(discovery)}`));
     const assignmentDiscovery: AssignmentDiscovery = assignmentReadiness
       ? { can_setup: assignmentReadiness.can_setup, contexts: assignmentReadiness.contexts, academic_person_id: assignmentReadiness.academic_person_id }
       : { can_setup: false, contexts: [] };
@@ -1151,7 +1207,7 @@ export class WorkspaceService {
       operation: { state: assignmentReadiness.operation.state, action: assignmentReadiness.operation.action,
         scope: assignmentReadiness.operation.scope, source_revision: assignmentReadiness.operation.source_revision } })}`);
     return { nativeSources, discovery: { hasExistingFinanceAuthority, assignmentDiscovery, financeDiscovery, resourcesDiscovery,
-      facilitiesDiscovery, accommodationDiscovery, diningDiscovery, staffDiscovery, visitsDiscovery, careDiscovery, assessmentDiscovery } };
+      facilitiesDiscovery, accommodationDiscovery, diningDiscovery, staffDiscovery, visitsDiscovery, careDiscovery, assessmentDiscovery, departureDiscovery } };
   }
 
   private async workspaceSnapshot(
@@ -1180,14 +1236,20 @@ export class WorkspaceService {
     user: AuthUser,
     executionEnvironment: ExecutionEnvironment | null,
     environmentView: ExecutionEnvironmentView,
-    options: { navigationOnly?: boolean } = {},
+    options: { navigationOnly?: boolean; campusId?: string } = {},
   ) {
     const { schoolId, snapshot: sourceSnapshot } = await this.workspaceSnapshot(user, executionEnvironment, environmentView);
     const reading = this.clock.read({ institution_id: schoolId, time_zone: sourceSnapshot.institution.timezone });
     const at = reading.instant;
     const limited = sourceSnapshot.access_scope === 'assigned_work';
+    const campusId = options.campusId;
+    const campusView = sourceSnapshot.campuses;
+    if (campusId && !campusView?.some(campus => campus.id === campusId)) {
+      throw new UnprocessableEntityException("Choose a current campus from this workspace.");
+    }
+    const campusScope = campusId ? { campus_id: campusId } : undefined;
     const activity = !limited && this.activities
-      ? await this.activities.load(user, sourceSnapshot, at, reading.local_date, options.navigationOnly)
+      ? await this.activities.load(user, sourceSnapshot, at, reading.local_date, options.navigationOnly, campusId)
       : { assignments: [], now: [], next: [], work: [] };
     const snapshot = { ...sourceSnapshot, assignments: [...sourceSnapshot.assignments, ...activity.assignments] };
     const discoveryRead = this.workspaceDiscovery(user, sourceSnapshot, at);
@@ -1196,21 +1258,41 @@ export class WorkspaceService {
       const payload = object(message.payload), id = text(payload.elective_change_id), revision = integer(payload.revision);
       return id && revision !== null ? [{ message_id: message.id, change_id: id, source_revision: revision }] : [];
     });
-    const electiveSources = !limited && this.electives && electiveCandidates.length
-      ? await this.projectionReads.run(() => this.electives!.financeWorkSources(user, schoolId, electiveCandidates)) : [];
+    const invigilationMessageIds = snapshot.messages.filter(message =>
+      message.source_domain === "assessments" && message.reaction_kind === "assessment_invigilation_offer").map(message => message.id);
+    const attendanceMessages = snapshot.messages.filter(message =>
+      message.source_domain === "attendance" && message.reaction_kind === "attendance_completion_task");
+    const [electiveSources, invigilationPlaces, registerPlaces] = await Promise.all([
+      !limited && this.electives && electiveCandidates.length
+        ? this.projectionReads.run(() => this.electives!.financeWorkSources(user, schoolId, electiveCandidates)) : [],
+      this.requests && invigilationMessageIds.length
+        ? this.projectionReads.run(() => this.requests!.invigilationOfferPlaces(user, schoolId, invigilationMessageIds)) : [],
+      campusId && attendanceMessages.length
+        ? this.projectionReads.run(() => this.repository.attendanceTaskPlaces(schoolId, attendanceMessages)) : [],
+    ]);
     const electiveByMessage = new Map(electiveSources.map(source => [source.message_id, source]));
-    const messageWork = snapshot.messages.filter(message => !hasNativeWorkflowProjection(message))
-      .map(message => work(message, at, snapshot.institution.timezone, electiveByMessage.get(message.id)));
-    const [{ discovery, nativeSources }, assignments, arrangements, nativeReviews, resourcesWork, repairWork, staysWork, diningItems, visitQuestions] = await Promise.all([
+    const invigilationByMessage = new Map(invigilationPlaces.map(place => [place.message_id, place]));
+    const registerByMessage = new Map(registerPlaces.map(place => [place.message_id, place]));
+    const messageWork = snapshot.messages.filter(message => !hasNativeWorkflowProjection(message)).flatMap(message => {
+      const place = invigilationByMessage.get(message.id);
+      const register = registerByMessage.get(message.id);
+      const locatedCampus = place?.campus_id ?? register?.campus_id;
+      if (campusId && locatedCampus && locatedCampus !== campusId) return [];
+      const item = work(message, at, snapshot.institution.timezone, electiveByMessage.get(message.id), place);
+      return [register?.location_label ? { ...item, subject_label: register.location_label } : item];
+    });
+    const [{ discovery, nativeSources }, assignments, arrangements, nativeReviews, resourcesWork, repairWork, staysWork, diningItems, visitQuestions, gateApprovals, recentRepairs] = await Promise.all([
       discoveryRead,
-      this.projectionReads.run(() => !limited && this.learning ? this.learning.projectWork(user) : []),
+      this.projectionReads.run(() => !limited && this.learning ? this.learning.projectWork(user, campusId ? { campusId, localDate: reading.local_date } : undefined) : []),
       this.projectionReads.run(() => !limited && this.financeArrangements ? this.financeArrangements.work(user, schoolId) : { needs_me: [], waiting: [] }),
       this.projectionReads.run(() => !limited && this.nativeFeeReviews ? this.nativeFeeReviews.work(user, schoolId) : { needs_me: [], waiting: [] }),
-      this.projectionReads.run(() => !limited && this.resources ? this.resources.work(user, schoolId) : { needs_me: [], waiting: [] }),
-      this.projectionReads.run(() => this.facilities ? this.facilities.work(user, schoolId) : { needs_me: [], waiting: [] }),
-      this.projectionReads.run(() => !limited && this.accommodation ? this.accommodation.work(user, schoolId) : { needs_me: [], waiting: [] }),
-      this.projectionReads.run(() => !limited && this.dining ? this.dining.work(user, schoolId) : { needs_me: [], waiting: [] }),
-      this.projectionReads.run(() => this.visits ? this.visits.work(user, schoolId) : { needs_me: [], waiting: [] }),
+      this.projectionReads.run(() => !limited && this.resources ? this.resources.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
+      this.projectionReads.run(() => this.facilities ? this.facilities.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
+      this.projectionReads.run(() => !limited && this.accommodation ? this.accommodation.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
+      this.projectionReads.run(() => !limited && this.dining ? this.dining.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
+      this.projectionReads.run(() => this.visits ? this.visits.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
+      this.projectionReads.run(() => this.gate ? this.gate.approvalWork(user, schoolId) : { needs_me: [], waiting: [] }),
+      this.projectionReads.run(() => this.facilities?.recentVerifiedWork ? this.facilities.recentVerifiedWork(user, schoolId, campusScope) : []),
     ]);
     const diningAvailability = !limited && this.dining
       ? await this.dining.ownedAvailability(user, schoolId, { from: reading.local_date, until: reading.local_date })
@@ -1219,10 +1301,15 @@ export class WorkspaceService {
       id: item.id, source_id: item.source_id, source_revision: item.source_revision,
       state: item.state, starts_at: item.starts_at, ends_at: item.ends_at, updated_at: item.updated_at,
     })), warnings: diningAvailability.warnings ?? [] })}`);
-    const diningSchedule = diningTodayRecords(diningAvailability, at);
+    const visibleDining = campusId
+      ? await this.repository.campusSchedule(schoolId, campusId, diningAvailability.items, item => ({
+        id: item.id, space_id: item.space_id, context_kind: "activity", context_ref: null, local_date: item.local_date,
+      })) : diningAvailability.items;
+    const diningSchedule = diningTodayRecords({ ...diningAvailability, items: visibleDining }, at);
     const domainRequests = !limited && this.requests
       ? await this.requests.workspaceItems(user, {
         school_id: schoolId,
+        work_campus_id: campusId,
         environment_namespace_id: snapshot.environment_namespace_id,
         recorded_at: reading.iso_instant,
         school_name: snapshot.institution.name,
@@ -1240,7 +1327,8 @@ export class WorkspaceService {
       ...repairWork.needs_me.map(item => facilitiesWork(item, "needs_me")),
       ...staysWork.needs_me.map(item => accommodationWork(item, "needs_me")),
       ...diningItems.needs_me.map(item => diningWork(item, "needs_me")),
-      ...visitQuestions.needs_me.map(item => visitQuestionWork(item, "needs_me"))];
+      ...visitQuestions.needs_me.map(item => visitQuestionWork(item, "needs_me")),
+      ...gateApprovals.needs_me.map(item => visitorApprovalWork(item, "needs_me"))];
     const leaveIds = incoming.filter(item => item.source?.kind === "staff_leave_request" && item.source.action === "decide").map(item => item.source!.id);
     const reviewable = !limited && this.staffLeave ? await this.staffLeave.reviewable(user, schoolId, leaveIds, at) : null;
     const permittedIncoming = incoming.filter(item => {
@@ -1260,23 +1348,37 @@ export class WorkspaceService {
         ...repairWork.waiting.map(item => facilitiesWork(item, "waiting")),
         ...staysWork.waiting.map(item => accommodationWork(item, "waiting")),
         ...diningItems.waiting.map(item => diningWork(item, "waiting")),
-        ...visitQuestions.waiting.map(item => visitQuestionWork(item, "waiting"))],
+        ...visitQuestions.waiting.map(item => visitQuestionWork(item, "waiting")),
+        ...gateApprovals.waiting.map(item => visitorApprovalWork(item, "waiting"))],
       snapshot.environment_namespace_id,
     );
     const needsMe = workItems.filter(item => item.direction !== "waiting");
-    const operatingDay = !limited && this.temporal
-      ? await this.temporal.listOperatingDay({
-        school_id: schoolId,
-        date: reading.local_date,
-        recorded_as_of: reading.iso_instant,
-      })
-      : [];
-    const domainSchedule = operatingDayRecords(snapshot, operatingDay, at, reading.local_date);
+    const [retainedDay, legacyDay] = await Promise.all([
+      !limited && this.temporal
+        ? this.temporal.listOperatingDay({ school_id: schoolId, date: reading.local_date, recorded_as_of: reading.iso_instant })
+        : [],
+      !limited ? this.projectionReads.run(() => this.repository.legacyAcademicDay(snapshot,user.id,reading.local_date,at)) : [],
+    ]);
+    const academicPeriod = (row: CampusOperatingDayOccurrence | LegacyAcademicOccurrence) =>
+      `${row.occurrence_date}:${row.class_domain_id}:${row.period_number}`;
+    const retainedAcademic = new Set(retainedDay.filter(row => row.source_domain === "timetable" || row.source_domain === "day_plan").map(academicPeriod));
+    const compatibilityPeriods = legacyDay.filter(row => !retainedAcademic.has(academicPeriod(row)));
+    nativeSources.push(JSON.stringify(compatibilityPeriods.map(row => [row.id,row.source_revision,row.starts_at,row.ends_at])));
+    const operatingDay = [...retainedDay, ...compatibilityPeriods];
+    const visibleOperatingDay = campusId
+      ? await this.repository.campusSchedule(schoolId, campusId, operatingDay, occurrence => ({
+        id: occurrence.id, space_id: occurrence.space_domain_id ?? null, context_kind: "academic_class",
+        context_ref: occurrence.class_domain_id, local_date: occurrence.occurrence_date,
+      })) : operatingDay;
+    const domainSchedule = operatingDayRecords(snapshot, visibleOperatingDay, at, reading.local_date);
+    const represented = campusId ? operatingDayRecords(snapshot, operatingDay, at, reading.local_date).representedAssignments
+      : domainSchedule.representedAssignments;
     const scheduled = scheduledResponsibilities(
-      snapshot.assignments.filter((assignment) => !domainSchedule.representedAssignments.has(assignment.id)),
+      snapshot.assignments.filter(assignment => !represented.has(assignment.id)
+        && (!campusId || assignment.scope.kind !== "campus" || assignment.scope.id === campusId)),
       at,
     );
-    const overdue = needsMe.filter((item) => item.urgency === "overdue" || item.urgency === "critical").length;
+    const overdue = needsMe.filter((item) => item.urgency === "overdue").length;
     const dueSoon = needsMe.filter((item) => item.urgency === "due_soon").length;
     const newestSource = snapshot.messages.reduce<string | null>((latest, item) => !latest || item.updated_at > latest ? item.updated_at : latest, null);
     const asOf = new Intl.DateTimeFormat("en", {
@@ -1284,14 +1386,17 @@ export class WorkspaceService {
       hour: "numeric",
       minute: "2-digit",
     }).format(at);
-    const dateLabel = new Intl.DateTimeFormat("en", {
+    const dateLabel = new Intl.DateTimeFormat("en-IN", {
       timeZone: snapshot.institution.timezone,
       weekday: "long",
       day: "numeric",
-      month: "long",
+      month: "short",
+      year: "numeric",
     }).format(at);
-    const classLabels = [...new Set(snapshot.relationships.map((item) => item.class_label).filter((item): item is string => Boolean(item)))];
-    const revision = manifestRevision(snapshot, workItems, nativeSources);
+    const relatedClasses = new Map(snapshot.relationships.flatMap(item => item.class_section_id && item.class_label
+      ? [[item.class_section_id, item.class_label] as const] : []));
+    const completed = recentRepairs.map(facilitiesVerifiedWork);
+    const revision = manifestRevision(snapshot, workItems, [...nativeSources, JSON.stringify(completed), ...(campusView ? [JSON.stringify([campusId, campusView])] : [])]);
 
     const more = moreGroups(snapshot, environmentView).filter(group => !limited || group.key === 'account');
     // Older clients still consume the detailed setup catalogue. The grouped
@@ -1309,8 +1414,9 @@ export class WorkspaceService {
         institution_label: snapshot.institution.name,
         time_zone: snapshot.institution.timezone,
         access_scope: limited ? 'assigned_work' : 'campus',
-        scope_label: classLabels.length === 1 ? classLabels[0] : null,
+        scope_label: relatedClasses.size === 1 ? relatedClasses.values().next().value ?? null : null,
         date_label: dateLabel,
+        ...(campusView ? { campus_id: campusId ?? null, campuses: campusView } : {}),
         environment: environmentView.mode === "simulation" && !environmentView.unavailable
           ? {
             kind: "simulation" as const,
@@ -1324,7 +1430,7 @@ export class WorkspaceService {
         now: [...domainSchedule.now, ...activity.now, ...diningSchedule.now, ...scheduled.now].slice(0, 5),
         attention: { total: needsMe.length, overdue, due_soon: dueSoon },
         next: upcomingWorkspaceRecords([...domainSchedule.next, ...activity.next, ...diningSchedule.next, ...scheduled.next]).slice(0, 5),
-        completed_automatically: [],
+        completed_automatically: completed,
       },
       work: { total: workItems.length, counts: { needs_me: needsMe.length, waiting: workItems.length - needsMe.length }, coverage: "complete" as const, items: workItems },
       areas: areas(snapshot, workItems, discovery).filter(area => !limited || area.key === 'facilities' || area.key === 'in-out'),

@@ -22,7 +22,7 @@ export async function findAttendanceStudents(db: Kysely<Database>, schoolId: str
   role: string, date: string, search: string, className?: string) {
   return (await sql<{ id: string; name: string; admission_number: string; class_section_id: string; class_name: string }>`
     SELECT DISTINCT student.id, trim(concat_ws(' ',person.first_name,person.last_name)) AS name,
-      student.admission_number, section.id AS class_section_id, 'Class ' || section.grade || section.section AS class_name
+      student.admission_number, section.id AS class_section_id, academic_class_label(section.cohort_kind,section.grade,section.section) AS class_name
     FROM students student
     JOIN school_people person ON person.id=student.person_id
     JOIN enrollments enrollment ON enrollment.student_id=student.id AND enrollment.is_active
@@ -36,7 +36,8 @@ export async function findAttendanceStudents(db: Kysely<Database>, schoolId: str
       AND (${className ?? null}::text IS NULL
         OR lower(regexp_replace('Class ' || section.grade || section.section,'[^a-zA-Z0-9]','','g'))
           =lower(regexp_replace(${className ?? ''},'[^a-zA-Z0-9]','','g'))
-        OR lower(section.grade || section.section)=lower(regexp_replace(${className ?? ''},'[^a-zA-Z0-9]','','g')))
+        OR lower(regexp_replace(section.grade || section.section,'[^a-zA-Z0-9]','','g'))
+          =lower(regexp_replace(${className ?? ''},'[^a-zA-Z0-9]','','g')))
       AND (${role}='admin' OR staff_has_class_permission(${schoolId}::uuid,${userId}::uuid,'attendance.view',section.id,${date}::date)
         OR EXISTS (SELECT 1 FROM effective_school_schedule(${schoolId}::uuid,${date}::date) slot
           WHERE slot.class_section_id=section.id AND slot.term_id=term.id AND slot.teacher_user_id=${userId}::uuid

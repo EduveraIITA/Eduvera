@@ -82,3 +82,17 @@ export async function resolveOperationalRealmScope(
     legacy_school_id: realm.legacy_school_id,
   });
 }
+
+
+/** Test one exact active reference in the caller's selected data plane. */
+export async function hasActiveModelEntity(
+  transaction: Transaction<Database>,
+  schoolId: string,
+  reference: { domain: string; domain_id: string },
+) {
+  const entity = await transaction.selectFrom("campus_model_entities").select("id")
+    .where("school_id", "=", schoolId).where("domain", "=", reference.domain)
+    .where("domain_id", "=", reference.domain_id).where("lifecycle_state", "=", "active")
+    .executeTakeFirst();
+  return Boolean(entity);
+}

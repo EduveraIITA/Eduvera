@@ -1,6 +1,13 @@
 import type { Visitor, Workspace } from '../../../packages/contracts/src/wire/features/gate/api';
 import type { NativePendingAction, NativePendingScope } from './native-pending-action';
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
+export function gateVisitorHostChoices(hosts: Workspace['hosts'], noHost: string, unnamedHost: string) {
+  const choices = new Map<string, string>([['', noHost]]);
+  for (const host of hosts) {
+    if (uuid(host.id) && !choices.has(host.id)) choices.set(host.id, host.name?.trim() || unnamedHost);
+  }
+  return [...choices].map(([value, label]) => ({ value, label }));
+}
 export const GATE_PHOTO_MAX_BYTES=2*1024*1024;
 export function gateVisitorFields(values:{name:string;phone:string;purpose:string;category:string;hostId:string},hosts:Array<{id:string;name:string}>){const name=values.name.trim(),phone=values.phone.trim(),purpose=values.purpose.trim();if(name.length<2||name.length>150||phone.length<6||phone.length>32||purpose.length>300||!['parent','vendor','delivery','guest'].includes(values.category)||values.hostId&&!hosts.some(h=>h.id===values.hostId&&uuid(h.id)))throw new Error('Review the visitor name, phone, category and current optional host.');return{name,phone,purpose,category:values.category,host_user_id:values.hostId};}
 export function gatePhotoMetadata(type:string,size:number,bytes:Uint8Array){const jpeg=bytes.length>4&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255,png=bytes.length>24&&[137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v);if(!Number.isSafeInteger(size)||size!==bytes.length||size<=0||size>GATE_PHOTO_MAX_BYTES||!(type==='image/jpeg'&&jpeg||type==='image/png'&&png))throw new Error('Choose a JPEG or PNG photo up to 2 MiB with matching contents.');return{name:type==='image/png'?'visitor.png':'visitor.jpg',type,size};}

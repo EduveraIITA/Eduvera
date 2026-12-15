@@ -238,8 +238,14 @@ function RegisterEditor({ initial, schoolId, backHref, onEvidence, refresh, refr
     {baseline.pending_evidence?.map(item => <Row variant="plain" separator key={item.id} title={item.name} detail={`${labels[item.claimed_status]} · ${new Date(item.observed_at).toLocaleString()}${item.note ? `\n${item.note}` : ''}`} status="Awaiting authorized review" />)}
     {baseline.capabilities.can_record || baseline.capabilities.can_review_evidence || baseline.pending_evidence?.length ? <ControlButton title="Paper reports and evidence review" disabled={locked || dirty} onPress={onEvidence} /> : null}
   </Disclosure>;
-  return <Page title="Attendance" refreshing={refreshing} onRefresh={refresh}>
-    <View style={attendanceStyles.registerHeader}><View style={attendanceStyles.registerHeading}><Text accessibilityRole="header" style={[attendanceStyles.registerTitle, { color: colors.ink }]}>{baseline.register.title}</Text><ControlButton title="History" onPress={() => setHistoryPage(1)} /></View><Text style={[attendanceStyles.caption, { color: colors.muted }]}>{baseline.register.state === 'locked' ? 'Final' : baseline.register.state === 'submitted' ? 'Submitted' : 'Draft'}</Text><Text style={[attendanceStyles.caption, { color: colors.muted }]}>{registerDate}{registerDate ? ' · ' : ''}{interval(baseline.register)}{baseline.register.place_label ? ` · ${baseline.register.place_label}` : ''}</Text></View>
+  const registerStatus = baseline.register.state === 'locked' ? 'Final' : baseline.register.state === 'submitted' ? 'Submitted' : 'Draft';
+  return <Page title={baseline.register.title} subtitle="Activity attendance" refreshing={refreshing} onRefresh={refresh}>
+    <View style={attendanceStyles.summary}>
+      <Text style={[attendanceStyles.caption, attendanceStyles.context, { color: colors.muted }]}>
+        {[registerStatus, registerDate, interval(baseline.register), baseline.register.place_label].filter(Boolean).join(' · ')}
+      </Text>
+      <LinkButton title="History" onPress={() => setHistoryPage(1)} />
+    </View>
     {baseline.register.state === 'submitted' && baseline.register.finalization?.state === 'automatic_pending' ? <Notice message="Automatic finalization scheduled." /> : baseline.register.state === 'submitted' && baseline.register.finalization?.reason === 'overdue' ? <Notice tone="warning" message="Automatic finalization is overdue. Review this register." /> : null}
     {baseline.availability_reason ? <Notice message={baseline.availability_reason} tone="warning" /> : null}
     {storageNotice ? <Notice message={storageNotice} tone="warning" /> : null}
@@ -259,7 +265,6 @@ function RegisterEditor({ initial, schoolId, backHref, onEvidence, refresh, refr
     }) : <Empty title="No matching participants" message="Clear the name or show everyone." />}</View>
     {pages > 1 ? <View style={attendanceStyles.pagination}><AttendanceChoice label="Previous people" selected={false} disabled={page <= 1} onPress={() => setRosterPage(page - 1)} /><Text style={[attendanceStyles.caption, { color: colors.muted }]}>Page {page} of {pages}</Text><AttendanceChoice label="Next people" selected={false} disabled={page >= pages} onPress={() => setRosterPage(page + 1)} /></View> : null}
     {actionBar}
-    {unrecorded > 0 ? <Notice message={`${unrecorded} participants remain not recorded. Missing evidence does not mean absence.`} /> : null}
     {!baseline.pending_evidence?.length ? evidence : null}
     <ScreenBack title="Back to registers" disabled={busy} fallbackHref={backHref} />
     <AttendanceSheet visible={historyPage > 0} title="Attendance change history" onClose={() => setHistoryPage(0)}>{historyPage ? <>{history.isPending ? <Loading /> : history.isError ? <Empty title="History could not load" message={history.error.message} onRetry={() => void history.refetch()} /> : !history.data?.history.length ? <Empty title="No saved history yet" /> : history.data.history.map(item => <Row variant="plain" separator key={item.id} title={`${item.name ?? 'Register'} · ${item.action.replaceAll('_', ' ')}`} detail={`${item.actor_name} · ${new Date(item.recorded_at).toLocaleString()}${item.reason ? `\n${item.reason}` : ''}`} status={item.status ? labels[item.status as AttendanceStatus] ?? item.status : undefined} />)}<View style={{ flexDirection: 'row', gap: 8 }}><ControlButton title="Previous" disabled={historyPage <= 1} onPress={() => setHistoryPage(historyPage - 1)} /><Text style={[attendanceStyles.caption, { color: colors.muted }]}>Page {historyPage} of {history.data?.total_pages ?? '…'}</Text><ControlButton title="Older history" disabled={historyPage >= (history.data?.total_pages ?? 1)} onPress={() => setHistoryPage(historyPage + 1)} /></View></> : null}</AttendanceSheet>
@@ -272,5 +277,5 @@ const attendanceStyles = StyleSheet.create({
   caption: { fontSize: 14, lineHeight: 21 }, groups: { gap: 24 }, group: { gap: 12 }, groupTitle: { fontSize: 18, lineHeight: 25, fontWeight: '600' },
   pagination: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   actionBar: { borderRadius: themeRadii.radiusCard, paddingHorizontal: 16, paddingVertical: 8, gap: 4 },
-  registerHeader: { gap: 4 }, registerHeading: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 }, registerTitle: { flex: 1, minWidth: 0, fontSize: 22, lineHeight: 29, fontWeight: '600', letterSpacing: -0.4 }, roster: { gap: 12 },
+  context: { flex: 1, minWidth: 144 }, roster: { gap: 12 },
 });

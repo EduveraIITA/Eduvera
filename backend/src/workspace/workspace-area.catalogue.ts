@@ -1,3 +1,4 @@
+import { isCampusRulePermission } from "../roles/campus-policy-access.js";
 import type { ResponsibilityAssignmentProjection, WorkspaceScope } from "./workspace.contracts.js";
 
 export interface WorkspaceAreaDefinition {
@@ -42,7 +43,7 @@ export function allWorkspaceAreaDefinitions(): readonly WorkspaceAreaDefinition[
 }
 
 export function workspaceAreaForCapability(capability: string): WorkspaceAreaDefinition | null {
-  if (capability === "learning.sessions.manage") return catalogue.find(entry => entry.key === "timetable")!;
+  if (capability === "learning.sessions.manage" || isCampusRulePermission(capability)) return catalogue.find(entry => entry.key === "timetable")!;
   const prefix = capability.split(/[.:]/, 1)[0] ?? capability;
   const exact = catalogue.find((entry) => entry.prefixes.includes(prefix));
   return exact ? { key: exact.key, label: exact.label, description: exact.description, href: exact.href, icon: exact.icon } : null;

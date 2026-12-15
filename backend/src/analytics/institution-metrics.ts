@@ -1,11 +1,12 @@
-import { sql } from "kysely";
-import type { DatabaseService } from "../database/database.service.js";
+import { sql, type Kysely } from "kysely";
+import type { Database } from "../database/types.js";
+import { reportClassScope } from "../common/campus-report-scope.js";
 import { round } from "./analytics-metrics.js";
 
-type InstitutionScope = { school: string; term: string; today: string; from: string; to: string; classId: string | null };
+type InstitutionScope = { school: string; term: string; today: string; from: string; to: string; classId: string | null; timezone?: string; campusId?: string | null; campusClasses?: string[] | null };
 
-/** Admin-only read models. Callers must authorize the principal portal first. */
-export async function institutionSnapshot(db: DatabaseService, scope: InstitutionScope) {
+/** Aggregate read models. Callers must supply a current authorized scope. */
+export async function institutionSnapshot(db: Kysely<Database>, scope: InstitutionScope) {
   const { school, term, today, to } = scope;
   const [classResult, staffResult] = await Promise.all([
     sql<{ id: string; name: string; students: number }>`
@@ -14,12 +15,19 @@ export async function institutionSnapshot(db: DatabaseService, scope: Institutio
       LEFT JOIN enrollments e ON e.class_section_id=c.id AND e.term_id=t.id AND e.is_active AND e.enrolled_on<=${to}::date
       LEFT JOIN students s ON s.id=e.student_id AND s.school_id=c.school_id
       WHERE c.school_id=${school}::uuid AND t.id=${term}::uuid
+        AND ${reportClassScope(sql.ref("c.id"), scope.campusClasses ?? null)}
       GROUP BY c.id,c.grade,c.section ORDER BY c.grade,c.section`.execute(db),
     sql<{ teaching: number; non_teaching: number }>`
       SELECT count(*) FILTER(WHERE staff_kind='teaching')::int AS teaching,
         count(*) FILTER(WHERE staff_kind='non_teaching')::int AS non_teaching
-      FROM staff_profiles WHERE school_id=${school}::uuid AND status='active'
-        AND (joined_on<=${today}::date OR (joined_on IS NULL AND created_at::date<=${today}::date))`.execute(db),
+      FROM staff_profiles staff WHERE school_id=${school}::uuid AND status='active'
+        AND (${scope.campusId ?? null}::uuid IS NULL OR EXISTS (
+          SELECT 1 FROM staff_campus_assignments placement
+          WHERE placement.school_id=staff.school_id AND placement.staff_profile_id=staff.id AND placement.is_primary
+            AND placement.campus_id=${scope.campusId ?? null}::uuid AND placement.effective_from<=${today}::date
+            AND (placement.effective_until IS NULL OR placement.effective_until>=${today}::date)
+        ))
+        AND (joined_on<=${today}::date OR (joined_on IS NULL AND (created_at AT TIME ZONE ${scope.timezone ?? "UTC"})::date<=${today}::date))`.execute(db),
   ]);
   const classes = classResult.rows.sort((a,b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
   const students = classes.reduce((sum, row) => sum+row.students, 0);
@@ -31,7 +39,7 @@ export async function institutionSnapshot(db: DatabaseService, scope: Institutio
     students_per_teacher: staff.teaching ? round(students/staff.teaching) : null, classes };
 }
 
-export async function registerSubmission(db: DatabaseService, scope: InstitutionScope) {
+export async function registerSubmission(db: Kysely<Database>, scope: InstitutionScope) {
   const { school, term, from, to, classId } = scope;
   const result = await sql<{ id: string; name: string; expected: number; submitted: number; locked: number; latest_unsubmitted: string | null }>`
     WITH roster AS MATERIALIZED (
@@ -39,7 +47,7 @@ export async function registerSubmission(db: DatabaseService, scope: Institution
       FROM class_sections c JOIN enrollments e ON e.class_section_id=c.id AND e.term_id=${term}::uuid
       JOIN students s ON s.id=e.student_id AND s.school_id=c.school_id
       WHERE c.school_id=${school}::uuid AND e.is_active AND e.enrolled_on<=${to}::date
-        AND (${classId}::uuid IS NULL OR c.id=${classId}::uuid)
+        AND ${reportClassScope(sql.ref("c.id"), scope.campusClasses ?? null, classId)}
       GROUP BY c.id,c.grade,c.section
     ), dates AS (
       SELECT ${from}::date+offset_day AS date FROM generate_series(0,${to}::date-${from}::date) offset_day

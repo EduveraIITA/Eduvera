@@ -1,3 +1,7 @@
+import { classMatrixActionAllowed, classMatrixTerminalRefusal } from './class-matrix';
+import { isSourceReceiptAction, observationSourceReceiptPath } from './campus-topology';
+import { setupCsvReceiptPath } from './setup-csv';
+import { parseRetainedWriteDisposition, retainedSetupWriteHeader } from './retained-write';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { isInternalHref } from './api-policy';
 import { nativeAuthoringActionAllowed } from './native-authoring-policy';
@@ -24,6 +28,7 @@ export interface NativePendingAction {
   payload: NativePendingPayload; source?: NativePendingSource;
   phase: 'prepared' | 'unknown' | 'accepted'; replayPolicy: 'same_request' | 'inspect_only';
   createdAt: string;
+  fencedSetupWrite?: true;
   /** Only the campus adapter retains a bounded owning-service receipt. */
   receipt?: unknown;
   continuation?: unknown;
@@ -46,9 +51,16 @@ const peopleReviewCommit = /^\/api\/v1\/people\/(enrollment-reviews|enrollment-c
 const peopleGuardianAuthority = /^\/api\/v1\/people\/guardian-relationships\/[0-9a-f-]{36}\/leave-authority$/i;
 function peopleScopedPath(path: string, schoolId: string) {
   const root = `/api/v1/schools/${encodeURIComponent(schoolId)}/`;
-  return path.startsWith(`${root}people/`) || path.startsWith(`${root}invitations/`) || /^staff\/profiles\/(?:[^/?]+\/onboarding\/?)?$/.test(path.slice(root.length)) && path.startsWith(root);
+  return path.startsWith(`${root}people/`) || path.startsWith(`${root}invitations/`) || /^staff\/profiles\/(?:intake-batches\/|[^/?]+\/onboarding\/?)?$/.test(path.slice(root.length)) && path.startsWith(root);
 }
 function peopleReadPath(path: string, scope: NativePendingScope, endpoint: string) {
+  const intakeRoot = `/api/v1/schools/${encodeURIComponent(scope.schoolId)}/staff/profiles/`;
+  if (endpoint === intakeRoot && path.startsWith(`${intakeRoot}intake/`) && path.endsWith('/')) {
+    return uuid(path.slice(`${intakeRoot}intake/`.length, -1));
+  }
+  if (endpoint === `${intakeRoot}intake-batches/` && path.startsWith(endpoint) && path.endsWith('/')) {
+    return uuid(path.slice(endpoint.length, -1));
+  }
   if (peopleScopedPath(path, scope.schoolId)) return true;
   if (path === `/api/v1/schools/${encodeURIComponent(scope.schoolId)}/staff/workspace/`) return true;
   const url = new URL(path, 'https://thatcampus.invalid');
@@ -57,6 +69,10 @@ function peopleReadPath(path: string, scope: NativePendingScope, endpoint: strin
 function isReviewedPeopleCommit(record: NativePendingAction, body: Record<string, unknown>) {
   const match = peopleReviewCommit.exec(record.endpoint);
   return !!match && uuid(match[2]) && record.method === 'POST' && Object.keys(body).length === 0 && record.source?.sourceId === match[2] && record.source.revision === 0 && record.source.kind === (match[1] === 'enrollment-reviews' ? 'enrollment_review' : 'enrollment_change_review') && /^[a-f0-9]{64}$/.test(record.source.fingerprint ?? '');
+}
+function discardablePeopleReview(action: NativePendingAction | null): action is NativePendingAction {
+  return !!action && action.domain === 'people' && action.phase !== 'accepted' &&
+    action.payload.kind === 'json' && isReviewedPeopleCommit(action, JSON.parse(action.payload.body));
 }
 const message = (value: unknown) => value instanceof Error ? value.message : 'The retained action could not be confirmed.';
 export function nativePendingScopeKey(scope: NativePendingScope) {
@@ -72,7 +88,7 @@ function domainEndpoint(domain: NativePendingDomain, path: string) {
   if (domain === 'calendar') return /^\/api\/v1\/schools\/[^/]+\/campus-dates(?:\/|\?|$)/.test(path);
   if (domain === 'schedule') return /^\/api\/v1\/(?:schedule-planning|day-plans)(?:\/|\?|$)/.test(path) || /^\/api\/v1\/schools\/[^/]+\/activities\/(?:plans|catalogue)(?:\/|\?|$)/.test(path) || /^\/api\/v1\/principal\/(?:timetable\/targets\/|calendar\/closures\/(?:\d{4}-\d{2}-\d{2}\/)?)(?:\?|$)/.test(path);
   if (domain === 'attendance') return /^\/api\/v1\/coordination\/follow-ups(?:\/|\?|$)/.test(path) || /^\/api\/v1\/attendance-continuity\/cases\/[0-9a-f-]{36}\/decision\/$/i.test(path) || /^\/api\/v1\/attendance\/workspace\?/.test(path) || /^\/api\/v1\/photo-attendance\/(?:classes|students|sessions)\//.test(path);
-  if (domain === 'people') return /^\/api\/v1\/schools\/[^/]+\/(?:people|members|invitations|staff\/profiles|catalog\/(?:terms|classes|subjects))\//.test(path) || /^\/api\/v1\/people\/imports(?:\/|$)/.test(path) || path === '/api/v1/people/guardian-links' || peopleGuardianAuthority.test(path) || peopleReviewCommit.test(path);
+  if (domain === 'people') return /^\/api\/v1\/schools\/[^/]+\/(?:people|members|invitations|staff\/profiles|catalog\/(?:terms|classes|subjects|class_matrix))\//.test(path) || /^\/api\/v1\/people\/imports(?:\/|$)/.test(path) || path === '/api/v1/people/guardian-links' || peopleGuardianAuthority.test(path) || peopleReviewCommit.test(path);
   if (domain === 'messages') return path.startsWith('/api/v1/chat/');
   if (domain === 'simulation') return /^\/api\/v1\/schools\/[^/]+\/simulation\/(?:runs)(?:\/|\?|$)/.test(path);
   if (domain === 'resources') return /^\/api\/v1\/schools\/[^/]+\/institution-setup\//.test(path);
@@ -85,10 +101,12 @@ export function validateNativePendingAction(value: unknown, scope: NativePending
     const campus = domain === 'campus' && campusSceneActionAllowed(record, scope);
     if (domain === 'campus' && !campus || domain !== 'campus' && (record?.receipt !== undefined || record?.continuation !== undefined)) return false;
     const academicImport = domain === 'people' && nativePeopleAcademicImportAllowed(record, scope);
-    const academicCatalogue = domain === 'people' && nativePeopleAcademicCatalogueAllowed(record, scope);
+    const academicCatalogue = domain === 'people' && (nativePeopleAcademicCatalogueAllowed(record, scope) || classMatrixActionAllowed(record, scope));
     const academicPeople = academicCatalogue || academicImport || domain === 'people' && campusMembershipActionAllowed(record,scope);
     const reconciliation = domain === 'attendance' && attendanceReconciliationActionAllowed(record, scope);
     if (!record || record.version !== 1 || record.domain !== domain || nativePendingScopeKey(record.scope) !== nativePendingScopeKey(scope) || !uuid(record.clientId) || !isInternalHref(record.ownerHref) || !/^\/(?:areas|work|more)(?:\/|\?|$)/.test(record.ownerHref) || !domainEndpoint(domain, record.endpoint) || !isInternalHref(record.refreshPath) || !record.refreshPath.startsWith('/api/v1/') || record.refreshPath.startsWith('/api/v1/auth/') || !['POST', 'PUT', 'PATCH', 'DELETE'].includes(record.method) || !['prepared', 'unknown', 'accepted'].includes(record.phase) || !['same_request', 'inspect_only'].includes(record.replayPolicy) || !Number.isFinite(Date.parse(record.createdAt))) return false;
+    if (record.fencedSetupWrite !== undefined && (record.fencedSetupWrite !== true || domain !== 'resources' ||
+      !record.endpoint.startsWith(`/api/v1/schools/${encodeURIComponent(scope.schoolId)}/institution-setup/`) || record.payload.kind !== 'json')) return false;
     if (domain === 'assessments' && !record.endpoint.startsWith(`/api/v1/schools/${encodeURIComponent(scope.schoolId)}/assessments/`)) return false;
     if (domain === 'people' && !academicPeople && record.endpoint !== '/api/v1/people/guardian-links' && !peopleGuardianAuthority.test(record.endpoint) && !peopleReviewCommit.test(record.endpoint) && !peopleScopedPath(record.endpoint, scope.schoolId)) return false;
     if (domain === 'simulation' && !record.endpoint.startsWith(`/api/v1/schools/${encodeURIComponent(scope.schoolId)}/simulation/`)) return false;
@@ -106,6 +124,11 @@ export function validateNativePendingAction(value: unknown, scope: NativePending
       if (typeof payload.body !== 'string' || payload.body.length > (campus ? 8 * 1024 * 1024 : academicImport && record.endpoint === '/api/v1/people/imports' ? 1060000 : 128000) || !object(JSON.parse(payload.body))) return false;
       const body = JSON.parse(payload.body) as Record<string, unknown>;
       if (domain === 'people' && (record.endpoint === '/api/v1/people/guardian-links' || peopleGuardianAuthority.test(record.endpoint)) && body.school_id !== scope.schoolId) return false;
+      if (domain === 'people' && record.endpoint.endsWith('/staff/profiles/intake-batches/') &&
+          (record.method !== 'POST' || record.replayPolicy !== 'same_request' || body.idempotency_key !== record.clientId ||
+            record.refreshPath !== `${record.endpoint}${record.clientId}/` && (record.phase === 'accepted' || record.refreshPath !== `/api/v1/schools/${encodeURIComponent(scope.schoolId)}/staff/workspace/`))) return false;
+      if (domain === 'people' && record.refreshPath.includes('/staff/profiles/intake/') &&
+          record.refreshPath !== `${record.endpoint}intake/${record.clientId}/`) return false;
       if (domain === 'people' && peopleReviewCommit.test(record.endpoint) && !isReviewedPeopleCommit(record, body)) return false;
       if (record.replayPolicy === 'same_request' && body.command_id !== record.clientId && body.idempotency_key !== record.clientId && body.client_id !== record.clientId && object(body.command)?.command_id !== record.clientId && !(domain === 'gate' && body.request_id === record.clientId) && !(domain === 'people' && isReviewedPeopleCommit(record, body)) && !academicImport && !(domain === 'assessments' && assessmentResultsPath(record.endpoint))) return false;
       if (domain === 'events' && body.school_id !== scope.schoolId) return false;
@@ -127,7 +150,13 @@ export function validateNativePendingAction(value: unknown, scope: NativePending
 /** Domain proofs are evaluated for the retained action, independent of which screen first mounted the shared journal. */
 function nativePendingObsoleteProof(error: unknown, action: NativePendingAction): boolean {
   try {
-    if (action.domain === 'people') return academicCatalogueCommandObsolete(error, action);
+    if (action.domain === 'people') {
+      const endpoint = `/api/v1/schools/${encodeURIComponent(action.scope.schoolId)}/staff/profiles/intake-batches/`;
+      const refusal = object(object(object(error)?.details)?.error);
+      const staffBatchRolledBack = action.endpoint === endpoint && object(error)?.status === 422 &&
+        refusal?.code === 'staff_batch_rolled_back' && object(refusal.fields)?.command_id === action.clientId;
+      return staffBatchRolledBack || academicCatalogueCommandObsolete(error, action) || classMatrixTerminalRefusal(error, action);
+    }
     if (action.domain === 'assessments') return definitiveExamScheduleRefusal(error, action);
     if (action.domain === 'learning') return learningElectiveObsolete(error, action) || assignmentHandoverObsolete(error, action);
     return false;
@@ -172,7 +201,7 @@ export class NativePendingActionJournal {
   private state: NativePendingState = { ready: false, blocked: false, busy: false, action: null, error: '', obsolete: false };
   private subscribers = new Set<(state: NativePendingState) => void>();
   private hydrating?: Promise<void>;
-  constructor(private options: { scope: NativePendingScope; domain: NativePendingDomain; storage: NativePendingStorage; randomId(): string; captureContext?(): Readonly<{ assertCurrent(): void }>; send(action: NativePendingAction, assertActive: () => void): Promise<unknown>; read(action: NativePendingAction, assertActive: () => void): Promise<unknown>; obsolete?(error: unknown, action: NativePendingAction): boolean; stageFile?(file: NativePendingFile): Promise<NativePendingFile>; discardStagedFile?(file: NativePendingFile): Promise<void>; cleanup?(action: NativePendingAction): Promise<void> }) {}
+  constructor(private options: { scope: NativePendingScope; domain: NativePendingDomain; storage: NativePendingStorage; randomId(): string; captureContext?(): Readonly<{ assertCurrent(): void }>; send(action: NativePendingAction, assertActive: () => void): Promise<unknown>; read(action: NativePendingAction, assertActive: () => void): Promise<unknown>; obsolete?(error: unknown, action: NativePendingAction): boolean; stageFile?(file: NativePendingFile): Promise<NativePendingFile>; discardStagedFile?(file: NativePendingFile): Promise<void>; cleanup?(action: NativePendingAction): Promise<void>; archive?(action: NativePendingAction): Promise<void> }) {}
   snapshot() { return this.state; }
   subscribe(callback: (state: NativePendingState) => void) { this.subscribers.add(callback); callback(this.state); return () => { this.subscribers.delete(callback); }; }
   private update(changes: Partial<NativePendingState>) { this.state = { ...this.state, ...changes }; for (const callback of this.subscribers) callback(this.state); }
@@ -189,7 +218,7 @@ export class NativePendingActionJournal {
       if (input.serverKey === 'command') values.command = { ...(object(values.command) ?? {}), command_id: clientId };
       else if (input.serverKey && input.serverKey !== 'review_id') values[input.serverKey] = clientId;
       const payload: NativePendingPayload = input.multipart ? { kind: 'multipart', fields: Object.fromEntries(Object.entries({ ...input.multipart.fields, ...((this.options.domain === 'assessments' && assessmentEvidencePath(input.endpoint) || this.options.domain === 'attendance' && attendancePhotoPath(input.endpoint)) ? {} : { [this.options.domain === 'messages' ? 'client_id' : this.options.domain === 'gate' ? 'request_id' : this.options.domain === 'campus' ? 'idempotency_key' : 'command_id']: clientId }) }).map(([key, value]) => [key, String(value)])), file: { ...input.multipart.file } } : { kind: 'json', body: JSON.stringify(values) };
-      let action: NativePendingAction = { version: 1, domain: this.options.domain, scope: this.options.scope, clientId, ownerHref: context.ownerHref, endpoint: input.endpoint, refreshPath: context.refreshPath, method: input.method ?? 'POST', payload, ...(input.continuation === undefined ? {} : {continuation:input.continuation}), source: input.source ? { ...input.source } : undefined, phase: 'prepared', replayPolicy: input.replayPolicy ?? (input.serverKey || input.multipart ? 'same_request' : 'inspect_only'), createdAt: new Date().toISOString() };
+      let action: NativePendingAction = { version: 1, domain: this.options.domain, scope: this.options.scope, clientId, ownerHref: context.ownerHref, endpoint: input.endpoint, refreshPath: context.refreshPath, method: input.method ?? 'POST', payload, ...(input.continuation === undefined ? {} : {continuation:input.continuation}), source: input.source ? { ...input.source } : undefined, phase: 'prepared', replayPolicy: input.replayPolicy ?? (input.serverKey || input.multipart ? 'same_request' : 'inspect_only'), createdAt: new Date().toISOString(), ...(this.options.domain === 'resources' ? { fencedSetupWrite: true as const } : {}) };
       if (!validateNativePendingAction(action, this.options.scope, this.options.domain, !!this.options.stageFile)) throw new Error('This action could not be safely retained. Nothing was sent.');
       if (input.multipart && this.options.stageFile) {
         const staged = await this.options.stageFile(input.multipart.file);
@@ -239,12 +268,89 @@ export class NativePendingActionJournal {
       this.update({ action, error: action.phase === 'accepted' ? `Saved. Recovery performs only a read: ${message(cause)}` : `${message(cause)} The exact action remains securely retained.` }); return false;
     }
   }
+  async releaseLegacySetup(context: { assertActive(): void }) {
+    const action = this.state.action;
+    if (!this.state.ready || this.state.blocked || this.state.busy || !this.options.archive ||
+      action?.domain !== 'resources' || action.fencedSetupWrite || action.phase === 'accepted') return false;
+    this.update({ busy: true, error: '' });
+    try {
+      const { assertActive } = this.guardedContext(context);
+      assertActive();
+      await this.options.read(action, assertActive);
+      assertActive();
+      await this.options.archive(action);
+      assertActive();
+      await this.options.storage.clear();
+      this.update({ action: null, obsolete: false, error: 'The old request was kept for reference and will not be retried. Its original outcome is unconfirmed.' });
+      return true;
+    } catch (cause) {
+      this.update({ error: message(cause) });
+      return false;
+    } finally {
+      this.update({ busy: false });
+    }
+  }
+
+  async discardSetup(context: { assertActive(): void }, discard: (action: NativePendingAction, assertActive: () => void) => Promise<'discarded' | 'committed'>) {
+    const action = this.state.action;
+    if (!this.state.ready || this.state.blocked || this.state.busy || !action?.fencedSetupWrite || action.phase === 'accepted') return false;
+    this.update({ busy: true, error: '' });
+    try {
+      const { assertActive } = this.guardedContext(context);
+      assertActive();
+      const status = await discard(action, assertActive);
+      assertActive();
+      if (status === 'committed') {
+        const refreshPath = isSourceReceiptAction(action) ? observationSourceReceiptPath(action)
+          : action.source?.kind === 'setup_csv_import' ? setupCsvReceiptPath(action) : action.refreshPath;
+        const accepted = { ...action, phase: 'accepted' as const, refreshPath };
+        if (!validateNativePendingAction(accepted, this.options.scope, this.options.domain)) {
+          throw new Error('The saved receipt could not be identified. The original request remains retained.');
+        }
+        await this.options.storage.write(JSON.stringify(accepted));
+        this.update({ action: accepted, error: 'This request already saved. Refresh the saved record to continue.' });
+        return false;
+      }
+      await this.options.storage.clear();
+      this.update({ action: null, error: '', obsolete: false });
+      return true;
+    } catch (cause) {
+      this.update({ error: message(cause) });
+      return false;
+    } finally {
+      this.update({ busy: false });
+    }
+  }
+
+  async discardReview(context: { assertActive(): void }, discard: (action: NativePendingAction, assertActive: () => void) => Promise<'discarded' | 'committed'>) {
+    const action = this.state.action;
+    if (!this.state.ready || this.state.blocked || this.state.busy || !discardablePeopleReview(action)) return false;
+    this.update({ busy: true, error: '' });
+    try {
+      const { assertActive } = this.guardedContext(context);
+      assertActive();
+      const status = await discard(action, assertActive);
+      assertActive();
+      if (status === 'committed') {
+        this.update({ error: 'This enrollment already saved. Return to its original screen to verify the result.' });
+        return false;
+      }
+      await this.options.storage.clear();
+      this.update({ action: null, error: '', obsolete: false });
+      return true;
+    } catch (cause) {
+      this.update({ error: message(cause) });
+      return false;
+    } finally {
+      this.update({ busy: false });
+    }
+  }
   reviewed() { if (!this.state.busy && this.state.obsolete && !this.state.action) this.update({ obsolete: false, error: '' }); }
 }
 
-async function secureStorage(scope: NativePendingScope, domain: NativePendingDomain) {
+async function secureStorage(scope: NativePendingScope, domain: NativePendingDomain, archiveId?: string) {
   const [SecureStore, Crypto] = await Promise.all([import('./device-storage'), import('expo-crypto')]);
-  const prefix = `thatcampus.pending.v1.${domain}.${await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, nativePendingScopeKey(scope))}`;
+  const prefix = `thatcampus.pending.v1.${domain}.${await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, nativePendingScopeKey(scope))}${archiveId ? `.archived.${archiveId}` : ''}`;
   if (domain === 'campus') { const { createLargeActionStorage } = await import('./large-action-store'); return createLargeActionStorage(prefix); }
   return createChunkedNativePendingStorage({ get: SecureStore.getItemAsync, set: (key, value) => SecureStore.setItemAsync(key, value, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }), remove: SecureStore.deleteItemAsync, randomId: Crypto.randomUUID, digest: value => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, value) }, prefix, domain === 'people' ? { maxCharacters: 2120000 } : {});
 }
@@ -252,7 +358,11 @@ export async function sendNativePendingAction(action: NativePendingAction, asser
   const { apiFetch, getApiOrigin } = await import('./api');
   assertActive();
   if (getApiOrigin() !== action.scope.origin) throw new Error('The API server changed. This retained action was not sent.');
-  if (action.payload.kind === 'json') { assertActive(); return apiFetch(action.endpoint, { method: action.method, body: action.payload.body }); }
+  if (action.payload.kind === 'json') {
+    assertActive();
+    return apiFetch(action.endpoint, { method: action.method, body: action.payload.body,
+      ...(action.fencedSetupWrite ? { headers: { [retainedSetupWriteHeader]: action.clientId } } : {}) });
+  }
   const [Files, Crypto] = await Promise.all([import('./private-file'), import('expo-crypto')]);
   assertActive();
   const file = action.payload.file, saved = await Files.readPrivateFile(file.uri, action.domain === 'attendance' && attendancePhotoPath(action.endpoint) ? 24 * 1024 * 1024 : 10 * 1024 * 1024);
@@ -287,7 +397,12 @@ export function useNativePendingAction<T>({ scope, domain, ownerHref, refreshPat
     const registryKey = `${scopeKey}:${domain}`; const existing = journals.get(registryKey); if (existing) return existing;
     let createId: (() => string) | undefined, captureContext: (() => Readonly<{ assertCurrent(): void }>) | undefined;
     const storagePromise = Promise.all([import('expo-crypto'), import('./api')]).then(([Crypto, Api]) => { createId = Crypto.randomUUID; captureContext = Api.captureApiContext; return secureStorage(scope, domain); });
-    const instance = new NativePendingActionJournal({ scope, domain, storage: { read: async () => (await storagePromise).read(), write: async value => (await storagePromise).write(value), clear: async () => (await storagePromise).clear() }, randomId: () => { if (!createId) throw new Error('Secure command identity is not ready.'); return createId(); }, captureContext: () => { if (!captureContext) throw new Error('The transport context is not ready. Nothing was sent.'); return captureContext(); }, send: sendNativePendingAction, stageFile: file => stageNativePendingFile(file, scopeKey), discardStagedFile: discardNativePendingFile, cleanup: async action => { if (action.payload.kind === 'multipart') await discardNativePendingFile(action.payload.file); }, read: async (action, assertActive) => { const { apiFetch, getApiOrigin } = await import('./api'); if (getApiOrigin() !== action.scope.origin) throw new Error('The server changed before recovery.'); assertActive(); return apiFetch(action.refreshPath); }, obsolete });
+    const instance = new NativePendingActionJournal({ scope, domain, storage: { read: async () => (await storagePromise).read(), write: async value => (await storagePromise).write(value), clear: async () => (await storagePromise).clear() }, randomId: () => { if (!createId) throw new Error('Secure command identity is not ready.'); return createId(); }, captureContext: () => { if (!captureContext) throw new Error('The transport context is not ready. Nothing was sent.'); return captureContext(); }, send: sendNativePendingAction, stageFile: file => stageNativePendingFile(file, scopeKey), discardStagedFile: discardNativePendingFile, cleanup: async action => { if (action.payload.kind === 'multipart') await discardNativePendingFile(action.payload.file); }, read: async (action, assertActive) => { const { apiFetch, getApiOrigin } = await import('./api'); if (getApiOrigin() !== action.scope.origin) throw new Error('The server changed before recovery.'); assertActive(); return apiFetch(action.refreshPath); }, obsolete,
+      ...(domain === 'resources' ? { archive: async (action: NativePendingAction) => {
+        const archive = await secureStorage(scope, domain, action.clientId);
+        await archive.write(JSON.stringify(action));
+      } } : {}),
+    });
     journals.set(registryKey, instance); return instance;
   }, [scopeKey, domain]);
   const [operationError, setOperationError] = useState('');
@@ -297,7 +412,41 @@ export function useNativePendingAction<T>({ scope, domain, ownerHref, refreshPat
   const context = { ownerHref, refreshPath, assertActive, resolveRefreshPath, accepted: async (value: unknown, assertCurrent: () => void, action: NativePendingAction) => acceptedRef.current?.(value as T, assertCurrent, action) };
   const operationContext = () => { const assertOperation = captureOperation(); return { ...context, assertActive: () => { assertActive(); assertOperation(); } }; };
   const perform = async (input?: NativePendingInput) => { setOperationError(''); try { const captured = operationContext(); return input ? await journal.run(input, captured) : await journal.recover(captured); } catch (cause) { setOperationError(message(cause)); return false; } };
+  const discardReview = async () => {
+    setOperationError('');
+    try {
+      const captured = operationContext();
+      return await journal.discardReview(captured, async (action, assertCurrent) => {
+        const { discardPeopleReview } = await import('./discard-people-review');
+        const kind = action.source!.kind === 'enrollment_review' ? 'enrollment-reviews' : 'enrollment-change-reviews';
+        return discardPeopleReview(kind, action.source!.sourceId, assertCurrent);
+      });
+    } catch (cause) {
+      setOperationError(message(cause));
+      return false;
+    }
+  };
+  const discardSetup = async () => {
+    setOperationError('');
+    try {
+      return await journal.discardSetup(operationContext(), async (action, assertCurrent) => {
+        const { apiFetch } = await import('./api');
+        assertCurrent();
+        const path = `/api/v1/schools/${encodeURIComponent(scope.schoolId)}/institution-setup/retained-writes/${action.clientId}/discard/`;
+        return parseRetainedWriteDisposition(await apiFetch(path, { method: 'POST', body: '{}' }), action.clientId);
+      });
+    } catch (cause) { setOperationError(message(cause)); return false; }
+  };
+  const releaseLegacySetup = async () => {
+    setOperationError('');
+    try { return await journal.releaseLegacySetup(operationContext()); }
+    catch (cause) { setOperationError(message(cause)); return false; }
+  };
   const locked = (pending: NativePendingState) => !pending.ready || pending.blocked || pending.busy || !!pending.action || pending.obsolete;
   return { ...state, error: operationError || state.error, locked: locked(state), isLocked: () => locked(journal.snapshot()), resumeHref: state.action && state.action.ownerHref !== ownerHref ? state.action.ownerHref : null,
+    canDiscardReview: discardablePeopleReview(state.action), discardReview,
+    canDiscardSetup: !!state.action?.fencedSetupWrite && state.action.phase !== 'accepted', discardSetup,
+    canReleaseLegacySetup: state.action?.domain === 'resources' && !state.action.fencedSetupWrite && state.action.phase !== 'accepted',
+    releaseLegacySetup,
     run: (input: NativePendingInput) => perform(input), recover: () => perform(), reviewed: () => journal.reviewed() };
 }

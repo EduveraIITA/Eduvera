@@ -4,6 +4,8 @@ import { sql,type Selectable,type Transaction } from 'kysely';
 import { z } from 'zod';
 import { executionNow } from '../campus-model-core/execution-time.runtime.js';
 import type { AuthUser } from '../common/request.js';
+import { campusFilterOptions } from '../common/campus-filter.js';
+import { campusPlaceTrail } from '../common/campus-place-trail.js';
 import { DatabaseService } from '../database/database.service.js';
 import type { Database } from '../database/types.js';
 import { institutionSchoolPermissionForUser } from '../roles/authorization.js';
@@ -11,7 +13,7 @@ import { retainOperatingDestination } from '../institution-onboarding/operating-
 import { FacilitiesAccess } from './facilities.access.js';
 import { FacilitiesModel,type FacilitiesCoordinationReceipt } from './facilities.model.js';
 import { FacilitiesArtifactStore,repairPhotoMetadata,type RepairPhotoUpload } from './facilities-artifacts.js';
-import { facilitiesAction,facilitiesSettings,facilitiesReport,facilitiesList,facilitiesOptions,facilitiesCommand,facilitiesExternalGrant,facilitiesExternalEnd,facilitiesHref,sourceBoundFacilitiesReport,type FacilitiesWorkRecord } from './facilities.contracts.js';
+import { facilitiesAction,facilitiesSettings,facilitiesReport,facilitiesList,facilitiesOptions,facilitiesCommand,facilitiesExternalGrant,facilitiesExternalEnd,facilitiesHref,sourceBoundFacilitiesReport,type FacilitiesVerifiedWorkRecord,type FacilitiesWorkRecord } from './facilities.contracts.js';
 import type { FacilitiesRepairTable,FacilitiesAction,FacilitiesExternalAssignmentTable } from './facilities.types.js';
 import { facilitiesWorkOnly } from './facilities-external.access.js';
 import { readWorkInvitation } from '../operations/person-work-invitation-read.js';
@@ -20,7 +22,17 @@ import { readFacilitiesMapSignals } from './facilities-map.read.js';
 type Tx=Transaction<Database>;type Repair=Selectable<FacilitiesRepairTable>;type External=Selectable<FacilitiesExternalAssignmentTable>;
 type ReportInput=z.infer<typeof facilitiesReport>;
 const iso=(value:Date|string|null)=>value===null?null:new Date(value).toISOString();
-const personLabel=(first:string,last:string)=>`${first} ${last}`.trim();
+const personLabel=(first:string,last:string)=>`${first} ${last}`.trim() || 'Campus person';
+// An explicitly reported place anchors the repair even when its equipment moves.
+function repairCampus(alias: 'facilities_repairs' | 'repair') {
+ return sql<string | null>`CASE WHEN ${sql.ref(alias + '.space_id')} IS NOT NULL THEN (
+  SELECT place.campus_id FROM campus_spaces place
+  WHERE place.school_id=${sql.ref(alias + '.school_id')} AND place.id=${sql.ref(alias + '.space_id')}
+ ) ELSE (
+  SELECT item.campus_id FROM campus_resource_holdings item
+  WHERE item.school_id=${sql.ref(alias + '.school_id')} AND item.id=${sql.ref(alias + '.holding_id')}
+ ) END`;
+}
 @Injectable()
 export class FacilitiesService {
  constructor(private readonly db:DatabaseService,readonly access:FacilitiesAccess,readonly model:FacilitiesModel,private readonly artifacts:FacilitiesArtifactStore){}
@@ -49,8 +61,8 @@ export class FacilitiesService {
  private async settingsIn(tx:Tx,user:AuthUser,school:string){
   const canManage=await this.access.manages(tx,user,school),rule=await this.currentRule(tx,school);
   const display=async(id:string)=>{const person=await tx.selectFrom('school_people').select(['id','first_name','last_name']).where('school_id','=',school).where('id','=',id).executeTakeFirstOrThrow();return {id:person.id,label:personLabel(person.first_name,person.last_name)};};
-  return rule?{configured:true,can_manage:canManage,revision:rule.revision,handler_person_id:rule.handler_person_id,handler:await display(rule.handler_person_id),verifier_mode:rule.verifier_mode,verifier_person_id:rule.verifier_person_id,verifier:rule.verifier_person_id?await display(rule.verifier_person_id):null,emergency_contact:rule.emergency_contact}
-   :{configured:false,can_manage:canManage,revision:0,handler_person_id:null,handler:null,verifier_mode:'reporter' as const,verifier_person_id:null,verifier:null,emergency_contact:''};
+  return rule?{configured:true,can_manage:canManage,revision:rule.revision,handler_person_id:rule.handler_person_id,handler:await display(rule.handler_person_id),offline_worker:rule.offline_worker_person_id?await display(rule.offline_worker_person_id):null,verifier_mode:rule.verifier_mode,verifier_person_id:rule.verifier_person_id,verifier:rule.verifier_person_id?await display(rule.verifier_person_id):null,emergency_contact:rule.emergency_contact,urgent_acceptance_reminder_minutes:rule.urgent_acceptance_reminder_minutes,urgent_acceptance_escalation_minutes:rule.urgent_acceptance_escalation_minutes}
+   :{configured:false,can_manage:canManage,revision:0,handler_person_id:null,handler:null,offline_worker:null,verifier_mode:'reporter' as const,verifier_person_id:null,verifier:null,emergency_contact:'',urgent_acceptance_reminder_minutes:null,urgent_acceptance_escalation_minutes:null};
  }
  settings(user:AuthUser,school:string){return this.db.transaction().execute(async tx=>{await this.access.campus(tx,user,school);await this.ordinary(tx,user,school);return this.settingsIn(tx,user,school);});}
  async saveSettings(user:AuthUser,school:string,raw:unknown){const input=facilitiesSettings.parse(raw);return this.db.transaction().execute(async tx=>{
@@ -58,8 +70,19 @@ export class FacilitiesService {
   const old=await this.currentRule(tx,school),prepared=await this.model.prepare(tx,user,actor,{id:school,school_id:school,revision:old?.revision??0},'rule_configured',input,'facilities.manage',{school_id:school,permission:'facilities.manage'});
   if(prepared.replay)return this.settingsIn(tx,user,school);
   await this.person(tx,school,input.handler_person_id);await this.endpoint(tx,school,input.handler_person_id);
+  const offlineWorker = input.offline_worker_person_id === undefined ? old?.offline_worker_person_id ?? null : input.offline_worker_person_id;
+  if (offlineWorker) {
+   await this.person(tx,school,offlineWorker);
+   const staff=await tx.selectFrom('staff_profiles').select('id').where('school_id','=',school).where('person_id','=',offlineWorker).where('status','=','active').executeTakeFirst();
+   if (!staff || offlineWorker===input.handler_person_id) throw new UnprocessableEntityException('Choose an active campus staff member and a different person to receive reports in the app.');
+  }
   if(input.verifier_person_id){await this.person(tx,school,input.verifier_person_id);await this.endpoint(tx,school,input.verifier_person_id);}
-  const rule=await tx.insertInto('facilities_intake_rules').values({id:input.command_id,school_id:school,revision:(old?.revision??0)+1,handler_person_id:input.handler_person_id,verifier_mode:input.verifier_mode,verifier_person_id:input.verifier_person_id,emergency_contact:input.emergency_contact,created_by_person_id:actor.person_id,created_by_user_id:user.id,command_id:prepared.prepared.command_id,created_at:executionNow()}).returningAll().executeTakeFirstOrThrow();
+  const reminder = input.urgent_acceptance_reminder_minutes === undefined ? old?.urgent_acceptance_reminder_minutes ?? null : input.urgent_acceptance_reminder_minutes;
+  const escalation = input.urgent_acceptance_escalation_minutes === undefined ? old?.urgent_acceptance_escalation_minutes ?? null : input.urgent_acceptance_escalation_minutes;
+  if (reminder !== null && escalation !== null && escalation <= reminder) {
+   throw new UnprocessableEntityException('Escalation must be later than the handler reminder.');
+  }
+  const rule=await tx.insertInto('facilities_intake_rules').values({id:input.command_id,school_id:school,revision:(old?.revision??0)+1,handler_person_id:input.handler_person_id,offline_worker_person_id:offlineWorker,urgent_acceptance_reminder_minutes:reminder,urgent_acceptance_escalation_minutes:escalation,verifier_mode:input.verifier_mode,verifier_person_id:input.verifier_person_id,emergency_contact:input.emergency_contact,created_by_person_id:actor.person_id,created_by_user_id:user.id,command_id:prepared.prepared.command_id,created_at:executionNow()}).returningAll().executeTakeFirstOrThrow();
   await this.model.finishSettings(tx,user,rule,prepared.prepared);return this.settingsIn(tx,user,school);
  });}
  private async repair(tx:Tx,school:string,id:string,lock=false){let query=tx.selectFrom('facilities_repairs').selectAll().where('school_id','=',school).where('id','=',id);if(lock)query=query.forUpdate();const repair=await query.executeTakeFirst();if(!repair)throw new NotFoundException('This repair is unavailable in the selected campus.');return repair;}
@@ -123,10 +146,12 @@ export class FacilitiesService {
   const historicPeople=historicPersonIds.length?await tx.selectFrom('school_people').select(['id','first_name','last_name']).where('school_id','=',repair.school_id).where('id','in',historicPersonIds).execute():[];
   const historicLabel=(id:string|null)=>{const person=historicPeople.find(row=>row.id===id);return person?personLabel(person.first_name,person.last_name):null;};
   const routeReady=await this.routeReady(tx,repair);
-  const rule=await tx.selectFrom('facilities_intake_rules').select(['verifier_mode','emergency_contact']).where('school_id','=',repair.school_id).where('id','=',repair.rule_id).executeTakeFirstOrThrow();
+  const rule=await tx.selectFrom('facilities_intake_rules').select(['verifier_mode','emergency_contact','offline_worker_person_id']).where('school_id','=',repair.school_id).where('id','=',repair.rule_id).executeTakeFirstOrThrow();
   let verificationUnavailable=false;try{await this.endpoint(tx,repair.school_id,repair.verifier_person_id);}catch(error){if(error instanceof UnprocessableEntityException||error instanceof ForbiddenException)verificationUnavailable=true;else throw error;}
   const coordinatorUnavailable=!await this.endpointAvailable(tx,repair.school_id,repair.coordinator_person_id),externalPending=permission.external?.status==='granted'&&permission.external.ends_at>executionNow()&&repair.handler_person_id!==permission.external.person_id&&repair.state!=='awaiting_verification',canCoordinate=coordinator||permission.manager&&(!routeReady&&!externalPending||coordinatorUnavailable);
-  return {...await this.summary(tx,repair),problem:repair.problem,space_id:repair.space_id,holding_id:repair.holding_id,rule_id:repair.rule_id,coordinator_person_id:repair.coordinator_person_id,verifier_mode:rule.verifier_mode,emergency_contact:rule.emergency_contact,route_unavailable:!routeReady&&!externalPending,coordinator_unavailable:coordinatorUnavailable,verification_route_unavailable:verificationUnavailable,recovery_only:false,access_transferred:false,external_view:false,external_access:await this.externalView(tx,user,repair,permission.external,canCoordinate),can_invite_external:canCoordinate&&!['closed','awaiting_verification'].includes(repair.state)&&permission.external?.person_id!==repair.handler_person_id,
+  const worker = rule.offline_worker_person_id ? await tx.selectFrom('school_people').select(['id','first_name','last_name'])
+    .where('school_id','=',repair.school_id).where('id','=',rule.offline_worker_person_id).executeTakeFirst() : null;
+  return {...await this.summary(tx,repair),offline_worker:worker?{id:worker.id,label:personLabel(worker.first_name,worker.last_name)}:null,problem:repair.problem,space_id:repair.space_id,holding_id:repair.holding_id,rule_id:repair.rule_id,coordinator_person_id:repair.coordinator_person_id,verifier_mode:rule.verifier_mode,emergency_contact:rule.emergency_contact,route_unavailable:!routeReady&&!externalPending,coordinator_unavailable:coordinatorUnavailable,verification_route_unavailable:verificationUnavailable,recovery_only:false,access_transferred:false,external_view:false,external_access:await this.externalView(tx,user,repair,permission.external,canCoordinate),can_invite_external:canCoordinate&&!['closed','awaiting_verification'].includes(repair.state)&&permission.external?.person_id!==repair.handler_person_id,
    latest_progress:latestProgress?{id:latestProgress.id,revision:latestProgress.revision,action:latestProgress.action,reopen_kind:latestProgress.reopen_kind,actor_label:personLabel(latestProgress.actor_first,latestProgress.actor_last),note:latestProgress.note,state:latestProgress.state,wait_reason:latestProgress.wait_reason,expected_finish_at:iso(latestProgress.expected_finish_at),recorded_at:iso(latestProgress.recorded_at)!}:null,
    history:entries.map(row=>({id:row.id,revision:row.revision,action:row.action,reopen_kind:row.reopen_kind,actor_label:personLabel(row.actor_first,row.actor_last),handler_label:personLabel(row.handler_first,row.handler_last),previous_handler_label:historicLabel(row.previous_handler_person_id),verifier_label:historicLabel(row.verifier_person_id),previous_verifier_label:historicLabel(row.previous_verifier_person_id),coordinator_label:historicLabel(row.coordinator_person_id),previous_coordinator_label:historicLabel(row.previous_coordinator_person_id),assignment_target:row.action==='assigned'?row.previous_coordinator_person_id?'coordinator' as const:row.previous_verifier_person_id?'verifier' as const:'handler' as const:null,note:row.note,state:row.state,wait_reason:row.wait_reason,expected_finish_at:iso(row.expected_finish_at),recorded_at:iso(row.recorded_at)!})),history_has_more:historyPage*10<repair.revision,history_pagination:{page:historyPage,page_size:10,total:repair.revision},
    photos:photos.map(photo=>({...photo,created_at:iso(photo.created_at)!,href:`/api/v1/schools/${repair.school_id}/facilities/repairs/${repair.id}/photos/${photo.id}`})),
@@ -138,15 +163,36 @@ export class FacilitiesService {
   const actor=await this.access.campus(tx,user,school);await this.ordinary(tx,user,school);const manager=await this.access.manages(tx,user,school),pattern=`%${input.search.replace(/[\\%_]/g,'\\$&')}%`,offset=(input.page-1)*25;
   let sourceAssignment=false;if(input.repair_id){const repair=await this.repair(tx,school,input.repair_id),permitted=await this.readable(tx,user,repair);sourceAssignment=repair.state!=='closed'&&(permitted.actor.person_id===repair.coordinator_person_id||permitted.manager);if(!sourceAssignment)throw new ForbiddenException('Only this repair coordinator can choose its next responsible person.');}
   const canChoosePeople=manager||sourceAssignment;
-  const people=canChoosePeople?(await sql<{id:string;first_name:string;last_name:string;revision:number}>`SELECT id,first_name,last_name,revision FROM school_people WHERE school_id=${school}::uuid AND retired_at IS NULL AND(concat_ws(' ',first_name,last_name) ILIKE ${pattern} OR id=${input.person_id??null}::uuid) ORDER BY first_name,last_name,id LIMIT 25 OFFSET ${offset}`.execute(tx)).rows:[];
-  if(canChoosePeople&&input.person_id&&!people.some(row=>row.id===input.person_id)){const person=await this.person(tx,school,input.person_id),record=await tx.selectFrom('school_people').select('revision').where('school_id','=',school).where('id','=',person.id).executeTakeFirstOrThrow();people.push({id:person.id,first_name:person.label,last_name:'',revision:record.revision});}
-  const mapped=[];for(const person of people){let app=false,canManage=false;try{const endpoint=await this.endpoint(tx,school,person.id,false,true);app=true;try{await institutionSchoolPermissionForUser(tx,endpoint.user_id,school,'facilities.manage');canManage=true;}catch(error){if(!(error instanceof ForbiddenException))throw error;}}catch(error){if(!(error instanceof UnprocessableEntityException))throw error;}mapped.push({id:person.id,label:personLabel(person.first_name,person.last_name),revision:person.revision,has_app_access:app,can_manage:canManage});}
-  const places=(await sql<{id:string;label:string}>`SELECT space.id,space.name AS label FROM campus_spaces space JOIN institution_campuses campus ON campus.id=space.campus_id AND campus.school_id=space.school_id WHERE space.school_id=${school}::uuid AND space.status='active' AND campus.status='active' AND(space.name ILIKE ${pattern} OR space.id=${input.space_id??null}::uuid) ORDER BY space.name,space.id LIMIT 25 OFFSET ${offset}`.execute(tx)).rows;
-  const holdings=(await sql<{id:string;label:string;asset_tag:string|null;map_status_supported:boolean}>`SELECT holding.id,holding.name AS label,holding.asset_tag,campus_asset_is_published(holding.school_id,holding.campus_id,holding.id) AS map_status_supported FROM campus_resource_holdings holding JOIN campus_resource_types type ON type.id=holding.resource_type_id AND type.school_id=holding.school_id JOIN institution_campuses campus ON campus.id=holding.campus_id AND campus.school_id=holding.school_id WHERE holding.school_id=${school}::uuid AND type.tracking_mode='individual' AND type.is_active AND holding.state<>'retired' AND campus.status='active' AND(holding.name ILIKE ${pattern} OR holding.asset_tag ILIKE ${pattern} OR holding.id=${input.holding_id??null}::uuid) ORDER BY holding.name,holding.asset_tag,holding.id LIMIT 25 OFFSET ${offset}`.execute(tx)).rows;
+  const people=canChoosePeople?(await sql<{id:string;first_name:string;last_name:string;revision:number;active_staff:boolean}>`SELECT id,first_name,last_name,revision,EXISTS(SELECT 1 FROM staff_profiles staff WHERE staff.school_id=school_people.school_id AND staff.person_id=school_people.id AND staff.status='active') AS active_staff FROM school_people WHERE school_id=${school}::uuid AND retired_at IS NULL AND(concat_ws(' ',first_name,last_name) ILIKE ${pattern} OR id=${input.person_id??null}::uuid) ORDER BY first_name,last_name,id LIMIT 25 OFFSET ${offset}`.execute(tx)).rows:[];
+  if(canChoosePeople&&input.person_id&&!people.some(row=>row.id===input.person_id)){const person=await this.person(tx,school,input.person_id),record=await tx.selectFrom('school_people').select('revision').where('school_id','=',school).where('id','=',person.id).executeTakeFirstOrThrow();people.push({id:person.id,first_name:person.label,last_name:'',revision:record.revision,active_staff:Boolean(await tx.selectFrom('staff_profiles').select('id').where('school_id','=',school).where('person_id','=',person.id).where('status','=','active').executeTakeFirst())});}
+  const mapped=[];for(const person of people){let app=false,canManage=false;try{const endpoint=await this.endpoint(tx,school,person.id,false,true);app=true;try{await institutionSchoolPermissionForUser(tx,endpoint.user_id,school,'facilities.manage');canManage=true;}catch(error){if(!(error instanceof ForbiddenException))throw error;}}catch(error){if(!(error instanceof UnprocessableEntityException))throw error;}mapped.push({id:person.id,label:personLabel(person.first_name,person.last_name),revision:person.revision,has_app_access:app,active_staff:person.active_staff,can_manage:canManage});}
+  const campuses=await campusFilterOptions(tx,school,input.campus_id,true);
+  const campusFilter=input.campus_id?sql`AND campus.id=${input.campus_id}::uuid`:sql``;
+  const placeTrail=campusPlaceTrail(sql.ref('space.school_id'),sql.ref('space.campus_id'),sql.ref('space.id'));
+  const holdingTrail=campusPlaceTrail(sql.ref('holding.school_id'),sql.ref('holding.campus_id'),sql.ref('holding.space_id'));
+  const placeOptions=sql`SELECT space.id, space.name AS label,
+    concat_ws(' › ',campus.name,path.trail) AS location_label
+    FROM campus_spaces space JOIN institution_campuses campus ON campus.id=space.campus_id AND campus.school_id=space.school_id
+    CROSS JOIN LATERAL (SELECT ${placeTrail} AS trail) path
+    WHERE space.school_id=${school}::uuid AND space.status='active' AND campus.status='active' ${campusFilter}`;
+  const holdingOptions=sql`SELECT holding.id,holding.name AS label,holding.asset_tag,
+    concat_ws(' › ',campus.name,path.trail) AS location_label,
+    campus_asset_is_published(holding.school_id,holding.campus_id,holding.id) AS map_status_supported
+    FROM campus_resource_holdings holding
+    JOIN campus_resource_types type ON type.id=holding.resource_type_id AND type.school_id=holding.school_id
+    JOIN institution_campuses campus ON campus.id=holding.campus_id AND campus.school_id=holding.school_id
+    CROSS JOIN LATERAL (SELECT ${holdingTrail} AS trail) path
+    WHERE holding.school_id=${school}::uuid AND type.tracking_mode='individual' AND type.is_active AND holding.state<>'retired' AND campus.status='active' ${campusFilter}`;
+  type PlaceChoice={id:string;label:string;location_label:string};
+  type HoldingChoice=PlaceChoice&{asset_tag:string|null;map_status_supported:boolean};
+  const placeSearch=input.search?sql`AND (concat_ws(' › ',campus.name,path.trail) ILIKE ${pattern} OR space.code ILIKE ${pattern} OR space.id=${input.space_id??null}::uuid)`:sql``;
+  const holdingSearch=input.search?sql`AND (holding.name ILIKE ${pattern} OR holding.asset_tag ILIKE ${pattern} OR concat_ws(' › ',campus.name,path.trail) ILIKE ${pattern} OR holding.id=${input.holding_id??null}::uuid)`:sql``;
+  const places=(await sql<PlaceChoice>`${placeOptions} ${placeSearch} ORDER BY space.name,space.id LIMIT 25 OFFSET ${offset}`.execute(tx)).rows;
+  const holdings=(await sql<HoldingChoice>`${holdingOptions} ${holdingSearch} ORDER BY holding.name,holding.asset_tag,holding.id LIMIT 25 OFFSET ${offset}`.execute(tx)).rows;
   if(input.holding_id||input.space_id)await this.validateLocation(tx,school,{holding_id:input.holding_id??null,space_id:input.space_id??null});
-  const selectedHolding=input.holding_id?(await sql<{id:string;label:string;asset_tag:string|null;map_status_supported:boolean}>`SELECT item.id,item.name AS label,item.asset_tag,campus_asset_is_published(item.school_id,item.campus_id,item.id) AS map_status_supported FROM campus_resource_holdings item WHERE item.school_id=${school}::uuid AND item.id=${input.holding_id}::uuid`.execute(tx)).rows[0]??null:null;
-  const selectedPlace=input.space_id?(await tx.selectFrom('campus_spaces').select(['id','name as label']).where('school_id','=',school).where('id','=',input.space_id).executeTakeFirst())??null:null;
-  return {actor:{person_id:actor.person_id,label:actor.label},people:mapped,places,holdings,selected:{holding:selectedHolding,place:selectedPlace},settings:await this.settingsIn(tx,user,school),pagination:{page:input.page,page_size:25,people_has_more:people.length>=25,places_has_more:places.length===25,holdings_has_more:holdings.length===25},can_manage:manager};
+  const selectedHolding=input.holding_id?(await sql<HoldingChoice>`${holdingOptions} AND holding.id=${input.holding_id}::uuid`.execute(tx)).rows[0]??null:null;
+  const selectedPlace=input.space_id?(await sql<PlaceChoice>`${placeOptions} AND space.id=${input.space_id}::uuid`.execute(tx)).rows[0]??null:null;
+  return {actor:{person_id:actor.person_id,label:actor.label},campuses,people:mapped,places,holdings,selected:{holding:selectedHolding,place:selectedPlace},settings:await this.settingsIn(tx,user,school),pagination:{page:input.page,page_size:25,people_has_more:people.length>=25,places_has_more:places.length===25,holdings_has_more:holdings.length===25},can_manage:manager};
  });}
  async workspace(user:AuthUser,school:string,raw:unknown={}){const input=facilitiesList.parse(raw);return this.db.transaction().execute(async tx=>{
   const actor=await this.access.campus(tx,user,school),workOnly=await facilitiesWorkOnly(tx,school,user.id),manager=await this.access.manages(tx,user,school),participant=sql`facilities_person_can_read(${school}::uuid,id,${actor.person_id}::uuid,${executionNow()}::timestamptz)`,scope=manager&&input.view==='all'?sql`(${participant}) OR state<>'closed' AND NOT facilities_repair_coordination_available(${school}::uuid,id)`:participant;
@@ -154,11 +200,16 @@ export class FacilitiesService {
   const search=sql`CASE WHEN facilities_person_internal_participant(${school}::uuid,id,${actor.person_id}::uuid) THEN problem ILIKE ${pattern}
    WHEN ${participant} THEN EXISTS(SELECT 1 FROM facilities_external_assignments access WHERE access.id=external_assignment_id AND access.instructions ILIKE ${pattern})
    ELSE 'Repair responsibility needs review' ILIKE ${pattern} END`;
-  const rows=(await sql<Repair>`SELECT * FROM facilities_repairs WHERE school_id=${school}::uuid AND(${scope}) AND(${state}) AND(${search}) ORDER BY updated_at DESC,id LIMIT 10 OFFSET ${(input.page-1)*10}`.execute(tx)).rows;
-  const counts=(await sql<{total:number;open:number;awaiting_verification:number;closed:number}>`SELECT count(*) FILTER(WHERE ${state} AND ${search})::int AS total,count(*) FILTER(WHERE state<>'closed')::int AS open,count(*) FILTER(WHERE state='awaiting_verification')::int AS awaiting_verification,count(*) FILTER(WHERE state='closed')::int AS closed FROM facilities_repairs WHERE school_id=${school}::uuid AND(${scope})`.execute(tx)).rows[0]!;
+  const campuses=await campusFilterOptions(tx,school,input.campus_id,!workOnly);
+  // Cases with only recovery/external visibility must not reveal a redacted location through filtering.
+  const campusScope=input.campus_id?sql`
+    facilities_person_internal_participant(${school}::uuid,id,${actor.person_id}::uuid)
+    AND ${repairCampus('facilities_repairs')}=${input.campus_id}::uuid`:sql`true`;
+  const rows=(await sql<Repair>`SELECT * FROM facilities_repairs WHERE school_id=${school}::uuid AND(${scope}) AND (${campusScope}) AND(${state}) AND(${search}) ORDER BY updated_at DESC,id LIMIT 10 OFFSET ${(input.page-1)*10}`.execute(tx)).rows;
+  const counts=(await sql<{total:number;open:number;awaiting_verification:number;closed:number}>`SELECT count(*) FILTER(WHERE ${state} AND ${search})::int AS total,count(*) FILTER(WHERE state<>'closed')::int AS open,count(*) FILTER(WHERE state='awaiting_verification')::int AS awaiting_verification,count(*) FILTER(WHERE state='closed')::int AS closed FROM facilities_repairs WHERE school_id=${school}::uuid AND(${scope}) AND (${campusScope})`.execute(tx)).rows[0]!;
   const summaries=await this.summaries(tx,rows);
   const visible=[];for(const [index,summary] of summaries.entries()){const row=rows[index]!,external=await this.external(tx,row);if(this.internalParticipant(row,actor.person_id,external))visible.push(summary);else if(external?.person_id===actor.person_id&&this.externalCurrent(external))visible.push({...summary,title:external.instructions.split('\n')[0]!.slice(0,160),location_note:'',asset_impact:null,reporter:{id:'',label:'Campus person'},recorder:{id:'',label:'Campus person'},verifier:{id:'',label:'Campus check'},external_view:true});else visible.push({...summary,title:'Repair responsibility needs review',location_note:'',asset_impact:null,place:null,item:null,reporter:{id:'',label:'Campus person'},recorder:{id:'',label:'Campus person'},recovery_only:true});}
-  return {view:input.view,repairs:visible,can_report:!workOnly,can_manage:manager,settings:workOnly?{configured:false,can_manage:false,revision:0,handler_person_id:null,handler:null,verifier_mode:'reporter' as const,verifier_person_id:null,verifier:null,emergency_contact:''}:await this.settingsIn(tx,user,school),totals:{open:counts.open,awaiting_verification:counts.awaiting_verification,closed:counts.closed},pagination:{page:input.page,page_size:10,total:counts.total}};
+  return {view:input.view,campuses,repairs:visible,can_report:!workOnly,can_manage:manager,settings:workOnly?{configured:false,can_manage:false,revision:0,handler_person_id:null,handler:null,verifier_mode:'reporter' as const,verifier_person_id:null,verifier:null,emergency_contact:''}:await this.settingsIn(tx,user,school),totals:{open:counts.open,awaiting_verification:counts.awaiting_verification,closed:counts.closed},pagination:{page:input.page,page_size:10,total:counts.total}};
  });}
  private async validateLocation(tx:Tx,school:string,input:{space_id:string|null;holding_id:string|null;asset_impact?:'not_working'|'degraded'|null|undefined}){
   if(input.space_id){const place=await tx.selectFrom('campus_spaces as place').innerJoin('institution_campuses as campus','campus.id','place.campus_id').select('place.id').where('place.school_id','=',school).where('place.id','=',input.space_id).where('place.status','=','active').where('campus.status','=','active').forShare('place').executeTakeFirst();if(!place)throw new UnprocessableEntityException('Choose a current place from this campus.');}
@@ -307,17 +358,9 @@ export class FacilitiesService {
  async work(user:AuthUser,school:string,scope:{campus_id?:string}={}):Promise<{needs_me:FacilitiesWorkRecord[];waiting:FacilitiesWorkRecord[]}>{try{return await this.db.transaction().execute(async tx=>{
   const actor=await this.access.campus(tx,user,school),manager=await this.access.manages(tx,user,school),campusId=scope.campus_id?z.uuid().parse(scope.campus_id):null;
   if(campusId){const campus=await tx.selectFrom('institution_campuses').select('id').where('school_id','=',school).where('id','=',campusId).where('status','=','active').executeTakeFirst();if(!campus)throw new NotFoundException('Choose a current campus in this institution.');}
-  // Apply location scope inside the owner before composing or bounding work.
-  // The report's exact place takes precedence; otherwise use its exact current
-  // holding. Explicitly unlocated reports stay unplaced, never guessed by name.
-  const rows=await tx.selectFrom('facilities_repairs').selectAll().where('school_id','=',school).where('state','!=','closed')
-   .where(sql<boolean>`(${campusId}::uuid IS NULL OR (
-     facilities_repairs.space_id IS NOT NULL AND EXISTS(SELECT 1 FROM campus_spaces place JOIN institution_campuses campus ON campus.id=place.campus_id AND campus.school_id=place.school_id
-      WHERE place.school_id=${school}::uuid AND place.id=facilities_repairs.space_id AND place.campus_id=${campusId}::uuid AND place.status='active' AND campus.status='active')
-     OR facilities_repairs.space_id IS NULL AND facilities_repairs.holding_id IS NOT NULL AND EXISTS(SELECT 1 FROM campus_resource_holdings item
-      JOIN campus_resource_types type ON type.id=item.resource_type_id AND type.school_id=item.school_id JOIN institution_campuses campus ON campus.id=item.campus_id AND campus.school_id=item.school_id
-      WHERE item.school_id=${school}::uuid AND item.id=facilities_repairs.holding_id AND item.campus_id=${campusId}::uuid AND item.state<>'retired' AND type.is_active AND type.tracking_mode='individual' AND campus.status='active')
-     OR facilities_repairs.space_id IS NULL AND facilities_repairs.holding_id IS NULL))`)
+  const rows=await tx.selectFrom('facilities_repairs').selectAll()
+   .select((campusId ? repairCampus('facilities_repairs') : sql<null>`NULL`).as('repair_campus_id'))
+   .where('school_id','=',school).where('state','!=','closed')
    .where(eb=>eb.or([sql<boolean>`facilities_person_can_read(${school}::uuid,id,${actor.person_id}::uuid,${executionNow()}::timestamptz)`,...(manager?[sql<boolean>`NOT facilities_repair_coordination_available(${school}::uuid,id)`]:[])])).orderBy('updated_at').execute();
   const needs_me:FacilitiesWorkRecord[]=[],waiting:FacilitiesWorkRecord[]=[];
   const externals=rows.length?await tx.selectFrom('facilities_external_assignments').selectAll().where('school_id','=',school).where('id','in',rows.flatMap(row=>row.external_assignment_id?[row.external_assignment_id]:[]).length?rows.flatMap(row=>row.external_assignment_id?[row.external_assignment_id]:[]):['00000000-0000-0000-0000-000000000000']).execute():[];
@@ -329,8 +372,41 @@ export class FacilitiesService {
    const validWorker=verifying||!external||external.person_id!==repair.handler_person_id||this.externalCurrent(external),ready=!pending&&validWorker&&Boolean(recipient&&retained.recipient_user_id===recipient.user_id&&trace?.message_open),activation=Boolean(pending&&shared&&external.starts_at<=executionNow()),owned=activation||ready&&recipient?.person_id===actor.person_id;
    const coordinatorAvailable=await recipientFor(repair.coordinator_person_id),participant=internal||shared,recovery=(!pending&&!ready||!coordinatorAvailable)&&(manager||actor.person_id===repair.coordinator_person_id);
    if(!owned&&!participant&&!recovery)continue;
-   const record:FacilitiesWorkRecord={id:`facilities:${repair.id}`,repair_id:repair.id,revision:repair.revision,title:verifying?'Check completed repair':pending?'Technician assignment':'Continue repair',state:recovery?'needs_reassignment':owned?'review_needed':'waiting_for_review',href:facilitiesHref(repair.id),created_at:iso(repair.created_at)!,due_at:null,message_id:retained.message_id??null,owner:{user_id:recipient?.user_id??null,label:personLabel(person.first_name,person.last_name)},action:recovery?'recover':verifying?'verify':activation||repair.state==='reported'?'accept':'work'};
+   if(campusId && internal && !recovery && repair.repair_campus_id && repair.repair_campus_id!==campusId)continue;
+   const record:FacilitiesWorkRecord={id:`facilities:${repair.id}`,repair_id:repair.id,revision:repair.revision,title:recovery?'Repair routing needs review':repair.problem.split(/\r?\n/)[0]!.slice(0,160),
+    ...(!recovery ? {urgent:repair.urgent} : {}),state:recovery?'needs_reassignment':owned?'review_needed':'waiting_for_review',href:facilitiesHref(repair.id),created_at:iso(repair.created_at)!,due_at:null,message_id:retained.message_id??null,owner:{user_id:recipient?.user_id??null,label:personLabel(person.first_name,person.last_name)},action:recovery?'recover':verifying?'verify':activation||repair.state==='reported'?'accept':'work',...(!recovery&&repair.state!=='closed'?{stage:pending?'awaiting_technician':repair.state}:{})};
    if(owned||recovery)needs_me.push(record);else waiting.push(record);
   }return {needs_me,waiting};
  });}catch(error){if(error instanceof ForbiddenException)return {needs_me:[],waiting:[]};throw error;}}
+
+ async recentVerifiedWork(user: AuthUser, school: string, scope:{campus_id?:string}={}): Promise<FacilitiesVerifiedWorkRecord[]> {
+  try {
+   return await this.db.transaction().execute(async tx => {
+    const actor = await this.access.campus(tx, user, school), at = executionNow();
+    const { rows } = await sql<{ repair_id: string; receipt_id: string; verified_at: Date; first_name: string; last_name: string }>`
+      SELECT repair.id AS repair_id,verified.id AS receipt_id,verified.recorded_at AS verified_at,verifier.first_name,verifier.last_name
+      FROM facilities_repairs repair
+      JOIN LATERAL (
+        SELECT receipt.id,receipt.recorded_at,receipt.actor_person_id
+        FROM facilities_repair_receipts receipt
+        WHERE receipt.school_id=repair.school_id AND receipt.repair_id=repair.id
+          AND receipt.action='verified' AND receipt.state='closed'
+        ORDER BY receipt.revision DESC LIMIT 1
+      ) verified ON true
+      JOIN school_people verifier ON verifier.school_id=repair.school_id AND verifier.id=verified.actor_person_id
+      LEFT JOIN facilities_external_assignments external ON external.school_id=repair.school_id AND external.id=repair.external_assignment_id
+      WHERE repair.school_id=${school}::uuid AND repair.state='closed'
+        AND verified.recorded_at<=${at}::timestamptz AND verified.recorded_at>${at}::timestamptz-interval '7 days'
+        AND (${actor.person_id}::uuid IN (repair.reporter_person_id,repair.recorder_person_id,repair.verifier_person_id,repair.coordinator_person_id)
+          OR repair.handler_person_id=${actor.person_id}::uuid AND external.person_id IS DISTINCT FROM repair.handler_person_id)
+        ${scope.campus_id ? sql`AND coalesce(${repairCampus('repair')}=${scope.campus_id}::uuid, true)` : sql``}
+      ORDER BY verified.recorded_at DESC,repair.id LIMIT 5`.execute(tx);
+    return rows.map(row => ({ repair_id: row.repair_id, receipt_id: row.receipt_id, verified_at: iso(row.verified_at)!,
+      verified_by: personLabel(row.first_name, row.last_name), href: facilitiesHref(row.repair_id) }));
+   });
+  } catch (error) {
+   if (error instanceof ForbiddenException) return [];
+   throw error;
+  }
+ }
 }

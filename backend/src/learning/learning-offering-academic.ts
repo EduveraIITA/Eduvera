@@ -5,22 +5,37 @@ import type { Database } from "../database/types.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 
 type Db = Kysely<Database> | Transaction<Database>;
+const weeklyHour = z.number().finite().min(0).max(168).multipleOf(0.01);
+const weeklyContactHours = z.object({ lecture: weeklyHour, tutorial: weeklyHour, practical: weeklyHour }).strict()
+  .refine(hours => Math.round(hours.lecture * 100) + Math.round(hours.tutorial * 100) + Math.round(hours.practical * 100) <= 16800,
+    "Weekly contact hours cannot exceed 168 in total.");
+
+const contactHoursProjection = sql`CASE WHEN binding.lecture_hours_per_week IS NULL THEN NULL
+  ELSE jsonb_build_object('lecture',binding.lecture_hours_per_week,'tutorial',binding.tutorial_hours_per_week,
+    'practical',binding.practical_hours_per_week) END`;
+
 export const offeringAcademicInput = z.object({
   term_id: z.uuid(), subject_id: z.uuid(), course_code: z.string().trim().min(2).max(80).transform(value => value.toUpperCase()),
   credits: z.number().finite().positive().max(1000).multipleOf(0.0001),
+  contact_hours: weeklyContactHours.nullable().optional(),
+  programme_id: z.uuid().nullable().optional(),
   programme_key: z.string().trim().min(2).max(80).transform(value => value.toUpperCase()).nullable().default(null),
 }).strict();
 export interface OfferingAcademicContext extends z.infer<typeof offeringAcademicInput> {
   term_name: string; academic_year: string; starts_on: string; ends_on: string;
   subject_name: string; color: string; icon: string;
+  programme_name?: string | null; programme_award?: string | null; department_name?: string | null;
 }
 
 /** Read only after the calling owner has checked its own current authority. */
 export async function offeringAcademicContext(db: Db, schoolId: string, offeringId: string): Promise<OfferingAcademicContext | null> {
-  const row = (await sql<Omit<OfferingAcademicContext, "credits"> & { credits: string }>`SELECT binding.term_id,binding.subject_id,binding.course_code,binding.credits,binding.programme_key,
-    term.name AS term_name,term.academic_year,term.starts_on::text,term.ends_on::text,subject.name AS subject_name,subject.color,subject.icon
+  const row = (await sql<Omit<OfferingAcademicContext, "credits"> & { credits: string }>`SELECT binding.term_id,binding.subject_id,binding.course_code,binding.credits,binding.programme_key,binding.programme_id,
+    ${contactHoursProjection} AS contact_hours,term.name AS term_name,term.academic_year,term.starts_on::text,term.ends_on::text,subject.name AS subject_name,subject.color,subject.icon,
+    programme.name AS programme_name,programme.award AS programme_award,department.name AS department_name
     FROM learning_offering_academic_contexts binding JOIN academic_terms term ON term.id=binding.term_id AND term.school_id=binding.school_id
     JOIN subjects subject ON subject.id=binding.subject_id AND subject.school_id=binding.school_id
+    LEFT JOIN academic_programmes programme ON programme.school_id=binding.school_id AND programme.id=binding.programme_id
+    LEFT JOIN organization_nodes department ON department.school_id=programme.school_id AND department.id=programme.department_id
     WHERE binding.school_id=${schoolId}::uuid AND binding.offering_id=${offeringId}::uuid`.execute(db)).rows[0];
   return row ? { ...row, credits: Number(row.credits) } : null;
 }
@@ -29,21 +44,36 @@ export async function validateOfferingAcademicContext(db: Db, schoolId: string, 
   const input = offeringAcademicInput.parse(raw);
   const term = await db.selectFrom("academic_terms").select("id").where("school_id", "=", schoolId).where("id", "=", input.term_id).forShare().executeTakeFirst();
   const subject = await db.selectFrom("subjects").select("id").where("school_id", "=", schoolId).where("id", "=", input.subject_id).forShare().executeTakeFirst();
+  if (input.programme_id) {
+    const programme = await db.selectFrom("academic_programmes").select("code").where("school_id", "=", schoolId)
+      .where("id", "=", input.programme_id).forShare().executeTakeFirst();
+    if (!programme || programme.code !== input.programme_key) throw new BadRequestException("Choose a current programme and its matching code.");
+  }
   if (!term || !subject) throw new BadRequestException("Choose an existing term and subject from this campus.");
   return input;
 }
 
 export async function saveOfferingAcademicContext(db: Transaction<Database>, schoolId: string, offeringId: string, actorId: string, raw: unknown) {
   const input = await validateOfferingAcademicContext(db, schoolId, raw);
+  const { contact_hours, ...context } = input;
+  const contactColumns = contact_hours === undefined ? {} : {
+    lecture_hours_per_week: contact_hours ? String(contact_hours.lecture) : null,
+    tutorial_hours_per_week: contact_hours ? String(contact_hours.tutorial) : null,
+    practical_hours_per_week: contact_hours ? String(contact_hours.practical) : null,
+  };
   const previous = await db.selectFrom("learning_offering_academic_contexts").selectAll().where("school_id", "=", schoolId).where("offering_id", "=", offeringId).forUpdate().executeTakeFirst();
   if (previous) {
+    if (context.programme_id === undefined && previous.programme_id) {
+      if (input.programme_key !== previous.programme_key) throw new ConflictException("Use the programme selector to change a linked programme.");
+      context.programme_id = previous.programme_id;
+    }
     const used = (await sql`SELECT 1 FROM assessments WHERE school_id=${schoolId}::uuid AND offering_id=${offeringId}::uuid
       UNION ALL SELECT 1 FROM schedule_versions WHERE school_id=${schoolId}::uuid AND offering_id=${offeringId}::uuid AND published_at IS NOT NULL
       UNION ALL SELECT 1 FROM grading_scheme_offerings WHERE school_id=${schoolId}::uuid AND offering_id=${offeringId}::uuid LIMIT 1`.execute(db)).rows.length;
     if (used) throw new ConflictException("This course context is already used by a published plan, assessment or report scheme. Its earlier evidence is retained; create a separate offering for a different course.");
-    await db.updateTable("learning_offering_academic_contexts").set({ ...input, credits: String(input.credits), revision: previous.revision + 1, updated_by: actorId, updated_at: executionNow() })
+    await db.updateTable("learning_offering_academic_contexts").set({ ...context, ...contactColumns, credits: String(input.credits), revision: previous.revision + 1, updated_by: actorId, updated_at: executionNow() })
       .where("school_id", "=", schoolId).where("offering_id", "=", offeringId).execute();
-  } else await db.insertInto("learning_offering_academic_contexts").values({ school_id: schoolId, offering_id: offeringId, ...input, credits: String(input.credits), revision: 1,
+  } else await db.insertInto("learning_offering_academic_contexts").values({ school_id: schoolId, offering_id: offeringId, ...context, ...contactColumns, credits: String(input.credits), revision: 1,
     created_by: actorId, updated_by: actorId, created_at: executionNow(), updated_at: executionNow() }).execute();
   return (await offeringAcademicContext(db, schoolId, offeringId))!;
 }
@@ -61,12 +91,15 @@ export async function offeringAcademicReferences(db: Db, schoolId: string, acade
         AND appointment.starts_on<=(${executionNow()}::timestamptz AT TIME ZONE school.timezone)::date
         AND(appointment.ends_on IS NULL OR appointment.ends_on>(${executionNow()}::timestamptz AT TIME ZONE school.timezone)::date)) AS current_instructor,
     CASE WHEN binding.offering_id IS NULL THEN NULL ELSE jsonb_build_object('term_id',binding.term_id,'subject_id',binding.subject_id,'course_code',binding.course_code,
-      'credits',binding.credits,'programme_key',binding.programme_key,'term_name',term.name,'academic_year',term.academic_year,'starts_on',term.starts_on::text,'ends_on',term.ends_on::text,
-      'subject_name',subject.name,'color',subject.color,'icon',subject.icon) END AS academic_context
+      'credits',binding.credits,'contact_hours',${contactHoursProjection},'programme_key',binding.programme_key,'programme_id',binding.programme_id,'term_name',term.name,'academic_year',term.academic_year,'starts_on',term.starts_on::text,'ends_on',term.ends_on::text,
+      'subject_name',subject.name,'color',subject.color,'icon',subject.icon,
+      'programme_name',programme.name,'programme_award',programme.award,'department_name',department.name) END AS academic_context
     FROM learning_offerings offering JOIN schools school ON school.id=offering.school_id
     LEFT JOIN learning_offering_academic_contexts binding ON binding.school_id=offering.school_id AND binding.offering_id=offering.id
     LEFT JOIN academic_terms term ON term.school_id=binding.school_id AND term.id=binding.term_id
     LEFT JOIN subjects subject ON subject.school_id=binding.school_id AND subject.id=binding.subject_id
+    LEFT JOIN academic_programmes programme ON programme.school_id=binding.school_id AND programme.id=binding.programme_id
+    LEFT JOIN organization_nodes department ON department.school_id=programme.school_id AND department.id=programme.department_id
     WHERE offering.school_id=${schoolId}::uuid AND offering.state='active' AND(NOT ${academicOnly} OR binding.offering_id IS NOT NULL)
     ORDER BY offering.name,offering.id LIMIT 500`.execute(db)).rows;
   return rows;

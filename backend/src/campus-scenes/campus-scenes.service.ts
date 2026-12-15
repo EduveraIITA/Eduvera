@@ -37,7 +37,7 @@ import {
 } from "./campus-scenes.contracts.js";
 import { InstitutionSetupService } from "../institution-setup/institution-setup.service.js";
 import { reviewedPlaceElementKinds, reviewedPlaceSaveKey, reviewedScenePlacesSchema, type ReviewedPlaceMapping } from "./reviewed-places.contracts.js";
-import { decodeSceneImage } from "./campus-scenes.images.js";
+import { decodeSceneImage, normalizeSceneTiff } from "./campus-scenes.images.js";
 import type {
   CampusSceneRevisionTable,
   CampusVisualSceneTable,
@@ -201,17 +201,21 @@ export class CampusScenesService {
           ) ?? [],
         ),
       ];
+      // Include only ancestry of published references, so nested names can be
+      // qualified without making private sibling rooms discoverable to members.
       const places = referenced.length
-        ? await tx
-            .selectFrom("campus_spaces")
-            .select(["id", "name", "code", "kind", "parent_space_id"])
-            .where("school_id", "=", school)
-            .where("campus_id", "=", campus)
-            .where("status", "=", "active")
-            .where("id", "in", referenced)
-            .orderBy("name")
-            .execute()
-        : [];
+        ? (await sql<{ id: string; name: string; code: string; kind: string; parent_space_id: string | null }>`
+          WITH RECURSIVE ancestry AS (
+            SELECT id, name, code, kind, parent_space_id FROM campus_spaces
+            WHERE school_id = ${school}::uuid AND campus_id = ${campus}::uuid AND status = 'active'
+              AND id = ANY(${referenced}::uuid[])
+            UNION
+            SELECT parent.id, parent.name, parent.code, parent.kind, parent.parent_space_id
+            FROM campus_spaces parent JOIN ancestry child ON parent.id = child.parent_space_id
+            WHERE parent.school_id = ${school}::uuid AND parent.campus_id = ${campus}::uuid AND parent.status = 'active'
+          )
+          SELECT * FROM ancestry ORDER BY name, id
+        `.execute(tx)).rows : [];
       return {
         campus: context.campus,
         scene: published,
@@ -801,16 +805,29 @@ export class CampusScenesService {
     });
   }
 
-  uploadImage(user: AuthUser, school: string, campus: string, raw: unknown) {
+  async uploadImage(user: AuthUser, school: string, campus: string, raw: unknown) {
     const input = uploadSceneImageSchema.parse(raw),
-      image = decodeSceneImage(input.data_url);
+      upload = decodeSceneImage(input.data_url);
     if (
-      (input.width && input.width !== image.width) ||
-      (input.height && input.height !== image.height)
+      upload.mime_type !== "image/tiff" &&
+      ((input.width && input.width !== upload.width) ||
+      (input.height && input.height !== upload.height))
     )
       throw new BadRequestException(
         "The supplied image dimensions do not match its bytes.",
       );
+    const source = upload.mime_type === "image/tiff"
+      ? { mime_type: upload.mime_type, sha256: upload.sha256, byte_size: upload.byte_size }
+      : undefined;
+    const dimensions = upload.mime_type === "image/tiff"
+      ? { width: input.width, height: input.height }
+      : { width: upload.width, height: upload.height };
+    // Authorize before decompressing. The write transaction rechecks current
+    // authority and binds its native evidence to the PNG's exact stored bytes.
+    if (source) await this.requireAdmin(user, school, campus);
+    const image = upload.mime_type === "image/tiff"
+      ? await normalizeSceneTiff(upload.bytes, dimensions)
+      : upload;
     return this.db.transaction().execute(async (tx) => {
       const context = await this.context(tx, user, school, campus, true);
       await this.lock(tx, school, campus);
@@ -829,10 +846,9 @@ export class CampusScenesService {
         "image_uploaded",
         { idempotency_key: input.idempotency_key, expected_revision: 0 },
         {
-          sha256: image.sha256,
-          mime_type: image.mime_type,
-          width: image.width,
-          height: image.height,
+          sha256: upload.sha256,
+          mime_type: upload.mime_type,
+          ...dimensions,
           rights_confirmed: true,
         },
         image.sha256,
@@ -849,7 +865,7 @@ export class CampusScenesService {
           throw new ConflictException(
             "The accepted source image receipt is unavailable.",
           );
-        return { image: retained, replayed: true };
+        return { image: { ...retained, ...(source ? { source } : {}) }, replayed: true };
       }
       const at = executionNow();
       await tx
@@ -874,7 +890,7 @@ export class CampusScenesService {
         "image_uploaded",
         command.prepared,
         at,
-        { image_id: target.id, sha256: image.sha256 },
+        { image_id: target.id, sha256: image.sha256, ...(source ? { source_sha256: source.sha256 } : {}) },
       );
       return {
         image: {
@@ -884,6 +900,7 @@ export class CampusScenesService {
           height: image.height,
           sha256: image.sha256,
           byte_size: image.byte_size,
+          ...(source ? { source } : {}),
         },
         replayed: false,
       };

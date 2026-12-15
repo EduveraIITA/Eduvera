@@ -3,7 +3,12 @@ import type { CampusSceneDocument, CampusSceneElement, CampusScenePoint } from "
 export type SceneViewMode = "2d" | "2.5d";
 export interface SceneBounds { x: number; y: number; width: number; height: number }
 export interface SceneViewport { x: number; y: number; scale: number }
-export interface SceneSize { width: number; height: number; topInset?: number; bottomInset?: number }
+export interface SceneSize {
+  width: number; height: number;
+  topInset?: number; bottomInset?: number; leftInset?: number; rightInset?: number;
+  /** The editor can pan a fitted drawing so its edges remain reachable behind panels. */
+  allowFitPan?: boolean;
+}
 export interface SceneFace { points: CampusScenePoint[]; edge: [CampusScenePoint, CampusScenePoint]; normal: CampusScenePoint; light: boolean }
 const CAMERA_YAW = 0;
 const CAMERA_ELEVATION = 52 * Math.PI / 180;
@@ -154,32 +159,50 @@ export function sceneRenderBounds(scene: CampusSceneDocument, mode: SceneViewMod
   return { x: bounds.x - padding, y: bounds.y - padding, width: bounds.width + padding * 2, height: bounds.height + padding * 2 };
 }
 
-/** Toolbars reserve presentation space; old/editor callers retain their zero bottom inset. */
+/** Toolbars and editor panels reserve presentation space inside the same canvas. */
 export function sceneViewportInsets(size: SceneSize) {
-  const top = Math.max(0, Math.min(size.height / 3, size.topInset ?? 0));
+  const left = Math.max(0, Math.min(size.width - 1, size.leftInset ?? 0));
+  const right = Math.max(0, Math.min(size.width - left - 1, size.rightInset ?? 0));
+  const topLimit = size.allowFitPan ? size.height - 1 : size.height / 3;
+  const top = Math.max(0, Math.min(topLimit, size.topInset ?? 0));
   const bottom = Math.max(0, Math.min(Math.max(0, size.height - top - 1), size.bottomInset ?? 0));
-  return { top, bottom, height: Math.max(1, size.height - top - bottom) };
+  return { left, right, top, bottom, width: Math.max(1, size.width - left - right), height: Math.max(1, size.height - top - bottom) };
 }
 
 export function fitSceneViewport(size: SceneSize, bounds: SceneBounds): SceneViewport {
-  const { top, height } = sceneViewportInsets(size);
-  const scale = Math.max(.0001, Math.min(size.width / Math.max(1, bounds.width), height / Math.max(1, bounds.height)) * .94);
-  return { scale, x: (size.width - bounds.width * scale) / 2 - bounds.x * scale, y: top + (height - bounds.height * scale) / 2 - bounds.y * scale };
+  const { left, width, top, height } = sceneViewportInsets(size);
+  const scale = Math.max(.0001, Math.min(width / Math.max(1, bounds.width), height / Math.max(1, bounds.height)) * .94);
+  return { scale, x: left + (width - bounds.width * scale) / 2 - bounds.x * scale, y: top + (height - bounds.height * scale) / 2 - bounds.y * scale };
+}
+
+export function sceneViewportZoomLimits(size: SceneSize, bounds: SceneBounds) {
+  const fit = fitSceneViewport(size, bounds).scale;
+  if (!size.allowFitPan) return { minimumScale: fit, maximumScale: fit * 8 };
+  // Opening or closing a panel must not snap a manually positioned camera to its new Fit scale.
+  const full = fitSceneViewport({ width: size.width, height: size.height }, bounds).scale;
+  return { minimumScale: Math.min(fit, full * .25), maximumScale: full * 8 };
 }
 
 export function clampSceneViewport(viewport: SceneViewport, size: SceneSize, bounds: SceneBounds): SceneViewport {
-  const fit = fitSceneViewport(size, bounds), scale = Math.max(fit.scale, Math.min(fit.scale * 8, viewport.scale));
+  const { minimumScale, maximumScale } = sceneViewportZoomLimits(size, bounds);
+  const scale = Math.max(minimumScale, Math.min(maximumScale, viewport.scale));
   const clampAxis = (value: number, length: number, origin: number, extent: number) => {
+    if (size.allowFitPan) {
+      // Keep the visible center inside the map, while allowing every map point to reach that center.
+      return Math.max(length / 2 - (origin + extent) * scale, Math.min(length / 2 - origin * scale, value));
+    }
     const rendered = extent * scale, margin = 24;
     if (rendered <= length - margin * 2) return (length - rendered) / 2 - origin * scale;
     return Math.max(length - (origin + extent) * scale - margin, Math.min(margin - origin * scale, value));
   };
-  const { top, height } = sceneViewportInsets(size);
-  return { scale, x: clampAxis(viewport.x, size.width, bounds.x, bounds.width), y: top + clampAxis(viewport.y - top, height, bounds.y, bounds.height) };
+  const { left, width, top, height } = sceneViewportInsets(size);
+  return { scale, x: left + clampAxis(viewport.x - left, width, bounds.x, bounds.width),
+    y: top + clampAxis(viewport.y - top, height, bounds.y, bounds.height) };
 }
 
 export function zoomSceneViewport(viewport: SceneViewport, point: CampusScenePoint, multiplier: number, size: SceneSize, bounds: SceneBounds): SceneViewport {
-  const fit = fitSceneViewport(size, bounds), scale = Math.max(fit.scale, Math.min(fit.scale * 8, viewport.scale * multiplier));
+  const { minimumScale, maximumScale } = sceneViewportZoomLimits(size, bounds);
+  const scale = Math.max(minimumScale, Math.min(maximumScale, viewport.scale * multiplier));
   return clampSceneViewport({ scale, x: point.x - (point.x - viewport.x) * scale / viewport.scale, y: point.y - (point.y - viewport.y) * scale / viewport.scale }, size, bounds);
 }
 

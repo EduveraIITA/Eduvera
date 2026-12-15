@@ -1,3 +1,4 @@
+import { academicYearReuseOptions } from '../src/lib/academic-year';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { effectivePeriodsForDate, findDraftPeriod, type PlannerPeriod } from '../../packages/contracts/src/academic-planner';
@@ -66,4 +67,10 @@ test('recurring edit uses exact copied period/revision and preserves other lesso
 test('one-date change returns only to exact internal class/date planner and retains lesson inspection identity',()=>{
   const href=`/areas/timetable/planning?source=academic&date=${date}&class=${classId}&period=${periodId}`;assert.equal(academicPlannerReturn(href,classId,date,school),href);
   for(const value of ['https://evil.example'+href,href.replace(classId,other),href.replace(date,'2026-10-30'),href+'&return_to=%2Faccount',href+'&class='+classId,href+'#other',href+'&school='+other])assert.equal(academicPlannerReturn(value,classId,date,school),null);
+});
+
+test('reuse presents one option for historical spellings of the same academic year', () => {
+  assert.deepEqual(academicYearReuseOptions(['2026–27', '2026-27', '2027-28']), [
+    { value: '2026-27', label: '2026-27' }, { value: '2027-28', label: '2027-28' },
+  ]);
 });

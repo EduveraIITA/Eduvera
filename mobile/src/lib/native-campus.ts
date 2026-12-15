@@ -1,3 +1,4 @@
+import { campusPlaceLabel } from './campus-place-label';
 import type { CampusSceneDirectory, CampusScenePublished, SceneCampus } from '../../../packages/contracts/src/campus-scenes/contracts';
 import type { CampusSceneDocument, CampusSceneElement } from '../../../packages/contracts/src/campus-scenes/types';
 import { sceneBuildingFloorIds, sceneElementBuilding, sceneFloorBuilding, sceneInteriorView } from '../../../packages/contracts/src/campus-scenes/sceneInterior';
@@ -123,6 +124,37 @@ export function nativeCampusPlacePage(scene: CampusSceneDocument, places: readon
   return nativeCampusPage(matches, page);
 }
 
+/** Include authorized published place records even when there is no drawn outline. */
+export function nativeCampusSearchPage(scene: CampusSceneDocument, places: readonly Place[], search: string, page: number, assets: readonly CampusMapAsset[] = []) {
+  const terms = search.trim().slice(0, 200).toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const canonical = new Map(places.map(place => [place.id, place]));
+  const elements = campusMapSearchPlaces(scene.elements.filter(element => element.review_state === 'reviewed'));
+  const mapped = new Set(elements.map(element => element.space_id));
+  const assetByElement = new Map(boundCampusAssets(scene, assets).map(asset => [asset.element_id, asset]));
+  const rows = elements.map(element => {
+    const place = element.space_id ? canonical.get(element.space_id) : undefined;
+    const asset = assetByElement.get(element.id);
+    const location = place ?? (asset?.space_id ? canonical.get(asset.space_id) : undefined);
+    return { id: element.id, label: asset?.name ?? element.label, detail: location ? campusPlaceLabel(location, places) : element.kind,
+      elementId: element.id, placeId: null, keywords: [location?.code, location?.name, location?.kind, element.asset_key, element.label] };
+  });
+  const rowIds = new Set(rows.map(row => row.id));
+  const equipment = terms.length ? scene.elements.flatMap(element => {
+    const asset = assetByElement.get(element.id);
+    if (element.review_state !== 'reviewed' || !asset || rowIds.has(element.id)) return [];
+    const place = asset.space_id ? canonical.get(asset.space_id) : undefined;
+    return [{ id: `asset:${element.id}`, label: asset.name, detail: place ? campusPlaceLabel(place, places) : element.label,
+      elementId: element.id, placeId: null, keywords: [element.label, place?.name] }];
+  }) : [];
+  const unmapped = terms.length ? places.filter(place => !mapped.has(place.id)).map(place => ({
+    id: `place:${place.id}`, label: place.name, detail: campusPlaceLabel(place, places), elementId: null, placeId: place.id,
+    keywords: [place.code, place.kind],
+  })) : [];
+  return nativeCampusPage([...rows, ...unmapped, ...equipment].filter(row => {
+    const text = [row.label, row.detail, ...row.keywords].join(' ').toLocaleLowerCase().replaceAll('_', ' ');
+    return terms.every(term => text.includes(term));
+  }), page);
+}
 /** One level of the web's canonical hierarchy; search retains the actual ancestor path. */
 export function nativeCampusBuildingPage({ building, scene, places, assets = [], search = '', page = 1, parentId = null }: {
   building: CampusSceneElement; scene: CampusSceneDocument; places: readonly Place[]; assets?: readonly CampusMapAsset[];

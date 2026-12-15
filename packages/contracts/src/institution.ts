@@ -2,7 +2,12 @@ interface CatalogRecord { id: string; revision: number; updated_at: string; upda
 
 export interface Term extends CatalogRecord { name: string; academic_year: string; starts_on: string; ends_on: string; attendance_threshold: string; is_active: boolean; enrollment_count: number; timetable_count: number; register_count: number }
 
-export interface ClassSection extends CatalogRecord { grade: string; section: string; academic_year: string; room_number: string; board: string; enrollment_count: number; timetable_count: number; assignment_count: number }
+export interface ClassSection extends CatalogRecord {
+  grade: string; section: string; academic_year: string; room_number: string; board: string;
+  enrollment_count: number; timetable_count: number; assignment_count: number;
+  planning_term_id?: string | null;
+  cohort_kind?: 'class' | 'coaching_batch'; shift_starts_at?: string | null; shift_ends_at?: string | null;
+}
 
 export interface Subject extends CatalogRecord { code: string; name: string; short_name: string; color: string; icon: string; timetable_count: number; attendance_count: number; diary_count: number; day_plan_count: number }
 
@@ -11,6 +16,9 @@ export interface Member { id: string; user_id: string; first_name: string; last_
 export interface Invitation { id: string; email: string; role: string; expires_at: string; accepted_at: string | null; revoked_at: string | null }
 
 export interface Administration {
+  supports_class_matrix?: true;
+  supports_coaching_batches?: true;
+  supports_class_planning_term?: true;
   school: { id: string; name: string; code: string };
   students: Array<{ id: string }>;
   terms: Term[]; classes: ClassSection[]; subjects: Subject[]; members: Member[];
@@ -24,9 +32,25 @@ export interface InstitutionCampus {
   timezone: string; revision: number;
 }
 
+export const campusSpaceKinds = [
+  "hostel", "residential_room", "building", "wing", "floor", "classroom", "laboratory", "library", "office", "auditorium", "seminar_hall",
+  "dining_hall", "clinic", "server_room", "sports_area", "workshop", "staff_room", "gate", "parking", "outdoor_area", "virtual", "other",
+] as const;
+export type CampusSpaceKind = typeof campusSpaceKinds[number];
+
+const homeRoomKinds = new Set<CampusSpaceKind>(["classroom", "laboratory", "workshop", "auditorium", "seminar_hall"]);
+export const isCampusHomeRoomKind = (kind: CampusSpaceKind) => homeRoomKinds.has(kind);
+
+export interface HostelEligibility {
+  minimum_age: number | null; maximum_age: number | null; gender_rule: string; house_rule: string;
+}
+
 export interface CampusSpace {
   id: string; school_id: string; campus_id: string; parent_space_id: string | null; name: string; code: string;
-  kind: "building" | "hostel" | "residential_room" | "wing" | "floor" | "classroom" | "laboratory" | "library" | "office" | "auditorium" | "sports_area" | "workshop" | "staff_room" | "gate" | "outdoor_area" | "virtual" | "other";
+  kind: CampusSpaceKind;
+  exam_capacity?: number | null;
+  av_notes?: string | null;
+  attributes?: { hostel_eligibility?: HostelEligibility };
   capacity: number | null; is_accessible: boolean; is_bookable: boolean; status: "active" | "inactive"; revision: number;
 }
 
@@ -35,7 +59,18 @@ export interface CampusResourceType {
   tracking_mode: "pooled" | "individual"; unit_label: string; is_active: boolean; revision: number;
 }
 
-export interface CampusResourceHolding {
+/** Omitted by older catalogue servers. An explicit null clears a saved value. */
+export interface CampusEquipmentDetails {
+  serial_number?: string | null;
+  manufacturer?: string | null;
+  model_name?: string | null;
+  next_inspection_on?: string | null;
+  expires_on?: string | null;
+  warranty_ends_on?: string | null;
+  maintenance_contract_ends_on?: string | null;
+}
+
+export interface CampusResourceHolding extends CampusEquipmentDetails {
   id: string; school_id: string; campus_id: string; space_id: string | null; resource_type_id: string; name: string;
   quantity: number; asset_tag: string | null; state: "available" | "unavailable" | "retired"; notes: string; revision: number;
   resource_type_name: string; category: CampusResourceType["category"]; tracking_mode: CampusResourceType["tracking_mode"]; unit_label: string;
@@ -50,9 +85,15 @@ export interface CampusObservationSource {
 }
 
 export interface InstitutionSetup {
+  supports_setup_csv?: true;
+  supports_source_receipts?: true;
+  supports_equipment_details?: true;
+  supports_room_exam_setup?: true;
+  supports_hostel_eligibility?: true;
+  supports_class_creation_placement?: true;
   school: { id: string; name: string; code: string; timezone: string; institution_kind: string };
   campuses: InstitutionCampus[]; spaces: CampusSpace[]; resource_types: CampusResourceType[]; holdings: CampusResourceHolding[];
-  classes: Array<{ id: string; grade: string; section: string; academic_year: string; class_revision: number; placement_id: string | null; campus_id: string | null; home_space_id: string | null; home_space_name: string | null; placement_revision: number | null; effective_from: string | null; effective_until: string | null }>;
+  classes: Array<{ id: string; grade: string; section: string; cohort_kind?: ClassSection['cohort_kind']; academic_year: string; class_revision: number; placement_id: string | null; campus_id: string | null; home_space_id: string | null; home_space_name: string | null; home_space_available?: boolean; placement_revision: number | null; effective_from: string | null; effective_until: string | null }>;
   staff: Array<{ id: string; first_name: string; last_name: string; staff_code: string; designation: string; status: string; assignment_id: string | null; campus_id: string | null; assignment_revision: number | null; effective_from: string | null; effective_until: string | null }>;
   activity: Array<{ id: string; kind: "setup" | "attendance"; action: string; subject_label: string | null; item_count: number; state: string; occurred_at: string; actor_label: string }>;
   signals: Array<{ id: string; kind: "expected_after_exit" | "attendance_after_exit"; severity: "review" | "important"; owner: "gate" | "attendance"; student_id: string; person_label: string; class_label: string; activity_label: string; gate_label: string; gate_observed_at: string; expected_from: string; expected_until: string; attendance_status: string | null }>;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Linking } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import type { CampusSceneElement, CampusSceneSpace } from '../../../../packages/contracts/src/campus-scenes/types';
@@ -31,7 +31,7 @@ export function CampusIndoorPlanDiscovery({schoolId,campusId,building,floor,spac
   const buildingPlace=spaces.find(place=>place.id===building.space_id);
   const capture=useOperationContext(JSON.stringify([schoolId,campusId,building.id,floor?.id,'public-plan-lookup']));
   const [site,setSite]=useState(''),[result,setResult]=useState<Discovery&{officialWebsite?:string}>(),[pending,setPending]=useState(false),[error,setError]=useState('');
-  const request=useRef(false),first=useRef(false),confirming=useRef(false);
+  const request=useRef(false),confirming=useRef(false);
   async function find(website?:string) {
     if(disabled||request.current||!buildingPlace?.revision||floor&&!floor.revision)return;
     request.current=true;setPending(true);setError('');
@@ -50,9 +50,6 @@ export function CampusIndoorPlanDiscovery({schoolId,campusId,building,floor,spac
     }catch(cause){setError(cause instanceof Error?cause.message:'The public plan search could not finish.');}
     finally{request.current=false;setPending(false);}
   }
-  useEffect(()=>{
-    if(!first.current&&!hidden&&!disabled&&buildingPlace?.revision){first.current=true;void find();}
-  },[hidden,disabled,buildingPlace?.revision]);
   if(hidden)return null;
   const candidates=result?.candidates??[];
   const confirm=(candidate:PlanCandidate)=>{
@@ -103,7 +100,7 @@ export function CampusIndoorPlanDiscovery({schoolId,campusId,building,floor,spac
         }}/>
       </>:result&&!pending?<Notice message={result.status==='unavailable'?(result.reason??'Public plan search is unavailable.'):'No matching public plan was found. You can describe this floor below.'}/>:null}
       <Field label="Official campus website (optional)" value={site} onChangeText={setSite} maxLength={240} editable={!disabled&&!pending} autoCapitalize="none"/>
-      <Button title="Find a public floor plan" kind="secondary" disabled={disabled||pending} onPress={()=>void find(site)}/>
+      <Button title="Find a public floor plan" kind="secondary" disabled={disabled||pending||!buildingPlace?.revision||!!floor&&!floor.revision} onPress={()=>void find(site.trim())}/>
       <Button title="Use an authorized plan file" kind="secondary" disabled={disabled} onPress={onImportPlan}/>
     </Section>
   </Disclosure>;

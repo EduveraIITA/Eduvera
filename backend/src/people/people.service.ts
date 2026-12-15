@@ -38,7 +38,7 @@ export const intakeSchema = z.object({ school_id: z.string().uuid(), person: exi
 const guardianLinkSchema = z.object({ school_id: z.string().uuid(), student_id: z.string().uuid(), person: existingPersonReferenceSchema,
   relationship: z.enum(["mother", "father", "guardian"]), is_primary: z.boolean().default(false), idempotency_key: z.string().uuid() }).strict();
 type Intake = z.infer<typeof intakeSchema>;
-type Draft = { id: string; school_id: string; created_by: string; input: Intake; expires_at: Date; committed_student_id: string | null };
+type Draft = { id: string; school_id: string; created_by: string; input: Intake; expires_at: Date; discarded_at: Date | null; committed_student_id: string | null };
 const lifecycleCommon = z.object({
   school_id:z.string().uuid(), student_id:z.string().uuid(), expected_enrollment_id:z.string().uuid(),
   expected_revision:z.number().int().positive(), effective_on:z.iso.date(), reason:z.string().trim().min(3).max(500),
@@ -49,7 +49,7 @@ export const lifecycleSchema = z.discriminatedUnion("action", [
   lifecycleCommon.extend({action:z.literal("transfer_out")}).strict(),
 ]);
 type LifecycleInput = z.infer<typeof lifecycleSchema>;
-type LifecycleDraft = {id:string;school_id:string;student_id:string;created_by:string;expected_enrollment_id:string;expected_revision:number;action:LifecycleInput["action"];input:LifecycleInput;impact:unknown;expires_at:Date;committed_at:Date|null;result_enrollment_id:string|null};
+type LifecycleDraft = {id:string;school_id:string;student_id:string;created_by:string;expected_enrollment_id:string;expected_revision:number;action:LifecycleInput["action"];input:LifecycleInput;impact:unknown;expires_at:Date;discarded_at:Date|null;committed_at:Date|null;result_enrollment_id:string|null};
 const reviewFingerprint = z.string().regex(/^[a-f0-9]{64}$/u);
 const reviewedEnrollment = <T extends z.ZodType>(input: T) => z.strictObject({
   input, source_fingerprint: reviewFingerprint, idempotency_key: z.uuid(),
@@ -105,7 +105,7 @@ export class PeopleService {
 
   async options(user: AuthUser, schoolId: string) {
     await this.authorize(this.db, user, schoolId);
-    const results = (await sql`SELECT c.id AS class_section_id,t.id AS term_id,concat('Class ',c.grade,c.section) AS class_name,
+    const results = (await sql`SELECT c.id AS class_section_id,t.id AS term_id,academic_class_label(c.cohort_kind,c.grade,c.section) AS class_name,
       t.name AS term_name,t.starts_on::text,t.ends_on::text,(now() AT TIME ZONE sc.timezone)::date::text AS today,
       COALESCE((SELECT max(e.roll_number)+1 FROM enrollments e WHERE e.class_section_id=c.id AND e.term_id=t.id),1)::int AS next_roll
       FROM class_sections c JOIN academic_terms t ON t.school_id=c.school_id AND t.academic_year=c.academic_year
@@ -143,7 +143,7 @@ export class PeopleService {
         JOIN guardian_school_profiles gp ON gp.guardian_id=g.guardian_id AND gp.school_id=s.school_id
         JOIN school_people person ON person.id=gp.person_id WHERE g.student_id=s.id),'[]'::jsonb) AS guardians
       FROM students s JOIN school_people p ON p.id=s.person_id
-      LEFT JOIN LATERAL (SELECT e.id,e.class_section_id,e.term_id,t.name AS term_name,concat('Class ',c.grade,c.section) AS class_name,e.roll_number,e.enrolled_on::text,e.revision
+      LEFT JOIN LATERAL (SELECT e.id,e.class_section_id,e.term_id,t.name AS term_name,academic_class_label(c.cohort_kind,c.grade,c.section) AS class_name,e.roll_number,e.enrolled_on::text,e.revision
         FROM enrollments e JOIN class_sections c ON c.id=e.class_section_id JOIN academic_terms t ON t.id=e.term_id
         WHERE e.student_id=s.id AND e.is_active ORDER BY t.starts_on DESC LIMIT 1) enrollment ON true
       WHERE s.school_id=${input.school_id}::uuid AND (${input.initial??null}::text IS NULL OR upper(left(p.first_name,1))=${input.initial??null})
@@ -177,7 +177,7 @@ export class PeopleService {
       WHERE s.id=${studentId}::uuid AND s.school_id=${schoolId}::uuid`.execute(this.db)).rows[0];
     if(!student) throw new NotFoundException("Student not found in this institution.");
     const history=(await sql`SELECT e.id,e.class_section_id,e.term_id,e.roll_number,e.enrolled_on::text,e.is_active,
-      e.inactive_from::text,e.exit_kind,e.exit_reason,e.revision,concat('Class ',c.grade,c.section) AS class_name,t.name AS term_name,
+      e.inactive_from::text,e.exit_kind,e.exit_reason,e.revision,academic_class_label(c.cohort_kind,c.grade,c.section) AS class_name,t.name AS term_name,
       concat_ws(' ',actor.first_name,actor.last_name) AS ended_by_name,e.ended_at
       FROM enrollments e JOIN class_sections c ON c.id=e.class_section_id JOIN academic_terms t ON t.id=e.term_id
       LEFT JOIN users actor ON actor.id=e.ended_by WHERE e.student_id=${studentId}::uuid
@@ -188,7 +188,7 @@ export class PeopleService {
   private async validateLifecycle(db:Db,input:LifecycleInput,lock=false) {
     const current=(await sql<{id:string;student_id:string;learner:string;class_section_id:string;term_id:string;roll_number:number;revision:number;today:string;class_name:string;term_name:string;starts_on:string;ends_on:string}>`
       SELECT e.id,e.student_id,trim(concat_ws(' ',p.first_name,p.last_name)) AS learner,e.class_section_id,e.term_id,e.roll_number,e.revision,
-        (now() AT TIME ZONE school.timezone)::date::text AS today,concat('Class ',c.grade,c.section) AS class_name,
+        (now() AT TIME ZONE school.timezone)::date::text AS today,academic_class_label(c.cohort_kind,c.grade,c.section) AS class_name,
         t.name AS term_name,t.starts_on::text,t.ends_on::text
       FROM enrollments e JOIN students s ON s.id=e.student_id JOIN schools school ON school.id=s.school_id
       JOIN school_people p ON p.id=s.person_id AND p.school_id=s.school_id
@@ -203,7 +203,7 @@ export class PeopleService {
       if(input.target_term_id!==current.term_id) throw new BadRequestException("Use class promotion for a different term. Class movement here keeps the current term.");
       if(input.target_class_section_id===current.class_section_id) throw new BadRequestException("Choose a different class.");
       target=(await sql<{class_section_id:string;term_id:string;class_name:string;term_name:string}>`SELECT c.id AS class_section_id,t.id AS term_id,
-        concat('Class ',c.grade,c.section) AS class_name,t.name AS term_name FROM class_sections c
+        academic_class_label(c.cohort_kind,c.grade,c.section) AS class_name,t.name AS term_name FROM class_sections c
         JOIN academic_terms t ON t.school_id=c.school_id AND t.academic_year=c.academic_year
         WHERE c.id=${input.target_class_section_id}::uuid AND t.id=${input.target_term_id}::uuid
           AND c.school_id=${input.school_id}::uuid AND ${input.effective_on}::date BETWEEN t.starts_on AND t.ends_on
@@ -267,6 +267,25 @@ export class PeopleService {
     return this.commitLifecycleReview(req,id);
   }
 
+  async discardReview(req: AuthenticatedRequest, idValue: string, kind: "intake" | "lifecycle") {
+    const id = z.uuid().parse(idValue);
+    const table = kind === "intake" ? sql`people_intakes` : sql`student_enrollment_change_reviews`;
+    const saved = kind === "intake" ? sql`committed_student_id IS NOT NULL` : sql`committed_at IS NOT NULL`;
+    return this.db.transaction().execute(async db => {
+      const review = (await sql<{ school_id: string; committed: boolean; discarded_at: Date | null }>`
+        SELECT school_id, ${saved} AS committed, discarded_at
+        FROM ${table} WHERE id=${id}::uuid AND created_by=${req.authUser.id}::uuid FOR UPDATE
+      `.execute(db)).rows[0];
+      if (!review) throw new NotFoundException("Enrollment review not found.");
+      await this.authorize(db, req.authUser, review.school_id, true);
+      if (review.committed) return { id, status: "committed" as const };
+      if (!review.discarded_at) {
+        await sql`UPDATE ${table} SET discarded_at=${executionNow()} WHERE id=${id}::uuid`.execute(db);
+      }
+      return { id, status: "discarded" as const };
+    });
+  }
+
   private async commitLifecycleReview(req:AuthenticatedRequest,idValue:string,approved?: z.infer<typeof approvedLifecycleSchema>) {
     const id=z.string().uuid().parse(idValue);
     return this.db.transaction().execute(async db=>{
@@ -294,6 +313,7 @@ export class PeopleService {
       await lockSchedule(db,draft.school_id);
       const ports = await this.requireAttachmentActor(db, req.authUser, draft.school_id);
       if(draft.committed_at) return {student_id:draft.student_id,enrollment_id:draft.result_enrollment_id,action:draft.action};
+      if (draft.discarded_at) throw new ConflictException("This review was discarded. Review the current details before saving.");
       if(new Date(draft.expires_at).getTime()<executionNow().getTime()) throw new ConflictException("This review expired. Review the impact again before saving.");
       const input=lifecycleSchema.parse(draft.input);
       await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`student-enrollment:${input.student_id}`},0))`.execute(db);
@@ -385,7 +405,7 @@ export class PeopleService {
         throw new ConflictException('This person already has a learner record. Open that record to manage enrollment.');
     }
     const section = (await sql<{class_name:string;term_name:string;today:string;starts_on:string;ends_on:string}>`
-      SELECT concat('Class ',c.grade,c.section) AS class_name,t.name AS term_name,t.starts_on::text,t.ends_on::text,
+      SELECT academic_class_label(c.cohort_kind,c.grade,c.section) AS class_name,t.name AS term_name,t.starts_on::text,t.ends_on::text,
         (now() AT TIME ZONE s.timezone)::date::text AS today
       FROM class_sections c JOIN academic_terms t ON t.school_id=c.school_id AND t.academic_year=c.academic_year
       JOIN schools s ON s.id=c.school_id WHERE c.id=${input.class_section_id}::uuid AND t.id=${input.term_id}::uuid
@@ -493,6 +513,7 @@ export class PeopleService {
         return {student_id:draft.committed_student_id, person_id: stored.person_id};
       }
       if (approved && !inserted) throw new ConflictException('The exact enrollment review no longer matches. Review the current details again.');
+      if (draft.discarded_at) throw new ConflictException("This review was discarded. Review the current details before saving.");
       if(new Date(draft.expires_at).getTime()<executionNow().getTime()) throw new ConflictException("This review expired. Review the details again before saving.");
       const input=intakeSchema.parse(draft.input);
       // Serializes admission uniqueness across classes as well as concurrent commits.

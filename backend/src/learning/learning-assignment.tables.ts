@@ -61,7 +61,8 @@ export interface LearningOfferingTable {
   created_by: string; created_at: Instant; updated_at: Instant;
 }
 export interface LearningOfferingAcademicContextTable {
-  school_id: string; offering_id: string; term_id: string; subject_id: string; course_code: string; credits: string; programme_key: string | null;
+  school_id: string; offering_id: string; term_id: string; subject_id: string; course_code: string; credits: string; programme_key: string | null; programme_id: string | null;
+  lecture_hours_per_week: string | null; tutorial_hours_per_week: string | null; practical_hours_per_week: string | null;
   revision: number; created_by: string; updated_by: string; created_at: Instant; updated_at: Instant;
 }
 export interface LearningOfferingEnrollmentTable {

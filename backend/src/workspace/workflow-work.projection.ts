@@ -1,9 +1,9 @@
 import type { LearningAssignmentWorkItem } from "../learning/learning-assignments.service.js";
 import type { FinanceArrangementWorkRecord } from "../operations/finance-arrangements.read.js";
 import type { NativeFeeReviewWorkRecord } from "../operations/native-fee-reviews.contracts.js";
-import type { OwnedMessageProjection, WorkspaceWorkRecord } from "./workspace.contracts.js";
+import type { OwnedMessageProjection, WorkspaceRecord, WorkspaceWorkRecord } from "./workspace.contracts.js";
 import type { ResourceLoanWorkRecord } from "../resource-loans/resource-loans.contracts.js";
-import type { FacilitiesWorkRecord } from "../facilities/facilities.contracts.js";
+import type { FacilitiesVerifiedWorkRecord, FacilitiesWorkRecord } from "../facilities/facilities.contracts.js";
 import type { AccommodationWorkRecord } from "../facilities/accommodation/accommodation.contracts.js";
 import type { DiningWorkRecord } from "../dining/dining.contracts.js";
 import type { VisitQuestionWorkRecord } from "../gate/visit-sharing.contracts.js";
@@ -68,6 +68,11 @@ export function accommodationWork(item: AccommodationWorkRecord, direction: "nee
     due_at: item.due_at, created_at: item.created_at, tone: unavailable ? "attention" : "neutral" };
 }
 
+const repairStages: Record<NonNullable<FacilitiesWorkRecord["stage"]>, string> = {
+  reported: "Reported · awaiting acceptance", accepted: "Responsibility accepted", in_progress: "In progress", waiting: "Work delayed",
+  awaiting_verification: "Work reported complete · awaiting verification", awaiting_technician: "Awaiting technician acceptance",
+};
+
 export function facilitiesWork(item: FacilitiesWorkRecord, direction: "needs_me" | "waiting"): WorkspaceWorkRecord {
   const recovery = item.action === "recover";
   const unavailable = item.state === "needs_reassignment" || item.state === "route_unavailable";
@@ -75,15 +80,22 @@ export function facilitiesWork(item: FacilitiesWorkRecord, direction: "needs_me"
   return { id: `facility-repair:${direction}:${item.id}`, kind: verifying ? "request" : item.action === "accept" ? "offer" : "task", direction,
     state: item.state === "needs_reassignment" ? "needs_reassignment" : item.state === "route_unavailable" ? "route_unavailable"
       : direction === "needs_me" ? "action_required" : "waiting_for_review",
-    urgency: "normal", title: item.title,
-    status_label: unavailable ? "Repair routing needs review"
+    urgency: item.urgent ? "critical" : "normal", title: item.title,
+    ...(!unavailable && item.stage ? { detail: `${repairStages[item.stage]}${direction === "needs_me" ? ` · ${item.owner.label}` : ""}` } : {}),
+    status_label: item.urgent ? "Urgent" : unavailable ? "Repair routing needs review"
       : direction === "waiting" ? `Waiting for ${item.owner.label}`
         : verifying ? "Repair ready to check" : item.action === "accept" ? "Repair to accept" : "Repair follow-up",
     href: item.href, action_label: recovery ? "Review routing" : direction === "waiting" ? "View repair" : verifying ? "Check repair" : item.action === "accept" ? "Accept repair" : "Open repair",
     source_label: "Repairs", source: { domain: "facilities", kind: "facility_repair", id: item.repair_id,
       action: direction === "waiting" ? `await_${item.action}` : item.action, revision: item.revision },
     owner: item.owner, ...(item.message_id ? { core_trace: { message_ids: [item.message_id] } } : {}),
-    due_at: item.due_at, created_at: item.created_at, tone: unavailable ? "attention" : "neutral" };
+    due_at: item.due_at, created_at: item.created_at, tone: item.urgent ? "critical" : unavailable ? "attention" : "neutral" };
+}
+
+export function facilitiesVerifiedWork(item: FacilitiesVerifiedWorkRecord): WorkspaceRecord {
+  return { id: `facilities:verified:${item.receipt_id}`, title: "Repair verified and closed", detail: `Checked by ${item.verified_by}`,
+    status_label: "Verified closed", href: item.href, action_label: "View repair", source_label: "Repairs",
+    starts_at: item.verified_at, tone: "success" };
 }
 
 export function resourceLoanWork(item: ResourceLoanWorkRecord, direction: "needs_me" | "waiting"): WorkspaceWorkRecord {

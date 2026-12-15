@@ -18,13 +18,35 @@ export function academicScheduleRefreshPath(value: unknown, action: NativePendin
   if (!uuid(result.id) || !creating && result.id !== match?.[1] || match?.[2] !== 'discard' && result.revision !== (creating ? 1 : Number(body.expected_revision) + 1)) throw new Error('The timetable receipt did not match its exact draft.');
   const read = new URL(action.refreshPath, 'https://thatcampus.invalid'); return academicScheduleRead(creating ? String(body.term_id) : read.searchParams.get('term_id') ?? undefined, result.id);
 }
-export function cleanSchedulePeriod(period: SchedulePeriod): SchedulePeriod { return { id: period.id, weekday: period.weekday, period_number: period.period_number, starts_at: period.starts_at.slice(0, 5), ends_at: period.ends_at.slice(0, 5), subject_id: period.subject_id, teacher_user_id: period.teacher_user_id, title: period.title.trim(), slot_type: period.slot_type, room: period.room.trim() }; }
+/** A refreshed timetable must still have the exact person and room links from this save. */
+export function verifySavedRecurringPeriodLinks(value: ScheduleScreen, action: NativePendingAction, version?: string) {
+  if (!version || !action.endpoint.endsWith('/save') || action.payload.kind !== 'json') return;
+  const body = JSON.parse(action.payload.body) as { expected_revision: number; periods: SchedulePeriod[] };
+  const requested = body.periods.filter(period => period.space_id !== undefined || period.teacher_person_id !== undefined);
+  if (!requested.length) return;
+  const draft = value.versions.find(item => item.id === version);
+  if (!draft || draft.revision !== body.expected_revision + 1 ||
+    requested.some(period => !draft.periods.some(saved => saved.id === period.id
+      && (period.space_id === undefined || saved.space_id === period.space_id)
+      && (period.teacher_person_id === undefined || saved.teacher_person_id === period.teacher_person_id)))) {
+    throw new Error('The saved draft could not confirm these exact room and teacher links.');
+  }
+}
+export function cleanSchedulePeriod(period: SchedulePeriod): SchedulePeriod { return { id: period.id, weekday: period.weekday, period_number: period.period_number, starts_at: period.starts_at.slice(0, 5), ends_at: period.ends_at.slice(0, 5), subject_id: period.subject_id, teacher_user_id: period.teacher_user_id, ...(period.teacher_person_id !== undefined ? { teacher_person_id: period.teacher_person_id } : {}), title: period.title.trim(), slot_type: period.slot_type, room: period.room.trim(), ...(period.space_id !== undefined ? { space_id: period.space_id } : {}) }; }
 export function validateSchedulePeriods(periods: SchedulePeriod[], data: ScheduleScreen) {
   if (periods.length > 168 || new Set(periods.map(period => `${period.weekday}:${period.period_number}`)).size !== periods.length || new Set(periods.map(period => period.id)).size !== periods.length) throw new Error('Use unique period numbers per day and at most 168 periods.');
   for (const period of periods) {
     if (!uuid(period.id) || !Number.isSafeInteger(period.weekday) || period.weekday < 1 || period.weekday > 7 || !Number.isSafeInteger(period.period_number) || period.period_number < 1 || period.period_number > 24 || !period.title.trim() || period.title.length > 120 || period.room.length > 80 || !/^([01]\d|2[0-3]):[0-5]\d(:00)?$/.test(period.starts_at) || !/^([01]\d|2[0-3]):[0-5]\d(:00)?$/.test(period.ends_at) || period.starts_at.slice(0, 5) >= period.ends_at.slice(0, 5)) throw new Error('Review each period number, title and time.');
+    if (period.teacher_person_id && (period.teacher_user_id || period.slot_type !== 'class' || !data.recurring_staff_without_login?.some(person => person.id === period.teacher_person_id))) throw new Error('Choose active teaching staff from this campus.');
     if (period.teacher_user_id && !data.teachers.some(teacher => teacher.id === period.teacher_user_id) || period.subject_id && !data.subjects.some(subject => subject.id === period.subject_id)) throw new Error('Choose current teachers and subjects.');
   }
-  return periods.map(cleanSchedulePeriod);
+  return periods.map(period => {
+    const { space_id, ...clean } = cleanSchedulePeriod(period);
+    if (!data.recurring_places || space_id === undefined) return clean;
+    if (space_id && !data.recurring_places.some(place => place.id === space_id)) {
+      throw new Error('Choose a current campus room or clear the old room link.');
+    }
+    return { ...clean, space_id };
+  });
 }
 export function academicDateRange(from: string, until: string, data: ScheduleScreen) { const term = data.terms.find(term => term.id === data.selected_term_id); if (!term || !nativeCalendarValidDate(from) || !nativeCalendarValidDate(until) || from <= data.school_date || from < term.starts_on || until > term.ends_on || until < from || Date.parse(until) - Date.parse(from) > 370 * 86_400_000) throw new Error('Choose future dates within this term, up to 371 days. Use Daily Plan for today.'); }

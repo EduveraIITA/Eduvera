@@ -31,7 +31,7 @@ export function facilitiesPhotoPath(schoolId: string, repair: Pick<RepairDetail,
   return path;
 }
 export function facilitiesSettingsFingerprint(settings: FacilitiesSettings) {
-  return JSON.stringify([settings.revision, settings.can_manage, settings.configured, settings.handler_person_id, settings.verifier_mode, settings.verifier_person_id, settings.emergency_contact]);
+  return JSON.stringify([settings.revision, settings.can_manage, settings.configured, settings.handler_person_id, settings.verifier_mode, settings.verifier_person_id, settings.emergency_contact, settings.offline_worker?.id ?? null, settings.urgent_acceptance_reminder_minutes ?? null, settings.urgent_acceptance_escalation_minutes ?? null]);
 }
 export function facilitiesPhotoFingerprint(repair: RepairDetail) {
   return JSON.stringify([repair.id, repair.revision, repair.state, repair.allowed_actions.add_photo === true, repair.recovery_only === true, repair.access_transferred === true, repair.external_view === true,
@@ -56,11 +56,28 @@ export function createInitialRepairPhotoAttempt() {
     clear() { pending = null; },
   };
 }
-export function facilitiesSettingsBody(settings: FacilitiesSettings, values: Pick<FacilitiesSettings, 'handler_person_id' | 'verifier_mode' | 'verifier_person_id' | 'emergency_contact'>) {
+export function facilitiesAcceptanceMinutes(value: string) {
+  if (!value.trim()) return null;
+  const minutes = Number(value);
+  if (!/^\d+$/.test(value.trim()) || !Number.isInteger(minutes) || minutes < 5 || minutes > 1440) {
+    throw new Error('Choose a whole number from 5 to 1,440 minutes.');
+  }
+  return minutes;
+}
+export function facilitiesSettingsBody(settings: FacilitiesSettings, values: Pick<FacilitiesSettings, 'handler_person_id' | 'verifier_mode' | 'verifier_person_id' | 'emergency_contact'
+  | 'urgent_acceptance_reminder_minutes' | 'urgent_acceptance_escalation_minutes'> & { offline_worker_person_id?: string | null }) {
   if (!settings.can_manage || !revision(settings.revision) || !uuid(values.handler_person_id) || !['reporter', 'handler', 'named'].includes(values.verifier_mode) || values.verifier_mode === 'named' && !uuid(values.verifier_person_id)) throw new Error('Choose a current handler and the person who checks completed repairs.');
   const emergency_contact = values.emergency_contact.trim();
   if (emergency_contact.length > 300) throw new Error('Keep the emergency contact within 300 characters.');
-  return { expected_revision: settings.revision, handler_person_id: values.handler_person_id, verifier_mode: values.verifier_mode, verifier_person_id: values.verifier_mode === 'named' ? values.verifier_person_id : null, emergency_contact };
+  if (values.offline_worker_person_id && (!uuid(values.offline_worker_person_id) || values.offline_worker_person_id === values.handler_person_id)) throw new Error('Choose a separate person to receive the report in the app.');
+  const reminder = values.urgent_acceptance_reminder_minutes, escalation = values.urgent_acceptance_escalation_minutes;
+  if (typeof reminder === 'number' && typeof escalation === 'number' && escalation <= reminder) {
+    throw new Error('Escalation must be later than the handler reminder.');
+  }
+  return { expected_revision: settings.revision, handler_person_id: values.handler_person_id,
+    ...(reminder !== undefined ? { urgent_acceptance_reminder_minutes: reminder } : {}),
+    ...(escalation !== undefined ? { urgent_acceptance_escalation_minutes: escalation } : {}),
+    ...(values.offline_worker_person_id !== undefined ? { offline_worker_person_id: values.offline_worker_person_id } : {}), verifier_mode: values.verifier_mode, verifier_person_id: values.verifier_mode === 'named' ? values.verifier_person_id : null, emergency_contact };
 }
 /** A replay returns current state. The separate receipt proves the exact accepted revision. */
 export function facilitiesAcceptedReadPath(value: unknown, action: NativePendingAction) {

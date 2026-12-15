@@ -29,6 +29,7 @@ import type { ActingHumanAgentIdentity } from "../campus-model-core/human-agent-
 import type { Database } from "../database/types.js";
 import type { AuthUser } from "../common/request.js";
 import type { DiningCoordinationReceipt } from "./dining.types.js";
+import { recordOperationalNotification } from "../school/operational-notification.js";
 import { diningHref } from "./dining.contracts.js";
 type Tx = Transaction<Database>;
 export type DiningSourceKind = "service" | "session" | "issue" | "plan";
@@ -567,7 +568,7 @@ export class DiningModel {
         tx,
       )
     ).rows.map((r) => r.user_id);
-    await tx
+    const refresh = await tx
       .insertInto("event_outbox")
       .values({
         school_id: source.school_id,
@@ -581,7 +582,16 @@ export class DiningModel {
         notification_user_ids: [],
         notification_payload: null,
       })
-      .execute();
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    if (kind === "issue" && sessionId && recipient && messageId && recipient.user_id !== user.id &&
+        (previous?.recipient_user_id !== recipient.user_id || action === "reopened")) {
+      await recordOperationalNotification(tx, refresh.id, [recipient.user_id], {
+        title: "Dining report assigned to you",
+        body: "Open Dining to review the report.",
+        link: diningHref(sessionId, source.id),
+      });
+    }
     return receipt;
   }
 }

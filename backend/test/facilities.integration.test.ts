@@ -9,7 +9,12 @@ import type { DatabaseService } from '../src/database/database.service.js';
 import type { Database } from '../src/database/types.js';
 import { createFacilitiesFixture } from './facilities.test-support.js';
 import { requireIsolatedTestDatabaseUrl } from './test-database.js';
+import { facilitiesWork } from '../src/workspace/workflow-work.projection.js';
 import { academicScaffoldingCounts } from './learning-offerings.test-support.js';
+import { createLiveExecutionEnvironment } from '../src/campus-model-core/execution-environment.runtime.js';
+import { executionEnvironmentStorage } from '../src/campus-model-core/execution-time.runtime.js';
+import { ExecutionDataPlaneScope } from '../src/database/execution-data-plane.js';
+import { FacilitiesUrgentFollowUpService } from '../src/facilities/facilities-urgent-follow-up.service.js';
 const enabled=process.env.TEST_DATABASE_ISOLATED==='true';
 const url=enabled?requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL):'postgresql://invalid.invalid/facilities_unused_test';
 const db=new Kysely<Database>({dialect:new PostgresDialect({pool:new Pool({connectionString:url,max:4})})}) as DatabaseService;
@@ -36,7 +41,7 @@ describe.skipIf(!enabled)('Facilities native DT repairs',()=>{
    expect(await f.facilities.report(f.borrower,f.schoolId,input)).toMatchObject({id:repair.id,revision:1});
    await expect(f.facilities.report(f.borrower,f.schoolId,{...input,problem:'Changed commitment'})).rejects.toThrow('different repair work');
    expect(await f.facilities.confirmation(f.borrower,f.schoolId,repair.id,input.command_id)).toMatchObject({state:'accepted',result:{id:repair.id,revision:1}});
-   expect(await academicScaffoldingCounts(db,f.schoolId)).toEqual({students:0,staff:0,classes:0,terms:0,enrollments:0,guardians:0,roles:0,schedules:0});
+   expect(await academicScaffoldingCounts(db,f.schoolId)).toEqual({students:0,staff:1,classes:0,terms:0,enrollments:0,guardians:0,roles:0,schedules:0});
    const incoming=await f.facilities.work(f.user,f.schoolId),waiting=await f.facilities.work(f.borrower,f.schoolId);
    expect(incoming.needs_me).toMatchObject([{repair_id:repair.id,action:'accept',href:`/areas/facilities?repair_id=${repair.id}`,due_at:null}]);
    expect(waiting.waiting[0]?.message_id).toBe(incoming.needs_me[0]?.message_id);
@@ -44,9 +49,84 @@ describe.skipIf(!enabled)('Facilities native DT repairs',()=>{
    expect(await db.selectFrom('campus_model_commands').select(['state','command_type','expected_revision']).where('id','=',native.command_id).executeTakeFirstOrThrow()).toEqual({state:'accepted',command_type:'facilities.reported',expected_revision:0});
   });
  },60_000);
+ it('times exact urgent repair reminders and escalation, deduplicates overlapping ticks and withdraws accepted work', async()=>{
+  const f=await createFacilitiesFixture(db);
+  const worker=new FacilitiesUrgentFollowUpService(db,new ExecutionDataPlaneScope(),f.events);
+  const at=<T>(minutes:number, fn:()=>Promise<T>)=>{
+   const time=new Date(Date.parse(f.now)+minutes*60_000);
+   return executionEnvironmentStorage.run(createLiveExecutionEnvironment({
+    institution_id:f.schoolId,clock:{now:()=>time,nowIso:()=>time.toISOString()},
+   }),fn);
+  };
+  const notices=()=>db.selectFrom('facilities_urgent_acceptance_notices').select(['repair_id','routing_revision','notice_kind','recipient_user_id'])
+    .where('school_id','=',f.schoolId).orderBy('notice_kind','desc').execute();
+  let urgentId:string;
+  await f.run(async()=>{
+   await expect(setup(f,{urgent_acceptance_reminder_minutes:10,urgent_acceptance_escalation_minutes:5})).rejects.toThrow();
+   expect(await setup(f,{urgent_acceptance_reminder_minutes:5,urgent_acceptance_escalation_minutes:10})).toMatchObject({
+    urgent_acceptance_reminder_minutes:5,urgent_acceptance_escalation_minutes:10,
+   });
+   await f.facilities.report(f.borrower,f.schoolId,report(f));
+   const urgent=await f.facilities.report(f.borrower,f.schoolId,report(f,{urgent:true}));
+   urgentId=urgent.id;
+   await act(f,urgentId,1,'assign',{coordinator_person_id:f.borrowerPersonId,note:'Review this repair if acceptance is delayed.'});
+   expect(await f.facilities.saveSettings(f.user,f.schoolId,{...command(1),handler_person_id:f.custodianPersonId,verifier_mode:'reporter'}))
+    .toMatchObject({urgent_acceptance_reminder_minutes:5,urgent_acceptance_escalation_minutes:10});
+  });
+  await at(4,()=>worker.enqueueDue());
+  expect(await notices()).toEqual([]);
+  await at(5,()=>Promise.all([worker.enqueueDue(),worker.enqueueDue()]));
+  expect(await notices()).toEqual([{repair_id:urgentId!,routing_revision:2,notice_kind:'reminder',recipient_user_id:f.user.id}]);
+  await at(10,()=>worker.enqueueDue());
+  await at(11,()=>worker.enqueueDue());
+  expect(await notices()).toEqual([
+   {repair_id:urgentId!,routing_revision:2,notice_kind:'reminder',recipient_user_id:f.user.id},
+   {repair_id:urgentId!,routing_revision:2,notice_kind:'escalation',recipient_user_id:f.borrower.id},
+  ]);
+  const events=await db.selectFrom('event_outbox').select(['id','audience_user_ids','payload']).where('aggregate_id','=',urgentId!)
+   .where('event_type','=','repair_acceptance.follow_up').orderBy('created_at').execute();
+  expect(events.map(row=>row.audience_user_ids)).toEqual([[f.user.id],[f.borrower.id]]);
+  expect(JSON.stringify(events)).not.toContain('window');
+  const visible=(eventId:string,actor:string)=>sql<{ visible:boolean }>`SELECT notification_event_is_currently_visible(${eventId}::uuid,${actor}::uuid) AS visible`.execute(db);
+  expect((await visible(events[0]!.id,f.user.id)).rows[0]?.visible).toBe(true);
+  expect((await visible(events[0]!.id,f.borrower.id)).rows[0]?.visible).toBe(false);
+  const bell=await db.selectFrom('notifications').select(['recipient_id','title']).where('dedupe_key','in',events.map(item=>`event:${item.id}`)).execute();
+  expect(bell).toEqual(expect.arrayContaining([
+   {recipient_id:f.user.id,title:'Urgent repair awaiting acceptance'},
+   {recipient_id:f.borrower.id,title:'Urgent repair needs your follow-up'},
+  ]));
+  await at(12,()=>act(f,urgentId!,2,'accept'));
+  expect((await visible(events[0]!.id,f.user.id)).rows[0]?.visible).toBe(false);
+  await at(20,()=>worker.enqueueDue());
+  expect(await notices()).toHaveLength(2);
+ },60_000);
+ it('lists active offline staff and keeps the app repair route with its explicit coordinator', async()=>{
+  const f=await createFacilitiesFixture(db);
+  await f.run(async()=>{
+   const school=f.schoolId;
+   const staff=await db.selectFrom('staff_profiles').select(['person_id']).where('school_id','=',school).where('user_id','=',f.user.id).executeTakeFirstOrThrow();
+   expect(staff.person_id).toBeTruthy();
+   const offline=await db.insertInto('school_people').values({school_id:school,first_name:'Rohan',last_name:'Mehta'}).returning('id').executeTakeFirstOrThrow();
+   await db.insertInto('staff_profiles').values({school_id:school,person_id:offline.id,staff_code:'OFFLINE-REPAIR',user_id:null,staff_kind:'non_teaching',joined_on:null,created_by:f.user.id,updated_by:f.user.id,
+      designation:'Technician',employment_type:'full_time',status:'active'}).execute();
+   expect((await f.facilities.options(f.user,school,{search:'Rohan'})).people).toContainEqual(expect.objectContaining({
+     id:offline.id,active_staff:true,has_app_access:false,
+   }));
+   const input={...command(0),handler_person_id:f.custodianPersonId,offline_worker_person_id:offline.id,verifier_mode:'reporter'};
+   expect(await f.facilities.saveSettings(f.user,school,input)).toMatchObject({offline_worker:{id:offline.id},handler:{id:f.custodianPersonId}});
+   expect(await f.facilities.saveSettings(f.user,school,input)).toMatchObject({revision:1});
+   const repair=await f.facilities.report(f.borrower,school,report(f));
+   expect(repair).toMatchObject({offline_worker:{id:offline.id},handler:{id:f.custodianPersonId},state:'reported'});
+   expect((await f.facilities.work(f.user,school)).needs_me).toContainEqual(expect.objectContaining({repair_id:repair.id,action:'accept'}));
+  });
+ });
  it('preserves accepted work, concrete delays, estimates, worker completion, failed verification and checked closure as different facts',async()=>{
   const f=await createFacilitiesFixture(db);await f.run(async()=>{
    await setup(f);let repair=await f.facilities.report(f.borrower,f.schoolId,report(f,{holding_id:f.holdingId,urgent:true}));
+   const incoming=(await f.facilities.work(f.user,f.schoolId)).needs_me[0]!;
+   expect(facilitiesWork(incoming,'needs_me')).toMatchObject({
+     title:'Fictional water leak by window',urgency:'critical',status_label:'Urgent',action_label:'Accept repair',
+   });
    await expect(f.facilities.act(f.borrower,f.schoolId,repair.id,{...command(1),action:'accept'})).rejects.toThrow('exact responsible');
    await expect(act(f,repair.id,1,'complete',{note:'Work done without acceptance'})).rejects.toThrow('Accept the repair');
    repair=await act(f,repair.id,1,'accept');expect(repair).toMatchObject({state:'accepted',revision:2});

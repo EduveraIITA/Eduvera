@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { SCENE_PLACE_KIND_LABELS, type ScenePlaceKind } from '../../../../packages/contracts/src/campus-scenes/scenePlaceProposals';
+import { SCENE_PLACE_KIND_LABELS, scenePlaceKinds, type ScenePlaceKind } from '../../../../packages/contracts/src/campus-scenes/scenePlaceProposals';
 import { CAMPUS_A2UI_BASIC_CATALOG } from '../../lib/campus-a2ui';
 import { Button, Field, Notice } from '../../ui/components';
 import { ChoiceMenu, ControlButton, Disclosure } from '../../ui/DomainControls';
@@ -37,6 +37,7 @@ interface CampusIndoorCounselorProps {
   onDescribeRoom?: (roomId: string) => void;
   onEditRoom: (roomId: string, changes: { name?: string; kind?: ScenePlaceKind }) => void;
   onEditItem?: (roomId: string, itemId: string, changes: { name?: string; quantity?: number | null }) => void;
+  renderItemResources?: (roomId: string, itemId: string) => ReactNode;
   activePin?: CampusIndoorPin | null;
   onPin: (pin: CampusIndoorPin | null) => void;
   canSave: boolean;
@@ -52,7 +53,7 @@ const FIRST_QUESTION: CampusIndoorPrompt = {
   question: 'What rooms and equipment are on this floor?',
   hint: 'Give room names or counts. Include doors, furniture or equipment where you know them.',
 };
-const ROOM_KINDS: readonly ScenePlaceKind[] = ['classroom', 'laboratory', 'library', 'office', 'staff_room', 'workshop', 'residential_room', 'other'];
+const ROOM_KINDS = scenePlaceKinds({ kind: 'room' });
 const ROOM_OPTIONS = ROOM_KINDS.map(value => ({ value, label: SCENE_PLACE_KIND_LABELS[value] ?? value }));
 
 function questionMessages(prompt: CampusIndoorPrompt, answer: string, canSkip: boolean) {
@@ -165,6 +166,7 @@ export function CampusIndoorCounselor(props: CampusIndoorCounselorProps) {
               disabled={locked || !room.pinned || !item.name.trim()} onPress={() => props.onPin({ roomId: room.id, itemId: item.id })} />
             {(item.quantity??0)>20 && !item.quantityLocked && !item.pinned ? <ControlButton title="Place each item individually"
               disabled={locked || !room.pinned || !item.name.trim()} onPress={() => props.onPin({ roomId: room.id, itemId: item.id, individually: true })} /> : null}
+            {props.renderItemResources?.(room.id, item.id)}
             {!room.pinned ? <Text style={[styles.copy, { color: colors.muted }]}>Place this room before adding its items.</Text> : null}
           </Disclosure>)}
         </Disclosure>)}

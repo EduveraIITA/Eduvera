@@ -10,20 +10,24 @@ export function campusReadPollInterval(status: 'pending' | 'error' | 'success', 
   return status === 'error' ? false : interval;
 }
 
-export function useApi<T>(path: string | null, options: { refetchInterval?: number | false; staleTime?: number } = {}) {
+export function useApi<T>(path: string | null, options: { refetchInterval?: number | false; staleTime?: number; retainInFlight?: boolean } = {}) {
   const { scopeKey, status, environment } = useSession();
   const focused = useIsFocused(), href = useUnstableGlobalHref(), client = useQueryClient();
   // Opening a projected destination can mount both the owning screen and its
   // shell. Keep their manifest reads passive without changing manual routes or
   // unrelated endpoint behavior. Separate cache entries still share invalidation.
-  const projectionFlags = path === '/api/v1/workspace' && href
+  const projectionFlags = path?.split('?')[0] === '/api/v1/workspace' && href
     ? new URLSearchParams(href.split('#')[0]?.split('?')[1]).getAll('projection_only')
     : [];
   const projection = projectionFlags.length === 1 && projectionFlags[0] === '1';
+  const requestPath = projection ? `${path}${path?.includes('?') ? '&' : '?'}projection_only=1` : path;
   const queryKey = ['campus', scopeKey, path, ...(projection ? ['projection'] : [])] as const;
   return useQuery<T, Error>({
     queryKey,
-    queryFn: ({ signal }) => apiFetch<T>(projection ? '/api/v1/workspace?projection_only=1' : path!, { signal }),
+    // Small reusable catalogues can finish across local editor switches. The
+    // response still belongs to this exact scoped key and API request context.
+    queryFn: context => apiFetch<T>(requestPath!,
+      options.retainInFlight ? undefined : { signal: context.signal }),
     enabled: focused && !!path && status === 'authenticated' && (!environment.unavailable || !isExecutionRequest(path)),
     staleTime: options.staleTime ?? 15_000,
     // Only an initial read gets a bounded transport retry. A cached source must

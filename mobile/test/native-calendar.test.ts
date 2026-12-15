@@ -180,6 +180,22 @@ test('assessment owner query preserves exact learner and does not fetch a timeta
   assert.equal(reads, 1); assert.equal(result.partial, false); assert.equal(result.entries[0]?.href, undefined);
 });
 
+test('assessment Calendar requests status support and shows overnight cancellation on the overlapping campus date', async () => {
+  const day = '2026-10-16';
+  const cancelled = assessment({ cancelled: true, date: '2026-10-15', scheduled_at: '2026-10-15T18:00:00Z', duration_minutes: 60 });
+  const atMidnight = assessment({ id: 'ends-at-midnight', scheduled_at: '2026-10-15T18:00:00Z', duration_minutes: 30 });
+  const result = await loadNativeCalendarSource('assessments', scope, day, day, mock(path => {
+    assert.equal(new URL(path, 'https://test.invalid').searchParams.get('calendar_status'), '1');
+    return { items: [cancelled, atMidnight] };
+  }));
+  assert.equal(result.entries.length, 1);
+  assert.equal(result.entries[0]?.startsOn, '2026-10-15');
+  assert.equal(result.entries[0]?.endsOn, day);
+  assert.equal(result.entries[0]?.status, 'Cancelled');
+  assert.equal(nativeCalendarAssessmentEntries([assessment()], scope)[0]?.status, undefined);
+  assert.throws(() => nativeCalendarAssessmentEntries([{ ...cancelled, cancelled: 'yes' } as unknown as CalendarAssessmentDate], scope));
+});
+
 test('service owner pages are bounded and response context must match', async () => {
   let reads = 0;
   const result = await loadNativeCalendarSource('services', scope, from, until, mock(path => {
@@ -188,6 +204,18 @@ test('service owner pages are bounded and response context must match', async ()
   }));
   assert.equal(reads, 2); assert.equal(result.entries.length, 1); assert.equal(result.partial, false);
   await assert.rejects(loadNativeCalendarSource('services', scope, from, until, mock(() => diningPage([], { timezone: 'UTC' }))));
+});
+
+test('Calendar accepts the Dining API empty first page and retains its warnings', async () => {
+  const result = await loadNativeCalendarSource('services', scope, from, until, mock(() => diningPage([], {
+    total_pages: 0,
+    warnings: [{ plan_id: 'plan', plan_version_id: 'version', local_date: '2026-10-15', weekday: 4, reason: 'cancelled_for_date', href: '/areas/dining?date=2026-10-15' }],
+  })));
+  assert.equal(result.partial, false);
+  assert.equal(result.entries[0]?.status, 'Cancelled');
+  await assert.rejects(loadNativeCalendarSource('services', scope, from, until, mock(() => diningPage([meal()], { total_pages: 0 }))));
+  await assert.rejects(loadNativeCalendarSource('services', scope, from, until, mock(() => diningPage([], { total_pages: 0, total: 1 }))));
+  await assert.rejects(loadNativeCalendarSource('milestones', scope, from, until, mock(() => publishedPage([], { total_pages: 0 }))));
 });
 
 test('new Event cursors and Dining pages stop after ten pages with explicit partial coverage', async () => {

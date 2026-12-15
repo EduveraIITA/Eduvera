@@ -1,3 +1,4 @@
+import { parseRetainedWriteDisposition } from './retained-write';
 import { diningDateCommandValid, diningDateObsolete } from './dining-operations';
 import { accommodationSetupCommandValid, accommodationSetupKind, accommodationSetupResult } from './accommodation-setup';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -137,6 +138,9 @@ export class RecordedCommandJournal {
     return this.hydrating;
   }
   private message(cause: unknown) { return cause instanceof Error ? cause.message : 'The action could not be confirmed.'; }
+  clearUnretainedError() {
+    if (!this.state.busy && !this.state.pending && !this.state.storageBlocked) this.update({ error: '' });
+  }
   preparationFailed(cause: unknown) { this.update({ error: this.message(cause) }); }
   private async action(context: RecordedCommandContext, operation: (guard: RecordedApiContext) => Promise<void>) {
     if (!this.state.ready || this.state.storageBlocked || this.state.busy) return;
@@ -212,6 +216,30 @@ export class RecordedCommandJournal {
       } else this.update({ error: 'The action is still being checked. Check again shortly.' });
     });
   }
+  discardResource(context: RecordedCommandContext, discard: (command: RecordedCommand, guard: RecordedApiContext) => Promise<'discarded' | 'committed'>) {
+    return this.action(context, async guard => {
+      const command = this.state.pending;
+      if (command?.domain !== 'resources' || command.phase === 'accepted') return;
+      const status = await discard(command, guard);
+      guard.assertCurrent();
+      if (status === 'committed') {
+        if (command.kind === 'item') {
+          this.update({ error: 'This item batch already saved. Recover the exact batch to review every saved copy.' });
+          return;
+        }
+        const receipt = await this.options.confirm(command, guard);
+        guard.assertCurrent();
+        if (receipt.state !== 'accepted' || !await acceptedRecordedResult(command, receipt.result)) {
+          throw new Error('This action already saved, but its exact receipt could not be verified. Check its result again.');
+        }
+        guard.assertCurrent();
+        await this.finish(command, guard, context);
+        return;
+      }
+      await this.options.remove(command, guard);
+      this.update({ pending: null, retryAllowed: false, error: '' });
+    });
+  }
   retry(context: RecordedCommandContext) {
     if (!this.state.retryAllowed) return Promise.resolve();
     return this.action(context, async guard => { const command = this.state.pending; if (!command) return; if (command.kind === 'item' && !context.acceptsItemResult) throw new Error('Exact item batch validation is unavailable. The retained action was kept.'); this.update({ retryAllowed: false }); await this.perform(command, guard, context); });
@@ -255,7 +283,15 @@ export function useRecordedCommand({ scopeKey, domain, root, onAccepted, accepts
       });
     } catch (cause) { journal.preparationFailed(cause); return Promise.resolve(); }
   };
+  const discardResource = () => invoke(context => journal.discardResource(context, async (command, guard) => {
+    const { apiFetch } = await import('./api');
+    const path = command.kind === 'item' ? `${root}/items/retained-writes/${command.key}/discard`
+      : `${root}/loans/${command.sourceId}/retained-writes/${command.key}/discard`;
+    guard.assertCurrent();
+    return parseRetainedWriteDisposition(await apiFetch(path, { method: 'POST', body: '{}' }), command.key);
+  }));
   return { ...state, locked: !state.ready || state.storageBlocked || state.busy || Boolean(state.pending),
-    run: (input: RecordedCommandInput) => invoke(context => journal.run(input, context)), check: () => invoke(context => journal.check(context)), retry: () => invoke(context => journal.retry(context)),
+    clearUnretainedError: () => journal.clearUnretainedError(),
+    discardResource, run: (input: RecordedCommandInput) => invoke(context => journal.run(input, context)), check: () => invoke(context => journal.check(context)), retry: () => invoke(context => journal.retry(context)),
   };
 }

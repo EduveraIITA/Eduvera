@@ -25,6 +25,9 @@ test('calendar parameters use the exact compatibility context without inventing 
 
 test('status checks exact audience and explicit learner, permitting the owning server to resolve self', () => {
   assert.equal(parseCalendarStatus(status(), context, 'live').subscription?.id, id);
+  assert.equal(parseCalendarStatus(status(), context, 'live').subscription_available, false);
+  assert.equal(parseCalendarStatus({ ...status(), subscription_available: true }, context, 'live').subscription_available, true);
+  assert.throws(() => parseCalendarStatus({ ...status(), subscription_available: 'true' }, context, 'live'));
   assert.equal(parseCalendarStatus(status(learner), learner, 'live').scope.student_id, learnerId);
   assert.equal(parseCalendarStatus(status(learner), { ...learner, studentId: undefined }, 'live').scope.student_id, learnerId);
   for (const bad of [null, {}, [], { ...status(), scope: { ...status().scope, portal: 'principal' } },

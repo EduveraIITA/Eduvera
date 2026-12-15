@@ -10,7 +10,7 @@ export interface ElectiveRosterPreview {
   fingerprint: string;
   academic_context: { source_revision: number; destination_revision: number };
   schedule: { state: "ready" | "revision_required"; impacts: Array<{
-    plan_id: string; revision: number; offering_id: string; title: string; starts_on: string; ends_on: string | null; replacement_starts_on: string;
+    plan_id: string; revision: number; offering_id: string; title: string; starts_on: string; ends_on: string | null; replacement_starts_on: string; lab_batch_revision?: number;
   }> };
   catch_up: { prior_destination_sessions: number; instructor_person_id: string | null };
   prior_evidence: { attendance_registers: number; assessment_results: number; assignment_attempts: number };
@@ -46,8 +46,8 @@ export async function previewOfferingElectiveRoster(tx: Transaction<Database>, s
     .where("person_id", "=", person.id).where(eb => eb.or([eb("ends_on", "is", null),eb("ends_on", ">", selection.effective_on)])).executeTakeFirst())
     throw new ElectiveRuleRefusal("This person already has a destination enrollment covering the change. Review the existing enrollment.");
   const plans = (await sql<{ plan_id: string; revision: number; offering_id: string; title: string; starts_on: string; ends_on: string | null;
-    pending: boolean; windows: Array<{ from: string; until: string | null }> }>`SELECT version.id AS plan_id,version.revision,version.offering_id,version.activity_title AS title,
-    version.starts_on::text,version.ends_on::text,
+    lab_batch_id: string | null; activity_timezone: string; pending: boolean; windows: Array<{ from: string; until: string | null }> }>`SELECT version.id AS plan_id,version.revision,version.offering_id,version.activity_title AS title,
+    version.starts_on::text,version.ends_on::text,version.lab_batch_id,version.activity_timezone,
     EXISTS(SELECT 1 FROM schedule_versions draft WHERE draft.school_id=version.school_id AND draft.replaces_version_id=version.id AND draft.state='draft') AS pending,
     COALESCE((SELECT jsonb_agg(jsonb_build_object('from',(change.effective_from AT TIME ZONE version.activity_timezone)::date::text,
       'until',(change.effective_until AT TIME ZONE version.activity_timezone)::date::text) ORDER BY change.effective_from)
@@ -55,13 +55,31 @@ export async function previewOfferingElectiveRoster(tx: Transaction<Database>, s
     FROM schedule_versions version WHERE version.school_id=${schoolId}::uuid AND version.planning_origin='activity' AND version.state='published'
       AND version.offering_id=ANY(${[source.offering_id,destination.offering_id]}::uuid[]) AND(version.ends_on IS NULL OR version.ends_on>=${selection.effective_on}::date)
     ORDER BY version.id`.execute(tx)).rows;
+  const batchIds = [...new Set(plans.flatMap(plan => plan.lab_batch_id ? [plan.lab_batch_id] : []))].sort();
+  const batches = batchIds.length ? (await sql<{ id: string; revision: number }>`SELECT id,revision FROM participation_groups
+    WHERE school_id=${schoolId}::uuid AND id=ANY(${batchIds}::uuid[]) ORDER BY id FOR SHARE`.execute(tx)).rows : [];
   const impacts: ElectiveRosterPreview['schedule']['impacts'] = [];
   for (const plan of plans) {
     const from = plan.starts_on > selection.effective_on ? plan.starts_on : selection.effective_on;
     if (plan.windows.some(window => window.from <= from && (window.until === null || plan.ends_on !== null && window.until > plan.ends_on))) continue;
+    const batch = batches.find(item => item.id === plan.lab_batch_id);
+    if (batch) {
+      const overlap = (await sql<{ touches: boolean }>`SELECT EXISTS(
+        SELECT 1 FROM participation_group_members member JOIN participation_groups batch
+          ON batch.school_id=member.school_id AND batch.id=member.group_id AND batch.is_active
+        WHERE member.school_id=${schoolId}::uuid AND member.group_id=${batch.id}::uuid AND member.person_id=${person.id}::uuid
+          AND (member.ends_on IS NULL OR member.ends_on>=${from}::date)
+          AND (${plan.ends_on}::date IS NULL OR member.starts_on<=${plan.ends_on}::date)
+        UNION ALL SELECT 1 FROM schedule_plan_roster_sources frozen
+        WHERE frozen.school_id=${schoolId}::uuid AND frozen.version_id=${plan.plan_id}::uuid AND frozen.person_id=${person.id}::uuid
+          AND frozen.source_kind='learning_offering' AND ${plan.offering_id}::uuid=${source.offering_id}::uuid
+          AND (frozen.effective_until IS NULL OR frozen.effective_until>(${from}::date::timestamp AT TIME ZONE ${plan.activity_timezone}))
+      ) AS touches`.execute(tx)).rows[0]?.touches;
+      if (!overlap) continue;
+    }
     if (plan.pending || plan.windows.some(window => (!plan.ends_on || window.from <= plan.ends_on) && (!window.until || window.until > from)))
       throw new ElectiveRuleRefusal("An affected course already has another dated timetable change. Finish that change or choose an effective date in its current replacement plan before reviewing this enrollment change.");
-    impacts.push({ plan_id: plan.plan_id, revision: plan.revision, offering_id: plan.offering_id, title: plan.title, starts_on: plan.starts_on, ends_on: plan.ends_on, replacement_starts_on: from });
+    impacts.push({ plan_id: plan.plan_id, revision: plan.revision, offering_id: plan.offering_id, title: plan.title, starts_on: plan.starts_on, ends_on: plan.ends_on, replacement_starts_on: from, ...(batch ? { lab_batch_revision: batch.revision } : {}) });
   }
   const prior = (await sql<{ attendance_registers: number; assessment_results: number; assignment_attempts: number; instructor_person_id: string | null }>`SELECT
     (SELECT count(DISTINCT register.id)::int FROM activity_attendance_registers register JOIN schedule_activity_occurrences occurrence ON occurrence.id=register.occurrence_id AND occurrence.school_id=register.school_id
@@ -77,7 +95,7 @@ export async function previewOfferingElectiveRoster(tx: Transaction<Database>, s
     (SELECT appointment.person_id FROM learning_offering_teaching_assignments appointment WHERE appointment.school_id=${schoolId}::uuid
       AND appointment.offering_id=${destination.offering_id}::uuid AND appointment.can_publish AND appointment.starts_on<=${selection.effective_on}::date
       AND(appointment.ends_on IS NULL OR appointment.ends_on>${selection.effective_on}::date) ORDER BY appointment.id LIMIT 1) AS instructor_person_id`.execute(tx)).rows[0]!;
-  const priorDestinationSessions=await countExpectedOfferingSessionsBefore(tx,schoolId,destination.offering_id,selection.effective_on);
+  const priorDestinationSessions=await countExpectedOfferingSessionsBefore(tx,schoolId,destination.offering_id,selection.effective_on,person.id);
   const review = { selection, academic_context: { source_revision: source.revision, destination_revision: destination.revision },
     schedule: { state: impacts.length ? "revision_required" as const : "ready" as const, impacts },
     catch_up: { prior_destination_sessions: priorDestinationSessions, instructor_person_id: prior.instructor_person_id },

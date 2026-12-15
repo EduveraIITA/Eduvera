@@ -14,7 +14,8 @@ test('organization rejects cycles, missing parents, duplicate identities and exc
 });
 test('inactive links can be retained or removed but not newly introduced', () => {
   const staff: StaffPerson[] = [{ id: id(9), first_name: 'Asha', last_name: 'Rao', designation: 'Teacher', status: 'inactive' }], linked = { ...node(1), member_ids: [id(9)] };
-  assert.match(organizationProblems([linked], staff, [node(1)]), /Only active/);
+  assert.match(organizationProblems([linked], staff, [node(1)]), /Inactive staff/);
+  assert.equal(organizationProblems([linked], [{ ...staff[0]!, status: 'onboarding' }], [node(1)]), '');
   assert.equal(organizationProblems([linked], staff, [linked]), '');
   assert.equal(organizationProblems([node(1)], staff, [linked]), '');
   assert.match(organizationProblems([{ ...linked, head_staff_id: id(8) }], staff, [linked]), /staff record/);

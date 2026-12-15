@@ -15,6 +15,7 @@ function manifest(): AssistantNavigationManifest {
       now: [],
       next: [
         { title: 'Track practice', href: `/areas/attendance/registers?date=2026-12-03&register_id=${existingRegister}` },
+        { title: 'Calendar publication editor', href: '/areas/calendar?calendar_action=publish' },
         { title: 'Gym practice', href: `/areas/attendance/registers?occurrence_id=${occurrence}` },
         { title: 'Learner work by person', href: `/areas/messages/assignments?scope=person&person_id=${alex}` },
         { title: 'Same selected learner', href: `/areas/people/records?student=${sara}` },
@@ -26,6 +27,7 @@ function manifest(): AssistantNavigationManifest {
       items: [
         { title: 'Admissions thread', href: `/areas/messages/conversations?conversation=${conversation}` },
         { title: 'Ended route', href: '/areas/reports/remarks', state: 'access_ended' },
+        { title: 'Review assigned care case', href: `/areas/care/concerns?section=cases&case=${occurrence}&case_revision=3`, state: 'action_required' },
       ],
     },
     areas: [
@@ -52,9 +54,10 @@ function manifest(): AssistantNavigationManifest {
 describe('Assistant navigation destinations', () => {
   it('discovers shell, owner-contributed surfaces, and parent-authorized settings', () => {
     const available = assistantNavigationDestinations(manifest());
+    expect(available.some(item => item.href.includes('calendar_action'))).toBe(false);
     for (const [query, href] of [
       ['the Home tab', '/today?projection_only=1'],
-      ['Calendar', '/areas/calendar?projection_only=1'],
+      ['Calendar', '/areas/calendar'],
       ['Attendance Registers', '/areas/attendance/registers?projection_only=1'],
       ['Appearance', '/more/account/appearance?projection_only=1'],
       ['Account security', '/more/account/security?projection_only=1'],
@@ -101,7 +104,7 @@ describe('Assistant navigation destinations', () => {
       href: `/areas/messages/conversations?conversation=${conversation}&projection_only=1`,
     } });
     expect(findAssistantDestinations(available, 'Same selected learner')).toMatchObject({ kind: 'match' });
-    for (const query of ['Gym practice', 'Ended route', 'Alex’s attendance records', 'Learner work by person', 'Other learner record', 'Conflicting learner selectors']) {
+    for (const query of ['Gym practice', 'Ended route', 'Review assigned care case', 'Alex’s attendance records', 'Learner work by person', 'Other learner record', 'Conflicting learner selectors']) {
       expect(findAssistantDestinations(available, query)).toEqual({ kind: 'unavailable' });
     }
   });

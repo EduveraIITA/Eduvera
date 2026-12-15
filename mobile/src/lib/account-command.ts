@@ -23,7 +23,7 @@ export class AccountCommandGate {
       const confirmed = options.confirm(response); options.assertCurrent();
       this.update({ pending: { request: original, phase: 'acknowledged', inspected: false } });
       options.accepted?.(confirmed); await options.refresh(); options.assertCurrent();
-      this.update({ pending: null, message: 'Saved state refreshed.' }); return true;
+      this.update({ pending: null, message: 'Refreshed.' }); return true;
     } catch (cause) {
       const status = cause && typeof cause === 'object' ? (cause as { status?: unknown }).status : undefined;
       // An acknowledged write survives any later refresh/storage/context failure.

@@ -18,10 +18,11 @@ import { AccommodationModule } from "../facilities/accommodation/accommodation.m
 import { DiningModule } from "../dining/dining.module.js";
 import { GateModule } from "../gate/gate.module.js";
 import { AssessmentsModule } from "../assessments/assessments.module.js";
+import { DepartureCoordinationModule } from "../departure-coordination/departure-coordination.module.js";
 import { RestrictedCareModule } from "../restricted-care/restricted-care.module.js";
 
 @Module({
-  imports: [CampusModelCoreModule, RequestsModule, SchedulePlanningModule, ActivityAttendanceKernelModule, StaffOperationsModule, LearningAssignmentsModule, FinanceArrangementsModule, NativeFeeReviewsModule, GovernanceModule, ResourceLoansModule, FacilitiesModule, AccommodationModule, DiningModule, GateModule, RestrictedCareModule, AssessmentsModule],
+  imports: [CampusModelCoreModule, RequestsModule, SchedulePlanningModule, ActivityAttendanceKernelModule, StaffOperationsModule, LearningAssignmentsModule, FinanceArrangementsModule, NativeFeeReviewsModule, GovernanceModule, ResourceLoansModule, FacilitiesModule, AccommodationModule, DiningModule, GateModule, RestrictedCareModule, AssessmentsModule, DepartureCoordinationModule],
   controllers: [WorkspaceController],
   providers: [WorkspaceRepository, WorkspaceService, ActivityWorkspaceProjection],
   exports: [WorkspaceRepository, WorkspaceService],

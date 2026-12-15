@@ -5,8 +5,10 @@ import { DatabaseService } from '../src/database/database.service.js';
 import { CampusModelCoreService } from '../src/campus-model-core/campus-model-core.service.js';
 import { GateService } from '../src/gate/gate.service.js';
 import type { SchoolEventService } from '../src/school/school-event.service.js';
+import { SchoolService } from '../src/school/school.service.js';
 import { verifyPassword } from '../src/auth/password.js';
 import { effectiveSchoolAccess } from '../src/roles/authorization.js';
+import { OperatingDayRepository } from '../src/operating-day/operating-day.repository.js';
 import type { AuthUser } from '../src/common/request.js';
 import { requireIsolatedTestDatabaseUrl } from './test-database.js';
 const isolated=process.env.TEST_DATABASE_ISOLATED==='true';
@@ -98,11 +100,14 @@ suite('gate lifecycle, account provisioning and current authority',()=>{
   const saved=await service.staffMovement(guard,school,entry);
   expect(await service.staffMovement(guard,school,entry)).toEqual(saved);
   await expect(service.staffMovement(guard,school,{...entry,command_id:randomUUID()})).rejects.toThrow(/Movement changed/);
-  await service.staffMovement(guard,school,{...entry,direction:'out',command_id:randomUUID()});
+  const exit=await service.staffMovement(guard,school,{...entry,direction:'out',command_id:randomUUID()});
   expect(await service.staffProfile(guard,school,profile)).toMatchObject({id:profile,direction:'out'});
   expect((await query('SELECT count(*)::int count FROM gate_staff_events WHERE staff_profile_id=$1',[profile])).count).toBe(2);
   expect((await query('SELECT count(*)::int count FROM attendance_records WHERE student_id=$1',[student])).count).toBe(0);
   expect((await service.workspace(guard,school)).activity.some(item=>item.kind==='staff'&&item.person_id===profile)).toBe(true);
+  await expect(service.correctMovement(admin,school,{kind:'staff',movement_id:saved.id,command_id:randomUUID(),reason:'Stale entry is followed by an exit'})).rejects.toThrow(/latest effective/);
+  await service.correctMovement(admin,school,{kind:'staff',movement_id:exit.id,command_id:randomUUID(),reason:'Exit recorded for the wrong staff member'});
+  expect(await service.staffProfile(guard,school,profile)).toMatchObject({direction:'in'});
   await expect(service.staff(outsider,school,'Neha')).rejects.toThrow(/permission/);
  });
  it('blocks exit without a pickup pass and rejects QR from another institution',async()=>{
@@ -121,11 +126,59 @@ suite('gate lifecycle, account provisioning and current authority',()=>{
  });
  it('consumes a pickup QR, records handover and movement atomically, and rejects replay',async()=>{
   const pass=await service.issuePass(admin,school,{student_id:student,kind:'pickup'});
-  await service.movement(guard,school,{student_id:student,direction:'out',qr:pass.qr,command_id:randomUUID(),identity_verified:true});
+  const exit=await service.movement(guard,school,{student_id:student,direction:'out',qr:pass.qr,command_id:randomUUID(),identity_verified:true});
+  const input={kind:'student',movement_id:exit.id,command_id:randomUUID(),reason:'Pickup exit was recorded in error'};
+  await expect(service.correctMovement(admin,school,input)).rejects.toThrow(/exact pickup handover/);
   expect((await query('SELECT state FROM departure_plans WHERE id=$1',[plan])).state).toBe('completed');
-  expect((await query('SELECT count(*)::int count FROM departure_handovers WHERE plan_id=$1',[plan])).count).toBe(1);
+  expect(await query(`SELECT handover.gate_event_id, handover.occurred_at = movement.occurred_at same_observation
+    FROM departure_handovers handover JOIN gate_events movement ON movement.id = handover.gate_event_id
+    WHERE handover.plan_id=$1`,[plan])).toEqual({gate_event_id:exit.id,same_observation:true});
+  await expect(query('UPDATE departure_handovers SET gate_event_id=NULL WHERE plan_id=$1',[plan]))
+    .rejects.toThrow(/evidence cannot be reassigned/);
+  await expect(service.scan(guard,school,{qr:pass.qr})).rejects.toThrow(/already been used/);
+  const review=(await service.workspace(admin,school)).activity.find(item=>item.id===exit.id)?.pickup_exit;
+  expect(review).toMatchObject({plan_revision:2,outing:null});
+  const request={...input,pickup_exit:review!};
+  await expect(service.correctMovement(guard,school,request)).rejects.toThrow(/administrator/);
+  await expect(service.correctMovement(admin,school,{...request,pickup_exit:{...review,plan_revision:1}})).rejects.toThrow(/pickup has changed/);
+  const receipt=await service.correctMovement(admin,school,request);
+  expect(receipt).toMatchObject({pickup_exit:{...review,replacement_state:'planned'}});
+  const newPlan=(await query('SELECT * FROM departure_plans WHERE supersedes_plan_id=$1',[plan]));
+  expect(newPlan).toMatchObject({state:'planned',revision:3,is_current:true});
+  expect(await service.correctMovement(admin,school,request)).toEqual(receipt);
+  expect(await service.movementCorrectionConfirmation(admin,school,input.command_id)).toEqual({state:'accepted',result:receipt});
+  await expect(service.correctMovement(admin,school,{...request,reason:'Different reason'})).rejects.toThrow(/different gate correction/);
+  expect(await service.student(guard,school,student)).toMatchObject({direction:'in',plan_state:'planned'});
+  expect(await query('SELECT state,is_current FROM departure_plans WHERE id=$1',[plan])).toEqual({state:'completed',is_current:false});
   await expect(service.scan(guard,school,{qr:pass.qr})).rejects.toThrow(/already been used/);
   expect(events.enqueueUserEvent).toHaveBeenCalled();
+ });
+ it('withdraws the latest erroneous entry with exact recovery while keeping original and historical figures',async()=>{
+  const learner=(await query("WITH p AS (INSERT INTO school_people(school_id,first_name,last_name) VALUES($1,'Correctable','Learner') RETURNING id) INSERT INTO students(school_id,person_id,admission_number) SELECT $1,id,$2 FROM p RETURNING id",[school,randomUUID()])).id;
+  const at=await query("SELECT (now() AT TIME ZONE 'UTC')::date::text AS date");
+  const repository=new OperatingDayRepository(db);
+  const before=await repository.gateTotals(school,at.date,'UTC',new Date().toISOString());
+  const entry=await service.movement(guard,school,{ student_id:learner,direction:'in',command_id:randomUUID(),identity_verified:true });
+  const original=(await query('SELECT * FROM gate_events WHERE id=$1',[entry.id]));
+  const input={movement_id:entry.id,command_id:randomUUID(),kind:'student',reason:'Selected the wrong learner'};
+  await expect(service.correctMovement(guard,school,input)).rejects.toThrow(/administrator/);
+  await expect(service.correctMovement({...admin,active_school_id:otherSchool},school,input)).rejects.toThrow(/current campus/);
+  const [receipt, repeat]=await Promise.all([service.correctMovement(admin,school,input),service.correctMovement(admin,school,input)]);
+  expect(repeat).toEqual(receipt);
+  expect(await service.movementCorrectionConfirmation(admin,school,input.command_id)).toEqual({state:'accepted',result:receipt});
+  await expect(service.correctMovement(admin,school,{...input,reason:'Changed reasons'})).rejects.toThrow(/different gate correction/);
+  expect(await query('SELECT * FROM gate_events WHERE id=$1',[entry.id])).toEqual(original);
+  expect(await service.student(guard,school,learner)).toMatchObject({direction:null});
+  const schoolRead=new SchoolService(db,events as unknown as SchoolEventService,{} as never);
+  expect(await schoolRead.latestGate(learner)).toBeNull();
+  expect(await schoolRead.dbGateEvents(learner)).toMatchObject([{id:entry.id,direction:'in',direction_label:'Entry corrected'}]);
+  expect((await service.workspace(admin,school)).activity.find(item=>item.id===entry.id)).toMatchObject({corrected_at:expect.any(Date)});
+  expect(await repository.gateTotals(school,at.date,'UTC',new Date(original.occurred_at).toISOString())).toEqual({...before,entries:before.entries+1});
+  expect(await repository.gateTotals(school,at.date,'UTC',new Date().toISOString())).toEqual(before);
+  expect(await query("SELECT state FROM campus_model_observations WHERE source_type='gate.movement' AND source_record_id=$1",[entry.id])).toEqual({state:'superseded'});
+  await expect(service.correctMovement(admin,school,{...input,command_id:randomUUID()})).rejects.toThrow(/latest effective/);
+  const fresh=await service.movement(guard,school,{ student_id:learner,direction:'in',command_id:randomUUID(),identity_verified:true });
+  expect(fresh.id).not.toBe(entry.id);
  });
  it('requires visitor approval and allows QR check-in and checkout only in order',async()=>{
   const visitor=await service.visitor(guard,school,{name:'Visitor Test',phone:'9876543210',host_user_id:admin.id});
@@ -140,4 +193,58 @@ suite('gate lifecycle, account provisioning and current authority',()=>{
   await service.visitorAction(guard,school,visitor.id,'out');
   await expect(service.scan(guard,school,{qr:pass.qr})).rejects.toThrow(/already used/);
  });
+ it('corrects the latest visitor observation, retains approval and requires a fresh pass',async()=>{
+  const registered=await service.visitor(guard,school,{name:'Fictional visitor correction',phone:'9876543210',host_user_id:admin.id});
+  const approval=await service.visitorAction(admin,school,registered.id,'approve',{expected_revision:registered.revision});
+  const issued=await service.visitorPass(admin,school,registered.id);
+  const entered=await service.visitorAction(guard,school,registered.id,'in',{expected_revision:approval.visitor.revision});
+  const exited=await service.visitorAction(guard,school,registered.id,'out',{expected_revision:entered.visitor.revision});
+  const input={kind:'visitor',movement_id:registered.id,command_id:randomUUID(),reason:'Wrong checkout recorded',
+    visitor_movement:{direction:'out',expected_revision:exited.visitor.revision}};
+  await expect(service.correctMovement(guard,school,input)).rejects.toThrow();
+  await expect(service.correctMovement(admin,school,{...input,visitor_movement:{direction:'in',expected_revision:entered.visitor.revision}})).rejects.toThrow('latest');
+  const corrected=await service.correctMovement(admin,school,input);
+  expect(corrected).toMatchObject({id:input.command_id,kind:'visitor',
+    visitor_movement:{direction:'out',revision:exited.visitor.revision+1,state:'inside'}});
+  expect(await service.correctMovement(admin,school,input)).toEqual(corrected);
+  expect(await service.movementCorrectionConfirmation(admin,school,input.command_id)).toEqual({state:'accepted',result:corrected});
+  await expect(service.correctMovement(admin,school,{...input,reason:'Different audit reason'})).rejects.toThrow('different gate correction');
+  expect((await service.workspace(admin,school,{visitor_id:registered.id})).focused_visitor)
+    .toMatchObject({state:'inside',checked_in_at:entered.visitor.checked_in_at,checked_out_at:null});
+  expect((await service.workspace(admin,school)).activity).toEqual(expect.arrayContaining([expect.objectContaining({
+    id:input.command_id,person_id:registered.id,kind:'visitor',direction:'out',corrected_at:expect.any(Date),is_latest:false,
+  })]));
+  expect((await service.visitorAction(admin,school,registered.id,'approve',{expected_revision:registered.revision})).decision)
+    .toEqual(approval.decision);
+  expect(await query("SELECT state FROM campus_model_observations WHERE source_type='gate.visitor_movement' AND source_record_id=$1",
+    [registered.id+':'+exited.visitor.revision])).toEqual({state:'superseded'});
+  expect(await query("SELECT state FROM campus_model_observations WHERE source_type='gate.visitor_movement' AND source_record_id=$1",
+    [registered.id+':'+entered.visitor.revision])).toEqual({state:'accepted'});
+  await expect(service.scan(guard,school,{qr:issued.qr})).rejects.toThrow('not found');
+
+  const entryCorrection=await service.correctMovement(admin,school,{
+    ...input,command_id:randomUUID(),reason:'Initial entry was also mistaken',
+    visitor_movement:{direction:'in',expected_revision:exited.visitor.revision+1},
+  });
+  expect(entryCorrection).toMatchObject({visitor_movement:{direction:'in',state:'approved',revision:exited.visitor.revision+2}});
+  const restored=(await service.workspace(admin,school,{visitor_id:registered.id})).focused_visitor;
+  expect(restored).toMatchObject({state:'approved',checked_in_at:null,checked_out_at:null,approval:{state:'approved'}});
+  const renewal=await service.visitorPass(admin,school,registered.id);
+  expect(await service.scan(guard,school,{qr:renewal.qr})).toHaveProperty('kind','visitor');
+  const actual=await service.visitorAction(guard,school,registered.id,'in',{expected_revision:restored!.revision});
+  expect(actual.visitor.state).toBe('inside');
+  await expect(service.correctMovement(admin,school,{...input,command_id:randomUUID()})).rejects.toThrow('latest');
+ });
+ it('corrects direct visitor check-in without creating a host or a host approval decision',async()=>{
+  const visitor=await service.visitor(guard,school,{name:'Synthetic direct visitor',phone:'9876543210'});
+  expect(visitor).toMatchObject({state:'inside',host_user_id:null,approval:null});
+  await service.correctMovement(admin,school,{kind:'visitor',movement_id:visitor.id,command_id:randomUUID(),reason:'Visitor did not cross',
+    visitor_movement:{direction:'in',expected_revision:visitor.revision}});
+  const current=(await service.workspace(admin,school,{visitor_id:visitor.id})).focused_visitor;
+  expect(current).toMatchObject({state:'approved',host_user_id:null,approval:null,checked_in_at:null});
+  expect((await service.visitorAction(guard,school,visitor.id,'in',{expected_revision:current!.revision})).visitor).toMatchObject({
+    state:'inside',host_user_id:null,approval:null,
+  });
+ });
+
 });

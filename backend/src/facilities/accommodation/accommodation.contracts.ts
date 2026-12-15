@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hostelEligibilityReview } from './hostel-eligibility.js';
 const id = z.uuid(),
   revision = z.number().int().min(0),
   text = (max: number) => z.string().trim().max(max).default("");
@@ -24,9 +25,14 @@ export const accommodationRoom = z
     sleeping_capacity: z.number().int().min(1).max(1000),
     allocation_mode: mode,
     active: z.boolean().default(true),
+    generate_named_beds: z.literal(true).optional(),
     reason: text(1000),
   })
-  .strict();
+  .strict()
+  .refine(input => !input.generate_named_beds || (
+    !input.id && input.expected_revision === 0 && input.active &&
+    input.allocation_mode === "shared" && input.sleeping_capacity <= 26
+  ), { path: ["generate_named_beds"], message: "Generate bed names for a new active shared room with 1 to 26 sleeping places." });
 export const accommodationPlace = z
   .object({
     ...command,
@@ -47,6 +53,7 @@ export const accommodationOffer = z
       .enum(["coordinator_allocation", "resident_offer"])
       .optional(),
     resident_person_id: id,
+    hostel_eligibility_review: hostelEligibilityReview.optional(),
     room_id: id,
     place_id: id.nullable().default(null),
     coordinator_person_id: id,
@@ -120,6 +127,8 @@ export const accommodationOptions = z
     stay_id: id.optional(),
     repair_id: id.optional(),
     person_id: id.optional(),
+    people_scope: z.literal("resident").optional(),
+    space_scope: z.literal("residential_room").optional(),
     room_id: id.optional(),
     room_type_id: id.optional(),
     place_id: id.optional(),

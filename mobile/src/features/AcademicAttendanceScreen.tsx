@@ -12,12 +12,13 @@ import { useSession } from '../auth/SessionProvider';
 import { apiFetch, captureApiContext, getApiOrigin } from '../lib/api';
 import { academicAttendanceHistoryPath, academicAttendanceHref, academicAttendancePath, academicAttendanceSource, academicRosterPage, academicStatusLabels, assertAcademicAttendanceAccess, normalizeAcademicAttendanceDetail, normalizeAcademicAttendanceHistory, type AcademicAttendanceDetail, type AcademicAttendanceSource, type AcademicAttendanceStatus } from '../lib/academic-attendance';
 import { useApi } from '../lib/query';
+import { attendanceOnlineWriteAvailable } from '../lib/attendance-offline-store';
 import { useAcademicRegisterAction } from '../lib/use-academic-register-action';
 import { useAcademicSessionCommand } from '../lib/use-academic-session-command';
 import type { AcademicSessionMark } from '../lib/academic-session-command';
 import { Button, Empty, Field, LinkButton, Loading, Notice, Page, usePageScroll } from '../ui/components';
 import { AttendanceDateBar, AttendanceSearch } from '../ui/AttendanceControls';
-import { ControlButton, InfoDisclosure, SegmentedControl } from '../ui/DomainControls';
+import { ControlButton, Disclosure, InfoDisclosure, SegmentedControl } from '../ui/DomainControls';
 import { AttendanceParticipantRow } from '../ui/AttendanceParticipantRow';
 import { useTheme } from '../ui/theme';
 import { AttendanceSheet } from './attendance/AttendanceSheet';
@@ -54,14 +55,21 @@ export function AcademicAttendanceScreen({ href, onNavigate, manifest, source }:
   if (access.error) return <Page title="Attendance"><Empty title="This register is unavailable" message={access.error} /><ScreenBack title="Back to registers" fallbackHref="/areas/attendance/registers" /></Page>;
   if (query.isPending) return <Page title="Attendance"><Loading label="Opening academic register…" /></Page>;
   const accessLost = query.isError && [401,403,404].includes(Number((query.error as {status?: number})?.status));
-  if (accessLost || resolved.error || !resolved.data) return <Page title="Attendance"><Empty title="The academic register could not be opened" message={resolved.error || query.error?.message || 'Refresh to confirm the exact source register.'} onRetry={() => void query.refetch()} /><ScreenBack title="Back to registers" fallbackHref="/areas/attendance/registers" /></Page>;
-  return <Page title="Attendance" refreshing={query.isRefetching} onRefresh={() => void query.refetch()}>
-    <AcademicRegisterReview key={`${scopeKey}:${academicAttendancePath(source)}`} href={href} onNavigate={onNavigate} raw={query.data as AttendanceOfflineScreen} readFailure={query.isError ? query.error.message : ''} canAskQuestion={manifest.areas.find(area => area.key === 'attendance')?.capabilities.includes('followups.manage') === true} data={resolved.data} source={source} surface={access.surface!} onDateChange={(date, discarded) => (discarded ? complete : onNavigate)(source.kind === 'daily_class' ? academicAttendanceHref({ ...source, date }).replace('/areas/attendance/registers',href.split('?')[0]!) : `/areas/attendance/registers?${new URLSearchParams({ date })}`)} onRefresh={() => void query.refetch()} refreshing={query.isRefetching} />
+  if (accessLost || resolved.error || !resolved.data) return <Page title="Attendance">
+    <Empty title="The academic register could not be opened" message={resolved.error || query.error?.message || 'Refresh to confirm the exact source register.'} onRetry={() => void query.refetch()} />
+    {source.kind === 'daily_class' && !accessLost && offline.blocked
+      ? <AttendanceOfflineStatus offline={offline} classSectionId={source.classSectionId} date={source.date} onReload={() => void query.refetch()} /> : null}
+    <ScreenBack title="Back to registers" fallbackHref="/areas/attendance/registers" />
+  </Page>;
+  return <Page title={resolved.data.session?.subjectName || resolved.data.className}
+    subtitle={resolved.data.session ? `${resolved.data.className} · Attendance` : 'Daily attendance'}
+    refreshing={query.isRefetching} onRefresh={() => void query.refetch()}>
+    <AcademicRegisterReview key={`${scopeKey}:${academicAttendancePath(source)}`} href={href} onNavigate={onNavigate} raw={query.data as AttendanceOfflineScreen} readFailure={query.isError ? query.error.message : ''} canAskQuestion={manifest.areas.find(area => area.key === 'attendance')?.capabilities.includes('followups.manage') === true} data={resolved.data} source={source} surface={access.surface!} offline={offline} onDateChange={(date, discarded) => (discarded ? complete : onNavigate)(source.kind === 'daily_class' ? academicAttendanceHref({ ...source, date }).replace('/areas/attendance/registers',href.split('?')[0]!) : `/areas/attendance/registers?${new URLSearchParams({ date })}`)} onRefresh={() => void query.refetch()} refreshing={query.isRefetching} />
   </Page>;
 }
 
-function AcademicRegisterReview({ data, source, surface, onDateChange, onRefresh, refreshing,href,onNavigate,canAskQuestion,readFailure,raw }: { raw: AttendanceOfflineScreen; data: AcademicAttendanceDetail; source: AcademicAttendanceSource; surface: WorkspaceAreaSurface; onDateChange: (date: string, discarded?: boolean) => void; onRefresh: () => void; refreshing: boolean;href: string;onNavigate(href: string): void;canAskQuestion: boolean;readFailure: string }) {
-  const { environment, user } = useSession(), { colors } = useTheme(), scrollToTop = usePageScroll(), offline = useAttendanceOfflineContinuity(), focused = useIsFocused();
+function AcademicRegisterReview({ data, source, surface, onDateChange, onRefresh, refreshing,href,onNavigate,canAskQuestion,readFailure,raw,offline }: { offline: ReturnType<typeof useAttendanceOfflineContinuity>; raw: AttendanceOfflineScreen; data: AcademicAttendanceDetail; source: AcademicAttendanceSource; surface: WorkspaceAreaSurface; onDateChange: (date: string, discarded?: boolean) => void; onRefresh: () => void; refreshing: boolean;href: string;onNavigate(href: string): void;canAskQuestion: boolean;readFailure: string }) {
+  const { environment, user } = useSession(), { colors } = useTheme(), scrollToTop = usePageScroll(), focused = useIsFocused();
   const active = useRef(focused); active.current = focused;
   useEffect(() => () => { active.current = false; },[]);
   const devicePending = source.kind === 'daily_class' && offline.hasPending(source.classSectionId,source.date);
@@ -80,7 +88,7 @@ function AcademicRegisterReview({ data, source, surface, onDateChange, onRefresh
   const scope = useMemo(() => ({ actorId: user!.id, schoolId: data.schoolId, mode: environment.mode, namespaceId: environment.namespace_id ?? null, origin }), [user?.id, data.schoolId, environment.mode, environment.namespace_id, origin]);
   const write = useAcademicSessionCommand(scope, source.kind === 'scheduled_session' ? source.sessionId : null, surface, accepted => { setBasis(accepted); setMarks(toMarks(accepted)); setReason(''); setPhotoSessionId(''); setNotice('Session attendance saved.'); onRefresh(); }, href);
   const action = useAcademicRegisterAction(scope,source,surface,(accepted,receipt) => { setBasis(accepted); setMarks(toMarks(accepted)); setReason(''); setUnlockReason(''); setUnlockOpen(false); setEvidenceNotes({}); setSourceReference(''); if(receipt.status === 'accepted')setPhotoSessionId(''); setNoticeTone(receipt.status === 'accepted' ? 'success' : 'warning'); setNotice(receipt.message); onRefresh(); }, href);
-  const busy = write.busy || action.busy || offline.busy || deviceSaving, pending = write.pending || action.pending || devicePending, locked = write.locked || action.locked || !!readFailure || deviceSaving || devicePending || source.kind === 'daily_class' && (!offline.ready || offline.blocked);
+  const busy = write.busy || action.busy || offline.busy || deviceSaving, pending = write.pending || action.pending || devicePending, locked = write.locked || action.locked || !!readFailure || deviceSaving || devicePending || source.kind === 'daily_class' && !attendanceOnlineWriteAvailable(offline, source.classSectionId, source.date);
   const canReview = surface.capabilities.includes('attendance.review');
   const changed = marks.some(mark => { const saved = basis.roster.find(row => row.id === mark.student_id); return !saved || saved.status !== mark.status || saved.remarks.trim() !== mark.remarks.trim(); });
   const dirty = changed || !!reason.trim() || !!unlockReason.trim() || Object.values(evidenceNotes).some(value => !!value.trim()) || !!sourceReference.trim() || !!photoSessionId, conflict = data.register.revision > basis.register.revision && dirty;
@@ -108,8 +116,31 @@ function AcademicRegisterReview({ data, source, surface, onDateChange, onRefresh
       const detail = normalizeAcademicAttendanceDetail(saved,source,basis.schoolId,surface); setBasis(detail);setMarks(toMarks(detail));setReason('');setSourceReference('');setPhotoSessionId('');setNoticeTone('warning');setNotice('Saved securely on this device. These observations are not submitted attendance.');onRefresh();
     } catch(cause) { try { guard.assertCurrent(); if(active.current) { setNoticeTone('warning');setNotice(message(cause)); } } catch {} } finally {sourceOperation.current=false;if(active.current)setDeviceSaving(false);}
   };
-  const submit = async () => { if (sourceOperation.current || offlineSnapshot || devicePending) return;sourceOperation.current=true;setNotice('');try{ if (source.kind === 'daily_class') await action.run('daily_capture',basis,{ records: marks,reason,captureSource,sourceReference,...(photoSessionId ? {photoSessionId}:{}),observedAt: environment.virtual_clock?.now ?? new Date().toISOString() }); else await write.submit(basis,marks,reason,photoSessionId || undefined);}finally{sourceOperation.current=false;} };
-  const finalize = () => Alert.alert('Finalize this register?','Teachers cannot correct a final register until an authorized reviewer reopens it.',[{ text: 'Keep submitted',style: 'cancel' },{ text: 'Finalize register',onPress: () => { void action.run('finalize',basis,{}); } }]);
+  const runRegisterAction: typeof action.run = async (...args) => {
+    try {
+      if (offlineSnapshot) throw new Error('Reconnect and load the current school register before changing it.');
+      if (source.kind === 'daily_class') offline.assertOnlineAvailable(source.classSectionId, source.date);
+      return await action.run(...args);
+    } catch (cause) {
+      setNoticeTone('warning');
+      setNotice(message(cause));
+      return false;
+    }
+  };
+  const submit = async () => {
+    if (sourceOperation.current || offlineSnapshot || devicePending || !editable) return;
+    sourceOperation.current = true;
+    setNotice('');
+    try {
+      if (source.kind === 'daily_class') {
+        await runRegisterAction('daily_capture', basis, { records: marks, reason, captureSource, sourceReference,
+          ...(photoSessionId ? { photoSessionId } : {}), observedAt: environment.virtual_clock?.now ?? new Date().toISOString() });
+      } else {
+        await write.submit(basis, marks, reason, photoSessionId || undefined);
+      }
+    } finally { sourceOperation.current = false; }
+  };
+  const finalize = () => Alert.alert('Finalize this register?','Teachers cannot correct a final register until an authorized reviewer reopens it.',[{ text: 'Keep submitted',style: 'cancel' },{ text: 'Finalize register',onPress: () => { void runRegisterAction('finalize',basis,{}); } }]);
   const decide = (id: string,accepted: boolean) => { if (changed || reason.trim()) { setNotice('Save or discard register edits before reviewing a check-in.'); return; } void action.run(accepted ? 'evidence_accept' : 'evidence_reject',basis,{ evidenceId: id,reason: evidenceNotes[id] ?? '' }); };
   const changePage = (next: number) => { setPage(next); scrollToTop(); };
   const historyPages = Math.max(1, Math.ceil(historyProof.rows.length / 8)), currentHistoryPage = Math.min(historyPage, historyPages);
@@ -122,25 +153,40 @@ function AcademicRegisterReview({ data, source, surface, onDateChange, onRefresh
   const questionPerson = questionOptions.find(row => row.id === questionStudent) ?? (retainedQuestion && retainedQuestion.studentId === questionStudent ? {id: retainedQuestion.studentId,name: basis.roster.find(row => row.id === retainedQuestion.studentId)?.name ?? 'Original learner',attendanceId: retainedQuestion.attendanceId,attendanceRevision: retainedQuestion.revision,status: retainedQuestion.status as AcademicAttendanceStatus} : undefined);
   if(photoOpen) return <AttendancePhotoScreen href={href} basis={{...basis,roster:displayed}} source={source} surface={surface} disabled={locked || !!pending || conflict || !!readFailure} onNavigate={onNavigate} onClose={()=>setPhotoOpen(false)} onApply={(records,id)=>{setMarks(current=>current.map(mark=>({...mark,...records.find(row=>row.student_id===mark.student_id)})));setPhotoSessionId(id);setPhotoOpen(false);setNoticeTone('success');setNotice('Photo review added to your unsent draft. Review the marks and submit the register to record attendance.');}}/>;
   return <>
-    {source.kind === 'daily_class' ? <AttendanceOfflineStatus classSectionId={source.classSectionId} date={source.date} /> : null}
+    {source.kind === 'daily_class' ? <AttendanceOfflineStatus offline={offline} classSectionId={source.classSectionId} date={source.date} onReload={onRefresh} /> : null}
     {offlineSnapshot && !devicePending ? <Notice tone="warning" message="Showing the signed roster saved on this device. Review observations and use Save on device; online submission requires a fresh school read." /> : null}
     {readFailure ? <Notice tone="warning" message={`The register could not refresh. Your unsent marks and notes are retained; new actions are disabled until a fresh read succeeds. ${readFailure}`} /> : null}
-    <View style={styles.toolbar}><View style={[styles.titleRow, { flex: 1 }]}><Text accessibilityRole="header" style={[styles.registerTitle, { color: colors.ink }]}>{basis.session?.subjectName || basis.className}</Text><Text style={[styles.body, { color: colors.muted }]}>{status}</Text></View><ControlButton title="History" onPress={() => { setHistoryPage(1); setHistoryOpen(true); }} /></View>
-    <Text style={[styles.body, { color: colors.muted }]}>{[basis.session ? basis.className : '', basis.session ? '' : basis.term, basis.session?.periodNumber ? `Period ${basis.session.periodNumber}` : '', basis.session ? `${basis.session.startsAt.slice(0, 5)}–${basis.session.endsAt.slice(0, 5)}` : 'Daily attendance', basis.room].filter(Boolean).join(' · ')}</Text>
-    <AttendanceDateBar date={basis.date} onChange={selectDate} disabled={busy || !!pending || !!questionStudent} />
-    <View style={styles.toolbar}><Text style={[styles.body, { color: colors.muted }]}>{recorded} of {basis.roster.length} recorded{dirty && !pending ? ' · local marks' : ''}</Text><View style={styles.tools}><ControlButton title={filtersOpen ? 'Hide find & filter' : 'Find & filter'} onPress={() => { setFiltersOpen(!filtersOpen); if (filtersOpen) { setSearch(''); setOnlyUnrecorded(false); setPage(1); } }} />{basis.availability.canMark ? <ControlButton title="Mark all present" disabled={!editable || !basis.roster.length} onPress={markAll} /> : null}</View></View>
+    <View style={styles.toolbar}>
+      <Text style={[styles.body, styles.context, { color: colors.muted }]}>
+        {[status, basis.session ? day(basis.date) : basis.term, basis.session?.periodNumber ? `Period ${basis.session.periodNumber}` : '',
+          basis.session ? `${basis.session.startsAt.slice(0, 5)}–${basis.session.endsAt.slice(0, 5)}` : '', basis.room].filter(Boolean).join(' · ')}
+      </Text>
+      <LinkButton title="History" onPress={() => { setHistoryPage(1); setHistoryOpen(true); }} />
+    </View>
+    {source.kind === 'daily_class'
+      ? <AttendanceDateBar date={basis.date} onChange={selectDate} disabled={busy || !!pending || !!questionStudent} />
+      : <LinkButton title="Other registers" disabled={busy || !!pending} onPress={() => {
+        onNavigate(`/areas/attendance/registers?${new URLSearchParams({ date: basis.date })}`);
+      }} />}
+    <View style={[styles.toolbar, styles.progress, { borderColor: colors.border }]}>
+      <Text accessibilityLiveRegion="polite" style={[styles.body, { color: colors.ink }]}>
+        {recorded} of {basis.roster.length} marked{dirty && !pending ? ' · Unsaved' : ''}
+      </Text>
+      <View style={styles.tools}>
+        <LinkButton title={filtersOpen ? 'Hide filters' : 'Find & filter'} expanded={filtersOpen} onPress={() => {
+          setFiltersOpen(!filtersOpen);
+          if (filtersOpen) { setSearch(''); setOnlyUnrecorded(false); setPage(1); }
+        }} />
+        {basis.availability.canMark ? <LinkButton title="Mark all present" disabled={!editable || !basis.roster.length} onPress={markAll} /> : null}
+      </View>
+    </View>
     {filtersOpen ? <><AttendanceSearch label="Search learners" placeholder="Name, admission or roll number" value={search} onChangeText={value => { setSearch(value.slice(0, 120)); setPage(1); }} /><SegmentedControl label="Filter learners" value={onlyUnrecorded ? 'unrecorded' : 'all'} options={[{ value: 'all', label: 'All', count: basis.roster.length }, { value: 'unrecorded', label: 'Not recorded', count: basis.roster.length - recorded }]} onChange={value => { setOnlyUnrecorded(value === 'unrecorded'); setPage(1); }} /></> : null}
-    <View style={[styles.details, { borderColor: colors.border }]}><InfoDisclosure title="Register details">
-      <Text style={[styles.body, { color: colors.muted }]}>Mark attendance you observed. Missing marks remain not recorded. Local edits are saved only after Submit register is confirmed.</Text>
-      {basis.register.submittedAt ? <Text style={[styles.caption, { color: colors.muted }]}>Submitted{basis.register.submittedBy ? ` by ${basis.register.submittedBy}` : ''} · {moment(basis.register.submittedAt)}</Text> : null}
-      {basis.register.lockedAt ? <Text style={[styles.caption, { color: colors.muted }]}>Finalized · {moment(basis.register.lockedAt)}</Text> : null}
-      {basis.availability.reason ? <Text style={[styles.body, { color: colors.muted }]}>{basis.availability.reason}</Text> : null}
-      <LinkButton title={refreshing ? 'Refreshing…' : 'Reload saved register'} disabled={refreshing || busy} onPress={onRefresh} />
-    </InfoDisclosure></View>
+    {basis.availability.reason ? <Notice message={basis.availability.reason} tone="warning" /> : null}
     {basis.pendingEvidence ? <><Notice tone="warning" message={`${basis.pendingEvidence} attendance ${basis.pendingEvidence === 1 ? 'report awaits' : 'reports await'} a decision.`} />{source.kind === 'scheduled_session' && canReview ? <ControlButton title={evidenceOpen ? 'Hide check-in reports' : 'Review check-in reports'} onPress={() => setEvidenceOpen(!evidenceOpen)} /> : null}</> : null}
     {evidenceOpen && source.kind === 'scheduled_session' && canReview ? <View style={styles.retained}>{basis.evidenceRows?.map(report => <View key={report.id} style={[styles.history,{ borderColor: colors.border }]}><Text style={[styles.name,{ color: colors.ink }]}>{report.name || 'Learner check-in'}</Text><Text style={[styles.body,{ color: colors.muted }]}>{report.admissionNumber} · {report.captureChannel} · {moment(report.observedAt)}</Text><Field label="Verification note" value={evidenceNotes[report.id] ?? ''} maxLength={500} editable={!locked && !changed} onChangeText={value => setEvidenceNotes(current => ({ ...current,[report.id]: value }))} /><View style={styles.toolbar}><Button title="Accept report" disabled={locked || changed || (evidenceNotes[report.id]?.trim().length ?? 0) < 3} onPress={() => decide(report.id,true)} /><Button title="Reject report" kind="secondary" disabled={locked || changed || (evidenceNotes[report.id]?.trim().length ?? 0) < 3} onPress={() => decide(report.id,false)} /></View></View>)}</View> : null}
-    {canReview ? <View style={styles.retained}>{basis.register.state === 'submitted' && !basis.register.autoFinalizeAt ? <Button title="Finalize register" kind="secondary" disabled={locked || dirty || !!basis.pendingEvidence || !!questionStudent} onPress={finalize} /> : null}{basis.register.autoFinalizeAt ? <Notice message={`Automatic finalization is scheduled for ${moment(basis.register.autoFinalizeAt)}.`} /> : null}{basis.register.state === 'locked' ? <><ControlButton title={unlockOpen ? 'Close reopening note' : 'Reopen for correction'} disabled={busy || !!pending || !!questionStudent} onPress={() => setUnlockOpen(!unlockOpen)} />{unlockOpen ? <><Field label="Why does this final register need correction?" value={unlockReason} maxLength={500} editable={!locked && !questionStudent} onChangeText={setUnlockReason} /><Button title="Reopen register" disabled={locked || !!questionStudent || unlockReason.trim().length < 3} onPress={() => { void action.run('reopen',basis,{ reason: unlockReason }); }} /></> : null}</> : null}</View> : null}
-    {source.kind === 'daily_class' && canReview && basis.availability.canMark ? <View style={styles.retained}><SegmentedControl label="Attendance observation source" value={captureSource} options={[{ value: 'live_app',label: 'Observed in app' },{ value: 'paper',label: 'Paper register' },{ value: 'office',label: 'Office report' }]} onChange={value => setCaptureSource(value as typeof captureSource)} disabled={locked || !!questionStudent} />{captureSource !== 'live_app' ? <Field label="Source reference" value={sourceReference} maxLength={160} editable={!locked && !questionStudent} placeholder="Paper register page or office report reference" onChangeText={setSourceReference} /> : null}</View> : null}
+    {canReview ? <View style={styles.retained}>{basis.register.state === 'submitted' && !basis.register.autoFinalizeAt ? <Button title="Finalize register" kind="secondary" disabled={locked || dirty || !!basis.pendingEvidence || !!questionStudent} onPress={finalize} /> : null}{basis.register.autoFinalizeAt ? <Notice message={`Automatic finalization is scheduled for ${moment(basis.register.autoFinalizeAt)}.`} /> : null}{basis.register.state === 'locked' ? <><ControlButton title={unlockOpen ? 'Close reopening note' : 'Reopen for correction'} disabled={busy || !!pending || !!questionStudent} onPress={() => setUnlockOpen(!unlockOpen)} />{unlockOpen ? <><Field label="Why does this final register need correction?" value={unlockReason} maxLength={500} editable={!locked && !questionStudent} onChangeText={setUnlockReason} /><Button title="Reopen register" disabled={locked || !!questionStudent || unlockReason.trim().length < 3} onPress={() => { void runRegisterAction('reopen',basis,{ reason: unlockReason }); }} /></> : null}</> : null}</View> : null}
+    {source.kind === 'daily_class' && canReview && basis.availability.canMark ? <Disclosure title={`Observation source · ${captureSource === 'paper' ? 'Paper' : captureSource === 'office' ? 'Office' : 'App'}`}
+      defaultOpen={captureSource !== 'live_app'}><SegmentedControl label="Attendance observation source" value={captureSource} options={[{ value: 'live_app',label: 'Observed in app' },{ value: 'paper',label: 'Paper register' },{ value: 'office',label: 'Office report' }]} onChange={value => setCaptureSource(value as typeof captureSource)} disabled={locked || !!questionStudent} />{captureSource !== 'live_app' ? <Field label="Source reference" value={sourceReference} maxLength={160} editable={!locked && !questionStudent} placeholder="Paper register page or office report reference" onChangeText={setSourceReference} /> : null}</Disclosure> : null}
     {basis.cameraAssisted && surface.capabilities.includes('photo.use') && basis.availability.canMark ? <Button title={photoSessionId ? 'Review another authorized photo' : 'Photo-assisted review'} kind="secondary" disabled={!editable || !!pending || offlineSnapshot} onPress={()=>setPhotoOpen(true)}/> : null}
     {photoSessionId ? <Notice message="Reviewed photo suggestions are in this local draft. Submit the register to record the reviewed attendance."/> : null}
     {basis.latestCapture && basis.latestCapture.status !== 'accepted' ? <Notice tone="warning" message={`Last observation: ${basis.latestCapture.status}. This is not an accepted attendance decision.`} /> : null}
@@ -157,13 +203,25 @@ function AcademicRegisterReview({ data, source, surface, onDateChange, onRefresh
     {roster.pages > 1 ? <View style={styles.toolbar}><LinkButton title="Previous" disabled={roster.page <= 1} onPress={() => changePage(roster.page - 1)} /><Text style={[styles.caption, { color: colors.muted }]}>Page {roster.page} of {roster.pages}</Text><LinkButton title="Next" disabled={roster.page >= roster.pages} onPress={() => changePage(roster.page + 1)} /></View> : null}
     {basis.availability.canMark && !pending ? <>
       {basis.register.state === 'submitted' && changed ? <Field label="Correction reason" value={reason} onChangeText={value => { setReason(value); }} maxLength={500} editable={editable} placeholder="Explain the observed correction" /> : null}
-      <View style={[styles.footer, { backgroundColor: colors.row }]}><Text style={[styles.body, { color: colors.muted }]}>{recorded} of {basis.roster.length} marked</Text><Button title={basis.register.state === 'submitted' ? 'Submit correction' : 'Submit register'} disabled={offlineSnapshot || !editable || recorded !== basis.roster.length || !basis.roster.length || basis.register.state === 'submitted' && (!changed || reason.trim().length < 3)} busy={busy} onPress={() => void submit()} /></View>
+      <View style={[styles.footer, { backgroundColor: colors.row }]}>
+        {!offlineSnapshot ? <Button title={basis.register.state === 'submitted' ? 'Submit correction' : 'Submit register'}
+          disabled={!editable || recorded !== basis.roster.length || !basis.roster.length || basis.register.state === 'submitted' && (!changed || reason.trim().length < 3)}
+          busy={busy} onPress={() => void submit()} /> : null}
+        {source.kind === 'daily_class' ? <Button title="Save on device" kind={offlineSnapshot ? 'primary' : 'secondary'}
+          disabled={!editable || !offline.ready || offline.blocked || raw.register.revision !== basis.register.revision || recorded !== basis.roster.length || !basis.roster.length || basis.register.state === 'submitted' && (!changed || reason.trim().length < 3)}
+          busy={busy} onPress={() => void saveOnDevice()} /> : null}
+      </View>
     </> : null}
-    {source.kind === 'daily_class' && basis.availability.canMark && !pending ? <Button title="Save on device" kind="secondary" disabled={!editable || !offline.ready || offline.blocked || raw.register.revision !== basis.register.revision || recorded !== basis.roster.length || !basis.roster.length || basis.register.state === 'submitted' && (!changed || reason.trim().length < 3)} busy={busy} onPress={() => void saveOnDevice()} /> : null}
     {dirty && !pending ? <LinkButton title="Discard local edits" onPress={() => discard()} /> : null}
     {source.kind === 'daily_class' && canAskQuestion && !dirty && !pending && questionOptions.length && !questionPerson && !retainedQuestion ? <InfoDisclosure title="Ask about a saved attendance decision"><ChoiceMenu label="Learner to ask about" value={questionStudent} options={[{value: '',label: 'Choose a saved absence or late arrival'},...questionOptions.map(row => ({value: row.id,label: `${row.name} · ${academicStatusLabels[row.status!]}`}))]} onChange={setQuestionStudent} /></InfoDisclosure> : null}
     {retainedQuestion && !questionPerson ? <Button title="Review retained attendance question" kind="secondary" onPress={() => setQuestionStudent(retainedQuestion.studentId)} /> : null}
     {questionPerson ? <CreateAttendanceQuestion key={questionPerson.id} href={href} onNavigate={onNavigate} disabled={data.register.revision !== basis.register.revision || !!readFailure} onClose={() => setQuestionStudent('')} student={{id: questionPerson.id,name: questionPerson.name,attendanceId: questionPerson.attendanceId!,status: questionPerson.status!,date: basis.date,revision: questionPerson.attendanceRevision!}} /> : null}
+    <InfoDisclosure title="Register details">
+      <Text style={[styles.body, { color: colors.muted }]}>Unmarked learners remain not recorded. Submit the register to save your marks.</Text>
+      {basis.register.submittedAt ? <Text style={[styles.caption, { color: colors.muted }]}>Submitted{basis.register.submittedBy ? ` by ${basis.register.submittedBy}` : ''} · {moment(basis.register.submittedAt)}</Text> : null}
+      {basis.register.lockedAt ? <Text style={[styles.caption, { color: colors.muted }]}>Finalized · {moment(basis.register.lockedAt)}</Text> : null}
+      <LinkButton title={refreshing ? 'Refreshing…' : 'Reload saved register'} disabled={refreshing || busy} onPress={onRefresh} />
+    </InfoDisclosure>
     <AttendanceSheet visible={historyOpen} title="Attendance change history" onClose={() => setHistoryOpen(false)}>{historyOpen ? history.isPending ? <Loading label="Loading register history…" /> : history.error || historyProof.error ? <Empty title="History could not be opened" message={historyProof.error || history.error?.message} onRetry={() => void history.refetch()} /> : !historyProof.rows.length ? <Text style={[styles.body, { color: colors.muted }]}>No submissions or corrections have been recorded.</Text> : <>
       {historyProof.rows.slice((currentHistoryPage - 1) * 8, currentHistoryPage * 8).map(item => <View key={item.id} style={[styles.history, { borderColor: colors.border }]}><Text style={[styles.name, { color: colors.ink }]}>{item.kind === 'submission' ? 'Submission' : 'Correction'} · revision {item.revision}</Text><Text style={[styles.body, { color: colors.muted }]}>{item.detail}</Text><Text style={[styles.caption, { color: colors.muted }]}>{[item.actor, moment(item.at)].filter(Boolean).join(' · ')}</Text></View>)}
       {historyPages > 1 ? <View style={styles.toolbar}><LinkButton title="Previous history" disabled={currentHistoryPage <= 1} onPress={() => setHistoryPage(currentHistoryPage - 1)} /><Text style={[styles.caption, { color: colors.muted }]}>{currentHistoryPage} of {historyPages}</Text><LinkButton title="Next history" disabled={currentHistoryPage >= historyPages} onPress={() => setHistoryPage(currentHistoryPage + 1)} /></View> : null}
@@ -173,9 +231,10 @@ function AcademicRegisterReview({ data, source, surface, onDateChange, onRefresh
 }
 const styles = StyleSheet.create({
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
-  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: 10 }, registerTitle: { flexShrink: 1, fontSize: 22, lineHeight: 28, fontWeight: '600', letterSpacing: -0.45 },
-  date: { fontSize: 15, lineHeight: 22, fontWeight: '600', paddingVertical: 12 }, progress: { paddingVertical: 4 }, tools: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', alignItems: 'center', gap: 14 },
-  details: { borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 3, gap: 5 }, body: { fontSize: 14, lineHeight: 21 }, caption: { fontSize: 12, lineHeight: 18 },
+  context: { flex: 1, minWidth: 144 },
+  progress: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8 },
+  tools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
+  body: { fontSize: 14, lineHeight: 21 }, caption: { fontSize: 12, lineHeight: 18 },
   name: { fontSize: 16, lineHeight: 23, fontWeight: '600' }, roster: { gap: 12 }, history: { paddingVertical: 12, borderTopWidth: StyleSheet.hairlineWidth, gap: 4 },
-  footer: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16, paddingVertical: 6, borderRadius: 16 }, web: { marginTop: 12, gap: 6 }, retained: { gap: 8 },
+  footer: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: 12, borderRadius: 16 }, retained: { gap: 8 },
 });

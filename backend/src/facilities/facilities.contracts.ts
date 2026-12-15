@@ -5,7 +5,9 @@ export const facilitiesExternalGrant=facilitiesCommand.extend({person_id:uuid,ex
  starts_at:z.iso.datetime({offset:true}).optional(),ends_at:z.iso.datetime({offset:true}),instructions:z.string().trim().min(3).max(2000),
  shared_photo_ids:z.array(uuid).max(20).default([])}).strict().refine(value=>new Set(value.shared_photo_ids).size===value.shared_photo_ids.length,'Choose each shared photo once.');
 export const facilitiesExternalEnd=facilitiesCommand.extend({note:z.string().trim().min(3).max(2000)}).strict();
-export const facilitiesSettings=facilitiesCommand.extend({handler_person_id:uuid,verifier_mode:z.enum(['reporter','handler','named']),
+export const facilitiesSettings=facilitiesCommand.extend({handler_person_id:uuid,offline_worker_person_id:uuid.nullable().optional(),verifier_mode:z.enum(['reporter','handler','named']),
+ urgent_acceptance_reminder_minutes:z.number().int().min(5).max(1440).nullable().optional(),
+ urgent_acceptance_escalation_minutes:z.number().int().min(5).max(1440).nullable().optional(),
  verifier_person_id:uuid.nullable().default(null),emergency_contact:z.string().trim().max(300).default('')}).strict()
  .refine(value=>(value.verifier_mode==='named')===(value.verifier_person_id!==null),'Choose a verifier only for named verification.');
 export const facilitiesReport=facilitiesCommand.extend({expected_revision:z.literal(0),problem:z.string().trim().min(3).max(2000),
@@ -37,7 +39,14 @@ export const facilitiesAction=facilitiesCommand.extend({action:z.enum(['accept',
   if(['assign','update','complete','reopen'].includes(value.action)&&value.note.length<3)context.addIssue({code:'custom',message:'Add a short explanation.',path:['note']});
   if(value.action!=='update'&&value.expected_finish_at!==undefined)context.addIssue({code:'custom',message:'Change the expected date through a progress update.',path:['expected_finish_at']});
  });
-export const facilitiesList=z.object({view:z.enum(['mine','all']).default('mine'),state:z.enum(['open','closed','all']).default('open'),search:z.string().trim().max(80).default(''),page:z.coerce.number().int().min(1).max(100000).default(1)}).strict();
-export const facilitiesOptions=z.object({search:z.string().trim().max(80).default(''),page:z.coerce.number().int().min(1).max(100000).default(1),person_id:uuid.optional(),space_id:uuid.optional(),holding_id:uuid.optional(),repair_id:uuid.optional()}).strict();
+export const facilitiesList=z.object({view:z.enum(['mine','all']).default('mine'),state:z.enum(['open','closed','all']).default('open'),search:z.string().trim().max(80).default(''),page:z.coerce.number().int().min(1).max(100000).default(1),campus_id:uuid.optional()}).strict();
+export const facilitiesOptions=z.object({search:z.string().trim().max(80).default(''),page:z.coerce.number().int().min(1).max(100000).default(1),person_id:uuid.optional(),space_id:uuid.optional(),holding_id:uuid.optional(),repair_id:uuid.optional(),campus_id:uuid.optional()}).strict();
 export const facilitiesHref=(id:string)=>`/areas/facilities?repair_id=${encodeURIComponent(id)}`;
-export interface FacilitiesWorkRecord {id:string;repair_id:string;revision:number;title:string;state:'review_needed'|'waiting_for_review'|'needs_reassignment'|'route_unavailable';href:string;created_at:string;due_at:string|null;message_id:string|null;owner:{user_id:string|null;label:string};action:'accept'|'work'|'verify'|'recover'}
+export interface FacilitiesWorkRecord {id:string;repair_id:string;revision:number;title:string;urgent?:boolean;state:'review_needed'|'waiting_for_review'|'needs_reassignment'|'route_unavailable';href:string;created_at:string;due_at:string|null;message_id:string|null;owner:{user_id:string|null;label:string};action:'accept'|'work'|'verify'|'recover';stage?:'reported'|'accepted'|'in_progress'|'waiting'|'awaiting_verification'|'awaiting_technician'}
+export interface FacilitiesVerifiedWorkRecord {
+  repair_id: string;
+  receipt_id: string;
+  verified_at: string;
+  verified_by: string;
+  href: string;
+}

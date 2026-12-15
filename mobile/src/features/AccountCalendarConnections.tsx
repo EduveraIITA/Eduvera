@@ -37,6 +37,7 @@ function CalendarConnectionsContent({ context, scopeKey, mode, today, disabled =
   }
   currentStatus.current = status;
   const subscription = status?.subscription ?? null;
+  const canSubscribe = simulated || status?.subscription_available === true;
   const pending = command.pending, reviewedUnknown = pending?.phase === 'unknown' && pending.inspected;
   const working = busy || command.busy, unavailable = disabled || !focused;
   const canChoose = !!status && !unavailable && !working && !query.isFetching && (!pending || reviewedUnknown);
@@ -61,7 +62,7 @@ function CalendarConnectionsContent({ context, scopeKey, mode, today, disabled =
     return current;
   }
   function select(kind: Choice['kind']) {
-    if (!canChoose || !status) return;
+    if (!canChoose || !status || kind !== 'disconnect' && !canSubscribe) return;
     const next: Choice = { kind, id: subscription?.id ?? null, revision: subscription?.revision ?? null, reviewUnknown: !!pending };
     if (kind === 'create' && !pending) void change(next); else setChoice(next);
   }
@@ -71,6 +72,7 @@ function CalendarConnectionsContent({ context, scopeKey, mode, today, disabled =
       if (sourceIdentity(current) !== JSON.stringify([selected.id, selected.revision])) {
         setChoice(null); throw new Error('The calendar connection changed. Review its current status before choosing again.');
       }
+      if (selected.kind !== 'disconnect' && !simulated && !current.subscription_available) throw new Error('Calendar subscriptions are unavailable on this server.');
       if (selected.kind === 'disconnect' && !selected.id || selected.kind === 'replace' && !selected.id || selected.kind === 'create' && selected.id) throw new Error('Review the current calendar connection before continuing.');
       if (selected.reviewUnknown) command.review();
       const requestOrigin = getApiOrigin();
@@ -121,7 +123,7 @@ function CalendarConnectionsContent({ context, scopeKey, mode, today, disabled =
       {reviewedUnknown ? <Text style={[styles.copy, { color: colors.muted }]}>{simulated ? 'Current status has been reviewed. A new choice starts a new action in this world.' : 'Current status has been reviewed. A new choice starts a new action. Replacing a link stops the old link from refreshing.'}</Text> : null}
     </View> : null}
     {disabled ? <Notice message="Calendar connections are unavailable in this context. Refresh the workspace to continue." /> : query.isPending ? <Loading label="Checking calendar connection…" /> : query.isError || sourceError ? <Empty title="Calendar status unavailable" message={sourceError || query.error?.message} onRetry={() => { void perform(async () => { await refresh(); }); }} /> : status ? <>
-      <ListGroup><Row icon="calendar" title={status.scope.calendar_name} status={simulated ? subscription ? 'Run-local preview ready' : 'Create a calendar preview' : subscription ? 'Subscribed calendar ready' : 'Connect your calendar'} statusTone={subscription ? 'positive' : 'muted'} detail={simulated ? 'Authenticated .ics from this isolated world. Calendar apps receive no updates.' : subscription ? subscription.last_fetched_at ? `Last refreshed ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(subscription.last_fetched_at))}` : 'Waiting for the calendar app to refresh' : 'Updates automatically without access to your Google or Microsoft account.'} /></ListGroup>
+      <ListGroup><Row icon="calendar" title={status.scope.calendar_name} status={simulated ? subscription ? 'Run-local preview ready' : 'Create a calendar preview' : subscription ? 'Subscribed calendar ready' : canSubscribe ? 'Connect your calendar' : 'Calendar export ready'} statusTone={subscription ? 'positive' : 'muted'} detail={simulated ? 'Authenticated .ics from this isolated world. Calendar apps receive no updates.' : subscription ? subscription.last_fetched_at ? `Last refreshed ${new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(subscription.last_fetched_at))}` : 'Waiting for the calendar app to refresh' : canSubscribe ? 'Updates automatically without access to your Google or Microsoft account.' : 'Download the calendar to import into another app.'} /></ListGroup>
       {privateLink ? <View style={styles.detail}>
         <Text accessibilityRole="header" aria-level={3} style={[styles.label, { color: colors.ink }]}>Private link created</Text>
         <Text style={[styles.copy, { color: colors.muted }]}>Open or share it now. The link is shown only in this view; ThatCampus stores its fingerprint. Calendar host: {privateLink.feedOrigin}</Text>
@@ -130,7 +132,7 @@ function CalendarConnectionsContent({ context, scopeKey, mode, today, disabled =
       {!pending || reviewedUnknown ? <View style={styles.actions}>
         {!pending ? <ControlButton title="Export .ics" disabled={unavailable || working || query.isFetching} onPress={() => download(false)} /> : null}
         {simulated && subscription && !pending ? <ControlButton title="Download current preview" disabled={unavailable || working || query.isFetching} onPress={() => download(true)} /> : null}
-        {!subscription ? <ControlButton title={simulated ? 'Create preview' : pending ? 'Create a new private link' : 'Subscribe'} kind="primary" disabled={!canChoose || !!choice} busy={command.busy} onPress={() => select('create')} /> : <><ControlButton title={simulated ? 'Refresh preview' : 'Replace link'} disabled={!canChoose || !!choice} onPress={() => select('replace')} /><ControlButton title={simulated ? 'Remove preview' : 'Disconnect'} kind="danger" disabled={!canChoose || !!choice} onPress={() => select('disconnect')} /></>}
+        {!subscription ? canSubscribe ? <ControlButton title={simulated ? 'Create preview' : pending ? 'Create a new private link' : 'Subscribe'} kind="primary" disabled={!canChoose || !!choice} busy={command.busy} onPress={() => select('create')} /> : null : <>{canSubscribe ? <ControlButton title={simulated ? 'Refresh preview' : 'Replace link'} disabled={!canChoose || !!choice} onPress={() => select('replace')} /> : null}<ControlButton title={simulated ? 'Remove preview' : 'Disconnect'} kind="danger" disabled={!canChoose || !!choice} onPress={() => select('disconnect')} /></>}
       </View> : null}
       {choice ? <View style={styles.detail}>
         <Notice tone="warning" message={choice.kind === 'disconnect' ? simulated ? 'Remove this run-local preview?' : 'The installed calendar will stop receiving updates. Disconnect the current link?' : simulated ? choice.id ? 'Create a new run-local preview? The current preview will be replaced.' : 'Create a new authenticated preview in this Simulation world?' : choice.reviewUnknown ? 'This starts a new request after reviewing the current state. Any current private link will stop refreshing. Create a new link?' : 'The old calendar link will stop refreshing. Replace it with a new private link?'} />

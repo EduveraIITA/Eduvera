@@ -69,7 +69,7 @@ export class ResponsibilityAttendanceRepository {
           AND (enrollment.inactive_from IS NULL OR enrollment.inactive_from>${input.date}::date)
         GROUP BY enrollment.class_section_id,enrollment.term_id
       )
-      SELECT section.id AS class_section_id,'Class '||section.grade||section.section AS class_name,
+      SELECT section.id AS class_section_id,academic_class_label(section.cohort_kind,section.grade,section.section) AS class_name,
         section.grade,section.section,section.room_number,term.id AS term_id,term.name AS term_name,
         term.academic_year,lesson.starts_at,lesson.ends_at,COALESCE(lesson.periods_today,0)::int AS periods_today,
         COALESCE(record.student_count,0)::int AS student_count,COALESCE(record.marked_count,0)::int AS marked_count,
@@ -143,7 +143,7 @@ export class ResponsibilityAttendanceRepository {
         SELECT review.id,review.reason_code,review.reason,review.details,review.state,review.opened_at,
           batch.id AS batch_id,batch.date,batch.source,batch.source_reference,batch.observed_at,
           batch.received_at,batch.roster_count,batch.expected_register_revision,
-          section.id AS class_section_id,'Class '||section.grade||section.section AS class_name,
+          section.id AS class_section_id,academic_class_label(section.cohort_kind,section.grade,section.section) AS class_name,
           trim(concat_ws(' ',actor.first_name,actor.last_name)) AS recorded_by_name,
           COALESCE(register.revision,0)::int AS current_revision,register.state AS register_state
         FROM attendance_reconciliation_cases review
@@ -176,7 +176,7 @@ export class ResponsibilityAttendanceRepository {
       WITH scores AS (
         SELECT student.id,student.admission_number,
           btrim(person.first_name||' '||person.last_name) AS name,
-          section.id AS class_section_id,'Class '||section.grade||section.section AS class_name,
+          section.id AS class_section_id,academic_class_label(section.cohort_kind,section.grade,section.section) AS class_name,
           term.attendance_threshold,
           count(record.id) FILTER(WHERE record.status<>'excused')::int AS recorded_days,
           COALESCE(sum(CASE WHEN record.status IN ('present','late') THEN 1.0
@@ -195,7 +195,7 @@ export class ResponsibilityAttendanceRepository {
         WHERE student.school_id=${input.school_id}::uuid
           AND (${input.access.view_all} OR section.id=ANY(${sql.val([...input.access.view_class_ids])}::uuid[]))
         GROUP BY student.id,student.admission_number,person.first_name,person.last_name,
-          section.id,section.grade,section.section,term.attendance_threshold
+          section.id,section.cohort_kind,section.grade,section.section,term.attendance_threshold
       )
       SELECT id::text,admission_number,name,class_section_id::text,class_name,recorded_days,
         round(points*100.0/NULLIF(recorded_days,0),2) AS percentage,

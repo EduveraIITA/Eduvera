@@ -1,4 +1,5 @@
-import type { CapabilityReadiness, ProgressiveSetup, ProgressiveWorkspace } from '../../../packages/contracts/src/onboarding';
+import type { CapabilityReadiness, GoalKey, ProgressiveSetup, ProgressiveWorkspace } from '../../../packages/contracts/src/onboarding';
+import type { WorkspaceArea } from '../../../packages/contracts/src/workspace';
 import { isInternalHref } from './api-policy';
 
 export function setupDestination(value: string): string {
@@ -12,7 +13,49 @@ export function selectedStartingGoals(values: readonly string[], workspace: Prog
   const allowed = new Set<string>(workspace.catalogue.filter(item => item.selection_kind === 'goal').map(item => item.key));
   return [...new Set(values)].filter(value => allowed.has(value));
 }
+
+export function confirmsStartingPoint(accepted: ProgressiveWorkspace, schoolId: string | null, goal: string | null) {
+  return accepted.status === 'ready' && Boolean(accepted.workspace?.id)
+    && (!schoolId || accepted.workspace?.id === schoolId)
+    && (goal === null ? accepted.guidance === 'whole_campus' : accepted.goals?.primary === goal && accepted.goals.selected?.some(key => key === goal));
+}
+
+// One Areas row may serve several first activities. Prerequisite routes need
+// to stay visible alongside their starter, including Timetable for Attendance.
+const areaStartingGoals = new Map<string, readonly GoalKey[]>([
+  ['attendance', ['attendance']],
+  ['timetable', ['timetable', 'attendance']],
+  ['in-out', ['gate']],
+  ['assessments', ['examinations']],
+  ['messages', ['messages', 'assignments']],
+  ['reports', ['performance']],
+  ['insights', ['performance']],
+  ['fees', ['fees']],
+  ['resources', ['resources']],
+  ['facilities', ['facilities']],
+  ['accommodation', ['accommodation']],
+  ['dining', ['dining']],
+  ['responsibilities', ['staff']],
+]);
+
+export function groupStartingAreas(
+  areas: readonly WorkspaceArea[], setup: ProgressiveWorkspace | undefined, schoolId: string,
+) {
+  const selected = setup?.workspace?.id === schoolId && setup.status === 'ready' && Array.isArray(setup.goals?.selected) && Array.isArray(setup.catalogue)
+    ? new Set(selectedStartingGoals(setup.goals.selected, setup)) : new Set<string>();
+  const chosen = (area: WorkspaceArea) => areaStartingGoals.get(area.key)?.some(goal => selected.has(goal));
+  if (!areas.some(chosen)) return { primary: areas, more: [] };
+  const primary: WorkspaceArea[] = [], more: WorkspaceArea[] = [];
+  for (const area of areas) {
+    const optional = !area.attention_count && areaStartingGoals.has(area.key) && !chosen(area);
+    (optional ? more : primary).push(area);
+  }
+  return { primary, more };
+}
 export function capabilityDestination(item: CapabilityReadiness): string {
+  const owner = item.capability === 'accommodation' ? item.accommodation_operation
+    : item.capability === 'dining' ? item.dining_operation : item.capability === 'facilities' ? item.facilities_operation : undefined;
+  if (owner && owner.action !== 'unavailable') return setupDestination(owner.destination);
   return setupDestination(item.capability === 'fees' ? item.fees_operation?.destination ?? '/areas/fees/ledger'
     : item.capability === 'resources' ? item.resources_operation?.destination ?? '/areas/resources'
     : item.capability === 'assignments' ? '/areas/messages/assignments'

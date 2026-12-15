@@ -29,6 +29,15 @@ export function gateOperatorSection(href: string): GateOperatorSection | null {
   const values = new URLSearchParams(href.split('?')[1] ?? '').getAll('section');
   return values.length === 0 ? 'operate' : values.length === 1 && ['operate', 'approvals', 'records', 'visitors'].includes(values[0]!) ? values[0] as GateOperatorSection : null;
 }
+
+export function gateApprovalSelection(href: string, schoolId: string) {
+  const query = new URLSearchParams(href.split('?')[1] ?? '');
+  const schools = query.getAll('school'), visitors = query.getAll('visitor');
+  if (schools.length > 1 || schools.length === 1 && schools[0] !== schoolId) return { kind: 'unavailable' } as const;
+  if (!visitors.length) return { kind: 'list' } as const;
+  if (visitors.length !== 1 || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(visitors[0]!)) return { kind: 'unavailable' } as const;
+  return { kind: 'exact', id: visitors[0]!.toLowerCase() } as const;
+}
 /** Keep unrelated attention/context filters; a new view clears only visitor focus/page. */
 export function gateOperatorSectionHref(href: string, section: GateOperatorSection): string {
   const query = new URLSearchParams(href.split('?')[1] ?? '');

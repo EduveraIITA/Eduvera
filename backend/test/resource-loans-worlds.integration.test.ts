@@ -11,6 +11,8 @@ import { simulationRequestEnvironment } from "../src/database/simulation-world.s
 import { createResourceLoanFixture, resourceLoanRequest, resourceLoanServices } from "./resource-loans.test-support.js";
 import { addResourceCustodian } from "./resource-custody.test-support.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
+import { ResourceLoanDueNoticesService } from "../src/resource-loans/resource-loan-due-notices.service.js";
+import { ExecutionDataPlaneScope } from "../src/database/execution-data-plane.js";
 
 const enabled = process.env.TEST_DATABASE_ISOLATED === "true";
 const source = enabled ? requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL) : "postgresql://invalid.invalid/resource_loan_worlds_unused_test";
@@ -47,6 +49,14 @@ describe.skipIf(!enabled || !target)("Resources custody in actual isolated COW w
     const store=new SimulationSnapshotStore(source,requireIsolatedTestDatabaseUrl(target),3),opened:DatabaseService[]=[];
     try{
       const snapshot=await store.capture(f.schoolId,next.now),world=await openWorld(store,snapshot,f.schoolId),sibling=await openWorld(store,snapshot,f.schoolId);opened.push(world.db,sibling.db);
+      await world.runAt(after(next.now,86_400_001),async()=>{
+        const worker=new ResourceLoanDueNoticesService(world.db,new ExecutionDataPlaneScope(),world.events);
+        expect(await worker.enqueueDue()).toBe(2);
+        expect(await worker.enqueueDue()).toBe(0);
+        const current=await world.db.selectFrom('notifications').select(['id','recipient_id']).where('title','=','Equipment return overdue').execute();
+        expect(current.map(row=>row.recipient_id).sort()).toEqual([f.user.id,f.borrower.id].sort());
+        for(const row of current) expect((await sql<{visible:boolean}>`SELECT notification_is_currently_visible(${row.id}::uuid,${row.recipient_id}::uuid) visible`.execute(world.db)).rows[0]?.visible).toBe(true);
+      });
       await world.run(async()=>{
         const input={command_id:randomUUID(),expected_revision:original.revision,custodian_person_id:next.personId,reason:"Branch-only library desk handover"};
         let loan=await world.resources.changeCustodian(f.user,f.schoolId,original.id,input);
@@ -62,6 +72,10 @@ describe.skipIf(!enabled || !target)("Resources custody in actual isolated COW w
       await sibling.run(async()=>expect(await sibling.resources.detail(f.user,f.schoolId,original.id)).toMatchObject({revision:original.revision,outstanding_count:1,custodian:{id:f.custodianPersonId},questions:[{state:"open"}]}));
       await next.run(async()=>expect(await f.resources.detail(f.user,f.schoolId,original.id)).toMatchObject({revision:original.revision,outstanding_count:1,custodian:{id:f.custodianPersonId},questions:[{state:"open"}]}));
       expect(await db.selectFrom("resource_loan_receipts").select("id").where("loan_id","=",original.id).where("action","=","custody_changed").execute()).toEqual([]);
+      const notices=(source:DatabaseService)=>source.selectFrom('notifications').select('id').where('title','=','Equipment return overdue')
+        .where('link','=',`/areas/resources?loan_id=${original.id}`).execute();
+      expect(await notices(db)).toEqual([]);
+      expect(await sibling.run(()=>notices(sibling.db))).toEqual([]);
     }finally{await Promise.all(opened.map(item=>item.destroy()));await store.pool.end();}
   },120_000);
   it("issues, reports, receives, corrects and settles only the selected world with exact current authority", async () => {
@@ -78,6 +92,17 @@ describe.skipIf(!enabled || !target)("Resources custody in actual isolated COW w
         custody_purpose: "Fictional branch project work", components: [{ label: "Charger", quantity: 1 }] };
       let questionId = "", loanRevision = 0;
       await world.run(async () => {
+        const campus = await world.db.selectFrom("institution_campuses").select(["code", "revision"])
+          .where("school_id", "=", f.schoolId).where("id", "=", f.campusId).executeTakeFirstOrThrow();
+        await world.topology.updateCampus(f.user, f.schoolId, f.campusId, {
+          name: "Branch equipment desk", code: campus.code, expected_revision: campus.revision,
+          campus_type: "main", is_primary: true, timezone: "UTC", status: "active",
+        }, resourceLoanRequest(f.user));
+        expect(await world.resources.options(f.user, f.schoolId, { search: "Branch equipment desk" })).toMatchObject({
+          holdings: [{ id: f.holdingId, location_label: "Branch equipment desk" }], pagination: { holdings_total: 1 },
+        });
+        expect(await world.resources.workspace(f.user, f.schoolId, { ...list, view: "items", search: "Branch equipment desk" }))
+          .toMatchObject({ items: [{ id: f.holdingId }], pagination: { total: 1 } });
         const created = await world.resources.createItem(f.user, f.schoolId, batch, resourceLoanRequest(f.user));
         batchIds = created.created_items.map(copy => copy.id);
         expect(created.quantity).toBe(10);
@@ -135,6 +160,14 @@ describe.skipIf(!enabled || !target)("Resources custody in actual isolated COW w
         expect(await world.resources.recordReturn(f.user, f.schoolId, loan.id, received)).toMatchObject({ revision: loan.revision, outstanding_count: 1 });
         loanRevision = loan.revision;
       });
+      for (const branch of [sibling, f]) {
+        await branch.run(async () => {
+          expect(await branch.resources.options(f.user, f.schoolId, { search: "Branch equipment desk" }))
+            .toMatchObject({ holdings: [], pagination: { holdings_total: 0 } });
+          expect(await branch.resources.workspace(f.user, f.schoolId, { ...list, view: "items", search: "Resources room" }))
+            .toMatchObject({ items: [{ id: f.holdingId, location_label: "Resources room" }], pagination: { total: 1 } });
+        });
+      }
       // The same owning service and SQL now() use this server-selected clock;
       // this is not evidence of the durable background time-advance worker.
       const late = after(f.now, 2 * 86_400_000);
@@ -142,7 +175,7 @@ describe.skipIf(!enabled || !target)("Resources custody in actual isolated COW w
         expect((await sql<{ instant: Date }>`SELECT now() AS instant`.execute(world.db)).rows[0]!.instant.toISOString()).toBe(late);
         let loan = await world.resources.detail(f.user, f.schoolId, command.command_id);
         expect(loan.state).toBe("overdue");
-        expect((await world.resources.workspace(f.user, f.schoolId, { ...list, state: "overdue" })).loans).toHaveLength(1);
+        expect((await world.resources.workspace(f.user, f.schoolId, { ...list, state: "overdue", campus_id: f.campusId })).loans).toHaveLength(1);
         const charger = loan.parts.find(part => part.kind === "component")!;
         const correction = { command_id: randomUUID(), expected_revision: loanRevision, observed_at: f.now, correction: true,
           reason: "The charger was physically received but its receipt was missed.", parts: [{ part_id: charger.id, quantity: 1, condition: "usable" }] };

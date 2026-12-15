@@ -17,6 +17,8 @@ import { operationalFeeAccess } from "./operational-fee-access.js";
 
 type Db = Transaction<Database> | DatabaseService;
 const uuid = z.uuid();
+const gatewayReviewQuery = z.object({ cursor: uuid.optional(), invoice_id: uuid.optional(), search: z.string().trim().max(80).default(""),
+  limit: z.coerce.number().int().min(1).max(50).default(25) }).strict();
 const correctionWatermarkSchema = z.object({ invoice_revision: z.number().int().nonnegative().safe(), payment_correction_count: z.number().int().nonnegative().safe() }).strict();
 export const feeRequestSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("payment"), amount_paise: z.number().int().min(1).max(100_000_000), method: z.enum(["cash", "bank_transfer", "cheque"]), reference: z.string().trim().min(3).max(120), note: z.string().trim().max(1000).default(""), idempotency_key: uuid }),
@@ -34,6 +36,7 @@ interface GatewayPaymentReview {
   provider_payment_id: string;
   payment_id: null;
 }
+type GatewayReviewListEntry = GatewayPaymentReview & { invoice_reference: string; created_at: Date };
 
 @Injectable()
 export class FeeReviewService {
@@ -98,6 +101,35 @@ export class FeeReviewService {
     `.execute(this.db);
     if (!result.rows[0]) throw new NotFoundException("Payment review not found.");
     return result.rows[0];
+  }
+
+  async gatewayPaymentReviews(user: AuthUser, schoolId: string, query: unknown) {
+    uuid.parse(schoolId);
+    const input = gatewayReviewQuery.parse(query);
+    if (user.active_school_id !== schoolId) throw new ForbiddenException("Choose this campus before opening provider reconciliation.");
+    return this.db.transaction().execute(async db => {
+      await this.operations.authorize(user, schoolId, "fees.manage", db);
+      const cursor = input.cursor ?? null, invoice = input.invoice_id ?? null;
+      if (cursor) {
+        const boundary = await sql`SELECT id FROM fee_gateway_orders WHERE school_id=${schoolId}::uuid AND id=${cursor}::uuid
+          AND (${invoice}::uuid IS NULL OR invoice_id=${invoice}::uuid)`.execute(db);
+        if (!boundary.rows.length) throw new BadRequestException("This reconciliation page is unavailable. Start from the latest payments.");
+      }
+      const { rows } = await sql<GatewayReviewListEntry>`
+        SELECT gateway.id,gateway.invoice_id,gateway.amount_paise,gateway.state,gateway.provider_payment_id,gateway.payment_id,
+          gateway.created_at,invoice.reference AS invoice_reference
+        FROM fee_gateway_orders gateway JOIN fee_invoices invoice
+          ON invoice.id=gateway.invoice_id AND invoice.school_id=gateway.school_id
+        WHERE gateway.school_id=${schoolId}::uuid AND gateway.state='review_required'
+          AND (${invoice}::uuid IS NULL OR gateway.invoice_id=${invoice}::uuid)
+          AND (${input.search}='' OR strpos(lower(invoice.reference), lower(${input.search}))>0
+            OR strpos(lower(coalesce(gateway.provider_payment_id,'')), lower(${input.search}))>0)
+          AND (${cursor}::uuid IS NULL OR (gateway.created_at,gateway.id)<(
+            SELECT boundary.created_at,boundary.id FROM fee_gateway_orders boundary
+            WHERE boundary.school_id=${schoolId}::uuid AND boundary.id=${cursor}::uuid))
+        ORDER BY gateway.created_at DESC,gateway.id DESC LIMIT ${input.limit + 1}`.execute(db);
+      return { results: rows.slice(0, input.limit), next_cursor: rows.length > input.limit ? rows[input.limit - 1]!.id : null };
+    });
   }
 
   async settings(user: AuthUser, schoolId: string, body: unknown) {

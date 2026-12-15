@@ -69,7 +69,7 @@ async function acceptedMember(f: Awaited<ReturnType<typeof fixture>>, name = 'Ne
 }
 
 describe.runIf(enabled)('canonical person app-account projection and neutral membership', () => {
-  it('finds the renamed founder through the canonical endpoint without backfilling or inventing a typed profile', async () => {
+  it('finds the renamed founder through the canonical endpoint and retains its sole provisioned work profile', async () => {
     const f = await fixture();
     await f.run(async () => {
       await f.people.correctName(request(f.user), f.schoolId, f.owner.person_id, { first_name: 'Abhishek', last_name: 'Yadav',
@@ -84,7 +84,12 @@ describe.runIf(enabled)('canonical person app-account projection and neutral mem
           +(SELECT count(*) FROM guardian_school_profiles WHERE school_id=${f.schoolId}::uuid) AS typed,
         (SELECT count(*) FROM campus_model_agents WHERE school_id=${f.schoolId}::uuid AND agent_kind='human') AS agents,
         (SELECT count(*) FROM campus_model_agent_endpoints WHERE school_id=${f.schoolId}::uuid AND endpoint_kind='account') AS endpoints`.execute(db)).rows[0]!;
-      expect(Number(counts.typed)).toBe(0); expect(Number(counts.agents)).toBe(1); expect(Number(counts.endpoints)).toBe(1);
+      expect(Number(counts.typed)).toBe(1);
+      expect(await db.selectFrom('staff_profiles').select(['person_id', 'user_id', 'status'])
+        .where('school_id', '=', f.schoolId).execute()).toEqual([
+        { person_id: f.owner.person_id, user_id: f.user.id, status: 'active' },
+      ]);
+      expect(Number(counts.agents)).toBe(1); expect(Number(counts.endpoints)).toBe(1);
       const passive = await f.person('Aarav');
       expect(passive).toMatchObject({ has_account: false, account_state: 'not_linked', is_you: false });
       expect(await f.people.detail(f.user, f.schoolId, passive.id)).toMatchObject({ has_account: false, account_state: 'not_linked', is_you: false });
@@ -183,9 +188,6 @@ describe.runIf(enabled)('canonical person app-account projection and neutral mem
     const f = await fixture(), person = await f.person('Private pending access');
     await db.insertInto('school_invitations').values({ school_id: f.schoolId, person_id: person.id, role: 'member',
       email: 'private-pending@example.test', token_hash: randomUUID(), created_by: f.user.id, expires_at: new Date(Date.parse(f.now()) + 86400000) }).execute();
-    await db.insertInto('staff_profiles').values({ school_id: f.schoolId, person_id: f.owner.person_id, user_id: f.user.id,
-      staff_code: `M-${randomUUID().slice(0, 12)}`,    staff_kind: 'non_teaching',
-      designation: 'People manager', department: 'Campus', employment_type: 'full_time', status: 'active', created_by: f.user.id, updated_by: f.user.id }).execute();
     await sql`INSERT INTO school_access_exceptions(school_id,user_id,permission,reason,source_kind,valid_from,valid_until,review_due_on,created_by)
       VALUES(${f.schoolId}::uuid,${f.user.id}::uuid,'sis.manage','Explicit People management only','manual',current_date-1,current_date+30,current_date+15,${f.user.id}::uuid)`.execute(db);
     await db.updateTable('school_memberships').set({ role: 'staff' }).where('school_id', '=', f.schoolId).where('user_id', '=', f.user.id).execute();

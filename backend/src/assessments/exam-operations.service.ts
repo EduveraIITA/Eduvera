@@ -1,3 +1,4 @@
+import { assessmentRooms } from './assessment-rooms.js';
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { OwnedParticipationBridge, type OwnedParticipationContext, type OwnedParticipationPerson } from "../attendance/owned-participation-bridge.service.js";
 import { ParticipationContextAuthorityRegistry } from "../attendance/participation-context-authority.js";
@@ -460,7 +461,7 @@ export class ExamOperationsService {
         .where('sitting_id','=',sitting.id).orderBy('id').execute()).map(row=>row.id)};
   }
 
-  private async amendmentPreviewIn(db:Db,current:AssessmentRecord,sitting:Selectable<AssessmentSittingTable>,data:z.infer<typeof scheduleAmendmentPreviewInput>){
+  private async amendmentPreviewIn(db:Db,current:AssessmentRecord,sitting:Selectable<AssessmentSittingTable>,data:z.infer<typeof scheduleAmendmentPreviewInput>,lockRoom=false){
     await this.assertAmendable(db,current,sitting);
     if(current.revision!==data.expected_assessment_revision||sitting.revision!==data.expected_sitting_revision)
       throw new ConflictException('These examination arrangements changed. Review the current schedule before publishing a revision.');
@@ -470,8 +471,9 @@ export class ExamOperationsService {
       JOIN users account ON account.id=member.user_id AND account.is_active WHERE member.school_id=${current.school_id}::uuid
       AND member.user_id=ANY(${selected}::uuid[]) AND member.is_active AND member.role IN('staff','admin')`.execute(db)).rows[0]!.count;
     if(eligible!==selected.length)throw new BadRequestException('Choose current active staff as invigilators.');
-    const room=await db.selectFrom('campus_spaces').select(['id','name','campus_id','capacity','revision']).where('school_id','=',current.school_id)
-      .where('id','=',data.space_id).where('status','=','active').where('is_bookable','=',true).executeTakeFirst();
+    const roomQuery = assessmentRooms(db, current.school_id).select(['space.campus_id', 'space.revision'])
+      .where('space.id', '=', data.space_id).where('space.status', '=', 'active').where('space.is_bookable', '=', true);
+    const room = await (lockRoom ? roomQuery.forShare('space') : roomQuery).executeTakeFirst();
     if(!room)throw new BadRequestException('Choose a current bookable examination room.');
     const previous=await this.scheduleSnapshot(db,current,sitting);
     const material=new Date(sitting.starts_at).getTime()!==starts.getTime()||new Date(sitting.ends_at).getTime()!==ends.getTime()||sitting.space_id!==room.id;
@@ -484,7 +486,8 @@ export class ExamOperationsService {
       {invigilatorIds:selected,resetAcceptances:material});
     const changedInvigilators=selected.filter(id=>material||!assignments.some(row=>row.user_id===id&&row.status==='accepted'));
     const result={previous,proposed:{scheduled_at:starts.toISOString(),ends_at:ends.toISOString(),duration_minutes:data.duration_minutes,
-      space_id:room.id,space_name:room.name,invigilator_user_ids:selected},candidate_count:previous.candidate_ids.length,
+      space_id:room.id,space_name:room.name,space_code:room.code,space_location_label:room.location_label,
+      invigilator_user_ids:selected},candidate_count:previous.candidate_ids.length,
       reissued_invigilator_user_ids:changedInvigilators,removed_invigilator_user_ids:previous.invigilator_user_ids.filter(id=>!selected.includes(id)),
       blockers:readiness.blockers.filter(row=>row.code!=='invigilators'),confirmation_message:'The revised schedule replaces the current one. Invigilators must confirm changed duties before the sitting can become ready.',
       reason:data.reason};
@@ -553,7 +556,7 @@ export class ExamOperationsService {
         await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`assessment-exam-schedule:${schoolId}`},0))`.execute(db);
         let accepted:Record<string,unknown>;
         if(action==='amend'){
-          const input=scheduleAmendmentInput.parse(data),preview=await this.amendmentPreviewIn(db,current,sitting,input);
+          const input=scheduleAmendmentInput.parse(data),preview=await this.amendmentPreviewIn(db,current,sitting,input,true);
           if(input.preview_hash!==preview.preview_hash)throw new ConflictException('The schedule impact changed. Review the current impact before publishing.');
           if(!preview.can_publish)throw new ConflictException(preview.blockers[0]!.message);
           accepted=await this.updateArrangementsIn(db,user,schoolId,assessmentId,input,{reason:data.reason,commandId:command.command_id,
@@ -562,7 +565,7 @@ export class ExamOperationsService {
           if(sitting.state!=='planning'||!(await sql`SELECT 1 FROM assessment_schedule_revisions WHERE school_id=${schoolId}::uuid
             AND sitting_id=${sitting.id}::uuid AND action='amended'`.execute(db)).rows.length)
             throw new ConflictException('Only a revised schedule awaiting confirmation can be confirmed.');
-          const readiness=await this.readinessSnapshot(db,current,sitting);
+          const readiness=await this.readinessSnapshot(db,current,sitting,{lockRoom:true});
           if(!readiness.can_schedule)throw new ConflictException(readiness.blockers[0]!.message);
           const previous=await this.scheduleSnapshot(db,current,sitting);
           const now=executionNow();
@@ -618,7 +621,7 @@ export class ExamOperationsService {
       person_id:null,offering_id:null,offering_enrollment_id:null,offering_enrollment_revision:null,roster_on:null}));
   }
 
-  private async readinessSnapshot(db:Db,current:AssessmentRecord,sitting:Selectable<AssessmentSittingTable>,options?:{invigilatorIds:string[];resetAcceptances:boolean}):Promise<ExamReadiness>{
+  private async readinessSnapshot(db:Db,current:AssessmentRecord,sitting:Selectable<AssessmentSittingTable>,options?:{invigilatorIds?:string[];resetAcceptances?:boolean;lockRoom?:boolean}):Promise<ExamReadiness>{
     const startsAt=new Date(current.scheduled_at??sitting.starts_at);
     const endsAt=new Date(startsAt.getTime()+(current.duration_minutes??0)*60_000);
     const policy=sitting.policy_snapshot as ReturnType<ExamOperationsService["policyProjection"]>;
@@ -632,7 +635,9 @@ export class ExamOperationsService {
     const candidateCount=sitting.roster_frozen_at
       ?Number((await db.selectFrom('assessment_sitting_candidates').select(({fn})=>fn.countAll<number>().as('count')).where('school_id','=',current.school_id).where('sitting_id','=',sitting.id).executeTakeFirstOrThrow()).count)
       :context?(await this.datedCandidates(db,current,context.term_id,context.exam_date)).length:0;
-    const space=await db.selectFrom("campus_spaces").select(["name","capacity","status","is_bookable"]).where("school_id","=",current.school_id).where("id","=",sitting.space_id).executeTakeFirst();
+    const spaceQuery = db.selectFrom("campus_spaces").select(["name","capacity","exam_capacity","status","is_bookable"])
+      .where("school_id","=",current.school_id).where("id","=",sitting.space_id);
+    const space = await (options?.lockRoom ? spaceQuery.forShare() : spaceQuery).executeTakeFirst();
     const acceptedInvigilators=(await sql<{user_id:string;name:string;status:string}>`
       SELECT assignment.user_id,assignment.status,concat_ws(' ',account.first_name,account.last_name) AS name
       FROM assessment_sitting_invigilators assignment
@@ -704,9 +709,10 @@ export class ExamOperationsService {
     if(endsAt<=startsAt||!Number.isFinite(endsAt.getTime())) add({code:"exam_window",message:"Add a valid examination start time and duration.",source:"assessment",source_id:current.id});
     if(startsAt.getTime()<=executionNow().getTime()) add({code:"exam_window",message:"Choose a future examination time before scheduling.",source:"assessment",source_id:current.id});
     if(!candidateCount) add({code:"roster",message:"No learners are enrolled in the selected group on the examination date.",source:"assessment",source_id:current.offering_id??current.class_section_id});
+    const examCapacity = space?.exam_capacity ?? space?.capacity ?? null;
     if(!space||space.status!=="active"||!space.is_bookable) add({code:"space",message:"The selected examination space is not currently bookable.",source:"exam_sitting",source_id:sitting.space_id});
-    else if(space.capacity===null) add({code:"capacity",message:`Add a capacity for ${space.name} before scheduling.`,source:"exam_sitting",source_id:sitting.space_id});
-    else if(space.capacity<candidateCount) add({code:"capacity",message:`${space.name} holds ${space.capacity} people, but ${candidateCount} candidates are enrolled.`,source:"exam_sitting",source_id:sitting.space_id});
+    else if(examCapacity===null) add({code:"capacity",message:`Add a capacity for ${space.name} before scheduling.`,source:"exam_sitting",source_id:sitting.space_id});
+    else if(examCapacity<candidateCount) add({code:"capacity",message:`${space.name} has ${examCapacity} exam ${examCapacity === 1 ? "seat" : "seats"}, but ${candidateCount} candidates are enrolled.`,source:"exam_sitting",source_id:sitting.space_id});
     if(acceptedCount<policy.minimum_invigilators) add({code:"invigilators",message:`${policy.minimum_invigilators-acceptedCount} more invigilator acceptance${policy.minimum_invigilators-acceptedCount===1?" is":"s are"} needed.`,source:"exam_sitting",source_id:sitting.id});
     for(const conflict of otherExams){
       const scope=conflict.room_conflict&&conflict.class_conflict?"room and class":conflict.room_conflict?"room":"class";
@@ -719,7 +725,7 @@ export class ExamOperationsService {
       if(conflict.space_id===sitting.space_id) add({code:"room_timetable",message:`${space?.name??"The room"} is already used by ${conflict.class_name} for ${conflict.title} (${period}).`,source:"effective_timetable",source_id:`room:${conflict.occurrence_key}`});
       if(conflict.teacher_user_id&&acceptedIds.includes(conflict.teacher_user_id)) add({code:"invigilator_timetable",message:`${conflict.teacher_name||"An accepted invigilator"} is teaching ${conflict.class_name} (${period}).`,source:"effective_timetable",source_id:`teacher:${conflict.teacher_user_id}:${conflict.occurrence_key}`});
     }
-    return {checked_at:executionNow().toISOString(),can_schedule:blockers.length===0,blockers,candidate_count:candidateCount,room_capacity:space?.capacity??null,accepted_invigilator_count:acceptedCount,required_invigilator_count:policy.minimum_invigilators,timetable_contract:"effective_school_schedule_v4"};
+    return {checked_at:executionNow().toISOString(),can_schedule:blockers.length===0,blockers,candidate_count:candidateCount,room_capacity:examCapacity,accepted_invigilator_count:acceptedCount,required_invigilator_count:policy.minimum_invigilators,timetable_contract:"effective_school_schedule_v4"};
   }
 
   async readiness(user:AuthUser,schoolId:string,assessmentId:string){
@@ -845,7 +851,7 @@ export class ExamOperationsService {
     // projection is shown to the operator, but scheduling re-evaluates it
     // under this lock so a concurrent exam cannot reserve the same resources.
     await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`assessment-exam-schedule:${current.school_id}`},0))`.execute(db);
-    const readiness=await this.readinessSnapshot(db,current,sitting);
+    const readiness=await this.readinessSnapshot(db,current,sitting,{lockRoom:true});
     if(!readiness.can_schedule){
       const [first]=readiness.blockers;
       throw new ConflictException(readiness.blockers.length===1
@@ -857,7 +863,7 @@ export class ExamOperationsService {
     await db.insertInto("assessment_sitting_candidates").values(roster.map(row=>({school_id:current.school_id,sitting_id:sitting.id,assessment_id:current.id,...row,frozen_at:frozenAt}))).execute();
     const updated=await db.updateTable("assessment_sittings").set({state:"ready",starts_at:startsAt,ends_at:endsAt,roster_frozen_at:frozenAt,revision:sitting.revision+1,updated_by:user.id,updated_at:frozenAt}).where("id","=",sitting.id).returningAll().executeTakeFirstOrThrow();
     const temporal=await this.projectPlan(db,user,updated,identity.correlation_id,'expected');
-    await this.audit(db,user,current.school_id,current.id,sitting.id,"assessment.sitting.ready","planning","ready",{candidate_count:roster.length,accepted_invigilator_count:readiness.accepted_invigilator_count,space_id:sitting.space_id,timetable_contract:readiness.timetable_contract,readiness_checked_at:readiness.checked_at});
+    await this.audit(db,user,current.school_id,current.id,sitting.id,"assessment.sitting.ready","planning","ready",{candidate_count:roster.length,accepted_invigilator_count:readiness.accepted_invigilator_count,space_id:sitting.space_id,exam_capacity:readiness.room_capacity,timetable_contract:readiness.timetable_contract,readiness_checked_at:readiness.checked_at});
     const domainEventId=await this.emit(db,current.school_id,sitting.id,current.id,"sitting.ready",updated.revision);
     await this.commands.completeDomainCommand(db,{school_id:current.school_id,command_id:command.command_id,terminal_state:'accepted',code:'exam_sitting_ready',
       explanation:'The examination is ready with frozen candidates, accepted invigilators and conflict-checked campus commitments.',
@@ -896,7 +902,7 @@ export class ExamOperationsService {
     if(!sitting) return null;
     const assessment=(await sql<AssessmentRecord&{subject_name:string;class_name:string;time_zone:string}>`SELECT assessment.*,school.timezone AS time_zone,subject.name AS subject_name,COALESCE(offering.name,'Class '||section.grade||section.section) AS class_name FROM assessments assessment JOIN schools school ON school.id=assessment.school_id JOIN subjects subject ON subject.id=assessment.subject_id LEFT JOIN class_sections section ON section.id=assessment.class_section_id LEFT JOIN learning_offerings offering ON offering.school_id=assessment.school_id AND offering.id=assessment.offering_id WHERE assessment.school_id=${schoolId}::uuid AND assessment.id=${assessmentId}::uuid`.execute(this.db)).rows[0];
     if(!assessment) throw new NotFoundException("Assessment not found.");
-    const space=await this.db.selectFrom("campus_spaces").innerJoin("institution_campuses","institution_campuses.id","campus_spaces.campus_id").select(["campus_spaces.id","campus_spaces.name","campus_spaces.code","campus_spaces.kind","campus_spaces.capacity","institution_campuses.name as campus_name"]).where("campus_spaces.school_id","=",schoolId).where("campus_spaces.id","=",sitting.space_id).executeTakeFirstOrThrow();
+    const space = await assessmentRooms(this.db, schoolId).where('space.id', '=', sitting.space_id).executeTakeFirstOrThrow();
     const invitationRows=(await sql<Selectable<AssessmentSittingInvigilatorTable>&{username:string;name:string;avatar_url:string|null}>`SELECT assignment.*,account.username,
         concat_ws(' ',account.first_name,account.last_name) AS name,account.avatar_url
       FROM assessment_sitting_invigilators assignment

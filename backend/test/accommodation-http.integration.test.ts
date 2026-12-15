@@ -63,7 +63,7 @@ const work = async (session: IsolatedHttpSession, id: string) =>
 describe.runIf(enabled)(
   "Accommodation through the ordinary compiled authenticated application",
   () => {
-    beforeAll(() => app.start(source), 30_000);
+    beforeAll(() => app.start(source, process.env.ACCOMMODATION_HTTP_COMPILED_ROOT ? { compiledRoot: process.env.ACCOMMODATION_HTTP_COMPILED_ROOT } : {}), 30_000);
     afterAll(async () => {
       await app.stop();
       await db.destroy();
@@ -90,6 +90,7 @@ describe.runIf(enabled)(
         [other, f.secondLearner.actor],
       ] as const)
         await session.login(actor.email, password, f.schoolId);
+      const academicBefore = await academicScaffoldingCounts(db, f.schoolId);
       const identity = await db.transaction().execute((tx) =>
         f.core.resolveAccountEndpoint(tx, {
           school_id: f.schoolId,
@@ -112,13 +113,15 @@ describe.runIf(enabled)(
         is_primary: true,
         timezone: "UTC",
       });
-      const hostel = await owner.json<Ref>(`${topology}/spaces/`, "POST", {
+      const rules = { minimum_age: 14, maximum_age: 18, gender_rule: 'Review the approved residence list', house_rule: 'Maple House' };
+      const hostelFields = {
         campus_id: campus.id,
         name: "Fictional Maple hostel",
         code: "MAPLE",
         kind: "hostel",
         is_bookable: false,
-      });
+      };
+      const hostel = await owner.json<Ref>(`${topology}/spaces/`, "POST", { ...hostelFields, hostel_eligibility: rules });
       const space = await owner.json<Ref>(`${topology}/spaces/`, "POST", {
         campus_id: campus.id,
         parent_space_id: hostel.id,
@@ -127,6 +130,26 @@ describe.runIf(enabled)(
         kind: "residential_room",
         is_bookable: false,
       });
+      await db.insertInto("campus_spaces").values(Array.from({ length: 27 }, (_, i) => ({
+        school_id: f.schoolId, campus_id: campus.id, parent_space_id: null,
+        name: `A classroom ${i}`, code: `DISTRACTOR-${i}`, kind: "classroom" as const, capacity: 24,
+        created_by: f.owner.id, updated_by: f.owner.id, attributes: {},
+      }))).execute();
+      await f.create();
+      const learner = f.learner;
+      const picker = `${base}/options?`;
+      expect(await owner.json(picker + "space_scope=residential_room")).toMatchObject({
+        spaces: [{ id: space.id, kind: "residential_room", label: "Fictional Riverview campus › Fictional Maple hostel › Fictional Room 102 (MAPLE-102)" }],
+        spaces_has_more: false,
+      });
+      expect(await resident.json(picker + "space_scope=residential_room")).toMatchObject({ spaces: [] });
+      expect(await owner.json(picker + "space_scope=residential_room&space_id=" + hostel.id)).toMatchObject({
+        spaces: [expect.objectContaining({ id: space.id })],
+      });
+      const filtered = await owner.json<{ people: Ref[] }>(picker + "people_scope=resident&person_id=" + identity.person_id);
+      expect(filtered.people.map(person => person.id).sort()).toEqual([learner.id, f.secondLearner.id].sort());
+      expect((await owner.json<{ people: Ref[] }>(picker + "person_id=" + identity.person_id)).people)
+        .toContainEqual(expect.objectContaining({ id: identity.person_id }));
       const typeInput = {
         ...command(),
         name: "Fictional single room",
@@ -153,6 +176,118 @@ describe.runIf(enabled)(
         sleeping_capacity: 1,
         allocation_mode: "whole_room",
       });
+      expect(await owner.json(picker + "space_scope=residential_room&space_id=" + space.id))
+        .toMatchObject({ spaces: [] });
+      const branch = await owner.json<Ref>(`${topology}/campuses/`, "POST", {
+        name: "Fictional Ridge branch", code: "RIDGE", campus_type: "branch", timezone: "UTC",
+      });
+      const branchHostel = await owner.json<Ref>(`${topology}/spaces/`, "POST", {
+        ...hostelFields, campus_id: branch.id,
+      });
+      const branchSpace = await owner.json<Ref>(`${topology}/spaces/`, "POST", {
+        campus_id: branch.id, parent_space_id: branchHostel.id, name: "Fictional Room 102",
+        code: "RIDGE-102", kind: "residential_room",
+      });
+      const branchLabel = "Fictional Ridge branch › Fictional Maple hostel › Fictional Room 102 (RIDGE-102)";
+      expect(await owner.json(picker + "space_scope=residential_room&search=RIDGE-102"))
+        .toMatchObject({ spaces: [{ id: branchSpace.id, label: branchLabel }] });
+      const branchRoom = await owner.json<Ref>(`${base}/rooms`, "POST", {
+        ...command(), space_id: branchSpace.id, room_type_id: type.id, sleeping_capacity: 2, allocation_mode: "shared",
+      });
+      const bedType = await owner.json<Ref>(`${topology}/resource-types/`, "POST", {
+        name: "Fictional bed", code: "BED-FURNISHING", category: "furniture", tracking_mode: "individual", unit_label: "bed",
+      });
+      const bed = await owner.json<Ref>(`${topology}/assets/`, "POST", {
+        resource_type_id: bedType.id, campus_id: branch.id, space_id: branchSpace.id, name: "Fictional twin bed", asset_tag: "RIDGE-BED-01",
+      });
+      expect(await owner.json(picker + "search=Fictional%20Room%20102")).toMatchObject({ rooms: [
+        { id: branchRoom.id, location_label: branchLabel },
+        { id: room.id, location_label: "Fictional Riverview campus › Fictional Maple hostel › Fictional Room 102 (MAPLE-102)" },
+      ] });
+      const roomList = `${base}/workspace?view=rooms`;
+      const nameQuery = '&search=Fictional%20Room%20102';
+      expect(await owner.json(roomList + '&state=active' + nameQuery)).toMatchObject({
+        rooms: [{ id: branchRoom.id }, { id: room.id }], pagination: { total: 2 },
+      });
+      expect(await owner.json(roomList + '&state=active&search=RIDGE-102')).toMatchObject({
+        rooms: [{ id: branchRoom.id, location_label: branchLabel }], pagination: { total: 1 },
+      });
+      const bedChoice = { id: bed.id, label: "Fictional Ridge branch › Fictional Maple hostel › Fictional Room 102 › Fictional twin bed · RIDGE-BED-01" };
+      expect(await owner.json(picker + "room_id=" + branchRoom.id + "&search=Ridge%20branch")).toMatchObject({ holdings: [bedChoice] });
+      expect(await owner.json(picker + "room_id=" + room.id + "&search=RIDGE-BED-01")).toMatchObject({ holdings: [] });
+      expect(await owner.json(picker + "room_id=" + branchRoom.id + "&search=absent&holding_id=" + bed.id)).toMatchObject({ holdings: [bedChoice] });
+      await owner.json(`${base}/rooms`, "POST", {
+        ...command(branchRoom.revision), id: branchRoom.id, space_id: branchSpace.id, room_type_id: type.id,
+        sleeping_capacity: 2, allocation_mode: "shared", active: false, reason: "Closed for fictional work",
+      });
+      expect(await owner.json(roomList + '&state=closed' + nameQuery)).toMatchObject({
+        rooms: [{ id: branchRoom.id, active: false }], pagination: { total: 1 },
+      });
+      expect(await owner.json(roomList + '&state=active' + nameQuery)).toMatchObject({
+        rooms: [{ id: room.id, active: true }], pagination: { total: 1 },
+      });
+      expect(await owner.json(roomList + '&state=closed' + nameQuery + '&page=2')).toMatchObject({
+        rooms: [], pagination: { total: 1, page: 2 },
+      });
+      expect(await owner.json(roomList + '&state=all' + nameQuery)).toMatchObject({
+        rooms: [{ id: branchRoom.id }, { id: room.id }], pagination: { total: 2 },
+      });
+      expect(await resident.json(roomList + '&state=all&search=RIDGE-102')).toMatchObject({
+        rooms: [], pagination: { total: 0 },
+      });
+      const sharedRoomSpace = await owner.json<Ref>(`${topology}/spaces/`, "POST", {
+        campus_id: campus.id, parent_space_id: hostel.id, name: "Shared room", code: "MAPLE-SHARED",
+        kind: "residential_room", is_bookable: false,
+      });
+      const batch = {
+        ...command(), space_id: sharedRoomSpace.id, room_type_id: type.id, sleeping_capacity: 4,
+        allocation_mode: "shared", generate_named_beds: true,
+      };
+      expect((await owner.request(`${base}/rooms`, "POST", { ...batch, allocation_mode: "whole_room" })).status).toBe(400);
+      expect((await owner.request(`${base}/rooms`, "POST", { ...batch, sleeping_capacity: 27 })).status).toBe(400);
+      expect((await resident.request(`${base}/rooms`, "POST", batch)).status).toBe(403);
+      const generated = await owner.json<Ref & { places: Array<{ id: string; label: string; holding: unknown }> }>(
+        `${base}/rooms`, "POST", batch,
+      );
+      expect(generated.places.map(place => [place.label, place.holding])).toEqual(
+        ["Bed A", "Bed B", "Bed C", "Bed D"].map(label => [label, null]),
+      );
+      expect(new Set(generated.places.map(place => place.id)).size).toBe(4);
+      expect(await owner.json(`${base}/rooms`, "POST", batch)).toEqual(generated);
+      expect(await owner.json(`${base}/setup/confirmation?command_id=${batch.command_id}`))
+        .toMatchObject({ state: "accepted", result: { id: generated.id, revision: 1, kind: "room" } });
+      expect((await owner.request(`${base}/rooms`, "POST", { ...batch, sleeping_capacity: 5 })).status).toBe(409);
+      expect((await owner.request(`${base}/rooms`, "POST", { ...batch, ...command(1), id: generated.id })).status).toBe(400);
+      expect(await db.selectFrom("accommodation_places").select("id").where("school_id", "=", f.schoolId)
+        .where("room_id", "=", generated.id).execute()).toHaveLength(4);
+      const eastWing = await owner.json<Ref>(`${topology}/spaces/`, "POST", {
+        campus_id: campus.id, parent_space_id: hostel.id, name: "East Wing", code: "EAST", kind: "wing",
+      });
+      const floor = await owner.json<Ref>(`${topology}/spaces/`, "POST", {
+        campus_id: campus.id, parent_space_id: eastWing.id, name: "Floor 1", code: "EAST-F1", kind: "floor",
+      });
+      expect(await owner.json(`${topology}/spaces/${space.id}/`, "PATCH", {
+        campus_id: campus.id, parent_space_id: floor.id, name: "Fictional Room 102", code: "MAPLE-102",
+        kind: "residential_room", is_bookable: false, expected_revision: space.revision,
+      })).toMatchObject({ id: space.id, parent_space_id: floor.id, revision: space.revision + 1 });
+      expect(await db.selectFrom("accommodation_rooms").select(["id", "space_id", "active"])
+        .where("id", "=", room.id).executeTakeFirstOrThrow()).toEqual({ id: room.id, space_id: space.id, active: true });
+      const refreshed = await owner.json<{ location_path: Array<{ label: string }> }>(`${base}/rooms/${room.id}`);
+      expect(refreshed.location_path.map(node => node.label)).toEqual([
+        "Fictional Riverview campus", "Fictional Maple hostel", "East Wing", "Floor 1", "Fictional Room 102",
+      ]);
+      expect((await owner.request(`${topology}/spaces/${space.id}/`, "PATCH", {
+        campus_id: campus.id, parent_space_id: floor.id, name: "Fictional Room 102", code: "MAPLE-102",
+        kind: "residential_room", status: "inactive", is_bookable: false, expected_revision: space.revision + 1,
+      })).status).toBe(422);
+
+      expect(await owner.json(`${base}/options?room_id=${room.id}`)).toMatchObject({ hostel_eligibility: [{ ...rules, hostel_id: hostel.id, revision: hostel.revision }] });
+      expect((await resident.request(`${topology}/spaces/${hostel.id}/`, "PATCH", { ...hostelFields, hostel_eligibility: null,
+        expected_revision: hostel.revision })).status).toBe(403);
+      const currentHostel = await owner.json<Ref>(`${topology}/spaces/${hostel.id}/`, "PATCH", {
+        ...hostelFields, hostel_eligibility: { ...rules, maximum_age: 19 }, expected_revision: hostel.revision,
+      });
+      const reviewed = [{ hostel_id: hostel.id, revision: currentHostel.revision }];
       const offer = {
         ...command(),
         resident_person_id: f.learner.id,
@@ -163,18 +298,26 @@ describe.runIf(enabled)(
         ends_at: new Date(Date.now() + 86_400_000).toISOString(),
         access_mode: "tracked_required",
         instructions: "PRIVATE fictional desk instructions",
+        hostel_eligibility_review: reviewed,
       };
+      expect((await owner.request(`${base}/stays`, "POST", { ...offer, hostel_eligibility_review: undefined })).status).toBe(422);
+      expect((await owner.request(`${base}/stays`, "POST", { ...offer, hostel_eligibility_review: [{ hostel_id: hostel.id, revision: hostel.revision }] })).status).toBe(422);
+      expect((await owner.request(`${base}/stays`, "POST", { ...offer, hostel_eligibility_review: [{ hostel_id: floor.id, revision: currentHostel.revision }] })).status).toBe(422);
+      expect(await db.selectFrom('accommodation_stays').select('id').where('id', '=', offer.command_id).execute()).toEqual([]);
       let stay = await owner.json<Stay>(`${base}/stays`, "POST", offer);
       expect(stay).toMatchObject({
         id: offer.command_id,
         state: "offered",
         revision: 1,
         actual_move_in_at: null,
+        history: [{ action: 'offered', note: 'The arranging user confirmed the resident meets the current hostel eligibility rules.' }],
       });
       expect(await owner.json(`${base}/stays`, "POST", offer)).toMatchObject({
         id: stay.id,
         revision: 1,
       });
+      await owner.json(`${topology}/spaces/${hostel.id}/`, "PATCH", { ...hostelFields, hostel_eligibility: null, expected_revision: currentHostel.revision });
+      expect(await owner.json(`${base}/stays`, "POST", offer)).toMatchObject({ id: stay.id, revision: 1 });
       expect(
         (
           await owner.request(`${base}/stays`, "POST", {
@@ -184,6 +327,14 @@ describe.runIf(enabled)(
         ).status,
       ).toBe(409);
       const path = `${base}/stays/${stay.id}`;
+      const stayLocation = "Fictional Riverview campus › Fictional Maple hostel › East Wing › Floor 1 › Fictional Room 102 (MAPLE-102)";
+      expect(await resident.json(path)).toMatchObject({room:{id:room.id,label:"Fictional Room 102"},room_location_label:stayLocation});
+      const stayList = `${base}/workspace?view=stays&state=active&search=`;
+      expect(await resident.json(stayList + 'East%20Wing')).toMatchObject({
+        stays: [{id:stay.id,room_location_label:stayLocation}],pagination:{total:1},
+      });
+      expect(await resident.json(stayList + 'MAPLE-102&page=2')).toMatchObject({stays:[],pagination:{total:1,page:2}});
+      expect(await other.json(stayList + 'East%20Wing')).toMatchObject({stays:[],pagination:{total:0}});
       expect((await other.request(path)).status).toBe(403);
       expect(await work(resident, stay.id)).toMatchObject([
         { direction: "needs_me" },
@@ -211,6 +362,9 @@ describe.runIf(enabled)(
         ).status,
       ).toBe(403);
       await act(resident, "accept");
+      const noticesForStay = async (session: IsolatedHttpSession) => (await session.json<{ results: { link: string; title: string; body: string }[] }>("/api/v1/notifications/")).results.filter(row => new URL(row.link, "https://test.invalid").searchParams.get("stay_id") === stay.id);
+      expect(await noticesForStay(owner)).toEqual([expect.objectContaining({ title: "Accommodation stay accepted" })]);
+      expect(await noticesForStay(other)).toEqual([]);
       expect(stay).toMatchObject({
         state: "accepted",
         actual_move_in_at: null,
@@ -222,6 +376,7 @@ describe.runIf(enabled)(
         observed_at: new Date().toISOString(),
       });
       expect(stay.actual_move_in_at).not.toBeNull();
+      expect(await noticesForStay(resident)).toEqual([expect.objectContaining({ title: "Accommodation move-in recorded" })]);
       expect(
         await owner.json(`${path}/confirmation?command_id=${move.command_id}`),
       ).toMatchObject({
@@ -235,7 +390,12 @@ describe.runIf(enabled)(
         name: "Fictional temporary room key",
         asset_tag: `KEY-${randomUUID().slice(0, 8)}`,
       });
-      let loan = await owner.json<Loan>(`${resources}/loans`, "POST", {
+      const standby = await owner.json<Ref>(`${resources}/items`, "POST", {
+        command_id: randomUUID(), campus_id: campus.id, name: "Fictional spare key", asset_tag: `KEY-${randomUUID().slice(0, 8)}`,
+      });
+      expect(await owner.json(path)).toMatchObject({ can_issue_access: true, pending_access_loan: null });
+      expect(await resident.json(path)).toMatchObject({ can_issue_access: false });
+      const issue = {
         ...command(),
         holding_id: key.id,
         borrower_person_id: f.learner.id,
@@ -243,18 +403,35 @@ describe.runIf(enabled)(
         custody_confirmed: true,
         custody_purpose:
           "Fictional temporary access item actually issued at the desk.",
+        accommodation_source: { stay_id: stay.id, revision: stay.revision },
+      };
+      expect((await other.request(`${resources}/loans`, "POST", issue)).status).toBe(403);
+      expect((await owner.request(`${resources}/loans`, "POST", {
+        ...issue, ...command(), accommodation_source: { stay_id: stay.id, revision: stay.revision - 1 },
+      })).status).toBe(422);
+      expect((await owner.request(`${resources}/loans`, "POST", {
+        ...issue, ...command(), borrower_person_id: f.secondLearner.id,
+      })).status).toBe(422);
+      let loan = await owner.json<Loan>(`${resources}/loans`, "POST", issue);
+      expect(await owner.json(`${resources}/loans`, "POST", issue)).toMatchObject({ id: loan.id, revision: 1 });
+      expect((await owner.request(`${resources}/loans`, "POST", { ...issue, ...command(), holding_id: standby.id })).status).toBe(422);
+      expect(await owner.json(path)).toMatchObject({
+        revision: stay.revision, pending_access_loan: { loan_id: loan.id, item: { label: "Fictional temporary room key" } },
+        access_loans: [], access_settled: false, can_issue_access: false,
       });
       stay = await owner.json<Stay>(`${path}/access-loans`, "POST", {
         ...command(stay.revision),
         loan_id: loan.id,
         return_required: true,
       });
+      expect(stay).toMatchObject({ pending_access_loan: null, access_loans: [{ loan_id: loan.id, return_required: true }] });
       expect(stay.access_settled).toBe(false);
       await act(owner, "move_out", {
         observed_at: new Date().toISOString(),
         destination_note: "Fictional original room after repair check",
       });
       expect(stay.actual_move_out_at).not.toBeNull();
+      expect(await noticesForStay(resident)).toEqual(expect.arrayContaining([expect.objectContaining({ title: "Accommodation move-out recorded" })]));
       expect(stay.access_settled).toBe(false);
       const mistakenDeparture = stay.history.find(
         (receipt) => receipt.action === "moved_out",
@@ -299,16 +476,7 @@ describe.runIf(enabled)(
       expect(
         (await owner.json<Manifest>("/api/v1/workspace/")).areas,
       ).toContainEqual(expect.objectContaining({ key: "accommodation" }));
-      expect(await academicScaffoldingCounts(db, f.schoolId)).toEqual({
-        students: 0,
-        staff: 0,
-        classes: 0,
-        terms: 0,
-        enrollments: 0,
-        guardians: 0,
-        roles: 0,
-        schedules: 0,
-      });
+      expect(await academicScaffoldingCounts(db, f.schoolId)).toEqual(academicBefore);
       await db
         .updateTable("school_memberships")
         .set({ is_active: false })

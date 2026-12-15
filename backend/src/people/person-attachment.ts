@@ -48,18 +48,21 @@ export async function preparePersonAttachment(tx: Transaction<Database>, ports: 
 
 export async function completePersonAttachment(tx: Transaction<Database>, ports: AttachmentModelPorts, input: {
   school_id: string; actor_id: string; person: AttachmentPerson; prepared: PreparedDomainCommand; outbox_event_id: string;
-  source_domain: string; source_record_id: string; correlation_id: string; idempotency_key: string;
+  source_domain: string; source_record_id: string; correlation_id: string; idempotency_key: string; created_person?: boolean;
 }) {
   const now = executionNow().toISOString();
+  const outcome = input.created_person ? 'person_and_owning_record_created' : 'existing_person_record_attached';
   const event = await ports.journal.recordAcceptedEvent(tx, { school_id: input.school_id, source_outbox_event_id: input.outbox_event_id,
     event_type: 'people.updated', subject: { kind: 'person', domain: 'people', domain_id: input.person.id,
       label: `${input.person.first_name} ${input.person.last_name}`.trim(), lifecycle_state: 'active', source_revision: input.person.revision, metadata: {} },
     context: null, actor_user_id: input.actor_id, audience_user_ids: [], occurred_at: now, effective_from: now, effective_until: null,
     source_domain: input.source_domain, source_record_id: input.source_record_id, source_revision: 1,
     correlation_id: input.correlation_id, causation_event_id: null, idempotency_key: input.idempotency_key,
-    payload: { action: 'existing_person_record_attached', person_id: input.person.id, account_access_changed: false } });
+    payload: { action: outcome, person_id: input.person.id, account_access_changed: false } });
   await ports.gateway.completeDomainCommand(tx, { school_id: input.school_id, command_id: input.prepared.command_id,
-    terminal_state: 'accepted', code: 'existing_person_record_attached', explanation: 'The existing campus person was reused; no account or permission was created.',
+    terminal_state: 'accepted', code: outcome, explanation: input.created_person
+      ? 'A campus person and owning record were created without granting app access.'
+      : 'The existing campus person was reused; no account or permission was created.',
     resulting_revision: input.person.revision, domain_event_id: input.outbox_event_id,
     metadata: { model_event_id: event.event_id, person_id: input.person.id }, completed_at: now });
 }

@@ -16,7 +16,12 @@ import { ParticipationPeopleService } from '../src/people/participation-people.s
 import { PeopleService } from '../src/people/people.service.js';
 import { PeopleImportService } from '../src/people/people-import.service.js';
 import { IMPORT_COLUMNS,PERSON_REFERENCE_COLUMNS } from '../src/people/import-csv.js';
+import { AuditService } from '../src/common/audit.service.js';
+import { InstitutionSetupService } from '../src/institution-setup/institution-setup.service.js';
+import { StaffActivationService } from '../src/staff-operations/staff-activation.service.js';
+import { AccessRolesService } from '../src/roles/access-roles.service.js';
 import { StaffOperationsService } from '../src/staff-operations/staff-operations.service.js';
+import { OrganizationService } from '../src/organization/organization.service.js';
 import { StaffLeaveModelBridgeService } from '../src/staff-operations/staff-leave-model-bridge.service.js';
 import { StaffCoverageOfferBridgeService } from '../src/staff-operations/staff-coverage-offer-bridge.service.js';
 import { GovernanceService } from '../src/governance/governance.service.js';
@@ -34,16 +39,18 @@ const sourceUrl=enabled?requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL)
 const targetUrl=process.env.SIMULATION_ROSTER_TEST_TARGET_URL;
 types.setTypeParser(1082,value=>value);
 const db=new Kysely<Database>({dialect:new PostgresDialect({pool:new Pool({connectionString:sourceUrl,max:4})})});
-const request=(user:AuthUser)=>({authUser:user,requestId:randomUUID(),headers:{'idempotency-key':randomUUID()}}) as unknown as AuthenticatedRequest;
+const request=(user:AuthUser)=>({authUser:user,ip:'127.0.0.1',requestId:randomUUID(),headers:{'idempotency-key':randomUUID()}}) as unknown as AuthenticatedRequest;
 afterAll(()=>db.destroy());
 
 function services(database:Kysely<Database>){
   const connection=database as DatabaseService,scope=new ExecutionDataPlaneScope(),core=new CampusModelCoreService(connection,scope),events=new SchoolEventService(connection,core);
+  const setup = new InstitutionSetupService(connection, new AuditService(connection), core, core, core, core, core);
   const attendance=new ActivityAttendanceService(connection,core,core,core,core,core,undefined,core),academic=new AcademicParticipationBridge(connection,attendance);
-  return {core,participants:new ParticipationPeopleService(connection,events,core,core,core,core),people:new PeopleService(connection,events,core,core,core,academic),
+  const governance = new GovernanceService(connection,events);
+  return {core,setup,governance,organization:new OrganizationService(connection,core,core),participants:new ParticipationPeopleService(connection,events,core,core,core,core),people:new PeopleService(connection,events,core,core,core,academic),
     imports:new PeopleImportService(connection,events,core,core,core,academic),
-    staff:new StaffOperationsService(connection,new StaffLeaveModelBridgeService(new GovernanceService(connection,events),core),new StaffCoverageOfferBridgeService(core),
-      createStaffCoverageReconciliationTestDouble(),core,core,core,core),
+    staff:new StaffOperationsService(connection,new StaffLeaveModelBridgeService(governance,core),new StaffCoverageOfferBridgeService(core),
+      createStaffCoverageReconciliationTestDouble(),core,core,core,core,setup),
     planning:new ActivityPlanningService(connection,events,core,core,core,new ResponsibilityProjectionService(core,scope)),
     attendance};
 }
@@ -71,6 +78,8 @@ const enrollment=(f:Awaited<ReturnType<typeof fixture>>,personId:string,revision
   date_of_birth:null,class_section_id:f.section,term_id:f.term,roll_number:Math.floor(Math.random()*20000)+1,enrolled_on:f.day});
 const work=(personId:string,revision=1)=>({person:{id:personId,expected_revision:revision},idempotency_key:randomUUID(),staff_code:`W-${randomUUID().slice(0,8)}`,staff_kind:'non_teaching',
   designation:'Campus worker',employment_type:'unspecified',joined_on:null});
+const orgNode = (name: string, kind: 'department' | 'team' = 'department') => ({ id: randomUUID(), name, kind,
+  parent_id: null, description: '', tone: 'teal', head_staff_id: null, member_ids: [] });
 function attachmentCsv(f:Awaited<ReturnType<typeof fixture>>,personId:string,revision=1){
   const columns=[...IMPORT_COLUMNS,...PERSON_REFERENCE_COLUMNS];
   const values:Record<string,string>={admission_number:`I-${randomUUID().slice(0,8)}`,first_name:'Ignored CSV name',last_name:'',date_of_birth:'',class:'OpenA',roll_number:'101',enrolled_on:f.day,
@@ -112,10 +121,38 @@ describe.runIf(enabled)('existing-person typed profile attachments through the o
     });
   });
 
+  it('keeps intake bound to the selected department path when an identically named department moves', async () => {
+    const f = await fixture(), worker = await f.person('Staff reviewing a Library path');
+    const north = orgNode('North Campus', 'team'), south = orgNode('South Campus', 'team');
+    const northOffice = { ...orgNode('Operations', 'team'), parent_id: north.id };
+    const southOffice = { ...orgNode('Operations', 'team'), parent_id: south.id };
+    const library = { ...orgNode('Library'), parent_id: northOffice.id };
+    const nodes = [north, south, northOffice, southOffice, library];
+    const path = (...parents: Array<{ id: string; name: string }>) => parents.map(({ id, name }) => ({ id, name }));
+    const reviewed = { ...work(worker.id), department: library.name,
+      organization_department: { id: library.id, expected_name: library.name, expected_ancestors: path(north, northOffice) } };
+    await f.run(async () => {
+      await f.organization.save(f.user, f.schoolId, { expected_revision: 0, request_id: randomUUID(), nodes });
+      expect(await f.organization.workspace(f.user, f.schoolId)).toMatchObject({ supports_department_paths: true });
+      await f.organization.save(f.user, f.schoolId, { expected_revision: 1, request_id: randomUUID(),
+        nodes: nodes.map(node => node.id === library.id ? { ...node, parent_id: southOffice.id } : node) });
+      const before = await counts(db, f.schoolId);
+      await expect(f.staff.createProfile(f.user, f.schoolId, reviewed)).rejects.toThrow('selected department no longer matches');
+      expect(await counts(db, f.schoolId)).toEqual(before);
+      const current = { ...reviewed, organization_department: { ...reviewed.organization_department, expected_ancestors: path(south, southOffice) } };
+      const accepted = await f.staff.createProfile(f.user, f.schoolId, current);
+      expect(accepted.profile).toMatchObject({ department: 'Library' });
+      await f.organization.save(f.user, f.schoolId, { expected_revision: 2, request_id: randomUUID(), nodes });
+      expect(await f.staff.createProfile(f.user, f.schoolId, current)).toEqual(JSON.parse(JSON.stringify(accepted)));
+    });
+  });
+
   it('attaches learner facts without rewriting an already finalized mixed-activity roster or evidence',async()=>{
     const f=await fixture(),person=await f.person('Already attended');await f.run(async()=>{
+      const end = new Date(Date.parse(f.now) + 60 * 60_000).toISOString();
       const plan=await f.planning.create(request(f.user),f.schoolId,{idempotency_key:randomUUID(),title:'Pinned attendance',purpose:'training',timezone:'UTC',starts_on:f.day,
-        recurrence:'once',starts_at:'09:00',ends_at:'10:00',person_ids:[person.id],attendance_mode:'roll_call',recorder_person_id:f.owner.person_id,reviewer_person_id:f.owner.person_id});
+        recurrence:'once',starts_at:f.now.slice(11,16),ends_at:end.slice(11,16),end_day_offset:end.startsWith(f.day) ? 0 : 1,
+        person_ids:[person.id],attendance_mode:'roll_call',recorder_person_id:f.owner.person_id,reviewer_person_id:f.owner.person_id});
       await f.planning.publish(request(f.user),f.schoolId,plan.id,{idempotency_key:randomUUID(),expected_revision:1});
       const occurrence=(await f.planning.ensureOccurrences(f.schoolId,f.day,f.day)).find(row=>row.plan_version_id===plan.id)!;
       const id=await f.attendance.ensureRegister(f.schoolId,occurrence.id);
@@ -144,7 +181,7 @@ describe.runIf(enabled)('existing-person typed profile attachments through the o
     });
   });
 
-  it('creates passive work without email/invites, completes optional-account onboarding, and reuses an existing canonical account explicitly',async()=>{
+  it('creates passive work without email or invitations, can activate it, and preserves the linked founder profile',async()=>{
     const f=await fixture(),person=await f.person('Passive worker'),other=await f.person('Another passive worker');await f.run(async()=>{
       const input=work(person.id),before=await counts(db,f.schoolId),created=await f.staff.createProfile(f.user,f.schoolId,input);
       expect(created).toMatchObject({person_id:person.id,invitation:null,profile:{person_id:person.id,user_id:null,email:''}});
@@ -158,9 +195,13 @@ describe.runIf(enabled)('existing-person typed profile attachments through the o
         await f.staff.updateOnboarding(f.user,f.schoolId,profileId,{item_id:item.id,completed:true,note:'Verified owning employment evidence',expected_revision:current.revision});
       }
       expect(await db.selectFrom('staff_profiles').select(['status','user_id']).where('id','=',profileId).executeTakeFirstOrThrow()).toEqual({status:'active',user_id:null});
-      const ownerWork=await f.staff.createProfile(f.user,f.schoolId,work(f.owner.person_id));
-      expect(ownerWork.profile).toMatchObject({person_id:f.owner.person_id,user_id:f.user.id});
-      await expectPersonRevisionAligned(db,f.schoolId,f.owner.person_id);await expectPersonRevisionAligned(db,f.schoolId,person.id);
+      const ownerWork = await db.selectFrom('staff_profiles').select(['person_id', 'user_id'])
+        .where('school_id', '=', f.schoolId).where('person_id', '=', f.owner.person_id).executeTakeFirstOrThrow();
+      expect(ownerWork).toEqual({person_id:f.owner.person_id,user_id:f.user.id});
+      const owner = await db.selectFrom('school_people').select('revision').where('id', '=', f.owner.person_id).executeTakeFirstOrThrow();
+      await expect(f.staff.createProfile(f.user,f.schoolId,work(f.owner.person_id,owner.revision)))
+        .rejects.toThrow('already has a work record');
+      await expectPersonRevisionAligned(db,f.schoolId,person.id);
       expect(await counts(db,f.schoolId)).toMatchObject({people:before!.people,memberships:before!.memberships,invitations:before!.invitations});
     });
   });
@@ -321,8 +362,40 @@ describe.runIf(enabled)('existing-person typed profile attachments through the o
     });
   });
 
+  it('validates a saved department before attaching a work profile and retains an exact replay after a rename',async()=>{
+    const f = await fixture(), other = await fixture(), worker = await f.person('Department worker');
+    const department = orgNode('Library'), team = orgNode('Library helpers','team'), foreign = orgNode('Library');
+    await f.run(() => f.organization.save(f.user,f.schoolId,{ expected_revision: 0,request_id: randomUUID(),nodes: [department,team] }));
+    await other.run(() => other.organization.save(other.user,other.schoolId,{ expected_revision: 0,request_id: randomUUID(),nodes: [foreign] }));
+    const input = { ...work(worker.id), department: department.name,
+      organization_department: { id: department.id, expected_name: department.name } };
+    const before = await counts(db,f.schoolId);
+    await f.run(async () => {
+      for (const id of [team.id,foreign.id,randomUUID()]) {
+        await expect(f.staff.createProfile(f.user,f.schoolId,{ ...input,organization_department: { id,expected_name: department.name } }))
+          .rejects.toThrow('selected department no longer matches');
+      }
+      await expect(f.staff.createProfile(f.user,f.schoolId,{ ...input,department: 'Different label' }))
+        .rejects.toThrow('selected department no longer matches');
+      expect(await counts(db,f.schoolId)).toEqual(before);
+      const accepted = await f.staff.createProfile(f.user,f.schoolId,input);
+      expect(accepted.profile).toMatchObject({ department: department.name });
+      await f.organization.save(f.user,f.schoolId,{ expected_revision: 1,request_id: randomUUID(),nodes: [{ ...department,name: 'Learning resources' },team] });
+      expect(await f.staff.createProfile(f.user,f.schoolId,input)).toEqual(JSON.parse(JSON.stringify(accepted)));
+      const nextWorker = await f.person('Another department worker');
+      await expect(f.staff.createProfile(f.user,f.schoolId,{ ...work(nextWorker.id),department: input.department,organization_department: input.organization_department }))
+        .rejects.toThrow('selected department no longer matches');
+    });
+  });
+
   it.runIf(Boolean(targetUrl))('uses the same attachments in one COW world while Live and a sibling retain their original profiles and app access',async()=>{
     const f=await fixture(),learner=await f.person('World learner'),worker=await f.person('World worker'),imported=await f.person('World import');
+    const campus = await f.run(() => f.setup.createCampus(f.user, f.schoolId, {
+      name: 'Synthetic branch intake campus', code: 'STAFF-WORLD', campus_type: 'branch', timezone: 'UTC',
+    }, request(f.user)));
+    const placement = { campus_id: campus.id, effective_from: f.day };
+    const department = orgNode('Live department');
+    await f.run(() => f.organization.save(f.user,f.schoolId,{ expected_revision: 0,request_id: randomUUID(),nodes: [department] }));
     const store=new SimulationSnapshotStore(sourceUrl,requireIsolatedTestDatabaseUrl(targetUrl),4),opened:Kysely<Database>[]=[];
     try{
       const captured=await store.capture(f.schoolId,f.now);
@@ -332,9 +405,27 @@ describe.runIf(enabled)('existing-person typed profile attachments through the o
         const environment=simulationRequestEnvironment({institution_id:f.schoolId,scenario_id:scenarioId,run_id:runId,virtual_now:f.now,source_snapshot_ref:`sha256:${captured.content_hash}`,manifest_ref:'person-attachment-test',checked_at:f.now});
         return {...services(database),database,run:<T>(action:()=>Promise<T>)=>executionEnvironmentStorage.run(environment,action)};};
       const branch=await open(),sibling=await open(),before=await counts(db,f.schoolId);
+      const batchId = randomUUID();
       await branch.run(async()=>{const review=await branch.people.preview(request(f.user),enrollment(f,learner.id)),accepted=await branch.people.commit(request(f.user),review.id);
         await branch.people.linkGuardian(request(f.user),{school_id:f.schoolId,student_id:accepted.student_id,person:{id:f.owner.person_id,expected_revision:1},relationship:'guardian',idempotency_key:randomUUID()});
-        const workRecord=await branch.staff.createProfile(f.user,f.schoolId,work(worker.id));
+        const branchName = 'Branch department';
+        await sql`UPDATE organization_nodes SET name=${branchName} WHERE school_id=${f.schoolId} AND id=${department.id}`.execute(branch.database);
+        const attach = { ...work(worker.id), department: branchName,
+          organization_department: { id: department.id, expected_name: branchName, expected_ancestors: [] } };
+        const workRecord = await branch.staff.createProfile(f.user, f.schoolId, attach);
+        expect(workRecord).toMatchObject({ profile: { department: branchName }, campus_placement: placement, invitation: null });
+        const { person: omittedPerson, ...fields } = work(worker.id);
+        void omittedPerson;
+        const newIntake = { ...fields, new_person: { first_name: 'Branch only staff' }, campus_placement: placement };
+        const newRecord = await branch.staff.createProfile(f.user, f.schoolId, newIntake);
+        expect(await branch.staff.intakeReceipt(f.user, f.schoolId, newIntake.idempotency_key))
+          .toEqual(JSON.parse(JSON.stringify(newRecord)));
+        expect(await branch.staff.createProfile(f.user, f.schoolId, newIntake))
+          .toEqual(JSON.parse(JSON.stringify(newRecord)));
+        expect(await branch.database.selectFrom('staff_campus_assignments').select('campus_id')
+          .where('school_id', '=', f.schoolId).execute()).toEqual([{ campus_id: campus.id }, { campus_id: campus.id }]);
+        expect((await branch.setup.workspace(f.user, f.schoolId)).readiness.find(item=>item.key==='staff'))
+          .toMatchObject({ detail: '2/3 assigned', complete: false });
         const workProfile=workRecord.profile as {id:string;revision:number};
         const accountItem=await branch.database.selectFrom('staff_onboarding_items').selectAll().where('staff_profile_id','=',workProfile.id).where('item_key','=','account_access').executeTakeFirstOrThrow();
         const beforeWork=await branch.database.selectFrom('staff_profiles').selectAll().where('id','=',workProfile.id).executeTakeFirstOrThrow();
@@ -345,9 +436,58 @@ describe.runIf(enabled)('existing-person typed profile attachments through the o
         const staged=await branch.imports.stage(request(f.user),{school_id:f.schoolId,term_id:f.term,filename:'world.csv',csv:attachmentCsv(f,imported.id),idempotency_key:randomUUID()});
         const importedReview=await branch.imports.detail(f.user,staged.id,f.schoolId);
         await branch.imports.commit(request(f.user),staged.id,{school_id:f.schoolId,expected_revision:importedReview.revision,validation_token:importedReview.review!.validation_token,verified:true});
-        expect(await counts(branch.database,f.schoolId)).toMatchObject({people:before!.people,students:'2',staff:'1',memberships:before!.memberships,invitations:before!.invitations});
+        expect(await counts(branch.database,f.schoolId)).toMatchObject({people:String(Number(before!.people) + 1),students:String(Number(before!.students) + 2),staff:String(Number(before!.staff) + 2),memberships:before!.memberships,invitations:before!.invitations});
+        const batch = { idempotency_key: batchId, campus_placement: placement, rows: [
+          { row_number: 2, profile: { staff_code: 'WORLD-CSV-1', new_person: { first_name: 'CSV Branch One' },
+            staff_kind: 'teaching', designation: 'Teacher', employment_type: 'full_time', joined_on: null } },
+          { row_number: 3, profile: { staff_code: 'WORLD-CSV-2', new_person: { first_name: 'CSV Branch Two' },
+            staff_kind: 'non_teaching', designation: 'Duty coordinator', employment_type: 'part_time', joined_on: null } },
+        ] };
+        const importedStaff = await branch.staff.createProfileBatch(f.user, f.schoolId, batch);
+        expect(importedStaff.namespace_id).toMatch(/^scenario:/);
+        expect(importedStaff.profiles).toHaveLength(2);
+        expect(await branch.staff.createProfileBatch(f.user, f.schoolId, batch)).toEqual(importedStaff);
+        expect(await branch.staff.profileBatchReceipt(f.user, f.schoolId, batchId)).toEqual(importedStaff);
+        const first = importedStaff.profiles[0]!;
+        const role = await branch.database.selectFrom('staff_responsibility_types').select(['id', 'revision'])
+          .where('school_id', '=', f.schoolId).where('code', '=', 'class_teacher').executeTakeFirstOrThrow();
+        const target = await branch.database.selectFrom('class_sections').select('id').where('school_id', '=', f.schoolId).executeTakeFirstOrThrow();
+        const pending = await branch.database.selectFrom('staff_onboarding_items').select('id').where('staff_profile_id', '=', first.profile_id)
+          .where('required', '=', true).orderBy('id').execute();
+        const coordinator = new StaffActivationService(branch.database as DatabaseService, branch.staff, new AccessRolesService(branch.database as DatabaseService));
+        const activate = { command_id: randomUUID(), expected_revision: 1, completed_check_ids: pending.map(item => item.id),
+          assignment: { role_id: role.id, expected_role_revision: role.revision, scope_id: target.id, subject_id: null, starts_on: f.day },
+        };
+        const result = await coordinator.activateWithRole(f.user, f.schoolId, first.profile_id, activate);
+        expect(result).toMatchObject({ namespace_id: importedStaff.namespace_id, status: 'active',
+          assignment: { staff_profile_id: first.profile_id, class_section_id: target.id, status: 'active' } });
+        expect(await coordinator.activateWithRole(f.user, f.schoolId, first.profile_id, activate)).toEqual(result);
+        const assignmentsFor = (other: Kysely<Database>) => other.selectFrom('staff_responsibility_assignments')
+          .select('id').where('staff_profile_id', '=', first.profile_id).execute();
+        expect(await f.run(() => assignmentsFor(db))).toEqual([]);
+        expect(await sibling.run(() => assignmentsFor(sibling.database))).toEqual([]);
+        expect(await counts(branch.database,f.schoolId)).toMatchObject({
+          people:String(Number(before!.people) + 3), staff:String(Number(before!.staff) + 4),
+          memberships:before!.memberships, invitations:before!.invitations,
+        });
       });
       expect(await counts(db,f.schoolId)).toEqual(before);expect(await sibling.run(()=>counts(sibling.database,f.schoolId))).toEqual(before);
+      await expect(f.run(() => f.staff.profileBatchReceipt(f.user, f.schoolId, batchId))).rejects.toThrow("unavailable");
+      await expect(sibling.run(() => sibling.staff.profileBatchReceipt(f.user, f.schoolId, batchId))).rejects.toThrow("unavailable");
+      for (const connection of [db, sibling.database]) {
+        expect(await connection.selectFrom('staff_campus_assignments').select('id')
+          .where('school_id', '=', f.schoolId).execute()).toHaveLength(0);
+        expect((await sql<{ name: string }>`SELECT name FROM organization_nodes WHERE school_id=${f.schoolId} AND id=${department.id}`
+          .execute(connection)).rows).toEqual([{ name: department.name }]);
+      }
+      const baselineClock = (await f.run(() => f.governance.workspace(f.user,f.schoolId))).timezone;
+      expect(baselineClock).toBe('UTC');
+      await branch.run(async () => {
+        await branch.database.updateTable('schools').set({ timezone: 'Asia/Kolkata' }).where('id', '=', f.schoolId).execute();
+        expect((await branch.governance.workspace(f.user,f.schoolId)).timezone).toBe('Asia/Kolkata');
+      });
+      expect((await f.run(() => f.governance.workspace(f.user,f.schoolId))).timezone).toBe(baselineClock);
+      expect((await sibling.run(() => sibling.governance.workspace(f.user,f.schoolId))).timezone).toBe(baselineClock);
     }finally{await Promise.all(opened.map(database=>database.destroy()));await store.pool.end();}
   },120000);
 });

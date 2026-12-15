@@ -48,6 +48,7 @@ export interface CalendarAssessmentDate {
   date: string;
   scheduled_at: string;
   duration_minutes: number | null;
+  cancelled?: boolean;
   venue: string;
   subject_name: string;
   class_name: string;

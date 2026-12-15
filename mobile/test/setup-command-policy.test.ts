@@ -88,3 +88,62 @@ test('promotion sends reviewed mapping and accepts only an explicit confirmed co
   assert.equal(setupReceiptMatches(value, { count: 20, confirmed: false }), false);
   assert.equal(setupReceiptMatches(value, { count: -1, confirmed: true }), false);
 });
+
+test('first regulatory profile accepts only the core pack derived from the reviewed institution type and country', () => {
+  const value = intent('regulatoryProfile', {
+    expected_revision: 2, institution_kind: 'school', country_code: 'IN', state_code: '', district: '',
+    management_kind: 'trust_society', delivery_mode: 'in_person', education_levels: ['primary'], regulator_codes: [],
+    capability_packs: [], recognition_reference: '', affiliation_reference: '', minors_enrolled: true, residential: true,
+    transport_provided: true, staff_count_band: '0_9', reviewed_on: null, review_note: '',
+  }, { method: 'PATCH' });
+  const saved = { ...value.body, school_id: schoolId, revision: 3, capability_packs: ['india_school_core'] };
+  assert.equal(setupIntentValid(value, base.scope, schoolId), true);
+  assert.equal(setupReceiptMatches(value, saved), true);
+  assert.equal(setupReceiptMatches(value, { ...saved, capability_packs: ['india_college_core'] }), false);
+  assert.equal(setupReceiptMatches(value, { ...saved, minors_enrolled: false }), false);
+});
+
+test('campus event attendance requests and receipts bind both revisions, values and the campus', () => {
+  const override = { event_entry_hours_before: 0, event_staff_hours_after: 720 };
+  const command = intent('campusEventWindow', { expected_revision: 0, expected_institution_revision: 9,
+    request_id: key, override }, { method: 'PUT', resource: id });
+  const receipt = { school_id: schoolId, campus_id: id, request_id: key, revision: 1, institution_revision: 9, override };
+  assert.equal(setupCommandPath(command), `/api/v1/operating-rules/${schoolId}/campuses/${id}/event-attendance`);
+  assert.equal(setupIntentValid(command, command.scope, schoolId), true);
+  assert.equal(setupReplayable(command), true);
+  assert.equal(setupReceiptMatches(command, receipt), true);
+  assert.equal(setupReceiptMatches(command, { ...receipt, campus_id: actor }), false);
+  assert.equal(setupReceiptMatches(command, { ...receipt, override: null }), false);
+  assert.equal(setupReceiptMatches(command, { ...receipt, institution_revision: 8 }), false);
+  assert.equal(setupIntentValid({ ...command, body: { ...command.body, override: { ...override, event_staff_hours_after: 721 } } },
+    command.scope, schoolId), false);
+});
+
+test('campus daily register receipts retain both reviewed time zones and the exact clock value', () => {
+  const body = { expected_revision: 2, expected_institution_revision: 9, request_id: key,
+    expected_institution_time_zone: 'UTC', expected_campus_time_zone: 'Asia/Kolkata', override: { cutoff: '11:30' } };
+  const command = intent('campusDailyDeadline', body, { method: 'PUT', resource: id });
+  const saved = { school_id: schoolId, campus_id: id, request_id: key, revision: 3, institution_revision: 9,
+    institution_time_zone: 'UTC', campus_time_zone: 'Asia/Kolkata', override: body.override };
+  assert.equal(setupIntentValid(command, command.scope, schoolId), true);
+  assert.equal(setupReplayable(command), true);
+  assert.equal(setupReceiptMatches(command, saved), true);
+  assert.equal(setupReceiptMatches(command, { ...saved, campus_time_zone: 'UTC' }), false);
+  assert.equal(setupReceiptMatches(command, { ...saved, override: null }), false);
+  assert.equal(setupIntentValid({ ...command, body: { ...body, override: { cutoff: '24:00' } } }, command.scope, schoolId), false);
+});
+
+test('observation policy commands use their own campus endpoint and exact replay receipt', () => {
+  const override = { observation_hours_before: 0, observation_hours_after: 168 };
+  const action = intent('campusObservationWindow', { expected_revision: 0, expected_institution_revision: 4,
+    request_id: key, override }, { method: 'PUT', resource: id });
+  const receipt = { school_id: schoolId, campus_id: id, request_id: key, revision: 1, institution_revision: 4, override };
+  assert.equal(setupCommandPath(action), `/api/v1/operating-rules/${schoolId}/campuses/${id}/event-observation`);
+  assert.equal(setupIntentValid(action, action.scope, schoolId), true);
+  assert.equal(setupReplayable(action), true);
+  assert.equal(setupReceiptMatches(action, receipt), true);
+  assert.equal(setupReceiptMatches(action, { ...receipt, institution_revision: 5 }), false);
+  assert.equal(setupReceiptMatches(action, { ...receipt, override: null }), false);
+  assert.equal(setupIntentValid({ ...action, body: { ...action.body, override: { ...override, observation_hours_after: 169 } } },
+    action.scope, schoolId), false);
+});

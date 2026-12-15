@@ -161,6 +161,12 @@ suite("configurable grading and immutable report cards", () => {
       await pool.query(`DROP TRIGGER ${raceName} ON grading_report_batches; DROP FUNCTION ${raceName}();`);
     }
     batch = await reports.batchAction(admin, schoolId, batch.id, "publish", { expected_revision: batch.revision, note: "Term report published" });
+    const originalBatch=batch;
+    const originalRow=(await reports.reportDetail(admin,schoolId,batch.id)).students[0] as {id:string};
+    const transcriptSelection={revision:originalBatch.revision,report_id:originalRow.id};
+    await expect(reports.transcriptPacket(guardian,schoolId,originalBatch.id,transcriptSelection)).rejects.toThrow(/administrator/i);
+    await expect(reports.transcriptPacket(examiner,schoolId,originalBatch.id,transcriptSelection)).rejects.toThrow(/administrator/i);
+    await expect(reports.transcriptPacket(admin,schoolId,originalBatch.id,{...transcriptSelection,report_id:[originalRow.id,originalRow.id]})).rejects.toThrow(/once/i);
     let family = await reports.familyReports(guardian, schoolId, studentId);
     expect(family.reports[0]).toMatchObject({ sequence: 1, overall_percentage: "80.00", overall_grade: "P", class_teacher_comment: "Steady progress" });
     expect((family.reports[0] as any).subjects[0].assessment_ids).toContain(assessment.id);
@@ -180,6 +186,8 @@ suite("configurable grading and immutable report cards", () => {
     expect(review.contract.control).toBe("approval");
     const args = review.parseArguments!({ record_id: batch.id, note: "Corrected calculation checked" });
     const current = await reports.reportDetail(reviewer, schoolId, batch.id);
+    await expect(reports.transcriptPacket(admin,schoolId,batch.id,{revision:batch.revision,
+      report_id:(current.students[0] as {id:string}).id})).rejects.toThrow(/published release/i);
     expect(() => review.prepare!.bind(args, current, { ...scope, userId: admin.id })).toThrow(/independent reviewer/i);
     const reviewed = review.prepare!.bind(args, current, scope);
     const input = review.bindInput!({ ...reviewed, basis_id: randomUUID() }, current);
@@ -208,6 +216,12 @@ suite("configurable grading and immutable report cards", () => {
     expect((await reports.reportDetail(admin, schoolId, batch.id)).batch).toMatchObject({ status: "published", revision: proof.revision + 1 });
     family = await reports.familyReports(guardian, schoolId, studentId);
     expect(family.reports[0]).toMatchObject({ sequence: 2, overall_percentage: "90.00", overall_grade: "P" });
+    const transcript=await reports.transcriptPacket(admin,schoolId,originalBatch.id,transcriptSelection);
+    expect(transcript).toMatchObject({school_id:schoolId,batch_id:originalBatch.id,learners:[{
+      report_id:originalRow.id,reports:[{batch_id:batch.id,sequence:2,overall_percentage:'90.00'}],
+    }]});
+    await expect(reports.transcriptPacket(admin,schoolId,originalBatch.id,{...transcriptSelection,revision:originalBatch.revision-1})).rejects.toThrow(/release changed/i);
+    await expect(reports.transcriptPacket(admin,schoolId,originalBatch.id,{...transcriptSelection,report_id:randomUUID()})).rejects.toThrow(/exact set/i);
     const releases = await pool.query("SELECT sequence,status FROM grading_report_batches WHERE scheme_id=$1 ORDER BY sequence", [scheme.id]);
     expect(releases.rows).toEqual([{ sequence: 1, status: "published" }, { sequence: 2, status: "published" }]);
     const events = await pool.query<{ event_type: string; audience_user_ids: string[]; payload: { action: string; status: string; revision: number } }>("SELECT event_type,audience_user_ids,payload FROM event_outbox WHERE aggregate_type='grading_report_batch' AND aggregate_id IN(SELECT id FROM grading_report_batches WHERE scheme_id=$1) ORDER BY sequence", [scheme.id]);

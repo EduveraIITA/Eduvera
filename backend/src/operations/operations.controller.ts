@@ -21,6 +21,12 @@ export class OperationsController {
   @RequirePermission("fees.manage")
   feeGatewayOrder(@Req() req: AuthenticatedRequest, @Param("schoolId") school: string, @Param("orderId") orderId: string) { return this.feeReviews.gatewayPaymentReview(req.authUser, school, orderId); }
 
+  @Get("schools/:schoolId/fees/gateway-orders/")
+  @RequirePermission("fees.manage")
+  feeGatewayOrders(@Req() req: AuthenticatedRequest, @Param("schoolId") school: string, @Query() query: Record<string, string>) {
+    return this.feeReviews.gatewayPaymentReviews(req.authUser, school, query);
+  }
+
   @Post("schools/:schoolId/fees/settings/")
   @RequirePermission("fees.manage")
   feeSettings(@Req() req: AuthenticatedRequest, @Param("schoolId") school: string) { return this.feeReviews.settings(req.authUser, school, req.body); }

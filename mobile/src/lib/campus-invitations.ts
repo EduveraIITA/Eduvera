@@ -27,7 +27,16 @@ export function parseCampusInvitationWorkspace(value: unknown, school: string): 
   const row = object(value); if (!row || typeof row.can_invite_admin !== 'boolean' || !Array.isArray(row.invitations)) throw new Error('Current invitation access could not be verified.');
   const people = (key: 'staff' | 'students' | 'guardians') => {
     if (!Array.isArray(row[key])) throw new Error('Current invitation recipients could not be verified.');
-    const result = row[key].map(value => { const p = object(value); if (!p || !invitationUuid(p.id) || typeof p.name !== 'string' || p.name.length > 400 || p.email !== null && !email(p.email)) throw new Error('An invitation recipient is malformed.'); return { id: p.id, name: p.name, email: p.email as string | null, reference: String(p.staff_code ?? p.admission_number ?? '') }; });
+    const result = row[key].map(value => {
+      const person = object(value);
+      if (!person || !invitationUuid(person.id) || typeof person.name !== 'string' || person.name.length > 400) {
+        throw new Error('An invitation recipient is malformed.');
+      }
+      // Older servers return an empty string for a person without contact email.
+      const address = person.email === '' ? null : person.email;
+      if (address !== null && !email(address)) throw new Error('An invitation recipient is malformed.');
+      return { id: person.id, name: person.name, email: address, reference: String(person.staff_code ?? person.admission_number ?? '') };
+    });
     if (new Set(result.map(p => p.id)).size !== result.length) throw new Error('Duplicate invitation recipient identities were returned.'); return result;
   };
   const invitations = row.invitations.map(value => parseCampusInvitation(value, school));

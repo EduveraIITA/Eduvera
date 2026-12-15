@@ -16,14 +16,15 @@ describe('Shared visit Area presentation', () => {
     const clock = { now: () => instant, read: () => ({ instant, iso_instant: instant.toISOString(), local_date: '2026-10-26', local_time: '10:00:00', time_zone: 'UTC' }) };
     const visits = { discovery: vi.fn().mockResolvedValue({ can_manage: canManage, has_shared: true, has_questions: false }),
       work: vi.fn().mockResolvedValue({ needs_me: [], waiting: [] }) };
-    const service = new WorkspaceService({ load: vi.fn().mockResolvedValue({ ...snapshot, access_scope: canManage ? 'campus' : 'assigned_work' }) } as never, clock as never,
+    const service = new WorkspaceService({ legacyAcademicDay: () => Promise.resolve([]), load: vi.fn().mockResolvedValue({ ...snapshot, access_scope: canManage ? 'campus' : 'assigned_work' }) } as never, clock as never,
       undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, visits as never);
     const result = await service.manifest({ id: actor, role: 'member', is_active: true, active_school_id: school } as AuthUser,
       null, { mode: 'live', institution_id: school, namespace_id: `live:${school}` });
-    expect(result.areas).toHaveLength(1);
-    expect(result.areas[0]).toMatchObject({ key: 'in-out', href: '/areas/in-out',
+    expect(result.areas.map(area=>area.key).sort()).toEqual(canManage ? ['calendar','in-out'] : ['in-out']);
+    const visitArea = result.areas.find(area=>area.key==='in-out');
+    expect(visitArea).toMatchObject({ key: 'in-out', href: '/areas/in-out',
       label: canManage ? 'In & Out' : 'Visits', description: canManage ? 'Authorized entry, exit and visitor operations' : 'Your shared visit plans and questions' });
-    expect(result.areas[0]!.surfaces.map(surface => surface.href)).toEqual(canManage
+    expect(visitArea!.surfaces.map(surface => surface.href)).toEqual(canManage
       ? ['/areas/in-out/visits', '/areas/in-out/operate'] : ['/areas/in-out/visits']);
   });
 });

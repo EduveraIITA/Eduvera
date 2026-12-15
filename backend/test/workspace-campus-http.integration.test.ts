@@ -1,0 +1,221 @@
+import { randomUUID } from 'node:crypto';
+import { Kysely, PostgresDialect } from 'kysely';
+import { Pool, types } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { hashPassword } from '../src/auth/password.js';
+import type { DatabaseService } from '../src/database/database.service.js';
+import type { Database } from '../src/database/types.js';
+import { IsolatedAppHttp } from './isolated-app-http.test-support.js';
+import { createLearningAssignmentFixture } from './learning-assignments.test-support.js';
+import { createLearningOfferingFixture } from './learning-offerings.test-support.js';
+import { requireIsolatedTestDatabaseUrl } from './test-database.js';
+
+const enabled = process.env.TEST_DATABASE_ISOLATED === 'true';
+const source = enabled ? requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL) : 'postgresql://invalid.invalid/workspace_campus_unused_test';
+types.setTypeParser(1082, value => value);
+const db = new Kysely<Database>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: source, max: 3 }) }) }) as DatabaseService;
+const app = new IsolatedAppHttp();
+const dateAfter = (days: number) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+type Workspace = {
+  context: { campus_id?: string | null; campuses?: Array<{ id: string; name: string }> };
+  today: { next: Array<{ title: string }>; attention: { total: number } };
+  work: { items: Array<{ id: string; href: string; source?: { id: string } }>; total: number; counts: { needs_me: number; waiting: number } };
+};
+
+describe.runIf(enabled)('Campus filtering through authenticated Today and Work', () => {
+  beforeAll(() => app.start(source), 30_000);
+  afterAll(async () => { await app.stop(); await db.destroy(); }, 10_000);
+
+  it('filters authorized schedules and repair work while retaining unlocated reports', async () => {
+    const f = await createLearningOfferingFixture(db), password = `Fixture-workspace-${randomUUID()}!`;
+    await db.updateTable('users').set({ password_hash: await hashPassword(password) })
+      .where('id', 'in', [f.owner.id, f.learner.actor.id]).execute();
+    const owner = app.session(), reporter = app.session();
+    await owner.login(f.owner.email, password, f.schoolId);
+    await reporter.login(f.learner.actor.email, password, f.schoolId);
+    const base = `/api/v1/schools/${f.schoolId}`, setup = `${base}/institution-setup`, facilities = `${base}/facilities`;
+    async function branch(name: string, code: string) {
+      const campus = await owner.json<{ id: string }>(`${setup}/campuses/`, 'POST', { name, code, campus_type: 'branch' });
+      const room = await owner.json<{ id: string }>(`${setup}/spaces/`, 'POST', { campus_id: campus.id, name: 'Room 101', code: 'ROOM', kind: 'classroom' });
+      return { campus, room };
+    }
+    const north = await branch('North Campus', 'NORTH'), south = await branch('South Campus', 'SOUTH');
+    const options = await owner.json<{ actor: { person_id: string } }>(`${facilities}/options`);
+    await owner.json(`${facilities}/settings`, 'POST', {
+      command_id: randomUUID(), expected_revision: 0, handler_person_id: options.actor.person_id, verifier_mode: 'reporter',
+    });
+    const repair = (problem: string, space?: string) => reporter.json<{ id: string }>(`${facilities}/repairs`, 'POST', {
+      command_id: randomUUID(), expected_revision: 0, problem, urgent: false,
+      ...(space ? { space_id: space } : { location_note: 'Unlinked fixture description' }),
+    });
+    const northRepair = await repair('North repair report', north.room.id);
+    const southRepair = await repair('South repair report', south.room.id);
+    const unlocated = await repair('Repair report without a linked room');
+
+    const start = dateAfter(2);
+    const plans = `${base}/activities/plans`;
+    for (const [title, room, person] of [['North published session', north.room.id, f.learner.id],
+      ['South published session', south.room.id, f.secondLearner.id]] as const) {
+      const draft = await owner.json<{ id: string; revision: number }>(plans, 'POST', {
+        idempotency_key: randomUUID(), title, purpose: 'meeting', timezone: 'UTC',
+        starts_on: start, recurrence: 'once', starts_at: '09:00', ends_at: '10:00',
+        space_id: room, person_ids: [person], location_kind: 'on_campus',
+      });
+      await owner.json(`${plans}/${draft.id}/publish`, 'POST', { idempotency_key: randomUUID(), expected_revision: draft.revision });
+    }
+    const api = '/api/v1/workspace/?projection_only=1';
+    const scoped = (id: string) => `${api}&campus_id=${id}`;
+    const titles = (value: Workspace) => value.today.next.map(item => item.title);
+    const workIds = (value: Workspace) => value.work.items.map(item => item.source?.id);
+    const all = await owner.json<Workspace>(api), northern = await owner.json<Workspace>(scoped(north.campus.id));
+    const southern = await owner.json<Workspace>(scoped(south.campus.id));
+    expect(all.context).toMatchObject({ campus_id: null, campuses: [{ id: north.campus.id }, { id: south.campus.id }] });
+    expect(northern.context.campus_id).toBe(north.campus.id);
+    expect(titles(all)).toEqual(expect.arrayContaining(['North published session', 'South published session']));
+    expect(titles(northern)).toContain('North published session');
+    expect(titles(northern)).not.toContain('South published session');
+    expect(titles(southern)).toContain('South published session');
+    expect(titles(southern)).not.toContain('North published session');
+    expect(workIds(northern)).toEqual(expect.arrayContaining([northRepair.id, unlocated.id]));
+    expect(workIds(northern)).not.toContain(southRepair.id);
+    expect(workIds(southern)).toEqual(expect.arrayContaining([southRepair.id, unlocated.id]));
+    expect(workIds(southern)).not.toContain(northRepair.id);
+    expect(northern.today.attention.total).toBe(all.today.attention.total - 1);
+    expect(southern.work.counts.needs_me).toBe(all.work.counts.needs_me - 1);
+    const reporterSouth = await reporter.json<Workspace>(scoped(south.campus.id));
+    expect(titles(reporterSouth)).not.toContain('South published session');
+    expect((await owner.request(scoped(randomUUID()))).status).toBe(422);
+    expect((await app.session().request(scoped(north.campus.id))).status).toBe(401);
+  }, 60_000);
+  it('filters assignment submissions and reviews by the current class placement without changing exact access', async () => {
+    const fixture = await createLearningAssignmentFixture(db), password = `Fixture-class-work-${randomUUID()}!`;
+    const assignment = await fixture.publish();
+    await db.updateTable('users').set({ password_hash: await hashPassword(password) })
+      .where('id', 'in', [fixture.owner.id, fixture.learner.actor.id, fixture.teacher.id]).execute();
+    const owner = app.session(), learner = app.session(), teacher = app.session();
+    await owner.login(fixture.owner.email, password, fixture.schoolId);
+    await learner.login(fixture.learner.actor.email, password, fixture.schoolId);
+    await teacher.login(fixture.teacher.email, password, fixture.schoolId);
+    const setup = `/api/v1/schools/${fixture.schoolId}/institution-setup`;
+    const branch = (name: string, code: string) => owner.json<{ id: string }>(`${setup}/campuses/`, 'POST', { name, code, campus_type: 'branch' });
+    const north = await branch('North Campus', 'NORTH'), south = await branch('South Campus', 'SOUTH');
+    const scopedWork = async (session: typeof learner, campus?: string) => {
+      const { work } = await session.json<Workspace>(`/api/v1/workspace/?projection_only=1${campus ? `&campus_id=${campus}` : ''}`);
+      return work.items.find(item => new URLSearchParams(item.href.split('?')[1]).get('assignment') === assignment.assignment_id);
+    };
+    const unlocated = await scopedWork(learner, south.id);
+    expect(unlocated).toBeDefined();
+
+    const location = `${setup}/classes/${fixture.classId}/location/`;
+    const northPlacement = await owner.json<{ revision: number }>(location, 'PATCH', {
+      campus_id: north.id, effective_from: dateAfter(-1), expected_current_revision: null,
+    });
+    await owner.json(location, 'PATCH', {
+      campus_id: south.id, effective_from: dateAfter(2), expected_current_revision: northPlacement.revision,
+    });
+    expect(await scopedWork(learner, north.id)).toMatchObject({ href: unlocated!.href });
+    expect(await scopedWork(learner, south.id)).toBeUndefined();
+    expect(await scopedWork(learner)).toMatchObject({ href: unlocated!.href });
+    const exact = `/api/v1/learning/assignments/${assignment.assignment_id}/work/${fixture.learner.id}/`;
+    expect((await learner.request(exact)).status).toBe(200);
+
+    await fixture.assignments.saveWork(fixture.learner.actor, assignment.assignment_id, fixture.learner.id, {
+      command_id: randomUUID(), expected_revision: 0, body: 'Synthetic assignment response',
+    });
+    await fixture.assignments.submit(fixture.learner.actor, assignment.assignment_id, fixture.learner.id, {
+      command_id: randomUUID(), expected_revision: 1, attempt_id: randomUUID(),
+    });
+    expect(await scopedWork(teacher, north.id)).toBeDefined();
+    expect(await scopedWork(teacher, south.id)).toBeUndefined();
+    expect(await scopedWork(learner, north.id)).toBeDefined();
+    expect(await scopedWork(learner, south.id)).toBeUndefined();
+    expect((await teacher.request(exact)).status).toBe(200);
+  }, 60_000);
+
+  it('anchors a repair to its reported room when linked equipment moves to a sibling campus', async () => {
+    const fixture = await createLearningOfferingFixture(db), password = `Fixture-repair-location-${randomUUID()}!`;
+    await db.updateTable('users').set({ password_hash: await hashPassword(password) }).where('id', '=', fixture.owner.id).execute();
+    const owner = app.session();
+    await owner.login(fixture.owner.email, password, fixture.schoolId);
+    const base = `/api/v1/schools/${fixture.schoolId}`, setup = `${base}/institution-setup`, facilities = `${base}/facilities`;
+    const campus = (name: string, code: string) => owner.json<{ id: string }>(`${setup}/campuses/`, 'POST', { name, code, campus_type: 'branch' });
+    const north = await campus('North Campus', 'NORTH'), south = await campus('South Campus', 'SOUTH');
+    const room = await owner.json<{ id: string }>(`${setup}/spaces/`, 'POST', {
+      campus_id: north.id, name: 'Room 101', code: 'ROOM', kind: 'classroom',
+    });
+    const type = await owner.json<{ id: string }>(`${setup}/resource-types/`, 'POST', {
+      code: 'PROJECTOR', name: 'Projector', category: 'display', tracking_mode: 'individual', unit_label: 'items',
+    });
+    const item = { resource_type_id: type.id, name: 'Lab projector', asset_tag: 'BRANCH-MOVE' };
+    const holding = await owner.json<{ id: string; revision: number }>(`${setup}/assets/`, 'POST', {
+      ...item, campus_id: north.id, space_id: room.id,
+    });
+    const { actor } = await owner.json<{ actor: { person_id: string } }>(`${facilities}/options`);
+    await owner.json(`${facilities}/settings`, 'POST', {
+      command_id: randomUUID(), expected_revision: 0, handler_person_id: actor.person_id, verifier_mode: 'reporter',
+    });
+    const report = (problem: string, space_id?: string) => owner.json<{ id: string }>(`${facilities}/repairs`, 'POST', {
+      command_id: randomUUID(), expected_revision: 0, problem, holding_id: holding.id, ...(space_id ? { space_id } : {}),
+    });
+    const roomReport = await report('Projector mount bent in Room 101', room.id);
+    const itemReport = await report('Projector power button sticks');
+    await owner.json(`${setup}/assets/${holding.id}/`, 'PATCH', {
+      ...item, campus_id: south.id, space_id: null, expected_revision: holding.revision,
+    });
+
+    for (const [branch, expected, sibling] of [[north, roomReport, itemReport], [south, itemReport, roomReport]] as const) {
+      const repairs = await owner.json(`${facilities}/workspace?campus_id=${branch.id}`);
+      expect(repairs).toMatchObject({ repairs: [{ id: expected.id }], pagination: { total: 1 }, totals: { open: 1 } });
+      const workspace = await owner.json<Workspace>(`/api/v1/workspace/?projection_only=1&campus_id=${branch.id}`);
+      const workIds = workspace.work.items.map(item => item.source?.id);
+      expect(workIds).toContain(expected.id);
+      expect(workIds).not.toContain(sibling.id);
+    }
+  }, 60_000);
+
+  it('keeps unlocated attendance work and filters positioned reviews without changing exact source access', async () => {
+    const f = await createLearningOfferingFixture(db), password = `Fixture-review-workspace-${randomUUID()}!`;
+    await db.updateTable('users').set({ password_hash: await hashPassword(password) })
+      .where('id', 'in', [f.owner.id, f.learner.actor.id]).execute();
+    const owner = app.session(), learner = app.session();
+    await owner.login(f.owner.email, password, f.schoolId);
+    await learner.login(f.learner.actor.email, password, f.schoolId);
+    const base = `/api/v1/schools/${f.schoolId}`, setup = base + '/institution-setup', schedule = base + '/activities';
+    const north = await owner.json<{id: string}>(setup + '/campuses/', 'POST', { name: 'North Review', code: 'NORTH', campus_type: 'main' });
+    const south = await owner.json<{id: string}>(setup + '/campuses/', 'POST', { name: 'South Review', code: 'SOUTH', campus_type: 'branch' });
+    const room = await owner.json<{id: string}>(setup + '/spaces/', 'POST', { name: 'Review Room', code: 'ROOM', kind: 'classroom', campus_id: north.id });
+    const actor = await owner.json<{ actor: { person_id: string } }>(base + '/facilities/options');
+    const date = dateAfter(0);
+    const pending = async (title: string, person: string, space?: string) => {
+      const plans = schedule + '/plans';
+      const draft = await owner.json<{ id: string; revision: number }>(plans, 'POST', {
+        idempotency_key: randomUUID(), title, purpose: 'training', timezone: 'UTC', starts_on: date,
+        recurrence: 'once', starts_at: '00:00', ends_at: '23:59', person_ids: [person], attendance_mode: 'roll_call',
+        recorder_person_id: actor.actor.person_id, reviewer_person_id: actor.actor.person_id,
+        ...(space ? { location_kind: 'on_campus', space_id: space } : {}),
+      });
+      await owner.json(plans + '/' + draft.id + '/publish', 'POST', { idempotency_key: randomUUID(), expected_revision: draft.revision });
+      const occurrences = await owner.json<{ items: Array<{ id: string; plan_version_id: string }> }>(schedule + '/occurrences?from=' + date + '&until=' + date);
+      const occurrence = occurrences.items.find(item => item.plan_version_id === draft.id)!;
+      const { register } = await owner.json<{ register: { id: string; revision: number } }>(schedule + '/registers/for-occurrence/' + occurrence.id);
+      const path = schedule + '/registers/' + register.id;
+      await owner.json(path + '/submit', 'POST', { expected_revision: register.revision, records: [{ person_id: person, status: 'present' }] });
+      return { path, workId: 'activity-attendance-review:' + register.id };
+    };
+    const located = await pending('North activity review', f.learner.id, room.id);
+    const unlocated = await pending('Activity without a linked place', f.secondLearner.id);
+    const scoped = (id: string) => '/api/v1/workspace/?projection_only=1&campus_id=' + id;
+    const northView = await owner.json<Workspace>(scoped(north.id)), southView = await owner.json<Workspace>(scoped(south.id));
+    const workIds = (view: Workspace) => view.work.items.map(item => item.id);
+    expect(workIds(northView)).toEqual(expect.arrayContaining([located.workId, unlocated.workId]));
+    expect(workIds(southView)).toContain(unlocated.workId);
+    expect(workIds(southView)).not.toContain(located.workId);
+    expect(northView.today.attention.total).toBe(southView.today.attention.total + 1);
+    expect(workIds(await learner.json<Workspace>(scoped(north.id)))).not.toContain(located.workId);
+    const review = await owner.json<{ register: { revision: number }; capabilities: { can_finalize: boolean } }>(located.path);
+    expect(review.capabilities.can_finalize).toBe(true);
+    await owner.json(located.path + '/finalize', 'POST', { expected_revision: review.register.revision });
+    expect(workIds(await owner.json<Workspace>(scoped(north.id)))).not.toContain(located.workId);
+  }, 60_000);
+
+});

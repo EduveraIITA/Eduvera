@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { AuthenticatedRequest, AuthUser } from "../common/request.js";
 import { DatabaseService } from "../database/database.service.js";
 import type { Database } from "../database/types.js";
+import { sessionQrAttendanceWindow } from "../operating-rules/campus-qr-rules.js";
 import { operatingRules } from "../operating-rules/rules.js";
 import { SchoolEventService } from "../school/school-event.service.js";
 import { ActivityAttendanceService } from "../attendance/activity-attendance.service.js";
@@ -99,7 +100,7 @@ export class AttendanceModelService {
     if (!projectionOnly) await this.materialize(this.db, member.school_id, date);
     const result = await sql<any>`SELECT register.id AS session_id,register.class_section_id,
         register.schedule_slot_id,register.scheduled_teacher_id,teacher.username AS scheduled_teacher_username,
-        'Class '||section.grade||section.section AS class_name,section.grade,section.section,
+        academic_class_label(section.cohort_kind,section.grade,section.section) AS class_name,section.grade,section.section,
         COALESCE(NULLIF(register.room,''),section.room_number) AS room_number,
         register.term_id,term.name AS term_name,term.academic_year,register.subject_id,subject.name AS subject_name,
         register.period_number,register.starts_at::text,register.ends_at::text,register.room,
@@ -179,7 +180,7 @@ export class AttendanceModelService {
     if (!input.projection_only) await this.materialize(this.db, input.school_id, date);
     const result = await sql<any>`SELECT register.id AS session_id,register.class_section_id,
         register.schedule_slot_id,register.scheduled_teacher_id,teacher.username AS scheduled_teacher_username,
-        'Class '||section.grade||section.section AS class_name,section.grade,section.section,
+        academic_class_label(section.cohort_kind,section.grade,section.section) AS class_name,section.grade,section.section,
         COALESCE(NULLIF(register.room,''),section.room_number) AS room_number,
         register.term_id,term.name AS term_name,term.academic_year,register.subject_id,subject.name AS subject_name,
         register.period_number,register.starts_at::text,register.ends_at::text,register.room,
@@ -274,6 +275,7 @@ export class AttendanceModelService {
       WHERE evidence.session_id=${session.id}::uuid AND evidence.state='pending'
       ORDER BY evidence.observed_at,evidence.id`.execute(db);
     const context = await sql<any>`SELECT section.grade,section.section,section.room_number,section.board,
+        academic_class_label(section.cohort_kind,section.grade,section.section) AS class_name,
         term.name AS term_name,term.academic_year,term.starts_on::text,term.ends_on::text,
         subject.name AS subject_name,school.timezone,
         CASE WHEN actor.id IS NULL THEN NULL ELSE trim(concat_ws(' ',actor.first_name,actor.last_name)) END AS submitted_by_name,
@@ -289,7 +291,7 @@ export class AttendanceModelService {
       capture_policy: { channels: policy.attendance_academic_channels, self_check_in_mode: policy.attendance_self_check_in_mode },
       date: session.session_date,
       availability: { can_mark: Boolean(info.date_open && canRecord && session.state !== "locked"), reason: !info.date_open ? "Attendance opens on the selected date." : session.state === "locked" ? "This register is final." : null },
-      class: { id: session.class_section_id, school_id: session.school_id, term_id: session.term_id, name: `Class ${info.grade}${info.section}`, grade: info.grade, section: info.section, room: session.room || info.room_number, board: info.board, term: `${info.term_name} • ${info.academic_year}`, term_starts_on: info.starts_on, term_ends_on: info.ends_on },
+      class: { id: session.class_section_id, school_id: session.school_id, term_id: session.term_id, name: info.class_name, grade: info.grade, section: info.section, room: session.room || info.room_number, board: info.board, term: `${info.term_name} • ${info.academic_year}`, term_starts_on: info.starts_on, term_ends_on: info.ends_on },
       register: { id: session.id, state: session.state, revision: session.revision, submitted_by: session.submitted_by, submitted_at: session.submitted_at, submitted_by_name: info.submitted_by_name, locked_by: session.locked_by, locked_at: session.locked_at, reopened_by: session.reopened_by, reopened_at: session.reopened_at, reopen_reason: session.reopen_reason, auto_finalize_at: session.auto_finalize_at, finalization_policy_revision: session.finalization_policy_revision, finalization_source: session.finalization_source },
       periods: [{ id: session.schedule_slot_id, period_number: session.period_number, starts_at: session.starts_at, ends_at: session.ends_at, display_title: info.subject_name, room: session.room || info.room_number }],
       roster: result.rows,
@@ -443,14 +445,14 @@ export class AttendanceModelService {
         throw new BadRequestException("This QR check-in has expired.");
       }
       const prepared = await this.academic.prepareSessionForParticipantInTransaction(db,user,challenge.school_id,challenge.session_id,true);
-      const policy = await operatingRules(db,challenge.school_id);
-      const window = (await sql<{ opens_at: Date;closes_at: Date }>`SELECT
-        ((${prepared.context.date}::date+session.starts_at) AT TIME ZONE school.timezone)-make_interval(mins=>${policy.attendance_session_open_before_minutes}) AS opens_at,
-        ((${prepared.context.date}::date+session.ends_at) AT TIME ZONE school.timezone)+make_interval(mins=>${policy.attendance_session_close_after_minutes}) AS closes_at
-        FROM attendance_session_registers session JOIN schools school ON school.id=session.school_id
-        WHERE session.id=${challenge.session_id}::uuid AND session.school_id=${challenge.school_id}::uuid`.execute(db)).rows[0]!;
+      const window = await sessionQrAttendanceWindow(db, challenge.school_id, challenge.session_id, prepared.context.date);
+      if (!window) throw new ConflictException("The scheduled check-in window could not be verified.");
       const result = await this.participation.selfCheckInInTransaction(db,user,challenge.school_id,prepared.register_id,
-        {source_reference:challenge.id,window:{opens_at:window.opens_at.toISOString(),closes_at:window.closes_at.toISOString()}},request);
+        { source_reference: challenge.id, window: {
+          opens_at: window.opens_at.toISOString(), closes_at: window.closes_at.toISOString(),
+          ...(window.campus_id && window.campus_rule_revision !== null
+            ? { campus_rule: { campus_id: window.campus_id, revision: window.campus_rule_revision } } : {}),
+        } },request);
       return {status:result.status,evidence_id:result.evidence_id,session_id:challenge.session_id};
     });
   }

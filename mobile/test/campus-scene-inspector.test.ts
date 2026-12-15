@@ -3,6 +3,10 @@ import test from 'node:test';
 import type { CampusSceneDocument, CampusSceneElement, CampusSceneSpace } from '../../packages/contracts/src/campus-scenes/types';
 import { campusSceneAddCorner, campusSceneChangeCorner, campusSceneConnectorReady, campusSceneDefinitiveImportFailure, campusSceneFloorBelongsToBuilding, campusSceneFloorIntake, campusSceneFloorOf, campusSceneRemoveCorner } from '../src/lib/campus-scene-inspector';
 
+import { campusImagePickerTypes, campusImageUploadMime, campusImageMatchesUpload } from '../src/lib/campus-scene-image';
+import { campusSceneActionAllowed } from '../src/lib/campus-scene-policy';
+import type { NativePendingAction } from '../src/lib/native-pending-action';
+
 const place=(id:string,kind:string,parent:string|null=null,campus='campus'):CampusSceneSpace=>({id,name:id,kind,campus_id:campus,parent_space_id:parent,code:id,status:'active',revision:2});
 const spaces=[place('building','building'),place('wing','wing','building'),place('floor-1','floor','wing'),place('floor-2','floor','building'),place('room','classroom','floor-1'),place('other-building','building'),place('other-floor','floor','other-building')];
 const building:CampusSceneElement={id:'drawing-building',kind:'building',label:'Learning building',geometry:{type:'polygon',points:[{x:5,y:5},{x:45,y:5},{x:45,y:45},{x:5,y:45}]},space_id:'building',floor_id:null,review_state:'reviewed'};
@@ -50,4 +54,41 @@ test('only the owning durable import-failed receipt permits a new attempt messag
  assert.equal(campusSceneDefinitiveImportFailure({status:500}),false);assert.equal(campusSceneDefinitiveImportFailure({details:{code:'campus_import_failed'}}),false);
  assert.equal(campusSceneDefinitiveImportFailure({details:{code:'campus_import_failed',retry_requires_new_key:true}}),true);assert.equal(campusSceneDefinitiveImportFailure({details:{error:{code:'campus_import_failed'}}}),true);
  assert.equal(campusSceneDefinitiveImportFailure({details:{error:{code:'scene_command_pending'}}}),false);
+});
+
+test('campus image picking accepts both TIFF suffixes and detects raster signatures without MIME metadata', () => {
+ assert.ok(campusImagePickerTypes(true).includes('.tif'));
+ assert.ok(campusImagePickerTypes(true).includes('.tiff'));
+ assert.ok(campusImagePickerTypes(true).includes('.png'));
+ assert.ok(campusImagePickerTypes(false).includes('application/octet-stream'));
+ for(const raw of [
+   [0x49, 0x49, 0x2a, 0, 8, 0, 0, 0],
+   [0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8],
+   [0x49, 0x49, 0x2b, 0, 8, 0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 0],
+   [0x4d, 0x4d, 0, 0x2b, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 16],
+ ]) assert.equal(campusImageUploadMime(Uint8Array.from(raw)), 'image/tiff');
+ assert.equal(campusImageUploadMime(Uint8Array.from([0xff, 0xd8, 0xff])), 'image/jpeg');
+ assert.equal(campusImageUploadMime(new TextEncoder().encode('RIFF----WEBP')), 'image/webp');
+ assert.throws(()=>campusImageUploadMime(new TextEncoder().encode('<svg/>')), /Choose a valid/);
+});
+
+test('TIFF floor-plan upload and accepted journal receipt keep the original identity separate from the PNG', () => {
+ const tiff={...file,uri:'file:///private/plan.tif',name:'plan.tif',type:'image/tiff'};
+ assert.equal(campusSceneFloorIntake(document,spaces,{...intake,file:tiff},4096).file.type,'image/tiff');
+ const school='80dc2273-aac9-4a1e-8a61-477e15600d38', campus='05345519-d1c9-4864-8433-327b08e6267d', command='19143710-e329-443d-93ae-12164194446b';
+ const root=`/api/v1/schools/${school}/campus-scenes/${campus}/`;
+ const image={id:command,mime_type:'image/png',width:50,height:50,sha256:'b'.repeat(64),byte_size:100,
+   source:{mime_type:'image/tiff',sha256:tiff.hash,byte_size:tiff.size}};
+ const action:NativePendingAction={
+   version:1,domain:'campus',scope:{actorId:'owner',schoolId:school,mode:'live',namespaceId:null,origin:'https://campus.example'},
+   clientId:command,ownerHref:'/more/virtual-campus',endpoint:root+'images/',refreshPath:root+'workspace/',method:'POST',
+   payload:{kind:'multipart',fields:{idempotency_key:command,rights_confirmed:'true'},file:tiff},
+   source:{kind:'campus_scene',sourceId:campus,revision:1},phase:'accepted',receipt:{image,replayed:true},
+   replayPolicy:'same_request',createdAt:'2026-12-15T00:00:00Z',
+ };
+ assert.equal(campusSceneActionAllowed(action,action.scope),true);
+ assert.equal(campusImageMatchesUpload({...image,source:undefined},tiff),false);
+ assert.equal(campusImageMatchesUpload({...image,source:{...image.source,sha256:image.sha256}},tiff),false);
+ assert.equal(campusImageMatchesUpload({...image,mime_type:'image/tiff'},tiff),false);
+ assert.equal(campusImageMatchesUpload({...image,source:undefined,sha256:file.hash,byte_size:file.size},file),true);
 });

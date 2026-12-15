@@ -1,16 +1,28 @@
+import type { AcademicProgrammeOption } from './programmeApi';
+
 /** Shared declaration-only contracts used by the universal frontend.
  * Keep domain authority and HTTP execution with the owning services. */
 export interface OfferingPerson { id: string; name: string; revision: number }
 
+export interface CourseWeeklyContactHours {
+  lecture: number;
+  tutorial: number;
+  practical: number;
+}
+
 /** Optional academic binding; a basic learning group requires none of these. */
 export interface LearningOfferingAcademicInput {
-  term_id: string; subject_id: string; course_code: string; credits: number; programme_key: string | null;
+  contact_hours?: CourseWeeklyContactHours | null;
+  term_id: string; subject_id: string; course_code: string; credits: number; programme_key: string | null; programme_id?: string | null;
 }
 export interface LearningOfferingAcademicContext extends LearningOfferingAcademicInput {
   term_name: string; academic_year: string; starts_on: string; ends_on: string;
   subject_name: string; color: string; icon: string;
+  programme_name?: string | null; programme_award?: string | null; department_name?: string | null;
 }
 export interface LearningOfferingAcademicReferences {
+  supports_contact_hours?: true;
+  programmes?: AcademicProgrammeOption[];
   terms: Array<{ id: string; name: string; academic_year: string; starts_on: string; ends_on: string }>;
   subjects: Array<{ id: string; name: string; code?: string; color: string; icon: string }>;
 }

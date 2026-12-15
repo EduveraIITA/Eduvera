@@ -5,7 +5,7 @@ export type InstitutionKind = "school" | "college" | "coaching" | "hybrid";
 export type PolicyStatus = "draft" | "in_review" | "published" | "retired";
 
 export interface RegulatoryProfile {
-  school_id: string; institution_kind: InstitutionKind; country_code: string; state_code: string; district: string;
+  school_id: string; institution_kind: InstitutionKind | "unspecified"; country_code: string; state_code: string; district: string;
   management_kind: "government" | "government_aided" | "private_unaided" | "trust_society" | "corporate" | "other";
   delivery_mode: "in_person" | "online" | "hybrid"; education_levels: string[]; regulator_codes: string[];
   capability_packs: string[]; recognition_reference: string; affiliation_reference: string;
@@ -30,6 +30,7 @@ export interface PolicyFamily {
 }
 
 export interface GovernanceWorkspace {
+  timezone?: string;
   profile: RegulatoryProfile; families: PolicyFamily[];
   metrics: { applicable: number; published: number; in_review: number; review_due: number };
   audits: Array<{ id: string; action: string; target_type: string; metadata: Record<string, unknown>; created_at: string; first_name: string; last_name: string }>;

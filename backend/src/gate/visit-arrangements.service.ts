@@ -15,12 +15,19 @@ import { OBSERVATION_INGRESS_PORT, type ObservationIngressPort } from '../campus
 import { visitArrangementInput, visitCommand, visitListInput, visitMovementInput, visitOptionsInput, type VisitArrangementInput } from './visit-arrangements.contracts.js';
 import type { GateVisitArrangementRevisionTable, GateVisitArrangementTable } from './visit-arrangements.types.js';
 
-import { readVisitDestination } from './visit-destination.js';
+import { readVisitDestination, visitDestinationCaption } from './visit-destination.js';
 type Tx = Transaction<Database>;
 type Visit = GateVisitArrangementTable;
+type CountCorrection = {movement_id:string;reason:string};
+type CountCorrectionReceipt = {movement_id:string;observed_count:number;direction:'in'|'out';revision:number};
 type Action = GateVisitArrangementRevisionTable['action'];
 type PersonChoice = { id: string; label: string; revision: number; avatar_url: string };
-type PlaceChoice = { id: string; label: string; kind: string; campus_label: string };
+type PlaceChoice = { id: string; label: string; kind: string; campus_label: string; location_label: string; campus_id: string; parent_space_id: string | null };
+const currentVisitPlaces = sql`FROM campus_spaces space
+  JOIN institution_campuses campus ON campus.id=space.campus_id AND campus.school_id=space.school_id`;
+const visitPlaceColumns = sql`space.id,space.name AS label,space.kind,campus.name AS campus_label,
+  ${visitDestinationCaption} AS location_label,space.campus_id,space.parent_space_id`;
+const physicalVisitPlace = sql`space.status='active' AND space.kind<>'virtual' AND campus.status='active'`;
 const label = (first: string, last: string) => `${first} ${last}`.trim();
 const iso = (value: Date | string | null) => value === null ? null : new Date(value).toISOString();
 const handler = 'gate.visit-arrangements.v1';
@@ -68,10 +75,9 @@ export class VisitArrangementsService {
   }
 
   private async place(tx: Tx, school: string, id: string) {
-    const row = (await sql<PlaceChoice>`SELECT place.id,place.name AS label,place.kind,campus.name AS campus_label
-      FROM campus_spaces place JOIN institution_campuses campus ON campus.id=place.campus_id AND campus.school_id=place.school_id
-      WHERE place.school_id=${school}::uuid AND place.id=${id}::uuid AND place.status='active' AND place.kind<>'virtual' AND campus.status='active'
-      FOR SHARE OF place,campus`.execute(tx)).rows[0];
+    const row = (await sql<PlaceChoice>`SELECT ${visitPlaceColumns} ${currentVisitPlaces}
+      WHERE space.school_id=${school}::uuid AND space.id=${id}::uuid AND ${physicalVisitPlace}
+      FOR SHARE OF space,campus`.execute(tx)).rows[0];
     if (!row) throw new UnprocessableEntityException('Choose a current physical meeting place from this campus.');
     return row;
   }
@@ -93,7 +99,7 @@ export class VisitArrangementsService {
     if (!visits.length) return [];
     const peopleIds = [...new Set(visits.flatMap(row => [row.contact_person_id, ...(row.person_id ? [row.person_id] : [])]))];
     const people = await tx.selectFrom('school_people').select(['id', 'first_name', 'last_name', 'revision', 'avatar_url']).where('school_id', '=', school).where('id', 'in', peopleIds).execute();
-    const destinations = new Map(await Promise.all(visits.map(async visit => [visit.id, await readVisitDestination(tx,school,visit)] as const)));
+    const destinations = new Map(await Promise.all(visits.map(async visit => [visit.id, await readVisitDestination(tx,school,visit,true)] as const)));
     const person = (id: string): PersonChoice => {
       const row = people.find(candidate => candidate.id === id)!;
       return { id: row.id, label: label(row.first_name, row.last_name), revision: row.revision, avatar_url: row.avatar_url };
@@ -112,14 +118,16 @@ export class VisitArrangementsService {
     }));
   }
 
-  private async detailIn(tx: Tx, visit: Visit) {
+  private async detailIn(tx: Tx, visit: Visit, correctionReceipt?: unknown) {
     const versions = await tx.selectFrom('gate_visit_arrangement_revisions as version')
-      .select(['version.revision', 'version.action', 'version.recorded_at', 'version.actor_person_id', 'version.snapshot', 'version.guest_label', 'version.place_label', 'version.contact_label', 'version.actor_label'])
+      .select(['version.revision', 'version.action', 'version.recorded_at', 'version.actor_person_id', 'version.snapshot', 'version.guest_label', 'version.place_label', 'version.contact_label', 'version.actor_label', 'version.corrected_movement_command_id','version.correction_reason'])
       .where('version.school_id', '=', visit.school_id).where('version.visit_id', '=', visit.id).orderBy('version.revision', 'desc').limit(25).execute();
     return {
       visit: (await this.summaries(tx, visit.school_id, [visit]))[0]!,
       can_edit: visit.state === 'confirmed', can_cancel: visit.state === 'confirmed',
       can_record_arrival: visit.state === 'confirmed', can_record_exit: true,
+      correctable_movement_id: visit.last_movement_command_id,
+      ...(correctionReceipt ? {movement_correction:correctionReceipt} : {}),
       history: versions.map(version => {
         const source = version.snapshot as Record<string, unknown>;
         return {
@@ -130,6 +138,7 @@ export class VisitArrangementsService {
           party_size: source.party_size as number, starts_at: iso(source.starts_at as string)!, ends_at: iso(source.ends_at as string)!,
           place_id: source.place_id as string | null, campus_id: (source.destination_campus_id as string | null) ?? null, contact_person_id: source.contact_person_id as string, state: source.state as Visit['state'],
           last_movement: source.last_movement_direction ? { direction: source.last_movement_direction as 'in' | 'out', occurred_at: iso(source.last_movement_at as string)!, observed_count: source.last_movement_count as number } : null,
+          ...(version.corrected_movement_command_id ? { correction: {movement_id:version.corrected_movement_command_id,reason:version.correction_reason!} } : {}),
         };
       }),
       history_has_more: visit.revision > versions.length,
@@ -169,11 +178,10 @@ export class VisitArrangementsService {
       const peopleMore = people.length > 25;
       for (const id of new Set([input.person_id, input.contact_person_id].filter(Boolean) as string[]))
         if (!people.some(row => row.id === id)) people.push(await this.person(tx, school, id));
-      const places = (await sql<PlaceChoice>`SELECT place.id,place.name AS label,place.kind,campus.name AS campus_label FROM campus_spaces place
-        JOIN institution_campuses campus ON campus.id=place.campus_id AND campus.school_id=place.school_id
-        WHERE place.school_id=${school}::uuid AND place.status='active' AND place.kind<>'virtual' AND campus.status='active'
-        AND(place.name ILIKE ${pattern} ESCAPE '\\' OR campus.name ILIKE ${pattern} ESCAPE '\\')
-        ORDER BY place.name,place.id LIMIT 26 OFFSET ${offset}`.execute(tx)).rows;
+      const places = (await sql<PlaceChoice>`SELECT ${visitPlaceColumns} ${currentVisitPlaces}
+        WHERE space.school_id=${school}::uuid AND ${physicalVisitPlace}
+        AND(${input.q === ''} OR ${visitDestinationCaption} ILIKE ${pattern} ESCAPE '\\')
+        ORDER BY space.name,space.id LIMIT 26 OFFSET ${offset}`.execute(tx)).rows;
       const placesMore = places.length > 25;
       if (input.place_id && !places.some(row => row.id === input.place_id)) places.push(await this.place(tx, school, input.place_id));
       const campuses = await tx.selectFrom('institution_campuses').select(['id','name']).where('school_id','=',school).where('status','=','active').where('campus_type','!=','virtual').orderBy('name').execute();
@@ -201,7 +209,7 @@ export class VisitArrangementsService {
         throw new ConflictException('This command belongs to a different visit action.');
       if (old.state === 'pending') throw new ConflictException({ code: 'visit_pending', message: 'This exact action is awaiting confirmation. Check it before starting another action.' });
       if (old.receipt.terminal_state !== 'accepted') throw new ConflictException('This visit action was not accepted. Review the current record.');
-      return { replay: true as const };
+      return { replay: true as const, receipt:old.receipt };
     }
     if (source.revision !== input.expected_revision)
       throw new ConflictException({ code: 'visit_changed', message: 'This visit changed. Review its latest version before saving.', fields: { visit_changed: { confirmation: 'permanently_inapplicable', receipt_state: 'absent', visit_id: source.id, command_id: input.command_id, expected_revision: input.expected_revision, current_revision: source.revision, reason: 'stream_advanced' } } });
@@ -219,7 +227,8 @@ export class VisitArrangementsService {
     return { replay: false as const, prepared };
   }
 
-  private async finish(tx: Tx, user: AuthUser, actor: ActingHumanAgentIdentity, visit: Visit, action: Action, command: PreparedDomainCommand, previousEvent: string | null) {
+  private async finish(tx: Tx, user: AuthUser, actor: ActingHumanAgentIdentity, visit: Visit, action: Action, command: PreparedDomainCommand, previousEvent: string | null,
+    correction?: CountCorrection, correctionReceipt?: CountCorrectionReceipt) {
     const payload = { visit_id: visit.id, revision: visit.revision, action, source_command_id: command.command_id, refresh: ['gate-visits'] };
     const eventType = `gate.visit_arrangement.${action}`;
     const outbox = await tx.insertInto('event_outbox').values({ school_id: visit.school_id, event_type: eventType, aggregate_type: 'gate_visit_arrangement_event', aggregate_id: visit.id, audience_user_ids: [], payload, idempotency_key: `gate-visit-event:${command.command_id}`, created_at: visit.updated_at, notification_user_ids: [], notification_payload: null }).returning('id').executeTakeFirstOrThrow();
@@ -232,10 +241,11 @@ export class VisitArrangementsService {
       idempotency_key: `gate-visit-journal:${command.command_id}`, payload, audience_user_ids: [user.id],
     });
     await tx.updateTable('gate_visit_arrangements').set({ last_domain_event_id: event.event_id }).where('school_id', '=', visit.school_id).where('id', '=', visit.id).execute();
-    await sql`INSERT INTO gate_visit_arrangement_revisions(school_id,visit_id,revision,action,command_id,actor_person_id,actor_user_id,recorded_at,guest_label,place_label,contact_label,actor_label,snapshot)
+    await sql`INSERT INTO gate_visit_arrangement_revisions(school_id,visit_id,revision,action,command_id,actor_person_id,actor_user_id,recorded_at,guest_label,place_label,contact_label,actor_label,snapshot,corrected_movement_command_id,correction_reason)
       SELECT visit.school_id,visit.id,visit.revision,${action},visit.last_command_id,visit.updated_by_person_id,visit.updated_by_user_id,visit.updated_at,
         CASE WHEN visit.person_id IS NOT NULL THEN trim(concat(guest.first_name,' ',guest.last_name)) ELSE visit.guest_name END,
-        coalesce(place.name,campus.name),trim(concat(contact.first_name,' ',contact.last_name)),trim(concat(recorder.first_name,' ',recorder.last_name)),to_jsonb(visit)-'last_domain_event_id'
+        coalesce(place.name,campus.name),trim(concat(contact.first_name,' ',contact.last_name)),trim(concat(recorder.first_name,' ',recorder.last_name)),to_jsonb(visit)-'last_domain_event_id',
+        ${correction?.movement_id??null}::uuid,${correction?.reason??null}
       FROM gate_visit_arrangements visit
       LEFT JOIN school_people guest ON guest.id=visit.person_id AND guest.school_id=visit.school_id
       JOIN school_people contact ON contact.id=visit.contact_person_id AND contact.school_id=visit.school_id
@@ -244,7 +254,7 @@ export class VisitArrangementsService {
       LEFT JOIN institution_campuses campus ON campus.id=visit.destination_campus_id AND campus.school_id=visit.school_id
       WHERE visit.school_id=${visit.school_id}::uuid AND visit.id=${visit.id}::uuid`.execute(tx);
     await tx.insertInto('audit_events').values({ actor_id: user.id, school_id: visit.school_id, action: `gate.visit_arrangement.${action}`, target_type: 'gate_visit_arrangement', target_id: visit.id, request_id: command.command_id, ip_hash: '', metadata: { revision: visit.revision, actor_person_id: actor.person_id } }).execute();
-    await this.gateway.completeDomainCommand(tx, { school_id: visit.school_id, command_id: command.command_id, terminal_state: 'accepted', code: 'visit_arrangement_accepted', explanation: 'This exact visit action was saved. Its meeting place does not reserve a room; confirmation does not record arrival, attendance or completed work.', resulting_revision: visit.revision, domain_event_id: outbox.id, metadata: { id: visit.id, revision: visit.revision, action }, completed_at: visit.updated_at.toISOString() });
+    await this.gateway.completeDomainCommand(tx, { school_id: visit.school_id, command_id: command.command_id, terminal_state: 'accepted', code: 'visit_arrangement_accepted', explanation: 'This exact visit action was saved. Its meeting place does not reserve a room; confirmation does not record arrival, attendance or completed work.', resulting_revision: visit.revision, domain_event_id: outbox.id, metadata: { id: visit.id, revision: visit.revision, action, ...(correctionReceipt?{movement_correction:correctionReceipt}:{}) }, completed_at: visit.updated_at.toISOString() });
     const refreshesShare = action === 'changed' || action === 'cancelled';
     const share = refreshesShare ? await tx.selectFrom('gate_visit_shares').select(['organiser_person_id', 'owner_person_id'])
       .where('school_id', '=', visit.school_id).where('visit_id', '=', visit.id).orderBy('revision', 'desc').limit(1).executeTakeFirst() : undefined;
@@ -314,15 +324,26 @@ export class VisitArrangementsService {
     return this.db.transaction().execute(async tx => {
       const actor = await this.access(tx, user, school), old = await this.visit(tx, school, id, true);
       const prepared = await this.prepare(tx, user, actor, old, 'movement_recorded', input);
-      if (prepared.replay) return this.detailIn(tx, old);
-      const at = executionNow(), observed = input.occurred_at ? new Date(input.occurred_at) : at;
+      if (prepared.replay) return this.detailIn(tx, old, prepared.receipt.metadata.movement_correction);
+      const correction=input.correction, at=executionNow();
+      if (correction && (old.last_movement_command_id!==correction.movement_id || old.last_movement_direction!==input.direction || !old.last_movement_at))
+        throw new ConflictException('The original observation changed. Review the latest movement before correcting its count.');
+      if (correction && input.observed_count===old.last_movement_count)
+        throw new UnprocessableEntityException('Enter a different count for the reviewed observation.');
+      const observed = correction ? old.last_movement_at! : input.occurred_at ? new Date(input.occurred_at) : at;
       if (observed > at) throw new UnprocessableEntityException('An arrival or departure cannot be observed in the future.');
       if (old.last_movement_at && observed < old.last_movement_at) throw new UnprocessableEntityException('This visit has a later movement record. Review it before recording an earlier observation.');
-      if (input.direction === 'in' && old.state === 'cancelled') throw new UnprocessableEntityException('A cancelled visit cannot receive a new arrival.');
+      if (!correction && input.direction === 'in' && old.state === 'cancelled') throw new UnprocessableEntityException('A cancelled visit cannot receive a new arrival.');
+      if (correction) {
+        const changed = await this.observations.transitionObservations(tx,{school_id:school,source_type:'gate.arranged_visit',
+          source_ref:id,source_record_id:correction.movement_id,state:'superseded'});
+        if (changed!==1) throw new ConflictException('The exact headcount observation is no longer available for correction.');
+      }
       const visit = await tx.updateTable('gate_visit_arrangements').set({ last_movement_direction: input.direction, last_movement_at: observed, last_movement_count: input.observed_count, last_movement_command_id: prepared.prepared.command_id, revision: old.revision + 1, updated_at: at, updated_by_person_id: actor.person_id, updated_by_user_id: user.id, last_command_id: prepared.prepared.command_id }).where('school_id', '=', school).where('id', '=', id).returningAll().executeTakeFirstOrThrow();
       await this.observations.recordObservations(tx, [{ school_id: school, captured_by: { kind: 'human', user_id: user.id }, kind: 'movement.visit_observed', subject: { kind: 'gate_visit_arrangement', domain: 'gate', domain_id: id, label: 'Campus visit', lifecycle_state: visit.state === 'cancelled' ? 'inactive' : 'active', source_revision: visit.revision, metadata: {} }, context: null, source_type: 'gate.arranged_visit', source_ref: id, source_record_id: prepared.prepared.command_id, observed_at: observed.toISOString(), received_at: at.toISOString(), evidence_refs: [`gate_visit_revision:${id}:${visit.revision}`], payload: { direction: input.direction, observed_count: input.observed_count, evidence_scope: 'campus_boundary', person_scope: visit.person_id && visit.party_size === 1 && input.observed_count === 1 ? 'named_person' : 'provisional_party', visit_id: id, revision: visit.revision }, schema_version: 1, state: 'accepted', idempotency_key: `gate-visit-observation:${prepared.prepared.command_id}`, domain_event_id: null }]);
-      await this.finish(tx, user, actor, visit, 'movement_recorded', prepared.prepared, old.last_domain_event_id);
-      return this.detailIn(tx, await this.visit(tx, school, id));
+      const proof=correction?{movement_id:correction.movement_id,observed_count:input.observed_count,direction:input.direction,revision:visit.revision}:undefined;
+      await this.finish(tx, user, actor, visit, 'movement_recorded', prepared.prepared, old.last_domain_event_id, correction, proof);
+      return this.detailIn(tx, await this.visit(tx, school, id), proof);
     });
   }
 
@@ -335,7 +356,7 @@ export class VisitArrangementsService {
         throw new ConflictException('This confirmation belongs to another visit.');
       if (receipt.state === 'pending') return { state: 'pending' as const };
       if (receipt.receipt.terminal_state !== 'accepted') return { state: 'not_accepted' as const };
-      return { state: 'accepted' as const, result: await this.detailIn(tx, await this.visit(tx, school, id)) };
+      return { state: 'accepted' as const, result: await this.detailIn(tx, await this.visit(tx, school, id), receipt.receipt.metadata.movement_correction) };
     });
   }
 }

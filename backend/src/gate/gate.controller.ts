@@ -1,6 +1,6 @@
 import type { FastifyReply } from 'fastify';
 import type { VisitorPhotoUpload } from './visitor-photo.js';
-import { BadRequestException, Body, Controller, Get, Param, Post, Query, Req, Res } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Get, Header, Param, Post, Query, Req, Res } from "@nestjs/common";
 import type { AuthenticatedRequest } from "../common/request.js";
 import { RequirePermission } from "../roles/permissions.js";
 import { GateService } from "./gate.service.js";
@@ -9,6 +9,8 @@ export class GateController {
  constructor(private readonly service:GateService) {}
  @Get("visitor-approvals/")
  approvals(@Req() r:AuthenticatedRequest) {return this.service.approvals(r.authUser);}
+ @Get("schools/:schoolId/visitor-approvals/:id/")
+ approval(@Req() r:AuthenticatedRequest,@Param("schoolId") school:string,@Param("id") id:string) {return this.service.visitorApproval(r.authUser,school,id);}
  @Get("schools/:schoolId/workspace/") @RequirePermission("gate.manage")
  workspace(@Req() r:AuthenticatedRequest,@Param("schoolId") s:string,@Query("visitor_page") page?:string,@Query("visitor_filter") filter?:string,@Query("visitor_id") visitorId?:string) {
   return this.service.workspace(r.authUser,s,{visitor_page:page,visitor_filter:filter,visitor_id:visitorId});
@@ -27,8 +29,14 @@ export class GateController {
  movement(@Req() r:AuthenticatedRequest,@Param("schoolId") s:string,@Body() b:unknown) {return this.service.movement(r.authUser,s,b);}
  @Post("schools/:schoolId/staff-movements/") @RequirePermission("gate.manage")
  staffMovement(@Req() r:AuthenticatedRequest,@Param("schoolId") s:string,@Body() b:unknown) {return this.service.staffMovement(r.authUser,s,b);}
- @Post("schools/:schoolId/passes/")
+ @Post("schools/:schoolId/movement-corrections/") @RequirePermission("gate.manage")
+ correctMovement(@Req() r:AuthenticatedRequest,@Param("schoolId") s:string,@Body() b:unknown) {return this.service.correctMovement(r.authUser,s,b);}
+ @Get("schools/:schoolId/movement-corrections/:id/") @RequirePermission("gate.manage")
+ movementCorrection(@Req() r:AuthenticatedRequest,@Param("schoolId") s:string,@Param("id") id:string) {return this.service.movementCorrectionConfirmation(r.authUser,s,id);}
+ @Post("schools/:schoolId/passes/") @Header("Cache-Control", "private, no-store")
  pass(@Req() r:AuthenticatedRequest,@Param("schoolId") s:string,@Body() b:unknown) {return this.service.issuePass(r.authUser,s,b);}
+ @Post("schools/:schoolId/family-pickup-pass/") @Header("Cache-Control", "private, no-store")
+ familyPickupPass(@Req() r:AuthenticatedRequest,@Param("schoolId") s:string,@Body() b:unknown) {return this.service.issueGuardianPickupPass(r.authUser,s,b);}
  @Post("schools/:schoolId/visitors/") @RequirePermission("gate.manage")
  async visitor(@Req() r:AuthenticatedRequest,@Param("schoolId") s:string,@Body() b:unknown) {
   if(!r.isMultipart())return this.service.visitor(r.authUser,s,b);

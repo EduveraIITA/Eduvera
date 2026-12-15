@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { useRouter } from 'expo-router';
 import * as Crypto from 'expo-crypto';
 import { useQueryClient } from '@tanstack/react-query';
-import type { LearningOfferingDetail, LearningOfferingList, OfferingPerson } from '../../../packages/contracts/src/wire/features/learning/offeringApi';
+import type { LearningOfferingAcademicInput, LearningOfferingDetail, LearningOfferingList, OfferingPerson } from '../../../packages/contracts/src/wire/features/learning/offeringApi';
 import type { ParticipantDetail, ParticipantPage } from '../../../packages/contracts/src/wire/features/people/participationApi';
 import { useSession } from '../auth/SessionProvider';
+import { workspaceDateLabel } from '../lib/workspace-labels';
 import { apiFetch, captureApiContext } from '../lib/api';
 import { useApi } from '../lib/query';
 import { useLearningCommand } from '../lib/learning-write';
@@ -13,9 +15,10 @@ import { learningOfferingCreation, learningOfferingPeople, learningOfferingRefre
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
 import { TemporalField } from '../ui/TemporalField';
 import { Button, Empty, Field, ListGroup, Loading, Notice, Page, Row, SearchField, Section } from '../ui/components';
-import { ControlButton, Disclosure, Facts, InfoDisclosure } from '../ui/DomainControls';
+import { ControlButton, Disclosure, Facts, InfoDisclosure, SegmentedControl } from '../ui/DomainControls';
 import { NativePeopleCreate, NativePeopleBulkCreate } from './PeopleScreen';
-import { courseContextDraft, courseContextInput } from '../lib/learning-academic-context';
+import { courseContactHoursLabel, courseContextDraft, courseContextInput } from '../lib/learning-academic-context';
+import { AcademicProgrammeCatalogueScreen } from './AcademicProgrammeCatalogue';
 import { CourseContextFields, CourseContextFacts, LearningCourseContext } from './LearningCourseContext';
 
 type Props = { href: string; onNavigate: (href: string) => void };
@@ -24,6 +27,7 @@ type Command = ReturnType<typeof useLearningCommand<LearningOfferingDetail>>;
 const root = '/api/v1/learning/offerings/';
 const qOf = (href: string) => new URLSearchParams(href.split('?')[1] ?? '');
 const pageOf = (value: string | null) => Math.min(10000, Math.max(1, Number.parseInt(value ?? '1', 10) || 1));
+const emptyCourseContext = courseContextDraft();
 const groupHref = (id: string) => `/areas/messages/assignments?${new URLSearchParams({ scope: 'offering', offering_id: id })}`;
 function hrefWith(href: string, values: Record<string, string>) { const q = qOf(href); for (const [key, value] of Object.entries(values)) value ? q.set(key, value) : q.delete(key); return href.split('?')[0] + (q.size ? `?${q}` : ''); }
 const errorText = (cause: unknown) => cause instanceof Error ? cause.message : 'The current people could not be checked.';
@@ -37,30 +41,54 @@ function Pages({ page, hasMore, disabled, onPage }: { page: number; hasMore: boo
 }
 
 export function LearningOfferingsHub({ href, onNavigate, surfaces }: Props & { surfaces: readonly Surface[] }) {
-  const q = qOf(href), page = pageOf(q.get('groups_page')), classPage = pageOf(q.get('classes_page')), search = q.get('groups_search') ?? '';
+  const q = qOf(href), courses = q.get('view') === 'courses';
+  const page = pageOf(q.get('groups_page')), classPage = pageOf(q.get('classes_page')), search = q.get('groups_search') ?? '';
   const [searchText, setSearchText] = useState(search);
+  const router = useRouter();
   useEffect(() => setSearchText(search), [search]);
-  const query = useApi<LearningOfferingList>(`${root}?${new URLSearchParams({ page: String(page), search })}`);
-  if (q.get('group_setup') === '1') return <OfferingSetup {...{ href, onNavigate }} source={query.isError ? undefined : query.data} onRetry={() => void query.refetch()} loading={query.isPending} error={query.error?.message} />;
-  const data = query.data, legacy = surfaces.filter(surface => surface.key !== 'assignments:setup' && !surface.key.startsWith('assignments:offering:') && (!search || `${surface.label} ${surface.description ?? ''}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())));
-  return <Page title={q.get('view') === 'courses' ? 'Courses & learning groups' : 'Assignments'} subtitle="Learning groups and your work" refreshing={query.isRefetching} onRefresh={() => void query.refetch()}>
-    {query.isPending ? <Loading /> : query.isError || !data ? <Empty title="Learning groups could not load" message={query.error?.message} onRetry={() => void query.refetch()} /> : <>
-      {data.can_create ? <Button title="Set up learning group" onPress={() => onNavigate(hrefWith(href, { group_setup: '1' }))} /> : null}
-      {data.can_create ? <ControlButton title="Review handovers" onPress={() => onNavigate('/areas/messages/assignments?scope=review_handover')} /> : null}
-      {search || data.has_more || data.items.length + legacy.length > 5 ? <SearchField label="Find a learning group" placeholder="Group or class name" value={searchText} onChangeText={setSearchText} onSubmit={() => onNavigate(hrefWith(href, { groups_search: searchText.trim(), groups_page: '', classes_page: '' }))} onClear={() => { setSearchText(''); onNavigate(hrefWith(href, { groups_search: '', groups_page: '', classes_page: '' })); }} /> : null}
+  const query = useApi<LearningOfferingList>(`${root}?${new URLSearchParams({ page: String(page), search, ...(courses ? { kind: 'course' } : {}) })}`);
+  if (q.get('view') === 'programmes') return <AcademicProgrammeCatalogueScreen href={href} onNavigate={onNavigate} />;
+  if (q.get('group_setup') === '1') return <OfferingSetup {...{ href, onNavigate, courses }} source={query.isError ? undefined : query.data} onRetry={() => void query.refetch()} loading={query.isPending} error={query.error?.message} />;
+  const data = query.data;
+  const legacy = courses ? [] : surfaces.filter(surface => surface.key !== 'assignments:setup' && !surface.key.startsWith('assignments:offering:') &&
+    (!search || `${surface.label} ${surface.description ?? ''}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())));
+  const updateSearch = (value: string) => router.setParams({ groups_search: value, groups_page: '1', classes_page: '1' });
+  return <Page title={courses ? 'Courses' : 'Learning groups'} refreshing={query.isRefetching} onRefresh={() => void query.refetch()}>
+    <SegmentedControl label="Learning catalogue" value={courses ? 'courses' : 'groups'} options={[
+      {value:'groups',label:'All groups'},{value:'courses',label:'Courses'},
+    ]} onChange={view => router.setParams({view,groups_search:'',groups_page:'1',classes_page:'1'})} />
+    <SearchField label={courses ? 'Find a course' : 'Find a learning group'}
+      placeholder={courses ? 'Course, code or programme' : 'Group, class or course'} value={searchText}
+      onChangeText={setSearchText} onSubmit={() => updateSearch(searchText.trim())} onClear={() => { setSearchText(''); updateSearch(''); }} />
+    {query.isPending ? <Loading /> : query.isError || !data ? <Empty title={courses ? 'Courses could not load' : 'Learning groups could not load'} message={query.error?.message} onRetry={() => void query.refetch()} /> : <>
+      {data.can_create ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+        <Button title={courses ? 'Set up course' : 'Set up learning group'} onPress={() => onNavigate(hrefWith(href, { group_setup: '1' }))} />
+        {courses && data.academic_references?.programmes ? <ControlButton title="Programmes" onPress={() => onNavigate('/areas/messages/assignments?view=programmes')} /> : null}
+        {!courses ? <ControlButton title="Review handovers" onPress={() => onNavigate('/areas/messages/assignments?scope=review_handover')} /> : null}
+      </View> : null}
       {data.actor_person && data.items.some(item => item.own_enrollment) ? <ControlButton title="My assignments" onPress={() => onNavigate(`/areas/messages/assignments?${new URLSearchParams({ scope: 'person', person_id: data.actor_person!.id })}`)} /> : null}
-      {data.items.length ? <Section title="Learning groups"><ListGroup><View style={{ paddingHorizontal: 16 }}>{data.items.map((item, index) => <Row key={item.id} variant="plain" separator={index > 0} title={item.name} detail={item.can_publish || item.can_review || item.can_manage ? item.learner_count === undefined ? 'Teaching responsibility' : `${item.learner_count} learners` : 'Your learning group'} icon="learning" onPress={item.can_manage || item.can_publish || item.can_review ? () => onNavigate(groupHref(item.id)) : data.actor_person ? () => onNavigate(`/areas/messages/assignments?${new URLSearchParams({ scope: 'person', person_id: data.actor_person!.id })}`) : undefined} />)}</View></ListGroup><Pages page={page} hasMore={data.has_more} onPage={next => onNavigate(hrefWith(href, { groups_page: String(next) }))} /></Section> : <Empty title={data.can_create ? 'Start with one learning group' : 'No matching learning groups'} message={data.can_create ? 'Choose learners and an instructor. No class or term is needed.' : 'Published work appears within your current learning relationship.'} />}
-      {legacy.length ? <Section title="Your classes and work">{legacy.slice((classPage - 1) * 10, classPage * 10).map(surface => <Row key={surface.key} title={surface.label} detail={surface.description} icon="learning" onPress={() => onNavigate(surface.href)} />)}<Pages page={classPage} hasMore={classPage * 10 < legacy.length} onPage={next => onNavigate(hrefWith(href, { classes_page: String(next) }))} /></Section> : null}
-      {!data.items.length && page > 1 ? <Pages page={page} hasMore={false} onPage={next => onNavigate(hrefWith(href, { groups_page: String(next) }))} /> : null}
+      {data.items.length ? <ListGroup inset>{data.items.map((item, index) => {
+        const course = item.academic_context;
+        const mayManage = item.can_manage || item.can_publish || item.can_review;
+        const detail = course
+          ? [[course.course_code,course.term_name].join(' · '),course.programme_name || course.programme_key].filter(Boolean).join('\n')
+          : mayManage ? item.learner_count === undefined ? 'Teaching responsibility' : `${item.learner_count} learners` : 'Your learning group';
+        return <Row key={item.id} variant="plain" separator={index > 0} title={item.name} detail={detail} icon="learning"
+          onPress={mayManage ? () => onNavigate(groupHref(item.id)) : data.actor_person ? () => onNavigate(`/areas/messages/assignments?${new URLSearchParams({ scope: 'person', person_id: data.actor_person!.id })}`) : undefined} />;
+      })}</ListGroup> : <Empty
+        title={courses ? 'No courses found' : data.can_create && !search ? 'Start with one learning group' : 'No matching learning groups'}
+        message={!search && !courses && data.can_create ? 'Choose learners and an instructor.' : undefined} />}
+      <Pages page={page} hasMore={data.has_more} onPage={next => router.setParams({groups_page:String(next)})} />
+      {legacy.length ? <Section title="Your classes and work"><ListGroup inset>{legacy.slice((classPage - 1) * 10, classPage * 10).map((surface, index) => <Row key={surface.key} variant="plain" separator={index > 0} title={surface.label} detail={surface.description} icon="learning" onPress={() => onNavigate(surface.href)} />)}</ListGroup><Pages page={classPage} hasMore={classPage * 10 < legacy.length} onPage={next => router.setParams({classes_page:String(next)})} /></Section> : null}
     </>}
   </Page>;
 }
 
-function OfferingSetup({ href, onNavigate, source, loading, error, onRetry }: Props & { source?: LearningOfferingList; loading: boolean; error?: string; onRetry: () => void }) {
+function OfferingSetup({ href, onNavigate, courses, source, loading, error, onRetry }: Props & { courses:boolean; source?: LearningOfferingList; loading: boolean; error?: string; onRetry: () => void }) {
   const { schoolId, scopeKey } = useSession(), client = useQueryClient(), peopleCreation = usePeopleCreate(href,schoolId!);
   const navigation = useCampusNavigation(href);
   const [offeringId, setOfferingId] = useState(() => Crypto.randomUUID()), [name, setName] = useState(''), [people, setPeople] = useState<OfferingPerson[]>([]), [instructor, setInstructor] = useState<OfferingPerson | null>(null), [startsOn, setStartsOn] = useState(source?.today ?? '');
-  const [isCourse, setIsCourse] = useState(false), [course, setCourse] = useState(() => courseContextDraft());
+  const [isCourse, setIsCourse] = useState(courses), [course, setCourse] = useState(emptyCourseContext);
   const [picker, setPicker] = useState<'learners' | 'instructor' | null>(() => qOf(href).has('group_add_people') ? 'learners' : null), [review, setReview] = useState(false), [localError, setLocalError] = useState(''), [createdId, setCreatedId] = useState<string | null>(null), [restored, setRestored] = useState(false), [checking, setChecking] = useState(false);
   const alive = useRef(true); useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const write = useLearningCommand<LearningOfferingDetail>({ ownerHref: href, refreshPath: `${root}${offeringId}/`, resolveRefreshPath: learningOfferingRefreshPath, onAccepted: async (value, assertCurrent, action) => { if (action.endpoint !== root || !action.source || !validDetail(value, action.source.sourceId)) throw new Error('The saved group did not match this creation.'); await client.invalidateQueries({ queryKey: ['campus', scopeKey], refetchType: 'none' }); assertCurrent(); setCreatedId(value.id); } });
@@ -68,12 +96,14 @@ function OfferingSetup({ href, onNavigate, source, loading, error, onRetry }: Pr
   useEffect(() => { if (!startsOn && source?.today) setStartsOn(source.today); }, [source?.today, startsOn]);
   useEffect(() => { if (restored || !write.ready) return; const body = retainedBody(write); if (write.action?.ownerHref === href && write.action.endpoint === root && typeof body?.offering_id === 'string') {
     setOfferingId(body.offering_id); setName(typeof body.name === 'string' ? body.name : ''); setStartsOn(typeof body.starts_on === 'string' ? body.starts_on : '');
-    if (body.academic_context && typeof body.academic_context === 'object') { const value = body.academic_context as Record<string, unknown>; setIsCourse(true); setCourse({ term: String(value.term_id ?? ''), subject: String(value.subject_id ?? ''), code: String(value.course_code ?? ''), credits: String(value.credits ?? ''), programme: typeof value.programme_key === 'string' ? value.programme_key : '' }); }
+    setIsCourse(!!body.academic_context);
+    if (body.academic_context && typeof body.academic_context === 'object') setCourse(courseContextDraft(body.academic_context as LearningOfferingAcademicInput));
     const ref = (value: unknown): OfferingPerson | null => { const person = value as Record<string, unknown> | null; return person && typeof person.id === 'string' && Number.isSafeInteger(person.expected_revision) ? { id: person.id, name: `Person ${person.id}`, revision: Number(person.expected_revision) } : null; };
     setPeople(Array.isArray(body.participants) ? body.participants.map(ref).filter((value): value is OfferingPerson => !!value) : []); setInstructor(ref(body.instructor)); setReview(true);
   } setRestored(true); }, [write.ready, write.action, restored, href]);
   useEffect(() => { if (createdId && !write.action && !write.busy) navigation.complete(groupHref(createdId)); }, [createdId, write.action, write.busy, onNavigate]);
-  const disabled = write.locked || checking || !source?.can_create, dirty = !!name || !!people.length || !!instructor || isCourse;
+  const disabled = write.locked || checking || !source?.can_create, dirty = !!name || !!people.length || !!instructor || isCourse !== courses
+    || (isCourse && JSON.stringify(course) !== JSON.stringify(emptyCourseContext)) || (!!startsOn && startsOn !== source?.today);
   useScreenExitGuard({ dirty: dirty && !write.action && !createdId, blocked: write.busy || checking, title: 'Leave this learning group?', message: 'Unsaved choices will be lost. Saved groups remain available.' });
   const reviewCurrentPeople = async () => { if (!schoolId || checking || write.busy) return; setChecking(true); setLocalError(''); try {
     const transport = captureApiContext(), ids = [...people.map(person => person.id), ...(instructor ? [instructor.id] : [])];
@@ -83,16 +113,17 @@ function OfferingSetup({ href, onNavigate, source, loading, error, onRetry }: Pr
   } catch (cause) { if (alive.current) setLocalError(errorText(cause)); } finally { if (alive.current) setChecking(false); } };
   const save = () => { if (disabled || !source) return; try { const body = { ...learningOfferingCreation(offeringId, name, people, instructor, startsOn, source.today), ...(isCourse ? { academic_context: courseContextInput(course, source.academic_references) } : {}) }; setLocalError(''); void write.run({ endpoint: root, body, source: { kind: 'offering', sourceId: offeringId, revision: 0 } }); } catch (cause) { setLocalError(errorText(cause)); } };
   if (picker && schoolId) return <LearningPeoplePicker {...{ href, onNavigate }} schoolId={schoolId} instructor={picker === 'instructor'} selected={picker === 'instructor' ? instructor ? [instructor] : [] : people} excluded={picker === 'instructor' ? people.map(person => person.id) : instructor ? [instructor.id] : []} disabled={disabled} onCancel={() => { setPicker(null); }} onDone={selected => { if (picker === 'instructor') setInstructor(selected[0]!); else setPeople(selected); setPicker(null); setReview(false); }} />;
-  return <Page title={review ? 'Review learning group' : 'Set up learning group'}><ScreenBack title="Back to learning groups" disabled={write.busy} fallbackHref={hrefWith(href, { group_setup: '' })} /><Pending {...{ write, onNavigate }} />{localError ? <Notice tone="danger" message={localError} /> : null}
+  return <Page title={review ? (isCourse ? 'Review course' : 'Review learning group') : (courses ? 'Set up course' : 'Set up learning group')}><ScreenBack title={courses ? "Courses" : "Learning groups"} disabled={write.busy} fallbackHref={hrefWith(href, { group_setup: '' })} /><Pending {...{ write, onNavigate }} />{localError ? <Notice tone="danger" message={localError} /> : null}
     {loading ? <Loading /> : !source ? <Empty title="Group setup access could not be confirmed" message={error} onRetry={onRetry} /> : !source.can_create ? <Notice tone="warning" message="Your current account cannot set up learning groups." /> : null}
     {write.obsolete ? <><Notice tone="warning" message="The owning service proved this original action inapplicable. Review current people before creating a new command." /><Button title="Review current people" busy={checking} disabled={write.busy} onPress={() => void reviewCurrentPeople()} /></> : null}
-    {write.action ? <Notice message="The original request contains the reviewed learner and instructor identities. Retry uses their original revisions and does not rebuild from this screen." /> : review ? <><Facts items={[{ label: 'Group', value: name }, { label: 'Instructor', value: instructor?.name ?? 'Retained in original command' }, { label: 'Learners', value: `${people.length}` }, { label: 'From', value: `${startsOn} · ${source?.timezone ?? ''}` }]} />{isCourse ? <CourseContextFacts draft={course} references={source?.academic_references} /> : null}<Section title="Learners">{people.map(person => <Row key={person.id} title={person.name} variant="plain" />)}</Section><Notice message="The named instructor can publish assignments and review this group’s work. Learner app access remains a separate choice." /><Button title="Create learning group" disabled={disabled} busy={write.busy} onPress={save} /><ControlButton title="Keep editing" disabled={write.locked || checking} onPress={() => setReview(false)} /></> : <>
-      <Field label="Group name" value={name} onChangeText={setName} maxLength={150} editable={!disabled} placeholder="e.g. Saturday robotics" />
+    {write.action ? <Notice message="The original request contains the reviewed learner and instructor identities. Retry uses their original revisions and does not rebuild from this screen." /> : review ? <><Facts items={[{ label: isCourse ? 'Course name' : 'Group', value: name }, { label: 'Instructor', value: instructor?.name ?? 'Retained in original command' }, { label: 'Learners', value: `${people.length}` }, { label: 'From', value: `${workspaceDateLabel(startsOn)} · ${source?.timezone ?? ''}` }]} />{isCourse ? <CourseContextFacts draft={course} references={source?.academic_references} /> : null}<Section title="Learners">{people.map(person => <Row key={person.id} title={person.name} variant="plain" />)}</Section><Notice message="The named instructor can publish assignments and review this group’s work. Learner app access remains a separate choice." /><Button title={isCourse ? "Create course" : "Create learning group"} disabled={disabled} busy={write.busy} onPress={save} /><ControlButton title="Keep editing" disabled={write.locked || checking} onPress={() => setReview(false)} /></> : <>
+      <Field label={isCourse ? "Course name" : "Group name"} value={name} onChangeText={setName} maxLength={150} editable={!disabled} placeholder={isCourse ? "e.g. Data Systems" : "e.g. Saturday robotics"} />
       <Section title={`Learners${people.length ? ` · ${people.length}` : ''}`}><Button title={people.length ? 'Choose learners' : 'Choose existing people'} kind="secondary" disabled={disabled} onPress={() => setPicker('learners')} />{people.map(person => <Row key={person.id} variant="plain" title={person.name}><ControlButton title={`Remove ${person.name}`} disabled={disabled} onPress={() => setPeople(people.filter(item => item.id !== person.id))} /></Row>)}</Section>
       <Section title="Who will teach?"><Row title={instructor?.name ?? 'Choose an instructor'} detail="Can publish assignments and review this group’s work" onPress={disabled ? undefined : () => setPicker('instructor')} /></Section>
       <Disclosure title="Start date"><TemporalField label={`From · ${source?.timezone ?? 'campus time'}`} mode="date" value={startsOn} disabled={disabled} maximumDate={source?.today ? new Date(source.today + 'T23:59:59') : undefined} onChange={setStartsOn} /></Disclosure>
-      <Disclosure title="Connect to an academic course · optional"><ControlButton title={isCourse ? 'Keep as a basic learning group' : 'Add course details'} disabled={disabled} onPress={() => setIsCourse(!isCourse)} />{isCourse ? <CourseContextFields draft={course} references={source?.academic_references} disabled={disabled} onChange={setCourse} /> : <Notice message="A basic learning group needs no term or subject. Add course details when you want scheduling, attendance, assessments and reports to share its enrollment." />}</Disclosure>
-      <Button title="Review learning group" disabled={disabled || !name.trim() || !people.length || !instructor || !startsOn} onPress={() => { try { learningOfferingCreation(offeringId, name, people, instructor, startsOn, source!.today); if (isCourse) courseContextInput(course, source?.academic_references); setLocalError(''); setReview(true); } catch (cause) { setLocalError(errorText(cause)); } }} />
+      {courses ? <Section title="Course details"><CourseContextFields draft={course} references={source?.academic_references} disabled={disabled} onChange={setCourse} /></Section> :
+      <Disclosure title="Connect to an academic course · optional"><ControlButton title={isCourse ? 'Keep as a basic learning group' : 'Add course details'} disabled={disabled} onPress={() => setIsCourse(!isCourse)} />{isCourse ? <CourseContextFields draft={course} references={source?.academic_references} disabled={disabled} onChange={setCourse} /> : <Notice message="A basic learning group needs no term or subject. Add course details when you want scheduling, attendance, assessments and reports to share its enrollment." />}</Disclosure>}
+      <Button title={isCourse ? "Review course" : "Review learning group"} disabled={disabled || !name.trim() || !people.length || !instructor || !startsOn} onPress={() => { try { learningOfferingCreation(offeringId, name, people, instructor, startsOn, source!.today); if (isCourse) courseContextInput(course, source?.academic_references); setLocalError(''); setReview(true); } catch (cause) { setLocalError(errorText(cause)); } }} />
     </>}
     <InfoDisclosure title="People and app access"><Notice message="Choose or add canonical campus people. Passive learners can join without an app account; instructors need active app access. Add one person or import a reviewed list here through the canonical People workflow." /></InfoDisclosure>
   </Page>;
@@ -109,7 +140,8 @@ export function LearningOfferingPanel({ id, href, onNavigate, children, renderCo
   if (query.isPending) return <Page title="Learning group"><Loading /></Page>;
   if (query.isError || !query.data || !validDetail(query.data, id)) return <Page title="Learning group"><Empty title="This group is unavailable" message={query.error?.message} onRetry={() => void query.refetch()} /></Page>;
   const data = query.data;
-  const header = <Section title={data.name}>{data.academic_context ? <Facts items={[{label:'Course',value:`${data.academic_context.course_code} · ${data.academic_context.subject_name}`},{label:'Term',value:`${data.academic_context.term_name} · ${data.academic_context.credits} credits`}]} /> : null}<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><ControlButton title="All learning groups" onPress={() => onNavigate('/areas/messages/assignments')} />{data.can_manage ? <> <ControlButton title="Manage group" onPress={() => onNavigate(hrefWith(href, { group_manage: '1' }))} /><ControlButton title="Course details" onPress={() => onNavigate(hrefWith(href, { course_setup: '1' }))} /></> : null}</View>{data.can_manage || data.can_publish || data.can_review ? <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><ControlButton title="Plan sessions" onPress={() => onNavigate(`/areas/timetable/planning?create=activity&offering_id=${encodeURIComponent(id)}`)} />{data.academic_context ? <><ControlButton title="Assessments" onPress={() => onNavigate(`/areas/assessments?offering_id=${encodeURIComponent(id)}`)} /><ControlButton title="Reports" onPress={() => onNavigate(`/areas/reports?offering_id=${encodeURIComponent(id)}`)} /></> : null}</View> : null}</Section>;
+  const header = <Section title={data.name}>{data.academic_context ? <Facts items={[{label:'Course',value:`${data.academic_context.course_code} · ${data.academic_context.subject_name}`},{label:'Term',value:`${data.academic_context.term_name} · ${data.academic_context.credits} credits`}, ...(data.academic_context.contact_hours ? [{ label: 'Hours per week', value: courseContactHoursLabel(data.academic_context.contact_hours) }] : []), ...(data.academic_context.programme_name ? [{ label: 'Programme', value: data.academic_context.programme_name }] : []), ...(data.academic_context.department_name ? [{ label: 'Department', value: data.academic_context.department_name }] : [])]} /> : null}<View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><ControlButton title="All learning groups" onPress={() => onNavigate('/areas/messages/assignments')} />{data.can_manage ? <> <ControlButton title="Manage group" onPress={() => onNavigate(hrefWith(href, { group_manage: '1' }))} /><ControlButton title="Course details" onPress={() => onNavigate(hrefWith(href, { course_setup: '1' }))} /></> : null}</View>{data.can_manage || data.can_publish || data.can_review ? <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><ControlButton title="Plan sessions" onPress={() => onNavigate(`/areas/timetable/planning?create=activity&offering_id=${encodeURIComponent(id)}`)} />{data.academic_context ? <>{data.can_manage ? <ControlButton title="Manage lab groups"
+      onPress={() => onNavigate('/areas/people/participants?view=groups')} /> : null}<ControlButton title="Assessments" onPress={() => onNavigate(`/areas/assessments?offering_id=${encodeURIComponent(id)}`)} /><ControlButton title="Reports" onPress={() => onNavigate(`/areas/reports?offering_id=${encodeURIComponent(id)}`)} /></> : null}</View> : null}</Section>;
   return data.can_publish || data.can_review ? renderContent ? renderContent(header, !query.isFetching) : <>{header}{children}</> : <Page title={data.name}>{header}<Facts items={[{ label: 'Instructor', value: data.current_instructor?.name ?? 'Not appointed' }, { label: 'Learners', value: data.learner_count === undefined ? 'Your learning group' : String(data.learner_count) }]} /><Notice message={data.can_manage ? 'You can manage the group. Private submissions remain with their learner and assigned reviewer.' : 'Work and private submissions follow your current learning relationship.'} /></Page>;
 }
 function OfferingManagement({ id, href, onNavigate, data, loading, error, refresh }: Props & { id: string; data?: LearningOfferingDetail; loading: boolean; error?: string; refresh: () => Promise<LearningOfferingDetail> }) {

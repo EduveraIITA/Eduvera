@@ -89,21 +89,21 @@ async function withMounted(variant: 'staff' | 'manage' | 'family' | 'self', exer
     '../lib/back-policy': { sameCampusHref: (left: string, right: string) => left === right },
     '../lib/use-operation-context': { useOperationContext: () => () => () => {} },
     '../lib/native-pending-action': { useNativePendingAction: () => ({ locked: false, run: () => assert.fail('Browse cannot dispatch a write') }) },
-    '../lib/browser-temporal': {}, '../lib/assessment-schedule-amendments': {}, '../lib/assessment-operations': {},
+    '../ui/TemporalField': { TemporalField: box }, '../lib/browser-temporal': {}, '../lib/assessment-schedule-amendments': {}, '../lib/assessment-operations': {},
     '../lib/assessment-authoring': { assessmentWorkspacePath: (id: string) => '/api/v1/schools/' + id + '/assessments/workspace/?academic_context=offering_v1' },
     '../lib/academic-report-context': reportContext, '../lib/academic-report-policy': reportPolicy, '../lib/report-attention': attention,
-    '../lib/academic-report-command': {}, './ResourcesScreen': { DomainPages: box },
+    '../lib/academic-report-command': {}, './ResourcesScreen': { DomainPages: box, DomainText: box },
     './reports/useAcademicReportCommand': { useAcademicReportCommand: () => ({ locked: false, run: () => assert.fail('Browse cannot dispatch a write') }) },
     '../lib/use-report-attention': { useReportAttention: (proof: unknown) => assert.equal(proof, null) },
     '../ui/icon-semantics': { iconForDestination: () => 'school' },
     '../ui/BackNavigation': { ScreenBack: button, useCampusNavigation: () => ({}), useScreenExitGuard() {} }, '../ui/Alert': { Alert: { alert: () => assert.fail('Must not trigger manual confirmation') } },
-    '../ui/components': { Button: button, Empty: text, Field: text, Loading: () => text({ title: 'Loading' }), Notice: text, Page: text, Row: row, SearchField: text, Section: text },
+    '../ui/components': { Button: button, Empty: text, Field: text, LinkButton: button, ListGroup: ({ children }: React.PropsWithChildren) => React.createElement('div', { 'data-grouped-list': '' }, children), Loading: () => text({ title: 'Loading' }), Notice: text, Page: text, Row: row, SearchField: text, Section: text },
     '../ui/DomainControls': { ChoiceMenu: box, ControlButton: button, Disclosure: text, Facts: box, InfoDisclosure: text, SegmentedControl: box },
     '../ui/theme': { useTheme: () => ({ colors: { muted: '#000' } }) },
-    './reports/PrintMarksheetControls': { PrintMarksheetControls: box }, './reports/AcademicReportForms': { PolicyDetails: box },
+    './reports/PrintMarksheetControls': { PrintMarksheetControls: () => React.createElement('div', { 'data-result-print': '' }) }, './reports/AcademicReportForms': { PolicyDetails: box },
     './AssessmentScheduleAmendmentScreen': {}, './AssessmentAuthoringScreen': {}, './AssessmentExamDayScreen': {}, './AssessmentEvidenceScreen': {},
     './assessments/AssessmentViews': { AssessmentPages: box, AssessmentResultRow: box, AssessmentStatus: box, PublishedResultRow: row,
-      PublishedResultSummary: ({ value }: { value: string }) => text({ title: value }) },
+      PublishedResultSummary: ({ value }: { value: string }) => React.createElement('div', { 'data-result-summary': '' }, value) },
   };
   const exports = {} as typeof import('../src/features/AssessmentsScreen');
   const resolveImport = (name: string) => { assert.ok(name in mocks, 'Unexpected import: ' + name); return mocks[name]; };
@@ -133,6 +133,7 @@ test('an ordinary assessment row opens the exact editable destination', async ()
     await host.update('loaded');
     const selected = Array.from(host.document.querySelectorAll('button')).find(button => button.textContent?.includes(testTitle));
     assert.ok(selected);
+    assert.ok(selected.closest('[data-grouped-list]'));
     await act(async () => selected.click());
     await host.render();
     assert.ok(host.requestPaths.some(path => path.endsWith('/' + fixtures[0]!.id + '/')));
@@ -159,6 +160,10 @@ test('family and own result rows retain exact publication access through manual 
       assert.equal(params.get('publication_id'), release);
       assert.equal(params.get('student_id'), learner);
       assert.match(host.document.body.textContent ?? '', /Private learner feedback/);
+      const actions = Array.from(host.document.querySelectorAll('[data-result-summary], [data-result-print]'));
+      assert.equal(actions.length, 2);
+      assert.ok(actions[0]!.hasAttribute('data-result-summary'));
+      assert.ok(actions[1]!.hasAttribute('data-result-print'));
       await host.update('family-denied');
       assert.doesNotMatch(host.document.body.textContent ?? '', /Private learner feedback/);
     });

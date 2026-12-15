@@ -1,3 +1,4 @@
+import { effectiveTeacherSchedule } from '../day-plans/schedule.js';
 import { createHash } from 'node:crypto';
 import { BadRequestException } from '@nestjs/common';
 import { sql, type Transaction } from 'kysely';
@@ -10,7 +11,7 @@ import { recurrenceDays, isAmbiguousLocalInstant } from './shared-recurrence.js'
 
 export type PlanningDb = DatabaseService | Transaction<Database>;
 /** Internal projection scope; omitted means every canonical source family. */
-export interface ActivityOccurrenceQuery { source?: 'activity' }
+export interface ActivityOccurrenceQuery { source?: 'activity' | 'academic' }
 
 /** Stable domain identity, not a writable Live/Core identity or random projection ID. */
 export function activityOccurrenceId(school: string, source: string, reference: string, date: string) {
@@ -73,7 +74,7 @@ export function timezoneTransitionDates(timezone:string,from:string,days=370){
 }
 
 type RawOccurrence = Omit<ActivityOccurrence, 'participants' | 'id' | 'starts_at' | 'ends_at'> & {
-  starts_at: Date | string; ends_at: Date | string; gap: boolean;
+  starts_at: Date | string; ends_at: Date | string; gap: boolean; teacher_person_id: string | null;
 };
 
 /** Shared raw source relation: callers may count expectations without loading
@@ -93,7 +94,7 @@ function scheduledOccurrenceSource(schoolId:string,from:string,until:string,incl
           version.attendance_mode,
           CASE WHEN version.class_section_id IS NULL THEN 'activity' ELSE 'academic_class' END AS context_kind,
           version.class_section_id AS context_ref,version.term_id,period.subject_id,
-          period.teacher_user_id AS scheduled_teacher_id,period.period_number,
+          period.teacher_user_id AS scheduled_teacher_id,NULL::uuid AS teacher_person_id,period.period_number,
           CASE WHEN (version.state='cancelled' AND ((day::date+period.starts_at) AT TIME ZONE version.activity_timezone)>=version.cancelled_at)
             OR EXISTS(SELECT 1 FROM schedule_plan_supersessions supersession WHERE supersession.previous_version_id=version.id
               AND ((day::date+period.starts_at) AT TIME ZONE version.activity_timezone)>=supersession.effective_from
@@ -106,7 +107,8 @@ function scheduledOccurrenceSource(schoolId:string,from:string,until:string,incl
         FROM schedule_versions version JOIN schedule_periods period ON period.version_id=version.id
         LEFT JOIN campus_spaces space ON space.id=period.space_id AND space.school_id=version.school_id
         CROSS JOIN LATERAL ${recurrenceDays({startsOn:sql`version.starts_on`,endsOn:sql`version.ends_on`,from:sql`${from}`,until:sql`${until}`,weekday:sql`period.weekday`,kind:sql`version.recurrence_kind`})} day
-        WHERE version.school_id=${schoolId}::uuid AND version.planning_origin='activity'
+        WHERE ${query.source === 'academic' ? sql`false` : sql`true`}
+          AND version.school_id=${schoolId}::uuid AND version.planning_origin='activity'
           AND (version.state IN ('published','cancelled') OR version.id=${includeDraftId ?? null}::uuid)
           ${query.offering_id ? sql`AND version.offering_id=${query.offering_id}::uuid` : sql``}
       ), academic AS (
@@ -121,7 +123,7 @@ function scheduledOccurrenceSource(schoolId:string,from:string,until:string,incl
           school.timezone,schedule.space_id,space.name AS space_label,
           CASE WHEN rules.attendance_academic_mode='none' OR schedule.slot_type<>'class' THEN 'none' ELSE 'roll_call' END AS attendance_mode,
           'academic_class'::text AS context_kind,schedule.class_section_id AS context_ref,
-          schedule.term_id,schedule.subject_id,schedule.teacher_user_id AS scheduled_teacher_id,schedule.period_number,
+          schedule.term_id,schedule.subject_id,schedule.teacher_user_id AS scheduled_teacher_id,schedule.teacher_person_id,schedule.period_number,
           CASE WHEN schedule.cancelled THEN 'cancelled' ELSE 'expected' END AS state,1 AS revision,
           NULL::uuid AS recorder_person_id,NULL::uuid AS reviewer_person_id,
           (((day::date+schedule.starts_at) AT TIME ZONE school.timezone) AT TIME ZONE school.timezone)<>(day::date+schedule.starts_at)
@@ -131,7 +133,7 @@ function scheduledOccurrenceSource(schoolId:string,from:string,until:string,incl
         FROM schools school
         LEFT JOIN institution_operating_rules rules ON rules.school_id=school.id
         CROSS JOIN LATERAL generate_series(${from}::date-1,${until}::date,interval '1 day') day
-        CROSS JOIN LATERAL effective_school_schedule_v4(school.id,day::date) schedule
+        CROSS JOIN LATERAL (${effectiveTeacherSchedule(sql`school.id`,sql`day::date`)}) schedule
         LEFT JOIN campus_spaces space ON space.id=schedule.space_id AND space.school_id=school.id
         LEFT JOIN schedule_versions version ON version.id=schedule.source_record_id AND schedule.source_kind='published_timetable'
         WHERE ${activityOnly ? sql`false` : sql`true`} AND school.id=${schoolId}::uuid AND COALESCE(version.planning_origin,'academic')='academic'
@@ -139,11 +141,11 @@ function scheduledOccurrenceSource(schoolId:string,from:string,until:string,incl
       )
       SELECT ${schoolId}::uuid AS school_id,combined.* FROM (
         SELECT activity_id,plan_version_id,offering_id,period_id,source,source_ref,source_revision,title,purpose,local_date,starts_at,ends_at,timezone,
-          space_id,space_label,attendance_mode,context_kind,context_ref,term_id,subject_id,scheduled_teacher_id,period_number,state,revision,
+          space_id,space_label,attendance_mode,context_kind,context_ref,term_id,subject_id,scheduled_teacher_id,teacher_person_id,period_number,state,revision,
           recorder_person_id,reviewer_person_id,location_kind,location_label,location_url,gap FROM activity
         ${activityOnly ? sql`` : sql`UNION ALL
         SELECT activity_id,plan_version_id,offering_id,period_id,source,source_ref,source_revision,title,purpose,local_date,starts_at,ends_at,timezone,
-          space_id,space_label,attendance_mode,context_kind,context_ref,term_id,subject_id,scheduled_teacher_id,period_number,state,revision,
+          space_id,space_label,attendance_mode,context_kind,context_ref,term_id,subject_id,scheduled_teacher_id,teacher_person_id,period_number,state,revision,
           recorder_person_id,reviewer_person_id,location_kind,location_label,location_url,gap FROM academic`}
       ) combined
       WHERE ends_at>(${from}::date::timestamp AT TIME ZONE timezone)
@@ -157,14 +159,19 @@ function scheduledOccurrenceSource(schoolId:string,from:string,until:string,incl
 
 /** Schedule owns this source-derived count. Retained projection horizons and
  * empty Attendance shells cannot create or remove a planned teaching session. */
-export async function countExpectedOfferingSessionsBefore(db:PlanningDb,schoolId:string,offeringId:string,before:string):Promise<number>{
+export async function countExpectedOfferingSessionsBefore(db:PlanningDb,schoolId:string,offeringId:string,before:string,personId:string):Promise<number>{
   const range=(await sql<{starts_on:string|null;until:string}>`SELECT min(starts_on)::text AS starts_on,(${before}::date-1)::text AS until FROM schedule_versions
     WHERE school_id=${schoolId}::uuid AND offering_id=${offeringId}::uuid AND planning_origin='activity'
       AND state IN ('published','cancelled') AND starts_on<${before}::date`.execute(db)).rows[0]!;
   if(!range.starts_on)return 0;
   const source=scheduledOccurrenceSource(schoolId,range.starts_on,range.until,undefined,{source:'activity',offering_id:offeringId},false);
   return (await sql<{count:number}>`SELECT count(*)::int AS count FROM(${source}) expected
-    WHERE expected.state='expected' AND expected.local_date::date<${before}::date`.execute(db)).rows[0]!.count;
+    JOIN schedule_versions version ON version.id=expected.plan_version_id AND version.school_id=${schoolId}::uuid
+    WHERE expected.state='expected' AND expected.local_date::date<${before}::date
+      AND (version.lab_batch_id IS NULL OR EXISTS(
+        SELECT 1 FROM participation_group_members membership WHERE membership.school_id=version.school_id
+          AND membership.group_id=version.lab_batch_id AND membership.person_id=${personId}::uuid
+          AND membership.starts_on<=expected.local_date::date AND (membership.ends_on IS NULL OR membership.ends_on>=expected.local_date::date)))`.execute(db)).rows[0]!.count;
 }
 
 /**
@@ -175,7 +182,6 @@ export async function countExpectedOfferingSessionsBefore(db:PlanningDb,schoolId
 export class ActivityOccurrenceEngine {
   constructor(private readonly identities: HumanAgentIdentityPort, private readonly responsibilities: ResponsibilityProjectionPort) {}
   async expand(db: PlanningDb, schoolId: string, from: string, until: string, includeDraftId?: string, query: ActivityOccurrenceQuery = {}): Promise<ActivityOccurrence[]> {
-    const activityOnly = query.source === 'activity';
     const raw=(await scheduledOccurrenceSource(schoolId,from,until,includeDraftId,query).execute(db)).rows;
     const result: ActivityOccurrence[] = [];
     for (const row of raw) {
@@ -185,13 +191,13 @@ export class ActivityOccurrenceEngine {
       const id = activityOccurrenceId(schoolId, row.source, row.source_ref, row.local_date);
       const participants = row.source === 'activity'
         ? await this.activityPeople(db, schoolId, row.plan_version_id!, row.local_date, new Date(row.starts_at).toISOString())
-        : await this.academicPeople(db, schoolId, row.context_ref!, row.term_id!, row.local_date, row.scheduled_teacher_id, new Date(row.starts_at).toISOString());
+        : await this.academicPeople(db, schoolId, row.context_ref!, row.term_id!, row.local_date, row.scheduled_teacher_id, new Date(row.starts_at).toISOString(), row.teacher_person_id);
       result.push({ ...row, id, starts_at: new Date(row.starts_at).toISOString(), ends_at: new Date(row.ends_at).toISOString(), participants });
     }
     // Other domains publish their authoritative, already-expanded footprint into
     // this same occurrence store. No second event/examination editor or repeat
     // rule is inferred here; their adapters retain eligibility and lifecycle.
-    const owned=activityOnly ? [] : (await sql<Omit<ActivityOccurrence,'participants'> & {starts_at:Date|string;ends_at:Date|string}>`SELECT occurrence.*,
+    const owned=query.source ? [] : (await sql<Omit<ActivityOccurrence,'participants'> & {starts_at:Date|string;ends_at:Date|string}>`SELECT occurrence.*,
       occurrence.local_date::text,space.name AS space_label,NULL::uuid AS recorder_person_id,NULL::uuid AS reviewer_person_id
       FROM schedule_activity_occurrences occurrence LEFT JOIN campus_spaces space ON space.id=occurrence.space_id AND space.school_id=occurrence.school_id
       WHERE occurrence.school_id=${schoolId}::uuid AND occurrence.source IN ('event','examination')
@@ -247,6 +253,11 @@ export class ActivityOccurrenceEngine {
         WHERE version.id=${versionId}::uuid AND version.school_id=${schoolId}::uuid AND enrollment.starts_on<=${date}::date
           AND(enrollment.ends_on IS NULL OR enrollment.ends_on>${date}::date)
           AND(term.id IS NULL OR ${date}::date BETWEEN term.starts_on AND term.ends_on)
+          AND(version.lab_batch_id IS NULL OR EXISTS(
+            SELECT 1 FROM participation_group_members member JOIN participation_groups batch
+              ON batch.school_id=member.school_id AND batch.id=member.group_id AND batch.is_active
+            WHERE member.school_id=version.school_id AND member.group_id=version.lab_batch_id AND member.person_id=enrollment.person_id
+              AND member.starts_on<=${date}::date AND (member.ends_on IS NULL OR member.ends_on>=${date}::date)))
         UNION ALL
         SELECT lead_person_id,'person',lead_person_id::text,person.revision,false FROM schedule_versions version
         JOIN school_people person ON person.id=version.lead_person_id AND person.school_id=version.school_id
@@ -285,7 +296,7 @@ export class ActivityOccurrenceEngine {
     return people;
   }
 
-  async academicPeople(db: PlanningDb, schoolId: string, classId: string, termId: string, date: string, teacherUserId: string | null, at: string): Promise<ActivityParticipant[]> {
+  async academicPeople(db: PlanningDb, schoolId: string, classId: string, termId: string, date: string, teacherUserId: string | null, at: string, teacherPersonId?: string | null): Promise<ActivityParticipant[]> {
     const people = (await sql<ActivityParticipant>`
       WITH expected AS (
         SELECT student.person_id,'class'::text AS source_kind,enrollment.id::text AS source_ref,enrollment.revision AS source_revision,'participant'::text AS participation_role
@@ -299,14 +310,16 @@ export class ActivityOccurrenceEngine {
       FROM expected JOIN school_people person ON person.id=expected.person_id AND person.school_id=${schoolId}::uuid
       ORDER BY person.id,expected.participation_role
     `.execute(db)).rows;
-    if (teacherUserId) {
-      const teacher = await this.identities.resolveAccountEndpoint(db as Transaction<Database>, { school_id: schoolId, user_id: teacherUserId, at });
-      if (teacher.person_id && !people.some(person => person.person_id === teacher.person_id)) {
-        const person = (await sql<{ id: string; label: string; revision: number }>`SELECT id,concat_ws(' ',first_name,NULLIF(last_name,'')) AS label,revision
-          FROM school_people WHERE school_id=${schoolId}::uuid AND id=${teacher.person_id}::uuid`.execute(db)).rows[0];
-        if (person) people.push({ person_id: person.id, label: person.label, participation_role: 'lead', source_kind: 'teaching', source_ref: teacherUserId,
-          source_revision: person.revision, person_revision: person.revision, requirement: 'required', attendance_expected: false });
-      }
+    const teacher = teacherUserId ? await this.identities.resolveAccountEndpoint(db as Transaction<Database>, {
+      school_id: schoolId, user_id: teacherUserId, at,
+    }) : null;
+    const personId = teacher?.person_id ?? teacherPersonId;
+    if (personId && !people.some(person => person.person_id === personId)) {
+      const person = (await sql<{ id: string; label: string; revision: number }>`SELECT id,concat_ws(' ',first_name,NULLIF(last_name,'')) AS label,revision
+        FROM school_people WHERE school_id=${schoolId}::uuid AND id=${personId}::uuid`.execute(db)).rows[0];
+      if (person) people.push({ person_id: person.id, label: person.label, participation_role: 'lead', source_kind: 'teaching',
+        source_ref: teacherUserId ?? person.id, source_revision: person.revision, person_revision: person.revision,
+        requirement: 'required', attendance_expected: false });
     }
     return people;
   }

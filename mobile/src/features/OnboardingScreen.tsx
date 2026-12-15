@@ -1,3 +1,4 @@
+import { betaGoalVisible } from '../lib/beta-availability';
 import { useRouter } from 'expo-router';
 import type { ProgressiveWorkspace } from '../../../packages/contracts/src/onboarding';
 import { useSession } from '../auth/SessionProvider';
@@ -15,6 +16,7 @@ export function OnboardingScreen(props: OnboardingProps) {
   if (source.isPending) return <Page title="Campus setup"><Loading label="Finding your current starting points…" /></Page>;
   if (source.isError || !source.data) return <Page title="Campus setup"><Empty title="Setup could not load" message={source.error?.message} onRetry={() => { void source.refetch(); }} /></Page>;
   if (!source.data.catalogue.some(item => item.selection_kind === 'goal')) return <Page title="Your starting points couldn’t load"><Empty title="Try again to choose what you want to run" message="No new workspace has been created." onRetry={() => { void source.refetch(); }} /></Page>;
+  const data = { ...source.data, catalogue: source.data.catalogue.filter(item => betaGoalVisible(item.key, item.destination)) };
   const purpose = props.href.startsWith('/onboarding') || !source.data.workspace || source.data.status === 'purpose_required';
-  return purpose ? <PurposeJourney key={source.data.workspace?.id ?? 'new'} {...props} data={source.data} /> : <CapabilitySetup {...props} workspace={source.data} onRefresh={() => { void source.refetch(); }} />;
+  return purpose ? <PurposeJourney key={source.data.workspace?.id ?? 'new'} {...props} data={data} /> : <CapabilitySetup {...props} workspace={data} onRefresh={() => { void source.refetch(); }} />;
 }

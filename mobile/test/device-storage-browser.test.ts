@@ -186,3 +186,23 @@ test('existing immutable chunk and manifest journal keeps the original exact byt
   await chunks().write('accepted result'); assert.equal(await chunks().read(), 'accepted result');
   await chunks().clear(); assert.equal(await chunks().read(), null);
 });
+
+test('a legacy Resources journal can be archived across reload before releasing the active lock', async () => {
+  const { indexedDB, journal } = storage();
+  const scope = 'a'.repeat(64), original = `thatcampus.pending.v1.resources.${scope}`;
+  const archive = `${original}.archived.${randomUUID()}`;
+  const digest = (value: string) => Promise.resolve(createHash('sha256').update(value).digest('hex'));
+  const chunks = (adapter: typeof journal, prefix: string) => createChunkedNativePendingStorage({
+    get: adapter.getItemAsync, set: adapter.setItemAsync, remove: adapter.deleteItemAsync, randomId: randomUUID, digest,
+  }, prefix);
+  const record = JSON.stringify({ phase: 'unknown', body: 'Original response was lost '.repeat(100) });
+  await chunks(journal, original).write(record);
+  await chunks(journal, archive).write((await chunks(journal, original).read())!);
+  await chunks(journal, original).clear();
+
+  const reloaded = createBrowserDeviceStorage({ indexedDB: () => indexedDB, crypto: () => crypto });
+  assert.equal(await chunks(reloaded, original).read(), null);
+  assert.equal(await chunks(reloaded, archive).read(), record);
+  await assert.rejects(reloaded.setItemAsync(archive.replace('.resources.', '.people.') + '.manifest', record), /only scope-bound/);
+  await assert.rejects(reloaded.setItemAsync(original + '.archived.active.manifest', record), /only scope-bound/);
+});

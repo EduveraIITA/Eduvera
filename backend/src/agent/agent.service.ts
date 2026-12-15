@@ -17,7 +17,7 @@ import { projectResourceBrowse, projectDiningBrowse } from './operational-browse
 import { attendanceArguments } from './attendance-intent.js';
 import { AgentLimitError, assertAgentEnabled, reserveModelCall, agentExecutionLimits, agentLimits } from './limits.js';
 import { ModelFailure } from './model-errors.js';
-import { VERTEX_ASSISTANT_MODEL } from './vertex-auth.js';
+import { vertexModelPolicy } from './vertex-model-policy.js';
 import { analyticsChart } from './charts.js';
 import { CAPABILITY_CONTRACT_VERSION, capabilityManifest, summarizeCapabilityPolicy } from './capability-contract.js';
 import { conversationSummaryPrompt, needsStoredConversationCompaction, turnsToCompact, type MemoryTurn } from './conversation-memory.js';
@@ -1220,7 +1220,8 @@ export class AgentService implements OnModuleDestroy {
         await this.log(scope,'agent.model.response_failed',id,credentials.requestId,event);
         if(event.retrying)await sql`UPDATE agent_runs SET progress='Recovering AI response' WHERE id=${id}::uuid AND status='running'`.execute(this.db);
       }, event=>clientRequest.log?.debug({ ...event,run_id:id,turn:modelTurn },'Assistant model phase'));
-      const supportsEscalation=model.provider==='vertex'&&model.model===VERTEX_ASSISTANT_MODEL;
+      const vertexPolicy = model.provider === 'vertex' ? vertexModelPolicy(model.model) : undefined;
+      const supportsEscalation = Boolean(vertexPolicy?.high);
       const contextDomains:string[]=recentConversation.slice(-20).map(run=>available.find(cap=>cap.name===run.action_capability)?.domain).filter((domain):domain is string=>Boolean(domain));
       for(const run of visibleHistory) for(const item of refreshed.filter(item=>item.step.run_id===run.id&&item.visible)) {
         collectIds(item.data,known);
@@ -1254,7 +1255,7 @@ export class AgentService implements OnModuleDestroy {
         { role:'user',content:question }];
       clientRequest.log?.debug({ run_id:id,elapsed_ms:Math.round(performance.now()-preparationStarted) },'Assistant input prepared');
       await this.log(scope,'agent.run.started',id,credentials.requestId,{ provider:model.provider,model:model.model,prompt_version:promptVersion,conversation_turns:recentConversation.length,
-        ...(supportsEscalation?{thinking_effort:'medium'}:{}),
+        ...(vertexPolicy?.high ? { thinking_effort: vertexPolicy.normal.thinking.toLowerCase() } : {}),
         compacted_memory:Boolean(memory.summary),long_term_memory_items:durableMemory.items.length,long_term_memory_tokens:durableMemory.tokens,
         capability_contract:CAPABILITY_CONTRACT_VERSION,chat_prompt:ASSISTANT_CHAT_PROMPT_VERSION,memory_contract:AGENT_MEMORY_CONTRACT_VERSION });
       let errors = 0; let toolCount = 0;let memoryManaged=false;

@@ -1,4 +1,10 @@
 import type { ResourceItem } from '../../../packages/contracts/src/wire/features/resources/resourceApi';
+import { placeCodeLabel } from '../lib/workspace-labels';
+
+export function resourceItemLocation(item: ResourceItem) {
+  const caption = item.location_label || item.campus_name;
+  return item.location_code ? `${caption} (${placeCodeLabel(item.location_code)})` : caption;
+}
 
 const resourceUuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 export const resourceUuid = (value: unknown): value is string => typeof value === 'string' && resourceUuidPattern.test(value);

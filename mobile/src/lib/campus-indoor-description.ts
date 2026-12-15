@@ -40,7 +40,7 @@ const roomKinds: ReadonlyArray<[CampusIndoorRoomKind, RegExp]> = [
   ['classroom', /\b(?:class\s?rooms?|teaching rooms?|lecture rooms?)\b/iu],
   ['library', /\b(?:librar(?:y|ies)|reading rooms?)\b/iu],
   ['office', /\boffices?\b/iu],
-  ['auditorium', /\b(?:auditoriums?|lecture halls?)\b/iu],
+  ['auditorium', /\b(?:auditoriums?|lecture (?:halls?|theatres?|theaters?))\b/iu],
   ['workshop', /\bworkshops?\b/iu],
   ['other', /\b(?:rooms?|halls?|reception|lobb(?:y|ies)|toilets?|restrooms?|washrooms?|canteens?|cafeterias?|pantr(?:y|ies)|storerooms?)\b/iu],
 ];
@@ -87,7 +87,7 @@ function extractQuantity(value: string): { quantity: number | null; rest: string
 function roomFrom(value: string): CampusIndoorRoom | null {
   if (noEntry.test(value) || approximate.test(value)) return null;
   const { quantity, rest } = extractQuantity(value);
-  const name = tidy(namedRoom.exec(rest)?.[1] ?? rest.replace(/^room\s+(?:called|named)\s+/iu, ''));
+  const name = tidy(namedRoom.exec(rest)?.[1] ?? rest.replace(/^(?:the\s+|room\s+(?:called|named)\s+)/iu, ''));
   const named = namedRoom.test(rest) || /^(?:room\s+(?:called|named)\s+)/iu.test(rest);
   const matched = roomKinds.filter(([, pattern]) => pattern.test(name)).map(([kind]) => kind);
   const specific = matched.filter(kind => kind !== 'other');
@@ -96,6 +96,21 @@ function roomFrom(value: string): CampusIndoorRoom | null {
   if (quantity === null && !named && pluralRoom.test(name)) return null;
   if (!named && (ambiguousName.test(name) || /^(?:and\b|or\b|to\b|-)/iu.test(name))) return null;
   return { name, kind, quantity: quantity ?? 1, resources: [] };
+}
+
+/** A typed prefix or suffix can refer to a room already selected by the user. */
+export function selectedIndoorRoomIndex<T extends { name: string; kind: string | null; existing?: unknown }>(
+  rooms: readonly T[], suggestion: Pick<CampusIndoorRoom, 'name' | 'kind'>,
+) {
+  const name = tidy(suggestion.name).toLocaleLowerCase();
+  const exact = rooms.findIndex(room => tidy(room.name).toLocaleLowerCase() === name);
+  if (exact >= 0 || !suggestion.kind || suggestion.kind === 'other') return exact;
+  const type = roomKinds.find(([kind]) => kind === suggestion.kind)?.[1];
+  if (!type) return -1;
+  const alternate = name.replace(new RegExp(`^(?:${type.source}) +| +(?:${type.source})$`, 'iu'), '').trim();
+  const matches = rooms.flatMap((room, index) => room.existing && room.kind === suggestion.kind
+    && tidy(room.name).toLocaleLowerCase() === alternate ? [index] : []);
+  return matches.length === 1 ? matches[0]! : -1;
 }
 
 function resourceFrom(value: string): CampusIndoorResource | null {
@@ -185,7 +200,27 @@ function readRooms(value: string, floor: CampusIndoorFloor, warn: (message: stri
     }
     active = undefined;
   };
-  for (const part of contentParts(value)) {
+  const parts = contentParts(value.replace(/^(?:(?:the|this|our)\s+)?(?:building|floor)\s+(?:has|contains|includes)\s+/iu, ''));
+  for (let index = 0; index < parts.length; index++) {
+    const part = parts[index]!;
+    const { quantity, rest } = extractQuantity(part);
+    const group = /^((?:classrooms|laboratories|labs|offices|lecture theatres|lecture halls|auditoriums))\s+(.+)$/iu.exec(rest);
+    if (group && quantity && quantity > 1 && quantity <= 20 && index + quantity <= parts.length) {
+      const names = [group[2]!, ...parts.slice(index + 1, index + quantity)];
+      const labels = names.map(name => namedRoom.exec(name)?.[1] ?? name);
+      const reliableNames = names.every(name => namedRoom.test(name) || /^(?:grade|section|room|class|batch)\s+[0-9A-Z][-0-9A-Z. ]{0,19}$/iu.test(name))
+        && new Set(labels.map(name => name.toLocaleLowerCase())).size === quantity;
+      const reference = reliableNames ? roomFrom(`${group[1]} ${labels[0]}`) : null;
+      if (reference) {
+        finishRoom();
+        for (const name of labels) {
+          active = { room: { name, kind: reference.kind, quantity: 1, resources: [] }, resourceText: [] };
+          finishRoom();
+        }
+        index += quantity - 1;
+        continue;
+      }
+    }
     const contents = roomContents.exec(maskQuoted(part));
     const title = tidy(contents ? part.slice(0, contents.index) : part);
     if (active && contents && /^(?:it|this room|each room)$/iu.test(title)) {

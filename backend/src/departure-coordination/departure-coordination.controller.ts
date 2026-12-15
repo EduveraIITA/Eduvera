@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Req } from "@nestjs/common";
+import { Body,Header, Controller, Get, Param, Patch, Post, Query, Req } from "@nestjs/common";
 import type { AuthenticatedRequest } from "../common/request.js";
 import { RequirePermission } from "../roles/permissions.js";
 import { DepartureCoordinationService } from "./departure-coordination.service.js";
@@ -82,6 +82,19 @@ export class DepartureCoordinationController {
   @Post("schools/:schoolId/plans/")
   @RequirePermission("departure.manage")
   plan(@Req() req:AuthenticatedRequest,@Param("schoolId") schoolId:string,@Body() body:unknown) { return this.service.createPlan(req.authUser,schoolId,body); }
+
+  @Get("schools/:schoolId/residential-pickups/")
+  @Header("Cache-Control", "private, no-store")
+  @RequirePermission("departure.manage")
+  residentialPickups(@Req() req:AuthenticatedRequest,@Param("schoolId") schoolId:string,@Query("outing_id") outingId?:string) {
+    return this.service.residentialPickupQueue(req.authUser,schoolId,outingId);
+  }
+
+  @Post("schools/:schoolId/residential-pickups/:outingId/prepare/")
+  @RequirePermission("departure.manage")
+  prepareResidentialPickup(@Req() req:AuthenticatedRequest,@Param("schoolId") schoolId:string,@Param("outingId") outingId:string,@Body() body:unknown) {
+    return this.service.prepareResidentialPickup(req.authUser,schoolId,outingId,body);
+  }
 
   @Post("schools/:schoolId/requests/")
   @RequirePermission("departure.manage")

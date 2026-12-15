@@ -37,6 +37,7 @@ export function GateVisitHistory({ visitId, entries, hasMore, timezone, when }: 
           { label: 'People observed', value: String(entry.last_movement.observed_count) },
           { label: 'Observed at', value: when(entry.last_movement.occurred_at) },
         ]} /></Section> : null}
+        {entry.correction ? <Notice message={`Correction reason: ${entry.correction.reason}`} /> : null}
         <Notice message="This is the saved record at that time. Viewing history does not change the current plan or record a movement." />
       </ScrollView> : null}
     </SafeAreaView></SafeAreaProvider></MotionModal>
@@ -44,6 +45,7 @@ export function GateVisitHistory({ visitId, entries, hasMore, timezone, when }: 
 }
 
 function historyTitle(entry: VisitHistory): string {
+  if (entry.correction && entry.last_movement) return `${entry.last_movement.direction === 'in' ? 'Arrival' : 'Exit'} count corrected · ${entry.last_movement.observed_count}`;
   if (entry.action === 'movement_recorded' && entry.last_movement) return `${entry.last_movement.direction === 'in' ? 'Arrival' : 'Exit'} recorded · ${entry.last_movement.observed_count} ${entry.last_movement.observed_count === 1 ? 'person' : 'people'}`;
   return ({ arranged: 'Visit arranged', changed: 'Plan updated', cancelled: 'Arrangement cancelled', movement_recorded: 'Movement recorded' })[entry.action] ?? 'Visit updated';
 }

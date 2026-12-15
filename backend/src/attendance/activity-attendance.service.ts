@@ -1,3 +1,4 @@
+import { accountDisplayName } from '../common/person-display-name.js';
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
@@ -64,6 +65,7 @@ export interface PendingActivityReview {
   register_id: string;
   occurrence_id: string;
   plan_version_id: string;
+  campus_id: string | null;
   title: string;
   local_date: string;
   timezone: string;
@@ -141,7 +143,7 @@ export class ActivityAttendanceService {
     return this.db.transaction().execute(async (tx) => {
       const actor = await this.readerContext(user, schoolId, tx);
       const reviews = (await sql<PendingActivityReview>`SELECT register.id AS register_id,
-        occurrence.id AS occurrence_id,occurrence.plan_version_id,occurrence.title,
+        occurrence.id AS occurrence_id,occurrence.plan_version_id,occurrence.title,place.campus_id,
         occurrence.local_date::text,occurrence.timezone,occurrence.starts_at,
         register.submitted_at,register.revision,appointment.source_revision AS appointment_revision
         FROM activity_attendance_registers register
@@ -149,6 +151,7 @@ export class ActivityAttendanceService {
           AND occurrence.school_id=register.school_id
         JOIN schedule_versions version ON version.id=occurrence.plan_version_id
           AND version.school_id=occurrence.school_id
+        LEFT JOIN campus_spaces place ON place.id=occurrence.space_id AND place.school_id=occurrence.school_id
         JOIN schedule_activity_occurrence_recorders appointment ON appointment.occurrence_id=occurrence.id
           AND appointment.school_id=occurrence.school_id
         WHERE register.school_id=${schoolId}::uuid AND register.state='submitted'
@@ -987,7 +990,7 @@ export class ActivityAttendanceService {
         attendanceHistoryScope(user.id, schoolId, id), input, register.software_actor_schema);
       // A missing display name is not evidence of automation. Historical human
       // attribution remains human; software needs an explicit retained actor.
-      const humanName = sql`COALESCE(NULLIF(trim(concat_ws(' ',actor.first_name,actor.last_name)),''),NULLIF(trim(actor.username),''),'Recorded account')`;
+      const humanName = accountDisplayName('actor', 'Recorded account', true);
       const result = (await sql<{ id: string; action: string; person_id: string | null; name: string | null; previous_status: string | null;
         status: string | null; remarks: string | null; reason: string | null; actor_name: string; human_actor_id: string | null;
         software_agent_ids: string[]; recorded_at: Date; register_revision: number; total: number }>`

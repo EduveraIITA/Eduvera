@@ -52,6 +52,18 @@ const reportSchema = z.object({
   reason: z.string().trim().min(3).max(500),
 });
 const reportStatusSchema = z.enum(["open", "under_review", "resolved", "dismissed"]);
+const reportPageSchema = z.object({
+  status: reportStatusSchema.optional(),
+  q: z.string().trim().max(120).refine(value => !value.includes("\u0000")).optional().default(""),
+  limit: z.string().regex(/^(?:[1-9]|[1-9][0-9]|100)$/).transform(Number).optional().default(100),
+  cursor: z.string().min(1).max(256).optional(),
+}).strict();
+const reportPositionSchema = z.tuple([
+  z.number().int().min(0).max(2),
+  z.string().datetime({ precision: 6 }),
+  z.string().datetime({ precision: 6 }),
+  uuid,
+]);
 const moderationUpdateSchema = z.object({
   status: z.enum(["under_review", "resolved", "dismissed"]).optional(),
   assigned_to: uuid.nullable().optional(),
@@ -1046,15 +1058,44 @@ export class ChatService {
     return report;
   }
 
-  async reports(user: AuthUser, status?: string) {
+  async reports(user: AuthUser, status?: string, page: { q?: string | undefined; limit?: string | undefined; cursor?: string | undefined } = {}) {
     if (user.role !== "admin" && user.role !== "staff") {
       throw new ForbiddenException("Only authorised school staff can access message reports.");
     }
-    const parsedStatus = status ? reportStatusSchema.safeParse(status) : undefined;
-    if (parsedStatus && !parsedStatus.success) throw new BadRequestException("Invalid report status.");
-    const selectedStatus = parsedStatus?.success ? parsedStatus.data : null;
+    const schoolId = await this.selectedSchoolId(user);
+    const query = reportPageSchema.safeParse({ status, ...page });
+    if (!query.success) throw new BadRequestException("Invalid message report filter or page.");
+    const { status: selectedStatus, q: search, limit, cursor } = query.data;
+    // Position is scoped to this exact queue. Every page independently checks
+    // campus and reviewer authority. The hash contains no searchable text.
+    const queue = createHash("sha256").update(JSON.stringify([
+      user.id, executionEnvironmentStorage.getStore()?.namespace_id ?? `live:${schoolId}`, schoolId, selectedStatus, search,
+    ])).digest("base64url");
+    let position: z.infer<typeof reportPositionSchema> | undefined;
+    if (cursor) {
+      const [fingerprint, raw, extra] = cursor.split(".");
+      try {
+        if (fingerprint !== queue || !raw || extra !== undefined || !/^[A-Za-z0-9_-]+$/.test(raw)) throw new Error();
+        position = reportPositionSchema.parse(JSON.parse(Buffer.from(raw, "base64url").toString("utf8")));
+      } catch {
+        throw new BadRequestException("Invalid message report page. Start from the first page.");
+      }
+    }
+    const rank = sql`CASE report.status WHEN 'open' THEN 0 WHEN 'under_review' THEN 1 ELSE 2 END`;
+    const after = position ? sql`AND (
+      ${rank} > ${position[0]} OR (${rank} = ${position[0]}
+        AND (report.updated_at, report.created_at, report.id)
+          < (${position[1]}::timestamptz, ${position[2]}::timestamptz, ${position[3]}::uuid))
+    )` : sql``;
+    const searchFilter = search ? sql`AND strpos(
+      lower(concat_ws(' ', conversation.title, sender.first_name, sender.last_name, reporter.first_name, reporter.last_name, report.reason)),
+      lower(${search})
+    ) > 0` : sql``;
     const result = await sql<any>`
       SELECT report.id, report.message_id, report.reported_by, report.reason, report.status,
+        ${rank} AS cursor_rank,
+        to_char(report.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_updated,
+        to_char(report.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created,
         report.assigned_to, report.reviewed_by, report.resolution_note, report.action_taken,
         report.created_at, report.updated_at, report.resolved_at,
         conversation.id AS conversation_id, conversation.title AS conversation_title,
@@ -1085,37 +1126,57 @@ export class ChatService {
       JOIN users sender ON sender.id=message.sender_id
       JOIN users reporter ON reporter.id=report.reported_by
       LEFT JOIN users assignee ON assignee.id=report.assigned_to
-      JOIN school_memberships current_membership ON current_membership.school_id=conversation.school_id
-        AND current_membership.user_id=${user.id}::uuid AND current_membership.is_active
-      WHERE (
+      JOIN LATERAL (
+        SELECT membership.role FROM school_memberships membership
+        WHERE membership.school_id=conversation.school_id AND membership.user_id=${user.id}::uuid
+          AND membership.is_active AND membership.role IN ('admin', 'staff')
+        ORDER BY (membership.role='admin') DESC
+        LIMIT 1
+      ) current_membership ON true
+      WHERE conversation.school_id=${schoolId}::uuid AND (
         current_membership.role='admin'
         OR (current_membership.role='staff' AND report.assigned_to=${user.id}::uuid)
       )
         AND (${selectedStatus}::text IS NULL OR report.status=${selectedStatus})
-      ORDER BY CASE report.status WHEN 'open' THEN 0 WHEN 'under_review' THEN 1 ELSE 2 END,
-        report.updated_at DESC, report.created_at DESC
-      LIMIT 100
+        ${searchFilter}
+        ${after}
+      ORDER BY ${rank}, report.updated_at DESC, report.created_at DESC, report.id DESC
+      LIMIT ${limit + 1}
     `.execute(this.db);
     const summaryResult = await sql<any>`
       SELECT report.status, count(*)::int AS count
       FROM chat_message_reports report
       JOIN chat_messages message ON message.id=report.message_id
       JOIN chat_conversations conversation ON conversation.id=message.conversation_id
-      JOIN school_memberships current_membership ON current_membership.school_id=conversation.school_id
-        AND current_membership.user_id=${user.id}::uuid AND current_membership.is_active
-      WHERE current_membership.role='admin'
+      JOIN LATERAL (
+        SELECT membership.role FROM school_memberships membership
+        WHERE membership.school_id=conversation.school_id AND membership.user_id=${user.id}::uuid
+          AND membership.is_active AND membership.role IN ('admin', 'staff')
+        ORDER BY (membership.role='admin') DESC
+        LIMIT 1
+      ) current_membership ON true
+      WHERE conversation.school_id=${schoolId}::uuid AND (
+        current_membership.role='admin'
         OR (current_membership.role='staff' AND report.assigned_to=${user.id}::uuid)
+      )
       GROUP BY report.status
     `.execute(this.db);
     const summary = { open: 0, under_review: 0, resolved: 0, dismissed: 0 };
     for (const row of summaryResult.rows) summary[row.status as keyof typeof summary] = Number(row.count);
+    const rows = result.rows.slice(0, limit);
+    const last = rows.at(-1);
+    const nextCursor = result.rows.length > limit && last
+      ? queue + "." + Buffer.from(JSON.stringify([last.cursor_rank, last.cursor_updated, last.cursor_created, last.id])).toString("base64url")
+      : null;
     return {
-      results: result.rows.map((row) => ({
+      results: rows.map(({ cursor_rank: _rank, cursor_updated: _updated, cursor_created: _created, ...row }) => ({
         ...row,
         can_assign: row.reviewer_role === "admin",
         context_messages: Array.isArray(row.context_messages) ? row.context_messages : [],
       })),
       summary,
+      school_id: schoolId,
+      next_cursor: nextCursor,
     };
   }
 
@@ -1124,6 +1185,8 @@ export class ChatService {
       throw new ForbiddenException("Only authorised school staff can access message reports.");
     }
     if (!uuid.safeParse(reportId).success) throw new NotFoundException("Report not found.");
+    const schoolId = user.active_school_id;
+    if (!uuid.safeParse(schoolId).success) throw new NotFoundException("Report not found.");
     const result = await sql<any>`
       SELECT report.id, report.message_id, report.reported_by, report.reason, report.status,
         report.assigned_to, report.reviewed_by, report.resolution_note, report.action_taken,
@@ -1156,9 +1219,14 @@ export class ChatService {
       JOIN users sender ON sender.id=message.sender_id
       JOIN users reporter ON reporter.id=report.reported_by
       LEFT JOIN users assignee ON assignee.id=report.assigned_to
-      JOIN school_memberships current_membership ON current_membership.school_id=conversation.school_id
-        AND current_membership.user_id=${user.id}::uuid AND current_membership.is_active
-      WHERE report.id=${reportId}::uuid
+      JOIN LATERAL (
+        SELECT membership.role FROM school_memberships membership
+        WHERE membership.school_id=conversation.school_id AND membership.user_id=${user.id}::uuid
+          AND membership.is_active AND membership.role IN ('admin', 'staff')
+        ORDER BY (membership.role='admin') DESC
+        LIMIT 1
+      ) current_membership ON true
+      WHERE report.id=${reportId}::uuid AND conversation.school_id=${schoolId}::uuid
         AND (
           current_membership.role='admin'
           OR (current_membership.role='staff' AND report.assigned_to=${user.id}::uuid)
@@ -1169,6 +1237,7 @@ export class ChatService {
     if (!row) throw new NotFoundException("Report not found.");
     return {
       ...row,
+      school_id: schoolId,
       can_assign: row.reviewer_role === "admin",
       context_messages: Array.isArray(row.context_messages) ? row.context_messages : [],
     };
@@ -1178,6 +1247,7 @@ export class ChatService {
     if (user.role !== "admin") {
       throw new ForbiddenException("Only school administrators can assign message reports.");
     }
+    const schoolId = await this.selectedSchoolId(user);
     const result = await sql<any>`
       SELECT DISTINCT target.id, concat_ws(' ', target.first_name, target.last_name) AS name,
         target_membership.role
@@ -1185,7 +1255,7 @@ export class ChatService {
       JOIN school_memberships target_membership ON target_membership.school_id=current_membership.school_id
         AND target_membership.is_active AND target_membership.role IN ('admin', 'staff')
       JOIN users target ON target.id=target_membership.user_id AND target.is_active
-      WHERE current_membership.user_id=${user.id}::uuid
+      WHERE current_membership.school_id=${schoolId}::uuid AND current_membership.user_id=${user.id}::uuid
         AND current_membership.is_active AND current_membership.role='admin'
         AND (
           target_membership.role='admin'
@@ -1208,6 +1278,7 @@ export class ChatService {
 
   async updateReport(user: AuthUser, reportId: string, body: unknown, request: AuthenticatedRequest) {
     if (!uuid.safeParse(reportId).success) throw new NotFoundException("Report not found.");
+    const schoolId = await this.selectedSchoolId(user);
     const data = moderationUpdateSchema.parse(body);
     const reportResult = await sql<any>`
       SELECT report.*, message.sender_id, message.conversation_id,
@@ -1249,9 +1320,14 @@ export class ChatService {
       FROM chat_message_reports report
       JOIN chat_messages message ON message.id=report.message_id
       JOIN chat_conversations conversation ON conversation.id=message.conversation_id
-      JOIN school_memberships current_membership ON current_membership.school_id=conversation.school_id
-        AND current_membership.user_id=${user.id}::uuid AND current_membership.is_active
-      WHERE report.id=${reportId}::uuid
+      JOIN LATERAL (
+        SELECT membership.role FROM school_memberships membership
+        WHERE membership.school_id=conversation.school_id AND membership.user_id=${user.id}::uuid
+          AND membership.is_active AND membership.role IN ('admin', 'staff')
+        ORDER BY (membership.role='admin') DESC
+        LIMIT 1
+      ) current_membership ON true
+      WHERE report.id=${reportId}::uuid AND conversation.school_id=${schoolId}::uuid
       LIMIT 1
     `.execute(this.db);
     const report = reportResult.rows[0];

@@ -24,7 +24,13 @@ export interface ReviewedScenePlacesRequest { idempotency_key: string; expected_
 
 export interface ReviewedScenePlacesReceipt extends CampusSceneReceipt { current_revision: number; mappings: Array<{ proposal_id: string; element_ids: string[]; space_id: string; space_revision: number; action: "created" | "reused" }> }
 
-export interface CampusSceneImage { id: string; mime_type: string; width: number; height: number; sha256: string; byte_size: number }
+export type CampusSceneImageUploadMime = "image/png" | "image/jpeg" | "image/webp" | "image/tiff";
+
+export interface CampusSceneImage {
+  id: string; mime_type: string; width: number; height: number; sha256: string; byte_size: number;
+  /** Original bytes when the stored image was converted to a display format. */
+  source?: { mime_type: "image/tiff"; sha256: string; byte_size: number };
+}
 
 export interface SceneResource { id: string; name: string; asset_tag: string | null; space_id: string | null; state: "available" | "unavailable"; quantity?: number; tracking_mode?: "individual" | "pooled"; unit_label?: string }
 

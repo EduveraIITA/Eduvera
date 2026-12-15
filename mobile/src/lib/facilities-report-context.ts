@@ -36,7 +36,9 @@ export function facilitiesReportHref(target: { holdingId?: string | null; spaceI
 function choice(value: unknown, holding: boolean): FacilitiesChoice | null {
   const row = object(value);
   if (!row || !uuid(row.id) || !label(row.label) || holding && !(row.asset_tag === null || typeof row.asset_tag === 'string') || row.map_status_supported !== undefined && typeof row.map_status_supported !== 'boolean') return null;
-  return { id: row.id, label: row.label, ...(holding ? { mapStatus: row.map_status_supported === true } : {}) };
+  const location = typeof row.location_label === 'string' && row.location_label.trim() ? row.location_label : null;
+  const display = holding && location ? [row.label, row.asset_tag, location].filter(Boolean).join(' · ') : location ?? row.label;
+  return { id: row.id, label: display, ...(holding ? { mapStatus: row.map_status_supported === true } : {}) };
 }
 
 /** Only the owning options read's explicit selection can prefill. Paged/name

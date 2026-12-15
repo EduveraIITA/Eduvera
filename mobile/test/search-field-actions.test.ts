@@ -10,7 +10,7 @@ const require = createRequire(import.meta.url);
 const compiled = ts.transpileModule(readFileSync(new URL('../src/ui/components.tsx', import.meta.url), 'utf8'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
 const exports: Record<string, any> = {};
 const dependencies: Record<string, any> = {
-  react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
+  react: { ...React, useState: (value: unknown) => [value, () => {}] }, 'react/jsx-runtime': require('react/jsx-runtime'),
   'react-native': { View: 'native-view', Text: 'native-text', TextInput: 'native-input', Pressable: 'native-button', StyleSheet: { create: (value: unknown) => value, hairlineWidth: 1 } },
   'react-native-screens/experimental': {}, 'expo-router/react-navigation': {}, 'react-native-safe-area-context': {},
   './native-tab-insets-context': {}, './campus-tabs-options': {}, './theme': { useTheme: () => ({ colors: { row: '#eee', surface: '#fff', surfaceSoft: '#eee', border: '#777', ink: '#111', muted: '#555' } }) },

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AuthUser } from "../src/common/request.js";
 import type { DatabaseService } from "../src/database/database.service.js";
 import type { Database } from "../src/database/types.js";
-import { RequestsService } from "../src/requests/requests.service.js";
+import { RequestsService, type WorkspaceRequestContext } from "../src/requests/requests.service.js";
 import type { RequestInboxItem } from "../src/requests/requests.types.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
 import { guardianFeeReviewServices } from "./fee-review.test-support.js";
@@ -105,14 +105,14 @@ describe.skipIf(!isolated)("native Work privacy and deadline truth in isolated P
         await tx.insertInto("guardian_relationships").values({ school_id: school.id, guardian_id: parent.id, student_id: student.id, relationship: "guardian" }).execute();
         const family = await tx.insertInto("institution_policy_families").values({ school_id: school.id, code: "synthetic_acknowledgement",
           title: "Synthetic recipient policy", category: "custom", capability_pack: "synthetic_test", applicable_institution_kinds: ["college"],
-          default_audiences: ["student", "staff", "guardian"] })
+          default_audiences: ["student", "staff", "guardian", "admin"] })
           .returning("id").executeTakeFirstOrThrow();
         const publishedAt = new Date("2026-10-25T17:20:00.000Z");
         const policyValues = { school_id: school.id, family_id: family.id, title: "Synthetic recipient policy", body_markdown: "Isolated test policy.",
-          audience_roles: ["student", "staff", "guardian"], requires_acknowledgement: true,
+          audience_roles: ["student", "staff", "guardian", "admin"], requires_acknowledgement: true,
           effective_on: "2020-01-01", review_due_on: "2020-02-01", created_by: admin.id, reviewed_by: admin.id,
           reviewed_at: publishedAt, published_at: publishedAt };
-        const acknowledge = (policyId: string, user: AuthUser, membershipRole: "student" | "staff" | "guardian") =>
+        const acknowledge = (policyId: string, user: AuthUser, membershipRole: "student" | "staff" | "guardian" | "admin") =>
           tx.insertInto("institution_policy_acknowledgements").values({ school_id: school.id, policy_version_id: policyId, user_id: user.id,
             membership_role: membershipRole, acknowledgement_text: "Synthetic exact-version acknowledgement." }).execute();
         const old = await tx.insertInto("institution_policy_versions").values({ ...policyValues, version: 1, status: "published" })
@@ -127,25 +127,42 @@ describe.skipIf(!isolated)("native Work privacy and deadline truth in isolated P
         const db = { getExecutor: () => tx.getExecutor(), selectFrom: tx.selectFrom.bind(tx),
           transaction: () => ({ execute: (operation: (transaction: Transaction<Database>) => Promise<unknown>) => operation(tx) }) } as unknown as DatabaseService;
         const service = new RequestsService(db, undefined, undefined,
-          { dueWork: () => Promise.resolve([]) } as unknown as FinanceArrangementsReadService) as unknown as {
-          studentWorkspaceItems: (user: AuthUser, scope: unknown) => Promise<RequestInboxItem[]>;
-          parentItems: (user: AuthUser, scope: unknown) => Promise<RequestInboxItem[]>;
-          teacherItems: (user: AuthUser, scope: unknown) => Promise<RequestInboxItem[]>;
-          principalItems: (user: AuthUser, scope: unknown) => Promise<RequestInboxItem[]>;
-        };
+          { dueWork: () => Promise.resolve([]) } as unknown as FinanceArrangementsReadService);
         const scope = { school_id: school.id, school_name: "Synthetic policy Work campus", timezone: "Asia/Kolkata",
           student_id: student.id, student_name: "Synthetic student" };
+        const secondPerson = await tx.insertInto("school_people").values({
+          school_id:school.id,first_name:"Second synthetic learner",
+        }).returning("id").executeTakeFirstOrThrow();
+        const secondChild = await tx.insertInto("students").values({
+          school_id: school.id, person_id:secondPerson.id, user_id: null, admission_number: `second-${suffix}`,
+        }).returning("id").executeTakeFirstOrThrow();
+        await tx.insertInto("guardian_relationships").values({
+          school_id: school.id, guardian_id: parent.id, student_id: secondChild.id, relationship: "guardian",
+        }).execute();
+        await tx.insertInto("school_memberships").values({ school_id: school.id, user_id: guardian.id, role: "staff" }).execute();
+        const read = (user: AuthUser, roles: WorkspaceRequestContext["membership_roles"], relationships: WorkspaceRequestContext["relationships"] = []) =>
+          service.workspaceItems(user, { ...scope, environment_namespace_id:`live:${school.id}`,
+            recorded_at:publishedAt.toISOString(), membership_roles:roles, relationships, assignments:[] });
         const recipients = [
-          { user: studentAccount, role: "student", read: () => service.studentWorkspaceItems(studentAccount, scope) },
-          { user: guardian, role: "guardian", read: () => service.parentItems(guardian, scope) },
-          { user: staff, role: "staff", read: () => service.teacherItems(staff, scope) },
+          { user: studentAccount, role: "student", read: () => read(studentAccount, ["student"],
+            [{ relationship:"self", student_id:student.id, student_label:"Synthetic student" }]) },
+          { user: guardian, role: "guardian", read: () => read(guardian, ["guardian", "staff"],
+            [student,secondChild].map(child=>({ relationship:"dependent", student_id:child.id, student_label:"Synthetic child" }))) },
+          { user: staff, role: "staff", read: () => read(staff, ["staff"]) },
+          { user: admin, role: "admin", read: () => read(admin, ["admin"]) },
         ] as const;
         for (const recipient of recipients) {
           const acknowledgements = (await recipient.read()).filter(item => item.kind === "policy_acknowledgement");
           expect(acknowledgements).toEqual([expect.objectContaining({ source_id: published.id, due_at: null, priority: "normal",
             status_label: "Acknowledgement needed", created_at: publishedAt.toISOString(), occurs_at: publishedAt.toISOString() })]);
-          expect(acknowledgements[0]?.href).toContain(`policy=${published.id}`);
+          expect(acknowledgements[0]?.href).toBe(`/more/policies?policy=${published.id}&policy_revision=1`);
         }
+        await tx.updateTable("school_memberships").set({is_active:false}).where("school_id","=",school.id)
+          .where("user_id","=",guardian.id).execute();
+        await expect(read(guardian,["guardian","staff"])).rejects.toMatchObject({status:403});
+        expect((await read(guardian,[])).some(item=>item.kind==="policy_acknowledgement")).toBe(false);
+        await tx.updateTable("school_memberships").set({is_active:true}).where("school_id","=",school.id)
+          .where("user_id","=",guardian.id).execute();
         await acknowledge(published.id, studentAccount, "student");
         expect((await recipients[0].read()).filter(item => item.kind === "policy_acknowledgement")).toEqual([]);
         for (const recipient of recipients.slice(1)) {
@@ -153,7 +170,8 @@ describe.skipIf(!isolated)("native Work privacy and deadline truth in isolated P
           await acknowledge(published.id, recipient.user, recipient.role);
           expect((await recipient.read()).filter(item => item.kind === "policy_acknowledgement")).toEqual([]);
         }
-        const administrativeReview = (await service.principalItems(admin, scope)).find(item => item.kind === "policy_review" && item.source_id === review.id);
+        const legacy = service as unknown as {principalItems: (user:AuthUser, scope:unknown)=>Promise<RequestInboxItem[]>};
+        const administrativeReview = (await legacy.principalItems(admin, scope)).find(item => item.kind === "policy_review" && item.source_id === review.id);
         expect(administrativeReview).toMatchObject({ due_at: "2020-02-01T12:00:00.000Z", priority: "urgent", status_label: "Policy review needed" });
         throw rollback;
       });

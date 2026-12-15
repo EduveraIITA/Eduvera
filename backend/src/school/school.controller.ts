@@ -33,9 +33,13 @@ async function bodyAndUpload(request: AuthenticatedRequest): Promise<{ body: Rec
 export class SchoolController {
   constructor(private readonly school: SchoolService, private readonly events: SchoolEventService) {}
 
-  private practiceWritable(request:AuthenticatedRequest){
-    const world=request.executionEnvironmentView;
-    if(world?.mode==="simulation"&&(world.unavailable||["completed","stopped"].includes(world.run_status??"")))throw new ForbiddenException("This simulation is read-only.");
+  private practiceReadOnly(request: AuthenticatedRequest) {
+    const world = request.executionEnvironmentView;
+    return world?.mode === "simulation" && (world.unavailable || ["completed","stopped"].includes(world.run_status ?? ""));
+  }
+
+  private practiceWritable(request: AuthenticatedRequest) {
+    if (this.practiceReadOnly(request)) throw new ForbiddenException("This simulation is read-only.");
   }
 
   @Get("students/")
@@ -53,7 +57,7 @@ export class SchoolController {
   @Get("students/gate-events/")
   async gateEvents(@Req() request: AuthenticatedRequest, @Query("student_id") studentId?: string) {
     const student = await this.school.studentForUser(request.authUser, studentId);
-    return { results: await this.school.latestGate(student.id) ? await this.school.dbGateEvents(student.id) : [] };
+    return { results: await this.school.dbGateEvents(student.id) };
   }
 
   @Get("students/timetable/")
@@ -148,6 +152,26 @@ export class SchoolController {
   @Get("notifications/")
   async notifications(@Req() request: AuthenticatedRequest, @Query("limit") limit?: string, @Query("cursor") cursor?: string) {
     return this.school.notifications(request.authUser, { limit, cursor });
+  }
+
+  @Get("notifications/preferences/")
+  async notificationPreferences(@Req() request: AuthenticatedRequest) {
+    const preferences = await this.school.notificationPreferences(request.authUser);
+    return { ...preferences, editable: !this.practiceReadOnly(request) };
+  }
+
+  @Patch("notifications/preferences/")
+  async changeNotificationPreferences(@Req() request: AuthenticatedRequest) {
+    this.practiceWritable(request);
+    const preferences = await this.school.changeNotificationPreferences(request.authUser,request.body);
+    return { ...preferences, editable: true };
+  }
+
+  @Post("notifications/read-informational/")
+  @HttpCode(200)
+  async markInformationalNotificationsRead(@Req() request: AuthenticatedRequest) {
+    this.practiceWritable(request);
+    return this.school.markInformationalNotificationsRead(request.authUser);
   }
 
   @Post("notifications/:notificationId/read/")

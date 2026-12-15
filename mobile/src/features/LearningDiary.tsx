@@ -10,7 +10,7 @@ import { useNativePendingAction } from '../lib/native-pending-action';
 import { useOperationContext } from '../lib/use-operation-context';
 import { learningDiaryCommand, learningDiaryRefreshPath } from '../lib/learning-diary-policy';
 import { learningAuthoringObsolete } from '../lib/learning-authoring-policy';
-import { Button, Empty, Field, Loading, Notice, Page, Row, Section } from '../ui/components';
+import { Button, Empty, Field, ListGroup, Loading, Notice, Page, Row, Section } from '../ui/components';
 import { ControlButton, Disclosure, SegmentedControl } from '../ui/DomainControls';
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
 import { TemporalField } from '../ui/TemporalField';
@@ -75,7 +75,7 @@ export function LearningPersonalDiary({ href, studentId, self, date }: { href: s
       <TemporalField label="Learning date" mode="date" value={date} onChange={value => navigation.onNavigate(dateDestination(value))} />
       {!self && list.data && 'schedule' in list.data && (list.data.schedule.length || pack.length) ? <Disclosure title="Day plan and preparation">{list.data.schedule.map(slot => <Row key={slot.id} title={slot.display_title} detail={`${slot.starts_at} – ${slot.ends_at}${slot.teacher?.name ? ` · ${slot.teacher.name}` : ''}${slot.room ? ` · ${slot.room}` : ''}`} />)}{pack.length ? <Section title="Preparation checklist"><Notice message="Saved privately on this device. These checks do not report homework completion." />{pack.map(item => <View key={item.id} style={{ flexDirection:'row',alignItems:'center',gap:12 }}><Switch value={packing[item.id] === true} disabled={!packingKey || packingBusy} accessibilityLabel={`Packed: ${item.title}`} onValueChange={value => void togglePacked(item.id,value)} /><Text style={{ flex:1,color:colors.ink,fontSize:16 }}>{item.title}</Text></View>)}</Section> : null}</Disclosure> : null}
       <SegmentedControl label="Diary filter" value={filter} options={filters} onChange={value => navigation.onNavigate(filterDestination(value))} />
-      {list.isPending || self && selfIdentity.isPending ? <Loading /> : !validList ? <Empty title="Diary could not load" message={list.error?.message} onRetry={() => void list.refetch()} /> : <Section title="Published diary">{pageItems.map(item => <Row key={item.id} title={item.title} detail={`${item.item_type_label} · ${item.date} · ${item.author_name}`} status={diaryItemStatus(item)} onPress={() => navigation.onNavigate(itemDestination(item.id))} />)}{!visible.length ? <Empty title="No diary updates in this filter" /> : null}</Section>}
+      {list.isPending || self && selfIdentity.isPending ? <Loading /> : !validList ? <Empty title="Diary could not load" message={list.error?.message} onRetry={() => void list.refetch()} /> : <Section title="Diary entries">{pageItems.length ? <ListGroup inset>{pageItems.map((item, index) => <Row key={item.id} variant="plain" separator={index > 0} title={item.title} detail={`${item.item_type_label} · ${item.date} · ${item.author_name}`} status={diaryItemStatus(item)} onPress={() => navigation.onNavigate(itemDestination(item.id))} />)}</ListGroup> : <Empty title="No diary updates in this filter" />}</Section>}
       {paged ? <><ControlButton title="Previous diary page" disabled={page <= 1} onPress={() => navigation.onNavigate(pageDestination(page - 1))} /><ControlButton title="Next diary page" disabled={page*15 >= visible.length} onPress={() => navigation.onNavigate(pageDestination(page + 1))} /></> : null}
     </>}
   </Page>;

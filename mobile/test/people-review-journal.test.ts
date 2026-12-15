@@ -48,3 +48,25 @@ test('work profile writes can refresh only the current campus staff workspace', 
   assert.equal(validateNativePendingAction({ ...current, endpoint: '/api/v1/schools/campus/staff/balance-adjustments/' }, scope, 'people'), false);
   assert.equal(validateNativePendingAction({ ...current, refreshPath: '/api/v1/schools/other/staff/workspace/' }, scope, 'people'), false);
 });
+
+test('unknown enrollment only unlocks after its own server confirms discard', async () => {
+  let raw: string | null = JSON.stringify(base);
+  const owner = new NativePendingActionJournal({ scope, domain: 'people', randomId: () => client,
+    storage: { read: async () => raw, write: async value => { raw = value; }, clear: async () => { raw = null; } },
+    send: async () => assert.fail('A discard must never dispatch the enrollment'),
+    read: async () => assert.fail('A discard must use its exact review receipt'),
+  });
+  await owner.hydrate();
+  assert.equal(await owner.discardReview({ assertActive() {} }, async () => 'committed'), false);
+  assert.equal(raw, JSON.stringify(base));
+  assert.equal(await owner.discardReview({ assertActive() { throw new Error('Campus changed'); } }, async () => {
+    assert.fail('Discard must verify scope before calling the owner');
+  }), false);
+  assert.equal(raw, JSON.stringify(base));
+  assert.equal(await owner.discardReview({ assertActive() {} }, async exact => {
+    assert.deepEqual(exact, base);
+    return 'discarded';
+  }), true);
+  assert.equal(raw, null);
+  assert.equal(owner.snapshot().action, null);
+});

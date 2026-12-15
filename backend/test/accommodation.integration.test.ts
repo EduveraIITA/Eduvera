@@ -33,6 +33,7 @@ async function room(
   f: Fixture,
   capacity = 1,
   mode: "whole_room" | "shared" = "whole_room",
+  generateNamedBeds = false,
 ) {
   const space = await f.topology.createSpace(
     f.user,
@@ -59,6 +60,7 @@ async function room(
     room_type_id: type.id,
     sleeping_capacity: capacity,
     allocation_mode: mode,
+    ...(generateNamedBeds ? { generate_named_beds: true } : {}),
   });
 }
 const offer = (
@@ -154,6 +156,13 @@ describe.skipIf(!enabled)("Accommodation native DT and capacity", () => {
       expect(
         await action(f, stay.id, 2, "move_in", { observed_at: f.now }),
       ).toMatchObject({ revision: 3, actual_move_in_at: f.now });
+      const occupied = await f.accommodation.detail(f.user, f.schoolId, stay.id);
+      if (!('room' in occupied)) throw new Error('Expected the verified coordinator stay');
+      expect(await f.accommodation.room(f.user, f.schoolId, occupied.room.id)).toMatchObject({ occupied_places:1 });
+      expect(await f.accommodation.workspace(f.user, f.schoolId, {view:'rooms'})).toMatchObject({
+        rooms: expect.arrayContaining([expect.objectContaining({id:occupied.room.id,occupied_places:1})]),
+      });
+      await expect(f.accommodation.room(f.borrower, f.schoolId, occupied.room.id)).rejects.toThrow();
       expect(await f.accommodation.work(f.user, f.schoolId)).toEqual({ needs_me: [], waiting: [] });
       expect(await f.accommodation.work(f.borrower, f.schoolId)).toEqual({ needs_me: [], waiting: [] });
       expect(await f.accommodation.detail(f.user, f.schoolId, stay.id)).toMatchObject({
@@ -169,6 +178,7 @@ describe.skipIf(!enabled)("Accommodation native DT and capacity", () => {
           destination_note: "Returned to original room",
         }),
       ).toMatchObject({ revision: 4, actual_move_out_at: f.now });
+      expect(await f.accommodation.room(f.user, f.schoolId, occupied.room.id)).toMatchObject({ occupied_places:0 });
       expect(
         (await f.accommodation.work(f.user, f.schoolId)).needs_me[0],
       ).toMatchObject({ action: "coordinate" });
@@ -437,6 +447,35 @@ describe.skipIf(!enabled)("Accommodation native DT and capacity", () => {
           }),
         ),
       ).rejects.toThrow("no capacity");
+    });
+  }, 60_000);
+  it("projects named-bed status from current claims, actual moves and required access without exposing residents", async () => {
+    const f = await createAccommodationFixture(db);
+    const { shared, created } = await f.run(async () => {
+      const shared = await room(f, 3, "shared", true);
+      const created = await f.accommodation.offer(f.user, f.schoolId,
+        offer(f, shared.id, { place_id: shared.places[0]!.id, access_mode: "tracked_required" }));
+      const alternate = await passive(f, "Fictional other resident");
+      await f.accommodation.offer(f.user, f.schoolId, offer(f, shared.id, {
+        place_id: shared.places[1]!.id, resident_person_id: alternate.id,
+        arrangement_basis: "coordinator_allocation",
+      }));
+      const board = () => f.accommodation.room(f.user, f.schoolId, shared.id);
+      expect((await board()).places).toMatchObject([{ status: "offer_pending" }, { status: "reserved" }, { status: "vacant" }]);
+      expect(JSON.stringify((await board()).places)).not.toContain(alternate.id);
+      await expect(f.accommodation.room(f.borrower, f.schoolId, shared.id)).rejects.toThrow();
+      await f.accommodation.act(f.borrower, f.schoolId, created.id, { ...command(1), action: "accept" });
+      await action(f, created.id, 2, "move_in", { observed_at: f.now });
+      expect(await board()).toMatchObject({ occupied_places: 1, occupied_without_named_place: 0 });
+      return { shared, created };
+    });
+    await at(f, 61, async () => {
+      const board = () => f.accommodation.room(f.user, f.schoolId, shared.id);
+      expect((await board()).places).toMatchObject([{ status: "occupied" }, { status: "vacant" }, { status: "vacant" }]);
+      await action(f, created.id, 3, "move_out", { observed_at: instant(f, 61), destination_note: "Actual departure" });
+      expect(await board()).toMatchObject({ occupied_places: 0, places: [
+        { status: "access_unsettled" }, { status: "vacant" }, { status: "vacant" },
+      ] });
     });
   }, 60_000);
   it("keeps temporary-key custody separate, blocks empty linkage closure and required-access capacity release until actual return", async () => {
@@ -773,7 +812,7 @@ describe.skipIf(!enabled)("Accommodation native DT and capacity", () => {
           .set({ status: "inactive" })
           .where("id", "=", String(hostel.id))
           .execute(),
-      ).rejects.toThrow("containing hostel");
+      ).rejects.toMatchObject({code:"23514",message:expect.stringContaining("End active residential use")});
       await expect(
         db
           .updateTable("campus_spaces")

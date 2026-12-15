@@ -21,6 +21,8 @@ export interface WorkspaceContext {
   readonly time_zone?: string | null;
   readonly scope_label?: string | null;
   readonly date_label?: string | null;
+  readonly campus_id?: string | null;
+  readonly campuses?: ReadonlyArray<{ readonly id: string; readonly name: string }>;
   readonly environment: WorkspaceEnvironment;
 }
 
@@ -67,6 +69,7 @@ export interface WorkspaceWorkItem extends WorkspaceEntry {
   readonly kind: WorkspaceWorkKind;
   readonly urgency: WorkspaceUrgency;
   readonly due_label?: string | null;
+  readonly subject_label?: string | null;
   readonly href: string;
   readonly action_label: string;
   readonly direction?: "needs_me" | "waiting";
@@ -120,6 +123,7 @@ export type WorkspaceScopeKind =
   | "dependent"
   | "institution"
   | "campus"
+  | "department"
   | "class"
   | "offering"
   | "person"

@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { HttpException } from '@nestjs/common';
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import { Pool } from 'pg';
+import sharp from 'sharp';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import type { Database } from '../src/database/types.js';
 import type { DatabaseService } from '../src/database/database.service.js';
@@ -17,6 +18,38 @@ afterAll(()=>db.destroy());
 afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();});
 const geojson=JSON.stringify({type:'FeatureCollection',features:[{type:'Feature',properties:{building:'yes',name:'Surveyed building'},geometry:{type:'Polygon',coordinates:[[[77,12],[77.001,12],[77.001,12.001],[77,12.001],[77,12]]]}}]});
 describe.skipIf(!enabled)('Campus source proposals and durable cloud allowance',()=>{
+  it('binds TIFF uploads and exact replays to the original bytes while tracing a normalized PNG', async () => {
+    const f = await createCampusSceneFixture(db);
+    const provider = new CampusSceneImportProvider();
+    const service = new CampusSceneImportService(db, f.scenes, provider);
+    const makeTiff = (density: number) => sharp({create:{width:80,height:48,channels:3,background:'navy'}})
+      .withMetadata({density}).tiff().toBuffer();
+    const tiff = await makeTiff(144);
+    const sourceHash = createHash('sha256').update(tiff).digest('hex');
+    await f.run(async () => {
+      const input = {idempotency_key:randomUUID(),rights_confirmed:true,data_url:`data:image/tiff;base64,${tiff.toString('base64')}`};
+      await expect(f.scenes.uploadImage(f.borrower,f.schoolId,f.campusId,input)).rejects.toThrow(/administrator/);
+      const receipt = await f.scenes.uploadImage(f.user,f.schoolId,f.campusId,input);
+      expect(receipt.image).toMatchObject({mime_type:'image/png',width:80,height:48,
+        source:{mime_type:'image/tiff',byte_size:tiff.length,sha256:sourceHash}});
+      expect(await f.scenes.uploadImage(f.user,f.schoolId,f.campusId,input)).toEqual({...receipt,replayed:true});
+      const changed = await makeTiff(72);
+      await expect(f.scenes.uploadImage(f.user,f.schoolId,f.campusId,
+        {...input,data_url:`data:image/tiff;base64,${changed.toString('base64')}`})).rejects.toThrow(/different campus scene change/);
+      const asset = await f.scenes.readImage(f.user,f.schoolId,f.campusId,receipt.image.id);
+      expect(asset.mime_type).toBe('image/png');
+      expect(await sharp(asset.bytes).metadata()).toMatchObject({format:'png',width:80,height:48});
+      expect(createHash('sha256').update(asset.bytes).digest('hex')).toBe(receipt.image.sha256);
+      expect(receipt.image.sha256).not.toBe(sourceHash);
+      const document = campusSceneDocument();
+      document.source = {kind:'aerial_image',label:'TIFF trace',image_asset_id:receipt.image.id};
+      const trace = vi.spyOn(provider,'image').mockResolvedValue(document);
+      expect((await service.import(f.user,f.schoolId,f.campusId,{kind:'image',idempotency_key:randomUUID(),label:'TIFF trace',
+        source_kind:'aerial_image',image_asset_id:receipt.image.id})).document.source.image_asset_id).toBe(receipt.image.id);
+      expect(trace).toHaveBeenCalledWith(expect.objectContaining({bytes:asset.bytes,mimeType:'image/png',width:80,height:48}),expect.any(Function));
+    });
+  });
+
   it('replays exact proposals, rejects key changes and tenant access, and leaves the scene unsaved',async()=>{
     const f=await createCampusSceneFixture(db),provider=new CampusSceneImportProvider(),service=new CampusSceneImportService(db,f.scenes,provider);
     await f.run(async()=>{
@@ -34,7 +67,7 @@ describe.skipIf(!enabled)('Campus source proposals and durable cloud allowance',
   });
   it('imports the selected Live area, retains its reviewed-only AI proposal, and falls back when AI is unavailable',async()=>{
     const f = await createCampusSceneFixture(db), provider = new CampusSceneImportProvider(), service = new CampusSceneImportService(db, f.scenes, provider);
-    const body = { elements: [{ type: 'way', id: 12, tags: { building: 'yes', name: 'Library' }, geometry: [
+    const body = { elements: [{ type: 'way', id: 12, tags: { building: 'yes', name: 'Library', 'building:levels': '2' }, geometry: [
       { lat: 12, lon: 77 }, { lat: 12, lon: 77.0005 }, { lat: 12.0005, lon: 77.0005 }, { lat: 12, lon: 77 },
     ] }] };
     const fetch = vi.fn().mockImplementation(() => Promise.resolve(new Response(JSON.stringify(body))));
@@ -45,11 +78,18 @@ describe.skipIf(!enabled)('Campus source proposals and durable cloud allowance',
     vi.stubEnv('AGENT_DAILY_BUDGET_MICROS','2000000'); vi.stubEnv('AGENT_MONTHLY_BUDGET_MICROS','20000000');
     const generate = vi.spyOn(provider, 'mapHints').mockImplementation(async (_candidates, reserve) => {
       await reserve(100, 1024);
-      return { hints: [{ feature_id: 'map_1', question: 'Does this outline show the library?', kind: 'library' }] };
+      return {
+        hints: [{ feature_id: 'map_1', question: 'Does this outline show the library?', kind: 'library' }],
+        research: { status:'ready', suggestions:[
+          {name:'Library',detail:'The campus plan lists two above-ground floors.',url:'https://school.edu/campus-plan.pdf'},
+          {name:'Library annex',detail:'An indexed listing mentions an annex.',url:'https://school.edu/library/'},
+        ] },
+      };
     });
     await f.run(async () => {
       const input = {
         kind: 'map_area', idempotency_key: randomUUID(), label: 'Library campus',
+        research: {name:'Library campus',planUrl:'https://school.edu/campus-plan.pdf'},
         boundary: [{ latitude: 11.999, longitude: 76.999 }, { latitude: 11.999, longitude: 77.001 }, { latitude: 12.001, longitude: 77.001 }],
       };
       await expect(service.import(f.borrower, f.schoolId, f.campusId, input)).rejects.toThrow(/administrator/);
@@ -68,9 +108,12 @@ describe.skipIf(!enabled)('Campus source proposals and durable cloud allowance',
         });
       expect(fetch).not.toHaveBeenCalled();
       const result = await service.import(f.user, f.schoolId, f.campusId, input);
-      expect(result.document.elements).toEqual([expect.objectContaining({ label: 'Library', review_state: 'needs_review', space_id: null })]);
-      expect(result.assistance).toMatchObject({ status: 'ai', messages: [{ version: '1.0' }] });
-      expect(await service.import(f.user, f.schoolId, f.campusId, input)).toEqual(result);
+      expect(result.document.elements).toEqual([expect.objectContaining({ label: 'Library', levels: 2, review_state: 'needs_review', space_id: null })]);
+      expect(result.document.source.map_evidence).toEqual({named_features:1,buildings_with_levels:1,buildings_without_levels:0,public_research:'completed'});
+      expect(result.assistance).toMatchObject({ status: 'ai', messages: [{ version: '1.0' }], research:{suggestions:[{name:'Library'},{name:'Library annex'}]} });
+      const replay = await service.import(f.user, f.schoolId, f.campusId, input);
+      expect(replay.document).toEqual(result.document);
+      expect(replay.assistance?.research?.suggestions.map(item => item.name)).toEqual(['Library']);
       expect(fetch).toHaveBeenCalledTimes(1);
       expect(generate).toHaveBeenCalledTimes(1);
       expect((await sql<{status:string;max_output_tokens:number}>`SELECT status,max_output_tokens FROM campus_scene_import_runs WHERE id=${input.idempotency_key}::uuid`.execute(db)).rows[0]).toEqual({ status: 'completed', max_output_tokens: 1024 });
@@ -79,6 +122,7 @@ describe.skipIf(!enabled)('Campus source proposals and durable cloud allowance',
       const fallback = await service.import(f.user, f.schoolId, f.campusId, { ...input, idempotency_key: randomUUID(), label: 'No AI campus' });
       expect(fallback.document.elements).toEqual(result.document.elements);
       expect(fallback.assistance).toMatchObject({ status: 'map_only' });
+      expect(fallback.document.source.map_evidence?.public_research).toBe('unavailable');
       expect((await f.scenes.workspace(f.user, f.schoolId, f.campusId)).scene).toBeNull();
     });
   });
@@ -106,6 +150,7 @@ describe.skipIf(!enabled)('Campus source proposals and durable cloud allowance',
       const recovered = await service.import(f.user,f.schoolId,f.campusId,retry);
       expect(recovered.document.elements).toEqual([expect.objectContaining({kind:'building',label:'Recovered library'})]);
       expect(recovered.document.source).not.toHaveProperty('map_coverage');
+      expect(recovered.document.source.map_evidence?.public_research).toBe('not_requested');
       expect(await service.import(f.user,f.schoolId,f.campusId,input)).toEqual(unavailable);
       expect(await service.import(f.user,f.schoolId,f.campusId,retry)).toEqual(recovered);
       expect(fetch).toHaveBeenCalledTimes(2);

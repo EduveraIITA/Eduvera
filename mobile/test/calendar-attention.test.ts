@@ -89,12 +89,12 @@ test('a sole contributed learner is canonicalized without losing query or attent
   assert.equal(nativeCalendarExactContextHref(manifest, family, exact.replace(childId, id)), null);
 });
 
-test('date editor cancellation retains the original view and accepted completion selects only its saved publication', () => {
+test('date editor cancellation retains the original view and accepted completion shows the saved date without opening a detail or retaining filters', () => {
   const route = href({ view: 'list', q: 'window', type: 'milestones', calendar_action: 'correct', calendar_date_id: childId, calendar_page: '2' }) + '#day-detail';
   const cancelled = nativeCalendarLocation(nativeCalendarDateReturnHref(route));
   assert.equal(cancelled.params.get('calendar_action'), null); assert.equal(cancelled.params.get('calendar_date_id'), null); assert.equal(cancelled.params.get('attention_notification_id'), notificationId); assert.equal(cancelled.params.get('calendar_page'), '2'); assert.equal(cancelled.hash, '#day-detail');
-  const saved = nativeCalendarLocation(nativeCalendarDateReturnHref(route, { id: childId, starts_on: '2026-11-02' }));
-  assert.equal(saved.params.get('entry'), `milestones:${childId}`); assert.equal(saved.params.get('date'), '2026-11-02'); assert.equal(saved.params.get('q'), 'window'); assert.equal(saved.params.get('view'), 'list'); assert.equal(saved.params.get('surface'), 'assigned');
+  const saved = nativeCalendarLocation(nativeCalendarDateReturnHref(route, { starts_on: '2026-11-02' }));
+  assert.equal(saved.params.get('entry'), null); assert.equal(saved.params.get('date'), '2026-11-02'); assert.equal(saved.params.get('q'), null); assert.equal(saved.params.get('type'), null); assert.equal(saved.params.get('view'), 'list'); assert.equal(saved.params.get('surface'), 'assigned');
   for (const key of [...calendarAttentionKeys, 'calendar_action', 'calendar_date_id', 'calendar_page']) assert.equal(saved.params.has(key), false, key);
   assert.equal(saved.hash, '');
 });

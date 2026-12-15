@@ -1,5 +1,7 @@
+import { editableMarkupDraft } from './scene-import.markup.js';
+import { campusScenePlanPreview } from './scene-plan-preview.js';
 import { BadRequestException, ConflictException, HttpException, Injectable, ServiceUnavailableException } from '@nestjs/common';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import { DatabaseService } from '../database/database.service.js';
 import type { AuthUser } from '../common/request.js';
@@ -15,7 +17,7 @@ import { CAMPUS_MAP_HINT_OUTPUT_TOKENS, CampusSceneImportProvider, imageSceneBou
 import { prepareMapArea } from './scene-import.area.js';
 import { campusMapAssistance, mappedPlaceCandidates } from './scene-import.assistance.js';
 import { simulationMapArea } from './scene-import.simulation-map.js';
-import { discoverFreePublicFloorPlans, discoverPublicFloorPlans, downloadVerifiedPublicFloorPlan, floorPlanSearchSettings, floorPlanSearchUnavailable, freeFloorPlanSearchSettings, officialSchoolHost, verifiedPublicFloorPlans, type FloorPlanDiscovery } from './scene-import.floor-plan-discovery.js';
+import { discoverFreePublicFloorPlans, discoverPublicFloorPlans, downloadVerifiedPublicFloorPlan, floorPlanSearchSettings, floorPlanSearchUnavailable, freeFloorPlanSearchSettings, lookupPublicWeb, officialSchoolHost, publicWebUrl, verifiedPublicFloorPlans, type FloorPlanDiscovery } from './scene-import.floor-plan-discovery.js';
 
 type ImportRun = {id:string;school_id:string;campus_id:string;actor_user_id:string;kind:string;request_hash:string;status:'running'|'completed'|'failed';result:unknown;error_message:string|null;created_at:Date};
 type Admission<T> = {kind:'cached';result:T}|{kind:'new'}|{kind:'expired';message:string};
@@ -28,9 +30,14 @@ const INTERRUPTED_AFTER_MS = 120_000;
 export class CampusSceneImportService {
   constructor(private readonly db: DatabaseService, private readonly scenes: CampusScenesService, private readonly provider: CampusSceneImportProvider) {}
 
+  async previewFloorPlan(user: AuthUser, school: string, campus: string, raw: unknown) {
+    await this.scenes.requireAdmin(user, school, campus);
+    return campusScenePlanPreview(raw);
+  }
+
   async capabilities(user:AuthUser,school:string,campus:string) {
     await this.scenes.requireAdmin(user,school,campus);
-    return { ...this.provider.capabilities(),
+    return { ...this.provider.capabilities(), document_plan_preview: true,
       indoor_guidance: { available: this.provider.indoorGuidanceAvailable() }, floor_plan_discovery: { available: !selectedSimulationResources() } };
   }
 
@@ -67,7 +74,7 @@ export class CampusSceneImportService {
     return officialSchoolHost(approved?.website??'');
   }
 
-  private async proposal<T>(user:AuthUser,school:string,campus:string,id:string,kind:string,input:unknown,operation:()=>Promise<T>,transientLookup?:TransientLookup<T>):Promise<T> {
+  private async proposal<T>(user:AuthUser,school:string,campus:string,id:string,kind:string,input:unknown,operation:()=>Promise<T>,transientLookup?:TransientLookup<T>,receiptProjection?:(result:T)=>T,canReuseResult?:(result:T)=>boolean):Promise<T> {
     await this.scenes.requireAdmin(user,school,campus);
     const digest = createHash('sha256').update(JSON.stringify(input)).digest('hex');
     const at = executionNow();
@@ -94,7 +101,7 @@ export class CampusSceneImportService {
           AND request_hash=${digest} AND status='completed' AND (kind='image' OR created_at>${new Date(at.getTime()-86400000)})
           AND coalesce(result #>> '{document,source,map_coverage}', '') NOT IN ('boundary_only_unavailable', 'boundary_only_empty')
           ORDER BY created_at DESC LIMIT 1`.execute(tx)).rows[0];
-        if(reusable) return {kind:'cached',result:reusable.result as T};
+        if(reusable && (!canReuseResult || canReuseResult(reusable.result as T))) return {kind:'cached',result:reusable.result as T};
       }
       const recent=(await sql<{own:number;global:number}>`SELECT count(*) FILTER(WHERE actor_user_id=${user.id}::uuid)::int AS own,count(*) FILTER(WHERE created_at>${new Date(at.getTime()-60000)} AND kind IN('lookup','location'))::int AS global
         FROM campus_scene_import_runs WHERE created_at>${new Date(at.getTime()-3600000)}`.execute(tx)).rows[0]!;
@@ -118,7 +125,7 @@ export class CampusSceneImportService {
     try {
       const result=await operation();
       await this.scenes.requireAdmin(user,school,campus);
-      const receipt = transientLookup ? transientLookup.receipt(result) : result;
+      const receipt = (transientLookup?.receipt ?? receiptProjection)?.(result) ?? result;
       await sql`UPDATE campus_scene_import_runs SET status='completed',result=${JSON.stringify(receipt)}::jsonb,finished_at=${executionNow()} WHERE id=${id}::uuid AND status='running'`.execute(this.db);
       return result;
     } catch(error) {
@@ -222,14 +229,14 @@ export class CampusSceneImportService {
   }
 
   private async reserve(id:string,userId:string,inputTokens:number,outputTokens:number,purpose?:'campus_map_review'|'floor_plan') {
-    const scope = purpose ? 'campus_map_review' : undefined;
+    const scope = 'campus_map_review';
     const limits=assertAgentEnabled(scope);
     const maximum = purpose === 'campus_map_review' ? CAMPUS_MAP_HINT_OUTPUT_TOKENS : 6144;
     if(!Number.isSafeInteger(inputTokens)||inputTokens<0||inputTokens>24000||outputTokens!==maximum)throw new AgentLimitError('This source is too large for the AI allowance. Try a smaller campus plan.');
     const reserve=Math.ceil(inputTokens*1.1)+512+outputTokens*5;
     await this.db.transaction().execute(async tx=>{
       await sql`SELECT pg_advisory_xact_lock(hashtext('agent_cloud_budget'))`.execute(tx);
-      if(scope)assertAgentEnabled(scope);
+      assertAgentEnabled(scope);
       const active=(await sql`SELECT id FROM campus_scene_import_runs WHERE id=${id}::uuid AND actor_user_id=${userId}::uuid AND status='running' AND reserved_micros=0 FOR UPDATE`.execute(tx)).rows;
       if(!active.length)throw new AgentLimitError('This campus import is no longer active.');
       const usage=(await sql<{day:number;month:number}>`SELECT
@@ -243,6 +250,21 @@ export class CampusSceneImportService {
       if(Number(usage.day)+reserve>limits.dailyMicros||Number(usage.month)+reserve>limits.monthlyMicros||counts.hour>=limits.hourly||counts.day>=limits.daily)throw new AgentLimitError();
       await sql`UPDATE campus_scene_import_runs SET input_tokens=${inputTokens},max_output_tokens=${outputTokens},reserved_micros=${reserve} WHERE id=${id}::uuid`.execute(tx);
     });
+  }
+
+  private async searchCampusSources(user: AuthUser, school: string, campus: string, name: string, signal: AbortSignal) {
+    const settings = freeFloorPlanSearchSettings();
+    if (!settings) return [];
+    const publicName = name.replace(/[^\p{L}\p{N} .,&()'-]/gu, ' ').replace(/\s+/gu, ' ').trim();
+    if (publicName.length < 4) return [];
+    const query = `${publicName} official campus buildings departments facilities infrastructure campus map`;
+    try {
+      return await this.proposal(user, school, campus, randomUUID(), 'lookup', {kind:'campus_map_research', query},
+        () => lookupPublicWeb({kind:'search',query},signal),
+        {maximumDailyLookups:settings.maximumDailyLookups,receipt:()=>[]});
+    } catch {
+      return [];
+    }
   }
 
   async import(user:AuthUser,school:string,campus:string,raw:unknown):Promise<{document:SceneDocument;assistance?:ReturnType<typeof campusMapAssistance>}> {
@@ -260,15 +282,33 @@ export class CampusSceneImportService {
         if(selectedSimulationResources()) {
           await captureSimulationProviderEffect({kind:'connector_call',provider:'campus_scene',operation:'drawn_map_import',logicalKey:idempotency_key,idempotencyKey:`campus-scene:${idempotency_key}`,payload:{provider_contacted:false,mode:'fictional_map'}});
           const document = simulationMapArea(input.label,area);
+          if (document.source.map_evidence) document.source.map_evidence.public_research = 'simulation';
           return { document, assistance: campusMapAssistance(idempotency_key,mappedPlaceCandidates(document),'simulation') };
         }
         const document = await this.provider.area(input.label,area);
         const candidates = mappedPlaceCandidates(document);
-        const hints = await this.provider.mapHints(candidates,(tokens,output)=>this.reserve(idempotency_key,user.id,tokens,output,'campus_map_review'));
-        return { document, assistance: campusMapAssistance(idempotency_key,candidates,hints?'ai':'map_only',hints) };
-      });
+        const research = input.research && { ...input.research,
+          search: (signal: AbortSignal) => this.searchCampusSources(user, school, campus, input.research!.name, signal) };
+        const hints = await this.provider.mapHints(candidates,(tokens,output)=>this.reserve(idempotency_key,user.id,tokens,output,'campus_map_review'),research);
+        const review = input.research ? hints?.research ?? {status:'unavailable' as const,suggestions:[]} : undefined;
+        if (document.source.map_evidence) {
+          document.source.map_evidence.public_research = !review ? 'not_requested' : review.status === 'ready' ? 'completed' : review.status;
+        }
+        return { document, assistance: campusMapAssistance(idempotency_key,candidates,hints?.hints.length?'ai':'map_only',hints,review) };
+      }, undefined, result => {
+        const review = result.assistance.research;
+        if (!review) return result;
+        // Keyless search evidence is for transient display. Only findings from
+        // the operator-supplied plan may survive a retry of the import receipt.
+        const plan = publicWebUrl(input.research?.planUrl ?? '');
+        const suggestions = review.suggestions.filter(item => item.url === plan);
+        return {...result, assistance: {...result.assistance, research: {
+          status: review.status, suggestions,
+        }}};
+      }, result => !input.research && !!result.document.source.map_evidence);
     }
-    return this.proposal(user,school,campus,idempotency_key,input.kind,input,async()=>{
+    return this.proposal(user,school,campus,idempotency_key,input.kind==='markup'?'geojson':input.kind,input,async()=>{
+      if(input.kind==='markup')return {document:editableMarkupDraft(input.text,input.label)};
       if(input.kind==='geojson') {
         let source:unknown;
         try{source=JSON.parse(input.text);}catch{throw new BadRequestException('Choose a valid GeoJSON FeatureCollection file.');}

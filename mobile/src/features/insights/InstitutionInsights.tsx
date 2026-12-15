@@ -1,3 +1,4 @@
+import { workspaceDateLabel } from '../../lib/workspace-labels';
 import { ScreenBack } from '../../ui/BackNavigation';
 import { useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -6,7 +7,8 @@ import { ApiError } from '../../lib/api';
 import { useApi } from '../../lib/query';
 import { nativeInsightsBackParent, nativeInsightsRoute, type NativeInstitutionInsightTopic } from '../../lib/native-insights';
 import { nativeInstitutionInsightHref, nativeInstitutionInsightPage, nativeInstitutionInsightPath, nativeInstitutionInsightsMatches } from '../../lib/native-institution-insights';
-import { Button, Empty, Loading, Notice, Row, Section } from '../../ui/components';
+import { Button, Empty, ListGroup, Loading, Notice, Row, Section } from '../../ui/components';
+import { CampusFilter } from '../../ui/CampusFilter';
 import { ChoiceMenu, ControlButton, Disclosure, InfoDisclosure, SegmentedControl } from '../../ui/DomainControls';
 import { useTheme } from '../../ui/theme';
 import { Icon } from '../../ui/Icon';
@@ -14,12 +16,12 @@ import { TemporalField } from '../../ui/TemporalField';
 import { DomainPages, DomainText, domainDate } from '../ResourcesScreen';
 import { InsightBars, InsightCoverageWeek, InsightDonut, InsightMeter, InsightMetric, InsightPanel } from './InsightVisuals';
 
-export interface InstitutionInsightsProps { schoolId: string; href: string; onNavigate: (href: string) => void; overview?: boolean | 'attention' | 'operations' }
+export interface InstitutionInsightsProps { schoolId: string; href: string; onNavigate: (href: string) => void; overview?: boolean | 'attention' | 'operations'; selectCampus?: (id: string) => Record<string, string | undefined> }
 const topicTitles: Record<NativeInstitutionInsightTopic, string> = { review: 'Attendance review', recording: 'Missing records', followups: 'Family follow-ups', 'learning-review': 'Learning review', operations: 'Coverage & deadlines', finance: 'Fee balances' };
 const numeric = (value: number) => Number.isFinite(value) ? new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1 }).format(value) : 'Unavailable';
 const percentage = (value: number | null) => value === null || !Number.isFinite(value) ? 'Not enough records' : `${numeric(value)}%`;
 const money = (value: number) => Number.isFinite(value) ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(value / 100) : 'Amount unavailable';
-const date = (value: string) => { const parts = value.slice(0, 10).split('-').map(Number); return parts.length === 3 ? new Date(parts[0]!, parts[1]! - 1, parts[2]!, 12).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : value; };
+const date = (value: string) => workspaceDateLabel(value.slice(0, 10));
 const query = (href: string) => new URL(href, 'https://thatcampus.invalid').searchParams;
 const pageNumber = (href: string, key: string) => Number(query(href).get(key) ?? '1');
 function topicHref(href: string, topic: NativeInstitutionInsightTopic, studentId?: string) {
@@ -32,16 +34,24 @@ function registerHref(classId: string, when: string, studentId?: string) {
 }
 
 /** Read-only content inside the canonical Insights Page; root verifies contribution access. */
-export function InstitutionInsights({ schoolId, href, onNavigate, overview = false }: InstitutionInsightsProps) {
+export function InstitutionInsights({ schoolId, href, onNavigate, overview = false, selectCampus }: InstitutionInsightsProps) {
   const route = nativeInsightsRoute(href);
   const path = nativeInstitutionInsightPath(schoolId, href);
   const result = useApi<unknown>(path);
   const refresh = () => { void result.refetch(); };
   const clearClass = query(href).has('class') || query(href).has('class_id') || query(href).has('insight_class') ? <Button title="Clear class filter" kind="secondary" onPress={() => onNavigate(nativeInstitutionInsightHref(href, { class: null, class_id: null, insight_class: null }))} /> : null;
+  const campusId = query(href).get('campus_id') ?? '';
+  const campusFilter = (campuses?: PrincipalInsights['campuses']) =>
+    <CampusFilter campuses={campuses} value={campusId} onChange={value => onNavigate(nativeInstitutionInsightHref(href, {
+      campus_id: value || null, campus_context: selectCampus?.(value).campus_context ?? null, class: null, class_id: null, insight_class: null,
+      insight_page: null, recording_page: null, followups_page: null, learning_page: null, learning_participation_page: null,
+      coverage_page: null, deadlines_page: null, fee_bands_page: null,
+    }))} />;
+  const recoverCampus = !overview && campusId ? campusFilter() : null;
   if (!path || !overview && route.kind !== 'institution-review') return <Empty title="This institution insight is unavailable" message="Open a current institution review from Insights." />;
   if (result.isPending) return overview === 'operations' ? null : <Loading label={overview ? 'Loading attention summary…' : 'Loading review evidence…'} />;
-  if (result.isError) return overview === 'operations' ? null : <><Empty title={result.error instanceof ApiError && result.error.status === 403 ? 'Institution insights access is unavailable' : 'Attention summary unavailable'} message={result.error instanceof ApiError && result.error.status === 403 ? 'Your current campus authority does not permit this review. Refresh your workspace to confirm the work available to you.' : result.error.message} onRetry={refresh} />{clearClass}</>;
-  if (!nativeInstitutionInsightsMatches(result.data, schoolId, href)) return overview === 'operations' ? null : <><Empty title="The institution review could not be confirmed" message="The returned campus, class, learner or reporting window did not match this view. Refresh before using these insights." onRetry={refresh} />{clearClass}</>;
+  if (result.isError) return overview === 'operations' ? null : <>{recoverCampus}<Empty title={result.error instanceof ApiError && result.error.status === 403 ? 'Institution insights access is unavailable' : 'Attention summary unavailable'} message={result.error instanceof ApiError && result.error.status === 403 ? 'Your current campus authority does not permit this review. Refresh your workspace to confirm the work available to you.' : result.error.message} onRetry={refresh} />{clearClass}</>;
+  if (!nativeInstitutionInsightsMatches(result.data, schoolId, href)) return overview === 'operations' ? null : <>{recoverCampus}<Empty title="The institution review could not be confirmed" message="The returned campus, class, learner or reporting window did not match this view. Refresh before using these insights." onRetry={refresh} />{clearClass}</>;
   const data = result.data;
   if (overview === true || overview === 'attention') {
     const gaps = data.schedule.reduce((sum, item) => sum + item.unassigned, 0);
@@ -52,17 +62,17 @@ export function InstitutionInsights({ schoolId, href, onNavigate, overview = fal
     </View></Section>;
   }
   if (overview === 'operations') {
-    const planned = data.schedule.reduce((sum, item) => sum + item.planned, 0), unassigned = data.schedule.reduce((sum, item) => sum + item.unassigned, 0), due = data.fees.reduce((sum, item) => sum + item.due_paise, 0), paid = data.fees.reduce((sum, item) => sum + item.paid_paise, 0);
+    const planned = data.schedule.reduce((sum, item) => sum + item.planned, 0), unassigned = data.schedule.reduce((sum, item) => sum + item.unassigned, 0);
     return <Section title="School operations"><DomainText>As of {date(data.operational_date)}</DomainText>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 16 }}>
         <View style={{ flexGrow: 1, flexBasis: '46%', minWidth: 260 }}><InsightPanel title="Teaching coverage" icon="timetable" onPress={() => onNavigate(topicHref(href, 'operations'))}><InsightMetric value={planned ? `${Math.round((planned - unassigned) / planned * 100)}%` : '—'} label="periods assigned" /><InsightCoverageWeek days={data.schedule} /><DomainText>{numeric(planned - unassigned)} of {numeric(planned)} periods assigned · next 7 days</DomainText>{data.deadlines.length ? <DomainText>{numeric(data.deadlines.length)} class-days with overlapping deadlines</DomainText> : null}</InsightPanel></View>
-        <View style={{ flexGrow: 1, flexBasis: '46%', minWidth: 260 }}><InsightPanel title="Fees due" icon="fees" onPress={() => onNavigate(topicHref(href, 'finance'))}><InsightMetric value={money(data.fees.reduce((sum, item) => sum + item.balance_paise, 0))} label="outstanding" /><DomainText>Against {money(due)} net fees due</DomainText><InsightMeter value={due > 0 ? paid / due * 100 : null} label="Fees allocated" /><DomainText>{money(paid)} allocated · future instalments excluded</DomainText></InsightPanel></View>
       </View>
       <Row variant="plain" title="Family follow-ups" detail={`${numeric(data.followups.awaiting + data.followups.review)} open · ${numeric(data.followups.overdue)} overdue now`} onPress={() => onNavigate(topicHref(href, 'followups'))} />
     </Section>;
   }
   if (route.kind !== 'institution-review') return null;
   return <>
+    {!route.studentId ? campusFilter(data.campuses) : null}
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
       <DomainText>{['review', 'recording', 'learning-review'].includes(route.topic) ? `${date(data.period.start)} to ${date(data.period.end)}` : `As of ${date(data.operational_date)}`}</DomainText>
       <ControlButton title="Refresh" onPress={refresh} disabled={result.isFetching} />
@@ -114,7 +124,7 @@ function AttendanceReview({ data, href, onNavigate }: ReviewProps) {
       {data.engagement.without_followup < data.engagement.total ? <SegmentedControl label="Attendance review list" value={missing ? 'missing' : 'all'} options={[{ value: 'missing', label: 'No follow-up', count: data.engagement.without_followup }, { value: 'all', label: 'All', count: data.engagement.total }]} onChange={value => onNavigate(nativeInstitutionInsightHref(href, { followup: value, insight_page: null }))} /> : null}
       {students.length ? <ReviewList rows={students} total={total} href={href} pageKey="insight_page" onNavigate={onNavigate}>{student => <ReviewPerson key={student.id} student={student} onPress={() => onNavigate(topicHref(href, 'review', student.id))} />}</ReviewList> : total > 0 ? <Empty title="The detailed review list is unavailable" message="Refresh the evidence or narrow by class before drawing a conclusion." /> : <DomainText>Missing records still need checking. No matching decline does not mean everyone attended.</DomainText>}
       <Row variant="plain" title="Check missing attendance records" detail={`${numeric(Math.max(0, data.attendance.expected - data.attendance.recorded))} expected student-days unrecorded`} onPress={() => onNavigate(topicHref(href, 'recording'))} />
-      <InfoDisclosure title="Why these students?"><DomainText>Recorded attendance fell by at least 10 percentage points compared with the preceding {data.period.days} days. Both windows need at least 5 scored days and 80% recording completeness. This prompts review; it is not a diagnosis or disciplinary flag. Current enrolments and the effective timetable are used.</DomainText></InfoDisclosure>
+      <InfoDisclosure title="Why these students?"><DomainText>Recorded attendance fell by at least 10 percentage points compared with the preceding {data.period.days} days. Both windows need at least 5 scored days and 80% recording completeness. This prompts review; it is not a diagnosis or disciplinary flag. Current enrollments and the effective timetable are used.</DomainText></InfoDisclosure>
     </Section>
   </>;
 }
@@ -148,7 +158,7 @@ function RecordingReview({ data, href, onNavigate }: ReviewProps) {
   return <InsightPanel title="Recording completeness">
     <InsightMetric value={percentage(data.attendance.completeness)} label="expected student-days recorded" /><DomainText>{numeric(data.attendance.recorded)} of {numeric(data.attendance.expected)} student-days</DomainText>
     {data.attendance.classes.length ? <ReviewList rows={data.attendance.classes} href={href} pageKey="recording_page" onNavigate={onNavigate}>{item => <View key={item.id} style={{ gap: 4 }}><Row variant="plain" title={item.name} detail={`${numeric(item.recorded)} of ${numeric(item.expected)} student-days recorded`} status={percentage(item.completeness)} onPress={() => onNavigate(registerHref(item.id, data.period.end))} /><InsightMeter value={item.completeness} label={`${item.name} recording completeness`} /></View>}</ReviewList> : <Empty title="No expected class-days in this review window" />}
-    <DomainText>Missing records are not absences. This measures recorded student-days using current enrolments and the effective schedule; it does not measure submitted registers.</DomainText>
+    <DomainText>Missing records are not absences. This measures recorded student-days using current enrollments and the effective schedule; it does not measure submitted registers.</DomainText>
     <ControlButton title="Review attendance registers" onPress={() => onNavigate(data.class_section_id ? registerHref(data.class_section_id, data.period.end) : `/areas/attendance/registers?date=${encodeURIComponent(data.period.end)}`)} />
   </InsightPanel>;
 }
@@ -164,13 +174,20 @@ function FollowupReview({ data, href, onNavigate }: ReviewProps) {
 
 function LearningReview({ data, href, onNavigate }: ReviewProps) {
   const assessed = data.learning.filter(item => item.assessed > 0);
-  return <InsightPanel title="Results to review">
+  return <><InsightPanel title="Results to review">
     <InsightMetric value={numeric(assessed.reduce((sum, item) => sum + item.below, 0))} label={`scored results below ${numeric(data.threshold)}%`} /><DomainText>Latest result releases published in this review window</DomainText>
     {assessed.length ? <ReviewList rows={assessed} href={href} pageKey="learning_page" onNavigate={onNavigate}>{item => <View key={item.id} style={{ gap: 4 }}><Row variant="plain" title={`${item.class_name} · ${item.subject}`} detail={`${numeric(item.below)} of ${numeric(item.assessed)} scored results below ${numeric(data.threshold)}% · ${item.title}`} onPress={() => onNavigate(`/areas/assessments/manage?assessment=${encodeURIComponent(item.id)}`)} /><InsightMeter value={item.below / item.assessed * 100} label={`Results below review threshold, ${item.title}`} /></View>}</ReviewList> : <Empty title="No scored, published assessments in this review window" />}
     <DomainText>This is a review threshold, not a pass/fail policy or topic mastery. A learner may appear in several assessments. The review window uses publication dates; the results average uses assessment dates. Unpublished and missing scores are excluded.</DomainText>
     <Disclosure title="Assessment participation"><ReviewList rows={data.learning} href={href} pageKey="learning_participation_page" onNavigate={onNavigate}>{item => <Row key={item.id} variant="plain" separator title={item.title} detail={`${item.class_name} · ${numeric(item.assessed)} of ${numeric(item.roster)} scored\nPublished ${date(item.published_at)}`} />}</ReviewList></Disclosure>
     <ControlButton title="Open assessments" onPress={() => onNavigate('/areas/assessments/manage')} />
-  </InsightPanel>;
+  </InsightPanel>
+    {data.upcoming_assessments ? <InsightPanel title="Upcoming class assessments">
+      <DomainText>Next 7 days, independent of the results review window.</DomainText>
+      {data.upcoming_assessments.length ? <ListGroup inset>{data.upcoming_assessments.map(item => <Row key={item.id} variant="plain"
+        title={item.title} detail={`${item.class_name} · ${item.subject} · ${domainDate(item.scheduled_at, data.timezone)}`}
+        onPress={() => onNavigate(`/areas/assessments/manage?assessment=${encodeURIComponent(item.id)}`)} />)}</ListGroup> : <Empty title="No upcoming class assessments" />}
+    </InsightPanel> : null}
+  </>;
 }
 
 function OperationsReview({ data, href, onNavigate }: ReviewProps) {

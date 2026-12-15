@@ -47,6 +47,15 @@ export interface CampusSceneElement {
   review_state: 'needs_review' | 'reviewed';
 }
 
+export type CampusMapResearchState = 'not_requested' | 'unavailable' | 'limited' | 'no_results' | 'completed' | 'simulation';
+
+export interface CampusMapEvidence {
+  named_features: number;
+  buildings_with_levels: number;
+  buildings_without_levels: number;
+  public_research?: CampusMapResearchState;
+}
+
 export interface CampusSceneDocument {
   schema_version: 1;
   name: string;
@@ -61,6 +70,7 @@ export interface CampusSceneDocument {
     generated_at?: string;
     notes?: string;
     map_coverage?: 'boundary_only_unavailable' | 'boundary_only_empty';
+    map_evidence?: CampusMapEvidence;
     drawn_boundary?: { latitude: number; longitude: number }[];
   };
   elements: CampusSceneElement[];
@@ -94,11 +104,12 @@ export type CampusSceneImportRequest =
   | { kind: 'geojson'; text: string; label: string; attribution: string; rightsConfirmed: boolean };
 
 export interface CampusSceneImportCapabilities {
+  document_plan_preview?: true;
   indoor_guidance?: { available: boolean };
   floor_plan_analysis?: { available: boolean };
   image_analysis: { available: boolean; reason?: string };
   map_search: { available: boolean; reason?: string };
-  map_area?: { available: boolean; reason?: string; ai_available: boolean };
+  map_area?: { available: boolean; reason?: string; ai_available: boolean; public_search_available?: boolean };
   max_image_bytes: number;
 }
 

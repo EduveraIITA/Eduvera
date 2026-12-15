@@ -86,3 +86,12 @@ test('bounded client pagination clamps stale pages and handles empty and invalid
   assert.deepEqual(nativeInstitutionInsightPage([], 20), { rows: [], page: 1, pageSize: 8, total: 0, totalPages: 1 });
   assert.equal(items.length, 19, 'pagination preserves the owning read array');
 });
+
+test('branch review rejects whole-school or ambiguous payloads', () => {
+  const campusId = 'e6f0639c-bfce-4d6c-abd0-66384a38fdf1';
+  const href = `/areas/insights/finance?scope=institution&campus_id=${campusId}`;
+  assert.equal(nativeInstitutionInsightPath('school', href), `/api/v1/schools/school/principal-insights/?days=28&threshold=50&campus_id=${campusId}`);
+  assert.equal(nativeInstitutionInsightPath('school', `${href}&campus_id=${campusId}`), null);
+  assert.equal(nativeInstitutionInsightsMatches(response(), 'school', href), false);
+  assert.equal(nativeInstitutionInsightsMatches({ ...response(), campus_id: campusId }, 'school', href), true);
+});

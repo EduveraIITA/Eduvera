@@ -8,7 +8,8 @@ import { createSimulationBranch, SimulationBranchDriver } from "../src/database/
 import { SimulationSnapshotStore } from "../src/database/simulation-snapshot-store.js";
 import { simulationRequestEnvironment } from "../src/database/simulation-world.service.js";
 import { executionEnvironmentStorage } from "../src/campus-model-core/execution-time.runtime.js";
-import { academicOfferingServices, createAcademicOfferingFixture, prepareOfferingExam, publishAcademicOfferingAssessment } from "./academic-offering-cycle.test-support.js";
+import { academicRequest, academicOfferingServices, createAcademicOfferingFixture, prepareOfferingExam, publishAcademicOfferingAssessment } from "./academic-offering-cycle.test-support.js";
+import { RequestsService } from "../src/requests/requests.service.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
 
 const target=process.env.ACADEMIC_OFFERING_SIMULATION_TEST_TARGET_URL;
@@ -18,10 +19,26 @@ types.setTypeParser(1082,value=>value);
 const db=new Kysely<Database>({dialect:new PostgresDialect({pool:new Pool({connectionString:source,max:3})})}) as DatabaseService;
 afterAll(()=>db.destroy());
 
+import { writeCampusTermWindow } from '../src/schedule-planning/campus-term-windows.js';
 describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()=>{
   it("completes a course viva and publishes multi-course reports only in the selected world, preserving Live and sibling authority/history",async()=>{
     const f=await createAcademicOfferingFixture(db),now=f.now,store=new SimulationSnapshotStore(source,requireIsolatedTestDatabaseUrl(target),2),opened:DatabaseService[]=[];
+    const programmeId = randomUUID();
+    const programme = { request_id: randomUUID(), expected_revision: 0, code: "MTECH-DATA-ENGINEERING", name: "Data Engineering", award: "MTech", department_id: null };
+    await f.run(() => f.offerings.saveProgramme(f.owner, programmeId, programme));
+    const labBatchId = randomUUID();
+    await sql`INSERT INTO participation_groups(id,school_id,name,created_by)
+      VALUES(${labBatchId}::uuid,${f.schoolId}::uuid,'Practical A1',${f.owner.id}::uuid)`.execute(db);
+    await sql`INSERT INTO participation_group_members(school_id,group_id,person_id,starts_on)
+      VALUES(${f.schoolId}::uuid,${labBatchId}::uuid,${f.learner.id}::uuid,${f.date(0)}::date)`.execute(db);
+    const labPlanId = randomUUID();
     const exam=await f.run(()=>prepareOfferingExam(db,f,"automatic","viva"));
+    const {campus_id: examCampus}=await db.selectFrom("campus_spaces").select("campus_id").where("id","=",exam.original.id).executeTakeFirstOrThrow();
+    const { campus_id: labCampus } = await db.selectFrom('campus_spaces').select('campus_id')
+      .where('id', '=', exam.replacement.id).executeTakeFirstOrThrow();
+    const course = f.courses.find(item => item.id === f.source.id)!;
+    const { revision: termRevision } = await db.selectFrom('academic_terms').select('revision').where('id', '=', course.term_id).executeTakeFirstOrThrow();
+
     const counts=async(connection:DatabaseService)=>(await sql<{assessments:number;candidates:number;attendance:number;results:number;publications:number;reports:number;events:number;commands:number}>`SELECT
       (SELECT count(*)::int FROM assessments WHERE school_id=${f.schoolId}::uuid) AS assessments,
       (SELECT count(*)::int FROM assessment_sitting_candidates WHERE school_id=${f.schoolId}::uuid) AS candidates,
@@ -45,10 +62,55 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
       };
       const branch=await open(),sibling=await open();
       await branch.run(async()=>{
+        const edit = { ...programme, request_id: randomUUID(), expected_revision: 1, name: "Branch Data Engineering" };
+        expect(await branch.offerings.saveProgramme(f.owner, programmeId, edit)).toMatchObject({ id: programmeId, revision: 2 });
+        expect(await branch.offerings.saveProgramme(f.owner, programmeId, edit)).toMatchObject({ id: programmeId, revision: 2 });
+        const parallel = f.courses.find(course => course.id === f.parallel.id)!;
+        const contact_hours = { lecture: 2.25, tutorial: 1, practical: 3 };
+        await branch.offerings.configureAcademicContext(f.owner, parallel.id, { command_id: randomUUID(), expected_revision: 1,
+          academic_context: { programme_id: programmeId, programme_key: programme.code, term_id: parallel.term_id,
+            subject_id: parallel.subject_id, course_code: parallel.course_code, credits: Number(parallel.credits), contact_hours } });
+        expect(await branch.offerings.list(f.learner.actor,{kind:'course',search:'Branch Data Engineering'}))
+          .toMatchObject({items:[{id:parallel.id,academic_context:{programme_name:'Branch Data Engineering'}}]});
+        expect(await branch.offerings.detail(f.learner.actor, parallel.id))
+          .toMatchObject({ academic_context: { programme_id: programmeId, programme_name: edit.name, contact_hours } });
+
+        const day = f.date(10);
+        const labInput = {
+          idempotency_key: randomUUID(), title: "Practical A1", purpose: "teaching", timezone: "UTC",
+          starts_on: day, ends_on: day, recurrence: "once", starts_at: "14:00", ends_at: "15:00",
+          offering_id: f.source.id, lab_batch_id: labBatchId, lead_person_id: f.instructor.id,
+          space_id: exam.replacement.id, location_kind: 'on_campus',
+        };
+        const window = { expected_term_revision: termRevision };
+        await writeCampusTermWindow(branch.connection, academicRequest(f.owner), f.schoolId, course.term_id, labCampus, {
+          ...window, expected_revision: 0, request_id: randomUUID(), override: { starts_on: f.date(11), ends_on: f.date(15) },
+        });
+        await expect(branch.planning.create(academicRequest(f.owner), f.schoolId, labInput)).rejects.toThrow('Course dates at Academic campus');
+        await writeCampusTermWindow(branch.connection, academicRequest(f.owner), f.schoolId, course.term_id, labCampus, {
+          ...window, expected_revision: 1, request_id: randomUUID(), override: { starts_on: day, ends_on: f.date(15) },
+        });
+        const lab = await branch.planning.create(academicRequest(f.owner), f.schoolId, { ...labInput, idempotency_key: labPlanId });
+        const publish = { expected_revision: lab.revision, idempotency_key: randomUUID() };
+        const savedLab = await branch.planning.publish(academicRequest(f.owner), f.schoolId, lab.id, publish);
+        expect(savedLab).toMatchObject({ id: labPlanId, state: 'published', lab_batch_id: labBatchId });
+        expect(await branch.planning.publish(academicRequest(f.owner), f.schoolId, lab.id, publish)).toMatchObject(savedLab);
+        expect((await sql<{ person_id: string; source_kind: string }>`SELECT person_id,source_kind FROM schedule_plan_roster_sources
+          WHERE version_id=${labPlanId}::uuid AND participation_role='participant' ORDER BY source_kind`.execute(branch.connection)).rows)
+          .toEqual([{ person_id: f.learner.id, source_kind: 'group' }, { person_id: f.learner.id, source_kind: 'learning_offering' }]);
         expect(await branch.assessments.discovery(f.instructor.actor,f.schoolId)).toEqual({has_assigned:false,can_plan_course:true});
         const first=await branch.assessments.createAssessment(f.owner,f.schoolId,exam.input);
         expect(await branch.assessments.createAssessment(f.owner,f.schoolId,exam.input)).toMatchObject({id:first.id});
         const offer=await branch.connection.selectFrom("assessment_sitting_invigilators").select(["id","revision"]).where("assessment_id","=",first.id).executeTakeFirstOrThrow();
+        const binding=await branch.connection.selectFrom("assessment_invigilation_offer_bindings").select("message_id").where("assignment_id","=",offer.id).executeTakeFirstOrThrow();
+        const readPlaces = (connection: DatabaseService) => new RequestsService(connection)
+          .invigilationOfferPlaces(f.instructor.actor,f.schoolId,[binding.message_id]);
+        expect(await readPlaces(branch.connection)).toEqual([{
+          message_id:binding.message_id,assignment_id:offer.id,revision:offer.revision,
+          assessment_id:first.id,title:exam.input.title,campus_id:examCampus,location_label:"Academic campus › Exam Hall",
+        }]);
+        expect(await readPlaces(db)).toEqual([]);
+        await sibling.run(async()=>expect(await readPlaces(sibling.connection)).toEqual([]));
         await branch.exam.respondInvigilator(f.instructor.actor,f.schoolId,first.id,offer.id,{command_id:randomUUID(),expected_revision:offer.revision,decision:"accepted"});
         await branch.assessments.action(f.owner,f.schoolId,first.id,"schedule",{expected_revision:first.revision,idempotency_key:randomUUID()});
         const ready=await branch.exam.detail(f.instructor.actor,f.schoolId,first.id);
@@ -90,13 +152,32 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
         const input={expected_revision:active.revision,idempotency_key:randomUUID()},batch=await branch.reports.generateReport(f.owner,f.schoolId,scheme.id,input);
         expect(await branch.reports.generateReport(f.owner,f.schoolId,scheme.id,input)).toMatchObject({id:batch.id});
         const reviewed=await branch.reports.batchAction(f.owner,f.schoolId,batch.id,"review",{expected_revision:batch.revision,note:"Reviewed selected-world canonical learner results.",idempotency_key:randomUUID()});
-        await branch.reports.batchAction(f.owner,f.schoolId,batch.id,"publish",{expected_revision:reviewed.revision,note:"Publish only in this isolated world.",idempotency_key:randomUUID()});
+        const published=await branch.reports.batchAction(f.owner,f.schoolId,batch.id,"publish",{expected_revision:reviewed.revision,note:"Publish only in this isolated world.",idempotency_key:randomUUID()});
+        const details=await branch.reports.reportDetail(f.owner,f.schoolId,batch.id);
+        const own=(details.students as Array<{id:string;person_id:string}>).find(row=>row.person_id===f.learner.id)!;
+        expect(await branch.reports.transcriptPacket(f.owner,f.schoolId,batch.id,{revision:published.revision,report_id:own.id}))
+          .toMatchObject({learners:[{person_id:f.learner.id,reports:[{batch_id:batch.id}]}]});
         expect((await branch.reports.ownReports(f.learner.actor,f.schoolId,f.learner.id)).reports).toHaveLength(1);
         await expect(branch.reports.ownReports(f.learner.actor,f.schoolId,f.secondLearner.id)).rejects.toThrow();
         expect((await branch.connection.selectFrom("grading_report_students").select(["student_id","learner_id","person_id"]).where("batch_id","=",batch.id).execute()).every(row=>row.student_id===null&&row.person_id===row.learner_id)).toBe(true);
         const commands=await branch.connection.selectFrom("campus_model_commands").select(["state","environment_namespace_id"]).where("school_id","=",f.schoolId).where("source_domain","in",["assessments","academic_reports"]).execute();
         expect(commands.length).toBeGreaterThan(10);expect(commands.every(row=>row.state==="accepted"&&row.environment_namespace_id===branch.namespace)).toBe(true);
       });
+      for (const selected of [{ run: f.run, offerings: f.offerings }, sibling]) {
+        expect(await selected.run(()=>selected.offerings.list(f.learner.actor,{kind:'course',search:'Branch Data Engineering'})))
+          .toMatchObject({items:[],has_more:false});
+        expect(await selected.run(() => selected.offerings.programmes(f.owner)))
+          .toMatchObject({ programmes: [{ id: programmeId, revision: 1, name: programme.name }] });
+        expect(await selected.run(() => selected.offerings.detail(f.learner.actor, f.parallel.id)))
+          .toMatchObject({ academic_context: { programme_id: null, programme_key: programme.code, contact_hours: null } });
+      }
+      for (const connection of [db, sibling.connection]) {
+        expect((await sql`SELECT id FROM schedule_versions WHERE id=${labPlanId}::uuid`.execute(connection)).rows).toEqual([]);
+      }
+      for (const connection of [db, sibling.connection]) {
+        expect(await connection.selectFrom('campus_term_window_revisions').select('revision')
+          .where('school_id', '=', f.schoolId).where('campus_id', '=', labCampus).execute()).toEqual([]);
+      }
       expect(await counts(db)).toEqual(before);expect(await sibling.run(()=>counts(sibling.connection))).toEqual(before);
       expect(await f.run(()=>f.assessments.discovery(f.instructor.actor,f.schoolId))).toEqual({has_assigned:false,can_plan_course:true});
       expect(await sibling.run(()=>sibling.assessments.discovery(f.instructor.actor,f.schoolId))).toEqual({has_assigned:false,can_plan_course:true});

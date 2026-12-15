@@ -1,3 +1,5 @@
+import { visitPlaceCaption } from '../lib/visit-place-presentation';
+import { personInitials } from '../lib/workspace-labels';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
@@ -56,9 +58,9 @@ function DetailRow({ label, value, marker, children, separator = false, onPress,
   return onPress ? <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${spokenValue}`} onPress={onPress} style={({ pressed }) => [...rowStyle, { opacity: pressed ? .65 : 1 }]}>{content}</Pressable> : <View accessible accessibilityLabel={`${label}, ${spokenValue}`} style={rowStyle}>{content}</View>;
 }
 
-export function VisitDetailCard({ visit, timezone, onContactPress, onPlacePress }: { visit: { starts_at: string; ends_at: string; place: { label: string }; contact?: { label: string } }; timezone: string; onContactPress?: () => void; onPlacePress?: () => void }) {
+export function VisitDetailCard({ visit, timezone, onContactPress, onPlacePress }: { visit: { starts_at: string; ends_at: string; place: { label: string; location_label?: string; campus_label?: string | null }; contact?: { label: string } }; timezone: string; onContactPress?: () => void; onPlacePress?: () => void }) {
   const { colors, dark } = useTheme(), plan = productIconAppearance('gate', colors, dark), contact = productIconAppearance('people', colors, dark);
-  const initials = (visit.contact?.label ?? '').trim().split(/\s+/).filter(Boolean), contactInitials = [initials[0], initials.length > 1 ? initials[initials.length - 1] : undefined].filter(Boolean).map(part => Array.from(part!)[0]).join('').toUpperCase();
+  const contactInitials = personInitials(visit.contact?.label ?? '');
   const timeRow = (label: string, value: string, separator: boolean) => {
     const timing = campusTime(value, timezone), unavailable = 'Campus time unavailable';
     const TimingIcon = separator ? SignOutIcon : SignInIcon;
@@ -69,7 +71,7 @@ export function VisitDetailCard({ visit, timezone, onContactPress, onPlacePress 
   return <View style={[styles.card, { backgroundColor: colors.row, borderColor: colors.border }]}>
     {timeRow('Starts', visit.starts_at, false)}
     {timeRow('Ends', visit.ends_at, true)}
-    <DetailRow label="Destination" value={visit.place.label} separator onPress={onPlacePress} marker={<View style={styles.marker}><MapPinIcon size={24} color={plan.ink} weight="regular" /></View>} />
+    <DetailRow label="Destination" value={visitPlaceCaption(visit.place)} separator onPress={onPlacePress} marker={<View style={styles.marker}><MapPinIcon size={24} color={plan.ink} weight="regular" /></View>} />
     {visit.contact ? <DetailRow label="Campus contact" value={visit.contact.label} separator onPress={onContactPress} marker={<View style={[styles.marker, { backgroundColor: contact.fill }]}><Text allowFontScaling={false} style={[styles.initials, { color: contact.ink }]}>{contactInitials}</Text></View>} /> : null}
   </View>;
 }

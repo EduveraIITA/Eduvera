@@ -1428,7 +1428,10 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
       LEFT JOIN campus_model_entities scope ON scope.id=authority.scope_entity_id AND scope.school_id=agent.school_id
       WHERE agent.school_id=${schoolId}::uuid AND agent.agent_kind IN ('device','integration')
       GROUP BY agent.id,scope.id,scope.domain,scope.domain_id,scope.label
-      HAVING count(authority.id)>0
+      HAVING count(authority.id)>0 OR (agent.status='revoked' AND EXISTS(
+        SELECT 1 FROM campus_model_agent_authorities prior WHERE prior.agent_id=agent.id
+          AND prior.school_id=agent.school_id AND prior.grant_source='institution_setup'
+      ))
       ORDER BY agent.status='active' DESC,agent.label`.execute(executor)).rows;
   }
 
@@ -2891,7 +2894,8 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
         label: period.title,
         lifecycle_state: "active",
         source_revision: input.schedule_revision,
-        metadata: { weekday: period.weekday, period_number: period.period_number, slot_type: period.slot_type },
+        metadata: { weekday: period.weekday, period_number: period.period_number, slot_type: period.slot_type,
+          ...(period.teacher_person_id ? { teacher_person_id: period.teacher_person_id } : {}) },
       });
       const subjectEntity = period.subject
         ? await this.upsertEntity(transaction, input.school_id, period.subject)
@@ -3445,7 +3449,8 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
       const periodEntity = await this.upsertEntity(transaction, input.school_id, {
         kind: "schedule_period", domain: "day_plan", domain_id: `${period.period_id}:${input.plan_version}`,
         label: period.title, lifecycle_state: "active", source_revision: input.plan_revision,
-        metadata: { period_number: period.period_number, slot_type: period.slot_type, date: input.date },
+        metadata: { period_number: period.period_number, slot_type: period.slot_type, date: input.date,
+          ...(period.teacher_person_id ? { teacher_person_id: period.teacher_person_id } : {}) },
       });
       const subjectEntity = period.subject ? await this.upsertEntity(transaction, input.school_id, period.subject) : null;
       const spaceEntity = period.space ? await this.upsertEntity(transaction, input.school_id, period.space) : null;

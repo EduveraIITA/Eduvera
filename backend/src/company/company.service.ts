@@ -40,6 +40,19 @@ export class CompanyService {
       LIMIT 200`.execute(this.db);
     return { schools: schools.rows, invitations: invitations.rows, applications: applications.rows };
   }
+  async appFeedback(user: AuthUser, before: unknown) {
+    const cursor = z.uuid().optional().parse(before);
+    return this.db.transaction().execute(async tx => {
+      await this.authorize(user, tx);
+      const page = await sql<{ id: string; message: string; created_at: Date }>`
+        SELECT id, message, created_at FROM app_feedback
+        ${cursor ? sql`WHERE (created_at, id) < (SELECT created_at, id FROM app_feedback WHERE id = ${cursor}::uuid)` : sql``}
+        ORDER BY created_at DESC, id DESC LIMIT 26
+      `.execute(tx);
+      const items = page.rows.slice(0, 25);
+      return { items, next_cursor: page.rows.length > 25 ? items.at(-1)!.id : null };
+    });
+  }
   private async invitation(db: Db, user: AuthUser, school: string, recipient: string) {
     const {token,tokenHash}=await issueInvitationCode(db,recipient);
     const pending = await sql`SELECT 1 FROM users u WHERE lower(u.email)=${recipient} AND u.onboarding_pending

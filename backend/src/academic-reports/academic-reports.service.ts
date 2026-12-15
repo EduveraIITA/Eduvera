@@ -161,8 +161,37 @@ export class AcademicReportsService {
       if (!actor.acting || personId && personId !== actor.person_id) throw new ForbiddenException("These reports do not belong to your current campus person.");
       const person = await db.selectFrom("school_people").select(["id", "first_name", "last_name"]).where("school_id", "=", schoolId).where("id", "=", actor.person_id).executeTakeFirstOrThrow();
       const student = await db.selectFrom("students").select(["id", "admission_number"]).where("school_id", "=", schoolId).where("person_id", "=", person.id).executeTakeFirst();
-      return { learner: { learner_id: person.id, person_id: person.id, student_id: student?.id ?? null, first_name: person.first_name, last_name: person.last_name,
+      const issuer=await db.selectFrom('schools').select('name').where('id','=',schoolId).executeTakeFirstOrThrow();
+      return { school_name:issuer.name, learner: { learner_id: person.id, person_id: person.id, student_id: student?.id ?? null, first_name: person.first_name, last_name: person.last_name,
         admission_number: student?.admission_number ?? null }, reports: await this.publishedReportsForPerson(db, schoolId, person.id) };
+    });
+  }
+
+  async transcriptPacket(user: AuthUser, schoolId: string, batchId: string, query: unknown) {
+    uuid.parse(batchId);
+    const selection=z.object({ revision:z.coerce.number().int().positive(),
+      report_id:z.union([uuid.transform(value=>[value]),z.array(uuid).min(1).max(40)]) }).strict().parse(query);
+    if (new Set(selection.report_id).size!==selection.report_id.length) throw new BadRequestException('Choose each learner once.');
+    return this.db.transaction().setIsolationLevel('repeatable read').execute(async db=>{
+      await this.principal(user,schoolId,db);
+      const batch=await db.selectFrom('grading_report_batches').select(['id','status','revision'])
+        .where('school_id','=',schoolId).where('id','=',batchId).executeTakeFirst();
+      if (!batch || batch.status!=='published' || batch.revision!==selection.revision)
+        throw new ConflictException('This published release changed or is unavailable. Refresh it before printing.');
+      const selected=await db.selectFrom('grading_report_students as report')
+        .innerJoin('school_people as person',join=>join.onRef('person.id','=','report.person_id').onRef('person.school_id','=','report.school_id'))
+        .leftJoin('students as student',join=>join.onRef('student.id','=','report.student_id').onRef('student.school_id','=','report.school_id'))
+        .select(['report.id as report_id','person.id as person_id','person.first_name','person.last_name','student.admission_number'])
+        .where('report.school_id','=',schoolId).where('report.batch_id','=',batchId).where('report.id','in',selection.report_id).execute();
+      if (selected.length!==selection.report_id.length || new Set(selected.map(row=>row.person_id)).size!==selected.length)
+        throw new ConflictException('The exact set of learners is unavailable for this release.');
+      const byReport=new Map(selected.map(row=>[row.report_id,row]));
+      const reports=await this.publishedReportsByPerson(db,schoolId,selected.map(row=>row.person_id),true,401);
+      const issuer=await db.selectFrom('schools').select('name').where('id','=',schoolId).executeTakeFirstOrThrow();
+      return {school_id:schoolId,school_name:issuer.name,batch_id:batch.id,batch_revision:batch.revision,learners:selection.report_id.map(id=>{
+        const learner=byReport.get(id)!;
+        return {...learner,reports:reports.get(learner.person_id)??[]};
+      })};
     });
   }
 
@@ -949,11 +978,16 @@ export class AcademicReportsService {
     const student = (await sql`SELECT student.id,student.admission_number,person.first_name,person.last_name,'Class '||section.grade||section.section AS class_name FROM students student JOIN school_people person ON person.id=student.person_id LEFT JOIN enrollments enrollment ON enrollment.student_id=student.id AND enrollment.is_active LEFT JOIN class_sections section ON section.id=enrollment.class_section_id WHERE student.id=${studentId}::uuid AND student.school_id=${schoolId}::uuid ORDER BY enrollment.enrolled_on DESC LIMIT 1`.execute(this.db)).rows[0];
     if (!student) throw new NotFoundException();
     const identity = await this.db.selectFrom("students").select("person_id").where("school_id", "=", schoolId).where("id", "=", studentId).executeTakeFirstOrThrow();
-    return { student, reports: await this.publishedReportsForPerson(this.db, schoolId, identity.person_id, await currentFamilyCourseAccess(this.db,schoolId,user.id,studentId)) };
+    const issuer=await this.db.selectFrom('schools').select('name').where('id','=',schoolId).executeTakeFirstOrThrow();
+    return { school_name:issuer.name, student, reports: await this.publishedReportsForPerson(this.db, schoolId, identity.person_id, await currentFamilyCourseAccess(this.db,schoolId,user.id,studentId)) };
   }
 
   private async publishedReportsForPerson(db: Db, schoolId: string, personId: string, includeCourse = true) {
-    const reports = await sql<FamilyReportProjection>`SELECT * FROM (SELECT DISTINCT ON(scheme.id) report.id AS report_student_id,batch.id AS batch_id,batch.sequence,batch.published_at,batch.correction_reason,
+    return (await this.publishedReportsByPerson(db,schoolId,[personId],includeCourse)).get(personId)??[];
+  }
+
+  private async publishedReportsByPerson(db: Db, schoolId: string, personIds: string[], includeCourse: boolean, limit?: number) {
+    const reports = await sql<FamilyReportProjection & {person_id:string}>`SELECT * FROM (SELECT DISTINCT ON(report.person_id,scheme.id) report.person_id,report.id AS report_student_id,batch.id AS batch_id,batch.sequence,batch.published_at,batch.correction_reason,
       scheme.id AS scheme_id,scheme.name AS scheme_name,COALESCE(batch.academic_context->>'term_name',term.name) AS term_name,
       COALESCE(batch.academic_context->>'academic_year',term.academic_year) AS academic_year,
       COALESCE(batch.academic_context->>'class_name','Class '||section.grade||section.section) AS class_name,scheme.class_section_id,scheme.term_id,batch.academic_context,
@@ -962,16 +996,30 @@ export class AcademicReportsService {
       FROM grading_report_students report JOIN grading_report_batches batch ON batch.id=report.batch_id AND batch.status='published'
       JOIN grading_schemes scheme ON scheme.id=batch.scheme_id JOIN academic_terms term ON term.id=scheme.term_id
       LEFT JOIN class_sections section ON section.id=scheme.class_section_id AND section.school_id=scheme.school_id
-      WHERE report.school_id=${schoolId}::uuid AND report.person_id=${personId}::uuid AND(${includeCourse} OR scheme.context_kind='class_term') ORDER BY scheme.id,batch.sequence DESC) latest ORDER BY latest.published_at DESC`.execute(db);
+      WHERE report.school_id=${schoolId}::uuid AND report.person_id=ANY(${personIds}::uuid[]) AND(${includeCourse} OR scheme.context_kind='class_term') ORDER BY report.person_id,scheme.id,batch.sequence DESC) latest
+      ORDER BY latest.published_at DESC,latest.batch_id ${limit?sql`LIMIT ${limit}`:sql``}`.execute(db);
+    if (limit && reports.rows.length===limit) throw new BadRequestException('This transcript packet exceeds 400 published reports. Choose a smaller packet.');
     for (const report of reports.rows) this.policySnapshot(report.result_policy);
     const reportIds = reports.rows.map((report) => String((report as { report_student_id: string }).report_student_id));
-    const subjects = reportIds.length ? await sql`SELECT result.*,subject.name AS subject_name,subject.color,subject.icon,
+    const subjects = reportIds.length ? await sql<Record<string,unknown> & {report_student_id:string}>`SELECT result.*,subject.name AS subject_name,subject.color,subject.icon,
       COALESCE((SELECT array_agg(DISTINCT source.assessment_id ORDER BY source.assessment_id) FROM grading_report_components component
         JOIN grading_report_assessment_sources source ON source.report_component_id=component.id
         WHERE component.report_subject_id=result.id),'{}'::uuid[]) AS assessment_ids
       FROM grading_report_subjects result JOIN subjects subject ON subject.id=result.subject_id
       WHERE result.report_student_id=ANY(${reportIds}::uuid[]) ORDER BY result.report_student_id,subject.name`.execute(db) : { rows: [] };
-    return reports.rows.map((report) => ({ ...report, subjects: subjects.rows.filter((subject) => String((subject as { report_student_id: string }).report_student_id) === String((report as { report_student_id: string }).report_student_id)) }));
+    const byReport=new Map<string,typeof subjects.rows>();
+    for (const subject of subjects.rows) {
+      const group=byReport.get(subject.report_student_id)??[];
+      group.push(subject);
+      byReport.set(subject.report_student_id,group);
+    }
+    const byPerson=new Map<string,Array<FamilyReportProjection & {subjects:typeof subjects.rows}>>();
+    for (const {person_id,...report} of reports.rows) {
+      const group=byPerson.get(person_id)??[];
+      group.push({...report,subjects:byReport.get(report.report_student_id)??[]});
+      byPerson.set(person_id,group);
+    }
+    return byPerson;
   }
 
 }

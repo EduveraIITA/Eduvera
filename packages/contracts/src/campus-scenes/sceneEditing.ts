@@ -30,11 +30,17 @@ export function clampPoint(point: CampusScenePoint, bounds: CampusSceneDocument[
   return { x: round(Math.max(0, Math.min(bounds.width, point.x))), y: round(Math.max(0, Math.min(bounds.height, point.y))) };
 }
 
+const placementOffsets = [0, -1, 1, -2, 2];
+
 export function defaultPoints(kind: CampusSceneElement["kind"], bounds: CampusSceneDocument["bounds"], offset = 0): CampusScenePoint[] {
-  const x = bounds.width * (.36 + (offset % 5) * .035); const y = bounds.height * (.36 + (offset % 5) * .035);
+  const line = kind === "road" || kind === "path";
+  const columns = line ? 3 : placementOffsets.length;
+  const cell = offset % (columns * placementOffsets.length);
+  const x = bounds.width * ((line ? .35 : .425) + placementOffsets[cell % columns]! * (line ? .30 : .17));
+  const y = bounds.height * (.44 + placementOffsets[Math.floor(cell / columns)]! * .15);
   const width = bounds.width * .15; const depth = bounds.height * .12;
   if (kind === "tree" || kind === "fixture") return [{ x: round(x), y: round(y) }];
-  if (kind === "road" || kind === "path") return [{ x: round(x), y: round(y) }, { x: round(x + width * 2), y: round(y + depth) }];
+  if (line) return [{ x: round(x), y: round(y) }, { x: round(x + width * 2), y: round(y + depth) }];
   return [{ x: round(x), y: round(y) }, { x: round(x + width), y: round(y) }, { x: round(x + width), y: round(y + depth) }, { x: round(x), y: round(y + depth) }];
 }
 

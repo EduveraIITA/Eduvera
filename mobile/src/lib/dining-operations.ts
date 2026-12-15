@@ -5,6 +5,15 @@ const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}(?:-[0-9a-
 const positive=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>0;
 export const diningCalendarDate=(v:string)=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(`${v}T12:00:00Z`))&&new Date(`${v}T12:00:00Z`).toISOString().slice(0,10)===v;
 export const diningShiftDate=(v:string,n:number)=>{if(!diningCalendarDate(v))throw new Error('Choose a valid calendar date.');return new Date(Date.parse(`${v}T12:00:00Z`)+n*86400000).toISOString().slice(0,10);};
+export function isDailyDiningPattern(days: readonly DiningPlanDay[]): boolean {
+ const first = days[0];
+ return !!first && days.length === 7 && new Set(days.map(day => day.weekday)).size === 7 && days.every(day =>
+  day.weekday >= 1 && day.weekday <= 7 && Number.isInteger(day.weekday)
+  && day.starts_at === first.starts_at && day.ends_at === first.ends_at
+  && day.end_day_offset === first.end_day_offset && day.start_fold === first.start_fold && day.end_fold === first.end_fold
+  && day.operator_person_id === first.operator_person_id && day.space_id === first.space_id && day.menu_text === first.menu_text);
+}
+
 export function diningWeeklyDay(day:DiningPlanDay,menuMode:'native'|'reference'):DiningPlanDayInput{
  const clock=/^(?:[01]\d|2[0-3]):[0-5]\d$/;
  if(!Number.isInteger(day.weekday)||day.weekday<1||day.weekday>7||!uuid(day.operator_person_id)||day.operator.id!==day.operator_person_id||day.space_id!==null&&(!uuid(day.space_id)||day.place?.id!==day.space_id)||!clock.test(day.starts_at)||!clock.test(day.ends_at)||![0,1].includes(day.end_day_offset)||(day.end_day_offset?day.ends_at>day.starts_at:day.ends_at<=day.starts_at)||!['reject','earlier','later'].includes(day.start_fold)||!['reject','earlier','later'].includes(day.end_fold)||typeof day.menu_text!=='string'||day.menu_text.length>4000)throw new Error('Review each weekday, operator and a serving window up to 24 hours.');

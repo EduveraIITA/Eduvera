@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { FacilitiesSettings, RepairDetail } from '../../packages/contracts/src/wire/features/facilities/facilitiesApi';
-import { createInitialRepairPhotoAttempt, facilitiesAcceptedReadPath, facilitiesActionObsolete, facilitiesCanAddPhoto, facilitiesConfirmationPath, facilitiesCurrentReadMatches, facilitiesPhotoFingerprint, facilitiesPhotoMetadata, facilitiesPhotoPath, facilitiesReceiptMatches, facilitiesSettingsBody, facilitiesSettingsFingerprint, FACILITIES_PHOTO_MAX_BYTES } from '../src/lib/facilities-native';
+import { createInitialRepairPhotoAttempt, facilitiesAcceptanceMinutes, facilitiesAcceptedReadPath, facilitiesActionObsolete, facilitiesCanAddPhoto, facilitiesConfirmationPath, facilitiesCurrentReadMatches, facilitiesPhotoFingerprint, facilitiesPhotoMetadata, facilitiesPhotoPath, facilitiesReceiptMatches, facilitiesSettingsBody, facilitiesSettingsFingerprint, FACILITIES_PHOTO_MAX_BYTES } from '../src/lib/facilities-native';
 import { NativePendingActionJournal, type NativePendingAction, type NativePendingScope } from '../src/lib/native-pending-action';
 
 const school = '10000000-0000-4000-8000-000000000001', repairId = '20000000-0000-4000-8000-000000000001', key = '30000000-0000-4000-8000-000000000001', person = '40000000-0000-4000-8000-000000000001';
@@ -62,6 +62,19 @@ test('first setup uses real revision zero and requires exact configured policy c
   assert.throws(() => facilitiesSettingsBody(settings, { ...values, emergency_contact: 'x'.repeat(301) }));
   assert.notEqual(facilitiesSettingsFingerprint(settings), facilitiesSettingsFingerprint({ ...settings, revision: 1 }));
   assert.notEqual(facilitiesSettingsFingerprint(settings), facilitiesSettingsFingerprint({ ...settings, can_manage: false }));
+});
+test('urgent follow-up keeps disabled and unsupported settings distinct and validates the schedule', () => {
+  const values = { handler_person_id: person, verifier_mode: 'reporter' as const, verifier_person_id: null, emergency_contact: '' };
+  assert.equal(facilitiesAcceptanceMinutes(' 5 '), 5);
+  assert.equal(facilitiesAcceptanceMinutes(''), null);
+  assert.equal(facilitiesAcceptanceMinutes('1440'), 1440);
+  for (const invalid of ['4', '1.5', '1441', '1e2']) assert.throws(() => facilitiesAcceptanceMinutes(invalid));
+  assert.equal(facilitiesSettingsBody(settings, values).urgent_acceptance_reminder_minutes, undefined);
+  assert.equal(facilitiesSettingsBody(settings, { ...values, urgent_acceptance_reminder_minutes: null }).urgent_acceptance_reminder_minutes, null);
+  assert.throws(() => facilitiesSettingsBody(settings, {
+    ...values, urgent_acceptance_reminder_minutes: 10, urgent_acceptance_escalation_minutes: 10,
+  }), /later/);
+  assert.notEqual(facilitiesSettingsFingerprint(settings), facilitiesSettingsFingerprint({ ...settings, urgent_acceptance_reminder_minutes: 5 }));
 });
 test('photo 2xx validates exact immutable upload and current detail, then exact receipt validates original revision', () => {
   assert.equal(facilitiesAcceptedReadPath({ ...savedDetail, revision: 8 }, action), path);

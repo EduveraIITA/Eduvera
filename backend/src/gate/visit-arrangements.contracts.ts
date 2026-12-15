@@ -31,7 +31,8 @@ export const visitMovementInput = visitCommand.extend({
   direction: z.enum(['in', 'out']),
   observed_count: z.number().int().min(1).max(5000),
   occurred_at: timestamp.optional(),
-}).strict();
+  correction: z.object({ movement_id: z.uuid(), reason: z.string().trim().min(3).max(500) }).strict().optional(),
+}).strict().refine(value => !value.correction || value.occurred_at === undefined, 'Corrections retain the original observation time.');
 
 export const visitListInput = z.object({
   view: z.enum(['upcoming', 'past', 'cancelled', 'all']).default('upcoming'),

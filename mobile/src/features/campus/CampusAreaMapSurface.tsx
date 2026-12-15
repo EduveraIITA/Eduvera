@@ -31,7 +31,7 @@ export function CampusAreaMapSurface({ viewport, boundary, point, simulation, di
   const frame = useMemo(() => departureMapFrame(viewport, width, height, simulation ? '' : TILE_TEMPLATE), [viewport, width, height, simulation]);
   const ready = simulation || frame.tiles.some(tile => tileStatus[tile.key] === 'loaded');
   const { gesture, target, preview } = useCampusAreaMapGestures({viewport, width, height,
-    drawing: drawing && ready, disabled, wheelZoom: fullscreen, onViewport, onPoint });
+    drawing, disabled, wheelZoom: fullscreen, onViewport, onPoint });
   const hasError = frame.tiles.some(tile => tileStatus[tile.key] === 'error');
   const tileKeys = frame.tiles.map(tile => tile.key).join(',');
   useEffect(() => {
@@ -61,7 +61,7 @@ export function CampusAreaMapSurface({ viewport, boundary, point, simulation, di
           style={[styles.map, !fullscreen && styles.compactMap, { backgroundColor: colors.row, borderColor: colors.border }]}>
           {width > 0 && height > 0 ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ translateX: preview.x }, { translateY: preview.y }, { scale: preview.scale }] }]}>
             {frame.tiles.map(tile => <CampusAreaMapTile key={`${retry}:${tile.key}`} tile={tile} onStatus={report} />)}
-            <Svg width={width} height={height} style={StyleSheet.absoluteFill} accessible={false}>
+            <Svg width={width} height={height} style={StyleSheet.absoluteFill} aria-hidden>
               {simulation ? <>
                 <Polygon points={asPath(CAMPUS_AREA_SIMULATION_FEATURES.grounds)} fill={colors.mint} stroke={colors.positive} strokeWidth={1.5} />
                 <Polyline points={asPath(CAMPUS_AREA_SIMULATION_FEATURES.path)} fill="none" stroke={colors.muted} strokeWidth={4} />
@@ -78,7 +78,7 @@ export function CampusAreaMapSurface({ viewport, boundary, point, simulation, di
             </Svg>
           </View> : null}
           {drawing && width > 0 && height > 0 ? <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <Svg width={width} height={height} accessible={false}>
+            <Svg width={width} height={height} aria-hidden>
               <Circle cx={width / 2} cy={height / 2} r={9} stroke={colors.surface} strokeWidth={3} fill="none" />
               <Circle cx={width / 2} cy={height / 2} r={9} stroke={colors.ink} strokeWidth={1.5} fill="none" />
               <Line x1={width / 2 - 4} x2={width / 2 + 4} y1={height / 2} y2={height / 2} stroke={colors.ink} strokeWidth={1.5} />
@@ -93,7 +93,7 @@ export function CampusAreaMapSurface({ viewport, boundary, point, simulation, di
       style={[styles.attribution, { backgroundColor: colors.surface, color: colors.link }]}>© OpenStreetMap contributors</Text>}
     {!simulation && !ready ? <View pointerEvents={hasError ? "box-none" : "none"} style={styles.message}>
       <Text accessibilityLiveRegion="polite" style={[styles.loading, { backgroundColor: colors.surface, color: colors.ink }]}>
-        {hasError ? 'Map imagery is unavailable' : 'Loading map…'}
+        {hasError ? 'Map imagery unavailable' : 'Loading imagery…'}
       </Text>
       {hasError ? <View style={[styles.retry, { backgroundColor: colors.surface }]}><ControlButton title="Retry map tiles" disabled={disabled} onPress={() => { setTileStatus({}); setRetry(value => value + 1); }} /></View> : null}
     </View> : null}

@@ -1,12 +1,35 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { FamilyReportCards, OwnReportCards, ResultPolicySnapshot } from '../../packages/contracts/src/academic-reports';
+import type { AcademicReportWorkspace, FamilyReportCards, OwnReportCards, ReportBatchDetail, ResultPolicySnapshot } from '../../packages/contracts/src/academic-reports';
 import type { FamilyResults } from '../../packages/contracts/src/assessments';
-import { assessmentMarksheetHtml, escapeMarksheetHtml, loadPublishedMarksheet, reportMarksheetHtml } from '../src/lib/published-marksheet';
+import { assessmentMarksheetHtml, escapeMarksheetHtml, loadPublishedMarksheet, loadPublishedReportPacket, loadPublishedTranscript, loadTranscriptPacket, reportMarksheetHtml } from '../src/lib/published-marksheet';
 
 const report: FamilyReportCards['reports'][number] = { report_student_id: 'report-student', batch_id: 'release-two', sequence: 2, published_at: '2026-10-29T10:00:00Z', correction_reason: '<script>steal()</script>', scheme_id: 'scheme', scheme_name: 'Term <One>', term_name: 'First term', academic_year: '2026–2027', class_name: 'Historical class', outcome: 'incomplete', overall_percentage: null, overall_grade: '', class_teacher_comment: 'Review & continue', principal_comment: 'No inferred zero', subjects: [{ id: 'subject', subject_name: 'Physics <img src=x onerror=steal()>', color: '', icon: '', outcome: 'incomplete', percentage: null, grade: '', passed: null }] };
 const data: FamilyReportCards = { student: { id: 'learner', first_name: 'Learner', last_name: '<Student>', admission_number: 'ADM&1', class_name: 'Current class' }, reports: [report] };
 const assessment: FamilyResults['results'][number] = { id: 'assessment', title: 'Assessment', assessment_kind: 'test', maximum_marks: '50', scheduled_at: null, subject_name: 'Physics', color: '', icon: '', cycle_name: 'Cycle', term_name: 'Term', academic_year: '2026', class_name: 'Frozen class', publication_id: 'publication-two', sequence: 2, published_at: '2026-10-29T10:00:00Z', outcome: 'absent', marks: null, grade: '', feedback: 'Keep <all> meanings' };
+
+test('longitudinal print uses verified published reports across years without revealing withheld marks',async()=>{
+  const earlier={...report,scheme_id:'earlier',batch_id:'earlier-release',academic_year:'2025–2026',outcome:'withheld' as const,overall_percentage:'93.37'};
+  const options={schoolId:'campus',studentId:data.student.id,schoolName:'Campus',worldLabel:'Simulation · isolated',assertCurrent(){},
+    read:async<T>(path:string)=>{assert.equal(path,'/api/v1/schools/campus/academic-reports/family/?student_id=learner');return {...data,school_name:'Named campus',reports:[report,earlier]} as T;}};
+  const html=await loadPublishedTranscript(options);
+  assert.ok(html.indexOf('earlier-release')<html.indexOf('release-two'));
+  assert.match(html,/Unsigned copy/);assert.match(html,/Simulation · isolated/);assert.doesNotMatch(html,/93\.37|<img src=x|steal\(\)<\/script>/);
+  await assert.rejects(loadPublishedTranscript({...options,studentId:'foreign',read:async<T>()=>data as T}),/exact learner/);
+});
+
+test('bulk transcript binds the current release and exact ordered learner identities',async()=>{
+  const learners=[{reportId:'first',personId:'one'},{reportId:'second',personId:'two'}];
+  const packet={school_id:'campus',school_name:'Named campus',batch_id:'batch',batch_revision:4,learners:learners.map((learner,index)=>({report_id:learner.reportId,person_id:learner.personId,
+    first_name:index===0?'Anaya':'Kavita',last_name:'Rao',admission_number:null,reports:[report]}))};
+  const options={schoolId:'campus',schoolName:'Campus',batchId:'batch',batchRevision:4,learners,assertCurrent(){},
+    read:async<T>(path:string)=>{assert.equal(path,'/api/v1/schools/campus/academic-reports/batches/batch/transcripts/?revision=4&report_id=first&report_id=second');return packet as T;}};
+  const html=await loadTranscriptPacket(options);
+  assert.equal(html.match(/<article class="sheet">/g)?.length,2);
+  assert.match(html,/Anaya Rao/);assert.match(html,/Kavita Rao/);
+  await assert.rejects(loadTranscriptPacket({...options,read:async<T>()=>({...packet,learners:[...packet.learners].reverse()}) as T}),/another learner/);
+  await assert.rejects(loadTranscriptPacket({...options,read:async<T>()=>({...packet,batch_revision:5}) as T}),/exact learner packet/);
+});
 test('private marksheet escapes every user string and includes immutable release/historical class semantics', () => {
   const html = reportMarksheetHtml(data, report, 'Campus <Name>', 'Simulation · run-a');
   assert.ok(html.startsWith('<!DOCTYPE html>')); assert.ok(html.includes('Term &lt;One&gt;')); assert.ok(html.includes('&lt;script&gt;steal()&lt;/script&gt;')); assert.ok(!html.includes('<script>')); assert.ok(!html.includes('<img src=x'));
@@ -120,4 +143,71 @@ test('letter-grade report tables omit numerical score and GPA columns', () => {
   assert.match(results, /<td>A<\/td><td>Pass<\/td>/);
   assert.doesNotMatch(results, /Percentage|Grade points|92%|SGPA/);
   assert.match(html, /<dt>Grade<\/dt><dd>A<\/dd>/);
+});
+
+const printBatch: ReportBatchDetail = {
+  batch: {
+    id: report.batch_id, scheme_id: report.scheme_id, class_section_id: "class", academic_year: report.academic_year,
+    scheme_name: report.scheme_name, class_name: "Class 8 A", term_name: report.term_name, review_mode: "owner_review",
+    sequence: 2, status: "published", revision: 4, correction_reason: "", generated_at: report.published_at,
+    published_at: report.published_at, learner_count: 2, incomplete_count: 0, review_note: "", publication_note: "",
+  },
+  students: [
+    { ...data.student, id: "first", student_id: "student-a", first_name: "Sana", last_name: "Fixture", roll_number: 1,
+      outcome: "complete", overall_percentage: "86", overall_grade: "A", class_teacher_comment: "", principal_comment: "", comment_revision: 1 },
+    { ...data.student, id: "second", student_id: "student-b", first_name: "Asha", last_name: "Fixture", roll_number: 2,
+      outcome: "withheld", overall_percentage: "97", overall_grade: "SECRET", class_teacher_comment: "", principal_comment: "", comment_revision: 1 },
+  ],
+  subjects: [
+    { ...report.subjects[0]!, report_student_id: "first", subject_name: "Algebra", outcome: "complete", percentage: "86", grade: "A", passed: true },
+    { ...report.subjects[0]!, id: "subject-b", report_student_id: "second", subject_name: "Geometry", outcome: "complete", percentage: "97", grade: "SECRET", passed: true },
+  ],
+  components: [],
+};
+
+const packetWorkspace: AcademicReportWorkspace = { mode: "staff", batches: [printBatch.batch], schemes: [{
+  id: report.scheme_id, term_id: "term", class_section_id: "class", name: report.scheme_name, code: "TERM",
+  status: "active", absence_treatment: "incomplete", review_mode: "owner_review", revision: 1,
+  term_name: report.term_name, academic_year: report.academic_year, class_name: "Class 8 A", subject_count: 2, report_count: 1,
+}] };
+
+const packetRequest = {
+  schoolId: "test-school", schoolName: "Campus", worldLabel: "Simulation · packet fixture",
+  batchId: report.batch_id, batchRevision: 4, reportIds: ["first", "second"], workspace: packetWorkspace,
+  assertCurrent() {},
+  async read<T>(path: string) {
+    assert.equal(path, "/api/v1/schools/test-school/academic-reports/batches/release-two/");
+    return printBatch as T;
+  },
+};
+
+test("staff packet reads the exact release once and keeps each learner's results on their own sheet", async () => {
+  const html = await loadPublishedReportPacket(packetRequest);
+  const articles = html.match(/<article class="sheet">[\s\S]*?<\/article>/g) ?? [];
+  assert.equal(articles.length, 2);
+  assert.match(articles[0]!, /Sana Fixture[\s\S]*Algebra[\s\S]*86%/);
+  assert.doesNotMatch(articles[0]!, /Asha|Geometry/);
+  assert.match(articles[1]!, /Asha Fixture[\s\S]*Geometry[\s\S]*Withheld/);
+  assert.doesNotMatch(articles[1]!, /Sana|Algebra|97%|SECRET/);
+  assert.equal((html.match(/aria-hidden="true">SIMULATION/g) ?? []).length, 1);
+  const single = await loadPublishedReportPacket({ ...packetRequest, reportIds: ["second"] });
+  assert.match(single, /Asha Fixture/);
+  assert.doesNotMatch(single, /Sana|Algebra/);
+});
+
+test("staff packet refuses draft, changed revision, missing learner, duplicates, and changed scope", async () => {
+  await assert.rejects(loadPublishedReportPacket({ ...packetRequest, batchRevision: 3 }), /release changed/);
+  await assert.rejects(loadPublishedReportPacket({
+    ...packetRequest,
+    read: async <T>() => ({ ...printBatch, batch: { ...printBatch.batch, status: "draft", published_at: null } }) as T,
+  }), /release changed/);
+  await assert.rejects(loadPublishedReportPacket({ ...packetRequest, reportIds: ["other"] }), /no longer in this release/);
+  await assert.rejects(loadPublishedReportPacket({ ...packetRequest, reportIds: ["first", "first"] }), /valid set/);
+  await assert.rejects(loadPublishedReportPacket({ ...packetRequest, reportIds: Array.from({ length: 41 }, (_, index) => String(index)) }), /valid set/);
+  let current = true;
+  await assert.rejects(loadPublishedReportPacket({
+    ...packetRequest,
+    assertCurrent() { if (!current) throw new Error("World changed"); },
+    read: async <T>() => { current = false; return printBatch as T; },
+  }), /World changed/);
 });

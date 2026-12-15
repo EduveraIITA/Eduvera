@@ -17,12 +17,13 @@ const count = (value: unknown) => typeof value === 'number' && Number.isSafeInte
 
 export function accountMoreItems(manifest: WorkspaceManifest): readonly WorkspaceMoreItem[] { return manifest.more.groups?.length ? manifest.more.groups.flatMap(group => group.items) : [...manifest.more.setup, ...(manifest.more.other ?? [])]; }
 /** Compatibility audience keys select existing APIs; they never grant authority. */
-export function accountConnectionContexts(manifest: WorkspaceManifest): AccountConnectionContext[] {
-  const result: AccountConnectionContext[] = [], items = accountMoreItems(manifest);
-  if (items.some(item => item.key === 'governance')) result.push({ key: 'institution', label: 'Institution operations', detail: 'Institution-wide work visible to you', audience: 'principal' });
-  if (items.some(item => item.key === 'responsibilities')) result.push({ key: 'assigned-work', label: 'My assigned work', detail: 'Schedules and updates from active responsibilities', audience: 'teacher' });
+export function accountConnectionContexts(manifest: WorkspaceManifest, roles: ReadonlySet<string>): AccountConnectionContext[] {
+  const result: AccountConnectionContext[] = [];
+  if (roles.has('admin')) result.push({ key: 'institution', label: 'Institution operations', detail: 'Institution-wide work visible to you', audience: 'principal' });
+  if (roles.has('staff')) result.push({ key: 'assigned-work', label: 'My assigned work', detail: 'Schedules and updates from active responsibilities', audience: 'teacher' });
   for (const scope of manifest.areas.flatMap(area => [...area.scopes, ...area.surfaces.flatMap(surface => surface.scopes)])) {
-    if (!['self', 'dependent'].includes(scope.kind) || scope.id && !accountUuid(scope.id) || scope.kind === 'dependent' && !scope.id) continue;
+    if (!['self', 'dependent'].includes(scope.kind) || !accountUuid(scope.id)) continue;
+    if (!roles.has(scope.kind === 'dependent' ? 'guardian' : 'student')) continue;
     const key = `${scope.kind}:${scope.id ?? 'self'}`; if (result.some(context => context.key === key)) continue;
     result.push({ key, label: scope.kind === 'dependent' ? scope.label || 'Linked learner' : 'My learning', detail: scope.kind === 'dependent' ? 'Learning schedule and updates available through this relationship' : 'My timetable, assessments and campus dates', audience: scope.kind === 'dependent' ? 'parent' : 'student', ...(scope.id ? { studentId: scope.id } : {}) });
   }

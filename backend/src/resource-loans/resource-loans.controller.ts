@@ -19,6 +19,14 @@ export class ResourceLoansController {
   }
   return this.resources.detail(req.authUser,school,loanId,z.enum(['mine','loans']).optional().parse(view));
  }
+ @Post('items/retained-writes/:key/discard') @HttpCode(200)
+ discardItem(@Req() req: AuthenticatedRequest, @Param('schoolId') school: string, @Param('key') key: string) {
+  return this.resources.discardItemWrite(req.authUser, school, z.uuid().parse(key));
+ }
+ @Post('loans/:id/retained-writes/:key/discard') @HttpCode(200)
+ discardLoan(@Req() req: AuthenticatedRequest, @Param('schoolId') school: string, @Param('id') id: string, @Param('key') key: string) {
+  return this.resources.discardLoanWrite(req.authUser, school, z.uuid().parse(id), z.uuid().parse(key));
+ }
  @Get('loans/:id/confirmation') confirmation(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string,@Param('id') id:string,@Query('command_id') commandId:string){return this.resources.confirmation(req.authUser,school,z.uuid().parse(id),z.uuid().parse(commandId));}
  @Post('loans/:id/returns') @HttpCode(200) receive(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string,@Param('id') id:string){return this.resources.recordReturn(req.authUser,school,z.uuid().parse(id),req.body);}
  @Post('loans/:id/due-date') @HttpCode(200) due(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string,@Param('id') id:string){return this.resources.changeDue(req.authUser,school,z.uuid().parse(id),req.body);}

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Kysely, PostgresDialect, sql } from "kysely";
+import sharp from "sharp";
 import { Pool, types } from "pg";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { EXECUTION_EFFECT_KINDS } from "../src/campus-model-core/execution-effects.contracts.js";
@@ -131,6 +132,7 @@ describe.skipIf(!enabled || !target)(
       const opened: Awaited<ReturnType<typeof openWorld>>[] = [];
       const input = {
         kind: "map_area", idempotency_key: randomUUID(), label: "Rehearsed campus map",
+        research:{name:"Public example campus",planUrl:"https://school.edu/plan.pdf"},
         boundary: [
           { latitude: 28.61155, longitude: 77.23025 }, { latitude: 28.61155, longitude: 77.2316 },
           { latitude: 28.61255, longitude: 77.2316 }, { latitude: 28.61255, longitude: 77.23025 },
@@ -152,6 +154,7 @@ describe.skipIf(!enabled || !target)(
             const result = await world.importer.import(f.user, f.schoolId, f.campusId, input);
             expect(result.assistance).toMatchObject({ status: "simulation", messages: [{ version: "1.0" }] });
             expect(result.document.source.drawn_boundary).toEqual(input.boundary);
+            expect(result.document.source.map_evidence?.public_research).toBe("simulation");
             expect(result.document.elements.map(element => element.label)).toEqual(["Learning block", "Library", "Campus walk", "Sports ground"]);
             expect(await world.importer.import(f.user, f.schoolId, f.campusId, input)).toEqual(result);
             await expect(world.importer.import(f.user, f.schoolId, f.campusId, { ...input, label: "Changed boundary proposal" })).rejects.toThrow(/already used/);
@@ -563,17 +566,21 @@ describe.skipIf(!enabled || !target)(
               command(4),
             ),
           ).toMatchObject({ version: 5 });
-          const branchImage = await world.scenes.uploadImage(
-            f.user,
-            f.schoolId,
-            f.campusId,
-            {
-              idempotency_key: randomUUID(),
-              rights_confirmed: true,
-              data_url: campusScenePng,
-            },
-          );
+          const tiff = await sharp({ create:{width:18,height:12,channels:3,background:"#376c56"} }).tiff().toBuffer();
+          const branchUpload = {
+            idempotency_key: randomUUID(),
+            rights_confirmed: true,
+            data_url: `data:image/tiff;base64,${tiff.toString("base64")}`,
+          };
+          const branchImage = await world.scenes.uploadImage(f.user,f.schoolId,f.campusId,branchUpload);
+          expect(branchImage.image).toMatchObject({
+            mime_type:"image/png",width:18,height:12,source:{mime_type:"image/tiff",byte_size:tiff.length},
+          });
           expect(branchImage.image.id).not.toBe(imageId);
+          await expect(world.scenes.uploadImage(f.user,f.schoolId,f.campusId,branchUpload))
+            .resolves.toEqual({image:branchImage.image,replayed:true});
+          const raster = await world.scenes.readImage(f.user,f.schoolId,f.campusId,branchImage.image.id);
+          await expect(sharp(raster.bytes).metadata()).resolves.toMatchObject({format:"png",width:18,height:12});
           const fetch = vi
             .spyOn(globalThis, "fetch")
             .mockRejectedValue(

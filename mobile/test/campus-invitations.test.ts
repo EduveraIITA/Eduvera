@@ -14,6 +14,13 @@ test('workspace parsing validates rows, target identities and delivery states wh
   const result = parseCampusInvitationWorkspace(workspace, school); assert.equal(result.staff[0]!.reference, 'T01'); assert.equal(JSON.stringify(result).includes('never-retain-this'), false);
   for (const changed of [{ ...workspace, can_invite_admin: 'yes' }, { ...workspace, staff: [null] }, { ...workspace, students: [...workspace.students, ...workspace.students] }, { ...workspace, invitations: [{ ...detail, role: 'invented' }] }, { ...workspace, invitations: [{ ...detail, delivery: 'delivered' }] }, { ...workspace, invitations: [{ ...detail, expires_at: 'bad' }] }]) assert.throws(() => parseCampusInvitationWorkspace(changed, school));
 });
+test('a staff member without contact email remains selectable on older servers', () => {
+  const staff = [{ ...workspace.staff[0], email: '' }];
+  const parsed = parseCampusInvitationWorkspace({ ...workspace, staff }, school);
+  assert.equal(parsed.staff[0]?.email, null);
+  assert.deepEqual(campusInvitationBody('staff', person, 'teacher@example.test', parsed), body);
+  assert.throws(() => parseCampusInvitationWorkspace({ ...workspace, staff: [{ ...staff[0], email: 'invalid' }] }, school));
+});
 test('creation uses exact current staff/student/guardian records and conditional admin authority', () => {
   const source = parseCampusInvitationWorkspace(workspace, school);
   assert.deepEqual(campusInvitationBody('staff', person, ' TEACHER@example.test ', source), body);

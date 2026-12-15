@@ -350,6 +350,13 @@ describe.skipIf(!enabled)("Native Dining commands, facts and recovery", () => {
           expect.objectContaining({ issue_id: issue.id, action: "resolve" }),
         ]),
       );
+      const href = `/areas/dining?session_id=${source.id}&issue_id=${issue.id}`;
+      const assignedNotice = await db.selectFrom('notifications').select(['recipient_id','title','body','attention_eligible'])
+        .where('link','=',href).execute();
+      expect(assignedNotice).toEqual([{
+        recipient_id:f.user.id,title:'Dining report assigned to you',
+        body:'Open Dining to review the report.',attention_eligible:false,
+      }]);
       issue = await f.dining.actIssue(f.user, f.schoolId, issue.id, {
         ...command(issue.revision),
         action: "accept",

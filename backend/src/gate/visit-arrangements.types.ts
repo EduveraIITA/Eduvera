@@ -41,4 +41,6 @@ export interface GateVisitArrangementRevisionTable {
   contact_label: string;
   actor_label: string;
   snapshot: unknown;
+  corrected_movement_command_id: string | null;
+  correction_reason: string | null;
 }

@@ -9,9 +9,11 @@ import type { Database } from '../database/types.js';
 import { SchoolEventService } from '../school/school-event.service.js';
 import { campaignInput, DEFAULT_PARAMETERS, responseInput, feedbackReleasePolicy, summarizeRatings, validRatingKeys, type Ratings } from './feedback-rules.js';
 type Db = DatabaseService | Transaction<Database>;
-interface Campaign { id:string; school_id:string; teacher_user_id:string; class_section_id:string; title:string; audience:'students'|'parents'; parameters:string[]; closes_at:Date; closed_at:Date|null; teacher_name:string; class_name:string; is_closed:boolean; response_count:number; submitted?:boolean }
-const projection = sql`c.id,c.school_id,c.teacher_user_id,c.class_section_id,c.title,c.audience,c.parameters,c.closes_at,c.closed_at,
-  u.first_name||' '||u.last_name AS teacher_name,cs.grade||cs.section AS class_name,
+interface Campaign { id:string; school_id:string; teacher_user_id:string|null; teacher_person_id:string|null; class_section_id:string; title:string; audience:'students'|'parents'; parameters:string[]; closes_at:Date; closed_at:Date|null; teacher_name:string; class_name:string; is_closed:boolean; response_count:number; submitted?:boolean }
+const campusTeacherName = sql`NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '')`;
+const projection = sql`c.id,c.school_id,c.teacher_user_id,c.teacher_person_id,c.class_section_id,c.title,c.audience,c.parameters,c.closes_at,c.closed_at,
+  COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', subject.first_name, subject.last_name)), ''),${campusTeacherName},'Campus teacher') AS teacher_name,
+  concat_ws(' ',cs.grade,NULLIF(cs.section,'')) AS class_name,
   (c.closed_at IS NOT NULL OR c.closes_at<=now()) AS is_closed`;
 @Injectable()
 export class TeacherFeedbackService {
@@ -26,13 +28,15 @@ export class TeacherFeedbackService {
   private async campaign(db:Db,school:string,id:string,lock=false) {
     if (!z.uuid().safeParse(id).success) throw new BadRequestException('Invalid feedback request.');
     const row=(await sql<Campaign>`SELECT ${projection} FROM teacher_feedback_campaigns c
-      JOIN users u ON u.id=c.teacher_user_id JOIN class_sections cs ON cs.id=c.class_section_id
+      LEFT JOIN users u ON u.id=c.teacher_user_id
+      LEFT JOIN school_people subject ON subject.school_id=c.school_id AND subject.id=c.teacher_person_id
+      JOIN class_sections cs ON cs.id=c.class_section_id AND cs.school_id=c.school_id
       WHERE c.school_id=${school}::uuid AND c.id=${id}::uuid ${lock?sql`FOR UPDATE OF c`:sql``}`.execute(db)).rows[0];
     if(!row) throw new NotFoundException('Feedback request not found.'); return row;
   }
   private eligible(user:AuthUser) {
     // Re-evaluate current enrollment, term and guardian relationship on every read and submission.
-    return sql`c.teacher_user_id<>${user.id}::uuid AND EXISTS (
+    return sql`NOT teacher_feedback_actor_is_subject(c.school_id,c.teacher_person_id,c.teacher_user_id,${user.id}::uuid) AND EXISTS (
       SELECT 1 FROM enrollments e JOIN students s ON s.id=e.student_id AND s.school_id=c.school_id
       JOIN academic_terms term ON term.id=e.term_id AND term.school_id=c.school_id
       JOIN schools school ON school.id=c.school_id
@@ -62,7 +66,7 @@ export class TeacherFeedbackService {
       JOIN school_memberships membership ON membership.school_id=campaign.school_id AND membership.user_id=student.user_id
         AND membership.role='student' AND membership.is_active
       WHERE campaign.school_id=${school}::uuid AND campaign.id=${id}::uuid AND campaign.audience='students'
-        AND campaign.teacher_user_id<>student.user_id
+        AND NOT teacher_feedback_actor_is_subject(campaign.school_id,campaign.teacher_person_id,campaign.teacher_user_id,student.user_id)
         AND (now() AT TIME ZONE school.timezone)::date BETWEEN GREATEST(enrollment.enrolled_on,term.starts_on) AND term.ends_on
         AND NOT EXISTS(SELECT 1 FROM teacher_feedback_responses response
           WHERE response.campaign_id=campaign.id AND response.respondent_user_id=student.user_id)
@@ -79,7 +83,7 @@ export class TeacherFeedbackService {
       JOIN school_memberships membership ON membership.school_id=campaign.school_id AND membership.user_id=parent.user_id
         AND membership.role='guardian' AND membership.is_active
       WHERE campaign.school_id=${school}::uuid AND campaign.id=${id}::uuid AND campaign.audience='parents'
-        AND campaign.teacher_user_id<>parent.user_id
+        AND NOT teacher_feedback_actor_is_subject(campaign.school_id,campaign.teacher_person_id,campaign.teacher_user_id,parent.user_id)
         AND (now() AT TIME ZONE school.timezone)::date BETWEEN GREATEST(enrollment.enrolled_on,term.starts_on) AND term.ends_on
         AND NOT EXISTS(SELECT 1 FROM teacher_feedback_responses response
           WHERE response.campaign_id=campaign.id AND response.respondent_user_id=parent.user_id)
@@ -94,13 +98,23 @@ export class TeacherFeedbackService {
   }
   async workspace(user:AuthUser,school:string) {
     await this.member(this.db,user,school,true);
-    const teachers=(await sql<{id:string;name:string}>`SELECT DISTINCT u.id,u.first_name||' '||u.last_name AS name FROM users u
+    const teachers=(await sql<{id:string;name:string}>`SELECT DISTINCT u.id,
+      COALESCE(${campusTeacherName}, CASE WHEN u.id=${user.id}::uuid THEN NULLIF(u.email,'') END, 'Campus teacher') AS name FROM users u
       JOIN school_memberships m ON m.user_id=u.id WHERE m.school_id=${school}::uuid AND m.is_active AND u.is_active AND m.role IN ('staff','admin') ORDER BY name`.execute(this.db)).rows;
+    const offline_teachers=(await sql<{id:string;name:string}>`
+      SELECT person.id,concat_ws(' ',person.first_name,NULLIF(person.last_name,'')) AS name
+      FROM staff_profiles profile JOIN school_people person ON person.school_id=profile.school_id AND person.id=profile.person_id
+      WHERE profile.school_id=${school}::uuid AND profile.staff_kind='teaching' AND profile.status='active'
+        AND profile.user_id IS NULL AND person.retired_at IS NULL
+      ORDER BY name,person.id
+    `.execute(this.db)).rows;
     const classes=await this.db.selectFrom('class_sections').select(['id','grade','section','academic_year']).where('school_id','=',school).orderBy('grade').orderBy('section').execute();
     const campaigns=(await sql<Campaign>`SELECT ${projection},(SELECT count(*)::int FROM teacher_feedback_responses r WHERE r.campaign_id=c.id) AS response_count
-      FROM teacher_feedback_campaigns c JOIN users u ON u.id=c.teacher_user_id JOIN class_sections cs ON cs.id=c.class_section_id
+      FROM teacher_feedback_campaigns c LEFT JOIN users u ON u.id=c.teacher_user_id
+      LEFT JOIN school_people subject ON subject.school_id=c.school_id AND subject.id=c.teacher_person_id
+      JOIN class_sections cs ON cs.id=c.class_section_id AND cs.school_id=c.school_id
       WHERE c.school_id=${school}::uuid ORDER BY c.created_at DESC LIMIT 100`.execute(this.db)).rows;
-    return {teachers,classes,campaigns,default_parameters:DEFAULT_PARAMETERS};
+    return {teachers,offline_teachers,classes,campaigns,default_parameters:DEFAULT_PARAMETERS};
   }
   async create(user:AuthUser,school:string,body:unknown) {
     const parsed=campaignInput.safeParse(body); if(!parsed.success) throw new BadRequestException('Choose a teacher, class, audience, deadline and 1–10 distinct parameters.');
@@ -108,12 +122,32 @@ export class TeacherFeedbackService {
     if(deadline<=executionNow().getTime() || deadline>executionNow().getTime()+90*86400000) throw new BadRequestException('Choose a future deadline within 90 days.');
     return this.db.transaction().execute(async db=>{
       await this.member(db,user,school,true);
-      const teacher=await db.selectFrom('school_memberships as m').innerJoin('users as u','u.id','m.user_id').select('u.id')
-        .where('m.school_id','=',school).where('m.user_id','=',data.teacher_user_id).where('m.role','in',['staff','admin']).where('m.is_active','=',true).where('u.is_active','=',true).executeTakeFirst();
+      let teacherUserId: string | null = null;
+      let teacherPersonId: string | null = null;
+      if (data.teacher_person_id) {
+        const teacher = await db.selectFrom('staff_profiles as profile').innerJoin('school_people as person', join => join
+          .onRef('person.id','=','profile.person_id').onRef('person.school_id','=','profile.school_id'))
+          .select('person.id').where('profile.school_id','=',school).where('person.id','=',data.teacher_person_id)
+          .where('profile.staff_kind','=','teaching').where('profile.status','=','active')
+          .where('profile.user_id','is',null).where(sql<boolean>`person.retired_at IS NULL`).forShare().executeTakeFirst();
+        if (teacher) teacherPersonId = teacher.id;
+      } else if (data.teacher_user_id) {
+        const teacher = await db.selectFrom('school_memberships as m').innerJoin('users as u','u.id','m.user_id').select('u.id')
+          .where('m.school_id','=',school).where('m.user_id','=',data.teacher_user_id).where('m.role','in',['staff','admin'])
+          .where('m.is_active','=',true).where('u.is_active','=',true).executeTakeFirst();
+        if (teacher) {
+          teacherUserId = teacher.id;
+          const person = (await sql<{person_id:string}>`SELECT person_id FROM staff_profiles
+            WHERE school_id=${school}::uuid AND user_id=${teacher.id}::uuid AND status='active'
+              AND campus_model_account_person_is_active(school_id,${teacher.id}::uuid,person_id,now())
+            FOR SHARE`.execute(db)).rows[0];
+          teacherPersonId = person?.person_id ?? null;
+        }
+      }
       const classroom=await db.selectFrom('class_sections').select('id').where('id','=',data.class_section_id).where('school_id','=',school).executeTakeFirst();
-      if(!teacher||!classroom) throw new BadRequestException('Teacher and class must belong to this institution.');
-      const row=(await sql<{id:string}>`INSERT INTO teacher_feedback_campaigns(school_id,teacher_user_id,class_section_id,title,audience,parameters,closes_at,created_by)
-        VALUES(${school}::uuid,${data.teacher_user_id}::uuid,${data.class_section_id}::uuid,${data.title},${data.audience},${JSON.stringify(data.parameters)}::jsonb,${data.closes_at}::timestamptz,${user.id}::uuid) RETURNING id`.execute(db)).rows[0]!;
+      if ((!teacherUserId && !teacherPersonId) || !classroom) throw new BadRequestException('Teacher and class must belong to this institution.');
+      const row=(await sql<{id:string}>`INSERT INTO teacher_feedback_campaigns(school_id,teacher_user_id,teacher_person_id,class_section_id,title,audience,parameters,closes_at,created_by)
+        VALUES(${school}::uuid,${teacherUserId}::uuid,${teacherPersonId}::uuid,${data.class_section_id}::uuid,${data.title},${data.audience},${JSON.stringify(data.parameters)}::jsonb,${data.closes_at}::timestamptz,${user.id}::uuid) RETURNING id`.execute(db)).rows[0]!;
       await this.audit(db,user,school,row.id,'created');
       await this.emit(db,school,row.id,'campaign_created',[...await this.administratorIds(db,school),...await this.pendingRespondentIds(db,school,row.id)],`teacher-feedback:${row.id}:campaign-created`);
       return {id:row.id};
@@ -157,7 +191,8 @@ export class TeacherFeedbackService {
       ), rounds AS (
         SELECT c.id,c.parameters,LEAST(c.closed_at,c.closes_at) AS ended
         FROM teacher_feedback_campaigns c CROSS JOIN current_request current
-        WHERE c.school_id=${school}::uuid AND c.teacher_user_id=current.teacher_user_id
+        WHERE c.school_id=${school}::uuid AND (CASE WHEN c.teacher_person_id IS NOT NULL AND current.teacher_person_id IS NOT NULL
+          THEN c.teacher_person_id=current.teacher_person_id ELSE c.teacher_user_id=current.teacher_user_id END)
           AND c.class_section_id=current.class_section_id AND c.audience=current.audience
           AND c.parameters @> current.parameters AND current.parameters @> c.parameters
           AND (c.closed_at IS NOT NULL OR c.closes_at<=now())
@@ -179,7 +214,9 @@ export class TeacherFeedbackService {
   async pending(user:AuthUser,school:string) {
     await this.member(this.db,user,school);
     const campaigns=(await sql<Campaign>`SELECT ${projection},EXISTS(SELECT 1 FROM teacher_feedback_responses r WHERE r.campaign_id=c.id AND r.respondent_user_id=${user.id}::uuid) AS submitted
-      FROM teacher_feedback_campaigns c JOIN users u ON u.id=c.teacher_user_id JOIN class_sections cs ON cs.id=c.class_section_id
+      FROM teacher_feedback_campaigns c LEFT JOIN users u ON u.id=c.teacher_user_id
+      LEFT JOIN school_people subject ON subject.school_id=c.school_id AND subject.id=c.teacher_person_id
+      JOIN class_sections cs ON cs.id=c.class_section_id AND cs.school_id=c.school_id
       WHERE c.school_id=${school}::uuid AND c.closed_at IS NULL AND c.closes_at>now() AND ${this.eligible(user)} ORDER BY c.closes_at,c.id`.execute(this.db)).rows;
     return {campaigns};
   }

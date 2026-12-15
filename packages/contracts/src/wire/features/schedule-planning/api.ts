@@ -1,8 +1,17 @@
 /** Shared declaration-only contracts used by the universal frontend.
  * Keep domain authority and HTTP execution with the owning services. */
-import type { SchedulePeriod } from '../../../schedule-period';
+import type { SchedulePeriod, SchedulePlaceChoice } from '../../../schedule-period';
 import type { PrincipalTimetableResponse } from '../operations/api';
 
 export interface ScheduleVersion { id:string; class_section_id:string; term_id:string; state:'draft'|'published'; starts_on:string; ends_on:string; revision:number; baseline:boolean; periods:SchedulePeriod[]; }
 
-export interface ScheduleScreen extends PrincipalTimetableResponse { school_id:string; versions:ScheduleVersion[]; }
+export interface ScheduleScreen extends PrincipalTimetableResponse {
+  school_id: string;
+  recurring_staff_without_login?: Array<{ id: string; name: string; retained_only?: boolean }>;
+  recurring_places?: SchedulePlaceChoice[];
+  versions: ScheduleVersion[];
+  campuses?: Array<{ id: string; name: string }>;
+  class_campus_date?: string;
+  campus_term_windows?: Array<{ campus_id: string; starts_on: string; ends_on: string }>;
+  classes: Array<PrincipalTimetableResponse['classes'][number] & { campus_id?: string | null }>;
+}

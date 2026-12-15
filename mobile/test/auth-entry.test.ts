@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {nativeAuthDestination} from '../src/auth/auth-entry';
+import {campusSelectionReturn,nativeAuthDestination} from '../src/auth/auth-entry';
 import {canRetainSessionPresentation} from '../src/auth/session-presentation';
 import type {SessionState} from '../src/auth/session-types';
 const session:SessionState={status:'authenticated',user:{id:'actor',username:'actor',email:'',first_name:'',last_name:'',display_name:'',email_verified:true,active_school_id:'campus'},memberships:[{id:'member',school_id:'campus',school_name:'Campus',role:'admin'}],environment:{mode:'live',institution_id:'campus'},error:null,setupRequired:false};
@@ -8,7 +8,7 @@ test('entry uses actual company and onboarding authority, never a role label',()
  assert.equal(nativeAuthDestination(session),'/today');
  assert.equal(nativeAuthDestination({...session,companyOperator:true}),'/company');
  assert.equal(nativeAuthDestination({...session,onboarding:{status:'purpose_required'}}),'/onboarding/start');
- assert.equal(nativeAuthDestination({...session,user:{...session.user!,email_verified:false}},'/areas/fees'),'/more/account/security?from=%2Fareas%2Ffees');
+ assert.equal(nativeAuthDestination({...session,user:{...session.user!,email_verified:false}},'/areas/attendance'),'/areas/attendance');
  assert.equal(nativeAuthDestination({...session,memberships:[]}),'/onboarding/start');
 });
 test('entry keeps a valid in-app continuation and rejects external or auth-loop next values',()=>{
@@ -17,4 +17,18 @@ test('entry keeps a valid in-app continuation and rejects external or auth-loop 
 });
 test('company privilege revocation clears protected presentation on recheck',()=>{
  assert.equal(canRetainSessionPresentation({...session,companyOperator:true},{...session,companyOperator:false}),false);
+});
+
+test('unselected multi-campus entry opens the existing chooser and keeps only a scoped return',()=>{
+ const next='/work/in-out/approvals?visitor=one&school=second';
+ const unselected:SessionState={...session,user:{...session.user!,active_school_id:null},environment:{mode:'live'},
+   memberships:[...session.memberships,{id:'another',school_id:'second',school_name:'Second',role:'staff'}]};
+ assert.equal(nativeAuthDestination(unselected),'/more/account/campuses?choose=1');
+ const entry=new URL(nativeAuthDestination(unselected,next),'https://thatcampus.invalid');
+ assert.equal(entry.pathname,'/more/account/campuses');
+ assert.equal(entry.searchParams.get('from'),next);
+ assert.equal(campusSelectionReturn(entry.searchParams.get('from'),'second'),next);
+ assert.equal(campusSelectionReturn(entry.searchParams.get('from'),'campus'),'/today');
+ assert.equal(campusSelectionReturn('/more/account/campuses?choose=1','campus'),'/today');
+ assert.equal(campusSelectionReturn('https://example.com/work','campus'),'/today');
 });

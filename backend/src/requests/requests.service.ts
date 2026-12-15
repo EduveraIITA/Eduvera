@@ -1,3 +1,8 @@
+import { RestrictedCareService, restrictedCareCaseHref } from "../restricted-care/restricted-care.service.js";
+import { eventAttendanceWindowJoin, eventEntryHours, eventStaffHours } from "../operating-rules/campus-event-attendance-window.js";
+import { publishedPolicyVersions } from "../governance/published-policy-versions.js";
+import { policyFamilyApplicability } from "../governance/policy-applicability.js";
+import { eventActorConsentAuthority, eventConsentDecisionAuthorityActive, eventFamilyResponseOpen } from "../campus-events/family-event-response-policy.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import {
   BadRequestException,
@@ -11,6 +16,7 @@ import {
 } from "@nestjs/common";
 import { sql, type Transaction } from "kysely";
 import { z } from "zod";
+import { attendanceWorkPlaceJoin, attendanceWorkPlaceLabel } from "../attendance/attendance-work-place.js";
 import { attendanceWorkspace, type AttendanceClassWorkspace } from "../attendance/attendance-workspace.js";
 import type { AuthUser, InstitutionMembershipRole } from "../common/request.js";
 import { DatabaseService } from "../database/database.service.js";
@@ -44,6 +50,7 @@ const priorityOrder: Record<RequestPriority, number> = { urgent: 0, high: 1, nor
 
 interface Scope {
   school_id: string;
+  work_campus_id?: string | undefined;
   school_name: string;
   timezone: string;
   student_id: string | null;
@@ -61,6 +68,7 @@ export interface WorkspaceRequestContext {
   readonly environment_namespace_id: string;
   readonly recorded_at: string;
   readonly school_name: string;
+  readonly work_campus_id?: string | undefined;
   readonly timezone: string;
   readonly membership_roles: readonly InstitutionMembershipRole[];
   readonly relationships: readonly {
@@ -73,6 +81,23 @@ export interface WorkspaceRequestContext {
     capability_key: string;
     scope: { kind: string; id?: string };
   }[];
+}
+
+const invigilationPlaceJoin = sql`
+  LEFT JOIN institution_campuses campus ON campus.id=sitting.campus_id
+    AND campus.school_id=sitting.school_id AND campus.status='active'
+  LEFT JOIN campus_spaces room ON room.id=sitting.space_id
+    AND room.school_id=sitting.school_id AND room.campus_id=campus.id`;
+const invigilationPlaceLabel = sql`NULLIF(concat_ws(' › ',campus.name,room.name),'')`;
+
+export interface InvigilationOfferPlace {
+  message_id: string;
+  assignment_id: string;
+  assessment_id: string;
+  title: string;
+  revision: number;
+  campus_id: string | null;
+  location_label: string | null;
 }
 
 interface StaffActionRow {
@@ -104,7 +129,7 @@ export function attendanceDeclineWorkQuery(schoolId: string, timezone: string) {
   current_cohort AS MATERIALIZED (
     SELECT student.id,concat_ws(' ',person.first_name,person.last_name) AS student_name,
       enrollment.class_section_id,enrollment.term_id,enrollment.enrolled_on,
-      concat('Class ',section.grade,section.section) AS class_name
+      academic_class_label(section.cohort_kind,section.grade,section.section) AS class_name
     FROM students student
     JOIN school_people person ON person.id=student.person_id
     JOIN LATERAL (
@@ -188,12 +213,15 @@ interface EventActionRow {
   title: string;
   starts_at: Date | string;
   payment_due_on: string | null;
+  payment_due_at: Date | string | null;
   requires_rsvp: boolean;
   requires_guardian_consent: boolean;
   payment_required: boolean;
   participation_requirement: "mandatory" | "optional";
   rsvp_status: "pending" | "accepted" | "declined";
   consent_status: "pending" | "granted" | "denied" | "withdrawn";
+  can_consent: boolean;
+  fee_invoice_id: string | null;
   invoice_amount_paise: number | string;
   paid_paise: number | string;
   required_items: number | string;
@@ -355,11 +383,12 @@ export function attendanceRegisterRequestItems(
   portal: "teacher" | "principal",
   date: string,
   rows: readonly AttendanceClassWorkspace[],
-  submissionCutoffReached: boolean,
-  escalationReached = submissionCutoffReached,
+  now: Date,
 ): RequestInboxItem[] {
-  if (!submissionCutoffReached || (portal === "principal" && !escalationReached)) return [];
-  return rows.filter((row) => row.can_mark
+  return rows.filter((row) => {
+    const threshold = portal === "principal" ? row.submission_escalates_at : row.submission_due_at;
+    return threshold && threshold <= now;
+  }).filter((row) => row.can_mark
     && !["submitted", "locked"].includes(row.submission_status)
     && !(portal === "principal" && row.submission_status !== "not_started"
       && (!row.instructional || !row.submission_authorized))).map((row) => ({
@@ -371,11 +400,11 @@ export function attendanceRegisterRequestItems(
     detail: `${row.marked_count}/${row.student_count} students marked${row.subjects.length ? ` for ${row.subjects.join(", ")}` : ""}.`,
     status_label: row.submission_status === "in_progress" ? "Finish register" : "Not started",
     action_label: portal === "teacher" ? (row.submission_status === "in_progress" ? "Continue attendance" : "Take attendance") : "Review register",
-    href: `/${portal}/attendance?class_section_id=${encodeURIComponent(row.class_section_id)}&date=${date}`,
+    href: `/areas/attendance/registers?class_section_id=${encodeURIComponent(row.class_section_id)}&date=${encodeURIComponent(date)}`,
     source_id: row.class_section_id,
-    subject_label: row.class_name,
-    occurs_at: row.starts_at ? `${date}T${String(row.starts_at).slice(0, 8)}` : `${date}T12:00:00.000Z`,
-    due_at: row.ends_at ? `${date}T${String(row.ends_at).slice(0, 8)}` : `${date}T23:59:59.000Z`,
+    subject_label: row.campus_label ?? row.class_name,
+    occurs_at: iso(row.daily_occurs_at ?? null) ?? `${date}T12:00:00.000Z`,
+    due_at: iso(row.submission_due_at ?? null),
     created_at: null,
   }));
 }
@@ -402,7 +431,7 @@ export function principalAttendanceExceptionItems(
         action_label: "Review register",
         href: `/areas/attendance/registers?class_section_id=${encodeURIComponent(row.class_section_id)}&date=${encodeURIComponent(date)}`,
         source_id: sourceId,
-        subject_label: row.class_name,
+        subject_label: row.campus_label ?? row.class_name,
         occurs_at: row.submitted_at ? iso(row.submitted_at) : `${date}T12:00:00.000Z`,
         due_at: `${date}T23:59:59.000Z`,
         created_at: row.submitted_at ? iso(row.submitted_at) : null,
@@ -420,6 +449,7 @@ export class RequestsService {
     private readonly decisionAuthority?: GovernanceDecisionAuthorityPort,
     @Optional() private readonly executionScope?: ExecutionDataPlaneScope,
     @Optional() private readonly feeArrangements?: FinanceArrangementsReadService,
+    @Optional() private readonly restrictedCare?: RestrictedCareService,
   ) {}
 
   private async canReviewStaffLeave(
@@ -475,13 +505,36 @@ export class RequestsService {
     return access.role === "admin" || access.sources.length > 0;
   }
 
+  private async policyAcknowledgementItems(user: AuthUser, schoolId: string, audience?: "admin" | "staff" | "guardian") {
+    const rows = await publishedPolicyVersions(this.db, schoolId, user.id, audience)
+      .select(["version.id", "version.revision", "version.title", "version.published_at"])
+      .where("version.requires_acknowledgement", "=", true)
+      .where("acknowledgement.id", "is", null)
+      .orderBy("version.published_at", "desc").orderBy("version.id").execute();
+    return rows.map(row => ({ ...this.item({
+      ...row,
+      detail: "Read and acknowledge the published policy.",
+      status_label: "Acknowledgement needed",
+      due_at: null,
+      occurs_at: row.published_at,
+      created_at: row.published_at,
+      urgent: false,
+      subject_label: null,
+    }, {
+      kind: "policy_acknowledgement",
+      category: "governance",
+      action_label: "Review policy",
+      href: `/more/policies?${new URLSearchParams({policy:row.id,policy_revision:String(row.revision)}).toString()}`,
+    }, "normal"), source_revision: row.revision }));
+  }
+
   async inbox(user: AuthUser, query: Record<string, string | undefined>): Promise<RequestInboxResponse> {
     const parsed = portalSchema.safeParse(query.portal);
     if (!parsed.success) throw new BadRequestException("Choose parent, teacher or principal request context.");
     const portal = parsed.data;
     const studentId = query.student_id || undefined;
     const scope = await this.scope(user, portal, studentId);
-    const [projected, canonical] = await Promise.all([
+    const [projected, canonical, policies, care] = await Promise.all([
       portal === "parent"
         ? this.parentItems(user, scope)
         : portal === "teacher"
@@ -492,9 +545,11 @@ export class RequestsService {
         : portal === "teacher"
           ? this.teacherCanonicalItems(user, scope)
           : this.principalCanonicalItems(user, scope),
+      this.policyAcknowledgementItems(user,scope.school_id,portal === "parent" ? "guardian" : portal === "teacher" ? "staff" : "admin"),
+      portal === "parent" ? [] : this.restrictedCareItems(user, scope.school_id),
     ]);
     const deduplicated = new Map<string, RequestInboxItem>();
-    for (const item of [...projected, ...canonical]) deduplicated.set(item.id, item);
+    for (const item of [...projected, ...canonical, ...policies, ...care]) deduplicated.set(item.id, item);
     // Requests is the authoritative attention queue, not a presentation card.
     // Do not silently truncate obligations here; home surfaces may choose their
     // own compact subset without changing what the user can review.
@@ -571,6 +626,7 @@ export class RequestsService {
     if (context.membership_roles.includes("staff")) {
       const scope: Scope = {
         school_id: context.school_id,
+        work_campus_id: context.work_campus_id,
         school_name: context.school_name,
         timezone: context.timezone,
         student_id: null,
@@ -586,6 +642,7 @@ export class RequestsService {
     if (context.membership_roles.includes("admin") && oversightCategories.size > 0) {
       const scope: Scope = {
         school_id: context.school_id,
+        work_campus_id: context.work_campus_id,
         school_name: context.school_name,
         timezone: context.timezone,
         student_id: null,
@@ -598,12 +655,40 @@ export class RequestsService {
       batches.push(oversight);
     }
 
+    // Neutral app membership is not a publishable policy audience. The
+    // owning query still verifies current memberships for participating roles.
+    if (context.membership_roles.some(role => role !== "member")) {
+      batches.push(await this.policyAcknowledgementItems(user,context.school_id));
+    }
+    if (context.membership_roles.some(role => role === "staff" || role === "admin")) {
+      batches.push(await this.restrictedCareItems(user, context.school_id));
+    }
     const deduplicated = new Map<string, RequestInboxItem>();
     for (const item of batches.flat()) {
       const key = `${item.kind}:${item.source_id}:${item.href}`;
       if (!deduplicated.has(key)) deduplicated.set(key, item);
     }
     return sortRequestItems([...deduplicated.values()]);
+  }
+
+  async invigilationOfferPlaces(user: AuthUser, schoolId: string, messageIds: readonly string[]): Promise<InvigilationOfferPlace[]> {
+    if (!messageIds.length || user.active_school_id !== schoolId) return [];
+    return (await sql<InvigilationOfferPlace>`
+      SELECT offer.message_id,assignment.id AS assignment_id,assignment.revision,
+        assessment.id AS assessment_id,assessment.title,
+        campus.id AS campus_id,${invigilationPlaceLabel} AS location_label
+      FROM assessment_invigilation_offer_bindings offer
+      JOIN assessment_sitting_invigilators assignment ON assignment.id=offer.assignment_id
+        AND assignment.school_id=offer.school_id AND assignment.sitting_id=offer.sitting_id
+        AND assignment.assessment_id=offer.assessment_id AND assignment.revision=offer.source_assignment_revision
+      JOIN assessment_sittings sitting ON sitting.id=assignment.sitting_id
+        AND sitting.school_id=assignment.school_id AND sitting.assessment_id=assignment.assessment_id
+      JOIN assessments assessment ON assessment.id=sitting.assessment_id AND assessment.school_id=sitting.school_id
+      ${invigilationPlaceJoin}
+      WHERE offer.school_id=${schoolId}::uuid AND offer.message_id=ANY(${messageIds}::uuid[])
+        AND offer.selected_user_id=${user.id}::uuid AND assignment.user_id=offer.selected_user_id
+        AND offer.status='offered' AND assignment.status='offered'
+    `.execute(this.db)).rows;
   }
 
   private async scope(user: AuthUser, portal: RequestPortal, requestedStudentId?: string): Promise<Scope> {
@@ -667,24 +752,10 @@ export class RequestsService {
     };
   }
 
-  private async schoolAttendanceClock(scope: Scope): Promise<{
-    date: string;
-    academic_mode: "daily_class" | "scheduled_session";
-    submission_cutoff_reached: boolean;
-    escalation_reached: boolean;
-  }> {
-    const result = await sql<{
-      date: string;
-      academic_mode: "daily_class" | "scheduled_session";
-      submission_cutoff_reached: boolean;
-      escalation_reached: boolean;
-    }>`
-      SELECT to_char(now() AT TIME ZONE school.timezone,'YYYY-MM-DD') AS date,
-        COALESCE(rule.attendance_academic_mode,'scheduled_session') AS academic_mode,
-        ((now() AT TIME ZONE school.timezone)::time >= school.attendance_submission_cutoff) AS submission_cutoff_reached,
-        ((now() AT TIME ZONE school.timezone) >=
-          date_trunc('day',now() AT TIME ZONE school.timezone)+school.attendance_submission_cutoff
-            +(COALESCE(rule.attendance_overdue_escalation_minutes,60)||' minutes')::interval) AS escalation_reached
+  private async schoolAttendanceClock(scope: Scope, now: Date) {
+    const result = await sql<{ date: string; academic_mode: "daily_class" | "scheduled_session" | "none" }>`
+      SELECT to_char(${now}::timestamptz AT TIME ZONE school.timezone,'YYYY-MM-DD') AS date,
+        COALESCE(rule.attendance_academic_mode,'scheduled_session') AS academic_mode
       FROM schools school LEFT JOIN institution_operating_rules rule ON rule.school_id=school.id
       WHERE school.id=${scope.school_id}::uuid
     `.execute(this.db);
@@ -706,7 +777,7 @@ export class RequestsService {
         WHERE school.id=${scope.school_id}::uuid
       )
       SELECT COALESCE(register.id,slot.id) AS id,register.id AS entity_id,
-        concat(COALESCE(subject.name,NULLIF(slot.title,''),'Subject'),' · Class ',section.grade,section.section)::text AS title,
+        concat_ws(' · ',COALESCE(subject.name,NULLIF(slot.title,''),'Subject'),academic_class_label(section.cohort_kind,section.grade,section.section)) AS title,
         concat(to_char(slot.starts_at,'HH24:MI'),'–',to_char(slot.ends_at,'HH24:MI'),
           CASE WHEN register.id IS NULL OR register.revision=0 THEN ' · not started' ELSE ' · unfinished' END)::text AS detail,
         CASE WHEN ${portal}='principal' THEN 'Escalated register' ELSE 'Register overdue' END::text AS status_label,
@@ -715,7 +786,7 @@ export class RequestsService {
         ((${date}::date+slot.starts_at) AT TIME ZONE school.timezone) AS occurs_at,
         register.created_at,
         (${portal}='principal')::boolean AS urgent,
-        concat('Class ',section.grade,section.section)::text AS subject_label,
+        COALESCE(${attendanceWorkPlaceLabel},academic_class_label(section.cohort_kind,section.grade,section.section)) AS subject_label,
         CASE WHEN ${portal}='principal' THEN 'urgent' ELSE 'high' END::text AS priority
       FROM policy
       JOIN schools school ON school.id=${scope.school_id}::uuid
@@ -724,7 +795,11 @@ export class RequestsService {
       LEFT JOIN subjects subject ON subject.id=slot.subject_id AND subject.school_id=${scope.school_id}::uuid
       LEFT JOIN attendance_session_registers register ON register.school_id=${scope.school_id}::uuid
         AND register.session_date=${date}::date AND register.schedule_slot_id=slot.id
+      LEFT JOIN effective_school_schedule_v4(${scope.school_id}::uuid,${date}::date) physical_slot
+        ON physical_slot.id=slot.id AND physical_slot.class_section_id=section.id AND physical_slot.term_id=slot.term_id AND NOT physical_slot.cancelled
+      ${attendanceWorkPlaceJoin(sql`school.id`, sql`CASE WHEN physical_slot.id IS NOT NULL THEN section.id END`, sql`${date}::date`, sql`physical_slot.space_id`)}
       WHERE policy.academic_mode='scheduled_session' AND slot.slot_type='class'
+        ${scope.work_campus_id ? sql`AND (work_campus.id IS NULL OR work_campus.id=${scope.work_campus_id}::uuid)` : sql``}
         AND slot.subject_id IS NOT NULL AND NOT slot.cancelled
         AND COALESCE(register.state,'draft') NOT IN ('submitted','locked')
         AND now() >= ((${date}::date+slot.ends_at) AT TIME ZONE school.timezone
@@ -749,11 +824,12 @@ export class RequestsService {
     scope: Scope,
     relationship: "self" | "dependent" = "dependent",
   ): RequestInboxItem[] {
-    const now = executionNow().getTime();
+    const now = executionNow();
     const studentId = scope.student_id!;
     return rows.flatMap((row): RequestInboxItem[] => {
       const startsAt = iso(row.starts_at)!;
-      const imminent = Date.parse(startsAt) - now <= 48 * 3_600_000;
+      const responseOpen = eventFamilyResponseOpen("published", startsAt, now);
+      const imminent = Date.parse(startsAt) - now.getTime() <= 48 * 3_600_000;
       const accepted = row.participation_requirement === "mandatory" || row.rsvp_status === "accepted";
       const participationReady = accepted && (!row.requires_guardian_consent || row.consent_status === "granted");
       const base = {
@@ -768,50 +844,48 @@ export class RequestsService {
       const eventHref = (focus: ParentEventActionFocus) => relationship === "dependent"
         ? parentEventAttentionHref(row.event_id, studentId, focus)
         : relationshipEventHref("self", studentId, row.event_id, [["focus", focus]]);
-      if (row.requires_rsvp && row.rsvp_status === "pending") {
-        const guardianDecision = relationship === "self" && row.payment_required;
+      if (responseOpen && row.requires_rsvp && row.rsvp_status === "pending"
+        && (!row.payment_required || relationship === "dependent" && !row.fee_invoice_id)) {
         actions.push({
           ...base, id: `event-rsvp:${row.event_id}`, kind: "event_rsvp",
           href: eventHref("rsvp"),
           priority: imminent ? "urgent" : "high",
-          title: guardianDecision ? `Guardian response needed for ${row.title}` : `Respond to ${row.title}`,
-          detail: guardianDecision
-            ? "A linked guardian must accept or decline this paid activity."
-            : "Accept or decline the invitation so the school can plan the participant roster.",
+          title: `Respond to ${row.title}`,
+          detail: "Accept or decline the invitation so the school can plan the participant roster.",
           status_label: imminent ? "Starts soon" : "RSVP pending",
-          action_label: guardianDecision ? "View event" : "Respond now",
+          action_label: "Respond now",
           due_at: startsAt,
         });
       }
-      if (accepted && row.requires_guardian_consent && row.consent_status === "pending") {
+      if (responseOpen && relationship === "dependent" && row.can_consent && accepted
+        && row.requires_guardian_consent && row.consent_status === "pending") {
         actions.push({
           ...base, id: `event-consent:${row.event_id}`, kind: "event_consent",
           href: eventHref("consent"),
           priority: imminent ? "urgent" : "high", title: `Guardian consent needed for ${row.title}`,
-          detail: relationship === "dependent"
-            ? "Review the event details and record the guardian decision."
-            : "A linked guardian needs to review and record the consent decision.",
+          detail: "Review the event details and record the guardian decision.",
           status_label: imminent ? "Starts soon" : "Consent pending",
-          action_label: relationship === "dependent" ? "Review consent" : "View details",
+          action_label: "Review consent",
           due_at: startsAt,
         });
       }
       const invoiceAmount = Number(row.invoice_amount_paise);
       const paid = Number(row.paid_paise);
       if (relationship === "dependent" && participationReady && row.payment_required && invoiceAmount > paid) {
-        const overdue = Boolean(row.payment_due_on && row.payment_due_on < executionNow().toISOString().slice(0, 10));
+        const dueAt = iso(row.payment_due_at) ?? startsAt;
+        const overdue = Date.parse(dueAt) < now.getTime();
         actions.push({
           ...base, id: `event-payment:${row.event_id}`, kind: "event_payment",
           href: eventHref("payment"),
           priority: overdue ? "urgent" : "high", title: `Event fee due for ${row.title}`,
           detail: `Review the outstanding school ledger balance of ₹${Math.ceil((invoiceAmount - paid) / 100).toLocaleString("en-IN")}.`,
           status_label: row.payment_due_on ? `Due ${row.payment_due_on}` : "Fee pending", action_label: "View fee",
-          due_at: row.payment_due_on ? `${row.payment_due_on}T18:29:59.000Z` : startsAt,
+          due_at: dueAt,
         });
       }
       const required = Number(row.required_items);
       const completed = Number(row.required_completed);
-      if (participationReady && required > completed) {
+      if (responseOpen && participationReady && required > completed) {
         const remaining = required - completed;
         actions.push({
           ...base, id: `event-checklist:${row.event_id}`, kind: "event_checklist",
@@ -830,6 +904,7 @@ export class RequestsService {
     scope: Scope,
     portal: "teacher" | "principal",
   ): Promise<RequestInboxItem[]> {
+    const eventDay = sql`campus_permission_date(session.school_id,${executionNow()}::timestamptz)`;
     const result = await sql<StaffActionRow>`
       SELECT session.id,event.id AS target_id,concat(event.title,' · ',session.title)::text AS title,
         concat(counts.recorded,'/',counts.roster_count,' recorded',
@@ -839,11 +914,14 @@ export class RequestsService {
           WHEN session.ends_at<=now() THEN 'Ready to lock' ELSE 'Register open' END::text AS status_label,
         session.ends_at AS due_at,session.starts_at AS occurs_at,session.created_at,
         (session.ends_at<=now())::boolean AS urgent,
-        CASE WHEN session.venue<>'' THEN session.venue ELSE event.venue END::text AS subject_label,
+        CASE WHEN attendance_campus.id IS NOT NULL THEN concat_ws(' › ',attendance_campus.name,attendance_place.name)
+          WHEN session.use_event_space THEN COALESCE(NULLIF(session.venue,''),NULLIF(event.venue,''))
+          ELSE NULLIF(session.venue,'') END::text AS subject_label,
         CASE WHEN session.ends_at<=now() THEN 'urgent' ELSE 'high' END::text AS priority
       FROM campus_event_sessions session
       JOIN campus_events event ON event.id=session.event_id AND event.school_id=session.school_id
       JOIN schools school ON school.id=event.school_id
+      ${eventAttendanceWindowJoin}
       LEFT JOIN LATERAL (
         SELECT count(roster.student_id)::int AS roster_count,
           count(roster.student_id) FILTER(WHERE record.status IS NOT NULL AND record.status<>'not_recorded')::int AS recorded,
@@ -856,9 +934,10 @@ export class RequestsService {
         WHERE roster.session_id=session.id
       ) counts ON true
       WHERE session.school_id=${scope.school_id}::uuid AND event.status='published'
+        ${scope.work_campus_id ? sql`AND (attendance_campus.id IS NULL OR attendance_campus.id=${scope.work_campus_id}::uuid)` : sql``}
         AND session.attendance_mode<>'none' AND session.state='open'
-        AND now()>=session.starts_at-make_interval(hours => COALESCE((SELECT r.event_entry_hours_before FROM institution_operating_rules r WHERE r.school_id=session.school_id),2))
-        AND (now()<=session.ends_at+make_interval(hours => COALESCE((SELECT r.event_staff_hours_after FROM institution_operating_rules r WHERE r.school_id=session.school_id),24))
+        AND now()>=session.starts_at-make_interval(hours => ${eventEntryHours})
+        AND (now()<=session.ends_at+make_interval(hours => ${eventStaffHours})
           OR counts.checkout_pending>0)
         AND (session.ends_at<=now() OR counts.incomplete>0)
         AND (
@@ -867,13 +946,13 @@ export class RequestsService {
             WHERE assigned.school_id=event.school_id AND assigned.event_id=event.id AND assigned.user_id=${user.id}::uuid
           )))
           OR
-          (${portal}='teacher' AND now()<=session.ends_at+make_interval(hours => COALESCE((SELECT r.event_staff_hours_after FROM institution_operating_rules r WHERE r.school_id=session.school_id),24)) AND (
+          (${portal}='teacher' AND now()<=session.ends_at+make_interval(hours => ${eventStaffHours}) AND (
             EXISTS(
               SELECT 1 FROM staff_role_bindings binding
               WHERE binding.school_id=event.school_id AND binding.context_kind='event' AND binding.scope_id=event.id
                 AND binding.user_id=${user.id}::uuid AND binding.role_active
                 AND binding.source_kind='event_assignment' AND binding.status='active'
-                AND binding.starts_on<=current_date AND (binding.ends_on IS NULL OR binding.ends_on>=current_date)
+                AND binding.starts_on<=${eventDay} AND (binding.ends_on IS NULL OR binding.ends_on>=${eventDay})
                 AND 'events.attendance'=ANY(binding.permissions)
             )
             OR (event.event_type='class_test' AND event.subject_id IS NOT NULL AND EXISTS(
@@ -883,7 +962,7 @@ export class RequestsService {
               WHERE target.school_id=event.school_id AND target.event_id=event.id
                 AND binding.user_id=${user.id}::uuid AND binding.status='active' AND binding.role_active
                 AND 'events.manage'=ANY(binding.permissions)
-                AND current_date BETWEEN binding.starts_on AND COALESCE(binding.ends_on,'infinity'::date)
+                AND ${eventDay} BETWEEN binding.starts_on AND COALESCE(binding.ends_on,'infinity'::date)
                 AND (event.starts_at AT TIME ZONE school.timezone)::date
                   BETWEEN binding.starts_on AND COALESCE(binding.ends_on,'infinity'::date)
                 AND (binding.subject_id=event.subject_id OR (binding.subject_id IS NULL AND EXISTS(
@@ -1039,8 +1118,7 @@ export class RequestsService {
         LEFT JOIN LATERAL (SELECT version.* FROM institution_policy_versions version
           WHERE version.family_id=family.id AND version.status IN ('draft','in_review') ORDER BY version.version DESC LIMIT 1) work ON true
         WHERE family.school_id=${scope.school_id}::uuid AND family.is_active
-          AND family.capability_pack=ANY(profile.capability_packs)
-          AND profile.institution_kind=ANY(family.applicable_institution_kinds)
+          AND ${policyFamilyApplicability}
           AND work.status IS DISTINCT FROM 'in_review'
           AND ((work.status='draft' AND work.reviewed_at IS NOT NULL AND trim(work.review_note)<>'')
             OR current_version.review_due_on<=((now() AT TIME ZONE ${scope.timezone})::date+30))
@@ -1083,7 +1161,7 @@ export class RequestsService {
         FROM schedule_versions version
         JOIN class_sections section ON section.id=version.class_section_id AND section.school_id=version.school_id
         JOIN academic_terms term ON term.id=version.term_id AND term.school_id=version.school_id
-        WHERE version.school_id=${scope.school_id}::uuid AND version.state='draft' AND NOT version.baseline
+        WHERE version.school_id=${scope.school_id}::uuid AND version.state='draft' AND version.planning_origin='academic' AND NOT version.baseline
           AND version.starts_on<=((now() AT TIME ZONE ${scope.timezone})::date+7)
           AND version.ends_on>=(now() AT TIME ZONE ${scope.timezone})::date
         ORDER BY version.starts_on,section.grade,section.section,version.id
@@ -1303,11 +1381,15 @@ export class RequestsService {
         ORDER BY request.starts_on,request.id
       `.execute(this.db),
       sql<EventActionRow>`
-        SELECT event.id AS event_id,event.title,event.starts_at,event.payment_due_on,
+        SELECT event.id AS event_id,event.title,event.starts_at,event.payment_due_on::text,
+          ((event.payment_due_on + 1)::timestamp AT TIME ZONE ${scope.timezone}) - interval '1 millisecond' AS payment_due_at,
           event.requires_rsvp,event.requires_guardian_consent,event.payment_required,
           participant.participation_requirement,participant.rsvp_status,
-          COALESCE(consent.status,'pending') AS consent_status,
-          COALESCE(invoice.amount_paise,0)::int AS invoice_amount_paise,
+          CASE WHEN decision_authority.id IS NULL THEN 'pending' ELSE consent.status END AS consent_status,
+          CASE WHEN event.requires_guardian_consent AND event.starts_at > now() THEN
+            ${eventActorConsentAuthority({ userId: user.id, eventId: sql`event.id`, studentId: sql`participant.student_id`, startsAt: sql`event.starts_at` })}
+            ELSE false END AS can_consent,
+          participant.fee_invoice_id, COALESCE(invoice.amount_paise,0)::int AS invoice_amount_paise,
           COALESCE((SELECT sum(payment.amount_paise)::int FROM fee_payments payment
             WHERE payment.invoice_id=invoice.id),0)::int AS paid_paise,
           (SELECT count(*)::int FROM campus_event_checklist_items item
@@ -1318,6 +1400,8 @@ export class RequestsService {
         FROM campus_event_participants participant
         JOIN campus_events event ON event.id=participant.event_id AND event.school_id=participant.school_id
         LEFT JOIN campus_event_consents consent ON consent.event_id=event.id AND consent.student_id=participant.student_id
+        LEFT JOIN campus_event_consent_authorities decision_authority ON decision_authority.id=consent.authority_id
+          AND ${eventConsentDecisionAuthorityActive(sql`event.starts_at`, sql`${scope.timezone}`)}
         LEFT JOIN fee_invoices invoice ON invoice.id=participant.fee_invoice_id
         WHERE participant.student_id=${scope.student_id}::uuid AND participant.school_id=${scope.school_id}::uuid
           AND event.status='published' AND event.ends_at>=now()
@@ -1328,13 +1412,16 @@ export class RequestsService {
       `.execute(this.db),
       sql<StaffActionRow>`
         SELECT DISTINCT ON (campaign.id) campaign.id,campaign.title,
-          concat('Share a short, confidential check-in about ',teacher.first_name,' ',teacher.last_name,'.')::text AS detail,
+          concat('Share a short, confidential check-in about ',
+            COALESCE(NULLIF(BTRIM(CONCAT_WS(' ',subject.first_name,subject.last_name)),''),
+              NULLIF(BTRIM(CONCAT_WS(' ',teacher.first_name,teacher.last_name)),''),'your campus teacher'),'.')::text AS detail,
           'Feedback requested'::text AS status_label,campaign.closes_at AS due_at,
           campaign.created_at AS occurs_at,campaign.created_at,
           (campaign.closes_at<=now()+interval '48 hours')::boolean AS urgent,
           ${scope.student_name}::text AS subject_label
         FROM teacher_feedback_campaigns campaign
-        JOIN users teacher ON teacher.id=campaign.teacher_user_id
+        LEFT JOIN users teacher ON teacher.id=campaign.teacher_user_id
+        LEFT JOIN school_people subject ON subject.school_id=campaign.school_id AND subject.id=campaign.teacher_person_id
         JOIN enrollments enrollment ON enrollment.class_section_id=campaign.class_section_id
           AND enrollment.student_id=${scope.student_id}::uuid AND enrollment.is_active
         JOIN academic_terms term ON term.id=enrollment.term_id AND term.school_id=campaign.school_id
@@ -1342,7 +1429,7 @@ export class RequestsService {
         JOIN guardian_relationships relationship ON relationship.student_id=enrollment.student_id
         JOIN parents parent ON parent.id=relationship.guardian_id
         WHERE campaign.school_id=${scope.school_id}::uuid AND campaign.audience='parents'
-          AND campaign.closed_at IS NULL AND campaign.closes_at>now() AND campaign.teacher_user_id<>${user.id}::uuid
+          AND campaign.closed_at IS NULL AND campaign.closes_at>now() AND NOT teacher_feedback_actor_is_subject(campaign.school_id,campaign.teacher_person_id,campaign.teacher_user_id,${user.id}::uuid)
           AND parent.user_id=${user.id}::uuid
           AND (now() AT TIME ZONE school.timezone)::date BETWEEN GREATEST(enrollment.enrolled_on,term.starts_on) AND term.ends_on
           AND NOT EXISTS(SELECT 1 FROM teacher_feedback_responses response
@@ -1366,7 +1453,7 @@ export class RequestsService {
    * contains requests/tasks/offers, while ordinary notices remain Updates.
    */
   private async studentWorkspaceItems(user: AuthUser, scope: Scope): Promise<RequestInboxItem[]> {
-    const [notices, diary, policies, events] = await Promise.all([
+    const [notices, diary, events] = await Promise.all([
       sql<StaffActionRow>`
         SELECT notice.id,notice.title,
           CASE notice.response_mode WHEN 'acknowledgement' THEN 'Read and acknowledge.' ELSE 'Choose a response.' END::text AS detail,
@@ -1398,27 +1485,14 @@ export class RequestsService {
             WHERE acknowledgement.item_id=item.id AND acknowledgement.student_id=student.id)
         ORDER BY item.id,item.due_at NULLS LAST,item.created_at
       `.execute(this.db),
-      sql<StaffActionRow>`
-        SELECT version.id,version.title,'Read and acknowledge the published learner policy.'::text AS detail,
-          'Acknowledgement needed'::text AS status_label,NULL::timestamptz AS due_at,
-          version.published_at AS occurs_at,version.published_at AS created_at,
-          false AS urgent,
-          ${scope.student_name}::text AS subject_label
-        FROM institution_policy_versions version
-        JOIN students student ON student.school_id=version.school_id AND student.id=${scope.student_id}::uuid
-          AND student.user_id=${user.id}::uuid
-        WHERE version.school_id=${scope.school_id}::uuid AND version.status='published'
-          AND version.requires_acknowledgement AND 'student'=ANY(version.audience_roles)
-          AND NOT EXISTS(SELECT 1 FROM institution_policy_acknowledgements acknowledgement
-            WHERE acknowledgement.policy_version_id=version.id AND acknowledgement.user_id=${user.id}::uuid)
-        ORDER BY version.effective_on NULLS LAST,version.id
-      `.execute(this.db),
       sql<EventActionRow>`
-        SELECT event.id AS event_id,event.title,event.starts_at,event.payment_due_on,
+        SELECT event.id AS event_id,event.title,event.starts_at,event.payment_due_on::text,
+          ((event.payment_due_on + 1)::timestamp AT TIME ZONE ${scope.timezone}) - interval '1 millisecond' AS payment_due_at,
           event.requires_rsvp,event.requires_guardian_consent,event.payment_required,
           participant.participation_requirement,participant.rsvp_status,
-          COALESCE(consent.status,'pending') AS consent_status,
-          COALESCE(invoice.amount_paise,0)::int AS invoice_amount_paise,
+          CASE WHEN decision_authority.id IS NULL THEN 'pending' ELSE consent.status END AS consent_status,
+          false AS can_consent,
+          participant.fee_invoice_id, COALESCE(invoice.amount_paise,0)::int AS invoice_amount_paise,
           COALESCE((SELECT sum(payment.amount_paise)::int FROM fee_payments payment
             WHERE payment.invoice_id=invoice.id),0)::int AS paid_paise,
           (SELECT count(*)::int FROM campus_event_checklist_items item
@@ -1431,6 +1505,8 @@ export class RequestsService {
           AND student.user_id=${user.id}::uuid
         JOIN campus_events event ON event.id=participant.event_id AND event.school_id=participant.school_id
         LEFT JOIN campus_event_consents consent ON consent.event_id=event.id AND consent.student_id=participant.student_id
+        LEFT JOIN campus_event_consent_authorities decision_authority ON decision_authority.id=consent.authority_id
+          AND ${eventConsentDecisionAuthorityActive(sql`event.starts_at`, sql`${scope.timezone}`)}
         LEFT JOIN fee_invoices invoice ON invoice.id=participant.fee_invoice_id
         WHERE participant.student_id=${scope.student_id}::uuid AND participant.school_id=${scope.school_id}::uuid
           AND event.status='published' AND event.ends_at>=now()
@@ -1448,12 +1524,29 @@ export class RequestsService {
         kind: "diary_acknowledgement", category: "communication", action_label: "Open diary",
         href: `/areas/messages/diary?scope=self&student_id=${encodeURIComponent(scope.student_id ?? "")}&diary_item=${encodeURIComponent(row.id)}`,
       }, row.urgent ? "urgent" : "normal")),
-      ...policies.rows.map((row) => this.item(row, {
-        kind: "policy_acknowledgement", category: "governance", action_label: "Review policy",
-        href: `/more/policies?scope=self&student_id=${encodeURIComponent(scope.student_id ?? "")}&policy=${encodeURIComponent(row.id)}`,
-      }, row.urgent ? "urgent" : "normal")),
       ...this.eventItems(events.rows, scope, "self"),
     ];
+  }
+
+  private async restrictedCareItems(user: AuthUser, schoolId: string): Promise<RequestInboxItem[]> {
+    const assignments = await this.restrictedCare?.ownerWork(user, schoolId) ?? [];
+    return assignments.map(item => ({
+      id: `restricted_care_case:${item.id}`,
+      kind: "restricted_care_case",
+      category: "care",
+      priority: item.requires_immediate_attention ? "urgent" : "normal",
+      title: "Review assigned care case",
+      detail: "",
+      status_label: "Assigned to you",
+      action_label: "Open protected case",
+      href: restrictedCareCaseHref(item.id, item.revision),
+      source_id: item.id,
+      source_revision: item.revision,
+      subject_label: null,
+      occurs_at: null,
+      due_at: null,
+      created_at: null,
+    }));
   }
 
   private async staffCanonicalBase(
@@ -1461,11 +1554,12 @@ export class RequestsService {
     scope: Scope,
     portal: "teacher" | "principal",
   ): Promise<RequestInboxItem[]> {
-    const clock = await this.schoolAttendanceClock(scope);
+    const now = executionNow();
+    const clock = await this.schoolAttendanceClock(scope, now);
     const date = clock.date;
     const role = portal === "principal" ? "admin" : "staff";
-    const [classes, subjectAttendance, duties, reports, care, assignedSafeguardingReports, eventSessions] = await Promise.all([
-      this.projectionReads.run(() => attendanceWorkspace(this.db, scope.school_id, user.id, role, date)),
+    const [classes, subjectAttendance, duties, reports, assignedSafeguardingReports, eventSessions] = await Promise.all([
+      this.projectionReads.run(() => attendanceWorkspace(this.db, scope.school_id, user.id, role, date, clock.academic_mode === "daily_class")),
       this.projectionReads.run(() => this.subjectAttendanceCompletionItems(user, scope, portal, date)),
       this.projectionReads.run(() => sql<StaffActionRow>`
         SELECT event.id,event.title,
@@ -1517,34 +1611,20 @@ export class RequestsService {
               AND binding.starts_on<=CURRENT_DATE AND (binding.ends_on IS NULL OR binding.ends_on>=CURRENT_DATE))
         ORDER BY batch.generated_at,batch.id
       `.execute(this.db)),
-      this.projectionReads.run(() => sql<StaffActionRow>`
-        SELECT DISTINCT care.id,'Restricted care action needed'::text AS title,
-          'Open the assigned protected case and record the required action.'::text AS detail,
-          CASE WHEN care.safety_state='immediate_action_required' THEN 'Immediate action required' ELSE 'Reporting decision required' END::text AS status_label,
-          NULL::timestamptz AS due_at,care.last_activity_at AS occurs_at,care.created_at,
-          (care.safety_state='immediate_action_required')::boolean AS urgent,NULL::text AS subject_label,
-          CASE WHEN care.safety_state='immediate_action_required' THEN 'urgent' ELSE 'high' END::text AS priority
-        FROM restricted_care_case_assignments assignment
-        JOIN restricted_care_cases care ON care.id=assignment.case_id AND care.school_id=assignment.school_id
-        WHERE assignment.school_id=${scope.school_id}::uuid AND assignment.user_id=${user.id}::uuid
-          AND assignment.revoked_at IS NULL AND care.status<>'closed'
-          AND (care.safety_state='immediate_action_required' OR care.reporting_state IN ('assessment_required','reporting_required'))
-        ORDER BY (care.safety_state='immediate_action_required') DESC,care.last_activity_at,care.id
-      `.execute(this.db)),
       this.projectionReads.run(() => portal === "teacher"
         ? this.teacherSafeguardingReportItems(user, scope)
         : Promise.resolve([])),
       this.projectionReads.run(() => this.eventSessionRegisterItems(user, scope, portal)),
     ]);
+    const visibleClasses = scope.work_campus_id ? classes.filter(row => !row.campus_id || row.campus_id === scope.work_campus_id) : classes;
     return [
       ...(clock.academic_mode === "daily_class"
-        ? attendanceRegisterRequestItems(portal, date, classes, clock.submission_cutoff_reached, clock.escalation_reached)
+        ? attendanceRegisterRequestItems(portal, date, visibleClasses, now)
         : []),
       ...subjectAttendance,
-      ...(portal === "principal" ? principalAttendanceExceptionItems(date, classes) : []),
+      ...(portal === "principal" ? principalAttendanceExceptionItems(date, visibleClasses) : []),
       ...duties.rows.map((row) => this.item(row, { kind: "event_duty", category: "events", action_label: "Open duty", href: eventDutyAttentionHref(portal, row.id) }, row.urgent ? "urgent" : "normal")),
       ...reports.rows.map((row) => this.item(row, { kind: "report_card_review", category: "academics", action_label: portal === "principal" ? "Review reports" : "Open remarks", href: `/areas/reports/remarks?view=releases&batch=${encodeURIComponent(row.id)}` }, row.priority ?? (row.urgent ? "high" : "normal"))),
-      ...care.rows.map((row) => this.item(row, { kind: "restricted_care_case", category: "care", action_label: "Open protected case", href: `/areas/care/concerns?section=cases&case=${encodeURIComponent(row.id)}` }, row.priority ?? (row.urgent ? "urgent" : "high"))),
       ...assignedSafeguardingReports,
       ...eventSessions,
     ];
@@ -1712,7 +1792,7 @@ export class RequestsService {
   }
 
   private async parentItems(user: AuthUser, scope: Scope): Promise<RequestInboxItem[]> {
-    const [notices, policies, invoices] = await Promise.all([
+    const [notices, invoices] = await Promise.all([
       sql<StaffActionRow>`
         SELECT notice.id,notice.title,
           CASE notice.response_mode WHEN 'acknowledgement' THEN 'Read and acknowledge.' ELSE 'Choose a response.' END::text AS detail,
@@ -1729,25 +1809,10 @@ export class RequestsService {
           AND (notice.due_at IS NULL OR notice.due_at>=now())
         ORDER BY notice.due_at,notice.id
       `.execute(this.db),
-      sql<StaffActionRow>`
-        SELECT version.id,version.title,
-          'Read and acknowledge the published school policy.'::text AS detail,
-          'Acknowledgement needed'::text AS status_label,
-          NULL::timestamptz AS due_at,version.published_at AS occurs_at,version.published_at AS created_at,
-          false AS urgent,
-          ${scope.school_name}::text AS subject_label
-        FROM institution_policy_versions version
-        WHERE version.school_id=${scope.school_id}::uuid AND version.status='published'
-          AND version.requires_acknowledgement AND 'guardian'=ANY(version.audience_roles)
-          AND NOT EXISTS(SELECT 1 FROM institution_policy_acknowledgements acknowledgement
-            WHERE acknowledgement.policy_version_id=version.id AND acknowledgement.user_id=${user.id}::uuid)
-        ORDER BY version.effective_on NULLS LAST,version.id
-      `.execute(this.db),
       this.feeDueWorkspaceItems(user, scope, "dependent"),
     ]);
     return [
       ...notices.rows.map((row) => this.item(row, { kind: "notice_response", category: "communication", action_label: "Open update", href: `/areas/messages/updates/${encodeURIComponent(row.id)}?scope=dependent&student_id=${encodeURIComponent(scope.student_id ?? "")}` }, row.priority ?? (row.urgent ? "urgent" : "normal"))),
-      ...policies.rows.map((row) => this.item(row, { kind: "policy_acknowledgement", category: "governance", action_label: "Review policy", href: `/more/policies?scope=dependent&student_id=${encodeURIComponent(scope.student_id ?? "")}&policy=${encodeURIComponent(row.id)}` }, row.urgent ? "urgent" : "normal")),
       ...invoices,
     ];
   }
@@ -1787,7 +1852,7 @@ export class RequestsService {
       this.canReadCommunication(user, scope.school_id),
       this.staffLeaveDecisionItems(user, scope),
     ]);
-    const [notices, assignments, coverage, trips, swaps, invigilation, assessments, policies] = await Promise.all([
+    const [notices, assignments, coverage, trips, swaps, invigilation, assessments] = await Promise.all([
       canReadCommunication ? sql<StaffActionRow>`
         SELECT notice.id,notice.title,
           CASE notice.response_mode WHEN 'acknowledgement' THEN 'Read and acknowledge.' ELSE 'Choose a response.' END::text AS detail,
@@ -1864,11 +1929,11 @@ export class RequestsService {
       `.execute(this.db),
       sql<StaffActionRow>`
         SELECT assignment.id,assessment.id AS entity_id,assessment.title,
-          concat_ws(' · ',concat('Class ',section.grade,section.section),subject.name,space.name)::text AS detail,
+          concat_ws(' · ',concat('Class ',section.grade,section.section),subject.name)::text AS detail,
           'Invigilation response needed'::text AS status_label,sitting.starts_at AS due_at,
           assignment.assigned_at AS occurs_at,assignment.assigned_at AS created_at,
           (sitting.starts_at<=now()+interval '1 day')::boolean AS urgent,
-          subject.name AS subject_label
+          COALESCE(${invigilationPlaceLabel},subject.name) AS subject_label
         FROM assessment_sitting_invigilators assignment
         JOIN assessment_sittings sitting ON sitting.id=assignment.sitting_id
           AND sitting.school_id=assignment.school_id AND sitting.assessment_id=assignment.assessment_id
@@ -1878,9 +1943,9 @@ export class RequestsService {
           AND section.school_id=assessment.school_id
         JOIN subjects subject ON subject.id=assessment.subject_id
           AND subject.school_id=assessment.school_id
-        LEFT JOIN campus_spaces space ON space.id=sitting.space_id
-          AND space.school_id=sitting.school_id AND space.campus_id=sitting.campus_id
+        ${invigilationPlaceJoin}
         WHERE assignment.school_id=${scope.school_id}::uuid AND assignment.user_id=${user.id}::uuid
+          ${scope.work_campus_id ? sql`AND (campus.id IS NULL OR campus.id=${scope.work_campus_id}::uuid)` : sql``}
           AND assignment.status='offered' AND sitting.state='planning' AND assessment.status='draft'
           AND EXISTS (
             SELECT 1
@@ -1914,19 +1979,6 @@ export class RequestsService {
                 OR (assignment.role='moderator' AND 'assessments.moderate'=ANY(binding.permissions))))
         ORDER BY assessment.scheduled_at NULLS LAST,assessment.id
       `.execute(this.db),
-      sql<StaffActionRow>`
-        SELECT version.id,version.title,'Read and acknowledge the published staff policy.'::text AS detail,
-          'Acknowledgement needed'::text AS status_label,NULL::timestamptz AS due_at,
-          version.published_at AS occurs_at,version.published_at AS created_at,
-          false AS urgent,
-          NULL::text AS subject_label
-        FROM institution_policy_versions version
-        WHERE version.school_id=${scope.school_id}::uuid AND version.status='published'
-          AND version.requires_acknowledgement AND 'staff'=ANY(version.audience_roles)
-          AND NOT EXISTS(SELECT 1 FROM institution_policy_acknowledgements acknowledgement
-            WHERE acknowledgement.policy_version_id=version.id AND acknowledgement.user_id=${user.id}::uuid)
-        ORDER BY version.effective_on NULLS LAST,version.id
-      `.execute(this.db),
     ]);
     return [
       ...notices.rows.map((row) => this.item(row, { kind: "notice_response", category: "communication", action_label: "Open update", href: `/areas/messages/updates/${encodeURIComponent(row.id)}` }, row.priority ?? (row.urgent ? "urgent" : "normal"))),
@@ -1936,7 +1988,6 @@ export class RequestsService {
       ...swaps.rows.map((row) => this.item(row, { kind: "transport_swap", category: "transport", action_label: "Respond", href: `/areas/departure/operate?swap=${encodeURIComponent(row.id)}` })),
       ...invigilation.rows.map((row) => this.item(row, { kind: "assessment_invigilation", category: "academics", action_label: "Review duty", href: assessmentWorkHref("assigned", row.entity_id ?? row.id) })),
       ...assessments.rows.map((row) => this.item(row, { kind: "assessment_work", category: "academics", action_label: "Open assessment", href: assessmentWorkHref("assigned", row.id) })),
-      ...policies.rows.map((row) => this.item(row, { kind: "policy_acknowledgement", category: "governance", action_label: "Review policy", href: `/more/policies?policy=${encodeURIComponent(row.id)}` }, row.urgent ? "urgent" : "normal")),
       ...leave,
     ];
   }

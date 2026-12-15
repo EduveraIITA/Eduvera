@@ -1,9 +1,11 @@
+import type { RoutineNotificationCategory } from '../../../packages/contracts/src/wire/features/notificationPreferences.js';
+import type { CampusSpaceKind } from '../institution-setup/campus-space-kinds.js';
 import type { ColumnType, Generated, Insertable, Selectable, Updateable } from "kysely";
 import type { LearningAssignmentTables } from "../learning/learning-assignment.tables.js";
 import type { CampusVisualSceneTable, CampusSceneRevisionTable, CampusSceneImageTable } from "../campus-scenes/campus-scenes.tables.js";
 import type { TeachingSessionTables } from "../teaching-sessions/teaching-session.tables.js";
 import type { ResourceLoanTable, ResourceLoanPartTable, ResourceLoanQuestionTable, ResourceLoanReceiptTable, ResourceLoanReceiptPartTable } from "../resource-loans/resource-loans.types.js";
-import type { FacilitiesIntakeRuleTable,FacilitiesRepairTable,FacilitiesRepairReceiptTable,FacilitiesRepairPhotoTable,FacilitiesExternalAssignmentTable } from "../facilities/facilities.types.js";
+import type { FacilitiesIntakeRuleTable,FacilitiesUrgentAcceptanceNoticeTable,FacilitiesRepairTable,FacilitiesRepairReceiptTable,FacilitiesRepairPhotoTable,FacilitiesExternalAssignmentTable } from "../facilities/facilities.types.js";
 import type { AccommodationRoomTypeTable,AccommodationRoomTable,AccommodationPlaceTable,AccommodationStayTable,AccommodationReceiptTable,AccommodationSetupReceiptTable,AccommodationAccessLoanTable } from "../facilities/accommodation/accommodation.types.js";
 import type { DiningServiceTable,DiningServiceReceiptTable,DiningSessionTable,DiningSessionReceiptTable,DiningIssueTable,DiningIssueReceiptTable,DiningWeeklyPlanTable,DiningWeeklyDayTable,DiningWeeklyReceiptTable } from "../dining/dining.types.js";
 import type { GateVisitArrangementTable, GateVisitArrangementRevisionTable } from "../gate/visit-arrangements.types.js";
@@ -60,9 +62,9 @@ export interface StudentTable { id: Generated<string>; person_id: Generated<stri
 export interface ParentTable { id: Generated<string>; user_id: string | null; created_at: Timestamp }
 export interface GuardianRelationshipTable { id: Generated<string>; school_id: Generated<string>; guardian_id: string; student_id: string; relationship: "mother" | "father" | "guardian"; is_primary: Generated<boolean>; can_authorize_leave: Generated<boolean>; authority_revision: Generated<number>; leave_valid_from: Generated<string|null>; leave_valid_until: Generated<string|null>; authority_source: Generated<"legacy"|"enrollment"|"reviewed">; created_at: Timestamp }
 export interface AcademicTermTable { id: Generated<string>; school_id: string; academic_year: string; name: string; starts_on: DateOnly; ends_on: DateOnly; attendance_threshold: string; is_active: Generated<boolean>; revision: Generated<number>; updated_at: Timestamp; updated_by: string | null }
-export interface ClassSectionTable { id: Generated<string>; school_id: string; academic_year: string; grade: string; section: string; board: Generated<string>; room_number: Generated<string>; revision: Generated<number>; updated_at: Timestamp; updated_by: string | null }
+export interface ClassSectionTable { id: Generated<string>; school_id: string; academic_year: string; grade: string; section: string; board: Generated<string>; room_number: Generated<string>; cohort_kind: Generated<"class" | "coaching_batch">; shift_starts_at: string | null; shift_ends_at: string | null; planning_term_id: string | null; revision: Generated<number>; updated_at: Timestamp; updated_by: string | null }
 export interface EnrollmentTable { id: Generated<string>; student_id: string; class_section_id: string; term_id: string; roll_number: number; enrolled_on: Generated<string>; is_active: Generated<boolean>; inactive_from: Generated<string|null>; exit_kind: Generated<"class_move"|"withdrawn"|"transferred_out"|"term_completed"|null>; exit_reason: Generated<string|null>; ended_by: Generated<string|null>; ended_at: Generated<Date|null>; revision: Generated<number> }
-export interface StudentEnrollmentChangeReviewTable { id:Generated<string>; school_id:string; student_id:string; created_by:string; expected_enrollment_id:string; expected_revision:number; action:"move_class"|"withdraw"|"transfer_out"; input:Json; impact:Json; expires_at:Generated<Date>; committed_at:Generated<Date|null>; result_enrollment_id:string|null; created_at:Generated<Date> }
+export interface StudentEnrollmentChangeReviewTable { id:Generated<string>; school_id:string; student_id:string; created_by:string; expected_enrollment_id:string; expected_revision:number; action:"move_class"|"withdraw"|"transfer_out"; input:Json; impact:Json; expires_at:Generated<Date>; committed_at:Generated<Date|null>; discarded_at:Generated<Date|null>; result_enrollment_id:string|null; created_at:Generated<Date> }
 export interface SubjectTable { id: Generated<string>; school_id: string; code: string; name: string; short_name: string; color: Generated<string>; icon: Generated<string>; revision: Generated<number>; updated_at: Timestamp; updated_by: string | null }
 export interface SubjectAttendanceTable { id: Generated<string>; student_id: string; subject_id: string; term_id: string; classes_held: Generated<number>; classes_attended: Generated<number>; classes_excused: Generated<number> }
 export interface AttendanceRecordTable { id: Generated<string>; student_id: string; class_section_id: string; date: DateOnly; status: "present" | "absent" | "late" | "excused" | "half_day"; check_in_at: NullableTimestamp; check_out_at: NullableTimestamp; remarks: Generated<string>; marked_by: string | null; revision: Generated<number>; source_request_id: Generated<string | null>; created_at: Timestamp; updated_at: Timestamp }
@@ -117,10 +119,14 @@ export interface DiaryItemTable { id: Generated<string>; school_id: string; clas
 export interface DiaryAcknowledgementTable { id: Generated<string>; item_id: string; student_id: string; acknowledged_by: string; acknowledged_at: Timestamp }
 export interface HomeworkCompletionTable { item_id: string; student_id: string; completed_by: string; completed_at: Timestamp }
 export interface DiaryNoteTable { id: Generated<string>; item_id: string; student_id: string; author_id: string; body: string; created_at: Timestamp }
+export interface NotificationPreferencesTable {
+  user_id: string; revision: number; muted_categories: RoutineNotificationCategory[]; updated_at: Timestamp;
+}
 export interface NotificationTable {
   id: Generated<string>; recipient_id: string; kind: "attendance" | "leave" | "diary" | "general";
   title: string; body: string; link: Generated<string>; metadata: Json;
   dedupe_key: Generated<string | null>; read_at: NullableTimestamp; created_at: Timestamp;
+  routine_category: Generated<RoutineNotificationCategory | null>;
   attention_eligible: Generated<boolean>; attention_school_id: Generated<string | null>;
   attention_student_id: Generated<string | null>; attention_class_section_id: Generated<string | null>;
   attention_portal: Generated<"parent" | "teacher" | "principal" | null>;
@@ -163,8 +169,9 @@ export interface InstitutionCampusTable {
 export interface CampusSpaceTable {
   id: Generated<string>; school_id: string; campus_id: string; parent_space_id: string | null;
   name: string; code: string;
-  kind: "hostel" | "residential_room" | "building" | "wing" | "floor" | "classroom" | "laboratory" | "library" | "office" | "auditorium" | "sports_area" | "workshop" | "staff_room" | "gate" | "outdoor_area" | "virtual" | "other";
-  capacity: number | null; is_accessible: Generated<boolean>; is_bookable: Generated<boolean>;
+  kind: CampusSpaceKind;
+  capacity: number | null; exam_capacity: Generated<number | null>; av_notes: Generated<string | null>;
+  is_accessible: Generated<boolean>; is_bookable: Generated<boolean>;
   status: Generated<"active" | "inactive">; attributes: Json; revision: Generated<number>;
   created_by: string | null; updated_by: string | null; created_at: Timestamp; updated_at: Timestamp;
 }
@@ -177,6 +184,9 @@ export interface CampusResourceTypeTable {
 export interface CampusResourceHoldingTable {
   id: Generated<string>; school_id: string; campus_id: string; space_id: string | null;
   resource_type_id: string; name: string; quantity: Generated<number>; asset_tag: string | null;
+  serial_number: Generated<string | null>; manufacturer: Generated<string | null>; model_name: Generated<string | null>;
+  next_inspection_on: Generated<string | null>; expires_on: Generated<string | null>;
+  warranty_ends_on: Generated<string | null>; maintenance_contract_ends_on: Generated<string | null>;
   state: Generated<"available" | "unavailable" | "retired">;
   notes: Generated<string>; revision: Generated<number>; created_by: string | null; updated_by: string | null;
   created_at: Timestamp; updated_at: Timestamp;
@@ -571,7 +581,7 @@ export interface StaffResponsibilityTypeTable {
   id: Generated<string>; school_id: string; code: string; name: string;
   category: "academic" | "student_support" | "event" | "examination" | "operations" | "governance";
   scope_kind: "school" | "class_section" | "event" | "scheduled_duty";
-  context_kind: Generated<"institution" | "class" | "event" | "assessment" | "trip" | "task" | "restricted_care">;
+  context_kind: Generated<"institution" | "class" | "campus" | "building" | "department" | "event" | "assessment" | "trip" | "task" | "restricted_care">;
   workflow_family: string; source_kind: Generated<"system" | "institute">;
   cloned_from_type_id: string | null;
   description: Generated<string>; access_summary: Generated<string>;
@@ -594,6 +604,7 @@ export interface SchoolAccessExceptionTable {
 export interface StaffResponsibilityAssignmentTable {
   id: Generated<string>; school_id: string; responsibility_type_id: string; staff_profile_id: string;
   class_section_id: string | null; subject_id: string | null; event_id: string | null;
+  campus_id: string | null; building_id: string | null; department_id: string | null; department_staff_ids: Generated<string[]>;
   scope_label: Generated<string>; location: Generated<string>; starts_on: DateOnly; ends_on: DateOnly | null;
   starts_at: TimeOnly | null; ends_at: TimeOnly | null;
   status: "offered" | "active" | "declined" | "completed" | "revoked";
@@ -980,7 +991,7 @@ export interface ChatAttachmentTable { id: Generated<string>; message_id: string
 export interface ChatMessageReportTable { id: Generated<string>; message_id: string; reported_by: string; reason: string; status: Generated<"open" | "under_review" | "resolved" | "dismissed">; assigned_to: string | null; reviewed_by: string | null; resolution_note: Generated<string>; action_taken: Generated<"none" | "no_action" | "warning" | "restrict" | "escalate">; created_at: Timestamp; updated_at: Timestamp; resolved_at: NullableTimestamp }
 export interface ChatMessagingRestrictionTable { id: Generated<string>; school_id: string; user_id: string; report_id: string; reason: string; starts_at: Timestamp; expires_at: Timestamp; created_by: string; revoked_at: NullableTimestamp; created_at: Timestamp }
 export interface AssessmentCycleTable { id: Generated<string>; school_id: string; term_id: string; name: string; code: string; starts_on: DateOnly; ends_on: DateOnly; status: Generated<"draft"|"active"|"completed"|"archived">; result_label: Generated<string>; revision: Generated<number>; created_by: string; updated_by: string; created_at: Timestamp; updated_at: Timestamp }
-export interface AssessmentTable { context_kind: Generated<"class_term"|"learning_offering">; offering_id: Generated<string|null>; id: Generated<string>; school_id: string; cycle_id: string; class_section_id: string|null; subject_id: string; title: string; assessment_kind: "exam"|"class_test"|"quiz"|"assignment"|"practical"|"viva"|"project"|"other"; maximum_marks: string; grading_policy_id: Generated<string|null>; result_policy: Json; weight_percent: string|null; scheduled_at: NullableTimestamp; duration_minutes: number|null; venue: Generated<string>; instructions: Generated<string>; evidence_requirement: Generated<"none"|"optional"|"required">; status: Generated<"draft"|"scheduled"|"marking"|"submitted"|"moderated"|"published"|"cancelled">; revision: Generated<number>; moderation_note: Generated<string>; submitted_by: string|null; submitted_at: NullableTimestamp; moderated_by: string|null; moderated_at: NullableTimestamp; cancelled_by: string|null; cancelled_at: NullableTimestamp; cancellation_reason: Generated<string>; created_by: string; updated_by: string; created_at: Timestamp; updated_at: Timestamp }
+export interface AssessmentTable { context_kind: Generated<"class_term"|"learning_offering">; offering_id: Generated<string|null>; id: Generated<string>; school_id: string; cycle_id: string; class_section_id: string|null; subject_id: string; title: string; assessment_kind: "exam"|"class_test"|"quiz"|"assignment"|"practical"|"viva"|"project"|"other"; maximum_marks: string; grading_policy_id: Generated<string|null>; result_policy: Json; weight_percent: string|null; scheduled_at: NullableTimestamp; duration_minutes: number|null; venue: Generated<string>; instructions: Generated<string>; evidence_requirement: Generated<"none"|"optional"|"required">; status: Generated<"draft"|"scheduled"|"marking"|"submitted"|"moderated"|"published"|"cancelled">; revision: Generated<number>; moderation_note: Generated<string>; pilot_single_reviewer: Generated<boolean>; submitted_by: string|null; submitted_at: NullableTimestamp; moderated_by: string|null; moderated_at: NullableTimestamp; cancelled_by: string|null; cancelled_at: NullableTimestamp; cancellation_reason: Generated<string>; created_by: string; updated_by: string; created_at: Timestamp; updated_at: Timestamp }
 export interface AssessmentStaffAssignmentTable {
   school_id: string; assessment_id: string; user_id: string; role: "examiner"|"moderator";
   assigned_by: string; assigned_at: Timestamp;
@@ -1050,9 +1061,9 @@ export interface TransportTripRosterTable { school_id:string; trip_id:string; st
 export interface TransportLocationSampleTable { id:Generated<number>; school_id:string; trip_id:string; recorded_by:string; latitude:string; longitude:string; accuracy_metres:string; heading_degrees:string|null; speed_metres_per_second:string|null; observed_at:Timestamp; received_at:Timestamp }
 export interface TransportDutySwapRequestTable { id:Generated<string>; school_id:string; request_type:"cover"|"exchange"; requester_trip_id:string; target_trip_id:string|null; requester_user_id:string; target_user_id:string; requester_trip_revision:number; target_trip_revision:number|null; reason:string; status:Generated<"submitted"|"accepted"|"rejected"|"approved"|"declined_by_school"|"cancelled">; response_note:Generated<string>; target_responded_at:NullableTimestamp; decided_by:string|null; decided_at:NullableTimestamp; decision_note:Generated<string>; revision:Generated<number>; created_at:Timestamp; updated_at:Timestamp }
 export interface TransportDutyChangeCommandTable { id:Generated<string>; school_id:string; actor_id:string; command_id:string; command_type:"request"|"respond"|"decide"; target_swap_id:string; request_hash:string; result:Json; outbox_event_id:string; correlation_id:string; causation_event_id:string|null; authority_receipt:Json|null; coordination_receipt:Json; created_at:Timestamp }
-export interface DeparturePlanTable { id:Generated<string>; school_id:string; student_id:string; service_date:DateOnly; revision:number; is_current:Generated<boolean>; mode:DepartureMode; state:Generated<"planned"|"change_pending"|"ready"|"completed"|"exception"|"cancelled">; authority_id:string|null; trip_id:string|null; stop_id:string|null; external_arrangement:Generated<string>; source:"default"|"guardian_request"|"office_assisted"|"administrator"|"transport_assignment"; source_reference_id:string|null; supersedes_plan_id:string|null; approved_by:string|null; approved_at:NullableTimestamp; created_by:string; created_at:Timestamp; updated_at:Timestamp }
+export interface DeparturePlanTable { id:Generated<string>; school_id:string; student_id:string; service_date:DateOnly; revision:number; is_current:Generated<boolean>; mode:DepartureMode; state:Generated<"planned"|"change_pending"|"ready"|"completed"|"exception"|"cancelled">; authority_id:string|null; trip_id:string|null; stop_id:string|null; external_arrangement:Generated<string>; source:"default"|"guardian_request"|"office_assisted"|"administrator"|"transport_assignment"|"residential_outing"; source_reference_id:string|null; supersedes_plan_id:string|null; approved_by:string|null; approved_at:NullableTimestamp; created_by:string; created_at:Timestamp; updated_at:Timestamp }
 export interface DepartureChangeRequestTable { id:Generated<string>; school_id:string; student_id:string; service_date:DateOnly; current_plan_id:string|null; requested_mode:DepartureMode; requested_authority_id:string|null; requested_trip_id:string|null; requested_stop_id:string|null; external_arrangement:Generated<string>; reason:string; channel:"app"|"phone"|"paper"|"in_person"; requester_user_id:string|null; requester_person_id:string|null; recorded_by:string; status:Generated<"submitted"|"approved"|"rejected"|"withdrawn">; revision:Generated<number>; decided_by:string|null; decided_at:NullableTimestamp; decision_note:Generated<string>; created_at:Timestamp; updated_at:Timestamp }
-export interface DepartureHandoverTable { id:Generated<string>; school_id:string; plan_id:string; student_id:string; outcome:"handed_over"|"departed_independently"|"transport_boarded"|"transport_dropped"|"refused"|"no_show"|"escalated"; authority_id:string|null; authority_snapshot:Generated<unknown>; evidence_method:"school_record"|"in_person_verification"|"phone_verification"|"transport_roster"|"staff_observation"; note:Generated<string>; occurred_at:Timestamp; recorded_by:string; recorded_at:Timestamp }
+export interface DepartureHandoverTable { id:Generated<string>; school_id:string; plan_id:string; student_id:string; outcome:"handed_over"|"departed_independently"|"transport_boarded"|"transport_dropped"|"refused"|"no_show"|"escalated"; authority_id:string|null; authority_snapshot:Generated<unknown>; evidence_method:"school_record"|"in_person_verification"|"phone_verification"|"transport_roster"|"staff_observation"; note:Generated<string>; occurred_at:Timestamp; recorded_by:string; recorded_at:Timestamp; gate_event_id: Generated<string|null> }
 export interface DepartureAuditTable { id:Generated<number>; school_id:string; actor_id:string; action:string; target_type:string; target_id:string; metadata:Json; created_at:Timestamp }
 
 export interface AccountPersonalProfileTable { user_id:string;revision:Generated<number>;contact_phone:Generated<string>;phone_verified_at:NullableTimestamp;education_background:Generated<string>;photo_override:Generated<boolean>;photo_bytes:Buffer|null;last_change_id:string|null;updated_at:Timestamp }
@@ -1061,7 +1072,31 @@ export interface AgentRunScopeTable {
   run_id: string; snapshot: Json; created_at: Timestamp;
 }
 
+interface CampusQrAttendanceRuleRevisionTable {
+  school_id: string;
+  campus_id: string;
+  revision: number;
+  institution_revision: number;
+  request_id: string;
+  actor_id: string;
+  opens_before_minutes: number | null;
+  closes_after_minutes: number | null;
+  recorded_at: Timestamp;
+}
+
 export interface Database extends LearningAssignmentTables, TeachingSessionTables {
+  academic_programmes: {
+    school_id: string; id: string; code: string; name: string; award: string; department_id: string | null;
+    revision: number; updated_by: string; updated_at: Timestamp;
+  };
+  academic_programme_commands: {
+    school_id: string; actor_id: string; request_id: string; request_hash: string; result: Json; recorded_at: Timestamp;
+  };
+  campus_qr_attendance_rule_revisions: CampusQrAttendanceRuleRevisionTable;
+  campus_term_window_revisions: {
+    school_id: string; term_id: string; campus_id: string; revision: number; term_revision: number;
+    request_id: string; actor_id: string; starts_on: DateOnly | null; ends_on: DateOnly | null; recorded_at: Timestamp;
+  };
   agent_run_execution_policies: AgentRunScopeTable;
   auth_personal_profiles:AccountPersonalProfileTable;
   auth_phone_challenges:AccountPhoneChallengeTable;
@@ -1097,6 +1132,12 @@ export interface Database extends LearningAssignmentTables, TeachingSessionTable
   curriculum_subject_targets: CurriculumSubjectTargetTable;
   gate_events: GateEventTable;
   gate_staff_events: GateStaffEventTable;
+  gate_movement_corrections: {
+    id: string; school_id: string; student_event_id: string | null; staff_event_id: string | null;
+    actor_user_id: string; reason: string; recorded_at: Timestamp;
+    pickup_handover_id: Generated<string|null>; reviewed_plan_revision: Generated<number|null>;
+    replacement_plan_id: Generated<string|null>; replacement_plan_state: Generated<'planned'|'exception'|null>;
+  };
   gate_visit_arrangements: GateVisitArrangementTable;
   gate_visit_arrangement_revisions: GateVisitArrangementRevisionTable;
   gate_visit_shares: GateVisitShareTable;
@@ -1112,6 +1153,7 @@ export interface Database extends LearningAssignmentTables, TeachingSessionTable
   homework_completions: HomeworkCompletionTable;
   diary_notes: DiaryNoteTable;
   notifications: NotificationTable;
+  notification_preferences: NotificationPreferencesTable;
   school_contacts: SchoolContactTable;
   institution_campuses: InstitutionCampusTable;
   campus_spaces: CampusSpaceTable;
@@ -1123,6 +1165,7 @@ export interface Database extends LearningAssignmentTables, TeachingSessionTable
   resource_loan_receipts: ResourceLoanReceiptTable;
   resource_loan_receipt_parts: ResourceLoanReceiptPartTable;
   facilities_intake_rules: FacilitiesIntakeRuleTable;
+  facilities_urgent_acceptance_notices: FacilitiesUrgentAcceptanceNoticeTable;
   facilities_repairs: FacilitiesRepairTable;
   facilities_repair_receipts: FacilitiesRepairReceiptTable;
   facilities_repair_photos: FacilitiesRepairPhotoTable;

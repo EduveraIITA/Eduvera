@@ -1,5 +1,6 @@
 /** Shared declaration-only contracts used by the universal frontend.
  * Keep domain authority and HTTP execution with the owning services. */
+import type { HostelEligibility } from '../../../institution';
 export interface AccommodationRef { id: string; label: string; kind?: string; campus_id?: string }
 
 export type AllocationMode = "whole_room" | "shared";
@@ -12,16 +13,18 @@ export type StayAction = "accept" | "decline" | "record_response" | "move_in" | 
 
 export interface RoomType { id: string; revision: number; name: string; default_capacity: number; allocation_mode: AllocationMode; active: boolean }
 
-export interface RoomPlace { id: string; revision: number; label: string; holding: AccommodationRef | null; active: boolean }
+export type RoomPlaceStatus = "occupied" | "reserved" | "offer_pending" | "vacant" | "inactive" | "access_unsettled";
+
+export interface RoomPlace { id: string; revision: number; label: string; holding: AccommodationRef | null; active: boolean; status?: RoomPlaceStatus }
 
 export interface AccommodationRoom {
-  id: string; revision: number; space: AccommodationRef; room_type: AccommodationRef; sleeping_capacity: number;
-  allocation_mode: AllocationMode; active: boolean; places: RoomPlace[]; furnishings: Array<AccommodationRef & { asset_tag?: string | null; quantity?: number; state?: string }>; furnishings_has_more?: boolean; location_path?: AccommodationRef[];
+  id: string; revision: number; space: AccommodationRef; room_type: AccommodationRef; sleeping_capacity: number; occupied_places?: number; occupied_without_named_place?: number;
+  allocation_mode: AllocationMode; active: boolean; places: RoomPlace[]; furnishings: Array<AccommodationRef & { asset_tag?: string | null; quantity?: number; state?: string }>; furnishings_has_more?: boolean; location_path?: AccommodationRef[]; location_label?: string;
 }
 
 export interface StaySummary {
   id: string; revision: number; state: string; arrangement_basis: ArrangementBasis; resident: AccommodationRef; coordinator: AccommodationRef; recorder: AccommodationRef;
-  room: AccommodationRef; place: AccommodationRef | null; planned_starts_at: string; planned_ends_at: string; proposed_ends_at: string | null;
+  room: AccommodationRef; room_location_label?: string; place: AccommodationRef | null; planned_starts_at: string; planned_ends_at: string; proposed_ends_at: string | null;
   actual_move_in_at: string | null; actual_move_out_at: string | null; overstayed: boolean; updated_at: string;
 }
 
@@ -33,6 +36,8 @@ export interface StayRecord extends StaySummary {
   instructions: string; origin_space: AccommodationRef | null; origin_note: string; destination_space: AccommodationRef | null; destination_note: string;
   repair: (AccommodationRef & { href: string | null; state: string }) | null; access_mode: AccessMode;
   access_loans: AccommodationAccessLoan[]; access_settled: boolean; route_unavailable: boolean; recovery_only: false; access_transferred?: boolean;
+  pending_access_loan?: (Omit<AccommodationAccessLoan, 'id' | 'return_required'> & { issued_at: string }) | null;
+  can_issue_access?: boolean;
   allowed_actions: Record<StayAction | "link_access", boolean>; history: AccommodationHistory[];
   history_pagination: { page: number; page_size: number; total: number };
 }
@@ -52,8 +57,10 @@ export interface AccommodationPage {
 }
 
 export interface AccommodationOptions {
+  supports_named_bed_generation?: true;
   actor: AccommodationRef | null; people: Array<AccommodationRef & { has_app: boolean }>; spaces: AccommodationRef[];
   room_types: RoomType[]; rooms: AccommodationRoom[]; holdings: AccommodationRef[];
+  hostel_eligibility?: Array<HostelEligibility & { hostel_id: string; revision: number; label: string }>;
   campuses?: Array<AccommodationRef & { is_primary?: boolean }>;
   people_has_more: boolean; spaces_has_more: boolean; rooms_has_more: boolean; holdings_has_more: boolean; room_types_has_more?: boolean; can_manage: boolean; can_offer: boolean; can_add_people?: boolean;
 }

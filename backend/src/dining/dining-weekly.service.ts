@@ -1564,57 +1564,51 @@ export class DiningWeeklyService {
         .select("timezone")
         .where("id", "=", school)
         .executeTakeFirstOrThrow();
-    const zone = schoolRow.timezone,
-      expanded = await expandDiningDates(
-        tx,
-        school,
-        addDiningDays(from, -1),
-        until,
-        owned ? { ownedPerson: actor.person_id } : {},
-      );
-    const sessions = (
-      await sql<Session>`SELECT * FROM dining_sessions WHERE school_id=${school}::uuid AND published_at IS NOT NULL AND starts_at<((${until}::date+1)::timestamp AT TIME ZONE ${zone}) AND ends_at>(${from}::date::timestamp AT TIME ZONE ${zone}) ${owned ? sql`AND (coordinator_person_id=${actor.person_id}::uuid OR operator_person_id=${actor.person_id}::uuid)` : sql``}`.execute(
-        tx,
+    const zone = schoolRow.timezone;
+    // Weekly dates belong to each plan's time zone. First resolve the requested
+    // institution-day window, then find the civil dates that can overlap it.
+    const bounds = (await sql<{ start: Date; end: Date; scan_from: string; scan_until: string }>`
+      WITH requested AS (
+        SELECT (${from}::date::timestamp AT TIME ZONE ${zone}) AS start,
+          ((${until}::date+1)::timestamp AT TIME ZONE ${zone}) AS end
+      ), zones AS (
+        SELECT DISTINCT timezone FROM dining_weekly_plans
+        WHERE school_id=${school}::uuid AND published_at IS NOT NULL
       )
+      SELECT requested.*, COALESCE(MIN(((requested.start - interval '24 hours') AT TIME ZONE zones.timezone)::date),
+        ${from}::date)::text AS scan_from,
+        COALESCE(MAX(((requested.end - interval '1 microsecond') AT TIME ZONE zones.timezone)::date),
+          ${until}::date)::text AS scan_until
+      FROM requested LEFT JOIN zones ON true GROUP BY requested.start,requested.end
+    `.execute(tx)).rows[0]!;
+    const expanded = await expandDiningDates(tx, school, bounds.scan_from, bounds.scan_until,
+      owned ? { ownedPerson: actor.person_id } : {});
+    const sessions = (
+      await sql<Session>`SELECT * FROM dining_sessions WHERE school_id=${school}::uuid AND published_at IS NOT NULL
+        AND starts_at<${bounds.end}::timestamptz AND ends_at>${bounds.start}::timestamptz
+        ${owned ? sql`AND(operator_person_id=${actor.person_id}::uuid OR coordinator_person_id=${actor.person_id}::uuid)` : sql``}`.execute(tx)
     ).rows;
     // Suppress base dates even if the session was reassigned away from this owner.
     const overrides = await tx
       .selectFrom("dining_sessions")
       .select(["weekly_series_id", "weekly_date"])
       .where("school_id", "=", school)
-      .where("weekly_date", ">=", addDiningDays(from, -1))
-      .where("weekly_date", "<=", until)
+      .where("weekly_date", ">=", bounds.scan_from)
+      .where("weekly_date", "<=", bounds.scan_until)
       .where("weekly_series_id", "is not", null)
       .execute();
-    const keys = new Set(
-      overrides.map(
-        (row) => `${row.weekly_series_id}:${diningDateValue(row.weekly_date)}`,
-      ),
-    );
-    const cancellations = (
-        await sql<{
-          series_id: string;
-          exception_date: string;
-        }>`SELECT DISTINCT plan.series_id,receipt.exception_date::text FROM dining_weekly_receipts receipt JOIN dining_weekly_plans plan ON plan.school_id=receipt.school_id AND plan.id=receipt.plan_id WHERE receipt.school_id=${school}::uuid AND receipt.exception_date BETWEEN ${addDiningDays(from, -1)}::date AND ${until}::date`.execute(
-          tx,
-        )
-      ).rows,
-      cancelledKeys = new Set(
-        cancellations.map((row) => `${row.series_id}:${row.exception_date}`),
-      );
-    const bounds = (
-      await sql<{
-        start: Date;
-        end: Date;
-      }>`SELECT (${from}::date::timestamp AT TIME ZONE ${zone}) AS start,((${until}::date+1)::timestamp AT TIME ZONE ${zone}) AS end`.execute(
-        tx,
-      )
-    ).rows[0]!;
+    const keys = new Set(overrides.map(row => `${row.weekly_series_id}:${diningDateValue(row.weekly_date)}`));
+    const cancellations = (await sql<{series_id:string; exception_date:string}>`
+      SELECT DISTINCT plan.series_id,receipt.exception_date::text
+      FROM dining_weekly_receipts receipt JOIN dining_weekly_plans plan ON plan.school_id=receipt.school_id AND plan.id=receipt.plan_id
+      WHERE receipt.school_id=${school}::uuid AND receipt.exception_date BETWEEN ${bounds.scan_from}::date AND ${bounds.scan_until}::date
+    `.execute(tx)).rows;
+    const cancelledKeys = new Set(cancellations.map(row => `${row.series_id}:${row.exception_date}`));
     const dates = expanded.filter(
       (row) =>
         !keys.has(`${row.plan.series_id}:${row.date}`) &&
         (row.warning
-          ? row.date >= from
+          ? row.date >= from && row.date <= until
           : Date.parse(row.starts_at!) < +bounds.end &&
             Date.parse(row.ends_at!) > +bounds.start),
     );

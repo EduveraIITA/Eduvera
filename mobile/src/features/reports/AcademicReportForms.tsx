@@ -63,7 +63,7 @@ export function ReportPolicyForm({ root, href, writer, source, disabled, onDirty
       <ControlButton title="Add grade" kind="secondary" disabled={locked || bands.length >= 30} onPress={() => change(() => setBands(current => [...current, { code: '', label: '', min: '', max: '', points: '', passed: true }]))} />
       <ControlButton title="Review policy" disabled={locked} onPress={() => { if (valid()) setStep('review'); }} />
     </View>
-    {step === 'review' ? <Section title={`${name} · ${code}`}><PolicyDetails configuration={configuration} /><ControlButton title="Create draft policy" busy={writer.busy} disabled={locked} onPress={() => { if (valid()) void writer.run({ ownerHref: href, endpoint: `${root}/policies/`, body: { name: name.trim(), code: code.trim().toUpperCase(), configuration } }); }} /></Section> : null}
+    {step === 'review' ? <Section title={`${name} · ${code}`}><PolicyDetails configuration={configuration} />{writer.error ? <Notice tone="danger" message={writer.error} /> : null}<ControlButton title="Create draft policy" busy={writer.busy} disabled={locked} onPress={() => { if (valid()) void writer.run({ ownerHref: href, endpoint: `${root}/policies/`, body: { name: name.trim(), code: code.trim().toUpperCase(), configuration } }); }} /></Section> : null}
     {error ? <Notice tone="warning" message={error} /> : null}
   </>;
 }

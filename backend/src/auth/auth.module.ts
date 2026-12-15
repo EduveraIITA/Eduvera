@@ -1,4 +1,5 @@
 import { PersonalProfileController } from './personal-profile.controller.js';
+import { AppFeedbackController } from './app-feedback.controller.js';
 import { PersonalProfileService } from './personal-profile.service.js';
 import { AccountPhoneDelivery } from './account-phone-delivery.js';
 import { Module } from "@nestjs/common";
@@ -19,7 +20,7 @@ import { CampusModelCoreModule } from "../campus-model-core/campus-model-core.mo
 
 @Module({
   imports: [SimulationWorldModule, SimulationModule, CampusScenarioModule, ProgressiveWorkspaceModule, CampusModelCoreModule],
-  controllers: [PersonalProfileController, AuthController, NativeAuthController, NativeGoogleController],
+  controllers: [PersonalProfileController, AppFeedbackController, AuthController, NativeAuthController, NativeGoogleController],
   providers: [PersonalProfileService, AccountPhoneDelivery, GoogleAuthService, NativeGoogleService, AuthService, AuditService, SessionGuard, CsrfGuard, InternalAgentDelegationService],
   exports: [AuthService, AuditService, SessionGuard, CsrfGuard, InternalAgentDelegationService],
 })

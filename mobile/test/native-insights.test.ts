@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { AnalyticsOverview } from '../../packages/contracts/src/wire/features/analytics/api';
 import type { WorkspaceAreaSurface, WorkspaceManifest } from '../../packages/contracts/src/workspace';
-import { nativeInsightsAnalyticsPath, nativeInsightsContextHref, nativeInsightsFilters, nativeInsightsHref, nativeInsightsOptions, nativeInsightsResponseMatches, nativeInsightsRoute, resolveNativeInsightsAccess } from '../src/lib/native-insights';
+import { campusComparisonHref, campusComparisonOptions, campusComparisonSelection, campusComparisonSharesPeriod, changeCampusComparisonSelection, nativeInsightsAnalyticsPath, nativeInsightsContextHref, nativeInsightsFilters, nativeInsightsHref, nativeInsightsOptions, nativeInsightsResponseMatches, nativeInsightsRoute, resolveNativeInsightsAccess } from '../src/lib/native-insights';
 
 const staff = (kind: 'institution' | 'assigned'): WorkspaceAreaSurface => ({ key: kind, label: kind, href: `/areas/insights?scope=${kind}`, capabilities: [], scopes: [] });
 const learner = (kind: 'self' | 'dependent', studentId: string): WorkspaceAreaSurface => ({ key: `overview:${kind}:${studentId}`, label: studentId, href: `/areas/insights?scope=${kind}&student_id=${studentId}`, capabilities: [], scopes: [{ kind, id: studentId, label: `Learner ${studentId}` }] });
@@ -17,6 +17,43 @@ const response = (portal: AnalyticsOverview['portal'] = 'principal'): AnalyticsO
   term: { id: 'term', name: 'Current term', starts_on: '2026-07-01', ends_on: '2026-12-31', attendance_threshold: 75 },
   range: { period: 'term', from: '2026-07-01', to: '2026-10-28', capped: false }, scope_label: 'All classes', classes: [{ id: 'class-a', name: 'Class A' }], selected_class_id: null,
   institution: null, registers: null, attendance: null, assessments: null });
+
+test('campus comparison fetches exact institution reports without inherited class or workspace filters', () => {
+  const north = '12345678-1234-4234-8234-123456789abc';
+  const south = '56781234-1234-4234-8234-123456789abc';
+  assert.deepEqual(campusComparisonOptions([{ id: north, name: 'North' }, { id: north, name: 'North duplicate' },
+    { id: south, name: 'South' }, { id: 'bad', name: 'Wrong ID' }]), [{ value: south, label: 'South' }]);
+  assert.equal(campusComparisonHref(assigned, north, '30'), null);
+  assert.equal(campusComparisonHref(institution, '', '30'), null);
+  const href = campusComparisonHref(institution, north, '30');
+  assert.ok(href);
+  assert.equal(nativeInsightsAnalyticsPath('school', institution, href), `/api/v1/schools/school/analytics/principal/?period=30&campus_id=${north}`);
+  const report = { ...response(), school_id: 'school', campus_id: north, range: { ...response().range, period: '30' as const } };
+  assert.equal(nativeInsightsResponseMatches(report, 'school', institution, href), true);
+  assert.equal(nativeInsightsResponseMatches({ ...report, campus_id: south }, 'school', institution, href), false);
+  assert.equal(nativeInsightsResponseMatches({ ...report, school_id: 'different' }, 'school', institution, href), false);
+});
+
+test('campus comparison withholds results if the reports cover different terms or dates', () => {
+  const first = response();
+  assert.equal(campusComparisonSharesPeriod(first, response()), true);
+  assert.equal(campusComparisonSharesPeriod(first, { ...first, range: { ...first.range, to: '2026-10-29' } }), false);
+  assert.equal(campusComparisonSharesPeriod(first, { ...first, term: { ...first.term, id: 'another-term' } }), false);
+  const withSnapshot = { ...first, institution: { as_of: '2026-10-29', enrollment_as_of: '2026-10-28', students: 0,
+    configured_classes: 0, populated_classes: 0, average_class_size: null, teaching_staff: 0, non_teaching_staff: 0, students_per_teacher: null, classes: [] } };
+  assert.equal(campusComparisonSharesPeriod(withSnapshot, { ...withSnapshot,
+    institution: { ...withSnapshot.institution, enrollment_as_of: '2026-10-27' } }), false);
+});
+
+test('three-campus selection swaps occupied choices and removes unavailable campuses without duplication', () => {
+  const options = ['north', 'south', 'main', 'east'].map(value => ({ value }));
+  const values = (choices: string[], size: number) => campusComparisonSelection(options, choices, size).map(campus => campus.value);
+  assert.deepEqual(values(['south', 'south', 'revoked'], 3), ['south', 'north', 'main']);
+  assert.deepEqual(changeCampusComparisonSelection(['south', 'north', 'main'], 0, 'main'), ['main', 'north', 'south']);
+  assert.deepEqual(changeCampusComparisonSelection(['south', 'north', 'main'], 2, 'east'), ['south', 'north', 'east']);
+  assert.deepEqual(values(['south', 'north', 'east'], 2), ['south', 'north']);
+  assert.deepEqual(campusComparisonSelection(options.slice(0, 2), ['main', 'south'], 3).map(item => item.value), ['south', 'north']);
+});
 
 test('institution and assigned links resolve to their own data reads instead of another chooser', () => {
   assert.equal(institution.audience, 'principal'); assert.equal(assigned.audience, 'teacher');
@@ -196,4 +233,42 @@ test('nonnumeric, nonfinite or omitted analytics scalars cannot become confirmed
     { ...value, assessments: { ...value.assessments, overall: { ...value.assessments!.overall, distribution: [0, 0] } } },
     { ...value, attendance: undefined }, { ...value, assessments: undefined }, { ...value, institution: undefined }, { ...value, registers: undefined },
   ]) assert.equal(nativeInsightsResponseMatches(malformed, 'school', institution, href), false);
+});
+
+test('branch analytics keeps exact campus identity through topic links and drops it for other audiences', () => {
+  const campusId = 'e6f0639c-bfce-4d6c-abd0-66384a38fdf1';
+  const href = `/areas/insights?scope=institution&campus_id=${campusId}`;
+  assert.equal(nativeInsightsAnalyticsPath('school', institution, href), `/api/v1/schools/school/analytics/principal/?period=term&campus_id=${campusId}`);
+  assert.equal(nativeInsightsHref(institution, 'attendance', href), `/areas/insights/attendance?scope=institution&campus_id=${campusId}`);
+  assert.equal(nativeInsightsContextHref(assigned, href), '/areas/insights?scope=assigned');
+  assert.equal(nativeInsightsAnalyticsPath('school', assigned, `/areas/insights?scope=assigned&campus_id=${campusId}`), null);
+  assert.equal(nativeInsightsAnalyticsPath('school', institution, `${href}&campus_id=${campusId}`), null);
+  assert.equal(nativeInsightsResponseMatches(response(), 'school', institution, href), false);
+  assert.equal(nativeInsightsResponseMatches({ ...response(), campus_id: campusId }, 'school', institution, href), true);
+});
+
+test('campus dashboard paths and responses stay bound to one appointed campus', () => {
+  const north = '10000000-0000-4000-8000-000000000001', south = '10000000-0000-4000-8000-000000000002';
+  const campus = (id: string): WorkspaceAreaSurface => ({
+    key: 'campus:' + id, label: 'Campus insights', href: '/areas/insights?scope=campus&campus_id=' + id,
+    scopes: [{ kind: 'campus', id, label: 'Branch campus' }], capabilities: ['insights.campus.view'],
+  });
+  const current = manifest([campus(north), campus(south)]);
+  const href = campus(north).href;
+  const selected = resolveNativeInsightsAccess(current, href);
+  const next = resolveNativeInsightsAccess(current, campus(south).href);
+  assert.ok(selected && next);
+  assert.equal(nativeInsightsAnalyticsPath('school', selected, href), '/api/v1/schools/school/analytics/campus/?period=term&campus_id=' + north);
+  assert.equal(nativeInsightsAnalyticsPath('school', selected, campus(south).href), null);
+  assert.equal(nativeInsightsAnalyticsPath('school', selected, href.replace('/insights?', '/insights/finance?')), null);
+  assert.equal(resolveNativeInsightsAccess(current, href + '&campus_id=' + south), null);
+  assert.equal(resolveNativeInsightsAccess(current, '/areas/insights?scope=campus'), null);
+  assert.equal(resolveNativeInsightsAccess(manifest([campus(north), campus(north)]), href), null);
+  assert.equal(nativeInsightsContextHref(next, href + '&class=class-a&period=30'), campus(south).href + '&period=30');
+  const reply = { ...response('campus'), school_id: 'school', campus_id: north, campuses: [{ id: north, name: 'North' }] };
+  assert.equal(nativeInsightsResponseMatches(reply, 'school', selected, href), true);
+  for (const patch of [{ school_id: undefined }, { school_id: 'foreign' }, { campus_id: south }, { campuses: [{ id: south, name: 'South' }] },
+    { campuses: [...reply.campuses, { id: south, name: 'South' }] }, { portal: 'principal' }]) {
+    assert.equal(nativeInsightsResponseMatches({ ...reply, ...patch }, 'school', selected, href), false);
+  }
 });

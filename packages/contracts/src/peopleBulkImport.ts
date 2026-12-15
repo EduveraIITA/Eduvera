@@ -4,7 +4,7 @@ export type PeopleImportConnection = "learner" | "worker" | "contractor" | "visi
 export type PeopleImportRow = { row: number; name: string; affiliation?: PeopleImportConnection; contact_email?: string; contact_phone?: string; errors: string[]; repeated: boolean };
 export type PeopleImportMapping = { nameColumn: number; connectionColumn: number | null; emailColumn?: number | null; phoneColumn?: number | null; hasHeader: boolean };
 
-export function parsePeopleDelimited(text: string, delimiter: "," | "\t"): unknown[][] {
+export function parsePeopleDelimited(text: string, delimiter: "," | "\t", rowLabel = "people"): unknown[][] {
   if (new TextEncoder().encode(text).byteLength > PEOPLE_IMPORT_LIMITS.bytes) throw new Error("Use 1 MiB or less of text.");
   const rows: string[][] = [];
   let row: string[] = [], cell = "", quoted = false, closed = false;
@@ -25,7 +25,7 @@ export function parsePeopleDelimited(text: string, delimiter: "," | "\t"): unkno
   }
   if (quoted) throw new Error("A quoted cell was not closed. Check the file and try again.");
   if (cell || row.length || closed) finishRow();
-  if (rows.filter((cells) => cells.some((value) => value.trim())).length > PEOPLE_IMPORT_LIMITS.people + 1) throw new Error("Import up to 100 people at a time.");
+  if (rows.filter((cells) => cells.some((value) => value.trim())).length > PEOPLE_IMPORT_LIMITS.people + 1) throw new Error(`Import up to 100 ${rowLabel} at a time.`);
   return rows;
 }
 

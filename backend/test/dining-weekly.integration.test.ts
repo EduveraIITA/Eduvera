@@ -8,6 +8,7 @@ import type { DatabaseService } from "../src/database/database.service.js";
 import { createDiningFixture } from "./dining.test-support.js";
 import { resourceLoanRequest } from "./resource-loans.test-support.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
+import { diningTodayRecords } from "../src/workspace/dining-workspace.projection.js";
 import { addDiningDays } from "../src/dining/dining-weekly.resolver.js";
 const enabled = process.env.TEST_DATABASE_ISOLATED === "true",
   url = enabled
@@ -93,6 +94,23 @@ async function publish(f: Fixture, extra: Record<string, unknown> = {}) {
   });
 }
 describe.skipIf(!enabled)("Weekly Dining source and date ownership", () => {
+  it("shows owned service hours that start on the next local date but are current on the institution day", async () => {
+    const f = await fixture();
+    await f.run(async () => {
+      const localDate = addDiningDays(f.date,1);
+      const plan = await publish(f, {
+        label:"Cross-zone breakfast", timezone:"Pacific/Auckland", starts_on:localDate,
+        days:input(f).days.map(day=>({...day,starts_at:"04:00",ends_at:"09:00"})),
+      });
+      const at = new Date(`${f.date}T22:00:00+05:30`);
+      const availability = await f.dining.ownedAvailability(f.borrower,f.schoolId,{from:f.date,until:f.date});
+      expect(diningTodayRecords(availability,at).now).toEqual([expect.objectContaining({
+        title:"Cross-zone breakfast",local_date:localDate,href:expect.stringContaining(plan.series_id),
+      })]);
+      expect((await db.selectFrom("dining_sessions").select("id").where("school_id","=",f.schoolId).execute())).toEqual([]);
+    });
+  });
+
   it("expands open-ended plans without read writes, pages fully and retains one-date exceptions through future revision/stop", async () => {
     const f = await fixture();
     await f.run(async () => {

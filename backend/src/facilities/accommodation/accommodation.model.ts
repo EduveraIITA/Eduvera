@@ -34,6 +34,7 @@ import type {
   AccommodationSetupReceiptTable,
 } from "./accommodation.types.js";
 import { accommodationHref } from "./accommodation.contracts.js";
+import { recordOperationalNotification } from "../../school/operational-notification.js";
 type Tx = Transaction<Database>;
 type Stay = Selectable<AccommodationStayTable>;
 export interface AccommodationCoordinationReceipt {
@@ -465,7 +466,8 @@ export class AccommodationModel {
         notification_user_ids: [],
         notification_payload: null,
       })
-      .execute();
+      .returning("id")
+      .executeTakeFirstOrThrow();
   }
   async finish(
     tx: Tx,
@@ -658,7 +660,7 @@ export class AccommodationModel {
       stay.revision,
       outbox.id,
     );
-    await this.refresh(
+    const refresh = await this.refresh(
       tx,
       stay.school_id,
       stay.id,
@@ -666,6 +668,18 @@ export class AccommodationModel {
       command.command_id,
       audience,
     );
+    const updateTitle = receipt.action === "moved_in" ? "Accommodation move-in recorded"
+      : receipt.action === "moved_out" ? "Accommodation move-out recorded"
+      : receipt.action === "accepted" || (receipt.action === "response_recorded" && receipt.response_for === "offer" && receipt.response === "accept")
+        ? "Accommodation stay accepted" : null;
+    if (updateTitle) {
+      await recordOperationalNotification(tx, refresh.id, audience.filter(id => id !== user.id), {
+        title: updateTitle,
+        routineCategory: "accommodation_activity",
+        body: "Open the stay to see its current arrangements.",
+        link: accommodationHref(stay.id),
+      });
+    }
     return result;
   }
 }

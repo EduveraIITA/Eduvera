@@ -1,3 +1,6 @@
+import type { DayPlanTermIssue } from '../campusTermWindows';
+import type { SchedulePlaceChoice } from '../../../schedule-period';
+
 /** Shared declaration-only contracts used by the universal frontend.
  * Keep domain authority and HTTP execution with the owning services. */
 export interface PeriodInput {
@@ -11,6 +14,8 @@ export interface PeriodInput {
   /** Canonical place identity; a room label alone cannot establish this link. */
   space_id?: string | null;
   teacher_user_id: string | null;
+  /** A teaching appointment without an app assignment. */
+  teacher_person_id?: string | null;
   cancelled: boolean;
   materials: string[];
 }
@@ -37,10 +42,14 @@ export interface DayContext {
 }
 
 export interface PlanOptions {
+  period_places?: SchedulePlaceChoice[];
+  campuses?: Array<{ id: string; name: string }>;
+  class_campus_date?: string;
   classes: Array<{
     id: string;
     name: string;
     room_number: string;
+    campus_id?: string | null;
     term_id: string;
     plan_id: string | null;
     revision: number | null;
@@ -49,6 +58,7 @@ export interface PlanOptions {
     unresolved: number;
   }>;
   teachers: Array<{ id: string; name: string }>;
+  offline_teachers?: Array<{ id: string; name: string; retained_only: boolean }>;
   subjects: Array<{ id: string; name: string }>;
   schedule: Array<DayPeriod & { class_section_id: string }>;
   schedule_sources?: Array<{ id: string; class_section_id: string; term_id: string; revision: number; starts_on: string; ends_on: string }>;
@@ -79,6 +89,7 @@ export interface DayPlan {
   versions: PlanVersion[];
   periods: DayPeriod[];
   published_periods: DayPeriod[];
+  term_window_issues?: DayPlanTermIssue[];
   context: DayContext;
   conflicts: Array<{
     period_number: number;
@@ -91,6 +102,7 @@ export interface DayPlan {
 export interface TeacherDay {
   date: string;
   context: DayContext;
+  campuses?: Array<{ id: string; name: string }>;
   schedule_sources?: Array<{
     id: string;
     class_section_id: string;
@@ -103,6 +115,8 @@ export interface TeacherDay {
     DayPeriod & {
       class_name: string;
       class_section_id: string;
+      campus_id?: string | null;
+      campus_name?: string | null;
       day_plan_id: string | null;
       plan_version: number | null;
       notice: string;
@@ -114,6 +128,8 @@ export interface TeacherDay {
 export interface TeacherDaySummary {
   start: string;
   end: string;
+  campuses?: Array<{ id: string; name: string }>;
+  campus_id?: string | null;
   days: Array<{
     date: string;
     periods: number;

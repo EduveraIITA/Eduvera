@@ -1,5 +1,7 @@
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
-import { operatingRules, type OperatingRules } from "../operating-rules/rules.js";
+import { eventSessionWindow, eventSessionWindows } from "../operating-rules/campus-event-attendance-window.js";
+import { institutionEventObservationPolicy, observationWindowSchema, resolveEventObservationPolicy } from "../operating-rules/campus-event-observation-window.js";
+import type { EventAttendanceWindow } from "../../../packages/contracts/src/wire/features/campusEventAttendanceWindow.js";
 import {
   BadRequestException,
   ConflictException,
@@ -17,6 +19,7 @@ import { DatabaseService } from "../database/database.service.js";
 import type { Database } from "../database/types.js";
 import { assertActiveSchoolStaffMember, effectiveSchoolAccess } from "../roles/authorization.js";
 import { SchoolEventService } from "../school/school-event.service.js";
+import { eventActorConsentAuthority, eventConsentDecisionAuthorityActive, eventFamilyResponseOpen } from "./family-event-response-policy.js";
 import { eventSessionAttendanceHref, eventWorkHref, relationshipEventHref } from "../workspace/canonical-application-links.js";
 import { OwnedParticipationBridge, type OwnedParticipationContext, type OwnedParticipationPerson } from "../attendance/owned-participation-bridge.service.js";
 import { ParticipationContextAuthorityRegistry } from "../attendance/participation-context-authority.js";
@@ -87,7 +90,8 @@ export class CampusEventsService {
       // Owning writes already hold their event/session locks before entering the
       // kernel. Read composition must not acquire them in the inverse order.
       const {event,actor,session}=await this.sessionContext(tx,user,context.school_id,context.context_ref!,context.source_ref,false);
-      const rules=await operatingRules(tx,context.school_id),policy=await this.observationPolicy(tx,context.school_id);
+      const rules=await eventSessionWindow(tx,context.school_id,event.id,session.id);
+      const policy=await resolveEventObservationPolicy(tx,context.school_id,rules.campus_id);
       const now=executionNow().getTime();
       const opens=new Date(new Date(session.starts_at).getTime()-rules.event_entry_hours_before*3600000);
       const insideWindow=now>=opens.getTime() && (actor.role==='admin'||now<=new Date(session.ends_at).getTime()+rules.event_staff_hours_after*3600000);
@@ -97,7 +101,9 @@ export class CampusEventsService {
         can_review:active&&this.canTake(actor)&&insideWindow,
         source_refs:[{kind:'current_event_responsibility',event_id:event.id,session_id:session.id,event_revision:event.revision,
           session_revision:session.revision,administrator:actor.role==='admin',attendance_assigned:actor.attendanceAssigned,
-          class_test_responsibility:actor.ownsClassTest,observation_policy_revision:policy.revision}],
+          class_test_responsibility:actor.ownsClassTest,observation_policy_revision:policy.revision,
+          campus_observation_revision:policy.campus_revision,
+          campus_id:rules.campus_id,campus_window_revision:rules.campus_revision,institution_window_revision:rules.institution_revision}],
         allowed_statuses:['present','late','excused','no_show','checked_out'],record_not_before:opens,
         capture_window:{from:new Date(new Date(session.starts_at).getTime()-policy.observation_hours_before*3600000),
           until:new Date(new Date(session.ends_at).getTime()+policy.observation_hours_after*3600000+1)},
@@ -125,28 +131,20 @@ export class CampusEventsService {
     return {context,people};
   }
 
-  private async observationPolicy(db: Db, schoolId: string) {
-    return (await sql<{ observation_hours_before: number; observation_hours_after: number; revision: number }>`
-      SELECT observation_hours_before,observation_hours_after,revision
-      FROM campus_event_attendance_policies WHERE school_id=${schoolId}::uuid
-    `.execute(db)).rows[0] ?? { observation_hours_before: 2, observation_hours_after: 4, revision: 0 };
-  }
-
   async saveObservationPolicy(req: AuthenticatedRequest, body: unknown) {
     const input = z.object({ school_id: uuid, expected_revision: z.number().int().min(0),
-      observation_hours_before: z.number().int().min(0).max(168),
-      observation_hours_after: z.number().int().min(0).max(168) }).strict().parse(body);
+      ...observationWindowSchema.shape }).strict().parse(body);
     return this.db.transaction().execute(async (db) => {
       await this.requireAdmin(db, req.authUser, input.school_id, true);
       await sql`SELECT id FROM schools WHERE id=${input.school_id}::uuid FOR UPDATE`.execute(db);
-      const before = await this.observationPolicy(db, input.school_id);
+      const before = await institutionEventObservationPolicy(db, input.school_id);
       if (before.revision !== input.expected_revision) throw new ConflictException("Operating rules changed. Reload before saving.");
       await sql`INSERT INTO campus_event_attendance_policies(school_id,observation_hours_before,observation_hours_after,updated_by)
         VALUES(${input.school_id}::uuid,${input.observation_hours_before},${input.observation_hours_after},${req.authUser.id}::uuid)
         ON CONFLICT(school_id) DO UPDATE SET observation_hours_before=excluded.observation_hours_before,
         observation_hours_after=excluded.observation_hours_after,updated_by=excluded.updated_by,
         revision=campus_event_attendance_policies.revision+1,updated_at=now()`.execute(db);
-      const after = await this.observationPolicy(db, input.school_id);
+      const after = await institutionEventObservationPolicy(db, input.school_id);
       await this.audit(db, req, "campus_event.attendance_policy_updated", input.school_id, input.school_id, { before, after }, "school");
       return after;
     });
@@ -155,7 +153,7 @@ export class CampusEventsService {
   async getObservationPolicy(user: AuthUser, schoolValue: string) {
     const schoolId = uuid.parse(schoolValue);
     await this.requireAdmin(this.db, user, schoolId);
-    return this.observationPolicy(this.db, schoolId);
+    return institutionEventObservationPolicy(this.db, schoolId);
   }
 
   private async membership(db: Db, user: AuthUser, schoolId: string, lock = false) {
@@ -886,13 +884,7 @@ export class CampusEventsService {
       JOIN students student ON student.id=participant.student_id JOIN school_people person ON person.id=student.person_id
       LEFT JOIN campus_event_consents consent ON consent.event_id=participant.event_id AND consent.student_id=participant.student_id
       LEFT JOIN campus_event_consent_authorities decision_authority ON decision_authority.id=consent.authority_id
-        AND (consent.decided_at AT TIME ZONE (SELECT timezone FROM schools WHERE id=participant.school_id))::date
-          BETWEEN decision_authority.valid_from AND COALESCE(decision_authority.valid_until,'infinity'::date)
-        AND (${event.starts_at}::timestamptz AT TIME ZONE (SELECT timezone FROM schools WHERE id=participant.school_id))::date
-          BETWEEN decision_authority.valid_from AND COALESCE(decision_authority.valid_until,'infinity'::date)
-        AND NOT EXISTS(SELECT 1 FROM campus_event_consent_authority_revocations decision_revocation
-          WHERE decision_revocation.authority_id=decision_authority.id
-            AND decision_revocation.revoked_at<=${event.starts_at}::timestamptz)
+        AND ${eventConsentDecisionAuthorityActive(sql`${event.starts_at}`, sql`(SELECT timezone FROM schools WHERE id=participant.school_id)`)}
       LEFT JOIN campus_event_checklist_completions completion ON completion.event_id=participant.event_id AND completion.student_id=participant.student_id
       LEFT JOIN fee_invoices invoice ON invoice.id=participant.fee_invoice_id
       LEFT JOIN LATERAL (SELECT COALESCE(sum(fee_payment.amount_paise),0)::int AS paid_paise
@@ -983,10 +975,12 @@ export class CampusEventsService {
       FROM campus_event_staff staff JOIN users account ON account.id=staff.user_id
       WHERE staff.event_id=${event.id}::uuid ORDER BY name,staff.role,staff.user_id
     `.execute(db)).rows;
-    const familyOpen = event.status === "published" && executionNow().getTime() < new Date(event.starts_at).getTime();
-    const rules = await operatingRules(db, event.school_id);
-    const canTake = this.canTake(actor) && sessions.some((session) => {
-      if (event.status !== "published" || session.attendance_mode === "none" || session.state !== "open") return false;
+    const familyOpen = eventFamilyResponseOpen(event.status, event.starts_at, executionNow());
+    const sessionsById = new Map(sessions.map(session => [session.id, session]));
+    const canTake = this.canTake(actor) && event.status === "published" &&
+      (await eventSessionWindows(db, event.school_id, event.id)).some(rules => {
+      const session = sessionsById.get(rules.id);
+      if (!session || session.attendance_mode === "none" || session.state !== "open") return false;
       const now = executionNow().getTime();
       if (now < Date.parse(session.starts_at) - rules.event_entry_hours_before * 60 * 60 * 1000) return false;
       return actor.role === "admin" || now <= Date.parse(session.ends_at) + rules.event_staff_hours_after * 60 * 60 * 1000;
@@ -995,21 +989,11 @@ export class CampusEventsService {
       && (actor.role === "admin" || actor.ownsClassTest || actor.organizerAssigned);
     const draftPublisher = draftEditor
       && (actor.role === "admin" || actor.ownsClassTest || !event.payment_required);
-    const actorConsentReady = actor.role === "guardian" && Boolean((await sql<{ ok: boolean }>`SELECT EXISTS(
-      SELECT 1 FROM campus_event_participants participant
-      JOIN guardian_relationships relationship ON relationship.student_id=participant.student_id AND relationship.school_id=participant.school_id
-      JOIN parents parent ON parent.id=relationship.guardian_id AND parent.user_id=${user.id}::uuid
-      JOIN campus_event_consent_authorities authority ON authority.relationship_id=relationship.id
-        AND authority.school_id=relationship.school_id
-      JOIN schools school ON school.id=authority.school_id
-      WHERE participant.event_id=${event.id}::uuid
-        AND (${requestedStudentId ?? null}::uuid IS NULL OR participant.student_id=${requestedStudentId ?? null}::uuid)
-        AND (now() AT TIME ZONE school.timezone)::date BETWEEN authority.valid_from AND COALESCE(authority.valid_until,'infinity'::date)
-        AND (${event.starts_at}::timestamptz AT TIME ZONE school.timezone)::date
-          BETWEEN authority.valid_from AND COALESCE(authority.valid_until,'infinity'::date)
-        AND NOT EXISTS(SELECT 1 FROM campus_event_consent_authority_revocations revocation
-          WHERE revocation.authority_id=authority.id)
-    ) AS ok`.execute(db)).rows[0]?.ok);
+    const guardianConsent = eventActorConsentAuthority({
+      userId: user.id, eventId: sql`${event.id}`, studentId: sql`${requestedStudentId ?? null}`, startsAt: sql`${event.starts_at}`,
+    });
+    const actorConsentReady = actor.role === "guardian"
+      && Boolean((await sql<{ ok: boolean }>`SELECT ${guardianConsent} AS ok`.execute(db)).rows[0]?.ok);
     const trackedSessionsReady = Boolean((await sql<{ ok: boolean }>`SELECT NOT EXISTS(
       SELECT 1 FROM campus_event_sessions session WHERE session.event_id=${event.id}::uuid
         AND session.attendance_mode<>'none' AND session.state<>'locked'
@@ -1576,7 +1560,7 @@ export class CampusEventsService {
   }
 
   private ensureFamilyResponseOpen(event: EventRow) {
-    if (event.status !== "published" || executionNow().getTime() >= new Date(event.starts_at).getTime()) {
+    if (!eventFamilyResponseOpen(event.status, event.starts_at, executionNow())) {
       throw new ConflictException("Responses close when the published event starts.");
     }
   }
@@ -1804,7 +1788,7 @@ export class CampusEventsService {
     event: EventRow,
     actor: ActorAccess,
     session: { attendance_mode: "none" | "check_in" | "check_in_out"; state: "open" | "locked"; starts_at: Date; ends_at: Date },
-    rules: OperatingRules,
+    rules: EventAttendanceWindow,
   ) {
     if (event.status !== "published") return "event_not_published";
     if (session.attendance_mode === "none") return "attendance_not_enabled";
@@ -1823,7 +1807,7 @@ export class CampusEventsService {
     actor: ActorAccess,
     session: { attendance_mode: "none" | "check_in" | "check_in_out"; state: "open" | "locked"; starts_at: Date; ends_at: Date },
     statuses: AttendanceValue[],
-    rules: OperatingRules,
+    rules: EventAttendanceWindow,
   ) {
     if (event.status !== "published") return "event_not_published";
     if (session.attendance_mode === "none") return "attendance_not_enabled";
@@ -1913,13 +1897,14 @@ export class CampusEventsService {
       `.execute(db)).rows;
       const count = (value: AttendanceValue) => rows.filter((row) => row.attendance_status === value).length;
       const recorded = rows.filter((row) => row.attendance_status !== "not_recorded").length;
-      const rules = await operatingRules(db, schoolId);
+      const rules = await eventSessionWindow(db, schoolId, event.id, session.id);
       const attendanceDisabledReason = this.attendanceDisabledReason(event, actor, session, rules);
       const lockDisabledReason = this.lockDisabledReason(event, actor, session, rows.map((row) => row.attendance_status), rules);
       const canViewFinanceDetails = actor.financeGranted;
-      const observationPolicy = await this.observationPolicy(db, schoolId);
+      const observationPolicy = await resolveEventObservationPolicy(db, schoolId, rules.campus_id);
       return {
         observation_policy: observationPolicy,
+        time_zone: rules.time_zone,
         event: { id: event.id, title: event.title, status: event.status },
         session: { id: session.id, title: session.title, session_type: session.session_type, starts_at: iso(session.starts_at)!, ends_at: iso(session.ends_at)!, attendance_mode: session.attendance_mode, state: session.state, revision: session.revision },
         counts: { participants: rows.length, recorded, not_recorded: rows.length - recorded, present: count("present"), late: count("late"), excused: count("excused"), no_show: count("no_show"), checked_out: count("checked_out") },
@@ -1985,9 +1970,11 @@ export class CampusEventsService {
         new_checked_out_at: iso(row.new_checked_out_at),
         created_at: iso(row.created_at)!,
       }));
+      const { time_zone } = await eventSessionWindow(db, schoolId, event.id, session.id);
       return {
         event: { id: event.id, title: event.title },
         session: { id: session.id, title: session.title },
+        time_zone,
         items,
       };
     });
@@ -1997,6 +1984,7 @@ export class CampusEventsService {
     const eventId = uuid.parse(eventValue), sessionId = uuid.parse(sessionValue), input = attendanceCommandSchema.parse(body);
     const requestHash = hash({ eventId, sessionId, input });
     await this.db.transaction().execute(async (db) => {
+      await db.selectFrom("schools").select("id").where("id", "=", input.school_id).forShare().executeTakeFirst();
       const { event, actor, session } = await this.sessionContext(db, req.authUser, input.school_id, eventId, sessionId, true);
       if (!this.canTake(actor)) throw new ForbiddenException("You are not assigned to this event register.");
       const prior = await this.priorCommand<unknown>(db, input.school_id, req.authUser.id, input.idempotency_key, "attendance", requestHash);
@@ -2005,8 +1993,8 @@ export class CampusEventsService {
       if (session.state !== "open") throw new ConflictException("Reopen this locked event register before correcting it.");
       if (session.revision !== input.expected_revision) throw new ConflictException("This event register changed. Reload its current revision.");
       const now = executionNow();
-      const observationPolicy = await this.observationPolicy(db, input.school_id);
-      const rules = await operatingRules(db, input.school_id);
+      const rules = await eventSessionWindow(db, input.school_id, event.id, session.id);
+      const observationPolicy = await resolveEventObservationPolicy(db, input.school_id, rules.campus_id);
       if (now.getTime() < new Date(session.starts_at).getTime() - rules.event_entry_hours_before * 60 * 60 * 1000) {
         throw new ForbiddenException("Event attendance cannot be recorded before the session check-in window opens.");
       }
@@ -2082,7 +2070,8 @@ export class CampusEventsService {
           observedAt.getTime() < new Date(session.starts_at).getTime() - observationPolicy.observation_hours_before * 60 * 60 * 1000
           || observedAt.getTime() > new Date(session.ends_at).getTime() + observationPolicy.observation_hours_after * 60 * 60 * 1000
         )) {
-          throw new BadRequestException(`Choose the time attendance was observed: this school's window is ${observationPolicy.observation_hours_before} hours before to ${observationPolicy.observation_hours_after} hours after the session. An administrator can change it in Operating rules.`);
+          const owner = observationPolicy.campus_revision === null ? "institution" : "campus";
+          throw new BadRequestException(`Choose the time attendance was observed: the ${owner} window is ${observationPolicy.observation_hours_before} hours before to ${observationPolicy.observation_hours_after} hours after the session. An administrator can change it in Operating rules.`);
         }
         if (row.status === "no_show" && (
           !(participant.participation_requirement === "mandatory"
@@ -2144,6 +2133,7 @@ export class CampusEventsService {
     const input = operation === "lock" ? lockSessionSchema.parse(body) : reopenSessionSchema.parse(body);
     const requestHash = hash({ operation, eventId, sessionId, input });
     await this.db.transaction().execute(async (db) => {
+      if (operation === "lock") await db.selectFrom("schools").select("id").where("id", "=", input.school_id).forShare().executeTakeFirst();
       const { event, actor, session } = await this.sessionContext(db, req.authUser, input.school_id, eventId, sessionId, true);
       if (event.status !== "published" || session.attendance_mode === "none") throw new ConflictException("This session has no live event register.");
       if (operation === "lock" && !this.canTake(actor)) throw new ForbiddenException("You are not assigned to lock this event register.");
@@ -2161,7 +2151,7 @@ export class CampusEventsService {
           WHERE roster.event_id=${event.id}::uuid AND roster.session_id=${session.id}::uuid
           ORDER BY roster.student_id
         `.execute(db)).rows.map((row) => row.status);
-        const disabled = this.lockDisabledReason(event, actor, session, statuses, await operatingRules(db, input.school_id));
+        const disabled = this.lockDisabledReason(event, actor, session, statuses, await eventSessionWindow(db, input.school_id, event.id, session.id));
         if (disabled) throw new ConflictException(`This event register cannot be locked (${disabled}).`);
         const {context,people}=await this.participationContext(db,req.authUser,input.school_id,eventId,sessionId);
         await this.participation.lifecycle(db,req.authUser,context,people,'finalize',

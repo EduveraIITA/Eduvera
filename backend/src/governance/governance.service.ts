@@ -7,6 +7,8 @@ import { DatabaseService } from "../database/database.service.js";
 import type { Database } from "../database/types.js";
 import { SchoolEventService } from "../school/school-event.service.js";
 import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from "../campus-model-core/human-agent-identity.port.js";
+import { publishedPolicyVersions } from "./published-policy-versions.js";
+import { policyFamilyApplicability } from "./policy-applicability.js";
 import { requireAdoptedFeeAuthority } from "./fee-authority-basis.js";
 import type {
   GovernanceAuthoritySourceReceipt,
@@ -22,13 +24,13 @@ const date = z.iso.date();
 const roles = z.array(z.enum(["admin", "staff", "guardian", "student"])).min(1).transform((items) => [...new Set(items)]);
 const profileInput = z.object({
   institution_kind: z.enum(["school", "college", "coaching", "hybrid"]),
-  country_code: z.string().trim().length(2).transform((value) => value.toUpperCase()),
+  country_code: z.string().trim().regex(/^[a-z]{2}$/i).transform((value) => value.toUpperCase()),
   state_code: z.string().trim().max(12), district: z.string().trim().max(120),
   management_kind: z.enum(["government", "government_aided", "private_unaided", "trust_society", "corporate", "other"]),
   delivery_mode: z.enum(["in_person", "online", "hybrid"]),
   education_levels: z.array(z.string().trim().regex(/^[a-z][a-z0-9_]{1,39}$/)).min(1).max(12).transform((items) => [...new Set(items)]),
   regulator_codes: z.array(z.string().trim().min(1).max(48)).max(12).transform((items) => [...new Set(items.map((item) => item.toUpperCase()))]),
-  capability_packs: z.array(z.string().trim().regex(/^[a-z][a-z0-9_]{2,63}$/)).min(1).max(12).transform((items) => [...new Set(items)]),
+  capability_packs: z.array(z.string().trim().regex(/^[a-z][a-z0-9_]{2,63}$/)).max(12).transform((items) => [...new Set(items)]),
   recognition_reference: z.string().trim().max(180), affiliation_reference: z.string().trim().max(180),
   residential: z.boolean(), transport_provided: z.boolean(), minors_enrolled: z.boolean(),
   staff_count_band: z.enum(["0_9", "10_49", "50_99", "100_249", "250_plus"]),
@@ -347,19 +349,23 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
 
   async workspace(user: AuthUser, schoolId: string) {
     await this.admin(user, schoolId);
-    const profile = await this.db.selectFrom("institution_regulatory_profiles").selectAll().where("school_id", "=", schoolId).executeTakeFirst();
-    if (!profile) throw new NotFoundException("Institution regulatory profile is not initialised.");
+    const [profile, school] = await Promise.all([
+      this.db.selectFrom("institution_regulatory_profiles").selectAll().where("school_id", "=", schoolId).executeTakeFirst(),
+      this.db.selectFrom("schools").select("timezone").where("id", "=", schoolId).executeTakeFirst(),
+    ]);
+    if (!profile || !school) throw new NotFoundException("Institution regulatory profile is not initialised.");
     const familiesResult = await sql<Record<string, unknown>>`SELECT family.*,
         current.id AS current_version_id,current.version AS current_version,current.status AS current_status,
-        current.summary AS current_summary,current.effective_on AS current_effective_on,current.review_due_on AS current_review_due_on,
+        current.summary AS current_summary,current.effective_on AS current_effective_on,current.review_due_on::text AS current_review_due_on,
         current.requires_acknowledgement AS current_requires_acknowledgement,current.revision AS current_revision,
         work.id AS work_version_id,work.version AS work_version,work.status AS work_status,work.title AS work_title,
         work.summary AS work_summary,work.body_markdown AS work_body_markdown,work.audience_roles AS work_audience_roles,
         work.requires_acknowledgement AS work_requires_acknowledgement,work.effective_on AS work_effective_on,
         work.review_due_on AS work_review_due_on,work.source_note AS work_source_note,work.revision AS work_revision,
         work.created_by AS work_created_by,work.submitted_by AS work_submitted_by,
-        (family.capability_pack=ANY(${profile.capability_packs}::text[]) AND ${profile.institution_kind}=ANY(family.applicable_institution_kinds)) AS applicable
+        ${policyFamilyApplicability} AS applicable
       FROM institution_policy_families family
+      JOIN institution_regulatory_profiles profile ON profile.school_id=family.school_id
       LEFT JOIN LATERAL (SELECT version.* FROM institution_policy_versions version WHERE version.family_id=family.id AND version.status='published' LIMIT 1) current ON true
       LEFT JOIN LATERAL (SELECT version.* FROM institution_policy_versions version WHERE version.family_id=family.id AND version.status IN ('draft','in_review') ORDER BY version.version DESC LIMIT 1) work ON true
       WHERE family.school_id=${schoolId}::uuid AND family.is_active ORDER BY family.sort_order,family.title`.execute(this.db);
@@ -368,7 +374,7 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
     const families = familiesResult.rows;
     const applicable = families.filter((item) => item.applicable === true);
     return {
-      profile, families, audits: audits.rows,
+      profile, families, audits: audits.rows, timezone: school.timezone,
       authority: await this.authorityData(this.db, schoolId),
       metrics: {
         applicable: applicable.length,
@@ -461,6 +467,13 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
         .where("school_id", "=", schoolId).executeTakeFirst();
       if (existing) throw new ConflictException("Authority setup already exists. Review the current records instead of preparing a second foundation.");
 
+      const actorIdentity = input.lead_is_current_user
+        ? await this.identities?.resolveAccountEndpoint(trx, { school_id: schoolId, user_id: user.id, at: executionNow().toISOString() })
+        : null;
+      if (input.lead_is_current_user && !actorIdentity?.acting) {
+        throw new ConflictException("Your campus person could not be verified. Restore your account link before naming yourself as officeholder.");
+      }
+
       const source = await trx.insertInto("institution_authority_sources").values({
         school_id: schoolId, code: "institution_foundation", title: input.authority_basis_title,
         source_kind: profile.institution_kind === "coaching" ? "owner_declaration" : "governing_instrument",
@@ -472,10 +485,10 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
       }).returningAll().executeTakeFirstOrThrow();
 
       const nameParts = input.lead_officeholder_name.split(/\s+/).filter(Boolean);
-      const person = await trx.insertInto("school_people").values({
+      const personId = actorIdentity?.person_id ?? (await trx.insertInto("school_people").values({
         school_id: schoolId, first_name: nameParts.shift()!, last_name: nameParts.join(" "),
         contact_phone: "", contact_email: "",
-      }).returning("id").executeTakeFirstOrThrow();
+      }).returning("id").executeTakeFirstOrThrow()).id;
       const today = executionNow().toISOString().slice(0, 10);
       const proposed = source.verification_state === "recorded" ? "proposed" as const : "active" as const;
       const lead = profile.institution_kind === "coaching" ? { code: "director", title: "Director" }
@@ -487,7 +500,7 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
         status: proposed, created_by: user.id,
       }).returningAll().executeTakeFirstOrThrow();
       await trx.insertInto("institution_governance_appointments").values({
-        school_id: schoolId, office_id: leadOffice.id, seat_id: null, person_id: person.id,
+        school_id: schoolId, office_id: leadOffice.id, seat_id: null, person_id: personId,
         linked_user_id: input.lead_is_current_user ? user.id : null, appointment_kind: "appointed",
         starts_on: today, ends_on: null, status: proposed, authority_source_id: source.id,
         evidence_reference: input.authority_reference, created_by: user.id,
@@ -587,10 +600,13 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
     return this.db.transaction().execute(async (trx) => {
       await this.admin(user, schoolId, trx);
       const input = profileInput.parse(body);
+      const kind = input.institution_kind === "hybrid" ? "school" : input.institution_kind;
+      const regionalPack = input.country_code === "IN" && kind !== "coaching" ? `india_${kind}_core` : `${kind}_core`;
+      const packs = input.capability_packs.length ? input.capability_packs : [regionalPack];
       const updated = await trx.updateTable("institution_regulatory_profiles").set({
         institution_kind: input.institution_kind, country_code: input.country_code, state_code: input.state_code,
         district: input.district, management_kind: input.management_kind, delivery_mode: input.delivery_mode,
-        education_levels: input.education_levels, regulator_codes: input.regulator_codes, capability_packs: input.capability_packs,
+        education_levels: input.education_levels, regulator_codes: input.regulator_codes, capability_packs: packs,
         recognition_reference: input.recognition_reference, affiliation_reference: input.affiliation_reference,
         residential: input.residential, transport_provided: input.transport_provided, minors_enrolled: input.minors_enrolled,
         staff_count_band: input.staff_count_band, reviewed_on: input.reviewed_on, review_note: input.review_note, updated_by: user.id,
@@ -699,13 +715,12 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
 
   async publishedPolicies(user: AuthUser, schoolId: string) {
     const memberRoles = await this.memberships(user, schoolId);
-    const result = await sql<Record<string, unknown>>`SELECT version.*,family.code,family.category,family.guidance,family.source_references,
-        acknowledgement.id AS acknowledgement_id,acknowledgement.acknowledged_at
-      FROM institution_policy_versions version JOIN institution_policy_families family ON family.id=version.family_id
-      LEFT JOIN institution_policy_acknowledgements acknowledgement ON acknowledgement.policy_version_id=version.id AND acknowledgement.user_id=${user.id}::uuid
-      WHERE version.school_id=${schoolId}::uuid AND version.status='published' AND version.audience_roles && ${memberRoles}::text[]
-      ORDER BY family.sort_order,family.title`.execute(this.db);
-    return { policies: result.rows, membership_roles: memberRoles };
+    const policies = await publishedPolicyVersions(this.db,schoolId,user.id)
+      .selectAll("version")
+      .select(["family.code", "family.category", "family.guidance", "family.source_references",
+        "acknowledgement.id as acknowledgement_id", "acknowledgement.acknowledged_at"])
+      .orderBy("family.sort_order").orderBy("family.title").execute();
+    return { policies, membership_roles: memberRoles };
   }
 
   async acknowledge(user: AuthUser, schoolId: string, versionId: string, body: unknown) {

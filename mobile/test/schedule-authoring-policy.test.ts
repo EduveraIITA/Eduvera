@@ -87,6 +87,14 @@ test('period serialization preserves canonical places and planned materials with
   assert.throws(() => validateSchedulePeriods([period, { ...period, id: key }], academic));
   const daily = { ...period, space_id: term, cancelled: false, materials: ['Book'] }, options = { teachers: [{ id: person, name: 'Teacher' }], subjects: [] } as unknown as PlanOptions;
   const clean = cleanDayPeriod(daily); assert.equal(clean.space_id, term); assert.deepEqual(clean.materials, ['Book']); assert.equal('id' in clean, false); assert.deepEqual(validateDayPeriods([daily], options), [clean]);
+  assert.equal('teacher_person_id' in clean, false);
+  const current = { ...options, offline_teachers: [{ id: source, name: 'Offline Teacher', retained_only: false }] };
+  const offline = { ...daily, teacher_user_id: null, teacher_person_id: source };
+  assert.equal(validateDayPeriods([offline], current)[0]?.teacher_person_id, source);
+  assert.equal(validateDayPeriods([{ ...offline, teacher_person_id: null }], current)[0]?.teacher_person_id, null);
+  assert.throws(() => validateDayPeriods([offline], options));
+  assert.throws(() => validateDayPeriods([{ ...offline, teacher_user_id: person }], current));
+  assert.throws(() => validateDayPeriods([{ ...offline, slot_type: 'activity' }], current));
 });
 test('academic and Daily Plan accepted-source recovery survives restart without duplicate creation', async () => {
   const scenarios = [

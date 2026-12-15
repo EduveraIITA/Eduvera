@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { academicYear } from "../common/academic-year.js";
 
 export const uuid = z.string().uuid();
 export const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => {
@@ -18,13 +19,38 @@ export const studentUpdateSchema = z.object({
   admission_number: text(64), date_of_birth: date.nullable(),
 });
 export const termSchema = z.object({
-  academic_year: z.string().regex(/^\d{4}-\d{2}(?:\d{2})?$/), name: text(100), starts_on: date, ends_on: date,
+  academic_year: academicYear, name: text(100), starts_on: date, ends_on: date,
   attendance_threshold: z.number().min(0).max(100).default(85), is_active: z.boolean().default(true),
 }).refine((data) => data.ends_on >= data.starts_on, { message: "Term end must follow its start.", path: ["ends_on"] });
 export const classSchema = z.object({
-  academic_year: z.string().regex(/^\d{4}-\d{2}(?:\d{2})?$/), grade: text(16), section: text(16),
+  academic_year: academicYear, grade: text(16), section: text(16),
   board: z.string().trim().max(100).default(""), room_number: z.string().trim().max(32).default(""),
 });
+const classDetails = classSchema.extend({
+  planning_term_id: z.uuid().nullable().optional(),
+  cohort_kind: z.enum(["class", "coaching_batch"]).optional(),
+  shift_starts_at: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$|^$/).optional(),
+  shift_ends_at: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$|^$/).optional(),
+}).refine(input => input.cohort_kind === undefined
+    ? input.shift_starts_at === undefined && input.shift_ends_at === undefined
+    : input.shift_starts_at !== undefined && input.shift_ends_at !== undefined,
+  { message: "Supply the group type and both shift fields together.", path: ["shift_starts_at"] })
+  .refine(({ cohort_kind, shift_starts_at, shift_ends_at }) => !shift_starts_at && !shift_ends_at ||
+    cohort_kind === "coaching_batch" && !!shift_starts_at && !!shift_ends_at && shift_starts_at < shift_ends_at,
+  { message: "Choose a shift that ends after it starts on the same day.", path: ["shift_ends_at"] });
+export const classUpdateSchema = classDetails;
+export const classCreationSchema = classDetails.safeExtend({
+  campus_id: uuid.optional(), home_space_id: uuid.optional(),
+}).refine(input => !input.home_space_id || !!input.campus_id, {
+  path: ["campus_id"], message: "Choose the campus for this home room.",
+});
+const classAxis = z.array(text(16)).min(1).max(100)
+  .refine(labels => new Set(labels).size === labels.length, "Each grade and section must be listed once.");
+export const classMatrixSchema = z.strictObject({
+  academic_year: academicYear, grades: classAxis, sections: classAxis,
+  board: z.string().trim().max(100).default(""), campus_id: uuid.optional(),
+}).refine(input => input.grades.length * input.sections.length <= 100,
+  { message: "Create up to 100 classes in one batch.", path: ["sections"] });
 export const subjectSchema = z.object({
   code: text(16).transform((value) => value.toUpperCase()),
   name: text(100),

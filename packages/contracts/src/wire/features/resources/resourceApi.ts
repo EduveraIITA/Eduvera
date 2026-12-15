@@ -5,7 +5,7 @@ export type ResourceView = "loans" | "items" | "mine";
 export type ResourceCondition = "usable" | "damaged" | "held";
 
 export interface ResourceItem {
-  id: string; name: string; asset_tag: string | null; campus_id: string; campus_name: string; revision: number;
+  id: string; name: string; asset_tag: string | null; campus_id: string; campus_name: string; location_label?: string; location_code?: string | null; revision: number;
   tracking_mode: string; state: string; available: boolean; unavailable_reason: string | null; active_loan_id: string | null;
 }
 
@@ -41,6 +41,7 @@ export interface ResourceLoanDetail extends ResourceLoan {
 export interface ResourceCustodians {people:Array<{id:string;label:string}>;recovery:boolean;pagination:{page:number;page_size:number;total:number}}
 
 export interface ResourcesPage {
+  campuses?: Array<{ id: string; name: string }>;
   view: ResourceView; can_manage: boolean; can_issue: boolean; loans: ResourceLoan[]; items: ResourceItem[];
   totals: { outstanding: number; overdue: number; questions: number }; pagination: { page: number; page_size: number; total: number };
 }

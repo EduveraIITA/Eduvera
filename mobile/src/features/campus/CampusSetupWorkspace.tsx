@@ -18,11 +18,12 @@ type SetupProps = {
   map: ReactNode; feedback?: ReactNode; guidance?: ReactNode; mapTools?: ReactNode;
   editorGuidance?: ReactNode;
   featureCount?: number; layoutDetail?: string; onClose: () => void; locked?: boolean;
+  drawingAction?: SetupAction;
   options: SetupAction[]; primary?: SetupAction; secondary?: SetupAction;
 };
 
 export function CampusSetupWorkspace({ campusName, phase, map, feedback, guidance, mapTools, featureCount = 0, layoutDetail, editorGuidance,
-  onClose, locked, options, primary, secondary }: SetupProps) {
+  onClose, locked, options, primary, secondary, drawingAction }: SetupProps) {
   const focused = useIsFocused();
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
@@ -37,8 +38,10 @@ export function CampusSetupWorkspace({ campusName, phase, map, feedback, guidanc
     if (menu) { setMenu(false); return; }
     if (!locked) onClose();
   };
-  const backLabel = hasGuidance ? 'Back to campus layout' : 'Close campus setup';
+  const backLabel = phase === 'facilities' || phase === 'publication' || phase === 'interior' ? 'Back to campus layout' : 'Close campus setup';
   const inline = assistant.active && focused;
+  const compactDrawingAction = width < 480;
+  const editDrawing = drawingAction ? <ControlButton title={drawingAction.label} disabled={locked} onPress={drawingAction.run} /> : null;
   const content = <SafeAreaProvider>
       <SafeAreaView style={[styles.shell, { backgroundColor: colors.canvas }]} edges={inline ? [] : ['top', 'left', 'right', 'bottom']}>
         <KeyboardAvoidingView style={styles.shell} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -51,10 +54,14 @@ export function CampusSetupWorkspace({ campusName, phase, map, feedback, guidanc
                 <Text accessibilityRole="header" aria-level={1} style={[styles.title, { color: colors.ink }]}>{title}</Text>
                 <Text numberOfLines={1} style={[styles.subtitle, { color: colors.muted }]}>{campusName}</Text>
               </View>
+              {!compactDrawingAction ? editDrawing : null}
               {options.length ? <Pressable accessibilityRole="button" accessibilityLabel="More setup options"
                 accessibilityState={{ expanded: menu }} disabled={locked} onPress={() => setMenu(value => !value)}
                 style={styles.icon}><DotsThreeIcon size={25} weight="bold" color={colors.ink} /></Pressable> : null}
             </View>
+            {compactDrawingAction && editDrawing ? <View style={[styles.drawingActionRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              {editDrawing}
+            </View> : null}
             {menu && options.length ? <View style={[styles.menu, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               {options.map(option => <ControlButton key={option.label} title={option.label} disabled={locked}
                 onPress={() => { setMenu(false); option.run(); }} />)}
@@ -69,6 +76,9 @@ export function CampusSetupWorkspace({ campusName, phase, map, feedback, guidanc
                 { backgroundColor: colors.surface, borderColor: colors.border }]}
                 keyboardShouldPersistTaps="handled" contentContainerStyle={styles.guideContent}>{workspaceGuidance}</ScrollView> : null}
             </View>
+            {phase === 'boundary' && secondary ? <View style={[styles.footer, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <ControlButton title={secondary.label} disabled={locked} onPress={secondary.run} />
+            </View> : null}
             {phase === 'layout' ? <View style={[styles.footer, { backgroundColor: colors.surface, borderColor: colors.border }, wide && styles.footerWide]}>
               <View style={styles.titleGroup}>
                 <Text accessibilityRole="header" aria-level={2} style={[styles.layoutTitle, { color: colors.ink }]}>Your campus layout</Text>
@@ -97,6 +107,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 18, lineHeight: 23, fontWeight: '700' },
   subtitle: { fontSize: 14, lineHeight: 20 },
   menu: { position: 'absolute', zIndex: 5, right: 12, top: 60, minWidth: 190, maxWidth: '90%', padding: 8, borderRadius: 16, borderWidth: 1 },
+  drawingActionRow: { alignItems: 'flex-start', paddingHorizontal: 12, borderBottomWidth: StyleSheet.hairlineWidth },
   feedback: { paddingHorizontal: 16, gap: 8 },
   body: { flex: 1, minHeight: 0 },
   split: { flexDirection: 'row' },

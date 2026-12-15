@@ -6,7 +6,7 @@ import { academicCoverageActionAllowed } from './academic-schedule-policy';
 const uuid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 const object = (value: unknown): Record<string, unknown> | null => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 export const scheduleActivityRoot = (school: string) => `/api/v1/schools/${encodeURIComponent(school)}/activities`;
-const fields = ['title', 'purpose', 'description', 'timezone', 'starts_on', 'ends_on', 'recurrence', 'weekdays', 'starts_at', 'ends_at', 'end_day_offset', 'space_id', 'person_ids', 'group_ids', 'lead_person_id', 'recorder_person_id', 'reviewer_person_id', 'attendance_mode', 'class_section_id', 'term_id', 'subject_id', 'offering_id', 'location_kind', 'location_label', 'location_url'] as const;
+const fields = ['title', 'purpose', 'description', 'timezone', 'starts_on', 'ends_on', 'recurrence', 'weekdays', 'starts_at', 'ends_at', 'end_day_offset', 'space_id', 'person_ids', 'group_ids', 'lead_person_id', 'recorder_person_id', 'reviewer_person_id', 'attendance_mode', 'class_section_id', 'term_id', 'subject_id', 'offering_id', 'lab_batch_id', 'location_kind', 'location_label', 'location_url'] as const;
 export function scheduleActivityFields(plan: ActivityPlanInput): ActivityPlanInput { return Object.fromEntries(fields.map(key => [key, plan[key]])) as unknown as ActivityPlanInput; }
 /** A scoped course instructor stays selectable even beyond the bounded People catalogue. */
 export function scheduleActivityLeadChoices(catalogue: ActivityCatalogue, offeringId?: string | null) {
@@ -21,9 +21,14 @@ export function scheduleActivityInput(plan: ActivityPlanInput, catalogue: Activi
   if (!['once', 'weekly'].includes(plan.recurrence) || plan.recurrence === 'weekly' && !plan.weekdays.length || plan.weekdays.some(day => !Number.isSafeInteger(day) || day < 1 || day > 7) || new Set(plan.weekdays).size !== plan.weekdays.length) throw new Error('Choose the repeating weekdays.');
   if (plan.recurrence === 'once' && plan.ends_on && plan.ends_on !== plan.starts_on) throw new Error('One-time activity uses one starting date; overnight timing is separate.');
   if (plan.person_ids.length > 500 || plan.group_ids.length > 50 || new Set(plan.person_ids).size !== plan.person_ids.length || new Set(plan.group_ids).size !== plan.group_ids.length || plan.person_ids.some(id => !catalogue.people.some(person => person.id === id)) || plan.group_ids.some(id => !catalogue.groups.some(group => group.id === id))) throw new Error('Review the current participant and group choices.');
+  if (plan.lab_batch_id && (!catalogue.supports_course_lab_batches || !plan.offering_id ||
+      !catalogue.groups.some(group => group.kind === 'group' && group.id === 'group:' + plan.lab_batch_id))) {
+    throw new Error('Choose a current group for this course lab batch.');
+  }
   if (plan.offering_id) {
     const offering = catalogue.offerings?.find(item => item.id === plan.offering_id);
     if (!offering || plan.purpose !== 'teaching' || plan.class_section_id || plan.term_id || plan.subject_id || plan.person_ids.length || plan.group_ids.length) throw new Error('Choose one current learning group or course for teaching. Its dated enrollment supplies the roster; additional people, groups or class context cannot be mixed in.');
+    if (plan.lab_batch_id && !offering.academic_context) throw new Error('Set up the course term before choosing a lab batch.');
     if (offering.academic_context) {
       if (plan.timezone !== catalogue.timezone) throw new Error('Academic course sessions use the campus time zone.');
       if (plan.starts_on < offering.academic_context.starts_on || !plan.ends_on || plan.ends_on > offering.academic_context.ends_on) throw new Error('Keep course sessions inside the course term and choose the last date.');
@@ -44,6 +49,9 @@ export function scheduleActivityRefreshPath(value: unknown, action: NativePendin
   const root = scheduleActivityRoot(action.scope.schoolId) + '/plans', path = action.endpoint, creating = path === root, match = new RegExp(`^${root}/([0-9a-f-]{36})(?:/(publish|cancel|revise))?$`, 'i').exec(path);
   const revise = match?.[2] === 'revise', id = creating || revise ? action.clientId : match?.[1], body = action.payload.kind === 'json' ? object(JSON.parse(action.payload.body)) : null;
   if (!id || !body || !validScheduleActivity(value, action.scope.schoolId, id) || value.source !== 'activity' || value.state !== (match?.[2] === 'publish' ? 'published' : match?.[2] === 'cancel' ? 'cancelled' : 'draft') || value.revision !== (creating || revise ? 1 : Number(body.expected_revision) + 1) || revise && value.replaces_version_id !== match?.[1]) throw new Error('The activity receipt did not match this retained action.');
+  if ((!match?.[2] && Object.hasOwn(body, 'lab_batch_id') && value.lab_batch_id !== body.lab_batch_id)) {
+    throw new Error('The saved lab batch did not match the reviewed selection.');
+  }
   if (creating && value.revision !== 1 || revise && value.revision !== 1) throw new Error('The new activity draft receipt has an unexpected revision.');
   return `${root}/${id}`;
 }
@@ -62,6 +70,8 @@ export function nativeScheduleAuthoringAllowed(record: NativePendingAction, scop
       if (!exactKey || 'school_id' in body || source.kind !== 'activity_plan') return false;
       const creating = record.endpoint === plans, match = new RegExp(`^${plans}/([0-9a-f-]{36})(?:/(publish|cancel|revise))?$`, 'i').exec(record.endpoint);
       if (creating ? record.method !== 'POST' || source.sourceId !== scope.schoolId || source.revision !== 0 : !match || !uuid(match[1]) || source.sourceId !== match[1] || !revision() || record.method !== (match[2] ? 'POST' : 'PUT')) return false;
+      if (Object.hasOwn(body, 'lab_batch_id') && (match?.[2] ||
+          body.lab_batch_id !== null && (!uuid(body.lab_batch_id) || !uuid(body.offering_id)))) return false;
       const newId = creating || match?.[2] === 'revise', expectedRead = `${plans}/${newId && record.phase === 'accepted' ? record.clientId : creating ? record.clientId : match?.[1]}`;
       if (read.search || (read.pathname !== expectedRead && !(creating && record.phase !== 'accepted' && read.pathname === activity + '/catalogue'))) return false;
       return true;

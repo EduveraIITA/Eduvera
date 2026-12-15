@@ -9,7 +9,7 @@ import { loadNativeCalendarSource, nativeCalendarSourceLabels } from '../../lib/
 type SourceResult = CalendarSourceResult & { campusDays?: ApiSchoolCalendarDay[] };
 
 /** Each source has its own finite, cancellable read in the selected native scope. */
-export function useNativeCampusCalendarSources(scope: CampusCalendarScope, from: string, until: string) {
+export function useNativeCampusCalendarSources(scope: CampusCalendarScope, from: string, until: string, browsing = true) {
   const { scopeKey, user, status, environment } = useSession();
   const focused = useIsFocused();
   const unavailable = Boolean(environment.unavailable);
@@ -17,7 +17,7 @@ export function useNativeCampusCalendarSources(scope: CampusCalendarScope, from:
   const categories: CalendarCategory[] = ['milestones', 'dates', ...(scope.eventHref ? ['events' as const] : []), ...(scope.assessmentHref ? ['assessments' as const] : []), ...(scope.includeDining ? ['services' as const] : [])];
   const queries = useQueries({ queries: categories.map(category => ({
     queryKey: ['campus', scopeKey, 'important-calendar', user?.id, scope.schoolId, scope.surfaceKey, scope.studentId ?? '', scope.personId ?? '', scope.timeZone, from, until, category, category === 'events' ? scope.eventHref : category === 'assessments' ? scope.assessmentHref : ''],
-    enabled: focused && authenticated && !unavailable,
+    enabled: browsing && focused && authenticated && !unavailable,
     staleTime: 15_000, retry: false, refetchInterval: 60_000,
     queryFn: async ({ signal }: { signal: AbortSignal }): Promise<SourceResult> => {
       const context = captureApiContext();

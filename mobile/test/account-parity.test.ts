@@ -27,7 +27,7 @@ test('account returns preserve exact known in-app query context and reject unsaf
   assert.equal(accountReturnTitle('/more/account?from=/today'), 'Profile');
   assert.equal(nativeAuthDestination(session, '/today?section=attention'), '/today?section=attention');
   assert.equal(nativeAuthDestination(session, '/workspace'), '/workspace');
-  assert.equal(nativeAuthDestination({ ...session, user: { ...session.user!, email_verified: false } }, '/more/account?from=%2Fareas%2Ffees'), '/more/account/security?from=%2Fmore%2Faccount%3Ffrom%3D%252Fareas%252Ffees');
+  assert.equal(nativeAuthDestination({ ...session, user: { ...session.user!, email_verified: false } }, '/more/account?from=%2Fareas%2Ffees'), '/more/account?from=%2Fareas%2Ffees');
 });
 
 test('native demo switch validates selected identity, Live, expiry and unchanged read-only restriction', () => {

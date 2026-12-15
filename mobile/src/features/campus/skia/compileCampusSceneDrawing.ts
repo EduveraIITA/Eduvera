@@ -9,6 +9,33 @@ import { DEFAULT_SCENE_SUNLIGHT, sceneShadowOffset, type SceneSunlight } from '.
 
 type Point = CampusScenePoint;
 type Lighting = 'day' | 'night';
+type DraftSwatch = readonly [fill: string, outline: string];
+export type DraftTone = 'campusOutline' | 'building' | 'academic' | 'library' | 'laboratory' | 'administration' | 'residence' | 'dining'
+  | 'lawn' | 'water' | 'flowers' | 'court' | 'parking' | 'walkway' | 'road' | 'wall' | 'tree' | 'fixture' | 'equipment';
+
+/** An editing palette for semantic recognition at map scale. Published drawings retain their materials. */
+const draftSwatches: Record<DraftTone, readonly [light: DraftSwatch, dark: DraftSwatch]> = {
+  campusOutline: [['#788ba3', '#66788e'], ['#83a0b8', '#8295a7']],
+  building: [['#bacbdd', '#5b7189'], ['#454f68', '#a1abc6']],
+  academic: [['#b6d5ff', '#4c75a8'], ['#35639b', '#8ebcf8']],
+  library: [['#dccbf3', '#8064a1'], ['#5f4e85', '#beacec']],
+  laboratory: [['#acdcd5', '#4c817a'], ['#356762', '#8bd4c5']],
+  administration: [['#e9d9ad', '#91723f'], ['#64502f', '#d9b578']],
+  residence: [['#ead0e7', '#906791'], ['#65476d', '#d0a7d8']],
+  dining: [['#f2cfc1', '#a46f5c'], ['#755448', '#eab29d']],
+  lawn: [['#c6dfaa', '#688853'], ['#36533c', '#89b887']],
+  water: [['#addfea', '#518794'], ['#285664', '#80c9dc']],
+  flowers: [['#eacae0', '#976b88'], ['#643d5b', '#d5a3be']],
+  court: [['#eadcc4', '#99815b'], ['#615134', '#c8ad7d']],
+  parking: [['#d0d7df', '#707d90'], ['#4b5263', '#a8b4ca']],
+  walkway: [['#d8bf8d', '#928065'], ['#c6ac7c', '#a4a28f']],
+  road: [['#657b87', '#879da8'], ['#667b8b', '#a4b2bd']],
+  wall: [['#a7a198', '#746f64'], ['#a5a6ac', '#c0c2c8']],
+  tree: [['#7eaf70', '#4f7a4f'], ['#518254', '#91c988']],
+  fixture: [['#e5ad75', '#956538'], ['#a97146', '#f2bf8e']],
+  equipment: [['#efb4c8', '#a65c77'], ['#ad6280', '#ffc2d5']],
+};
+export const draftAssetAccent = (tone: DraftTone, dark: boolean): string => draftSwatches[tone][dark ? 1 : 0][1];
 /** An affine presentation transform. It never changes saved campus coordinates. */
 export type CampusDrawingMatrix = readonly [number, number, number, number, number, number];
 export type CampusDrawingFill = string | { kind: 'linear'; start: Point; end: Point; colors: string[]; positions?: number[] } | { kind: 'radial'; center: Point; radius: number; colors: string[]; positions?: number[] };
@@ -61,6 +88,8 @@ export interface CompileCampusDrawingOptions {
   includeSurroundings?: boolean;
   /** A resource-state refresh can prepare only its own geometry/shadow. */
   includeBase?: boolean;
+  /** Semantic styling for the editable outdoor Plan. */
+  editorPlan?: boolean;
   /** Small detail is bounded per asset, independently of camera frame rate. */
   detail?: 'full' | 'balanced';
   interiorGroundColor?: string;
@@ -94,8 +123,9 @@ function makePart(key: string, source: CampusSceneElement | null, role: CampusDr
 
 class Drawing {
   commands: CampusDrawingCommand[] = [];
-  constructor(readonly mode: SceneViewMode, readonly unit: number, readonly lighting: Lighting, readonly sunlight: SceneSunlight, readonly full: boolean) {}
+  constructor(readonly mode: SceneViewMode, readonly unit: number, readonly lighting: Lighting, readonly sunlight: SceneSunlight, readonly full: boolean, readonly editorPlan = false) {}
   lit = (color: string) => sceneLitColor(color, this.lighting);
+  draftSwatch(tone: DraftTone) { return this.editorPlan ? draftSwatches[tone][this.lighting === 'night' ? 1 : 0] : undefined; }
   project = (points: readonly Point[], z = 0) => points.map(p => projectScenePoint(p, z, this.mode));
   polygon(points: Point[], fill?: CampusDrawingFill, stroke?: string, width = 0, style: CommandStyle = {}) { this.commands.push({ kind: 'polygon', points, fill, stroke, strokeWidth: width, ...style }); }
   line(points: Point[], stroke: string, width: number, style: CommandStyle = {}) { this.commands.push({ kind: 'polyline', points, stroke, strokeWidth: width, ...style }); }
@@ -112,6 +142,28 @@ class Drawing {
   }
 }
 
+export function draftAssetTone({ id, kind, asset_key: key, material }: CampusSceneElement): DraftTone {
+  if (kind === 'building' || kind === 'room') {
+    switch (key) {
+      case 'academic': case 'library': case 'laboratory': case 'administration': case 'residence': case 'dining': return key;
+      default: return 'building';
+    }
+  }
+  if (kind === 'surface') {
+    if (id === 'map-boundary') return 'campusOutline';
+    if (key === 'water' || material === 'water') return 'water';
+    if (key === 'flower_bed') return 'flowers';
+    if (key === 'parking') return 'parking';
+    return key === 'grass' || key === 'sports' || material === 'grass' ? 'lawn' : 'court';
+  }
+  if (kind === 'path') return key === 'boundary_wall' ? 'wall' : 'walkway';
+  if (kind === 'fixture') {
+    if (key === 'water_point') return 'water';
+    return key === 'equipment' || isSceneIndoorAssetKey(key) ? 'equipment' : 'fixture';
+  }
+  return kind;
+}
+
 function drawBuilding(d: Drawing, e: CampusSceneElement) {
   const { unit: u, mode, full, lighting, sunlight } = d;
   const pts = e.geometry.points, height = sceneElementHeight(e, u), b = scenePointBounds(pts);
@@ -126,8 +178,12 @@ function drawBuilding(d: Drawing, e: CampusSceneElement) {
       d.path(lines.join(' '), b, undefined, lighting === 'night' ? '#52616c' : '#c6c9c3', u * .035, { opacity: .65, clip: pts, decorative: true, detail: 'floor-tiles' });
       d.polygon(pts, undefined, lighting === 'night' ? '#b2bdc5' : '#53616a', u * .25);
     } else {
-      d.polygon(pts, m.roof, m.shade, u * .35);
-      d.polygon(pts, undefined, m.edge, u * .6);
+      const swatch = d.draftSwatch(draftAssetTone(e));
+      if (swatch) d.polygon(pts, swatch[0], swatch[1], u * .65, { detail: 'draft-building' });
+      else {
+        d.polygon(pts, m.roof, m.shade, u * .35);
+        d.polygon(pts, undefined, m.edge, u * .6);
+      }
     }
     return;
   }
@@ -207,10 +263,18 @@ function drawBuilding(d: Drawing, e: CampusSceneElement) {
 
 function drawSurface(d: Drawing, e: CampusSceneElement) {
   const u = d.unit, pts = e.geometry.points, b = scenePointBounds(pts), key = e.asset_key ?? e.material, clip = d.project(pts);
+  const campusOutline = e.id === 'map-boundary' ? d.draftSwatch('campusOutline') : undefined;
+  if (campusOutline) {
+    d.polygon(pts, campusOutline[0], undefined, 0, { opacity: .075, decorative: true, detail: 'draft-campus-boundary-fill' });
+    const dash = Math.max(u * 2.5, Math.max(b.width, b.height) / 95);
+    d.polygon(pts, undefined, campusOutline[1], Math.max(u * .8, dash / 7), { dash: [dash, dash * .55], detail: 'draft-campus-boundary' });
+    return;
+  }
   const water = key === 'water' || e.material === 'water', sports = key === 'sports', parking = key === 'parking', flowers = key === 'flower_bed';
   const paved = e.material === 'paving' || key === 'paving', grass = e.material === 'grass' || key === 'grass' || sports;
   const fill = flowers ? '#786f4d' : water ? '#548f97' : parking ? '#7e8e8b' : paved ? '#d7cdb6' : e.material === 'sand' ? '#c9ab76' : grass ? '#84a65e' : '#bec7b3';
-  d.plane(pts, d.lit(fill), d.lit(water ? '#b7c69d' : paved ? '#b3b598' : '#668c54'), u * .7);
+  const swatch = d.draftSwatch(draftAssetTone(e));
+  d.plane(pts, swatch?.[0] ?? d.lit(fill), swatch?.[1] ?? d.lit(water ? '#b7c69d' : paved ? '#b3b598' : '#668c54'), u * .7);
   const { x, y, width: w, height: h } = b;
   const planeRect = (rx: number, ry: number, rw: number, rh: number, color?: string, stroke?: string, width = 0, style: CommandStyle = {}) => d.plane(rectangle(rx, ry, rw, rh), color, stroke, width, 0, { clip, ...style });
   if (water) {
@@ -266,8 +330,9 @@ function drawSurface(d: Drawing, e: CampusSceneElement) {
 
 function drawRoad(d: Drawing, e: CampusSceneElement) {
   const pts = e.geometry.points, width = sceneElementWidth(e, d.unit), road = e.kind === 'road', u = d.unit;
-  d.planeLine(pts, d.lit(road ? '#b9c2ac' : '#b1b698'), width + u * .8);
-  d.planeLine(pts, d.lit(road ? '#758887' : '#ddd3b8'), width);
+  const swatch = d.draftSwatch(road ? 'road' : 'walkway');
+  d.planeLine(pts, swatch?.[1] ?? d.lit(road ? '#b9c2ac' : '#b1b698'), width + u * .8);
+  d.planeLine(pts, swatch?.[0] ?? d.lit(road ? '#758887' : '#ddd3b8'), width);
   if (road) {
     d.planeLine(pts, d.lit('#b4c0b5'), Math.max(u * .16, width * .018), 0, { dash: [u * 2.2, u * 3.8], opacity: .85, decorative: true, detail: 'road-markings' });
     d.planeLine(pts, d.lit('#8fa09a'), Math.max(u * .08, width * .012), 0, { opacity: .4, decorative: true });
@@ -306,7 +371,7 @@ function drawClosedBadge(d: Drawing, center: Point, radius: number, detail: stri
 
 function drawBoundary(d: Drawing, e: CampusSceneElement) {
   const u = d.unit, width = sceneElementWidth(e, u), h = sceneElementHeight(e, u), pts = e.geometry.points;
-  if (d.mode === '2d') { d.planeLine(pts, d.lit('#b4afa0'), Math.max(width, u * .55)); return; }
+  if (d.mode === '2d') { d.planeLine(pts, d.draftSwatch('wall')?.[1] ?? d.lit('#b4afa0'), Math.max(width, u * .55)); return; }
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1]!, z = pts[i]!, length = Math.hypot(z.x - a.x, z.y - a.y), nx = -(z.y - a.y) / Math.max(.001, length) * width / 2, ny = (z.x - a.x) / Math.max(.001, length) * width / 2;
     const body = [{ x: a.x + nx, y: a.y + ny }, { x: z.x + nx, y: z.y + ny }, { x: z.x - nx, y: z.y - ny }, { x: a.x - nx, y: a.y - ny }];
@@ -325,17 +390,18 @@ function drawTree(d: Drawing, e: CampusSceneElement) {
   const s = scenePlantSilhouette(e, d.mode, d.unit);
   if (!s) return;
   const { ground: g, crown: c, width: w, projectedHeight: h, seed } = s, lit = d.lit;
+  const swatch = d.draftSwatch('tree');
   if (e.asset_key === 'tree_palm') {
     if (d.mode === '2.5d') d.path(`M ${g.x} ${g.y} Q ${g.x - w * .07} ${g.y - h * .5} ${c.x} ${c.y}`, scenePointBounds([g, c, { x: g.x - w * .07, y: g.y - h * .5 }]), undefined, lit('#8b8461'), w * .055);
     const frondBounds = { x: c.x - w * .7, y: c.y - w * .55, width: w * 1.4, height: w * 1.1 };
-    s.palmFronds.forEach((path, i) => d.path(path, frondBounds, lit(i % 2 ? '#486e48' : '#739052'), lit('#496e47'), w * .009, { detail: 'palm-frond' }));
-    d.oval(c.x, c.y, w * .055, w * .055, lit('#9d9e61'));
+    s.palmFronds.forEach((path, i) => d.path(path, frondBounds, swatch?.[0] ?? lit(i % 2 ? '#486e48' : '#739052'), swatch?.[1] ?? lit('#496e47'), w * (swatch ? .025 : .009), { detail: 'palm-frond' }));
+    d.oval(c.x, c.y, w * .055, w * .055, swatch?.[1] ?? lit('#9d9e61'));
     // Filled leaf paths have nonrectangular bounds. This invisible hit polygon follows the crown.
     d.polygon(ellipsePolygon(c.x, c.y, w * .6, w * .22), undefined, undefined, 0, { detail: 'plant-hit' });
     return;
   }
   if (e.asset_key === 'tree_conifer') {
-    if (d.mode === '2d') { d.polygon(s.coniferPlan, lit('#3e6850'), lit('#5c7c55'), d.unit * .15); return; }
+    if (d.mode === '2d') { d.polygon(s.coniferPlan, swatch?.[0] ?? lit('#3e6850'), swatch?.[1] ?? lit('#5c7c55'), d.unit * .15); return; }
     d.line([g, { x: g.x, y: g.y - h * .35 }], lit('#776d52'), w * .065);
     s.coniferTiers.forEach((path, i) => d.path(path, { x: g.x - w * .52, y: g.y - h, width: w * 1.04, height: h }, lit(['#335c48', '#426b4f', '#527753'][i]!), undefined, 0, { detail: 'conifer-tier', hitPolygon: [{ x: g.x, y: g.y - h * (i === 0 ? .78 : i === 1 ? .91 : 1) }, { x: g.x - w * [.52, .37, .23][i]!, y: g.y - h * (.12 + i * .21) }, { x: g.x + w * [.52, .37, .23][i]!, y: g.y - h * (.12 + i * .21) }] }));
     return;
@@ -345,7 +411,8 @@ function drawTree(d: Drawing, e: CampusSceneElement) {
     if (d.full) d.line([{ x: g.x - w * .16, y: g.y - h * .51 }, { x: g.x, y: g.y - h * .35 }, { x: g.x + w * .14, y: g.y - h * .53 }], lit('#82745a'), w * .025);
   }
   const leaf = ['#4c744b', '#618047', '#547b4a'][seed % 3]!, transform: CampusDrawingMatrix = [s.scaleX, 0, 0, s.scaleY, s.cx, s.cy];
-  d.path(s.organicPath, { x: -.62, y: -.55, width: 1.24, height: 1.1 }, { kind: 'linear', start: { x: -.4, y: -.45 }, end: { x: .4, y: .45 }, colors: [lit(s.shrub ? '#87935e' : '#84995e'), lit(leaf), lit('#35583f')], positions: [0, .45, 1] }, undefined, 0, { transform, detail: 'organic-canopy', hitPolygon: ellipsePolygon(0, 0, .53, .46, 24) });
+  const foliage: CampusDrawingFill = swatch?.[0] ?? { kind: 'linear', start: { x: -.4, y: -.45 }, end: { x: .4, y: .45 }, colors: [lit(s.shrub ? '#87935e' : '#84995e'), lit(leaf), lit('#35583f')], positions: [0, .45, 1] };
+  d.path(s.organicPath, { x: -.62, y: -.55, width: 1.24, height: 1.1 }, foliage, swatch?.[1], swatch ? .035 : 0, { transform, detail: 'organic-canopy', hitPolygon: ellipsePolygon(0, 0, .53, .46, 24) });
   if (d.full) {
     d.path('M -.43 .16 Q -.2 .35 .02 .27 Q .26 .35 .43 .13 Q .34 .43 .09 .35 Q -.2 .43 -.43 .16', { x: -.43, y: .13, width: .86, height: .3 }, lit('#35543e'), undefined, 0, { transform, opacity: .2, decorative: true });
     d.path('M -.29 -.22 Q -.1 -.4 .12 -.27 M -.37 -.01 Q -.2 -.13 -.07 -.07', { x: -.37, y: -.4, width: .5, height: .4 }, undefined, lit('#b1bc83'), .035, { transform, opacity: .2, decorative: true });
@@ -359,7 +426,7 @@ function drawFixture(d: Drawing, e: CampusSceneElement, unavailable: boolean) {
   if (e.navigation_connector) { drawConnector(d, e); return; }
   if (e.asset_key === 'water_point' || e.asset_key === 'equipment') { drawOperational(d, e); return; }
   if (e.asset_key === 'lamp') {
-    if (d.lighting === 'night' && !unavailable) {
+    if (d.lighting === 'night' && !unavailable && !d.editorPlan) {
       const glow = (cx: number, cy: number, radius: number): CampusDrawingFill => ({ kind: 'radial', center: { x: cx, y: cy }, radius, colors: ['#ffe4a5ad', '#f4c3784d', '#edb95e00'], positions: [0, .3, 1] });
       d.oval(g.x + w * .8, g.y, w * 4, w * 2, glow(g.x + w * .8, g.y, w * 4), undefined, 0, { detail: 'lamp-glow', decorative: true });
       d.oval(t.x + w * .8, t.y, w * 2.3, w * 2.3, glow(t.x + w * .8, t.y, w * 2.3), undefined, 0, { detail: 'lamp-glow', decorative: true });
@@ -524,6 +591,7 @@ export function compileCampusSceneDrawing(scene: CampusSceneDocument, options: C
   const elements = scenePaintOrder(options.elements ?? sceneVisibleElements(scene.elements, options.floorId));
   const unavailable = options.unavailableIds instanceof Set ? options.unavailableIds : new Set(options.unavailableIds ?? []), interior = !!options.floorId || !!options.interiorOutline;
   const full = options.detail !== 'balanced', parts: CampusDrawingPart[] = [], elementBounds = new Map<string, SceneBounds>();
+  const editorPlan = options.editorPlan === true && options.mode === '2d';
   const groundColor = interior ? options.interiorGroundColor ?? (options.lighting === 'night' ? '#202a31' : '#f4f4ef') : SCENE_GROUND[options.lighting];
   let decorativeTrees = 0;
   if (options.includeBase !== false && !interior && options.mode === '2.5d' && options.includeSurroundings !== false) {
@@ -542,13 +610,21 @@ export function compileCampusSceneDrawing(scene: CampusSceneDocument, options: C
   }
   if (ground.commands.length) parts.push(makePart('campus-ground', null, 'ground', ground.commands));
   const addAsset = (key: string, element: CampusSceneElement, source = element) => {
-    const d = new Drawing(options.mode, unit, options.lighting, sunlight, full), isUnavailable = unavailable.has(source.id);
+    const d = new Drawing(options.mode, unit, options.lighting, sunlight, full, editorPlan), isUnavailable = unavailable.has(source.id);
     if (element.kind === 'building' || element.kind === 'room') drawBuilding(d, element);
     else if (element.asset_key === 'boundary_wall') drawBoundary(d, element);
     else if (element.kind === 'road' || element.kind === 'path') drawRoad(d, element);
     else if (element.kind === 'surface') drawSurface(d, element);
     else if (element.kind === 'tree') drawTree(d, element);
-    else drawFixture(d, element, isUnavailable);
+    else {
+      drawFixture(d, element, isUnavailable);
+      const swatch = d.draftSwatch(draftAssetTone(element));
+      if (swatch) for (const command of d.commands) {
+        if (command.decorative) continue;
+        if (command.fill) command.fill = swatch[0];
+        if (command.stroke) command.stroke = swatch[1];
+      }
+    }
     if (isUnavailable && element.geometry.points[0]) {
       const p = projectScenePoint(element.geometry.points[0], sceneElementHeight(element, unit), options.mode);
       d.oval(p.x, p.y, unit * 1.5, unit * 1.5, options.statusColor ?? '#bb665d', options.lighting === 'night' ? '#202a31' : '#ffffff', unit * .4, { detail: 'unavailable-status' });
@@ -557,6 +633,7 @@ export function compileCampusSceneDrawing(scene: CampusSceneDocument, options: C
     parts.push(part); elementBounds.set(source.id, elementBounds.has(source.id) ? union([elementBounds.get(source.id)!, part.bounds]) : part.bounds);
   };
   const groundElements = elements.filter(e => e.asset_key !== 'boundary_wall' && ['surface', 'road', 'path'].includes(e.kind));
+  if (editorPlan) groundElements.sort((a, b) => Number(b.id === 'map-boundary') - Number(a.id === 'map-boundary'));
   groundElements.forEach(e => addAsset(e.id, e));
   if (options.mode === '2.5d') for (const e of elements) { const d = new Drawing(options.mode, unit, options.lighting, sunlight, full); drawShadow(d, e); if (d.commands.length) parts.push(makePart(`${e.id}:shadow`, e, 'shadow', d.commands)); }
   const elevated = sceneDrawingParts(elements, unit, options.mode), ordered = options.mode === '2d' ? [...elevated.filter(p => p.element.kind === 'room'), ...elevated.filter(p => p.element.kind !== 'room')] : elevated;

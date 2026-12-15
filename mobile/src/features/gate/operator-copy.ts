@@ -1,6 +1,8 @@
 import type { GateLanguage } from '../../lib/gate-operator-policy';
 
 const en = {
+  approvalUnavailable: 'Visitor approval unavailable', approvalScope: 'Open the request in its campus with your current access.',
+  approvalPurpose: 'Reason for visit', approvalHost: 'Requested host', approvalStatus: 'Host approval', visitorPhoto: 'Visitor photo', backToWork: 'Back to Work',
   title: 'In & Out', subtitle: 'Record observed campus movements', language: 'Operator language', operate: 'Operate', approvals: 'Approvals', records: 'Records', visitors: 'Visitors', views: 'In & Out views', visitorFilter: 'Visitor status', clearSearch: 'Clear search',
   preferenceError: 'Language is available for this screen, but its saved preference could not be confirmed.', unavailableView: 'This Gate view is unavailable', openCheckpoint: 'Open checkpoint',
   saved: 'The exact gate action was confirmed by its owner.', checked: 'Pass checked. Verify the person and record a movement separately.', entryRecorded: 'Visitor entry was recorded.', approvalSent: 'Visitor approval was requested. Ask them to wait at the gate.',
@@ -18,6 +20,8 @@ const en = {
 } as const;
 
 const hi: Record<keyof typeof en, string> = {
+  approvalUnavailable: 'आगंतुक अनुमति उपलब्ध नहीं', approvalScope: 'अपने मौजूदा प्रवेश अधिकार के साथ अनुरोध के परिसर में इसे खोलें।',
+  approvalPurpose: 'आने का कारण', approvalHost: 'चुने गए मेज़बान', approvalStatus: 'मेज़बान की अनुमति', visitorPhoto: 'आगंतुक का फ़ोटो', backToWork: 'कार्य पर लौटें',
   title: 'प्रवेश और निकास', subtitle: 'देखा गया वास्तविक आवागमन दर्ज करें', language: 'संचालन की भाषा', operate: 'संचालन', approvals: 'अनुमतियाँ', records: 'रिकॉर्ड', visitors: 'आगंतुक', views: 'प्रवेश और निकास कार्य', visitorFilter: 'आगंतुक स्थिति', clearSearch: 'खोज साफ़ करें',
   preferenceError: 'इस स्क्रीन की भाषा बदल गई है, लेकिन सहेजी गई पसंद की पुष्टि नहीं हो सकी।', unavailableView: 'यह गेट दृश्य उपलब्ध नहीं है', openCheckpoint: 'चेकपॉइंट खोलें',
   saved: 'संबंधित सेवा ने इसी गेट कार्य की पुष्टि की है।', checked: 'पास जाँचा गया। व्यक्ति की पहचान जाँचकर आवागमन अलग से दर्ज करें।', entryRecorded: 'आगंतुक का प्रवेश दर्ज हुआ।', approvalSent: 'आगंतुक की अनुमति माँगी गई। उन्हें गेट पर रुकने को कहें।',

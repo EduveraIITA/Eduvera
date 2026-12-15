@@ -48,7 +48,7 @@ export function campusMapPresentationChanges(value: Partial<CampusMapPresentatio
 export function campusMapSearchPlaces(elements: CampusSceneElement[]): CampusSceneElement[] {
   const seen = new Set<string>();
   return elements.filter(item => {
-    if (item.kind !== "building" && item.kind !== "room" && !item.space_id) return false;
+    if (item.kind !== "building" && item.kind !== "room" && item.kind !== "fixture" && !item.space_id) return false;
     const identity = item.space_id ? `place:${item.space_id}` : `element:${item.id}`;
     if (seen.has(identity)) return false;
     seen.add(identity); return true;

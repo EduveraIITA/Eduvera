@@ -107,6 +107,38 @@ test('every editable asset kind has a native vector representation without a cam
   }
 });
 
+test('draft Plan distinguishes asset families and draws the campus boundary as a background outline in both appearances', () => {
+  const polygon = (x: number, y: number) => ({ type: 'polygon' as const, points: rect(x, y, 20, 20) });
+  const boundary = element('map-boundary', { kind: 'surface', geometry: { type: 'polygon', points: rect(4, 4, 190, 145) } });
+  const items = [
+    element('campus-learning', { asset_key: 'academic', geometry: polygon(25, 30) }),
+    element('campus-library', { asset_key: 'library', geometry: polygon(65, 30) }),
+    element('campus-lawn', { kind: 'surface', asset_key: 'grass', geometry: polygon(100, 30) }),
+    element('campus-pond', { kind: 'surface', asset_key: 'water', geometry: polygon(140, 30) }),
+    element('campus-lamp', { kind: 'fixture', asset_key: 'lamp', geometry: { type: 'point', points: [{ x: 80, y: 85 }] } }),
+    element('campus-tree', { kind: 'tree', asset_key: 'tree_broadleaf', geometry: { type: 'point', points: [{ x: 150, y: 100 }] } }),
+  ];
+  const input = scene([...items, boundary]);
+  for (const lighting of ['day', 'night'] as const) {
+    const draft = compileCampusSceneDrawing(input, { mode: '2d', lighting, editorPlan: true, includeBase: false });
+    const [background, outline] = draft.parts[0]!.commands;
+    assert.equal(draft.parts[0]!.elementId, boundary.id);
+    assert.ok(background?.decorative && background.opacity !== undefined && background.opacity < .1);
+    assert.ok(outline?.dash?.length && outline.stroke && !outline.fill);
+    assert.equal(pickCampusDrawing(draft, { x: 120, y: 130 }, { draftPreview: true }), null);
+    assert.equal(pickCampusDrawing(draft, { x: 4, y: 120 }, { draftPreview: true }), boundary.id);
+    assert.equal(pickCampusDrawing(draft, { x: 30, y: 40 }, { draftPreview: true }), items[0]!.id);
+    const paints = items.map(item => draft.parts.find(part => part.elementId === item.id)?.commands.find(command => command.fill)?.fill);
+    assert.ok(paints.every(paint => typeof paint === 'string'));
+    assert.equal(new Set(paints).size, items.length);
+    const published = compileCampusSceneDrawing(input, { mode: '2d', lighting, includeBase: false });
+    assert.equal(published.parts.find(part => part.elementId === boundary.id)?.commands[0]?.opacity, undefined);
+    assert.notDeepEqual(published.parts, draft.parts);
+  }
+  assert.deepEqual(compileCampusSceneDrawing(input, { mode: '2.5d', lighting: 'night', editorPlan: true, includeBase: false }),
+    compileCampusSceneDrawing(input, { mode: '2.5d', lighting: 'night', includeBase: false }));
+});
+
 test('sunlight shifts shadows at compile boundaries and night never casts daylight shadows', () => {
   const e = element('timed-building', { height: 12 });
   const morning = compileCampusSceneDrawing(scene([e]), { mode: '2.5d', lighting: 'day', sunlight: resolveSceneSunlight('day', 8), includeSurroundings: false });

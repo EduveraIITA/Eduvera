@@ -4,7 +4,7 @@ import type { ApiStudent } from '../school/api';
 
 export type AnalyticsPeriod = "term" | "30" | "90";
 
-export type AnalyticsAudience = "principal" | "teacher" | "parent" | "student";
+export type AnalyticsAudience = "principal" | "teacher" | "parent" | "student" | "campus";
 
 export interface AttendanceMetric {
   present: number; late: number; half_day: number; absent: number; excused: number;
@@ -24,6 +24,9 @@ export interface RegisterSubmission {
 }
 
 export interface AnalyticsOverview {
+  school_id?: string;
+  campus_id?: string | null;
+  campuses?: Array<{ id: string; name: string }>;
   portal: AnalyticsAudience; generated_at: string; student: ApiStudent | null;
   term: { id: string; name: string; starts_on: string; ends_on: string; attendance_threshold: number };
   range: { period: AnalyticsPeriod; from: string; to: string; capped: boolean };

@@ -1,3 +1,9 @@
+import { Kysely, PostgresDialect } from 'kysely';
+import type { Database } from '../src/database/types.js';
+import { createSimulationBranch, SimulationBranchDriver } from '../src/database/simulation-branch.driver.js';
+import { SimulationSnapshotStore } from '../src/database/simulation-snapshot-store.js';
+import { simulationRequestEnvironment } from '../src/database/simulation-world.service.js';
+import { executionEnvironmentStorage } from '../src/campus-model-core/execution-time.runtime.js';
 import { CampusModelCoreService } from "../src/campus-model-core/campus-model-core.service.js";
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
@@ -5,16 +11,21 @@ import { beforeAll,afterAll,describe,it,expect } from 'vitest';
 import { DatabaseService } from '../src/database/database.service.js';
 import { SchoolService } from '../src/school/school.service.js';
 import { SchoolEventService } from '../src/school/school-event.service.js';
+import { writeCampusTermWindow } from '../src/schedule-planning/campus-term-windows.js';
 import { SchedulePlanningService } from '../src/schedule-planning/schedule-planning.service.js';
+import { ActivityOccurrenceEngine } from '../src/schedule-planning/activity-occurrence.engine.js';
 import { ActivityPlanningService } from '../src/schedule-planning/activity-planning.service.js';
 import { ResponsibilityProjectionService } from '../src/campus-model-core/responsibility-projection.service.js';
 import { AssessmentsService } from '../src/assessments/assessments.service.js';
 import { effectiveSchedule } from '../src/day-plans/schedule.js';
-import type { AuthenticatedRequest,AuthUser } from '../src/common/request.js';
+import { DayPlanService } from '../src/day-plans/day-plan.service.js';
+import { comparable } from '../src/day-plans/contracts.js';
+import type { AuthenticatedRequest } from '../src/common/request.js';
 import type { Period } from '../src/schedule-planning/contracts.js';
 import { requireIsolatedTestDatabaseUrl } from './test-database.js';
 import { createStaffCoverageReconciliationTestDouble, type StaffCoverageReconciliationTestDouble } from './staff-coverage-reconciliation.test-support.js';
 import { linkFixtureStaffIdentity } from './fixture-human-identity.test-support.js';
+import { ProgressiveWorkspaceProvisioner } from '../src/institution-onboarding/progressive-workspace.provisioner.js';
 const pool=new Pool({connectionString:requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL)});
 let db:DatabaseService,service:SchedulePlanningService,coverage:StaffCoverageReconciliationTestDouble,req:AuthenticatedRequest,school:string,term:string,classId:string,otherClass:string,from:string,to:string,today:string;
 const temporaryTeacherIds:string[]=[];
@@ -24,12 +35,16 @@ const rows=(title='Changed'):Period[]=>[{id:randomUUID(),weekday:1,period_number
 const begin=()=>service.start(req,{...cmd(),term_id:term,class_section_id:classId,starts_on:from,ends_on:to});
 beforeAll(async()=>{
   db=new DatabaseService();const core=new CampusModelCoreService(db);const events=new SchoolEventService(db,core);coverage=createStaffCoverageReconciliationTestDouble();const schoolService=new SchoolService(db,events,coverage);const activities=new ActivityPlanningService(db,events,core,core,core,new ResponsibilityProjectionService(core));service=new SchedulePlanningService(db,events,schoolService,coverage,core,core,activities);
-  const user=(await pool.query<AuthUser>("SELECT u.* FROM users u JOIN school_memberships m ON m.user_id=u.id JOIN schools s ON s.id=m.school_id WHERE u.username='meera.principal' AND s.code='cis' AND m.role='admin' AND m.is_active LIMIT 1")).rows[0]!;
-  school=(await pool.query("SELECT m.school_id FROM school_memberships m JOIN schools s ON s.id=m.school_id WHERE m.user_id=$1 AND s.code='cis' AND m.role='admin' AND m.is_active LIMIT 1",[user.id])).rows[0].school_id;
+  const suffix = randomUUID();
+  const user = await db.insertInto('users').values({
+    username: `schedule-planning-${suffix}`, email: `schedule-planning-${suffix}@example.test`,
+    password_hash: 'isolated-test-only', first_name: 'Planning', last_name: 'Founder', role: 'admin',
+  }).returning(['id', 'username', 'email', 'first_name', 'last_name', 'role', 'is_active']).executeTakeFirstOrThrow();
+  school = await db.transaction().execute(tx => new ProgressiveWorkspaceProvisioner(core).createForAccount(tx, user, 'UTC'));
   req={authUser:{...user,active_school_id:school},requestId:randomUUID(),ip:'127.0.0.1'} as AuthenticatedRequest;
   today=(await pool.query("SELECT (now() AT TIME ZONE timezone)::date::text AS d FROM schools WHERE id=$1",[school])).rows[0].d;
   const d=new Date(today+'T12:00:00Z');from=add(today,((8-d.getUTCDay())%7||7)+7);to=add(from,6);
-  const academic='T'+randomUUID().slice(0,7);
+  const academic = `${d.getUTCFullYear()}–${String(d.getUTCFullYear()+1).slice(-2)}`;
   term=(await pool.query("INSERT INTO academic_terms(school_id,academic_year,name,starts_on,ends_on,is_active) VALUES($1,$2,'Planning test',$3,$4,false) RETURNING id",[school,academic,add(today,-7),add(from,60)])).rows[0].id;
   for(const section of ['A','B']) {const id=(await pool.query("INSERT INTO class_sections(school_id,academic_year,grade,section) VALUES($1,$2,'SP',$3) RETURNING id",[school,academic,section])).rows[0].id;if(section==='A')classId=id;else otherClass=id;}
   await pool.query("INSERT INTO timetable_slots(class_section_id,term_id,weekday,period_number,starts_at,ends_at,slot_type,title) VALUES($1,$2,1,1,'18:00','18:30','activity','Original')",[classId,term]);
@@ -58,6 +73,120 @@ describe('annual scheduling',()=>{
     await expect(service.save(req,v.id,{...cmd(),expected_revision:3,starts_on:from,ends_on:to,periods:rows()})).rejects.toThrow('read-only');
     expect(Number((await pool.query("SELECT count(*) FROM audit_events WHERE target_id=$1 AND action='schedule.published'",[v.id])).rows[0].count)).toBe(1);
   });
+  it('keeps a teaching appointment without app access through recurring and daily publication',async()=>{
+    const person=await db.insertInto('school_people').values({school_id:school,first_name:'Rohan',last_name:'Mehta'}).returning('id').executeTakeFirstOrThrow();
+    await db.insertInto('staff_profiles').values({school_id:school,person_id:person.id,staff_code:'OFFLINE-TEACHER',user_id:null,staff_kind:'teaching',joined_on:null,created_by:req.authUser.id,updated_by:req.authUser.id,
+      designation:'Teacher',employment_type:'full_time',status:'active'}).execute();
+    expect((await service.screen(req.authUser,term)).recurring_staff_without_login).toContainEqual({id:person.id,name:'Rohan Mehta',retained_only:false});
+    const starts=add(from,7), ends=add(starts,6);
+    const version=await service.start(req,{...cmd(),term_id:term,class_section_id:classId,starts_on:starts,ends_on:ends});
+    const legacyPeriod={...rows('Offline teacher')[0]!,slot_type:'class'};
+    const period={...legacyPeriod,teacher_person_id:person.id};
+    await expect(service.save(req,version.id,{...cmd(),expected_revision:1,starts_on:starts,ends_on:ends,
+      periods:[{...period,teacher_person_id:randomUUID()}]})).rejects.toThrow('Choose current staff');
+    await service.save(req,version.id,{...cmd(),expected_revision:1,starts_on:starts,ends_on:ends,periods:[period]});
+    await service.save(req,version.id,{...cmd(),expected_revision:2,starts_on:starts,ends_on:ends,periods:[legacyPeriod]});
+    await service.publish(req,version.id,{...cmd(),expected_revision:3});
+    expect((await service.screen(req.authUser,term)).versions.find(row=>row.id===version.id)?.periods[0]).toMatchObject({
+      teacher_person_id:person.id,teacher_user_id:null,
+    });
+    expect((await db.selectFrom('staff_profiles').select('user_id').where('person_id','=',person.id).executeTakeFirstOrThrow()).user_id).toBeNull();
+    const conflicting=await service.start(req,{...cmd(),term_id:term,class_section_id:otherClass,starts_on:starts,ends_on:ends});
+    await service.save(req,conflicting.id,{...cmd(),expected_revision:1,starts_on:starts,ends_on:ends,periods:[{...period,id:randomUUID()}]});
+    await expect(service.publish(req,conflicting.id,{...cmd(),expected_revision:2})).rejects.toThrow(/Rohan|conflict/i);
+    await service.discard(req,conflicting.id,{...cmd(),expected_revision:2});
+    const core = new CampusModelCoreService(db), events = new SchoolEventService(db,core);
+    const daily = new DayPlanService(db,events,new SchoolService(db,events,coverage),coverage,core);
+    const draft = await daily.start(req,{...cmd(),class_section_id:classId,date:starts});
+    const detail = await daily.detail(req.authUser,draft.id,school);
+    expect(detail.periods[0]).toMatchObject({teacher_person_id:person.id,teacher_user_id:null,teacher_name:'Rohan Mehta'});
+    const legacyDailyPeriod = comparable({ ...detail.periods[0]!, teacher_person_id: null });
+    await expect(daily.save(req,draft.id,{...cmd(),expected_revision:detail.revision,notice:'',reason:'',
+      periods:[{...legacyDailyPeriod,teacher_person_id:randomUUID()}]})).rejects.toThrow('Choose current staff');
+
+    const saved = await daily.save(req,draft.id,{...cmd(),expected_revision:detail.revision,notice:'Bring a notebook.',reason:'Update class materials.',
+      periods:[{...legacyDailyPeriod,materials:['Notebook']}]});
+    const publishInput={...cmd(),expected_revision:saved.revision};
+    const published=await daily.publish(req,draft.id,publishInput);
+    expect(await daily.publish(req,draft.id,publishInput)).toEqual(published);
+    const publishedPeriod = (await daily.detail(req.authUser,draft.id,school)).published_periods[0]!;
+    expect(publishedPeriod).toMatchObject({
+      teacher_person_id:person.id,teacher_user_id:null,teacher_name:'Rohan Mehta',coverage_status:'not_required',materials:['Notebook'],
+    });
+    expect((await effectiveSchedule(db,school,starts)).find(row=>row.class_section_id===classId)).toMatchObject({
+      source_kind:'daily_plan',teacher_person_id:person.id,teacher_user_id:null,
+    });
+    expect((await pool.query(`SELECT metadata->>'teacher_person_id' AS person_id FROM campus_model_entities
+       WHERE school_id=$1 AND domain='day_plan' AND domain_id=$2`,
+      [school,`${publishedPeriod.id}:${published.version}`])).rows).toEqual([{person_id:person.id}]);
+    const engine = new ActivityOccurrenceEngine(core,new ResponsibilityProjectionService(core));
+    const occurrence = (await engine.expand(db,school,starts,starts,undefined,{source:'academic'}))
+      .find(row=>row.period_id===publishedPeriod.id);
+    expect(occurrence).toMatchObject({
+      scheduled_teacher_id:null,recorder_person_id:null,reviewer_person_id:null,
+      participants:[expect.objectContaining({person_id:person.id,participation_role:'lead',attendance_expected:false})],
+    });
+    await expect(daily.respond(req,publishedPeriod.id,{...cmd(),expected_revision:0,status:'accepted',
+      note:'No app assignment exists.',source:'in_person',received_at:new Date().toISOString()})).rejects.toThrow('does not need a coverage response');
+
+    const second=await daily.start(req,{...cmd(),class_section_id:otherClass,date:starts});
+    const otherPlan=await daily.detail(req.authUser,second.id,school);
+    const clashing=await daily.save(req,second.id,{...cmd(),expected_revision:otherPlan.revision,notice:'',reason:'Alternate classroom.',
+      periods:[{...legacyDailyPeriod,teacher_person_id:person.id}]});
+    expect((await daily.detail(req.authUser,second.id,school)).conflicts).toContainEqual(expect.objectContaining({type:'teacher'}));
+    await expect(daily.publish(req,second.id,{...cmd(),expected_revision:clashing.revision})).rejects.toThrow('Resolve scheduling conflicts');
+    await daily.discard(req,second.id,{...cmd(),expected_revision:clashing.revision});
+
+
+  });
+  it.runIf(Boolean(process.env.PILOT_TIMETABLE_WORLD_TARGET))('publishes recurring and daily teaching appointments only in the selected world', async()=>{
+    const now=new Date().toISOString();
+    const source=requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL);
+    const target=requireIsolatedTestDatabaseUrl(process.env.PILOT_TIMETABLE_WORLD_TARGET);
+    const person=await db.insertInto('school_people').values({school_id:school,first_name:'Scenario',last_name:'Teacher'}).returning('id').executeTakeFirstOrThrow();
+    await db.insertInto('staff_profiles').values({school_id:school,person_id:person.id,staff_code:'COW-TEACHER',user_id:null,staff_kind:'teaching',
+      joined_on:null,created_by:req.authUser.id,updated_by:req.authUser.id,designation:'Teacher',employment_type:'full_time',status:'active'}).execute();
+    const store=new SimulationSnapshotStore(source,target,2);
+    const scenarioId=randomUUID(),runId=randomUUID(),namespace=`scenario:${scenarioId}:run:${runId}` as const;
+    try {
+      const snapshot=await store.capture(school,now);
+      const branch=await createSimulationBranch(store.pool,snapshot,{run_id:runId,school_id:school,scenario_id:scenarioId,namespace_id:namespace});
+      const driver=new SimulationBranchDriver(store.pool,branch,snapshot), compiler=new PostgresDialect({pool:store.pool});
+      const world=new Kysely<Database>({dialect:{createDriver:()=>driver,createAdapter:()=>compiler.createAdapter(),
+        createQueryCompiler:()=>compiler.createQueryCompiler(),createIntrospector:connection=>compiler.createIntrospector(connection)}}) as DatabaseService;
+      const environment=simulationRequestEnvironment({institution_id:school,scenario_id:scenarioId,run_id:runId,virtual_now:now,
+        source_snapshot_ref:`sha256:${snapshot.content_hash}`,manifest_ref:'recurring-passive-teacher-test',checked_at:now});
+      let versionId='', dayPlanId='';
+      try {
+        await executionEnvironmentStorage.run(environment,async()=>{
+          const core=new CampusModelCoreService(world),events=new SchoolEventService(world,core),branchCoverage=createStaffCoverageReconciliationTestDouble();
+          const branchService=new SchedulePlanningService(world,events,new SchoolService(world,events,branchCoverage),branchCoverage,core,core,
+            new ActivityPlanningService(world,events,core,core,core,new ResponsibilityProjectionService(core)));
+          const starts=add(from,35),ends=add(starts,6);
+          const version=await branchService.start(req,{...cmd(),term_id:term,class_section_id:classId,starts_on:starts,ends_on:ends});
+          versionId=version.id;
+          await branchService.save(req,versionId,{...cmd(),expected_revision:1,starts_on:starts,ends_on:ends,
+            periods:[{...rows('Scenario appointment')[0]!,slot_type:'class',teacher_person_id:person.id}]});
+          await branchService.publish(req,versionId,{...cmd(),expected_revision:2});
+          expect((await branchService.screen(req.authUser,term)).versions.find(row=>row.id===versionId)).toMatchObject({
+            state:'published',periods:[{teacher_person_id:person.id,teacher_user_id:null}],
+          });
+          const daily = new DayPlanService(world,events,new SchoolService(world,events,branchCoverage),branchCoverage,core);
+          const day = await daily.start(req,{...cmd(),date:starts,class_section_id:classId});
+          dayPlanId=day.id;
+          const draft = await daily.detail(req.authUser,day.id,school);
+          const saved = await daily.save(req,day.id,{...cmd(),expected_revision:draft.revision,notice:'',reason:'Scenario materials.',
+            periods:draft.periods.map(row=>({...comparable(row),materials:['Practice pages']}))});
+          await daily.publish(req,day.id,{...cmd(),expected_revision:saved.revision});
+          expect((await effectiveSchedule(world,school,starts)).find(row=>row.class_section_id===classId))
+            .toMatchObject({source_kind:'daily_plan',teacher_person_id:person.id,teacher_user_id:null,materials:['Practice pages']});
+
+        });
+        expect((await service.screen(req.authUser,term)).versions.some(row=>row.id===versionId)).toBe(false);
+        expect((await pool.query('SELECT id FROM day_plans WHERE id=$1',[dayPlanId])).rows).toEqual([]);
+      } finally { await world.destroy(); }
+    } finally { await store.pool.end(); }
+  },120_000);
   it('honours closures over the new published timetable',async()=>{
     await pool.query("INSERT INTO school_calendar_days(school_id,date,is_instructional,label) VALUES($1,$2,false,'Test closure')",[school,from]);
     expect((await effectiveSchedule(db,school,from)).filter(r=>r.class_section_id===classId)).toHaveLength(0);
@@ -110,12 +239,45 @@ describe('annual scheduling',()=>{
   it('prepares future terms/classes and reviewable drafts without copying enrollments',async()=>{
     const sourceYear=(await pool.query('SELECT academic_year FROM academic_terms WHERE id=$1',[term])).rows[0].academic_year;
     const latest=(await pool.query('SELECT max(ends_on)::text AS d FROM academic_terms WHERE school_id=$1',[school])).rows[0].d;
-    const academic='N'+randomUUID().slice(0,7);
-    const result=await service.prepareYear(req,{...cmd(),academic_year:academic,source_year:sourceYear,terms:[{name:'Term 1',starts_on:add(latest,30),ends_on:add(latest,120)}]});
-    expect((await pool.query('SELECT is_active FROM academic_terms WHERE id=$1',[result.term_id])).rows[0].is_active).toBe(false);
+    const nextYear = Number(latest.slice(0,4)) + 1;
+    const academic = nextYear + '–' + String(nextYear+1).slice(-2);
+    const result=await service.prepareYear(req,{...cmd(),academic_year:academic,source_year:sourceYear.replace('–','-'),terms:[{name:'Term 1',starts_on:add(latest,30),ends_on:add(latest,120)}]});
+    expect((await pool.query('SELECT is_active,academic_year FROM academic_terms WHERE id=$1',[result.term_id])).rows[0]).toEqual({is_active:false,academic_year:academic.replace('–','-')});
     expect((await pool.query('SELECT * FROM enrollments WHERE term_id=$1',[result.term_id])).rowCount).toBe(0);
     expect((await pool.query('SELECT * FROM schedule_versions WHERE term_id=$1 AND state=\'draft\'',[result.term_id])).rowCount).toBe(2);
     expect((await pool.query('SELECT * FROM schedule_versions WHERE term_id=$1 AND state=\'published\'',[result.term_id])).rowCount).toBe(0);
+  });
+  it('checks branch term dates on draft and again at publish while retaining prior schedules', async () => {
+    const campus = await db.insertInto('institution_campuses').values({
+      school_id: school, name: 'North delivery campus', code: 'TERM-NORTH', campus_type: 'branch',
+    }).returning('id').executeTakeFirstOrThrow();
+    const later = await db.insertInto('institution_campuses').values({
+      school_id: school, name: 'Later branch', code: 'TERM-LATER', campus_type: 'branch',
+    }).returning('id').executeTakeFirstOrThrow();
+    const firstDay = add(to, 7), lastDay = add(firstDay, 6);
+    const previouslyPublished = await effectiveSchedule(db, school, from);
+    await db.insertInto('class_campus_placements').values([
+      { school_id: school, class_section_id: classId, campus_id: campus.id, effective_from: firstDay, effective_until: add(firstDay, 2) },
+      { school_id: school, class_section_id: classId, campus_id: later.id, effective_from: add(firstDay, 3) },
+    ]).execute();
+    const initial = { request_id: randomUUID(), expected_revision: 0, expected_term_revision: 1,
+      override: { starts_on: add(firstDay, 1), ends_on: add(firstDay, 2) } };
+    await writeCampusTermWindow(db, req, school, term, campus.id, initial);
+    const plan = { term_id: term, class_section_id: classId, starts_on: firstDay, ends_on: lastDay };
+    await expect(service.start(req, { ...cmd(), ...plan })).rejects.toThrow('North delivery campus');
+    const start = { ...plan, starts_on: add(firstDay, 1) };
+    const draft = await service.start(req, { ...cmd(), ...start });
+    await service.save(req, draft.id, { ...cmd(), expected_revision: draft.revision,
+      starts_on: start.starts_on, ends_on: start.ends_on, periods: rows('Branch dates trial') });
+    const tighten = { ...initial, request_id: randomUUID(), expected_revision: 1,
+      override: { starts_on: add(firstDay, 2), ends_on: add(firstDay, 2) } };
+    await writeCampusTermWindow(db, req, school, term, campus.id, tighten);
+    await expect(service.publish(req, draft.id, { ...cmd(), expected_revision: 2 })).rejects.toThrow('North delivery campus');
+    expect((await pool.query("SELECT state,revision FROM schedule_versions WHERE id=$1", [draft.id])).rows[0])
+      .toEqual({ state: 'draft', revision: 2 });
+    expect(await effectiveSchedule(db, school, from)).toEqual(previouslyPublished);
+    await writeCampusTermWindow(db, req, school, term, campus.id, { ...tighten, request_id: randomUUID(), expected_revision: 2, override: null });
+    await expect(service.publish(req, draft.id, { ...cmd(), expected_revision: 2 })).resolves.toMatchObject({ id: draft.id, revision: 3 });
   });
   it('projects assessment dates without marks and enforces family scope',async()=>{
     const assessments=new AssessmentsService(db,new SchoolEventService(db));

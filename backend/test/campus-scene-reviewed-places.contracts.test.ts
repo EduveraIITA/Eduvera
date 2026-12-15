@@ -6,6 +6,14 @@ import { campusSceneDocument } from "./campus-scenes.test-support.js";
 const input = () => ({ expected_revision: 0, idempotency_key: randomUUID(), document: campusSceneDocument(),
   rows: [{ proposal_id: "library", element_ids: ["building-one"], action: "create", name: "Library", code: "LIBRARY", kind: "library" }] });
 describe("reviewed campus-place batch contracts", () => {
+  it("offers the new canonical uses only on compatible drawings", () => {
+    const element = campusSceneDocument().elements[0]!;
+    expect(reviewedPlaceElementKinds({ ...element, kind: "room" })).toEqual(
+      expect.arrayContaining(["seminar_hall", "dining_hall", "clinic", "server_room"]));
+    expect(reviewedPlaceElementKinds({ ...element, kind: "surface" })).toContain("parking");
+    expect(reviewedPlaceElementKinds({ ...element, kind: "room" })).not.toContain("parking");
+    expect(reviewedPlaceElementKinds({ ...element, kind: "fixture", asset_key: "gate" })).toEqual(["gate"]);
+  });
   it("reviews one new floor and its rooms without provisional canonical identifiers or request-order ancestry", () => {
     const value = input();
     value.document.elements.push({ ...structuredClone(value.document.elements[0]!), id: "room-one", kind: "room" });

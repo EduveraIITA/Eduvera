@@ -8,7 +8,7 @@ import { useSession } from '../auth/SessionProvider';
 import { ApiError, apiFetch, captureApiContext, getApiOrigin } from '../lib/api';
 import { createChunkedNativePendingStorage } from '../lib/native-pending-action';
 import { Button, Notice } from '../ui/components';
-import { staffCommandReplayable, staffCommandValid, staffReceiptMatches, type StaffPendingCommand as Pending } from './StaffCommandPolicy';
+import { staffActivationRolledBack, staffCommandReplayable, staffCommandValid, staffReceiptMatches, staffRoleReviewObsolete, type StaffPendingCommand as Pending } from './StaffCommandPolicy';
 const paramsOf=(href:string)=>new URLSearchParams(href.split('?')[1]??'');
 // Native stacks retain previous screen instances. Share journal locks and
 // committed state so returning to one cannot overwrite another's unknown action.
@@ -41,7 +41,7 @@ export const staffStatusLabel = (value: string) => ({ submitted: 'Waiting for re
 // uncertain command with a different action. Assignment responses use their
 // owning API's exact revision body; that API does not accept a command_id.
 export function useStaffCommands(base: string, refresh: () => Promise<unknown>, source = '') {
-  const { scopeKey } = useSession(), client = useQueryClient(), captureOperation = useOperationContext(JSON.stringify([base, source]));
+  const { scopeKey, environment, schoolId } = useSession(), client = useQueryClient(), captureOperation = useOperationContext(JSON.stringify([base, source]));
   const [busy, setBusy] = useState(false), active = useRef(false), mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [error, setError] = useState(''), [message, setMessage] = useState('');
@@ -82,7 +82,8 @@ export function useStaffCommands(base: string, refresh: () => Promise<unknown>, 
         if (!mounted.current) return false;
         const result = await apiFetch<Record<string, unknown>>(command.path, { method: command.method ?? 'POST', body: JSON.stringify(command.body) });
         context.assertCurrent();
-        if (!staffReceiptMatches(command, result)) throw new Error('The server did not confirm this exact staff action. Its original details are retained.');
+        if (!staffReceiptMatches(command, result) || command.operation === 'activateRole' &&
+          result.namespace_id !== (environment.namespace_id ?? `live:${schoolId}`)) throw new Error('The server did not confirm this exact staff action. Its original details are retained.');
         accepted = result;
         const saved = { ...command, accepted }; setPending(saved);
         // Preserve known acceptance if local cleanup or refreshing later fails.
@@ -90,15 +91,22 @@ export function useStaffCommands(base: string, refresh: () => Promise<unknown>, 
       }
       context.assertCurrent();
       await encryptedJournal(journal).clear(); setPending(null); context.assertCurrent();
-      setMessage(`${command.label}: ${accepted.status ? staffStatusLabel(String(accepted.status)) : 'recorded'}.`);
+      setMessage(command.operation === 'activateRole' ? 'Staff member activated and role assigned.' :
+        `${command.label}: ${accepted.status ? staffStatusLabel(String(accepted.status)) : 'recorded'}.`);
       try { context.assertCurrent(); await client.invalidateQueries({ queryKey: ['campus', scopeKey] }); context.assertCurrent(); await refresh(); context.assertCurrent(); }
       catch { setError('The action was recorded. Refresh to load its latest status.'); }
       return true;
     } catch (cause) {
       // A verified first refusal may clear only this captured scope's journal;
       // expiry can already have changed the active binding at this point.
-      if (!accepted && !recovering && refused(cause)) { try { await encryptedJournal(journal).clear(); setPending(null); } catch { /* Keep original evidence locked when cleanup is unconfirmed. */ } }
+      const roleReviewChanged = cause instanceof ApiError && staffRoleReviewObsolete(command, cause.status, cause.details);
+      const activationRolledBack = cause instanceof ApiError && staffActivationRolledBack(command, cause.status, cause.details);
+      if (!accepted && (activationRolledBack || !recovering && (refused(cause) || roleReviewChanged))) { try { await encryptedJournal(journal).clear(); setPending(null); } catch { /* Keep original evidence locked when cleanup is unconfirmed. */ } }
       try { context?.assertCurrent(); } catch { return false; }
+      if (activationRolledBack || roleReviewChanged && !recovering) {
+        try { await refresh(); context?.assertCurrent(); } catch { /* The first refusal still proved no assignment was saved. */ }
+        try { context?.assertCurrent(); } catch { return false; }
+      }
       setError(accepted ? 'The server recorded the action. Finish secure local cleanup before making another change.' : cause instanceof Error ? cause.message : 'The action’s result could not be confirmed.');
       return !!accepted;
     } finally { entry.busy = false; changedEntry(entry); active.current = false; setBusy(false); }

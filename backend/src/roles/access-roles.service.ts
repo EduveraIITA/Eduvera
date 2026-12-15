@@ -1,6 +1,6 @@
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { z } from "zod";
 import type { AuthUser } from "../common/request.js";
@@ -12,22 +12,46 @@ type Db = Kysely<Database> | Transaction<Database>;
 const uuid = z.uuid();
 const roleInput = z.object({
   name: z.string().trim().min(2).max(100), description: z.string().trim().max(500).default(""),
-  context_kind: z.enum(["institution", "class", "event", "assessment", "trip"]),
+  context_kind: z.enum(["institution", "class", "campus", "building", "department", "event", "assessment", "trip"]),
   permissions: z.array(z.string()).min(1).max(30),
   template_id: uuid.nullable().default(null),
   expected_revision: z.number().int().positive().optional(),
   expected_assignment_count: z.number().int().nonnegative().optional(),
 }).strict();
 
+export const roleAssignmentInput = z.object({ role_id: uuid, expected_role_revision: z.number().int().positive().optional(), staff_profile_id: uuid, scope_id: uuid.nullable().default(null),
+  scope_kind: z.enum(["institution", "class", "campus", "building", "department"]).optional(),
+  department_staff_fingerprint: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  subject_id: uuid.nullable().default(null), starts_on: z.iso.date(), ends_on: z.iso.date().nullable().default(null) }).strict();
+
 export async function accessRoleCatalogue(db: Db, schoolId: string) {
   return (await sql<any>`SELECT r.*,r.capability_permissions AS permissions,
     (SELECT count(*)::int FROM staff_role_bindings b WHERE b.school_id=r.school_id AND b.role_id=r.id
       AND b.status IN ('active','offered') AND (b.ends_on IS NULL OR b.ends_on>=campus_permission_date(${schoolId}::uuid))) AS assignment_count
     FROM staff_responsibility_types r WHERE r.school_id=${schoolId}::uuid
-      AND r.context_kind IN ('institution','class','event','assessment','trip')
+      AND r.context_kind IN ('institution','class','campus','building','department','event','assessment','trip')
       AND cardinality(r.capability_permissions)>0
       AND r.capability_permissions <@ staff_role_allowed_permissions(r.context_kind)
     ORDER BY r.source_kind,lower(r.name)`.execute(db)).rows;
+}
+
+const departmentStaffFingerprint = (ids: string[]) => createHash("sha256").update(ids.join(",")).digest("hex");
+
+export async function timetableRoleTargets(db: Db, schoolId: string) {
+  const rows = (await sql<{ id: string; kind: "campus" | "building" | "department"; label: string; staff_ids: string[] | null }>`
+    SELECT id,'campus'::text AS kind,name AS label,NULL::uuid[] AS staff_ids FROM institution_campuses
+      WHERE school_id=${schoolId}::uuid AND status='active'
+    UNION ALL
+    SELECT building.id,'building', campus.name||' › '||building.name||' ('||building.code||')',NULL::uuid[]
+      FROM campus_spaces building JOIN institution_campuses campus ON campus.school_id=building.school_id AND campus.id=building.campus_id
+      WHERE building.school_id=${schoolId}::uuid AND building.kind='building' AND building.status='active' AND campus.status='active'
+    UNION ALL
+    SELECT department.id,'department',department.name,department_timetable_staff(department.school_id,department.id)
+      FROM organization_nodes department WHERE department.school_id=${schoolId}::uuid AND department.kind='department'
+    ORDER BY label,id`.execute(db)).rows;
+  return rows.map(({ staff_ids, ...row }) => row.kind === "department"
+    ? { ...row, staff_count: staff_ids?.length ?? 0, staff_fingerprint: departmentStaffFingerprint(staff_ids ?? []) }
+    : row);
 }
 
 export async function staffRoleAssignments(db: Db, schoolId: string, userId?: string) {
@@ -39,7 +63,13 @@ export async function staffRoleAssignments(db: Db, schoolId: string, userId?: st
     CASE WHEN b.status='active' AND b.ends_on<campus_permission_date(${schoolId}::uuid) THEN 'expired'
       WHEN b.status='active' AND b.starts_on>campus_permission_date(${schoolId}::uuid) THEN 'scheduled'
       WHEN NOT b.role_active THEN 'disabled' ELSE b.status END AS display_status
-    FROM staff_role_bindings b JOIN staff_profiles p ON p.school_id=b.school_id AND p.user_id=b.user_id
+    FROM staff_role_bindings b
+    LEFT JOIN staff_responsibility_assignments assignment ON b.source_kind='assignment'
+      AND assignment.id=b.source_id AND assignment.school_id=b.school_id
+    JOIN staff_profiles p ON p.school_id=b.school_id AND (
+      (assignment.id IS NOT NULL AND p.id=assignment.staff_profile_id)
+      OR (b.source_kind<>'assignment' AND p.user_id=b.user_id)
+    )
     LEFT JOIN subjects s ON s.id=b.subject_id
     LEFT JOIN transport_trips t ON b.source_kind='transport_trip' AND t.school_id=b.school_id AND t.id=b.source_id
     WHERE b.school_id=${schoolId}::uuid AND (${userId ?? null}::uuid IS NULL OR b.user_id=${userId ?? null}::uuid)
@@ -120,35 +150,76 @@ export class AccessRolesService {
   }
 
   async assign(user: AuthUser, schoolId: string, body: unknown) {
-    const input = z.object({ role_id: uuid, staff_profile_id: uuid, scope_id: uuid.nullable().default(null),
-      subject_id: uuid.nullable().default(null), starts_on: z.iso.date(), ends_on: z.iso.date().nullable().default(null) }).strict().parse(body);
+    return this.db.transaction().execute(db => this.assignIn(db, user, schoolId, body));
+  }
+
+  async lockAssignmentScope(db: Transaction<Database>, user: AuthUser, schoolId: string) {
+    await this.admin(db, user, schoolId);
+    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`roles:${schoolId}`},0))`.execute(db);
+  }
+
+  async assignIn(db: Transaction<Database>, user: AuthUser, schoolId: string, body: unknown) {
+    const input = roleAssignmentInput.parse(body);
+    await this.lockAssignmentScope(db, user, schoolId);
     if (input.ends_on && input.ends_on<input.starts_on) throw new BadRequestException("End date must not be before the start date.");
-    return this.db.transaction().execute(async (db) => {
-      await this.admin(db,user,schoolId);
-      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`roles:${schoolId}`},0))`.execute(db);
-      const role = (await sql<any>`SELECT * FROM staff_responsibility_types WHERE school_id=${schoolId}::uuid AND id=${input.role_id}::uuid AND is_active FOR SHARE`.execute(db)).rows[0];
-      if (!role || !["institution","class"].includes(role.context_kind)) throw new BadRequestException("Assign this role from its event, assessment or journey planning screen.");
-      rolePermissions(role.context_kind, role.capability_permissions);
-      const profile = (await sql<{ id: string; user_id: string }>`SELECT p.id,p.user_id FROM staff_profiles p
-        JOIN school_memberships m ON m.school_id=p.school_id AND m.user_id=p.user_id AND m.role='staff' AND m.is_active
-        JOIN users u ON u.id=m.user_id AND u.is_active
-        WHERE p.school_id=${schoolId}::uuid AND p.id=${input.staff_profile_id}::uuid AND p.status='active'`.execute(db)).rows[0];
-      if (!profile) throw new BadRequestException("Choose an active staff member with an institution account.");
-      if (role.context_kind === "institution" && (input.scope_id || input.subject_id)) throw new BadRequestException("Institution access does not use a class or subject.");
-      if (role.context_kind === "class" && (!input.scope_id || !(await sql`SELECT 1 FROM class_sections WHERE school_id=${schoolId}::uuid AND id=${input.scope_id}::uuid`.execute(db)).rows.length)) throw new BadRequestException("Choose a class in this institution.");
-      if (input.subject_id && !(await sql`SELECT 1 FROM subjects WHERE school_id=${schoolId}::uuid AND id=${input.subject_id}::uuid`.execute(db)).rows.length) throw new BadRequestException("Choose a subject in this institution.");
-      const existing = await sql`SELECT 1 FROM staff_role_bindings b WHERE b.school_id=${schoolId}::uuid AND b.user_id=${profile.user_id}::uuid
-        AND b.role_id=${role.id}::uuid AND b.scope_id=${input.scope_id ?? schoolId}::uuid AND b.subject_id IS NOT DISTINCT FROM ${input.subject_id}::uuid
-        AND b.status IN ('active','offered') AND daterange(b.starts_on,b.ends_on,'[]') && daterange(${input.starts_on}::date,${input.ends_on}::date,'[]')`.execute(db);
-      if (existing.rows.length) throw new ConflictException("This role is already assigned for these records and dates.");
-      const assigned = (await sql<any>`INSERT INTO staff_responsibility_assignments(school_id,responsibility_type_id,staff_profile_id,
-        class_section_id,subject_id,starts_on,ends_on,status,assigned_by,responded_at)
-        VALUES(${schoolId}::uuid,${role.id}::uuid,${profile.id}::uuid,${input.scope_id}::uuid,${input.subject_id}::uuid,
-          ${input.starts_on}::date,${input.ends_on}::date,'active',${user.id}::uuid,now()) RETURNING *`.execute(db)).rows[0];
-      await db.insertInto("staff_responsibility_audits").values({school_id:schoolId,assignment_id:assigned.id,actor_id:user.id,action:"activated",from_status:null,to_status:"active"}).execute();
-      await this.audit(db,user,schoolId,assigned.id,"staff.role.assigned",{revision:assigned.revision,role_id:role.id,scope_id:input.scope_id ?? schoolId},[profile.user_id]);
-      return assigned;
-    });
+    const role = (await sql<any>`SELECT * FROM staff_responsibility_types WHERE school_id=${schoolId}::uuid AND id=${input.role_id}::uuid AND is_active FOR SHARE`.execute(db)).rows[0];
+    if (!role || !["institution","class","campus","building","department"].includes(role.context_kind)) throw new BadRequestException("Assign this role from its event, assessment or journey planning screen.");
+    if (input.expected_role_revision !== undefined && role.revision !== input.expected_role_revision) {
+      throw new ConflictException({
+        code: "staff.role_assignment_review_stale",
+        message: "This role changed before the assignment was saved. Review its current allowed actions.",
+        fields: { role_id: input.role_id, expected_role_revision: input.expected_role_revision },
+      });
+    }
+    const context = role.context_kind;
+    const isDepartment = context === "department";
+    const usesTimetableTarget = context === "campus" || context === "building" || isDepartment;
+    if ((input.scope_kind ?? (usesTimetableTarget ? null : context)) !== context) throw new BadRequestException("Choose the same scope as the role.");
+    if (isDepartment !== (input.department_staff_fingerprint !== undefined)) throw new BadRequestException("Review the department's current staff coverage before assigning this role.");
+    rolePermissions(role.context_kind, role.capability_permissions);
+    const profile = await db.selectFrom("staff_profiles").select(["id", "user_id"])
+      .where("school_id", "=", schoolId).where("id", "=", input.staff_profile_id)
+      .where("status", "=", "active").forShare().executeTakeFirst();
+    if (!profile) throw new BadRequestException("Choose an active work profile.");
+    if (role.context_kind === "institution" && (input.scope_id || input.subject_id)) throw new BadRequestException("Institution access does not use a class or subject.");
+    if (role.context_kind === "class" && (!input.scope_id || !(await sql`SELECT 1 FROM class_sections WHERE school_id=${schoolId}::uuid AND id=${input.scope_id}::uuid`.execute(db)).rows.length)) throw new BadRequestException("Choose a class in this institution.");
+    let departmentLabel = "";
+    if (usesTimetableTarget) {
+      const target = (await timetableRoleTargets(db, schoolId)).find(item => item.id === input.scope_id && item.kind === context);
+      if (input.subject_id || !target) throw new BadRequestException("Choose a campus, building or department in this institution that matches this role.");
+      if (isDepartment && (!("staff_count" in target) || !target.staff_count || target.staff_fingerprint !== input.department_staff_fingerprint)) {
+        throw new ConflictException("The department's staff coverage changed or is empty. Review the current scope before assigning the role.");
+      }
+      if (isDepartment) departmentLabel = target.label;
+    }
+    if (input.subject_id && !(await sql`SELECT 1 FROM subjects WHERE school_id=${schoolId}::uuid AND id=${input.subject_id}::uuid`.execute(db)).rows.length) throw new BadRequestException("Choose a subject in this institution.");
+    const classId = context === "class" ? input.scope_id : null;
+    const campusId = context === "campus" ? input.scope_id : null;
+    const buildingId = context === "building" ? input.scope_id : null;
+    const departmentId = isDepartment ? input.scope_id : null;
+    const existing = await sql`SELECT 1 FROM staff_responsibility_assignments assignment
+      WHERE assignment.school_id=${schoolId}::uuid AND assignment.staff_profile_id=${profile.id}::uuid
+        AND assignment.responsibility_type_id=${role.id}::uuid
+        AND assignment.class_section_id IS NOT DISTINCT FROM ${classId}::uuid
+        AND assignment.campus_id IS NOT DISTINCT FROM ${campusId}::uuid
+        AND assignment.building_id IS NOT DISTINCT FROM ${buildingId}::uuid
+        AND assignment.department_id IS NOT DISTINCT FROM ${departmentId}::uuid
+        AND assignment.subject_id IS NOT DISTINCT FROM ${input.subject_id}::uuid
+        AND assignment.status IN ('active','offered')
+        AND daterange(assignment.starts_on,assignment.ends_on,'[]') && daterange(${input.starts_on}::date,${input.ends_on}::date,'[]')`.execute(db);
+    if (existing.rows.length) throw new ConflictException("This role is already assigned for these records and dates.");
+    const assigned = (await sql<any>`INSERT INTO staff_responsibility_assignments(school_id,responsibility_type_id,staff_profile_id,
+      class_section_id,campus_id,building_id,department_id,scope_label,subject_id,starts_on,ends_on,status,assigned_by,responded_at)
+      VALUES(${schoolId}::uuid,${role.id}::uuid,${profile.id}::uuid,${classId}::uuid,${campusId}::uuid,${buildingId}::uuid,${departmentId}::uuid,${departmentLabel},${input.subject_id}::uuid,
+        ${input.starts_on}::date,${input.ends_on}::date,'active',${user.id}::uuid,now()) RETURNING *`.execute(db)).rows[0];
+    const { department_staff_ids, ...receipt } = assigned;
+    const staffFingerprint = isDepartment ? departmentStaffFingerprint(department_staff_ids) : undefined;
+    if (isDepartment && staffFingerprint !== input.department_staff_fingerprint) {
+      throw new ConflictException("The department's staff coverage changed. Refresh and review it before assigning the role.");
+    }
+    await db.insertInto("staff_responsibility_audits").values({school_id:schoolId,assignment_id:assigned.id,actor_id:user.id,action:"activated",from_status:null,to_status:"active"}).execute();
+    await this.audit(db,user,schoolId,assigned.id,"staff.role.assigned",{revision:assigned.revision,role_id:role.id,role_revision:role.revision,scope_kind:context,scope_id:input.scope_id ?? schoolId,subject_id:input.subject_id},profile.user_id ? [profile.user_id] : []);
+    return { ...receipt, role_revision: role.revision, ...(isDepartment ? { department_staff_fingerprint: staffFingerprint } : {}) };
   }
 
   async changeAssignmentRole(user: AuthUser, schoolId: string, body: unknown) {

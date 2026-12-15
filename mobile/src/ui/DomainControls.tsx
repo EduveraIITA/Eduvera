@@ -1,4 +1,4 @@
-import { createElement, useEffect, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
+import { createElement, useEffect, useId, useRef, useState, type ComponentRef, type PropsWithChildren, type ReactNode } from 'react';
 import { ActionSheetIOS, findNodeHandle, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { InfoIcon } from 'phosphor-react-native/src/icons/Info';
@@ -12,21 +12,34 @@ import { DisclosureBody } from './DisclosureBody';
 import { MotionModal, useDisclosureMotion } from './Motion';
 
 /** Compact controls keep the same 44-point touch area as the native chrome. */
-export function ControlButton({ title, onPress, kind = 'secondary', disabled, busy }: { title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'danger'; disabled?: boolean; busy?: boolean;  }) {
+export function ControlButton({ title, onPress, kind = 'secondary', disabled, busy, alignStart }: { title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'danger'; disabled?: boolean; busy?: boolean; alignStart?: boolean }) {
   const { colors } = useTheme();
   const foreground = kind === 'primary' ? colors.onAction : kind === 'danger' ? colors.danger : colors.link;
-  return <Pressable accessibilityRole="button" accessibilityState={{ disabled: disabled || busy, busy }} disabled={disabled || busy} onPress={onPress} style={({ pressed }) => [styles.control, { backgroundColor: kind === 'primary' ? colors.action : kind === 'danger' ? colors.dangerSoft : 'transparent', opacity: disabled || busy ? .45 : pressed ? .65 : 1 }]}>{busy ? <BrandLoadingIcon size={18} onFilledAction={kind === 'primary'} /> : null}<Text style={[styles.controlText, { color: foreground }]}>{title}</Text></Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityState={{ disabled: disabled || busy, busy }} disabled={disabled || busy} onPress={onPress} style={({ pressed }) => [styles.control, alignStart ? styles.startControl : null, { backgroundColor: kind === 'primary' ? colors.action : kind === 'danger' ? colors.dangerSoft : 'transparent', opacity: disabled || busy ? .45 : pressed ? .65 : 1 }]}>{busy ? <BrandLoadingIcon size={18} onFilledAction={kind === 'primary'} /> : null}<Text style={[styles.controlText, { color: foreground }]}>{title}</Text></Pressable>;
+}
+
+export function LabeledSwitch({ label, value, onChange, disabled }: { label: string; value: boolean; onChange: (value: boolean) => void; disabled?: boolean }) {
+  const { colors } = useTheme();
+  return <Pressable accessibilityRole="switch" accessibilityLabel={label} aria-checked={value} accessibilityState={{ checked: value, disabled }}
+    disabled={disabled} onPress={() => onChange(!value)}
+    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 44, paddingVertical: 8, opacity: disabled ? .5 : pressed ? .7 : 1 })}>
+    <Text style={{ flex: 1, color: colors.ink, fontSize: 16, lineHeight: 23 }}>{label}</Text>
+    <View pointerEvents="none" style={{ width: 48, height: 28, borderRadius: 14, justifyContent: 'center', padding: 3, alignItems: value ? 'flex-end' : 'flex-start', borderWidth: 1, borderColor: value ? colors.action : colors.border, backgroundColor: value ? colors.action : colors.surfaceSoft }}>
+      <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: value ? colors.onAction : colors.muted }} />
+    </View>
+  </Pressable>;
 }
 
 export interface ControlOption { value: string; label: string; count?: number }
-export function SegmentedControl({ label, value, options, onChange, disabled,  currentLabel }: { label: string; value: string; options: readonly ControlOption[]; onChange: (value: string) => void; disabled?: boolean;  currentLabel?: string }) {
+export function SegmentedControl({ label, value, options, onChange, disabled, currentLabel, minimumOptionWidth, selectedBackground }: { label: string; value: string; options: readonly ControlOption[]; onChange: (value: string) => void; disabled?: boolean; currentLabel?: string; minimumOptionWidth?: number; selectedBackground?: string }) {
   const { colors } = useTheme();
-  return <View accessibilityLabel={label} style={[styles.segments, { backgroundColor: colors.row }]}>{options.map(option => <Pressable key={option.value} accessibilityRole="button" accessibilityLabel={currentLabel && option.value === value ? `${option.label}, ${currentLabel}` : option.label} accessibilityState={{ selected: option.value === value, disabled }} disabled={disabled} onPress={() => onChange(option.value)} style={({ pressed }) => [styles.segment, { backgroundColor: value === option.value ? colors.surface : 'transparent', opacity: disabled ? .45 : pressed ? .65 : 1 }]}><Text style={[styles.controlText, { color: value === option.value ? colors.link : colors.muted, textAlign: 'center' }]}>{option.label}</Text>{option.count !== undefined ? <Text style={[styles.count, { backgroundColor: colors.surfaceSoft, color: colors.muted }]}>{option.count}</Text> : null}</Pressable>)}</View>;
+  return <View accessibilityLabel={label} style={[styles.segments, { backgroundColor: colors.row }]}>{options.map(option => <Pressable key={option.value} accessibilityRole="button" accessibilityLabel={currentLabel && option.value === value ? `${option.label}, ${currentLabel}` : option.label} accessibilityState={{ selected: option.value === value, disabled }} disabled={disabled} onPress={() => onChange(option.value)} style={({ pressed }) => [styles.segment, minimumOptionWidth === undefined ? null : { minWidth: minimumOptionWidth }, { backgroundColor: value === option.value ? selectedBackground ?? colors.surface : 'transparent', opacity: disabled ? .45 : pressed ? .65 : 1 }]}><Text style={[styles.controlText, { color: value === option.value ? colors.link : colors.muted, textAlign: 'center' }]}>{option.label}</Text>{option.count !== undefined ? <Text style={[styles.count, { backgroundColor: colors.surfaceSoft, color: colors.muted }]}>{option.count}</Text> : null}</Pressable>)}</View>;
 }
 
 /** Short iOS choices use UIKit's sheet/popover. Long choices stay searchable. */
-export function ChoiceMenu({ label, value, options, onChange, disabled }: { label: string; value: string; options: readonly ControlOption[]; onChange: (value: string) => void; disabled?: boolean }) {
+export function ChoiceMenu({ label, value, options, onChange, disabled, showLabel = false }: { label: string; value: string; options: readonly ControlOption[]; onChange: (value: string) => void; disabled?: boolean; showLabel?: boolean }) {
   const { colors, dark } = useTheme();
+  const inputId = useId();
   const [open, setOpen] = useState(false), [search, setSearch] = useState(''), [page, setPage] = useState(1);
   const anchor = useRef<ComponentRef<typeof View>>(null), mounted = useRef(true), currentOptions = useRef(options), currentChoice = useRef({ disabled, onChange });
   currentOptions.current = options; currentChoice.current = { disabled, onChange };
@@ -40,11 +53,15 @@ export function ChoiceMenu({ label, value, options, onChange, disabled }: { labe
       ActionSheetIOS.showActionSheetWithOptions({ title: label, options: [...options.map(option => (option.value === value ? '✓ ' : '') + option.label), 'Cancel'], cancelButtonIndex: options.length, tintColor: colors.link, userInterfaceStyle: dark ? 'dark' : 'light', ...(node ? { anchor: node } : {}) }, index => { const option = options[index]; if (option) choose(option.value); });
     } else setOpen(true);
   };
-  if (Platform.OS === 'web') return createElement('select', { 'aria-label': label, title: label, disabled, value: selected?.value ?? '',
+  if (Platform.OS === 'web') {
+    const select = createElement('select', { id: inputId, 'aria-label': showLabel ? undefined : label, title: label, disabled, value: selected?.value ?? '',
     onChange: (event: { target: { value: string } }) => choose(event.target.value),
     style: { maxWidth: '100%', minWidth: 72, minHeight: 44, padding: '8px 12px', border: `1px solid ${colors.border}`, borderRadius: 16, backgroundColor: colors.row, color: colors.ink, fontSize: 16, fontFamily: 'inherit', colorScheme: dark ? 'dark' : 'light' } }, [!selected ? createElement('option', { key: 'placeholder', value: '', disabled: true }, label) : null, ...options.map(option => createElement('option', { key: option.value, value: option.value }, option.label + (option.count === undefined ? '' : ` · ${option.count}`)))]);
+    return showLabel ? <View style={{ gap: 6 }}>{createElement('label', { htmlFor: inputId, style: { color: colors.ink, fontSize: 14, fontWeight: 600 } }, label)}{select}</View> : select;
+  }
   const filtered = options.filter(option => option.label.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   return <>
+    {showLabel ? <Text style={[styles.controlText, { color: colors.ink }]}>{label}</Text> : null}
     <Pressable ref={anchor} accessibilityRole="button" accessibilityLabel={label + ': ' + (selected?.label ?? 'Choose')} accessibilityState={{ disabled, expanded: open }} disabled={disabled} onPress={show} style={({ pressed }) => [styles.control, styles.menu, { backgroundColor: colors.row, opacity: disabled ? .45 : pressed ? .65 : 1 }]}><Text style={[styles.controlText, { color: colors.ink }]}>{selected?.label ?? label}</Text><CaretDownIcon color={colors.muted} size={16} /></Pressable>
     <MotionModal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}><SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }}><View style={styles.sheetHeader}><Text accessibilityRole="header" aria-level={2} style={[styles.sheetTitle, { color: colors.ink }]}>{label}</Text><ControlButton title="Done" onPress={() => setOpen(false)} /></View><ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentContainerStyle={styles.sheetContent}>
       {options.length > 8 ? <SearchField label={'Search ' + label.toLowerCase()} placeholder="Find an option" value={search} onChangeText={text => { setSearch(text); setPage(1); }} /> : null}
@@ -71,6 +88,7 @@ export function Facts({ items }: { items: readonly { label: string; value: React
 
 const styles = StyleSheet.create({
   control: { minHeight: 44, minWidth: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 8, gap: 6, borderRadius: 16 },
+  startControl: { justifyContent: 'flex-start', paddingHorizontal: 0 },
   controlText: { fontSize: 14, lineHeight: 20, fontWeight: '600', flexShrink: 1 }, menu: { alignSelf: 'flex-start' },
   segments: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, padding: 4, borderRadius: 16 }, segment: { flexDirection: 'row', flexGrow: 1, flexBasis: 0, minWidth: 72, minHeight: 44, alignItems: 'center', justifyContent: 'center', padding: 8, gap: 6, borderRadius: 12 }, count: { minWidth: 24, textAlign: 'center', fontSize: 12, lineHeight: 18, borderRadius: 12, paddingHorizontal: 6 },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 20, paddingVertical: 12 }, sheetTitle: { flex: 1, fontSize: 20, lineHeight: 26, fontWeight: '600' }, sheetContent: { padding: 20, paddingBottom: 40, gap: 8 },

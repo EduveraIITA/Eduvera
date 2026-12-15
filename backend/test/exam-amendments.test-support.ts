@@ -71,3 +71,17 @@ export async function examAmendmentFixture(db:Kysely<Database>){
  const sitting=()=>db.selectFrom('assessment_sittings').selectAll().where('assessment_id','=',assessment.id).executeTakeFirstOrThrow();
  return {db,schoolId,owner,moderator,invigilator,alternate,student,studentPerson,learner,guardian,guardianPerson,guardianLink,parent,section,term,subject,now,day,starts,firstRoom,secondRoom,assessment,...services,run,runAt,source,sitting};
 }
+
+export async function placeSameNamedExamRooms(fixture: Awaited<ReturnType<typeof examAmendmentFixture>>) {
+ const { db, schoolId, firstRoom, secondRoom } = fixture;
+ const name = 'Seminar Hall';
+ const move = async (room: typeof firstRoom, wing: string) => {
+  const parent = await db.insertInto('campus_spaces').values({
+   school_id: schoolId, campus_id: room.campus_id, name: wing, code: wing.toUpperCase().replaceAll(' ', '-'), kind: 'building',
+  }).returning('id').executeTakeFirstOrThrow();
+  await db.updateTable('campus_spaces').set({name, parent_space_id: parent.id})
+   .where('school_id', '=', schoolId).where('id', '=', room.id).execute();
+  return {id: room.id, parent: parent.id, code: room.code, location_label: `Test campus › ${wing} › ${name}`};
+ };
+ return {first:await move(firstRoom, 'East Wing'),second:await move(secondRoom, 'West Wing')};
+}

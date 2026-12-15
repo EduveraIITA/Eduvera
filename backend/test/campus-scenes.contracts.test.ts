@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import sharp from "sharp";
 import {
   assertPublishableScene,
   polygonIsSimple,
@@ -10,7 +11,7 @@ import {
   uploadSceneImageSchema,
   type SceneDocument,
 } from "../src/campus-scenes/campus-scenes.contracts.js";
-import { decodeSceneImage } from "../src/campus-scenes/campus-scenes.images.js";
+import { decodeSceneImage, normalizeSceneTiff } from "../src/campus-scenes/campus-scenes.images.js";
 import { privacySafeCampusSceneRows } from "../src/campus-scenes/campus-scenes.snapshot.js";
 
 const imageId = "53b1f22b-e5cc-4af1-855e-b254f9a27e3b";
@@ -402,7 +403,7 @@ describe("private campus source images", () => {
   it("rejects SVG, disguised data, invalid base64 and extreme dimensions", () => {
     expect(() =>
       decodeSceneImage("data:image/svg+xml;base64,PHN2Zy8+"),
-    ).toThrow(/PNG, JPEG or WebP/);
+    ).toThrow(/PNG, JPEG, WebP or TIFF/);
     expect(() =>
       decodeSceneImage("data:image/png;base64,PGh0bWw+PC9odG1sPg=="),
     ).toThrow(/signature or dimensions/);
@@ -414,5 +415,24 @@ describe("private campus source images", () => {
     expect(() =>
       decodeSceneImage(`data:image/png;base64,${bytes.toString("base64")}`),
     ).toThrow(/dimensions/);
+  });
+  it("normalizes a bounded TIFF to an oriented tracing PNG and checks declared dimensions", async () => {
+    const tiff = await sharp({ create: { width: 64, height: 32, channels: 3, background: "navy" } })
+      .withMetadata({ orientation: 6 }).tiff().toBuffer();
+    const upload = decodeSceneImage(`data:image/tiff;base64,${tiff.toString("base64")}`);
+    expect(upload).toMatchObject({ mime_type: "image/tiff", byte_size: tiff.length });
+    const normalized = await normalizeSceneTiff(upload.bytes, { width: 64, height: 32 });
+    expect(normalized).toMatchObject({ mime_type: "image/png", width: 32, height: 64 });
+    expect(normalized.sha256).not.toBe(upload.sha256);
+    expect(await sharp(normalized.bytes).metadata()).not.toHaveProperty("exif");
+    await expect(normalizeSceneTiff(upload.bytes, { width: 32 })).rejects.toThrow(/dimensions do not match/);
+  });
+  it("rejects disguised TIFF data, oversized uploads and multipage TIFFs", async () => {
+    expect(() => decodeSceneImage(tinyPng.replace("image/png", "image/tiff"))).toThrow(/valid TIFF/);
+    expect(() => decodeSceneImage(`data:image/tiff;base64,${Buffer.alloc(4 * 1024 * 1024 + 1).toString("base64")}`))
+      .toThrow(/4 MiB upload limit/);
+    const page = await sharp({ create: { width: 64, height: 32, channels: 3, background: "navy" } }).png().toBuffer();
+    const multipart = await sharp([page, page], { join: { animated: true } }).tiff().toBuffer();
+    await expect(normalizeSceneTiff(multipart, {})).rejects.toThrow(/single-page TIFF/);
   });
 });

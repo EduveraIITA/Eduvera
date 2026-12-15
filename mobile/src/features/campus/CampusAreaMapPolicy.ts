@@ -69,15 +69,35 @@ function crosses(a: Vector, b: Vector, c: Vector, d: Vector) {
     touches(a, b, c) || touches(a, b, d) || touches(c, d, a) || touches(c, d, b);
 }
 
+function relativeTo(origin: CampusAreaPoint, point: CampusAreaPoint): Vector {
+  const longitudeScale = 111_320 * Math.cos(origin.latitude * Math.PI / 180);
+  return {
+    x: (((point.longitude - origin.longitude + 540) % 360) - 180) * longitudeScale,
+    y: (point.latitude - origin.latitude) * 111_320,
+  };
+}
+
+export function campusAreaContainsPoint(boundary: readonly CampusAreaPoint[], point: CampusAreaPoint): boolean {
+  if (!Number.isFinite(point.latitude) || !Number.isFinite(point.longitude) || campusAreaBoundaryIssue(boundary)) return false;
+  const origin = boundary[0]!;
+  const target = relativeTo(origin, point);
+  const vertices = boundary.map(vertex => relativeTo(origin, vertex));
+  let inside = false;
+  for (let i = 0; i < vertices.length; i++) {
+    const a = vertices[i]!, b = vertices[(i + 1) % vertices.length]!;
+    if (touches(a, b, target)) return true;
+    if ((a.y > target.y) !== (b.y > target.y) && target.x < (b.x - a.x) * (target.y - a.y) / (b.y - a.y) + a.x) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
 export function campusAreaBoundaryIssue(boundary: readonly CampusAreaPoint[]): string | null {
   if (boundary.length < 3) return 'Add at least three points around the campus.';
   if (boundary.length > CAMPUS_AREA_MAX_POINTS) return 'Campus outlines can have up to 48 points.';
   const origin = boundary[0]!;
-  const longitudeScale = 111_320 * Math.cos(origin.latitude * Math.PI / 180);
-  const points = boundary.map(point => ({
-    x: (((point.longitude - origin.longitude + 540) % 360) - 180) * longitudeScale,
-    y: (point.latitude - origin.latitude) * 111_320,
-  }));
+  const points = boundary.map(point => relativeTo(origin, point));
   const x = points.map(point => point.x), y = points.map(point => point.y);
   const width = Math.max(...x) - Math.min(...x), height = Math.max(...y) - Math.min(...y);
   if (width > MAX_BOUNDARY_SPAN_METRES || height > MAX_BOUNDARY_SPAN_METRES) {

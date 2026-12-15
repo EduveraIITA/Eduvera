@@ -39,3 +39,15 @@ export function peopleMemberIds(ids: string[]) {
 export function invitationStatus(invitation: { accepted_at: string | null; revoked_at: string | null; expires_at: string }, now = Date.now()) {
   return invitation.accepted_at ? 'Accepted' : invitation.revoked_at ? 'Revoked' : Date.parse(invitation.expires_at) > now ? 'Pending' : 'Expired';
 }
+
+
+const employmentNames: Readonly<Record<string, string>> = {
+  unspecified: 'Not specified', full_time: 'Full-time', part_time: 'Part-time', contract: 'Contract',
+};
+export const peopleEmploymentLabel = (value: string) => employmentNames[value] ?? 'Employment type unavailable';
+
+const affiliationNames: Readonly<Record<string, string>> = {
+  learner: 'Learner', worker: 'Staff', contractor: 'Contractor', visitor: 'Visitor',
+  other: 'Campus person', guardian: 'Guardian', parent: 'Parent', account_owner: 'Account owner',
+};
+export const peopleAffiliationLabel = (value: string) => affiliationNames[value] ?? value.replaceAll('_', ' ').replace(/^./, letter => letter.toUpperCase());

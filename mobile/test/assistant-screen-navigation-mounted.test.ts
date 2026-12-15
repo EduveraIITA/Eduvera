@@ -25,7 +25,7 @@ const compiled = ts.transpileModule(readFileSync(source,'utf8'), { compilerOptio
   module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
 const threadId = '10000000-0000-4000-8000-000000000001', runId = '10000000-0000-4000-8000-000000000002';
 const clientId = '10000000-0000-4000-8000-000000000003', createdAt = '2026-12-03T06:00:00Z';
-const destination = { key: 'nav_01234567890123456789', label: 'Calendar', href: '/areas/calendar?projection_only=1' };
+const destination = { key: 'nav_01234567890123456789', label: 'Calendar', href: '/areas/calendar' };
 const previous = { id: '10000000-0000-4000-8000-000000000004', question: 'How can I check upcoming campus dates?',
   answer: 'Calendar lists published dates. Would you like to look at it together?', status: 'completed', progress: '',
   provider: 'vertex', model: 'conversation-fixture', created_at: '2026-12-03T05:59:00Z', action: null, evidence: [] };

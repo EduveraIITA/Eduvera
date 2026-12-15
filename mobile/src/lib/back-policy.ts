@@ -1,8 +1,11 @@
+import { nativeCalendarDateReturnHref } from './calendar-route';
+import { campusPolicyPath } from './campus-policy-route';
 import { canonicalNativeHref } from './navigation';
 import { nativeInsightsBackParent } from './native-insights';
 import { ASSISTANT_TAB_HREF, campusTabForName, campusTabForRoot, campusTabs, type CampusTabRoot } from './campus-tabs';
 export type { CampusTabRoot } from './campus-tabs';
 import { BaseRouter } from 'expo-router/build/react-navigation/routers/BaseRouter';
+import { TabRouter, type BackBehavior } from 'expo-router/build/react-navigation/routers/TabRouter';
 
 export interface CampusNavigationRoute { readonly key: string; readonly name: string; readonly state?: CampusNavigationState; readonly params?: object; readonly path?: string }
 export interface CampusNavigationState { readonly key: string; readonly index: number; readonly type?: string; readonly stale?: boolean; readonly routeNames?: readonly string[]; readonly routeKeySeq?: number; readonly routes: readonly CampusNavigationRoute[]; readonly history?: readonly { readonly type: string; readonly key?: string }[] }
@@ -101,7 +104,7 @@ const identityByArea: Record<string, readonly string[]> = {
   fees: ['invoice','invoice_id','receipt'], responsibilities: ['request','coverage','assignment','create'],
   'in-out': ['visitor','visit','shared'], departure: ['request_id','trip_id','plan_id','swap'],
   timetable: ['period_id','occurrence_id','session_id','assignment','learner','item','diary_id','practice'],
-  events: ['id','item','edit','create','action','event_id','session_id'], calendar: ['entry'], 'campus-view': ['place_id','place','edit:1','map_full:1'], assistant: ['thread'], feedback: ['campaign'],
+  events: ['id','item','edit','create','action','event_id','session_id'], calendar: ['entry', 'calendar_action', 'calendar_date_id'], 'campus-view': ['place_id','place','edit:1','map_full:1'], assistant: ['thread'], feedback: ['campaign'],
 };
 function parsed(href: string) { return new URL(canonicalNativeHref(href), 'https://thatcampus.invalid'); }
 function assignmentsRoute(url:URL) { return url.pathname.replace(/\/$/,'')==='/areas/messages/assignments'; }
@@ -110,6 +113,7 @@ function semanticKeys(url: URL): readonly string[] {
   if (parts[0] === 'onboarding') return ['step'];
   if (parts[0] === 'work') return ['item','request','request_id','invoice','invoice_id','visit','leave_id'];
   if (parts[0] === 'more') return parts[1] === 'virtual-campus' ? ['edit:1','map_full:1','view:map'] : parts[1] === 'simulation' ? ['run','view','step','compare'] : parts[1] === 'policies' ? ['policy'] : ['edit','create','item','policy','rule','academic_edit'];
+  if (url.pathname.replace(/\/$/, '') === campusPolicyPath) return ['campus_id', 'rule'];
   const rules=identityByArea[parts[1] ?? ''] ?? ['id','item','edit','create','action'];
   if(assignmentsRoute(url)) {
     // These are separate keyed writers, not list filters. Ordinary assignment
@@ -153,6 +157,9 @@ export function campusBackFallback(href: string): { href: string; title: string 
     for(const key of [...url.searchParams.keys()])if(key==='attention_notification_id'||key.endsWith('_revision'))url.searchParams.delete(key);
     return {href:url.pathname+url.search,title:'Learning group'};
   }
+  if (url.pathname === '/areas/calendar' && url.searchParams.has('calendar_action')) {
+    return { href: nativeCalendarDateReturnHref(url.pathname + url.search), title: 'Calendar' };
+  }
   const selected = identities(url);
   if (selected.length) {
     const [key] = selected.at(-1)!; url.searchParams.delete(key!);
@@ -166,7 +173,7 @@ export function campusBackFallback(href: string): { href: string; title: string 
   return { href: pathParent + (query.size && parts.length > 2 ? `?${query}` : ''), title: campusOwnerTitle(pathParent) };
 }
 
-const ownerTitles: Record<string, string> = { today: 'Today', work: 'Work', areas: 'Areas', more: 'More', insights: 'Insights', attendance: 'Attendance', messages: 'Messages', updates: 'Updates', conversations: 'Messages', people: 'People', participants: 'People', resources: 'Resources', facilities: 'Repairs', accommodation: 'Accommodation', dining: 'Dining', assessments: 'Assessments', results: 'Results & progress', fees: 'Fees & receipts', responsibilities: 'Responsibilities', 'staff-leave': 'Staff leave', 'in-out': 'In & Out', departure: 'Departure', calendar: 'Calendar', timetable: 'Timetable', session: 'Teaching sessions', 'campus-view': 'Campus', assistant: 'Assistant', feedback: 'Teaching feedback', events: 'Events & activities', reports: 'Reports', progress: 'Progress reports', remarks: 'Report remarks', policies: 'Policies', simulation: 'Simulation', notifications: 'Notifications', account: 'Account', security: 'Account security' };
+const ownerTitles: Record<string, string> = { today: 'Today', work: 'Work', areas: 'Areas', more: 'More', insights: 'Insights', attendance: 'Attendance', messages: 'Messages', updates: 'Updates', conversations: 'Messages', people: 'People', participants: 'People', resources: 'Resources', facilities: 'Repairs', accommodation: 'Accommodation', dining: 'Dining', assessments: 'Assessments', results: 'Results & progress', fees: 'Fees & receipts', responsibilities: 'Responsibilities', 'staff-leave': 'Staff leave', 'in-out': 'In & Out', departure: 'Departure', calendar: 'Calendar', timetable: 'Timetable', session: 'Teaching sessions', 'campus-view': 'Campus', assistant: 'Assistant', 'app-feedback': 'App feedback', feedback: 'Teaching feedback', events: 'Events & activities', reports: 'Reports', progress: 'Progress reports', remarks: 'Report remarks', policies: 'Policies', simulation: 'Simulation', notifications: 'Notifications', account: 'Account', security: 'Account security' };
 export function campusOwnerTitle(href: string): string {
   const parts = parsed(href).pathname.split('/').filter(Boolean);
   for (const part of parts.toReversed()) if (ownerTitles[part]) return ownerTitles[part]!;
@@ -221,10 +228,10 @@ export function projectCampusExistingBack<T extends CampusNavigationState>(state
 /** A deliberate active-tab reselect resets only that tab. The SDK mints the
  * fresh base entry so local search/scroll/forms reset as well as the URL.
  * Other retained tabs and the real tab/browser chronology remain untouched. */
-export function projectCampusTabReset<T extends CampusNavigationState>(state: T, request: { root: string; focusedKey: string; scopeKey: string }, scopeKey: string): { state: T; removedKeys: readonly string[]; root: CampusTabRoot } | null {
+export function projectCampusTabReset<T extends CampusNavigationState>(state: T, request: { root: string; focusedKey: string; scopeKey: string; select?: BackBehavior }, scopeKey: string): { state: T; removedKeys: readonly string[]; root: CampusTabRoot } | null {
   const owner = campusTabForRoot(request.root);
   if (!owner || request.scopeKey !== scopeKey || !complete(state) || focusedCampusRoute(state)?.key !== request.focusedKey) return null;
-  const tabs = campusWorkspaceTabState(state), tab = tabs?.routes[tabs.index], child = tab?.state;
+  const tabs = campusWorkspaceTabState(state), tab = request.select ? tabs?.routes.find(route => route.name === owner.name) : tabs?.routes[tabs.index], child = tab?.state;
   // Every campus tab owns its declared domain Stack. Accept its SDK cold seed,
   // while an explicitly different navigator type still fails closed.
   if (!tabs?.routeNames?.includes(owner.name) || tab?.name !== owner.name || !child
@@ -239,6 +246,13 @@ export function projectCampusTabReset<T extends CampusNavigationState>(state: T,
   function visit(current: CampusNavigationState): CampusNavigationState {
     if (current.key === child!.key) return replacement;
     const routes = current.routes.map(route => { const next = route.state && visit(route.state); return next && next !== route.state ? { ...route, state: next } : route; });
+    if (current.key === tabs!.key && request.select && current.routes[current.index]?.key !== tab!.key) {
+      const navigator = TabRouter({ backBehavior: request.select });
+      const options = { routeNames: [...tabs!.routeNames!], routeParamList: {}, routeGetIdList: {} };
+      const result = navigator.getStateForAction({ ...current, routes } as Parameters<typeof navigator.getStateForAction>[0],
+        { type: 'JUMP_TO', payload: { name: tab!.name, ...(tab!.params ? { params: tab!.params } : {}) } }, options);
+      if (result && typeof result === 'object' && 'state' in result) return result.state as CampusNavigationState;
+    }
     return routes.some((route, index) => route !== current.routes[index]) ? { ...current, routes } : current;
   }
   const projected = visit(state) as T, leaf = focusedCampusRoute(projected);

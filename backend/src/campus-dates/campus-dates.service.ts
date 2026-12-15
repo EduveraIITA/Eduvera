@@ -48,6 +48,18 @@ export class CampusDatesService {
         from: input.from, until: input.until, can_manage: await this.manages(tx, user, school) };
     });
   }
+  /** Export reads use the same owner and membership check as the visible Calendar. */
+  async exportDates(user: AuthUser, school: string, from: string, until: string) {
+    return this.db.transaction().execute(async tx => {
+      await this.member(tx, user, school);
+      const limit = 5000;
+      const rows = await tx.selectFrom("campus_dates").select(["id", "title", "starts_on", "ends_on", "state", "revision"])
+        .where("school_id", "=", school).where("starts_on", "<=", until).where("ends_on", ">=", from)
+        .orderBy("starts_on").orderBy("id").limit(limit + 1).execute();
+      if (rows.length > limit) throw new BadRequestException("Choose a shorter range for this calendar.");
+      return rows;
+    });
+  }
   async detail(user: AuthUser, school: string, id: string) {
     z.uuid().parse(id);
     return this.db.transaction().execute(async tx => { await this.member(tx, user, school); const row = await tx.selectFrom("campus_dates").selectAll().where("school_id", "=", school).where("id", "=", id).executeTakeFirst();

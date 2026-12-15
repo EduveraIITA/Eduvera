@@ -7,6 +7,7 @@ export const sceneMapAreaSchema = z.object({
   kind: z.literal('map_area'),
   idempotency_key: identifier,
   label: z.string().trim().min(1).max(160),
+  research: z.object({ name: z.string().trim().min(3).max(120).regex(/^[^<>\p{Cc}\p{Cf}]+$/u), planUrl: z.string().max(500).optional() }).strict().optional(),
   boundary: z.array(z.object({ latitude, longitude }).strict()).min(3).max(48),
 }).strict();
 export type SceneMapBoundary = z.infer<typeof sceneMapAreaSchema>['boundary'];
@@ -62,6 +63,7 @@ export const sceneImportSchema = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('location'), idempotency_key: identifier, location: sceneLocationSchema,
     radius_metres: z.number().int().min(100).max(1200).default(400) }).strict(),
+  z.object({ kind: z.literal('markup'), idempotency_key: identifier, text: z.string().min(1).max(48_000), label: z.string().trim().min(1).max(160) }).strict(),
   z.object({ kind: z.literal('geojson'), idempotency_key: identifier,
     text: z.string().max(2 * 1024 * 1024), label: z.string().trim().min(1).max(160),
     attribution: z.string().trim().min(1).max(500), rights_confirmed: z.literal(true) }).strict(),

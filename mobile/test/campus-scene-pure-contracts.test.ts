@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { defaultPoints, elementBounds } from '../../packages/contracts/src/campus-scenes/sceneEditing';
 import * as floor from '../../packages/contracts/src/campus-scenes/sceneFloorPlans';
 import * as rooms from '../../packages/contracts/src/campus-scenes/sceneRoomTemplates';
 import * as places from '../../packages/contracts/src/campus-scenes/scenePlaceProposals';
@@ -48,4 +49,19 @@ test('neutral proposals group exact provenance, retain explicit reuse revisions 
   const reviewed = places.reviewedScenePlaceRows(original, proposed, [canonical]); assert.deepEqual(reviewed.errors, []); assert.deepEqual(reviewed.rows, [{ proposal_id: proposed[0].id, element_ids: ['part-a', 'part-b'], action: 'reuse', space_id: canonical.id, expected_space_revision: 7 }]); assert.equal('name' in reviewed.rows[0], false);
   const split = places.splitScenePlaceProposal(places.createScenePlaceProposals(original, []), 'place_1', []); split[0].name = 'Explicit reviewed label';
   const submitted = places.reviewedScenePlaceDocument(original, split, new Set(['part-a', 'part-b'])); assert.equal(submitted.elements[0].label, 'Explicit reviewed label'); assert.equal(submitted.elements[0].source_feature_id, undefined); assert.equal(original.elements[0].source_feature_id, 'shared-source'); assert.equal(original.elements[0].space_id, null);
+});
+
+
+test('new map shapes start in distinct, in-bounds areas', () => {
+  const bounds = scene().bounds;
+  const boxes = Array.from({ length: 12 }, (_, index) => elementBounds({
+    ...building, geometry: { type: 'polygon', points: defaultPoints('building', bounds, index) },
+  }));
+  for (const [index, box] of boxes.entries()) {
+    assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= bounds.width && box.y + box.depth <= bounds.height);
+    for (const other of boxes.slice(index + 1)) {
+      assert.ok(box.x + box.width <= other.x || other.x + other.width <= box.x ||
+        box.y + box.depth <= other.y || other.y + other.depth <= box.y);
+    }
+  }
 });

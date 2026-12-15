@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { campusSpaceKinds } from "../institution-setup/campus-space-kinds.js";
 import { sceneDocumentSchema, type SceneElement } from "./campus-scenes.contracts.js";
 
 const id = z.string().uuid();
 const proposalId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/);
-const spaceKind = z.enum(["hostel", "residential_room", "building", "wing", "floor", "classroom", "laboratory", "library", "office", "auditorium", "sports_area", "workshop", "staff_room", "gate", "outdoor_area", "other"]);
+const spaceKind = z.enum(campusSpaceKinds).exclude(["virtual"]);
 const common = { proposal_id: proposalId, element_ids: z.array(proposalId).max(2000),
   floor_element_ids: z.array(proposalId).min(1).max(2000).optional() };
 const create = z.object({ ...common, action: z.literal("create"), name: z.string().trim().min(2).max(160), kind: spaceKind,
@@ -68,10 +69,10 @@ export type ReviewedPlaceMapping = z.infer<typeof reviewedPlaceMappingSchema>;
 
 /** Explicit decisions only. No label, proximity, height or part identifier proves place identity. */
 export function reviewedPlaceElementKinds(element: SceneElement): readonly string[] {
-  if (element.kind === "building") return ["building", "wing", "library", "laboratory", "office", "auditorium", "hostel", "workshop", "staff_room", "other"];
-  if (element.kind === "room") return ["classroom", "laboratory", "library", "office", "staff_room", "workshop", "residential_room", "other"];
+  if (element.kind === "building") return ["building", "wing", "library", "laboratory", "office", "auditorium", "seminar_hall", "dining_hall", "clinic", "hostel", "workshop", "staff_room", "other"];
+  if (element.kind === "room") return ["classroom", "laboratory", "library", "office", "staff_room", "workshop", "auditorium", "seminar_hall", "dining_hall", "clinic", "server_room", "residential_room", "other"];
   if (element.kind === "fixture" && element.asset_key === "gate") return ["gate"];
-  if (element.kind === "surface") return ["outdoor_area", "sports_area", "other"];
+  if (element.kind === "surface") return ["outdoor_area", "sports_area", "parking", "other"];
   return [];
 }
 

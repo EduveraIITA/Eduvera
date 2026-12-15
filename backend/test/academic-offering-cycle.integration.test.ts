@@ -21,6 +21,9 @@ const bands = [
 describe.runIf(enabled)("canonical-person college learning cycle through actual domain owners", () => {
   it("carries nonzero parallel/elective enrollments through teaching, attendance, moderated results and all configured report formats", async () => {
     const f = await createAcademicOfferingFixture(db);
+    const staffProfiles = () => db.selectFrom("staff_profiles").select(["id", "user_id", "person_id"])
+      .where("school_id", "=", f.schoolId).orderBy("id").execute();
+    const existingProfiles = await staffProfiles();
     await f.run(async () => {
       const planInput = { idempotency_key:randomUUID(), title:"Distributed Data Systems studio", purpose:"teaching",
         timezone:"UTC", starts_on:f.date(2), ends_on:f.date(2), recurrence:"once", starts_at:"08:00", ends_at:"09:00", offering_id:f.source.id,
@@ -76,8 +79,9 @@ describe.runIf(enabled)("canonical-person college learning cycle through actual 
       const own=await f.reports.ownReports(f.learner.actor,f.schoolId,f.learner.id);expect(own.reports).toHaveLength(3);
       await expect(f.reports.ownReports(f.learner.actor,f.schoolId,f.secondLearner.id)).rejects.toThrow();
       const result=await f.assessments.ownResults(f.learner.actor,f.schoolId,f.learner.id);expect(result.results).toHaveLength(2);
-      expect((await sql<{students:number;classes:number;staff:number}>`SELECT (SELECT count(*)::int FROM students WHERE school_id=${f.schoolId}::uuid) AS students,
-        (SELECT count(*)::int FROM class_sections WHERE school_id=${f.schoolId}::uuid) AS classes,(SELECT count(*)::int FROM staff_profiles WHERE school_id=${f.schoolId}::uuid) AS staff`.execute(db)).rows[0]).toEqual({students:0,classes:0,staff:0});
+      expect((await sql<{students:number;classes:number}>`SELECT (SELECT count(*)::int FROM students WHERE school_id=${f.schoolId}::uuid) AS students,
+        (SELECT count(*)::int FROM class_sections WHERE school_id=${f.schoolId}::uuid) AS classes`.execute(db)).rows[0]).toEqual({students:0,classes:0});
+      expect(await staffProfiles()).toEqual(existingProfiles);
       expect(reports).toHaveLength(3);
       const course=f.courses.find(row=>row.id===f.source.id)!;
       const retained=await f.offerings.create(f.owner,{offering_id:randomUUID(),command_id:randomUUID(),name:"Retained cancelled course studio",instructor:f.reference(f.instructor.person),
@@ -143,6 +147,63 @@ describe.runIf(enabled)("canonical-person college learning cycle through actual 
       await expect(f.assessments.calendar(f.learner.actor,f.schoolId,f.date(2),f.date(2),undefined,"offering_v1",f.learner.id)).rejects.toThrow("currently linked");
     });
   },120000);
+
+  it("projects exact campus-day overlap and only previously visible cancellations for class and course assessments", async () => {
+    const f = await createAcademicOfferingFixture(db);
+    const term = await db.selectFrom("academic_terms").select("academic_year").where("id", "=", f.termId).executeTakeFirstOrThrow();
+    const section = await db.insertInto("class_sections").values({
+      school_id: f.schoolId, academic_year: term.academic_year, grade: "7", section: "R",
+    }).returning("id").executeTakeFirstOrThrow();
+    const course = f.courses.find(item => item.id === f.source.id)!;
+    await f.run(async () => {
+      const overnight = `${f.date(2)}T23:30:00.000Z`;
+      const common = {
+        cycle_id: f.cycle.id, assessment_kind: "assignment", maximum_marks: 100, scheduled_at: overnight,
+        duration_minutes: 60, evidence_requirement: "none", examiner_user_id: f.instructor.actor.id, moderator_user_id: f.owner.id,
+      };
+      const courseInput = { ...common, context_kind: "learning_offering", offering_id: f.source.id };
+      const planned = await f.assessments.createAssessment(f.instructor.actor, f.schoolId, {
+        ...courseInput, title: "Overnight course portfolio", idempotency_key: randomUUID(),
+      });
+      const endingAtMidnight = await f.assessments.createAssessment(f.instructor.actor, f.schoolId, {
+        ...courseInput, duration_minutes: 30, title: "Portfolio ends at midnight", idempotency_key: randomUUID(),
+      });
+      const privateDraft = await f.assessments.createAssessment(f.instructor.actor, f.schoolId, {
+        ...courseInput, title: "Never visible draft", idempotency_key: randomUUID(),
+      });
+      const classPlan = await f.assessments.createAssessment(f.owner, f.schoolId, {
+        ...common, class_section_id: section.id, subject_id: course.subject_id, title: "Overnight class portfolio",
+      });
+      const schedule = (id: string, revision: number) => f.assessments.action(f.owner, f.schoolId, id, "schedule", {
+        expected_revision: revision, idempotency_key: randomUUID(),
+      });
+      const cancel = (id: string, revision: number) => f.assessments.action(f.owner, f.schoolId, id, "cancel", {
+        expected_revision: revision, note: "Private scheduling reason", idempotency_key: randomUUID(),
+      });
+      const courseScheduled = await schedule(planned.id, planned.revision);
+      const classScheduled = await schedule(classPlan.id, classPlan.revision);
+      await schedule(endingAtMidnight.id, endingAtMidnight.revision);
+      await cancel(privateDraft.id, privateDraft.revision);
+
+      const night = f.date(3);
+      const learnerCalendar = (status?: string) => f.assessments.calendar(
+        f.learner.actor, f.schoolId, night, night, undefined, "offering_v1", f.learner.id, status,
+      );
+      expect((await learnerCalendar("1")).items).toEqual([expect.objectContaining({
+        id: planned.id, date: f.date(2), duration_minutes: 60, cancelled: false,
+      })]);
+      expect(Number.isSafeInteger(courseScheduled.revision)).toBe(true);
+      expect(Number.isSafeInteger(classScheduled.revision)).toBe(true);
+      await cancel(planned.id, Number(courseScheduled.revision));
+      await cancel(classPlan.id, Number(classScheduled.revision));
+      expect((await learnerCalendar()).items).toEqual([]);
+      const nextDay = (await learnerCalendar("1")).items;
+      expect(nextDay).toEqual([expect.objectContaining({ id: planned.id, cancelled: true })]);
+      expect(nextDay[0]).not.toHaveProperty("cancellation_reason");
+      const classNextDay = await f.assessments.calendar(f.owner, f.schoolId, night, night, undefined, undefined, undefined, "1");
+      expect(classNextDay.items).toEqual([expect.objectContaining({ id: classPlan.id, cancelled: true })]);
+    });
+  }, 120000);
 
   it("freezes current term enrollment eligibility, makes a late elective's missing whole publication incomplete and excludes an early withdrawn course without marks",async()=>{
     const f=await createAcademicOfferingFixture(db),foreign=await createAcademicOfferingFixture(db);

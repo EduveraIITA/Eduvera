@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { ModelFailure } from './model-errors.js';
+import { VERTEX_CAMPUS_SCENE_MODEL, vertexModelPolicy } from './vertex-model-policy.js';
 
 export class VertexGenAI extends GoogleGenAI {
   async checkIdentity(signal: AbortSignal) {
@@ -21,9 +22,6 @@ export class VertexGenAI extends GoogleGenAI {
   }
 }
 
-export const VERTEX_ASSISTANT_MODEL = 'gemini-3.8-flash';
-const VERTEX_CAMPUS_SCENE_MODEL = 'gemini-3.1-flash-lite';
-
 function vertexConnection() {
   const project = process.env.AGENT_GOOGLE_PROJECT;
   const location = process.env.AGENT_GOOGLE_LOCATION ?? 'global';
@@ -36,7 +34,7 @@ function vertexConnection() {
 
 export function vertexSettings() {
   const model = process.env.AGENT_MODEL;
-  if (model !== VERTEX_ASSISTANT_MODEL && model !== VERTEX_CAMPUS_SCENE_MODEL) {
+  if (!model || !vertexModelPolicy(model)) {
     throw new Error('Cloud AI requires an approved Assistant model.');
   }
   return { ...vertexConnection(), model };

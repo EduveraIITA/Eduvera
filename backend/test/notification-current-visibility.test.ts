@@ -46,13 +46,26 @@ const requestsService = readFileSync(
 describe("current notification visibility", () => {
   it("rechecks every bell surface and both home badge fallbacks", () => {
     expect(migration).toContain("CREATE FUNCTION notification_is_currently_visible(");
-    expect(schoolService.match(/notification_is_currently_visible\(/g)).toHaveLength(5);
 
     const listAndCount = schoolService.slice(
       schoolService.indexOf("async notifications"),
-      schoolService.indexOf("async markNotificationRead"),
+      schoolService.indexOf("private async notificationSchoolId"),
     );
     expect(listAndCount.match(/notification_is_currently_visible\(/g)).toHaveLength(2);
+
+    const markUpdates = schoolService.slice(
+      schoolService.indexOf("async markInformationalNotificationsRead"),
+      schoolService.indexOf("async markNotificationRead"),
+    );
+    expect(markUpdates).toContain("NOT attention_eligible");
+    expect(markUpdates).toContain("AND notification_is_currently_visible(id,${user.id}::uuid)");
+
+    for (const method of ["parentHome", "studentHomeScreen"]) {
+      const beginning = schoolService.indexOf(`  async ${method}(`);
+      const home = schoolService.slice(beginning, schoolService.indexOf("\n  async ", beginning + 1));
+      expect(home).toContain('.where("recipient_id", "=", user.id).where("read_at", "is", null)');
+      expect(home).toContain("notification_is_currently_visible(id,${user.id}::uuid)");
+    }
 
     const acknowledgement = schoolService.slice(
       schoolService.indexOf("async markNotificationRead"),

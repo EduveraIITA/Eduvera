@@ -1,3 +1,7 @@
+import { existingAcademicYearKey, normalizeAcademicYear } from "../common/academic-year.js";
+import { activeCampusTermWindows, assertClassCampusTermWindow, campusTermConflict, campusTermConflictMessage } from './campus-term-windows.js';
+import { planningPlaces } from '../common/campus-place-trail.js';
+import { classCampusView } from '../common/class-campus-view.js';
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
 import { sql, type Transaction } from 'kysely';
@@ -6,7 +10,7 @@ import { DatabaseService } from '../database/database.service.js';
 import type { Database } from '../database/types.js';
 import { SchoolEventService } from '../school/school-event.service.js';
 import { SchoolService } from '../school/school.service.js';
-import { authorize, activeTeachers, dayContext } from '../day-plans/repository.js';
+import { authorize, activeTeachers, dayContext, scheduledStaffPeople, validateScheduledStaffPeople } from '../day-plans/repository.js';
 import { lockSchedule } from '../day-plans/schedule.js';
 import type { PlanDb } from '../day-plans/contracts.js';
 import { uuid } from '../day-plans/contracts.js';
@@ -55,7 +59,13 @@ export class SchedulePlanningService {
       const minutes=(time:string)=>Number(time.slice(0,2))*60+Number(time.slice(3,5));
       return {...row,weekly_periods:rows.length,weekly_minutes:rows.reduce((sum,p)=>sum+minutes(p.ends_at)-minutes(p.starts_at),0)};
     });
-    return {...data,coverage,school_id:schoolId,versions:versions.map(v=>({...v,periods:periods.filter(p=>p.version_id===v.id)}))};
+    const [campusView, campusTermWindows, recurringPlaces, recurringStaff] = await Promise.all([
+      classCampusView(this.db, schoolId, on, data.classes),
+      selected ? activeCampusTermWindows(this.db, schoolId, selected.id) : [],
+      planningPlaces(this.db, schoolId),
+      scheduledStaffPeople(this.db, schoolId, periods.flatMap(row=>row.teacher_person_id?[row.teacher_person_id]:[]), true),
+    ]);
+    return {...data,...campusView,campus_term_windows:campusTermWindows,recurring_places:recurringPlaces,recurring_staff_without_login:recurringStaff,coverage,school_id:schoolId,versions:versions.map(v=>({...v,periods:periods.filter(p=>p.version_id===v.id)}))};
   }
 
   private async command<T>(req:AuthenticatedRequest,input:{school_id:string;idempotency_key:string},identity:unknown,run:(db:Transaction<Database>)=>Promise<T>) {
@@ -73,7 +83,7 @@ export class SchedulePlanningService {
         return old.result;
       }
       const intent=identity as {kind?:string;id?:string;expected_revision?:number};
-      const target=intent.id?(await sql<{revision:number}>`SELECT revision FROM schedule_versions WHERE school_id=${input.school_id}::uuid AND id=${intent.id}::uuid`.execute(db)).rows[0]:null;
+      const target=intent.id?(await sql<{revision:number}>`SELECT revision FROM schedule_versions WHERE school_id=${input.school_id}::uuid AND id=${intent.id}::uuid AND planning_origin='academic'`.execute(db)).rows[0]:null;
       const prepared=await this.commandGateway.prepareDomainCommand(db,{
         school_id:input.school_id,actor_user_id:req.authUser.id,command_type:intent.kind??'schedule.change',
         handler_key:'schedule_planning.academic',handler_version:2,source_domain:'timetable',
@@ -122,7 +132,7 @@ export class SchedulePlanningService {
   private async projectPublishedSchedule(db:Transaction<Database>,req:AuthenticatedRequest,id:string,revision:number) {
     const rows=(await sql<PublishedScheduleProjectionRow>`
       SELECT version.school_id,school.timezone,version.published_at,version.class_section_id,
-        concat('Class ',section.grade,section.section) AS class_label,
+        academic_class_label(section.cohort_kind,section.grade,section.section) AS class_label,
         period.*,subject.name AS subject_name,subject.code AS subject_code,
         space.id AS space_id,space.name AS space_name,space.revision AS space_revision
       FROM schedule_versions version
@@ -151,6 +161,7 @@ export class SchedulePlanningService {
         period_id:row.id,weekday:row.weekday,period_number:row.period_number,
         starts_at:row.starts_at,ends_at:row.ends_at,title:row.title,slot_type:row.slot_type,
         teacher_user_id:row.teacher_user_id,
+        ...(row.teacher_person_id ? { teacher_person_id: row.teacher_person_id } : {}),
         subject:row.subject_id?{kind:'subject',domain:'academic_structure',domain_id:row.subject_id,label:row.subject_name??row.subject_code??row.title,lifecycle_state:'active' as const,source_revision:1,metadata:{code:row.subject_code}}:null,
         space:row.space_id?{kind:'space',domain:'campus_topology',domain_id:row.space_id,label:row.space_name??row.room,lifecycle_state:'active' as const,source_revision:row.space_revision??1,metadata:{}}:null,
         room_snapshot:row.room,
@@ -161,7 +172,7 @@ export class SchedulePlanningService {
   }
   private async draft(db:PlanDb,school:string,id:string,revision?:number) {
     uuid.parse(id);
-    const v=(await sql<Version>`SELECT * FROM schedule_versions WHERE id=${id}::uuid AND school_id=${school}::uuid FOR UPDATE`.execute(db)).rows[0];
+    const v=(await sql<Version>`SELECT * FROM schedule_versions WHERE id=${id}::uuid AND school_id=${school}::uuid AND planning_origin='academic' FOR UPDATE`.execute(db)).rows[0];
     if(!v) throw new NotFoundException('Timetable not found.');
     if(v.state!=='draft') throw new ConflictException('This timetable is read-only. Prepare a new draft.');
     if(revision!==undefined && v.revision!==revision) throw new ConflictException('Someone changed this draft. Reload before saving.');
@@ -171,33 +182,65 @@ export class SchedulePlanningService {
     const context=await dayContext(db,school,from);
     // Published recurring changes begin on a future day, never midway through today's attendance.
     if(from<=context.today) throw new BadRequestException('Choose a start date after today. Use Daily Plan for changes today.');
-    const valid=(await sql`SELECT 1 FROM academic_terms t JOIN class_sections c ON c.school_id=t.school_id AND c.academic_year=t.academic_year WHERE t.school_id=${school}::uuid AND t.id=${term}::uuid AND c.id=${classId}::uuid AND ${from}::date>=t.starts_on AND ${to}::date<=t.ends_on AND ${to}::date>=${from}::date`.execute(db)).rows.length;
+    const valid=(await sql`SELECT 1 FROM academic_terms t JOIN class_sections c ON c.school_id=t.school_id AND c.academic_year=t.academic_year WHERE t.school_id=${school}::uuid AND t.id=${term}::uuid AND c.id=${classId}::uuid AND ${from}::date>=t.starts_on AND ${to}::date<=t.ends_on AND ${to}::date>=${from}::date FOR SHARE OF t`.execute(db)).rows.length;
     if(!valid) throw new BadRequestException('Choose a class and dates within this term.');
     if((Date.parse(to)-Date.parse(from))/86400000>370) throw new BadRequestException('A timetable can cover up to 371 days.');
+    await assertClassCampusTermWindow(db, school, term, classId, from, to);
+  }
+  private async checkPeriodPlaces(db: PlanDb, school: string, term: string, from: string, until: string, periods: Period[]) {
+    const spaceIds = [...new Set(periods.flatMap(period => period.space_id ? [period.space_id] : []))];
+    if (!spaceIds.length) return;
+    const places = await db.selectFrom('campus_spaces as place')
+      .innerJoin('institution_campuses as campus', join => join.onRef('campus.id', '=', 'place.campus_id').onRef('campus.school_id', '=', 'place.school_id'))
+      .select(['place.id', 'place.campus_id']).where('place.school_id', '=', school).where('place.id', 'in', spaceIds)
+      .where('place.status', '=', 'active').where('campus.status', '=', 'active').forShare(['place', 'campus']).execute();
+    if (places.length !== spaceIds.length) throw new BadRequestException('Choose current campus places for the recurring periods.');
+    const byPlace = new Map(places.map(place => [place.id, place.campus_id]));
+    const bounds = (await sql<{ campus_id: string; first_day: string; last_day: string }>`
+      WITH dates AS (
+        SELECT period.campus_id,
+          ${from}::date + ((period.weekday - extract(isodow FROM ${from}::date)::int + 7) % 7) AS first_day,
+          ${until}::date - ((extract(isodow FROM ${until}::date)::int - period.weekday + 7) % 7) AS last_day
+        FROM jsonb_to_recordset(${JSON.stringify(periods.flatMap(period => period.space_id
+          ? [{ campus_id: byPlace.get(period.space_id), weekday: period.weekday }] : []))}::jsonb)
+          AS period(campus_id uuid, weekday integer)
+      )
+      SELECT campus_id,min(first_day)::text AS first_day,max(last_day)::text AS last_day
+      FROM dates WHERE first_day<=last_day GROUP BY campus_id ORDER BY campus_id
+    `.execute(db)).rows;
+    for (const row of bounds) {
+      const conflict = await campusTermConflict(db, school, term, row.campus_id, row.first_day, row.last_day);
+      if (conflict) throw new BadRequestException(
+        campusTermConflictMessage('Recurring periods', conflict));
+    }
   }
   private async insertPeriods(db:PlanDb,id:string,rows:Period[]) {
     if(!rows.length)return;
-    await sql`INSERT INTO schedule_periods(version_id,id,weekday,period_number,starts_at,ends_at,subject_id,teacher_user_id,title,slot_type,room) SELECT ${id}::uuid,p.id::uuid,p.weekday,p.period_number,p.starts_at::time,p.ends_at::time,p.subject_id::uuid,p.teacher_user_id::uuid,p.title,p.slot_type,p.room FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS p(id text,weekday smallint,period_number smallint,starts_at text,ends_at text,subject_id text,teacher_user_id text,title text,slot_type text,room text)`.execute(db);
+    await sql`INSERT INTO schedule_periods(version_id,id,weekday,period_number,starts_at,ends_at,subject_id,teacher_user_id,teacher_person_id,title,slot_type,room,space_id) SELECT ${id}::uuid,p.id::uuid,p.weekday,p.period_number,p.starts_at::time,p.ends_at::time,p.subject_id::uuid,p.teacher_user_id::uuid,p.teacher_person_id::uuid,p.title,p.slot_type,p.room,p.space_id::uuid FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS p(id text,weekday smallint,period_number smallint,starts_at text,ends_at text,subject_id text,teacher_user_id text,teacher_person_id text,title text,slot_type text,room text,space_id text)`.execute(db);
   }
   private async reusePattern(db:PlanDb,target:string,school:string,classId:string,term:string,date:string) {
-    const source=(await sql<{id:string}>`SELECT id FROM schedule_versions WHERE school_id=${school}::uuid AND class_section_id=${classId}::uuid AND term_id=${term}::uuid AND state='published' AND ${date}::date BETWEEN starts_on AND ends_on ORDER BY baseline ASC,starts_on DESC LIMIT 1`.execute(db)).rows[0];
+    const source=(await sql<{id:string}>`SELECT id FROM schedule_versions WHERE school_id=${school}::uuid AND class_section_id=${classId}::uuid AND term_id=${term}::uuid AND planning_origin='academic' AND state='published' AND ${date}::date BETWEEN starts_on AND ends_on ORDER BY baseline ASC,starts_on DESC LIMIT 1`.execute(db)).rows[0];
     const rows=source
       ?(await sql<Period>`SELECT p.* FROM schedule_periods p WHERE version_id=${source.id}::uuid`.execute(db)).rows
       :(await sql<Period>`SELECT s.*,COALESCE(subject.name,NULLIF(s.title,''),'Period') AS title FROM timetable_slots s LEFT JOIN subjects subject ON subject.id=s.subject_id WHERE s.class_section_id=${classId}::uuid AND s.term_id=${term}::uuid`.execute(db)).rows;
     const active=(await sql<{id:string}>`SELECT m.user_id AS id FROM school_memberships m JOIN users u ON u.id=m.user_id WHERE m.school_id=${school}::uuid AND m.role='staff' AND m.is_active AND u.is_active`.execute(db)).rows.map(r=>r.id);
+    const recordedStaff = new Set((await scheduledStaffPeople(db, school, rows.flatMap(p=>p.teacher_person_id?[p.teacher_person_id]:[]))).map(p=>p.id));
     // Reuse timings and subjects, but never silently restore a departed teacher.
-    await this.insertPeriods(db,target,rows.map(p=>({...p,id:randomUUID(),teacher_user_id:p.teacher_user_id&&active.includes(p.teacher_user_id)?p.teacher_user_id:null})));
+    await this.insertPeriods(db,target,rows.map(p=>({...p,id:randomUUID(),teacher_user_id:p.teacher_user_id&&active.includes(p.teacher_user_id)?p.teacher_user_id:null,teacher_person_id:p.teacher_person_id&&recordedStaff.has(p.teacher_person_id)?p.teacher_person_id:null})));
   }
   start(req:AuthenticatedRequest,body:unknown) {
     const input=start.parse(body);
     return this.command(req,input,{kind:'schedule.start',...input},async db=>{
       await this.dates(db,input.school_id,input.term_id,input.class_section_id,input.starts_on,input.ends_on);
-      if((await sql`SELECT 1 FROM schedule_versions WHERE class_section_id=${input.class_section_id}::uuid AND term_id=${input.term_id}::uuid AND state='draft'`.execute(db)).rows.length) throw new ConflictException('This class already has a draft. Open it to continue.');
+      if((await sql`SELECT 1 FROM schedule_versions WHERE class_section_id=${input.class_section_id}::uuid AND term_id=${input.term_id}::uuid AND planning_origin='academic' AND state='draft'`.execute(db)).rows.length) throw new ConflictException('This class already has a draft. Open it to continue.');
       const v=(await sql<Version>`INSERT INTO schedule_versions(school_id,term_id,class_section_id,starts_on,ends_on,created_by) VALUES(${input.school_id}::uuid,${input.term_id}::uuid,${input.class_section_id}::uuid,${input.starts_on}::date,${input.ends_on}::date,${req.authUser.id}::uuid) RETURNING *`.execute(db)).rows[0]!;
       if(input.source_id) {
-        const source=(await sql<Version>`SELECT * FROM schedule_versions WHERE id=${input.source_id}::uuid AND school_id=${input.school_id}::uuid AND state='published'`.execute(db)).rows[0];
+        const source=(await sql<Version>`SELECT * FROM schedule_versions WHERE id=${input.source_id}::uuid AND school_id=${input.school_id}::uuid AND planning_origin='academic' AND state='published'`.execute(db)).rows[0];
         if(!source)throw new BadRequestException('Choose a published timetable from this institution.');
-        await sql`INSERT INTO schedule_periods(version_id,weekday,period_number,starts_at,ends_at,subject_id,teacher_user_id,title,slot_type,room) SELECT ${v.id}::uuid,weekday,period_number,starts_at,ends_at,subject_id,CASE WHEN EXISTS(SELECT 1 FROM school_memberships m JOIN users u ON u.id=m.user_id WHERE m.user_id=p.teacher_user_id AND m.school_id=${input.school_id}::uuid AND m.role='staff' AND m.is_active AND u.is_active) THEN teacher_user_id END,title,slot_type,room FROM schedule_periods p WHERE version_id=${source.id}::uuid`.execute(db);
+        await sql`INSERT INTO schedule_periods(version_id,weekday,period_number,starts_at,ends_at,subject_id,teacher_user_id,teacher_person_id,title,slot_type,room,space_id) SELECT ${v.id}::uuid,weekday,period_number,starts_at,ends_at,subject_id,CASE WHEN EXISTS(SELECT 1 FROM school_memberships m JOIN users u ON u.id=m.user_id WHERE m.user_id=p.teacher_user_id AND m.school_id=${input.school_id}::uuid AND m.role='staff' AND m.is_active AND u.is_active) THEN teacher_user_id END,
+          CASE WHEN EXISTS(SELECT 1 FROM staff_profiles staff JOIN school_people person ON person.id=staff.person_id AND person.school_id=staff.school_id
+            WHERE staff.school_id=${input.school_id}::uuid AND staff.person_id=p.teacher_person_id AND staff.status='active' AND person.retired_at IS NULL)
+            THEN p.teacher_person_id END,title,slot_type,room,space_id FROM schedule_periods p WHERE version_id=${source.id}::uuid`.execute(db);
       } else {
         // Reuse the effective repeating pattern, never a dated substitution.
         await this.reusePattern(db,v.id,input.school_id,input.class_section_id,input.term_id,input.starts_on);
@@ -214,8 +257,22 @@ export class SchedulePlanningService {
       await activeTeachers(db,v.school_id,input.periods.flatMap(p=>p.teacher_user_id?[p.teacher_user_id]:[]),true);
       const subjectIds=(await db.selectFrom('subjects').select('id').where('school_id','=',v.school_id).execute()).map(s=>s.id);
       if(input.periods.some(p=>p.subject_id&&!subjectIds.includes(p.subject_id)))throw new BadRequestException('Choose subjects from this institution.');
+      const stored = (await sql<{ id: string; space_id: string | null; teacher_person_id: string | null }>`
+        SELECT id,space_id,teacher_person_id FROM schedule_periods WHERE version_id=${v.id}::uuid`.execute(db)).rows;
+      const previous = new Map(stored.map(period => [period.id, period]));
+      const periods = input.periods.map(period => {
+        const earlier = previous.get(period.id);
+        return {
+          ...period,
+          space_id: period.space_id === undefined ? earlier?.space_id ?? null : period.space_id,
+          teacher_person_id: period.teacher_person_id === undefined && !period.teacher_user_id && period.slot_type === 'class'
+            ? earlier?.teacher_person_id ?? null : period.teacher_person_id ?? null,
+        };
+      });
+      await validateScheduledStaffPeople(db,v.school_id,periods);
+      await this.checkPeriodPlaces(db, v.school_id, v.term_id, input.starts_on, input.ends_on, periods);
       await sql`DELETE FROM schedule_periods WHERE version_id=${v.id}::uuid`.execute(db);
-      await this.insertPeriods(db,v.id,input.periods);
+      await this.insertPeriods(db,v.id,periods);
       await sql`UPDATE schedule_versions SET starts_on=${input.starts_on}::date,ends_on=${input.ends_on}::date,revision=revision+1 WHERE id=${v.id}::uuid`.execute(db);
       await this.audit(db,req,v.school_id,v.id,'draft_saved',{revision:v.revision+1});
       return {id:v.id,revision:v.revision+1,warnings:localConflicts(input.periods)};
@@ -237,12 +294,14 @@ export class SchedulePlanningService {
       await this.dates(db,v.school_id,v.term_id,v.class_section_id,v.starts_on,v.ends_on);
       const rows=(await sql<Period>`SELECT * FROM schedule_periods WHERE version_id=${id}::uuid`.execute(db)).rows;
       if(!rows.length)throw new BadRequestException('Add periods before publishing. Use School dates for a closure.');
+      await this.checkPeriodPlaces(db, v.school_id, v.term_id, v.starts_on, v.ends_on, rows);
       const conflicts=localConflicts(rows);
       if(conflicts.length)throw new BadRequestException(conflicts[0]);
-      if(rows.some(p=>p.slot_type==='class'&&!p.teacher_user_id))throw new BadRequestException('Assign a teacher to every teaching period before publishing.');
+      if(rows.some(p=>p.slot_type==='class'&&!p.teacher_user_id&&!p.teacher_person_id))throw new BadRequestException('Assign a teacher to every teaching period before publishing.');
       await activeTeachers(db,v.school_id,rows.flatMap(p=>p.teacher_user_id?[p.teacher_user_id]:[]),true);
-      if((await sql`SELECT 1 FROM schedule_versions WHERE class_section_id=${v.class_section_id}::uuid AND term_id=${v.term_id}::uuid AND state='published' AND NOT baseline AND starts_on=${v.starts_on}::date`.execute(db)).rows.length)throw new ConflictException('A published timetable already starts on this date. Choose a later date or a daily change.');
-      if((await sql`SELECT 1 FROM schedule_versions WHERE class_section_id=${v.class_section_id}::uuid AND term_id=${v.term_id}::uuid AND state='published' AND NOT baseline AND starts_on>${v.starts_on}::date AND starts_on<=${v.ends_on}::date`.execute(db)).rows.length)throw new ConflictException('A later timetable is already scheduled within this range. End this arrangement before it, or choose a later start date.');
+      await validateScheduledStaffPeople(db,v.school_id,rows);
+      if((await sql`SELECT 1 FROM schedule_versions WHERE class_section_id=${v.class_section_id}::uuid AND term_id=${v.term_id}::uuid AND planning_origin='academic' AND state='published' AND NOT baseline AND starts_on=${v.starts_on}::date`.execute(db)).rows.length)throw new ConflictException('A published timetable already starts on this date. Choose a later date or a daily change.');
+      if((await sql`SELECT 1 FROM schedule_versions WHERE class_section_id=${v.class_section_id}::uuid AND term_id=${v.term_id}::uuid AND planning_origin='academic' AND state='published' AND NOT baseline AND starts_on>${v.starts_on}::date AND starts_on<=${v.ends_on}::date`.execute(db)).rows.length)throw new ConflictException('A later timetable is already scheduled within this range. End this arrangement before it, or choose a later start date.');
       const publishedRevision=v.revision+1;
       const coverageReconciliationInput={
         school_id:v.school_id,from:v.starts_on,to:v.ends_on,
@@ -261,7 +320,7 @@ export class SchedulePlanningService {
       let frozenBaselineId:string|null=null;
       if(!(await sql`SELECT 1 FROM schedule_versions WHERE class_section_id=${v.class_section_id}::uuid AND term_id=${v.term_id}::uuid AND baseline`.execute(db)).rows.length) {
         const frozen=(await sql<{id:string}>`INSERT INTO schedule_versions(school_id,term_id,class_section_id,starts_on,ends_on,created_by,baseline) SELECT ${v.school_id}::uuid,t.id,${v.class_section_id}::uuid,t.starts_on,t.ends_on,${req.authUser.id}::uuid,true FROM academic_terms t WHERE t.id=${v.term_id}::uuid RETURNING id`.execute(db)).rows[0]!;
-        const copied=await sql`INSERT INTO schedule_periods(version_id,id,weekday,period_number,starts_at,ends_at,subject_id,teacher_user_id,title,slot_type,room) SELECT ${frozen.id}::uuid,s.id,s.weekday,s.period_number,s.starts_at,s.ends_at,s.subject_id,s.teacher_user_id,COALESCE(subject.name,NULLIF(s.title,''),'Period'),s.slot_type,s.room FROM timetable_slots s LEFT JOIN subjects subject ON subject.id=s.subject_id WHERE s.class_section_id=${v.class_section_id}::uuid AND s.term_id=${v.term_id}::uuid`.execute(db);
+        const copied=await sql`INSERT INTO schedule_periods(version_id,id,weekday,period_number,starts_at,ends_at,subject_id,teacher_user_id,title,slot_type,room,space_id) SELECT ${frozen.id}::uuid,s.id,s.weekday,s.period_number,s.starts_at,s.ends_at,s.subject_id,s.teacher_user_id,COALESCE(subject.name,NULLIF(s.title,''),'Period'),s.slot_type,s.room,s.space_id FROM timetable_slots s LEFT JOIN subjects subject ON subject.id=s.subject_id WHERE s.class_section_id=${v.class_section_id}::uuid AND s.term_id=${v.term_id}::uuid`.execute(db);
         if(Number(copied.numAffectedRows ?? 0)>0)frozenBaselineId=frozen.id;
         await sql`UPDATE schedule_versions SET state='published',published_at=now() WHERE id=${frozen.id}::uuid`.execute(db);
       }
@@ -269,10 +328,16 @@ export class SchedulePlanningService {
       // Validate actual dates, including other versions and existing daily plans.
       const conflict=(await sql<{date:string;period_number:number;type:string}>`
         WITH days AS (SELECT d::date AS date FROM generate_series(${v.starts_on}::date,${v.ends_on}::date,'1 day') d),
-        periods AS MATERIALIZED (SELECT d.date,p.* FROM days d CROSS JOIN LATERAL effective_school_schedule(${v.school_id}::uuid,d.date) p WHERE NOT p.cancelled)
+        periods AS MATERIALIZED (SELECT d.date,p.* FROM days d CROSS JOIN LATERAL effective_school_schedule_v4(${v.school_id}::uuid,d.date) p WHERE NOT p.cancelled)
         SELECT a.date::text,a.period_number,CASE WHEN a.class_section_id=b.class_section_id THEN 'class' WHEN a.teacher_user_id=b.teacher_user_id THEN 'teacher' ELSE 'room' END AS type
         FROM periods a JOIN periods b ON a.date=b.date AND a.id<>b.id AND a.starts_at<b.ends_at AND b.starts_at<a.ends_at
-        WHERE a.class_section_id=${v.class_section_id}::uuid AND (a.class_section_id=b.class_section_id OR (a.teacher_user_id IS NOT NULL AND a.teacher_user_id=b.teacher_user_id) OR (a.slot_type<>'break' AND b.slot_type<>'break' AND trim(a.room)<>'' AND lower(trim(a.room))=lower(trim(b.room)))) LIMIT 1`.execute(db)).rows[0];
+        WHERE a.class_section_id=${v.class_section_id}::uuid AND (
+          a.class_section_id=b.class_section_id OR (a.teacher_user_id IS NOT NULL AND a.teacher_user_id=b.teacher_user_id)
+          OR (a.slot_type<>'break' AND b.slot_type<>'break' AND (
+            a.space_id=b.space_id
+            OR (a.space_id IS NULL AND b.space_id IS NULL AND trim(a.room)<>'' AND lower(trim(a.room))=lower(trim(b.room)))
+          ))
+        ) LIMIT 1`.execute(db)).rows[0];
       if(conflict)throw new ConflictException(`Resolve the ${conflict.type} clash on ${conflict.date}, period ${conflict.period_number}, before publishing.`);
       // The same participant/space/leave engine validates all purposes, including
       // class periods and a person's duties or training elsewhere on campus.
@@ -356,7 +421,7 @@ export class SchedulePlanningService {
       const terms=[...input.terms].sort((a,b)=>a.starts_on.localeCompare(b.starts_on));
       if(terms.some((t,i)=>t.starts_on<=today || t.ends_on<t.starts_on || Date.parse(t.ends_on)-Date.parse(t.starts_on)>370*86400000 || (i>0&&terms[i-1]!.ends_on>=t.starts_on)))throw new BadRequestException('Use future, non-overlapping term dates, each no longer than 371 days.');
       if(new Set(terms.map(t=>t.name)).size!==terms.length)throw new BadRequestException('Term names must be distinct.');
-      if((await db.selectFrom('academic_terms').select('id').where('school_id','=',input.school_id).where('academic_year','=',input.academic_year).execute()).length)throw new ConflictException('This academic year already exists. Select it in settings.');
+      if(await existingAcademicYearKey(db,input.school_id,input.academic_year))throw new ConflictException('This academic year already exists. Select it in settings.');
       const existing=(await sql`SELECT 1 FROM academic_terms WHERE school_id=${input.school_id}::uuid AND starts_on<=${terms.at(-1)!.ends_on}::date AND ends_on>=${terms[0]!.starts_on}::date`.execute(db)).rows;
       if(existing.length)throw new ConflictException('These dates overlap an existing academic year.');
       const ids:string[]=[];
@@ -364,11 +429,22 @@ export class SchedulePlanningService {
         const row=await db.insertInto('academic_terms').values({school_id:input.school_id,academic_year:input.academic_year,name:t.name,starts_on:t.starts_on,ends_on:t.ends_on,is_active:false,attendance_threshold:'85.00'}).returning('id').executeTakeFirstOrThrow(); ids.push(row.id);
       }
       if(input.source_year) {
-        const source=await db.selectFrom('class_sections').selectAll().where('school_id','=',input.school_id).where('academic_year','=',input.source_year).execute();
-        if(!source.length)throw new BadRequestException('The source year has no classes to reuse.');
-        const sourceTerms=await db.selectFrom('academic_terms').select(['id','ends_on']).where('school_id','=',input.school_id).where('academic_year','=',input.source_year).orderBy('starts_on').execute();
+        const cohorts = await db.selectFrom('class_sections').select('academic_year').distinct()
+          .where('school_id', '=', input.school_id)
+          .where(sql<string>`translate(btrim(academic_year), '‐‑‒–—―−', '-------')`, '=', normalizeAcademicYear(input.source_year))
+          .execute();
+        const exact = cohorts.find(cohort => cohort.academic_year === input.source_year);
+        if (!exact && cohorts.length > 1) throw new ConflictException('The source year has several saved class structures. Review Academic structure before copying it.');
+        const sourceKey = exact?.academic_year ?? cohorts[0]?.academic_year;
+        if (!sourceKey) throw new BadRequestException('The source year has no classes to reuse.');
+        const source = await db.selectFrom('class_sections').selectAll().where('school_id', '=', input.school_id).where('academic_year', '=', sourceKey).execute();
+        const sourceTerms = await db.selectFrom('academic_terms').select(['id', 'ends_on']).where('school_id', '=', input.school_id).where('academic_year', '=', sourceKey).orderBy('starts_on').execute();
         for(const c of source) {
-          const copied=await db.insertInto('class_sections').values({school_id:input.school_id,academic_year:input.academic_year,grade:c.grade,section:c.section,board:c.board,room_number:c.room_number}).returning('id').executeTakeFirstOrThrow();
+          const copied = await db.insertInto('class_sections').values({
+            school_id: input.school_id, academic_year: input.academic_year, grade: c.grade, section: c.section,
+            board: c.board, room_number: c.room_number, cohort_kind: c.cohort_kind,
+            shift_starts_at: c.shift_starts_at, shift_ends_at: c.shift_ends_at,
+          }).returning('id').executeTakeFirstOrThrow();
           for(let i=0;i<terms.length;i++) {
             const old=sourceTerms[i]??sourceTerms.at(-1);
             if(!old)continue;

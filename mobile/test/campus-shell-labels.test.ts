@@ -8,6 +8,8 @@ import test from 'node:test';
 import React from 'react';
 import ts from 'typescript';
 import { campusTabs } from '../src/lib/campus-tabs';
+import { nativeAuthDestination } from '../src/auth/auth-entry';
+import { canRetainScopedRead } from '../src/lib/scoped-read-policy';
 import { assistantLayout,assistantVisibleHeight } from '../src/lib/assistant-layout';
 import { iosDockGeometry } from '../src/lib/dock-geometry';
 import { assistantPresentationPermitted } from '../src/lib/assistant-presentation-policy';
@@ -15,7 +17,7 @@ const require = createRequire(import.meta.url), root = path.resolve(path.dirname
 
 /** Execute the current shell against inert platform adapters and inspect its
  * actual Text/Pressable contracts. Native glyph fitting remains device QA. */
-function shell(width: number,height: number,expanded = false,isPad = width > 700,options: { assistantEnabled?: boolean; assistantEligible?: boolean; assistantErrorStatus?: number; assistantActive?: boolean; barHeight?: number; compactHeight?: number } = {}) {
+function shell(width: number,height: number,expanded = false,isPad = width > 700,options: { assistantEnabled?: boolean; assistantEligible?: boolean; assistantErrorStatus?: number; assistantActive?: boolean; barHeight?: number; compactHeight?: number; preferencePending?: boolean; noCampus?: boolean; href?: string; beta?: boolean } = {}) {
   const View = () => null, Text = () => null, Pressable = () => null, Tabs = Object.assign(() => null,{ Screen: () => null }), Overlay = () => null;
   const AssistantMark = Symbol('AssistantMark'), NativeDockInsets = () => null, actions = { open: 0,close: 0 }, states: unknown[] = [];
   class ApiError extends Error { constructor(readonly status: number) { super('Unavailable'); } }
@@ -23,18 +25,20 @@ function shell(width: number,height: number,expanded = false,isPad = width > 700
   const flatten = (value: unknown): Record<string,unknown> => Array.isArray(value) ? Object.assign({},...value.map(flatten)) : value && typeof value === 'object' ? value as Record<string,unknown> : {};
   const dependencies: Record<string,unknown> = {
     'react': { useMemo: (read: () => unknown) => read(),useState: (value: unknown) => { const index = states.length; const initial = index === 2 ? options.barHeight ?? value : index === 6 ? options.compactHeight ?? value : value; states.push(initial); return [initial,(next: unknown) => { states[index] = typeof next === 'function' ? next(states[index]) : next; }]; },useRef: (value: unknown) => ({ current: value }),useCallback: (fn:unknown) => fn,useEffect() {},useLayoutEffect() {} },'react/jsx-runtime': require('react/jsx-runtime'),
-    'react-native': { View,Text,Pressable,Image: Symbol('Image'),Platform: { OS: 'ios',isPad },StyleSheet: { create: (value: unknown) => value,flatten,hairlineWidth: .5 },useWindowDimensions: () => ({ width,height }) },
-    'expo-router': { Link: Symbol('Link'),Redirect: Symbol('Redirect'),Tabs,usePathname: () => '/today',useGlobalSearchParams: () => ({}) },
-    '../auth/SessionProvider': { useSession: () => ({ status: 'authenticated',ready: true,scopeKey: 'actor:campus:live',user: { id: 'actor' },memberships: [{ school_id: 'campus',school_name: 'Campus' }],schoolId: 'campus',environment: { mode: 'live' } }) },
-    '../lib/query': { useApi: (route: string) => ({ data: route === '/api/v1/auth/pro-features/' ? { enabled: options.assistantEnabled ?? true,preview: true } : undefined,error: route === '/api/v1/auth/pro-features/' && options.assistantErrorStatus ? new ApiError(options.assistantErrorStatus) : undefined }) },
+    'react-native': { View,Text,Pressable,ScrollView: Symbol('ScrollView'),Image: Symbol('Image'),Platform: { OS: 'ios',isPad },StyleSheet: { create: (value: unknown) => value,flatten,hairlineWidth: .5 },useWindowDimensions: () => ({ width,height }) },
+    'expo-router': { Link: Symbol('Link'),Redirect: Symbol('Redirect'),Tabs,usePathname: () => options.href?.split('?')[0] ?? '/today',useUnstableGlobalHref: () => options.href ?? '/today',useGlobalSearchParams: () => ({}) },
+    '../auth/SessionProvider': { useSession: () => ({ status: 'authenticated',ready: true,scopeKey: 'actor:campus:live',user: { id: 'actor' },memberships: [{ school_id: 'campus',school_name: 'Campus' }],schoolId: options.noCampus ? null : 'campus',environment: { mode: 'live' } }) },
+    '../auth/auth-entry': { nativeAuthDestination }, '../lib/scoped-read-policy': { canRetainScopedRead },
+    '../lib/query': { useApi: (route: string) => ({ data: route === '/api/v1/auth/pro-features/' && !options.preferencePending ? { enabled: options.assistantEnabled ?? true,preview: true } : undefined, isPending: Boolean(options.preferencePending),error: route === '/api/v1/auth/pro-features/' && options.assistantErrorStatus ? new ApiError(options.assistantErrorStatus) : undefined }) },
     '../lib/campus-tabs': { campusTabs,campusTabForHref: () => campusTabs[0] },
-    '../lib/assistant-layout': { assistantLayout,assistantVisibleHeight },'../lib/dock-geometry': { iosDockGeometry },'./OperatingPane': { OperatingPaneContext: { Provider: Symbol('OperatingPane') } },
+    '../lib/assistant-layout': { assistantLayout,assistantVisibleHeight },'../lib/dock-geometry': { iosDockGeometry },'./OperatingPane': { OperatingPaneContext: { Provider: Symbol('OperatingPane') }, OperatingPaneNavigationContext: { Provider: Symbol('OperatingPaneNavigation') } },
+    '../lib/beta-availability': { betaDestinationVisible: (href:string) => !options.beta || href !== '/areas/assistant' },
     '../lib/assistant-access': { assistantPerspective: () => 'principal',assistantEntryAvailable: () => options.assistantEligible ?? true },
      '../../../packages/contracts/src/workspace-normalizer': {},
     './assistant-presentation-context': { useAssistantPresentationState: () => ({ expanded,mode: assistantLayout({ width,height,expanded,isPad }).mode }) },
     '../lib/assistant-presentation-policy': { assistantPresentationPermitted },'../lib/api': { ApiError },
     './theme': { useTheme: () => ({ colors: {},dark: false }) },'react-native-safe-area-context': { SafeAreaView: View,useSafeAreaInsets: () => ({ top: 59,bottom: 34,left: 0,right: 0 }) },
-    './Glass': { Glass: View },'./CampusTabs': { CampusTabs: Tabs },'./campus-tabs-options': { NativeDockMetricsContext: { Provider: Symbol('DockMetricsProvider') }, NativeDockInsetsContext: { Provider: NativeDockInsets } },  './AssistantOverlayHost': { AssistantOverlayHost: Overlay },
+    './Glass': { Glass: View },'./WorkspaceCampusContext': { WorkspaceCampusProvider: View },'./CampusTabs': { CampusTabs: Tabs },'./campus-tabs-options': { NativeDockMetricsContext: { Provider: Symbol('DockMetricsProvider') }, NativeDockInsetsContext: { Provider: NativeDockInsets } },  './AssistantOverlayHost': { AssistantOverlayHost: Overlay },
     './AssistantPresentation': { useAssistantPresentation: () => ({ active,open() { actions.open++; },close() { actions.close++; } }) },
 
     './native-tab-insets-context': { NativeTabInsetsContext: { Provider: Symbol('InsetProvider') }, FloatingDockInsetsContext: { Provider: Symbol('FloatingInsetProvider') } },
@@ -110,4 +114,18 @@ test('iPhone compact Assistant reserves space in content without moving the UIKi
   assert.equal((dock.props.value as { assistant: number }).assistant, 168);
   const host = view.elements.find(element => element.type === view.Overlay)!;
   assert.equal((host.props.compactInsets as { bottom: number }).bottom, 92, 'the mini settles just above the physical tray');
+});
+
+test('a slow optional preference does not block ordinary campus tabs', () => {
+  const view = shell(393, 852, false, false, { preferencePending: true });
+  assert.ok(view.elements.some(item => item.type === view.Tabs));
+  assert.equal(view.elements.some(item => item.props.accessibilityElementsHidden === true), false);
+});
+
+test('an unselected current campus opens the picker before the requested Work surface', () => {
+  const href = '/work/in-out/approvals?visitor=request&school=campus';
+  const view = shell(393, 852, false, false, { href, noCampus: true });
+  const target = view.elements.find(item => typeof item.props.href === 'string')?.props.href as string;
+  assert.equal(view.elements.some(item => item.type === view.Tabs), false);
+  assert.equal(new URL(target, 'https://thatcampus.invalid').searchParams.get('from'), href);
 });

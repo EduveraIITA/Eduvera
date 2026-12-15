@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool, types } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { executionEnvironmentStorage } from "../src/campus-model-core/execution-time.runtime.js";
 import type { DatabaseService } from "../src/database/database.service.js";
 import type { Database } from "../src/database/types.js";
@@ -74,7 +74,34 @@ describe.skipIf(!enabled || !target)("Accommodation in actual selected COW world
       const world = await openWorld(store, snapshot, f.schoolId); opened.push(world.database);
       const sibling = await openWorld(store, snapshot, f.schoolId); opened.push(sibling.database);
       let revision = 1, loanId = "";
+      let generatedRoomId = "";
       await world.run(async () => {
+        const roomSpace = await world.topology.createSpace(f.user, f.schoolId, {
+          campus_id: f.campusId, name: "Shared drill room", code: "DRILL-SHARED", kind: "residential_room",
+        }, resourceLoanRequest(f.user));
+        const type = await world.accommodation.saveRoomType(f.user, f.schoolId, { ...command(0), name: "Shared drill type",
+          default_capacity: 4, allocation_mode: "shared" });
+        const input = { ...command(0), space_id: roomSpace.id, room_type_id: type.id,
+          sleeping_capacity: 4, allocation_mode: "shared", generate_named_beds: true };
+        const finish = world.accommodationModel.finishSetup.bind(world.accommodationModel);
+        const injected = vi.spyOn(world.accommodationModel, "finishSetup").mockImplementation(async (tx, user, receipt, prepared) => {
+          if (receipt.kind === "place" && receipt.name === "Bed B") throw new Error("Bed setup interrupted");
+          return finish(tx, user, receipt, prepared);
+        });
+        try {
+          await expect(world.accommodation.saveRoom(f.user, f.schoolId, input)).rejects.toThrow("Bed setup interrupted");
+        } finally { injected.mockRestore(); }
+        expect(await world.accommodation.setupConfirmation(f.user, f.schoolId, input.command_id)).toEqual({ state: "not_found" });
+        expect(await world.database.selectFrom("accommodation_places").select("id")
+          .where("room_id", "=", input.command_id).execute()).toEqual([]);
+        const generated = await world.accommodation.saveRoom(f.user, f.schoolId, input);
+        expect(generated.places.map(place => place.label)).toEqual(["Bed A", "Bed B", "Bed C", "Bed D"]);
+        expect(await world.accommodation.saveRoom(f.user, f.schoolId, input)).toEqual(generated);
+        generatedRoomId = generated.id;
+        expect(await world.accommodation.room(f.user, f.schoolId, generated.id)).toMatchObject({
+          occupied_places: 0, places: [{ status: "vacant" }, { status: "vacant" },
+            { status: "vacant" }, { status: "vacant" }],
+        });
         // Inspect the functions actually installed in this captured branch,
         // not merely the source text of the Live migration. Both authority
         // helpers must resolve the same selected clock as domain operations.
@@ -88,9 +115,19 @@ describe.skipIf(!enabled || !target)("Accommodation in actual selected COW world
         expect(before).toMatchObject({ action: "respond", revision: 1, due_at: null });
         expect(before.message_id).toBeTruthy();
         await expect(world.accommodation.act(f.user, f.schoolId, stayId, { ...command(revision), action: "accept" })).rejects.toThrow();
+        const picker = { people_scope: "resident", person_id: f.borrowerPersonId };
+        expect((await world.accommodation.options(f.user, f.schoolId, picker)).people).toEqual([]);
         const accept = { ...command(revision), action: "accept" };
         revision = (await world.accommodation.act(f.borrower, f.schoolId, stayId, accept)).revision;
         expect(await world.accommodation.act(f.borrower, f.schoolId, stayId, accept)).toMatchObject({ revision, state: "accepted" });
+        expect((await world.accommodation.options(f.user, f.schoolId, picker)).people)
+          .toContainEqual(expect.objectContaining({ id: f.borrowerPersonId }));
+        expect(await sibling.run(async () => (await sibling.accommodation.options(f.user, f.schoolId, picker)).people)).toEqual([]);
+        expect(await f.run(async () => (await f.accommodation.options(f.user, f.schoolId, picker)).people)).toEqual([]);
+        const acceptanceNotice = await world.database.selectFrom("notifications").select("id")
+          .where("recipient_id", "=", f.user.id).where("title", "=", "Accommodation stay accepted")
+          .where("link", "=", `/areas/accommodation?stay_id=${stayId}`).executeTakeFirstOrThrow();
+        expect(await db.selectFrom("notifications").select("id").where("id", "=", acceptanceNotice.id).execute()).toEqual([]);
         await expect(world.accommodation.act(f.borrower, f.schoolId, stayId, { ...accept, note: "Changed retry commitment" })).rejects.toThrow();
         expect(await world.accommodation.detail(f.borrower, f.schoolId, stayId)).toMatchObject({ state: "accepted", actual_move_in_at: null, access_settled: false });
         expect((await readAccommodationReadiness(world.database, world.core, f.borrower, f.schoolId)).operation)
@@ -105,11 +142,19 @@ describe.skipIf(!enabled || !target)("Accommodation in actual selected COW world
           allowed_actions: { move_out: true }, actual_move_out_at: null,
         });
         const issue = { ...command(0), holding_id: keyId, borrower_person_id: f.borrowerPersonId, due_at: end,
-          custody_confirmed: true, custody_purpose: "Fictional temporary room access" };
+          custody_confirmed: true, custody_purpose: "Fictional temporary room access",
+          accommodation_source: { stay_id: stayId, revision } };
         const loan = await world.resources.issue(f.user, f.schoolId, issue); loanId = loan.id;
         expect(await world.resources.issue(f.user, f.schoolId, issue)).toMatchObject({ id: loanId, revision: 1 });
+        expect(await world.accommodation.detail(f.user, f.schoolId, stayId)).toMatchObject({
+          can_issue_access: false, pending_access_loan: { loan_id: loanId }, access_settled: false,
+        });
+        expect(await db.selectFrom("resource_loans").select("id").where("id", "=", loanId).execute()).toEqual([]);
+        expect(await sibling.run(() => sibling.database.selectFrom("resource_loans").select("id").where("id", "=", loanId).execute())).toEqual([]);
         const link = { ...command(revision), loan_id: loanId, return_required: true };
-        revision = (await world.accommodation.linkAccess(f.user, f.schoolId, stayId, link)).revision;
+        const withLoan = await world.accommodation.linkAccess(f.user, f.schoolId, stayId, link);
+        expect(withLoan).toMatchObject({ pending_access_loan: null, access_loans: [{ loan_id: loanId }] });
+        revision = withLoan.revision;
         expect(await world.accommodation.linkAccess(f.user, f.schoolId, stayId, link)).toMatchObject({ revision });
         await expect(world.accommodation.act(f.user, f.schoolId, stayId,
           { ...command(revision), action: "extend", ends_at: extensionEnd, note: "Fictional repair took longer" })).rejects.toThrow();
@@ -181,7 +226,18 @@ describe.skipIf(!enabled || !target)("Accommodation in actual selected COW world
           .where("holding_id", "=", keyId).execute()).toHaveLength(0);
       };
       await f.run(() => unchanged(f));
+      expect(generatedRoomId).toBeTruthy();
+      const generatedRooms = (connection: DatabaseService) => connection.selectFrom("accommodation_rooms")
+        .select("id").where("school_id", "=", f.schoolId).where("id", "=", generatedRoomId).execute();
+      expect(await f.run(() => generatedRooms(db))).toEqual([]);
+      expect(await sibling.run(() => generatedRooms(sibling.database))).toEqual([]);
+      await expect(f.run(() => f.accommodation.room(f.user, f.schoolId, generatedRoomId))).rejects.toThrow();
+      await expect(sibling.run(() => sibling.accommodation.room(f.user, f.schoolId, generatedRoomId))).rejects.toThrow();
       await sibling.run(() => unchanged(sibling));
+      await sibling.run(async () => {
+        expect(await sibling.database.selectFrom("notifications").select("id").where("title", "=", "Accommodation stay accepted")
+          .where("link", "=", `/areas/accommodation?stay_id=${stayId}`).execute()).toEqual([]);
+      });
       expect(await db.selectFrom("accommodation_receipts").select("id").where("school_id", "=", f.schoolId).execute()).toHaveLength(2);
     } finally {
       await Promise.all(opened.map(database => database.destroy()));
@@ -193,9 +249,14 @@ describe.skipIf(!enabled || !target)("Accommodation in actual selected COW world
     const f = await createAccommodationFixture(db), store = new SimulationSnapshotStore(source, requireIsolatedTestDatabaseUrl(target), 3);
     const opened: DatabaseService[] = [];
     let roomId = "";
+    let hostelId = "", hostelRevision = 0;
+    const hostel = { campus_id: f.campusId, name: 'Fictional residence', code: 'RESIDENCE', kind: 'hostel' };
     try {
       await f.run(async () => {
-        const space = await f.topology.createSpace(f.user, f.schoolId, { campus_id: f.campusId,
+        const parent = await f.topology.createSpace(f.user, f.schoolId, hostel, resourceLoanRequest(f.user));
+        if (typeof parent.id !== 'string' || typeof parent.revision !== 'number') throw new Error('The canonical hostel receipt is incomplete.');
+        hostelId = parent.id; hostelRevision = parent.revision;
+        const space = await f.topology.createSpace(f.user, f.schoolId, { campus_id: f.campusId, parent_space_id: hostelId,
           name: "Fictional direct-allocation room", code: `DIRECT-${randomUUID().slice(0, 8)}`, kind: "residential_room" }, resourceLoanRequest(f.user));
         const type = await f.accommodation.saveRoomType(f.user, f.schoolId, { ...command(0), name: "Fictional direct single",
           default_capacity: 1, allocation_mode: "whole_room" });
@@ -204,13 +265,28 @@ describe.skipIf(!enabled || !target)("Accommodation in actual selected COW world
       });
       const snapshot = await store.capture(f.schoolId, f.now), world = await openWorld(store, snapshot, f.schoolId), sibling = await openWorld(store, snapshot, f.schoolId);
       opened.push(world.database, sibling.database);
-      const allocate = { ...command(0), arrangement_basis: "coordinator_allocation", resident_person_id: f.borrowerPersonId,
+      const request = { ...command(0), arrangement_basis: "coordinator_allocation", resident_person_id: f.borrowerPersonId,
         coordinator_person_id: f.custodianPersonId, recorder_person_id: f.custodianPersonId, room_id: roomId,
         starts_at: f.now, ends_at: after(f.now, 1), access_mode: "no_tracked_item" };
       await world.run(async () => {
+        const rules = { minimum_age: null, maximum_age: null, gender_rule: '', house_rule: 'Drill House' };
+        const changed = await world.topology.updateSpace(f.user, f.schoolId, hostelId, {
+          ...hostel, name: 'Branch-only residence', expected_revision: hostelRevision, hostel_eligibility: rules,
+        }, resourceLoanRequest(f.user));
+        expect((await world.accommodation.options(f.user, f.schoolId, { room_id: roomId })).hostel_eligibility)
+          .toMatchObject([{ ...rules, hostel_id: hostelId, revision: changed.revision }]);
+        expect((await world.accommodation.options(f.user, f.schoolId, { search: 'Branch-only residence' })).rooms)
+          .toMatchObject([{ id: roomId, location_label: expect.stringContaining('Branch-only residence › Fictional direct-allocation room (DIRECT-') }]);
+        expect(await world.accommodation.workspace(f.user, f.schoolId, {view:'rooms',state:'active',search:'Branch-only residence'}))
+          .toMatchObject({rooms:[{id:roomId}],pagination:{total:1}});
+        await expect(world.accommodation.offer(f.user, f.schoolId, request)).rejects.toThrow('Review the current hostel eligibility');
+        const allocate = { ...request, hostel_eligibility_review: [{ hostel_id: hostelId, revision: changed.revision }] };
         let stay = await world.accommodation.offer(f.user, f.schoolId, allocate);
         expect(stay).toMatchObject({ state: "accepted", arrangement_basis: "coordinator_allocation", revision: 1,
           accepted_at: f.now, actual_move_in_at: null, history: [{ action: "allocated", response: null, observed_at: null }] });
+        const workspace = await world.accommodation.workspace(f.borrower, f.schoolId, {view:'stays',search:'Branch-only residence'});
+        expect(workspace).toMatchObject({stays:[{id:stay.id,room_location_label:expect.stringContaining('Branch-only residence')}],
+          pagination:{total:1}});
         expect(await world.accommodation.offer(f.user, f.schoolId, allocate)).toMatchObject({ id: stay.id, revision: 1 });
         await expect(world.accommodation.offer(f.user, f.schoolId, { ...allocate, arrangement_basis: "resident_offer" })).rejects.toThrow();
         expect((await world.accommodation.work(f.borrower, f.schoolId)).needs_me).toEqual([]);
@@ -233,10 +309,15 @@ describe.skipIf(!enabled || !target)("Accommodation in actual selected COW world
           { action: "end_changed", arrangement_basis: "coordinator_allocation", response: null },
         ]);
       });
-      const empty = async (database: DatabaseService) => expect(await database.selectFrom("accommodation_stays").select("id")
-        .where("school_id", "=", f.schoolId).execute()).toEqual([]);
-      await f.run(() => empty(db));
-      await sibling.run(() => empty(sibling.database));
+      const unchanged = async (services: ReturnType<typeof accommodationServices>) => {
+        expect(await services.db.selectFrom("accommodation_stays").select("id").where("school_id", "=", f.schoolId).execute()).toEqual([]);
+        expect((await services.accommodation.options(f.user, f.schoolId, { room_id: roomId })).hostel_eligibility).toEqual([]);
+        expect(await services.accommodation.workspace(f.user, f.schoolId, {view:'rooms',search:'Branch-only residence'}))
+          .toMatchObject({rooms:[],pagination:{total:0}});
+        expect((await services.accommodation.options(f.user, f.schoolId, { search: 'Branch-only residence' })).rooms).toEqual([]);
+      };
+      await f.run(() => unchanged(f));
+      await sibling.run(() => unchanged(sibling));
     } finally {
       await Promise.all(opened.map(database => database.destroy()));
       await store.pool.end();

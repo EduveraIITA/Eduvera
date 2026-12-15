@@ -44,6 +44,17 @@ describe.skipIf(!enabled)("Campus scenes through the ordinary authenticated app"
     expect((await admin.request(`${directory}/${randomUUID()}/published`)).status).toBe(404);
     expect((await admin.request(`/api/v1/schools/${randomUUID()}/campus-scenes`)).status).toBe(403);
 
+    const previewPath = `${base}/imports/floor-plan-preview/`;
+    const dxf = ['0','SECTION','2','ENTITIES','0','LINE','10','0','20','0','11','20','21','30',
+      '0','TEXT','10','0','20','0','1','Room note','0','ENDSEC','0','EOF'].join('\n');
+    const plan = { format: 'dxf', page: 1, rights_confirmed: true, data_base64: Buffer.from(dxf).toString('base64') };
+    expect((await member.request(previewPath, 'POST', plan)).status).toBe(403);
+    expect((await admin.request(previewPath, 'POST', { ...plan, rights_confirmed: false })).status).toBe(400);
+    const preview = await admin.json<{ image_base64: string; unsupported_entities: string[] }>(previewPath, 'POST', plan);
+    expect(Buffer.from(preview.image_base64, 'base64').toString('ascii', 1, 4)).toBe('PNG');
+    expect(preview.unsupported_entities).toEqual(['TEXT']);
+    expect(await admin.json(`${base}/published`)).toMatchObject({ scene: null, places: [] });
+
     const upload = { idempotency_key: randomUUID(), data_url: campusScenePng, rights_confirmed: true };
     expect((await member.request(`${base}/images`, "POST", upload)).status).toBe(403);
     expect((await admin.request(`${base}/images`, "POST", upload, false)).status).toBe(403);

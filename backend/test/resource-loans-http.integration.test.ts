@@ -30,6 +30,112 @@ describe.runIf(enabled)("Resources through the ordinary authenticated API",()=>{
   beforeAll(()=>app.start(sourceUrl),30_000);
   afterAll(async()=>{await app.stop();await database.destroy();},10_000);
 
+  it("disambiguates duplicate rooms and equipment before paging in Repairs and Resources",async()=>{
+    const fixture=await createLearningOfferingFixture(database),password=`Fictional-Branches-${randomUUID()}!`;
+    await database.updateTable("users").set({password_hash:await hashPassword(password)})
+      .where("id","in",[fixture.owner.id,fixture.learner.actor.id]).execute();
+    const owner=app.session(),reporter=app.session();
+    await owner.login(fixture.owner.email,password,fixture.schoolId);
+    await reporter.login(fixture.learner.actor.email,password,fixture.schoolId);
+    const base=`/api/v1/schools/${fixture.schoolId}`,setup=`${base}/institution-setup`;
+    const makeBranch=async(name:string,code:string)=>{
+      const campus=await owner.json<{id:string}>(`${setup}/campuses/`,"POST",{name,code,campus_type:"branch"});
+      const building=await owner.json<{id:string}>(`${setup}/spaces/`,"POST",{campus_id:campus.id,name:`${name} Block`,code:"BLOCK",kind:"building"});
+      const room=await owner.json<{id:string}>(`${setup}/spaces/`,"POST",{campus_id:campus.id,parent_space_id:building.id,name:"Room 101",code:`${code}-101`,kind:"classroom"});
+      return {campus,room};
+    };
+    const north=await makeBranch("North Campus","NORTH"),south=await makeBranch("South Campus","SOUTH");
+    const type=await owner.json<{id:string}>(`${setup}/resource-types/`,"POST",{
+      code:"PROJECTOR",name:"Projector",category:"display",tracking_mode:"individual",unit_label:"items",
+    });
+    const holding=async(branch:typeof north,asset_tag:string)=>owner.json<{id:string}>(`${setup}/assets/`,"POST",{
+      campus_id:branch.campus.id,space_id:branch.room.id,resource_type_id:type.id,name:"Projector",asset_tag,serial_number:`SERIAL-${asset_tag}`,
+    });
+    const northItem=await holding(north,"QA-NORTH"),southItem=await holding(south,"QA-SOUTH");
+    const northTrail="North Campus › North Campus Block › Room 101",southTrail="South Campus › South Campus Block › Room 101";
+    const repairs=`${base}/facilities/options`,resources=`${base}/resources/options`;
+    expect(await reporter.json(`${repairs}?search=Room+101`)).toMatchObject({
+      places:expect.arrayContaining([expect.objectContaining({id:north.room.id,location_label:northTrail}),
+        expect.objectContaining({id:south.room.id,location_label:southTrail})]),
+    });
+    expect(await reporter.json(`${repairs}?campus_id=${south.campus.id}&search=Campus+Block&space_id=${north.room.id}`)).toMatchObject({
+      places:[expect.objectContaining({id:south.room.id,location_label:southTrail}),expect.objectContaining({location_label:"South Campus › South Campus Block"})],
+      holdings:[expect.objectContaining({id:southItem.id,location_label:southTrail})],selected:{place:null},
+    });
+    expect(await reporter.json(`${repairs}?holding_id=${northItem.id}&space_id=${north.room.id}&page=2`)).toMatchObject({
+      places:[],holdings:[],selected:{holding:{id:northItem.id,location_label:northTrail},place:{id:north.room.id,location_label:northTrail}},
+    });
+    expect(await owner.json(`${resources}?campus_id=${south.campus.id}&search=Projector`)).toMatchObject({
+      holdings:[expect.objectContaining({id:southItem.id,location_label:southTrail})],pagination:{holdings_total:1},
+    });
+    expect(await owner.json(`${resources}?campus_id=${south.campus.id}&search=Projector&page=2`)).toMatchObject({
+      holdings:[],pagination:{holdings_total:1},
+    });
+    expect(await owner.json(`${resources}?search=South+Campus+Block`)).toMatchObject({
+      holdings:[{id:southItem.id,location_label:southTrail,location_code:"SOUTH-101"}],pagination:{holdings_total:1},
+    });
+    expect(await owner.json(`${resources}?search=SERIAL-QA-NORTH`)).toMatchObject({
+      holdings:[{id:northItem.id,location_code:"NORTH-101"}],pagination:{holdings_total:1},
+    });
+    expect(await owner.json(`${resources}?search=SOUTH-101&campus_id=${north.campus.id}`)).toMatchObject({
+      holdings:[],pagination:{holdings_total:0},
+    });
+    expect(await reporter.json(`${resources}?search=South+Campus+Block`)).toMatchObject({
+      can_manage:false,holdings:[],pagination:{holdings_total:0},
+    });
+    const facilitiesList=`${base}/facilities/workspace`,resourcesList=`${base}/resources/workspace`;
+    const signedInOwner=await owner.json<{actor:{person_id:string}}>(repairs);
+    await owner.json(`${base}/facilities/settings`,"POST",{
+      command_id:randomUUID(),expected_revision:0,handler_person_id:signedInOwner.actor.person_id,verifier_mode:"reporter",
+    });
+    const registerRepair=async(problem:string, location:{space_id:string}|{holding_id:string}|{location_note:string})=>{
+      return reporter.json<Loan>(`${base}/facilities/repairs`,"POST",{
+        command_id:randomUUID(),expected_revision:0,problem,urgent:false,...location,
+      });
+    };
+    const northRepair=await registerRepair("North classroom light",{space_id:north.room.id});
+    const southRepair=await registerRepair("South projector cable",{holding_id:southItem.id});
+    const unlinkedRepair=await registerRepair("Needs location review",{location_note:"Path near main gate"});
+    expect(await owner.json(`${facilitiesList}?campus_id=${north.campus.id}`)).toMatchObject({
+      repairs:[{id:northRepair.id}],pagination:{total:1},totals:{open:1},
+    });
+    expect(await reporter.json(`${facilitiesList}?campus_id=${south.campus.id}`)).toMatchObject({
+      repairs:[{id:southRepair.id}],pagination:{total:1},totals:{open:1},
+    });
+    expect(await reporter.json(facilitiesList)).toMatchObject({
+      repairs:expect.arrayContaining([expect.objectContaining({id:unlinkedRepair.id})]),
+      pagination:{total:3},totals:{open:3},
+    });
+    expect(await owner.json(`${resourcesList}?view=items&campus_id=${south.campus.id}&search=QA-SOUTH`)).toMatchObject({
+      items:[{id:southItem.id,location_label:southTrail}],pagination:{total:1},
+    });
+    expect(await owner.json(`${resourcesList}?view=items&search=SOUTH-101`)).toMatchObject({
+      items:[{id:southItem.id,location_label:southTrail,location_code:"SOUTH-101"}],pagination:{total:1},
+    });
+    expect(await owner.json(`${resourcesList}?view=items&search=SOUTH-101&page=2`)).toMatchObject({
+      items:[],pagination:{total:1},
+    });
+    const loan=await owner.json<Loan>(`${base}/resources/loans`,"POST",{
+      command_id:randomUUID(),expected_revision:0,holding_id:southItem.id,borrower_person_id:fixture.learner.id,
+      due_at:new Date(Date.now()+86_400_000).toISOString(),custody_confirmed:true,custody_purpose:"Synthetic branch lending test",
+    });
+    await reporter.json(`${base}/resources/loans/${loan.id}/questions`,"POST",{
+      command_id:randomUUID(),expected_revision:loan.revision,kind:"question",note:"Is this the right charger?",
+    });
+    expect(await owner.json(`${resourcesList}?campus_id=${south.campus.id}`)).toMatchObject({
+      loans:[{id:loan.id}],pagination:{total:1},totals:{outstanding:1,questions:1},
+    });
+    expect(await owner.json(`${resourcesList}?campus_id=${north.campus.id}`)).toMatchObject({
+      loans:[],pagination:{total:0},totals:{outstanding:0,questions:0},
+    });
+    expect(await reporter.json(resourcesList)).toMatchObject({campuses:[],loans:[{id:loan.id}]});
+    expect((await reporter.request(`${resourcesList}?campus_id=${south.campus.id}`)).status).toBe(422);
+    for(const [session,url] of [[reporter,repairs],[owner,resources],[reporter,facilitiesList],[owner,resourcesList]] as const) {
+      expect((await session.request(`${url}?campus_id=${randomUUID()}`)).status).toBe(422);
+      expect((await app.session().request(url)).status).toBe(401);
+    }
+  },60_000);
+
   it("hands over exact custody and its open question through the ordinary named responsibility action",async()=>{
     process.env.INVITATION_EMAIL_ENABLED="false";
     const f=await createResourceLoanFixture(database),next=await addResourceCustodian(f),password=`Q4!${randomUUID()}#7zB2`;
@@ -56,9 +162,13 @@ describe.runIf(enabled)("Resources through the ordinary authenticated API",()=>{
 
   it("starts with borrowing alone and resolves a private claimed return without inventing physical receipt",async()=>{
     process.env.INVITATION_EMAIL_ENABLED="false";
-    // This helper only provisions a private founder and canonical invited people.
-    // It does not create an offering, enrollment, timetable or academic adapter.
+    // The ordinary workspace provisions its founder's Work Profile. Borrowing
+    // should create no additional people profiles or academic scaffolding.
     const fixture=await createLearningOfferingFixture(database),password=`Fictional-Resources-${randomUUID()}!`;
+    const before=await academicScaffoldingCounts(database,fixture.schoolId);
+    expect(before).toEqual({students:0,staff:1,classes:0,terms:0,enrollments:0,guardians:0,roles:0,schedules:0});
+    expect(await database.selectFrom("staff_profiles").select(["user_id","staff_kind"])
+      .where("school_id","=",fixture.schoolId).execute()).toEqual([{user_id:fixture.owner.id,staff_kind:"non_teaching"}]);
     await database.updateTable("users").set({password_hash:await hashPassword(password)})
       .where("id","in",[fixture.owner.id,fixture.learner.actor.id,fixture.secondLearner.actor.id]).execute();
     const custodian=app.session(),borrower=app.session(),other=app.session();
@@ -142,6 +252,6 @@ describe.runIf(enabled)("Resources through the ordinary authenticated API",()=>{
     expect(await work(custodian,question.id)).toEqual([]);
     expect(await work(borrower,question.id)).toEqual([]);
     expect(loan.history.map(receipt=>receipt.action)).toEqual(expect.arrayContaining(["issued","question_asked","return_recorded","replied","return_corrected","resolved"]));
-    expect(await academicScaffoldingCounts(database,fixture.schoolId)).toEqual({students:0,staff:0,classes:0,terms:0,enrollments:0,guardians:0,roles:0,schedules:0});
+    expect(await academicScaffoldingCounts(database,fixture.schoolId)).toEqual(before);
   },90_000);
 });

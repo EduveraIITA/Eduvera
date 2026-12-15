@@ -1,3 +1,6 @@
+import { campusPlaceLabel } from '../../lib/campus-place-label';
+import { Alert } from '../../ui/Alert';
+import { countLabel } from '../../lib/workspace-labels';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import type { CampusSpace } from '../../../../packages/contracts/src/institution';
@@ -22,13 +25,13 @@ export interface CampusScenePlaceBatchReviewProps {
   onSelectElement?:(id:string|null)=>void;
   onReview:(review:CampusScenePlaceReview)=>Promise<void>;onRetry?:()=>Promise<void>;onClose:()=>void;
 }
-const placeLabel=(space:CampusSpace)=>`${space.name} · ${space.code}`;
 const kindLabel=(kind:CampusSpace['kind'])=>SCENE_PLACE_KIND_LABELS[kind]??kind.replaceAll('_',' ');
 /** Presentation-only review. The editor session retains and dispatches the one
  * exact reviewed command, including its key, receipt and selected world. */
 export function CampusScenePlaceBatchReview(props:CampusScenePlaceBatchReviewProps){
   const {schoolId}=useSession(),{colors}=useTheme();
   const [source,setSource]=useState(props.document),[revision]=useState(props.revision),[catalogue]=useState(()=>props.spaces.filter(row=>row.campus_id===props.campusId)),[floorPlan,setFloorPlan]=useState(props.floorPlan);
+  const placeLabel=(space:CampusSpace)=>campusPlaceLabel(space,catalogue);
   const [proposals,setProposals]=useState(()=>{
     const document=props.floorPlan?{...props.document,elements:props.document.elements.filter(row=>props.floorPlan!.elementIds.includes(row.id))}:props.document;
     const proposals=createScenePlaceProposals(document,catalogue);
@@ -48,6 +51,23 @@ export function CampusScenePlaceBatchReview(props:CampusScenePlaceBatchReviewPro
   const locked=!!props.disabled||!!props.busy||!!props.unknown||!!props.stale||working||sourceChanged;
   const dirty=JSON.stringify(proposals)!==initialChoices.current||split.size>0;
   useScreenExitGuard({blocked:working||props.busy||props.unknown,dirty:dirty&&!props.unknown,title:'Leave campus-place review?',message:'Your unsent place choices will be cleared. The campus drawing remains in the editor.'});
+  const cannotClose=working||props.busy||props.unknown;
+  const close=()=>{
+    if(cannotClose)return;
+    if(!dirty){props.onClose();return;}
+    Alert.alert('Discard place review choices?', 'The drawing stays in the campus editor.', [
+      {text:'Keep reviewing',style:'cancel'},{text:'Discard choices',style:'destructive',onPress:props.onClose},
+    ]);
+  };
+  useEffect(()=>{
+    if(typeof document==='undefined'||cannotClose)return;
+    const escape=(event:KeyboardEvent)=>{
+      if(event.key!=='Escape'||event.defaultPrevented||document.querySelector('dialog[open][role="alertdialog"]'))return;
+      event.preventDefault(); close();
+    };
+    document.addEventListener('keydown',escape);
+    return()=>document.removeEventListener('keydown',escape);
+  },[cannotClose,dirty,props.onClose]);
   const roots=proposals.filter(row=>!row.mergedInto),matches=proposals.filter(row=>row.category===category&&`${row.name} ${row.code}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())),pages=Math.max(1,Math.ceil(matches.length/6)),shownPage=Math.min(page,pages);
   const createCount=result.review.rows.filter(row=>row.action==='create').length,reuseCount=result.review.rows.length-createCount,approvedFeatures=result.review.rows.reduce((total,row)=>total+row.element_ids.length,0),linked=source.elements.filter(row=>row.space_id&&(!floorPlan||floorPlan.elementIds.includes(row.id))).length;
   const sameFloor=(place:CampusSpace)=>!floorPlan||!!floorPlan.floorId&&nativeScenePlaceDescends(place,floorPlan.floorId,catalogue);
@@ -62,14 +82,15 @@ export function CampusScenePlaceBatchReview(props:CampusScenePlaceBatchReviewPro
     finally{inProgress.current=false;if(mounted.current)setWorking(false);}
   };
   return <Section title={floorPlan?'Review this floor plan':'Review campus places'}>
-    <ScreenBack title="Back to campus editor" priority={20} onPress={props.onClose} disabled={working||props.busy||props.unknown}/>
+    <ScreenBack title="Back to campus editor" priority={20} onPress={close} disabled={cannotClose} preservesDraft/>
+    <ControlButton title="Close place review" onPress={close} disabled={cannotClose}/>
     <Notice message={floorPlan?'Review these room outlines and the plan orientation before creating or connecting places. Door and window symbols stay illustration.':'Review names and place types together, then create or reuse the approved set. This also saves the current draft; publishing remains a separate decision.'}/>
     {sourceChanged?<Notice tone="warning" message="The campus draft changed after this review opened. Your choices are retained. Return to the editor and open the current draft before starting a new save."/>:null}
     {props.stale?<Notice tone="warning" message="The school reported a changed source. Your drawing and choices are retained for review; a new save needs the current source."/>:null}
     {props.unknown?<><Notice tone="warning" message="This exact set is retained by the editor. Its outcome is not confirmed. Retry the original save; do not create the places again."/>{props.onRetry?<Button title="Retry retained place save" busy={props.busy||working} disabled={props.disabled||props.stale} onPress={()=>void commit(true)}/>:null}</>:null}
     {props.error?<Notice tone="warning" message={props.error}/>:null}{error?<Notice tone="warning" message={error}/>:null}
     {floorPlan?<><Text style={{color:colors.muted,fontSize:14,lineHeight:21}}>{catalogue.find(row=>row.id===floorPlan.buildingId)?.name??'Reviewed building'} · {catalogue.find(row=>row.id===floorPlan.floorId)?.name??floorPlan.newFloor?.name??'New floor'}</Text>{props.onFloorPlanAdjusted?<InfoDisclosure title="Adjust whole plan alignment"><Text style={{color:colors.muted}}>Move, rotate or scale all imported rooms and their reference together. The building outline stays unchanged.</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><ControlButton title="Rotate left 90°" disabled={locked} onPress={()=>adjust({rotationDeg:-90})}/><ControlButton title="Rotate right 90°" disabled={locked} onPress={()=>adjust({rotationDeg:90})}/><ControlButton title="Smaller" disabled={locked} onPress={()=>adjust({scale:.9})}/><ControlButton title="Larger" disabled={locked} onPress={()=>adjust({scale:1/.9})}/>{[{label:'Move left',x:-1,y:0},{label:'Move up',x:0,y:-1},{label:'Move down',x:0,y:1},{label:'Move right',x:1,y:0}].map(move=><ControlButton key={move.label} title={move.label} disabled={locked} onPress={()=>{const step=Math.max(floorPlan.imageBounds.width,floorPlan.imageBounds.height)*.025;adjust({dx:move.x*step,dy:move.y*step});}}/>)}</View><Field label="Fine rotation in degrees" value={angle} onChangeText={setAngle} keyboardType="numeric" editable={!locked} maxLength={8}/><ControlButton title="Rotate plan" disabled={locked||!angle.trim()||!Number.isFinite(Number(angle))||Math.abs(Number(angle))>180||Number(angle)===0} onPress={()=>{adjust({rotationDeg:Number(angle)});setAngle('');}}/></InfoDisclosure>:null}{floorPlan.newFloor&&!floorPlan.floorId?<InfoDisclosure title="New floor details"><Field label="Floor name" value={floorPlan.newFloor.name} maxLength={160} editable={!locked} onChangeText={name=>updateFloor({name})}/><Field label="Floor code (optional)" value={floorPlan.newFloor.code} placeholder="Suggested automatically" maxLength={40} editable={!locked} onChangeText={code=>updateFloor({code})}/></InfoDisclosure>:null}</>:null}
-    <Text style={{color:colors.ink,fontSize:15,fontWeight:'600'}}>{createCount} new places · {reuseCount} reused · {Math.max(0,(floorPlan?.elementIds.length??source.elements.length)-linked-approvedFeatures)} visual features</Text>
+    <Text style={{color:colors.ink,fontSize:15,fontWeight:'600'}}>{countLabel(createCount, 'new place')} · {reuseCount} reused · {countLabel(Math.max(0,(floorPlan?.elementIds.length??source.elements.length)-linked-approvedFeatures), 'visual feature')}</Text>
     {possible.length?<InfoDisclosure title={`${possible.length} names match existing campus places`}><Text style={{color:colors.muted}}>A name match is a suggestion. Confirm the identity before reusing a campus place.</Text>{unique.length?<Button title={`Use ${unique.length} suggested existing ${unique.length===1?'place':'places'}`} kind="secondary" disabled={locked} onPress={()=>setProposals(rows=>rows.map(row=>{const place=unique.find(item=>item.proposal.id===row.id)?.matches[0];return place?{...row,action:'reuse',spaceId:place.id}:row;}))}/>:null}</InfoDisclosure>:null}
     {linked?<Text style={{color:colors.muted}}>{linked} already linked {linked===1?'feature stays':'features stay'} connected.</Text>:null}
     <SegmentedControl label="Features to review" value={category} options={[{value:'places',label:'Places',count:proposals.filter(row=>row.category==='places').length},{value:'other',label:'Other grounds',count:proposals.filter(row=>row.category==='other').length}]} disabled={locked} onChange={value=>{setCategory(value as typeof category);setPage(1);}}/>
@@ -92,7 +113,7 @@ export function CampusScenePlaceBatchReview(props:CampusScenePlaceBatchReviewPro
       </View>;
     })}
     {!matches.length?<Empty title={proposals.length?'No matching features':'No new places to review'} message={proposals.length?'Clear the search or choose another category.':'These features are already linked or can remain scenery.'}/>:null}
-    {pages>1?<View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><LinkButton title="Previous proposed places" disabled={shownPage<=1||locked} onPress={()=>setPage(shownPage-1)}/><Text style={{color:colors.muted}}>{shownPage} of {pages} · {matches.length} features</Text><LinkButton title="Next proposed places" disabled={shownPage>=pages||locked} onPress={()=>setPage(shownPage+1)}/></View>:null}
+    {pages>1?<View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}><LinkButton title="Previous proposed places" disabled={shownPage<=1||locked} onPress={()=>setPage(shownPage-1)}/><Text style={{color:colors.muted}}>{shownPage} of {pages} · {countLabel(matches.length, 'feature')}</Text><LinkButton title="Next proposed places" disabled={shownPage>=pages||locked} onPress={()=>setPage(shownPage+1)}/></View>:null}
     {result.repeatedNames.length?<Notice message={`${result.repeatedNames.length} repeated names remain separate places. Choose Same place as another feature only when the outlines describe one place.`}/>:null}
     {result.errors.length&&!props.unknown?<Notice tone="warning" message={result.errors.slice(0,4).join('\n')+(result.errors.length>4?`\n${result.errors.length-4} more details need review.`:'')}/>:null}
     <InfoDisclosure title="What this save does"><Text style={{color:colors.muted,fontSize:14,lineHeight:21}}>Only reviewed place creation and exact place connections are committed with the draft. Geometry review, access, schedules, resource inventory and publication stay separate. Created places remain available if a later drawing change is undone.</Text></InfoDisclosure>

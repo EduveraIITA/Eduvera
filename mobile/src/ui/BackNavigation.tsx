@@ -16,7 +16,7 @@ import { createCampusBrowserTraversal, waitForBrowserRollback } from '../lib/bac
 import { createCampusBrowserMetadata, type CampusBrowserPresentation } from '../lib/back-presentation';
 
 type Entry = { key: string; scope: string; href: string; title?: string; origin?: CampusRouteOrigin; originTitle?: string };
-type BackDeclaration = { id: string; key: string; scope: string; fallbackHref?: string; title?: string; disabled?: boolean; onPress?: () => void; preservesDraft?: true; priority?: number };
+type BackDeclaration = { id: string; key: string; scope: string; fallbackHref?: string; preferFallback?: boolean; title?: string; disabled?: boolean; onPress?: () => void; preservesDraft?: true; priority?: number };
 export interface ScreenExitGuard { blocked?: boolean; dirty?: boolean; title?: string; message?: string; onLeave?: () => void; draftSignature?: string }
 type Guard = ScreenExitGuard & { id: string; key: string; scope: string; assistant?: boolean };
 type Boundary = { id: string; key: string; scope: string; allow: (action: () => void) => void; releasing: () => boolean };
@@ -111,7 +111,7 @@ export function BackNavigationProvider({ children }: React.PropsWithChildren) {
     // Modified clicks/new tabs always retain ordinary anchor behavior. The
     // active tab advertises its deliberate base destination; inactive tabs
     // advertise their retained current screen.
-    if (tabs?.routes[tabs.index]?.name === name) return owner.href;
+    if (name === 'more' || tabs?.routes[tabs.index]?.name === name) return owner.href;
     const leaf = route?.state ? focusedCampusRoute(route.state) : route;
     return leaf && model.current.state ? campusHrefForRoute(model.current.state,leaf.key) ?? model.current.entries.get(leaf.key)?.href ?? owner.href : owner.href;
   };
@@ -139,21 +139,21 @@ export function BackNavigationProvider({ children }: React.PropsWithChildren) {
       { text: 'Discard and leave', style: 'destructive', onPress: () => finish(true) },
     ], { cancelable: true, onDismiss: () => finish(false) });
   };
-  const reselectTab = (caller: string, scope: string, root: string) => {
+  const reselectTab = (caller: string, scope: string, root: string, select = false) => {
     const m = model.current, key = focusedCampusRoute(m.state)?.key;
     if (m.tabChange || !key || !m.state || !navigation || !valid(key,scope) || !isFocusedCampusAncestor(m.state,caller) || prompts.current.has(key) || selectedBack(key)?.disabled || [...m.boundaries.values()].some(item => item.key === key && item.scope === scope && item.releasing())) return;
     const source = m.state, href = m.href;
-    const plan = projectCampusTabReset(source, { root,focusedKey: key,scopeKey: scope },m.scope);
+    const plan = projectCampusTabReset(source, { root,focusedKey: key,scopeKey: scope, ...(select ? { select: Platform.OS === 'ios' ? 'history' : 'fullHistory' } : {}) },m.scope);
     if (!plan) return;
     const removed = campusRemovedGuards(m.guards.values(),plan.removedKeys,scope);
-    if (removed.blocked) return;
+    if (removed.blocked || matchingGuards(key).some(item => item.blocked)) return;
     let transport: ReturnType<typeof captureApiContext>;
     try { transport = captureApiContext(); } catch { return; }
     const signature = () => [...model.current.guards.values()].filter(item => item.scope === scope && plan.removedKeys.includes(item.key)).map(item => `${item.id}:${item.dirty}:${item.blocked}:${item.draftSignature ?? ''}`).sort().join('|');
     const guarded = signature();
     const proceed = () => {
       try { transport.assertCurrent(); } catch { return; }
-      if (!valid(key,scope) || model.current.state !== source || !sameCampusHref(model.current.href,href) || signature() !== guarded || campusRemovedGuards(model.current.guards.values(),plan.removedKeys,scope).blocked) return;
+      if (!valid(key,scope) || model.current.state !== source || !sameCampusHref(model.current.href,href) || signature() !== guarded || matchingGuards(key).some(item => item.blocked) || campusRemovedGuards(model.current.guards.values(),plan.removedKeys,scope).blocked) return;
       // Only these removed editors lose their drafts. Other retained tabs keep
       // every component/key and do not participate in this confirmation.
       for (const guard of removed.dirty) guard.onLeave?.();
@@ -178,11 +178,24 @@ export function BackNavigationProvider({ children }: React.PropsWithChildren) {
       { text: 'Discard and return',style: 'destructive',onPress: () => finish(true) },
     ],{ cancelable: true,onDismiss: () => finish(false) });
   };
+  const resolveFallback = (key: string, fallback: string | undefined, currentHref: string): BackTransition | undefined => {
+    const m = model.current;
+    if (!fallback || sameCampusHref(fallback, currentHref)) return;
+    const anchor = campusExistingBackTarget(m.state, fallback);
+    const projected = anchor && m.state && projectCampusExistingBack(m.state, key, anchor.key);
+    if (projected) return {
+      href: navigation ? campusHrefForRoute(projected,anchor.key) ?? undefined : undefined,
+      dispatch: () => navigation?.dispatch({ type: 'RESET', target: projected.key, payload: projected }),
+    };
+    const href = canonicalNativeHref(fallback);
+    return { href, dispatch: () => router.replace(href as Href) };
+  };
   const resolveBack = (key: string, exact = false): BackTransition | undefined => {
     const m = model.current;
     const declaration = selectedBack(key);
     if (declaration?.onPress) return { dispatch: declaration.onPress };
     const entry = m.entries.get(key), origin = entry?.origin, prior = origin && m.entries.get(origin.originKey);
+    if (declaration?.preferFallback) return resolveFallback(key, declaration.fallbackHref, entry?.href ?? m.href);
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       const browserOrigin = browser.originFor(browserEntry()?.id);
       if (browserOrigin) {
@@ -206,16 +219,7 @@ export function BackNavigationProvider({ children }: React.PropsWithChildren) {
     if (Platform.OS !== 'web' && previous && m.state && known?.scope === m.scope) {
       return { href: campusHrefForRoute(m.state,previous.key) ?? undefined, dispatch: () => router.back() };
     }
-    const fallback = declaration?.fallbackHref ?? campusBackFallback(entry?.href ?? m.href)?.href;
-    if (!fallback || sameCampusHref(fallback, entry?.href ?? m.href)) return;
-    const anchor = campusExistingBackTarget(m.state, fallback);
-    const projected = anchor && m.state && projectCampusExistingBack(m.state, key, anchor.key);
-    if (projected) return {
-      href: navigation ? campusHrefForRoute(projected,anchor.key) ?? undefined : undefined,
-      dispatch: () => navigation?.dispatch({ type: 'RESET', target: projected.key, payload: projected }),
-    };
-    const href = canonicalNativeHref(fallback);
-    return { href, dispatch: () => router.replace(href as Href) };
+    return resolveFallback(key, declaration?.fallbackHref ?? campusBackFallback(entry?.href ?? m.href)?.href, entry?.href ?? m.href);
   };
   const performBack = (key: string) => {
     const m = model.current;
@@ -229,7 +233,7 @@ export function BackNavigationProvider({ children }: React.PropsWithChildren) {
     if (valid(key) && assistantPresentation.mode === 'fullscreen') { assistantPresentation.setExpanded(key,m.scope,false); return; }
     if (m.tabChange || !valid(key) || prompts.current.has(key) || selectedBack(key)?.disabled || matchingGuards(key).some(item => item.blocked) || [...m.boundaries.values()].some(item => item.key === key && item.scope === m.scope && item.releasing())) return;
     try { captureApiContext().assertCurrent(); } catch { return; }
-    if (Platform.OS === 'web' && !selectedBack(key)?.onPress && browser.originFor(browserEntry()?.id)) {
+    if (Platform.OS === 'web' && !selectedBack(key)?.onPress && !selectedBack(key)?.preferFallback && browser.originFor(browserEntry()?.id)) {
       // A real browser traversal may merely select another retained tab. Let
       // SDK58 decide whether it actually REMOVES the editor before prompting;
       // pre-confirming here would discard a draft that otherwise stays mounted.
@@ -263,8 +267,8 @@ export function BackNavigationProvider({ children }: React.PropsWithChildren) {
     const actual = Platform.OS === 'web' ? webOrigin : origin ?? (previousEntry?.scope === m.scope ? previousEntry : undefined);
     const fallback = campusBackFallback(entry?.href ?? m.href);
     const visible = !!declaration?.onPress || !!actual || !!declaration?.fallbackHref && !sameCampusHref(declaration.fallbackHref,entry?.href ?? m.href) || !!fallback;
-    const custom = !!declaration?.onPress || !actual || !!origin && origin.key !== previous?.key;
-    return { hasOrigin: !!actual, visible, label: declaration?.onPress ? declaration.title || 'Back' : actual ? entry?.originTitle || actual.title || campusOwnerTitle(actual.href) : declaration?.title || fallback?.title || 'Back', disabled: !!m.tabChange || !!declaration?.disabled || matchingGuards(key).some(item => item.blocked) || Platform.OS === 'web' && browser.pending && !browserEntry(), custom, onPress: () => requestBack(key) };
+    const custom = !!declaration?.onPress || !!declaration?.preferFallback || !actual || !!origin && origin.key !== previous?.key;
+    return { hasOrigin: !!actual, visible, label: declaration?.onPress || declaration?.preferFallback ? declaration.title || 'Back' : actual ? entry?.originTitle || actual.title || campusOwnerTitle(actual.href) : declaration?.title || fallback?.title || 'Back', disabled: !!m.tabChange || !!declaration?.disabled || matchingGuards(key).some(item => item.blocked) || Platform.OS === 'web' && browser.pending && !browserEntry(), custom, onPress: () => requestBack(key) };
   };
   const configurationSnapshot = (caller: string, scope: string): TabConfigurationSnapshot | null => {
     const m = model.current, key = focusedCampusRoute(m.state)?.key;
@@ -339,6 +343,9 @@ export function BackNavigationProvider({ children }: React.PropsWithChildren) {
       // is materialized. JUMP_TO owns creating that first real tab entry.
       if (!tabs.routeNames?.includes(name)) return;
       if (route && tabs.routes[tabs.index]?.key === route.key) { reselectTab(caller,scope,root); return; }
+      if (name === 'more' && route?.state && focusedCampusRoute(route.state)?.name !== owner.baseRouteName) {
+        reselectTab(caller,scope,root,true); return;
+      }
       confirm(key,() => {
         browser.begin(tabHref(root),browserEntry());
         navigation?.dispatch({ type: 'JUMP_TO',target: tabs.key,payload: { name,...(route?.params ? { params: route.params } : {}) } });
@@ -506,14 +513,14 @@ export function useCampusNavigation(currentHref?: string) {
 export function useHeaderBack(routeKey?: string): HeaderBack { return useContext(Context)?.header(routeKey) ?? hidden; }
 /** Reviewed local returns only. The callback retains the parent draft and owns
  * any nested-loss confirmation; actual route removal remains SDK-guarded. */
-type ScreenBackProps = { fallbackHref?: string; title?: string; disabled?: boolean; priority?: number } &
+type ScreenBackProps = { fallbackHref?: string; preferFallback?: boolean; title?: string; disabled?: boolean; priority?: number } &
   ({ onPress: () => void; preservesDraft?: true } | { onPress?: () => void; preservesDraft?: undefined });
-export function ScreenBack({ fallbackHref, title, disabled, onPress, preservesDraft, priority = 0 }: ScreenBackProps) {
+export function ScreenBack({ fallbackHref, preferFallback, title, disabled, onPress, preservesDraft, priority = 0 }: ScreenBackProps) {
   const context = useContext(Context), route = useRoute(), { scopeKey } = useSession(), focused = useIsFocused(), id = useId(), callback = useRef(onPress); callback.current = onPress;
   useLayoutEffect(() => {
     if (!context || !focused || focusedCampusRoute(context.model.current.state)?.key !== route.key) return;
-    return context.registerBack({ id,key: route.key,scope: scopeKey,...(fallbackHref ? { fallbackHref: canonicalNativeHref(fallbackHref) } : {}),title,disabled,priority,...(onPress ? { onPress: () => callback.current?.(),...(preservesDraft === true ? { preservesDraft: true as const } : {}) } : {}) });
-  }, [context?.model,focused,route.key,scopeKey,fallbackHref,title,disabled,priority,!!onPress,preservesDraft]);
+    return context.registerBack({ id,key: route.key,scope: scopeKey,...(fallbackHref ? { fallbackHref: canonicalNativeHref(fallbackHref) } : {}),preferFallback,title,disabled,priority,...(onPress ? { onPress: () => callback.current?.(),...(preservesDraft === true ? { preservesDraft: true as const } : {}) } : {}) });
+  }, [context?.model,focused,route.key,scopeKey,fallbackHref,preferFallback,title,disabled,priority,!!onPress,preservesDraft]);
   return null;
 }
 export function useScreenExitGuard(options: ScreenExitGuard) {

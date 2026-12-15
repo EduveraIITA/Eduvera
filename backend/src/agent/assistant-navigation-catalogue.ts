@@ -111,7 +111,11 @@ function readOnlyDestinationHref(value: string, scope: NavigationScope) {
   }
   // The shell uses this to load the workspace without materializing records.
   // Owners that prepare records on entry also use it for their domain reads.
-  url.searchParams.set('projection_only', '1');
+  if (path === '/areas/calendar') {
+    // Plain Calendar composes authorized reads; editor and acknowledgement URLs are separate.
+    if (keys.some(key => !['date', 'scope', 'student_id', 'surface', 'view', 'projection_only'].includes(key))) return;
+    url.searchParams.delete('projection_only');
+  } else url.searchParams.set('projection_only', '1');
   url.searchParams.sort();
   return `${path}${url.search}`;
 }

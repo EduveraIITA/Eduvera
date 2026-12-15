@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { campusPolicyHref } from '../src/lib/campus-policy-route';
 import test from 'node:test';
 import { BaseRouter } from 'expo-router/build/react-navigation/routers/BaseRouter';
 import { getPathFromState } from 'expo-router/build/fork/getPathFromState';
@@ -18,6 +19,7 @@ import {
   projectCampusExistingBack,
   projectCampusOriginReturn,
   projectCampusTabReset,
+  campusWorkspaceTabState,
   sameCampusHref,
   type CampusNavigationRoute,
   type CampusNavigationState,
@@ -600,4 +602,39 @@ test('elective Back returns the exact retained request then group instance with 
     assert.deepEqual(campusRemovedGuards([guard],[request.key],scope),{blocked:true,dirty:[guard]},'journal/busy guard still applies to the exact removed request');
     assert.equal(projectCampusOriginReturn(tree,{scopeKey:scope,originKey:request.key,destinationKey:review.key},scope===liveScope?simulationScope:liveScope),null);
   }
+});
+
+test('selecting More resets its deep stack and preserves the source and other tabs', () => {
+  const fixture = retainedFixture();
+  const root = fixture.more.routes[0]!;
+  const setup = { key: 'more-setup', name: '[...path]', params: { path: ['setup', 'responsibilities'], section: 'roles' } };
+  const tabs = campusWorkspaceTabState(fixture.state)!;
+  const more = navigator(fixture.more.key, 'stack', [root, setup]);
+  const nextTabs = { ...tabs, routes: tabs.routes.map(route => route.name === 'more' ? { ...route, state: more } : route) };
+  const state = freeze({ ...fixture.state, routes: fixture.state.routes.map(route => ({ ...route, state: nextTabs })) });
+  const reset = projectCampusTabReset(state, { root: '/more', focusedKey: focusedCampusRoute(state)!.key, scopeKey: liveScope, select: 'fullHistory' }, liveScope);
+  assert.ok(reset);
+  assert.deepEqual(reset.removedKeys, [root.key, setup.key]);
+  assert.equal(campusHrefForRoute(reset.state, focusedCampusRoute(reset.state)!.key), '/more');
+  assert.equal(findState(reset.state, fixture.areas.key), fixture.areas);
+  assert.equal(findState(reset.state, fixture.work.key), fixture.work);
+  assert.notDeepEqual(campusWorkspaceTabState(reset.state)?.history, tabs.history);
+});
+
+test('a Calendar publication detail opens its exact editor instead of returning to the list', () => {
+  const calendar = '/areas/calendar?date=2026-12-13';
+  const detail = calendar + '&entry=milestones%3Aone';
+  const correction = calendar + '&calendar_action=correct&calendar_date_id=one';
+  assert.equal(campusTransitionKind(detail, correction), 'open');
+  assert.equal(campusTransitionKind(correction, calendar), 'return');
+  assert.deepEqual(campusBackFallback(correction), { href: calendar, title: 'Calendar' });
+});
+
+test('branch policy navigation preserves the exact campus when returning from its editor', () => {
+  const list = campusPolicyHref({ campusId: 'north' });
+  const observations = campusPolicyHref({ campusId: 'north', rule: 'observation' });
+  assert.equal(campusTransitionKind(list, observations), 'open');
+  assert.equal(campusTransitionKind(observations, list), 'return');
+  assert.equal(campusTransitionKind(observations, campusPolicyHref({ campusId: 'south', rule: 'observation' })), 'open');
+  assert.equal(campusBackFallback(observations)?.href, list);
 });

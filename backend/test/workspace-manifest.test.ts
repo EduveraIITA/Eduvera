@@ -56,8 +56,14 @@ function service(snapshot: WorkspaceRepositorySnapshot, dependencies?: {
   care?: { discovery: ReturnType<typeof vi.fn> };
   visits?: { work: ReturnType<typeof vi.fn>; discovery: ReturnType<typeof vi.fn> };
   assessments?: { discovery: ReturnType<typeof vi.fn> };
+  departure?: { discovery: ReturnType<typeof vi.fn> };
 }) {
-  const repository = { load: vi.fn().mockResolvedValue(snapshot) };
+  const repository = {
+    legacyAcademicDay: vi.fn().mockResolvedValue([]),
+    load: vi.fn().mockResolvedValue(snapshot),
+    attendanceTaskPlaces: vi.fn().mockResolvedValue([]),
+    campusSchedule: vi.fn().mockImplementation((_school, _campus, rows) => Promise.resolve(rows)),
+  };
   const clock = {
     now: vi.fn().mockReturnValue(instant),
     read: vi.fn().mockReturnValue({
@@ -91,6 +97,8 @@ function service(snapshot: WorkspaceRepositorySnapshot, dependencies?: {
       dependencies?.care as never,
       undefined,
       dependencies?.assessments as never,
+      undefined,
+      dependencies?.departure as never,
     ),
     repository,
     clock,
@@ -132,6 +140,22 @@ describe("workspace HTTP boundary", () => {
 });
 
 describe("responsibility-composed workspace manifest", () => {
+  it("exposes Departure coordination from current native authority without requiring an assignment", async () => {
+    const departure = { discovery: vi.fn().mockResolvedValue({ can_manage:true }) };
+    const member = { ...user, role:"staff" as const };
+    const snapshot = { ...base, membership_roles:["staff" as const] };
+    const workspace = service(snapshot,{departure}).instance;
+    const view = {mode:"live" as const,institution_id:ids.school,namespace_id:`live:${ids.school}` as const};
+    const authorized = await workspace.manifest(member,null,view);
+    expect(authorized.areas.find(area=>area.key==="departure")?.surfaces).toMatchObject([
+      {key:"manage",href:"/areas/departure/manage"},
+    ]);
+    expect(departure.discovery).toHaveBeenCalledWith(member,ids.school);
+    departure.discovery.mockResolvedValue({can_manage:false});
+    const revoked = await workspace.manifest(member,null,view);
+    expect(revoked.areas.some(area=>area.key==="departure")).toBe(false);
+  });
+
   it('discovers only registered visitor plans without granting management or organiser private-thread access', async () => {
     const visits = { work: vi.fn().mockResolvedValue({ needs_me: [], waiting: [] }), discovery: vi.fn().mockResolvedValue({ can_manage: false, has_shared: false, has_questions: false, has_registered: true }) };
     const current = service({ ...base, membership_roles: ['member'], access_scope: 'assigned_work', assignments: [] }, { visits });
@@ -155,6 +179,7 @@ describe("responsibility-composed workspace manifest", () => {
     const assigned = await current.instance.manifest(user, null, view), area = assigned.areas.find(item => item.key === "care")!;
     expect(area.capabilities).toEqual(["restricted_care.assigned.view", "restricted_care.intake", "restricted_care.team.manage"]);
     expect(area.capabilities).not.toContain("safeguarding.review");
+    expect(assigned.work.items.some(item => item.source?.domain === "restricted_care")).toBe(false);
     expect(current.repository.load).toHaveBeenCalled(); expect(care.discovery).toHaveBeenCalledWith(user, ids.school);
     care.discovery.mockResolvedValue({ can_report: false, can_manage_team: false, has_assignments: false });
     expect((await current.instance.manifest(user, null, view)).areas.some(item => item.key === "care")).toBe(false);
@@ -295,7 +320,14 @@ describe("responsibility-composed workspace manifest", () => {
       slot_type: "class", responsible_agent_id: ids.agent, space_label: "Lab 1",
       starts_at: "2026-10-19T03:30:00Z", ends_at: "2026-10-19T04:15:00Z", source_domain: "timetable",
     }]) };
-    const result = await service(snapshot, { temporal }).instance.manifest({ ...user, role: "staff" }, null,
+    const workspace = service(snapshot, { temporal });
+    workspace.repository.legacyAcademicDay.mockResolvedValue([{
+      id: "legacy-source", occurrence_id: "legacy-source", occurrence_date: "2026-10-19", period_number: 2,
+      class_domain_id: ids.scope, class_label: "Class 6A", title: "Programming", subject_label: null,
+      responsible_agent_id: null, viewer_teaches: true, legacy_period_id: "legacy-source",
+      starts_at: "2026-10-19T03:30:00Z", ends_at: "2026-10-19T04:15:00Z", source_domain: "timetable", source_revision: 1,
+    }]);
+    const result = await workspace.instance.manifest({ ...user, role: "staff" }, null,
       { mode: "live", institution_id: ids.school, namespace_id: `live:${ids.school}` });
     expect(result.areas.find(area => area.key === "timetable")?.surfaces).toEqual([
       expect.objectContaining({ key: "sessions", href: "/areas/timetable/session", capabilities: ["learning.sessions.manage"] }),
@@ -411,7 +443,7 @@ describe("responsibility-composed workspace manifest", () => {
       href: "/areas/attendance/registers?date=2026-10-01&register_id=register-1",
       action_label: "Review register", source_label: "Attendance", tone: "attention" };
     const activities = { load: vi.fn().mockResolvedValue({ assignments: [], now: [], next: [], work: [item] }) };
-    const current = service(base, { activities });
+    const current = service({ ...base, is_campus_admin: true }, { activities });
     const view = { mode: "live" as const, institution_id: ids.school, namespace_id: `live:${ids.school}` as const };
     const pending = await current.instance.manifest(user, null, view);
     expect(pending.work).toEqual({ total: 1, counts: { needs_me: 1, waiting: 0 }, coverage: "complete", items: [item] });
@@ -458,12 +490,16 @@ describe("responsibility-composed workspace manifest", () => {
   });
 
   it("treats administrator membership as setup authority plus institution oversight", async () => {
-    const result = await service(base).instance.manifest(user, null, {
+    const result = await service({ ...base, is_campus_admin: true }).instance.manifest(user, null, {
       mode: "live", institution_id: ids.school, namespace_id: `live:${ids.school}`,
     });
 
     expect(result.areas).toEqual([
-      expect.objectContaining({key:"attendance",capabilities:["attendance.view"]}),
+      expect.objectContaining({ key: "attendance", capabilities: ["attendance.registers.view", "attendance.thresholds.view"],
+        surfaces: [
+          expect.objectContaining({ key: "registers", href: "/areas/attendance/registers?projection_only=1", capabilities: ["attendance.registers.view"] }),
+          expect.objectContaining({ key: "thresholds", href: "/areas/attendance/thresholds" }),
+        ] }),
       expect.objectContaining({
         key: "timetable",
         capabilities: ["schedule.manage"],
@@ -530,6 +566,44 @@ describe("responsibility-composed workspace manifest", () => {
       scopes: [{ kind: "institution", id: ids.school, label: "Cambridge International School" }],
     });
     expect(JSON.stringify(result)).not.toMatch(/principal|portal/i);
+  });
+
+  it("does not treat two related classes with the same name as one family scope", async () => {
+    const otherClass = "00000000-0000-4000-8000-000000000996";
+    const otherStudent = "00000000-0000-4000-8000-000000000999";
+    const child = { relationship:"dependent" as const, student_id:ids.scope, student_label:"Learner A",
+      class_section_id:ids.scope, class_label:"Class 7 A", enrollment_revision:1 };
+    const second = { ...child, student_id:otherStudent, student_label:"Learner B" };
+    const manifest = (class_section_id:string) => service({
+      ...base,membership_roles:["guardian"],relationships:[child,{...second,class_section_id}],
+    }).instance.manifest({...user,role:"parent"},null,{
+      mode:"live",institution_id:ids.school,namespace_id:`live:${ids.school}`,
+    });
+    expect((await manifest(ids.scope)).context.scope_label).toBe("Class 7 A");
+    expect((await manifest(otherClass)).context.scope_label).toBeNull();
+  });
+
+  it("scopes a current attendance completion message by its register place while retaining unknown locations", async () => {
+    const sibling = "00000000-0000-4000-8000-000000000997";
+    const unknown = "00000000-0000-4000-8000-000000000998";
+    const task = {
+      id: ids.message, message_kind: "task", state: "delivered", subject: "Attendance register needs completion",
+      summary: "Class 6A has not been submitted.", payload: { date: "2026-10-19", class_section_id: ids.scope },
+      reaction_kind: "attendance_completion_task", source_domain: "attendance", response_due_at: null, expires_at: null,
+      queued_at: instant.toISOString(), updated_at: instant.toISOString(),
+    } as const;
+    const { instance, repository } = service({ ...base,
+      campuses:[{id:ids.scope,name:"North Campus"},{id:sibling,name:"South Campus"}],
+      messages:[task,{...task,id:unknown,subject:"Register with no confirmed campus"}],
+    });
+    repository.attendanceTaskPlaces.mockResolvedValue([
+      {message_id:ids.message,campus_id:ids.scope,location_label:"North Campus"},
+    ]);
+    const environment = {mode:"live",institution_id:ids.school,namespace_id:`live:${ids.school}`} as const;
+    const north = await instance.manifest(user,null,environment,{campusId:ids.scope});
+    const south = await instance.manifest(user,null,environment,{campusId:sibling});
+    expect(north.work.items).toContainEqual(expect.objectContaining({id:ids.message,subject_label:"North Campus"}));
+    expect(south.work.items.map(item=>item.id)).toEqual([unknown]);
   });
 
   it("composes separately scoped duties and team-owned work without selecting a role portal", async () => {
@@ -718,7 +792,7 @@ describe("responsibility-composed workspace manifest", () => {
 
   it("adds explicit operational responsibility alongside administrator schedule planning", async () => {
     const result = await service({
-      ...base,
+      ...base, is_campus_admin: true,
       assignments: [{
         id: ids.responsibility,
         owner_agent_id: ids.agent,
@@ -742,7 +816,11 @@ describe("responsibility-composed workspace manifest", () => {
     });
 
     expect(result.areas).toEqual([
-      expect.objectContaining({key:"attendance",capabilities:["attendance.view"]}),
+      expect.objectContaining({ key: "attendance", capabilities: ["attendance.registers.view", "attendance.thresholds.view"],
+        surfaces: [
+          expect.objectContaining({ key: "registers", href: "/areas/attendance/registers?projection_only=1", capabilities: ["attendance.registers.view"] }),
+          expect.objectContaining({ key: "thresholds", href: "/areas/attendance/thresholds" }),
+        ] }),
       expect.objectContaining({ key: "timetable", capabilities: ["schedule.manage"] }),
       expect.objectContaining({ key: "calendar", capabilities: ["schedule.manage"] }),
       expect.objectContaining({

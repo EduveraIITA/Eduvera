@@ -87,12 +87,50 @@ describe("request inbox projection", () => {
     const service = new RequestsService({} as DatabaseService) as unknown as { feeDueWorkspaceItems: (user: AuthUser, scope: unknown, relationship: "self") => Promise<RequestInboxItem[]> };
     await expect(service.feeDueWorkspaceItems({ id: "account" } as AuthUser, { student_id: "student" }, "self")).rejects.toThrow("Current fee obligations could not be loaded");
   });
+  it("keeps event Work actionable for the exact learner, guardian grant and response deadline", () => {
+    const service = new RequestsService({} as DatabaseService) as unknown as {
+      eventItems(rows: unknown[], scope: unknown, relationship: "self" | "dependent"): RequestInboxItem[];
+    };
+    const now = executionNow().getTime();
+    const future = new Date(now + 3_600_000);
+    const scope = { student_id: "child-b", student_name: "Second child", timezone: "Asia/Kathmandu" };
+    const row = {
+      event_id: "visit", title: "Museum visit", starts_at: future,
+      payment_due_on: null, payment_due_at: null,
+      requires_rsvp: false, requires_guardian_consent: true, payment_required: false,
+      participation_requirement: "mandatory", rsvp_status: "accepted", consent_status: "pending", can_consent: true,
+      fee_invoice_id: null, invoice_amount_paise: 0, paid_paise: 0, required_items: 1, required_completed: 0,
+    };
+    expect(service.eventItems([row], scope, "dependent")).toEqual([expect.objectContaining({
+      kind: "event_consent", subject_label: "Second child", due_at: future.toISOString(),
+      href: "/areas/events/calendar/visit?scope=dependent&student_id=child-b&focus=consent",
+    })]);
+    expect(service.eventItems([row], scope, "self")).toEqual([]);
+    expect(service.eventItems([{ ...row, can_consent: false }], scope, "dependent")).toEqual([]);
+    expect(service.eventItems([{ ...row, starts_at: new Date(now - 1), consent_status: "granted" }], scope, "dependent")).toEqual([]);
+    expect(service.eventItems([{ ...row, starts_at: new Date(now - 1) }], scope, "dependent")).toEqual([]);
+    const invite = { ...row, requires_rsvp: true, participation_requirement: "optional", rsvp_status: "pending" };
+    expect(service.eventItems([{ ...invite, payment_required: true }], scope, "self")).toEqual([]);
+    expect(service.eventItems([{ ...invite, payment_required: true }], scope, "dependent")[0]?.kind).toBe("event_rsvp");
+    expect(service.eventItems([invite], scope, "self")[0]?.kind).toBe("event_rsvp");
+    expect(service.eventItems([{ ...invite, starts_at: new Date(now - 1) }], scope, "self")).toEqual([]);
+
+    const paymentDueAt = new Date(now - 60_000);
+    const paidEvent = { ...row, payment_required: true, consent_status: "granted", starts_at: new Date(now - 1),
+      invoice_amount_paise: 5000, payment_due_on: "2026-12-10", payment_due_at: paymentDueAt };
+    expect(service.eventItems([paidEvent], scope, "dependent")).toEqual([expect.objectContaining({
+      kind: "event_payment", due_at: paymentDueAt.toISOString(), priority: "urgent",
+    })]);
+  });
+
   it("composes broad operational queues only from exact institution responsibilities", async () => {
     const service = new RequestsService({} as DatabaseService);
     const probe = service as unknown as {
       principalItems: (user: AuthUser, scope: unknown) => Promise<RequestInboxItem[]>;
       principalCanonicalItems: (user: AuthUser, scope: unknown) => Promise<RequestInboxItem[]>;
+      policyAcknowledgementItems: (user: AuthUser, schoolId: string) => Promise<RequestInboxItem[]>;
     };
+    vi.spyOn(probe, "policyAcknowledgementItems").mockResolvedValue([]);
     const principalItems = vi.spyOn(probe, "principalItems").mockResolvedValue([
       { ...item("attendance-review", "high", "2026-10-19T12:00:00Z", "attendance"), source_id: "attendance-review", href: "/areas/attendance/coordination" },
       { ...item("fee-review", "high", "2026-10-19T12:00:00Z", "finance"), source_id: "fee-review", href: "/areas/fees/ledger" },
@@ -141,7 +179,9 @@ describe("request inbox projection", () => {
     const probe = service as unknown as {
       teacherItems: (user: AuthUser, scope: unknown) => Promise<RequestInboxItem[]>;
       teacherCanonicalItems: (user: AuthUser, scope: unknown) => Promise<RequestInboxItem[]>;
+      policyAcknowledgementItems: (user: AuthUser, schoolId: string) => Promise<RequestInboxItem[]>;
     };
+    vi.spyOn(probe, "policyAcknowledgementItems").mockResolvedValue([]);
     const schoolId = "20000000-0000-4000-8000-000000000002";
     const actor = { id: "10000000-0000-4000-8000-000000000001", active_school_id: schoolId } as AuthUser;
     const scenarioId = "30000000-0000-4000-8000-000000000003";
@@ -324,12 +364,18 @@ describe("request inbox projection", () => {
       submission_authorized: true, instructional: true, date_open: true, can_mark: true, availability_reason: null,
     };
 
-    expect(attendanceRegisterRequestItems("principal", "2026-10-13", [register], false)).toEqual([]);
-    expect(attendanceRegisterRequestItems("principal", "2026-10-13", [register], true, false)).toEqual([]);
-    expect(attendanceRegisterRequestItems("principal", "2026-10-13", [register], true, true)).toMatchObject([
-      { source_id: "class-1", kind: "attendance_register", status_label: "Not started", priority: "normal" },
+    register.submission_due_at = new Date("2026-10-13T09:30:00Z");
+    register.submission_escalates_at = new Date("2026-10-13T10:30:00Z");
+    const earlier = new Date("2026-10-13T09:29:59.999Z");
+    const cutoff = new Date("2026-10-13T09:30:00Z");
+    const escalation = new Date("2026-10-13T10:30:00Z");
+    expect(attendanceRegisterRequestItems("teacher", "2026-10-13", [register], earlier)).toEqual([]);
+    expect(attendanceRegisterRequestItems("principal", "2026-10-13", [register], cutoff)).toEqual([]);
+    expect(attendanceRegisterRequestItems("teacher", "2026-10-13", [register], cutoff)).toMatchObject([
+      { source_id: "class-1", kind: "attendance_register", status_label: "Not started", due_at: "2026-10-13T09:30:00.000Z" },
     ]);
-    expect(attendanceRegisterRequestItems("principal", "2026-10-13", [{ ...register, submission_status: "submitted" }], true)).toEqual([]);
+    expect(attendanceRegisterRequestItems("principal", "2026-10-13", [register], escalation)).toHaveLength(1);
+    expect(attendanceRegisterRequestItems("principal", "2026-10-13", [{ ...register, submission_status: "submitted" }], escalation)).toEqual([]);
   });
 
   it("stacks urgent work first and orders equal priorities by deadline", () => {

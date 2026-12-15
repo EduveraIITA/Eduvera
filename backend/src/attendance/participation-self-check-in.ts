@@ -16,7 +16,7 @@ import type { ParticipationKernelRegister } from "./activity-attendance.service.
 type Tx = Transaction<Database>;
 export interface ParticipationSelfCheckInInput {
   source_reference: string;
-  window: { opens_at: string; closes_at: string };
+  window: { opens_at: string; closes_at: string; campus_rule?: { campus_id: string; revision: number } };
 }
 interface Runtime {
   commands: DomainCommandGatewayPort; journal: DomainEventJournalPort; configured: ConfiguredCommandPort;
@@ -39,6 +39,7 @@ export async function recordParticipationSelfCheckIn(tx: Tx, runtime: Runtime, u
   rawInput: ParticipationSelfCheckInInput, request: AuthenticatedRequest) {
   const input = z.object({ source_reference: z.string().uuid(), window: z.object({
     opens_at: z.string().datetime({ offset: true }), closes_at: z.string().datetime({ offset: true }),
+    campus_rule: z.object({ campus_id: z.uuid(), revision: z.number().int().positive() }).strict().optional(),
   }).strict() }).strict().parse(rawInput);
   const now = executionNow();
   if (Date.parse(input.window.opens_at) > now.getTime() || Date.parse(input.window.closes_at) <= now.getTime()) {

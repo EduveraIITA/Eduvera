@@ -26,7 +26,7 @@ const snapshot: WorkspaceRepositorySnapshot = {
 };
 
 async function manifest(source = snapshot, actor = user) {
-  const workspace = new WorkspaceService({ load: vi.fn().mockResolvedValue(source) } as never, {
+  const workspace = new WorkspaceService({ legacyAcademicDay: () => Promise.resolve([]), load: vi.fn().mockResolvedValue(source) } as never, {
     now: () => at,
     read: () => ({ instant: at, iso_instant: at.toISOString(), local_date: "2026-10-20", local_time: "12:00:00",
       institution_id: schoolId, time_zone: "Asia/Kolkata", environment_kind: "live", namespace_id: `live:${schoolId}` }),

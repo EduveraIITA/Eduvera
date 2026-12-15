@@ -1,3 +1,6 @@
+import { resolveActivityCampuses } from './activity-campus.js';
+import { readScopedTimetable } from './scoped-timetable.js';
+import { campusFilterOptions } from '../common/campus-filter.js';
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -14,8 +17,10 @@ import { PLAN_OCCURRENCE_PORT, type PlanOccurrencePort, type PlanOccurrenceProje
 import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from '../campus-model-core/human-agent-identity.port.js';
 import { RESPONSIBILITY_PROJECTION_PORT, type ResponsibilityProjectionPort } from '../campus-model-core/responsibility-projection.port.js';
 import { SchoolEventService } from '../school/school-event.service.js';
-import { activityActionInput, activityPlanInput, activityRangeInput, activityOccurrenceRangeInput, activityRevisionInput, type ActivityOccurrence, type ActivityPlanInput } from './activity.contracts.js';
+import { activityActionInput, activityPlanInput, activityPlanRangeInput, activityOccurrenceRangeInput, activityRevisionInput, type ActivityOccurrence, type ActivityPlanInput } from './activity.contracts.js';
 import { ActivityOccurrenceEngine, activityOccurrenceId, firstOccurrenceConflict, timezoneTransitionDates, type ActivityOccurrenceQuery, type PlanningDb } from './activity-occurrence.engine.js';
+import { planningPlaces } from '../common/campus-place-trail.js';
+import { assertClassCampusTermWindow, campusTermConflict, campusTermConflictMessage } from './campus-term-windows.js';
 import { lockSchedule } from '../day-plans/schedule.js';
 import { assessmentWorkHref, eventWorkHref } from '../workspace/canonical-application-links.js';
 import { assertSpacesNotResidential } from '../common/campus-space-use.js';
@@ -31,6 +36,7 @@ type ActivityRequest = Pick<AuthenticatedRequest, "authUser" | "requestId">;
 
 interface PlanRow {
   id: string; school_id: string; class_section_id: string | null; term_id: string | null; offering_id: string | null;
+  lab_batch_id: string | null;
   state: 'draft' | 'published' | 'discarded' | 'cancelled'; starts_on: string; ends_on: string | null;
   revision: number; planning_origin: 'academic' | 'activity'; activity_title: string;
   activity_purpose: ActivityPlanInput['purpose']; activity_description: string; activity_timezone: string;
@@ -208,22 +214,22 @@ export class ActivityPlanningService {
     const reviewers = actingPeople.filter(person => eligible.some(authority => authority.user_id === person.user_id && authority.can_review))
       .map(person => ({ id: person.person_id, label: person.label }));
     const groups = (await sql<{ id: string; label: string; kind: string }>`
-      SELECT 'class:'||id::text AS id,concat('Class ',grade,section) AS label,'class'::text AS kind FROM class_sections WHERE school_id=${schoolId}::uuid
+      SELECT 'class:'||id::text AS id,academic_class_label(cohort_kind,grade,section) AS label,'class'::text AS kind FROM class_sections WHERE school_id=${schoolId}::uuid
       UNION ALL SELECT 'group:'||id::text,name,'group' FROM participation_groups WHERE school_id=${schoolId}::uuid AND is_active
       ORDER BY kind,label,id`.execute(this.db)).rows;
     groups.push(...(await this.db.transaction().execute(tx => this.responsibilities.listPlanningTeams(tx, { school_id: schoolId, at: executionNow().toISOString() })))
       .map(team => ({ id: `team:${team.id}`, label: team.label, kind: 'team' })));
-    const spaces = (await sql<{ id: string; label: string }>`SELECT id,name AS label FROM campus_spaces WHERE school_id=${schoolId}::uuid AND status='active' ORDER BY name,id`.execute(this.db)).rows;
+    const spaces = (await planningPlaces(this.db, schoolId)).map(({ id, label }) => ({ id, label }));
     const canCreatePlaces = (await sql<{ allowed: boolean }>`SELECT EXISTS(SELECT 1 FROM school_memberships membership
       JOIN users account ON account.id=membership.user_id AND account.is_active
       WHERE membership.school_id=${schoolId}::uuid AND membership.user_id=${user.id}::uuid AND membership.role='admin' AND membership.is_active) AS allowed`.execute(this.db)).rows[0]?.allowed ?? false;
     const campuses = canCreatePlaces ? (await sql<{ id: string; label: string; is_primary: boolean }>`SELECT id,name AS label,is_primary
       FROM institution_campuses WHERE school_id=${schoolId}::uuid AND status='active' ORDER BY is_primary DESC,name,id`.execute(this.db)).rows : [];
-    const classes = (await sql<{ id: string; label: string }>`SELECT id,concat('Class ',grade,section) AS label FROM class_sections WHERE school_id=${schoolId}::uuid ORDER BY grade,section,id`.execute(this.db)).rows;
+    const classes = (await sql<{ id: string; label: string }>`SELECT id,academic_class_label(cohort_kind,grade,section) AS label FROM class_sections WHERE school_id=${schoolId}::uuid ORDER BY grade,section,id`.execute(this.db)).rows;
     const subjects = (await sql<{ id: string; label: string }>`SELECT id,name AS label FROM subjects WHERE school_id=${schoolId}::uuid ORDER BY name,id`.execute(this.db)).rows;
     const terms = (await sql<{ id: string; label: string; starts_on: string; ends_on: string }>`SELECT id,name AS label,starts_on::text,ends_on::text FROM academic_terms WHERE school_id=${schoolId}::uuid ORDER BY starts_on DESC,id`.execute(this.db)).rows;
     const offerings = await offeringAcademicReferences(this.db, schoolId);
-    return { school_id: schoolId, timezone: school.timezone, offerings, can_manage: true, can_create_places: canCreatePlaces, campuses, people, recorders, reviewers, groups, spaces, classes, subjects, terms,
+    return { school_id: schoolId, timezone: school.timezone, offerings, can_manage: true, supports_course_lab_batches: true as const, can_create_places: canCreatePlaces, campuses, people, recorders, reviewers, groups, spaces, classes, subjects, terms,
       purposes: ['teaching', 'duty', 'training', 'meeting', 'other'], people_limit: 2000, people_truncated: people.length === 2000 };
   }
 
@@ -240,6 +246,8 @@ export class ActivityPlanningService {
     const first = periods[0];
     const personIds = (await sql<{ id: string }>`SELECT person_id AS id FROM schedule_plan_people WHERE version_id=${row.id}::uuid ORDER BY person_id`.execute(db)).rows.map(item => item.id);
     const groupIds = (await sql<{ id: string }>`SELECT group_kind||':'||group_id::text AS id FROM schedule_plan_groups WHERE version_id=${row.id}::uuid ORDER BY group_kind,group_id`.execute(db)).rows.map(item => item.id);
+    const labBatch = row.lab_batch_id ? (await sql<{ name: string }>`SELECT name FROM participation_groups
+      WHERE school_id=${row.school_id}::uuid AND id=${row.lab_batch_id}::uuid`.execute(db)).rows[0] : null;
     const supersessions = (await sql<{ replacement_plan_id:string;from:string;until:string|null;effective_from:Date;effective_until:Date|null;permanent:boolean }>`SELECT
       replacement_version_id AS replacement_plan_id,(effective_from AT TIME ZONE ${row.activity_timezone})::date::text AS "from",
       (effective_until AT TIME ZONE ${row.activity_timezone})::date::text AS until,effective_from,effective_until,
@@ -258,6 +266,7 @@ export class ActivityPlanningService {
       space_id: first?.space_id ?? null, person_ids: personIds, group_ids: groupIds,
       lead_person_id: row.lead_person_id, recorder_person_id: row.recorder_person_id, reviewer_person_id: row.reviewer_person_id,
       attendance_mode: row.attendance_mode, class_section_id: row.class_section_id, term_id: row.term_id, offering_id: row.offering_id,
+      lab_batch_id: row.lab_batch_id, lab_batch_name: labBatch?.name ?? null,
       academic_context: row.offering_id ? await offeringAcademicContext(db, row.school_id, row.offering_id) : null,
       subject_id: first?.subject_id ?? null, source: row.planning_origin, source_ref: row.id,
       source_href: row.planning_origin === 'academic' ? `/areas/timetable/planning?class=${row.class_section_id}&term=${row.term_id}` : null,
@@ -272,15 +281,35 @@ export class ActivityPlanningService {
 
   async listPlans(user: AuthUser, schoolId: string, query: unknown) {
     await this.manager(this.db, user, schoolId);
-    const range = activityRangeInput.parse(query);
-    const rows = (await sql<PlanRow>`SELECT *,starts_on::text,ends_on::text,count(*) OVER()::int AS total
-      FROM schedule_versions WHERE school_id=${schoolId}::uuid AND NOT baseline AND state<>'discarded'
-        AND starts_on<=${range.until}::date AND (ends_on IS NULL OR ends_on>=${range.from}::date)
-      ORDER BY (schedule_versions.state='draft') DESC,schedule_versions.starts_on DESC,schedule_versions.created_at DESC,schedule_versions.id LIMIT ${PAGE_SIZE} OFFSET ${(range.page - 1) * PAGE_SIZE}`.execute(this.db)).rows;
-    const count = (await sql<{ total: number }>`SELECT count(*)::int AS total FROM schedule_versions
-      WHERE school_id=${schoolId}::uuid AND NOT baseline AND state<>'discarded'
-        AND starts_on<=${range.until}::date AND (ends_on IS NULL OR ends_on>=${range.from}::date)`.execute(this.db)).rows[0]!.total;
-    return { items: await Promise.all(rows.map(row => this.view(this.db, row))), ...range, page_size: PAGE_SIZE, total: count, total_pages: Math.ceil(count / PAGE_SIZE) };
+    const range = activityPlanRangeInput.parse(query);
+    const campuses = await campusFilterOptions(this.db, schoolId, range.campus_id, true);
+    const campusId = range.campus_id;
+    const campusScope = campusId ? sql`(
+      EXISTS (
+        SELECT 1 FROM schedule_periods period
+        JOIN campus_spaces place ON place.id=period.space_id AND place.school_id=plan.school_id
+        WHERE period.version_id=plan.id AND period.slot_type<>'break' AND place.campus_id=${campusId}::uuid
+      ) OR (
+        plan.class_section_id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM schedule_periods period WHERE period.version_id=plan.id
+          AND period.slot_type<>'break' AND period.space_id IS NOT NULL)
+        AND EXISTS (
+          SELECT 1 FROM class_campus_placements placement
+          WHERE placement.school_id=plan.school_id AND placement.class_section_id=plan.class_section_id
+            AND placement.is_primary AND placement.campus_id=${campusId}::uuid
+            AND placement.effective_from<=LEAST(plan.ends_on,${range.until}::date)
+            AND (placement.effective_until IS NULL OR placement.effective_until>=GREATEST(plan.starts_on,${range.from}::date))
+        )
+      )
+    )` : sql`true`;
+    const matching = sql`FROM schedule_versions plan
+      WHERE plan.school_id=${schoolId}::uuid AND NOT plan.baseline AND plan.state<>'discarded'
+        AND plan.starts_on<=${range.until}::date AND (plan.ends_on IS NULL OR plan.ends_on>=${range.from}::date)
+        AND ${campusScope}`;
+    const rows = (await sql<PlanRow>`SELECT plan.*,plan.starts_on::text,plan.ends_on::text ${matching}
+      ORDER BY (plan.state='draft') DESC,plan.starts_on DESC,plan.created_at DESC,plan.id LIMIT ${PAGE_SIZE} OFFSET ${(range.page - 1) * PAGE_SIZE}`.execute(this.db)).rows;
+    const count = (await sql<{ total: number }>`SELECT count(*)::int AS total ${matching}`.execute(this.db)).rows[0]!.total;
+    return { items: await Promise.all(rows.map(row => this.view(this.db, row))), ...range, campuses, page_size: PAGE_SIZE, total: count, total_pages: Math.ceil(count / PAGE_SIZE) };
   }
 
   async getPlan(user: AuthUser, schoolId: string, id: string) {
@@ -294,7 +323,7 @@ export class ActivityPlanningService {
             OR EXISTS(SELECT 1 FROM schedule_activity_occurrence_recorders recorder WHERE recorder.occurrence_id=occurrence.id AND recorder.person_id=${personId}::uuid)) LIMIT 1`.execute(this.db)).rows[0];
       if (!owned || row.state === 'draft') throw new ForbiddenException('This plan is outside your current timetable responsibilities.');
       const plan = await this.view(this.db, row);
-      return { ...plan, person_ids: plan.person_ids.filter(person => person === personId), group_ids: [], can_edit: false,
+      return { ...plan, person_ids: plan.person_ids.filter(person => person === personId), group_ids: [], lab_batch_id: null, lab_batch_name: null, can_edit: false,
         can_plan_change:false,pending_revision_id:null,replacement_windows:[],replacement_window_count:0 };
     }
     return this.view(this.db, row);
@@ -316,18 +345,29 @@ export class ActivityPlanningService {
       if (!permission || (action === 'record' ? !permission.can_record : !permission.can_review))
         throw new BadRequestException(`The selected ${action === 'record' ? 'recorder' : 'reviewer'} does not have current institution attendance ${action} authority. Scheduling an activity cannot grant this permission.`);
     }
-    if (input.space_id && !(await sql`SELECT id FROM campus_spaces WHERE id=${input.space_id}::uuid AND school_id=${schoolId}::uuid AND status='active' FOR SHARE`.execute(db)).rows.length)
-      throw new BadRequestException('Choose an active place in this institution.');
+    const place = input.space_id ? (await sql<{ campus_id: string }>`SELECT campus_id FROM campus_spaces
+      WHERE id=${input.space_id}::uuid AND school_id=${schoolId}::uuid AND status='active' FOR SHARE`.execute(db)).rows[0] : undefined;
+    if (input.space_id && !place) throw new BadRequestException('Choose an active place in this institution.');
+    let teachingTerm = input.term_id;
     if (input.offering_id) {
       const offering = (await sql`SELECT id FROM learning_offerings WHERE school_id=${schoolId}::uuid AND id=${input.offering_id}::uuid AND state='active' FOR SHARE`.execute(db)).rows[0];
       if (!offering) throw new BadRequestException('Choose an active course or learning group from this campus.');
       const academic = await offeringAcademicContext(db, schoolId, input.offering_id);
+      if (input.lab_batch_id) {
+        if (!academic) throw new BadRequestException('Choose an academic course with a configured term for a lab batch.');
+        const batch = (await sql`SELECT id FROM participation_groups WHERE school_id=${schoolId}::uuid
+          AND id=${input.lab_batch_id}::uuid AND is_active FOR SHARE`.execute(db)).rows[0];
+        if (!batch) throw new BadRequestException('Choose an active lab batch group in this institution.');
+      }
       if(academic){
         const campus=(await sql<{timezone:string}>`SELECT timezone FROM schools WHERE id=${schoolId}::uuid`.execute(db)).rows[0]!;
         if(input.timezone!==campus.timezone)throw new ActivityPlanRuleInputRefusal(`Course timetables use the campus timezone (${campus.timezone}) so course enrollment and term dates remain consistent. Use campus time for this course.`);
       }
-      if (academic && (input.starts_on < academic.starts_on || !input.ends_on || input.ends_on > academic.ends_on))
-        throw new BadRequestException('Keep this course plan within its configured term. Basic learning groups can use an open recurring plan without a term.');
+      if (academic) {
+        if (input.starts_on < academic.starts_on || !input.ends_on || input.ends_on > academic.ends_on)
+          throw new BadRequestException('Keep this course plan within its configured term. Basic learning groups can use an open recurring plan without a term.');
+        teachingTerm = academic.term_id;
+      }
       if (publishing && !input.lead_person_id) throw new BadRequestException('Choose the responsible instructor before publishing this course plan.');
       if (input.lead_person_id && !(await sql`SELECT 1 FROM learning_offering_teaching_assignments appointment
         WHERE appointment.school_id=${schoolId}::uuid AND appointment.offering_id=${input.offering_id}::uuid AND appointment.person_id=${input.lead_person_id}::uuid
@@ -345,6 +385,15 @@ export class ActivityPlanningService {
         const eligible = teacher.acting && (await sql`SELECT id FROM school_memberships WHERE school_id=${schoolId}::uuid
           AND user_id=${teacher.user_id}::uuid AND role='staff' AND is_active`.execute(db)).rows.length > 0;
         if (!eligible) throw new BadRequestException('Choose an active teaching person for this academic class. Other participants can use a people group without academic context.');
+      }
+    }
+    if (teachingTerm && input.ends_on) {
+      if (place) {
+        const conflict = await campusTermConflict(db, schoolId, teachingTerm, place.campus_id, input.starts_on, input.ends_on);
+        if (conflict) throw new ActivityPlanRuleInputRefusal(
+          campusTermConflictMessage(input.offering_id ? 'Course dates' : 'Class dates', conflict));
+      } else if (input.class_section_id) {
+        await assertClassCampusTermWindow(db, schoolId, teachingTerm, input.class_section_id, input.starts_on, input.ends_on);
       }
     }
     if (input.subject_id && !(await sql`SELECT id FROM subjects WHERE id=${input.subject_id}::uuid AND school_id=${schoolId}::uuid`.execute(db)).rows.length)
@@ -430,12 +479,16 @@ export class ActivityPlanningService {
         JOIN academic_terms term ON term.id=enrollment.term_id AND term.school_id=plan.school_id
         JOIN students learner ON learner.id=enrollment.student_id AND learner.school_id=plan.school_id
         UNION ALL
-        SELECT enrollment.person_id,'participant','learning_offering',enrollment.id::text,enrollment.revision,
-          GREATEST(plan.begins,GREATEST(enrollment.starts_on,term.starts_on)::timestamp AT TIME ZONE plan.activity_timezone),
-          LEAST(plan.ends,LEAST(enrollment.ends_on,term.ends_on+1)::timestamp AT TIME ZONE plan.activity_timezone)
+        SELECT enrollment.person_id,'participant',basis.kind,basis.id,basis.revision,
+          GREATEST(plan.begins,GREATEST(enrollment.starts_on,term.starts_on,member.starts_on)::timestamp AT TIME ZONE plan.activity_timezone),
+          LEAST(plan.ends,LEAST(enrollment.ends_on,term.ends_on+1,member.ends_on+1)::timestamp AT TIME ZONE plan.activity_timezone)
         FROM plan JOIN learning_offering_enrollments enrollment ON enrollment.school_id=plan.school_id AND enrollment.offering_id=plan.offering_id
         LEFT JOIN learning_offering_academic_contexts binding ON binding.school_id=plan.school_id AND binding.offering_id=plan.offering_id
         LEFT JOIN academic_terms term ON term.id=binding.term_id AND term.school_id=binding.school_id
+        LEFT JOIN participation_group_members member ON member.school_id=plan.school_id AND member.group_id=plan.lab_batch_id AND member.person_id=enrollment.person_id
+        CROSS JOIN LATERAL (VALUES ('learning_offering', enrollment.id::text, enrollment.revision),
+          ('group', member.id::text, member.revision)) basis(kind,id,revision)
+        WHERE (plan.lab_batch_id IS NULL OR member.id IS NOT NULL) AND basis.id IS NOT NULL
         UNION ALL
         SELECT member.person_id,'participant','group',member.id::text,member.revision,
           GREATEST(plan.begins,member.starts_on::timestamp AT TIME ZONE plan.activity_timezone),
@@ -506,10 +559,10 @@ export class ActivityPlanningService {
         await this.assertNoStartedReplacement(db,source,new Date(timing.from).toISOString(),null);
       }
       const newId = input.idempotency_key;
-      await sql`INSERT INTO schedule_versions(id,school_id,class_section_id,term_id,offering_id,state,starts_on,ends_on,created_by,planning_origin,
+      await sql`INSERT INTO schedule_versions(id,school_id,class_section_id,term_id,offering_id,lab_batch_id,state,starts_on,ends_on,created_by,planning_origin,
         activity_title,activity_purpose,activity_description,activity_timezone,recurrence_kind,attendance_mode,lead_person_id,recorder_person_id,reviewer_person_id,
         location_kind,location_label,location_url,replaces_version_id,replaces_source_revision,revision_reason)
-        SELECT ${newId}::uuid,school_id,class_section_id,term_id,offering_id,'draft',${input.starts_on}::date,
+        SELECT ${newId}::uuid,school_id,class_section_id,term_id,offering_id,lab_batch_id,'draft',${input.starts_on}::date,
           CASE WHEN recurrence_kind='once' THEN ${input.starts_on}::date ELSE ends_on END,${req.authUser.id}::uuid,planning_origin,
           activity_title,activity_purpose,activity_description,activity_timezone,recurrence_kind,attendance_mode,lead_person_id,recorder_person_id,reviewer_person_id,
           location_kind,location_label,location_url,id,revision,${input.reason} FROM schedule_versions WHERE id=${id}::uuid`.execute(db);
@@ -536,16 +589,19 @@ export class ActivityPlanningService {
       const command = await this.prepare(db, req, schoolId, current, id, existingId ? 'save' : 'create', input.idempotency_key, input.expected_revision ?? 0, { ...input }, commandContext);
       if (command.status === 'completed') return this.view(db, await this.row(db, schoolId, id));
       if (current && (current.state !== 'draft' || current.planning_origin !== 'activity')) throw new ConflictException('Published plans are read-only. Use the owning academic calendar for academic drafts, or create a new dated activity.');
+      if (current?.lab_batch_id && input.lab_batch_id === undefined) {
+        throw new BadRequestException('This draft has a lab batch. Update the app to review or change its roster selection.');
+      }
       await this.validate(db, schoolId, input);
       const endsOn = input.recurrence === 'once' ? input.starts_on : input.ends_on;
       let revision = 1;
-      if (!current) await sql`INSERT INTO schedule_versions(id,school_id,class_section_id,term_id,offering_id,state,starts_on,ends_on,created_by,
+      if (!current) await sql`INSERT INTO schedule_versions(id,school_id,class_section_id,term_id,offering_id,lab_batch_id,state,starts_on,ends_on,created_by,
         planning_origin,activity_title,activity_purpose,activity_description,activity_timezone,recurrence_kind,attendance_mode,lead_person_id,recorder_person_id,reviewer_person_id,location_kind,location_label,location_url)
-        VALUES(${id}::uuid,${schoolId}::uuid,${input.class_section_id}::uuid,${input.term_id}::uuid,${input.offering_id ?? null}::uuid,'draft',${input.starts_on}::date,${endsOn}::date,${req.authUser.id}::uuid,
+        VALUES(${id}::uuid,${schoolId}::uuid,${input.class_section_id}::uuid,${input.term_id}::uuid,${input.offering_id ?? null}::uuid,${input.lab_batch_id ?? null}::uuid,'draft',${input.starts_on}::date,${endsOn}::date,${req.authUser.id}::uuid,
         'activity',${input.title},${input.purpose},${input.description},${input.timezone},${input.recurrence},${input.attendance_mode},${input.lead_person_id}::uuid,${input.recorder_person_id}::uuid,${input.reviewer_person_id}::uuid,${input.location_kind},${input.location_label},${input.location_url})`.execute(db);
       else {
         revision = current.revision + 1;
-        await sql`UPDATE schedule_versions SET starts_on=${input.starts_on}::date,ends_on=${endsOn}::date,class_section_id=${input.class_section_id}::uuid,term_id=${input.term_id}::uuid,offering_id=${input.offering_id ?? null}::uuid,
+        await sql`UPDATE schedule_versions SET starts_on=${input.starts_on}::date,ends_on=${endsOn}::date,class_section_id=${input.class_section_id}::uuid,term_id=${input.term_id}::uuid,offering_id=${input.offering_id ?? null}::uuid,lab_batch_id=${input.lab_batch_id ?? null}::uuid,
           activity_title=${input.title},activity_purpose=${input.purpose},activity_description=${input.description},activity_timezone=${input.timezone},recurrence_kind=${input.recurrence},
           attendance_mode=${input.attendance_mode},lead_person_id=${input.lead_person_id}::uuid,recorder_person_id=${input.recorder_person_id}::uuid,reviewer_person_id=${input.reviewer_person_id}::uuid,revision=${revision}
           ,location_kind=${input.location_kind},location_label=${input.location_label},location_url=${input.location_url}
@@ -590,7 +646,7 @@ export class ActivityPlanningService {
       const view = await this.view(db, row);
       const editableFields = ['title', 'purpose', 'description', 'timezone', 'starts_on', 'ends_on', 'recurrence', 'weekdays',
         'starts_at', 'ends_at', 'end_day_offset', 'space_id', 'person_ids', 'group_ids', 'lead_person_id', 'recorder_person_id',
-        'reviewer_person_id', 'attendance_mode', 'class_section_id', 'term_id', 'subject_id', 'offering_id', 'location_kind', 'location_label', 'location_url'] as const;
+        'reviewer_person_id', 'attendance_mode', 'class_section_id', 'term_id', 'subject_id', 'offering_id', 'lab_batch_id', 'location_kind', 'location_label', 'location_url'] as const;
       const editable = Object.fromEntries(editableFields.map(key => [key, view[key]]));
       await this.validate(db, schoolId, activityPlanInput.parse({ ...editable, idempotency_key: input.idempotency_key }), true);
       const publishedAt = executionNow().toISOString();
@@ -601,7 +657,14 @@ export class ActivityPlanningService {
       const occurrences = await this.engine.expand(db, schoolId, row.starts_on, until, id);
       const proposed = occurrences.filter(occurrence => occurrence.plan_version_id === id);
       if (!proposed.length) throw new BadRequestException('This plan has no occurrences in its date range.');
-      if (proposed.some(occurrence => !occurrence.participants.some(person => person.attendance_expected !== false) && occurrence.attendance_mode !== 'none')) throw new BadRequestException('A participant group has no eligible people on an affected date. Add people or correct its effective membership.');
+      const hasNoLearner = (occurrence: (typeof proposed)[number]) =>
+        !occurrence.participants.some(person => person.attendance_expected !== false);
+      if (row.lab_batch_id && proposed.some(hasNoLearner)) {
+        throw new ActivityPlanRuleInputRefusal('No enrolled learners belong to the selected lab batch on an affected date.');
+      }
+      if (proposed.some(occurrence => occurrence.attendance_mode !== 'none' && hasNoLearner(occurrence))) {
+        throw new BadRequestException('A participant group has no eligible people on an affected date. Add people or correct its effective membership.');
+      }
       const replacedBounds = replaced?.recurrence_kind==='once'?await this.oneOffReplacementBounds(db,replaced):replaced ? (await sql<{ from: Date | string; until: Date | string | null }>`SELECT
         (${row.starts_on}::date::timestamp AT TIME ZONE ${row.activity_timezone}) AS "from",
         CASE WHEN ${row.ends_on}::date IS NULL THEN NULL ELSE ((${row.ends_on}::date+1)::timestamp AT TIME ZONE ${row.activity_timezone}) END AS until`.execute(db)).rows[0]! : null;
@@ -871,7 +934,15 @@ export class ActivityPlanningService {
     }
     return result;
   }
+  async listScopedOccurrences(user: AuthUser, schoolId: string, query: unknown) {
+    const range = activityOccurrenceRangeInput.parse(query);
+    const person = await this.actingPerson(this.db, user, schoolId);
+    return readScopedTimetable(this.db, schoolId, user.id, person, range,
+      () => this.projectOccurrences(schoolId, range.from, range.until, { source: 'academic' }), PAGE_SIZE);
+  }
+
   async listOccurrences(user: AuthUser, schoolId: string, query: unknown) {
+    const range = activityOccurrenceRangeInput.parse(query);
     const manager = await this.manager(this.db, user, schoolId, false);
     const personId = manager ? await this.db.transaction().execute(async tx => {
       const actor = await this.identities.resolveAccountEndpoint(tx, { school_id: schoolId, user_id: user.id, at: executionNow().toISOString() });
@@ -880,7 +951,9 @@ export class ActivityPlanningService {
     const operatorAuthority = (await this.attendanceAuthority(this.db, schoolId, [user.id]))[0];
     const mayRecord = (occurrence: ActivityOccurrence) => Boolean(personId && occurrence.recorder_person_id === personId && operatorAuthority?.can_record);
     const mayReview = (occurrence: ActivityOccurrence) => Boolean(personId && occurrence.reviewer_person_id === personId && operatorAuthority?.can_review);
-    const range = activityOccurrenceRangeInput.parse(query);
+    const campusId = range.campus_id ?? null;
+    const hasCampusView = Boolean(range.campus_view || campusId);
+    const campusChoices = hasCampusView ? await campusFilterOptions(this.db, schoolId, manager ? range.campus_id : undefined, true) : [];
     const expanded = range.projection_only
       ? await this.projectOccurrences(schoolId, range.from, range.until)
       : await this.ensureOccurrences(schoolId, range.from, range.until);
@@ -889,7 +962,14 @@ export class ActivityPlanningService {
       || occurrence.reviewer_person_id === personId || occurrence.participants.some(person => person.person_id === personId))
       .map(occurrence => mayRecord(occurrence) || mayReview(occurrence) ? occurrence
         : { ...occurrence, participants: occurrence.participants.filter(person => person.person_id === personId) });
-    const page = all.slice((range.page - 1) * PAGE_SIZE, range.page * PAGE_SIZE);
+    const campusesByOccurrence = hasCampusView ? await resolveActivityCampuses(this.db, schoolId, all) : new Map<string, string>();
+    const visibleCampusIds = new Set(campusesByOccurrence.values());
+    const choices = manager ? campusChoices : campusChoices.filter(campus => visibleCampusIds.has(campus.id));
+    const campusNames = new Map(choices.map(campus => [campus.id, campus.name]));
+    const visible = campusId
+      ? all.filter(occurrence => campusNames.has(campusId) && campusesByOccurrence.get(occurrence.id) === campusId)
+      : all;
+    const page = visible.slice((range.page - 1) * PAGE_SIZE, range.page * PAGE_SIZE);
     const items = await Promise.all(page.map(async occurrence => {
       const academicAccess = occurrence.source === 'academic' && occurrence.context_ref
         ? (await sql<{ allowed: boolean }>`SELECT staff_has_class_permission(${schoolId}::uuid,${user.id}::uuid,
@@ -910,16 +990,18 @@ export class ActivityPlanningService {
         ? `/areas/timetable/session?${new URLSearchParams(occurrence.source === 'academic'
           ? {date:occurrence.local_date,class_section_id:occurrence.context_ref!,period_number:String(occurrence.period_number)}
           : {date:occurrence.local_date,occurrence_id:occurrence.id}).toString()}` : null;
-      return { ...occurrence, can_open_register: Boolean(occurrence.attendance_mode !== 'none' &&
+      const occurrenceCampus = campusesByOccurrence.get(occurrence.id);
+      const campusName = occurrenceCampus ? campusNames.get(occurrenceCampus) : undefined;
+      return { ...occurrence, ...(campusName ? { campus_name: campusName } : {}), can_open_register: Boolean(occurrence.attendance_mode !== 'none' &&
         (mayRecord(occurrence) || mayReview(occurrence) || academicAccess)),
         teaching_session_href: lessonHref,
         source_href: occurrence.source === 'academic' ? `/areas/timetable/planning?class=${occurrence.context_ref}&date=${occurrence.local_date}`
           : occurrence.source === 'event' ? eventWorkHref(manager?'manage':'assigned',occurrence.context_ref)
             : occurrence.source === 'examination' ? assessmentWorkHref(manager?'manage':'assigned',occurrence.context_ref,[['focus','exam-day']]) : null };
     }));
-    return { items,
+    return { items, ...(hasCampusView ? { campus_id: campusId, campuses: choices } : {}),
       from: range.from, until: range.until, page: range.page, state: range.state, timezone: (await sql<{ timezone: string }>`SELECT timezone FROM schools WHERE id=${schoolId}::uuid`.execute(this.db)).rows[0]!.timezone,
-      can_manage: manager, page_size: PAGE_SIZE, total: all.length, total_pages: Math.ceil(all.length / PAGE_SIZE) };
+      can_manage: manager, page_size: PAGE_SIZE, total: visible.length, total_pages: Math.ceil(visible.length / PAGE_SIZE) };
   }
 
   /** Called by the existing academic publication path inside its transaction. */

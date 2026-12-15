@@ -7,9 +7,9 @@ import { apiFetch } from '../lib/api';
 import { diningDateBody, diningShiftDate } from '../lib/dining-operations';
 import { useOperationContext } from '../lib/use-operation-context';
 import { ScreenBack, useScreenExitGuard } from '../ui/BackNavigation';
-import { ControlButton, Facts } from '../ui/DomainControls';
+import { LabeledSwitch, ControlButton, Facts } from '../ui/DomainControls';
 import { Field, Notice, Row, Section } from '../ui/components';
-import { DomainText, LabeledSwitch, domainDate, type RecordedWrite } from './ResourcesScreen';
+import { DomainText, domainDate, type RecordedWrite } from './ResourcesScreen';
 import { DiningCampusTimeField, useDiningTime } from './DiningTimeFields';
 import { DiningChoices } from './DiningChoices';
 export function DiningDateWorkspace({root,seriesId,localDate,resolved,write,accepted,sessionContent}:{root:string;seriesId:string;localDate:string;resolved:DiningResolvedDate;write:RecordedWrite;accepted:RecordedCommand|null;sessionContent?:ReactNode}){

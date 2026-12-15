@@ -51,9 +51,17 @@ export async function ensureOperationalStaffProfile(
   if (personProfile) {
     throw new ConflictException("This campus person already has a staff record linked to another account. Review that record instead of creating a duplicate.");
   }
+  return insertOperationalStaffProfile(db, { ...input, person_id: identity.person_id });
+}
+
+/** The caller owns and has already verified the exact person/account link. */
+export async function insertOperationalStaffProfile(db: Transaction<Database>, input: {
+  school_id: string; user_id: string; person_id: string; actor_user_id: string;
+  staff_kind: "teaching" | "non_teaching"; designation: string;
+}) {
   try {
     return await db.insertInto("staff_profiles").values({
-      school_id: input.school_id, user_id: input.user_id, person_id: identity.person_id,
+      school_id: input.school_id, user_id: input.user_id, person_id: input.person_id,
       staff_code: `OPS-${input.user_id.replaceAll("-", "")}`,
       staff_kind: input.staff_kind, designation: input.designation,
       employment_type: "unspecified", joined_on: null, status: "active",

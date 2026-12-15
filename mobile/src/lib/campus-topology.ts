@@ -1,4 +1,7 @@
-import type { CampusSpace, InstitutionCampus, InstitutionSetup } from '../../../packages/contracts/src/institution';
+import { confirmsHostelEligibility, validHostelEligibility } from './hostel-eligibility';
+import { confirmsRoomExamSetup } from './room-exam-setup';
+import { confirmsEquipmentDetails } from './equipment-details';
+import { isCampusHomeRoomKind, type CampusSpace, type InstitutionCampus, type InstitutionSetup } from '../../../packages/contracts/src/institution';
 import type { NativePendingAction, NativePendingScope } from './native-pending-action';
 import { canonicalSpaceKinds } from './canonical-space';
 import { diningCalendarDate } from './dining-operations';
@@ -18,7 +21,7 @@ export function topologySpaceBody(data:InstitutionSetup,current:CampusSpace,inpu
 }
 export function topologyPlacementBody(data:InstitutionSetup,kind:'class'|'staff',id:string,expected:number|null,input:{campus:string;space:string;date:string}){
  const record=kind==='class'?data.classes.find(r=>r.id===id):data.staff.find(r=>r.id===id),actual=record?(kind==='class'?(record as InstitutionSetup['classes'][number]).placement_revision:(record as InstitutionSetup['staff'][number]).assignment_revision):undefined;
- if(!record||actual!==expected||!data.campuses.some(c=>c.id===input.campus&&c.status==='active')||!diningCalendarDate(input.date)||record.effective_from&&input.date<=record.effective_from||kind==='class'&&input.space&&!data.spaces.some(s=>s.id===input.space&&s.campus_id===input.campus&&s.status==='active'&&['classroom','laboratory','workshop','other'].includes(s.kind)))throw new Error('Review the exact current placement, active campus, home room and effective date.');
+ if(!record||actual!==expected||!data.campuses.some(c=>c.id===input.campus&&c.status==='active')||!diningCalendarDate(input.date)||record.effective_from&&input.date<=record.effective_from||kind==='class'&&input.space&&(data.campuses.some(c=>c.id===input.campus&&c.campus_type==='virtual')||!data.spaces.some(s=>s.id===input.space&&s.campus_id===input.campus&&s.status==='active'&&isCampusHomeRoomKind(s.kind))))throw new Error('Review the exact current placement, active campus, home room and effective date.');
  return{campus_id:input.campus,...kind==='class'?{home_space_id:input.space||null}:{},effective_from:input.date,expected_current_revision:expected};
 }
 export function topologySourceBody(data:InstitutionSetup,input:{kind:string;label:string;externalRef:string;capability:string;scope:string;campus:string;space:string;confirmed:boolean}){
@@ -31,21 +34,93 @@ export function topologyHoldingCreateBody(data:InstitutionSetup,input:{campus:st
  if(!type||!campus||input.space&&!data.spaces.some(s=>s.id===input.space&&s.campus_id===campus.id&&s.status==='active')||!text(input.name,2,160)||!/^\d+$/.test(input.quantity)||!Number.isSafeInteger(quantity)||quantity<1||quantity>1000000||input.tag.trim().length>80||type.tracking_mode==='individual'&&!input.tag.trim()||type.tracking_mode==='pooled'&&!!input.tag.trim()||!['available','unavailable','retired'].includes(input.state)||input.notes.trim().length>500)throw new Error('Review the active campus, type, location and exact individual tag or pooled quantity.');
  return{campus_id:campus.id,space_id:input.space||null,resource_type_id:type.id,name:input.name.trim(),quantity,asset_tag:input.tag.trim()||null,state:input.state,notes:input.notes.trim()};
 }
-/** Only the owning keyless setup APIs are added. Uncertain writes remain inspect-only. */
+export function isSourceReceiptAction(action: NativePendingAction) {
+  return action.replayPolicy === 'same_request' &&
+    (action.source?.kind === 'topology_source_registration' || action.source?.kind === 'topology_source_status');
+}
+
+export function observationSourceReceiptPath(action: NativePendingAction) {
+  return `/api/v1/schools/${encodeURIComponent(action.scope.schoolId)}/institution-setup/observation-sources/receipts/${action.clientId}/`;
+}
+
+function sourceReceiptActionAllowed(action: NativePendingAction, scope: NativePendingScope, body: Record<string, unknown>, root: string) {
+  const source = action.source!;
+  const base = root + 'observation-sources/';
+  if (!action.fencedSetupWrite || action.scope.schoolId !== scope.schoolId || body.command_id !== action.clientId ||
+      action.refreshPath !== (action.phase === 'accepted' ? observationSourceReceiptPath(action) : root)) return false;
+  if (source.kind === 'topology_source_status') {
+    return action.method === 'PATCH' && uuid(source.sourceId) && revision(source.revision, 1) &&
+      action.endpoint === base + source.sourceId + '/status/' && Object.keys(body).length === 3 &&
+      body.expected_revision === source.revision && ['active', 'suspended', 'revoked'].includes(String(body.status));
+  }
+  const validText = (v: unknown, min: number, max: number) => typeof v === 'string' && v === v.trim() && text(v, min, max);
+  return action.method === 'POST' && action.endpoint === base && source.sourceId === scope.schoolId && source.revision === 0 &&
+    Object.keys(body).length === 7 && ['device', 'integration'].includes(String(body.kind)) &&
+    validText(body.label, 2, 200) && validText(body.external_ref, 3, 160) &&
+    Array.isArray(body.capabilities) && body.capabilities.length === 1 &&
+    ['observe:gate.movement', 'observe:attendance.capture'].includes(body.capabilities[0]) &&
+    (body.scope_type === 'institution' ? body.scope_id === null :
+      ['campus', 'space'].includes(String(body.scope_type)) && uuid(body.scope_id));
+}
+
+export function confirmSourceReceipt(value: unknown, action: NativePendingAction) {
+  campusTopologyResultPath(value, action);
+  return observationSourceReceiptPath(action);
+}
+
+/** Older keyless setup operations remain inspect-only. */
 export function campusTopologyActionAllowed(action:NativePendingAction,scope:NativePendingScope){
- const root=`/api/v1/schools/${encodeURIComponent(scope.schoolId)}/institution-setup/`,source=action.source;if(action.domain!=='resources'||action.replayPolicy!=='inspect_only'||action.refreshPath!==root||!action.endpoint.startsWith(root)||action.payload.kind!=='json'||!source)return false;
- const b=JSON.parse(action.payload.body) as Record<string,unknown>;if(['command_id','idempotency_key','client_id'].some(k=>k in b))return false;
+ const root=`/api/v1/schools/${encodeURIComponent(scope.schoolId)}/institution-setup/`,source=action.source;if(action.domain!=='resources'||!action.endpoint.startsWith(root)||action.payload.kind!=='json'||!source)return false;
+ const b=JSON.parse(action.payload.body) as Record<string,unknown>;
+ if(isSourceReceiptAction(action))return sourceReceiptActionAllowed(action,scope,b,root);
+ if(action.replayPolicy!=='inspect_only'||action.refreshPath!==root)return false;
+ if(['command_id','idempotency_key','client_id'].some(k=>k in b))return false;
  const tail=action.endpoint.slice(root.length),match=/^(campuses|spaces|assets|classes|staff|observation-sources)\/(?:(?<id>[^/]+)\/(?:(?<sub>location|campus|status)\/)?)?$/.exec(tail),id=match?.groups?.id,sub=match?.groups?.sub;
  if(!match||id&&!uuid(id))return false;
  if(!id)return action.method==='POST'&&source.sourceId===scope.schoolId&&source.revision===0&&!('expected_revision'in b)&&['assets','observation-sources'].includes(match[1]!)&&source.kind===(match[1]==='assets'?'topology_holding_creation':'topology_source_registration');
  if(source.sourceId!==id)return false;
  if(match[1]==='classes'||match[1]==='staff')return action.method===(match[1]==='classes'?'PATCH':'POST')&&sub===(match[1]==='classes'?'location':'campus')&&source.kind===`topology_${match[1]==='classes'?'class':'staff'}_placement`&&(b.expected_current_revision===null?source.revision===0:revision(b.expected_current_revision,1)&&b.expected_current_revision===source.revision)&&typeof b.effective_from==='string'&&diningCalendarDate(b.effective_from)&&uuid(b.campus_id);
- return action.method==='PATCH'&&revision(source.revision,1)&&b.expected_revision===source.revision&&(match[1]==='campuses'&&!sub&&source.kind==='topology_campus'||match[1]==='spaces'&&!sub&&source.kind==='topology_space'||match[1]==='observation-sources'&&sub==='status'&&source.kind==='topology_source_status'&&['active','suspended','revoked'].includes(String(b.status)));
+ return action.method==='PATCH'&&revision(source.revision,1)&&b.expected_revision===source.revision&&(match[1]==='campuses'&&!sub&&source.kind==='topology_campus'||match[1]==='spaces'&&!sub&&source.kind==='topology_space'&&validHostelEligibility(b)||match[1]==='observation-sources'&&sub==='status'&&source.kind==='topology_source_status'&&['active','suspended','revoked'].includes(String(b.status)));
 }
 export function campusTopologyResultPath(value:unknown,action:NativePendingAction){
  const result=value as Record<string,unknown>|null,kind=action.source?.kind;if(!result||!uuid(result.id)||result.school_id!==action.scope.schoolId||action.payload.kind!=='json')throw new Error('The exact owning campus setup result is unavailable.');
+ if(isSourceReceiptAction(action)&&result.command_id!==action.clientId)throw new Error('The response belongs to a different source command.');
  const b=JSON.parse(action.payload.body) as Record<string,unknown>,source=action.source!,placement=kind==='topology_class_placement'||kind==='topology_staff_placement';
+ if(kind==='topology_source_registration'){
+   const capabilities=Array.isArray(result.capabilities)?result.capabilities:[];
+   const requested=Array.isArray(b.capabilities)?b.capabilities:[];
+   if(result.kind!==b.kind||result.status!=='active'||result.scope_domain_id!==b.scope_id||
+      isSourceReceiptAction(action)&&result.revision!==1||
+      capabilities.length!==requested.length||!requested.every(value=>capabilities.includes(value)))
+     throw new Error('The response did not confirm the approved source and scope.');
+ }
+
  if(placement){if(result[kind==='topology_class_placement'?'class_section_id':'staff_profile_id']!==source.sourceId||result.campus_id!==b.campus_id||String(result.effective_from).slice(0,10)!==b.effective_from||kind==='topology_class_placement'&&result.home_space_id!==b.home_space_id)throw new Error('The exact effective placement was not confirmed.');}
- else{if(!revision(result.revision,1)||action.method==='PATCH'&&(result.id!==source.sourceId||result.revision!==source.revision+1)||['code','name','campus_id','parent_space_id','resource_type_id','external_ref','label','status'].some(k=>k in b&&result[k]!==b[k]))throw new Error('The response did not confirm this exact campus record and revision.');}
+ else{if(!confirmsEquipmentDetails(result,b)||!confirmsRoomExamSetup(result,b)||!confirmsHostelEligibility(result,b)||!revision(result.revision,1)||action.method==='PATCH'&&(result.id!==source.sourceId||result.revision!==source.revision+1)||['code','name','campus_id','parent_space_id','resource_type_id','external_ref','label','status'].some(k=>k in b&&result[k]!==b[k]))throw new Error('The response did not confirm this exact campus record and revision.');}
  return action.refreshPath;
+}
+
+
+export function campusReadiness(data: InstitutionSetup) {
+  const summaries = new Map(data.campuses.filter(campus => campus.status === 'active').map(campus => [
+    campus.id, { campus, spaces: 0, classes: 0, staff: 0 },
+  ]));
+  const unplacedClasses: InstitutionSetup['classes'] = [];
+  const unplacedStaff: InstitutionSetup['staff'] = [];
+  for (const space of data.spaces) {
+    const summary = summaries.get(space.campus_id);
+    if (summary && space.status === 'active') summary.spaces++;
+  }
+  for (const item of data.classes) {
+    const summary = item.campus_id && summaries.get(item.campus_id);
+    if (summary) summary.classes++;
+    else unplacedClasses.push(item);
+  }
+  for (const person of data.staff) {
+    if (person.status === 'inactive') continue;
+    const summary = person.campus_id && summaries.get(person.campus_id);
+    if (summary) summary.staff++;
+    else unplacedStaff.push(person);
+  }
+  return { campuses: [...summaries.values()], unplacedClasses, unplacedStaff };
 }

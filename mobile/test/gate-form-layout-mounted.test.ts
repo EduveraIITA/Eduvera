@@ -42,7 +42,7 @@ async function harness(kind: 'visit' | 'sharing', run: (h: any) => Promise<void>
   let sharingData: any = privateThread ? { visit_revision: 4, share_revision: 3, can_share: true, can_open_shared: true, current: { id: '55555555-5555-4555-8555-555555555555', root_id: '66666666-6666-4666-8666-666666666666', revision: 3, organiser: { ...organiser, has_app_access: false }, starts_at: visit.starts_at, ends_at: visit.ends_at, directions: 'Saved directions', state: 'active', owner: { id: '77777777-7777-4777-8777-777777777777', label: 'Campus owner', available: true }, can_renew: true, can_revoke: false, can_takeover: false, invitation: null } } : sharing;
   const thread = { visit, share: { id: '55555555-5555-4555-8555-555555555555', root_id: '66666666-6666-4666-8666-666666666666', can_ask: true, can_reply: false }, question: null };
   let transportEpoch = 0, latestVisit: any = initial ?? visit, pendingRead: Promise<unknown> | undefined;
-  const session = { scopeKey: 'actor-a:campus-a:simulation:world-a', environment: { mode: 'simulation', namespace_id: 'world-a' } };
+  const session = { schoolId: 'campus-a', scopeKey: 'actor-a:campus-a:simulation:world-a', environment: { mode: 'simulation', namespace_id: 'world-a' } };
   const native = { Text: ({ children }: any) => React.createElement('span',null,children), View: ({ children }: any) => React.createElement('div', null, children), AppState: { currentState: 'active' } };
   const operation = load('src/lib/use-operation-context.ts', {
     react: React, 'react-native': native, 'expo-router': { useIsFocused: () => true }, '../auth/SessionProvider': { useSession: () => session },
@@ -72,6 +72,7 @@ async function harness(kind: 'visit' | 'sharing', run: (h: any) => Promise<void>
     react: featureReact, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': native,
     'expo-crypto': { randomUUID: () => 'command-a' }, '../../../packages/contracts/src/dining-time': diningTime,
     '../lib/api': { apiFetch: async (path: string) => pendingRead ?? (path.endsWith(`/${visit.id}/`) ? {visit:latestVisit,can_edit:true} : options) }, '../lib/query': { useApi }, '../lib/visit-editor': editorPolicy,
+    '../lib/visit-place-presentation': placePresentation,
     '../lib/use-operation-context': operation,
     '../lib/use-operation-clock': { useOperationClock: () => ({ now: '2026-10-29T09:00:00Z', read: async () => '2026-10-29T09:00:00Z', error: '' }) },
     '../ui/BackNavigation': {
@@ -80,6 +81,8 @@ async function harness(kind: 'visit' | 'sharing', run: (h: any) => Promise<void>
     },
     '../ui/Alert': { Alert: { alert(title: string, message: string, actions: any[]) { prompts.push({ title, message, actions }); } } },
     '../ui/DomainControls': controls, '../ui/components': components,
+    '../auth/SessionProvider': { useSession: () => session },
+    './CanonicalSpaceCreate': { NativePlaceCreate: child('New meeting place') },
     './GateSharedVisitPolicy': visitTime,
     './ResourcesScreen': { DomainPages: () => null, DomainText: ({ children }: any) => React.createElement('p', null, children) },
     './DiningTimeFields': { DiningCampusTimeField: ({ label, value, onChange }: any) => React.createElement(Field, { label, value, onChangeText: onChange }) },
@@ -97,7 +100,7 @@ async function harness(kind: 'visit' | 'sharing', run: (h: any) => Promise<void>
   const editor = load('src/features/GateVisitEditor.tsx', dependencies);
   const Component = kind === 'visit' ? editor.GateVisitEditor : load('src/features/GateVisitSharing.tsx', { ...dependencies, '../lib/visit-sharing': sharingPolicy, './GateVisitEditor': editor, './OperationsWorkInvitation': { OperationsWorkInvitation: ({ onClose }: any) => React.createElement('section', { 'data-app-invitation': true }, React.createElement(Button, { title: 'Close app invitation', onPress: onClose })) } }).GateVisitSharing;
   const renderer = createRoot(dom.window.document.getElementById('root'));
-  const props: Record<string, unknown> = kind === 'visit' ? { root: apiRoot, initial, write, onClose() {} } : { href: '/areas/in-out/visits?visit=44444444-4444-4444-8444-444444444444', root: apiRoot, schoolId: 'campus-a', visit, write, acceptedKey: '', onEditing() {}, onNavigate() {} };
+  const props: Record<string, unknown> = kind === 'visit' ? { href: '/areas/in-out/visits', root: apiRoot, initial, write, onClose() {} } : { href: '/areas/in-out/visits?visit=44444444-4444-4444-8444-444444444444', root: apiRoot, schoolId: 'campus-a', visit, write, acceptedKey: '', onEditing() {}, onNavigate() {} };
   const h = {
     doc: dom.window.document, commands, guards, prompts, scrolls: () => scrolls,
     latest(value: any) { latestVisit=value; },

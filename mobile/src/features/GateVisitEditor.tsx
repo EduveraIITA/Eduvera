@@ -1,8 +1,12 @@
+import { visitPlaceCaption } from '../lib/visit-place-presentation';
 import { useEffect, useRef, useState } from 'react';
 import { gateSharedVisitTime } from './GateSharedVisitPolicy';
 import { View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import type { ArrangedVisit, VisitDetail, VisitOptions, VisitPerson, VisitPlace } from '../../../packages/contracts/src/wire/features/gate/visitApi';
+import type { CampusSpace, InstitutionSetup } from '../../../packages/contracts/src/institution';
+import { useSession } from '../auth/SessionProvider';
+import { NativePlaceCreate } from './CanonicalSpaceCreate';
 import type { useGateCommand } from '../lib/gate-command';
 import { apiFetch } from '../lib/api';
 import { useApi } from '../lib/query';
@@ -19,10 +23,14 @@ import { DiningCampusTimeField } from './DiningTimeFields';
 import { NativePeopleCreate, NativePeopleBulkCreate } from './PeopleScreen';
 import { GatePlacePicker } from './gate/GatePlacePicker';
 import type { VisitTimeWindow } from '../lib/visit-place-presentation';
-export function GateVisitEditor({root,initial:incoming,write,onClose}:{root:string;initial?:ArrangedVisit;write:ReturnType<typeof useGateCommand>;onClose():void}){
- const initial=useRef(incoming).current;
+export function GateVisitEditor({href,root,initial:incoming,write,onClose}:{href:string;root:string;initial?:ArrangedVisit;write:ReturnType<typeof useGateCommand>;onClose():void}){
+ const initial=useRef(incoming).current, { schoolId } = useSession();
+ const [creatingPlace, setCreatingPlace] = useState(false);
  const clock=useOperationClock(`${root}/edit/${initial?.id??'new'}`),capture=useOperationContext(`${root}/edit/${initial?.id??'new'}`),[current,setCurrent]=useState(initial),[mode,setMode]=useState<'person'|'guest'>(initial?.person?'person':'guest'),[person,setPerson]=useState(initial?.person??null),[guest,setGuest]=useState(initial?.guest_name??''),[party,setParty]=useState(String(initial?.party_size??1)),[title,setTitle]=useState(initial?.title??''),[start,setStart]=useState(''),[end,setEnd]=useState(''),[startFold,setStartFold]=useState(''),[endFold,setEndFold]=useState(''),[place,setPlace]=useState(initial?.place??null),[contact,setContact]=useState(initial?.contact??null),[choosing,setChoosing]=useState<'person'|'contact'|'place'|null>(null),[error,setError]=useState(''),[preparing,setPreparing]=useState(false),pending=useRef(false);
  const params=new URLSearchParams({...person?{person_id:person.id}:{},...contact?{contact_person_id:contact.id}:{},...place?{[place.kind==='campus'?'campus_id':'place_id']:place.id}:{}}),options=useApi<VisitOptions>(`${root}/options/?${params}`),responsible=contact??(options.data?.actor?{id:options.data.actor.person_id,label:options.data.actor.label,revision:options.data.actor.revision}:null),zone=options.data?.timezone??'';
+ const noPlaces = options.isSuccess && !options.error && !place && !options.data.places.length && !options.data.pagination.places_has_more;
+ const setup = useApi<InstitutionSetup>(noPlaces && schoolId ? `/api/v1/schools/${encodeURIComponent(schoolId)}/institution-setup/` : null);
+ const canCreatePlace = !!schoolId && setup.isSuccess && !setup.error && setup.data.school.id === schoolId;
  useEffect(()=>{try{if(zone&&(initial||clock.now)){setStart(v=>v||diningInput(initial?.starts_at??clock.now,zone));setStartFold(v=>v||(initial?diningFold(initial.starts_at,zone):''));if(initial){setEnd(v=>v||diningInput(initial.ends_at,zone));setEndFold(v=>v||diningFold(initial.ends_at,zone));}}}catch{setError('The campus timezone could not be verified.');}},[zone,clock.now]);
  const dirty=title!==(initial?.title??'')||guest!==(initial?.guest_name??'')||person?.id!==initial?.person?.id||party!==String(initial?.party_size??1)||!!end&&!initial||!!initial&&!!zone&&(start!==diningInput(initial.starts_at,zone)||end!==diningInput(initial.ends_at,zone)||startFold!==diningFold(initial.starts_at,zone)||endFold!==diningFold(initial.ends_at,zone))||place?.id!==initial?.place.id||place?.kind!==initial?.place.kind||contact?.id!==initial?.contact.id;
  useScreenExitGuard({blocked:write.busy||preparing,dirty:!write.pending&&dirty,onLeave:onClose});
@@ -62,13 +70,36 @@ export function GateVisitEditor({root,initial:incoming,write,onClose}:{root:stri
  useEffect(()=>{if(choosing)scrollToTop();},[choosing,scrollToTop]);
  // Replace the form body while choosing; its draft and operation owner stay mounted.
  let visitWindow:VisitTimeWindow|undefined;try{if(start&&end&&zone)visitWindow={startsAt:diningInstant(start,zone,startFold),endsAt:diningInstant(end,zone,endFold),timezone:zone};}catch{}
+ async function selectCreatedPlace(space: CampusSpace) {
+   setCreatingPlace(false);
+   if (!mounted.current || pending.current) return;
+   pending.current = true; setPreparing(true); setError('');
+   let assertCurrent: (() => void) | undefined;
+   try {
+     assertCurrent = capture();
+     const latest = await apiFetch<VisitOptions>(`${root}/options/?${new URLSearchParams({ place_id: space.id })}`);
+     assertCurrent();
+     const destination = latest.places.find(item => item.id === space.id);
+     if (!destination) throw new Error('The location was saved. Open the destination choices to select an eligible meeting place.');
+     setPlace(destination);
+   } catch (cause) {
+     try {
+       assertCurrent?.();
+       if (assertCurrent && mounted.current) setError(cause instanceof Error ? cause.message : 'The current destination could not be confirmed.');
+     } catch { /* Scope changed while confirming the saved place. */ }
+   } finally {
+     pending.current = false; if (mounted.current) setPreparing(false);
+   }
+ }
+ if (creatingPlace) return <NativePlaceCreate href={href} disabled={locked} returnTitle="Back to visit form"
+   onCreated={space => void selectCreatedPlace(space)} onClose={() => setCreatingPlace(false)} />;
  if(choosing)return <VisitChoicePicker window={visitWindow} root={root} kind={choosing==='place'?'places':'people'} disabled={locked} onClose={()=>setChoosing(null)} onSelected={value=>{if(choosing==='place')setPlace(value as VisitPlace);else if(choosing==='person')setPerson(value as VisitPerson);else setContact(value as VisitPerson);setChoosing(null);}}/>;
  return <View style={{gap:24}}><ScreenBack title={initial?'Back to visit details':'Back to visits'} priority={10} onPress={onClose}/>{options.isPending?<Loading/>:options.error||!options.data?<Empty title="Visit choices unavailable" message={options.error?.message} onRetry={()=>void options.refetch()}/>:<>
   {current&&current.revision!==initial?.revision?<Section title="Current saved plan"><Notice message="Another change was saved while you were editing. Compare this saved plan with your entries below before saving your reviewed changes."/><Facts items={[
    {label:'Visitors',value:current.person?.label??current.guest_name??current.guest_label},
    {label:'Purpose',value:current.title},{label:'People expected',value:String(current.party_size)},
    {label:'Starts',value:gateSharedVisitTime(current.starts_at,zone)},{label:'Ends',value:gateSharedVisitTime(current.ends_at,zone)},
-   {label:'Destination',value:current.place.label},{label:'Campus contact',value:current.contact.label},
+   {label:'Destination',value:visitPlaceCaption(current.place)},{label:'Campus contact',value:current.contact.label},
   ]}/></Section>:null}
   <Section title="Visitors"><ChoiceMenu label="Visitor identity" value={mode} options={[{value:'guest',label:'Guest or group'},{value:'person',label:'Campus person'}]} disabled={locked||identityLocked} onChange={value=>setMode(value as typeof mode)}/>
    {mode==='guest'?<Field label={Number(party)>1?'Group contact name':'Guest name'} value={guest} onChangeText={setGuest} maxLength={150} editable={!locked&&!identityLocked}/>:<ListGroup inset><Row title="Campus person" icon="person" variant="plain" detail={person?.label??'Choose a person'} onPress={locked||identityLocked?undefined:()=>setChoosing('person')}/></ListGroup>}
@@ -76,7 +107,13 @@ export function GateVisitEditor({root,initial:incoming,write,onClose}:{root:stri
    {identityLocked?<Notice message="Guest identity stays with recorded movement. Updating the expected count does not change earlier observations."/>:null}
   </Section>
   <Section title="Schedule"><DiningCampusTimeField grouped label="Starts" value={start} onChange={setStart} timezone={zone} fold={startFold} onFold={setStartFold} disabled={locked}/><DiningCampusTimeField grouped label="Ends" value={end} onChange={setEnd} timezone={zone} fold={endFold} onFold={setEndFold} disabled={locked}/></Section>
-  <Section title="Meeting"><ListGroup inset><Row title="Destination" icon="building" variant="plain" detail={place?.label??'Choose a place'} onPress={locked?undefined:()=>setChoosing('place')}/><Row title="Campus contact" icon="person" variant="plain" separator detail={responsible?.label??'Choose a person'} onPress={locked?undefined:()=>setChoosing('contact')}/></ListGroup></Section>
+  <Section title="Meeting"><ListGroup inset><Row title="Destination" icon="building" variant="plain" detail={place ? visitPlaceCaption(place) : 'Choose a place'} onPress={locked?undefined:()=>setChoosing('place')}/><Row title="Campus contact" icon="person" variant="plain" separator detail={responsible?.label??'Choose a person'} onPress={locked?undefined:()=>setChoosing('contact')}/></ListGroup>
+    {noPlaces ? <><DomainText>{options.data.campuses?.length
+      ? 'Choose a campus or add a named meeting place.'
+      : canCreatePlace ? 'Add a meeting place before confirming this visit.' : setup.isPending
+        ? 'Checking who can add a meeting place…' : 'Ask a campus administrator to add a meeting place.'}</DomainText>
+      {canCreatePlace ? <ControlButton title="Create a place" disabled={locked} onPress={() => setCreatingPlace(true)} /> : null}</> : null}
+  </Section>
   <Notice message="This is a planned visit. It does not grant entry, reserve a room, record attendance or create a visitor account."/>
   {error?<><Notice tone="warning" message={error}/>{initial?<ControlButton title="Review current visit with these entries" disabled={locked} onPress={()=>void save(true)}/>:null}</>:null}
   <Button title={initial?current?.revision!==initial.revision?'Save reviewed visit changes':'Save visit changes':'Confirm visit'} busy={preparing||write.busy} disabled={locked||!end||!start||!place||!responsible||!title.trim()||mode==='guest'&&!guest.trim()||mode==='person'&&!person} onPress={()=>void save()}/>

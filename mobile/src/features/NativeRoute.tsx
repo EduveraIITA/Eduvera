@@ -1,3 +1,5 @@
+import { CampusPolicyScreen } from "./CampusPolicyScreen";
+import { betaDestinationVisible, betaWorkspace } from '../lib/beta-availability';
 import { iconForDestination } from '../ui/icon-semantics';
 import { AssistantRouteActivation } from '../ui/AssistantRouteActivation';
 import { Fragment, useMemo } from 'react';
@@ -8,8 +10,9 @@ import { nativeRouteHref } from '../lib/route-state';
 import { resolveNativeAreaDestination } from '../lib/native-area-destination';
 import { useApi } from '../lib/query';
 import { assertWorkspaceManifestContext, normalizeWorkspaceManifest } from '../../../packages/contracts/src/workspace-normalizer';
-import { Button, Empty, Loading, Notice, Page, Row, Section } from '../ui/components';
+import { Button, Empty, ListGroup, Loading, Notice, Page, Row } from '../ui/components';
 import { AccountScreen } from './AccountScreen';
+import { AppFeedbackScreen } from './account/AppFeedbackScreen';
 import { AccountConnectionsScreen } from './AccountConnectionsScreen';
 import { MorePoliciesScreen } from './MorePoliciesScreen';
 import { TeachingFeedbackScreen } from './TeachingFeedbackScreen';
@@ -61,7 +64,11 @@ export function NativeRoute({ section }: { section: 'areas' | 'work' | 'more' })
   const { onNavigate } = useCampusNavigation(href);
   const props = { href, onNavigate };
   if (session.environment.unavailable && !path.startsWith('/more/simulation') && !path.startsWith('/more/account')) return <Page title="Your simulation is unavailable"><Notice tone="warning" message="The selected simulation could not be confirmed. Return to Live or recover it before continuing." /><Button title="Open Simulation" onPress={() => onNavigate('/more/simulation')} /></Page>;
+  if (!betaDestinationVisible(href) && !(path.startsWith('/more/simulation') && session.environment.mode === 'simulation')) {
+    return <Page title="Unavailable in beta"><Empty title="This workspace is paused" /><Button title="Open Areas" onPress={() => onNavigate('/areas')} /></Page>;
+  }
   const body = path === '/areas/assistant/conversation' ? <AssistantRouteActivation href={href} />
+    : path === '/more/app-feedback' ? <AppFeedbackScreen />
     : path.startsWith('/more/account') ? <AccountScreen {...props} />
     : path === '/more/connections' ? <AccountConnectionsScreen {...props} />
     : path === '/more/policies' ? <MorePoliciesScreen {...props} />
@@ -74,13 +81,13 @@ export function NativeRoute({ section }: { section: 'areas' | 'work' | 'more' })
     : path === '/more/setup' ? <WorkspaceSetupOverviewScreen {...props} />
     : path === '/more/setup/capabilities' ? <OnboardingScreen {...props} />
     : path === '/more/setup/people' ? <PeopleSetupScreen {...props} />
-    : path === '/more/setup/people/access' ? <PeopleAccessScreen {...props} />
+    : (path === '/more/setup/people/access' || path === '/more/setup/institution/access') ? <PeopleAccessScreen {...props} />
     : path === '/more/setup/people/invitations' ? <InvitationsScreen {...props} />
     : path === '/more/setup/whole-campus' ? <WholeCampusGuide {...props} />
     : path === '/more/setup/organization' ? <OrganizationScreen {...props} />
     : path === '/more/setup/institution/campus' ? <CampusTopologyScreen {...props} />
     : path === '/more/setup/institution/academics' ? <PeopleAcademicSetup {...props} />
-    : /^\/more\/setup\/institution(?:\/(?:history|promotion|operating-rules))?$/.test(path) ? <InstitutionSetupScreen {...props} />
+    : /^\/more\/setup\/institution(?:\/(?:history|promotion|operating-rules|readiness))?$/.test(path) ? <InstitutionSetupScreen {...props} />
     : path.startsWith('/more/simulation') ? <SimulationScreen {...props} />
     : path.startsWith('/more/virtual-campus') || path.startsWith('/areas/campus-view') ? <CampusScreen {...props} />
     : path.startsWith('/areas/attendance/registers') || path === '/areas/attendance/coordination' ? <AttendanceScreen {...props} />
@@ -92,6 +99,7 @@ export function NativeRoute({ section }: { section: 'areas' | 'work' | 'more' })
     : path === '/areas/people/records' && !new URLSearchParams(href.split('?')[1] ?? '').get('student') ? <PeopleAcademicRecords {...props} />
     : /^\/areas\/people\/(participants|groups)(\/|$)/.test(path) || path === '/areas/people/records' ? <PeopleScreen {...props} />
     : /^\/areas\/people\/classes(?:\/|$)/.test(path) ? <PeopleAcademicClasses {...props} />
+    : path === '/areas/timetable/campus-rules' ? <CampusPolicyScreen {...props} />
     : path === '/areas/calendar' || path === '/areas/timetable/schedule' || path.startsWith('/areas/timetable/planning') ? <ScheduleScreen {...props} />
     : path.startsWith('/areas/messages/conversations') ? <MessagesScreen {...props} />
     : path === '/areas/care/concerns' && new URLSearchParams(href.split('?')[1] ?? '').get('section') === 'message_reports' ? <MessageReportsScreen {...props} />
@@ -126,14 +134,14 @@ function AreaDestination({ href, onNavigate }: { href: string; onNavigate: (href
   }, [query.data, user?.id, schoolId, environment]);
   if (query.isPending) return <Page title="Your workspace"><Loading /></Page>;
   if (query.error || !resolved) return <Page title="Your workspace"><Empty title="This workspace could not be confirmed" message={query.error?.message} onRetry={() => { void query.refetch(); }} /></Page>;
-  const destination = resolveNativeAreaDestination(resolved, href);
+  const destination = resolveNativeAreaDestination(betaWorkspace(resolved), href);
   const area = destination.state === 'unavailable' ? undefined : destination.area;
   const surface = destination.state === 'selected' ? destination.surface : undefined;
   const more = resolved.more.groups?.flatMap(group => group.items).find(item => item.href.split('?')[0] === path);
   const surfaces = destination.state === 'landing' ? destination.surfaces : [];
   if (path.startsWith('/areas/') && destination.state === 'unavailable') return <Page title="Campus workspace"><Empty title="This workspace is unavailable" message="The selected destination is not part of your current workspace." /></Page>;
   return <Page title={surface?.label ?? area?.label ?? more?.label ?? 'Campus workspace'} subtitle={surface?.description ?? area?.description ?? more?.description ?? undefined}>
-    {surfaces.length ? <Section title="Choose your work">{surfaces.map(item => <Row key={`${item.key}:${item.href}`} icon={iconForDestination(item.href, area?.icon ?? item.key)} iconDestination={item.href} title={item.label} detail={item.description} onPress={() => onNavigate(item.href)} />)}</Section>
+    {surfaces.length ? <ListGroup inset>{surfaces.map((item, index) => <Row key={`${item.key}:${item.href}`} variant="plain" separator={index > 0} icon={iconForDestination(item.href, area?.icon ?? item.key)} iconDestination={item.href} title={item.label} detail={item.description} onPress={() => onNavigate(item.href)} />)}</ListGroup>
       : <Empty title={destination.state === 'landing' ? 'No available work' : 'This screen is not available yet'} message={destination.state === 'landing' ? 'There is no work available here through your current responsibilities.' : 'This destination has no current app screen.'} />}
   </Page>;
 }

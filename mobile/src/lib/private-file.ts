@@ -20,4 +20,17 @@ export async function stagePrivateFile<T extends PrivateFileMetadata>(file: T, _
   try { new File(file.uri).copy(destination); } catch (cause) { if (destination.exists) destination.delete(); throw cause; }
   return { ...file, uri: destination.uri };
 }
-export async function privateFilePreview(uri: string) { return { uri, release() {} }; }
+export async function privateFilePreview(uri: string, _mimeType?: string) { return { uri, release() {} }; }
+
+export async function cachePrivatePng(bytes: Uint8Array, name: string, maximumBytes: number) {
+  if (!bytes.length || bytes.length > maximumBytes) throw new Error('The preview exceeds the image limit.');
+  const file = new File(Paths.cache, `plan-${Crypto.randomUUID()}.png`);
+  try {
+    file.create({ overwrite: false });
+    file.write(bytes);
+    return { uri: file.uri, name, type: 'image/png' };
+  } catch (cause) {
+    if (file.exists) file.delete();
+    throw cause;
+  }
+}

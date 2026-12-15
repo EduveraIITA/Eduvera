@@ -1,5 +1,6 @@
 import type { CampusSceneDocument, CampusSceneElement, CampusSceneSpace } from '../../../packages/contracts/src/campus-scenes/types';
 import { clampPoint } from '../../../packages/contracts/src/campus-scenes/sceneEditing';
+import { campusImageFormats, isCampusImageUploadMime } from './campus-scene-image';
 import type { NativePendingFile } from './native-pending-action';
 
 export interface NativeFloorPlanIntakeRequest {file:NativePendingFile;buildingId:string;floorId:string|null;newFloor?:{name:string;code:string};instructions:string;rightsConfirmed:true;traceOnly?:boolean}
@@ -33,7 +34,7 @@ export function campusSceneAddCorner(element:CampusSceneElement,document:CampusS
 }
 export function campusSceneFloorIntake(document:CampusSceneDocument,spaces:readonly CampusSceneSpace[],values:{file:NativePendingFile|null;buildingId:string;floorId:string;floorName:string;floorCode:string;instructions:string;rights:boolean;traceOnly:boolean},maxBytes:number):NativeFloorPlanIntakeRequest{
  const {file}=values,building=spaces.find(space=>space.id===values.buildingId&&space.status!=='inactive'&&document.elements.some(element=>element.kind==='building'&&element.space_id===space.id)),floor=values.floorId?spaces.find(space=>space.id===values.floorId):null,name=values.floorName.trim(),code=values.floorCode.trim().toUpperCase(),instructions=values.instructions.trim();
- if(!Number.isSafeInteger(maxBytes)||maxBytes<1||!file||!file.uri||!file.name||!['image/png','image/jpeg','image/webp'].includes(file.type)||!Number.isSafeInteger(file.size)||file.size<1||file.size>maxBytes||!/^[a-f0-9]{64}$/.test(file.hash)||!values.rights||!building||values.floorId&&(!floor||floor.status==='inactive'||floor.campus_id!==building.campus_id||!campusSceneFloorBelongsToBuilding(floor,building.id,spaces))||!values.floorId&&(name.length<2||name.length>160||code&&!/^[A-Z0-9][A-Z0-9_-]{0,39}$/.test(code))||instructions.length>1000)throw new Error('Choose a mapped building, its current floor or a new floor name, and an authorized PNG, JPEG or WebP inside the image limit.');
+ if(!Number.isSafeInteger(maxBytes)||maxBytes<1||!file||!file.uri||!file.name||!isCampusImageUploadMime(file.type)||!Number.isSafeInteger(file.size)||file.size<1||file.size>maxBytes||!/^[a-f0-9]{64}$/.test(file.hash)||!values.rights||!building||values.floorId&&(!floor||floor.status==='inactive'||floor.campus_id!==building.campus_id||!campusSceneFloorBelongsToBuilding(floor,building.id,spaces))||!values.floorId&&(name.length<2||name.length>160||code&&!/^[A-Z0-9][A-Z0-9_-]{0,39}$/.test(code))||instructions.length>1000)throw new Error(`Choose a mapped building, its current floor or a new floor name, and an authorized ${campusImageFormats} image inside the image limit.`);
  return {file:{...file},buildingId:building.id,floorId:floor?.id??null,...(!floor?{newFloor:{name,code}}:{}),instructions,rightsConfirmed:true,...(values.traceOnly?{traceOnly:true}:{})};
 }
 export function campusSceneDefinitiveImportFailure(error:unknown){

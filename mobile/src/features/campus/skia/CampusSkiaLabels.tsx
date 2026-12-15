@@ -1,14 +1,17 @@
-import { memo, useMemo } from 'react';
+import { memo, useLayoutEffect, useMemo, type RefObject } from 'react';
 import { Circle, Group, Line, Path, RoundedRect, Text, useFont, type SkFont } from 'react-native-skia';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import type { CampusSceneElement } from '../../../../../packages/contracts/src/campus-scenes/types';
 import type { SceneEvidenceMarker } from '../../../../../packages/contracts/src/campus-scenes/sceneEvidence.types';
 import { placeSceneMarkers, sceneEvidenceAnchor } from '../../../../../packages/contracts/src/campus-scenes/sceneEvidencePlacement';
-import { projectScenePoint, sceneElementHeight, type SceneSize, type SceneViewport, type SceneViewMode } from '../../../../../packages/contracts/src/campus-scenes/sceneGeometry';
+import { projectScenePoint, sceneElementHeight, type SceneBounds, type SceneSize, type SceneViewport, type SceneViewMode } from '../../../../../packages/contracts/src/campus-scenes/sceneGeometry';
 import { layoutSceneLabels, type SceneFloatingLabel } from '../../../../../packages/contracts/src/campus-scenes/sceneLabels';
-import { layoutSceneInteriorLabels } from '../CampusSceneInteriorLabels';
+import { layoutSceneDraftPlanLabels, layoutSceneInteriorLabels } from '../CampusSceneInteriorLabels';
 import type { NativeCampusAssetRenderState } from '../../../lib/campus-asset-render-state';
 import { useTheme } from '../../../ui/theme';
+import type { ThemeColors } from '../../../ui/theme-tokens';
+import { DRAFT_MARKER_LABEL_HEIGHT, DRAFT_MARKER_LABEL_RADIUS, DRAFT_MARKER_RADIUS, draftMarkerGlyphs, layoutDraftAssetMarkers, pickDraftAssetMarker, projectDraftAssetMarker, type DraftAssetMarker, type DraftMarkerHitTest } from './campusSkiaDraftMarkers';
+import { draftAssetAccent } from './compileCampusSceneDrawing';
 
 export interface CampusSkiaLabelsProps {
   elements: readonly CampusSceneElement[]; mode: SceneViewMode; unit: number; size: SceneSize;
@@ -17,6 +20,9 @@ export interface CampusSkiaLabelsProps {
   markers?: readonly SceneEvidenceMarker[]; selectedMarkerId?: string | null;
   selectionColor?: string; selectionTextColor?: string;
   interior?: boolean; night?: boolean; assetStates?: readonly NativeCampusAssetRenderState[];
+  draftPlan?: boolean; editSelectionBox?: SceneBounds; editInProgress?: SharedValue<boolean>;
+  draftColors?: ThemeColors;
+  draftMarkerHitTest?: RefObject<DraftMarkerHitTest | null>;
 }
 const fontSource = require('../../../../assets/fonts/DejaVuSans.ttf');
 
@@ -38,12 +44,27 @@ function fitText(font: SkFont, text: string, width: number) {
 /** Screen-space UI with exact source anchors: text stays readable during GPU camera
  * gestures while settled collision layout remains the same as the owning map helpers. */
 export const CampusSkiaLabels = memo(function CampusSkiaLabels({ elements, mode, unit, size, viewport, camera, selected,
-  markers = [], selectedMarkerId, selectionColor, selectionTextColor, interior = false, night, assetStates = [] }: CampusSkiaLabelsProps) {
+  markers = [], selectedMarkerId, selectionColor, selectionTextColor, interior = false, night, assetStates = [], draftPlan, editSelectionBox, editInProgress, draftColors, draftMarkerHitTest }: CampusSkiaLabelsProps) {
   const { colors, dark } = useTheme(), isNight = night ?? dark;
+  const planColors = draftColors ?? colors;
   const smallFont = useFont(fontSource, 11), labelFont = useFont(fontSource, 11.5), countFont = useFont(fontSource, 12);
-  const selectedLabels = useMemo(() => layoutSceneLabels(elements, mode, unit, viewport, size, selected), [elements, mode, unit, viewport, size, selected]);
-  const roomLabels = useMemo(() => interior && mode === '2d' ? layoutSceneInteriorLabels({ elements, viewport, size, unit, selectedId: selected }).slice(0, 80) : [],
-    [interior, mode, elements, viewport, size, unit, selected]);
+  const selectedLabels = useMemo(() => editSelectionBox ? [] : layoutSceneLabels(elements, mode, unit, viewport, size, selected),
+    [editSelectionBox, elements, mode, unit, viewport, size, selected]);
+  const footprintLabels = useMemo(() => {
+    const layout = { elements, viewport, size, unit, selectedId: selected };
+    if (draftPlan) return layoutSceneDraftPlanLabels({ ...layout, selectionBox: editSelectionBox, measure: smallFont ? text => smallFont.measureText(text).width : undefined });
+    return interior && mode === '2d' ? layoutSceneInteriorLabels(layout) : [];
+  }, [draftPlan, editSelectionBox, interior, mode, elements, viewport, size, unit, selected, smallFont]);
+  const draftMarkers = useMemo(() => draftPlan && smallFont ? layoutDraftAssetMarkers({ elements, viewport, size,
+    footprintLabels, selectedId: selected, selectionBox: editSelectionBox, measure: text => smallFont.measureText(text).width }) : [],
+  [draftPlan, smallFont, elements, viewport, size, footprintLabels, selected, editSelectionBox]);
+  const labelsReady = !!(smallFont && labelFont && countFont && Number.isFinite(viewport.scale) && viewport.scale > 0);
+  useLayoutEffect(() => {
+    if (!draftPlan || !draftMarkerHitTest || !labelsReady || !draftMarkers.length) return;
+    const hit: DraftMarkerHitTest = (point, view) => editInProgress?.value ? null : pickDraftAssetMarker(draftMarkers, point, view, size, viewport.scale);
+    draftMarkerHitTest.current = hit;
+    return () => { if (draftMarkerHitTest.current === hit) draftMarkerHitTest.current = null; };
+  }, [draftPlan, draftMarkerHitTest, labelsReady, draftMarkers, editInProgress, size, viewport.scale]);
   const placements = useMemo(() => placeSceneMarkers(markers.slice(0, 64), elements, mode, unit, viewport, size, selectedMarkerId),
     [markers, elements, mode, unit, viewport, size, selectedMarkerId]);
   const assetDots = useMemo(() => {
@@ -54,10 +75,15 @@ export const CampusSkiaLabels = memo(function CampusSkiaLabels({ elements, mode,
       return [{ state, anchor: projectScenePoint(anchor, sceneElementHeight(element, unit), mode) }];
     });
   }, [assetStates, elements, unit, mode]);
-  if (!smallFont || !labelFont || !countFont || !Number.isFinite(viewport.scale) || viewport.scale <= 0) return null;
+  const footprintOpacity = useDerivedValue(() => draftPlan && editInProgress?.value ? 0 : 1, [draftPlan, editInProgress]);
+  if (!smallFont || !labelFont || !countFont || !labelsReady) return null;
   return <>
-    {roomLabels.map(label => <RoomLabel key={label.id} label={label} font={smallFont} camera={camera} viewport={viewport} size={size}
-      color={isNight ? '#edf0f2' : colors.ink} halo={isNight ? '#202a31' : '#ffffff'} />)}
+    <Group opacity={footprintOpacity}>{footprintLabels.map(label => <FootprintLabel key={label.id} label={label} font={smallFont} camera={camera} viewport={viewport} size={size}
+      draftPlan={draftPlan}
+      color={draftPlan ? planColors.ink : isNight ? '#edf0f2' : colors.ink}
+      halo={draftPlan ? planColors.surface : isNight ? '#202a31' : '#ffffff'} />)}
+      {draftMarkers.map(marker => <DraftMarker key={marker.id} {...{ marker, camera, size, viewport }} font={smallFont} colors={planColors} dark={isNight} />)}
+    </Group>
     {placements.map(placement => <EvidenceMarker key={placement.marker.id} {...{ placement, camera, viewport, size, font: countFont,
       color: placement.marker.tone === 'fault' ? colors.danger : placement.marker.tone === 'attention' ? colors.warning : colors.action,
       surface: colors.surface, selected: selectedMarkerId === placement.marker.id }} />)}
@@ -68,9 +94,32 @@ export const CampusSkiaLabels = memo(function CampusSkiaLabels({ elements, mode,
   </>;
 });
 
-function RoomLabel({ label, font, camera, viewport, size, color, halo }: {
+function DraftMarker({ marker, font, camera, viewport, size, colors, dark }: {
+  marker: DraftAssetMarker; font: SkFont; camera: SharedValue<SceneViewport>; viewport: SceneViewport; size: SceneSize;
+  colors: ThemeColors; dark: boolean;
+}) {
+  const { glyph, selected, label } = marker;
+  const geometry = useDerivedValue(() => projectDraftAssetMarker(marker, camera.value, size, viewport.scale));
+  const transform = useDerivedValue(() => [{ translateX: geometry.value.center.x }, { translateY: geometry.value.center.y }]);
+  const opacity = useDerivedValue(() => geometry.value.visible ? 1 : 0);
+  const labelOpacity = useDerivedValue(() => geometry.value.label ? 1 : 0);
+  const background = selected ? colors.action : colors.surface, ink = selected ? colors.onAction : colors.ink;
+  const text = label ? fitText(font, label.name, label.width - 12) : '';
+  return <Group {...{ transform, opacity }}>
+    <Circle r={DRAFT_MARKER_RADIUS} color={background} />
+    <Circle r={DRAFT_MARKER_RADIUS} color={selected ? colors.action : colors.border} style="stroke" strokeWidth={1} />
+    <Path path={draftMarkerGlyphs[glyph]} color={selected ? ink : draftAssetAccent(marker.tone, dark)} style="stroke" strokeWidth={1.25} strokeCap="round" strokeJoin="round" />
+    {label ? <Group opacity={labelOpacity}>
+      <RoundedRect x={label.x - label.width / 2} y={label.y - DRAFT_MARKER_LABEL_HEIGHT / 2} width={label.width} height={DRAFT_MARKER_LABEL_HEIGHT} r={DRAFT_MARKER_LABEL_RADIUS} color={background} />
+      {!selected ? <RoundedRect x={label.x - label.width / 2} y={label.y - DRAFT_MARKER_LABEL_HEIGHT / 2} width={label.width} height={DRAFT_MARKER_LABEL_HEIGHT} r={DRAFT_MARKER_LABEL_RADIUS} color={colors.border} style="stroke" strokeWidth={1} /> : null}
+      <Text {...{ text, font }} color={ink} x={label.x + centerText(font, text)} y={label.y + 4} />
+    </Group> : null}
+  </Group>;
+}
+
+function FootprintLabel({ label, font, camera, viewport, size, color, halo, draftPlan }: {
   label: ReturnType<typeof layoutSceneInteriorLabels>[number]; font: SkFont; camera: SharedValue<SceneViewport>;
-  viewport: SceneViewport; size: SceneSize; color: string; halo: string;
+  viewport: SceneViewport; size: SceneSize; color: string; halo: string; draftPlan?: boolean;
 }) {
   const anchor = worldAnchor(label.x, label.y, viewport), transform = useAnchor(camera, anchor);
   const opacity = useDerivedValue(() => {
@@ -79,7 +128,7 @@ function RoomLabel({ label, font, camera, viewport, size, color, halo }: {
       && y > (size.topInset ?? 0) + label.height / 2 && y < size.height - (size.bottomInset ?? 0) - label.height / 2 ? 1 : 0;
   }, [anchor.x, anchor.y, viewport.scale, size, label.width, label.height]);
   return <Group {...{ transform, opacity }}>{label.lines.map((line, index) => {
-    const text = fitText(font, line, label.width), x = centerText(font, text), y = -(label.lines.length - 1) * 13 / 2 + index * 13 + 4;
+    const text = fitText(font, line, label.width + (draftPlan ? 1 : 0)), x = centerText(font, text), y = -(label.lines.length - 1) * 13 / 2 + index * 13 + 4;
     return <Group key={index}><Text {...{ text, font, x, y }} color={halo} style="stroke" strokeWidth={2.5} strokeJoin="round" />
       <Text {...{ text, font, x, y }} color={color} /></Group>;
   })}</Group>;

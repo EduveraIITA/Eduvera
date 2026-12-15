@@ -8,7 +8,7 @@ import { createSimulationBranch, SimulationBranchDriver } from '../src/database/
 import { SimulationSnapshotStore } from '../src/database/simulation-snapshot-store.js';
 import { simulationRequestEnvironment } from '../src/database/simulation-world.service.js';
 import { executionEnvironmentStorage } from '../src/campus-model-core/execution-time.runtime.js';
-import { examAmendmentFixture,examAmendmentServices } from './exam-amendments.test-support.js';
+import { examAmendmentFixture,examAmendmentServices,placeSameNamedExamRooms } from './exam-amendments.test-support.js';
 import { requireIsolatedTestDatabaseUrl } from './test-database.js';
 const enabled=process.env.TEST_DATABASE_ISOLATED==='true',sourceUrl=enabled?requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL):'postgresql://invalid.invalid/exam_amend_unused_test';
 const target=process.env.ASSESSMENTS_SIMULATION_TEST_TARGET_URL;
@@ -107,6 +107,7 @@ describe.runIf(enabled)('future scheduled examination amendments with actual sou
  it.skipIf(!target)('changes one actual captured COW schedule/context and leaves Live plus sibling unchanged, including cross-day canonical dates',async()=>{
   const f=await examAmendmentFixture(db),store=new SimulationSnapshotStore(sourceUrl,requireIsolatedTestDatabaseUrl(target),2),opened:Kysely<Database>[]=[];
   try{
+   const rooms=await placeSameNamedExamRooms(f);
    const captured=await f.sitting(),snapshot=await store.capture(f.schoolId,f.now),liveRows=await observations(db,f.schoolId,captured.id);
    const open=async()=>{const run=randomUUID(),scenario=randomUUID(),namespace=`scenario:${scenario}:run:${run}`;
     const branch=await createSimulationBranch(store.pool,snapshot,{run_id:run,school_id:f.schoolId,scenario_id:scenario,namespace_id:namespace}),driver=new SimulationBranchDriver(store.pool,branch,snapshot),compiler=new PostgresDialect({pool:store.pool});
@@ -115,12 +116,19 @@ describe.runIf(enabled)('future scheduled examination amendments with actual sou
     const services=examAmendmentServices(connection);return {connection,...services,run:<T>(work:()=>Promise<T>)=>services.scope.run(selected,()=>executionEnvironmentStorage.run(selected,work))};};
    const branch=await open(),sibling=await open();
    await branch.run(async()=>{
+    expect((await branch.operations.detail(f.owner,f.schoolId,f.assessment.id)).space).toMatchObject({id:rooms.first.id,code:rooms.first.code,location_label:rooms.first.location_label});
+    await branch.connection.updateTable('campus_spaces').set({name:'Branch West Wing'}).where('school_id','=',f.schoolId).where('id','=',rooms.second.parent).execute();
+    const branchLabel='Test campus › Branch West Wing › Seminar Hall';
     const p=await proposed(f,branch.operations,branch.connection,86400000);expect(p.preview.can_publish).toBe(true);
+    expect(p.preview.proposed).toMatchObject({space_id:rooms.second.id,space_code:rooms.second.code,space_location_label:branchLabel});
     const result=await branch.operations.amendSchedule(f.owner,f.schoolId,f.assessment.id,p.command);expect(result).toMatchObject({schedule_state:'awaiting_confirmation'});
+    expect((await branch.operations.detail(f.owner,f.schoolId,f.assessment.id)).space).toMatchObject({id:rooms.second.id,location_label:branchLabel});
     const rows=await observations(branch.connection,f.schoolId,captured.id);expect(rows[0]!.local_date).toBe(p.input.scheduled_at.slice(0,10));expect(rows[0]!.occurrence_id).toBe(liveRows[0]!.occurrence_id);
     expect((rows[0]!.context_snapshot as {context:{date:string}}).context.date).toBe(p.input.scheduled_at.slice(0,10));
    });
    expect(await f.sitting()).toEqual(captured);expect(await observations(db,f.schoolId,captured.id)).toEqual(liveRows);
+   expect(await sibling.run(async()=>(await proposed(f,sibling.operations,sibling.connection,86400000)).preview.proposed.space_location_label)).toBe(rooms.second.location_label);
+   expect(await f.run(async()=>(await proposed(f)).preview.proposed.space_location_label)).toBe(rooms.second.location_label);
    expect(await sibling.run(()=>observations(sibling.connection,f.schoolId,captured.id))).toEqual(liveRows);
   }finally{for(const connection of opened)await connection.destroy();await store.pool.end();}
  },120000);

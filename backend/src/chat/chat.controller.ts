@@ -33,8 +33,9 @@ export class ChatController {
 
   @Get("reports/")
   @RequirePermission("safeguarding.review")
-  reports(@Req() request: AuthenticatedRequest, @Query("status") status?: string) {
-    return this.chat.reports(request.authUser, status);
+  reports(@Req() request: AuthenticatedRequest, @Query("status") status?: string,
+    @Query("q") q?: string, @Query("limit") limit?: string, @Query("cursor") cursor?: string) {
+    return this.chat.reports(request.authUser, status, { q, limit, cursor });
   }
 
   @Get("reports/reviewers/")

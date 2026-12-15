@@ -2,28 +2,52 @@ import React, { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { LearningOfferingAcademicReferences, LearningOfferingDetail } from '../../../packages/contracts/src/wire/features/learning/offeringApi';
 import { useSession } from '../auth/SessionProvider';
-import { courseContextDraft, courseContextInput, type CourseContextDraft } from '../lib/learning-academic-context';
+import { contactHourTypes, courseContactHoursLabel, courseContextDraft, courseContextInput, weeklyContactHours, type CourseContextDraft } from '../lib/learning-academic-context';
 import { learningOfferingRefreshPath } from '../lib/learning-offering-policy';
 import { useLearningCommand } from '../lib/learning-write';
 import { useOperationContext } from '../lib/use-operation-context';
 import { ScreenBack, useScreenExitGuard } from '../ui/BackNavigation';
 import { Button, Empty, Field, Loading, Notice, Page } from '../ui/components';
-import { ChoiceMenu, ControlButton, Facts } from '../ui/DomainControls';
+import { ChoiceMenu, ControlButton, Disclosure, Facts } from '../ui/DomainControls';
 
 export function CourseContextFields({ draft, references, disabled, onChange }: { draft: CourseContextDraft; references?: LearningOfferingAcademicReferences; disabled: boolean; onChange: (next: CourseContextDraft) => void }) {
   const set = (key: keyof CourseContextDraft, value: string) => onChange({ ...draft, [key]: value });
   return <>
-    <ChoiceMenu label="Term" value={draft.term} options={references?.terms.map(term => ({ value: term.id, label: `${term.name} · ${term.academic_year}` })) ?? []} disabled={disabled} onChange={value => set('term', value)} />
-    <ChoiceMenu label="Subject" value={draft.subject} options={references?.subjects.map(subject => ({ value: subject.id, label: subject.name })) ?? []} disabled={disabled} onChange={value => onChange({ ...draft, subject: value, code: draft.code || references?.subjects.find(subject => subject.id === value)?.code || '' })} />
+    <ChoiceMenu showLabel label="Term" value={draft.term} options={references?.terms.map(term => ({ value: term.id, label: `${term.name} · ${term.academic_year}` })) ?? []} disabled={disabled} onChange={value => set('term', value)} />
+    <ChoiceMenu showLabel label="Subject" value={draft.subject} options={references?.subjects.map(subject => ({ value: subject.id, label: subject.name })) ?? []} disabled={disabled} onChange={value => onChange({ ...draft, subject: value, code: draft.code || references?.subjects.find(subject => subject.id === value)?.code || '' })} />
     <Field label="Course code" value={draft.code} onChangeText={value => set('code', value)} maxLength={80} editable={!disabled} autoCapitalize="characters" placeholder="e.g. CS501" />
     <Field label="Credits" value={draft.credits} onChangeText={value => set('credits', value)} keyboardType="decimal-pad" editable={!disabled} placeholder="e.g. 4" />
-    <Field label="Programme · optional" value={draft.programme} onChangeText={value => set('programme', value)} maxLength={80} editable={!disabled} autoCapitalize="characters" placeholder="e.g. MTECH-CS" />
+    {references?.programmes ? <ChoiceMenu label="Programme" showLabel value={draft.programmeId || (draft.programme ? 'legacy' : '')} disabled={disabled}
+      options={[
+        { value: '', label: 'No programme' },
+        ...(!draft.programmeId && draft.programme ? [{ value: 'legacy', label: `Existing key · ${draft.programme}` }] : []),
+        ...(draft.programmeId && !references.programmes.some(item => item.id === draft.programmeId)
+          ? [{ value: draft.programmeId, label: 'Current programme unavailable' }] : []),
+        ...references.programmes.map(item => ({ value: item.id, label: `${item.name} · ${item.code}` })),
+      ]}
+      onChange={value => {
+        if (value === 'legacy') return;
+        const item = references.programmes?.find(programme => programme.id === value);
+        onChange({ ...draft, programme: item?.code ?? '', ...(item ? { programmeId: item.id } : { programmeId: '' }) });
+      }} /> : <Field label="Programme · optional" value={draft.programme} onChangeText={value => set('programme', value)}
+        maxLength={80} editable={!disabled} autoCapitalize="characters" placeholder="e.g. MTECH-CS" />}
+    {references?.supports_contact_hours ? <Disclosure title="Weekly contact hours · optional" defaultOpen={!!draft.contactHours}>
+      {contactHourTypes.map(([kind, label]) => <Field key={kind} label={label} value={draft.contactHours?.[kind] ?? ''}
+        placeholder="0" keyboardType="decimal-pad" maxLength={6} editable={!disabled}
+        onChangeText={value => {
+          const hours = { lecture: '', tutorial: '', practical: '', ...draft.contactHours, [kind]: value };
+          onChange({ ...draft, contactHours: contactHourTypes.some(([field]) => !!hours[field].trim()) ? hours : undefined });
+        }} />)}
+    </Disclosure> : null}
     {!references?.terms.length || !references?.subjects.length ? <Notice message="Set up a term and subject in Academic structure before connecting this group to a course." /> : null}
   </>;
 }
 
 export function CourseContextFacts({ draft, references }: { draft: CourseContextDraft; references?: LearningOfferingAcademicReferences }) {
-  return <Facts items={[{ label: 'Term', value: references?.terms.find(term => term.id === draft.term)?.name ?? draft.term }, { label: 'Subject', value: references?.subjects.find(subject => subject.id === draft.subject)?.name ?? draft.subject }, { label: 'Course code', value: draft.code.trim().toUpperCase() }, { label: 'Credits', value: draft.credits }, ...(draft.programme.trim() ? [{ label: 'Programme', value: draft.programme.trim().toUpperCase() }] : [])]} />;
+  const programme = references?.programmes?.find(item => item.id === draft.programmeId);
+  let hours;
+  try { hours = weeklyContactHours(draft.contactHours); } catch { /* An invalid retained draft remains editable only after review. */ }
+  return <Facts items={[{ label: 'Term', value: references?.terms.find(term => term.id === draft.term)?.name ?? draft.term }, { label: 'Subject', value: references?.subjects.find(subject => subject.id === draft.subject)?.name ?? draft.subject }, { label: 'Course code', value: draft.code.trim().toUpperCase() }, { label: 'Credits', value: draft.credits }, ...(hours ? [{ label: 'Hours per week', value: courseContactHoursLabel(hours) }] : []), ...(draft.programme.trim() ? [{ label: 'Programme', value: programme ? `${programme.name} · ${programme.code}` : draft.programme.trim().toUpperCase() }] : []), ...(programme?.award ? [{ label: 'Award', value: programme.award }] : []), ...(programme?.department_name ? [{ label: 'Department', value: programme.department_name }] : [])]} />;
 }
 
 /** One course editor, reached from the existing learning group and catalogue. */

@@ -1,3 +1,4 @@
+import { dailyRegisterDeadline } from '../operating-rules/campus-daily-register-deadline.js';
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import {
   Inject,
@@ -559,8 +560,10 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
           RETURNING lease.task_name
         ), due AS MATERIALIZED (
           SELECT school.id AS school_id, section.id AS class_section_id,
-            term.id AS term_id, section.grade, section.section,
-            (now() AT TIME ZONE school.timezone)::date AS school_date
+            term.id AS term_id, academic_class_label(section.cohort_kind,section.grade,section.section) AS class_label,
+            (now() AT TIME ZONE school.timezone)::date AS school_date,
+            deadline.due_at,deadline.override_campus_id,deadline.override_revision,
+            COALESCE(rule.revision,0) AS operating_rule_revision
           FROM schools school
           CROSS JOIN scan_claim
           JOIN academic_terms term ON term.school_id=school.id AND term.is_active
@@ -568,9 +571,8 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
           JOIN class_sections section ON section.school_id=school.id
             AND section.academic_year=term.academic_year
           LEFT JOIN institution_operating_rules rule ON rule.school_id=school.id
-          WHERE (now() AT TIME ZONE school.timezone) >=
-              date_trunc('day',now() AT TIME ZONE school.timezone)+school.attendance_submission_cutoff
-                +(COALESCE(rule.attendance_overdue_reminder_minutes,15)||' minutes')::interval
+          ${dailyRegisterDeadline(sql`(now() AT TIME ZONE school.timezone)::date`, sql`section.id`)}
+          WHERE now() >= deadline.due_at + make_interval(mins => COALESCE(rule.attendance_overdue_reminder_minutes,15))
             AND COALESCE(rule.attendance_academic_mode,'scheduled_session')='daily_class'
             AND NOT EXISTS(SELECT 1 FROM activity_attendance_source_contexts migrated
               WHERE migrated.school_id=school.id AND migrated.source_kind='daily_class' AND migrated.state='active'
@@ -649,7 +651,10 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
             'state', 'overdue',
             'owner_scope', 'effective_teacher',
             'owner_user_id', prepared.audience[1],
-            'operating_rule_revision', COALESCE((SELECT revision FROM institution_operating_rules WHERE school_id=prepared.school_id),0),
+            'operating_rule_revision', prepared.operating_rule_revision,
+            'due_at', prepared.due_at,
+            'campus_deadline_id', prepared.override_campus_id,
+            'campus_deadline_revision', prepared.override_revision,
             'refresh', jsonb_build_array(
               'teacher.home', 'teacher.attendance', 'principal.home',
               'principal.attendance', 'notifications', 'attention'
@@ -659,7 +664,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
           prepared.audience,
           jsonb_build_object(
             'title', 'Attendance register reminder',
-            'body', concat('Class ', prepared.grade, prepared.section, ' attendance has not been submitted.'),
+            'body', concat(prepared.class_label, ' attendance has not been submitted.'),
             'staff_link', concat('/areas/attendance/registers?class_section_id=', prepared.class_section_id, '&date=', prepared.school_date),
             'admin_link', concat('/areas/attendance/coordination?class_section_id=', prepared.class_section_id, '&date=', prepared.school_date),
             'class_section_id', prepared.class_section_id,
@@ -701,7 +706,8 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
         ), due AS MATERIALIZED (
           SELECT register.id,register.school_id,register.class_section_id,register.term_id,
             register.subject_id,register.session_date,register.period_number,register.ends_at,
-            register.scheduled_teacher_id,scope.rule_revision,section.grade,section.section,subject.name AS subject_name
+            register.scheduled_teacher_id,scope.rule_revision,
+            academic_class_label(section.cohort_kind,section.grade,section.section) AS class_label,subject.name AS subject_name
           FROM active_schools scope
           JOIN attendance_session_registers register ON register.school_id=scope.school_id
             AND register.session_date=scope.school_date
@@ -731,7 +737,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
           ),concat('attendance-session-overdue:',due.id),ARRAY[due.scheduled_teacher_id],
           jsonb_build_object(
             'title','Subject attendance reminder',
-            'body',concat(due.subject_name,' · Class ',due.grade,due.section,' has not been submitted.'),
+            'body',concat(due.subject_name,' · ',due.class_label,' has not been submitted.'),
             'staff_link',concat('/areas/attendance/registers?date=',due.session_date,'&session_id=',due.id),
             'session_id',due.id,'class_section_id',due.class_section_id,'date',due.session_date
           )
@@ -764,7 +770,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
           outbox.aggregate_id::text AS aggregate_id,outbox.audience_user_ids[1] AS owner_user_id,
           rule.revision::int AS rule_revision,rule.updated_by AS approved_by,
           outbox.created_at AS occurred_at,outbox.payload,
-          concat('Class ',section.grade,section.section) AS class_label,
+          academic_class_label(section.cohort_kind,section.grade,section.section) AS class_label,
           CASE WHEN outbox.event_type='attendance.session.overdue' THEN subject.name ELSE NULL END AS subject_label
         FROM event_outbox outbox
         JOIN institution_operating_rules rule ON rule.school_id=outbox.school_id AND rule.updated_by IS NOT NULL

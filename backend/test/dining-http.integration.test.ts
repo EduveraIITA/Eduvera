@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { hashPassword } from "../src/auth/password.js";
 import type { Database } from "../src/database/types.js";
 import type { DatabaseService } from "../src/database/database.service.js";
-import { createDiningFixture } from "./dining.test-support.js";
+import { createDiningFixture, createDiningPlaceChoices } from "./dining.test-support.js";
 import { IsolatedAppHttp } from "./isolated-app-http.test-support.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
 const enabled = process.env.TEST_DATABASE_ISOLATED === "true",
@@ -44,6 +44,44 @@ describe.skipIf(!enabled)(
     afterAll(async () => {
       await app.stop();
       await db.destroy();
+    });
+    it("finds campus-qualified dining places and preserves the chosen place on reopening", async () => {
+      process.env.INVITATION_EMAIL_ENABLED = "false";
+      const f = await createDiningFixture(db);
+      const places = await createDiningPlaceChoices(f);
+      const password = `Fictional-Dining-${randomUUID()}!`;
+      await db.updateTable("users").set({ password_hash: await hashPassword(password) })
+        .where("id", "in", [f.user.id, f.borrower.id]).execute();
+      const owner = app.session(), member = app.session();
+      await owner.login(f.user.email, password, f.schoolId);
+      await member.login(f.borrower.email, password, f.schoolId);
+      const base = `/api/v1/schools/${f.schoolId}/dining`;
+      const read = (search: string, extra: Record<string, string> = {}) =>
+        owner.json<{ spaces: Array<{ id: string; label: string }> }>(
+          `${base}/options?${new URLSearchParams({ search, ...extra }).toString()}`,
+        );
+      expect((await read("Dining Hall")).spaces).toEqual([places.first, places.second]);
+      for (const search of ["south campus", "South Pavilion › Dining", "SOUTH-MESS"])
+        expect((await read(search)).spaces).toContainEqual(places.second);
+      expect((await read("no match", { space_id: places.second.id })).spaces).toEqual([places.second]);
+      expect((await read("%")).spaces).toEqual([]);
+      expect(await owner.json(`${base}/options?search=Dining`)).toMatchObject({
+        actor: expect.objectContaining({ id: f.custodianPersonId }),
+      });
+      expect(await member.json(`${base}/options?search=Dining`)).toMatchObject({ actor: null, spaces: [] });
+      const setup = { ...command(), name: "South campus lunch", coordinator_person_id: f.custodianPersonId,
+        space_id: places.second.id };
+      const service = await owner.json<Result>(`${base}/services`, "POST", setup);
+      expect(await owner.json(`${base}/services`, "POST", setup)).toEqual(service);
+      expect(await owner.json(`${base}/services/${service.id}`)).toMatchObject({ place: places.second });
+      const draft = await owner.json<Result>(`${base}/sessions`, "POST", {
+        ...command(), service_id: service.id, service_expected_revision: service.revision,
+        label: "Lunch at South Pavilion", operator_person_id: f.borrowerPersonId, space_id: places.second.id,
+        starts_at: new Date(Date.now() + 3600000).toISOString(), ends_at: new Date(Date.now() + 7200000).toISOString(),
+      });
+      expect(await owner.json(`${base}/sessions/${draft.id}`)).toMatchObject({
+        state: "draft", place: places.second,
+      });
     });
     it("completes native menu/service/count/correction/shortage work without granting operator setup authority", async () => {
       process.env.INVITATION_EMAIL_ENABLED = "false";

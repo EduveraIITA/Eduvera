@@ -1,21 +1,47 @@
 import { createElement, useState } from 'react';
 import { Text, View } from 'react-native';
-import { browserCalendarDay, browserLocalDateTime, browserLocalDateTimeIso } from '../lib/browser-temporal';
+import { browserCalendarDay, browserLocalDateTime, browserLocalDateTimeIso, browserLocalMinute, campusTimeResolution } from '../lib/browser-temporal';
+import { ChoiceMenu, type ControlOption } from './DomainControls';
 import { useTheme } from './theme';
 import type { TemporalFieldProps } from './TemporalField.types';
-export function TemporalField({ label, mode, value, onChange, disabled, minimumDate, maximumDate, rowLabel, timeZone,  onEditingChange }: TemporalFieldProps) {
+export function TemporalField({ label, mode, value, onChange, disabled, minimumDate, maximumDate, rowLabel, timeZone, precision, resolveRepeatedTimes, onEditingChange }: TemporalFieldProps) {
   const { colors, dark } = useTheme(), [invalid, setInvalid] = useState(false), [invalidValue, setInvalidValue] = useState('');
+  const [repeated, setRepeated] = useState<{ zone: string; wallTime: string; options: ControlOption[] } | null>(null);
   const zone = mode === 'datetime' ? timeZone : undefined;
-  const inputValue = mode === 'date' ? value : value ? browserLocalDateTime(value, zone) : zone ? invalidValue : '';
+  const minute = mode === 'datetime' && precision === 'minute';
+  const inputValue = mode === 'date' ? value : value ? (minute ? browserLocalMinute(value, zone) : browserLocalDateTime(value, zone)) : zone ? invalidValue : '';
+  const activeRepeat = zone && repeated?.zone === zone &&
+    (repeated.wallTime === inputValue || repeated.options.some(option => option.value === value)) ? repeated : null;
+  const choices = activeRepeat ? campusTimeResolution(activeRepeat.wallTime, activeRepeat.zone, minimumDate, maximumDate).choices : [];
+  const min = minimumDate && (mode === 'date' ? browserLocalDateTime(minimumDate).slice(0, 10)
+    : minute ? browserLocalMinute(minimumDate, zone, true) : browserLocalDateTime(minimumDate, zone));
+  const max = maximumDate && (mode === 'date' ? browserLocalDateTime(maximumDate).slice(0, 10)
+    : minute ? browserLocalMinute(maximumDate, zone) : browserLocalDateTime(maximumDate, zone));
   return <View style={{ gap: 6 }}><Text style={{ color: colors.muted, fontSize: 14, lineHeight: 20 }}>{rowLabel ?? label}</Text>{createElement('input', {
     type: mode === 'date' ? 'date' : 'datetime-local', 'aria-label': label, value: inputValue, disabled,
     onFocus: onEditingChange ? () => onEditingChange(true) : undefined, onBlur: onEditingChange ? () => onEditingChange(false) : undefined,
-    step: mode === 'date' ? undefined : '.001', min: minimumDate ? mode === 'date' ? browserLocalDateTime(minimumDate).slice(0, 10) : browserLocalDateTime(minimumDate, zone) : undefined, max: maximumDate ? mode === 'date' ? browserLocalDateTime(maximumDate).slice(0, 10) : browserLocalDateTime(maximumDate, zone) : undefined,
+    step: mode === 'date' ? undefined : minute ? 60 : '.001', min, max,
     onChange: (event: { target: { value: string } }) => {
-      const selected = event.target.value, next = mode === 'date' ? browserCalendarDay(selected) && (!minimumDate || selected >= browserLocalDateTime(minimumDate).slice(0, 10)) && (!maximumDate || selected <= browserLocalDateTime(maximumDate).slice(0, 10)) ? selected : null : browserLocalDateTimeIso(selected, minimumDate, maximumDate, zone);
+      const selected = event.target.value;
+      if (minute && value && selected === inputValue) return;
+      const local = minute ? selected.slice(0, 16) : selected;
+      const resolved = zone && resolveRepeatedTimes ? campusTimeResolution(local, zone, minimumDate, maximumDate) : null;
+      if (zone && resolved?.choices.length) {
+        setRepeated({ zone, wallTime: local, options: resolved.choices });
+        setInvalidValue(local);
+        setInvalid(false);
+        onChange('');
+        return;
+      }
+      setRepeated(null);
+      const next = mode === 'date' ? browserCalendarDay(selected) && (!min || selected >= min) && (!max || selected <= max) ? selected : null
+        : resolved ? resolved.instant : browserLocalDateTimeIso(local, minimumDate, maximumDate, zone);
       if (zone) { setInvalidValue(next ? '' : selected); if (!next) onChange(''); }
       setInvalid(!next); if (next) onChange(next);
     },
     style: { width: '100%', boxSizing: 'border-box', minWidth: 0, minHeight: 44, fontSize: 16, padding: 10, border: `1px solid ${colors.border}`, borderRadius: 16, color: colors.ink, backgroundColor: colors.surface, colorScheme: dark ? 'dark' : 'light' },
-  })}{invalid && (!zone || !value) ? <Text accessibilityRole="alert" style={{ color: colors.danger, fontSize: 14, lineHeight: 20 }}>{zone ? 'Choose a time within the allowed range that occurs once in the campus time zone.' : 'Choose a valid local date and time within the allowed range.'}</Text> : null}</View>;
+  })}{choices.length ? <ChoiceMenu label="Which occurrence?" value={value} options={choices} disabled={disabled}
+    onChange={next => {
+      if (!disabled && choices.some(option => option.value === next)) onChange(next);
+    }} /> : null}{invalid && (!zone || !value) ? <Text accessibilityRole="alert" style={{ color: colors.danger, fontSize: 14, lineHeight: 20 }}>{zone ? 'Choose a time within the allowed range that occurs once in the campus time zone.' : 'Choose a valid local date and time within the allowed range.'}</Text> : null}</View>;
 }

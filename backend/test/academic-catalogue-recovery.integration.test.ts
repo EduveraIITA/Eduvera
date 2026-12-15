@@ -1,3 +1,6 @@
+import { AuditService } from '../src/common/audit.service.js';
+import { InstitutionSetupService } from '../src/institution-setup/institution-setup.service.js';
+import type { AuthenticatedRequest } from '../src/common/request.js';
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { Kysely, PostgresDialect, sql } from 'kysely';
@@ -13,6 +16,11 @@ import { ProgressiveWorkspaceProvisioner } from '../src/institution-onboarding/p
 import { OperationsService } from '../src/operations/operations.service.js';
 import { AcademicCatalogueModelService } from '../src/operations/academic-catalogue-model.service.js';
 import * as catalogueModel from '../src/operations/academic-catalogue-model.service.js';
+import { AccessRolesService, timetableRoleTargets } from '../src/roles/access-roles.service.js';
+import { OrganizationService } from '../src/organization/organization.service.js';
+import { ActivityOccurrenceEngine } from '../src/schedule-planning/activity-occurrence.engine.js';
+import { ResponsibilityProjectionService } from '../src/campus-model-core/responsibility-projection.service.js';
+import { readScopedTimetable } from '../src/schedule-planning/scoped-timetable.js';
 import { createSimulationBranch, SimulationBranchDriver } from '../src/database/simulation-branch.driver.js';
 import { SimulationSnapshotStore } from '../src/database/simulation-snapshot-store.js';
 import { simulationRequestEnvironment } from '../src/database/simulation-world.service.js';
@@ -27,8 +35,9 @@ afterAll(() => db.destroy());
 function services(database: DatabaseService) {
   const core = new CampusModelCoreService(database, new ExecutionDataPlaneScope());
   const model = new AcademicCatalogueModelService(core, core, core, core);
-  const operations = new OperationsService(database, {} as never, undefined, undefined, undefined, model);
-  return { core, model, operations };
+  const setup = new InstitutionSetupService(database, new AuditService(database), core, core, core, core, core);
+  const operations = new OperationsService(database, {} as never, undefined, undefined, undefined, model, setup);
+  return { core, model, operations, setup };
 }
 async function fixture() {
   const s = services(db), suffix = randomUUID();
@@ -65,7 +74,7 @@ describe.skipIf(!enabled)('exact academic catalogue action recovery', () => {
       expect(JSON.parse(JSON.stringify(first))).toEqual(JSON.parse(JSON.stringify(replay)));
       expect(first).toMatchObject({ id: request.catalog_id, revision: 1, school_id: f.schoolId });
       const changed = kind === 'classes' ? { ...values, room_number: 'CC2-202' } : { ...values, name: 'Revised academic label' };
-      const edit = { ...changed, catalog_id: request.catalog_id, command_id: randomUUID(), expected_revision: 1, confirmed: true, change_reason: '' };
+      const edit = { ...changed, catalog_id: request.catalog_id, command_id: randomUUID(), expected_revision: 1, confirmed: false, change_reason: '' };
       await expect(f.operations.saveCatalog(f.owner, f.schoolId, kind, edit, request.catalog_id)).resolves.toMatchObject({ id: request.catalog_id, revision: 2 });
       const retained = await f.operations.confirmCatalog(f.owner, f.schoolId, kind, request.catalog_id, request.command_id);
       expect(retained).toMatchObject({ handler: 'academic.catalogue', command_id: request.command_id, state: 'accepted', expected_revision: 0, result: { revision: 1 } });
@@ -172,6 +181,40 @@ describe.skipIf(!enabled)('exact academic catalogue action recovery', () => {
 describe.skipIf(!enabled || !target)('academic catalogue real selected-world recovery', () => {
   it('changes one COW catalogue, preserves actor-qualified receipts and leaves Live and sibling unchanged', async () => {
     const f = await fixture(), original = input(classValues); await f.operations.saveCatalog(f.owner, f.schoolId, 'classes', original);
+    const request = { authUser: f.owner, requestId: randomUUID(), ip: '127.0.0.1', headers: {} } as AuthenticatedRequest;
+    const campus = await f.setup.createCampus(f.owner, f.schoolId, { name: 'Synthetic study campus', code: 'STUDY', campus_type: 'main' }, request);
+    const room = await f.setup.createSpace(f.owner, f.schoolId, { name: 'Seminar room', code: 'SEMINAR', kind: 'seminar_hall', campus_id: campus.id }, request);
+    if (typeof room.id !== 'string' || typeof room.name !== 'string') throw new Error('Expected the saved seminar room.');
+    const profile = await db.selectFrom('staff_profiles').select(['id', 'person_id']).where('school_id', '=', f.schoolId)
+      .where('user_id', '=', f.owner.id).executeTakeFirstOrThrow();
+    const department = { id: randomUUID(), name: 'Synthetic department', parent_id: null, kind: 'department',
+      description: '', tone: 'blue', head_staff_id: null, member_ids: [profile.id] };
+    await new OrganizationService(db, f.core, f.core).save(f.owner, f.schoolId, {
+      expected_revision: 0, request_id: randomUUID(), nodes: [department],
+    });
+    const otherCampus = await f.setup.createCampus(f.owner, f.schoolId, { name: 'Other study campus', code: 'OTHER', campus_type: 'branch' }, request);
+    const otherRoom = await f.setup.createSpace(f.owner, f.schoolId, { name: 'Other room', code: 'OTHER', kind: 'classroom', campus_id: otherCampus.id }, request);
+    if (typeof otherRoom.id !== 'string') throw new Error('Expected the saved room at the other campus.');
+    const date = new Date().toISOString().slice(0, 10);
+    const term = await db.insertInto('academic_terms').values({ school_id: f.schoolId, academic_year: classValues.academic_year,
+      name: 'Synthetic term', starts_on: date, ends_on: date, attendance_threshold: '85' }).returning('id').executeTakeFirstOrThrow();
+    await db.insertInto('timetable_slots').values({
+      class_section_id: original.catalog_id, term_id: term.id, weekday: new Date(date + 'T12:00:00Z').getUTCDay() || 7,
+      period_number: 1, starts_at: '10:00', ends_at: '10:45', title: 'Scoped branch lesson', slot_type: 'class',
+      space_id: room.id, room: room.name,
+    }).execute();
+    await db.insertInto('timetable_slots').values({
+      class_section_id: original.catalog_id, term_id: term.id, weekday: new Date(date + 'T12:00:00Z').getUTCDay() || 7,
+      period_number: 2, starts_at: '11:00', ends_at: '11:45', title: 'Department lesson at other campus', slot_type: 'class',
+      space_id: otherRoom.id, teacher_user_id: f.owner.id,
+    }).execute();
+    const readScope = (db: DatabaseService, core: CampusModelCoreService) =>
+      readScopedTimetable(db, f.schoolId, f.owner.id, profile.person_id, { from: date, until: date, page: 1 },
+        () => new ActivityOccurrenceEngine(core, new ResponsibilityProjectionService(core)).expand(db, f.schoolId, date, date), 25);
+    const coaching = { ...classValues, grade: 'JEE Dropper', section: 'Batch W', room_number: '', cohort_kind: 'coaching_batch',
+      shift_starts_at: '14:30', shift_ends_at: '17:30' };
+    const placement = input({ ...coaching, campus_id: campus.id, home_space_id: room.id, planning_term_id: term.id });
+    const matrix = input({ academic_year: '2026-27', grades: ['1','2'], sections: ['A','B'], board: 'Simulation', campus_id: campus.id });
     const now = new Date().toISOString(), store = new SimulationSnapshotStore(url, requireIsolatedTestDatabaseUrl(target), 2), opened: Kysely<Database>[] = [];
     try {
       const snapshot = await store.capture(f.schoolId, now);
@@ -184,8 +227,33 @@ describe.skipIf(!enabled || !target)('academic catalogue real selected-world rec
         const environment = simulationRequestEnvironment({ institution_id: f.schoolId, scenario_id: scenario, run_id: run, virtual_now: now, source_snapshot_ref: `sha256:${snapshot.content_hash}`, manifest_ref: 'catalogue-recovery-test', checked_at: now });
         return { ...services(database), database, namespace, run: <T>(work: () => Promise<T>) => executionEnvironmentStorage.run(environment, work) };
       };
-      const world = await open(), sibling = await open(), duplicate = input(classValues), change = { ...classValues, room_number: 'CC2-230', catalog_id: original.catalog_id, command_id: randomUUID(), expected_revision: 1, confirmed: true, change_reason: '' };
+      const world = await open(), sibling = await open(), duplicate = input(classValues), change = { ...classValues, room_number: 'CC2-230', catalog_id: original.catalog_id, command_id: randomUUID(), expected_revision: 1, confirmed: true, change_reason: 'Reviewed the linked synthetic timetable.' };
       await world.run(async () => {
+        const roles = new AccessRolesService(world.database);
+        const scoped = await roles.save(f.owner, f.schoolId, {
+          name: 'Scoped branch viewer', context_kind: 'campus', permissions: ['schedule.scope.view'],
+        });
+        await roles.assign(f.owner, f.schoolId, { role_id: scoped.id, staff_profile_id: profile.id,
+          scope_kind: 'campus', scope_id: campus.id, starts_on: date });
+        expect(await readScope(world.database, world.core)).toMatchObject({
+          total: 1, items: [{ title: 'Scoped branch lesson', participants: [], can_open_register: false }],
+        });
+        const departmentRole = await roles.save(f.owner, f.schoolId, {
+          name: 'Department timetable viewer', context_kind: 'department', permissions: ['schedule.scope.view'],
+        });
+        const reviewedDepartment = (await timetableRoleTargets(world.database, f.schoolId)).find(item => item.id === department.id);
+        if (!reviewedDepartment || !('staff_fingerprint' in reviewedDepartment)) throw new Error('Expected department scope.');
+        await roles.assign(f.owner, f.schoolId, { role_id: departmentRole.id, staff_profile_id: profile.id,
+          scope_kind: 'department', scope_id: department.id, starts_on: date, department_staff_fingerprint: reviewedDepartment.staff_fingerprint });
+        expect(await readScope(world.database, world.core)).toMatchObject({ total: 2, items: [
+          { title: 'Scoped branch lesson' }, { title: 'Department lesson at other campus', participants: [] },
+        ] });
+        const chart = new OrganizationService(world.database, world.core, world.core);
+        await chart.save(f.owner, f.schoolId, {
+          expected_revision: 1, request_id: randomUUID(), nodes: [{ ...department, member_ids: [] }],
+        });
+        expect(await chart.workspace(f.owner, f.schoolId)).toMatchObject({ revision: 2, nodes: [{ id: department.id, member_ids: [] }] });
+        expect(await readScope(world.database, world.core)).toMatchObject({ total: 1, items: [{ title: 'Scoped branch lesson' }] });
         // Refuse the first catalogue write in this branch. Its failed INSERT
         // may also undo first materialization within the native savepoint.
         const proof = await refused(world.operations.saveCatalog(f.owner, f.schoolId, 'classes', duplicate));
@@ -202,8 +270,39 @@ describe.skipIf(!enabled || !target)('academic catalogue real selected-world rec
         expect(await refused(world.operations.saveCatalog(f.owner, f.schoolId, 'classes', duplicate))).toEqual(proof);
         expect(await world.database.selectFrom('class_sections').select('id').where('id', '=', duplicate.catalog_id).execute()).toEqual([]);
         expect(await world.database.selectFrom('campus_model_commands').select(['state', 'environment_namespace_id']).where('correlation_id', '=', duplicate.command_id).execute()).toEqual([{ state: 'conflicted', environment_namespace_id: world.namespace }]);
+        const created = await world.operations.saveCatalog(f.owner, f.schoolId, 'classes', placement);
+        expect(created).toMatchObject({ planning_term_id: term.id, cohort_kind: 'coaching_batch', shift_starts_at: '14:30:00', shift_ends_at: '17:30:00',
+          initial_placement: { school_id: f.schoolId, campus_id: campus.id, home_space_id: room.id } });
+        expect(await world.operations.confirmCatalog(f.owner, f.schoolId, 'classes', placement.catalog_id, placement.command_id))
+          .toMatchObject({ state: 'accepted', result: { shift_starts_at: '14:30:00', shift_ends_at: '17:30:00',
+            initial_placement: JSON.parse(JSON.stringify(created.initial_placement)) } });
+        const noLongerTeaching = { name:room.name, code:'SEMINAR', kind:'dining_hall', campus_id:campus.id, expected_revision:1 };
+        await expect(world.setup.updateSpace(f.owner, f.schoolId, String(room.id), noLongerTeaching, request))
+          .rejects.toThrow('current and future class home rooms');
+        expect(await world.setup.workspace(f.owner,f.schoolId)).toMatchObject({classes:expect.arrayContaining([
+          expect.objectContaining({id:placement.catalog_id,home_space_id:room.id,home_space_available:true}),
+        ])});
+        const shifted = { ...coaching, shift_starts_at: '15:00', shift_ends_at: '18:00', catalog_id: placement.catalog_id,
+          command_id: randomUUID(), expected_revision: 1, confirmed: true, change_reason: '' };
+        await expect(world.operations.saveCatalog(f.owner, f.schoolId, 'classes', shifted, placement.catalog_id))
+          .resolves.toMatchObject({ revision: 2, shift_starts_at: '15:00:00', shift_ends_at: '18:00:00', planning_term_id: term.id });
+        await expect(world.operations.saveCatalog(f.owner, f.schoolId, 'classes', placement))
+          .resolves.toMatchObject({ revision: 1, shift_starts_at: '14:30:00', shift_ends_at: '17:30:00' });
+        const batch = await world.operations.saveCatalog(f.owner, f.schoolId, 'class_matrix', matrix);
+        expect(batch.classes).toHaveLength(4);
+        expect(await world.operations.saveCatalog(f.owner, f.schoolId, 'class_matrix', matrix)).toEqual(batch);
+        expect(await world.operations.confirmCatalog(f.owner, f.schoolId, 'class_matrix', matrix.catalog_id, matrix.command_id))
+          .toMatchObject({ state: 'accepted', result: batch });
+        expect(await world.database.selectFrom('class_campus_placements').select('id')
+          .where('school_id', '=', f.schoolId).execute()).toHaveLength(5);
       });
       const unchanged = async (database: DatabaseService) => {
+        expect(await database.selectFrom('campus_spaces').select(['kind','revision']).where('id','=',String(room.id)).executeTakeFirstOrThrow())
+          .toEqual({ kind:'seminar_hall',revision:1 });
+        expect(await database.selectFrom('class_sections').select('id').where('school_id', '=', f.schoolId).where('board', '=', 'Simulation').execute()).toHaveLength(0);
+        expect(await database.selectFrom('class_campus_placements').select('id').where('school_id', '=', f.schoolId).execute()).toHaveLength(0);
+        expect(await database.selectFrom('class_sections').select('id').where('id', '=', placement.catalog_id).execute()).toHaveLength(0);
+        expect(await database.selectFrom('class_campus_placements').select('id').where('class_section_id', '=', placement.catalog_id).execute()).toHaveLength(0);
         expect(await database.selectFrom('class_sections').select(['revision', 'room_number']).where('id', '=', original.catalog_id).execute()).toEqual([{ revision: 1, room_number: classValues.room_number }]);
         expect(await database.selectFrom('campus_model_commands').select('id').where('correlation_id', '=', change.command_id).execute()).toEqual([]);
         expect(await database.selectFrom('campus_model_commands').select('id').where('correlation_id', '=', duplicate.command_id).execute()).toEqual([]);
@@ -211,6 +310,14 @@ describe.skipIf(!enabled || !target)('academic catalogue real selected-world rec
         expect(await database.selectFrom('campus_model_entities').select('id').where('school_id', '=', f.schoolId).where('domain', '=', 'academic_catalogue').where('domain_id', '=', duplicate.catalog_id).execute()).toEqual([]);
       };
       await unchanged(db); await sibling.run(() => unchanged(sibling.database));
+      await expect(readScope(db, f.core)).rejects.toThrow('current campus, building or department appointment');
+      await sibling.run(() => expect(readScope(sibling.database, sibling.core)).rejects.toThrow('current campus, building or department appointment'));
+      expect(await new OrganizationService(db, f.core, f.core).workspace(f.owner, f.schoolId))
+        .toMatchObject({ revision: 1, nodes: [{ id: department.id, member_ids: [profile.id] }] });
+      await sibling.run(async () => {
+        expect(await new OrganizationService(sibling.database, sibling.core, sibling.core).workspace(f.owner, f.schoolId))
+          .toMatchObject({ revision: 1, nodes: [{ id: department.id, member_ids: [profile.id] }] });
+      });
       await sibling.run(() => expect(sibling.operations.confirmCatalog(f.owner, f.schoolId, 'classes', original.catalog_id, change.command_id)).rejects.toThrow());
     } finally { await Promise.all(opened.map(database => database.destroy())); await store.pool.end(); }
   }, 120000);

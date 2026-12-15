@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
 import type { DirectoryStudent } from '../../../packages/contracts/src/wire/features/people/api';
 import type { EnrollmentOption } from '../lib/people-lifecycle';
 import { useSession } from '../auth/SessionProvider';
 import { useApi } from '../lib/query';
 import { ScreenBack } from '../ui/BackNavigation';
-import { Button, Empty, Loading, Notice, Page, Row, SearchField } from '../ui/components';
+import { Button, Empty, ListGroup, Loading, Notice, Page, Row, SearchField, Section } from '../ui/components';
 import { ChoiceMenu, ControlButton } from '../ui/DomainControls';
 import { PeopleAcademicEnrollment } from './PeopleAcademicEnrollment';
 
@@ -14,10 +15,43 @@ export function PeopleAcademicRecords({href,onNavigate}:{href:string;onNavigate:
 }
 function RecordsWorkspace({href,onNavigate,schoolId}:{href:string;onNavigate:(href:string)=>void;schoolId:string}){
  const params=new URLSearchParams(href.split('?')[1]??''),create=params.get('create')==='student',search=params.get('search')??'',initial=params.get('initial')??'',cursor=params.get('cursor'),[draft,setDraft]=useState(search);
+ useEffect(() => setDraft(search), [search]);
  const options=useApi<{results:EnrollmentOption[]}>(`/api/v1/people/enrollment-options?school_id=${schoolId}`),path=`/api/v1/people/students?${new URLSearchParams({school_id:schoolId,search,...(initial?{initial}:{}),...(cursor?{cursor}:{})})}`,students=useApi<{results:DirectoryStudent[];next_cursor:string|null}>(create?null:path);
  const hrefWith=(values:Record<string,string>)=>{const next=new URLSearchParams(params);for(const [key,value]of Object.entries(values)){if(value)next.set(key,value);else next.delete(key);}return `/areas/people/records${next.size?`?${next}`:''}`;};
  const authority=options.isSuccess&&!options.isError;
+ const nextCursor = students.isSuccess && !students.isError ? students.data.next_cursor : null;
+ const enrollmentStatus = authority ? undefined : options.isPending ? 'Checking enrollment access' : 'Enrollment access required';
  if(params.getAll('create').length>1||params.getAll('search').length>1||params.getAll('initial').length>1||initial&&!/^[A-Z]$/.test(initial)||search.length>80)return <Page title="People records"><Empty title="This records link has invalid filters"/><Button title="Open People records" onPress={()=>onNavigate('/areas/people/records')}/></Page>;
  if(create)return <PeopleAcademicEnrollment key="new-student" {...{href,onNavigate,authority}} options={options.data?.results??[]} onRefresh={()=>void options.refetch()}/>;
- return <Page title="People records" subtitle="Canonical learners and enrollment" refreshing={students.isRefetching||options.isRefetching} onRefresh={()=>{void students.refetch();void options.refetch();}}><ScreenBack title="Back to People" fallbackHref="/areas/people"/>{!authority?<Notice tone="warning" message={options.error?.message??'Checking current enrollment permission…'}/>:null}<SearchField label="Find learner" placeholder="Name or admission number" value={draft} onChangeText={value=>setDraft(value.slice(0,80))} onSubmit={()=>onNavigate(hrefWith({search:draft.trim(),cursor:''}))} onClear={()=>{setDraft('');onNavigate(hrefWith({search:'',cursor:''}));}}/><ControlButton title="Search records" onPress={()=>onNavigate(hrefWith({search:draft.trim(),cursor:''}))}/><ChoiceMenu label="Name initial" value={initial} options={[{value:'',label:'All names'},...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(value=>({value,label:value}))]} onChange={value=>onNavigate(hrefWith({initial:value,cursor:''}))}/><Button title="Enroll new learner" disabled={!authority} onPress={()=>onNavigate(hrefWith({create:'student',cursor:''}))}/><ControlButton title="Review CSV enrollment import" disabled={!authority} onPress={()=>onNavigate(`/areas/people/import?school=${schoolId}`)}/><ControlButton title="Review term promotion" disabled={!authority} onPress={()=>onNavigate(`/more/setup/institution/promotion?school=${schoolId}`)}/>{students.isPending?<Loading/>:students.isError||!students.data?<Empty title="Student records unavailable" message={students.error?.message} onRetry={()=>void students.refetch()}/>:<>{students.data.results.map(student=><Row key={student.id} title={student.name} detail={`${student.admission_number} · ${student.class_name??'No current class'}${student.roll_number?` · Roll ${student.roll_number}`:''}\n${student.term_name??''}${student.guardians.length?`\n${student.guardians.map(guardian=>`${guardian.name} (${guardian.relationship})`).join(' · ')}`:''}`} status={student.has_account?'App account':'No app account'} onPress={()=>onNavigate(`/areas/people/records?student=${student.id}`)}/>)}{!students.data.results.length?<Empty title={search||initial?'No matching learners':'No enrolled learners yet'}/>:null}{cursor?<ControlButton title="First records" onPress={()=>onNavigate(hrefWith({cursor:''}))}/>:null}{students.data.next_cursor?<ControlButton title="More learners" onPress={()=>onNavigate(hrefWith({cursor:students.data!.next_cursor!}))}/>:null}</>}<Notice message="Open a learner to manage their current enrollment, history and guardian permissions. People keep their canonical identity across classes and terms."/></Page>;
+ return <Page title="People records" refreshing={students.isRefetching || options.isRefetching} onRefresh={() => { void students.refetch(); void options.refetch(); }}>
+   <ScreenBack title="Back to People" fallbackHref="/areas/people" />
+   {options.isError ? <Notice tone="warning" message={options.error?.message ?? 'Enrollment changes are unavailable. Refresh to check access.'} /> : null}
+   <Button title="Enroll new learner" disabled={!authority} onPress={() => onNavigate(hrefWith({ create: 'student', cursor: '' }))} />
+   <Section title="Learners">
+     <SearchField label="Find learner" submitLabel="Search learners" placeholder="Name or admission number" value={draft}
+       onChangeText={value => setDraft(value.slice(0, 80))} onSubmit={() => onNavigate(hrefWith({ search: draft.trim(), cursor: '' }))}
+       onClear={() => { setDraft(''); onNavigate(hrefWith({ search: '', cursor: '' })); }} />
+     <ChoiceMenu label="Name initial" value={initial} options={[{ value: '', label: 'All names' }, ...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ', value => ({ value, label: value }))]}
+       onChange={value => onNavigate(hrefWith({ initial: value, cursor: '' }))} />
+     {students.isPending ? <Loading /> : students.isError || !students.data ? <Empty title="Learner records could not load" message={students.error?.message} onRetry={() => void students.refetch()} />
+       : students.data.results.length ? <ListGroup inset>{students.data.results.map((student, index) => {
+         const placement = [student.class_name ?? 'No current class', student.term_name, student.roll_number ? `Roll ${student.roll_number}` : null].filter(Boolean).join(' · ');
+         const guardians = student.guardians.map(guardian => `${guardian.name} (${guardian.relationship})`).join(' · ');
+         return <Row key={student.id} variant="plain" separator={index > 0} title={student.name}
+           detail={[`${student.admission_number} · ${placement}`, guardians].filter(Boolean).join('\n')}
+           status={student.has_account ? 'App account' : 'No app account'} statusTone="muted"
+           onPress={() => onNavigate(`/areas/people/records?student=${student.id}`)} />;
+       })}</ListGroup> : <Empty title={search || initial ? 'No matching learners' : 'No enrolled learners yet'} />}
+     {cursor || nextCursor ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+       {cursor ? <ControlButton title="First records" onPress={() => onNavigate(hrefWith({ cursor: '' }))} /> : null}
+       {nextCursor ? <ControlButton title="More learners" onPress={() => onNavigate(hrefWith({ cursor: nextCursor }))} /> : null}
+     </View> : null}
+   </Section>
+   <Section title="Enrollment tools"><ListGroup inset>
+     <Row variant="plain" title="Import enrollment CSV" detail="Review learner records before importing" status={enrollmentStatus} statusTone="muted"
+       onPress={authority ? () => onNavigate(`/areas/people/import?school=${schoolId}`) : undefined} />
+     <Row variant="plain" separator title="Promote a class" detail="Review current enrollments for the next term" status={enrollmentStatus} statusTone="muted"
+       onPress={authority ? () => onNavigate(`/more/setup/institution/promotion?school=${schoolId}`) : undefined} />
+   </ListGroup></Section>
+ </Page>;
 }

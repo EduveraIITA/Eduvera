@@ -1,5 +1,5 @@
 import type { CampusSceneDocument, CampusSceneElement, CampusScenePoint } from '../../../packages/contracts/src/campus-scenes/types';
-import { clampSceneViewport, fitSceneViewport, projectScenePoint, sceneElementHeight, scenePointBounds, sceneRenderBounds, sceneRoofFaces, sceneUnitScale, sceneViewportInsets, zoomSceneViewport, type SceneBounds, type SceneSize, type SceneViewport, type SceneViewMode } from '../../../packages/contracts/src/campus-scenes/sceneGeometry';
+import { clampSceneViewport, fitSceneViewport, projectScenePoint, sceneElementHeight, scenePointBounds, sceneRenderBounds, sceneRoofFaces, sceneUnitScale, sceneViewportInsets, sceneViewportZoomLimits, zoomSceneViewport, type SceneBounds, type SceneSize, type SceneViewport, type SceneViewMode } from '../../../packages/contracts/src/campus-scenes/sceneGeometry';
 import { fitFocusedSceneViewport, resizeSceneViewport, type SceneViewportFocus } from '../../../packages/contracts/src/campus-scenes/sceneViewportFocus';
 import { scenePlaceFocus } from '../../../packages/contracts/src/campus-scenes/scenePlaceCamera';
 import { isSceneIndoorAssetKey, sceneIndoorFootprint } from '../../../packages/contracts/src/campus-scenes/sceneIndoorAssets';
@@ -34,26 +34,51 @@ const close=(a:number,b:number)=>Math.abs(a-b)<=1e-7*Math.max(1,Math.abs(a),Math
 export const sameCampusCamera=(a:CampusCamera,b:CampusCamera)=>a.initialized===b.initialized&&close(a.zoom,b.zoom)&&close(a.x,b.x)&&close(a.y,b.y);
 const fittedCamera=(camera:CampusCamera)=>camera.initialized&&close(camera.zoom,1)&&close(camera.x,0)&&close(camera.y,0);
 export function nativeCampusCameraFromViewport(viewport:SceneViewport,size:SceneSize,bounds:SceneBounds):CampusCamera{const fit=fitSceneViewport(size,bounds);return{zoom:viewport.scale/fit.scale,x:(size.width/2-viewport.x)/viewport.scale-(bounds.x+bounds.width/2),y:(size.height/2-viewport.y)/viewport.scale-(bounds.y+bounds.height/2),initialized:true};}
-export function nativeCampusCameraViewport(camera:CampusCamera,size:SceneSize,bounds:SceneBounds):SceneViewport{const fit=fitSceneViewport(size,bounds),scale=fit.scale*Math.max(1,Math.min(8,Number.isFinite(camera.zoom)?camera.zoom:1)),x=Number.isFinite(camera.x)?camera.x:0,y=Number.isFinite(camera.y)?camera.y:0;return clampSceneViewport({scale,x:size.width/2-(bounds.x+bounds.width/2+x)*scale,y:size.height/2-(bounds.y+bounds.height/2+y)*scale},size,bounds);}
+export function nativeCampusCameraViewport(camera: CampusCamera, size: SceneSize, bounds: SceneBounds): SceneViewport {
+  const fit = fitSceneViewport(size, bounds);
+  const { minimumScale, maximumScale } = sceneViewportZoomLimits(size, bounds);
+  const scale = Math.max(minimumScale, Math.min(maximumScale, fit.scale * (Number.isFinite(camera.zoom) ? camera.zoom : 1)));
+  const x = Number.isFinite(camera.x) ? camera.x : 0, y = Number.isFinite(camera.y) ? camera.y : 0;
+  return clampSceneViewport({
+    scale,
+    x: size.width / 2 - (bounds.x + bounds.width / 2 + x) * scale,
+    y: size.height / 2 - (bounds.y + bounds.height / 2 + y) * scale,
+  }, size, bounds);
+}
 export function nativeCampusConstrainCamera(camera:CampusCamera,size:SceneSize,bounds:SceneBounds):CampusCamera{return nativeCampusCameraFromViewport(nativeCampusCameraViewport(camera,size,bounds),size,bounds);}
 type Intent='focus'|'fit'|'overview'|'manual';
 export interface NativeCampusCameraFrame {key:string;size:SceneSize;bounds:SceneBounds;intent:Intent;viewport:SceneViewport;emitted:CampusCamera}
 export interface NativeCampusCameraInput {key:string;size:SceneSize;bounds:SceneBounds;camera:CampusCamera;focus?:SceneBounds|null;overview:boolean}
-const sameSize=(a:SceneSize,b:SceneSize)=>a.width===b.width&&a.height===b.height&&a.topInset===b.topInset&&a.bottomInset===b.bottomInset;
-const automatic=(intent:Intent,input:NativeCampusCameraInput)=>{const fit=fitSceneViewport(input.size,input.bounds);if(intent==='focus'&&validCampusCameraBounds(input.focus))return fitFocusedSceneViewport(input.size,input.focus,input.bounds);if(intent==='overview'&&input.size.width<600&&input.size.height>input.size.width){const inset=sceneViewportInsets(input.size);return zoomSceneViewport(fit,{x:input.size.width/2,y:inset.top+inset.height/2},2.85,input.size,input.bounds);}return fit;};
+const sameFrame = (a: SceneSize, b: SceneSize) => a.width === b.width && a.height === b.height;
+const sameSize = (a: SceneSize, b: SceneSize) => sameFrame(a, b)
+  && a.topInset === b.topInset && a.bottomInset === b.bottomInset
+  && a.leftInset === b.leftInset && a.rightInset === b.rightInset && a.allowFitPan === b.allowFitPan;
+const automatic=(intent:Intent,input:NativeCampusCameraInput)=>{const fit=fitSceneViewport(input.size,input.bounds);if(intent==='focus'&&validCampusCameraBounds(input.focus))return fitFocusedSceneViewport(input.size,input.focus,input.bounds);if(intent==='overview'&&input.size.width<600&&input.size.height>input.size.width){const inset=sceneViewportInsets(input.size);return zoomSceneViewport(fit,{x:inset.left+inset.width/2,y:inset.top+inset.height/2},2.85,input.size,input.bounds);}return fit;};
 /** One presentation frame, driven by actual numeric host dimensions. A false
  * initialized acknowledgement is a fresh reset even after a child framed its
  * new selection in the same React effect batch. No scene object identity or
  * second navigation/camera history is retained. */
 export function resolveNativeCampusCamera(previous:NativeCampusCameraFrame|null,input:NativeCampusCameraInput):{frame:NativeCampusCameraFrame;camera:CampusCamera;changed:boolean}{
-  const defaultIntent:Intent=validCampusCameraBounds(input.focus)?'focus':input.overview?'overview':'fit';
-  const targetChanged=!!previous&&previous.key!==input.key,reset=!input.camera.initialized;
-  const external=!!previous&&input.camera.initialized&&!sameCampusCamera(input.camera,previous.emitted);
-  let intent:Intent,viewport:SceneViewport;
-  if(targetChanged||reset){intent=defaultIntent;viewport=automatic(intent,input);}
-  else if(!previous||external){intent=fittedCamera(input.camera)?'fit':'manual';viewport=intent==='fit'?automatic(intent,input):nativeCampusCameraViewport(input.camera,input.size,input.bounds);}
-  else if(!sameSize(previous.size,input.size)){intent=previous.intent;viewport=intent==='manual'?resizeSceneViewport(previous.viewport,previous.size,input.size,input.bounds):automatic(intent,input);}
-  else{intent=previous.intent;viewport=nativeCampusCameraViewport(input.camera,input.size,input.bounds);}
+  const editor = !!input.size.allowFitPan;
+  const defaultIntent: Intent = validCampusCameraBounds(input.focus) ? 'focus' : input.overview && !editor ? 'overview' : 'fit';
+  const targetChanged = !!previous && previous.key !== input.key, reset = !input.camera.initialized;
+  const external = !!previous && input.camera.initialized && !sameCampusCamera(input.camera, previous.emitted);
+  let intent: Intent, viewport: SceneViewport;
+  if (targetChanged || reset) {
+    intent = editor && previous && !targetChanged ? 'fit' : defaultIntent;
+    viewport = automatic(intent, input);
+  } else if (!previous || external) {
+    intent = !editor && fittedCamera(input.camera) ? 'fit' : 'manual';
+    viewport = intent === 'fit' ? automatic(intent, input) : nativeCampusCameraViewport(input.camera, input.size, input.bounds);
+  } else if (!sameSize(previous.size, input.size)) {
+    intent = previous.intent;
+    // The editor overlays move while the authored drawing stays in place.
+    if (editor && sameFrame(previous.size, input.size)) viewport = clampSceneViewport(previous.viewport, input.size, input.bounds);
+    else viewport = intent === 'manual' ? resizeSceneViewport(previous.viewport, previous.size, input.size, input.bounds) : automatic(intent, input);
+  } else {
+    intent = previous.intent;
+    viewport = nativeCampusCameraViewport(input.camera, input.size, input.bounds);
+  }
   const camera=nativeCampusCameraFromViewport(viewport,input.size,input.bounds);
   return{frame:{key:input.key,size:{...input.size},bounds:{...input.bounds},intent,viewport,emitted:camera},camera,changed:!sameCampusCamera(camera,input.camera)};
 }

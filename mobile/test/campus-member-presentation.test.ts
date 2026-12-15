@@ -4,7 +4,7 @@ import type { CampusScenePublished, SceneResourceOptions } from '../../packages/
 import type { CampusSceneDocument, CampusSceneElement } from '../../packages/contracts/src/campus-scenes/types';
 import type { CampusMapActivity, CampusMapAsset, CampusOperationalProjection } from '../../packages/contracts/src/campus-operation';
 import type { RawCampusViewResponse } from '../../packages/contracts/src/campus-view-normalize';
-import { campusAdministratorMarkers, campusMemberMarkers, campusPooledRoomResources } from '../src/lib/campus-member-presentation';
+import { campusAdministratorMarkers, campusMemberMarkers, campusPooledRoomResources, campusRoomResources } from '../src/lib/campus-member-presentation';
 import { campusPublishedSnapshot } from '../src/lib/campus-published-operations';
 import { nativeCampusLayersMatch } from '../src/lib/native-campus';
 
@@ -46,6 +46,16 @@ test('pooled room quantities retain verified units and do not become individual 
   const unavailable = { ...value, items: [{ ...pooled, state: 'unavailable' as const }] };
   assert.equal(campusPooledRoomResources(unavailable, 'room-a', 1), unavailable);
   assert.deepEqual(campusPooledRoomResources({ page: 2, page_size: 20, total: 0, items: [], selected: null }, 'room-a', 2)?.items, []);
+});
+
+test('full room inventory accepts a tagged individual alongside shared stock', () => {
+  const individual = { ...pooled, id: 'rack', name: 'Server rack', tracking_mode: 'individual', quantity: 1, asset_tag: 'RACK-1' };
+  const value = { ...resources(), total: 2, items: [pooled, individual] };
+  assert.equal(campusRoomResources(value, 'room-a', 1), value);
+  assert.equal(campusPooledRoomResources(value, 'room-a', 1), null);
+  for (const item of [{ ...individual, quantity: 2 }, { ...individual, asset_tag: null }]) {
+    assert.equal(campusRoomResources({ ...value, items: [pooled, item] }, 'room-a', 1), null);
+  }
 });
 
 test('pooled catalogue refuses wrong room, request page, tracking mode and duplicate canonical IDs', () => {

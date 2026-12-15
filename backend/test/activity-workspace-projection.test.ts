@@ -7,9 +7,9 @@ import { ActivityWorkspaceProjection } from "../src/workspace/activity-workspace
 import type { WorkspaceRepositorySnapshot } from "../src/workspace/workspace.contracts.js";
 
 /** Only the source read results are substituted; no database or wall clock is used. */
-function projection(navigationOnly = false) {
+function projection(navigationOnly = false, registerExists = true) {
   const sourceRows: Record<string, unknown>[][] = [[{ record: navigationOnly, review: false, teach: false }], []];
-  if (navigationOnly) sourceRows.push([{ id: "retained-register", occurrence_id: "current" }]);
+  if (navigationOnly && registerExists) sourceRows.push([{ id: "retained-register", occurrence_id: "current" }]);
   const db = new Kysely<Database>({ dialect: {
     createDriver: () => new DummyDriver(), createAdapter: () => new PostgresAdapter(),
     createIntrospector: database => new PostgresIntrospector(database), createQueryCompiler: () => new PostgresQueryCompiler(),
@@ -73,6 +73,22 @@ describe("activity schedule facts in the shared Today projection", () => {
       expect(attendance.ensureRegister).not.toHaveBeenCalled();
       expect(result.now[0]?.href).toBe("/areas/attendance/registers?date=2026-12-31&register_id=retained-register");
       expect(result.next[0]?.href).toBe("/areas/timetable/schedule?date=2027-01-01");
+    } finally { await db.destroy(); }
+  });
+
+  it("offers the authorized current recorder an exact attendance link before a register exists", async () => {
+    const { instance, attendance, db } = projection(true, false);
+    const snapshot: WorkspaceRepositorySnapshot = {
+      institution: { id: "school", name: "Aaranya", timezone: "Asia/Kolkata" }, membership_roles: ["member"],
+      realm_id: "realm", environment_namespace_id: "live:school", acting_agent_id: "agent", owner_agent_ids: ["agent"],
+      assignments: [], messages: [], relationships: [],
+    };
+    try {
+      const result = await instance.load({ id: "user" } as AuthUser, snapshot, new Date("2026-12-31T17:00:00Z"), "2026-12-31", true);
+      expect(result.now[0]).toMatchObject({
+        href: "/areas/attendance/registers?date=2026-12-31&occurrence_id=current", action_label: "Take attendance",
+      });
+      expect(attendance.ensureRegister).not.toHaveBeenCalled();
     } finally { await db.destroy(); }
   });
 });

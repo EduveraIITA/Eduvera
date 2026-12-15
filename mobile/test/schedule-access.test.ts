@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { WorkspaceArea, WorkspaceAreaSurface, WorkspaceManifest } from '../../packages/contracts/src/workspace';
-import { nativeCalendarContributedDestination, nativeCalendarSourceScope, nativeCalendarTimetableDestination, nativeRelationshipTimetableMatches, nativeRelationshipTimetablePath, nativeScheduleOptions, resolveNativeScheduleAccess } from '../src/lib/schedule-access';
+import { nativeCalendarContributedDestination, nativeCalendarSourceScope, nativeCalendarTimetableDestination, nativeRelationshipTimetableMatches, nativeRelationshipTimetablePath, nativeScheduleDestination, nativeScheduleOptions, resolveNativeScheduleAccess } from '../src/lib/schedule-access';
 
 const relationship = (prefix: 'calendar' | 'schedule', kind: 'self' | 'dependent', id: string): WorkspaceAreaSurface => ({
   key: `${prefix}:${kind}:${id}`, label: `${id} schedule`, href: `/areas/${prefix === 'calendar' ? 'calendar' : 'timetable/schedule'}?scope=${kind}&student_id=${id}`,
@@ -110,4 +110,27 @@ test('Calendar availability grants no Events or Assessments and timetable links 
   assert.equal(params.get('student_id'), 'child'); assert.equal(params.get('scope'), 'dependent');
   assert.equal(params.get('date'), '2026-11-01'); assert.equal(params.get('class_section_id'), 'class-a');
   assert.equal(params.has('view'), false); assert.equal(params.has('q'), false);
+});
+
+test('changing timetable relationships retains a campus filter without changing the selected student', () => {
+  const current = new URLSearchParams({ scope: 'dependent', student_id: 'old-child', date: '2026-11-01', campus_id: 'branch', campus_context: 'shared' });
+  const destination = nativeScheduleDestination('/areas/timetable/schedule?scope=dependent&student_id=chosen-child', current);
+  const params = new URL(destination, 'https://thatcampus.invalid').searchParams;
+  assert.equal(params.get('student_id'), 'chosen-child');
+  assert.equal(params.get('campus_id'), 'branch');
+  assert.equal(params.get('campus_context'), 'shared');
+  const calendar = nativeScheduleDestination('/areas/calendar?scope=dependent&student_id=chosen-child', current);
+  assert.equal(new URL(calendar, 'https://thatcampus.invalid').searchParams.has('campus_id'), false);
+});
+
+test('scoped timetable needs a server-contributed campus, building or department scope', () => {
+  const href = '/areas/timetable/schedule?surface=scope-area';
+  const supplied: WorkspaceAreaSurface = { key: 'scope-area', label: 'Campus & building schedules', href,
+    capabilities: ['schedule.scope.view'], scopes: [{ kind: 'space', id: 'building-a' }] };
+  assert.equal(resolveNativeScheduleAccess(manifest([], [supplied]), href)?.kind, 'scope-area');
+  assert.equal(resolveNativeScheduleAccess(manifest([], [{ ...supplied, scopes: [{ kind: 'department', id: 'department-a' }] }]), href)?.kind, 'scope-area');
+  assert.equal(resolveNativeScheduleAccess(manifest([], [supplied]), '/areas/timetable/schedule')?.kind, 'scope-area');
+  assert.equal(resolveNativeScheduleAccess(manifest([], [{ ...supplied, scopes: [{ kind: 'institution', id: 'school' }] }]), href), null);
+  assert.equal(resolveNativeScheduleAccess(manifest([], [supplied]), href + '&surface=other'), null);
+  assert.equal(resolveNativeScheduleAccess(manifest([], [{ ...supplied, capabilities: ['timetable.view'] }]), href), null);
 });

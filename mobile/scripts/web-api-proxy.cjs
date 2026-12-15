@@ -3,7 +3,7 @@ const http = require('node:http');
 const loopback = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /** Local Metro preview only. Deployment must route /api through its own origin. */
-function createWebApiProxy({ target = 'http://127.0.0.1:8000', trustedOrigin = 'http://127.0.0.1:5173' } = {}) {
+function createWebApiProxy({ target = 'http://127.0.0.1:8001', trustedOrigin = 'http://127.0.0.1:5173' } = {}) {
   const upstream = new URL(target);
   if (upstream.protocol !== 'http:' || !loopback.has(upstream.hostname) || upstream.username || upstream.password || upstream.pathname !== '/' || upstream.search || upstream.hash) throw new Error('The RN Web preview proxy requires a local backend origin.');
   return (req, res, next) => {

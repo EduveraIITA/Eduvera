@@ -6,6 +6,7 @@ export const workspaceScopeKinds = [
   "dependent",
   "institution",
   "campus",
+  "department",
   "class",
   "offering",
   "person",
@@ -48,6 +49,7 @@ export interface WorkspaceWorkRecord extends WorkspaceRecord {
   readonly kind: "request" | "task" | "offer";
   readonly urgency: "normal" | "due_soon" | "overdue" | "critical";
   readonly due_label?: string;
+  readonly subject_label?: string;
   readonly href: string;
   readonly action_label: string;
   readonly direction?: "needs_me" | "waiting";
@@ -168,10 +170,34 @@ export interface RelationshipAreaProjection {
   readonly enrollment_revision: number | null;
 }
 
+/** A published compatibility timetable row without a retained Model Core occurrence. */
+export interface LegacyAcademicOccurrence {
+  id: string;
+  occurrence_id: string;
+  occurrence_date: string;
+  period_number: number;
+  class_domain_id: string;
+  class_label: string;
+  subject_label: string | null;
+  space_domain_id: string | null;
+  space_label: string | null;
+  responsible_agent_id: null;
+  responsible_agent_label: string | null;
+  title: string;
+  slot_type: string;
+  starts_at: Date;
+  ends_at: Date;
+  source_domain: "timetable";
+  source_revision: number;
+  legacy_period_id: string;
+  viewer_teaches: boolean;
+}
 export interface WorkspaceRepositorySnapshot {
   readonly institution: { id: string; name: string; code?: string; timezone: string };
   readonly membership_roles: readonly InstitutionMembershipRole[];
   readonly access_scope?: 'campus' | 'assigned_work';
+  readonly campuses?: ReadonlyArray<{ id: string; name: string }>;
+  readonly is_campus_admin?: boolean;
   readonly realm_id: string;
   readonly environment_namespace_id: string;
   readonly acting_agent_id: string | null;

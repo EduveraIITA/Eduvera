@@ -46,6 +46,20 @@ test('visit accepted receipts must identify the exact original visit and an adva
   assert.equal(nativeGateAcceptedResult(command, { state: 'accepted' }, true), false);
 });
 
+test('movement correction recovery binds the command, original observation, kind and reason', () => {
+  const original = { command_id: key, movement_id: visit, kind: 'staff', reason: 'Wrong staff member' };
+  const correction = describeGateCommand({
+    path: `${root}/movement-corrections/`, body: JSON.stringify(original), label: 'Movement corrected',
+  }, scopeKey, schoolId, key)!;
+  const receipt = { id: key, movement_id: visit, kind: 'staff', reason: original.reason, recorded_at: '2026-12-14T10:00:00Z' };
+  assert.equal(correction.confirmationPath, `${root}/movement-corrections/${key}/`);
+  assert.equal(validateNativeGateCommand(correction, scopeKey, schoolId), true);
+  assert.equal(nativeGateConfirmationDisposition(correction, { state: 'accepted', result: receipt }), 'accepted');
+  for (const change of [{ id: questionId }, { movement_id: questionId }, { kind: 'student' }, { reason: 'Changed' }, { recorded_at: 'invalid' }]) {
+    assert.equal(nativeGateConfirmationDisposition(correction, { state: 'accepted', result: { ...receipt, ...change } }), 'retain');
+  }
+});
+
 test('query failures, pending, naked refusals and foreign accepted receipts retain the journal; not_found allows only identical retry', () => {
   for (const value of [new ApiError('Lost access during confirmation', 403), new ApiError('Unprocessable confirmation', 422), { state: 'pending' }, { state: 'not_accepted' }, { state: 'accepted' }, { state: 'accepted', result: { visit: { id: questionId, revision: 8 } } }]) {
     assert.equal(nativeGateConfirmationDisposition(command, value), 'retain');
@@ -71,6 +85,17 @@ test('legacy visitor operations require exact returned visitor/state/revision an
   assert.equal(nativeGateAcceptedResult(visitor, { saved: true, visitor: { id: visit, state: 'approved', revision: 6 } }), false);
   assert.equal(nativeGateAcceptedResult(visitor, { state: 'accepted' }, true), false);
   assert.equal(nativeGateFailureDisposition(visitor, new ApiError('Current visitor changed', 409), true), 'unknown');
+});
+
+test('a recovered host decision proves its original revision without using it as the current visitor state', () => {
+  const approval = describeGateCommand({ path: `${root}/visitors/${visit}/approve/`, body: JSON.stringify({ expected_revision: 1 }), label: 'Visitor approval' }, scopeKey, schoolId, key)!;
+  const decision = { visitor_id: visit, school_id: schoolId, action: 'approve', revision: 2 };
+  const response = { saved: true, visitor: { id: visit, school_id: schoolId, state: 'inside', revision: 3 }, decision };
+  assert.equal(nativeGateAcceptedResult(approval, response), true);
+  for (const change of [{ visitor_id: questionId }, { school_id: key }, { action: 'deny' }, { revision: 3 }]) {
+    assert.equal(nativeGateAcceptedResult(approval, { ...response, decision: { ...decision, ...change } }), false);
+  }
+  assert.equal(nativeGateAcceptedResult(approval, { ...response, visitor: { ...response.visitor, revision: 1 } }), false);
 });
 
 test('keyed learner/staff movements retain exact identity verification and accepted outcome across refresh failure', () => {
@@ -103,4 +128,77 @@ test('Gate cleanup retains the exact action if deletion fails and performs no I/
   assert.equal(pending, command); assert.equal(deletes, 1);
   await assert.rejects(clearGateCommandRecord({ assertCurrent() { throw new Error('Stale source'); }, async remove() { deletes++; }, forget }), /Stale source/);
   assert.equal(pending, command); assert.equal(deletes, 1);
+});
+
+test('residential outing movement accepts only the exact linked outcome and next revision', () => {
+  const body = { command_id: key, student_id: visit, direction: 'in', identity_verified: true,
+    residential_outing: { id: shareId, expected_revision: 3 } };
+  const request = { path: `${root}/movements/`, body: JSON.stringify(body), label: 'Record outing return' };
+  const movement = describeGateCommand(request, scopeKey, schoolId, key)!;
+  const receipt = { saved: true, id: questionId, residential_outing: { id: shareId, revision: 4, state: 'returned' } };
+  assert.equal(validateNativeGateCommand(movement, scopeKey, schoolId), true);
+  assert.equal(nativeGateAcceptedResult(movement, receipt), true);
+  assert.equal(nativeGateAcceptedResult(movement, { saved: true, id: questionId }), false);
+  for (const mismatch of [{ id: shareRootId }, { revision: 3 }, { state: 'away' }]) {
+    assert.equal(nativeGateAcceptedResult(movement, { ...receipt, residential_outing: { ...receipt.residential_outing, ...mismatch } }), false);
+  }
+  assert.equal(describeGateCommand({ ...request, body: JSON.stringify({ ...body, residential_outing:{id:shareId,expected_revision:0} }) }, scopeKey, schoolId, key), null);
+});
+
+test('return correction recovery requires the reviewed outing and immutable revised outcome', () => {
+  const body = {command_id:key,movement_id:visit,kind:'student',reason:'Incorrect return',
+    outing_return:{id:shareId,expected_revision:5}};
+  const input = {path:`${root}/movement-corrections/`,body:JSON.stringify(body),label:'Correct outing return'};
+  const command = describeGateCommand(input,scopeKey,schoolId,key)!;
+  const receipt = {id:key,movement_id:visit,kind:'student',reason:body.reason,recorded_at:'2026-12-14T10:00:00Z'};
+  assert.equal(validateNativeGateCommand(command,scopeKey,schoolId),true);
+  assert.equal(nativeGateAcceptedResult(command,receipt,true),false);
+  assert.equal(nativeGateAcceptedResult(command,{...receipt,outing_return:{id:shareId,revision:6,state:'away'}},true),true);
+  for (const change of [{id:shareRootId},{revision:5},{state:'returned'}]) {
+    assert.equal(nativeGateAcceptedResult(command,{...receipt,outing_return:{id:shareId,revision:6,state:'away',...change}},true),false);
+  }
+  assert.equal(describeGateCommand({...input,body:JSON.stringify({...body,kind:'staff'})},scopeKey,schoolId,key),null);
+});
+
+test('visitor correction recovery binds direction, revision and restored state', () => {
+  const body = {command_id:key,movement_id:visit,kind:'visitor',reason:'Incorrect checkout',
+    visitor_movement:{direction:'out',expected_revision:5}};
+  const input = {path:`${root}/movement-corrections/`,body:JSON.stringify(body),label:'Correct visitor checkout'};
+  const command = describeGateCommand(input,scopeKey,schoolId,key)!;
+  const receipt = {id:key,movement_id:visit,kind:'visitor',reason:body.reason,recorded_at:'2026-12-14T10:00:00Z'};
+  assert.equal(validateNativeGateCommand(command,scopeKey,schoolId),true);
+  assert.equal(nativeGateAcceptedResult(command,receipt,true),false);
+  assert.equal(nativeGateAcceptedResult(command,{...receipt,visitor_movement:{direction:'out',revision:6,state:'inside'}},true),true);
+  assert.equal(nativeGateAcceptedResult(command,{...receipt,visitor_movement:{direction:'in',revision:6,state:'inside'}},true),false);
+  assert.equal(nativeGateAcceptedResult(command,{...receipt,visitor_movement:{direction:'out',revision:7,state:'inside'}},true),false);
+  assert.equal(nativeGateAcceptedResult(command,{...receipt,visitor_movement:{direction:'out',revision:6,state:'approved'}},true),false);
+});
+
+test('pickup correction accepts only the exact handover, plan and optional outing outcome', () => {
+  const pickup = {handover_id:shareId,plan_revision:4,outing:{id:shareRootId,revision:5}};
+  const body = {command_id:key,movement_id:visit,kind:'student',reason:'Incorrect pickup exit',pickup_exit:pickup};
+  const input = {path:`${root}/movement-corrections/`,body:JSON.stringify(body),label:'Correct pickup exit'};
+  const command = describeGateCommand(input,scopeKey,schoolId,key)!;
+  const receipt = {id:key,movement_id:visit,kind:'student',reason:body.reason,recorded_at:'2026-12-14T10:00:00Z'};
+  const result = {...pickup,outing:{...pickup.outing,revision:6},replacement_plan_id:visit,replacement_state:'planned'};
+  assert.equal(validateNativeGateCommand(command,scopeKey,schoolId),true);
+  assert.equal(nativeGateAcceptedResult(command,{...receipt,pickup_exit:result},true),true);
+  for (const change of [{handover_id:visit},{plan_revision:3},{outing:pickup.outing},{outing:null},{replacement_state:'ready'}]) {
+    assert.equal(nativeGateAcceptedResult(command,{...receipt,pickup_exit:{...result,...change}},true),false);
+  }
+  assert.equal(nativeGateAcceptedResult(command,receipt,true),false);
+});
+
+test('visit recount replay requires the immutable count correction even after another movement', () => {
+  const body={command_id:key,expected_revision:7,direction:'in',observed_count:9,
+    correction:{movement_id:shareId,reason:'Verified the original count'}};
+  const action=describeGateCommand({...command,body:JSON.stringify(body)},scopeKey,schoolId,key)!;
+  const visitResult={id:visit,revision:10,last_movement:{direction:'out',observed_count:3}};
+  const correction={movement_id:shareId,direction:'in',observed_count:9,revision:8};
+  assert.equal(nativeGateAcceptedResult(action,{visit:visitResult,movement_correction:correction},true),true);
+  assert.equal(nativeGateAcceptedResult(action,{visit:visitResult},true),false);
+  for(const change of [{movement_id:visit},{revision:9},{observed_count:8},{direction:'out'}]){
+    assert.equal(nativeGateAcceptedResult(action,{visit:visitResult,movement_correction:{...correction,...change}},true),false);
+  }
+  assert.equal(describeGateCommand({...command,body:JSON.stringify({...body,occurred_at:'2026-12-14T10:00:00Z'})},scopeKey,schoolId,key),null);
 });

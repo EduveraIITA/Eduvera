@@ -1,3 +1,4 @@
+import { examRoomCapacityLabel, examRoomChoice, examRoomLocationLabel } from '../lib/assessment-authoring';
 import { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -53,6 +54,7 @@ function ScheduleForm({href,schoolId,detail,workspace,confirm,refresh}:Props&{de
   }catch(cause){setError(message(cause));}finally{setReading(false);}}
   const timeZone = op.time_zone ?? workspace.time_zone ?? 'UTC';
   const when = (value: string) => formatCampusDateTime(value, timeZone);
+  const selectedRoom = workspace.references?.spaces?.find(room => room.id === draft.space);
   return <Page title={confirm?'Confirm revised schedule':'Change examination schedule'} subtitle={source.assessment.title}>
     <ScreenBack fallbackHref={owner(href)} title="Assessment" disabled={writer.busy||reading}/>
     {error||writer.error?<Notice tone="danger" message={error||writer.error}/>:null}
@@ -62,14 +64,16 @@ function ScheduleForm({href,schoolId,detail,workspace,confirm,refresh}:Props&{de
       {writer.resumeHref?<Button title="Return to original action" onPress={()=>navigation.onNavigate(writer.resumeHref!)}/>:<Button title={writer.action.phase==='accepted'?'Refresh saved schedule':'Recover original schedule command'} busy={writer.busy} onPress={()=>void writer.recover()}/>}</Section>:null}
     {!mayAmendExamSchedule(source,now)?<Notice tone="warning" message="Only a future examination with no started sitting, candidate observations or incidents can be revised."/>:null}
     <Section title={confirm?'Revised arrangements':'Current arrangements'}><Facts items={[{label:'When',value:`${when(op.sitting.starts_at)} – ${when(op.sitting.ends_at)}`},
-      {label:'Place',value:op.space.name},{label:'Candidates',value:`${op.candidates.length} · Frozen roster retained`},
+      {label:'Place',value:examRoomLocationLabel(op.space)},{label:'Candidates',value:`${op.candidates.length} · Frozen roster retained`},
       {label:'Readiness',value:op.schedule_state==='awaiting_confirmation' ? op.readiness?.can_schedule ? 'Ready for officer confirmation' : 'Waiting for invigilation and schedule checks' : op.sitting.state.replaceAll('_',' ')}]}/></Section>
     {confirm?<Section title="Readiness check">{op.readiness?.blockers.map((item,index)=><Notice key={`${item.code}:${index}`} tone="warning" message={item.message}/>)}
       <Notice message="Confirmation rechecks current staff acceptances and all schedule conflicts. The frozen candidate roster and earlier schedule history stay unchanged."/>
       <Button title="Confirm revised schedule" disabled={locked||!op.readiness?.can_schedule} busy={writer.busy}
         onPress={()=>{setError('');try{void writer.run(examScheduleConfirmationInput(source,schoolId));}catch(cause){setError(message(cause));}}}/></Section>
       :review?<Section title="Review the schedule revision"><Facts items={[{label:'New time',value:`${when(review.preview.proposed.scheduled_at)} – ${when(review.preview.proposed.ends_at)}`},
-        {label:'New place',value:review.preview.proposed.space_name},{label:'Candidates retained',value:review.preview.candidate_count},
+        {label:'New place',value:examRoomLocationLabel({
+          name:review.preview.proposed.space_name,code:review.preview.proposed.space_code,location_label:review.preview.proposed.space_location_label,
+        })},{label:'Candidates retained',value:review.preview.candidate_count},
         {label:'Duties needing confirmation',value:review.preview.reissued_invigilator_user_ids.length},{label:'Duties removed',value:review.preview.removed_invigilator_user_ids.length},
         {label:'Reason',value:review.preview.reason}]}/>{review.preview.blockers.map((item,index)=><Notice key={`${item.code}:${index}`} tone="warning" message={item.message}/>)}
         <Notice tone="warning" message={review.preview.confirmation_message}/><Button title="Publish revised arrangements" busy={writer.busy} disabled={locked||!review.preview.can_publish}
@@ -77,7 +81,8 @@ function ScheduleForm({href,schoolId,detail,workspace,confirm,refresh}:Props&{de
         <ControlButton title="Keep editing" disabled={writer.locked} onPress={()=>setReview(null)}/></Section>
       :<Section title="Revised arrangements"><TemporalField label={`New date and time · ${timeZone}`} mode="datetime" timeZone={timeZone} value={draft.scheduled} onChange={scheduled=>change({scheduled})} disabled={locked} minimumDate={new Date(now)}/>
         <Field label="Duration in minutes" value={draft.duration} onChangeText={duration=>change({duration})} keyboardType="number-pad" maxLength={4} editable={!locked}/>
-        <ChoiceMenu label="Room or hall" value={draft.space} options={(workspace.references?.spaces??[]).map(row=>({value:row.id,label:`${row.name} · ${row.capacity??'Unknown'} seats`}))} onChange={space=>change({space})} disabled={locked}/>
+        <ChoiceMenu showLabel label="Room or hall" value={draft.space} options={(workspace.references?.spaces??[]).map(examRoomChoice)} onChange={space=>change({space})} disabled={locked}/>
+        {selectedRoom ? <Notice message={[examRoomLocationLabel(selectedRoom), examRoomCapacityLabel(selectedRoom), selectedRoom.av_notes].filter(Boolean).join('\n')} /> : null}
         <Disclosure title={`Invigilators · ${draft.invigilators.length}`}><Notice message="Changing the time or room asks each affected invigilator to confirm again."/>
           {(workspace.references?.staff??[]).map(person=><View key={person.id} style={{flexDirection:'row',alignItems:'center',gap:12}}><Switch accessibilityLabel={`Invigilator: ${person.first_name} ${person.last_name}`} disabled={locked} value={draft.invigilators.includes(person.id)}
             onValueChange={selected=>change({invigilators:selected?[...draft.invigilators,person.id]:draft.invigilators.filter(id=>id!==person.id)})}/><Text style={{flex:1,color:colors.ink,fontSize:16}}>{person.first_name} {person.last_name}</Text></View>)}</Disclosure>

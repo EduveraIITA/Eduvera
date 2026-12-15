@@ -1,3 +1,4 @@
+import { assertClassCampusTermWindow, readCampusTermWindow, writeCampusTermWindow } from "../src/schedule-planning/campus-term-windows.js";
 import { randomUUID } from "node:crypto";
 import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool, types } from "pg";
@@ -19,11 +20,15 @@ import { InstitutionOnboardingService } from "../src/institution-onboarding/inst
 import { ProgressiveWorkspaceProvisioner } from "../src/institution-onboarding/progressive-workspace.provisioner.js";
 import { RolesService } from "../src/roles/roles.service.js";
 import { activityPlanDestination, parseActivityPlanContinuation, readTimetablePlanningReadiness, resolveActivityPlanContinuation } from "../src/schedule-planning/activity-planning-readiness.js";
+import { SchedulePlanningService } from "../src/schedule-planning/schedule-planning.service.js";
+import { SchoolService } from "../src/school/school.service.js";
+import { createStaffCoverageReconciliationTestDouble } from "./staff-coverage-reconciliation.test-support.js";
 import { ActivityPlanningService } from "../src/schedule-planning/activity-planning.service.js";
 import { SchoolEventService } from "../src/school/school-event.service.js";
 import { rollbackAcademicFixture } from "./academic-participation.test-support.js";
 import { linkFixtureStaffIdentity } from "./fixture-human-identity.test-support.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
+import { planOptions } from '../src/day-plans/day-plan.queries.js';
 
 // No reset, migration, global seed, provider or application-worker startup. All
 // fixtures are explicitly synthetic; direct identity setup is not onboarding proof.
@@ -212,7 +217,31 @@ describe.skipIf(!enabled)("actor-qualified Timetable first-use continuation", ()
   });
 
   it.runIf(Boolean(targetUrl))("rechecks source revision in a real copy-on-write world without advancing Live onboarding or its sibling", async () => {
-    const f = await fixture(database), draft = await f.run(() => f.planning.create(request(f.user), f.schoolId, f.input()));
+    const f = await fixture(database);
+    async function place(campusName: string, code: string) {
+      const campus = await database.insertInto("institution_campuses").values({
+        school_id: f.schoolId, name: campusName, code, campus_type: "branch", timezone: "UTC",
+        created_by: f.user.id, updated_by: f.user.id,
+      }).returning("id").executeTakeFirstOrThrow();
+      const room = await database.insertInto("campus_spaces").values({
+        school_id: f.schoolId, campus_id: campus.id, name: "Demo meeting room", code, kind: "classroom",
+        created_by: f.user.id, updated_by: f.user.id,
+      }).returning("id").executeTakeFirstOrThrow();
+      return { campus, room };
+    }
+    const north = await place("North", "NORTH"), south = await place("South", "SOUTH");
+    const termYear = '2030–31';
+    const term = await database.insertInto('academic_terms').values({ school_id: f.schoolId, academic_year: termYear,
+      name: 'Synthetic class term', starts_on: f.today, ends_on: dayPlus(f.day, 20), attendance_threshold: '75', is_active: true }).returning("id").executeTakeFirstOrThrow();
+    const section = await database.insertInto('class_sections').values({ school_id: f.schoolId, academic_year: termYear,
+      grade: '4', section: 'A' }).returning('id').executeTakeFirstOrThrow();
+    await database.insertInto('class_campus_placements').values({ school_id: f.schoolId, class_section_id: section.id,
+      campus_id: north.campus.id, effective_from: f.today }).execute();
+    const draft = await f.run(() => f.planning.create(request(f.user), f.schoolId, f.input({ space_id: north.room.id, location_kind: "on_campus" })));
+    const termPolicy = { request_id: randomUUID(), expected_revision: 0, expected_term_revision: 1,
+      override: { starts_on: dayPlus(f.day, 1), ends_on: dayPlus(f.day, 10) } };
+    await f.run(() => writeCampusTermWindow(database, request(f.user), f.schoolId, term.id, north.campus.id, termPolicy));
+    const range = { from: f.day, until: f.day };
     const before = await retained(f), store = new SimulationSnapshotStore(sourceUrl, requireIsolatedTestDatabaseUrl(targetUrl), 4), opened: Kysely<Database>[] = [];
     try {
       const snapshot = await store.capture(f.schoolId, `${f.today}T08:00:00.000Z`);
@@ -228,11 +257,38 @@ describe.skipIf(!enabled)("actor-qualified Timetable first-use continuation", ()
         return { ...f, ...services(db), db, namespace, run: <T>(work: () => Promise<T>) => executionEnvironmentStorage.run(environment, work) };
       };
       const branch = await open(), sibling = await open();
+      const recurringPeriodId = randomUUID();
       await branch.run(async () => {
-        const changed = await branch.planning.update(request(f.user), f.schoolId, draft.id, f.input({ expected_revision: draft.revision, title: "Simulation-only revision" }));
+        const receipt = await readCampusTermWindow(branch.db, request(f.user), f.schoolId, term.id, north.campus.id);
+        expect(receipt).toMatchObject({ revision: 1, override: termPolicy.override });
+        await expect(assertClassCampusTermWindow(branch.db, f.schoolId, term.id, section.id, f.day, f.day)).rejects.toThrow('North');
+        const classActivity = f.input({ title: 'Branch class session', purpose: 'teaching', class_section_id: section.id, term_id: term.id });
+        await expect(branch.planning.create(request(f.user), f.schoolId, classActivity)).rejects.toThrow('North');
+        await writeCampusTermWindow(branch.db, request(f.user), f.schoolId, term.id, north.campus.id, {
+          ...termPolicy, request_id: randomUUID(), expected_revision: 1, override: null,
+        });
+        await expect(assertClassCampusTermWindow(branch.db, f.schoolId, term.id, section.id, f.day, f.day)).resolves.toBeUndefined();
+        await branch.db.updateTable('class_campus_placements').set({ effective_until: dayPlus(f.day, -1) })
+          .where('school_id', '=', f.schoolId).where('class_section_id', '=', section.id).execute();
+        await branch.db.insertInto('class_campus_placements').values({ school_id: f.schoolId, class_section_id: section.id,
+          campus_id: south.campus.id, effective_from: f.day }).execute();
+        expect((await planOptions(branch.db, f.user, f.schoolId, f.day)).classes)
+          .toContainEqual(expect.objectContaining({ id: section.id, campus_id: south.campus.id }));
+        const changed = await branch.planning.update(request(f.user), f.schoolId, draft.id, f.input({ expected_revision: draft.revision, title: "Simulation-only revision", space_id: south.room.id, location_kind: "on_campus" }));
         expect(await operation(branch)).toMatchObject({ operation: { state: "draft", source_revision: changed.revision, recovery: "source_changed", environment_namespace_id: branch.namespace } });
+        expect(await branch.planning.listPlans(f.user, f.schoolId, { ...range, campus_id: north.campus.id }))
+          .toMatchObject({ total: 0, items: [] });
+        expect(await branch.planning.listPlans(f.user, f.schoolId, { ...range, campus_id: south.campus.id }))
+          .toMatchObject({ total: 1, items: [{ id: draft.id, title: "Simulation-only revision" }] });
         const publishCommand = { idempotency_key: randomUUID(), expected_revision: changed.revision };
         const published = await branch.planning.publish(request(f.user), f.schoolId, changed.id, publishCommand);
+        expect(await branch.planning.listOccurrences(f.user, f.schoolId, {
+          ...range, projection_only: '1', campus_id: south.campus.id,
+        })).toMatchObject({ total: 1, items: [{ title: "Simulation-only revision", campus_name: "South" }] });
+        expect(await branch.planning.listOccurrences(f.user, f.schoolId, {
+          ...range, projection_only: '1', campus_id: north.campus.id,
+        })).toMatchObject({ total: 0, items: [] });
+
         const replay = await branch.planning.publish(request(f.user), f.schoolId, changed.id, publishCommand);
         expect(replay.revision).toBe(published.revision);
         const counts = (await sql<{ people: number; occurrences: number }>`SELECT
@@ -242,10 +298,47 @@ describe.skipIf(!enabled)("actor-qualified Timetable first-use continuation", ()
         expect(await operation(branch)).toMatchObject({ operation: { action: "view", state: "published", source_revision: published.revision } });
         expect(await retained(branch)).toEqual(before);
         await expect(branch.onboarding.setResume(f.user, { step: "operating", goal: "timetable", path: activityPlanDestination(published) }, request(f.user))).rejects.toThrow(/Live/);
+        const classPlan = await branch.planning.create(request(f.user), f.schoolId, { ...classActivity, idempotency_key: randomUUID() });
+        expect(await branch.planning.listPlans(f.user, f.schoolId, { ...range, campus_id: south.campus.id }))
+          .toMatchObject({ items: expect.arrayContaining([expect.objectContaining({ id: classPlan.id, title: 'Branch class session' })]) });
+        const events = new SchoolEventService(branch.db, branch.core);
+        const coverage = createStaffCoverageReconciliationTestDouble();
+        const recurring = new SchedulePlanningService(branch.db, events, new SchoolService(branch.db, events, coverage),
+          coverage, branch.core, branch.core, branch.planning);
+        const command = () => ({ school_id: f.schoolId, idempotency_key: randomUUID() });
+        const repeating = await recurring.start(request(f.user), { ...command(), class_section_id: section.id, term_id: term.id,
+          starts_on: f.day, ends_on: dayPlus(f.day, 6) });
+        const weekday = new Date(f.day + 'T12:00:00Z').getUTCDay() || 7;
+        const repeatingSave = { expected_revision: repeating.revision, starts_on: f.day, ends_on: dayPlus(f.day, 6),
+          periods: [{ id: recurringPeriodId, weekday, period_number: 1, title: "Repeating branch lab", starts_at: "14:00", ends_at: "15:00",
+            teacher_user_id: null, subject_id: null, slot_type: "activity", room: "Demo meeting room", space_id: north.room.id }] };
+        await writeCampusTermWindow(branch.db, request(f.user), f.schoolId, term.id, north.campus.id, { ...termPolicy, expected_revision: 2, request_id: randomUUID() });
+        await expect(recurring.save(request(f.user), repeating.id, { ...command(), ...repeatingSave })).rejects.toThrow('Recurring periods at North');
+        await writeCampusTermWindow(branch.db, request(f.user), f.schoolId, term.id, north.campus.id, {
+          ...termPolicy, request_id: randomUUID(), expected_revision: 3, override: null,
+        });
+        await recurring.save(request(f.user), repeating.id, { ...command(), ...repeatingSave });
+        expect((await sql<{ space_id: string | null }>`SELECT space_id FROM schedule_periods WHERE id=${recurringPeriodId}::uuid`.execute(branch.db)).rows)
+          .toEqual([{ space_id: north.room.id }]);
       });
       expect(await retained(f)).toEqual(before); expect(await retained(sibling)).toEqual(before);
       expect(await f.run(() => operation(f))).toMatchObject({ operation: { action: "continue", state: "draft", source_revision: draft.revision } });
       expect(await sibling.run(() => operation(sibling))).toMatchObject({ operation: { action: "continue", state: "draft", source_revision: draft.revision } });
+      for (const unchanged of [f, sibling]) await unchanged.run(async () => {
+        expect((await sql<{ space_id: string | null }>`SELECT space_id FROM schedule_periods WHERE id=${recurringPeriodId}::uuid`.execute(unchanged.db)).rows).toEqual([]);
+        expect(await readCampusTermWindow(unchanged.db, request(f.user), f.schoolId, term.id, north.campus.id))
+          .toMatchObject({ revision: 1, override: termPolicy.override });
+        await expect(assertClassCampusTermWindow(unchanged.db, f.schoolId, term.id, section.id, f.day, f.day)).rejects.toThrow('North');
+        expect((await planOptions(unchanged.db, f.user, f.schoolId, f.day)).classes)
+          .toContainEqual(expect.objectContaining({ id: section.id, campus_id: north.campus.id }));
+        expect(await unchanged.planning.listPlans(f.user, f.schoolId, { ...range, campus_id: north.campus.id }))
+          .toMatchObject({ total: 1, items: [{ id: draft.id, title: "Welcome planning meeting" }] });
+        expect(await unchanged.planning.listPlans(f.user, f.schoolId, { ...range, campus_id: south.campus.id }))
+          .toMatchObject({ total: 0, items: [] });
+        expect(await unchanged.planning.listOccurrences(f.user, f.schoolId, {
+          ...range, projection_only: '1', campus_id: south.campus.id,
+        })).toMatchObject({ total: 0, items: [] });
+      });
       expect((await f.planning.getPlan(f.user, f.schoolId, draft.id)).title).toBe("Welcome planning meeting");
     } finally {
       await Promise.all(opened.map(db => db.destroy())); await store.pool.end();

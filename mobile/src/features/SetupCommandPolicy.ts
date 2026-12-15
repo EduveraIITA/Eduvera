@@ -1,5 +1,5 @@
-import { boundedInteger, categoryRuleBodyValid, workflowRulesValid } from './InstitutionRulesPolicy';
-export type SetupOperation = 'authorityDraft' | 'regulatoryProfile' | 'policyDraft' | 'policySubmit' | 'policyReview' | 'promotion' | 'workflow' | 'category' | 'examPolicy' | 'invigilationPolicy' | 'organization';
+import { boundedInteger, clockTime, categoryRuleBodyValid, workflowRulesValid, workflowNumbers } from './InstitutionRulesPolicy';
+export type SetupOperation = 'authorityDraft' | 'regulatoryProfile' | 'policyDraft' | 'policySubmit' | 'policyReview' | 'promotion' | 'workflow' | 'category' | 'examPolicy' | 'invigilationPolicy' | 'organization' | 'campusQrRule' | 'campusEventWindow' | 'campusObservationWindow' | 'campusDailyDeadline' | 'campusTermWindow' | 'academicProgramme';
 export interface SetupIntent { version: 1; scope: string; schoolId: string; operation: SetupOperation; resource: string; method: 'POST' | 'PATCH' | 'PUT'; body: Record<string, unknown>; proof?: Record<string, unknown>; accepted?: unknown }
 export const setupUuid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 export const setupRevision = (value: unknown, min = 0): value is number => Number.isSafeInteger(value) && Number(value) >= min;
@@ -8,9 +8,9 @@ const object = (value: unknown): Record<string, unknown> | null => value && type
 const canonical = (value: unknown): unknown => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).sort(([left], [right]) => left.localeCompare(right)).map(([key, nested]) => [key, canonical(nested)])) : value;
 const same = (left: unknown, right: unknown) => JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
 const arraySame = (left: unknown, right: unknown) => Array.isArray(left) && Array.isArray(right) && left.length === right.length && [...left].sort().join('\0') === [...right].sort().join('\0');
-function regulatoryBodyValid(body: Record<string, unknown>) { const text = (key: string, max: number) => typeof body[key] === 'string' && String(body[key]).length <= max; return ['school', 'college', 'coaching', 'hybrid'].includes(String(body.institution_kind)) && /^[A-Z]{2}$/.test(String(body.country_code)) && ['government', 'government_aided', 'private_unaided', 'trust_society', 'corporate', 'other'].includes(String(body.management_kind)) && ['in_person', 'online', 'hybrid'].includes(String(body.delivery_mode)) && ['0_9', '10_49', '50_99', '100_249', '250_plus'].includes(String(body.staff_count_band)) && text('state_code', 12) && text('district', 120) && text('recognition_reference', 180) && text('affiliation_reference', 180) && text('review_note', 1000) && ['residential', 'transport_provided', 'minors_enrolled'].every(key => typeof body[key] === 'boolean') && (body.reviewed_on === null || setupDay(body.reviewed_on)) && Array.isArray(body.education_levels) && body.education_levels.length > 0 && body.education_levels.length <= 12 && body.education_levels.every(value => typeof value === 'string' && /^[a-z][a-z0-9_]{1,39}$/.test(value)) && Array.isArray(body.regulator_codes) && body.regulator_codes.length <= 12 && body.regulator_codes.every(value => typeof value === 'string' && value.length > 0 && value.length <= 48) && Array.isArray(body.capability_packs) && body.capability_packs.length > 0 && body.capability_packs.length <= 12 && body.capability_packs.every(value => typeof value === 'string' && /^[a-z][a-z0-9_]{2,63}$/.test(value)); }
+function regulatoryBodyValid(body: Record<string, unknown>) { const text = (key: string, max: number) => typeof body[key] === 'string' && String(body[key]).length <= max; return ['school', 'college', 'coaching', 'hybrid'].includes(String(body.institution_kind)) && /^[A-Z]{2}$/.test(String(body.country_code)) && ['government', 'government_aided', 'private_unaided', 'trust_society', 'corporate', 'other'].includes(String(body.management_kind)) && ['in_person', 'online', 'hybrid'].includes(String(body.delivery_mode)) && ['0_9', '10_49', '50_99', '100_249', '250_plus'].includes(String(body.staff_count_band)) && text('state_code', 12) && text('district', 120) && text('recognition_reference', 180) && text('affiliation_reference', 180) && text('review_note', 1000) && ['residential', 'transport_provided', 'minors_enrolled'].every(key => typeof body[key] === 'boolean') && (body.reviewed_on === null || setupDay(body.reviewed_on)) && Array.isArray(body.education_levels) && body.education_levels.length > 0 && body.education_levels.length <= 12 && body.education_levels.every(value => typeof value === 'string' && /^[a-z][a-z0-9_]{1,39}$/.test(value)) && Array.isArray(body.regulator_codes) && body.regulator_codes.length <= 12 && body.regulator_codes.every(value => typeof value === 'string' && value.length > 0 && value.length <= 48) && Array.isArray(body.capability_packs) && body.capability_packs.length <= 12 && body.capability_packs.every(value => typeof value === 'string' && /^[a-z][a-z0-9_]{2,63}$/.test(value)); }
 function organizationGraphValid(nodes: unknown[]) { const rows = nodes as Array<{ id: string; parent_id: string | null }>, byId = new Map(rows.map(row => [row.id, row])); if (byId.size !== rows.length) return false; for (const row of rows) { const visited = new Set([row.id]); let parent = row.parent_id; while (parent) { if (visited.has(parent)) return false; const ancestor = byId.get(parent); if (!ancestor) return false; visited.add(parent); if (visited.size > 12) return false; parent = ancestor.parent_id; } } return true; }
-export function setupReplayable(intent: Pick<SetupIntent, 'operation'>) { return ['organization', 'invigilationPolicy'].includes(intent.operation); }
+export function setupReplayable(intent: Pick<SetupIntent, 'operation'>) { return ['organization', 'invigilationPolicy', 'campusQrRule', 'campusEventWindow', 'campusObservationWindow', 'campusDailyDeadline', 'campusTermWindow', 'academicProgramme'].includes(intent.operation); }
 export function setupCommandPath(intent: Pick<SetupIntent, 'schoolId' | 'operation' | 'resource'>) { const root = `/api/v1/schools/${encodeURIComponent(intent.schoolId)}`, governance = `${root}/governance`, { operation, resource } = intent;
   if (operation === 'authorityDraft') return `${governance}/authority/draft/`;
   if (operation === 'regulatoryProfile') return `${governance}/profile/`;
@@ -18,6 +18,12 @@ export function setupCommandPath(intent: Pick<SetupIntent, 'schoolId' | 'operati
   if (operation === 'policySubmit' || operation === 'policyReview') return `${governance}/policy-versions/${encodeURIComponent(resource)}/${operation === 'policySubmit' ? 'submit' : 'review'}/`;
   if (operation === 'promotion') return `${root}/rollover/`;
   if (operation === 'workflow') return `/api/v1/operating-rules/${encodeURIComponent(intent.schoolId)}/`;
+  if (operation === 'academicProgramme') return `/api/v1/learning/offerings/programmes/${encodeURIComponent(resource)}/`;
+  if (operation === 'campusTermWindow') return `${root}/campus-term-windows/${resource.split(':').map(encodeURIComponent).join('/')}`;
+  if (operation === 'campusDailyDeadline') return `/api/v1/operating-rules/${encodeURIComponent(intent.schoolId)}/campuses/${encodeURIComponent(resource)}/daily-register-deadline`;
+  if (operation === 'campusObservationWindow') return `/api/v1/operating-rules/${encodeURIComponent(intent.schoolId)}/campuses/${encodeURIComponent(resource)}/event-observation`;
+  if (operation === 'campusEventWindow') return `/api/v1/operating-rules/${encodeURIComponent(intent.schoolId)}/campuses/${encodeURIComponent(resource)}/event-attendance`;
+  if (operation === 'campusQrRule') return `/api/v1/operating-rules/${encodeURIComponent(intent.schoolId)}/campuses/${encodeURIComponent(resource)}/qr-attendance`;
   if (operation === 'category') return `/api/v1/operating-rules/${encodeURIComponent(intent.schoolId)}/categories/${encodeURIComponent(resource)}`;
   if (operation === 'examPolicy' || operation === 'invigilationPolicy') return `${root}/assessments/${operation === 'examPolicy' ? 'exam-policy' : 'invigilation-invitations'}/`;
   return `${root}/organization/`;
@@ -31,6 +37,21 @@ export function setupIntentValid(value: unknown, scope: string, schoolId: string
     case 'policySubmit': case 'policyReview': return setupUuid(intent.resource) && intent.method === 'POST' && setupRevision(body.expected_revision, 1) && (intent.operation === 'policySubmit' || ['publish', 'reject'].includes(String(body.decision)) && typeof body.note === 'string' && body.note.trim().length >= 5 && typeof body.override_reason === 'string');
     case 'promotion': return intent.resource === schoolId && intent.method === 'POST' && body.confirm === true && setupUuid(body.source_term_id) && setupUuid(body.target_term_id) && body.source_term_id !== body.target_term_id && Array.isArray(body.mappings) && body.mappings.length > 0 && body.mappings.every(row => { const mapping = object(row); return !!mapping && setupUuid(mapping.from_class_id) && setupUuid(mapping.to_class_id) && mapping.from_class_id !== mapping.to_class_id; });
     case 'workflow': return intent.resource === schoolId && intent.method === 'POST' && setupRevision(body.expected_revision) && workflowRulesValid({ ...body, revision: body.expected_revision });
+    case 'academicProgramme': return setupUuid(intent.resource) && intent.method === 'PUT' &&
+      setupRevision(body.expected_revision) && setupUuid(body.request_id) && academicProgrammeFieldsValid(body);
+    case 'campusTermWindow': return intent.resource.split(':').length === 2 && intent.resource.split(':').every(setupUuid) &&
+      intent.method === 'PUT' && setupRevision(body.expected_revision) && setupRevision(body.expected_term_revision, 1) &&
+      setupUuid(body.request_id) && (body.override === null || campusTermDatesValid(body.override));
+    case 'campusDailyDeadline': return setupUuid(intent.resource) && intent.method === 'PUT' &&
+      setupRevision(body.expected_revision) && setupRevision(body.expected_institution_revision) && setupUuid(body.request_id) &&
+      [body.expected_campus_time_zone, body.expected_institution_time_zone].every(value => typeof value === 'string' && value.length > 0 && value.length <= 80) &&
+      (body.override === null || campusDailyDeadlineValid(body.override));
+    case 'campusObservationWindow': return setupUuid(intent.resource) && intent.method === 'PUT' &&
+      setupRevision(body.expected_revision) && setupRevision(body.expected_institution_revision) &&
+      setupUuid(body.request_id) && (body.override === null || campusObservationWindowValid(body.override));
+    case 'campusEventWindow': case 'campusQrRule': return setupUuid(intent.resource) && intent.method === 'PUT' &&
+      setupRevision(body.expected_revision) && setupRevision(body.expected_institution_revision) &&
+      setupUuid(body.request_id) && (body.override === null || (intent.operation === 'campusQrRule' ? campusQrWindowValid(body.override) : campusEventWindowValid(body.override)));
     case 'category': return ['events', 'departure', 'messages'].includes(intent.resource) && intent.method === 'POST' && setupRevision(body.expected_workflow_revision) && setupRevision(body.expected_domain_revision) && (intent.resource === 'events' ? [['event_entry_hours_before', 168], ['event_staff_hours_after', 720], ['observation_hours_before', 168], ['observation_hours_after', 168]].every(([key, max]) => boundedInteger(body[String(key)], 0, Number(max))) : categoryRuleBodyValid(intent.resource as 'departure' | 'messages', body));
     case 'examPolicy': return intent.resource === schoolId && intent.method === 'POST' && setupRevision(body.expected_revision) && boundedInteger(body.readiness_minutes_before, 0, 10080) && boundedInteger(body.attendance_close_after_minutes, 0, 10080) && boundedInteger(body.minimum_invigilators, 1, 20) && typeof body.require_all_candidate_attendance === 'boolean' && ['manual', 'automatic'].includes(String(body.post_completion_marking_mode));
     case 'invigilationPolicy': return intent.resource === schoolId && intent.method === 'POST' && setupRevision(body.expected_revision) && setupUuid(body.idempotency_key) && typeof body.enabled === 'boolean' && Array.isArray(body.recipient_person_ids) && body.recipient_person_ids.every(setupUuid) && new Set(body.recipient_person_ids).size === body.recipient_person_ids.length && (body.enabled === false || body.recipient_person_ids.length > 0) && boundedInteger(body.response_due_minutes, 1, 10080) && boundedInteger(body.expires_after_minutes, Number(body.response_due_minutes), 43200) && typeof body.approval_note === 'string' && body.approval_note.trim().length >= 5 && body.approval_note.length <= 1000;
@@ -41,12 +62,69 @@ export function setupIntentValid(value: unknown, scope: string, schoolId: string
 export function setupReceiptMatches(intent: SetupIntent, value: unknown) { try { return receiptMatches(intent, value); } catch { return false; } }
 function receiptMatches(intent: SetupIntent, value: unknown) { const result = object(value); if (!result) return false; const body = intent.body;
   if (intent.operation === 'authorityDraft') { const sources = result.sources as Array<Record<string, unknown>>, offices = result.offices as Array<Record<string, unknown>>; return Array.isArray(sources) && sources.some(source => setupUuid(source.id) && source.code === 'institution_foundation' && source.title === body.authority_basis_title && source.issuer === body.legal_operator_name && source.reference === body.authority_reference && ['recorded', 'self_attested'].includes(String(source.verification_state))) && Array.isArray(offices) && offices.some(office => setupUuid(office.appointment_id) && `${office.first_name ?? ''} ${office.last_name ?? ''}`.trim() === String(body.lead_officeholder_name).split(/\s+/).filter(Boolean).join(' ') && (body.lead_is_current_user ? office.linked_user_id === intent.proof?.actorUserId : office.linked_user_id === null)) && Array.isArray(result.rules); }
-  if (intent.operation === 'regulatoryProfile') return result.school_id === intent.schoolId && result.revision === Number(body.expected_revision) + 1 && Object.entries(body).every(([key, expected]) => key === 'expected_revision' || (Array.isArray(expected) ? arraySame(result[key], expected) : result[key] === expected));
+  if (intent.operation === 'regulatoryProfile') {
+    const kind = body.institution_kind === 'hybrid' ? 'school' : body.institution_kind;
+    const regionalPack = body.country_code === 'IN' && kind !== 'coaching' ? `india_${kind}_core` : `${kind}_core`;
+    return result.school_id === intent.schoolId && result.revision === Number(body.expected_revision) + 1 &&
+      Object.entries(body).every(([key, expected]) => key === 'expected_revision' ||
+        (Array.isArray(expected) ? arraySame(result[key], key === 'capability_packs' && !expected.length ? [regionalPack] : expected) : result[key] === expected));
+  }
   if (intent.operation === 'policyDraft') return result.school_id === intent.schoolId && result.family_id === intent.proof?.familyId && setupUuid(result.id) && (!intent.proof?.versionId || result.id === intent.proof.versionId) && result.status === 'draft' && result.revision === Number(body.expected_revision ?? 0) + 1 && Object.entries(body).every(([key, expected]) => key === 'expected_revision' || (Array.isArray(expected) ? arraySame(result[key], expected) : result[key] === expected));
   if (intent.operation === 'policySubmit' || intent.operation === 'policyReview') return result.school_id === intent.schoolId && result.id === intent.resource && result.revision === Number(body.expected_revision) + 1 && result.status === (intent.operation === 'policySubmit' ? 'in_review' : body.decision === 'publish' ? 'published' : 'draft') && (intent.operation === 'policySubmit' || result.review_note === body.note);
   if (intent.operation === 'promotion') return result.confirmed === true && setupRevision(result.count);
+  if (intent.operation === 'academicProgramme') return result.school_id === intent.schoolId && result.id === intent.resource &&
+    result.request_id === body.request_id && result.revision === Number(body.expected_revision) + 1 &&
+    ['code', 'name', 'award', 'department_id'].every(key => result[key] === body[key]);
+  if (intent.operation === 'campusTermWindow') {
+    const [term, campus] = intent.resource.split(':');
+    return result.school_id === intent.schoolId && result.term_id === term && result.campus_id === campus &&
+      result.request_id === body.request_id && result.revision === Number(body.expected_revision) + 1 &&
+      result.term_revision === body.expected_term_revision && same(result.override, body.override);
+  }
+  if (intent.operation === 'campusDailyDeadline' && (result.campus_time_zone !== body.expected_campus_time_zone || result.institution_time_zone !== body.expected_institution_time_zone)) return false;
+  if (intent.operation === 'campusQrRule' || intent.operation === 'campusEventWindow' || intent.operation === 'campusObservationWindow' || intent.operation === 'campusDailyDeadline') return result.school_id === intent.schoolId && result.campus_id === intent.resource &&
+    result.request_id === body.request_id && result.revision === Number(body.expected_revision) + 1 &&
+    result.institution_revision === body.expected_institution_revision && same(result.override, body.override);
   if (intent.operation === 'organization') return result.revision === Number(body.expected_revision) + 1 && typeof result.replayed === 'boolean' && same(result.nodes, body.nodes);
   if (intent.operation === 'invigilationPolicy') { const policy = object(result.policy); return result.school_id === intent.schoolId && !!policy && policy.revision === Number(body.expected_revision) + 1 && policy.enabled === body.enabled && arraySame(policy.recipient_person_ids, body.recipient_person_ids) && policy.response_due_minutes === body.response_due_minutes && policy.expires_after_minutes === body.expires_after_minutes && policy.approval_note === body.approval_note; }
   if (intent.operation === 'category') { const workflow = object(result.workflow), domain = object(result.domain); return result.category === intent.resource && workflow?.revision === Number(body.expected_workflow_revision) + 1 && domain?.revision === Number(body.expected_domain_revision) + 1 && Object.entries(body).every(([key, expected]) => key.startsWith('expected_') || same(workflow[key] ?? domain[key], expected)); }
   return result.revision === Number(body.expected_revision) + 1 && Object.entries(body).every(([key, expected]) => key === 'expected_revision' || same(result[key], expected));
+}
+
+const [, , openMin, openMax] = workflowNumbers[0];
+const [, , closeMin, closeMax] = workflowNumbers[1];
+
+export function campusQrWindowValid(value: unknown) {
+  const window = object(value);
+  return !!window && Object.keys(window).length === 2 &&
+    boundedInteger(window.opens_before_minutes, openMin, openMax) && boundedInteger(window.closes_after_minutes, closeMin, closeMax);
+}
+
+export function campusTermDatesValid(value: unknown) {
+  const dates = object(value);
+  return !!dates && Object.keys(dates).length === 2 && setupDay(dates.starts_on) && setupDay(dates.ends_on) && dates.starts_on <= dates.ends_on;
+}
+
+export function academicProgrammeFieldsValid(body: Record<string, unknown>) {
+  return typeof body.code === 'string' && body.code === body.code.trim().toUpperCase() && body.code.length >= 2 && body.code.length <= 80 &&
+    typeof body.name === 'string' && body.name === body.name.trim() && body.name.length >= 2 && body.name.length <= 120 &&
+    typeof body.award === 'string' && body.award === body.award.trim() && body.award.length <= 100 &&
+    (body.department_id === null || setupUuid(body.department_id));
+}
+
+export function campusEventWindowValid(value: unknown) {
+  const window = object(value);
+  return !!window && Object.keys(window).length === 2 &&
+    boundedInteger(window.event_entry_hours_before, 0, 168) && boundedInteger(window.event_staff_hours_after, 0, 720);
+}
+
+export function campusDailyDeadlineValid(value: unknown) {
+  const deadline = object(value);
+  return !!deadline && Object.keys(deadline).length === 1 && clockTime(deadline.cutoff);
+}
+
+export function campusObservationWindowValid(value: unknown) {
+  const window = object(value);
+  return !!window && Object.keys(window).length === 2 &&
+    boundedInteger(window.observation_hours_before, 0, 168) && boundedInteger(window.observation_hours_after, 0, 168);
 }

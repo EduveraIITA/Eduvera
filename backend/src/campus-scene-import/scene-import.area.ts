@@ -122,12 +122,15 @@ export function prepareMapArea(boundary: SceneMapBoundary) {
   }
 
   function filter(features: ReturnType<typeof osmToGeoJson>) {
+    const countRings = (polygon: unknown) => Array.isArray(polygon)
+      ? polygon.reduce((sum, ring) => sum + (Array.isArray(ring) ? ring.length : 0), 0) : 0;
     const vertices = features.features.reduce((count, feature) => {
       const coordinates = feature.geometry?.coordinates;
       if (!Array.isArray(coordinates)) return count;
       if (feature.geometry?.type === 'Point') return count + 1;
       if (feature.geometry?.type === 'LineString') return count + coordinates.length;
-      return count + coordinates.reduce((sum, ring) => sum + (Array.isArray(ring) ? ring.length : 0), 0);
+      if (feature.geometry?.type === 'MultiPolygon') return count + coordinates.reduce((sum, polygon) => sum + countRings(polygon), 0);
+      return count + countRings(coordinates);
     }, 0);
     if (vertices > 40_000)
       throw new BadRequestException('This map has too many outlines. Draw a smaller campus area.');
@@ -137,6 +140,10 @@ export function prepareMapArea(boundary: SceneMapBoundary) {
       const coordinates = geometry.coordinates;
       if (geometry.type === 'Point' && mapCoordinate(coordinates) && contains(toLocal(coordinates))) return [item];
       if (geometry.type === 'Polygon' && Array.isArray(coordinates) && coordinates.every(completeRing)) return [item];
+      if (geometry.type === 'MultiPolygon' && Array.isArray(coordinates)) {
+        const complete = coordinates.filter(polygon => Array.isArray(polygon) && polygon.length && polygon.every(completeRing));
+        return complete.length ? [{...item,geometry:{type:'MultiPolygon',coordinates:complete}}] : [];
+      }
       if (geometry.type === 'LineString' && Array.isArray(coordinates) && coordinates.every(mapCoordinate))
         return clippedLine(coordinates).map((part, index) => ({ ...item, id: `${item.id}-clip-${index + 1}`, geometry: { type: 'LineString', coordinates: part } }));
       return [];

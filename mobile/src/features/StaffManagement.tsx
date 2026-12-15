@@ -1,4 +1,7 @@
-import { useRef, useState } from 'react';
+import { staffCodeLabel } from '../lib/workspace-labels';
+import { peopleEmploymentLabel } from '../lib/people-policy';
+import { workspaceStatusLabel } from '../lib/workspace-labels';
+import { useEffect, useRef, useState } from 'react';
 import { runFromScopedRead } from '../lib/scoped-read-policy';
 import type { AdminStaffWorkspace, LeaveReviewRouting, LeaveReviewReadiness, CoveragePolicy, CoverageTask, LeavePolicy, OnboardingItem, StaffProfile } from '../../../packages/contracts/src/wire/features/staff-operations/api';
 import * as Crypto from 'expo-crypto';
@@ -11,10 +14,12 @@ import { ChoiceMenu, ControlButton, Disclosure, Facts } from '../ui/DomainContro
 import { DomainPages, DomainText } from './ResourcesScreen';
 import { EventToggle } from './EventFields';
 import { useStaffCommands, CommandStatus, useStaffAttention } from './StaffCommands';
+import { StaffOnboardingScreen, staffOnboardingHref } from './StaffOnboardingScreen';
+import { StaffCsvImportScreen, staffCsvHref } from './StaffCsvImportScreen';
 import { StaffRoles } from './StaffRoles';
 type Commands = ReturnType<typeof useStaffCommands>;
 type Props = { readPaused?: boolean; readError?: string; href: string; onNavigate(href: string): void; schoolId: string; data: AdminStaffWorkspace; refreshing: boolean; refresh(): Promise<unknown> };
-const label = (value: string) => value.replaceAll('_', ' '), name = (profile: Pick<StaffProfile, 'first_name' | 'last_name'>) => `${profile.first_name} ${profile.last_name}`.trim();
+const label = workspaceStatusLabel, name = (profile: Pick<StaffProfile, 'first_name' | 'last_name'>) => `${profile.first_name} ${profile.last_name}`.trim();
 export function useStaffSourceCommands(base: string, refresh: () => Promise<unknown>, source: string, paused = false): Commands {
   const commands = useStaffCommands(base, refresh, source), latest = useRef({ paused, run: commands.run }); latest.current = { paused, run: commands.run };
   return { ...commands, blocked: commands.blocked || paused, run: input => runFromScopedRead(() => latest.current, input, false) };
@@ -26,23 +31,86 @@ export function StaffAdminWorkspace({ href, onNavigate, schoolId, data, refreshi
   useStaffAttention(href, exactCover);
   const [search, setSearch] = useState(''), [page, setPage] = useState(1), [editingPolicy, setEditingPolicy] = useState<string | null>(null);
   const profileId = /^\/more\/setup\/responsibilities\/([0-9a-f-]{36})\/?$/i.exec(href.split('?')[0])?.[1], profile = data.profiles.find(item => item.id === profileId), shown = data.profiles.filter(item => `${name(item)} ${item.staff_code} ${item.designation}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())), current = Math.min(page, Math.max(1, Math.ceil(shown.length / 15)));
+  if (!profileId && section === 'import') {
+    return <StaffCsvImportScreen href={href} schoolId={schoolId} readPaused={readPaused} occupiedCodes={data.profiles.map(item => item.staff_code)} onNavigate={onNavigate} />;
+  }
+  if (!profileId && section === 'onboarding') {
+    return <StaffOnboardingScreen href={href} schoolId={schoolId} readPaused={readPaused} onNavigate={onNavigate} />;
+  }
   return <Page title={coverage ? 'Leave coverage' : profile ? name(profile) : section === 'policies' ? 'Leave settings' : section === 'roles' ? 'Roles and permissions' : 'People and responsibilities'} refreshing={refreshing} onRefresh={() => { void refresh(); }}>
-    <ScreenBack title={profile ? 'Back to staff directory' : coverage ? 'Back to responsibilities' : 'Back to setup'} disabled={commands.busy} fallbackHref={profile ? '/more/setup/responsibilities' : coverage ? '/areas/responsibilities' : '/more/setup'} /><CommandStatus commands={commands} /><StaffReadNotice error={readError} retry={refresh} />{params.get('attention_notification_id') && params.get('coverage') && !exactCover ? <Notice tone="warning" message="This cover attention item no longer matches its exact current response and revision. It was not marked as opened." /> : null}
-    {data.leave_review_readiness ? <StaffLeaveRouting readiness={data.leave_review_readiness} base={base} commands={commands} /> : null}
+    <ScreenBack preferFallback title={profile ? 'Back to staff directory' : coverage ? 'Back to responsibilities' : 'Back to institution setup'} disabled={commands.busy} fallbackHref={profile ? '/more/setup/responsibilities' : coverage ? '/areas/responsibilities' : '/more/setup/institution'} /><CommandStatus commands={commands} /><StaffReadNotice error={readError} retry={refresh} />{params.get('attention_notification_id') && params.get('coverage') && !exactCover ? <Notice tone="warning" message="This cover attention item no longer matches its exact current response and revision. It was not marked as opened." /> : null}
+    {data.leave_review_readiness && !profileId && section !== 'roles' ? <StaffLeaveRouting readiness={data.leave_review_readiness} base={base} commands={commands} /> : null}
     <ChoiceMenu label="Staff management" value={section} options={[{ value: 'directory', label: 'Staff directory' }, { value: 'roles', label: 'Roles and permissions' }, { value: 'policies', label: 'Leave settings' }, { value: 'coverage', label: 'Leave coverage' }]} disabled={commands.busy} onChange={value => onNavigate(value === 'coverage' ? '/areas/responsibilities/coverage' : `/more/setup/responsibilities?section=${value}`)} />
-    {profileId && !profile ? <Empty title="This staff profile is unavailable in the current campus" /> : profile ? <StaffProfileDetail profile={profile} data={data} base={base} commands={commands} onNavigate={onNavigate} /> : section === 'coverage' ? <StaffCoverageBoard data={data} base={base} commands={commands} focusId={params.get('coverage')} /> : section === 'roles' ? <StaffRoles data={data} base={base} commands={commands} /> : section === 'policies' ? <>
-      <Section title={`Leave policies · ${data.academic_year}`}><ControlButton title="Add leave policy" disabled={commands.blocked || editingPolicy !== null} onPress={() => setEditingPolicy('new')} /><ListGroup>{data.policies.map(policy => <Row key={policy.id} title={policy.name} detail={`${policy.code} · ${policy.annual_allowance} days · ${policy.academic_year}`} status={policy.is_active ? policy.is_statutory ? 'Active · statutory' : 'Active' : 'Inactive'} onPress={() => { if (!commands.blocked && editingPolicy === null) setEditingPolicy(policy.id); }} />)}</ListGroup>{editingPolicy !== null ? <StaffPolicyForm key={editingPolicy} source={data.policies.find(item => item.id === editingPolicy)} year={data.academic_year} base={base} commands={commands} onClose={() => setEditingPolicy(null)} /> : null}</Section>
+    {profileId && !profile ? <Empty title="This staff profile is unavailable in the current campus" /> : profile ? <StaffProfileDetail profile={profile} data={data} base={base} commands={commands} onNavigate={onNavigate} /> : section === 'coverage' ? <StaffCoverageBoard data={data} base={base} commands={commands} focusId={params.get('coverage')} /> : section === 'roles' ? <StaffRoles data={data} base={base} commands={commands} onNavigate={onNavigate} /> : section === 'policies' ? <>
+      <Section title={`Leave policies · ${data.academic_year}`}><ControlButton title="Add leave policy" disabled={commands.blocked || editingPolicy !== null} onPress={() => setEditingPolicy('new')} /><ListGroup inset>{data.policies.map((policy, index) => <Row key={policy.id} variant="plain" separator={index > 0} title={policy.name} detail={`${policy.code} · ${policy.annual_allowance} days · ${policy.academic_year}`} status={policy.is_active ? policy.is_statutory ? 'Active · statutory' : 'Active' : 'Inactive'} onPress={() => { if (!commands.blocked && editingPolicy === null) setEditingPolicy(policy.id); }} />)}</ListGroup>{editingPolicy !== null ? <StaffPolicyForm key={editingPolicy} source={data.policies.find(item => item.id === editingPolicy)} year={data.academic_year} base={base} commands={commands} onClose={() => setEditingPolicy(null)} /> : null}</Section>
       {data.coverage_policy ? <StaffCoveragePolicy source={data.coverage_policy} data={data} base={base} commands={commands} /> : null}
-    </> : <Section title="Staff directory"><SearchField label="Find a staff member" placeholder="Name, staff code or designation" value={search} onChangeText={value => { setSearch(value); setPage(1); }} /><ListGroup>{shown.slice((current - 1) * 15, current * 15).map(person => <Row key={person.id} title={name(person)} detail={`${person.staff_code} · ${person.designation}${person.department ? ` · ${person.department}` : ''}`} status={label(person.status)} onPress={() => onNavigate(`/more/setup/responsibilities/${encodeURIComponent(person.id)}`)} />)}</ListGroup>{!shown.length ? <Empty title="No matching staff profiles" /> : null}{shown.length > 15 ? <DomainPages page={current} hasMore={current * 15 < shown.length} onChange={setPage} /> : null}<ControlButton title="Add or attach a campus person" onPress={() => onNavigate('/more/setup/people?context=work')} /><ControlButton title="Review staff invitations" onPress={() => onNavigate(`/more/setup/people/invitations?from=staff&role=staff&school=${encodeURIComponent(schoolId)}`)} /></Section>}
+    </> : <Section title="Staff directory"><SearchField label="Find a staff member" placeholder="Name, staff code or designation" value={search} onChangeText={value => { setSearch(value); setPage(1); }} /><ListGroup inset>{shown.slice((current - 1) * 15, current * 15).map((person, index) => <Row key={person.id} variant="plain" separator={index > 0} title={name(person)} detail={`${staffCodeLabel(person.staff_code)} · ${person.designation}${person.department ? ` · ${person.department}` : ''}`} status={label(person.status)} statusTone={person.status === 'active' ? 'positive' : 'muted'} onPress={() => onNavigate(`/more/setup/responsibilities/${encodeURIComponent(person.id)}`)} />)}</ListGroup>{!shown.length ? <Empty title="No matching staff profiles" /> : null}{shown.length > 15 ? <DomainPages page={current} hasMore={current * 15 < shown.length} onChange={setPage} /> : null}<ControlButton title="Add or attach a campus person" onPress={() => onNavigate(staffOnboardingHref)} /><ControlButton title="Import staff from CSV" onPress={() => onNavigate(staffCsvHref)} /><ControlButton title="Review staff invitations" onPress={() => onNavigate(`/more/setup/people/invitations?from=staff&role=staff&school=${encodeURIComponent(schoolId)}`)} /></Section>}
   </Page>;
 }
 function StaffProfileDetail({ profile, data, base, commands, onNavigate }: { profile: StaffProfile; data: AdminStaffWorkspace; base: string; commands: Commands; onNavigate(href: string): void }) {
-  return <><Section title="Work profile"><Facts items={[{ label: 'Staff code', value: profile.staff_code }, { label: 'Designation', value: profile.designation }, { label: 'Department', value: profile.department || 'Not recorded' }, { label: 'Employment', value: label(profile.employment_type) }, { label: 'Status', value: label(profile.status) }]} /><Row title="Contact" detail={[profile.email, profile.phone].filter(Boolean).join(' · ')} /></Section><Section title="Employment setup checks"><Notice message="Record only checks actually completed against campus sources. Clearing a required item can change work eligibility and future coverage." />{data.onboarding_items.filter(item => item.staff_profile_id === profile.id).map(item => <OnboardingCheck key={item.id} item={item} profile={profile} base={base} commands={commands} />)}</Section><Section title="Leave balances"><ListGroup>{data.balances.filter(item => item.staff_profile_id === profile.id).map(balance => <Row key={balance.policy_id} title={balance.name} detail={`${Number(balance.annual_allowance) + Number(balance.adjustments) - Number(balance.used)} days before pending requests\n${balance.used} used · ${balance.pending} pending · ${balance.adjustments} adjustments`} />)}</ListGroup><BalanceAdjustment profile={profile} data={data} base={base} commands={commands} /></Section><StaffRoles profile={profile} data={data} base={base} commands={commands} /><ControlButton title="Review canonical person and participation" onPress={() => onNavigate(`/more/setup/responsibilities/${profile.id}?context=work`)} /></>;
+  const [checksDirty, setChecksDirty] = useState(false), [activating, setActivating] = useState(false);
+  useEffect(() => { if (profile.status !== 'onboarding') setActivating(false); }, [profile.status]);
+  const employmentChecks = data.onboarding_items.filter(item => item.staff_profile_id === profile.id);
+  const roles = <StaffRoles profile={profile} data={data} base={base} commands={commands}
+    employmentChecks={employmentChecks} checksDirty={checksDirty} onActivationChange={setActivating} />;
+  return <>
+    <Section title="Work profile">
+      <Facts items={[
+        { label: 'Staff code', value: staffCodeLabel(profile.staff_code) },
+        { label: 'Designation', value: profile.designation },
+        { label: 'Department', value: profile.department || 'Not recorded' },
+        { label: 'Employment', value: peopleEmploymentLabel(profile.employment_type) },
+        { label: 'Status', value: label(profile.status) },
+      ]} />
+      <Row title="Contact" detail={[profile.email, profile.phone].filter(Boolean).join(' · ')} />
+    </Section>
+    {profile.status === 'onboarding' ? roles : null}
+    <Section title="Employment setup checks">
+      <Notice message="Record only checks actually completed against campus sources. Clearing a required item can change work eligibility and future coverage." />
+      <OnboardingChecks key={profile.id} items={employmentChecks} profile={profile} base={base}
+        commands={{ ...commands, blocked: commands.blocked || activating }} onDirtyChange={setChecksDirty} />
+    </Section>
+    <Section title="Leave balances">
+      <ListGroup>{data.balances.filter(item => item.staff_profile_id === profile.id).map(balance =>
+        <Row key={balance.policy_id} title={balance.name} detail={`${Number(balance.annual_allowance) + Number(balance.adjustments) - Number(balance.used)} days before pending requests\n${balance.used} used · ${balance.pending} pending · ${balance.adjustments} adjustments`} />)}</ListGroup>
+    </Section>
+    <BalanceAdjustment profile={profile} data={data} base={base} commands={commands} />
+    {profile.status !== 'onboarding' ? roles : null}
+    <ControlButton title="Review canonical person and participation" onPress={() => onNavigate(`/more/setup/responsibilities/${profile.id}?context=work`)} />
+  </>;
 }
-function OnboardingCheck({ item, profile, base, commands }: { item: OnboardingItem; profile: StaffProfile; base: string; commands: Commands }) {
-  const [basis, setBasis] = useState(profile.revision), [note, setNote] = useState(item.note), stale = basis !== profile.revision;
-  useScreenExitGuard({ dirty: !commands.pending && note !== item.note, blocked: commands.busy, title: 'Leave setup check?', message: 'Unsaved verification notes will be lost.' });
-  return <Disclosure title={`${item.completed_at ? 'Completed' : 'Pending'} · ${item.label}${item.required ? ' · Required' : ''}`}><Field label={`Verification note · ${item.label}`} value={note} maxLength={500} multiline editable={!commands.blocked} onChangeText={setNote} />{stale ? <><Notice tone="warning" message="The staff profile changed. Review its current status before recording another check." /><ControlButton title="Use current profile revision" disabled={commands.blocked} onPress={() => setBasis(profile.revision)} /></> : null}<Button title={item.completed_at ? 'Review clearing this check' : 'Review completed check'} disabled={commands.blocked || stale} onPress={() => Alert.alert(item.completed_at ? 'Clear this employment setup check?' : 'Record this completed setup check?', `${name(profile)}\n${item.label}\n${note.trim()}${item.required ? '\nWork eligibility is checked again when saved.' : '\nApp access is verified by the service.'}`, [{ text: 'Keep reviewing', style: 'cancel' }, { text: 'Record check', onPress: () => { void commands.run({ operation: 'onboarding', method: 'PATCH', path: `${base}/profiles/${encodeURIComponent(profile.id)}/onboarding/`, label: 'Employment setup check', body: { item_id: item.id, completed: !item.completed_at, note: note.trim(), expected_revision: basis } }); } }])} /></Disclosure>;
+
+function OnboardingChecks({ items, profile, base, commands, onDirtyChange }: { items: OnboardingItem[]; profile: StaffProfile; base: string; commands: Commands; onDirtyChange(dirty: boolean): void }) {
+  const [basis,setBasis]=useState(profile.revision);
+  const [edits, setEdits] = useState<Record<string, { completed: boolean; note: string }>>({});
+  const updates = items.flatMap(item => {
+    const change = edits[item.id];
+    return change && (change.completed !== !!item.completed_at || change.note.trim() !== item.note)
+      ? [{ item_id: item.id, completed: change.completed, note: change.note.trim() }] : [];
+  });
+  const stale=profile.revision!==basis&&updates.length>0;
+  useEffect(() => { onDirtyChange(!!updates.length); return () => onDirtyChange(false); }, [updates.length, onDirtyChange]);
+  useEffect(()=>{if(!updates.length)setBasis(profile.revision);},[updates.length,profile.revision]);
+  useScreenExitGuard({ dirty: !commands.pending && !!updates.length, blocked: commands.busy,
+    title: 'Leave employment checks?', message: 'Unsaved employment check changes will be lost.' });
+  const save = () => Alert.alert('Save these employment checks?', `${name(profile)}\n${updates.map(change =>
+    `${items.find(item => item.id === change.item_id)?.label} · ${change.completed ? 'Complete' : 'Incomplete'}`).join('\n')}`, [
+    { text: 'Keep reviewing', style: 'cancel' },
+    { text: 'Save checks', onPress: () => { void commands.run({
+      operation: 'onboarding', method: 'PATCH', path: `${base}/profiles/${encodeURIComponent(profile.id)}/onboarding/`,
+      label: 'Employment setup checks', body: { items: updates, expected_revision: basis },
+    }).then(saved => { if (saved) setEdits({}); }); } },
+  ]);
+  return <>{stale?<><Notice tone="warning" message="The work profile changed elsewhere. Your edits are kept. Review the current checks before saving."/>
+    <ControlButton title="Review current checks with these edits" disabled={commands.blocked} onPress={()=>setBasis(profile.revision)}/></>:null}
+  {items.map(item => {
+    const current = edits[item.id] ?? { completed: !!item.completed_at, note: item.note };
+    const update = (patch: Partial<typeof current>) => setEdits(previous => ({ ...previous, [item.id]: { ...current, ...patch } }));
+    return <Disclosure key={item.id} defaultOpen title={`${current.completed ? 'Completed' : 'Pending'} · ${item.label}${item.required ? ' · Required' : ''}`}>
+      <EventToggle label={`Complete ${item.label}`} value={current.completed} disabled={commands.blocked} onChange={completed => update({ completed })} />
+      <Field label={`Verification note · ${item.label}`} value={current.note} maxLength={500} multiline editable={!commands.blocked} onChangeText={note => update({ note })} />
+    </Disclosure>;
+  })}{items.length ? <Button title="Review employment checks" disabled={commands.blocked || stale || !updates.length} onPress={save} /> : <Empty title="No employment checks are required" />}</>;
 }
 function BalanceAdjustment({ profile, data, base, commands }: { profile: StaffProfile; data: AdminStaffWorkspace; base: string; commands: Commands }) {
   const [policyId, setPolicyId] = useState(''), [days, setDays] = useState(''), [reason, setReason] = useState(''), amount = Number(days), valid = /^-?\d+(?:\.\d{1,2})?$/.test(days) && amount !== 0 && Math.abs(amount) <= 366, balance = data.balances.find(item => item.staff_profile_id === profile.id && item.policy_id === policyId);

@@ -15,6 +15,11 @@ test('catalogue fields validate current linked impact and preserve academic iden
   assert.throws(() => academicCatalogueInput('classes', { ...values, room_number: '205', academic_year: '2027-28' }, cls, true, 'Reviewed linked records'));
   assert.throws(() => academicCatalogueInput('classes', values, cls, true, 'Reviewed linked records'));
   assert.deepEqual(academicCatalogueInput('classes', { ...values, room_number: '205' }, cls, true, '  Reviewed room allocation  '), { ...values, room_number: '205', expected_revision: 3, confirmed: true, change_reason: 'Reviewed room allocation' });
+  const unlinked = { ...cls, enrollment_count: 0, timetable_count: 0, assignment_count: 0 };
+  const direct = academicCatalogueInput('classes', { ...values, room_number: '205' }, unlinked);
+  assert.equal(direct.expected_revision, 3);
+  assert.equal(direct.confirmed, false);
+  assert.equal(direct.change_reason, '');
 });
 test('term validation rejects calendar overflow and retains inactive choice', () => {
   const term = { name: 'Term 1', academic_year: '2026-27', starts_on: '2026-04-01', ends_on: '2027-03-31', attendance_threshold: '85.25', is_active: false };
@@ -73,6 +78,22 @@ function identified(edit = false): NativePendingAction {
 const confirmation = (record: NativePendingAction, row: AcademicCatalogueRow) => ({ handler: 'academic.catalogue', school_id: school,
   kind: 'classes', source_id: id, command_id: key, state: 'accepted', expected_revision: record.source!.revision, result: row });
 
+test('coaching batch receipt retains exact shift minutes and accepts only the paired shift request', () => {
+  const request = { ...values, cohort_kind: 'coaching_batch', grade: 'JEE Dropper', section: 'Batch A',
+    shift_starts_at: '14:30', shift_ends_at: '17:30', command_id: key, catalog_id: id };
+  const record: NativePendingAction = { ...identified(), payload: { kind: 'json', body: JSON.stringify(request) } };
+  const row = { ...cls, ...request, revision: 1, shift_starts_at: '14:30:00', shift_ends_at: '17:30:00' } as AcademicCatalogueRow;
+  assert.equal(validateNativePendingAction(record, scope, 'people'), true);
+  const refreshPath = academicCatalogueRefreshPath(row, record);
+  assert.equal(acceptedAcademicCatalogue(confirmation(record, row), { ...record, phase: 'accepted', refreshPath }).row.id, id);
+  assert.equal(academicCatalogueFields('classes', row).shift_ends_at, '17:30');
+  assert.throws(() => academicCatalogueRefreshPath({ ...row, shift_ends_at: '17:30:01' }, record));
+  assert.throws(() => academicCatalogueRefreshPath({ ...row, cohort_kind: 'class' }, record));
+  for (const invalid of [{ shift_ends_at: undefined }, { shift_ends_at: '' }, { shift_ends_at: '14:00' }, { cohort_kind: 'class' }]) {
+    assert.equal(validateNativePendingAction({ ...record, payload: { kind: 'json', body: JSON.stringify({ ...request, ...invalid }) } }, scope, 'people'), false);
+  }
+});
+
 test('identified catalogue actions bind command, source, fields and exact confirmation path', () => {
   const record = identified(), row = { ...cls, revision: 1 }, accepted = { ...record, phase: 'accepted' as const, refreshPath: academicCatalogueRefreshPath(row, record) };
   assert.equal(validateNativePendingAction(record, scope, 'people'), true);
@@ -87,6 +108,23 @@ test('identified catalogue actions bind command, source, fields and exact confir
     { ...confirmation(record, row), state: 'pending' }, { ...confirmation(record, row), result: { ...row, revision: 2 } }])
     assert.throws(() => acceptedAcademicCatalogue(changed, accepted));
   assert.throws(() => acceptedAcademicCatalogue(overview(row), accepted));
+});
+
+test('class creation recovery binds the exact reviewed campus and room', () => {
+  const record = identified();
+  const body = { ...values, catalog_id: id, command_id: key, campus_id: school, home_space_id: actor };
+  const action = { ...record, payload: { kind: 'json' as const, body: JSON.stringify(body) } };
+  const row = { ...cls, revision: 1, initial_placement: {
+    id: key, school_id: school, class_section_id: id, campus_id: school, home_space_id: actor,
+    is_primary: true, revision: 1, effective_from: '2026-12-13',
+  } };
+  assert.equal(validateNativePendingAction(action, scope, 'people'), true);
+  const accepted = { ...action, phase: 'accepted' as const, refreshPath: academicCatalogueRefreshPath(row, action) };
+  assert.equal(acceptedAcademicCatalogue(confirmation(action, row), accepted).row.id, id);
+  assert.throws(() => academicCatalogueRefreshPath({ ...cls, revision: 1 }, action));
+  assert.throws(() => academicCatalogueRefreshPath({ ...row, initial_placement: { ...row.initial_placement, campus_id: actor } }, action));
+  assert.throws(() => academicCatalogueRefreshPath({ ...row, initial_placement: { ...row.initial_placement, home_space_id: null } }, action));
+  assert.throws(() => academicCatalogueInput('classes', { ...values, home_space_id: actor }));
 });
 
 test('lost identified response reuses one retained intent after relaunch without a new catalogue create', async () => {
@@ -210,4 +248,45 @@ test('unknown duplicate outcomes survive remount and generic errors until the ex
   assert.ok(raw); // A stale mounted/world context cannot consume even a real proof.
   await second.recover({ ownerHref: record.ownerHref, assertActive() {} });
   assert.equal(raw, null); assert.equal(second.snapshot().obsolete, true); assert.equal(sends, 3);
+});
+
+test('class matrix handoff binds the whole reviewed grid, scope and exact receipt path', async () => {
+  const { acceptedClassMatrix, classMatrixEndpoint, classMatrixRefreshPath, classMatrixValues } = await import('../src/lib/class-matrix');
+  const reviewed = classMatrixValues('2026–27', ['1', '2'], ['A'], '', school);
+  const endpoint = classMatrixEndpoint(school);
+  const record: NativePendingAction = {
+    ...identified(), endpoint, ownerHref: '/more/setup/institution/academics?academic_catalog=classes&academic_edit=matrix',
+    source: { kind: 'academic_catalog_class_matrix', sourceId: id, revision: 0 },
+    payload: { kind: 'json', body: JSON.stringify({ ...reviewed, catalog_id: id, command_id: key }) },
+  };
+  const classes = [{ id: actor, grade: '1', section: 'A', campus_id: school }, { id: key, grade: '2', section: 'A', campus_id: school }];
+  const result = { id, school_id: school, revision: 1, reviewed, classes };
+  assert.equal(validateNativePendingAction(record, scope, 'people'), true);
+  const accepted = { ...record, phase: 'accepted' as const, refreshPath: classMatrixRefreshPath(result, record) };
+  const receipt = { handler: 'academic.catalogue', kind: 'class_matrix', state: 'accepted', school_id: school,
+    source_id: id, command_id: key, expected_revision: 0, result };
+  assert.deepEqual(acceptedClassMatrix(receipt, accepted), { count: 2, placed: true });
+  assert.equal(validateNativePendingAction({ ...accepted, refreshPath: accepted.refreshPath.replace(key, actor) }, scope, 'people'), false);
+  assert.throws(() => acceptedClassMatrix({ ...receipt, result: { ...result, classes: classes.slice(1) } }, accepted));
+  assert.throws(() => acceptedClassMatrix({ ...receipt, result: { ...result, classes: [classes[0], classes[0]] } }, accepted));
+  assert.throws(() => acceptedClassMatrix({ ...receipt, result: { ...result, classes: [{ ...classes[0], campus_id: actor }, classes[1]] } }, accepted));
+  assert.throws(() => classMatrixValues('2026-27', ['1', '1'], ['A'], ''));
+});
+
+test('class semester changes and clears require an exact current receipt and preserve legacy omissions', () => {
+  const planned = { ...cls, planning_term_id: actor };
+  const record = identified(true);
+  assert.equal(academicCatalogueInput('classes', { ...values, planning_term_id: '', room_number: '205' }, planned,
+    true, 'Reviewed class setup').planning_term_id, null);
+  assert.throws(() => academicCatalogueInput('classes', { ...values, planning_term_id: 'bad' }));
+  for (const planning_term_id of [actor, null]) {
+    const request = { ...JSON.parse((record.payload as { body: string }).body), planning_term_id };
+    const action = { ...record, payload: { kind: 'json' as const, body: JSON.stringify(request) } };
+    const receipt = { ...planned, room_number: '205', revision: 4, planning_term_id };
+    assert.equal(validateNativePendingAction(action, scope, 'people'), true);
+    assert.ok(academicCatalogueRefreshPath(receipt, action).includes('/commands/'));
+    assert.throws(() => academicCatalogueRefreshPath({ ...receipt, planning_term_id: school }, action));
+    assert.throws(() => academicCatalogueRefreshPath({ ...receipt, planning_term_id: undefined }, action));
+  }
+  assert.ok(academicCatalogueRefreshPath({ ...planned, revision: 4, room_number: '205' }, record));
 });

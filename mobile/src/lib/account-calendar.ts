@@ -13,6 +13,7 @@ export interface AccountCalendarSubscription {
 export interface AccountCalendarStatus {
   scope: { portal: AccountConnectionContext['audience']; student_id: string | null; calendar_name: string };
   subscription: AccountCalendarSubscription | null;
+  subscription_available: boolean;
   evidence_mode?: AccountCalendarMode;
   external_subscription?: boolean;
 }
@@ -84,9 +85,9 @@ export function parseCalendarStatus(value: unknown, context: AccountConnectionCo
   const learner = context.audience === 'parent' || context.audience === 'student';
   if (scope.portal !== context.audience || (learner ? !identifier(scope.student_id) || context.studentId !== undefined && scope.student_id !== context.studentId : scope.student_id !== null)) invalid();
   const calendarName = displayText(scope.calendar_name, 500);
-  if (!own(body, 'subscription')) invalid();
+  if (!own(body, 'subscription') || (own(body, 'subscription_available') && typeof body.subscription_available !== 'boolean')) invalid();
   const item = body.subscription === null ? null : subscription(body.subscription, mode, false) as AccountCalendarSubscription;
-  return { scope: { portal: context.audience, student_id: scope.student_id as string | null, calendar_name: calendarName }, subscription: item, ...markers };
+  return { scope: { portal: context.audience, student_id: scope.student_id as string | null, calendar_name: calendarName }, subscription: item, subscription_available: body.subscription_available === true, ...markers };
 }
 
 function publicFeed(value: unknown): { feed_url: string; feedOrigin: string } {

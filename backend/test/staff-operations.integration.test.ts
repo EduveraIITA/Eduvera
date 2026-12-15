@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { IsolatedAppHttp } from "./isolated-app-http.test-support.js";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
@@ -10,8 +10,8 @@ const suite = isolated ? describe : describe.skip;
 
 suite("staff onboarding and leave against disposable PostgreSQL", () => {
   const pool = new Pool({ connectionString: requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL), max: 2 });
-  const port = 8031;
-  const base = `http://127.0.0.1:${port}`;
+  const app = new IsolatedAppHttp();
+  let base = "";
   const suffix = randomUUID();
   const password = "Str0ng!RiverPebbles2026";
   const adminEmail = `staff.admin.${suffix}@example.test`;
@@ -22,7 +22,6 @@ suite("staff onboarding and leave against disposable PostgreSQL", () => {
   const otherAdminCookies = new Map<string, string>();
   const teacherCookies = new Map<string, string>();
   const replacementCookies = new Map<string, string>();
-  let server: ChildProcess;
   let schoolId: string;
   let adminId: string;
   let otherAdminId: string;
@@ -136,17 +135,15 @@ suite("staff onboarding and leave against disposable PostgreSQL", () => {
     const section = await pool.query("INSERT INTO class_sections(school_id,academic_year,grade,section) VALUES($1,'2030-31','7','A') RETURNING id", [schoolId]); sectionId=section.rows[0].id;
     const subject = await pool.query("INSERT INTO subjects(school_id,code,name,short_name) VALUES($1,'MAT','Mathematics','Maths') RETURNING id", [schoolId]);
     await pool.query("INSERT INTO timetable_slots(class_section_id,term_id,subject_id,weekday,period_number,starts_at,ends_at,teacher_user_id) VALUES($1,$2,$3,1,1,'09:00','09:45',$4)", [section.rows[0].id, term.rows[0].id, subject.rows[0].id, teacherId]);
-    server = spawn(process.execPath, ["dist/main.js"], { env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", NODE_ENV: "test", COOKIE_SECRET: "staff-test-cookie-secret-at-least-32-characters", RATE_LIMIT_STORE: "memory", LOG_LEVEL: "silent" }, stdio: ["ignore", "ignore", "inherit"] });
-    let ready = false;
-    for (let attempt = 0; attempt < 100; attempt += 1) { try { if ((await fetch(`${base}/healthz`)).ok) { ready = true; break; } } catch { /* starting */ } await new Promise((resolve) => setTimeout(resolve, 50)); }
-    expect(ready).toBe(true);
+    await app.start(requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL));
+    base = app.base;
     await request(adminCookies, "auth/csrf/");
     expect((await request(adminCookies, "auth/login/", { identifier: adminEmail, password })).status).toBe(200);
     await request(otherAdminCookies, "auth/csrf/");
     expect((await request(otherAdminCookies, "auth/login/", { identifier: otherAdminEmail, password })).status).toBe(200);
   });
 
-  afterAll(async () => { server?.kill("SIGTERM"); await pool.end(); });
+  afterAll(async () => { await app.stop(); await pool.end(); });
 
   it("onboards an existing account only after exact-person invitation acceptance without creating another account", async () => {
     const created = await request(adminCookies, staffPath("profiles"), { first_name: "Kavita", last_name: "Mehta", email: teacherEmail, phone: "+91 9000000000", staff_code: "T-001", staff_kind: "teaching", designation: "Mathematics teacher", department: "Secondary", employment_type: "full_time", joined_on: "2030-04-01" });
@@ -979,15 +976,18 @@ suite("staff onboarding and leave against disposable PostgreSQL", () => {
   it("exposes, saves and assigns gate access to an existing staff member with immediate revocation",async()=>{
     const workspace=await request(adminCookies,staffPath("workspace"));
     expect(workspace.data.role_options.contexts.find((item:{code:string})=>item.code==="institution").permissions).toContain("gate.manage");
+    const preset=workspace.data.role_options.operational_presets.find((item:{code:string})=>item.code==="gate_security");
+    expect(preset).toMatchObject({name:"Gate security",permissions:["gate.manage"],context_kind:"institution"});
     const gatePath=`gate/schools/${schoolId}/workspace/`;
     expect((await request(teacherCookies,gatePath)).status).toBe(403);
     const usersBefore=(await pool.query("SELECT count(*)::int total FROM users")).rows[0].total;
-    const payload={name:"Gate desk operator",context_kind:"institution",permissions:["gate.manage"]};
+    const payload={name:"Gate desk operator",context_kind:preset.context_kind,permissions:preset.permissions};
     expect((await request(teacherCookies,staffPath("access-roles"),payload)).status).toBe(403);
     expect((await request(adminCookies,staffPath("access-roles"),{...payload,name:"Wrong gate scope",context_kind:"class"})).status).toBe(400);
     const role=await request(adminCookies,staffPath("access-roles"),payload);
     expect(role.status).toBe(201);
     expect(role.data.permissions).toEqual(["gate.manage"]);
+    expect((await request(teacherCookies,gatePath)).status).toBe(403);
     await pool.query("UPDATE staff_profiles SET status='active' WHERE id=$1",[profileId]);
     const assignment=await request(adminCookies,staffPath("role-assignments"),{role_id:role.data.id,staff_profile_id:profileId,starts_on:new Date().toISOString().slice(0,10)});
     expect(assignment.status).toBe(201);
@@ -999,6 +999,27 @@ suite("staff onboarding and leave against disposable PostgreSQL", () => {
     expect((await pool.query("SELECT action FROM school_operations_audit WHERE target_id=$1",[assignment.data.id])).rows).toContainEqual({action:"staff.role.assigned"});
     expect((await request(adminCookies,staffPath(`responsibilities/${assignment.data.id}/revoke`),{reason:"Gate cover completed.",expected_revision:assignment.data.revision})).status).toBe(201);
     expect((await request(teacherCookies,gatePath)).status).toBe(403);
+  });
+
+  it("validates the operational role starter permissions and scope using the ordinary role writer", async () => {
+    const workspace = await request(adminCookies, staffPath("workspace"));
+    expect(workspace.status).toBe(200);
+    const presets = workspace.data.role_options.operational_presets as Array<{
+      code: string; name: string; context_kind: string; permissions: string[];
+    }>;
+    expect(presets).toHaveLength(4);
+    for (const preset of presets) {
+      const body = { name: `Reviewed ${preset.name}`, context_kind: preset.context_kind, permissions: preset.permissions };
+      const saved = await request(adminCookies, staffPath("access-roles"), body);
+      expect(saved.status).toBe(201);
+      expect(saved.data).toMatchObject({ context_kind: "institution", permissions: preset.permissions });
+      expect((await request(adminCookies, staffPath("access-roles"), {
+        ...body, name: `Wrong scope for ${preset.name}`, context_kind: "campus",
+      })).status).toBe(400);
+    }
+    expect((await request(adminCookies, staffPath("access-roles"), {
+      name: "Unreviewed care access", context_kind: "institution", permissions: ["safeguarding.review"],
+    })).status).toBe(400);
   });
 
   it("publishes onboarding and balance changes only to affected staff projections", async () => {

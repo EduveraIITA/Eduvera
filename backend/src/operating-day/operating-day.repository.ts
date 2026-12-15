@@ -137,6 +137,7 @@ export class OperatingDayRepository {
       FROM gate_events event
       JOIN students student ON student.id=event.student_id AND student.school_id=${schoolId}::uuid
       WHERE (event.occurred_at AT TIME ZONE ${timezone})::date=${date}::date
-        AND event.occurred_at<=${asOf}::timestamptz`.execute(this.db)).rows[0] ?? { entries: 0, exits: 0 };
+        AND event.occurred_at<=${asOf}::timestamptz
+        AND gate_movement_is_effective(event.id,NULL,${asOf}::timestamptz)`.execute(this.db)).rows[0] ?? { entries: 0, exits: 0 };
   }
 }

@@ -7,10 +7,15 @@ import type { AuthUser } from '../src/common/request.js';
 import type { DatabaseService } from '../src/database/database.service.js';
 import type { Database } from '../src/database/types.js';
 import { SchoolService } from '../src/school/school.service.js';
-import type { SchoolEventService } from '../src/school/school-event.service.js';
+import { SchoolEventService } from '../src/school/school-event.service.js';
 import type { StaffCoverageReconciliationPort } from '../src/staff-operations/staff-coverage-reconciliation.service.js';
 import { createExternalRepairFixture } from './facilities-external-work.test-support.js';
 import { acceptWithRecipientProof } from './invitation-recipient-proof.test-support.js';
+import { createSimulationBranch, SimulationBranchDriver } from '../src/database/simulation-branch.driver.js';
+import { SimulationSnapshotStore } from '../src/database/simulation-snapshot-store.js';
+import { executionEnvironmentStorage } from '../src/campus-model-core/execution-time.runtime.js';
+import { simulationRequestEnvironment } from '../src/database/simulation-world.service.js';
+import type { RoutineNotificationCategory } from '../../packages/contracts/src/wire/features/notificationPreferences.js';
 import { requireIsolatedTestDatabaseUrl } from './test-database.js';
 
 const enabled = process.env.TEST_DATABASE_ISOLATED === 'true';
@@ -33,7 +38,7 @@ const cursorFor = (row: { created_at: Date | string; id: string }) => Buffer.fro
 async function oldBell(user: AuthUser, limit: number, cursor?: string): Promise<Bell> {
   if (user.active_school_id) {
     const scope = (await sql<{ limited: boolean }>`SELECT campus_membership_is_work_only(${user.active_school_id}::uuid,${user.id}::uuid) AS limited`.execute(db)).rows[0];
-    if (scope?.limited) return { results: [], unread_count: 0, next_cursor: null };
+    if (scope?.limited) return { results: [], unread_count: 0, unread_update_count: 0, next_cursor: null };
   }
   const after = cursor ? JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as Cursor : null;
   const keyset = after ? sql`AND (created_at<${after.created_at}::timestamptz OR (created_at=${after.created_at}::timestamptz AND id<${after.id}::uuid))` : sql``;
@@ -42,12 +47,12 @@ async function oldBell(user: AuthUser, limit: number, cursor?: string): Promise<
       FROM notifications WHERE recipient_id=${user.id}::uuid
         AND notification_is_currently_visible(id,${user.id}::uuid) ${keyset}
       ORDER BY created_at DESC,id DESC LIMIT ${limit + 1}`.execute(db),
-    sql<{ count: string }>`SELECT count(*)::text AS count FROM notifications
+    sql<{ count: string; updates: string }>`SELECT count(*)::text AS count, count(*) FILTER (WHERE NOT attention_eligible)::text AS updates FROM notifications
       WHERE recipient_id=${user.id}::uuid AND read_at IS NULL
         AND notification_is_currently_visible(id,${user.id}::uuid)`.execute(db),
   ]);
   const results = list.rows.slice(0, limit);
-  return { results, unread_count: Number(count.rows[0]?.count ?? 0),
+  return { results, unread_count: Number(count.rows[0]?.count ?? 0), unread_update_count: Number(count.rows[0]?.updates ?? 0),
     next_cursor: list.rows.length > limit && results.length ? cursorFor(results[results.length - 1]!) : null };
 }
 
@@ -97,10 +102,10 @@ async function fixture() {
 }
 
 async function notification(user: AuthUser, input: {
-  createdAt?: string; read?: boolean; metadata?: Record<string, unknown>; title?: string;
+  createdAt?: string; read?: boolean; metadata?: Record<string, unknown>; title?: string; category?: RoutineNotificationCategory;
 } = {}) {
   return db.insertInto('notifications').values({ recipient_id: user.id, kind: 'general', title: input.title ?? 'Native bell parity', body: 'Preserved source facts',
-    link: '/more/account?section=security', metadata: input.metadata ?? {}, created_at: input.createdAt ?? '2026-10-31T10:00:00.000Z',
+    link: '/more/account?section=security', metadata: input.metadata ?? {}, routine_category: input.category ?? null, created_at: input.createdAt ?? '2026-10-31T10:00:00.000Z',
     read_at: input.read ? '2026-10-31T10:01:00.000Z' : null }).returningAll().executeTakeFirstOrThrow();
 }
 async function calendarTopic(schoolId: string) {
@@ -138,13 +143,13 @@ describe.skipIf(!enabled)('Notification bell real PostgreSQL list/count parity',
       expect(result.map(row => row.id)).toEqual(expectedIds); expect(new Set(result.map(row => row.id)).size).toBe(visible.length);
     }
     const empty = await parity(f.guardian, 1, cursorFor(visible[visible.length - 1]!));
-    expect(empty).toEqual({ results: [], unread_count: unread, next_cursor: null });
+    expect(empty).toEqual({ results: [], unread_count: unread, unread_update_count: unread - 1, next_cursor: null });
     const invisible = await db.selectFrom('notifications').select(['id', 'created_at']).where('recipient_id', '=', f.guardian.id).where('title', '=', 'Invisible 7').executeTakeFirstOrThrow();
     expect((await parity(f.guardian, 3, cursorFor(invisible))).unread_count).toBe(unread);
   });
 
   it('returns an empty bell without source rows and includes read history without counting invisible unread rows', async () => {
-    const f = await fixture(); expect(await parity(f.guardian, 1)).toEqual({ results: [], unread_count: 0, next_cursor: null });
+    const f = await fixture(); expect(await parity(f.guardian, 1)).toEqual({ results: [], unread_count: 0, unread_update_count: 0, next_cursor: null });
     const history = await notification(f.guardian, { read: true, metadata: { student_id: f.childId } });
     await notification(f.guardian, { metadata: { student_id: randomUUID() } });
     const page = await parity(f.guardian, 100); expect(page.results.map(row => row.id)).toEqual([history.id]); expect(page.unread_count).toBe(0);
@@ -153,13 +158,90 @@ describe.skipIf(!enabled)('Notification bell real PostgreSQL list/count parity',
     const read = await parity(f.guardian); expect(read.results).toHaveLength(2); expect(read.unread_count).toBe(0);
   });
 
+  it('marks visible informational rows in bulk without acknowledging linked attention or other recipients', async () => {
+    const f = await fixture();
+    const readers = new SchoolService(db, new SchoolEventService(db), {} as StaffCoverageReconciliationPort);
+    const account = await notification(f.guardian);
+    const campus = await notification(f.guardian, { metadata: { student_id: f.childId } });
+    const hidden = await notification(f.guardian, { metadata: { student_id: f.foreignChildId } });
+    const other = await notification(f.stranger);
+    const attention = await calendarNotification(f.guardian, f.schoolId, await calendarTopic(f.schoolId));
+    const newest = await readers.notifications(f.guardian, {limit:'1'});
+    expect(newest).toMatchObject({
+      results:[{id:attention.id,attention_eligible:true}],unread_count:3,unread_update_count:2,
+    });
+    expect(await readers.markInformationalNotificationsRead(f.guardian)).toEqual({ marked_read: 2 });
+    expect(await readers.markInformationalNotificationsRead(f.guardian)).toEqual({ marked_read: 0 });
+    const rows = await db.selectFrom('notifications').select(['id', 'read_at'])
+      .where('id', 'in', [account.id, campus.id, hidden.id, other.id, attention.id]).execute();
+    expect(new Set(rows.filter(row => row.read_at).map(row => row.id))).toEqual(new Set([account.id, campus.id]));
+    expect(await parity(f.guardian)).toMatchObject({unread_count:1,unread_update_count:0});
+  });
+
+  it('filters routine entries before pagination and bulk read, preserving hidden rows and mandatory attention', async () => {
+    const f = await fixture();
+    const readers = new SchoolService(db, new SchoolEventService(db), {} as StaffCoverageReconciliationPort);
+    const muted = await notification(f.guardian,{ category:'equipment_activity',createdAt:'2026-11-01T10:00:00Z' });
+    const routine = await notification(f.guardian,{ category:'accommodation_activity' });
+    const account = await notification(f.guardian);
+    const attention = await calendarNotification(f.guardian,f.schoolId,await calendarTopic(f.schoolId));
+    const other = await notification(f.stranger,{ category:'equipment_activity' });
+    expect((await readers.notifications(f.guardian,{limit:'1'})).results[0]?.id).toBe(muted.id);
+    await readers.changeNotificationPreferences(f.guardian,{expected_revision:0,muted_categories:['equipment_activity']});
+    const first = await readers.notifications(f.guardian,{limit:'1'});
+    expect(first).toMatchObject({results:[{id:attention.id}],unread_count:3,unread_update_count:2});
+    const second = await readers.notifications(f.guardian,{limit:'2',cursor:first.next_cursor!});
+    expect(new Set(second.results.map(row=>row.id))).toEqual(new Set([routine.id,account.id]));
+    expect(await readers.markInformationalNotificationsRead(f.guardian)).toEqual({marked_read:2});
+    expect((await readers.notifications(f.guardian)).unread_count).toBe(1);
+    expect((await readers.notifications(f.stranger)).results[0]?.id).toBe(other.id);
+    await readers.changeNotificationPreferences(f.guardian,{expected_revision:1,muted_categories:[]});
+    const restored = await readers.notifications(f.guardian);
+    expect(restored).toMatchObject({unread_count:2,unread_update_count:1});
+    expect(restored.results.find(row=>row.id===muted.id)?.read_at).toBeNull();
+  });
+
+  it.runIf(Boolean(process.env.NOTIFICATION_PREFERENCES_WORLD_TARGET))('captures preferences only for the selected institution’s actors and changes them in the selected run', async () => {
+    const f = await fixture(), time = new Date().toISOString();
+    const routine = await notification(f.guardian,{category:'equipment_activity'});
+    const permanent = await notification(f.guardian);
+    const liveChange = {expected_revision:0,muted_categories:['equipment_activity']};
+    await school.changeNotificationPreferences(f.guardian,liveChange);
+    await school.changeNotificationPreferences(f.stranger,liveChange);
+    const store = new SimulationSnapshotStore(url, requireIsolatedTestDatabaseUrl(process.env.NOTIFICATION_PREFERENCES_WORLD_TARGET),2);
+    const runId = randomUUID(), scenarioId = randomUUID(), namespace = `scenario:${scenarioId}:run:${runId}` as const;
+    try {
+      const snapshot = await store.capture(f.schoolId,time);
+      const branch = await createSimulationBranch(store.pool,snapshot,{run_id:runId,school_id:f.schoolId,scenario_id:scenarioId,namespace_id:namespace});
+      const driver = new SimulationBranchDriver(store.pool,branch,snapshot), compiler = new PostgresDialect({pool:store.pool});
+      const world = new Kysely<Database>({dialect:{
+        createDriver:()=>driver,createAdapter:()=>compiler.createAdapter(),createQueryCompiler:()=>compiler.createQueryCompiler(),
+        createIntrospector:connection=>compiler.createIntrospector(connection),
+      }}) as DatabaseService;
+      const environment = simulationRequestEnvironment({institution_id:f.schoolId,scenario_id:scenarioId,run_id:runId,virtual_now:time,
+        source_snapshot_ref:`sha256:${snapshot.content_hash}`,manifest_ref:'bell-preferences-test',checked_at:time});
+      try {
+        await executionEnvironmentStorage.run(environment,async()=>{
+          const selected = new SchoolService(world,new SchoolEventService(world),{} as StaffCoverageReconciliationPort);
+          expect(await world.selectFrom('notification_preferences').select('user_id').where('user_id','=',f.stranger.id).execute()).toEqual([]);
+          expect(await selected.notificationPreferences(f.guardian)).toEqual({revision:1,muted_categories:['equipment_activity']});
+          expect((await selected.notifications(f.guardian)).results.map(row=>row.id)).toEqual([permanent.id]);
+          await selected.changeNotificationPreferences(f.guardian,{expected_revision:1,muted_categories:[]});
+          expect(new Set((await selected.notifications(f.guardian)).results.map(row=>row.id))).toEqual(new Set([routine.id,permanent.id]));
+        });
+        expect(await school.notificationPreferences(f.guardian)).toEqual({revision:1,muted_categories:['equipment_activity']});
+        expect((await school.notifications(f.guardian)).results.map(row=>row.id)).toEqual([permanent.id]);
+      } finally { await world.destroy(); }
+    } finally { await store.pool.end(); }
+  },120_000);
+
   it('rechecks the current account even when the caller retains a previously active identity', async () => {
     const f = await fixture(); await notification(f.guardian); await notification(f.guardian, { metadata: { student_id: f.childId } });
     await calendarNotification(f.guardian, f.schoolId, await calendarTopic(f.schoolId));
     expect((await parity(f.guardian)).unread_count).toBe(3);
     await db.updateTable('users').set({ is_active: false }).where('id', '=', f.guardian.id).execute();
     expect(f.guardian.is_active).toBe(true);
-    expect(await parity(f.guardian, 1)).toEqual({ results: [], unread_count: 0, next_cursor: null });
+    expect(await parity(f.guardian, 1)).toEqual({ results: [], unread_count: 0, unread_update_count: 0, next_cursor: null });
   });
 
   it('rechecks membership by source institution, preserves authorized other-campus notifications and never borrows another actor or child', async () => {
@@ -192,11 +274,11 @@ describe.skipIf(!enabled)('Notification bell real PostgreSQL list/count parity',
     const f = await fixture(), sourceId = await calendarTopic(f.schoolId), first = await calendarNotification(f.guardian, f.schoolId, sourceId);
     expect((await parity(f.guardian)).results.map(row => row.id)).toEqual([first.id]);
     await sql`UPDATE calendar_attention_topics SET revision=2,record_revision=2 WHERE school_id=${f.schoolId}::uuid AND date=date '2026-10-31'`.execute(db);
-    expect(await parity(f.guardian)).toEqual({ results: [], unread_count: 0, next_cursor: null });
+    expect(await parity(f.guardian)).toEqual({ results: [], unread_count: 0, unread_update_count: 0, next_cursor: null });
     const current = await calendarNotification(f.guardian, f.schoolId, sourceId, 2, true);
     const page = await parity(f.guardian, 1); expect(page.results.map(row => row.id)).toEqual([current.id]); expect(page.unread_count).toBe(0);
     expect((await db.selectFrom('notifications').select('read_at').where('id', '=', first.id).executeTakeFirstOrThrow()).read_at).toBeNull();
-    expect(await parity(f.guardian, 1, cursorFor(current))).toEqual({ results: [], unread_count: 0, next_cursor: null });
+    expect(await parity(f.guardian, 1, cursorFor(current))).toEqual({ results: [], unread_count: 0, unread_update_count: 0, next_cursor: null });
   });
 
   it('keeps the assigned-work-only bell gate after ordinary exact-source invitation acceptance', async () => {
@@ -211,7 +293,7 @@ describe.skipIf(!enabled)('Notification bell real PostgreSQL list/count parity',
       const technician: AuthUser = { ...row, active_school_id: f.schoolId }, personal = await notification(technician);
       expect((await sql<{ visible: boolean }>`SELECT notification_is_currently_visible(${personal.id}::uuid,${technician.id}::uuid) AS visible`.execute(db)).rows[0]?.visible).toBe(true);
       expect(await db.selectFrom('school_memberships').select(['role', 'access_scope']).where('user_id', '=', technician.id).execute()).toEqual([{ role: 'member', access_scope: 'assigned_work' }]);
-      expect(await parity(technician, 1)).toEqual({ results: [], unread_count: 0, next_cursor: null });
+      expect(await parity(technician, 1)).toEqual({ results: [], unread_count: 0, unread_update_count: 0, next_cursor: null });
     });
   }, 60_000);
 });

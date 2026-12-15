@@ -6,14 +6,14 @@ export interface AuthEntryState {
   user?: {id:string;active_school_id?:string|null;email_verified?:boolean}|null;
   executionEnvironment?: {mode:string;institutionId?:string|null};
   onboarding?: {
-    status:string; guidance?:string|null;
+    status:string; selected_goal_count?:number; guidance?:string|null;
     guidance_resume?:{kind:string;path:string;requires_recheck:boolean;actor_user_id:string;school_id:string}|null;
     resume?:{step?:string;goal?:string|null;path:string;continuation?:{kind:string;requires_recheck:boolean;actor_user_id:string;school_id:string;source_id:string;source_revision:number}}|null;
   };
 }
-export function authDestination(auth: AuthEntryState, options: { resumeUnfinishedSetup?: boolean } = {}) {
+export function authDestination(auth: AuthEntryState, options: { resumeUnfinishedSetup?: boolean; requireVerifiedEmail?: boolean } = {}) {
   if (auth.status !== "authenticated") return "/login";
-  if (auth.user?.email_verified === false) return "/account/security";
+  if (options.requireVerifiedEmail !== false && auth.user?.email_verified === false) return "/account/security";
   if (auth.companyOperator) return "/company";
   if (auth.onboarding?.status === "workspace_required" || auth.onboarding?.status === "purpose_required") return "/onboarding/start";
   if (auth.memberships.length === 0) return "/onboarding/start";

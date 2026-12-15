@@ -9,7 +9,7 @@ export function CampusAreaMapTile({ tile, onStatus }: CampusAreaMapTileProps) {
     height={256}
     style={{ position: 'absolute', left: tile.x, top: tile.y, pointerEvents: 'none' }}
     onLoad={() => onStatus(tile.key, 'loaded')}
-    onError={() => onStatus(tile.key, 'error')}
+    onError={event => { event.currentTarget.style.visibility = 'hidden'; onStatus(tile.key, 'error'); }}
     src={tile.url}
   />;
 }

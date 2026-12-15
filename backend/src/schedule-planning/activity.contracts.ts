@@ -31,6 +31,7 @@ export const activityPlanInput = z.object({
   term_id: uuid.nullable().default(null),
   subject_id: uuid.nullable().default(null),
   offering_id: uuid.nullable().optional(),
+  lab_batch_id: uuid.nullable().optional(),
   location_kind: z.enum(['on_campus', 'online', 'off_site', 'unspecified']).default('unspecified'),
   location_label: z.string().trim().max(200).default(''),
   location_url: z.string().trim().max(1000).default('').refine(value => {
@@ -54,6 +55,7 @@ export const activityPlanInput = z.object({
   if (value.class_section_id && value.purpose !== 'teaching') issue('class_section_id', 'An academic class context is only used for teaching. Choose the class as a participant group for other activities.');
   if (value.offering_id && (value.purpose !== 'teaching' || value.class_section_id || value.term_id || value.subject_id || value.person_ids.length || value.group_ids.length))
     issue('offering_id', 'Choose one course or learning group as the teaching roster. Its academic context comes from that offering.');
+  if (value.lab_batch_id && !value.offering_id) issue('lab_batch_id', 'Choose the course before selecting a lab batch.');
   if (value.recurrence === 'once' && value.ends_on && value.ends_on !== value.starts_on) issue('ends_on', 'A one-time activity uses one starting date; its end time can be the following day.');
 });
 export const activityActionInput = z.object({
@@ -68,8 +70,9 @@ export const activityRangeInput = z.object({
   const days = (Date.parse(value.until) - Date.parse(value.from)) / 86400000;
   if (days < 0 || days > 34) context.addIssue({ code: 'custom', path: ['until'], message: 'Choose an interval of up to 35 days.' });
 });
+export const activityPlanRangeInput=activityRangeInput.safeExtend({campus_id:uuid.optional()}).strict();
 /** Calendar consumers choose expected work explicitly; history remains readable. */
-export const activityOccurrenceRangeInput=activityRangeInput.safeExtend({state:z.enum(['all','expected','cancelled']).default('all'),projection_only:z.literal('1').optional()});
+export const activityOccurrenceRangeInput=activityRangeInput.safeExtend({state:z.enum(['all','expected','cancelled']).default('all'),projection_only:z.literal('1').optional(),campus_view:z.literal('1').optional(),campus_id:uuid.optional(),scope_view:z.literal('1').optional()});
 export type ActivityPlanInput = z.infer<typeof activityPlanInput>;
 export interface ActivityParticipant {
   person_id: string; label: string; participation_role: 'participant' | 'lead';

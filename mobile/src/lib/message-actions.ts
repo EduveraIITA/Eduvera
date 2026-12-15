@@ -3,6 +3,7 @@ export type NativeChatModerationAction = 'start' | 'assign' | 'resolve' | 'dismi
 export interface NativeChatActionMessage { id: string; conversation_id: string; body: string; is_mine: boolean; is_deleted: boolean; message_type: string; editable_until?: string; created_at: string; is_reported_by_me: boolean }
 export interface NativeChatReviewer { id: string; name: string; role: string }
 export interface NativeChatReport {
+  school_id?: string;
   id: string; message_id: string; conversation_id: string; conversation_title: string; conversation_kind: string;
   reason: string; status: NativeChatReportStatus; reported_by: string; reporter_name: string; sender_id: string; sender_name: string;
   assigned_to: string | null; assignee_name: string | null; reviewer_role: string; can_assign: boolean;

@@ -1,3 +1,4 @@
+import { bellPreferenceAdmits, bellPreferencesFor, changeBellPreferences, readBellPreferences } from './bell-preferences.js';
 import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { assignedWorkOnly } from '../auth/assigned-work-access.js';
 import { requireLegacyTimetable } from '../schedule-planning/legacy-guard.js';
@@ -14,7 +15,9 @@ import { mkdir, rename, unlink, writeFile, readEnvironmentStoredFile } from "../
 import { extname, join } from "node:path";
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import type { FastifyRequest } from "fastify";
-import { sql, type Kysely, type Selectable, type Transaction } from "kysely";
+import { sql, type Expression, type Kysely, type Selectable, type Transaction } from "kysely";
+import { classLabel } from '../common/class-label.js';
+import { timetableCampusChoices, timetablePeriodCampus } from '../common/timetable-period-campus.js';
 import { z } from "zod";
 import type { AuthenticatedRequest, AuthUser } from "../common/request.js";
 import { OBSERVATION_INGRESS_PORT, type ObservationIngressPort } from "../campus-model-core/observation-ingress.port.js";
@@ -69,7 +72,7 @@ interface StudentContext {
 
 interface EnrollmentContext {
   id: string; class_section_id: string; term_id: string; roll_number: number; is_active: boolean;
-  grade: string; section: string; board: string; room_number: string;
+  grade: string; section: string; cohort_kind?: string; board: string; room_number: string;
   school_id: string; school_timezone: string; school_date: string;
   academic_year: string; term_name: string; starts_on: string; ends_on: string; attendance_threshold: string;
 }
@@ -138,7 +141,7 @@ export function notificationAttentionDestinationMatches(
  * The query intentionally has no active-school or arbitrary metadata fallback:
  * a source-free account notification cannot safely be assigned to one school.
  */
-export function notificationSchoolContextQuery(notificationId: string) {
+export function notificationSchoolContextQuery(notificationId: string | Expression<string>) {
   return sql<{ school_id: string | null }>`
     SELECT CASE
       WHEN notification.attention_school_id IS NOT NULL
@@ -828,7 +831,7 @@ export class SchoolService {
   async enrollment(studentId: string, onDate?: string): Promise<EnrollmentContext> {
     const result = await sql<EnrollmentContext>`
       SELECT e.id, e.class_section_id, e.term_id, e.roll_number, e.is_active,
-        cs.grade, cs.section, cs.board, cs.room_number, t.academic_year, t.name AS term_name,
+        cs.grade, cs.section, cs.cohort_kind, cs.board, cs.room_number, t.academic_year, t.name AS term_name,
         cs.school_id, school.timezone AS school_timezone,
         (now() AT TIME ZONE school.timezone)::date::text AS school_date,
         t.starts_on, t.ends_on, t.attendance_threshold
@@ -864,7 +867,7 @@ export class SchoolService {
       emergency_contact: student.emergency_contact,
       avatar_url: student.avatar_url,
       current_enrollment: {
-        id: enrollment.id, class_name: `Class ${enrollment.grade}${enrollment.section}`,
+        id: enrollment.id, class_name: classLabel(enrollment),
         grade: enrollment.grade, section: enrollment.section, board: enrollment.board,
         room_number: enrollment.room_number, roll_number: enrollment.roll_number,
         is_active: enrollment.is_active,
@@ -965,16 +968,21 @@ export class SchoolService {
   async latestGate(studentId: string, date?: string) {
     let query = this.db.selectFrom("gate_events").selectAll()
       .where("student_id", "=", studentId)
-      .where("occurred_at", "<=", executionNow());
+      .where("occurred_at", "<=", executionNow())
+      .where(sql<boolean>`gate_movement_is_effective(id,NULL,${executionNow()})`);
     if (date) query = query.where(sql<boolean>`occurred_at::date = ${date}::date`);
     const row = await query.orderBy("occurred_at", "desc").executeTakeFirst();
     return row ? { ...row, direction_label: row.direction === "in" ? "Entry" : "Exit" } : null;
   }
 
   async dbGateEvents(studentId: string) {
-    const rows = await this.db.selectFrom("gate_events").selectAll().where("student_id", "=", studentId)
-      .orderBy("occurred_at", "desc").limit(100).execute();
-    return rows.map((row) => ({ ...row, direction_label: row.direction === "in" ? "Entry" : "Exit" }));
+    const asOf = executionNow();
+    const rows = await this.db.selectFrom("gate_events as event").selectAll("event")
+      .leftJoin("gate_movement_corrections as correction", join => join.onRef("correction.student_event_id", "=", "event.id")
+        .on("correction.recorded_at", "<=", asOf))
+      .select("correction.recorded_at as corrected_at").where("event.student_id", "=", studentId)
+      .where("event.occurred_at", "<=", asOf).orderBy("event.occurred_at", "desc").limit(100).execute();
+    return rows.map((row) => ({ ...row, direction_label: row.corrected_at ? "Entry corrected" : row.direction === "in" ? "Entry" : "Exit" }));
   }
 
   async subjectAttendance(studentId: string, termId: string) {
@@ -1110,12 +1118,15 @@ export class SchoolService {
     };
   }
 
-  async timetable(enrollment: Pick<EnrollmentContext, "class_section_id" | "term_id">, weekday?: number, date?: string,database:Db=this.db) {
+  async timetable(enrollment: Pick<EnrollmentContext, "class_section_id" | "term_id">, weekday?: number, date?: string,database:Db=this.db, locationSchool?: string) {
+    const includeCampus = locationSchool && date;
     const result = await sql<any>`
       SELECT ts.*, s.code, s.name AS subject_name, s.short_name, s.color AS subject_color, s.icon AS subject_icon,
         u.first_name AS teacher_first_name, u.last_name AS teacher_last_name
+        ${includeCampus ? sql`,period_campus.id AS campus_id,period_campus.name AS campus_name` : sql``}
       FROM ${date?sql`effective_school_schedule((SELECT school_id FROM class_sections WHERE id=${enrollment.class_section_id}::uuid),${date}::date)`:sql`timetable_slots`} ts LEFT JOIN subjects s ON s.id=ts.subject_id
       LEFT JOIN users u ON u.id=ts.teacher_user_id
+      ${locationSchool && date ? timetablePeriodCampus(locationSchool, sql`${date}::date`, 'ts') : sql``}
       WHERE ts.class_section_id=${enrollment.class_section_id}::uuid AND ts.term_id=${enrollment.term_id}::uuid
         AND (${weekday ?? null}::smallint IS NULL OR ts.weekday=${weekday ?? null}::smallint)
       ORDER BY ts.weekday, ts.period_number
@@ -1129,6 +1140,7 @@ export class SchoolService {
       teacher: row.teacher_user_id ? { id: row.teacher_user_id, name: `${row.teacher_first_name} ${row.teacher_last_name}`.trim(), designation: row.teacher_designation } : null,
       cancelled: row.cancelled ?? false, materials: row.materials ?? [], day_plan_id: row.day_plan_id ?? null,
       plan_version: row.plan_version ?? null, notice: row.notice ?? '', date: date ?? null,
+      ...(includeCampus ? { campus_id: row.campus_id as string | null, campus_name: row.campus_name as string | null } : {}),
     }));
   }
 
@@ -1144,7 +1156,8 @@ export class SchoolService {
       SELECT version.id,version.revision,version.starts_on,version.ends_on
       FROM schedule_versions version
       WHERE version.class_section_id=${classId}::uuid AND version.term_id=${termId}::uuid
-        AND version.state='published' AND ${date}::date BETWEEN version.starts_on AND version.ends_on
+        AND version.state='published' AND version.planning_origin='academic'
+        AND ${date}::date BETWEEN version.starts_on AND version.ends_on
       ORDER BY version.baseline ASC,version.starts_on DESC LIMIT 1
     `.execute(this.db)).rows[0]??null;
   }
@@ -1218,7 +1231,8 @@ export class SchoolService {
         gu.first_name AS guardian_first, gu.last_name AS guardian_last,
         du.first_name AS decider_first, du.last_name AS decider_last,
         COALESCE(su.first_name, sp.first_name, '') AS student_first, COALESCE(su.last_name, sp.last_name, '') AS student_last,
-        st.admission_number, st.avatar_url AS student_avatar, cs.grade AS class_grade, cs.section AS class_section
+        st.admission_number, st.avatar_url AS student_avatar,
+        CASE WHEN cs.id IS NOT NULL THEN academic_class_label(cs.cohort_kind,cs.grade,cs.section) END AS class_name
       FROM leave_requests lr JOIN users ru ON ru.id=lr.requested_by
       JOIN students st ON st.id=lr.student_id
       LEFT JOIN users su ON su.id=st.user_id
@@ -1246,9 +1260,9 @@ export class SchoolService {
       student: {
         id: row.student_id, name: `${row.student_first} ${row.student_last}`.trim(), display_name: `${row.student_first} ${row.student_last}`.trim(),
         admission_number: row.admission_number, avatar_url: row.student_avatar,
-        class_name: row.class_grade ? `Class ${row.class_grade}${row.class_section}` : null,
+        class_name: row.class_name,
       },
-      class_name: row.class_grade ? `Class ${row.class_grade}${row.class_section}` : null,
+      class_name: row.class_name,
       category: row.category, category_label: categoryLabels[row.category] ?? row.category,
       starts_on: dateOnly(row.starts_on), ends_on: dateOnly(row.ends_on),
       duration_days: daysInclusive(row.starts_on, row.ends_on), reason: row.reason,
@@ -1865,19 +1879,28 @@ export class SchoolService {
     return note;
   }
 
+  notificationPreferences(user: AuthUser) {
+    return readBellPreferences(this.db,user.id);
+  }
+
+  changeNotificationPreferences(user: AuthUser, input: unknown) {
+    return changeBellPreferences(this.db,user.id,input);
+  }
+
   async notifications(user: AuthUser, rawPage: { limit?: string | undefined; cursor?: string | undefined } = {}) {
     const page = notificationPageSchema.parse(rawPage);
     if (user.active_school_id && await assignedWorkOnly(this.db, user.active_school_id, user.id))
-      return { results: [], unread_count: 0, next_cursor: null };
+      return { results: [], unread_count: 0, unread_update_count: 0, next_cursor: null };
     const after = notificationCursor(page.cursor);
     // Unread authorization is needed for the exact count regardless of page.
     // Evaluate it once in this statement, then reuse those IDs in the page.
     // Read history still uses the same current predicate before its page limit.
     // One client/snapshot avoids parallel page/count fanout and duplicate checks.
-    const selected = (await sql<NotificationBellRow & { unread_count: string }>`
-      WITH visible_unread AS MATERIALIZED (
-        SELECT id FROM notifications
+    const selected = (await sql<NotificationBellRow & { unread_count: string; unread_update_count: string }>`
+      WITH ${bellPreferencesFor(user.id)}, visible_unread AS MATERIALIZED (
+        SELECT id,attention_eligible FROM notifications
         WHERE recipient_id=${user.id}::uuid AND read_at IS NULL
+          AND ${bellPreferenceAdmits}
           AND notification_is_currently_visible(id,${user.id}::uuid)
       ), visible_page AS (
         SELECT id,kind,title,body,link,metadata,read_at,created_at,attention_eligible
@@ -1885,11 +1908,13 @@ export class SchoolService {
         WHERE recipient_id=${user.id}::uuid
           ${after ? sql`AND (created_at,id)<(${after.createdAt}::timestamptz,${after.id}::uuid)` : sql``}
           AND CASE WHEN read_at IS NULL THEN id IN (SELECT id FROM visible_unread)
-            ELSE notification_is_currently_visible(id,${user.id}::uuid) END
+            ELSE ${bellPreferenceAdmits} AND notification_is_currently_visible(id,${user.id}::uuid) END
         ORDER BY created_at DESC,id DESC LIMIT ${page.limit + 1}
       ), unread_total AS (
-        SELECT count(*)::text AS unread_count FROM visible_unread
-      ) SELECT visible_page.*,unread_total.unread_count
+        SELECT count(*)::text AS unread_count,
+          count(*) FILTER (WHERE NOT attention_eligible)::text AS unread_update_count
+        FROM visible_unread
+      ) SELECT visible_page.*,unread_total.unread_count,unread_total.unread_update_count
         FROM unread_total LEFT JOIN visible_page ON true
         ORDER BY visible_page.created_at DESC,visible_page.id DESC
     `.execute(this.db)).rows;
@@ -1901,6 +1926,7 @@ export class SchoolService {
     return {
       results,
       unread_count: Number(selected[0]?.unread_count ?? 0),
+      unread_update_count: Number(selected[0]?.unread_update_count ?? 0),
       next_cursor: rows.length > page.limit && results.length
         ? encodeNotificationCursor(results[results.length - 1]!)
         : null,
@@ -1917,6 +1943,35 @@ export class SchoolService {
   private async notificationSchoolId(db: Db, notificationId: string): Promise<string | null> {
     const result = await notificationSchoolContextQuery(notificationId).execute(db);
     return result.rows[0]?.school_id ?? null;
+  }
+
+  async markInformationalNotificationsRead(user: AuthUser) {
+    return this.db.transaction().execute(async (tx) => {
+      if (user.active_school_id && await assignedWorkOnly(tx, user.active_school_id, user.id)) return { marked_read: 0 };
+      const result = (await sql<{ marked_read: number; school_ids: string[] }>`
+        WITH ${bellPreferencesFor(user.id)}, marked AS (
+          UPDATE notifications SET read_at=clock_timestamp()
+          WHERE recipient_id=${user.id}::uuid AND read_at IS NULL AND NOT attention_eligible
+            AND ${bellPreferenceAdmits}
+            AND notification_is_currently_visible(id,${user.id}::uuid)
+          RETURNING id
+        )
+        SELECT count(*)::int AS marked_read,COALESCE(
+          array_agg(DISTINCT context.school_id) FILTER (WHERE context.school_id IS NOT NULL),ARRAY[]::uuid[]
+        ) AS school_ids
+        FROM marked LEFT JOIN LATERAL (${notificationSchoolContextQuery(sql<string>`marked.id`)}) context ON true
+      `.execute(tx)).rows[0]!;
+      const operation = randomUUID();
+      for (const schoolId of result.school_ids) {
+        await this.events.enqueueUserEvent(tx, {
+          schoolId, eventType: "notification.created", aggregateType: "notification_read",
+          aggregateId: operation, audienceUserIds: [user.id],
+          payload: { action: "read_information", refresh: ["notifications"] },
+          idempotencyKey: `notification-information-read:${schoolId}:${operation}`,
+        });
+      }
+      return { marked_read: result.marked_read };
+    });
   }
 
   async markNotificationRead(user: AuthUser, id: string, openedTargetValue?: unknown) {
@@ -2270,7 +2325,7 @@ export class SchoolService {
     const monday=new Date(`${selectedDate}T00:00:00Z`);monday.setUTCDate(monday.getUTCDate()-((monday.getUTCDay()+6)%7));
     const dates=mode==='day'?[selectedDate]:Array.from({length:7},(_,i)=>{const d=new Date(monday);d.setUTCDate(d.getUTCDate()+i);return d.toISOString().slice(0,10);});
     const [slotsByDate,dayPlan,scheduleSource]=await Promise.all([
-      Promise.all(dates.map(d=>this.timetable(enrollment,undefined,d))),
+      Promise.all(dates.map(d=>this.timetable(enrollment,undefined,d,this.db,student.school_id))),
       this.dayPlanSummary(enrollment.class_section_id,selectedDate),
       this.scheduleSource(enrollment.class_section_id,enrollment.term_id,selectedDate),
     ]);
@@ -2279,7 +2334,8 @@ export class SchoolService {
     for (const slot of slots) grouped.set(slot.weekday, [...(grouped.get(slot.weekday) ?? []), slot]);
     return {
       student: await this.studentDto(student,enrollment), mode, selected_date: selectedDate,
-      class_name: `Class ${enrollment.grade}${enrollment.section}`,
+      class_name: classLabel(enrollment),
+      campuses: timetableCampusChoices(slots),
       day_plan: dayPlan,
       schedule_source: scheduleSource,
       days: [...grouped.entries()].sort(([left], [right]) => left - right).map(([weekday, periods]) => ({ weekday, weekday_label: weekdayLabels[weekday], periods })),
@@ -2418,7 +2474,7 @@ export class SchoolService {
     const classes = await attendanceWorkspace(this.db, membership.school_id, user.id, membership.role, selectedDate);
     const weekly = await sql<any>`
       SELECT ts.id, ts.weekday, ts.period_number, ts.starts_at, ts.ends_at, ts.room,
-        COALESCE(s.name, ts.title) AS subject_name, cs.id AS class_section_id, cs.grade, cs.section
+        COALESCE(s.name, ts.title) AS subject_name, cs.id AS class_section_id, cs.grade, cs.section, cs.cohort_kind
       FROM generate_series(date_trunc('week',${selectedDate}::date),date_trunc('week',${selectedDate}::date)+interval '6 days',interval '1 day') day
       CROSS JOIN LATERAL effective_school_schedule(${membership.school_id}::uuid,day::date) ts JOIN class_sections cs ON cs.id=ts.class_section_id
       JOIN academic_terms t ON t.id=ts.term_id AND ${selectedDate}::date BETWEEN t.starts_on AND t.ends_on
@@ -2452,7 +2508,7 @@ export class SchoolService {
       date: selectedDate,
       teacher: { id: user.id, name: `${user.first_name} ${user.last_name}`.trim(), role: membership.role },
       classes,
-      weekly_timetable: weekly.rows.map((row) => ({ ...row, class_name: `Class ${row.grade}${row.section}`, weekday_label: weekdayLabels[row.weekday] })),
+      weekly_timetable: weekly.rows.map((row) => ({ ...row, class_name: classLabel(row), weekday_label: weekdayLabels[row.weekday] })),
       home_actions: sortHomeActions(allHomeActions).slice(0, 6),
       more_attention: moreAttentionCounts(allHomeActions, "staff"),
       operating_day: operatingDay,
@@ -2469,7 +2525,7 @@ export class SchoolService {
       .innerJoin("academic_terms as t", (join) => join
         .onRef("t.school_id", "=", "cs.school_id")
         .onRef("t.academic_year", "=", "cs.academic_year"))
-      .select(["cs.id", "cs.school_id", "cs.grade", "cs.section", "cs.room_number", "cs.board", "t.id as term_id", "t.name as term_name", "t.academic_year", "t.starts_on", "t.ends_on"])
+      .select(["cs.id", "cs.school_id", "cs.grade", "cs.section", "cs.cohort_kind", "cs.room_number", "cs.board", "t.id as term_id", "t.name as term_name", "t.academic_year", "t.starts_on", "t.ends_on"])
       .where("cs.id", "=", classSectionId)
       .where("t.starts_on", "<=", selectedDate)
       .where("t.ends_on", ">=", selectedDate)
@@ -2557,7 +2613,7 @@ export class SchoolService {
                 ? "You have no scheduled or accepted cover period for this class on this date."
                 : null,
       },
-      class: { id: section.id, school_id: section.school_id, term_id: section.term_id, name: `Class ${section.grade}${section.section}`, grade: section.grade, section: section.section, room: section.room_number, board: section.board, term: `${section.term_name} • ${section.academic_year}`, term_starts_on: section.starts_on, term_ends_on: section.ends_on },
+      class: { id: section.id, school_id: section.school_id, term_id: section.term_id, name: classLabel(section), grade: section.grade, section: section.section, room: section.room_number, board: section.board, term: `${section.term_name} • ${section.academic_year}`, term_starts_on: section.starts_on, term_ends_on: section.ends_on },
       register: register ? {
         id: register.id, state: register.state, revision: register.revision,
         submitted_by: register.submitted_by, submitted_at: register.submitted_at,
@@ -2930,7 +2986,7 @@ export class SchoolService {
             .where("student.id", "in", data.records.map((record) => record.student_id))
             .execute(),
           tx.selectFrom("class_sections")
-            .select(["id", "grade", "section", "revision"])
+            .select(["id", "grade", "section", "cohort_kind", "revision"])
             .where("id", "=", data.class_section_id)
             .executeTakeFirstOrThrow(),
         ]);
@@ -2955,7 +3011,7 @@ export class SchoolService {
               kind: "class",
               domain: "academic_structure",
               domain_id: classRow.id,
-              label: `Class ${classRow.grade}${classRow.section}`,
+              label: classLabel(classRow),
               lifecycle_state: "active" as const,
               source_revision: classRow.revision,
               metadata: {},
@@ -3134,7 +3190,7 @@ export class SchoolService {
         SELECT review.id, review.reason_code, review.reason, review.details, review.state, review.opened_at,
           batch.id AS batch_id, batch.date, batch.source, batch.source_reference, batch.observed_at,
           batch.received_at, batch.roster_count, batch.expected_register_revision,
-          section.id AS class_section_id, 'Class ' || section.grade || section.section AS class_name,
+          section.id AS class_section_id, academic_class_label(section.cohort_kind,section.grade,section.section) AS class_name,
           trim(concat_ws(' ', actor.first_name, actor.last_name)) AS recorded_by_name,
           COALESCE(register.revision,0)::int AS current_revision,
           register.state AS register_state
@@ -3346,7 +3402,7 @@ export class SchoolService {
           AND ts.weekday=${isoWeekday(selectedDate)} AND NOT ts.cancelled
         GROUP BY ts.class_section_id, ts.term_id
       )
-      SELECT cs.id, cs.grade, cs.section, cs.room_number,
+      SELECT cs.id, cs.grade, cs.section, cs.cohort_kind, cs.room_number,
         t.id AS term_id, t.name AS term_name, t.academic_year,
         reg.state AS register_state, reg.revision AS register_revision,
         COALESCE(attendance.student_count, 0)::int AS student_count,
@@ -3406,7 +3462,7 @@ export class SchoolService {
     const { membership, selectedDate, classContext, operationalRows, dueRows, summary } = await this.principalHomeAttendance(user, selectedDateValue);
     const exceptions = await sql<any>`
       WITH scores AS (
-        SELECT st.id, st.admission_number, u.first_name, u.last_name, cs.id AS class_section_id, cs.grade, cs.section,
+        SELECT st.id, st.admission_number, u.first_name, u.last_name, cs.id AS class_section_id, cs.grade, cs.section, cs.cohort_kind,
           t.attendance_threshold, count(ar.id) FILTER (WHERE ar.status <> 'excused')::int AS recorded_days,
           COALESCE(sum(CASE WHEN ar.status IN ('present','late') THEN 1.0 WHEN ar.status='half_day' THEN 0.5 ELSE 0 END),0)::numeric AS points
         FROM students st JOIN school_people u ON u.id=st.person_id JOIN enrollments e ON e.student_id=st.id AND e.is_active
@@ -3414,7 +3470,7 @@ export class SchoolService {
         LEFT JOIN attendance_records ar ON ar.student_id=st.id
           AND ar.date BETWEEN t.starts_on AND LEAST(t.ends_on, ${selectedDate}::date)
         WHERE st.school_id=${membership.school_id}::uuid
-        GROUP BY st.id, st.admission_number, u.first_name, u.last_name, cs.id, cs.grade, cs.section, t.attendance_threshold
+        GROUP BY st.id, st.admission_number, u.first_name, u.last_name, cs.id, cs.grade, cs.section, cs.cohort_kind, t.attendance_threshold
       ) SELECT *, round(points*100.0/NULLIF(recorded_days,0),2) AS percentage FROM scores
       WHERE recorded_days >= 5 AND points*100.0/NULLIF(recorded_days,0) < attendance_threshold
       ORDER BY percentage, grade, section LIMIT 20
@@ -3433,7 +3489,7 @@ export class SchoolService {
           id: `attendance-register:${row.id}:${selectedDate}`,
           kind: "attendance_register",
           priority: status === "in_progress" ? "high" : "normal",
-          title: `${`Class ${row.grade}${row.section}`} register is ${status === "in_progress" ? "unfinished" : "due"}`,
+          title: `${classLabel(row)} register is ${status === "in_progress" ? "unfinished" : "due"}`,
           detail: `${Number(row.marked_count)}/${Number(row.student_count)} students marked.`,
           status_label: status === "in_progress" ? "Partly marked" : "Not started",
           action_label: "Review register",
@@ -3466,8 +3522,8 @@ export class SchoolService {
       date: selectedDate,
       principal: { id: user.id, name: `${user.first_name} ${user.last_name}`.trim() },
       summary,
-      classes: operationalRows.map((row) => ({ ...classContext.get(row.id), ...row, name: `Class ${row.grade}${row.section}`, submission_status: classContext.get(row.id)?.submission_status ?? "not_started", attendance_percentage: Number(row.scored_count) ? Math.round(Number(row.attending_count) * 10_000 / Number(row.scored_count)) / 100 : 0 })),
-      exceptions: exceptions.rows.map((row) => ({ ...row, name: `${row.first_name} ${row.last_name}`.trim(), class_name: `Class ${row.grade}${row.section}`, percentage: Number(row.percentage), threshold: Number(row.attendance_threshold) })),
+      classes: operationalRows.map((row) => ({ ...classContext.get(row.id), ...row, name: classLabel(row), submission_status: classContext.get(row.id)?.submission_status ?? "not_started", attendance_percentage: Number(row.scored_count) ? Math.round(Number(row.attending_count) * 10_000 / Number(row.scored_count)) / 100 : 0 })),
+      exceptions: exceptions.rows.map((row) => ({ ...row, name: `${row.first_name} ${row.last_name}`.trim(), class_name: classLabel(row), percentage: Number(row.percentage), threshold: Number(row.attendance_threshold) })),
       home_actions: sortHomeActions(allHomeActions).slice(0, 6),
       more_attention: moreAttentionCounts(allHomeActions, "staff"),
       operating_day: operatingDay,
@@ -3495,7 +3551,7 @@ export class SchoolService {
       this.db.selectFrom("class_sections").selectAll().where("school_id", "=", membership.school_id).where("academic_year", "=", selectedTerm.academic_year).orderBy("grade").orderBy("section").execute(),
       this.db.selectFrom("subjects").select(["id", "code", "name", "short_name", "color"]).where("school_id", "=", membership.school_id).orderBy("name").execute(),
       this.db.selectFrom("school_memberships as m").innerJoin("users as u", "u.id", "m.user_id").select(["u.id", "u.first_name", "u.last_name"]).where("m.school_id", "=", membership.school_id).where("m.role", "=", "staff").where("m.is_active", "=", true).execute(),
-      sql<any>`SELECT ts.*, cs.grade, cs.section, s.name AS subject_name, u.first_name, u.last_name FROM timetable_slots ts JOIN class_sections cs ON cs.id=ts.class_section_id LEFT JOIN subjects s ON s.id=ts.subject_id LEFT JOIN users u ON u.id=ts.teacher_user_id WHERE cs.school_id=${membership.school_id}::uuid AND ts.term_id=${selectedTerm.id}::uuid ORDER BY ts.weekday,ts.period_number,cs.grade,cs.section`.execute(this.db),
+      sql<any>`SELECT ts.*, cs.grade, cs.section, cs.cohort_kind, s.name AS subject_name, u.first_name, u.last_name FROM timetable_slots ts JOIN class_sections cs ON cs.id=ts.class_section_id LEFT JOIN subjects s ON s.id=ts.subject_id LEFT JOIN users u ON u.id=ts.teacher_user_id WHERE cs.school_id=${membership.school_id}::uuid AND ts.term_id=${selectedTerm.id}::uuid ORDER BY ts.weekday,ts.period_number,cs.grade,cs.section`.execute(this.db),
       this.db.selectFrom("school_calendar_days")
         .select(["id", "date", "is_instructional", "label", "kind", "reason", "revision"])
         .where("school_id", "=", membership.school_id)
@@ -3555,9 +3611,9 @@ export class SchoolService {
     return {
       terms,
       selected_term_id: selectedTerm.id,
-      classes: classes.map((row) => ({ ...row, name: `Class ${row.grade}${row.section}` })), subjects,
+      classes: classes.map((row) => ({ ...row, name: classLabel(row) })), subjects,
       teachers: teachers.map((row) => ({ id: row.id, name: `${row.first_name} ${row.last_name}`.trim() })),
-      slots: slots.rows.map((row) => ({ ...row, class_name: `Class ${row.grade}${row.section}`, display_title: row.subject_name ?? row.title, teacher_name: row.teacher_user_id ? `${row.first_name} ${row.last_name}`.trim() : null, weekday_label: weekdayLabels[row.weekday] })),
+      slots: slots.rows.map((row) => ({ ...row, class_name: classLabel(row), display_title: row.subject_name ?? row.title, teacher_name: row.teacher_user_id ? `${row.first_name} ${row.last_name}`.trim() : null, weekday_label: weekdayLabels[row.weekday] })),
       conflicts: conflicts.rows,
       calendar_exceptions: calendarExceptions,
       coverage: coverage.rows.map((row) => ({
@@ -3991,7 +4047,7 @@ export class SchoolService {
       space_revision: number | null;
       space_status: "active" | "inactive" | null;
     }>`SELECT school.timezone,term.starts_on::text,term.ends_on::text,
-        concat('Class ',section.grade,section.section) AS class_label,
+        academic_class_label(section.cohort_kind,section.grade,section.section) AS class_label,
         section.revision AS class_revision,
         subject.name AS subject_name,subject.code AS subject_code,
         subject.revision AS subject_revision,

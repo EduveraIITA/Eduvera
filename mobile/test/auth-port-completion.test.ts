@@ -136,8 +136,7 @@ test('every account form scrolls within its safe viewport and uses one native ke
       assert.equal(scroll.keyboardDismissMode, 'interactive');
       assert.equal(h.keyboardAvoiderCount(), 0, 'A parent-relative keyboard frame must not compete with native window-coordinate adjustment');
       if (mode === 'login') {
-        assert.match(h.text(), /Explore the sample campus/);
-        await h.press('Explore the sample campus'); assert.equal(h.paths.at(-1), '/demo');
+        assert.doesNotMatch(h.text(), /Explore the sample campus/, 'Beta sign-in omits the unavailable public demo entry.');
       }
     }, undefined, { platform: 'ios', mode });
   }

@@ -9,7 +9,7 @@ export function organizationProblems(nodes: readonly OrganizationNode[], staff?:
     if (new Set(node.member_ids).size !== node.member_ids.length || node.member_ids.length > 500 || !node.member_ids.every(setupUuid) || node.head_staff_id !== null && !setupUuid(node.head_staff_id)) return 'Review this node’s people links.';
     const seen = new Set([node.id]); let parent = node.parent_id;
     while (parent) { if (seen.has(parent)) return 'Reporting lines cannot form a cycle.'; const ancestor = byId.get(parent); if (!ancestor) return 'Every reporting parent must belong to this structure.'; seen.add(parent); if (seen.size > 12) return 'Use at most 12 levels of reporting.'; parent = ancestor.parent_id; }
-    if (staff) for (const id of new Set([...node.member_ids, ...(node.head_staff_id ? [node.head_staff_id] : [])])) { const person = staff.find(person => person.id === id), old = source.find(item => item.id === node.id); if (!person) return 'Every linked person must have a staff record in this institution.'; if (person.status !== 'active' && !old?.member_ids.includes(id) && old?.head_staff_id !== id) return 'Only active staff can be added to a node. Existing inactive links may be retained or removed.'; }
+    if (staff) for (const id of new Set([...node.member_ids, ...(node.head_staff_id ? [node.head_staff_id] : [])])) { const person = staff.find(person => person.id === id), old = source.find(item => item.id === node.id); if (!person) return 'Every linked person must have a staff record in this institution.'; if (person.status === 'inactive' && !old?.member_ids.includes(id) && old?.head_staff_id !== id) return 'Inactive staff cannot be newly linked to a node. Existing inactive links may be retained or removed.'; }
   }
   return '';
 }

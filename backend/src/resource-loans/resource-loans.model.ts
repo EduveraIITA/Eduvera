@@ -1,3 +1,4 @@
+import { preventDiscardedWrite } from "../institution-setup/retained-write.js";
 import { ConflictException,Inject,Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import type { Selectable,Transaction } from 'kysely';
@@ -11,8 +12,15 @@ import type { ActingHumanAgentIdentity } from '../campus-model-core/human-agent-
 import type { Database } from '../database/types.js';
 import type { AuthUser } from '../common/request.js';
 import type { ResourceLoanAction,ResourceLoanTable,ResourceLoanQuestionTable,ResourceLoanReceiptTable } from './resource-loans.types.js';
+import { recordOperationalNotification } from '../school/operational-notification.js';
 import { resourceLoanHref } from './resource-loans.contracts.js';
 type Loan=Selectable<ResourceLoanTable>;
+const updateTitles: Partial<Record<ResourceLoanAction, string>> = {
+ issued:'Borrowing record created',
+ return_recorded:'Return recorded',
+ return_corrected:'Return record corrected',
+ due_changed:'Borrowing due date changed',
+};
 const commands:Record<ResourceLoanAction,string>={issued:'issue',return_recorded:'return.record',return_corrected:'return.correct',due_changed:'due.change',question_asked:'question.ask',replied:'question.reply',resolved:'question.resolve',custody_changed:'custody.change'};
 type Question=Selectable<ResourceLoanQuestionTable>;
 type PreviousQuestion={event_id:string;message_id:string;correlation_id:string;source_revision:number;event_type:string;message_open?:boolean};
@@ -30,6 +38,7 @@ export class ResourceLoansModel {
  }
  async prepare(tx:Transaction<Database>,user:AuthUser,actor:ActingHumanAgentIdentity,loan:Pick<Loan,'id'|'school_id'|'item_name'>,
   action:ResourceLoanAction,body:{command_id:string;expected_revision:number;[key:string]:unknown},currentRevision:number,authority:unknown,previous?:PreviousQuestion|null) {
+  await preventDiscardedWrite(tx, { schoolId: loan.school_id, actorId: user.id, domain: "loan", id: body.command_id });
   const payloadHash=resourceLoanHash({loan_id:loan.id,action,...body}),type=`resource_loans.${commands[action]}`;
   const borrowerAction=action==='question_asked'||action==='replied'&&typeof authority==='object'&&authority!==null&&'borrower_person_id' in authority&&authority.borrower_person_id===actor.person_id;
   const retained=await this.retained(tx,user,loan.school_id,body.command_id);
@@ -94,8 +103,12 @@ export class ResourceLoansModel {
   const questionReceipt=receipt.action==='question_asked'&&receipt.question_id&&questionRoute
    ? {question_id:receipt.question_id,recipient_person_id:questionRoute.recipient_person_id,delivery:'custodian_work_queue'} : {};
   await this.complete(tx,loan.school_id,prepared,loan.revision,outbox.id,{id:loan.id,revision:loan.revision,...questionReceipt});
-  await tx.insertInto('event_outbox').values({school_id:loan.school_id,event_type:'resources.updated',aggregate_type:'resource_loan',aggregate_id:loan.id,
-   audience_user_ids:[...new Set(audience)],payload:{...payload,refresh:['resources','workspace','attention']},idempotency_key:`resource-loan:${prepared.command_id}:refresh`,created_at:executionNow(),notification_user_ids:[],notification_payload:null}).execute();
+  const refresh=await tx.insertInto('event_outbox').values({school_id:loan.school_id,event_type:'resources.updated',aggregate_type:'resource_loan',aggregate_id:loan.id,
+   audience_user_ids:[...new Set(audience)],payload:{...payload,refresh:['resources','workspace','attention']},idempotency_key:`resource-loan:${prepared.command_id}:refresh`,created_at:executionNow(),notification_user_ids:[],notification_payload:null}).returning('id').executeTakeFirstOrThrow();
+  const updateTitle=updateTitles[receipt.action];
+  if(updateTitle) await recordOperationalNotification(tx,refresh.id,audience.filter(id=>id!==user.id),{
+   title:updateTitle,...(['issued','return_recorded','return_corrected'].includes(receipt.action)?{routineCategory:'equipment_activity' as const}:{}),body:'Open Resources to review the saved record.',link:resourceLoanHref(loan.id),
+  });
   return {route,outbox_id:outbox.id};
  }
  async questionTrace(tx:Transaction<Database>,loan:Loan,question:Question):Promise<PreviousQuestion> {

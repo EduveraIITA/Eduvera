@@ -32,6 +32,19 @@ describe("exact gateway payment review API", () => {
     expect(Reflect.getMetadata(PERMISSION_METADATA, detail)).toBe("fees.manage");
   });
 
+  it("publishes and delegates the permission-gated exception queue query", async () => {
+    const list = handler("feeGatewayOrders");
+    expect(Reflect.getMetadata(PATH_METADATA, list)).toBe("schools/:schoolId/fees/gateway-orders/");
+    expect(Reflect.getMetadata(METHOD_METADATA, list)).toBe(RequestMethod.GET);
+    expect(Reflect.getMetadata(PERMISSION_METADATA, list)).toBe("fees.manage");
+    const gatewayPaymentReviews = vi.fn().mockResolvedValue({ results: [], next_cursor: null });
+    const controller = new OperationsController({} as OperationsService, { gatewayPaymentReviews } as unknown as FeeReviewService);
+    const query = { cursor: "cursor-1", search: "invoice-1" };
+    await expect(controller.feeGatewayOrders({ authUser: reviewer } as AuthenticatedRequest, "school-1", query)).resolves
+      .toEqual({ results: [], next_cursor: null });
+    expect(gatewayPaymentReviews).toHaveBeenCalledWith(reviewer, "school-1", query);
+  });
+
   it("forwards the current user, school and exact order id", async () => {
     const gatewayPaymentReview = vi.fn().mockResolvedValue({ id: "order-1" });
     const controller = new OperationsController(

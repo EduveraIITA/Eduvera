@@ -12,7 +12,7 @@ import type { DemoProfile, DemoProfileSource } from './demo-profile-policy';
 
 const labels = { admin: 'Principal', staff: 'Teacher', parent: 'Parent', student: 'Student' };
 export function DemoProfileSwitcher({ disabled = false }: { disabled?: boolean }) {
-  const session = useSession(), source = useApi<DemoProfileSource>('/api/v1/auth/demo-profiles/', { staleTime: 0 }), router = useRouter(), { colors } = useTheme();
+  const session = useSession(), source = useApi<DemoProfileSource>(session.publicDemo ? '/api/v1/auth/demo-profiles/' : null, { staleTime: 0 }), router = useRouter(), { colors } = useTheme();
   const [pending, setPending] = useState<string | null>(null), [error, setError] = useState('');
   useScreenExitGuard({ blocked: !!pending });
   // Match the web owner: eligibility and synthetic profiles stay invisible to

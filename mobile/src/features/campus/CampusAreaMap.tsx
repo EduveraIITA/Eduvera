@@ -7,23 +7,36 @@ import { MagnifyingGlassIcon } from 'phosphor-react-native/src/icons/MagnifyingG
 import { MinusIcon } from 'phosphor-react-native/src/icons/Minus';
 import { PlusIcon } from 'phosphor-react-native/src/icons/Plus';
 import { XIcon } from 'phosphor-react-native/src/icons/X';
-import { Button, Notice } from '../../ui/components';
-import { ControlButton, Disclosure } from '../../ui/DomainControls';
+import { Button, Field, Notice } from '../../ui/components';
+import { ControlButton, Disclosure, LabeledSwitch } from '../../ui/DomainControls';
 import { useTheme } from '../../ui/theme';
 import { themeRadii } from '../../ui/theme-tokens';
+import { checkedCampusResearch, type CampusAreaResearch } from '../../lib/campus-map-assistance';
 import { fitDepartureMap } from '../DepartureMapPolicy';
 import { CampusAreaMapFind, type CampusAreaSearchResult } from './CampusAreaMapFind';
 import {
   CAMPUS_AREA_MAX_POINTS, CAMPUS_AREA_MAX_VIEW_ZOOM, CAMPUS_AREA_MIN_VIEW_ZOOM,
   CAMPUS_AREA_MIN_ZOOM, CAMPUS_AREA_SIMULATION_CENTER, CAMPUS_AREA_WORLD_VIEW,
-  campusAreaBoundaryIssue, campusAreaPointAt, campusAreaView, campusAreaZoom, panCampusArea, type CampusAreaPoint,
+  campusAreaBoundaryIssue, campusAreaContainsPoint, campusAreaPointAt, campusAreaView, campusAreaZoom, panCampusArea, type CampusAreaPoint,
 } from './CampusAreaMapPolicy';
 import { CampusAreaMapSurface } from './CampusAreaMapSurface';
 
 export type { CampusAreaPoint } from './CampusAreaMapPolicy';
 
+export type { CampusAreaResearch } from '../../lib/campus-map-assistance';
+export type CampusAreaResearchForm = { enabled?: boolean; name?: string; planUrl?: string };
+
 type CampusAreaMapProps = {
-  onAreaSelected: (boundary: CampusAreaPoint[]) => void;
+  onAreaSelected: (boundary: CampusAreaPoint[], research?: CampusAreaResearch) => void;
+  onAerial?: ((boundary: CampusAreaPoint[]) => void) | undefined;
+  onOutlineOnly?: (boundary: CampusAreaPoint[]) => void;
+  importAvailable?: boolean;
+  researchAvailable?: boolean;
+  canSearchPublicSources?: boolean;
+  mapMatch?: CampusAreaSearchResult | undefined;
+  onMapMatch?: (match: CampusAreaSearchResult | undefined) => void;
+  researchForm: CampusAreaResearchForm;
+  onResearchForm: (form: CampusAreaResearchForm) => void;
   busy?: boolean;
   disabled?: boolean;
   initialCenter?: CampusAreaPoint;
@@ -49,7 +62,7 @@ async function getDevicePosition(): Promise<CampusAreaPoint> {
   return (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High, mayShowUserSettingsDialog: false })).coords;
 }
 
-export function CampusAreaMap({ onAreaSelected, busy = false, disabled = false, initialCenter, initialBoundary = [], simulation = false, fullscreen = false, onSearch, generation, recovery }: CampusAreaMapProps) {
+export function CampusAreaMap({ onAreaSelected, busy = false, disabled = false, initialCenter, initialBoundary = [], simulation = false, fullscreen = false, onSearch, generation, recovery, onOutlineOnly, onAerial, importAvailable = true, researchAvailable = false, canSearchPublicSources = false, mapMatch, onMapMatch, researchForm, onResearchForm }: CampusAreaMapProps) {
   const { colors } = useTheme();
   const locked = busy || disabled;
   const focused = useIsFocused();
@@ -69,8 +82,17 @@ export function CampusAreaMap({ onAreaSelected, busy = false, disabled = false, 
   useEffect(() => {
     if (!focused) { request.current++; setMapReady(simulation); }
   }, [focused, simulation]);
-  const canDraw = focused && mapReady && viewport.zoom >= CAMPUS_AREA_MIN_ZOOM;
+  const canDraw = focused && viewport.zoom >= CAMPUS_AREA_MIN_ZOOM;
   const boundaryIssue = campusAreaBoundaryIssue(boundary);
+  const matchedName = mapMatch && campusAreaContainsPoint(boundary, mapMatch) ? mapMatch.name.slice(0, 120) : '';
+  const researchName = researchForm.name ?? matchedName;
+  const planUrl = researchForm.planUrl ?? '';
+  const includeResearch = researchForm.enabled ?? (canSearchPublicSources && !!checkedCampusResearch(matchedName, '', true));
+  const showResearch = researchAvailable && importAvailable;
+  const research = showResearch && includeResearch
+    ? checkedCampusResearch(researchName, planUrl, canSearchPublicSources)
+    : undefined;
+  const researchIncomplete = showResearch && includeResearch && !research;
   function center(point: CampusAreaPoint) {
     request.current++;
     setViewport(campusAreaView(point));
@@ -111,7 +133,7 @@ export function CampusAreaMap({ onAreaSelected, busy = false, disabled = false, 
     : !canDraw
       ? 'Zoom in to start placing points around the campus.'
       : !boundary.length
-        ? 'Tap each corner of the campus. Drag to move the map.'
+        ? mapReady ? 'Tap each corner of the campus. Drag to move the map.' : 'Draw using the coordinate view, or use a site plan.'
         : boundaryIssue || 'Outline ready. You can add more points before generating.';
 
   const search = !simulation ? <View pointerEvents="box-none" style={[styles.search, fullscreen && styles.searchOverlay]}>
@@ -130,8 +152,10 @@ export function CampusAreaMap({ onAreaSelected, busy = false, disabled = false, 
     {findOpen ? <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
       style={[styles.findPanel, styles.raised, { maxHeight: mapHeight > 0 ? Math.min(mapHeight * .47, 320) : 280, borderColor: colors.border, backgroundColor: colors.surface }]}
       contentContainerStyle={styles.findContent}>
-      <CampusAreaMapFind onSearch={onSearch} disabled={locked} onSelect={point => {
+      <CampusAreaMapFind onSearch={onSearch} disabled={locked} onSelect={(point, match) => {
         center(point);
+        onMapMatch?.(match);
+        if (match?.id !== mapMatch?.id) onResearchForm(researchForm.enabled === undefined ? {} : { enabled: researchForm.enabled });
         setFindOpen(false);
         setNotice('');
       }} />
@@ -145,7 +169,11 @@ export function CampusAreaMap({ onAreaSelected, busy = false, disabled = false, 
     <CampusMapIconButton label="Zoom out" icon={MinusIcon} onPress={() => zoom(-1)} disabled={locked || viewport.zoom <= CAMPUS_AREA_MIN_VIEW_ZOOM} />
   </View> : null;
   const tray = <View pointerEvents="box-none" style={fullscreen ? styles.trayOverlay : undefined}>
-    <View style={[styles.tray, fullscreen && styles.raised, { backgroundColor: colors.surface, borderColor: colors.border }]}
+    <ScrollView
+      style={[styles.tray, fullscreen && styles.raised, fullscreen && mapHeight > 0 && { maxHeight: Math.max(120, mapHeight - 104) },
+        { backgroundColor: colors.surface, borderColor: colors.border }]}
+      contentContainerStyle={styles.trayContent}
+      keyboardShouldPersistTaps="handled"
       onLayout={event => setTrayHeight(event.nativeEvent.layout.height)}>
       {!drawing ? <Text accessibilityRole="header" aria-level={2} style={[styles.heading, { color: colors.ink }]}>Create your virtual campus</Text> : null}
       <Text accessibilityLiveRegion="polite" style={[styles.copy, { color: colors.muted }]}>
@@ -162,8 +190,32 @@ export function CampusAreaMap({ onAreaSelected, busy = false, disabled = false, 
           {!boundary.length ? <ControlButton title="Stop drawing" disabled={locked} onPress={() => setDrawing(false)} /> : null}
         </View>
         {generation ? <Notice tone="warning" message={generation.message} /> : null}
-        <Button title={busy ? 'Preparing your layout…' : generation?.label ?? 'Generate campus layout'} disabled={locked || !!boundaryIssue} busy={busy}
-          onPress={() => { if (!boundaryIssue && !locked) onAreaSelected(boundary); }} />
+        {showResearch ? <View style={styles.sourceOptions}>
+          <LabeledSwitch label={canSearchPublicSources ? 'Research public campus sources' : 'Check a public campus plan'}
+            value={includeResearch} onChange={enabled => onResearchForm({ ...researchForm, enabled })} disabled={locked}/>
+          {includeResearch ? <>
+            <Text style={[styles.copy, { color: colors.muted }]}>
+              {canSearchPublicSources
+                ? 'Enter the public name of the campus inside your outline. Public sources may provide names and floor counts for review.'
+                : 'Add a public plan link for the campus inside your outline. Web search is unavailable.'}
+            </Text>
+            <Field label="Public campus name" value={researchName} onChangeText={name => onResearchForm({ ...researchForm, name })} maxLength={120} editable={!locked}/>
+            <Field label={canSearchPublicSources ? 'Public campus plan link (optional)' : 'Public campus plan link'}
+              value={planUrl} onChangeText={planUrl => onResearchForm({ ...researchForm, planUrl })} maxLength={500} editable={!locked} autoCapitalize="none"/>
+            {planUrl.trim() && !checkedCampusResearch('Campus plan', planUrl, false) ? <Text style={[styles.copy, { color: colors.muted }]}>
+              Use a public HTTPS link without sign-in or link parameters.
+            </Text> : null}
+          </> : null}
+        </View> : null}
+        {onAerial ? <View style={styles.sourceOptions}>
+          <Text style={[styles.copy, { color: colors.muted }]}>Map data includes names and floor counts where available. Aerial imagery needs an attachment.</Text>
+          <ControlButton title="Attach aerial image" disabled={locked} onPress={() => onAerial(boundary)}/>
+        </View> : null}
+        {importAvailable ? <Button title={busy ? 'Preparing your layout…' : generation?.label ?? 'Generate campus layout'}
+          disabled={locked || !!boundaryIssue || researchIncomplete} busy={busy}
+          onPress={() => { if (!boundaryIssue && !locked && !researchIncomplete) onAreaSelected(boundary, research); }} /> : null}
+        {onOutlineOnly ? <Button title="Use outline only" kind={importAvailable ? 'secondary' : 'primary'} disabled={locked || !!boundaryIssue}
+          onPress={() => { if (!boundaryIssue && !locked) onOutlineOnly(boundary); }} /> : null}
       </> : <Button title="Draw boundary" disabled={locked || !canDraw} onPress={() => setDrawing(true)} />}
       {!recovery ? <Disclosure title="Map controls">
         <View style={styles.editActions}>
@@ -175,7 +227,7 @@ export function CampusAreaMap({ onAreaSelected, busy = false, disabled = false, 
             onPress={() => addPoint(campusAreaPointAt(viewport, 0, 0, 0, 0))} /> : null}
         </View>
       </Disclosure> : null}
-    </View>
+    </ScrollView>
   </View>;
   return <View style={fullscreen ? styles.fullscreen : styles.compact} onLayout={event => setMapHeight(event.nativeEvent.layout.height)}>
     {!fullscreen ? search : null}
@@ -218,9 +270,11 @@ const styles = StyleSheet.create({
   mapTools: { gap: 6, flexDirection: 'row' },
   toolsOverlay: { position: 'absolute', right: 12, flexDirection: 'column' },
   trayOverlay: { position: 'absolute', bottom: 31, left: 12, right: 12, maxWidth: 520, marginHorizontal: 'auto' },
-  tray: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4, gap: 3, borderWidth: StyleSheet.hairlineWidth, borderRadius: themeRadii.radiusCard },
+  tray: { flexGrow: 0, borderWidth: StyleSheet.hairlineWidth, borderRadius: themeRadii.radiusCard },
+  trayContent: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4, gap: 3 },
   raised: { shadowColor: '#12191d', shadowOpacity: .14, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
   heading: { fontSize: 20, lineHeight: 27, fontWeight: '600' },
   copy: { fontSize: 14, lineHeight: 20 },
   editActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 2 },
+  sourceOptions: { gap: 4 },
 });

@@ -1,3 +1,5 @@
+import { includeCampusLocation } from '../common/campus-location-filter.js';
+import { campusPlaceCaption } from '../common/campus-place-trail.js';
 import {
   BadRequestException,
   ConflictException,
@@ -45,6 +47,7 @@ type Service = Selectable<DiningServiceTable>;
 type Session = Selectable<DiningSessionTable>;
 type Issue = Selectable<DiningIssueTable>;
 type Ref = { id: string; label: string };
+const placeCaption = campusPlaceCaption(sql`space.school_id`, sql`space.campus_id`, sql`space.id`, sql`campus.name`, sql`space.code`);
 @Injectable()
 export class DiningService {
   recoverPlan(user: AuthUser, school: string, id: string, body: unknown) {
@@ -210,6 +213,7 @@ export class DiningService {
     people: string[],
     spaces: (string | null)[],
   ) {
+    const spaceIds = [...new Set(spaces.filter((id): id is string => id !== null))];
     const [persons, places] = await Promise.all([
       tx
         .selectFrom("school_people")
@@ -223,18 +227,11 @@ export class DiningService {
             : ["00000000-0000-0000-0000-000000000000"],
         )
         .execute(),
-      tx
-        .selectFrom("campus_spaces")
-        .select(["id", "name"])
-        .where("school_id", "=", school)
-        .where(
-          "id",
-          "in",
-          spaces.filter((v): v is string => Boolean(v)).length
-            ? [...new Set(spaces.filter((v): v is string => Boolean(v)))]
-            : ["00000000-0000-0000-0000-000000000000"],
-        )
-        .execute(),
+      spaceIds.length ? sql<Ref>`SELECT space.id,${placeCaption} AS label
+        FROM campus_spaces space
+        JOIN institution_campuses campus ON campus.school_id=space.school_id AND campus.id=space.campus_id
+        WHERE space.school_id=${school}::uuid AND space.id=ANY(${spaceIds}::uuid[])`
+        .execute(tx).then(result => result.rows) : [],
     ]);
     const p = new Map(
         persons.map((r) => [
@@ -242,7 +239,7 @@ export class DiningService {
           { id: r.id, label: `${r.first_name} ${r.last_name}`.trim() },
         ]),
       ),
-      s = new Map(places.map((r) => [r.id, { id: r.id, label: r.name }]));
+      s = new Map(places.map((r) => [r.id, r]));
     return {
       person: (id: string) => p.get(id) ?? { id, label: "Campus person" },
       space: (id: string | null) =>
@@ -1875,17 +1872,16 @@ export class DiningService {
             viewer_user_id: user.id,
           })
         : [];
+      const placeSearch = '%' + input.search.replace(/[!%_]/g, character => '!' + character) + '%';
       let spaces = canChoose
         ? (
-            await sql<{
-              id: string;
-              label: string;
-            }>`SELECT space.id,space.name AS label FROM campus_spaces space JOIN institution_campuses campus ON campus.school_id=space.school_id AND campus.id=space.campus_id
-        WHERE space.school_id=${school}::uuid AND space.status='active' AND campus.status='active' AND space.kind<>'virtual' AND space.name ILIKE ${`%${input.search}%`}
-        AND NOT EXISTS(SELECT 1 FROM accommodation_rooms room WHERE room.school_id=space.school_id AND room.space_id=space.id AND room.active)
-        ORDER BY space.name,space.id LIMIT 26 OFFSET ${(input.page - 1) * 25}`.execute(
-              tx,
-            )
+            await sql<Ref>`SELECT space.id,${placeCaption} AS label
+              FROM campus_spaces space
+              JOIN institution_campuses campus ON campus.school_id=space.school_id AND campus.id=space.campus_id
+              WHERE space.school_id=${school}::uuid AND space.status='active' AND campus.status='active' AND space.kind<>'virtual'
+                AND NOT EXISTS(SELECT 1 FROM accommodation_rooms room WHERE room.school_id=space.school_id AND room.space_id=space.id AND room.active)
+                AND (${input.search === ''} OR ${placeCaption} ILIKE ${placeSearch} ESCAPE '!')
+              ORDER BY campus.name,space.name,space.id LIMIT 26 OFFSET ${(input.page - 1) * 25}`.execute(tx)
           ).rows
         : [];
       const hasMoreSpaces = spaces.length > 25;
@@ -1897,7 +1893,11 @@ export class DiningService {
       ) {
         try {
           const selected = await this.place(tx, school, input.space_id);
-          if (selected) spaces.push({ id: selected.id, label: selected.name });
+          if (selected && selected.kind !== 'virtual') {
+            const refs = await this.refs(tx, school, [], [selected.id]);
+            const choice = refs.space(selected.id);
+            if (choice) spaces.push(choice);
+          }
         } catch (error) {
           if (
             !(
@@ -1931,6 +1931,7 @@ export class DiningService {
             .execute()
         : [];
       return {
+        actor: canChoose ? { id: actor.person_id, label: actor.label } : null,
         people: selectedPeople.map((p) => ({
           id: p.id,
           label: `${p.first_name} ${p.last_name}`.trim(),
@@ -1991,18 +1992,19 @@ export class DiningService {
   async work(
     user: AuthUser,
     school: string,
+    scope: { campus_id?: string } = {},
   ): Promise<{ needs_me: DiningWorkRecord[]; waiting: DiningWorkRecord[] }> {
     try {
       return await this.db.transaction().execute(async (tx) => {
         const actor = await this.access.campus(tx, user, school),
           manager = await this.access.manages(tx, user, school);
         const sessions = (
-          await sql<Session>`SELECT * FROM dining_sessions s WHERE school_id=${school}::uuid AND state NOT IN('ended','cancelled') AND (coordinator_person_id=${actor.person_id}::uuid OR operator_person_id=${actor.person_id}::uuid OR ${manager} AND NOT dining_person_available(s.school_id,s.coordinator_person_id)) ORDER BY created_at,id`.execute(
+          await sql<Session>`SELECT * FROM dining_sessions s WHERE school_id=${school}::uuid AND state NOT IN('ended','cancelled') AND (coordinator_person_id=${actor.person_id}::uuid OR operator_person_id=${actor.person_id}::uuid OR ${manager} AND NOT dining_person_available(s.school_id,s.coordinator_person_id)) AND ${includeCampusLocation(scope.campus_id,sql.ref('s.school_id'),sql.ref('s.space_id'))} ORDER BY created_at,id`.execute(
             tx,
           )
         ).rows;
         const issues = (
-          await sql<Issue>`SELECT * FROM dining_issues issue WHERE school_id=${school}::uuid AND state<>'resolved' AND (reporter_person_id=${actor.person_id}::uuid OR handler_person_id=${actor.person_id}::uuid OR coordinator_person_id=${actor.person_id}::uuid OR ${manager} AND NOT dining_person_available(issue.school_id,issue.coordinator_person_id)) ORDER BY created_at,id`.execute(
+          await sql<Issue>`SELECT * FROM dining_issues issue WHERE school_id=${school}::uuid AND state<>'resolved' AND (reporter_person_id=${actor.person_id}::uuid OR handler_person_id=${actor.person_id}::uuid OR coordinator_person_id=${actor.person_id}::uuid OR ${manager} AND NOT dining_person_available(issue.school_id,issue.coordinator_person_id)) AND ${includeCampusLocation(scope.campus_id,sql.ref('issue.school_id'),sql`(SELECT s.space_id FROM dining_sessions s WHERE s.school_id=issue.school_id AND s.id=issue.session_id)`)} ORDER BY created_at,id`.execute(
             tx,
           )
         ).rows;

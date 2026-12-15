@@ -5,7 +5,8 @@ export type FacilitiesAction='reported'|'accepted'|'assigned'|'updated'|'complet
 export type FacilitiesWaitReason='parts'|'contractor'|'approval'|'access'|'other';
 export type FacilitiesAssetImpact='not_working'|'degraded';
 export interface FacilitiesIntakeRuleTable {
- id:string;school_id:string;revision:number;handler_person_id:string;verifier_mode:'reporter'|'handler'|'named';verifier_person_id:string|null;
+ id:string;school_id:string;revision:number;handler_person_id:string;verifier_mode:'reporter'|'handler'|'named';verifier_person_id:string|null;offline_worker_person_id:Generated<string|null>;
+ urgent_acceptance_reminder_minutes:Generated<number|null>;urgent_acceptance_escalation_minutes:Generated<number|null>;
  emergency_contact:string;created_by_person_id:string;created_by_user_id:string;command_id:string;created_at:Date;
 }
 export interface FacilitiesRepairTable {
@@ -28,4 +29,8 @@ export interface FacilitiesExternalAssignmentTable {
 export interface FacilitiesRepairPhotoTable {
  id:string;school_id:string;repair_id:string;receipt_revision:number;file_name:string;content_type:'image/jpeg'|'image/png';
  size:number;sha256:string;created_by_person_id:string;created_at:Date;
+}
+
+export interface FacilitiesUrgentAcceptanceNoticeTable {
+ school_id:string;repair_id:string;routing_revision:number;notice_kind:'reminder'|'escalation';recipient_user_id:string;recorded_at:Date;
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { filterVisitPlaces, visitPlaceContexts, loadVisitPlaceCatalogue, loadVisitSchedule, placeCategory, visitPlaceFootprint, visitPlaceSchedule, visitScheduleRange, visitScheduleHighlights } from '../src/lib/visit-place-presentation';
+import { filterVisitPlaces, visitCatalogueFootprint, visitPlaceContexts, loadVisitPlaceCatalogue, loadVisitSchedule, placeCategory, visitPlaceFootprint, visitPlaceSchedule, visitScheduleRange, visitScheduleHighlights } from '../src/lib/visit-place-presentation';
 const window={startsAt:'2026-11-01T04:30:00Z',endsAt:'2026-11-01T06:30:00Z',timezone:'Asia/Kolkata'};
 const row={id:'activity-a',space_id:'room-a',starts_at:window.startsAt,ends_at:window.endsAt,state:'expected'};
 test('categories search the full catalogue after paging, not only the first 25 rows',async()=>{
@@ -16,6 +16,21 @@ test('whole-building and floor footprint include descendants and terminate on ma
   const places=[{id:'building',parent_space_id:null},{id:'floor',parent_space_id:'building'},{id:'room',parent_space_id:'floor'},{id:'elsewhere',parent_space_id:null}];
   assert.deepEqual(visitPlaceFootprint('building',places),['building','floor','room']);assert.deepEqual(visitPlaceFootprint('floor',places),['floor','room']);
   assert.deepEqual(visitPlaceFootprint('a',[{id:'a',parent_space_id:'b'},{id:'b',parent_space_id:'a'}]),['a','b']);
+});
+test('unmapped room choices are searchable and contribute only to their real campus and building schedule', () => {
+  const building = { id: 'building-a', label: 'Pavilion', kind: 'building', campus_id: 'north', parent_space_id: null };
+  const room = { id: 'room-a', label: 'Room 101', location_label: 'North Campus › Pavilion › Room 101 (N-101)',
+    kind: 'office', campus_id: 'north', parent_space_id: building.id };
+  const elsewhere = { ...room, id: 'room-b', location_label: 'South Campus › Room 101 (S-101)', campus_id: 'south', parent_space_id: null };
+  const campus = { id: 'north', label: 'North Campus', kind: 'campus' };
+  const places = [building, room, elsewhere];
+  assert.deepEqual(filterVisitPlaces(places,'rooms','n-101'), [room]);
+  assert.deepEqual(filterVisitPlaces(places,'all','Pavilion › Room'), [room]);
+  assert.deepEqual(visitCatalogueFootprint(campus,places), [building.id, room.id]);
+  assert.equal(visitPlaceSchedule(visitCatalogueFootprint(building,places)!,[row],window,true).tone,'warning');
+  assert.equal(visitPlaceSchedule(visitCatalogueFootprint(elsewhere,places)!,[row],window,true).tone,'positive');
+  assert.equal(visitCatalogueFootprint(building,[building,{...room,parent_space_id:'unknown'}]),undefined);
+  assert.equal(visitCatalogueFootprint(building,[{id:building.id,label:building.label,kind:building.kind}]),undefined);
 });
 test('schedule checks use campus dates across UTC midnight and reject invalid/oversized windows',()=>{
   assert.deepEqual(visitScheduleRange({startsAt:'2026-11-01T20:00:00Z',endsAt:'2026-11-02T02:00:00Z',timezone:'Asia/Kolkata'}),{from:'2026-11-02',until:'2026-11-02'});

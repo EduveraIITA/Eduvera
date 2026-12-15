@@ -1,13 +1,14 @@
+import type { StaffCsvReceipt, StaffCsvRowLimit } from "../../../packages/contracts/src/wire/features/staff-operations/staffCsv.js";
 import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { issueInvitationCode } from '../common/invitation-code.js';
-import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, Optional, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, Optional, UnprocessableEntityException, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { z } from "zod";
 import type { AuthUser } from "../common/request.js";
 import { DatabaseService } from "../database/database.service.js";
 import type { Database } from "../database/types.js";
-import { accessRoleCatalogue, staffRoleAssignments } from "../roles/access-roles.service.js";
+import { accessRoleCatalogue, staffRoleAssignments, timetableRoleTargets } from "../roles/access-roles.service.js";
 import { roleOptions } from "../roles/scoped-role-policy.js";
 import { TEMPORAL_CONTEXT_PORT, type TemporalContextPort } from "../campus-model-core/temporal-context.port.js";
 import {
@@ -26,6 +27,10 @@ import { DOMAIN_EVENT_JOURNAL_PORT, type DomainEventJournalPort } from "../campu
 import { existingPersonReferenceSchema, lockAttachmentPerson, preparePersonAttachment, completePersonAttachment, prepareAttachmentBatch, registerCreatedPerson } from "../people/person-attachment.js";
 import { linkAcceptedStaffAccount } from '../people/accepted-staff-account.js';
 import { staffLeaveAffectedCount, staffLeaveAffectedWork } from "./staff-leave-impact.query.js";
+import { InstitutionSetupService } from "../institution-setup/institution-setup.service.js";
+import { readParticipantNameMatches } from "../people/participant-name-check.js";
+import { recordOperationalNotification } from "../school/operational-notification.js";
+import { organizationDepartmentChoiceSchema } from "../organization/organization.contracts.js";
 
 type Db = Kysely<Database> | Transaction<Database>;
 type MembershipRole = "staff" | "admin";
@@ -44,9 +49,30 @@ const profileInput = z.object({
   employment_type: z.enum(["full_time", "part_time", "contract", "unspecified"]),
   joined_on: date.nullable(),
 });
-const existingProfileInput = profileInput.omit({ first_name: true, last_name: true, email: true, phone: true }).extend({
-  person: existingPersonReferenceSchema, idempotency_key: z.string().uuid(),
-}).strict();
+const intakeFields = profileInput.omit({ first_name: true, last_name: true, email: true, phone: true }).extend({
+  idempotency_key: uuid,
+  campus_placement: z.strictObject({ campus_id: uuid, effective_from: date }).optional(),
+  organization_department: organizationDepartmentChoiceSchema.optional(),
+});
+const profileIntake = z.union([
+  intakeFields.extend({ person: existingPersonReferenceSchema }).strict(),
+  intakeFields.extend({
+    new_person: z.strictObject({
+      first_name: profileInput.shape.first_name, last_name: profileInput.shape.last_name,
+      create_distinct: z.literal(true).optional(),
+    }),
+    campus_placement: intakeFields.shape.campus_placement.unwrap(),
+  }).strict(),
+]);
+const staffBatchLimit: StaffCsvRowLimit = 40;
+const staffBatchIntake = z.strictObject({
+  idempotency_key: uuid,
+  campus_placement: intakeFields.shape.campus_placement.unwrap(),
+  rows: z.array(z.strictObject({
+    row_number: z.number().int().min(2).max(1000),
+    profile: z.record(z.string(), z.unknown()),
+  })).min(1).max(staffBatchLimit),
+});
 const policyInput = z.object({
   academic_year: z.string().trim().min(4).max(20),
   code: z.string().trim().min(2).max(24).transform((value) => value.toUpperCase()),
@@ -282,6 +308,7 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
     @Inject(DOMAIN_COMMAND_GATEWAY_PORT) private readonly commandGateway: DomainCommandGatewayPort,
     @Optional() @Inject(HUMAN_AGENT_IDENTITY_PORT) private readonly identity?: HumanAgentIdentityPort,
     @Optional() @Inject(DOMAIN_EVENT_JOURNAL_PORT) private readonly attachmentJournal?: DomainEventJournalPort,
+    @Optional() private readonly institutionSetup?: InstitutionSetupService,
   ) {}
 
   onModuleInit() {
@@ -790,12 +817,13 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
     return this.db.transaction().execute(async (db) => {
     const member = await this.membership(user, schoolId, ["admin", "staff"], db);
     const canReviewStaffLeave = await this.canReviewStaffLeave(user, schoolId, db);
-    const [accessRoles, roleAssignments] = await Promise.all([
+    const [accessRoles, roleAssignments, timetableTargets] = await Promise.all([
       member.role === "admin" ? accessRoleCatalogue(db, schoolId) : Promise.resolve([]),
       staffRoleAssignments(db, schoolId, member.role === "staff" ? user.id : undefined),
+      member.role === "admin" ? timetableRoleTargets(db, schoolId) : Promise.resolve([]),
     ]);
     const access = { access_roles: accessRoles, role_assignments: roleAssignments,
-      ...(member.role === "admin" ? { role_options: roleOptions() } : {}) };
+      ...(member.role === "admin" ? { role_options: roleOptions(), timetable_role_targets: timetableTargets } : {}) };
     const yearResult = await sql<{ academic_year: string }>`SELECT academic_year FROM academic_terms
       WHERE school_id=${schoolId}::uuid ORDER BY is_active DESC,(CURRENT_DATE BETWEEN starts_on AND ends_on) DESC,starts_on DESC LIMIT 1`.execute(db);
     const academicYear = yearResult.rows[0]?.academic_year ?? "";
@@ -965,16 +993,17 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
         COALESCE((SELECT sum(r.requested_days) FROM staff_leave_requests r WHERE r.staff_profile_id=profile.id AND r.policy_id=p.id AND r.status='submitted'),0) AS pending
       FROM staff_profiles profile CROSS JOIN staff_leave_policies p
       WHERE profile.school_id=${schoolId}::uuid AND p.school_id=${schoolId}::uuid AND p.academic_year=${academicYear} AND p.is_active`.execute(db);
-    const classes = await sql`SELECT id,'Class ' || grade || section AS name FROM class_sections WHERE school_id=${schoolId}::uuid AND academic_year=${academicYear} ORDER BY grade,section`.execute(db);
+    const classes = await sql`SELECT id,academic_class_label(cohort_kind,grade,section) AS name FROM class_sections WHERE school_id=${schoolId}::uuid AND academic_year=${academicYear} ORDER BY grade,section`.execute(db);
     const subjects = await sql`SELECT id,name FROM subjects WHERE school_id=${schoolId}::uuid ORDER BY name`.execute(db);
     const events = await sql`SELECT id,title,starts_at,ends_at FROM campus_events WHERE school_id=${schoolId}::uuid AND status IN ('draft','published') AND ends_at >= now() - interval '1 day' ORDER BY starts_at LIMIT 100`.execute(db);
-    return { ...access, mode: "admin", can_review_staff_leave: canReviewStaffLeave, leave_review_readiness: leaveReview.readiness, academic_year: academicYear, profiles: profiles.rows, onboarding_items: items.rows, policies: policies.rows, balances: balances.rows, requests: leaveReview.requests, coverage_policy: coveragePolicy, work_types: responsibilityTypes.rows, responsibility_types: responsibilityTypes.rows, assignments: assignments.rows, coverage_tasks: coverageTasks.rows, references: { classes: classes.rows, subjects: subjects.rows, events: events.rows } };
+    const campusToday = (await sql<{ day: string }>`SELECT campus_permission_date(${schoolId}::uuid,${executionNow()}::timestamptz)::text AS day`.execute(db)).rows[0]?.day;
+    return { ...access, campus_today: campusToday, mode: "admin", can_review_staff_leave: canReviewStaffLeave, leave_review_readiness: leaveReview.readiness, academic_year: academicYear, profiles: profiles.rows, onboarding_items: items.rows, policies: policies.rows, balances: balances.rows, requests: leaveReview.requests, coverage_policy: coveragePolicy, work_types: responsibilityTypes.rows, responsibility_types: responsibilityTypes.rows, assignments: assignments.rows, coverage_tasks: coverageTasks.rows, references: { classes: classes.rows, subjects: subjects.rows, events: events.rows } };
     });
   }
 
 
   async createProfile(user: AuthUser, schoolId: string, body: unknown) {
-    if (body && typeof body === 'object' && 'person' in body) return this.attachProfile(user, schoolId, body);
+    if (body && typeof body === 'object' && ('person' in body || 'new_person' in body)) return this.attachProfile(user, schoolId, body);
     if (executionEnvironmentStorage.getStore()?.kind === 'simulation') throw new ConflictException('Use an existing person to add a work record in Simulation. Account-coupled staff invitations are managed in Live.');
     await this.principal(user, schoolId);
     const data = profileInput.parse(body);
@@ -1040,7 +1069,8 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
             VALUES (${schoolId}::uuid,${data.email},'staff',${person.id}::uuid,${tokenHash},${user.id}::uuid,now()+interval '30 minutes') RETURNING id,expires_at`.execute(db);
           invitation = { ...invite.rows[0]!, token };
         }
-        await this.audit(db, user, schoolId, "staff.profile.created", profile.id, { staff_kind: profile.staff_kind, position: profile.designation, invitation_created: Boolean(invitation) });
+        const placement = await this.institutionSetup?.placeNewStaffIn(db, user, schoolId, profile.id, undefined, profileId);
+        await this.audit(db, user, schoolId, "staff.profile.created", profile.id, { campus_id: placement?.campus_id, staff_kind: profile.staff_kind, position: profile.designation, invitation_created: Boolean(invitation) });
         const audience = await this.activeMemberAudience(db, schoolId, ["admin"]);
         await this.enqueueStaffProjectionUpdate(db, {
           mutation: "profile_created",
@@ -1059,156 +1089,354 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async attachProfile(user: AuthUser, schoolId: string, raw: unknown) {
-    const input = existingProfileInput.parse(raw);
-    if (!this.identity || !this.attachmentJournal) throw new ConflictException('The reviewed person employment path is unavailable.');
-    const ports = { identity: this.identity, journal: this.attachmentJournal, gateway: this.commandGateway };
-    const hash = createHash('sha256').update(JSON.stringify({ action: 'staff_attach', ...input })).digest('hex');
+  async intakeReceipt(user: AuthUser, schoolId: string, commandId: string) {
+    uuid.parse(commandId);
     return this.db.transaction().execute(async db => {
-      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${schoolId},0))`.execute(db);
       await this.principal(user, schoolId, db);
-      const actor = await ports.identity.resolveAccountEndpoint(db, { school_id: schoolId, user_id: user.id, at: executionNow().toISOString() });
-      if (!actor.acting) throw new ForbiddenException('Current campus app access is required.');
-      const retained = (await sql<{ request_hash: string; result: { profile: unknown; invitation: null; person_id: string } }>`SELECT request_hash,result
-        FROM people_participation_commands WHERE school_id=${schoolId}::uuid AND actor_id=${user.id}::uuid AND idempotency_key=${input.idempotency_key}::uuid`.execute(db)).rows[0];
-      if (retained) { if (retained.request_hash !== hash) throw new ConflictException('This retry key belongs to different employment details.'); return retained.result; }
-      const person = await lockAttachmentPerson(db, schoolId, input.person);
-      if ((await db.selectFrom('staff_profiles').select('id').where('school_id', '=', schoolId).where('person_id', '=', person.id).execute()).length)
-        throw new ConflictException('This person already has a work record. Open the existing record.');
-      const prepared = await preparePersonAttachment(db, ports, { school_id: schoolId, actor_id: user.id, person,
-        command_type: 'people.employment.attach', source_domain: 'staff_operations', idempotency_key: `employment-attach:${user.id}:${input.idempotency_key}`,
-        correlation_id: input.idempotency_key, permission: 'institution_admin', request_hash: hash, source_ref: person.id, source_revision: person.revision });
-      const accountIdentity = await ports.identity.resolvePersonAgent(db, { school_id: schoolId, person_id: person.id, at: executionNow().toISOString() });
-      const profile = await db.insertInto('staff_profiles').values({ school_id: schoolId, person_id: person.id, user_id: accountIdentity.acting ? accountIdentity.user_id : null,
-        staff_code: input.staff_code,
-        staff_kind: input.staff_kind, designation: input.designation, department: input.department, employment_type: input.employment_type,
-        joined_on: input.joined_on, status: 'onboarding', created_by: user.id, updated_by: user.id }).returningAll().executeTakeFirstOrThrow();
-      const labels = [['identity', 'Identity verified'], ['service_contract', 'Service contract recorded'], ['qualifications', 'Qualifications checked'],
-        ['emergency_contact', 'Emergency contact recorded'], ['account_access', 'App access (optional)']] as const;
-      await db.insertInto('staff_onboarding_items').values(labels.map(([item_key, label]) => ({ school_id: schoolId,
-        staff_profile_id: profile.id, item_key, label, required: item_key !== 'account_access' }))).execute();
-      await sql`UPDATE school_people SET revision=revision+1 WHERE school_id=${schoolId}::uuid AND id=${person.id}::uuid`.execute(db);
-      const eventKey = `employment-attach:${profile.id}:accepted`;
-      const event = await db.insertInto('event_outbox').values({ school_id: schoolId, event_type: 'people.updated', aggregate_type: 'staff_profile',
-        aggregate_id: profile.id, audience_user_ids: [user.id], payload: { action: 'employment_attached', person_id: person.id,
-          refresh: ['people.participants', 'staff.profiles'] }, idempotency_key: eventKey }).returning('id').executeTakeFirstOrThrow();
-      await completePersonAttachment(db, ports, { school_id: schoolId, actor_id: user.id, person: { ...person, revision: person.revision + 1 },
-        prepared, outbox_event_id: event.id, source_domain: 'staff_operations', source_record_id: profile.id,
-        correlation_id: input.idempotency_key, idempotency_key: eventKey });
-      await this.audit(db, user, schoolId, 'staff.profile.attached', profile.id, { person_id: person.id, account_created: false, invitation_created: false });
-      await this.enqueueStaffProjectionUpdate(db, { mutation: 'profile_created', schoolId, aggregateId: profile.id, revision: profile.revision,
-        audienceUserIds: await this.activeMemberAudience(db, schoolId, ['admin']), metadata: { status: profile.status } });
-      const result = { profile: { ...profile, first_name:person.first_name,last_name:person.last_name,
-        email:person.contact_email,phone:person.contact_phone }, invitation: null, person_id: person.id };
+      const actor = await this.identity?.resolveAccountEndpoint(db, {
+        school_id: schoolId, user_id: user.id, at: executionNow().toISOString(),
+      });
+      if (!actor?.acting) throw new ForbiddenException('Current campus app access is required.');
+      const receipt = await sql<{ result: unknown }>`SELECT result FROM people_participation_commands
+        WHERE school_id=${schoolId}::uuid AND actor_id=${user.id}::uuid AND idempotency_key=${commandId}::uuid
+          AND result->>'command_id'=${commandId} AND result ? 'campus_placement'`.execute(db);
+      if (!receipt.rows[0]) throw new NotFoundException('This staff intake receipt is unavailable.');
+      return receipt.rows[0].result;
+    });
+  }
+
+  async createProfileBatch(user: AuthUser, schoolId: string, body: unknown): Promise<StaffCsvReceipt> {
+    await this.principal(user, schoolId);
+    const { idempotency_key: commandId, campus_placement: placement, rows } = staffBatchIntake.parse(body);
+    const parsed = rows.map(({ row_number, profile }) => ({
+      row_number, input: profileIntake.parse({ ...profile, idempotency_key: commandId, campus_placement: placement }),
+    }));
+    const codes = new Set(parsed.map(row => row.input.staff_code.toLowerCase()));
+    const people = parsed.flatMap(row => "person" in row.input ? [row.input.person.id.toLowerCase()] : []);
+    if (codes.size !== parsed.length || new Set(people).size !== people.length ||
+        new Set(parsed.map(row => row.row_number)).size !== parsed.length) {
+      throw new UnprocessableEntityException("Use one row per staff code and existing person.");
+    }
+    const namespace = this.staffIntakeNamespace(schoolId);
+    const hash = createHash("sha256").update(JSON.stringify({ action: "staff_batch", namespace, parsed })).digest("hex");
+    return this.db.transaction().execute(async db => {
+      await this.lockStaffIntake(db, user, schoolId);
+      const retained = (await sql<{ request_hash: string; result: StaffCsvReceipt }>`SELECT request_hash,result
+        FROM people_participation_commands WHERE school_id=${schoolId}::uuid AND actor_id=${user.id}::uuid AND idempotency_key=${commandId}::uuid`.execute(db)).rows[0];
+      if (retained) {
+        if (retained.request_hash !== hash) throw new ConflictException("This retry key belongs to different staff import details.");
+        return retained.result;
+      }
+      const profiles: StaffCsvReceipt["profiles"] = [];
+      for (const { row_number, input } of parsed) {
+        try {
+          const existingCode = await db.selectFrom("staff_profiles").select("id").where("school_id", "=", schoolId)
+            .where(sql<boolean>`lower(staff_code) = ${input.staff_code.toLowerCase()}`).executeTakeFirst();
+          if (existingCode) throw new UnprocessableEntityException("This staff code is already in use.");
+          const accepted = await this.attachProfileIn(db, user, schoolId, { ...input, idempotency_key: randomUUID() });
+          profiles.push({ row_number, profile_id: accepted.profile.id, person_id: accepted.person_id, staff_code: accepted.profile.staff_code });
+        } catch (error) {
+          if (error instanceof UnprocessableEntityException || error instanceof ConflictException || (error as { code?: string }).code === "23505") {
+            const reason = error instanceof Error && (error instanceof UnprocessableEntityException || error instanceof ConflictException)
+              ? error.message : "This person or staff code already has a work record.";
+            throw new UnprocessableEntityException({
+              code: "staff_batch_rolled_back",
+              message: `Row ${row_number}: ${reason} No staff were imported.`,
+              fields: { command_id: commandId, row_number },
+            });
+          }
+          throw error;
+        }
+      }
+      const result: StaffCsvReceipt = {
+        command_id: commandId, school_id: schoolId, namespace_id: namespace,
+        campus_id: placement.campus_id, effective_from: placement.effective_from, profiles,
+      };
       await sql`INSERT INTO people_participation_commands(school_id,actor_id,idempotency_key,request_hash,result)
-        VALUES(${schoolId}::uuid,${user.id}::uuid,${input.idempotency_key}::uuid,${hash},${JSON.stringify(result)}::jsonb)`.execute(db);
+        VALUES(${schoolId}::uuid,${user.id}::uuid,${commandId}::uuid,${hash},${JSON.stringify(result)}::jsonb)`.execute(db);
       return result;
     });
   }
 
-  async updateOnboarding(user: AuthUser, schoolId: string, profileId: string, body: unknown) {
-    uuid.parse(profileId);
-    const data = z.object({ item_id: uuid, completed: z.boolean(), note: z.string().trim().max(500).default(""), expected_revision: z.number().int().positive() }).parse(body);
-    return this.db.transaction().execute(async (db) => {
-      await this.principal(user, schoolId, db);
-      // All staff eligibility paths acquire the school schedule lock before
-      // profile rows. Cover acceptance uses the same order, preventing a
-      // schedule/profile lock inversion under concurrent decisions.
-      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`schedule:${schoolId}`},0))`.execute(db);
-      const profile = await db.selectFrom("staff_profiles").selectAll().where("id", "=", profileId).where("school_id", "=", schoolId).forUpdate().executeTakeFirst();
-      if (!profile) throw new NotFoundException();
-      if (profile.revision !== data.expected_revision) throw new ConflictException("This staff record changed. Refresh before continuing.");
-      const item = await db.selectFrom("staff_onboarding_items").selectAll().where("id", "=", data.item_id).where("staff_profile_id", "=", profileId).executeTakeFirst();
-      if (!item) throw new NotFoundException();
-      if (item.item_key === 'account_access' && data.completed) {
-        if (!this.identity) throw new ConflictException('Current app access could not be verified. Leave this optional item incomplete.');
-        const states = await this.identity.listPersonAccountStates(db, { school_id: schoolId, person_ids: [profile.person_id],
-          at: executionNow().toISOString(), viewer_user_id: user.id });
-        const account = states.find(state => state.person_id === profile.person_id);
-        if (!account?.has_account || account.account_state !== 'active')
-          throw new ConflictException('This person does not have active app access. Leave this optional item incomplete until their account access is active.');
-      }
-      await db.updateTable("staff_onboarding_items").set({ completed_at: data.completed ? executionNow() : null, completed_by: data.completed ? user.id : null, note: data.note, updated_at: executionNow() }).where("id", "=", item.id).execute();
-      const remaining = await sql<{ count: number }>`SELECT count(*)::int AS count FROM staff_onboarding_items WHERE staff_profile_id=${profileId}::uuid AND required AND completed_at IS NULL`.execute(db);
-      const accountItem = await db.selectFrom('staff_onboarding_items').select('required').where('staff_profile_id', '=', profile.id)
-        .where('item_key', '=', 'account_access').executeTakeFirst();
-      const nextStatus = remaining.rows[0]!.count === 0 && (profile.user_id || accountItem?.required === false) ? "active" : "onboarding";
-      const losesCoverageEligibility = profile.status === "active" && nextStatus !== "active";
-      const correlationId = losesCoverageEligibility ? randomUUID() : null;
-      let coverageInput: CoverageReconciliationInput | null = null;
-      let coveragePreparation: { model_event_ids: string[] } | null = null;
-      if (losesCoverageEligibility) {
-        // Profile eligibility and timetable substitution truth share the same
-        // school schedule lock. Bootstrap retained accepted evidence while the
-        // actor endpoint is still eligible, then let the prospective reconciler
-        // close only future accepted cover after the authoritative status write.
-        const range = (await sql<{ today: string; last_date: string }>`SELECT
-            (now() AT TIME ZONE school.timezone)::date::text AS today,
-            GREATEST(
-              (now() AT TIME ZONE school.timezone)::date,
-              COALESCE((SELECT max(substitution.duty_date)
-                FROM staff_timetable_substitutions substitution
-                WHERE substitution.school_id=school.id
-                  AND substitution.replacement_staff_profile_id=${profileId}::uuid
-                  AND substitution.state='effective'
-                  AND substitution.duty_date>=(now() AT TIME ZONE school.timezone)::date),
-                (now() AT TIME ZONE school.timezone)::date)
-            )::text AS last_date
-          FROM schools school WHERE school.id=${schoolId}::uuid`.execute(db)).rows[0]!;
-        coverageInput = {
-          school_id: schoolId,
-          from: range.today,
-          to: range.last_date,
-          actor_user_id: user.id,
-          correlation_id: correlationId!,
-          cause: {
-            kind: "staff_profile_eligibility_changed",
-            source_domain: "staff_operations",
-            source_record_id: profileId,
-            source_revision: profile.revision + 1,
-          },
-        };
-        coveragePreparation = await this.coverage.prepareEffectiveCoverageProjection(
-          db,
-          coverageInput,
-        );
-      }
-      const updated = await db.updateTable("staff_profiles").set({ status: nextStatus, updated_by: user.id, updated_at: executionNow() }).where("id", "=", profileId).returningAll().executeTakeFirstOrThrow();
-      if(nextStatus==='active' && updated.user_id) {
-        if(!this.identity) throw new ConflictException('The reviewed app identity path is unavailable.');
-        await linkAcceptedStaffAccount(db,this.identity,{school_id:schoolId,person_id:updated.person_id,user_id:updated.user_id,
-          actor_user_id:user.id,at:executionNow().toISOString()});
-      }
-      if (coverageInput && updated.revision !== coverageInput.cause.source_revision) {
-        throw new ConflictException("The staff eligibility revision changed while coverage was being prepared.");
-      }
-      const coverageReceipt = coverageInput
-        ? await this.coverage.reconcileEffectiveCoverage(db, coverageInput)
-        : null;
-      await this.audit(db, user, schoolId, "staff.onboarding.updated", profileId, {
-        item_key: item.item_key,
-        completed: data.completed,
-        revision: updated.revision,
-        previous_status: profile.status,
-        status: updated.status,
-        correlation_id: correlationId,
-        coverage_preparation: coveragePreparation,
-        coverage_reconciliation: coverageReceipt,
-      });
-      const audience = await this.activeMemberAudience(db, schoolId, ["admin"]);
-      await this.enqueueStaffProjectionUpdate(db, {
-        mutation: "onboarding_updated",
-        schoolId,
-        aggregateId: profileId,
-        revision: updated.revision,
-        audienceUserIds: [...audience, ...(profile.user_id ? [profile.user_id] : [])],
-        metadata: { status: updated.status },
-      });
-      const person = await db.selectFrom('school_people').select(['first_name','last_name','contact_email','contact_phone'])
-        .where('school_id','=',schoolId).where('id','=',updated.person_id).executeTakeFirstOrThrow();
-      return { ...updated,first_name:person.first_name,last_name:person.last_name,email:person.contact_email,phone:person.contact_phone,
-        coverage_reconciliation: coverageReceipt };
+  async profileBatchReceipt(user: AuthUser, schoolId: string, commandId: string) {
+    uuid.parse(commandId);
+    return this.db.transaction().execute(async db => {
+      await this.authorizeStaffSetup(db, user, schoolId);
+      const receipt = (await sql<{ result: StaffCsvReceipt }>`SELECT result FROM people_participation_commands
+        WHERE school_id=${schoolId}::uuid AND actor_id=${user.id}::uuid AND idempotency_key=${commandId}::uuid
+          AND result->>'command_id'=${commandId} AND result->>'namespace_id'=${this.staffIntakeNamespace(schoolId)}
+          AND jsonb_typeof(result->'profiles')='array'`.execute(db)).rows[0];
+      if (!receipt) throw new NotFoundException("This staff import receipt is unavailable.");
+      return receipt.result;
     });
+  }
+
+  private staffIntakeNamespace(schoolId: string) {
+    return executionEnvironmentStorage.getStore()?.namespace_id ?? `live:${schoolId}`;
+  }
+
+  private async lockStaffIntake(db: Transaction<Database>, user: AuthUser, schoolId: string) {
+    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${schoolId},0))`.execute(db);
+    await this.authorizeStaffSetup(db, user, schoolId);
+  }
+
+  async authorizeStaffSetup(db: Transaction<Database>, user: AuthUser, schoolId: string) {
+    await this.principal(user, schoolId, db);
+    if (!this.identity) throw new ConflictException("The reviewed person employment path is unavailable.");
+    const actor = await this.identity.resolveAccountEndpoint(db, { school_id: schoolId, user_id: user.id, at: executionNow().toISOString() });
+    if (!actor.acting) throw new ForbiddenException("Current campus app access is required.");
+  }
+
+  private async attachProfile(user: AuthUser, schoolId: string, raw: unknown) {
+    const input = profileIntake.parse(raw);
+    return this.db.transaction().execute(async db => {
+      await this.lockStaffIntake(db, user, schoolId);
+      return this.attachProfileIn(db, user, schoolId, input);
+    }).catch((error: unknown) => {
+      if ((error as { code?: string }).code === "23505") {
+        const message = "This person or staff code already has a work record.";
+        throw input.campus_placement ? new UnprocessableEntityException(message) : new ConflictException(message);
+      }
+      throw error;
+    });
+  }
+
+  private async attachProfileIn(db: Transaction<Database>, user: AuthUser, schoolId: string, input: z.infer<typeof profileIntake>) {
+    if (input.campus_placement && !this.institutionSetup) throw new ConflictException('Campus placement is temporarily unavailable.');
+    if (!this.identity || !this.attachmentJournal) throw new ConflictException('The reviewed person employment path is unavailable.');
+    const ports = { identity: this.identity, journal: this.attachmentJournal, gateway: this.commandGateway };
+    const { idempotency_key, campus_placement, ...fields } = input;
+    // Preserve the serialized field order for retained legacy attachment requests.
+    const hash = createHash('sha256').update(JSON.stringify({ action: 'staff_attach', ...fields,
+      idempotency_key, ...(campus_placement ? { campus_placement } : {}),
+    })).digest('hex');
+    const retained = (await sql<{ request_hash: string; result: { profile: { id: string; staff_code: string }; invitation: null; person_id: string } }>`SELECT request_hash,result
+      FROM people_participation_commands WHERE school_id=${schoolId}::uuid AND actor_id=${user.id}::uuid AND idempotency_key=${input.idempotency_key}::uuid`.execute(db)).rows[0];
+    if (retained) { if (retained.request_hash !== hash) throw new ConflictException('This retry key belongs to different employment details.'); return retained.result; }
+    if (input.organization_department) {
+      const choice = input.organization_department;
+      // Organization writes take the exclusive lock on this structure before
+      // replacing its nodes. Hold the shared lock through the intake commit.
+      await sql`SELECT school_id FROM organization_structures WHERE school_id=${schoolId}::uuid FOR SHARE`.execute(db);
+      const department = (await sql<{ name: string; ancestors: Array<{ id: string; name: string }>; complete: boolean }>`
+        WITH RECURSIVE path AS (
+          SELECT id,parent_id,name,1 AS depth FROM organization_nodes
+          WHERE school_id=${schoolId}::uuid AND id=${choice.id}::uuid AND kind='department'
+          UNION ALL
+          SELECT parent.id,parent.parent_id,parent.name,path.depth+1 FROM path
+          JOIN organization_nodes parent ON parent.id=path.parent_id AND parent.school_id=${schoolId}::uuid
+          WHERE path.depth<12
+        )
+        SELECT max(name) FILTER (WHERE depth=1) AS name, bool_or(parent_id IS NULL) AS complete,
+          COALESCE(jsonb_agg(jsonb_build_object('id',id,'name',name) ORDER BY depth DESC) FILTER (WHERE depth>1),'[]'::jsonb) AS ancestors
+        FROM path HAVING count(*)>0`.execute(db)).rows[0];
+      const reviewedPath = choice.expected_ancestors;
+      if (!department || department.name !== choice.expected_name || department.name !== input.department ||
+        reviewedPath && (!department.complete || department.ancestors.length !== reviewedPath.length ||
+          reviewedPath.some((node, index) => node.id.toLowerCase() !== department.ancestors[index]?.id || node.name !== department.ancestors[index]?.name))) {
+        throw new UnprocessableEntityException('The selected department no longer matches the organization. Choose it again before saving.');
+      }
+    }
+    const newPerson = 'new_person' in input ? input.new_person : null;
+    const profileId = randomUUID();
+    const correlationId = input.idempotency_key;
+    let person;
+    let prepared;
+    let linkedUserId: string | null = null;
+    if ('person' in input) {
+      try {
+        person = await lockAttachmentPerson(db, schoolId, input.person);
+      } catch (error) {
+        if (input.campus_placement && error instanceof ConflictException) throw new UnprocessableEntityException(error.message);
+        throw error;
+      }
+      const existingProfile = await db.selectFrom('staff_profiles').select('id')
+        .where('school_id', '=', schoolId).where('person_id', '=', person.id).executeTakeFirst();
+      if (existingProfile) {
+        const message = 'This person already has a work record. Open the existing record.';
+        throw input.campus_placement ? new UnprocessableEntityException(message) : new ConflictException(message);
+      }
+      prepared = await preparePersonAttachment(db, ports, { school_id: schoolId, actor_id: user.id, person,
+        command_type: 'people.employment.attach', source_domain: 'staff_operations', idempotency_key: `employment-attach:${user.id}:${correlationId}`,
+        correlation_id: correlationId, permission: 'institution_admin', request_hash: hash, source_ref: person.id, source_revision: person.revision });
+      const account = await ports.identity.resolvePersonAgent(db, { school_id: schoolId, person_id: person.id, at: executionNow().toISOString() });
+      linkedUserId = account.acting ? account.user_id : null;
+    } else {
+      if (!input.new_person.create_distinct) {
+        const result = await readParticipantNameMatches(db, schoolId, input.campus_placement.effective_from, {
+          names: [{ row_id: 'staff', name: `${input.new_person.first_name} ${input.new_person.last_name}`.trim() }],
+        });
+        if (result.results[0]?.total) throw new UnprocessableEntityException({ code: 'staff_name_exists',
+          message: 'A campus person with this name already exists. Check existing people or confirm this is a different person.' });
+      }
+      prepared = await prepareAttachmentBatch(db, ports, {
+        school_id: schoolId, actor_id: user.id, target_id: profileId, target_kind: 'staff_profile',
+        label: 'Reviewed employment intake', revision: 0, command_type: 'people.employment.intake', source_domain: 'staff_operations',
+        key: `employment-intake:${user.id}:${correlationId}`, correlation_id: correlationId, request_hash: hash, permission: 'institution_admin',
+      });
+      person = await db.insertInto('school_people').values({
+        school_id: schoolId, first_name: input.new_person.first_name, last_name: input.new_person.last_name,
+      }).returning(['id', 'first_name', 'last_name', 'revision', 'contact_email', 'contact_phone']).executeTakeFirstOrThrow();
+      await registerCreatedPerson(db, ports, { school_id: schoolId, actor_id: user.id, person,
+        correlation_id: correlationId, command_id: prepared.command_id, key: `employment-intake:${profileId}:person` });
+    }
+    const profile = await db.insertInto('staff_profiles').values({
+      id: profileId, school_id: schoolId, person_id: person.id, user_id: linkedUserId, staff_code: input.staff_code,
+      staff_kind: input.staff_kind, designation: input.designation, department: input.department, employment_type: input.employment_type,
+      joined_on: input.joined_on, status: 'onboarding', created_by: user.id, updated_by: user.id,
+    }).returningAll().executeTakeFirstOrThrow();
+    const placement = await this.institutionSetup?.placeNewStaffIn(db, user, schoolId, profile.id, input.campus_placement, correlationId);
+    const labels = [['identity', 'Identity verified'], ['service_contract', 'Service contract recorded'], ['qualifications', 'Qualifications checked'],
+      ['emergency_contact', 'Emergency contact recorded'], ['account_access', 'App access (optional)']] as const;
+    await db.insertInto('staff_onboarding_items').values(labels.map(([item_key, label]) => ({ school_id: schoolId,
+      staff_profile_id: profile.id, item_key, label, required: item_key !== 'account_access' }))).execute();
+    await sql`UPDATE school_people SET revision=revision+1 WHERE school_id=${schoolId}::uuid AND id=${person.id}::uuid`.execute(db);
+    const eventKey = `employment-attach:${profile.id}:accepted`;
+    const event = await db.insertInto('event_outbox').values({ school_id: schoolId, event_type: 'people.updated', aggregate_type: 'staff_profile',
+      aggregate_id: profile.id, audience_user_ids: [user.id], payload: { action: newPerson ? 'employment_intake' : 'employment_attached', person_id: person.id,
+        refresh: ['people.participants', 'staff.profiles'] }, idempotency_key: eventKey }).returning('id').executeTakeFirstOrThrow();
+    await completePersonAttachment(db, ports, { school_id: schoolId, actor_id: user.id, person: { ...person, revision: person.revision + 1 },
+      prepared, outbox_event_id: event.id, source_domain: 'staff_operations', source_record_id: profile.id,
+      correlation_id: correlationId, idempotency_key: eventKey, created_person: !!newPerson });
+    await this.audit(db, user, schoolId, newPerson ? 'staff.profile.created' : 'staff.profile.attached', profile.id, {
+      person_id: person.id, campus_id: placement?.campus_id, account_created: false, invitation_created: false });
+    await this.enqueueStaffProjectionUpdate(db, { mutation: 'profile_created', schoolId, aggregateId: profile.id, revision: profile.revision,
+      audienceUserIds: await this.activeMemberAudience(db, schoolId, ['admin']), metadata: { status: profile.status } });
+    const result = { profile: { ...profile, first_name:person.first_name,last_name:person.last_name,
+      email:person.contact_email,phone:person.contact_phone }, invitation: null, person_id: person.id,
+      ...(placement ? { campus_placement: placement, command_id: correlationId } : {}) };
+    await sql`INSERT INTO people_participation_commands(school_id,actor_id,idempotency_key,request_hash,result)
+      VALUES(${schoolId}::uuid,${user.id}::uuid,${input.idempotency_key}::uuid,${hash},${JSON.stringify(result)}::jsonb)`.execute(db);
+    return result;
+  }
+
+  async updateOnboarding(user: AuthUser, schoolId: string, profileId: string, body: unknown) {
+    return this.db.transaction().execute(db => this.updateOnboardingIn(db, user, schoolId, profileId, body));
+  }
+
+  async lockOnboardingScope(db: Transaction<Database>, schoolId: string) {
+    // Eligibility and cover decisions acquire the schedule lock before profile rows.
+    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`schedule:${schoolId}`},0))`.execute(db);
+  }
+
+  async updateOnboardingIn(db: Transaction<Database>, user: AuthUser, schoolId: string, profileId: string, body: unknown) {
+    uuid.parse(profileId);
+    const change = z.object({ item_id: uuid, completed: z.boolean(), note: z.string().trim().max(500).default("") }).strict();
+    const basis = { expected_revision: z.number().int().positive() };
+    const data = z.union([
+      change.extend(basis), z.object({ ...basis, items: z.array(change).min(1).max(5) }).strict(),
+    ]).parse(body);
+    const changes = "items" in data ? data.items : [data];
+    if (new Set(changes.map(item => item.item_id)).size !== changes.length) {
+      throw new BadRequestException("Each check may only be submitted once.");
+    }
+    await this.principal(user, schoolId, db);
+    await this.lockOnboardingScope(db, schoolId);
+    const profile = await db.selectFrom("staff_profiles").selectAll().where("id", "=", profileId).where("school_id", "=", schoolId).forUpdate().executeTakeFirst();
+    if (!profile) throw new NotFoundException();
+    if (profile.revision !== data.expected_revision) throw new ConflictException("This staff record changed. Refresh before continuing.");
+    const items = await db.selectFrom("staff_onboarding_items").selectAll()
+      .where("staff_profile_id", "=", profileId)
+      .where("id", "in", changes.map(item => item.item_id)).execute();
+    const byId = new Map(items.map(item => [item.id, item]));
+    if (items.length !== changes.length) throw new NotFoundException();
+    if (changes.some(item => item.completed && byId.get(item.item_id)?.item_key === "account_access")) {
+      if (!this.identity) throw new ConflictException('Current app access could not be verified. Leave this optional item incomplete.');
+      const states = await this.identity.listPersonAccountStates(db, { school_id: schoolId, person_ids: [profile.person_id],
+        at: executionNow().toISOString(), viewer_user_id: user.id });
+      const account = states.find(state => state.person_id === profile.person_id);
+      if (!account?.has_account || account.account_state !== 'active')
+        throw new ConflictException('This person does not have active app access. Leave this optional item incomplete until their account access is active.');
+    }
+    const at = executionNow();
+    for (const item of changes) {
+      const current = byId.get(item.item_id)!;
+      await db.updateTable("staff_onboarding_items").set({
+        completed_at: item.completed ? current.completed_at ?? at : null,
+        completed_by: item.completed ? current.completed_by ?? user.id : null,
+        note: item.note, updated_at: at,
+      }).where("id", "=", current.id).execute();
+    }
+    const remaining = await sql<{ count: number }>`SELECT count(*)::int AS count FROM staff_onboarding_items WHERE staff_profile_id=${profileId}::uuid AND required AND completed_at IS NULL`.execute(db);
+    const accountItem = await db.selectFrom('staff_onboarding_items').select('required').where('staff_profile_id', '=', profile.id)
+      .where('item_key', '=', 'account_access').executeTakeFirst();
+    const nextStatus = remaining.rows[0]!.count === 0 && (profile.user_id || accountItem?.required === false) ? "active" : "onboarding";
+    const losesCoverageEligibility = profile.status === "active" && nextStatus !== "active";
+    const correlationId = losesCoverageEligibility ? randomUUID() : null;
+    let coverageInput: CoverageReconciliationInput | null = null;
+    let coveragePreparation: { model_event_ids: string[] } | null = null;
+    if (losesCoverageEligibility) {
+      // Profile eligibility and timetable substitution truth share the same
+      // school schedule lock. Bootstrap retained accepted evidence while the
+      // actor endpoint is still eligible, then let the prospective reconciler
+      // close only future accepted cover after the authoritative status write.
+      const range = (await sql<{ today: string; last_date: string }>`SELECT
+          (now() AT TIME ZONE school.timezone)::date::text AS today,
+          GREATEST(
+            (now() AT TIME ZONE school.timezone)::date,
+            COALESCE((SELECT max(substitution.duty_date)
+              FROM staff_timetable_substitutions substitution
+              WHERE substitution.school_id=school.id
+                AND substitution.replacement_staff_profile_id=${profileId}::uuid
+                AND substitution.state='effective'
+                AND substitution.duty_date>=(now() AT TIME ZONE school.timezone)::date),
+              (now() AT TIME ZONE school.timezone)::date)
+          )::text AS last_date
+        FROM schools school WHERE school.id=${schoolId}::uuid`.execute(db)).rows[0]!;
+      coverageInput = {
+        school_id: schoolId,
+        from: range.today,
+        to: range.last_date,
+        actor_user_id: user.id,
+        correlation_id: correlationId!,
+        cause: {
+          kind: "staff_profile_eligibility_changed",
+          source_domain: "staff_operations",
+          source_record_id: profileId,
+          source_revision: profile.revision + 1,
+        },
+      };
+      coveragePreparation = await this.coverage.prepareEffectiveCoverageProjection(
+        db,
+        coverageInput,
+      );
+    }
+    const updated = await db.updateTable("staff_profiles").set({ status: nextStatus, updated_by: user.id, updated_at: executionNow() }).where("id", "=", profileId).returningAll().executeTakeFirstOrThrow();
+    if(nextStatus==='active' && updated.user_id) {
+      if(!this.identity) throw new ConflictException('The reviewed app identity path is unavailable.');
+      await linkAcceptedStaffAccount(db,this.identity,{school_id:schoolId,person_id:updated.person_id,user_id:updated.user_id,
+        actor_user_id:user.id,at:executionNow().toISOString()});
+    }
+    if (coverageInput && updated.revision !== coverageInput.cause.source_revision) {
+      throw new ConflictException("The staff eligibility revision changed while coverage was being prepared.");
+    }
+    const coverageReceipt = coverageInput
+      ? await this.coverage.reconcileEffectiveCoverage(db, coverageInput)
+      : null;
+    await this.audit(db, user, schoolId, "staff.onboarding.updated", profileId, {
+      ...("items" in data
+        ? { items: changes.map(item => ({ item_key: byId.get(item.item_id)!.item_key, completed: item.completed })) }
+        : { item_key: byId.get(data.item_id)!.item_key, completed: data.completed }),
+      revision: updated.revision,
+      previous_status: profile.status,
+      status: updated.status,
+      correlation_id: correlationId,
+      coverage_preparation: coveragePreparation,
+      coverage_reconciliation: coverageReceipt,
+    });
+    const audience = await this.activeMemberAudience(db, schoolId, ["admin"]);
+    await this.enqueueStaffProjectionUpdate(db, {
+      mutation: "onboarding_updated",
+      schoolId,
+      aggregateId: profileId,
+      revision: updated.revision,
+      audienceUserIds: [...audience, ...(profile.user_id ? [profile.user_id] : [])],
+      metadata: { status: updated.status },
+    });
+    const person = await db.selectFrom('school_people').select(['first_name','last_name','contact_email','contact_phone'])
+      .where('school_id','=',schoolId).where('id','=',updated.person_id).executeTakeFirstOrThrow();
+    return { ...updated,first_name:person.first_name,last_name:person.last_name,email:person.contact_email,phone:person.contact_phone,
+      coverage_reconciliation: coverageReceipt };
   }
 
   async createResponsibility(user: AuthUser, schoolId: string, body: unknown) {
@@ -1252,7 +1480,7 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
       await db.insertInto("staff_responsibility_audits").values({ school_id: schoolId, assignment_id: assignment.id, actor_id: user.id, action: status === "active" ? "activated" : "offered", from_status: null, to_status: status }).execute();
       const admins = await sql<{ user_id: string }>`SELECT user_id FROM school_memberships WHERE school_id=${schoolId}::uuid AND role='admin' AND is_active`.execute(db);
       const audience = [...admins.rows.map((row) => row.user_id), ...(profile.user_id ? [profile.user_id] : [])];
-      await this.enqueue(db, schoolId, assignment.id, `staff.responsibility.${status}`, audience, status === "offered" && profile.user_id ? [profile.user_id] : [], status === "offered" ? {
+      const eventId = await this.enqueue(db, schoolId, assignment.id, `staff.responsibility.${status}`, audience, status === "offered" && profile.user_id ? [profile.user_id] : [], status === "offered" ? {
         kind: "general",
         title: "New work assignment",
         body: `${type.name} needs your response.`,
@@ -1266,6 +1494,13 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
         attention_topic_key: `staff-responsibility:${assignment.id}`,
         attention_subject_label: type.name,
       } : null, { school_id: schoolId, status, revision: assignment.revision, responsibility_type: type.code }, "staff_responsibility");
+      if (status === "active" && profile.user_id !== user.id) {
+        await recordOperationalNotification(db, eventId, [profile.user_id], {
+          title: "New work assignment",
+          body: "Open My assignments to see your new responsibility.",
+          link: `/areas/responsibilities/mine?assignment=${assignment.id}&assignment_revision=${assignment.revision}`,
+        });
+      }
       await this.audit(db, user, schoolId, `staff.responsibility.${status}`, assignment.id, { responsibility_type: type.code, staff_profile_id: profile.id });
       return assignment;
     });

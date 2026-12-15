@@ -1,5 +1,5 @@
 import { BadRequestException } from "@nestjs/common";
-import { sql } from "kysely";
+import { sql, type RawBuilder } from "kysely";
 import type { PlanDb, PlanPeriod } from "./contracts.js";
 import { lockCampusSpaceUse } from "../common/campus-space-use.js";
 export interface ScheduleRow extends PlanPeriod {
@@ -25,13 +25,26 @@ export interface ScheduleRow extends PlanPeriod {
   replacement_staff_profile_id: string | null;
   coverage_accepted_at: Date | null;
 }
+/** Resolve the teaching appointment from the exact version picked by the effective schedule. */
+export function effectiveTeacherSchedule(schoolId: string | RawBuilder<unknown>, date: string | RawBuilder<unknown>) {
+  return sql<ScheduleRow>`
+    SELECT schedule.*, CASE WHEN schedule.teacher_user_id IS NULL
+      THEN COALESCE(daily.teacher_person_id, recurring.teacher_person_id) END AS teacher_person_id
+    FROM effective_school_schedule_v4(${schoolId}::uuid,${date}::date) schedule
+    LEFT JOIN day_plan_periods daily ON schedule.source_kind='daily_plan'
+      AND daily.school_id=${schoolId}::uuid AND daily.plan_id=schedule.source_record_id AND daily.id=schedule.id
+    LEFT JOIN schedule_periods recurring ON schedule.source_kind='published_timetable'
+      AND recurring.version_id=schedule.source_record_id AND recurring.id=schedule.id
+  `;
+}
+
 export async function effectiveSchedule(
   db: PlanDb,
   schoolId: string,
   date: string,
 ) {
   return (
-    await sql<ScheduleRow>`SELECT * FROM effective_school_schedule_v4(${schoolId}::uuid,${date}::date) ORDER BY starts_at,period_number`.execute(
+    await sql<ScheduleRow>`SELECT * FROM (${effectiveTeacherSchedule(schoolId,date)}) schedule ORDER BY starts_at,period_number`.execute(
       db,
     )
   ).rows;
@@ -55,20 +68,32 @@ export async function scheduleConflicts(
   date: string,
   classId: string,
   periods: PlanPeriod[],
+  current?: ScheduleRow[],
 ): Promise<ScheduleConflict[]> {
-  const others = (await effectiveSchedule(db, schoolId, date)).filter(
+  const others = (current ?? await effectiveSchedule(db, schoolId, date)).filter(
     (p) => p.class_section_id !== classId && !p.cancelled,
   );
   const classes = (
     await sql<{
       id: string;
       name: string;
-    }>`SELECT id,concat('Class ',grade,section) AS name FROM class_sections WHERE school_id=${schoolId}::uuid`.execute(
+    }>`SELECT id,academic_class_label(cohort_kind,grade,section) AS name FROM class_sections WHERE school_id=${schoolId}::uuid`.execute(
       db,
     )
   ).rows;
   const names = new Map(classes.map((c) => [c.id, c.name]));
   const result: ScheduleConflict[] = [];
+  const peopleByUser = new Map<string, string>();
+  if (periods.some(period => period.teacher_person_id) || others.some(period => period.teacher_person_id)) {
+    const users = [...new Set([...periods, ...others].flatMap(period => period.teacher_user_id ? [period.teacher_user_id] : []))];
+    if (users.length) {
+      const linked = (await sql<{ account_user_id: string; id: string }>`SELECT account_user_id,id FROM school_people
+        WHERE school_id=${schoolId}::uuid AND account_user_id=ANY(${users}::uuid[]) AND retired_at IS NULL`.execute(db)).rows;
+      for (const person of linked) peopleByUser.set(person.account_user_id, person.id);
+    }
+  }
+  const teacherPerson = (period: PlanPeriod) =>
+    period.teacher_person_id ?? (period.teacher_user_id ? peopleByUser.get(period.teacher_user_id) : undefined);
   const active = periods.filter((p) => !p.cancelled);
   const overlap = (a: PlanPeriod, b: PlanPeriod) =>
     a.starts_at.slice(0, 5) < b.ends_at.slice(0, 5) &&
@@ -85,7 +110,8 @@ export async function scheduleConflicts(
         });
     for (const b of others) {
       if (!overlap(a, b)) continue;
-      if (a.teacher_user_id && a.teacher_user_id === b.teacher_user_id)
+      if ((a.teacher_user_id && a.teacher_user_id === b.teacher_user_id) ||
+          (teacherPerson(a) && teacherPerson(a) === teacherPerson(b)))
         result.push({
           period_number: a.period_number,
           other_period: b.period_number,

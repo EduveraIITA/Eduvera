@@ -7,10 +7,14 @@ import { CampusModelCoreModule } from "../campus-model-core/campus-model-core.mo
 import { GovernanceModule } from "../governance/governance.module.js";
 import { TransportDutyModelBridgeService } from "./transport-duty-model-bridge.service.js";
 
+import { ResidentialOutingsController } from "./residential-outings.controller.js";
+import { ResidentialOutingReturnNoticesService } from "./residential-outing-return-notices.service.js";
+import { ResidentialOutingsService } from "./residential-outings.service.js";
+
 @Module({
   imports:[SchoolModule,CampusModelCoreModule,GovernanceModule],
-  controllers: [DepartureCoordinationController],
-  providers: [DepartureCoordinationService,TransportRetentionService,TransportDutyModelBridgeService],
-  exports: [TransportRetentionService],
+  controllers: [DepartureCoordinationController,ResidentialOutingsController],
+  providers: [DepartureCoordinationService,TransportRetentionService,TransportDutyModelBridgeService,ResidentialOutingsService,ResidentialOutingReturnNoticesService],
+  exports: [DepartureCoordinationService,TransportRetentionService],
 })
 export class DepartureCoordinationModule {}

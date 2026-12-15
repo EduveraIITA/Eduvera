@@ -1,11 +1,12 @@
 import { create } from 'qrcode/lib/core/qrcode';
+import type { GateActivity } from '../../../packages/contracts/src/wire/features/gate/api';
 
 export type GatePassKind = 'student' | 'pickup' | 'visitor';
 export interface GateManagementStudent { id: string; name: string; admission_number: string; class_label: string; plan_state: string | null; direction: 'in' | 'out' | null; plan_id?: string | null; plan_revision?: number | null; mode?: string | null; authority_id?: string | null; collector_name?: string | null }
 export interface GateManagementVisitor { id: string; school_id: string; name: string; purpose: string; state: string; revision: number; host_name?: string; expires_at?: string }
 export interface GateManagementWorkspace {
   visitors: GateManagementVisitor[];
-  activity: Array<{ id: string; name: string; detail: string; direction: 'in' | 'out'; occurred_at: string }>;
+  activity: GateActivity[];
   visitor_counts?: Record<string, number>;
   visitor_pagination?: { page: number; total_pages: number; total: number };
 }

@@ -1,3 +1,4 @@
+import { personInitials } from '../lib/workspace-labels';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CheckIcon } from 'phosphor-react-native/src/icons/Check';
@@ -24,7 +25,7 @@ export function AttendanceParticipantRow<TStatus extends string>({ participant, 
   const quickValues = new Set(quick.map(option => option.value)), other = statusOptions.filter(option => !quickValues.has(option.value));
   const chosen = statusOptions.find(option => option.value === status), isOther = status !== null && !quickValues.has(status);
   const statusColor = status === 'present' || status === 'excused' ? colors.positive : status === 'absent' ? colors.danger : status ? colors.warning : colors.muted;
-  const initials = participant.name.trim().split(/\s+/).map(part => part[0]).slice(0, 2).join('');
+  const initials = personInitials(participant.name);
   const identityContext = [participant.rollNumber !== undefined && participant.rollNumber !== null ? `Roll ${String(participant.rollNumber).padStart(2, '0')}` : '', participant.identifier, context].filter(Boolean).join(' · ');
   return <View style={[styles.card, { backgroundColor: conflict ? colors.warningSoft : colors.row, borderColor: conflict ? colors.warning : 'transparent', borderWidth: conflict ? 1 : 0 }]}>
     <View style={styles.identityRow}>

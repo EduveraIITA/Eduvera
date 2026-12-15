@@ -7,7 +7,7 @@ const root=(school:string,assessment:string)=>`/api/v1/schools/${encodeURICompon
 export interface ExamScheduleDraft {scheduled:string;duration:string;space:string;invigilators:string[];reason:string}
 export interface ExamSchedulePreview {
   previous:{scheduled_at:string;ends_at:string;space_id:string;invigilator_user_ids:string[]};
-  proposed:{scheduled_at:string;ends_at:string;space_id:string;space_name:string;duration_minutes:number;invigilator_user_ids:string[]};
+  proposed:{scheduled_at:string;ends_at:string;space_id:string;space_name:string;space_code?:string;space_location_label?:string;duration_minutes:number;invigilator_user_ids:string[]};
   candidate_count:number;reissued_invigilator_user_ids:string[];removed_invigilator_user_ids:string[];
   blockers:ExamReadinessBlocker[];confirmation_message:string;reason:string;can_publish:boolean;preview_hash:string;
 }
@@ -42,7 +42,10 @@ export function readExamSchedulePreview(value:unknown,detail:AssessmentDetail,pa
     ||!ids(previous.invigilator_user_ids)||JSON.stringify([...(previous.invigilator_user_ids as string[])].sort())!==JSON.stringify(old)
     ||!same(proposed.scheduled_at,payload.scheduled_at)||proposed.duration_minutes!==payload.duration_minutes||proposed.space_id!==payload.space_id
     ||!same(proposed.ends_at,new Date(Date.parse(payload.scheduled_at)+payload.duration_minutes*60000).toISOString())
-    ||typeof proposed.space_name!=='string'||!proposed.space_name.trim()||!ids(proposed.invigilator_user_ids)
+    ||typeof proposed.space_name!=='string'||!proposed.space_name.trim()
+    ||(proposed.space_code!==undefined&&(typeof proposed.space_code!=='string'||!proposed.space_code.trim()))
+    ||(proposed.space_location_label!==undefined&&(typeof proposed.space_location_label!=='string'||!proposed.space_location_label.trim()))
+    ||!ids(proposed.invigilator_user_ids)
     ||JSON.stringify([...(proposed.invigilator_user_ids as string[])].sort())!==JSON.stringify(selected)
     ||row.candidate_count!==op.candidates.length||typeof row.can_publish!=='boolean'||typeof row.preview_hash!=='string'||!/^[a-f0-9]{64}$/.test(row.preview_hash)
     ||row.reason!==payload.reason||typeof row.confirmation_message!=='string'||!ids(row.reissued_invigilator_user_ids)||!ids(row.removed_invigilator_user_ids)

@@ -1,7 +1,10 @@
+import { InstitutionSetupService } from "../institution-setup/institution-setup.service.js";
+import { existingAcademicYearKey, normalizeAcademicYear } from "../common/academic-year.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
+import { hasActiveModelEntity } from "../campus-model-core/operational-realm.js";
 import { invitationCodeHash, issueInvitationCode } from '../common/invitation-code.js';
 import { enqueueInvitation } from "../common/invitation-queue.js";
-import { BadRequestException, ConflictException, ForbiddenException, HttpException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, Inject, Injectable, NotFoundException, Optional, UnprocessableEntityException } from "@nestjs/common";
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { sql, type Kysely, type Selectable, type Transaction } from "kysely";
 import { z } from "zod";
@@ -16,7 +19,7 @@ import {
   type CoverageReconciliationInput,
   type StaffCoverageReconciliationPort,
 } from "../staff-operations/staff-coverage-reconciliation.service.js";
-import { catalogMutationSchema, classSchema, enrollmentSchema, invoiceSchema, parseStudentCsv, paymentSchema, personSchema, rolloverSchema, studentSchema, studentUpdateSchema, subjectSchema, termSchema, uuid } from "./schemas.js";
+import { catalogMutationSchema, classCreationSchema, classMatrixSchema, classUpdateSchema, enrollmentSchema, invoiceSchema, parseStudentCsv, paymentSchema, personSchema, rolloverSchema, studentSchema, studentUpdateSchema, subjectSchema, termSchema, uuid } from "./schemas.js";
 import { PersonAccountInvitationsService, assertLiveAppAccountControl, invitationWorkContext } from "./person-account-invitations.service.js";
 import { LegacyPeopleModelService } from "./legacy-people-model.service.js";
 import { FeeLedgerService } from "./fee-ledger.service.js";
@@ -50,6 +53,7 @@ export class OperationsService {
     @Optional() private readonly legacyPeopleModel?: LegacyPeopleModelService,
     @Optional() private readonly feeLedger?: FeeLedgerService,
     @Optional() private readonly catalogueModel?: AcademicCatalogueModelService,
+    @Optional() private readonly institutionSetup?: InstitutionSetupService,
   ) {}
 
   createSchool() {
@@ -255,7 +259,7 @@ export class OperationsService {
       sql`SELECT user_id,permission FROM school_access_exceptions WHERE school_id=${schoolId}::uuid
         AND status='active' AND campus_permission_date(${schoolId}::uuid) BETWEEN valid_from AND valid_until`.execute(this.db),
     ]);
-    return { school, students: students.rows, terms: terms.rows, classes: classes.rows, subjects: subjects.rows, members: members.rows, guardians: guardians.rows, enrollments: enrollments.rows, audit: audit.rows, invitations: invitations.rows, grants: grants.rows };
+    return { supports_class_matrix: true, supports_coaching_batches: true, supports_class_planning_term: true, school, students: students.rows, terms: terms.rows, classes: classes.rows, subjects: subjects.rows, members: members.rows, guardians: guardians.rows, enrollments: enrollments.rows, audit: audit.rows, invitations: invitations.rows, grants: grants.rows };
   }
 
   private async catalogUsage(db: Db, kind: "terms" | "classes" | "subjects", id: string) {
@@ -287,7 +291,7 @@ export class OperationsService {
   private async enqueueCatalogUpdate(
     db: Transaction<Database>,
     schoolId: string,
-    kind: "terms" | "classes" | "subjects",
+    kind: CatalogueKind,
     row: { id: string; revision: number },
     action: "created" | "updated",
   ) {
@@ -295,7 +299,7 @@ export class OperationsService {
       FROM school_memberships membership
       JOIN users account ON account.id=membership.user_id AND account.is_active
       WHERE membership.school_id=${schoolId}::uuid AND membership.is_active`.execute(db);
-    const aggregateType = { terms: "term", classes: "class", subjects: "subject" }[kind];
+    const aggregateType = { terms: "term", classes: "class", subjects: "subject", class_matrix: "class_matrix" }[kind];
     await db.insertInto("event_outbox").values({
       school_id: schoolId,
       event_type: "administration.updated",
@@ -316,6 +320,7 @@ export class OperationsService {
   }
 
   async saveCatalog(user: AuthUser, schoolId: string, kind: string, body: unknown, id?: string) {
+    if (kind === "class_matrix" && !id) return this.saveClassMatrix(user, schoolId, body);
     if (id) uuid.parse(id);
     if (kind !== "terms" && kind !== "classes" && kind !== "subjects") throw new NotFoundException();
     const catalogKind = kind;
@@ -326,12 +331,14 @@ export class OperationsService {
     if (identified && !id && controls.expected_revision !== undefined) throw new BadRequestException("A new catalogue record has no previous revision.");
     if (identified && id && identified.catalog_id !== id) throw new BadRequestException("This command belongs to another catalogue record.");
     const command: CatalogueCommand | null = identified ? { ...identified, expected_revision: id ? controls.expected_revision ?? -1 : 0 } : null;
-    const normalized = catalogKind === "terms" ? termSchema.parse(body) : catalogKind === "classes" ? classSchema.parse(body) : subjectSchema.parse(body);
+    const classCreation = catalogKind === "classes" && !id ? classCreationSchema.parse(body) : null;
+    if (("campus_id" in raw || "home_space_id" in raw) && (!classCreation || !command)) {
+      throw new BadRequestException("Campus and home room can be set when creating an identified class. Use Campus Setup for later moves.");
+    }
+    const normalized = catalogKind === "terms" ? termSchema.parse(body)
+      : catalogKind === "classes" ? classCreation ?? classUpdateSchema.parse(body) : subjectSchema.parse(body);
     const payload = { kind: catalogKind, id: command?.catalog_id ?? id ?? null, values: normalized,
       expected_revision: command?.expected_revision ?? controls.expected_revision ?? 0, confirmed: controls.confirmed, change_reason: controls.change_reason };
-    let preparedCommand: string | null = null, preparedNamespace: string | null = null;
-    const model = this.catalogueModel;
-    if (command && !model) throw new ConflictException("Exact catalogue recovery is unavailable. Nothing was saved.");
     if (id && controls.expected_revision === undefined) throw new BadRequestException("Refresh this record before editing it.");
     let auditMetadata: Record<string, unknown> = { catalog_kind: catalogKind };
     return this.mutate<CatalogueSaved>(user, schoolId, "sis.manage", `${catalogKind}.${id ? "updated" : "created"}`, async (db) => {
@@ -353,8 +360,8 @@ export class OperationsService {
           const current = await db.selectFrom("academic_terms").selectAll().where("id", "=", id).where("school_id", "=", schoolId).executeTakeFirst();
           if (!current) throw new NotFoundException();
           if (current.revision !== controls.expected_revision) throw new ConflictException("This term changed after you opened it. Refresh and review the latest values.");
-          if (current.academic_year !== data.academic_year) throw new CatalogueRuleRefusal("Create a new term to change the academic year.");
-          const values = { ...data, attendance_threshold: data.attendance_threshold.toFixed(2) };
+          if (normalizeAcademicYear(current.academic_year) !== data.academic_year) throw new CatalogueRuleRefusal("Create a new term to change the academic year.");
+          const values = { ...data, academic_year: current.academic_year, attendance_threshold: data.attendance_threshold.toFixed(2) };
           if (!changed(current, values, ["name", "starts_on", "ends_on", "attendance_threshold", "is_active"])) throw new CatalogueRuleRefusal("No term changes were detected.");
           const usage = await this.catalogUsage(db, catalogKind, id); requireReviewedImpact(usage);
           const row = await db.updateTable("academic_terms").set({ ...values, updated_by: user.id }).where("id", "=", id).where("revision", "=", controls.expected_revision).returningAll().executeTakeFirst();
@@ -363,30 +370,63 @@ export class OperationsService {
           await this.enqueueCatalogUpdate(db, schoolId, catalogKind, row, "updated");
           return { ...row, ...usage };
         }
-        const row = await db.insertInto("academic_terms").values({ ...(command ? { id: command.catalog_id } : {}), ...data, school_id: schoolId, attendance_threshold: data.attendance_threshold.toFixed(2), updated_by: user.id }).returningAll().executeTakeFirstOrThrow();
+        const row = await db.insertInto("academic_terms").values({ ...(command ? { id: command.catalog_id } : {}), ...data, academic_year: await existingAcademicYearKey(db, schoolId, data.academic_year) ?? data.academic_year, school_id: schoolId, attendance_threshold: data.attendance_threshold.toFixed(2), updated_by: user.id }).returningAll().executeTakeFirstOrThrow();
         auditMetadata = { catalog_kind: catalogKind, revision: row.revision };
         await this.enqueueCatalogUpdate(db, schoolId, catalogKind, row, "created");
         return { ...row, enrollment_count: 0, timetable_count: 0, register_count: 0, total: 0 };
       }
       if (kind === "classes") {
-        const data = classSchema.parse(body);
+        const { cohort_kind, shift_starts_at, shift_ends_at, ...details } = classUpdateSchema.parse(body);
+        const data = {
+          ...details,
+          ...(cohort_kind === undefined ? {} : {
+            cohort_kind,
+            shift_starts_at: shift_starts_at ? `${shift_starts_at}:00` : null,
+            shift_ends_at: shift_ends_at ? `${shift_ends_at}:00` : null,
+          }),
+        };
+        const validateNewTerm = async (currentTermId?: string | null) => {
+          const termId = data.planning_term_id;
+          if (!termId || termId === currentTermId) return;
+          const term = await db.selectFrom("academic_terms").select(["academic_year", "is_active"])
+            .where("id", "=", termId).where("school_id", "=", schoolId).forShare().executeTakeFirst();
+          if (!term?.is_active || normalizeAcademicYear(term.academic_year) !== data.academic_year) {
+            throw new CatalogueRuleRefusal("Choose an active term from this institution and academic year.");
+          }
+        };
         if (id) {
           const current = await db.selectFrom("class_sections").selectAll().where("id", "=", id).where("school_id", "=", schoolId).executeTakeFirst();
           if (!current) throw new NotFoundException();
           if (current.revision !== controls.expected_revision) throw new ConflictException("This class changed after you opened it. Refresh and review the latest values.");
-          if (current.academic_year !== data.academic_year) throw new CatalogueRuleRefusal("Create a new class for the next academic year.");
-          if (!changed(current, data, ["grade", "section", "board", "room_number"])) throw new CatalogueRuleRefusal("No class changes were detected.");
+          if (normalizeAcademicYear(current.academic_year) !== data.academic_year) throw new CatalogueRuleRefusal("Create a new class for the next academic year.");
+          await validateNewTerm(current.planning_term_id);
+          if (!changed(current, data, Object.keys(data).filter(field => field !== "academic_year"))) throw new CatalogueRuleRefusal("No class changes were detected.");
           const usage = await this.catalogUsage(db, catalogKind, id); requireReviewedImpact(usage);
-          const row = await db.updateTable("class_sections").set({ ...data, updated_by: user.id }).where("id", "=", id).where("revision", "=", controls.expected_revision).returningAll().executeTakeFirst();
+          const row = await db.updateTable("class_sections").set({ ...data, academic_year: current.academic_year, updated_by: user.id }).where("id", "=", id).where("revision", "=", controls.expected_revision).returningAll().executeTakeFirst();
           if (!row) throw new ConflictException("This class changed while it was being saved. Refresh and try again.");
           auditMetadata = { catalog_kind: catalogKind, revision: row.revision, reason: controls.change_reason, usage };
           await this.enqueueCatalogUpdate(db, schoolId, catalogKind, row, "updated");
           return { ...row, ...usage };
         }
-        const row = await db.insertInto("class_sections").values({ ...(command ? { id: command.catalog_id } : {}), ...data, school_id: schoolId, updated_by: user.id }).returningAll().executeTakeFirstOrThrow();
-        auditMetadata = { catalog_kind: catalogKind, revision: row.revision };
+        await validateNewTerm();
+        const row = await db.insertInto("class_sections").values({ ...(command ? { id: command.catalog_id } : {}), ...data, academic_year: await existingAcademicYearKey(db, schoolId, data.academic_year) ?? data.academic_year, school_id: schoolId, updated_by: user.id }).returningAll().executeTakeFirstOrThrow();
+        const requested = !!classCreation?.campus_id;
+        const authority = await this.authorize(user, schoolId, "sis.manage", db);
+        if (requested && authority.role !== "admin") throw new ForbiddenException("Campus placement requires an institution administrator.");
+        if (requested && !this.institutionSetup) throw new ConflictException("Campus placement is unavailable. Nothing was saved.");
+        let initialPlacement;
+        if (authority.role === "admin" && this.institutionSetup) {
+          try {
+            initialPlacement = await this.institutionSetup.placeNewClassIn(db, user, schoolId, row.id, classCreation ?? {}, command?.command_id);
+          } catch (error) {
+            if (error instanceof NotFoundException || error instanceof UnprocessableEntityException) throw new CatalogueRuleRefusal(error.message);
+            throw error;
+          }
+        }
+        auditMetadata = { catalog_kind: catalogKind, revision: row.revision, ...(initialPlacement ? { campus_id: initialPlacement.campus_id } : {}) };
         await this.enqueueCatalogUpdate(db, schoolId, catalogKind, row, "created");
-        return { ...row, enrollment_count: 0, timetable_count: 0, assignment_count: 0, total: 0 };
+        return { ...row, enrollment_count: 0, timetable_count: 0, assignment_count: 0, total: 0,
+          ...(initialPlacement ? { initial_placement: initialPlacement } : {}) };
       }
       const data = subjectSchema.parse(body);
       if (id) {
@@ -408,31 +448,81 @@ export class OperationsService {
     }, (result) => {
       const targetId = typeof result === "object" && result !== null && "id" in result && typeof result.id === "string" ? result.id : undefined;
       return { ...(targetId ? { targetId } : {}), metadata: auditMetadata };
-    }, command && model ? {
-      before: async db => {
-        const table = { terms: "academic_terms", classes: "class_sections", subjects: "subjects" }[catalogKind] as "academic_terms" | "class_sections" | "subjects";
-        const current = await db.selectFrom(table).select("revision").where("school_id", "=", schoolId).where("id", "=", command.catalog_id).executeTakeFirst();
-        const prepared = await model.prepare(db, user, schoolId, catalogKind, command, current?.revision ?? 0, payload);
-        if ("replay" in prepared) return { replay: prepared.replay };
-        if ('refusal' in prepared) return { refusal: prepared.refusal };
-        preparedCommand = prepared.command; preparedNamespace = prepared.namespace; return null;
+    }, command ? this.catalogueLifecycle(user, schoolId, catalogKind, command, payload, async db => {
+      const table = { terms: "academic_terms", classes: "class_sections", subjects: "subjects" } as const;
+      const current = await db.selectFrom(table[catalogKind]).select("revision").where("school_id", "=", schoolId)
+        .where("id", "=", command.catalog_id).executeTakeFirst();
+      return current?.revision ?? 0;
+    }) : undefined);
+  }
+
+  private catalogueLifecycle(user: AuthUser, schoolId: string, kind: CatalogueKind, command: CatalogueCommand,
+    payload: Record<string, unknown>, revision: (db: Transaction<Database>) => Promise<number>) {
+    const model = this.catalogueModel;
+    if (!model) throw new ConflictException("Exact catalogue recovery is unavailable. Nothing was saved.");
+    let preparedCommand: string | null = null, preparedNamespace: string | null = null;
+    return {
+      before: async (db: Transaction<Database>) => {
+        const prepared = await model.prepare(db, user, schoolId, kind, command, await revision(db), payload);
+        if (prepared.refusal) return { refusal: prepared.refusal };
+        if (prepared.replay) return { replay: prepared.replay };
+        preparedCommand = prepared.command;
+        preparedNamespace = prepared.namespace;
+        return null;
       },
-      after: async (db, result) => {
+      after: async (db: Transaction<Database>, result: CatalogueSaved) => {
         if (!preparedCommand) throw new ConflictException("The exact catalogue command was not prepared. Nothing was saved.");
-        await model.complete(db, user, schoolId, catalogKind, preparedCommand, result, command.command_id);
+        await model.complete(db, user, schoolId, kind, preparedCommand, result, command.command_id);
       },
       refusal: {
-        known: error => knownCatalogueRefusal(error, catalogKind),
-        complete: async (db, error) => {
-          if (!preparedCommand || !preparedNamespace) throw new ConflictException('The exact catalogue refusal could not be retained.');
-          return model.refuse(db, user, schoolId, catalogKind, command, preparedCommand, preparedNamespace, payload, error);
+        known: (error: unknown) => knownCatalogueRefusal(error, kind),
+        complete: async (db: Transaction<Database>, error: unknown) => {
+          if (!preparedCommand || !preparedNamespace) throw new ConflictException("The exact catalogue refusal could not be retained.");
+          return model.refuse(db, user, schoolId, kind, command, preparedCommand, preparedNamespace, payload, error);
         },
       },
-    } : undefined);
+    };
+  }
+
+  private async saveClassMatrix(user: AuthUser, schoolId: string, body: unknown) {
+    const raw = z.record(z.string(), z.unknown()).parse(body);
+    const { catalog_id, command_id, ...fields } = raw;
+    const command = { catalog_id: uuid.parse(catalog_id), command_id: uuid.parse(command_id), expected_revision: 0 };
+    const values = classMatrixSchema.parse(fields);
+    const payload = { kind: "class_matrix", id: command.catalog_id, values, expected_revision: 0, confirmed: false, change_reason: "" };
+    return this.mutate<CatalogueSaved>(user, schoolId, "sis.manage", "classes.batch_created", async db => {
+      const authority = await this.authorize(user, schoolId, "sis.manage", db);
+      if (values.campus_id && authority.role !== "admin") throw new ForbiddenException("Campus placement requires an institution administrator.");
+      if (values.campus_id && !this.institutionSetup) throw new ConflictException("Campus placement is unavailable. Nothing was saved.");
+      const year = await existingAcademicYearKey(db, schoolId, values.academic_year) ?? values.academic_year;
+      const rows = await db.insertInto("class_sections").values(values.grades.flatMap(grade => values.sections.map(section => ({
+        school_id: schoolId, academic_year: year, grade, section, board: values.board, room_number: "", updated_by: user.id,
+      })))).returning(["id", "grade", "section"]).execute();
+      const placements = new Map<string, string>();
+      if (authority.role === "admin" && this.institutionSetup) {
+        for (const row of rows) {
+          try {
+            const placement = await this.institutionSetup.placeNewClassIn(db, user, schoolId, row.id, values, command.command_id);
+            if (placement) placements.set(row.id, placement.campus_id);
+          } catch (error) {
+            if (error instanceof NotFoundException || error instanceof UnprocessableEntityException) throw new CatalogueRuleRefusal(error.message);
+            throw error;
+          }
+        }
+      }
+      const result = { id: command.catalog_id, school_id: schoolId, revision: 1, reviewed: values,
+        classes: rows.map(row => ({ ...row, campus_id: placements.get(row.id) ?? null })) };
+      await this.enqueueCatalogUpdate(db, schoolId, "class_matrix", result, "created");
+      return result;
+    }, result => ({ metadata: { count: Array.isArray(result.classes) ? result.classes.length : 0 } }),
+    this.catalogueLifecycle(user, schoolId, "class_matrix", command, payload, async db => {
+      const existing = await hasActiveModelEntity(db, schoolId, { domain: "academic_catalogue", domain_id: command.catalog_id });
+      return existing ? 1 : 0;
+    }));
   }
 
   async confirmCatalog(user: AuthUser, schoolId: string, kind: string, id: string, commandId: string) {
-    if (!["terms", "classes", "subjects"].includes(kind)) throw new NotFoundException();
+    if (!["terms", "classes", "subjects", "class_matrix"].includes(kind)) throw new NotFoundException();
     uuid.parse(id); uuid.parse(commandId);
     if (!this.catalogueModel) throw new ConflictException("Exact catalogue recovery is unavailable.");
     return this.db.transaction().execute(async db => {

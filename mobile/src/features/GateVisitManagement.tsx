@@ -17,15 +17,18 @@ import { GateVisitHistory } from './GateVisitHistory';
 
 type Direction = 'in' | 'out';
 interface Props {
-  href: string; detail: VisitDetail; locked: boolean; count: string;
+  href: string; detail: VisitDetail; locked: boolean; count: string; acceptedKey: string;
   onCount(value: string): void; when(value: string): string; timezone: string;
   onEdit(): void; onRecord(direction: Direction, count: number): void; onCancel(): void;
+  onCorrect(review: {expected_revision:number;direction:Direction;observed_count:number;correction:{movement_id:string;reason:string}}): void;
 }
 
 /** Plan changes and physical observations are separate decisions, always visible. */
-export function GateVisitManagement({ href, detail, locked, count, onCount, when, timezone, onEdit, onRecord, onCancel }: Props) {
+export function GateVisitManagement({ href, detail, locked, count, acceptedKey, onCount, when, timezone, onEdit, onRecord, onCancel, onCorrect }: Props) {
   const { colors, dark } = useTheme(), accent = productIconAppearance('gate', colors, dark);
   const [choice, setChoice] = useState<Direction>('in');
+  const [review, setReview] = useState<{id:string;revision:number;direction:Direction;original:number;count:string;reason:string}|null>(null);
+  useEffect(() => { setReview(null); }, [acceptedKey, href]);
   const direction = choice === 'in' && detail.can_record_arrival || !detail.can_record_exit ? 'in' : 'out';
   const options = [detail.can_record_arrival ? { value: 'in', label: 'Arrival' } : null, detail.can_record_exit ? { value: 'out', label: 'Exit' } : null].filter((value): value is { value: Direction; label: string } => !!value);
   const canRecord = options.some(option => option.value === direction), validCount = /^[1-9]\d{0,3}$/.test(count) && Number(count) <= 5000;
@@ -53,6 +56,10 @@ export function GateVisitManagement({ href, detail, locked, count, onCount, when
     ]);
   };
   const movement = detail.visit.last_movement, MovementIcon = movement?.direction === 'out' ? SignOutIcon : SignInIcon;
+  const movementId = detail.correctable_movement_id;
+  const currentReview = review?.id === movementId && review?.revision === detail.visit.revision;
+  const validCorrection = review && currentReview && /^[1-9]\d{0,3}$/.test(review.count) && Number(review.count) <= 5000 &&
+    Number(review.count) !== review.original && review.reason.trim().length >= 3;
   return <View style={styles.sections}>
     {detail.can_edit || detail.can_cancel ? <Section title="Manage visit"><View style={[styles.group, { backgroundColor: colors.row, borderColor: colors.border }]}>
       {detail.can_edit ? <Pressable accessibilityRole="button" accessibilityLabel="Edit visit" disabled={locked} accessibilityState={{ disabled: locked }} onPress={onEdit} style={({ pressed }) => [styles.actionRow, { opacity: locked ? .45 : pressed ? .65 : 1 }]}>
@@ -70,6 +77,20 @@ export function GateVisitManagement({ href, detail, locked, count, onCount, when
           {movement ? <Text style={[styles.caption, { color: colors.muted }]}>Latest recorded observation</Text> : null}
         </View>
       </View>
+      {movement && movementId && !review ? <Button kind="secondary" title="Correct latest count" disabled={locked} onPress={() =>
+        setReview({id:movementId,revision:detail.visit.revision,direction:movement.direction,original:movement.observed_count,count:String(movement.observed_count),reason:''})} /> : null}
+      {review ? <View style={styles.form}>
+        <Text style={[styles.support, { color: colors.muted }]}>{currentReview
+          ? 'The original count stays in history. The observation keeps its recorded time and direction.'
+          : 'The visit changed. Close this review and check the latest observation.'}</Text>
+        <Field label="Corrected count" value={review.count} onChangeText={value => setReview({...review,count:value})} keyboardType="number-pad" maxLength={4} editable={!locked && currentReview} />
+        <Field label="Reason for correction" value={review.reason} onChangeText={value => setReview({...review,reason:value})} multiline maxLength={500} editable={!locked && currentReview} />
+        <Button title="Save corrected count" disabled={locked || !validCorrection} onPress={() => {
+          if (!locked && validCorrection) onCorrect({expected_revision:review.revision,direction:review.direction,observed_count:Number(review.count),
+            correction:{movement_id:review.id,reason:review.reason.trim()}});
+        }} />
+        <Button kind="secondary" title="Cancel correction" disabled={locked} onPress={() => setReview(null)} />
+      </View> : null}
       {canRecord ? <View style={styles.form}>
         <Text style={[styles.formTitle, { color: colors.ink }]}>Record movement</Text>
         <SegmentedControl label="Observed movement" value={direction} options={options} onChange={value => setChoice(value as Direction)} disabled={locked} />

@@ -3,6 +3,7 @@ import type { SchedulePeriod } from './schedule-period';
 export interface AcademicPlannerData {
   classes:Array<{id:string;name:string}>;
   teachers:Array<{id:string;name:string}>;
+  recurring_staff_without_login?: Array<{ id: string; name: string }>;
   subjects:Array<{id:string;name:string}>;
   versions:Array<{id:string;class_section_id:string;state:'draft'|'published';starts_on:string;ends_on:string;baseline:boolean;periods:SchedulePeriod[]}>;
   calendar_exceptions:Array<{date:string;is_instructional:boolean}>;
@@ -35,7 +36,9 @@ export function effectivePeriodsForDate(data: AcademicPlannerData, date: string,
       ...period,
       class_section_id: schoolClass.id,
       class_name: schoolClass.name,
-      teacher_name: data.teachers.find((teacher) => teacher.id === period.teacher_user_id)?.name ?? null,
+      teacher_name: (period.teacher_person_id
+        ? data.recurring_staff_without_login?.find(person => person.id === period.teacher_person_id)?.name
+        : data.teachers.find(teacher => teacher.id === period.teacher_user_id)?.name) ?? null,
       display_title: data.subjects.find((subject) => subject.id === period.subject_id)?.name ?? period.title,
       version_id: version.id,
       version_state: version.state,
@@ -57,6 +60,7 @@ export function effectivePeriodsForDate(data: AcademicPlannerData, date: string,
       version_state: "published" as const,
       slot_type: slot.slot_type,
       room: slot.room,
+      ...(slot.space_id !== undefined ? { space_id: slot.space_id } : {}),
     }));
   }).sort((left, right) => left.starts_at.localeCompare(right.starts_at) || left.class_name.localeCompare(right.class_name));
 }

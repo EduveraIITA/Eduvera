@@ -10,6 +10,7 @@ import ts from 'typescript';
 import * as temporal from '../src/lib/browser-temporal';
 import * as care from '../src/lib/care-native';
 import * as institution from '../src/lib/native-institution-insights';
+import * as workspaceLabels from '../src/lib/workspace-labels';
 
 const require = createRequire(import.meta.url), root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { createRoot } = require('react-dom/client') as { createRoot(container: Element): { render(children: React.ReactNode): void; unmount(): void } };
@@ -49,13 +50,13 @@ function review() {
   let changeInput!: (event: { target: { value: string } }) => void;
   const webField = load('src/ui/TemporalField.web.tsx', {
     react: { ...React, createElement(type: unknown, props: Props, ...children: React.ReactNode[]) { if (type === 'input') changeInput = props.onChange; return React.createElement(type as React.ElementType, props, ...children); } },
-    'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { View: Box, Text }, '../lib/browser-temporal': temporal, './theme': theme,
+    'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { View: Box, Text }, '../lib/browser-temporal': temporal, './DomainControls': controls, './theme': theme,
 
   });
   const module = load('src/features/insights/InstitutionInsights.tsx', {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { View: Box, Text, Pressable: Button },
-    '../../ui/BackNavigation': {}, '../../lib/api': {}, '../../lib/query': {}, '../../lib/native-insights': {}, '../../lib/native-institution-insights': institution,
-    '../../ui/components': {}, '../../ui/DomainControls': controls, '../../ui/theme': theme, '../../ui/Icon': {}, '../../ui/TemporalField': webField,
+    '../../ui/BackNavigation': {}, '../../lib/workspace-labels': workspaceLabels, '../../lib/api': {}, '../../lib/query': {}, '../../lib/native-insights': {}, '../../lib/native-institution-insights': institution,
+    '../../ui/components': {}, '../../ui/DomainControls': controls, '../../ui/CampusFilter': {}, '../../ui/theme': theme, '../../ui/Icon': {}, '../../ui/TemporalField': webField,
     '../ResourcesScreen': { DomainText: Text }, './InsightVisuals': {},
   }, '\nexport { ReviewFilters };');
   return { Component: module.ReviewFilters as React.ComponentType<Props>, change: (value: string) => act(async () => changeInput({ target: { value } })) };
@@ -112,7 +113,8 @@ function careScreen(capabilities: string[], canManageTeam = false) {
     '@tanstack/react-query': { useQueryClient: () => ({}) }, '../../../packages/contracts/src/workspace-normalizer': { normalizeWorkspaceManifest: (value: unknown) => value, assertWorkspaceManifestContext() {} },
     '../auth/SessionProvider': { useSession: () => ({ schoolId, scopeKey: 'actor:campus:live', user: { id: 'actor' }, environment: { mode: 'live' } }) },
     '../lib/care-native': care, '../lib/use-care-native': { useCareJournal: () => controller, useCareRead: () => workspace }, '../lib/native-calendar': { nativeCalendarDay: () => '2026-10-29' }, '../lib/query': { useApi: () => query },
-    '../ui/BackNavigation': { ScreenBack: () => null, useCampusNavigation: () => ({}), useScreenExitGuard() {} }, '../ui/DomainControls': controls,
+    '../ui/BackNavigation': { ScreenBack: () => null, useCampusNavigation: () => ({}), useScreenExitGuard() {} },
+    '../ui/DomainControls': { ...controls, InfoDisclosure: ({ title, children }: Props) => React.createElement('details', null, React.createElement('summary', null, title), children) },
     '../ui/components': { Empty: Text, ListGroup: Box, Loading: Text, Notice: Text, Page: Box, Row: Text, Section: Box },
     './CareUI': { CareRecovery: () => null, CareSafety: () => null, CareText: Text, CareUnavailable: () => null },
     './CareForms': { CareIntakePane: () => React.createElement('div', null, 'Intake owner'), CareCasePane: () => React.createElement('div', null, 'Case owner') },

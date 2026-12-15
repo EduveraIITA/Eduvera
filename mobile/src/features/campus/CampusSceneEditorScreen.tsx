@@ -1,12 +1,17 @@
+import { campusAreaBoundaryIssue } from './CampusAreaMapPolicy';
+import { campusPlaceLabel } from '../../lib/campus-place-label';
+import { countLabel } from '../../lib/workspace-labels';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Image, View } from 'react-native';
+import { Image, Keyboard, Linking, Platform, Text, View } from 'react-native';
+import { useSharedValue } from 'react-native-reanimated';
+import { useIsFocused } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useOperatingPaneDimensions } from '../../ui/OperatingPane';
+import { useFocusOnOperatingPane, useOperatingPaneDimensions } from '../../ui/OperatingPane';
 import * as Crypto from 'expo-crypto';
 import type { CampusSceneImage, CampusSceneReceipt, CampusSceneWorkspace, ReviewedScenePlacesRequest } from '../../../../packages/contracts/src/campus-scenes/contracts';
 import type { CampusSceneDocument, CampusSceneElement, CampusSceneLocation, CampusScenePoint, CampusSceneSpace, CampusSceneImportCapabilities } from '../../../../packages/contracts/src/campus-scenes/types';
 import type { CampusSpace, InstitutionSetup } from '../../../../packages/contracts/src/institution';
-import { CAMPUS_SCENE_ASSETS } from '../../../../packages/contracts/src/campus-scenes/sceneAssets';
+import type { CampusSceneAsset } from '../../../../packages/contracts/src/campus-scenes/sceneAssets';
 import { clampPoint, defaultPoints, draftIssues, geometryType, moveElement } from '../../../../packages/contracts/src/campus-scenes/sceneEditing';
 import { mergeFloorPlanProposal, type SceneFloorPlanContext } from '../../../../packages/contracts/src/campus-scenes/sceneFloorPlans';
 import { furnishSceneRoom, type RoomFurnishingTemplate } from '../../../../packages/contracts/src/campus-scenes/sceneRoomTemplates';
@@ -15,9 +20,11 @@ import type { ScenePlaceKind } from '../../../../packages/contracts/src/campus-s
 import { scenePlaceFocus } from '../../../../packages/contracts/src/campus-scenes/scenePlaceCamera';
 import { useSession } from '../../auth/SessionProvider';
 import { apiFetch, getApiOrigin } from '../../lib/api';
+import { campusImageMatchesUpload } from '../../lib/campus-scene-image';
 import { useApi } from '../../lib/query';
 import { canResumeCampusMapSetup, canStartCampusMapSetup, campusSceneEditorFocus, campusSceneGuideIntent, campusSceneSourceState, nativeSceneDocument, retainedCampusMapBoundary } from '../../lib/campus-scene-policy';
-import { applyCampusMapHints, assistedFacilityReview, campusMapAssistance, type CampusMapAssistance } from '../../lib/campus-map-assistance';
+import { applyCampusMapHints, assistedFacilityReview, campusMapAssistance, campusPublicResearchStatus, type CampusMapAssistance } from '../../lib/campus-map-assistance';
+import { campusEditBox, campusRotationPoints, placeCampusElement, rotateCampusElement, transformCampusElement, type CampusTransformHandle } from '../../lib/campus-direct-edit';
 import { useSceneHistory } from '../../lib/campus-scene-history';
 import { useNativePendingAction, type NativePendingAction, type NativePendingFile, type NativePendingInput } from '../../lib/native-pending-action';
 import { shareCampusDraft } from '../../lib/share-local-document';
@@ -25,10 +32,11 @@ import { useOperationContext } from '../../lib/use-operation-context';
 import { useNativeSceneLighting } from '../../lib/native-scene-lighting';
 import { campusSceneFloorBelongsToBuilding } from '../../lib/campus-scene-inspector';
 import { Alert } from '../../ui/Alert';
+import { useTheme } from '../../ui/theme';
 import { ScreenBack, useScreenExitGuard } from '../../ui/BackNavigation';
 import { Button, Empty, Field, Loading, Notice, Page, Row, SearchField, Section } from '../../ui/components';
-import { ChoiceMenu, ControlButton, Disclosure, SegmentedControl } from '../../ui/DomainControls';
-import { DomainPages, DomainText, LabeledSwitch, domainHref, domainParams, type DomainScreenProps } from '../ResourcesScreen';
+import { LabeledSwitch, ChoiceMenu, ControlButton, Disclosure } from '../../ui/DomainControls';
+import { DomainPages, DomainText, domainHref, domainParams, type DomainScreenProps } from '../ResourcesScreen';
 import { NativePlaceCreate } from '../CanonicalSpaceCreate';
 import { CampusMapCanvas, initialCampusCamera } from './CampusMapCanvas';
 import { CampusSceneInspector } from './CampusSceneInspector';
@@ -37,12 +45,16 @@ import { CampusScenePlaceBatchReview, type CampusScenePlaceReview } from './Camp
 import { CampusSceneFloorPlanIntake, type NativeFloorPlanIntakeRequest } from './CampusSceneFloorPlanIntake';
 import { CampusSceneRoomFurnishing } from './CampusSceneRoomFurnishing';
 import { useCampusSceneImage } from './useCampusSceneImage';
-import { CampusAreaMap, type CampusAreaPoint } from './CampusAreaMap';
+import { CampusAreaMap, type CampusAreaPoint, type CampusAreaResearch, type CampusAreaResearchForm } from './CampusAreaMap';
+import type { CampusAreaSearchResult } from './CampusAreaMapFind';
 import { CampusMapAreaReview, canGuideCampusFacilities, type CampusMapReviewHint, type CampusMapReviewHints } from './CampusMapAreaReview';
 import { CampusIndoorMapping, type CampusIndoorSave } from './CampusIndoorMapping';
 import type { PublicFloorPlanRequest } from './CampusIndoorPlanDiscovery';
 import { campusInteriorBuildings, campusInteriorSetupStage } from './campus-interior-buildings';
 import { CampusSetupWorkspace } from './CampusSetupWorkspace';
+import { CampusLayoutCommandGroup, CampusLayoutWorkbench, type CampusLayoutInsets } from './CampusLayoutWorkbench';
+import type { CampusMapDropSurface } from './CampusMapCanvas.types';
+import { CampusLayoutAssetPicker, type CampusLayoutAssetDrag } from './CampusLayoutAssetPicker';
 import { CampusControl } from './CampusWorkspace';
 import { PlusIcon } from 'phosphor-react-native/src/icons/Plus';
 import { MinusIcon } from 'phosphor-react-native/src/icons/Minus';
@@ -55,7 +67,14 @@ type CampusSceneEditorProps = DomainScreenProps & {
  schoolId: string; campusId: string; mapFirst?: boolean;
  onChooseCampus?: () => void; onViewPublished?: () => void;
 };
+type FeatureDrawing = {
+ element: CampusSceneElement;
+ intent: 'add' | 'redraw';
+ points: CampusScenePoint[];
+ assertCurrent: () => void;
+};
 export function CampusSceneEditorScreen({href,onNavigate,schoolId,campusId,mapFirst,onChooseCampus,onViewPublished}:CampusSceneEditorProps){
+ useFocusOnOperatingPane();
  const session=useSession(),identity=JSON.stringify([session.scopeKey,schoolId,campusId]),root=`/api/v1/schools/${encodeURIComponent(schoolId)}/campus-scenes/${encodeURIComponent(campusId)}/`,query=useApi<CampusSceneWorkspace>(root+'workspace/'),lastKnown=useRef<{identity:string;workspace:CampusSceneWorkspace}|null>(null);
  if(query.data?.campus.id===campusId)lastKnown.current={identity,workspace:query.data};
  const workspace=lastKnown.current?.identity===identity?lastKnown.current.workspace:null;
@@ -65,7 +84,9 @@ export function CampusSceneEditorScreen({href,onNavigate,schoolId,campusId,mapFi
  return <NativeSceneEditor key={identity} {...{href,onNavigate,schoolId,campusId,root,sourceError,mapFirst,onChooseCampus,onViewPublished}} workspace={workspace} reload={async()=>{const result=await query.refetch({throwOnError:true});if(!result.data||result.data.campus.id!==campusId)throw new Error('The refreshed source belongs to another campus.');return result.data;}}/>;
 }
 function NativeSceneEditor({href,onNavigate,schoolId,campusId,root,workspace,reload,sourceError,mapFirst,onChooseCampus,onViewPublished}:CampusSceneEditorProps & {root:string;workspace:CampusSceneWorkspace;sourceError:string;reload():Promise<CampusSceneWorkspace>}){
- const session=useSession(),client=useQueryClient(),capture=useOperationContext(JSON.stringify([href,schoolId,campusId])),{height,width}=useOperatingPaneDimensions();
+ const session=useSession(),client=useQueryClient(),capture=useOperationContext(JSON.stringify([href,schoolId,campusId])),{width}=useOperatingPaneDimensions(),focused=useIsFocused(),{colors}=useTheme();
+ const wideLayout=width>=900;
+ const compactLayout=width<600;
  const history=useSceneHistory(workspace.scene?.draft??workspace.scene?.published?.document??emptyNativeScene(workspace.campus.name));
  const guide=campusSceneGuideIntent(href);
  const initialFocus=useRef(campusSceneEditorFocus(history.document,guide?.element??domainParams(href).get('element_id'))).current;
@@ -80,7 +101,35 @@ function NativeSceneEditor({href,onNavigate,schoolId,campusId,root,workspace,rel
    ? canStartCampusMapSetup(workspace,campusId,!sourceError) ? 'map'
      : canResumeCampusMapSetup(workspace,campusId,!sourceError) ? 'preview' : null
    : null);
- const [draftOpen,setDraftOpen]=useState(!workspace.scene||workspace.scene.draft!==null),[revision,setRevision]=useState(workspace.scene?.revision??0),[published,setPublished]=useState(workspace.scene?.published_version??null),[spaces,setSpaces]=useState<CampusSceneSpace[]>(workspace.spaces.map(p=>({...p,campus_id:campusId}))),[selected,setSelected]=useState<string|null>(initialFocus.selected),[floor,setFloor]=useState<string|null>(initialFocus.floor),[panel,setPanel]=useState<'map'|'preview'|'assisted'|'publication'|'indoor'|'source'|'items'|'review'|'places'|'floorplan'|null>(initialPanel),[mode,setMode]=useState<'2d'|'2.5d'>(initialFocus.mode),[camera,setCamera]=useState(initialCampusCamera),[asset,setAsset]=useState('0'),[drawing,setDrawing]=useState<CampusScenePoint[]|null>(null),[creating,setCreating]=useState(false),[floorPlan,setFloorPlan]=useState<SceneFloorPlanContext|null>(null),[search,setSearch]=useState(''),[page,setPage]=useState(1),[onlyPending,setOnlyPending]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState(''),[preparing,setPreparing]=useState(false),[floorImageId,setFloorImageId]=useState<string|undefined>(),[showGuide,setShowGuide]=useState(true),[reviewChecks,setReviewChecks]=useState({signature:'',values:[false,false,false]});
+ const [aerialReturn,setAerialReturn]=useState<'map'|'preview'|null>(null);
+ const [draftOpen,setDraftOpen]=useState(!workspace.scene||workspace.scene.draft!==null),[revision,setRevision]=useState(workspace.scene?.revision??0),[published,setPublished]=useState(workspace.scene?.published_version??null),[spaces,setSpaces]=useState<CampusSceneSpace[]>(workspace.spaces.map(p=>({...p,campus_id:campusId}))),[selected,setSelected]=useState<string|null>(initialFocus.selected),[floor,setFloor]=useState<string|null>(initialFocus.floor),[panel,setPanel]=useState<'map'|'preview'|'assisted'|'publication'|'indoor'|'source'|'add'|'tools'|'items'|'review'|'places'|'floorplan'|null>(initialPanel??(wideLayout&&!initialFocus.selected&&(!workspace.scene||workspace.scene.draft!==null)?'add':null)),[mode,setMode]=useState<'2d'|'2.5d'>(initialFocus.selected?initialFocus.mode:'2d'),[camera,setCamera]=useState(initialCampusCamera),[creating,setCreating]=useState(false),[floorPlan,setFloorPlan]=useState<SceneFloorPlanContext|null>(null),[search,setSearch]=useState(''),[page,setPage]=useState(1),[onlyPending,setOnlyPending]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState(''),[preparing,setPreparing]=useState(false),[floorImageId,setFloorImageId]=useState<string|undefined>(),[showGuide,setShowGuide]=useState(true),[reviewChecks,setReviewChecks]=useState({signature:'',values:[false,false,false]});
+ const [drawing,setDrawing]=useState<FeatureDrawing|null>(null);
+ const [detailsOpen,setDetailsOpen]=useState(!!initialFocus.selected);
+ const [placement,setPlacement]=useState<CampusSceneAsset|null>(null);
+ const placementIntent=useRef<{preset:CampusSceneAsset; floor:string|null; assertCurrent:()=>void}|null>(null);
+ const [mapInsets,setMapInsets]=useState<CampusLayoutInsets>({top:104,bottom:68,left:0,right:0,allowFitPan:true});
+ const [panMode,setPanMode]=useState(false),[spacePan,setSpacePan]=useState(false);
+ const panning=panMode||spacePan;
+ const assetDrag=useRef<CampusSceneAsset|null>(null);
+ const dropSurface=useRef<CampusMapDropSurface|null>(null);
+ const dragPoint=useSharedValue<CampusScenePoint|null>(null),autoPanned=useSharedValue(false);
+ const cancelPlacement=()=>{
+  if(assetDrag.current)dropSurface.current?.finish(null);
+  assetDrag.current=null;dragPoint.value=null;autoPanned.value=false;
+  placementIntent.current=null;setPlacement(null);
+ };
+ useEffect(()=>{
+  if(Platform.OS!=='web'||!focused)return;
+  const start=(event:KeyboardEvent)=>{
+   if(event.code!=='Space'||event.defaultPrevented||event.repeat||event.ctrlKey||event.metaKey||event.altKey)return;
+   if(event.target instanceof HTMLElement&&event.target.closest('button,input,textarea,select,a,[contenteditable],[role=button],[role=slider]'))return;
+   event.preventDefault();setSpacePan(true);
+  };
+  const stop=(event:KeyboardEvent)=>{if(event.code==='Space')setSpacePan(false);};
+  const blur=()=>setSpacePan(false);
+  window.addEventListener('keydown',start);window.addEventListener('keyup',stop);window.addEventListener('blur',blur);
+  return()=>{window.removeEventListener('keydown',start);window.removeEventListener('keyup',stop);window.removeEventListener('blur',blur);blur();};
+ },[focused]);
  const [indoorBuilding,setIndoorBuilding]=useState<string|null>(()=>document.elements.find(element=>element.id===initialFocus.selected&&element.kind==='building')?.space_id??null);
  const [indoorTarget,setIndoorTarget]=useState(requestedBuilding);
  const [indoorTargetId,setIndoorTargetId]=useState(requestedBuildingId);
@@ -97,6 +146,8 @@ function NativeSceneEditor({href,onNavigate,schoolId,campusId,root,workspace,rel
  };
  const [mapBoundary,setMapBoundary]=useState<CampusAreaPoint[]>(()=>document.source.drawn_boundary??[]);
  const [mapAttempted,setMapAttempted]=useState(false);
+ const [mapMatch,setMapMatch]=useState<CampusAreaSearchResult>();
+ const [mapResearch,setMapResearch]=useState<CampusAreaResearchForm>({});
  const [assistance,setAssistance]=useState<CampusMapAssistance|null>(null);
  const [confirmedFacilities,setConfirmedFacilities]=useState<CampusMapReviewHints>({});
  const [mapPlaceKinds,setMapPlaceKinds]=useState<ReadonlyMap<string,ScenePlaceKind>>(()=>new Map());
@@ -112,7 +163,7 @@ function NativeSceneEditor({href,onNavigate,schoolId,campusId,root,workspace,rel
    client.setQueryData(['campus',session.scopeKey,root+'workspace/'],value);
    if(action.endpoint.endsWith('/publish/')){
     void client.invalidateQueries({queryKey:['campus',session.scopeKey,root+'published/'],exact:true});
-    if(panel==='publication')setPanel(null);
+    if(panel==='publication'||panel==='review')setPanel(null);
    }
    const interiorStage=continueIndoors.current&&value.scene!.draft
     ? campusInteriorSetupStage(next,value.spaces,true) : null;
@@ -135,7 +186,7 @@ function NativeSceneEditor({href,onNavigate,schoolId,campusId,root,workspace,rel
    const image=receipt.image as CampusSceneImage;
    setPublicPlan({...target,image,label:receipt.label as string});
    setFloorImageId(image.id);setIndoorBuilding(target.buildingId);setIndoorTarget(null);setFloorplanReturn(true);setPanel('floorplan');
-  }else if(action.endpoint.endsWith('/images/')){const result=receipt.image as CampusSceneImage;if(action.payload.kind!=='multipart'||result.id!==action.clientId||result.sha256!==action.payload.file.hash||result.byte_size!==action.payload.file.size)throw new Error('The image receipt does not match the original upload.');imageReceipt.current=result;uploadedImage.current=result;setNotice('Source image saved. Continue with its layout or select the source again if you left this step.');}
+  }else if(action.endpoint.endsWith('/images/')){const result=receipt.image as CampusSceneImage;if(action.payload.kind!=='multipart'||result.id!==action.clientId||!campusImageMatchesUpload(result,action.payload.file))throw new Error('The image receipt does not match the original upload.');imageReceipt.current=result;uploadedImage.current=result;setNotice('Source image saved. Continue with its layout or select the source again if you left this step.');}
   else if(action.endpoint.endsWith('/imports/lookup/'))lookupReceipt.current=receipt.locations as CampusSceneLocation[];
   else if(action.endpoint.endsWith('/imports/')){
    const proposed=receipt.document;if(!nativeSceneDocument(proposed))throw new Error('The source layout could not be verified.');
@@ -148,7 +199,9 @@ function NativeSceneEditor({href,onNavigate,schoolId,campusId,root,workspace,rel
     setMapBoundary(fromBoundary?(proposed.source.drawn_boundary??payload.boundary??[]):[]);
     setAssistance(mapResult);setMapPlaceKinds(new Map());setConfirmedFacilities({});
     const interiorStage=fromBoundary&&continueIndoors.current ? campusInteriorSetupStage(proposed,spaces,true) : null;
-    history.change(proposed);setFloor(null);setMode(proposed.elements.length&&!proposed.source.map_coverage?'2.5d':'2d');
+    history.change(proposed);setFloor(null);
+    if(proposed.source.image_asset_id)setShowGuide(true);
+    setMode(proposed.elements.length&&!proposed.source.map_coverage&&!proposed.source.image_asset_id?'2.5d':'2d');
     setPanel(interiorStage==='assisted'?'assisted':fromBoundary?'preview':null);
    }
    setSelected(null);setCamera(initialCampusCamera);setNotice('Layout prepared. Review names, positions and campus links before saving or publishing.');
@@ -158,6 +211,9 @@ function NativeSceneEditor({href,onNavigate,schoolId,campusId,root,workspace,rel
  const retainedBoundary=useMemo(()=>retainedCampusMapBoundary(write.action,root+'imports/'),[write.action,root]);
  const sourceState=campusSceneSourceState(revision,knownRevision.current,!!sourceError),locked=write.locked||preparing||!draftOpen||sourceState!=='current',dirty=history.dirty||!!drawing||!!floorPlan,formOpen=creating||panel==='map'||panel==='preview'||panel==='assisted'||panel==='publication'||panel==='indoor'||panel==='places'||panel==='source'||panel==='floorplan',controlsLocked=locked||formOpen;
  useScreenExitGuard({blocked:write.busy||preparing,dirty:dirty&&!write.action,title:'Leave this campus draft?',message:'Unsaved drawing changes will be discarded. Saved drafts and retained commands remain available.'});
+ useEffect(()=>{
+  if (placement&&(controlsLocked||!focused||mode!=='2d')) cancelPlacement();
+ },[placement,controlsLocked,focused,mode]);
  const select=document.elements.find(e=>e.id===selected),items=document.elements.filter(e=>(!onlyPending||e.review_state!=='reviewed')&&`${e.label} ${e.kind}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())),actualPage=Math.min(page,Math.max(1,Math.ceil(items.length/8)));
  useLayoutEffect(()=>{
   if(!requestedIndoor){interiorEntry.current='';continueIndoors.current=false;return;}
@@ -181,7 +237,7 @@ function NativeSceneEditor({href,onNavigate,schoolId,campusId,root,workspace,rel
   if(requestedIndoor)onNavigate(domainHref('/more/virtual-campus',domainParams(href),{indoor:undefined,indoor_building:undefined,indoor_building_id:undefined}));
  },[href,panel,requestedIndoor,write.busy,preparing,onNavigate]);
  const outlineOnly=!!document.source.map_coverage&&document.elements.length===1&&document.elements[0]?.id==='map-boundary';
- const focusElement=selected??(outlineOnly&&panel==='preview'?'map-boundary':null);
+ const focusElement=(mode==='2.5d'||panel==='preview'||panel==='assisted'||panel==='publication'?selected:null)??(outlineOnly&&panel==='preview'?'map-boundary':null);
  const focus=useMemo(()=>scenePlaceFocus(document,focusElement,floorPlan?'2d':mode,floor),[document,focusElement,mode,floor,floorPlan]);
  const change=(next:CampusSceneDocument)=>{if(locked)return;history.change(next);setError('');};
  const update=(next:CampusSceneElement)=>change({...document,elements:document.elements.map(e=>e.id===next.id?next:e)});
@@ -190,12 +246,17 @@ function NativeSceneEditor({href,onNavigate,schoolId,campusId,root,workspace,rel
  const loadCurrent=()=>{if(dirty||panel==='source'||panel==='floorplan'){const check=capture();Alert.alert('Discard unsaved layout changes?', 'Load the current saved campus draft. Unsaved drawing, floor-plan and source choices will be discarded.',[{text:'Keep editing',style:'cancel'},{text:'Load saved draft',style:'destructive',onPress:()=>{try{check();void reloadSource(true);}catch{}}}]);}else void reloadSource(true);};
  const input=(suffix:string,body:Record<string,unknown>,extra:Partial<NativePendingInput>={}):NativePendingInput=>({endpoint:root+suffix+'/',method:suffix==='draft'?'PUT':'POST',serverKey:'idempotency_key',body,source:{kind:'campus_scene',sourceId:campusId,revision},...extra});
  const send=async(suffix:string,body:Record<string,unknown>,extra:Partial<NativePendingInput>={})=>{const ok=await write.run(input(suffix,body,extra));if(!ok)throw new Error('The layout action is not yet confirmed. Recover its retained original request before continuing.');};
- const upload=async(file:NativePendingFile,check:()=>void):Promise<CampusSceneImage>=>{check();if(knownRevision.current>revision)throw new Error('The campus draft changed. Your original file is retained; review the current saved draft before importing.');const cached=uploadedImage.current;if(cached&&cached.sha256===file.hash&&cached.byte_size===file.size&&cached.mime_type===file.type)return cached;imageReceipt.current=null;await send('images',{}, {multipart:{fields:{rights_confirmed:true},file}});check();const receipt=imageReceipt.current as CampusSceneImage|null;if(!receipt)throw new Error('The saved image receipt is unavailable.');if(knownRevision.current>revision)throw new Error('The campus draft changed while the source image was saved. Your original file is retained; review the current saved draft before importing.');return receipt;};
+ const upload=async(file:NativePendingFile,check:()=>void):Promise<CampusSceneImage>=>{check();if(knownRevision.current>revision)throw new Error('The campus draft changed. Your original file is retained; review the current saved draft before importing.');const cached=uploadedImage.current;if(cached&&campusImageMatchesUpload(cached,file))return cached;imageReceipt.current=null;await send('images',{}, {multipart:{fields:{rights_confirmed:true},file}});check();const receipt=imageReceipt.current as CampusSceneImage|null;if(!receipt)throw new Error('The saved image receipt is unavailable.');if(knownRevision.current>revision)throw new Error('The campus draft changed while the source image was saved. Your original file is retained; review the current saved draft before importing.');return receipt;};
  const lookupCampus=async(query:string)=>{
-  lookupReceipt.current=[];
-  const ok=await task(async()=>send('imports/lookup',{query}));
-  if(!ok)throw new Error('Campus search could not be confirmed. Check the layout action and retry.');
-  return lookupReceipt.current;
+  const check=capture();
+  // The owning API meters and records this search. Its result only selects a map
+  // viewport, so a provider timeout cannot reserve the layout write journal.
+  const result=await apiFetch<{locations:CampusSceneLocation[]}>(root+'imports/lookup/',{
+    method:'POST',body:JSON.stringify({query,idempotency_key:Crypto.randomUUID()}),
+  });
+  check();
+  if(!Array.isArray(result.locations)||result.locations.length>100)throw new Error('The campus search result could not be verified.');
+  return result.locations;
  };
  const openMapSource=()=>{
   if(controlsLocked)return;
@@ -207,11 +268,26 @@ function NativeSceneEditor({href,onNavigate,schoolId,campusId,root,workspace,rel
    {text:'Open map',onPress:()=>{try{check();open();}catch{}}},
   ]);
  };
- const importMapArea=(boundary:CampusAreaPoint[])=>task(async()=>{
+ const importMapArea=(boundary:CampusAreaPoint[],research?:CampusAreaResearch)=>task(async()=>{
   setMapBoundary(boundary);
   setMapAttempted(true);
-  await write.run(input('imports',{kind:'map_area',label:workspace.campus.name.slice(0,160),boundary}));
+  await write.run(input('imports',{kind:'map_area',label:workspace.campus.name.slice(0,160),boundary,...(research?{research}:{})}));
  });
+ const useOutlineOnly=(boundary:CampusAreaPoint[])=>{
+  if(locked||campusAreaBoundaryIssue(boundary))return;
+  const north=Math.max(...boundary.map(point=>point.latitude)),south=Math.min(...boundary.map(point=>point.latitude));
+  const west=Math.min(...boundary.map(point=>point.longitude)),east=Math.max(...boundary.map(point=>point.longitude));
+  const latitudeScale=111320,longitudeScale=latitudeScale*Math.cos((north+south)/2*Math.PI/180);
+  const width=(east-west)*longitudeScale+40,height=(north-south)*latitudeScale+40;
+  const points=boundary.map(point=>({x:(point.longitude-west)*longitudeScale+20,y:(north-point.latitude)*latitudeScale+20}));
+  history.change({...emptyNativeScene(workspace.campus.name),bounds:{width,height,unit:'metres'},
+    source:{kind:'open_map',label:'Drawn campus boundary',drawn_boundary:boundary,map_coverage:'boundary_only_unavailable'},
+    elements:[{id:'map-boundary',kind:'surface',label:'Drawn campus boundary',asset_key:'generic',
+      geometry:{type:'polygon',points},floor_id:null,space_id:null,review_state:'needs_review'}]});
+  setMapBoundary(boundary);setMapAttempted(false);setAssistance(null);setConfirmedFacilities({});setMapPlaceKinds(new Map());
+  setSelected(null);setFloor(null);setMode('2d');setError('');setPanel('preview');
+  setNotice('Boundary ready for review.');
+ };
  const recoverMapArea=()=>{
   if(!retainedBoundary)return;
   if(write.resumeHref){onNavigate(write.resumeHref);return;}
@@ -241,8 +317,9 @@ function NativeSceneEditor({href,onNavigate,schoolId,campusId,root,workspace,rel
  };
  const importSource=async(request:NativeCampusSourceRequest)=>{const ok=await task(async check=>{
   if(request.kind==='location')await send('imports',{kind:'location',location:request.location,radius_metres:request.radiusMetres});
+  else if(request.kind==='markup')await send('imports',{kind:'markup',text:request.text,label:request.label});
   else if(request.kind==='geojson')await send('imports',{kind:'geojson',text:request.text,label:request.label.slice(0,160),attribution:request.attribution,rights_confirmed:true});
-  else{const uploaded=await upload(request.file,check);if(request.traceOnly||(capabilities.data?.floor_plan_analysis?.available??capabilities.data?.image_analysis.available)!==true){const longest=Math.max(uploaded.width,uploaded.height);history.change({...emptyNativeScene(workspace.campus.name),bounds:{width:Math.max(1,Math.round(uploaded.width/longest*1000)),height:Math.max(1,Math.round(uploaded.height/longest*1000)),unit:'relative'},source:{kind:request.sourceKind,label:request.label.slice(0,160),image_asset_id:uploaded.id,notes:'Uploaded source image for manual tracing. No places are inferred.'}});setPanel(null);setAssistance(null);setMapPlaceKinds(new Map());setMode('2d');setNotice('Source ready. Add a feature and trace its outline on the plan.');}else await send('imports',{kind:'image',image_asset_id:uploaded.id,label:request.label.slice(0,160),source_kind:request.sourceKind,instructions:request.instructions});}
+  else{const uploaded=await upload(request.file,check);if(request.traceOnly||capabilities.data?.image_analysis.available!==true){const longest=Math.max(uploaded.width,uploaded.height);history.change({...emptyNativeScene(workspace.campus.name),bounds:{width:Math.max(1,Math.round(uploaded.width/longest*1000)),height:Math.max(1,Math.round(uploaded.height/longest*1000)),unit:'relative'},source:{kind:request.sourceKind,label:request.label.slice(0,160),image_asset_id:uploaded.id,notes:'Uploaded source image for manual tracing. No places are inferred.'}});setPanel(null);setAssistance(null);setMapPlaceKinds(new Map());setMode('2d');setNotice('Source ready. Add a feature and trace its outline on the plan.');}else await send('imports',{kind:'image',image_asset_id:uploaded.id,label:request.label.slice(0,160),source_kind:request.sourceKind,instructions:request.instructions});}
  });if(!ok)throw new Error('Source preparation is unconfirmed. Review the retained original action.');};
  const prepareFloor=async(request:Omit<NativeFloorPlanIntakeRequest,'file'>,label:string,loadImage:(check:()=>void)=>Promise<CampusSceneImage>)=>{const ok=await task(async check=>{
   const base=current.current,building=campusInteriorBuildings(base,spaces).find(e=>e.space_id===request.buildingId),place=spaces.find(p=>p.id===request.buildingId),floorPlace=spaces.find(p=>p.id===request.floorId&&p.status!=='inactive'&&campusSceneFloorBelongsToBuilding(p,request.buildingId,spaces));if(!building||!place?.revision||request.floorId&&!floorPlace?.revision)throw new Error('Refresh the exact mapped building and floor before continuing.');
@@ -276,8 +353,103 @@ function NativeSceneEditor({href,onNavigate,schoolId,campusId,root,workspace,rel
   buildingId:plan.buildingId,floorId:plan.floorId,...(!plan.floorId?{newFloor:{name:plan.floorLabel,code:''}}:{}),
   instructions:'',rightsConfirmed:true,traceOnly,
  },plan.label,async()=>plan.image).then(()=>setPublicPlan(null)).catch(()=>{});
- const add=()=>{const preset=CAMPUS_SCENE_ASSETS[Number(asset)];if(!preset||locked||document.elements.length>=2000)return;const indoor=!!floorPlan||!!floor||preset.kind==='room';if(preset.kind==='room'&&!floor&&!floorPlan){setError('Choose a mapped floor or prepare a floor plan before drawing rooms.');return;}const {key,kind,label,...style}=preset,id=Crypto.randomUUID(),points=defaultPoints(kind,document.bounds,document.elements.length),element:CampusSceneElement={id,kind,label,asset_key:key,...style,geometry:{type:geometryType(kind),points},space_id:null,floor_id:floorPlan?.floorId??floor,parent_element_id:floorPlan?.buildingElementId??(indoor?select?.id:null),review_state:'needs_review'};history.change({...document,elements:[...document.elements,element]});if(floorPlan)setFloorPlan({...floorPlan,elementIds:[...floorPlan.elementIds,id]});setSelected(id);setPanel(null);};
- const finishDrawing=()=>{if(!select||!drawing)return;const minimum=select.geometry.type==='polygon'?3:select.geometry.type==='polyline'?2:1;if(drawing.length<minimum){setError(`Add at least ${minimum} points to this outline.`);return;}update({...select,geometry:{...select.geometry,points:drawing},review_state:'needs_review'});setDrawing(null);};
+ const placementShape=(preset:CampusSceneAsset,id:string,points=defaultPoints(preset.kind,document.bounds)):CampusSceneElement=>{
+  const {key,kind,label,...style}=preset;
+  return {id,kind,label,asset_key:key,...style,
+   geometry:{type:geometryType(kind),points},space_id:null,
+   floor_id:floorPlan?.floorId??floor,parent_element_id:floorPlan?.buildingElementId??null,review_state:'needs_review'};
+ };
+ const beginDrawing=(element:CampusSceneElement,intent:FeatureDrawing['intent'],assertCurrent:()=>void,points:CampusScenePoint[]=[])=>{
+  setDrawing({element,intent,assertCurrent,points});setPanel(null);setDetailsOpen(false);
+  setSelected(intent==='redraw'?element.id:null);setMode('2d');setPanMode(false);setError('');
+ };
+ const stagePlacement=(preset:CampusSceneAsset,fromAssetDrag=false)=>{
+  if(controlsLocked||drawing||document.elements.length>=2000||preset.kind==='room'&&!floor&&!floorPlan)return false;
+  try {
+   const assertCurrent=capture();
+   if(!wideLayout){Keyboard.dismiss();if(!fromAssetDrag)setPanel(null);}
+   if(!fromAssetDrag&&geometryType(preset.kind)==='polyline'){
+    cancelPlacement();
+    beginDrawing(placementShape(preset,Crypto.randomUUID(),[]),'add',assertCurrent);
+    return true;
+   }
+   placementIntent.current={preset,floor,assertCurrent};
+   setPlacement(preset);setSelected(null);setDetailsOpen(false);setMode('2d');setPanMode(false);setError('');
+   return true;
+  } catch(cause) {setError(cause instanceof Error?cause.message:'Choose the feature again to place it.');return false;}
+ };
+ const appendFeature=(element:CampusSceneElement)=>{
+  history.change(scene=>({...scene,elements:[...scene.elements,element]}));
+  setFloorPlan(previous=>previous?{...previous,elementIds:[...previous.elementIds,element.id]}:null);
+  setSelected(element.id);setDetailsOpen(false);
+ };
+ const placeFeature=(point:CampusScenePoint)=>{
+  const intent=placementIntent.current;
+  if(!intent||controlsLocked||!focused||intent.floor!==floor||document.elements.length>=2000)return;
+  cancelPlacement();
+  try {intent.assertCurrent();} catch {return;}
+  const id=Crypto.randomUUID();
+  if(geometryType(intent.preset.kind)==='polyline'){
+   beginDrawing(placementShape(intent.preset,id,[]),'add',intent.assertCurrent,[clampPoint(point,document.bounds)]);
+  } else {
+   if(!wideLayout)setPanel(null);
+   appendFeature(placeCampusElement(placementShape(intent.preset,id),point,document));
+  }
+ };
+ const finishAssetDrag=(preset:CampusSceneAsset,point:CampusScenePoint|null)=>{
+  if(assetDrag.current!==preset)return;
+  dragPoint.value=null;
+  const mapPoint=dropSurface.current?.finish(point);
+  assetDrag.current=null;
+  if(mapPoint)placeFeature(mapPoint);
+  else cancelPlacement();
+ };
+ const transformFeature=(element:CampusSceneElement,handle:CampusTransformHandle,delta:CampusScenePoint)=>{
+  if(controlsLocked||!focused||drawing||placement||mode!=='2d'||selected!==element.id)return;
+  try {capture()();} catch {return;}
+  history.change(scene=>{
+   if(!scene.elements.includes(element))return scene;
+   const next=transformCampusElement(element,scene,handle,delta);
+   return next===element?scene:{...scene,elements:scene.elements.map(item=>item===element?next:item)};
+  });
+ };
+ const rotateFeature=(element:CampusSceneElement,degrees:number)=>{
+  if(controlsLocked||!focused||panning||drawing||placement||mode!=='2d'||selected!==element.id||!document.elements.includes(element))return;
+  try {capture()();} catch {return;}
+  const next=rotateCampusElement(element,document,degrees);
+  if(next===element){
+   if(Number.isFinite(degrees)&&Math.abs(degrees%360)>=.01)setError('That turn would go beyond the map. Try a smaller turn or move the feature inward.');
+   return;
+  }
+  update(next);
+ };
+
+ const drawingType=drawing?.element.geometry.type;
+ const drawingMinimum=drawingType==='polygon'?3:drawingType==='polyline'?2:1;
+ const cancelDrawing=()=>{setDrawing(null);setPanMode(false);setError('');};
+ const addDrawingPoint=(point:CampusScenePoint)=>{
+  if(!drawing||controlsLocked)return;
+  try {drawing.assertCurrent();} catch {return;}
+  const next=clampPoint(point,document.bounds);
+  setDrawing(previous=>{
+   if(!previous||previous.element!==drawing.element||previous.points.length>=500)return previous;
+   const last=previous.points.at(-1);
+   return last?.x===next.x&&last.y===next.y?previous:{...previous,points:[...previous.points,next]};
+  });
+ };
+ const finishDrawing=()=>{
+  if(!drawing||controlsLocked||drawing.points.length<drawingMinimum)return;
+  try {drawing.assertCurrent();} catch(cause) {
+   setError(cause instanceof Error?cause.message:'Return to this campus to finish drawing.');return;
+  }
+  const {element,points,intent}=drawing;
+  if(intent==='add'&&document.elements.length>=2000||intent==='redraw'&&!document.elements.includes(element)){
+   setError('This map changed. Cancel and start the drawing again.');return;
+  }
+  const next:CampusSceneElement={...element,geometry:{...element.geometry,points},review_state:'needs_review'};
+  if(intent==='add')appendFeature(next);else update(next);
+  cancelDrawing();
+ };
  const remove=()=>{if(!select)return;const check=capture();Alert.alert('Remove this illustration?', 'Its canonical campus place and resources stay in the campus directory. Child illustrations remain available for review.',[{text:'Keep',style:'cancel'},{text:'Remove',style:'destructive',onPress:()=>{try{check();change({...document,elements:document.elements.filter(e=>e.id!==select.id).map(e=>e.parent_element_id===select.id?{...e,parent_element_id:null,review_state:'needs_review'}:e)});if(floorPlan)setFloorPlan({...floorPlan,elementIds:floorPlan.elementIds.filter(id=>id!==select.id)});setSelected(null);}catch{}}}]);};
  const duplicate=()=>{if(!select||locked||document.elements.length>=2000)return;const next=moveElement({...select,id:Crypto.randomUUID(),source_feature_id:undefined,label:(select.label+' copy').slice(0,160),space_id:null,holding_id:null,navigation:undefined,navigation_connector:undefined},document.bounds.width*.02,document.bounds.height*.02,document.bounds);change({...document,elements:[...document.elements,next]});if(floorPlan)setFloorPlan({...floorPlan,elementIds:[...floorPlan.elementIds,next.id]});setSelected(next.id);};
  const furnish=(template:RoomFurnishingTemplate)=>{if(!select||locked)return;const result=furnishSceneRoom(document,select,template,Crypto.randomUUID);if(document.elements.length+result.elements.length>2000){setError('This furnishing exceeds the layout limit.');return;}change({...document,elements:[...document.elements,...result.elements]});if(floorPlan)setFloorPlan({...floorPlan,elementIds:[...floorPlan.elementIds,...result.elements.map(e=>e.id)]});setNotice(`${result.elements.length} editable furnishings added${result.omitted?`; ${result.omitted} did not fit inside the room`:''}. Link real equipment separately.`);};
@@ -291,11 +463,23 @@ function NativeSceneEditor({href,onNavigate,schoolId,campusId,root,workspace,rel
  const reviewPlaces=async(body:CampusScenePlaceReview)=>{const ok=await task(async()=>{await send('reviewed-places',body as unknown as Record<string,unknown>);await setup.refetch({throwOnError:true});});if(!ok)throw new Error('Place review is unconfirmed. Recover its exact original request.');};
  const issues=draftIssues(document),signature=JSON.stringify(document),checks=reviewChecks.signature===signature?reviewChecks.values:[false,false,false],readiness=sceneOnboardingReadiness(document,spaces);
  const viewHref=domainHref('/more/virtual-campus',params,{edit:undefined,element_id:undefined,panel:undefined,indoor:undefined,indoor_building:undefined,indoor_building_id:undefined});
- const layoutFeedback=<>{write.error||error?<Notice tone="warning" message={error||write.error}/>:null}{notice?<Notice message={notice}/>:null}{write.action?<Section title="Retained layout action"><DomainText>{write.action.phase==='accepted'?'The owning service acknowledged this action. Recovery only reads the saved receipt and current campus.':'The original request, source revision, file and key are retained. Recover that exact request before editing.'}</DomainText><Button title={write.resumeHref?'Open original layout action':write.action.phase==='accepted'?'Read saved layout result':'Recover original layout request'} busy={write.busy} onPress={()=>write.resumeHref?onNavigate(write.resumeHref):void write.recover()}/></Section>:null}</>;
+ const layoutFeedback=<>{write.error||error?<Notice tone="warning" message={error||write.error}/>:null}{notice&&notice!=='Campus draft saved.'?<Notice message={notice}/>:null}{write.action?<Section title="Retained layout action"><DomainText>{write.action.phase==='accepted'?'The owning service acknowledged this action. Recovery only reads the saved receipt and current campus.':'The original request, source revision, file and key are retained. Recover that exact request before editing.'}</DomainText><Button title={write.resumeHref?'Open original layout action':write.action.phase==='accepted'?'Read saved layout result':'Recover original layout request'} busy={write.busy} onPress={()=>write.resumeHref?onNavigate(write.resumeHref):void write.recover()}/></Section>:null}</>;
  const guidedCanvas=panel==='preview'||panel==='assisted'||panel==='publication';
+ const showProperties=!!select&&detailsOpen&&!formOpen&&!drawing&&!placement&&panel!=='review';
+ const selectMapFeature=(id:string)=>{
+  if(panning||locked||drawing||placement||panel==='review'||(formOpen&&panel!=='preview'))return;
+  setSelected(id);
+  setDetailsOpen(!formOpen);
+  if(panel!=='preview'&&!(wideLayout&&panel==='add'))setPanel(null);
+ };
+ const draggingLine=!!placement&&!!assetDrag.current&&geometryType(placement.kind)==='polyline';
  const sceneCanvas=<CampusMapCanvas contextKey={session.scopeKey} draftPreview includeSurroundings={!guidedCanvas}
-  viewportInsets={guidedCanvas?{top:32,bottom:32}:undefined} editorInterior={floorPlan??undefined} scene={document} floor={floor} mode={floorPlan?'2d':mode} selected={selected} route={null} unavailable={[]} camera={camera} onCameraChange={setCamera} onSelect={id=>{if(!locked&&!drawing&&(!formOpen||panel==='preview')){setSelected(id);if(panel!=='preview')setPanel(null);}}} lighting={lighting.lighting} sunlight={lighting.sunlight} focus={focus} sourceImageUrl={showGuide&&(floorPlan||mode==='2d')?(floorPlan?floorImage.url:floor?undefined:image.url):undefined} sourceImageBounds={floorPlan?{...floorPlan.imageBounds,rotationDeg:floorPlan.imageRotationDeg}:undefined} drawingPoints={drawing??undefined} onPoint={drawing&&!locked?point=>setDrawing(previous=>[...(previous??[]),clampPoint(point,document.bounds)].slice(0,500)):undefined}/>;
- const layoutCanvas=<View style={{height:Math.max(320,Math.min(680,height*(width>900?.58:.46))),borderRadius:20,overflow:'hidden'}}>{sceneCanvas}</View>;
+  viewportInsets={guidedCanvas?{top:32,bottom:32}:mapInsets} editorInterior={floorPlan??undefined} scene={document} floor={floor} mode={floorPlan?'2d':mode} selected={selected} revealSelection={showProperties} route={null} unavailable={[]} camera={camera} onCameraChange={setCamera} onSelect={selectMapFeature} lighting={lighting.lighting} sunlight={lighting.sunlight} focus={focus} sourceImageUrl={showGuide&&(floorPlan||mode==='2d')?(floorPlan?floorImage.url:floor?undefined:image.url):undefined} sourceImageBounds={floorPlan?{...floorPlan.imageBounds,rotationDeg:floorPlan.imageRotationDeg}:undefined} drawingPoints={drawing?.points}
+  editorPlacement={guidedCanvas?undefined:{point:dragPoint,autoPanned,surface:dropSurface,startMarker:draggingLine,footprint:placement&&assetDrag.current&&!draggingLine?campusEditBox(placeCampusElement(placementShape(placement,'preview'),{x:document.bounds.width/2,y:document.bounds.height/2},document),document):undefined}}
+  onBackgroundTap={!panning&&!controlsLocked&&!drawing&&!placement&&(!panel||wideLayout&&panel==='add')?()=>{setSelected(null);setDetailsOpen(false);}:undefined}
+  onTransform={!panning&&!controlsLocked&&focused&&!drawing&&!placement&&(!panel||wideLayout&&panel==='add')?transformFeature:undefined}
+  onRotate={!panning&&!controlsLocked&&focused&&!drawing&&!placement&&(!panel||wideLayout&&panel==='add')?rotateFeature:undefined}
+  onPoint={!panning&&placement&&!controlsLocked&&!assetDrag.current?placeFeature:!panning&&drawing&&!controlsLocked?addDrawingPoint:undefined}/>;
  const mapFeedback=write.error||error||write.action ? layoutFeedback : undefined;
  const hasIndoorBuilding=campusInteriorBuildings(document,spaces).length>0;
  const openIndoor=(returnTo:'preview'|null)=>{
@@ -324,17 +508,30 @@ function NativeSceneEditor({href,onNavigate,schoolId,campusId,root,workspace,rel
   busyLabel:preparing?'Preparing your layout…':'Checking layout…',
   disabled:write.blocked,onPress:recoverMapArea,
  } : undefined;
- const traditional={label:'Traditional setup',run:()=>{continueIndoors.current=false;setSelected(null);setPanel(null);}};
- const otherSource={label:'Use a site plan or map file',run:()=>setPanel('source')};
+ const openDrawing=()=>{
+  continueIndoors.current=false;
+  setSelected(null);setDetailsOpen(false);setMode('2d');setPanMode(false);setPanel(wideLayout?'add':null);
+ };
+ const editDrawing={label:'Edit campus drawing',run:openDrawing};
+ const traditional=document.elements.length?editDrawing:{label:'Start from blank canvas',run:openDrawing};
+ const startAerial=(back:'map'|'preview',boundary?:CampusAreaPoint[])=>{
+  if(boundary)setMapBoundary(boundary);
+  setAerialReturn(back);setSelected(null);setPanel('source');
+ };
+ const otherSource={label:'Use a site plan or map file',run:()=>{setAerialReturn(null);setPanel('source');}};
  if((panel==='map'||draftOpen&&retainedBoundary)&&sourceState==='current')return <CampusSetupWorkspace
   campusName={workspace.campus.name} phase="boundary" feedback={mapRecovery||mapGenerationError?undefined:mapFeedback} locked={lockNavigation} onClose={leaveSetup}
-  options={mapRecovery?[]:[otherSource,traditional,...(onChooseCampus?[{label:'Choose a different campus',run:()=>{setPanel(null);onChooseCampus();}}]:[])]}
-  map={!write.ready||(!mapRecovery&&capabilities.isPending)?<Loading label="Opening the map…"/>:mapRecovery||capabilities.data?.map_area?.available===true&&!capabilities.error
-   ? <CampusAreaMap fullscreen initialBoundary={retainedBoundary??mapBoundary} simulation={session.environment.mode==='simulation'}
+  secondary={mapRecovery?undefined:traditional}
+  options={mapRecovery?[]:[otherSource,...(onChooseCampus?[{label:'Choose a different campus',run:()=>onChooseCampus()}]:[])]}
+  map={!write.ready?<Loading label="Opening the map…"/>:<CampusAreaMap fullscreen initialBoundary={retainedBoundary??mapBoundary} simulation={session.environment.mode==='simulation'}
       busy={lockNavigation} disabled={locked} onSearch={capabilities.data?.map_search.available?lookupCampus:undefined}
       recovery={mapRecovery} generation={mapGenerationError?{message:mapGenerationError,label:'Try generating again'}:undefined}
-      onAreaSelected={boundary=>void importMapArea(boundary)}/>
-   : <View style={{padding:24,gap:12}}><Notice message={capabilities.error?.message??capabilities.data?.map_area?.reason??'Map setup is unavailable. You can start from a site plan.'}/><Button title="Use another source" kind="secondary" onPress={otherSource.run}/>{capabilities.error?<Button title="Retry map" kind="secondary" onPress={()=>void capabilities.refetch()}/>:null}</View>}/>;
+      importAvailable={capabilities.data?.map_area?.available===true&&!capabilities.error}
+      researchAvailable={capabilities.data?.map_area?.ai_available===true&&!capabilities.error}
+      canSearchPublicSources={capabilities.data?.map_area?.public_search_available===true}
+      mapMatch={mapMatch} onMapMatch={setMapMatch} researchForm={mapResearch} onResearchForm={setMapResearch}
+      onOutlineOnly={useOutlineOnly} onAerial={session.environment.mode==='live' ? boundary=>startAerial('map',boundary) : undefined} onAreaSelected={(boundary,research)=>void importMapArea(boundary,research)}/>}/>;
+
  if((panel==='preview'||panel==='assisted'||panel==='publication')&&sourceState==='current'){
   const settingUpFacilities=panel==='assisted',reviewingPublication=panel==='publication';
   const guidanceSource=assistance??{status:session.environment.mode==='simulation'?'simulation' as const:'map_only' as const,messages:[]};
@@ -345,10 +542,28 @@ function NativeSceneEditor({href,onNavigate,schoolId,campusId,root,workspace,rel
   const adjustBoundary={label:'Adjust boundary',run:()=>{setSelected(null);setPanel('map');}};
   const startFacilities={label:'Set up facilities',run:()=>{setSelected(null);setPanel('assisted');}};
   const coverage=document.source.map_coverage;
-  const addFeatures={label:'Add map features',run:traditional.run};
   const coverageMessage=coverage==='boundary_only_unavailable'
    ? 'Map data is temporarily unavailable. Your draft starts with the boundary you drew.'
    : coverage==='boundary_only_empty' ? 'The map source returned no features inside your selection. Your draft starts with the boundary you drew.' : '';
+  const canAttachAerial=session.environment.mode==='live'&&!settingUpFacilities&&!reviewingPublication;
+  const aerialSource={label:'Attach aerial image',run:()=>startAerial('preview')};
+  const showSources=!settingUpFacilities&&!reviewingPublication
+    && (document.source.kind==='open_map'||guidanceSource.status==='simulation');
+  const mapEvidence=document.source.map_evidence;
+  const researchSuggestions=assistance?.research?.suggestions??[];
+  const layoutSources=showSources?<Section title="Layout sources">
+    <DomainText>{document.source.provider??'Map outline'}</DomainText>
+    {mapEvidence?<DomainText>
+      {mapEvidence.named_features ? `${countLabel(mapEvidence.named_features,'mapped feature')} with source names.` : 'The map supplied no feature names.'}
+      {mapEvidence.buildings_with_levels ? ` ${countLabel(mapEvidence.buildings_with_levels,'building')} with source floor counts.` : ''}
+      {mapEvidence.buildings_without_levels ? ` Floor counts are unknown for ${countLabel(mapEvidence.buildings_without_levels,'building')}. Their heights may be illustrative.` : ''}
+    </DomainText>:<DomainText>Check the imported names and floors in the editor. Older drafts may lack details about their sources.</DomainText>}
+    <DomainText>{campusPublicResearchStatus(document,assistance)}</DomainText>
+    {canAttachAerial?<View style={{gap:4}}>
+      <DomainText>No aerial image was used. Do you have an aerial image of this campus?</DomainText>
+      <ControlButton alignStart title={aerialSource.label} disabled={locked} onPress={aerialSource.run}/>
+    </View>:null}
+  </Section>:null;
   const approvalChecks=['The outlines, entrances and paths match our campus.','I checked the names and floor counts.','The facilities are connected to the right places.'];
   const needsReview=document.elements.some(element=>element.review_state!=='reviewed');
   const publicationPane=<Section title="Confirm the campus layout">
@@ -375,15 +590,22 @@ function NativeSceneEditor({href,onNavigate,schoolId,campusId,root,workspace,rel
    featureCount={document.elements.filter(element=>!coverage||element.id!=='map-boundary').length}
    layoutDetail={outlineOnly?'Boundary draft':undefined}
    onClose={settingUpFacilities||reviewingPublication?()=>{setSelected(null);setPanel('preview');}:leaveSetup}
-   options={settingUpFacilities||reviewingPublication?[]:[...(hasIndoorBuilding&&hasFacilities?[startIndoor]:[]),adjustBoundary,traditional]}
-   primary={hasFacilities?startFacilities:hasIndoorBuilding?startIndoor:outlineOnly?(dirty?saveDraft:addFeatures):dirty&&document.elements.length?saveDraft:document.elements.length?publishReview:adjustBoundary}
-   secondary={hasFacilities||hasIndoorBuilding?(dirty?saveDraft:publishReview):outlineOnly?(dirty?addFeatures:adjustBoundary):undefined}
+   options={settingUpFacilities||reviewingPublication?[]:[...(hasIndoorBuilding&&hasFacilities?[startIndoor]:[]),...(outlineOnly&&!dirty?[]:[adjustBoundary])]}
+   drawingAction={settingUpFacilities||reviewingPublication||outlineOnly?undefined:editDrawing}
+   primary={hasFacilities?startFacilities:hasIndoorBuilding?startIndoor:outlineOnly?(dirty?saveDraft:editDrawing):dirty&&document.elements.length?saveDraft:document.elements.length?publishReview:adjustBoundary}
+   secondary={hasFacilities||hasIndoorBuilding?(dirty?saveDraft:publishReview):outlineOnly?(dirty?editDrawing:adjustBoundary):undefined}
    mapTools={<>
     <CampusControl label="Zoom in" icon={PlusIcon} onPress={()=>setCamera(previous=>({...previous,zoom:Math.min(7,previous.zoom*1.35)}))}/>
     <CampusControl label="Zoom out" icon={MinusIcon} onPress={()=>setCamera(previous=>({...previous,zoom:Math.max(1,previous.zoom/1.35)}))}/>
     <CampusControl label="Fit campus" icon={CrosshairSimpleIcon} onPress={()=>setCamera(initialCampusCamera)}/>
    </>}
-   guidance={reviewingPublication?publicationPane:undefined}
+   guidance={reviewingPublication?publicationPane:showSources?<>{layoutSources}
+    {researchSuggestions.length?<Section title="Public-source suggestions">
+     <DomainText>Verify these details before applying them to the layout.</DomainText>
+     {researchSuggestions.map(item=><Row key={JSON.stringify([item.name,item.url])} title={item.name} detail={item.detail}
+      onPress={()=>void Linking.openURL(item.url).catch(()=>setError('Could not open this public source.'))}/>)}
+    </Section>:null}
+   </>:undefined}
    editorGuidance={settingUpFacilities?<CampusMapAreaReview assistance={guidanceSource}
     document={document} disabled={locked} initialHints={confirmedFacilities} interiors={continueIndoors.current}
     onFocus={featureId=>{setSelected(featureId);setCamera(initialCampusCamera);}}
@@ -409,25 +631,127 @@ function NativeSceneEditor({href,onNavigate,schoolId,campusId,root,workspace,rel
    {text:'Reopen as a draft',onPress:()=>{try{check();reopen();}catch{}}},
   ]);
  };
- return <Page key="campus-editor" title="Campus layout" subtitle={`${workspace.campus.name} · ${dirty?'Unsaved changes':revision?'Saved draft':'New draft'}`} maxWidth={1400}>{!mapFirst?<ScreenBack title={guide?"Back to campus setup guide":"Back to virtual campus"} fallbackHref={guide?.href??viewHref}/>:null}{guide?<Notice message="Build your campus one part at a time. Save this draft to continue later; add detail when it helps your campus."/>:null}{!draftOpen?<Section title="Published campus view"><DomainText>{continueIndoors.current?'Reopen the campus layout to map its floors and rooms. Members can still use the published map.':'Reopen this reviewed version to make a new draft. The published map stays available while you edit.'}</DomainText>{onViewPublished&&published?<Button title="View published campus" disabled={write.locked||preparing} onPress={onViewPublished}/>:null}<Button title="Reopen as a draft" disabled={write.locked||preparing} busy={write.busy} onPress={reopenDraft}/></Section>:null}
- {sourceState!=='current'?<Section title={sourceState==='changed'?'The saved campus draft changed':'Current source unavailable'}><Notice tone="warning" message={sourceState==='changed'?'Your local drawing is retained. Review the current saved draft before making another layout change.':`Your local drawing is retained. Changes are paused until the saved source can be checked. ${sourceError}`}/><ControlButton title="Check saved source" disabled={write.locked||preparing} onPress={()=>void reloadSource()}/><ControlButton title="Load current saved draft" disabled={write.locked||preparing} onPress={loadCurrent}/></Section>:null}
- {layoutFeedback}
- <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><ControlButton title="Export draft" disabled={write.busy||preparing} onPress={()=>{try{const check=capture();void shareCampusDraft(JSON.stringify(document,null,2),`${document.name.replace(/[^a-zA-Z0-9_-]/g,'-')||'campus'}-draft.json`,check).catch(cause=>setError(cause instanceof Error?cause.message:'Draft export unavailable.'));}catch(cause){setError(cause instanceof Error?cause.message:'Draft export unavailable.');}}}/><ControlButton title="Undo" disabled={controlsLocked||!history.canUndo||!!drawing||!!floorPlan} onPress={()=>history.undo()}/><ControlButton title="Redo" disabled={controlsLocked||!history.canRedo||!!drawing||!!floorPlan} onPress={()=>history.redo()}/><ControlButton title="Save draft" kind="primary" disabled={controlsLocked||!!drawing||!!floorPlan||!history.dirty&&revision>0} busy={write.busy} onPress={()=>void task(async()=>send('draft',{document,expected_revision:revision}))}/><ControlButton title={panel==='review'?'Keep editing':'Review & publish'} disabled={controlsLocked||!!drawing} onPress={()=>{setPanel(panel==='review'?null:'review');setSelected(null);}}/></View>
- {layoutCanvas}
- <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><ControlButton title="Zoom in" onPress={()=>setCamera({...camera,zoom:Math.min(7,camera.zoom*1.35)})}/><ControlButton title="Zoom out" onPress={()=>setCamera({...camera,zoom:Math.max(1,camera.zoom/1.35)})}/><ControlButton title="Fit" onPress={()=>setCamera(initialCampusCamera)}/><SegmentedControl label="Map view" value={floorPlan?'2d':mode} disabled={!!drawing||!!floorPlan||formOpen} options={[{value:'2d',label:'Plan'},{value:'2.5d',label:'2.5D'}]} onChange={value=>setMode(value as typeof mode)}/></View>
- {image.error?<Notice tone="warning" message={image.error}/>:null}{image.url||floorImage.url?<LabeledSwitch label="Show private tracing guide" value={showGuide} onChange={setShowGuide}/>:null}
- {drawing?<Section title="Trace this feature"><DomainText>Tap its corners in order. Drag to pan and pinch to zoom. Finish when its outline matches the plan.</DomainText><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><ControlButton title={`Finish outline · ${drawing.length} points`} kind="primary" disabled={controlsLocked} onPress={finishDrawing}/><ControlButton title="Undo point" disabled={controlsLocked||!drawing.length} onPress={()=>setDrawing(drawing.slice(0,-1))}/><ControlButton title="Cancel tracing" disabled={controlsLocked} onPress={()=>setDrawing(null)}/></View></Section>:null}
- {!drawing?<><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><ControlButton title="Start from a source" disabled={controlsLocked||!!floorPlan} onPress={()=>{setPanel('source');setSelected(null);}}/><ControlButton title="Outline on map" disabled={controlsLocked||!!floorPlan} onPress={openMapSource}/>{(assistance||canResumeCampusMapSetup(workspace,campusId,true))&&!floorPlan?<ControlButton title="Open guided campus setup" disabled={controlsLocked} onPress={()=>setPanel('preview')}/>:null}<ControlButton title="Items" disabled={controlsLocked} onPress={()=>{setPanel('items');setSelected(null);}}/><ControlButton title={floorPlan?'Review floor plan':'Connect places'} disabled={controlsLocked} onPress={()=>{setPanel('places');setSelected(null);}}/>{hasIndoorBuilding?<ControlButton title="Map building interiors" disabled={controlsLocked} onPress={()=>openIndoor(null)}/>:null}<ControlButton title="Add floor plan" disabled={controlsLocked||dirty} onPress={()=>{setPublicPlan(null);setFloorplanReturn(false);setPanel('floorplan');}}/><ControlButton title="Campus setup" disabled={controlsLocked||dirty} onPress={()=>onNavigate(`/more/setup/institution/campus?campus_id=${encodeURIComponent(campusId)}`)}/></View>
- <ChoiceMenu label="Add feature" value={asset} options={CAMPUS_SCENE_ASSETS.map((a,index)=>({value:String(index),label:a.label}))} disabled={controlsLocked} onChange={setAsset}/><ControlButton title="Add selected feature" kind="primary" disabled={controlsLocked} onPress={add}/>
- <ChoiceMenu label="Drawing floor" value={floor??''} options={[{value:'',label:'Outdoors'},...spaces.filter(p=>p.kind==='floor').map(p=>({value:p.id,label:p.name}))]} disabled={controlsLocked||!!floorPlan} onChange={value=>{setFloor(value||null);setSelected(null);setCamera(initialCampusCamera);}}/>
- {select&&!formOpen?<><CampusSceneInspector key={select.id} {...{href,document,spaces,disabled:locked}} selected={select} resourceScope={{schoolId,campusId}} fixedFloorContext={!!floorPlan} onUpdate={update} onDelete={remove} onDuplicate={duplicate} onClose={()=>setSelected(null)} onCreatePlace={()=>setCreating(true)}/><ControlButton title="Draw this feature on plan" disabled={controlsLocked} onPress={()=>{setMode('2d');setDrawing([]);}}/>{select.kind==='room'?<CampusSceneRoomFurnishing existingCount={document.elements.filter(e=>e.parent_element_id===select.id).length} disabled={controlsLocked} relativeScale={document.bounds.unit==='relative'} onApply={furnish}/>:null}</>:null}
- {creating&&select?<NativePlaceCreate href={href} initialCampusId={campusId} kind={select.kind==='building'?'building':undefined} returnTitle="Back to layout item" disabled={locked} onClose={()=>setCreating(false)} onCreated={place=>{setSpaces(previous=>[...previous.filter(p=>p.id!==place.id),place]);update({...select,space_id:place.id,review_state:'needs_review'});setCreating(false);}}/>:null}
- {panel==='source'?<CampusSceneSourceIntake {...{href,capabilities:capabilities.data,hasElements:!!document.elements.length,disabled:locked}} onClose={()=>setPanel(null)} onImport={importSource} onLookup={lookupCampus}/>:null}
- {panel==='floorplan'?<CampusSceneFloorPlanIntake {...{href,document,spaces,capabilities:capabilities.data,disabled:locked}} initialBuildingId={floorplanReturn?indoorBuilding:select?.kind==='building'?select.space_id??undefined:undefined} onPrepare={importFloor} onClose={()=>setPanel(floorplanReturn?'indoor':null)}/>:null}
- {panel==='places'?setup.isPending&&!setup.data?<Loading/>:!setup.data||setup.data.school.id!==schoolId?<Empty title="Current campus places could not load" message={setup.error?.message} onRetry={()=>void setup.refetch()}/>:<><CampusScenePlaceBatchReview error={setup.error?.message} {...{href,document,revision,campusId,disabled:locked||!!setup.error,busy:write.busy,unknown:write.action?.phase==='unknown',floorPlan:floorPlan??undefined}} spaces={setup.data.spaces} suggestedKinds={floorPlan?undefined:mapPlaceKinds} onFloorPlanAdjusted={(next,context)=>{change(next);setFloorPlan(context);}} onSelectElement={id=>setSelected(id)} onReview={reviewPlaces} onRetry={async()=>{await write.recover();}} onClose={()=>setPanel(null)}/>{setup.error?<ControlButton title="Check current campus places" disabled={preparing||write.busy} onPress={()=>void setup.refetch()}/>:null}</>:null}
- {floorPlan?<ControlButton title="Discard unsaved floor plan" kind="danger" disabled={controlsLocked} onPress={()=>{if(floorBase.current)history.change(floorBase.current);setFloorPlan(null);setFloor(null);setSelected(null);setPanel(null);}}/>:null}
- {panel==='items'?<Section title="Layout items"><SearchField label="Find a feature" placeholder="Name or feature type" value={search} onChangeText={value=>{setSearch(value);setPage(1);}}/><LabeledSwitch label="Only items needing review" value={onlyPending} disabled={controlsLocked} onChange={value=>{setOnlyPending(value);setPage(1);}}/>{items.slice((actualPage-1)*8,actualPage*8).map(e=><Row key={e.id} title={e.label} detail={`${e.kind}${e.space_id?' · Linked place':' · Illustration'}`} status={e.review_state==='reviewed'?'Reviewed':'Needs review'} onPress={()=>{setSelected(e.id);setFloor(e.floor_id);setPanel(null);}}/>)}<DomainPages page={actualPage} hasMore={actualPage*8<items.length} onChange={setPage}/></Section>:null}
- {panel==='review'?<Section title="Review campus before publishing"><Field label="Campus view name" value={document.name} editable={!locked} maxLength={160} onChangeText={name=>change({...document,name})}/><DomainText>{document.elements.length} features · {document.elements.filter(e=>e.space_id).length} linked places · {document.elements.filter(e=>e.review_state==='reviewed').length} reviewed</DomainText>{issues.map(issue=><Notice key={issue} tone="warning" message={issue}/>)}{document.elements.some(e=>e.review_state!=='reviewed')?<>{['Building outlines, entrances and paths match our campus.','I checked names, floor counts and landscape features.','Campus links are correct; decoration stays unlinked.'].map((label,index)=><LabeledSwitch key={label} {...{label}} value={checks[index]!} disabled={controlsLocked} onChange={value=>setReviewChecks({signature,values:checks.map((v,i)=>i===index?value:v)})}/>)}<Button title="Mark layout reviewed" kind="secondary" disabled={controlsLocked||!checks.every(Boolean)||document.elements.some(e=>!e.label.trim())} onPress={()=>change({...document,elements:document.elements.map(e=>({...e,review_state:'reviewed'}))})}/></>:null}<Disclosure title={`Directions and optional links · ${readiness.advisories.length} suggestions`}>{readiness.advisories.slice(0,12).map(issue=><Row key={issue.id} title={issue.title} detail={issue.detail} onPress={issue.elementId?()=>{setSelected(issue.elementId!);setPanel(null);}:undefined}/>)}<DomainText>{readiness.limitations.join(' ')}</DomainText></Disclosure><Button title="Publish campus view" disabled={controlsLocked||dirty||!!issues.length||revision<1} onPress={()=>{const check=capture();Alert.alert('Publish this campus layout?', 'This reviewed version will appear in the campus view on every device.',[{text:'Keep reviewing',style:'cancel'},{text:'Publish',onPress:()=>{try{check();void task(async()=>send('publish',{expected_revision:revision}));}catch{}}}]);}}/>{published?<ControlButton title="Reopen published version as a draft" disabled={controlsLocked||dirty} onPress={()=>void task(async()=>send('reopen',{expected_revision:revision}))}/>:null}</Section>:null}
+ const exportDraft=<ControlButton alignStart title="Export draft" disabled={write.busy||preparing} onPress={()=>{try{const check=capture();void shareCampusDraft(JSON.stringify(document,null,2),`${document.name.replace(/[^a-zA-Z0-9_-]/g,'-')||'campus'}-draft.json`,check).catch(cause=>setError(cause instanceof Error?cause.message:'Draft export unavailable.'));}catch(cause){setError(cause instanceof Error?cause.message:'Draft export unavailable.');}}}/>;
+ const saveLayout=()=>void task(async()=>send('draft',{document,expected_revision:revision}));
+ const reviewLayout=()=>{setPanel('review');setSelected(null);};
+ const saveDisabled=controlsLocked||!!drawing||!!floorPlan;
+ const reviewDisabled=controlsLocked||!!drawing;
+ const hasUnsavedDraft=history.dirty||revision===0;
+ const headerAction=draftOpen&&panel!=='review'&&!formOpen&&!drawing&&!placement
+  ? hasUnsavedDraft&&!floorPlan
+    ? {label:'Save draft',busy:write.busy,disabled:saveDisabled,run:saveLayout}
+    : {label:'Review & publish',compactLabel:'Review',disabled:reviewDisabled,run:reviewLayout}
+  : undefined;
+ const showLayoutTools=draftOpen&&!drawing&&!placement&&!formOpen&&panel!=='review';
+ const activeTool=panel==='add'||panel==='items'||panel==='tools'?panel:undefined;
+ const hasToolPanel=!!activeTool||panel==='review';
+ const closeProperties=()=>setDetailsOpen(false);
+ const properties=showProperties&&select?<View key={select.id} style={{gap:12}}>
+  <CampusSceneInspector {...{href,document,spaces,disabled:locked}} selected={select} resourceScope={{schoolId,campusId}} fixedFloorContext={!!floorPlan}
+   onUpdate={update} onDelete={remove} onDuplicate={duplicate} onClose={closeProperties} onCreatePlace={()=>setCreating(true)}
+   onTrace={()=>{try{beginDrawing(select,'redraw',capture());}catch(cause){setError(cause instanceof Error?cause.message:'Return to this campus to begin drawing.');}}}/>
+  {select.kind==='room'?<CampusSceneRoomFurnishing existingCount={document.elements.filter(e=>e.parent_element_id===select.id).length} disabled={controlsLocked} relativeScale={document.bounds.unit==='relative'} onApply={furnish}/>:null}
+ </View>:undefined;
+ const taskContent= !drawing&&(formOpen||floorPlan&&!showProperties||hasToolPanel) ? (drag:CampusLayoutAssetDrag|undefined)=><>
+ {hasToolPanel?layoutFeedback:null}
+ {image.error?<Notice tone="warning" message={image.error}/>:null}
+ {panel==='add'?<CampusLayoutAssetPicker disabled={controlsLocked||document.elements.length>=2000} canAddRoom={!!floor||!!floorPlan} onAdd={stagePlacement} drag={drag}/>:null}
+ {panel==='tools'?<>
+   <CampusLayoutCommandGroup title="Map and source files">
+     <ControlButton alignStart title="Find or import a layout" disabled={controlsLocked||!!floorPlan} onPress={()=>{setAerialReturn(null);setPanel('source');setSelected(null);}}/>
+     <ControlButton alignStart title="Outline on map" disabled={controlsLocked||!!floorPlan} onPress={openMapSource}/>
+     {(assistance||canResumeCampusMapSetup(workspace,campusId,true))&&!floorPlan?<ControlButton alignStart title="Open guided campus setup" disabled={controlsLocked} onPress={()=>setPanel('preview')}/>:null}
+   </CampusLayoutCommandGroup>
+   <CampusLayoutCommandGroup title="Places and floors">
+     <ControlButton alignStart title={floorPlan?'Review floor plan':'Connect places'} disabled={controlsLocked} onPress={()=>{setPanel('places');setSelected(null);}}/>
+     {hasIndoorBuilding?<ControlButton alignStart title="Map building interiors" disabled={controlsLocked} onPress={()=>openIndoor(null)}/>:null}
+     <ControlButton alignStart title="Add floor plan" disabled={controlsLocked||dirty} onPress={()=>{setPublicPlan(null);setFloorplanReturn(false);setPanel('floorplan');}}/>
+     <ControlButton alignStart title="Manage campus records" disabled={controlsLocked||dirty} onPress={()=>onNavigate(`/more/setup/institution/campus?campus_id=${encodeURIComponent(campusId)}`)}/>
+   </CampusLayoutCommandGroup>
+   <CampusLayoutCommandGroup title="Draft">{hasUnsavedDraft?<ControlButton alignStart title="Review & publish" disabled={reviewDisabled} onPress={reviewLayout}/>:null}{exportDraft}</CampusLayoutCommandGroup>
  </>:null}
+ {creating&&select?<NativePlaceCreate href={href} initialCampusId={campusId} kind={select.kind==='building'?'building':undefined} returnTitle="Back to layout item" disabled={locked} onClose={()=>setCreating(false)} onCreated={place=>{setSpaces(previous=>[...previous.filter(p=>p.id!==place.id),place]);update({...select,space_id:place.id,review_state:'needs_review'});setCreating(false);}}/>:null}
+ {panel==='source'?<CampusSceneSourceIntake {...{href,capabilities:capabilities.data,hasElements:!!document.elements.length&&!(aerialReturn&&outlineOnly),disabled:locked}} aerialPrompt={!!aerialReturn} onClose={()=>setPanel(aerialReturn)} onImport={importSource} onLookup={lookupCampus}/>:null}
+ {panel==='floorplan'?<CampusSceneFloorPlanIntake {...{href,root,document,spaces,capabilities:capabilities.data,disabled:locked}} initialBuildingId={floorplanReturn?indoorBuilding:select?.kind==='building'?select.space_id??undefined:undefined} onPrepare={importFloor} onClose={()=>setPanel(floorplanReturn?'indoor':null)}/>:null}
+ {panel==='places'?(!setup.data||setup.data.school.id!==schoolId)?<Section title="Connect places">{setup.isPending?<Loading/>:<Empty title="Current campus places could not load" message={setup.error?.message} onRetry={()=>void setup.refetch()}/>}<ControlButton title="Close place review" disabled={write.busy||write.action?.phase==='unknown'} onPress={()=>setPanel(null)}/></Section>:<><CampusScenePlaceBatchReview error={setup.error?.message} {...{href,document,revision,campusId,disabled:locked||!!setup.error,busy:write.busy,unknown:write.action?.phase==='unknown',floorPlan:floorPlan??undefined}} spaces={setup.data.spaces} suggestedKinds={floorPlan?undefined:mapPlaceKinds} onFloorPlanAdjusted={(next,context)=>{change(next);setFloorPlan(context);}} onSelectElement={id=>setSelected(id)} onReview={reviewPlaces} onRetry={async()=>{await write.recover();}} onClose={()=>setPanel(null)}/>{setup.error?<ControlButton title="Check current campus places" disabled={preparing||write.busy} onPress={()=>void setup.refetch()}/>:null}</>:null}
+ {floorPlan?<ControlButton title="Discard unsaved floor plan" kind="danger" disabled={controlsLocked} onPress={()=>{if(floorBase.current)history.change(floorBase.current);setFloorPlan(null);setFloor(null);setSelected(null);setPanel(null);}}/>:null}
+ {panel==='items'?<><SearchField label="Find a feature" placeholder="Name or feature type" value={search} onChangeText={value=>{setSearch(value);setPage(1);}}/><LabeledSwitch label="Only items needing review" value={onlyPending} disabled={controlsLocked} onChange={value=>{setOnlyPending(value);setPage(1);}}/>{items.slice((actualPage-1)*8,actualPage*8).map(e=><Row key={e.id} title={e.label} detail={`${e.kind}${e.space_id?' · Linked place':' · Illustration'}`} status={e.review_state==='reviewed'?'Reviewed':'Needs review'} onPress={()=>{setSelected(e.id);setDetailsOpen(true);setFloor(e.floor_id);setPanel(null);}}/>)}{items.length?<DomainPages page={actualPage} hasMore={actualPage*8<items.length} onChange={setPage}/>:<Empty title={document.elements.length?'No matching map items':'No features on this map yet'}/>}</>:null}
+ {panel==='review'?<><Field label="Campus view name" value={document.name} editable={!locked} maxLength={160} onChangeText={name=>change({...document,name})}/><DomainText>{countLabel(document.elements.length, 'feature')} · {countLabel(document.elements.filter(e=>e.space_id).length, 'linked place')} · {document.elements.filter(e=>e.review_state==='reviewed').length} reviewed</DomainText>{issues.map(issue=><Notice key={issue} tone="warning" message={issue}/>)}{document.elements.some(e=>e.review_state!=='reviewed')?<>{['Building outlines, entrances and paths match our campus.','I checked names, floor counts and landscape features.','Campus links are correct; decoration stays unlinked.'].map((label,index)=><LabeledSwitch key={label} {...{label}} value={checks[index]!} disabled={controlsLocked} onChange={value=>setReviewChecks({signature,values:checks.map((v,i)=>i===index?value:v)})}/>)}<Button title="Mark layout reviewed" kind="secondary" disabled={controlsLocked||!checks.every(Boolean)||document.elements.some(e=>!e.label.trim())} onPress={()=>change({...document,elements:document.elements.map(e=>({...e,review_state:'reviewed'}))})}/></>:null}<Disclosure title={`Directions and optional links · ${countLabel(readiness.advisories.length, 'suggestion')}`}>{readiness.advisories.slice(0,12).map(issue=><Row key={issue.id} title={issue.title} detail={issue.detail} onPress={issue.elementId?()=>{setSelected(issue.elementId!);setPanel(null);}:undefined}/>)}<DomainText>{readiness.limitations.join(' ')}</DomainText></Disclosure><>{hasUnsavedDraft&&!floorPlan?<Button title="Save draft" disabled={saveDisabled} busy={write.busy} onPress={saveLayout}/>:null}<Button title="Publish campus view" kind={dirty?'secondary':'primary'} disabled={controlsLocked||dirty||!!issues.length||revision<1} onPress={()=>{const check=capture();Alert.alert('Publish this campus layout?', 'This reviewed version will appear in the campus view on every device.',[{text:'Keep reviewing',style:'cancel'},{text:'Publish',onPress:()=>{try{check();void task(async()=>send('publish',{expected_revision:revision}));}catch{}}}]);}}/>{published?<ControlButton title="Reopen published version as a draft" disabled={controlsLocked||dirty} onPress={()=>void task(async()=>send('reopen',{expected_revision:revision}))}/>:null}</></>:null}
+ </>:undefined;
+ const feedback=<>
+ {!hasToolPanel?layoutFeedback:null}
+ {image.error&&!taskContent?<Notice tone="warning" message={image.error}/>:null}
+ {sourceState!=='current'?<Section title={sourceState==='changed'?'The saved campus draft changed':'Current source unavailable'}>
+  <Notice tone="warning" message={sourceState==='changed'?'Your local drawing is retained. Review the current saved draft before making another layout change.':`Your local drawing is retained. Changes are paused until the saved source can be checked. ${sourceError}`}/>
+  <ControlButton title="Check saved source" disabled={write.locked||preparing} onPress={()=>void reloadSource()}/>
+  <ControlButton title="Load current saved draft" disabled={write.locked||preparing} onPress={loadCurrent}/>
+ </Section>:null}
+ </>;
+ const publishedTask=!draftOpen?<Section title="Published campus view">
+  <DomainText>{continueIndoors.current?'Reopen the campus layout to map its floors and rooms.':'Reopen this reviewed version to make a new draft.'}</DomainText>
+  {onViewPublished&&published?<Button title="View published campus" disabled={write.locked||preparing} onPress={onViewPublished}/>:null}
+  <Button title="Reopen as a draft" disabled={write.locked||preparing} busy={write.busy} onPress={reopenDraft}/>{exportDraft}
+ </Section>:null;
+ const selectedCanRotate=select&&mode==='2d'&&!!campusRotationPoints(select,document);
+ const editorHint=drawing?<View style={{gap:6}}>
+   <Text style={{color:colors.ink,fontWeight:'600'}}>{drawing.intent==='add'?'Draw':'Redraw'} {drawing.element.label.toLowerCase()}</Text>
+   <Text style={{color:colors.muted}}>{panning?'Drag to pan. Turn off Pan to keep drawing.':
+     drawingType==='point'?'Choose its position on the map.':
+     drawingType==='polygon'?'Mark the corners in order.':
+     drawing.points.length?'Mark each turn, then mark the end.':'Choose where the path starts.'}</Text>
+   <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:4}}>
+    <ControlButton title={drawingType==='polyline'?'Finish path':drawingType==='polygon'?'Finish outline':'Set position'} kind="primary" disabled={controlsLocked||drawing.points.length<drawingMinimum} onPress={finishDrawing}/>
+    <ControlButton title="Undo point" disabled={controlsLocked||!drawing.points.length} onPress={()=>setDrawing(previous=>previous?{...previous,points:previous.points.slice(0,-1)}:null)}/>
+    <ControlButton title="Cancel drawing" onPress={cancelDrawing}/>
+   </View>
+   {image.url||floorImage.url?<LabeledSwitch label="Show private tracing guide" value={showGuide} onChange={setShowGuide}/>:null}
+  </View>:placement?<View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8}}>
+   <View style={{flex:1,minWidth:125}}>
+    <Text accessibilityLiveRegion="polite" style={{color:colors.ink,fontWeight:'600'}}>{draggingLine?'Start':'Place'} {placement.label.toLowerCase()}</Text>
+    <Text style={{color:colors.muted}}>{draggingLine?'Release at the start of the path.':assetDrag.current?'Release over the map to place.':'Choose a spot on the map.'}</Text>
+   </View>
+   <ControlButton title="Cancel placement" onPress={cancelPlacement}/>
+  </View>:panning&&!drawing&&!formOpen?<Text style={{color:colors.muted}}>Drag to pan the map.</Text>:select&&!drawing&&(!panel||wideLayout&&panel==='add')&&!formOpen&&!locked?
+  <View style={{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8}}>
+   <View style={{flex:1,minWidth:compactLayout?104:150}}>
+    {!showProperties?<Text numberOfLines={1} style={{color:colors.ink,fontWeight:'600'}}>{select.label.trim()||'Selected feature'}</Text>:null}
+    <Text style={{color:colors.muted}}>{mode==='2d'?selectedCanRotate?compactLayout?'Corners resize. Round handle rotates.':'Drag the feature to move, a corner to resize, or the round handle to rotate.':'Drag the feature to move. Drag a corner to resize.':'Switch to Plan to edit.'}</Text>
+   </View>
+   <View style={{flexDirection:'row',alignItems:'center',gap:4}}>
+    {selectedCanRotate?<ControlButton title="Rotate 90°" onPress={()=>rotateFeature(select,90)}/>:null}
+    {!showProperties?<ControlButton title="Item details" onPress={()=>{if(!wideLayout)setPanel(null);setDetailsOpen(true);}}/>:null}
+   </View>
+  </View>:undefined;
+ return <Page key="campus-editor" title="Campus layout" canvas>
+ <ScreenBack title={mapFirst?'Back to More':guide?'Back to campus setup guide':'Back to virtual campus'} fallbackHref={mapFirst?'/more':guide?.href??viewHref}/>
+ {placement?<ScreenBack title="Cancel placement" onPress={cancelPlacement} preservesDraft priority={25}/>:drawing?<ScreenBack title="Cancel drawing" onPress={cancelDrawing} preservesDraft priority={25}/>:null}
+ <CampusLayoutWorkbench wide={wideLayout} compact={compactLayout} map={sceneCanvas} task={publishedTask??taskContent} tool={activeTool}
+  properties={properties&&select?{id:select.id,content:properties,close:closeProperties,locked:write.busy||preparing}:undefined}
+  header={{campus:workspace.campus.name,draftState:!draftOpen?'Published layout':dirty?'Unsaved changes':revision?'Saved draft':'New draft',action:headerAction}}
+  feedback={!hasToolPanel&&(write.error||error||write.action||notice&&notice!=='Campus draft saved.')||sourceState!=='current'||image.error&&!taskContent?feedback:undefined}
+  banner={editorHint}
+  onViewportInsets={setMapInsets}
+  pan={!placement&&!formOpen?{active:panning,toggle:()=>setPanMode(current=>!current)}:undefined}
+  assetDrag={draftOpen&&panel==='add'&&!controlsLocked&&!drawing?{
+   onDragStart:preset=>{assetDrag.current=preset;if(!stagePlacement(preset,true))assetDrag.current=null;},
+   onDragMove:(preset,point)=>{if(assetDrag.current===preset)dragPoint.value=point;},
+   onDragEnd:finishAssetDrag,
+   onDragCancel:()=>{if(assetDrag.current)cancelPlacement();},
+  }:undefined}
+  onCancelPlacement={placement?cancelPlacement:drawing?cancelDrawing:undefined}
+  panel={hasToolPanel?{title:activeTool==='add'?'Add to map':activeTool==='items'?'Map items':activeTool==='tools'?'Map setup':'Review campus before publishing',
+   close:()=>setPanel(null),locked:write.busy||preparing}:undefined}
+  floorControl={((spaces.some(p=>p.kind==='floor'&&p.status!=='inactive')&&!floorPlan)||(image.url||floorImage.url)&&!drawing)?<>
+    {spaces.some(p=>p.kind==='floor'&&p.status!=='inactive')&&!floorPlan?<ChoiceMenu label="Drawing floor" value={floor??''} options={[{value:'',label:'Outdoors'},...spaces.filter(p=>p.kind==='floor'&&p.status!=='inactive').map(p=>({value:p.id,label:campusPlaceLabel(p,spaces)}))]} disabled={controlsLocked||!!drawing||!!placement} onChange={value=>{setFloor(value||null);setSelected(null);setCamera(initialCampusCamera);}}/>:null}
+    {(image.url||floorImage.url)&&!drawing?<LabeledSwitch label="Show private tracing guide" value={showGuide} onChange={setShowGuide}/>:null}
+  </>:undefined}
+  toolAccess={showLayoutTools?{add:!controlsLocked,items:!controlsLocked,setup:true}:undefined}
+  onTool={tool=>{setPanel(activeTool===tool?null:tool);if(!wideLayout||tool!=='add')setDetailsOpen(false);}}
+  undo={{disabled:controlsLocked||!history.canUndo||!!drawing||!!floorPlan||!!placement,run:history.undo}}
+  redo={{disabled:controlsLocked||!history.canRedo||!!drawing||!!floorPlan||!!placement,run:history.redo}}
+  view={floorPlan?'2d':mode} viewLocked={!!drawing||!!floorPlan||formOpen||!!placement} onView={setMode}
+  zoomIn={{disabled:camera.zoom>=7,run:()=>setCamera(previous=>({...previous,zoom:Math.min(7,previous.zoom*1.35)}))}}
+  zoomOut={{disabled:camera.zoom<=1,run:()=>setCamera(previous=>({...previous,zoom:Math.max(1,previous.zoom/1.35)}))}}
+  onFit={()=>setCamera(initialCampusCamera)}/>
  </Page>;
 }

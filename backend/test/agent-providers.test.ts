@@ -80,14 +80,18 @@ describe('provider-independent tool protocols',()=>{
     vi.stubEnv('AGENT_ENABLED_UNTIL','2020-01-01');
     await expect(provider.complete([],[],signal)).rejects.toThrow(/paused/);expect(count).toHaveBeenCalledTimes(1);
   });
-  it('allows the two reviewed Assistant models and keeps the campus image model separate',()=>{
-    vi.stubEnv('AGENT_PROVIDER','vertex');vi.stubEnv('AGENT_GOOGLE_PROJECT','eduera-511111');vi.stubEnv('AGENT_MODEL','gemini-3.8-flash');
-    expect(agentSettings().model).toBe('gemini-3.8-flash');
-    expect(campusSceneVertexSettings().model).toBe('gemini-3.1-flash-lite');
+  it('allows the reviewed Assistant models and keeps the campus image model separate',()=>{
+    vi.stubEnv('AGENT_PROVIDER','vertex');vi.stubEnv('AGENT_GOOGLE_PROJECT','eduera-511111');
+    for (const model of ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.1-flash-lite']) {
+      vi.stubEnv('AGENT_MODEL',model);
+      expect(agentSettings().model).toBe(model);
+      expect(campusSceneVertexSettings().model).toBe('gemini-3.1-flash-lite');
+    }
     expect(()=>createAgentModel()).toThrow(/budget/);
-    vi.stubEnv('AGENT_MODEL','gemini-3.1-flash-lite');
-    expect(agentSettings().model).toBe('gemini-3.1-flash-lite');
-    vi.stubEnv('AGENT_MODEL','expensive-model');expect(()=>agentSettings()).toThrow(/approved/);
+    for (const model of ['gemini-4-neon', 'expensive-model', 'toString', '']) {
+      vi.stubEnv('AGENT_MODEL',model);
+      expect(()=>agentSettings()).toThrow(/approved/);
+    }
   });
   it('uses provider-aware context limits and validates an explicit compaction window',()=>{
     vi.stubEnv('AGENT_PROVIDER','ollama');vi.stubEnv('AGENT_CONTEXT_WINDOW_TOKENS','');
@@ -454,24 +458,72 @@ describe('Gemini recovery through the official SDK',()=>{
   });
 });
 
-describe('Gemini 3.8 Flash through Vertex',()=>{
+describe('bounded signed Gemini turns through Vertex',()=>{
   const answer={candidates:[{finishReason:'STOP',content:{role:'model',parts:[{text:'Checked'}]}}]};
   const request=[{role:'user' as const,content:'Check attendance'}];
-  const vertexProvider=(generate:ReturnType<typeof vi.fn>,diagnostic?:ReturnType<typeof vi.fn>)=>{
+  const vertexProvider=(generate:ReturnType<typeof vi.fn>,diagnostic?:ReturnType<typeof vi.fn>,modelId='gemini-3.8-flash')=>{
     vi.stubEnv('AGENT_PROVIDER','vertex');
     vi.stubEnv('AGENT_ENABLED_UNTIL',new Date(Date.now()+86400000).toISOString());
     const budget=vi.fn().mockResolvedValue(undefined);
-    const model=new GeminiAgentModel('gemini-3.8-flash','https://unused.test','','vertex',budget,sdkClient(generate),diagnostic);
+    const model=new GeminiAgentModel(modelId,'https://unused.test','','vertex',budget,sdkClient(generate),diagnostic);
     return {model,budget};
   };
 
-  it.each([[undefined,'MEDIUM',4096],['high','HIGH',8192]] as const)('reserves the full %s thinking envelope and sends only supported generation parameters',async(effort,thinkingLevel,maxOutputTokens)=>{
+  it.each([
+    ['gemini-3.8-flash',undefined,'MEDIUM',4096],['gemini-3.8-flash','high','HIGH',8192],
+    ['gemini-4-hydrogen',undefined,'LOW',4096],['gemini-4-hydrogen','high','HIGH',8192],
+  ] as const)('%s reserves the full %s thinking envelope and sends only supported parameters',async(modelId,effort,thinkingLevel,maxOutputTokens)=>{
     const generate=vi.fn().mockResolvedValue(answer);
-    const {model,budget}=vertexProvider(generate);
+    const {model,budget}=vertexProvider(generate,undefined,modelId);
     await expect(model.complete(request,[tool],signal,undefined,effort)).resolves.toMatchObject({text:'Checked'});
     expect(budget).toHaveBeenCalledWith(123,maxOutputTokens);
     expect(generate.mock.calls[0]![0].config).toMatchObject({maxOutputTokens,thinkingConfig:{thinkingLevel},automaticFunctionCalling:{disable:true}});
     expect(generate.mock.calls[0]![0].config).not.toHaveProperty('candidateCount');
+  });
+
+  it('relays Hydrogen native tool IDs and all signed parts in the original order',async()=>{
+    const signed={role:'model',parts:[
+      {functionCall:{name:tool.name,id:'hydrogen-1',args:{}},thoughtSignature:'call-signature'},
+      {functionCall:{name:tool.name,id:'hydrogen-2',args:{}}},
+    ]};
+    const signedAnswer={role:'model',parts:[{text:'Checked',thoughtSignature:'answer-signature'}]};
+    const response=(content:unknown)=>({candidates:[{finishReason:'STOP',content}]});
+    const generate=vi.fn().mockResolvedValueOnce(response(signed)).mockResolvedValueOnce(response(signedAnswer)).mockResolvedValueOnce(answer);
+    const {model}=vertexProvider(generate,undefined,'gemini-4-hydrogen');
+    const first=await model.complete(request,[tool],signal);
+    expect(first.calls.map(call=>call.id)).toEqual(['hydrogen-1','hydrogen-2']);
+    const outputs=first.calls.map((call,index)=>({role:'tool' as const,name:call.name,callId:call.id,content:JSON.stringify({index})}));
+    const exchange=[...request,{role:'assistant' as const,content:first.text,calls:first.calls},...outputs];
+    await expect(model.complete(exchange,[tool],signal)).resolves.toEqual({text:'Checked',calls:[]});
+    await expect(model.complete([...exchange,{role:'assistant',content:'Checked'},{role:'user',content:'Check again'}],[tool],signal))
+      .resolves.toMatchObject({text:'Checked'});
+    expect(generate.mock.calls[2]![0].contents.slice(0,5)).toEqual([
+      {role:'user',parts:[{text:'Check attendance'}]},
+      signed,
+      {role:'user',parts:[
+        {functionResponse:{name:tool.name,id:'hydrogen-1',response:{index:0}}},
+        {functionResponse:{name:tool.name,id:'hydrogen-2',response:{index:1}}},
+      ]},
+      signedAnswer,
+      {role:'user',parts:[{text:'Check again'}]},
+    ]);
+  });
+
+  it.each([
+    ['missing ID',undefined,'hydrogen-2','call-signature',undefined],
+    ['blank ID','  ','hydrogen-2','call-signature',undefined],
+    ['duplicate ID','hydrogen-1','hydrogen-1','call-signature',undefined],
+    ['missing signature','hydrogen-1','hydrogen-2',undefined,undefined],
+    ['signature on the second call','hydrogen-1','hydrogen-2','call-signature','unexpected-signature'],
+  ] as const)('does not release any Hydrogen tool call with %s',async(_label,firstId,secondId,firstSignature,secondSignature)=>{
+    const generate=vi.fn().mockResolvedValue({candidates:[{finishReason:'STOP',content:{role:'model',parts:[
+      {functionCall:{name:tool.name,id:firstId,args:{}},thoughtSignature:firstSignature},
+      {functionCall:{name:tool.name,id:secondId,args:{}},thoughtSignature:secondSignature},
+    ]}}]});
+    const {model,budget}=vertexProvider(generate,undefined,'gemini-4-hydrogen');
+    await expect(model.complete(request,[tool],signal,undefined,'high')).rejects.toMatchObject({code:'malformed_call'});
+    expect(generate).toHaveBeenCalledOnce();
+    expect(budget).toHaveBeenCalledWith(123,8192);
   });
 
   it('rejects incomplete, duplicate or mismatched tool results before sending the exact signed batch',async()=>{

@@ -20,5 +20,13 @@ export class PeopleController {
   @Post("enrollment-reviews/evaluate") @HttpCode(200) evaluateIntake(@Req() req:AuthenticatedRequest){return this.people.evaluateIntake(req.authUser,req.body);}
   @Post("enrollment-reviews/apply") @HttpCode(200) applyReviewedIntake(@Req() req:AuthenticatedRequest){return this.people.applyReviewedIntake(req,req.body);}
   @Post("enrollment-reviews/:id/commit") @HttpCode(200) commit(@Req() req:AuthenticatedRequest,@Param("id") id:string){return this.people.commit(req,id);}
+  @Post("enrollment-reviews/:id/discard") @HttpCode(200)
+  discard(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
+    return this.people.discardReview(req, id, "intake");
+  }
+  @Post("enrollment-change-reviews/:id/discard") @HttpCode(200)
+  discardLifecycle(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
+    return this.people.discardReview(req, id, "lifecycle");
+  }
   @Post("guardian-links") @HttpCode(200) linkGuardian(@Req() req:AuthenticatedRequest){return this.people.linkGuardian(req,req.body);}
 }

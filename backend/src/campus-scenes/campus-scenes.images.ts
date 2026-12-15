@@ -1,26 +1,41 @@
 import { BadRequestException } from "@nestjs/common";
 import { createHash } from "node:crypto";
+import sharp from "sharp";
 import { MAX_SCENE_IMAGE_BYTES } from "./campus-scenes.contracts.js";
+
+const MAX_TIFF_PIXELS = 24_000_000;
+type StoredSceneImageMime = "image/png" | "image/jpeg" | "image/webp";
+
+function imageBytes<Mime extends StoredSceneImageMime | "image/tiff">(mime_type: Mime, bytes: Buffer) {
+  return {
+    bytes,
+    mime_type,
+    byte_size: bytes.length,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+  };
+}
 
 /** Decode only bounded raster source images. SVG/HTML and remote fetching are not supported. */
 export function decodeSceneImage(dataUrl: string) {
   const match =
-    /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(
+    /^data:(image\/(?:png|jpeg|webp|tiff));base64,([A-Za-z0-9+/]+={0,2})$/.exec(
       dataUrl,
     );
   if (!match)
-    throw new BadRequestException("Upload a PNG, JPEG or WebP source image.");
-  const mime = match[1] as "image/png" | "image/jpeg" | "image/webp",
+    throw new BadRequestException("Upload a PNG, JPEG, WebP or TIFF source image.");
+  const mime = match[1] as StoredSceneImageMime | "image/tiff",
     encoded = match[2]!;
   const bytes = Buffer.from(encoded, "base64");
-  if (
-    !bytes.length ||
-    bytes.length > MAX_SCENE_IMAGE_BYTES ||
-    bytes.toString("base64") !== encoded
-  )
-    throw new BadRequestException(
-      "Upload a valid source image no larger than 4 MiB.",
-    );
+  if (bytes.length > MAX_SCENE_IMAGE_BYTES)
+    throw new BadRequestException("The source image exceeds the 4 MiB upload limit.");
+  if (!bytes.length || bytes.toString("base64") !== encoded)
+    throw new BadRequestException("Upload a valid source image.");
+  if (mime === "image/tiff") {
+    const signature = bytes.subarray(0, 4).toString("hex");
+    if (!["49492a00", "4d4d002a", "49492b00", "4d4d002b"].includes(signature))
+      throw new BadRequestException("The selected file is not a valid TIFF image.");
+    return imageBytes(mime, bytes);
+  }
   let width = 0,
     height = 0;
   if (
@@ -94,14 +109,35 @@ export function decodeSceneImage(dataUrl: string) {
     width * height > 100_000_000
   )
     throw new BadRequestException(
-      "The source image signature or dimensions are unsupported. Use a PNG, JPEG or WebP below 100 megapixels.",
+      "The source image signature or dimensions are unsupported. Use a PNG, JPEG or WebP no larger than 100 megapixels.",
     );
-  return {
-    bytes,
-    mime_type: mime,
-    width,
-    height,
-    byte_size: bytes.length,
-    sha256: createHash("sha256").update(bytes).digest("hex"),
-  };
+  return { ...imageBytes(mime, bytes), width, height };
+}
+
+/** Convert the authorized source locally into a metadata-free tracing raster. */
+export async function normalizeSceneTiff(
+  bytes: Buffer,
+  declared: { width?: number | undefined; height?: number | undefined },
+) {
+  try {
+    const input = sharp(bytes, { failOn: "warning", limitInputPixels: MAX_TIFF_PIXELS });
+    const { format, pages, subifds, width, height } = await input.metadata();
+    if (format !== "tiff" || !width || !height)
+      throw new BadRequestException("The selected file is not a valid TIFF image.");
+    if ((pages ?? 1) !== 1 || (subifds ?? 0) > 0)
+      throw new BadRequestException("Choose a single-page TIFF without additional image layers.");
+    if (width > 30_000 || height > 30_000 || width * height > MAX_TIFF_PIXELS)
+      throw new BadRequestException("Use a TIFF no larger than 24 megapixels or 30,000 pixels on either side.");
+    if ((declared.width && declared.width !== width) || (declared.height && declared.height !== height))
+      throw new BadRequestException("The supplied image dimensions do not match its bytes.");
+    const { data, info } = await input.autoOrient().png().timeout({ seconds: 10 }).toBuffer({ resolveWithObject: true });
+    if (data.length > MAX_SCENE_IMAGE_BYTES)
+      throw new BadRequestException("The TIFF is too large after conversion. Crop the area or export a smaller image.");
+    return { ...imageBytes("image/png", data), width: info.width, height: info.height };
+  } catch (error) {
+    if (error instanceof BadRequestException) throw error;
+    if (error instanceof Error && /pixel limit/i.test(error.message))
+      throw new BadRequestException("Use a TIFF no larger than 24 megapixels.");
+    throw new BadRequestException("This TIFF could not be read. Choose a valid single-page TIFF.");
+  }
 }

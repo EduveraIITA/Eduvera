@@ -11,7 +11,7 @@ import { executionNow } from "../src/campus-model-core/execution-time.runtime.js
 
 const school = "10000000-0000-4000-8000-000000000001", actorId = "10000000-0000-4000-8000-000000000002", classA = "10000000-0000-4000-8000-000000000003", classB = "10000000-0000-4000-8000-000000000004", term = "10000000-0000-4000-8000-000000000005";
 const actor = { id: actorId, active_school_id: school, role: "admin", is_active: true } as AuthUser;
-type Probe = { attendance(scope: unknown, monthly: boolean, classes: unknown[]): Promise<null>; assessments(scope: unknown): Promise<null> };
+type Probe = { attendance(db: DatabaseService, scope: unknown, monthly: boolean, classes: unknown[]): Promise<null>; assessments(db: DatabaseService, scope: unknown): Promise<null> };
 
 /** The real Kysely compiler is used; the executor has no PostgreSQL driver.
  * Its membership fixture applies the compiled role predicate, so the original
@@ -23,7 +23,7 @@ function fixture(options: { roles?: string[]; permissions?: string[]; classes?: 
   const executor = {
     transformQuery: (node: OperationNode) => node,
     compileQuery: (node: Parameters<PostgresQueryCompiler["compileQuery"]>[0], queryId: Parameters<PostgresQueryCompiler["compileQuery"]>[1]) => compiler.compileQuery(node, queryId),
-    executeQuery: async (query: CompiledQuery) => {
+    executeQuery: (query: CompiledQuery) => Promise.resolve().then(() => {
       observed.push({ query, namespace: world.current()?.namespace_id ?? null, instant: executionNow().toISOString() });
       if (query.sql.includes("FROM school_memberships member JOIN schools school")) {
         const roleParameter = /member\.role=\$(\d+)/.exec(query.sql);
@@ -37,7 +37,7 @@ function fixture(options: { roles?: string[]; permissions?: string[]; classes?: 
       if (query.sql.includes("WITH campus AS")) return { rows: permissions.map(permission => ({ permission, source_type: "assignment", source_id: "assignment", source_name: "Assigned duty", scope_label: "Exact class", starts_on: "2026-07-01", ends_on: null })) };
       if (query.sql.includes("SELECT c.id,'Class '||c.grade||c.section AS name")) return { rows: (options.classes ?? (permissions.length ? [classA] : [])).map(id => ({ id, name: id === classA ? "Class A" : "Class B" })) };
       throw new Error(`Unexpected query in the read-only analytics fixture: ${query.sql.slice(0, 70)}`);
-    },
+    }),
   };
   const db = { getExecutor: () => executor } as unknown as DatabaseService;
   const schoolService = { studentForUser: vi.fn(() => { throw new Error("Family data must not be consulted in assigned-work reads."); }) };
@@ -52,7 +52,7 @@ describe("neutral assigned-work Insights eligibility", () => {
     const result = await f.service.overview({ ...actor, role: "member" }, school, "teacher", { period: "30" });
     expect(result).toMatchObject({ portal: "teacher", scope_label: "Your assigned work", student: null, selected_student: null, institution: null, registers: null });
     expect(result.classes).toEqual([{ id: classA, name: "Class A" }]);
-    expect(f.attendance).toHaveBeenCalledWith(expect.objectContaining({ admin: false, family: false, assignedAdministrator: true, school, user: actorId }), false, result.classes);
+    expect(f.attendance).toHaveBeenCalledWith(f.db, expect.objectContaining({ admin: false, family: false, assignedAdministrator: true, school, user: actorId }), false, result.classes);
     expect(f.assessments).not.toHaveBeenCalled(); expect(f.schoolService.studentForUser).not.toHaveBeenCalled();
     expect(f.observed.some(item => item.query.sql.includes("SELECT membership.role"))).toBe(false);
     expect(f.observed.some(item => item.query.sql.includes("capability.permission IN ('attendance.view','assessments.view')"))).toBe(true);
@@ -68,7 +68,7 @@ describe("neutral assigned-work Insights eligibility", () => {
     for (const roles of [["staff"], ["admin", "staff"]]) {
       const f = fixture({ roles });
       await f.service.overview(actor, school, "teacher", {});
-      expect(f.attendance).toHaveBeenCalledWith(expect.objectContaining({ assignedAdministrator: false, admin: false }), true, expect.any(Array));
+      expect(f.attendance).toHaveBeenCalledWith(f.db, expect.objectContaining({ assignedAdministrator: false, admin: false }), true, expect.any(Array));
       const classes = f.observed.find(item => item.query.sql.includes("SELECT c.id,"))!.query.sql;
       expect(classes).toContain("staff_has_class_permission("); expect(classes).toContain("staff_has_resource_permission(");
     }

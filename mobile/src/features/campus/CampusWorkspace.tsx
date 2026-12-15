@@ -14,7 +14,7 @@ import { CrosshairSimpleIcon } from 'phosphor-react-native/src/icons/CrosshairSi
 import { CaretUpIcon } from 'phosphor-react-native/src/icons/CaretUp';
 import { CaretDownIcon } from 'phosphor-react-native/src/icons/CaretDown';
 import { XIcon } from 'phosphor-react-native/src/icons/X';
-import { NativePageSafeArea } from '../../ui/components';
+import { NativePageSafeArea, SearchField } from '../../ui/components';
 import { ExecutionBanner } from '../../ui/ExecutionBanner';
 import { useTheme } from '../../ui/theme';
 import { NativeScreenInsetsProvider, useNativeScreenInsets } from '../../ui/native-screen-insets';
@@ -23,9 +23,9 @@ import { usePageNavigationTitle } from '../../ui/BackNavigation';
 
 export type CampusPanel = 'search' | 'layers' | 'place' | 'directions' | 'day' | 'operations' | 'information';
 type Glyph = React.ComponentType<{ size?: number; color?: string }>;
-export function CampusControl({ title, label, icon: Icon, onPress, active, disabled }: { title?: string; label: string; icon?: Glyph; onPress: () => void; active?: boolean; disabled?: boolean; }) {
+export function CampusControl({ title, label, icon: Icon, onPress, active, disabled, expanded }: { title?: string; label: string; icon?: Glyph; onPress: () => void; active?: boolean; disabled?: boolean; expanded?: boolean; }) {
   const { colors } = useTheme();
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: active, disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.control, title ? styles.textControl : styles.square, { backgroundColor: active ? colors.row : colors.surface, opacity: disabled ? .45 : pressed ? .65 : 1 }]}>{Icon ? <Icon size={20} color={active ? colors.link : colors.ink} /> : null}{title ? <Text style={[styles.controlText, { color: active ? colors.link : colors.ink }]}>{title}</Text> : null}</Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: active, disabled, expanded }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.control, title ? styles.textControl : styles.square, expanded !== undefined ? styles.disclosureControl : null, { backgroundColor: active ? colors.row : colors.surface, opacity: disabled ? .45 : pressed ? .65 : 1 }]}>{Icon ? <Icon size={20} color={active ? colors.link : colors.ink} /> : null}{title ? <Text style={[styles.controlText, { color: active ? colors.link : colors.ink }]}>{title}</Text> : null}</Pressable>;
 }
 export function CampusFrame({ campusName, onChooseCampus, children }: React.PropsWithChildren<{ campusName?: string; onChooseCampus?: () => void; }>) {
   usePageNavigationTitle('Virtual campus');
@@ -78,10 +78,35 @@ function CampusInsetContent({ children }: { children: (bottom: number) => React.
 }
 export function CampusChoices({ visible, title, options, selected, onSelect, onClose }: { visible: boolean; title: string; options: { id: string; name: string }[]; selected?: string | null; onSelect: (id: string) => void; onClose: () => void }) {
   const { colors } = useTheme();
-  return <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}><SafeAreaProvider><SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.surface }}><View style={[styles.panelHeading, { borderBottomColor: colors.border }]}><Text accessibilityRole="header" style={[styles.panelTitle, { color: colors.ink }]}>{title}</Text><CampusControl label="Close choices" icon={XIcon} onPress={onClose} /></View><ScrollView contentContainerStyle={{ padding: 16 }}>{options.map(option => <Pressable key={option.id} accessibilityRole="button" accessibilityState={{ selected: option.id === selected }} onPress={() => { onSelect(option.id); onClose(); }} style={({ pressed }) => ({ minHeight: 52, padding: 16, borderRadius: 12, backgroundColor: option.id === selected ? colors.row : colors.surface, opacity: pressed ? .6 : 1 })}><Text style={{ color: option.id === selected ? colors.link : colors.ink, fontSize: 16, lineHeight: 23 }}>{option.name}</Text></Pressable>)}</ScrollView></SafeAreaView></SafeAreaProvider></Modal>;
+  const [search, setSearch] = useState('');
+  const terms = search.trim().toLocaleLowerCase();
+  const matches = options.filter(option => option.name.toLocaleLowerCase().includes(terms));
+  const close = () => { setSearch(''); onClose(); };
+  return <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={close}>
+    <SafeAreaProvider>
+      <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.surface }}>
+        <View style={[styles.panelHeading, { borderBottomColor: colors.border }]}>
+          <Text accessibilityRole="header" style={[styles.panelTitle, { color: colors.ink }]}>{title}</Text>
+          <CampusControl label="Close choices" icon={XIcon} onPress={close} />
+        </View>
+        {options.length > 8 ? <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
+          <SearchField label="Search campuses" placeholder="Search campuses" value={search} onChangeText={setSearch} />
+        </View> : null}
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16 }} keyboardShouldPersistTaps="handled">
+          {matches.map(option => <Pressable key={option.id} accessibilityRole="button"
+            accessibilityState={{ selected: option.id === selected }} onPress={() => { onSelect(option.id); close(); }}
+            style={({ pressed }) => ({ minHeight: 52, padding: 16, borderRadius: 12, backgroundColor: option.id === selected ? colors.row : colors.surface, opacity: pressed ? .6 : 1 })}>
+            <Text style={{ color: option.id === selected ? colors.link : colors.ink, fontSize: 16, lineHeight: 23 }}>{option.name}</Text>
+          </Pressable>)}
+          {!matches.length ? <Text style={{ color: colors.muted }}>{options.length ? 'No matching campuses' : 'No campuses are available'}</Text> : null}
+        </ScrollView>
+      </SafeAreaView>
+    </SafeAreaProvider>
+  </Modal>;
 }
+
 const styles = StyleSheet.create({
   pageHeading: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12, gap: 4 }, pageTitle: { fontSize: 32, lineHeight: 39, fontWeight: '700', letterSpacing: -.8 }, context: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }, subtitle: { flex: 1, fontSize: 14, lineHeight: 21 },
-  workspace: { flex: 1, overflow: 'hidden' }, map: { flex: 1, minHeight: 100, overflow: 'hidden' }, toolbar: { position: 'absolute', top: 12, left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }, controlGroup: { flexDirection: 'row', borderWidth: 1, borderRadius: 14, overflow: 'hidden', boxShadow: '0px 2px 8px rgba(0,0,0,0.08)' }, control: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }, textControl: { paddingHorizontal: 12, flexShrink: 1 }, square: { width: 44 }, controlText: { fontSize: 14, lineHeight: 20, fontWeight: '600', flexShrink: 1 },
+  workspace: { flex: 1, overflow: 'hidden' }, map: { flex: 1, minHeight: 100, overflow: 'hidden' }, toolbar: { position: 'absolute', top: 12, left: 12, right: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }, controlGroup: { flexDirection: 'row', borderWidth: 1, borderRadius: 14, overflow: 'hidden', boxShadow: '0px 2px 8px rgba(0,0,0,0.08)' }, control: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }, textControl: { paddingHorizontal: 12, flexShrink: 1 }, square: { width: 44 }, disclosureControl: { borderRadius: 16, paddingHorizontal: 8, gap: 6 }, controlText: { fontSize: 14, lineHeight: 20, fontWeight: '600', flexShrink: 1 },
   zoom: { position: 'absolute', bottom: 12, right: 12, flexDirection: 'column' }, floorControls: { position: 'absolute', top: 66, left: 12, right: 12 }, panel: { minHeight: 0 }, panelHeading: { minHeight: 56, paddingLeft: 16, paddingRight: 6, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 4, borderBottomWidth: StyleSheet.hairlineWidth }, panelTitle: { flex: 1, fontSize: 18, lineHeight: 24, fontWeight: '600', letterSpacing: -.3 }, panelContent: { padding: 16, gap: 12, paddingBottom: 24 },
 });

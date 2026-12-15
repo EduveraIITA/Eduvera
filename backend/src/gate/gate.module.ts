@@ -12,5 +12,5 @@ import { VisitOnboardingController, PublicVisitOnboardingController } from './vi
 import { VisitOnboardingService } from './visit-onboarding.service.js';
 import { VisitOnboardingIdentity } from './visit-onboarding-identity.js';
 import { VisitOnboardingModel } from './visit-onboarding.model.js';
-@Module({imports:[SchoolModule,CampusModelCoreModule],controllers:[GateController,VisitArrangementsController,VisitSharingController,VisitOnboardingController,PublicVisitOnboardingController],providers:[GateService,VisitArrangementsService,VisitSharingService,VisitSharingModel,VisitOnboardingService,VisitOnboardingIdentity,VisitOnboardingModel],exports:[VisitSharingService]})
+@Module({imports:[SchoolModule,CampusModelCoreModule],controllers:[GateController,VisitArrangementsController,VisitSharingController,VisitOnboardingController,PublicVisitOnboardingController],providers:[GateService,VisitArrangementsService,VisitSharingService,VisitSharingModel,VisitOnboardingService,VisitOnboardingIdentity,VisitOnboardingModel],exports:[GateService,VisitSharingService]})
 export class GateModule {}

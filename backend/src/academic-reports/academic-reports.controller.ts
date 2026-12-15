@@ -34,6 +34,11 @@ export class AcademicReportsController {
   @Get("mine/")
   mine(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Query("person_id") personId?: string) { return this.reports.ownReports(req.authUser, schoolId, personId); }
 
+  @Get("batches/:batchId/transcripts/")
+  transcripts(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("batchId") batchId: string, @Query() query: unknown) {
+    return this.reports.transcriptPacket(req.authUser, schoolId, batchId, query);
+  }
+
   @Post("schemes/")
   createScheme(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Body() body: unknown) {
     return this.reports.createScheme(req.authUser, schoolId, body);

@@ -1,3 +1,4 @@
+import { academicYearInput, academicYearLabel } from './academic-year';
 import type { Administration, CatalogKind, ClassSection, Subject, Term } from '../../../packages/contracts/src/institution';
 import type { NativePendingAction, NativePendingScope } from './native-pending-action';
 import { nativeCalendarValidDate } from './native-calendar';
@@ -5,7 +6,23 @@ import { nativeCalendarValidDate } from './native-calendar';
 export type AcademicCatalogueKind = CatalogKind;
 export type AcademicCatalogueRow = (Term | ClassSection | Subject) & { school_id: string };
 export type AcademicCatalogue = Omit<Administration, 'terms' | 'classes' | 'subjects'> & Record<AcademicCatalogueKind, AcademicCatalogueRow[]>;
-export type AcademicCatalogueValues = Record<string, string | number | boolean>;
+export type AcademicCatalogueValues = Record<string, string | number | boolean | null>;
+export const academicFieldLabels: Readonly<Record<string, string>> = {
+  academic_year: 'Academic year', name: 'Name', starts_on: 'Starts on', ends_on: 'Ends on',
+  attendance_threshold: 'Attendance minimum (%)', is_active: 'Active', grade: 'Grade', section: 'Section',
+  board: 'Board', room_number: 'Home room', code: 'Subject code', short_name: 'Short name', color: 'Color', icon: 'Icon',
+  cohort_kind: 'Group type', shift_starts_at: 'Shift starts', shift_ends_at: 'Shift ends',
+};
+
+const coachingFields = ['cohort_kind', 'shift_starts_at', 'shift_ends_at'] as const;
+const wallMinute = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+function savedWallMinute(value: unknown) {
+  if (value === null || value === '') return '';
+  if (typeof value !== 'string') return undefined;
+  const minute = value.length === 8 && value.endsWith(':00') ? value.slice(0, 5) : value;
+  return wallMinute.test(minute) ? minute : undefined;
+}
+
 export const academicCatalogueKinds: AcademicCatalogueKind[] = ['terms', 'classes', 'subjects'];
 export const academicSubjectIcons = ['book-open', 'calculator', 'flask-conical', 'languages', 'palette', 'dumbbell', 'laptop', 'globe-2'] as const;
 export const academicCatalogueUuid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
@@ -13,35 +30,77 @@ const revision = (value: unknown): value is number => typeof value === 'number' 
 const object = (value: unknown): Record<string, unknown> | null => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 export function academicCatalogueRead(schoolId: string) { return `/api/v1/schools/${encodeURIComponent(schoolId)}/administration/`; }
 export function academicCatalogueEndpoint(schoolId: string, kind: AcademicCatalogueKind, id?: string) { return `/api/v1/schools/${encodeURIComponent(schoolId)}/catalog/${kind}/${id ? `${id}/` : ''}`; }
-export function academicCatalogueName(kind: AcademicCatalogueKind, row: AcademicCatalogueRow | AcademicCatalogueValues) { return kind === 'classes' ? `Class ${'grade' in row ? row.grade : ''}${'section' in row ? row.section : ''}` : String('name' in row ? row.name : ''); }
+export function academicCatalogueName(kind: AcademicCatalogueKind, row: AcademicCatalogueRow | AcademicCatalogueValues) {
+  return kind === 'classes'
+    ? ['cohort_kind' in row && row.cohort_kind === 'coaching_batch' ? '' : 'Class', 'grade' in row ? row.grade : '', 'section' in row ? row.section : ''].filter(Boolean).join(' ')
+    : String('name' in row ? row.name : '');
+}
 export function academicCatalogueUsage(kind: AcademicCatalogueKind, row?: AcademicCatalogueRow) {
   const fields = kind === 'terms' ? [['enrollment_count', 'enrollments'], ['timetable_count', 'periods'], ['register_count', 'registers']] : kind === 'classes' ? [['enrollment_count', 'enrollments'], ['timetable_count', 'periods'], ['assignment_count', 'staff assignments']] : [['timetable_count', 'periods'], ['attendance_count', 'attendance records'], ['diary_count', 'diary items'], ['day_plan_count', 'day plans']];
   const details = fields.map(([key, label]) => ({ label, count: Number((row as unknown as Record<string, unknown> | undefined)?.[key] ?? 0) }));
   return { total: details.reduce((total, item) => total + item.count, 0), details };
 }
 export function academicCatalogueFields(kind: AcademicCatalogueKind, row?: AcademicCatalogueRow): AcademicCatalogueValues {
-  if (kind === 'terms') { const term = row as Term | undefined; return { name: term?.name ?? '', academic_year: term?.academic_year ?? '', starts_on: term?.starts_on ?? '', ends_on: term?.ends_on ?? '', attendance_threshold: term?.attendance_threshold ?? '85', is_active: term?.is_active ?? true }; }
-  if (kind === 'classes') { const cls = row as ClassSection | undefined; return { academic_year: cls?.academic_year ?? '', grade: cls?.grade ?? '', section: cls?.section ?? '', board: cls?.board ?? '', room_number: cls?.room_number ?? '' }; }
+  if (kind === 'terms') { const term = row as Term | undefined; return { name: term?.name ?? '', academic_year: academicYearLabel(term?.academic_year ?? ''), starts_on: term?.starts_on ?? '', ends_on: term?.ends_on ?? '', attendance_threshold: term?.attendance_threshold ?? '85', is_active: term?.is_active ?? true }; }
+  if (kind === 'classes') {
+    const cls = row as ClassSection | undefined;
+    return { academic_year: academicYearLabel(cls?.academic_year ?? ''), grade: cls?.grade ?? '', section: cls?.section ?? '', board: cls?.board ?? '', room_number: cls?.room_number ?? '',
+      ...(cls && Object.hasOwn(cls, 'planning_term_id') ? { planning_term_id: cls.planning_term_id ?? '' } : {}),
+      ...(cls?.cohort_kind ? { cohort_kind: cls.cohort_kind, shift_starts_at: savedWallMinute(cls.shift_starts_at) ?? '', shift_ends_at: savedWallMinute(cls.shift_ends_at) ?? '' } : {}),
+    };
+  }
   const subject = row as Subject | undefined;
   return { code: subject?.code ?? '', name: subject?.name ?? '', short_name: subject?.short_name ?? '', color: subject?.color ?? '#1D4ED8', icon: subject?.icon ?? 'book-open' };
 }
 export function academicCatalogueInput(kind: AcademicCatalogueKind, values: AcademicCatalogueValues, row?: AcademicCatalogueRow, confirmed = false, reason = '') {
-  const text = (key: string, max: number, required = true) => { const value = String(values[key] ?? '').trim(); if (value.length > max || required && !value) throw new Error(`Review ${key.replaceAll('_', ' ')}.`); return value; };
+  const isCoaching = kind === 'classes' && values.cohort_kind === 'coaching_batch';
+  const text = (key: string, max: number, required = true) => {
+    const value = String(values[key] ?? '').trim();
+    const label = isCoaching && key === 'grade' ? 'Course' : isCoaching && key === 'section' ? 'Batch' : academicFieldLabels[key] ?? 'field';
+    if (value.length > max || required && !value) throw new Error(`Check the ${label.toLowerCase()}.`);
+    return value;
+  };
   let result: AcademicCatalogueValues;
   if (kind === 'terms' || kind === 'classes') {
-    const academic_year = text('academic_year', 9);
-    if (!/^\d{4}-\d{2}(?:\d{2})?$/.test(academic_year)) throw new Error('Use an academic year such as 2026-27.');
-    if (row && academic_year !== (row as Term | ClassSection).academic_year) throw new Error('Create a new record to change its academic year.');
+    const academic_year = academicYearInput(String(values.academic_year ?? ''));
+    if (row && academic_year !== academicYearLabel((row as Term | ClassSection).academic_year)) throw new Error('Create a new record to change its academic year.');
     if (kind === 'terms') {
       const starts_on = text('starts_on', 10), ends_on = text('ends_on', 10), attendance_threshold = Number(text('attendance_threshold', 10));
       if (!nativeCalendarValidDate(starts_on) || !nativeCalendarValidDate(ends_on) || ends_on < starts_on) throw new Error('Choose a valid term date range.');
       if (!Number.isFinite(attendance_threshold) || attendance_threshold < 0 || attendance_threshold > 100) throw new Error('Attendance minimum must be between 0 and 100.');
       result = { academic_year, name: text('name', 100), starts_on, ends_on, attendance_threshold, is_active: values.is_active === true };
-    } else result = { academic_year, grade: text('grade', 16), section: text('section', 16), board: text('board', 100, false), room_number: text('room_number', 32, false) };
+    } else {
+      result = { academic_year, grade: text('grade', 16), section: text('section', 16), board: text('board', 100, false), room_number: text('room_number', 32, false) };
+      if (values.planning_term_id !== undefined) {
+        const termId = values.planning_term_id || null;
+        if (termId !== null && !academicCatalogueUuid(termId)) throw new Error('Choose a current term or semester.');
+        if ((!row && values.planning_term_id === null) || termId !== ((row as ClassSection | undefined)?.planning_term_id ?? null)) {
+          result.planning_term_id = termId;
+        }
+      }
+      if (coachingFields.some(key => key in values)) {
+        const { cohort_kind, shift_starts_at, shift_ends_at } = values;
+        if (cohort_kind !== 'class' && !isCoaching || typeof shift_starts_at !== 'string' || typeof shift_ends_at !== 'string') {
+          throw new Error('Choose a group type and its shift details.');
+        }
+        if ((shift_starts_at || shift_ends_at) && (!isCoaching || !wallMinute.test(shift_starts_at) || !wallMinute.test(shift_ends_at) || shift_starts_at >= shift_ends_at)) {
+          throw new Error('Choose a shift that ends after it starts on the same day.');
+        }
+        Object.assign(result, { cohort_kind, shift_starts_at, shift_ends_at });
+      }
+    }
   } else {
     const color = text('color', 7).toUpperCase(), icon = text('icon', 30);
     if (!/^#[0-9A-F]{6}$/.test(color) || !academicSubjectIcons.includes(icon as typeof academicSubjectIcons[number])) throw new Error('Choose a subject icon and six-digit color.');
     result = { code: text('code', 16).toUpperCase(), name: text('name', 100), short_name: text('short_name', 40), color, icon };
+  }
+  if (values.campus_id !== undefined || values.home_space_id !== undefined) {
+    if (kind !== 'classes' || row || !academicCatalogueUuid(values.campus_id) ||
+        values.home_space_id !== undefined && !academicCatalogueUuid(values.home_space_id)) {
+      throw new Error('Choose the exact campus and optional home room for this new class.');
+    }
+    result.campus_id = values.campus_id;
+    if (values.home_space_id) result.home_space_id = values.home_space_id;
   }
   if (row) {
     const current = academicCatalogueFields(kind, row), changed = Object.entries(result).some(([key, value]) => key === 'attendance_threshold' ? Number(current[key]) !== value : current[key] !== value);
@@ -49,7 +108,7 @@ export function academicCatalogueInput(kind: AcademicCatalogueKind, values: Acad
     if (!revision(row.revision)) throw new Error('Refresh this record before editing it.');
     const linked = academicCatalogueUsage(kind, row).total, change_reason = reason.trim();
     if (change_reason.length > 240 || linked && (!confirmed || change_reason.length < 8)) throw new Error('Review the linked records, confirm the impact and give a reason of at least eight characters.');
-    return { ...result, expected_revision: row.revision, confirmed: linked ? confirmed : true, change_reason };
+    return { ...result, expected_revision: row.revision, confirmed: linked > 0 && confirmed, change_reason };
   }
   return result;
 }
@@ -63,12 +122,34 @@ function mutation(action: NativePendingAction) {
   return { kind: match[1] as AcademicCatalogueKind, id: match[2], body: JSON.parse(action.payload.body) as AcademicCatalogueValues };
 }
 function fieldsMatch(row: Record<string, unknown>, body: AcademicCatalogueValues, kind: AcademicCatalogueKind) {
-  return Object.keys(academicCatalogueFields(kind)).every(key => key === 'attendance_threshold' ? Number(row[key]) === Number(body[key]) : row[key] === body[key]);
+  const fields = Object.keys(academicCatalogueFields(kind));
+  if (kind === 'classes' && body.cohort_kind !== undefined) fields.push(...coachingFields);
+  if (kind === 'classes' && Object.hasOwn(body, 'planning_term_id')) {
+    if (body.planning_term_id !== null && !academicCatalogueUuid(body.planning_term_id)) return false;
+    fields.push('planning_term_id');
+  }
+  return fields.every(key => {
+    if (key === 'attendance_threshold') return Number(row[key]) === Number(body[key]);
+    if (key === 'academic_year' && typeof row[key] === 'string' && typeof body[key] === 'string') {
+      return academicYearLabel(row[key]) === academicYearLabel(body[key]);
+    }
+    return key === 'shift_starts_at' || key === 'shift_ends_at' ? savedWallMinute(row[key]) === body[key] : row[key] === body[key];
+  });
+}
+function initialPlacementMatches(row: Record<string, unknown>, body: AcademicCatalogueValues, kind: AcademicCatalogueKind) {
+  if (row.initial_placement === undefined) return body.campus_id === undefined;
+  const placement = object(row.initial_placement);
+  return kind === 'classes' && !!placement && academicCatalogueUuid(placement.id) &&
+    placement.school_id === row.school_id && placement.class_section_id === row.id &&
+    academicCatalogueUuid(placement.campus_id) && placement.is_primary === true && placement.revision === 1 &&
+    typeof placement.effective_from === 'string' && nativeCalendarValidDate(placement.effective_from) &&
+    (body.campus_id === undefined || placement.campus_id === body.campus_id) &&
+    placement.home_space_id === (body.home_space_id ?? null);
 }
 /** The accepted marker retains the owning receipt identity across a failed follow-up read. */
 export function academicCatalogueRefreshPath(value: unknown, action: NativePendingAction) {
   const row = object(value), { kind, id, body } = mutation(action), expected = id ? Number(body.expected_revision) + 1 : 1;
-  if (!row || !academicCatalogueUuid(row.id) || row.school_id !== action.scope.schoolId || id && row.id !== id || row.revision !== expected || !fieldsMatch(row, body, kind)) throw new Error('The catalogue receipt did not match this exact reviewed change.');
+  if (!row || !academicCatalogueUuid(row.id) || row.school_id !== action.scope.schoolId || id && row.id !== id || row.revision !== expected || !fieldsMatch(row, body, kind) || !initialPlacementMatches(row, body, kind)) throw new Error('The catalogue receipt did not match this exact reviewed change.');
   if (action.replayPolicy === 'same_request') {
     if (row.id !== body.catalog_id) throw new Error('The catalogue receipt belongs to another exact record.');
     return academicCatalogueConfirmationPath(action.scope.schoolId, kind, String(body.catalog_id), action.clientId);
@@ -82,7 +163,7 @@ export function acceptedAcademicCatalogue(value: unknown, action: NativePendingA
     if (!receipt || receipt.handler !== 'academic.catalogue' || receipt.state !== 'accepted' || receipt.school_id !== action.scope.schoolId
       || receipt.kind !== kind || receipt.source_id !== body.catalog_id || receipt.command_id !== action.clientId
       || receipt.expected_revision !== action.source?.revision || !row || row.id !== body.catalog_id || row.school_id !== action.scope.schoolId
-      || row.revision !== expected || !fieldsMatch(row, body, kind)) throw new Error('The exact saved catalogue command could not be confirmed.');
+      || row.revision !== expected || !fieldsMatch(row, body, kind) || !initialPlacementMatches(row, body, kind)) throw new Error('The exact saved catalogue command could not be confirmed.');
     return { data: null, row: row as unknown as AcademicCatalogueRow, kind };
   }
   if (!academicCatalogueMatches(value, action.scope.schoolId)) throw new Error('The saved catalogue belongs to another campus or is incomplete.');
@@ -115,7 +196,8 @@ export function academicCatalogueConfirmationPath(schoolId: string, kind: Academ
 function identifiedCatalogueAllowed(record: NativePendingAction, scope: NativePendingScope): boolean {
   if (record.domain !== 'people' || record.payload.kind !== 'json' || !record.source) return false;
   const { kind, id, body } = mutation(record), fields = Object.keys(academicCatalogueFields(kind));
-  const allowed = [...fields, 'command_id', 'catalog_id', ...(id ? ['expected_revision', 'confirmed', 'change_reason'] : [])];
+  const allowed = [...fields, 'command_id', 'catalog_id', ...(kind === 'classes' ? [...coachingFields, 'planning_term_id'] : []),
+    ...(id ? ['expected_revision', 'confirmed', 'change_reason'] : kind === 'classes' ? ['campus_id', 'home_space_id'] : [])];
   if (record.endpoint !== academicCatalogueEndpoint(scope.schoolId, kind, id) || body.command_id !== record.clientId
     || !academicCatalogueUuid(body.catalog_id) || record.source.kind !== `academic_catalog_${kind}` || record.source.sourceId !== body.catalog_id
     || Object.keys(body).some(key => !allowed.includes(key)) || !fields.every(key => key in body)
@@ -147,7 +229,7 @@ export function academicCatalogueCommandObsolete(error: unknown, action: NativeP
         && !!request && Object.keys(request).length === 6 && request.kind === kind && request.id === body.catalog_id
         && request.expected_revision === action.source?.revision && request.confirmed === (body.confirmed ?? false)
         && request.change_reason === (body.change_reason ?? '') && !!reviewed && Object.keys(reviewed).length === Object.keys(values).length
-        && fieldsMatch(reviewed, values, kind);
+        && fieldsMatch(reviewed, values, kind) && reviewed.campus_id === values.campus_id && reviewed.home_space_id === values.home_space_id;
     }
     const proof = object(fields?.catalogue_obsolete);
     return response?.status === 409 && proof?.handler === 'academic.catalogue' && proof.confirmation === 'permanently_inapplicable'

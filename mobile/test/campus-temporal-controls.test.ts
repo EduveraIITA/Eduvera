@@ -6,14 +6,16 @@ import test from 'node:test';
 import React, { act } from 'react';
 import ts from 'typescript';
 import * as temporal from '../src/lib/browser-temporal';
+import * as workspaceLabels from '../src/lib/workspace-labels';
 
 const require = createRequire(import.meta.url), { JSDOM } = require('jsdom'), { createRoot } = require('react-dom/client');
 const zone = 'America/New_York', original = '2026-03-07T17:00:00.000Z', minimumDate = new Date('2026-03-07T16:00:00.000Z');
-async function mounted(platform: 'web' | 'ios' | 'android', run: (h: any) => Promise<void>, dateOnly = false) {
+async function mounted(platform: 'web' | 'ios' | 'android', run: (h: any) => Promise<void>,
+  { dateOnly = false, precision, resolveRepeatedTimes }: { dateOnly?: boolean; precision?: 'minute'; resolveRepeatedTimes?: boolean } = {}) {
   const dom = new JSDOM('<div id="root"></div>');
   const previous = { window: globalThis.window, document: globalThis.document };
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
-  let input: any, picker: any;
+  let input: any, picker: any, menu: any;
   const exports: Record<string, React.ComponentType<any>> = {}, changed: string[] = [], editing: boolean[] = [];
   const Box = ({ children }: any) => React.createElement('div', null, children);
   const ControlButton = ({ title, onPress }: any) => React.createElement('button', { onClick: onPress }, title);
@@ -26,8 +28,9 @@ async function mounted(platform: 'web' | 'ios' | 'android', run: (h: any) => Pro
     'react-native': { View: Box, Text: Box, Platform: { OS: platform } },
     '@react-native-community/datetimepicker': (props: any) => { picker = props; return null; },
     '../lib/browser-temporal': temporal,
+    '../lib/workspace-labels': workspaceLabels,
 
-    './DomainControls': { ControlButton }, './TemporalValueControl': { TemporalValueControl: () => null },
+    './DomainControls': { ControlButton, ChoiceMenu: (props: any) => { menu = props; return null; } }, './TemporalValueControl': { TemporalValueControl: () => null },
     './theme': { useTheme: () => ({ colors: {}, dark: false }) },
   };
   const file = platform === 'web' ? 'TemporalField.web.tsx' : 'TemporalField.tsx';
@@ -35,14 +38,14 @@ async function mounted(platform: 'web' | 'ios' | 'android', run: (h: any) => Pro
   runInNewContext(ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText,
     { exports, Date, require(name: string) { assert.ok(name in dependencies, name); return dependencies[name]; } });
   function Form() {
-    const [value, setValue] = React.useState(dateOnly ? '2026-03-07' : original);
+    const [value, setValue] = React.useState(dateOnly ? '2026-03-07' : precision ? '2026-03-07T17:00:38.123Z' : original);
     return React.createElement(exports.TemporalField!, { label: dateOnly ? 'Starts on' : 'Exam time', mode: dateOnly ? 'date' : 'datetime',
-      timeZone: zone, value, minimumDate: dateOnly ? undefined : minimumDate, onEditingChange(open: boolean) { editing.push(open); },
+      timeZone: zone, value, precision, resolveRepeatedTimes, minimumDate: dateOnly ? undefined : minimumDate, onEditingChange(open: boolean) { editing.push(open); },
       onChange(next: string) { changed.push(next); setValue(next); } });
   }
   const renderer = createRoot(dom.window.document.getElementById('root'));
   const h = {
-    changed, editing, input: () => input, picker: () => picker, text: () => dom.window.document.body.textContent,
+    changed, editing, menu: () => menu, input: () => input, picker: () => picker, text: () => dom.window.document.body.textContent,
     select: (instant: string) => act(async () => picker.onValueChange({}, new Date(instant))),
     enter: (value: string) => act(async () => input.onChange({ target: { value } })),
     click: (title: string) => act(async () => {
@@ -57,6 +60,7 @@ async function mounted(platform: 'web' | 'ios' | 'android', run: (h: any) => Pro
 
 for (const platform of ['ios', 'android'] as const) {
   test(`${platform} date picker reports human ownership until closed`, async () => mounted(platform, async h => {
+    assert.match(h.text(), /7 Mar 2026/);
     await h.click('Starts on');
     assert.deepEqual(h.editing, [true]);
     assert.equal(h.picker().mode, 'date');
@@ -64,8 +68,18 @@ for (const platform of ['ios', 'android'] as const) {
     else await act(async () => h.picker().onChange({ type: 'dismissed' }, new Date('2026-03-10T12:00:00')));
     assert.deepEqual(h.editing, [true, false]);
     assert.deepEqual(h.changed, []);
-  }, true));
+  }, { dateOnly: true }));
 }
+
+test('web planned minutes display without rewriting until the user changes the time', async () => mounted('web', async h => {
+  assert.equal(h.input().step, 60);
+  assert.equal(h.input().value, '2026-03-07T12:00');
+  assert.equal(h.input().min, '2026-03-07T11:00');
+  await h.enter('2026-03-07T12:00');
+  assert.deepEqual(h.changed, []);
+  await h.enter('2026-03-07T12:05');
+  assert.deepEqual(h.changed, ['2026-03-07T17:05:00.000Z']);
+}, { precision: 'minute' }));
 
 test('web campus datetime clears stale values on DST rejection and preserves the input for correction', async () => mounted('web', async h => {
   assert.equal(h.input().value, '2026-03-07T12:00:00');
@@ -100,4 +114,27 @@ for (const platform of ['ios', 'android'] as const) {
     if (platform === 'ios') await h.click('Done');
     assert.equal(h.changed.at(-1), '2026-03-08T07:30:00.000Z');
   }));
+}
+
+for (const platform of ['web', 'ios', 'android'] as const) {
+  test(`${platform} requires an explicit occurrence for a repeated evidence time`, async () => mounted(platform, async h => {
+    if (platform === 'web') await h.enter('2026-11-01T01:30:06.123');
+    else {
+      await h.click('Exam time');
+      await h.select('2026-11-01T16:00:00.000Z');
+      if (platform === 'ios') await h.click('Choose time');
+      await h.select('2000-01-01T01:30:06.123Z');
+      if (platform === 'ios') await h.click('Done');
+    }
+    assert.deepEqual(h.changed, ['']);
+    const choices = h.menu().options;
+    assert.equal(choices[0].value, '2026-11-01T05:30:06.123Z');
+    assert.equal(choices[1].value, '2026-11-01T06:30:06.123Z');
+    assert.match(choices[0].label, /Earlier occurrence.*GMT-4/);
+    assert.match(choices[1].label, /Later occurrence.*GMT-5/);
+    await act(async () => h.menu().onChange('2026-11-01T07:30:06.123Z'));
+    assert.deepEqual(h.changed, ['']);
+    await act(async () => h.menu().onChange(choices[1].value));
+    assert.deepEqual(h.changed, ['', '2026-11-01T06:30:06.123Z']);
+  }, { resolveRepeatedTimes: true }));
 }

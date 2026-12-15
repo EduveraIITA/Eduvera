@@ -2,7 +2,10 @@
  * Keep domain authority and HTTP execution with the owning services. */
 export interface VisitPerson { id: string; label: string; revision: number; avatar_url?: string | null; has_app_access?: boolean }
 
-export interface VisitPlace { id: string; label: string; kind: string; campus_label?: string | null }
+export interface VisitPlace {
+  id: string; label: string; kind: string; campus_label?: string | null;
+  location_label?: string; campus_id?: string; parent_space_id?: string | null;
+}
 
 export interface ArrangedVisit {
   id: string; revision: number; title: string;
@@ -15,6 +18,7 @@ export interface ArrangedVisit {
 export interface VisitDetail {
   visit: ArrangedVisit; can_edit: boolean; can_cancel: boolean;
   can_record_arrival: boolean; can_record_exit: boolean;
+  correctable_movement_id?: string | null;
   history?: VisitHistory[]; history_has_more?: boolean;
 }
 
@@ -25,6 +29,7 @@ export interface VisitHistory {
   starts_at: string; ends_at: string; place_id: string | null; campus_id?: string | null; place_label?: string;
   contact_person_id: string; contact_label?: string; state: "confirmed" | "cancelled";
   last_movement: ArrangedVisit["last_movement"];
+  correction?: { movement_id: string; reason: string } | null;
 }
 
 export interface VisitOptions {

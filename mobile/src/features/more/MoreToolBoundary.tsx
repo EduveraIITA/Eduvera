@@ -7,9 +7,9 @@ import { resolveMoreToolItem } from '../../lib/more-tool-access';
 import { Empty, Loading, Page } from '../../ui/components';
 
 export interface MoreToolContext { manifest: WorkspaceManifest; item: WorkspaceMoreItem; refreshAccess: () => void }
-export function MoreToolBoundary({ itemKey, title, children }: { itemKey: string; title: string; children: (context: MoreToolContext) => ReactNode }) {
+export function useMoreToolAccess(itemKey: string, enabled = true) {
   const { user, schoolId, environment, scopeKey } = useSession();
-  const query = useApi<unknown>(user && schoolId ? '/api/v1/workspace' : null);
+  const query = useApi<unknown>(enabled && user && schoolId ? '/api/v1/workspace' : null);
   const resolved = useMemo(() => {
     try {
       if (!query.data || !user || !schoolId) return null;
@@ -19,6 +19,11 @@ export function MoreToolBoundary({ itemKey, title, children }: { itemKey: string
       return item ? { manifest, item } : null;
     } catch { return null; }
   }, [query.data, user?.id, schoolId, environment, itemKey]);
+  return { query, resolved, environment, scopeKey };
+}
+
+export function MoreToolBoundary({ itemKey, title, children }: { itemKey: string; title: string; children: (context: MoreToolContext) => ReactNode }) {
+  const { query, resolved, environment, scopeKey } = useMoreToolAccess(itemKey);
   const refreshAccess = () => { void query.refetch(); };
   if (environment.unavailable) return <Page title={title}><Empty title="This Simulation is unavailable" message="Recover your selected world or return to Live in Simulation controls." /></Page>;
   if (query.isPending) return <Page title={title}><Loading /></Page>;

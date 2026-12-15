@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import React, { act } from 'react';
 import ts from 'typescript';
+import { examRoomCapacityLabel, examRoomChoice, examRoomLocationLabel } from '../src/lib/assessment-authoring';
 import * as policy from '../src/lib/assessment-schedule-amendments';
 import * as temporal from '../src/lib/browser-temporal';
 const require=createRequire(import.meta.url),{JSDOM}=require('jsdom'),{createRoot}=require('react-dom/client');
@@ -34,6 +35,7 @@ async function harness(run:(h:any)=>Promise<void>){
   '../lib/query':{useApi:(path:string)=>({data:path.endsWith('workspace/')?workspace:detail,isPending:false,error:null,refetch:async()=>({data:detail})})},
   '../lib/native-pending-action':{useNativePendingAction:()=>writer},
   '../lib/use-operation-context':{useOperationContext:()=>()=>{const captured=epoch;return()=>{if(captured!==epoch)throw new Error('Account or world changed.');};}},
+  '../lib/assessment-authoring':{ examRoomCapacityLabel, examRoomChoice, examRoomLocationLabel },
   '../lib/assessment-schedule-amendments':policy,
   '../lib/browser-temporal':temporal,
   '../ui/BackNavigation':{ScreenBack:()=>null,useCampusNavigation:()=>({onNavigate(){},complete(){}}),useScreenExitGuard:(value:any)=>{dirty=value.dirty;}},

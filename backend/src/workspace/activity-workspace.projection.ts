@@ -1,3 +1,4 @@
+import { resolveActivityCampuses } from '../schedule-planning/activity-campus.js';
 import { Inject, Injectable } from "@nestjs/common";
 import { sql } from "kysely";
 import { DatabaseService } from "../database/database.service.js";
@@ -17,7 +18,7 @@ export class ActivityWorkspaceProjection {
     private readonly attendance: ActivityAttendanceService,
     @Inject(HUMAN_AGENT_IDENTITY_PORT) private readonly identities: HumanAgentIdentityPort) {}
 
-  async load(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date, date: string, navigationOnly = false): Promise<{
+  async load(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date, date: string, navigationOnly = false, campusId?: string): Promise<{
     assignments: ResponsibilityAssignmentProjection[]; now: WorkspaceRecord[]; next: WorkspaceRecord[]; work: WorkspaceWorkRecord[];
   }> {
     const schoolId = snapshot.institution.id;
@@ -75,7 +76,10 @@ export class ActivityWorkspaceProjection {
         fallback_agent_id: null, source_domain: "attendance", source_record_id: review.register_id,
         source_revision: review.revision, revision: review.appointment_revision, projection_source: "canonical" });
     }
-    const work: WorkspaceWorkRecord[] = reviews.map(review => ({
+    // The branch narrows Work; the appointed review still contributes to
+    // Attendance discovery so an exact link stays reachable from either branch.
+    const visibleReviews = campusId ? reviews.filter(review => !review.campus_id || review.campus_id === campusId) : reviews;
+    const work: WorkspaceWorkRecord[] = visibleReviews.map(review => ({
       id: `activity-attendance-review:${review.register_id}`, kind: "task", urgency: "normal",
       title: `Review attendance · ${review.title}`, detail: review.finalization?.reason === "overdue"
         ? "Automatic finalization is overdue. Review the submitted register." : "Submitted for your review.",
@@ -102,13 +106,22 @@ export class ActivityWorkspaceProjection {
         FROM activity_attendance_registers WHERE school_id=${schoolId}::uuid AND occurrence_id=ANY(${sql.val(ids)}::uuid[])`.execute(this.db)).rows;
       for (const register of registers) existingRegisters.set(register.occurrence_id, register.id);
     }
+    const campusByOccurrence = campusId ? await resolveActivityCampuses(this.db, schoolId, participantOccurrences) : undefined;
     for (const occurrence of participantOccurrences) {
+      const located = campusByOccurrence?.get(occurrence.id);
+      if (located && located !== campusId) continue;
       if (Date.parse(occurrence.ends_at) <= at.getTime()) continue;
       const current = Date.parse(occurrence.starts_at) <= at.getTime();
+      const canRecord = occurrence.recorder_person_id === actor.person_id && authority?.record;
       const canOpenRegister = occurrence.attendance_mode !== "none"
-        && (occurrence.recorder_person_id === actor.person_id && authority?.record || occurrence.reviewer_person_id === actor.person_id && authority?.review);
+        && (canRecord || occurrence.reviewer_person_id === actor.person_id && authority?.review);
       const registerId = !canOpenRegister ? null : navigationOnly
         ? existingRegisters.get(occurrence.id) : await this.attendance.ensureRegister(schoolId, occurrence.id);
+      const registerHref = registerId
+        ? `/areas/attendance/registers?${new URLSearchParams({ date: occurrence.local_date, register_id: registerId }).toString()}`
+        : canOpenRegister && current
+          ? `/areas/attendance/registers?${new URLSearchParams({ date: occurrence.local_date, occurrence_id: occurrence.id }).toString()}`
+          : null;
       const teachingScope = authority?.teach || occurrence.context_ref && snapshot.assignments.some(assignment =>
         assignment.action_key === "learning.sessions.manage" && assignment.scope.kind === "class" && assignment.scope.id === occurrence.context_ref);
       const canTeach = occurrence.purpose === "teaching" && teachingScope
@@ -124,9 +137,8 @@ export class ActivityWorkspaceProjection {
         status_label: current ? "Now" : "Next", time_label: time,
         starts_at: occurrence.starts_at, ends_at: occurrence.ends_at, local_date: occurrence.local_date,
         href: canTeach ? `/areas/timetable/session?${new URLSearchParams({ date: occurrence.local_date, occurrence_id: occurrence.id }).toString()}`
-          : registerId ? `/areas/attendance/registers?${new URLSearchParams({ date: occurrence.local_date, register_id: registerId }).toString()}`
-          : `/areas/timetable/schedule?${new URLSearchParams({ date: occurrence.local_date }).toString()}`,
-        action_label: canTeach ? "Open session" : registerId ? "Open register" : "Open timetable", source_label: "Published activity plan", tone: current ? "info" : "neutral",
+          : registerHref ?? `/areas/timetable/schedule?${new URLSearchParams({ date: occurrence.local_date, ...(campusId ? { campus_id: campusId } : {}) }).toString()}`,
+        action_label: canTeach ? "Open session" : registerHref ? (current && canRecord && !registerId ? "Take attendance" : "Open register") : "Open timetable", source_label: "Published activity plan", tone: current ? "info" : "neutral",
       };
       (current ? now : next).push(record);
     }

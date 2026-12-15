@@ -20,7 +20,9 @@ export function AccountConnectionsScreen(_props: Props) {
   const session = useSession(), query = useApi<unknown>(session.schoolId ? '/api/v1/workspace' : null);
   const [requested, setRequested] = useState('');
   const manifest = useMemo(() => { try { if (!query.data || !session.schoolId || !session.user) return null; const value = normalizeWorkspaceManifest(query.data); assertWorkspaceManifestContext(value, { actorUserId: session.user.id, institutionId: session.schoolId, environment: session.environment }); return value; } catch { return null; } }, [query.data, session.schoolId, session.user?.id, session.environment]);
-  const contexts = useMemo(() => manifest ? accountConnectionContexts(manifest) : [], [manifest]), selected = selectedAccountConnection(contexts, requested);
+  const contexts = useMemo(() => manifest ? accountConnectionContexts(manifest, new Set(session.memberships
+    .filter(membership => membership.school_id === session.schoolId).map(membership => membership.role))) : [],
+  [manifest, session.memberships, session.schoolId]), selected = selectedAccountConnection(contexts, requested);
   const showScopeChoice = contexts.length > 1 || Boolean(requested && !selected && contexts.length);
   if (!session.schoolId) return <Page title="Connected apps"><Empty title="Choose a campus" /></Page>;
   if (query.isPending) return <Page title="Connected apps"><Loading /></Page>;

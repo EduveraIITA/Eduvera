@@ -10,9 +10,9 @@ import { useOperationContext } from '../lib/use-operation-context';
 import { useOperationClock } from '../lib/use-operation-clock';
 import { Alert } from '../ui/Alert';
 import { ScreenBack, useScreenExitGuard } from '../ui/BackNavigation';
-import { ChoiceMenu, ControlButton, Facts } from '../ui/DomainControls';
+import { LabeledSwitch, ChoiceMenu, ControlButton, Facts } from '../ui/DomainControls';
 import { Empty, Field, Loading, Notice, SearchField, Section } from '../ui/components';
-import { NativeTimeField, LabeledSwitch, DomainPages, DomainText, domainDate, type RecordedWrite } from './ResourcesScreen';
+import { NativeTimeField, DomainPages, DomainText, domainDate, type RecordedWrite } from './ResourcesScreen';
 import { NativePeopleCreate } from './PeopleScreen';
 import { OperationsWorkInvitation } from './OperationsWorkInvitation';
 

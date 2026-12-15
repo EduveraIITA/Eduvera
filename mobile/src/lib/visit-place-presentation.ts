@@ -5,8 +5,8 @@ export const placeCategories = [{ value: 'all', label: 'All places' }, { value: 
 export function placeCategory(kind: string): PlaceCategory {
   if (kind==='campus') return 'campuses';
   if (['building','hostel','library','auditorium'].includes(kind)) return 'buildings';
-  if (['floor','wing','classroom','laboratory','office','workshop','staff_room','residential_room'].includes(kind)) return 'rooms';
-  if (['outdoor_area','sports_area','gate'].includes(kind)) return 'outdoors';
+  if (['floor','wing','classroom','laboratory','office','workshop','staff_room','residential_room','dining_hall','clinic','server_room','seminar_hall'].includes(kind)) return 'rooms';
+  if (['outdoor_area','sports_area','gate','parking'].includes(kind)) return 'outdoors';
   return 'other';
 }
 /** The current owner pages 25 choices. A partial page is never a category total. */
@@ -21,9 +21,26 @@ export async function loadVisitPlaceCatalogue(read: (page: number) => Promise<Vi
       if (!places.has(place.id)) added++;
       places.set(place.id,place);
     }
-    if (!data.pagination.places_has_more) return [...places.values()].sort((a,b) => a.label.localeCompare(b.label));
+    if (!data.pagination.places_has_more) return [...places.values()].sort((a,b) =>
+      (a.campus_label ?? '').localeCompare(b.campus_label ?? '') || visitPlaceCaption(a).localeCompare(visitPlaceCaption(b)) || a.id.localeCompare(b.id));
     if (!added) throw new Error('The place catalogue changed while loading. Refresh its current choices.');
   }
+}
+export function visitPlaceCaption(place: {label: string; location_label?: string; campus_label?: string | null; kind?: string}) {
+  return place.location_label || (place.campus_label && place.campus_label !== place.label && place.kind !== 'campus'
+    ? `${place.campus_label} › ${place.label}` : place.label);
+}
+
+/** A complete canonical catalogue includes unillustrated descendants. A legacy catalogue has no such evidence. */
+export function visitCatalogueFootprint(place: VisitPlace, choices: readonly VisitPlace[]) {
+  const physical = choices.filter(choice => choice.kind !== 'campus');
+  if (!physical.length || physical.some(choice => !choice.campus_id || choice.parent_space_id === undefined)) return undefined;
+  const inCampus = physical.filter(choice => choice.campus_id === (place.kind === 'campus' ? place.id : place.campus_id));
+  if (place.kind === 'campus') return inCampus.map(choice => choice.id);
+  if (!inCampus.some(choice => choice.id === place.id)) return undefined;
+  const ids = new Set(inCampus.map(choice => choice.id));
+  if (inCampus.some(choice => choice.parent_space_id && !ids.has(choice.parent_space_id))) return undefined;
+  return visitPlaceFootprint(place.id, inCampus.map(choice => ({ id: choice.id, parent_space_id: choice.parent_space_id ?? null })));
 }
 export interface VisitPlaceContext { category:PlaceCategory; detail:string; footprint:string[] }
 export function visitPlaceContexts(publications:readonly CampusScenePublished[]) {
@@ -39,7 +56,7 @@ export function visitPlaceContexts(publications:readonly CampusScenePublished[])
 }
 export function filterVisitPlaces(places: readonly VisitPlace[], category: PlaceCategory, search: string, contexts:ReadonlyMap<string,VisitPlaceContext>=new Map()) {
   const query = search.trim().toLocaleLowerCase();
-  return places.filter(place => (category === 'all' || (contexts.get(place.id)?.category??placeCategory(place.kind)) === category) && `${place.label} ${place.kind.replaceAll('_',' ')} ${place.campus_label ?? ''} ${contexts.get(place.id)?.detail??''}`.toLocaleLowerCase().includes(query));
+  return places.filter(place => (category === 'all' || (contexts.get(place.id)?.category??placeCategory(place.kind)) === category) && `${visitPlaceCaption(place)} ${place.kind.replaceAll('_',' ')} ${contexts.get(place.id)?.detail??''}`.toLocaleLowerCase().includes(query));
 }
 
 export interface VisitTimeWindow { startsAt: string; endsAt: string; timezone: string }

@@ -1,16 +1,22 @@
-import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
+import { Kysely, PostgresDialect } from "kysely";
+import type { DatabaseService } from "../src/database/database.service.js";
+import type { Database } from "../src/database/types.js";
+import { linkFixtureStaffIdentity } from "./fixture-human-identity.test-support.js";
+import { IsolatedAppHttp } from "./isolated-app-http.test-support.js";
+import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
 import { hashPassword } from "../src/auth/password.js";
 
 const isolated = process.env.TEST_DATABASE_ISOLATED === "true";
 const suite = isolated ? describe : describe.skip;
 
 suite("institution governance and policy lifecycle against disposable PostgreSQL", () => {
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
-  const port = 8034;
-  const base = `http://127.0.0.1:${port}`;
+  const source = isolated ? requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL) : "postgresql://invalid.invalid/governance_unused_test";
+  const pool = new Pool({ connectionString: source, max: 2 });
+  const db = new Kysely<Database>({ dialect: new PostgresDialect({ pool }) }) as DatabaseService;
+  const app = new IsolatedAppHttp();
   const suffix = randomUUID();
   const futureEffectiveOn = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
   const password = "Str0ng!GovernanceRiver2026";
@@ -18,7 +24,6 @@ suite("institution governance and policy lifecycle against disposable PostgreSQL
   const staffEmail = `governance.staff.${suffix}@example.test`;
   const adminCookies = new Map<string, string>();
   const staffCookies = new Map<string, string>();
-  let server: ChildProcess;
   let schoolId: string;
   let versionId: string;
   let adminId: string;
@@ -28,7 +33,7 @@ suite("institution governance and policy lifecycle against disposable PostgreSQL
     const headers: Record<string, string> = { Cookie: [...cookies].map(([key, value]) => `${key}=${value}`).join("; ") };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (cookies.get("csrftoken")) headers["X-CSRFToken"] = cookies.get("csrftoken")!;
-    const response = await fetch(`${base}/api/v1/${path}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    const response = await fetch(`${app.base}/api/v1/${path}`, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     for (const cookie of response.headers.getSetCookie()) {
       const pair = cookie.split(";")[0]!; const at = pair.indexOf("="); cookies.set(pair.slice(0, at), pair.slice(at + 1));
     }
@@ -42,17 +47,15 @@ suite("institution governance and policy lifecycle against disposable PostgreSQL
     const school = await pool.query("INSERT INTO schools(name,code) VALUES('Governance Test Institution',$1) RETURNING id", [`gov-${suffix.slice(0, 12)}`]);
     adminId = admin.rows[0].id; staffId = staff.rows[0].id; schoolId = school.rows[0].id;
     await pool.query("INSERT INTO school_memberships(user_id,school_id,role) VALUES($1,$3,'admin'),($2,$3,'staff')", [admin.rows[0].id, staff.rows[0].id, schoolId]);
-    server = spawn(process.execPath, ["dist/main.js"], { env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", NODE_ENV: "test", COOKIE_SECRET: "governance-test-cookie-secret-over-32-characters", RATE_LIMIT_STORE: "memory", LOG_LEVEL: "silent" }, stdio: ["ignore", "ignore", "inherit"] });
-    let ready = false;
-    for (let attempt = 0; attempt < 100; attempt += 1) { try { if ((await fetch(`${base}/healthz`)).ok) { ready = true; break; } } catch { /* starting */ } await new Promise((resolve) => setTimeout(resolve, 50)); }
-    expect(ready).toBe(true);
+    await linkFixtureStaffIdentity(db, { school_id: schoolId, user_id: adminId, owner_user_id: adminId });
+    await app.start(source);
     await request(adminCookies, "auth/csrf/");
     expect((await request(adminCookies, "auth/login/", { identifier: adminEmail, password })).status).toBe(200);
     await request(staffCookies, "auth/csrf/");
     expect((await request(staffCookies, "auth/login/", { identifier: staffEmail, password })).status).toBe(200);
-  });
+  }, 30_000);
 
-  afterAll(async () => { server?.kill("SIGTERM"); await pool.end(); });
+  afterAll(async () => { await app.stop(); await db.destroy(); });
 
   it("seeds a configurable institution profile and policy register", async () => {
     const workspace = await request(adminCookies, path("workspace"));

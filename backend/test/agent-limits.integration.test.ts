@@ -4,13 +4,14 @@ import { Pool } from 'pg';
 import { afterAll,afterEach,beforeAll,describe,expect,it,vi } from 'vitest';
 import { reserveModelCall,assertAgentEnabled } from '../src/agent/limits.js';
 import type { DatabaseService } from '../src/database/database.service.js';
+import { createClassPracticeFixture } from './class-practice.test-support.js';
 import { requireIsolatedTestDatabaseUrl } from './test-database.js';
 const pool=new Pool({connectionString:requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL)});
 const db=new Kysely<any>({dialect:new PostgresDialect({pool})}) as DatabaseService;
 const thread=randomUUID();const run=randomUUID();
 beforeAll(async()=>{
- const account=(await pool.query("SELECT m.user_id,m.school_id FROM school_memberships m JOIN users u ON u.id=m.user_id JOIN schools s ON s.id=m.school_id WHERE u.username='meera.principal' AND s.code='cis' AND m.is_active LIMIT 1")).rows[0];
- await pool.query("INSERT INTO agent_threads(id,owner_id,school_id,portal) VALUES($1,$2,$3,'principal')",[thread,account.user_id,account.school_id]);
+ const fixture=await createClassPracticeFixture(db);
+ await pool.query("INSERT INTO agent_threads(id,owner_id,school_id,portal) VALUES($1,$2,$3,'principal')",[thread,fixture.owner.id,fixture.schoolId]);
  await pool.query("INSERT INTO agent_runs(id,thread_id,client_id,question,status,provider,model) VALUES($1,$2,$3,'Budget test','running','vertex','gemini-3.1-flash-lite')",[run,thread,randomUUID()]);
 });
 afterEach(async()=>{vi.unstubAllEnvs();await pool.query('DELETE FROM agent_model_usage WHERE run_id=$1',[run]);});
@@ -27,13 +28,13 @@ describe('durable AI allowance',()=>{
   vi.stubEnv('AGENT_MONTHLY_BUDGET_MICROS','10000');
   await expect(reserveModelCall(db,run,1000,2048)).rejects.toThrow(/allowance/);
  });
- it('reserves both Flash reasoning envelopes at the durable run model price and shares the same daily cap',async()=>{
+ it.each(['gemini-3.8-flash','gemini-4-hydrogen'])('reserves both %s reasoning envelopes and shares the same daily cap',async model=>{
   const flashThread=randomUUID();
   const flashRun=randomUUID();
   vi.stubEnv('AGENT_DAILY_BUDGET_MICROS','203056');
   await pool.query('INSERT INTO agent_threads(id,owner_id,school_id,portal) SELECT $1,owner_id,school_id,portal FROM agent_threads WHERE id=$2',[flashThread,thread]);
   try {
-   await pool.query("INSERT INTO agent_runs(id,thread_id,client_id,question,status,provider,model) VALUES($1,$2,$3,'Flash budget test','running','vertex','gemini-3.8-flash')",[flashRun,flashThread,randomUUID()]);
+   await pool.query("INSERT INTO agent_runs(id,thread_id,client_id,question,status,provider,model) VALUES($1,$2,$3,'Vertex budget test','running','vertex',$4)",[flashRun,flashThread,randomUUID(),model]);
    await expect(reserveModelCall(db,flashRun,1000,2048)).rejects.toThrow(/model allowance/);
    await expect(reserveModelCall(db,run,1000,8192)).rejects.toThrow(/model allowance/);
    await reserveModelCall(db,flashRun,1000,4096);

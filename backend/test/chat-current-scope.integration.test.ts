@@ -522,7 +522,7 @@ suite("chat current relationship authorization", () => {
     }, request(f.admin))).rejects.toThrow("active member of the school");
   }));
 
-  it("loads an authorised exact report beyond the bounded queue and revokes it with current scope", async () => isolated(async (f) => {
+  it("pages and searches older reports, confines private records to the selected campus, and rechecks current access", async () => isolated(async (f) => {
     const conversation = (await sql<{ id: string }>`INSERT INTO chat_conversations(
       school_id,kind,title,created_by
     ) VALUES(
@@ -552,9 +552,40 @@ suite("chat current relationship authorization", () => {
     SELECT id,${f.learner.id}::uuid,'Newer assigned report','open',${f.teacher.id}::uuid,created_at,created_at
     FROM inserted_messages`.execute(database);
 
+    const campusBReport = (await sql<{ id: string }>`WITH other_conversation AS (
+      INSERT INTO chat_conversations(school_id,kind,title,created_by)
+      VALUES(${f.schoolB}::uuid,'group','Other campus private report',${f.admin.id}::uuid) RETURNING id
+    ), other_message AS (
+      INSERT INTO chat_messages(conversation_id,sender_id,body)
+      SELECT id,${f.admin.id}::uuid,'Different campus message' FROM other_conversation RETURNING id
+    )
+    INSERT INTO chat_message_reports(message_id,reported_by,reason,status)
+    SELECT id,${f.learnerB.id}::uuid,'Private concern at another campus','open' FROM other_message RETURNING id`.execute(database)).rows[0]!;
+    await sql`INSERT INTO school_memberships(school_id,user_id,role)
+      VALUES(${f.schoolA}::uuid,${f.admin.id}::uuid,'staff')`.execute(database);
+    await sql`UPDATE chat_message_reports SET assigned_to=${f.admin.id}::uuid
+      WHERE message_id=(SELECT id FROM chat_messages WHERE conversation_id=${conversation.id}::uuid AND body='Newer report 50')`.execute(database);
+    const campusA = await f.service.reports(f.admin);
+    expect(campusA.school_id).toBe(f.schoolA);
+    expect(campusA.summary.open).toBe(101);
+    expect(new Set(campusA.results.map(row => row.id)).size).toBe(100);
+    expect(campusA.results).not.toContainEqual(expect.objectContaining({ id: campusBReport.id }));
+    const adminAtB = { ...f.admin, active_school_id: f.schoolB };
+    await expect(f.service.reports(adminAtB)).resolves.toMatchObject({ school_id: f.schoolB, summary: { open: 1 },
+      results: [expect.objectContaining({ id: campusBReport.id })] });
+    await expect(f.service.report(adminAtB, targetReport.id)).rejects.toThrow("Report not found");
+    await expect(f.service.report(f.admin, campusBReport.id)).rejects.toThrow("Report not found");
+    await expect(f.service.reports(adminAtB, undefined, { cursor: campusA.next_cursor! })).rejects.toThrow("Invalid message report page");
+    await expect(f.service.reports(f.admin, undefined, { q: "Private concern at another campus" })).resolves.toMatchObject({ results: [] });
+    await sql`UPDATE chat_message_reports SET assigned_to=${f.teacher.id}::uuid
+      WHERE message_id=(SELECT id FROM chat_messages WHERE conversation_id=${conversation.id}::uuid AND body='Newer report 50')`.execute(database);
     const bounded = await f.service.reports(f.teacher);
     expect(bounded.results).toHaveLength(100);
     expect(bounded.results).not.toContainEqual(expect.objectContaining({ id: targetReport.id }));
+    const next = await f.service.reports(f.admin, undefined, { cursor: campusA.next_cursor! });
+    expect(next).toMatchObject({ results: [expect.objectContaining({ id: targetReport.id })], next_cursor: null });
+    expect(await f.service.reports(f.teacher, "open", { q: "exact report should remain addressable", limit: "2" }))
+      .toMatchObject({ results: [expect.objectContaining({ id: targetReport.id })], next_cursor: null });
     await expect(f.service.report(f.teacher, targetReport.id)).resolves.toMatchObject({
       id: targetReport.id,
       message_body: "Old exact report target",

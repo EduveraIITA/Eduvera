@@ -23,6 +23,7 @@ export interface RequestInboxItem {
   action_label: string;
   href: string;
   source_id: string;
+  source_revision?: number;
   subject_label: string | null;
   occurs_at: string | null;
   due_at: string | null;

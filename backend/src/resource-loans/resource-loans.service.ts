@@ -1,3 +1,6 @@
+import { campusFilterOptions } from '../common/campus-filter.js';
+import { campusPlaceCaption, campusPlaceTrail } from '../common/campus-place-trail.js';
+import { recordRetainedWrite, retainedWriteState } from "../institution-setup/retained-write.js";
 import { ConflictException,ForbiddenException,Injectable,NotFoundException,UnprocessableEntityException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { sql,type Selectable,type Transaction } from 'kysely';
@@ -29,8 +32,19 @@ export class ResourceLoansService {
   if(!stay||![stay.resident_person_id,stay.coordinator_person_id,stay.recorder_person_id].includes(actor.person_id))throw new ForbiddenException('This stay’s custody summary is private to its current participants.');
   const loan=await tx.selectFrom('resource_loans').selectAll().where('school_id','=',schoolId).where('id','=',loanId).where('borrower_person_id','=',stay.resident_person_id).executeTakeFirst();
   if(!loan)throw new NotFoundException('Choose an existing loan issued to this resident in this campus.');
+  if(loan.accommodation_stay_id && loan.accommodation_stay_id!==stayId)throw new UnprocessableEntityException('This item was issued for a different stay.');
   const parts=await this.balances(tx,schoolId,loanId),manager=await this.access.manages(tx,user,schoolId),isCustodian=actor.person_id===loan.custodian_person_id;
   return {loan_id:loan.id,item:{id:loan.holding_id,label:loan.item_name},outstanding:parts.reduce((sum,part)=>sum+part.outstanding_quantity,0),href:resourceLoanHref(loan.id),can_open:manager||isCustodian||actor.person_id===loan.borrower_person_id,can_return:manager&&isCustodian,revision:loan.revision,issued_at:iso(loan.issued_at)!};
+ }
+ async unlinkedAccommodationLoan(tx:Tx,schoolId:string,stayId:string) {
+  return tx.selectFrom('resource_loans as loan').select('loan.id')
+   .where('loan.school_id','=',schoolId).where('loan.accommodation_stay_id','=',stayId)
+   .where(eb=>eb.not(eb.exists(eb.selectFrom('accommodation_access_loans as link').select('link.id')
+    .whereRef('link.school_id','=','loan.school_id').whereRef('link.stay_id','=','loan.accommodation_stay_id').whereRef('link.loan_id','=','loan.id'))))
+   .executeTakeFirst();
+ }
+ canIssueForAccommodation(tx:Tx,user:AuthUser,schoolId:string) {
+  return this.access.manages(tx,user,schoolId);
  }
  private async loan(tx:Tx,schoolId:string,id:string,lock=false) {
   const found=await tx.selectFrom('resource_loans').selectAll().where('school_id','=',schoolId).where('id','=',id).executeTakeFirst();
@@ -119,33 +133,49 @@ export class ResourceLoansService {
   return {id:loan.id,title:summary.title,asset_tag:summary.asset_tag,revision:loan.revision,issued_at:summary.issued_at,
    custodian:summary.custodian,outstanding_count:summary.outstanding_count,has_open_question:summary.question_count>0,delivery_revision};
  });}
+ private matchingItems(tx:Tx,schoolId:string,campusId:string|undefined,pattern:string|undefined) {
+  let query=tx.selectFrom('campus_resource_holdings as holding').where('holding.school_id','=',schoolId);
+  if(campusId)query=query.where('holding.campus_id','=',campusId);
+  if(!pattern)return query;
+  const location=campusPlaceCaption(sql.ref('holding.school_id'),sql.ref('holding.campus_id'),sql.ref('holding.space_id'),sql.ref('campus.name'),sql.ref('space.code'));
+  return query.where(sql<boolean>`(holding.name ILIKE ${pattern} OR holding.asset_tag ILIKE ${pattern}
+   OR holding.serial_number ILIKE ${pattern} OR EXISTS (
+    SELECT 1 FROM institution_campuses campus
+    LEFT JOIN campus_spaces space ON space.id=holding.space_id AND space.school_id=holding.school_id AND space.campus_id=holding.campus_id
+    WHERE campus.id=holding.campus_id AND campus.school_id=holding.school_id
+     AND (campus.name ILIKE ${pattern} OR ${location} ILIKE ${pattern})
+   ))`);
+ }
  private async item(tx:Tx,schoolId:string,id:string,lock=false) {
   if(lock)await tx.selectFrom('campus_resource_holdings').select('id').where('school_id','=',schoolId).where('id','=',id).forUpdate().executeTakeFirstOrThrow();
-  const row=(await sql<{id:string;name:string;asset_tag:string|null;campus_id:string;campus_name:string;revision:number;tracking_mode:string;state:string;parent_active:boolean;type_active:boolean;active_loan_id:string|null;held:boolean}>`
-   SELECT holding.id,holding.name,holding.asset_tag,holding.campus_id,campus.name AS campus_name,holding.revision,type.tracking_mode,holding.state,
+  const row=(await sql<{id:string;name:string;asset_tag:string|null;campus_id:string;campus_name:string;location_label:string;location_code:string|null;revision:number;tracking_mode:string;state:string;parent_active:boolean;type_active:boolean;active_loan_id:string|null;held:boolean}>`
+   SELECT holding.id,holding.name,holding.asset_tag,holding.campus_id,campus.name AS campus_name,
+    concat_ws(' › ',campus.name,${campusPlaceTrail(sql.ref('holding.school_id'),sql.ref('holding.campus_id'),sql.ref('holding.space_id'))}) AS location_label,
+    space.code AS location_code,holding.revision,type.tracking_mode,holding.state,
     campus.status='active' AND (space.id IS NULL OR space.status='active') AS parent_active,type.is_active AS type_active,
     (SELECT loan.id FROM resource_loans loan JOIN resource_loan_status balance ON balance.id=loan.id AND balance.school_id=loan.school_id WHERE loan.school_id=holding.school_id AND loan.holding_id=holding.id AND balance.outstanding_count>0 ORDER BY loan.issue_order DESC LIMIT 1) AS active_loan_id,
     EXISTS(SELECT 1 FROM resource_loans loan JOIN resource_loan_status balance ON balance.id=loan.id AND balance.school_id=loan.school_id WHERE loan.school_id=holding.school_id AND loan.holding_id=holding.id AND balance.held) AS held
    FROM campus_resource_holdings holding JOIN campus_resource_types type ON type.id=holding.resource_type_id AND type.school_id=holding.school_id
    JOIN institution_campuses campus ON campus.id=holding.campus_id AND campus.school_id=holding.school_id
-   LEFT JOIN campus_spaces space ON space.id=holding.space_id AND space.school_id=holding.school_id
+   LEFT JOIN campus_spaces space ON space.id=holding.space_id AND space.school_id=holding.school_id AND space.campus_id=holding.campus_id
    WHERE holding.id=${id}::uuid AND holding.school_id=${schoolId}::uuid ${lock?sql`FOR SHARE OF campus,type`:sql``}`.execute(tx)).rows[0];
   if(!row)throw new NotFoundException('Choose an existing resource from this campus.');
   if(lock)await sql`SELECT space.id FROM campus_spaces space JOIN campus_resource_holdings holding ON holding.space_id=space.id AND holding.school_id=space.school_id WHERE holding.school_id=${schoolId}::uuid AND holding.id=${id}::uuid FOR SHARE OF space`.execute(tx);
   const reason=row.tracking_mode!=='individual'?'Pooled quantities are not exact copies; lending is unavailable in this version.':!row.asset_tag?.trim()?'This copy needs an exact asset tag before issue.':row.state!=='available'?`Resource is ${row.state}.`:!row.parent_active?'Its campus or location is inactive.':!row.type_active?'Its resource type is inactive.':row.active_loan_id?'An issued kit still has outstanding parts.':row.held?'A received part is damaged or held.':null;
-  return {id:row.id,name:row.name,asset_tag:row.asset_tag,campus_id:row.campus_id,campus_name:row.campus_name,revision:row.revision,tracking_mode:row.tracking_mode,state:row.state,available:reason===null,unavailable_reason:reason,active_loan_id:row.active_loan_id};
+  return {id:row.id,name:row.name,asset_tag:row.asset_tag,campus_id:row.campus_id,campus_name:row.campus_name,location_label:row.location_label,location_code:row.location_code,revision:row.revision,tracking_mode:row.tracking_mode,state:row.state,available:reason===null,unavailable_reason:reason,active_loan_id:row.active_loan_id};
  }
  options(user:AuthUser,schoolId:string,raw:unknown={}){const input=resourceLoanOptions.parse(raw);return this.db.transaction().execute(async tx=>{
   const actor=await this.access.campus(tx,user,schoolId),canManage=await this.access.manages(tx,user,schoolId);
   let canAddPeople=false;if(canManage){try{await institutionSchoolPermission(tx,user,schoolId,'sis.manage',true);canAddPeople=true;}catch(error){if(!(error instanceof ForbiddenException))throw error;}}
-  const campuses=canManage?await tx.selectFrom('institution_campuses').select(['id','name']).where('school_id','=',schoolId).where('status','=','active').orderBy('is_primary','desc').execute():[];
+  const campuses=await campusFilterOptions(tx,schoolId,input.campus_id,canManage);
   const pattern=`%${input.search.replace(/[\\%_]/g,'\\$&')}%`,offset=(input.page-1)*25;
   const people=canManage?(await sql<{id:string;first_name:string;last_name:string;revision:number}>`SELECT id,first_name,last_name,revision FROM school_people
    WHERE school_id=${schoolId}::uuid AND retired_at IS NULL AND concat_ws(' ',first_name,last_name) ILIKE ${pattern} ORDER BY first_name,last_name,id LIMIT 25 OFFSET ${offset}`.execute(tx)).rows:[];
-  const holdings=canManage?(await sql<{id:string}>`SELECT id FROM campus_resource_holdings WHERE school_id=${schoolId}::uuid AND (name ILIKE ${pattern} OR asset_tag ILIKE ${pattern}) ORDER BY name,asset_tag,id LIMIT 25 OFFSET ${offset}`.execute(tx)).rows:[];
+  const matching=this.matchingItems(tx,schoolId,input.campus_id,input.search ? pattern : undefined);
+  const holdings=canManage?await matching.select('holding.id').orderBy('holding.name').orderBy('holding.asset_tag').orderBy('holding.id').limit(25).offset(offset).execute():[];
   const counts=canManage?(await sql<{people:number;holdings:number}>`SELECT
    (SELECT count(*)::int FROM school_people WHERE school_id=${schoolId}::uuid AND retired_at IS NULL AND concat_ws(' ',first_name,last_name) ILIKE ${pattern}) AS people,
-   (SELECT count(*)::int FROM campus_resource_holdings WHERE school_id=${schoolId}::uuid AND (name ILIKE ${pattern} OR asset_tag ILIKE ${pattern})) AS holdings`.execute(tx)).rows[0]!:{people:0,holdings:0};
+   (${matching.select(({fn})=>fn.countAll().as('count'))})::int AS holdings`.execute(tx)).rows[0]!:{people:0,holdings:0};
   if(canManage&&input.holding_id&&!holdings.some(row=>row.id===input.holding_id))holdings.push({id:input.holding_id});
   if(canManage&&input.person_id&&!people.some(row=>row.id===input.person_id)){
    const selected=(await sql<{id:string;first_name:string;last_name:string;revision:number}>`SELECT id,first_name,last_name,revision FROM school_people WHERE school_id=${schoolId}::uuid AND retired_at IS NULL AND id=${input.person_id}::uuid`.execute(tx)).rows[0];if(selected)people.push(selected);
@@ -166,36 +196,62 @@ export class ResourceLoansService {
   return this.db.transaction().execute(async tx=>{
    const actor=await this.access.campus(tx,user,schoolId),manager=await this.access.manages(tx,user,schoolId);
    const scope=manager&&input.view!=='mine'?sql`true`:sql`loan.borrower_person_id=${actor.person_id}::uuid OR loan.custodian_person_id=${actor.person_id}::uuid`;
+   const campuses=await campusFilterOptions(tx,schoolId,input.campus_id,manager);
+   // A loan's campus follows the current catalogue placement of its exact copy.
+   const onCampus=(alias:'loan'|'linked')=>input.campus_id?sql`EXISTS(
+    SELECT 1 FROM campus_resource_holdings item
+    WHERE item.school_id=${sql.ref(alias+'.school_id')} AND item.id=${sql.ref(alias+'.holding_id')}
+     AND item.campus_id=${input.campus_id}::uuid
+   )`:sql`true`;
    const filter=input.state==='outstanding'?sql`state.outstanding_count>0`:input.state==='overdue'?sql`state.outstanding_count>0 AND loan.due_at<${executionNow()}`:input.state==='returned'?sql`state.outstanding_count=0`:input.state==='questions'?sql`EXISTS(SELECT 1 FROM resource_loan_questions question WHERE question.school_id=loan.school_id AND question.loan_id=loan.id AND question.state='open')`:sql`true`;
    const pattern=`%${input.search.replace(/[\\%_]/g,'\\$&')}%`;
    const search=sql`loan.item_name ILIKE ${pattern} OR loan.asset_tag ILIKE ${pattern} OR EXISTS(SELECT 1 FROM school_people borrower WHERE borrower.school_id=loan.school_id AND borrower.id=loan.borrower_person_id AND concat_ws(' ',borrower.first_name,borrower.last_name) ILIKE ${pattern})`;
    const total=(await sql<{total:number}>`SELECT count(*)::int AS total FROM resource_loans loan JOIN resource_loan_status state ON state.id=loan.id AND state.school_id=loan.school_id
-    WHERE loan.school_id=${schoolId}::uuid AND (${scope}) AND (${filter}) AND (${search})`.execute(tx)).rows[0]!.total;
+    WHERE loan.school_id=${schoolId}::uuid AND (${scope}) AND (${onCampus('loan')}) AND (${filter}) AND (${search})`.execute(tx)).rows[0]!.total;
    const rows=(await sql<Loan>`SELECT loan.* FROM resource_loans loan JOIN resource_loan_status state ON state.id=loan.id AND state.school_id=loan.school_id
-    WHERE loan.school_id=${schoolId}::uuid AND (${scope}) AND (${filter}) AND (${search}) ORDER BY loan.issue_order DESC LIMIT 10 OFFSET ${(input.page-1)*10}`.execute(tx)).rows;
+    WHERE loan.school_id=${schoolId}::uuid AND (${scope}) AND (${onCampus('loan')}) AND (${filter}) AND (${search}) ORDER BY loan.issue_order DESC LIMIT 10 OFFSET ${(input.page-1)*10}`.execute(tx)).rows;
    const totals=(await sql<{outstanding:number;overdue:number;questions:number}>`SELECT count(*) FILTER(WHERE state.outstanding_count>0)::int AS outstanding,
     count(*) FILTER(WHERE state.outstanding_count>0 AND loan.due_at<${executionNow()})::int AS overdue,
     (SELECT count(*)::int FROM resource_loan_questions question JOIN resource_loans linked ON linked.id=question.loan_id AND linked.school_id=question.school_id
-     WHERE question.school_id=${schoolId}::uuid AND question.state='open' AND (${manager} OR linked.borrower_person_id=${actor.person_id}::uuid OR linked.custodian_person_id=${actor.person_id}::uuid)) AS questions
-    FROM resource_loans loan JOIN resource_loan_status state ON state.id=loan.id AND state.school_id=loan.school_id WHERE loan.school_id=${schoolId}::uuid AND (${scope})`.execute(tx)).rows[0]!;
+     WHERE question.school_id=${schoolId}::uuid AND question.state='open' AND (${onCampus('linked')}) AND (${manager && input.view!=='mine'} OR linked.borrower_person_id=${actor.person_id}::uuid OR linked.custodian_person_id=${actor.person_id}::uuid)) AS questions
+    FROM resource_loans loan JOIN resource_loan_status state ON state.id=loan.id AND state.school_id=loan.school_id WHERE loan.school_id=${schoolId}::uuid AND (${scope}) AND (${onCampus('loan')})`.execute(tx)).rows[0]!;
    let items:Awaited<ReturnType<ResourceLoansService['item']>>[]=[];let itemTotal=0;
-   if(input.view==='items'&&manager){const itemRows=await tx.selectFrom('campus_resource_holdings').select('id').where('school_id','=',schoolId).where('name','ilike',pattern).orderBy('name').orderBy('asset_tag').orderBy('id').limit(10).offset((input.page-1)*10).execute();items=await Promise.all(itemRows.map(row=>this.item(tx,schoolId,row.id)));itemTotal=Number((await tx.selectFrom('campus_resource_holdings').select(({fn})=>fn.countAll().as('count')).where('school_id','=',schoolId).where('name','ilike',pattern).executeTakeFirstOrThrow()).count);}
-   return {view:input.view,can_manage:manager,can_issue:manager,loans:input.view==='items'?[]:await Promise.all(rows.map(row=>this.summary(tx,row))),items,totals,pagination:{page:input.page,page_size:10,total:input.view==='items'?itemTotal:total}};
+   if(input.view==='items'&&manager){
+    const matching=this.matchingItems(tx,schoolId,input.campus_id,input.search ? pattern : undefined);
+    const itemRows=await matching.select('holding.id').orderBy('holding.name').orderBy('holding.asset_tag').orderBy('holding.id').limit(10).offset((input.page-1)*10).execute();
+    items=await Promise.all(itemRows.map(row=>this.item(tx,schoolId,row.id)));
+    itemTotal=Number((await matching.select(({fn})=>fn.countAll().as('count')).executeTakeFirstOrThrow()).count);
+   }
+   return {view:input.view,campuses,can_manage:manager,can_issue:manager,loans:input.view==='items'?[]:await Promise.all(rows.map(row=>this.summary(tx,row))),items,totals,pagination:{page:input.page,page_size:10,total:input.view==='items'?itemTotal:total}};
   });
  }
  async issue(user:AuthUser,schoolId:string,body:unknown) {
   const input=resourceLoanIssue.parse(body);
   return this.db.transaction().execute(async tx=>{
-   const actor=await this.access.operator(tx,user,schoolId),item=await this.item(tx,schoolId,input.holding_id,true);
+   const actor=await this.access.operator(tx,user,schoolId),source=input.accommodation_source;
+   const stay=source?await tx.selectFrom('accommodation_stays').select(['revision','state','access_mode','resident_person_id',
+    'coordinator_person_id','recorder_person_id','actual_move_out_at']).where('school_id','=',schoolId).where('id','=',source.stay_id)
+    .forUpdate().executeTakeFirst():undefined;
+   if(source&&(!stay||![stay.coordinator_person_id,stay.recorder_person_id].includes(actor.person_id)))
+    throw new ForbiddenException('Only the current stay coordinator or recorder can issue an item through this stay.');
+   const item=await this.item(tx,schoolId,input.holding_id,true);
    const existing=await tx.selectFrom('resource_loans').selectAll().where('id','=',input.command_id).where('school_id','=',schoolId).executeTakeFirst();
    if(existing&&existing.custodian_person_id!==actor.person_id)throw new ForbiddenException('This issue belongs to another custodian.');
    const prepared=await this.model.prepare(tx,user,actor,{id:input.command_id,school_id:schoolId,item_name:item.name},'issued',input,existing?.revision??0,{permission:'resources.manage',custody_confirmed:true,custody_purpose:input.custody_purpose,custodian_person_id:actor.person_id});
    if(prepared.replay)return this.detailIn(tx,user,existing!);
+   if(source&&stay){
+    if(stay.revision!==source.revision||stay.resident_person_id!==input.borrower_person_id||stay.state!=='accepted'||
+      stay.access_mode!=='tracked_required'||stay.actual_move_out_at)
+     throw new UnprocessableEntityException('This stay changed. Review its current resident and access arrangement before issuing.');
+    if(await this.unlinkedAccommodationLoan(tx,schoolId,source.stay_id))
+     throw new UnprocessableEntityException('An item has already been issued for this stay. Link that saved loan in Accommodation first.');
+   }
    if(!item.available)throw new UnprocessableEntityException(item.unavailable_reason!);
    if(new Date(input.due_at).getTime()<=executionNow().getTime())throw new UnprocessableEntityException('Choose a due time after this physical issue.');
    const borrower=(await sql<{id:string}>`SELECT id FROM school_people WHERE school_id=${schoolId}::uuid AND id=${input.borrower_person_id}::uuid AND retired_at IS NULL FOR SHARE`.execute(tx)).rows[0];
    if(!borrower)throw new UnprocessableEntityException('Choose the exact current borrower from People.');
-   const loan=await tx.insertInto('resource_loans').values({id:input.command_id,school_id:schoolId,holding_id:item.id,borrower_person_id:borrower.id,custodian_person_id:actor.person_id,issued_by_user_id:user.id,item_name:item.name,asset_tag:item.asset_tag!,issued_at:executionNow(),due_at:new Date(input.due_at),custody_purpose:input.custody_purpose,created_at:executionNow()}).returningAll().executeTakeFirstOrThrow();
+   const loan=await tx.insertInto('resource_loans').values({id:input.command_id,school_id:schoolId,holding_id:item.id,borrower_person_id:borrower.id,custodian_person_id:actor.person_id,issued_by_user_id:user.id,item_name:item.name,asset_tag:item.asset_tag!,issued_at:executionNow(),due_at:new Date(input.due_at),custody_purpose:input.custody_purpose,created_at:executionNow(),
+    accommodation_stay_id:source?.stay_id??null,accommodation_stay_revision:source?.revision??null}).returningAll().executeTakeFirstOrThrow();
    await tx.insertInto('resource_loan_parts').values([{id:randomUUID(),school_id:schoolId,loan_id:loan.id,kind:'item' as const,label:item.name,quantity:1},...input.components.map(part=>({id:randomUUID(),school_id:schoolId,loan_id:loan.id,kind:'component' as const,...part}))]).execute();
    const receipt=await this.receipt(tx,user,loan,actor.person_id,prepared.prepared.command_id,'issued',{observed_at:executionNow()});
    await this.model.finish(tx,user,loan,receipt,prepared.prepared,await this.audience(tx,loan));
@@ -321,6 +377,25 @@ export class ResourceLoansService {
    return this.detailIn(tx,user,loan);
   });
  }
+ discardItemWrite(user: AuthUser, schoolId: string, id: string) {
+  return this.topology.discardLendingItem(user, schoolId, id);
+ }
+ async discardLoanWrite(user: AuthUser, schoolId: string, loanId: string, id: string) {
+  return this.db.transaction().execute(async tx => {
+   const actor = await this.access.campus(tx, user, schoolId);
+   const scope = { schoolId, actorId: user.id, domain: "loan" as const, id };
+   const state = await retainedWriteState(tx, scope);
+   const retained = await this.model.retained(tx, user, schoolId, id);
+   if (retained && (retained.actor_agent_id !== actor.agent_id || retained.target.domain !== "resource_loans" || retained.target.domain_id !== loanId)) {
+    throw new ConflictException("This confirmation belongs to another loan or actor.");
+   }
+   if (retained?.state === "pending") throw new ConflictException("This loan action is still being checked.");
+   if (retained?.state === "completed" && retained.receipt.terminal_state === "accepted") return { id, status: "committed" as const };
+   if (state) return { id, status: state };
+   await recordRetainedWrite(tx, scope, "discarded");
+   return { id, status: "discarded" as const };
+  });
+ }
  async confirmation(user:AuthUser,schoolId:string,id:string,commandId:string) {
   return this.db.transaction().execute(async tx=>{
    const actor=await this.access.campus(tx,user,schoolId),receipt=await this.model.retained(tx,user,schoolId,commandId);
@@ -340,12 +415,15 @@ export class ResourceLoansService {
    const own=await tx.selectFrom('resource_loans').select('id').where('school_id','=',schoolId).where('borrower_person_id','=',actor.person_id).executeTakeFirst();return {can_manage:manager,can_issue:manager,borrower:Boolean(own),has_loans:Boolean(own)};});}
   catch(error){if(error instanceof ForbiddenException)return {can_manage:false,can_issue:false,borrower:false,has_loans:false};throw error;}
  }
- async work(user:AuthUser,schoolId:string):Promise<{needs_me:ResourceLoanWorkRecord[];waiting:ResourceLoanWorkRecord[]}> {
+ async work(user:AuthUser,schoolId:string,scope:{campus_id?:string}={}):Promise<{needs_me:ResourceLoanWorkRecord[];waiting:ResourceLoanWorkRecord[]}> {
   try {return await this.db.transaction().execute(async tx=>{
    const actor=await this.access.campus(tx,user,schoolId),manager=await this.access.manages(tx,user,schoolId);
    const rows=await tx.selectFrom('resource_loan_questions as question').innerJoin('resource_loans as loan','loan.id','question.loan_id').innerJoin('school_people as custodian','custodian.id','loan.custodian_person_id')
     .select(['question.id','question.loan_id','question.revision','question.created_at','question.coordination_receipt','loan.item_name','loan.borrower_person_id','loan.custodian_person_id','custodian.first_name','custodian.last_name'])
-    .where('question.school_id','=',schoolId).where('question.state','=','open').where(eb=>eb.or([eb('loan.borrower_person_id','=',actor.person_id),eb('loan.custodian_person_id','=',actor.person_id)])).orderBy('question.created_at').execute();
+    .where('question.school_id','=',schoolId).where('question.state','=','open').where(eb=>eb.or([eb('loan.borrower_person_id','=',actor.person_id),eb('loan.custodian_person_id','=',actor.person_id)])).where(scope.campus_id ? sql<boolean>`NOT EXISTS (
+     SELECT 1 FROM campus_resource_holdings item WHERE item.school_id=loan.school_id
+      AND item.id=loan.holding_id AND item.campus_id<>${scope.campus_id}::uuid
+    )` : sql<boolean>`true`).orderBy('question.created_at').execute();
    const needs_me:ResourceLoanWorkRecord[]=[],waiting:ResourceLoanWorkRecord[]=[];
    const recipients=new Map<string,Promise<{person_id:string;user_id:string}|null>>();
    const currentRecipient=(personId:string)=>{

@@ -27,6 +27,15 @@ describe.skipIf(!enabled || !target)("assignment review handover selected-world 
     const f = await assignmentHandoverFixture(db), source = await f.publish(), id = source.assignment_id;
     await f.assignments.saveWork(f.learner.actor, id, f.learner.id, { command_id: randomUUID(), expected_revision: 0, body: "Captured immutable submission" });
     const attempt = await f.assignments.submit(f.learner.actor, id, f.learner.id, { command_id: randomUUID(), expected_revision: 1, attempt_id: randomUUID() });
+    const makeCampus = (name: string, code: string) => db.insertInto("institution_campuses").values({
+      school_id: f.schoolId, name, code, campus_type: "branch", parent_campus_id: null, created_by: f.owner.id, updated_by: f.owner.id,
+    }).returning("id").executeTakeFirstOrThrow();
+    const north = await makeCampus("Synthetic North", "NORTH"), south = await makeCampus("Synthetic South", "SOUTH");
+    const placement = await db.insertInto("class_campus_placements").values({
+      school_id: f.schoolId, class_section_id: f.classId, campus_id: north.id, home_space_id: null,
+      effective_from: f.date, effective_until: null, assigned_by: f.owner.id,
+    }).returning("id").executeTakeFirstOrThrow();
+    const inCampus = (campusId: string) => ({ campusId, localDate: f.date });
     const originalAttempt = await db.selectFrom("learning_assignment_attempts").selectAll().where("id", "=", attempt.attempt_id).executeTakeFirstOrThrow();
     const now = new Date().toISOString(), store = new SimulationSnapshotStore(url, requireIsolatedTestDatabaseUrl(target), 2), opened: Kysely<Database>[] = [], namespaces: string[] = [];
     try {
@@ -48,6 +57,11 @@ describe.skipIf(!enabled || !target)("assignment review handover selected-world 
       };
       const world = await open(), sibling = await open();
       await world.run(async () => {
+        await world.database.updateTable("class_campus_placements").set({ campus_id: south.id })
+          .where("id", "=", placement.id).execute();
+        expect(await world.assignments.projectWork(f.learner.actor, inCampus(north.id))).toEqual([]);
+        expect(await world.assignments.projectWork(f.learner.actor, inCampus(south.id)))
+          .toContainEqual(expect.objectContaining({ assignment_id: id, stream: "waiting" }));
         expect(await world.database.selectFrom("learning_assignment_review_handovers").select("id").execute()).toEqual([]);
         expect(await world.database.selectFrom("learning_assignment_handover_messages").select("message_id").execute()).toEqual([]);
         await world.database.updateTable("staff_responsibility_assignments").set({ status: "revoked" }).where("id", "=", f.assignmentId).execute();
@@ -72,6 +86,9 @@ describe.skipIf(!enabled || !target)("assignment review handover selected-world 
         expect(await world.assignments.detail(f.learner.actor, id, f.learner.id)).toMatchObject({ state: "reviewed" });
       });
       const unchanged = async (database: DatabaseService, services: ReturnType<typeof learningAssignmentServices>) => {
+        expect(await services.assignments.projectWork(f.learner.actor, inCampus(north.id)))
+          .toContainEqual(expect.objectContaining({ assignment_id: id, stream: "waiting" }));
+        expect(await services.assignments.projectWork(f.learner.actor, inCampus(south.id))).toEqual([]);
         expect(await database.selectFrom("learning_assignments").select(["revision", "reviewer_id"]).where("id", "=", id).executeTakeFirstOrThrow()).toEqual({ revision: 2, reviewer_id: f.teacher.id });
         expect(await database.selectFrom("learning_assignment_review_handovers").select("id").where("assignment_id", "=", id).execute()).toEqual([]);
         expect(await database.selectFrom("learning_assignment_handover_messages").select("message_id").where("assignment_id", "=", id).execute()).toEqual([]);

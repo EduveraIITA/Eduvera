@@ -12,6 +12,7 @@ export interface ActivityPerson extends ActivityChoice { affiliations: string[] 
 export interface ActivityCatalogue {
   school_id: string; timezone: string; can_manage: boolean;
   can_create_places?: boolean;
+  supports_course_lab_batches?: true;
   campuses?: Array<ActivityChoice & { is_primary: boolean }>;
   people: ActivityPerson[]; recorders: ActivityChoice[]; reviewers: ActivityChoice[];
   groups: Array<ActivityChoice & { kind: "class" | "team" | "group" }>;
@@ -31,6 +32,7 @@ export interface ActivityPlanInput {
   attendance_mode: "none" | "roll_call";
   class_section_id: string | null; term_id: string | null; subject_id: string | null;
   offering_id?: string | null;
+  lab_batch_id?: string | null;
   location_kind?: "on_campus" | "online" | "off_site" | "unspecified";
   location_label?: string; location_url?: string;
 }
@@ -39,6 +41,7 @@ export interface ActivityPlan extends ActivityPlanInput {
   id: string; state: "draft" | "published" | "cancelled"; revision: number;
   can_edit: boolean; source: "activity" | "academic"; source_ref: string;
   academic_context?: LearningOfferingAcademicContext | null;
+  lab_batch_name?: string | null;
   source_href?: string;
   replaces_version_id?: string | null; revision_reason?: string | null; superseded_on?: string | null;
   can_plan_change?: boolean; pending_revision_id?: string | null;
@@ -50,6 +53,11 @@ export interface ActivityPage<T> {
   items: T[]; page: number; page_size: number; total: number; total_pages: number;
   from?: string; until?: string;
   timezone?: string; can_manage?: boolean;
+}
+
+export interface ActivityPlanPage extends ActivityPage<ActivityPlan> {
+  campus_id?: string;
+  campuses?: Array<{ id: string; name: string }>;
 }
 
 export interface ActivityRegisterPage { date: string; page: number; page_size: number; total: number; total_pages: number; registers: ActivityRegisterSummary[]; counts?: Record<"all" | Exclude<ActivityRegisterCategory, "awaiting_review" | "automatic_pending">, number> & { awaiting_review?: number; automatic_pending?: number }; available_kinds?: Array<{ kind: string; count: number }>; unfiltered_total?: number }

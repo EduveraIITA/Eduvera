@@ -1,8 +1,12 @@
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { sql } from "kysely";
+import { sql, type Kysely } from "kysely";
+import type { Database } from "../database/types.js";
+import { authorizeCampusPolicy, CAMPUS_INSIGHTS_VIEW } from "../roles/campus-policy-access.js";
 import { z } from "zod";
 import type { AuthUser } from "../common/request.js";
+import { campusFilterOptions } from '../common/campus-filter.js';
+import { campusClassIds, reportClassScope } from '../common/campus-report-scope.js';
 import { DatabaseService } from "../database/database.service.js";
 import { effectiveSchoolAccess } from "../roles/authorization.js";
 import { assignedAdministratorAnalyticsPermissions, assignedAnalyticsAssessmentPermission, assignedAnalyticsClassPermission } from "./assigned-analytics-access.js";
@@ -13,11 +17,11 @@ import { principalReportInput, analyticsDefinitions } from './agent-report-contr
 
 const inputSchema = z.object({
   period: z.enum(["term", "30", "90"]).default("term"),
-  student_id: z.uuid().optional(), class_id: z.uuid().optional(),
+  student_id: z.uuid().optional(), class_id: z.uuid().optional(), campus_id: z.uuid().optional(),
 });
-const portalSchema = z.enum(["principal", "teacher", "parent", "student"]);
+const portalSchema = z.enum(["principal", "teacher", "parent", "student", "campus"]);
 type Scope = { school: string; user: string; admin: boolean; family: boolean; student: string | null; term: string;
-  from: string; to: string; today: string; timezone: string; classId: string | null; assignedAdministrator: boolean };
+  from: string; to: string; today: string; timezone: string; classId: string | null; campusId: string | null; campusClasses: string[] | null; assignedAdministrator: boolean };
 type Term = { id: string; name: string; starts_on: string; ends_on: string; attendance_threshold: string | number };
 type DailyRow = AttendanceCounts & { date: string; class_id: string; class_name: string };
 
@@ -28,23 +32,46 @@ export class AnalyticsService {
   async overview(user: AuthUser, schoolId: string, portalValue: string, query: unknown, reportStudent?:{id:string;name:string}) {
     z.uuid().parse(schoolId);
     const portal = portalSchema.parse(portalValue), input = inputSchema.parse(query);
+    if (portal === "campus") {
+      if (!input.campus_id) throw new BadRequestException("Choose one campus before opening its insights.");
+      if (input.student_id || reportStudent) throw new ForbiddenException("Campus insights contain aggregate records only.");
+      const campusId = input.campus_id;
+      return this.db.transaction().setIsolationLevel("repeatable read").execute(async db => {
+        await authorizeCampusPolicy(db, user, schoolId, campusId, CAMPUS_INSIGHTS_VIEW);
+        return this.readOverview(db, user, schoolId, portal, { ...input, campus_id: campusId });
+      });
+    }
+    return this.readOverview(this.db, user, schoolId, portal, input, reportStudent);
+  }
+
+  private async readOverview(db: Kysely<Database>, user: AuthUser, schoolId: string, portal: z.infer<typeof portalSchema>,
+    input: z.infer<typeof inputSchema>, reportStudent?: { id: string; name: string }) {
+
     if (user.active_school_id && user.active_school_id !== schoolId) throw new ForbiddenException("Select this institution before opening Analytics.");
-    const role = { principal: "admin", teacher: "staff", parent: "guardian", student: "student" }[portal];
+    const role = { principal: "admin", teacher: "staff", parent: "guardian", student: "student", campus: "staff" }[portal];
+    const campusView = portal === "campus";
     const membership = await sql<{ timezone: string; today: string; membership_role: string }>`
-      SELECT school.timezone,(now() AT TIME ZONE school.timezone)::date::text AS today,member.role AS membership_role
+      SELECT school.timezone,(${executionNow().toISOString()}::timestamptz AT TIME ZONE school.timezone)::date::text AS today,member.role AS membership_role
       FROM school_memberships member JOIN schools school ON school.id=member.school_id
       JOIN users account ON account.id=member.user_id AND account.is_active
       WHERE member.user_id=${user.id}::uuid AND member.school_id=${schoolId}::uuid
-        AND ${portal === 'teacher' ? sql`member.role IN ('admin','staff')` : sql`member.role=${role}`} AND member.is_active
-      ORDER BY (member.role='staff') DESC LIMIT 1`.execute(this.db);
+        AND ${portal === 'teacher' || campusView ? sql`member.role IN ('admin','staff')` : sql`member.role=${role}`} AND member.is_active
+      ORDER BY (member.role='staff') DESC LIMIT 1`.execute(db);
     const context = membership.rows[0];
     if (!context) throw new ForbiddenException("Active access to this view is required.");
+    const campuses = campusView
+      ? await db.selectFrom("institution_campuses").select(["id", "name"]).where("school_id", "=", schoolId)
+        .where("id", "=", input.campus_id!).where("status", "=", "active").execute()
+      : await campusFilterOptions(db, schoolId, input.campus_id, portal === 'principal');
+    if (campusView && campuses.length !== 1) throw new ForbiddenException("This campus insights view is unavailable.");
+    const campusId = input.campus_id ?? null;
+    const campusClasses = await campusClassIds(db, schoolId, campusId, context.today);
     if(reportStudent && portal!=='principal')throw new ForbiddenException('Principal access is required.');
     const family = portal === "parent" || portal === "student";
     if (family && input.class_id || portal==='teacher' && input.student_id) throw new BadRequestException("This filter is not available in this view.");
     if(portal==='principal'&&input.student_id) {
       reportStudent=(await sql<{id:string;name:string}>`SELECT s.id,p.first_name||' '||p.last_name AS name FROM students s
-        JOIN school_people p ON p.id=s.person_id AND p.school_id=s.school_id WHERE s.id=${input.student_id}::uuid AND s.school_id=${schoolId}::uuid`.execute(this.db)).rows[0];
+        JOIN school_people p ON p.id=s.person_id AND p.school_id=s.school_id WHERE s.id=${input.student_id}::uuid AND s.school_id=${schoolId}::uuid`.execute(db)).rows[0];
       if(!reportStudent)throw new NotFoundException('Student not available in this institution.');
     }
     let student = null;
@@ -58,7 +85,7 @@ export class AnalyticsService {
           AND ((${portal}='student' AND s.user_id=${user.id}::uuid) OR (${portal}='parent' AND EXISTS (
             SELECT 1 FROM guardian_relationships gr JOIN parents p ON p.id=gr.guardian_id
             WHERE gr.school_id=s.school_id AND gr.student_id=s.id AND p.user_id=${user.id}::uuid)))
-      ) AS ok`.execute(this.db);
+      ) AS ok`.execute(db);
       if (!allowed.rows[0]?.ok) throw new ForbiddenException("This learner is not available in your family view.");
       const enrollment = await this.school.enrollment(learner.id);
       student = await this.school.studentDto(learner, enrollment);
@@ -67,38 +94,45 @@ export class AnalyticsService {
     } else {
       term = (await sql<Term>`SELECT id,name,starts_on,ends_on,attendance_threshold FROM academic_terms
         WHERE school_id=${schoolId}::uuid AND is_active AND starts_on<=${context.today}::date
-        ORDER BY (${context.today}::date BETWEEN starts_on AND ends_on) DESC, starts_on DESC LIMIT 1`.execute(this.db)).rows[0];
+        ORDER BY (${context.today}::date BETWEEN starts_on AND ends_on) DESC, starts_on DESC LIMIT 1`.execute(db)).rows[0];
     }
     if (!term) throw new NotFoundException("Set up an active academic term to view Analytics.");
     // A term can be longer than a year; this read model deliberately caps its
     // reporting window, labels it explicitly and never includes future records.
     const to = [term.ends_on, context.today].sort()[0]!;
     const from = [term.starts_on, dateOffset(to, -(input.period === "term" ? 365 : Number(input.period) - 1))].sort().at(-1)!;
-    const scope: Scope = { school: schoolId, user: user.id, admin: portal === "principal", family,
-      student: student?.id ?? reportStudent?.id ?? null, term: term.id, from, to, today: context.today, timezone: context.timezone, classId: input.class_id ?? null, assignedAdministrator: portal === 'teacher' && context.membership_role === 'admin' };
-    const assignedPermissions = scope.assignedAdministrator ? await assignedAdministratorAnalyticsPermissions(this.db, scope) : null;
-    const permissions = family || assignedPermissions ? null : await effectiveSchoolAccess(this.db, user.id, schoolId);
-    const permits = (permission: string) => family || (assignedPermissions ? assignedPermissions.has(permission) : permissions?.sources.some(source => source.permission === permission));
+    const scope: Scope = { school: schoolId, user: user.id, admin: portal === "principal" || campusView, family,
+      student: student?.id ?? reportStudent?.id ?? null, term: term.id, from, to, today: context.today, timezone: context.timezone, classId: input.class_id ?? null, campusId, campusClasses, assignedAdministrator: portal === 'teacher' && context.membership_role === 'admin' };
+    const assignedPermissions = scope.assignedAdministrator ? await assignedAdministratorAnalyticsPermissions(db, scope) : null;
+    const permissions = family || campusView || assignedPermissions ? null : await effectiveSchoolAccess(db, user.id, schoolId);
+    const permits = (permission: string) => family || campusView || (assignedPermissions ? assignedPermissions.has(permission) : permissions?.sources.some(source => source.permission === permission));
     const classes = family ? [] : (await sql<{ id: string; name: string }>`SELECT c.id,'Class '||c.grade||c.section AS name
       FROM class_sections c JOIN academic_terms t ON t.school_id=c.school_id AND t.academic_year=c.academic_year
       WHERE c.school_id=${schoolId}::uuid AND t.id=${term.id}::uuid
+        AND ${reportClassScope(sql.ref("c.id"), campusClasses)}
         AND (${scope.admin} OR ${assignedAnalyticsClassPermission(scope, sql`c.id`, context.today)}
           OR EXISTS(SELECT 1 FROM assessments a JOIN assessment_cycles cycle ON cycle.id=a.cycle_id
             WHERE a.school_id=c.school_id AND a.class_section_id=c.id AND cycle.term_id=t.id
               AND ${assignedAnalyticsAssessmentPermission(scope, sql`a.id`)}))
-      ORDER BY c.grade,c.section`.execute(this.db)).rows;
+      ORDER BY c.grade,c.section`.execute(db)).rows;
     if (input.class_id && !classes.some(item => item.id === input.class_id)) throw new ForbiddenException("This class is not available in your Analytics view.");
+    if (campusClasses && reportStudent) {
+      const belongs = await db.selectFrom('enrollments').select('id').where('student_id', '=', reportStudent.id)
+        .where(reportClassScope(sql.ref('class_section_id'), campusClasses))
+        .where('term_id', '=', term.id).where('is_active', '=', true).executeTakeFirst();
+      if (!belongs) throw new ForbiddenException('This learner is not available in the selected campus view.');
+    }
     const [attendance, assessments, institution, registers] = await Promise.all([
-      permits("attendance.view") ? this.attendance(scope, input.period === "term", classes) : null,
-      permits("assessments.view") ? this.assessments(scope) : null,
-      scope.admin && !scope.classId && !scope.student ? institutionSnapshot(this.db, scope) : null,
-      scope.admin && !scope.student && permits("attendance.view") ? registerSubmission(this.db, scope) : null,
+      permits("attendance.view") ? this.attendance(db, scope, input.period === "term", classes) : null,
+      permits("assessments.view") ? this.assessments(db, scope) : null,
+      scope.admin && !scope.classId && !scope.student ? institutionSnapshot(db, scope) : null,
+      scope.admin && !scope.student && permits("attendance.view") ? registerSubmission(db, scope) : null,
     ]);
-    return { portal, generated_at: executionNow().toISOString(), student, selected_student:reportStudent??null, term: { ...term, attendance_threshold: Number(term.attendance_threshold) },
+    return { portal, ...(campusView ? { school_id: schoolId } : {}), generated_at: executionNow().toISOString(), student, selected_student:reportStudent??null, term: { ...term, attendance_threshold: Number(term.attendance_threshold) },
       range: { period: input.period, from, to, capped: input.period === "term" && from > term.starts_on },
       scope_label: reportStudent?.name ?? (family ? student?.user.display_name ?? "Learner" : input.class_id ? classes.find(item => item.id === input.class_id)!.name
-        : portal === "principal" ? "All classes" : "Your assigned work"),
-      selected_class_id: input.class_id ?? null, classes, attendance, assessments, institution, registers };
+        : (portal === "principal" || campusView) ? campuses.find(campus => campus.id === campusId)?.name ?? "All classes" : "Your assigned work"),
+      selected_class_id: input.class_id ?? null, campus_id: campusId, campuses, classes, attendance, assessments, institution, registers };
   }
 
   /** Bounded principal read model: no SQL, arbitrary fields or school scope from the model. */
@@ -142,15 +176,15 @@ export class AnalyticsService {
       limitations:['Only recorded attendance and latest published scores are evidence. No causal, diagnostic or intervention-effect claim is supported.','Compare separate class/school reports using the same period; learner records alone cannot establish a school average.']};
   }
 
-  private async attendance(scope: Scope, monthly: boolean, classes: Array<{ id: string; name: string }>) {
-    const { school, user, from, to, today, student, admin, family, classId } = scope;
+  private async attendance(db: Kysely<Database>, scope: Scope, monthly: boolean, classes: Array<{ id: string; name: string }>) {
+    const { school, from, to, today, student, admin, family, classId } = scope;
     const result = await sql<DailyRow>`WITH scoped AS MATERIALIZED (
       SELECT ar.date,ar.class_section_id,ar.status,'Class '||c.grade||c.section AS class_name
       FROM attendance_records ar JOIN students s ON s.id=ar.student_id AND s.school_id=${school}::uuid
       JOIN class_sections c ON c.id=ar.class_section_id AND c.school_id=s.school_id
       WHERE ar.date BETWEEN ${from}::date AND ${to}::date
         AND (${student}::uuid IS NULL OR ar.student_id=${student}::uuid)
-        AND (${classId}::uuid IS NULL OR c.id=${classId}::uuid)
+        AND ${reportClassScope(sql.ref("c.id"), scope.campusClasses, classId)}
     ), candidate_dates AS MATERIALIZED (
       SELECT DISTINCT date,class_section_id FROM scoped
     ), allowed_dates AS MATERIALIZED (
@@ -165,7 +199,7 @@ export class AnalyticsService {
       count(*) FILTER(WHERE status='absent')::int AS absent,
       count(*) FILTER(WHERE status='excused')::int AS excused
       FROM scoped ar JOIN allowed_dates allowed USING(date,class_section_id)
-      GROUP BY ar.date,ar.class_section_id,ar.class_name ORDER BY ar.date,ar.class_name`.execute(this.db);
+      GROUP BY ar.date,ar.class_section_id,ar.class_name ORDER BY ar.date,ar.class_name`.execute(db);
     const counts = emptyCounts(), comparisons = new Map<string, { id: string; name: string; counts: AttendanceCounts }>();
     // Only attendance-authorized classes can appear in this comparison, even
     // when someone also has an assessment-only assignment in another class.
@@ -177,12 +211,12 @@ export class AnalyticsService {
     if (admin&&!student) for (const cls of classes.filter(item => !classId || item.id === classId)) {
       if (!comparisons.has(cls.id)) comparisons.set(cls.id, { ...cls, counts: emptyCounts() });
     }
-    return { ...attendanceMetric(counts), trend: attendanceTrend(result.rows, from, to, monthly), subjects: await this.subjectAttendance(scope),
+    return { ...attendanceMetric(counts), trend: attendanceTrend(result.rows, from, to, monthly), subjects: await this.subjectAttendance(db, scope),
       classes: family ? [] : [...comparisons.values()].map(item => ({ id: item.id, name: item.name, ...attendanceMetric(item.counts) })).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })) };
   }
 
-  private async subjectAttendance(scope: Scope) {
-    const { school, user, from, to, today, student, admin, family, classId, term, timezone } = scope;
+  private async subjectAttendance(db: Kysely<Database>, scope: Scope) {
+    const { school, from, to, today, student, admin, family, classId, term, timezone } = scope;
     // The same recorded-day + effective-lesson projection used by
     // SchoolService.refreshSubjectAttendance, bounded to the requested period.
     // This is not a claim that every individual lesson was directly marked.
@@ -194,7 +228,7 @@ export class AnalyticsService {
           AND e.term_id=${term}::uuid AND e.is_active AND ar.date>=e.enrolled_on
         WHERE ar.date BETWEEN ${from}::date AND ${to}::date
           AND (${student}::uuid IS NULL OR ar.student_id=${student}::uuid)
-          AND (${classId}::uuid IS NULL OR ar.class_section_id=${classId}::uuid)
+          AND ${reportClassScope(sql.ref("ar.class_section_id"), scope.campusClasses, classId)}
       ), candidate_dates AS MATERIALIZED (
         SELECT DISTINCT date,class_section_id FROM scoped
       ), allowed_dates AS MATERIALIZED (
@@ -216,13 +250,13 @@ export class AnalyticsService {
       FROM scoped ar JOIN allowed_dates allowed USING(date,class_section_id)
       JOIN lessons lesson ON lesson.class_section_id=ar.class_section_id AND lesson.date=ar.date
       JOIN subjects s ON s.id=lesson.subject_id AND s.school_id=${school}::uuid
-      GROUP BY s.id,s.name ORDER BY s.name`.execute(this.db);
+      GROUP BY s.id,s.name ORDER BY s.name`.execute(db);
     return result.rows.map(row => ({ ...row, counted: row.held-row.excused,
       percentage: row.held>row.excused ? round(row.attended*100/(row.held-row.excused)) : null }));
   }
 
-  private async assessments(scope: Scope) {
-    const { school, user, admin, family, student, term, from, to, timezone, today, classId } = scope;
+  private async assessments(db: Kysely<Database>, scope: Scope) {
+    const { school, admin, family, student, term, from, to, timezone, classId } = scope;
     // Latest immutable release, not mutable marks during a correction. Only
     // aggregate scores leave this service; no roster or private feedback leaks.
     const aggregates = await sql<{ kind: "subject" | "class" | "overall"; id: string | null; name: string | null; scored: number; other: number; average: string | null; assessments: number; distribution: number[] }>`
@@ -230,7 +264,7 @@ export class AnalyticsService {
         SELECT a.* FROM assessments a JOIN assessment_cycles cycle ON cycle.id=a.cycle_id AND cycle.school_id=a.school_id
         WHERE a.school_id=${school}::uuid AND cycle.term_id=${term}::uuid
           AND (a.scheduled_at AT TIME ZONE ${timezone})::date BETWEEN ${from}::date AND ${to}::date
-          AND (${classId}::uuid IS NULL OR a.class_section_id=${classId}::uuid)
+          AND ${reportClassScope(sql.ref("a.class_section_id"), scope.campusClasses, classId)}
           AND (${family} OR ${admin} OR ${assignedAnalyticsAssessmentPermission(scope, sql`a.id`)})
       ), latest AS MATERIALIZED (
         SELECT DISTINCT ON(p.assessment_id) p.id,p.assessment_id
@@ -256,14 +290,14 @@ export class AnalyticsService {
       JOIN class_sections c ON c.id=a.class_section_id AND c.school_id=a.school_id
       JOIN assessment_publication_results r ON r.publication_id=p.id AND r.school_id=a.school_id AND r.assessment_id=a.id
       WHERE (${student}::uuid IS NULL OR r.student_id=${student}::uuid)
-      GROUP BY GROUPING SETS ((s.id,s.name),(c.id,c.grade,c.section),()) ORDER BY name NULLS LAST`.execute(this.db);
+      GROUP BY GROUPING SETS ((s.id,s.name),(c.id,c.grade,c.section),()) ORDER BY name NULLS LAST`.execute(db);
     const pipeline = family||student ? [] : (await sql<{ status: string; count: number }>`SELECT a.status,count(*)::int AS count
       FROM assessments a JOIN assessment_cycles cycle ON cycle.id=a.cycle_id AND cycle.school_id=a.school_id
       WHERE a.school_id=${school}::uuid AND cycle.term_id=${term}::uuid
         AND (COALESCE(a.scheduled_at,a.created_at) AT TIME ZONE ${timezone})::date BETWEEN ${from}::date AND ${to}::date
-        AND (${classId}::uuid IS NULL OR a.class_section_id=${classId}::uuid)
+        AND ${reportClassScope(sql.ref("a.class_section_id"), scope.campusClasses, classId)}
         AND (${admin} OR ${assignedAnalyticsAssessmentPermission(scope, sql`a.id`)})
-      GROUP BY a.status ORDER BY a.status`.execute(this.db)).rows;
+      GROUP BY a.status ORDER BY a.status`.execute(db)).rows;
     const metric = (item: typeof aggregates.rows[number]) => ({ scored: item.scored, other: item.other, assessments: item.assessments,
       average: item.average === null ? null : round(Number(item.average)) });
     const comparison = (kind: string) => aggregates.rows.filter(item => item.kind===kind).map(item => ({ id: item.id!, name: item.name!, ...metric(item) }));

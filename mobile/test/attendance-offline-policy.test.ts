@@ -4,7 +4,7 @@ import test from 'node:test';
 import type { TeacherAttendanceResponse, TeacherAttendanceSaveInput } from '../../packages/contracts/src/wire/features/operations/api';
 import type { NativePendingScope } from '../src/lib/native-pending-action';
 import { attendanceOfflineBody, attendanceOfflineFallbackAllowed, attendanceOfflineHashInput, attendanceOfflineReceipt, type AttendanceOfflineCapture } from '../src/lib/attendance-offline-policy';
-import { AttendanceOfflineQueue, createAttendanceOfflineChunkStore } from '../src/lib/attendance-offline-store';
+import { AttendanceOfflineQueue, attendanceOnlineWriteAvailable, createAttendanceOfflineChunkStore } from '../src/lib/attendance-offline-store';
 
 const school = '10000000-0000-4000-8000-000000000001', classId = '10000000-0000-4000-8000-000000000002', actor = '10000000-0000-4000-8000-000000000003', student = '10000000-0000-4000-8000-000000000004', key = '10000000-0000-4000-8000-000000000005', batchId = '10000000-0000-4000-8000-000000000006', device = '10000000-0000-4000-8000-000000000007', namespace = '10000000-0000-4000-8000-000000000008';
 const date = '2026-10-29', now = '2026-10-29T09:00:00.000Z', expires = '2026-10-30T09:00:00.000Z';
@@ -111,6 +111,60 @@ test('a known source-read refusal retains the exact receipt and disables cached 
   await current.flush({ automatic: true, assertCurrent() {}, now: () => now, send: async () => { sends++; }, read: async () => screen }); assert.equal(sends, 1); assert.equal(current.snapshot().pending.length, 1);
   await current.flush({ assertCurrent() {}, now: () => now, send: async () => { sends++; }, read: async capture => sourceRead(capture) }); assert.equal(sends, 1); assert.equal(current.snapshot().pending.length, 0);
 });
+test('a verified empty device store may still use the online journal when offline setup fails', async () => {
+  const store = memory(), current = queue(store), write = store.storage.write;
+  store.storage.write = async () => { throw new Error('Device storage is locked'); };
+  await current.hydrate();
+  assert.equal(current.snapshot().storageFailure, 'empty_store_unavailable');
+  assert.equal(attendanceOnlineWriteAvailable(current.snapshot(), classId, date), true);
+  await assert.rejects(() => current.prepare(screen, input, now));
+  store.storage.write = write;
+  await Promise.all([current.recover(), current.recover()]);
+  assert.equal(current.snapshot().storageFailure, null);
+  assert.equal(current.snapshot().blocked, false);
+});
+
+test('an unacknowledged initialization requires an authoritative storage retry', async () => {
+  const store = memory(), current = queue(store), write = store.storage.write;
+  store.storage.write = async value => { await write(value); throw new Error('Lost storage acknowledgement'); };
+  await current.hydrate();
+  assert.equal(current.snapshot().storageFailure, 'retained_unreadable');
+  assert.equal(attendanceOnlineWriteAvailable(current.snapshot(), classId, date), false);
+  const written = store.raw;
+  await current.recover();
+  assert.equal(store.raw, written);
+  assert.equal(attendanceOnlineWriteAvailable(current.snapshot(), classId, date), true);
+});
+
+test('retry is read-only for unknown retained observations and keeps their exact online write hold', async () => {
+  const store = memory(), original = queue(store);
+  await original.hydrate();
+  await original.prepare(screen, input, now);
+  const oldBytes = store.raw, reopened = queue(store), read = store.storage.read;
+  let reads = 0;
+  store.storage.read = async () => { throw new Error('Device storage is locked'); };
+  await reopened.hydrate();
+  assert.equal(reopened.snapshot().storageFailure, 'retained_unreadable');
+  assert.equal(attendanceOnlineWriteAvailable(reopened.snapshot(), classId, date), false);
+  store.storage.read = async () => { reads++; return read(); };
+  await Promise.all([reopened.recover(), reopened.recover()]);
+  assert.equal(reads, 1);
+  assert.equal(store.raw, oldBytes);
+  assert.equal(reopened.snapshot().pending[0]?.id, key);
+  assert.equal(attendanceOnlineWriteAvailable(reopened.snapshot(), classId, date), false);
+  assert.equal(attendanceOnlineWriteAvailable(reopened.snapshot(), classId, '2026-10-30'), true);
+});
+
+test('a corrupt retained document cannot be treated as an empty device store during recovery', async () => {
+  const store = memory('not a valid retained document'), current = queue(store);
+  await current.hydrate();
+  store.storage.read = async () => null;
+  await current.recover();
+  assert.equal(current.snapshot().storageFailure, 'retained_unreadable');
+  assert.equal(attendanceOnlineWriteAvailable(current.snapshot(), classId, date), false);
+  assert.equal(store.raw, 'not a valid retained document');
+});
+
 test('secure preparation failure never claims a local save and preserves previous committed bytes', async () => {
   const store = memory(), current = queue(store); await current.hydrate(); const old = store.raw; store.storage.write = async () => { throw new Error('Secure store unavailable'); };
   await assert.rejects(() => current.prepare(screen, input, now)); assert.equal(current.snapshot().blocked, true); assert.equal(current.snapshot().pending.length, 0); assert.equal(store.raw, old);

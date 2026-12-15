@@ -32,13 +32,13 @@ function services(database: DatabaseService) {
   return { ...native, onboarding: new InstitutionOnboardingService(database, audit, provisioner, native.core, native.core),
     auth: new AuthService(database, audit, new RolesService(database), provisioner, undefined, undefined, undefined, native.core) };
 }
-async function fixture() {
+async function fixture(timezone: string | undefined = 'Asia/Kolkata') {
   const native = services(db), suffix = randomUUID();
   const account = await db.insertInto("users").values({ username: `whole-campus-${suffix}`, email: `whole-campus-${suffix}@example.test`,
     password_hash: "isolated-founder-account", first_name: "Anita", last_name: "Founder", role: "admin", email_verified_at: new Date() })
     .returning(["id", "username", "email", "first_name", "last_name", "role", "is_active"]).executeTakeFirstOrThrow();
   const signedIn: AuthUser = { ...account, active_school_id: null };
-  const opened = await native.onboarding.provision(signedIn, randomUUID(), { guidance: "whole_campus", timezone: "Asia/Kolkata" }, request(signedIn));
+  const opened = await native.onboarding.provision(signedIn, randomUUID(), { guidance: "whole_campus", ...(timezone ? { timezone } : {}) }, request(signedIn));
   const schoolId = opened.active_school_id, owner = { ...signedIn, active_school_id: schoolId };
   const retained = () => db.selectFrom("progressive_onboarding_workspaces").selectAll().where("school_id", "=", schoolId).executeTakeFirstOrThrow();
   return { ...native, owner, schoolId, opened, retained };
@@ -61,7 +61,7 @@ describe.skipIf(!enabled)("native whole-campus starting guidance", () => {
     expect(f.opened).toMatchObject({ status: "ready", guidance: "whole_campus", goals: { selected: [], primary: null },
       guidance_resume: { kind: "whole_campus", path: "/more/setup/whole-campus", actor_user_id: f.owner.id, school_id: f.schoolId, requires_recheck: true },
       workspace: { display_name: "Your campus", profile_named: false, verification_status: "not_verified" } });
-    expect(await domainCounts(f.schoolId)).toEqual({ places: 0, holdings: 0, scenes: 0, classes: 0, staff: 0, duties: 0, people: 1, memberships: 1 });
+    expect(await domainCounts(f.schoolId)).toEqual({ places: 0, holdings: 0, scenes: 0, classes: 0, staff: 1, duties: 0, people: 1, memberships: 1 });
     const before = await f.retained();
     const repeated = await f.onboarding.provision(f.owner, randomUUID(), { guidance: "whole_campus" }, request(f.owner));
     expect(repeated.workspace?.id).toBe(f.schoolId);
@@ -69,6 +69,35 @@ describe.skipIf(!enabled)("native whole-campus starting guidance", () => {
     expect((await f.auth.me(f.owner)).onboarding).toMatchObject({ status: "ready", selected_goal_count: 0, guidance: "whole_campus",
       guidance_resume: { path: "/more/setup/whole-campus", actor_user_id: f.owner.id, school_id: f.schoolId } });
     expect((await db.selectFrom("progressive_onboarding_audits").select("id").where("workspace_id", "=", before.id).where("action", "=", "guidance_selected").execute())).toHaveLength(1);
+  });
+
+  it("names the private placeholder from a reviewed primary campus and preserves an explicit institution name", async () => {
+    const f = await fixture();
+    const campus = await f.topology.createCampus(f.owner, f.schoolId, {
+      name: "Sunrise Academy", code: "MAIN", campus_type: "main", is_primary: true, timezone: "Asia/Calcutta",
+    }, request(f.owner));
+    expect((await f.onboarding.workspace(f.owner)).workspace).toMatchObject({ display_name: "Sunrise Academy", profile_named: true, timezone: "Asia/Kolkata" });
+    await f.onboarding.setProfile(f.owner, { display_name: "Sunrise Education Trust" }, request(f.owner));
+    await f.topology.updateCampus(f.owner, f.schoolId, campus.id, {
+      name: "Central campus", code: "MAIN", campus_type: "main", is_primary: true, timezone: "Asia/Calcutta", expected_revision: campus.revision,
+    }, request(f.owner));
+    expect((await f.onboarding.workspace(f.owner)).workspace?.display_name).toBe("Sunrise Education Trust");
+  });
+
+  it("sets the planning clock from the confirmed primary campus when the unnamed workspace kept the default clock", async () => {
+    const f = await fixture("");
+    await f.topology.createCampus(f.owner, f.schoolId, {
+      name: "Sunrise Academy", code: "MAIN", campus_type: "main", is_primary: true, timezone: "Asia/Calcutta",
+    }, request(f.owner));
+    expect((await f.onboarding.workspace(f.owner)).workspace).toMatchObject({ display_name: "Sunrise Academy", timezone: "Asia/Calcutta" });
+  });
+
+  it("preserves explicitly selected UTC when naming the first campus", async () => {
+    const f = await fixture("UTC");
+    await f.topology.createCampus(f.owner, f.schoolId, {
+      name: "Sunrise Academy", code: "MAIN", campus_type: "main", is_primary: true, timezone: "Asia/Calcutta",
+    }, request(f.owner));
+    expect((await f.onboarding.workspace(f.owner)).workspace).toMatchObject({ display_name: "Sunrise Academy", timezone: "UTC" });
   });
 
   it("preserves intent on omitted fields, retains explicit choices and leaves only on explicit null", async () => {
@@ -82,7 +111,7 @@ describe.skipIf(!enabled)("native whole-campus starting guidance", () => {
     expect((await f.auth.me(f.owner)).onboarding.guidance_resume).toBeNull();
     const resumed = await f.onboarding.setGoals(f.owner, { goals: ["whole_campus"] }, request(f.owner));
     expect(resumed).toMatchObject({ guidance: "whole_campus", goals: { selected: ["gate", "timetable", "facilities"] } });
-    expect(await domainCounts(f.schoolId)).toEqual({ places: 0, holdings: 0, scenes: 0, classes: 0, staff: 0, duties: 0, people: 1, memberships: 1 });
+    expect(await domainCounts(f.schoolId)).toEqual({ places: 0, holdings: 0, scenes: 0, classes: 0, staff: 1, duties: 0, people: 1, memberships: 1 });
   });
 
   it("enabling or opening guidance preserves an accepted exact assignment source", async () => {
@@ -191,6 +220,17 @@ describe.skipIf(!enabled)("native whole-campus starting guidance", () => {
         expect(await database.selectFrom("progressive_onboarding_workspaces").selectAll().where("school_id", "=", f.schoolId).executeTakeFirstOrThrow()).toEqual(before);
       };
       await unchanged(db); await sibling.run(() => unchanged(sibling.database));
+      await branch.run(async () => {
+        await branch.topology.createCampus(f.owner, f.schoolId, {
+          name: "Branch-only primary campus", code: "BRANCH-PRIMARY", campus_type: "main", is_primary: true, timezone: "Asia/Kolkata",
+        }, request(f.owner));
+        expect(await branch.database.selectFrom("schools").select("name").where("id","=",f.schoolId).executeTakeFirstOrThrow())
+          .toEqual({name:"Branch-only primary campus"});
+      });
+      for (const database of [db,sibling.database]) {
+        expect(await database.selectFrom("schools").select("name").where("id","=",f.schoolId).executeTakeFirstOrThrow())
+          .toEqual({name:"Your campus"});
+      }
     } finally { await Promise.all(opened.map(database => database.destroy())); await store.pool.end(); }
   }, 120_000);
 });

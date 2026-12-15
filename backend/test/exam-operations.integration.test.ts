@@ -91,6 +91,13 @@ suite("physical examination-day operations",()=>{
       status_label:"Invigilation response needed",action_label:"Review duty",
       href:`/areas/assessments/assigned?assessment=${created.id}`,
     }));
+    const sibling=(await pool.query("INSERT INTO institution_campuses(school_id,name,code,campus_type,created_by,updated_by) VALUES($1,'Sibling campus','EXAM-SIBLING','branch',$2,$2) RETURNING id",[schoolId,admin.id])).rows[0].id;
+    const duties = async (work_campus_id: string) => (await requests.workspaceItems(invigilator,{
+      school_id:schoolId,school_name:"Exam Operations",timezone:"UTC",environment_namespace_id:`live:${schoolId}`,
+      recorded_at:new Date().toISOString(),work_campus_id,membership_roles:["staff"],relationships:[],assignments:[],
+    })).filter(item=>item.kind==="assessment_invigilation"&&item.source_id===offer.id);
+    expect(await duties(campusId)).toEqual([expect.objectContaining({subject_label:"Main campus › Examination hall"})]);
+    expect(await duties(sibling)).toEqual([]);
     await operations.respondInvigilator(invigilator,schoolId,created.id,offer.id,{command_id:randomUUID(),expected_revision:offer.revision,decision:"accepted",note:"Duty accepted"});
     expect((await requests.inbox(invigilator,{portal:"teacher"})).items.some(item=>item.kind==="assessment_invigilation"&&item.source_id===offer.id)).toBe(false);
     const scheduled=await assessments.action(admin,schoolId,created.id,"schedule",{expected_revision:created.revision,note:"Ready"});
@@ -166,5 +173,25 @@ suite("physical examination-day operations",()=>{
     const clear=await operations.readiness(admin,schoolId,created.id);
     expect(clear).toMatchObject({can_schedule:true,candidate_count:1,room_capacity:50,accepted_invigilator_count:1,timetable_contract:"effective_school_schedule_v4"});
     await pool.query("DELETE FROM timetable_slots WHERE id=$1",[slotId]);
+    const secondPerson = (await pool.query("INSERT INTO school_people(school_id,first_name,last_name) VALUES($1,'Candidate','Two') RETURNING id",[schoolId])).rows[0].id;
+    const secondStudent = (await pool.query("INSERT INTO students(school_id,person_id,admission_number) VALUES($1,$2,'E-002') RETURNING id",[schoolId,secondPerson])).rows[0].id;
+    await pool.query("INSERT INTO enrollments(student_id,class_section_id,term_id,roll_number,enrolled_on) VALUES($1,$2,$3,2,$4)",
+      [secondStudent,classId,termId,date(new Date())]);
+    await pool.query("UPDATE campus_spaces SET exam_capacity=1,av_notes='Projector uses HDMI' WHERE id=$1",[spaceId]);
+    expect(await operations.readiness(admin,schoolId,created.id)).toMatchObject({
+      can_schedule:false,room_capacity:1,candidate_count:2,blockers:[{code:"capacity"}],
+    });
+    expect(await operations.detail(admin,schoolId,created.id)).toMatchObject({
+      space:{capacity:50,exam_capacity:1,av_notes:"Projector uses HDMI"},
+    });
+    const refused = { expected_revision: created.revision + 1, note: "Ready", idempotency_key: randomUUID() };
+    await expect(assessments.action(admin,schoolId,created.id,"schedule",refused))
+      .rejects.toThrow(/1 exam seat.*2 candidates/);
+    await pool.query("UPDATE campus_spaces SET exam_capacity=2 WHERE id=$1",[spaceId]);
+    expect(await operations.readiness(admin,schoolId,created.id)).toMatchObject({can_schedule:true,room_capacity:2,candidate_count:2});
+    await expect(assessments.action(admin,schoolId,created.id,"schedule",refused))
+      .rejects.toThrow(/1 exam seat.*2 candidates/);
+    expect(await assessments.action(admin,schoolId,created.id,"schedule",{ ...refused, idempotency_key: randomUUID() }))
+      .toMatchObject({status:"scheduled"});
   });
 });

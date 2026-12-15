@@ -2,7 +2,7 @@ import type { InsightStudent, PrincipalInsights } from '../../../packages/contra
 import { isInternalHref } from './api-policy';
 import { nativeInsightsRoute } from './native-insights';
 
-const selectors = ['scope', 'student_id', 'date', 'insight_days', 'insight_threshold', 'class', 'class_id', 'insight_class', 'insight_page'] as const;
+const selectors = ['scope', 'student_id', 'campus_id', 'date', 'insight_days', 'insight_threshold', 'class', 'class_id', 'insight_class', 'insight_page'] as const;
 const classAliases = ['class', 'class_id', 'insight_class'] as const;
 interface InstitutionRequest {
   url: URL;
@@ -11,6 +11,7 @@ interface InstitutionRequest {
   threshold: number;
   date?: string;
   classId?: string;
+  campusId?: string;
   studentId?: string;
 }
 
@@ -31,6 +32,8 @@ function institutionRequest(href: string): InstitutionRequest | null {
   const url = new URL(href, 'https://thatcampus.invalid'), params = url.searchParams;
   if (selectors.some(key => params.getAll(key).length > 1)) return null;
   if (params.has('scope') && params.get('scope') !== 'institution' || params.has('student_id')) return null;
+  const campusId = params.get('campus_id');
+  if (campusId !== null && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(campusId)) return null;
   const date = params.get('date');
   if (date !== null && !calendarDate(date)) return null;
   const classes = classAliases.flatMap(key => params.get(key) ? [params.get(key)!] : []);
@@ -40,7 +43,7 @@ function institutionRequest(href: string): InstitutionRequest | null {
   const threshold = Number.isInteger(rawThreshold) && rawThreshold >= 1 && rawThreshold <= 99 ? rawThreshold : 50;
   const studentId = route.kind === 'institution-review' ? route.studentId : undefined;
   const path = `/areas/insights${route.topic ? `/${route.topic}` : ''}${studentId ? `/${encodeURIComponent(studentId)}` : ''}`;
-  return { url, path, days, threshold, ...(date ? { date } : {}), ...(classes[0] ? { classId: classes[0] } : {}), ...(studentId ? { studentId } : {}) };
+  return { url, path, days, threshold, ...(campusId ? { campusId } : {}), ...(date ? { date } : {}), ...(classes[0] ? { classId: classes[0] } : {}), ...(studentId ? { studentId } : {}) };
 }
 
 /** Read-only transport policy. Contribution authority is checked by the owning Insights route. */
@@ -51,6 +54,7 @@ export function nativeInstitutionInsightPath(schoolId: string, href: string): st
   const params = new URLSearchParams({ days: String(request.days), threshold: String(request.threshold) });
   if (request.date) params.set('date', request.date);
   if (request.classId) params.set('class_section_id', request.classId);
+  if (request.campusId) params.set('campus_id', request.campusId);
   if (request.studentId) params.set('student_id', request.studentId);
   return `/api/v1/schools/${encodeURIComponent(schoolId)}/principal-insights/?${params}`;
 }
@@ -70,6 +74,7 @@ function student(value: unknown): value is InsightStudent {
 export function nativeInstitutionInsightsMatches(value: unknown, schoolId: string, href: string): value is PrincipalInsights {
   const request = institutionRequest(href);
   if (!request || !nativeInstitutionInsightPath(schoolId, href) || !record(value) || value.school_id !== schoolId || value.class_section_id !== (request.classId ?? null) || value.threshold !== request.threshold) return false;
+  if ((value.campus_id ?? null) !== (request.campusId ?? null) || value.campuses !== undefined && !rows(value.campuses, item => strings(item, ['id', 'name']))) return false;
   if (!strings(value, ['school_name', 'generated_at', 'timezone']) || !Number.isFinite(Date.parse(value.generated_at as string)) || !calendarDate(value.operational_date)) return false;
   try { new Intl.DateTimeFormat('en', { timeZone: value.timezone as string }); } catch { return false; }
   if (!record(value.period) || value.period.days !== request.days || !calendarDate(value.period.start) || !calendarDate(value.period.end) || !calendarDate(value.period.baseline_start) || !calendarDate(value.period.baseline_end)) return false;

@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { tmpdir, userInfo } from "node:os";
+import { homedir, tmpdir, userInfo } from "node:os";
 import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from 'node:url';
@@ -25,7 +25,7 @@ const background = new Set(["MarketingNotificationWorker","AgentChannelService",
   "TransportRetentionService","AgentMemoryService","SimulationWorkerService","PeopleImportService",
   "PaymentEmailService","SchoolEventService","StaffOperationsService"]);
 // Keep the database's required PG17 version check enabled; it is not a worker.
-const safeHooks = new Set(["DatabaseService","ActivityAttendanceLifecycleBridge","RazorpayService"]), disabled = new Set();
+const safeHooks = new Set(["DatabaseService","ActivityAttendanceLifecycleBridge","FacilitiesUrgentFollowUpService","ResidentialOutingReturnNoticesService","ResourceLoanDueNoticesService","RazorpayService"]), disabled = new Set();
 for (const module of app.get(ModulesContainer).values()) for (const provider of module.providers.values()) {
   const instance = provider.instance;
   if (!instance) continue;
@@ -54,11 +54,13 @@ export class IsolatedAppHttp {
   private diagnostics = "";
   private artifactsDir: string | undefined;
   base = "";
-  async start(sourceUrl: string, options: { compiledRoot?: string; publicUrl?: string } = {}) {
+  async start(sourceUrl: string, options: { compiledRoot?: string; publicUrl?: string; startupTimeoutMs?: number;
+    campusMapPreview?: { project: string; expiresAt: string } } = {}) {
     requireIsolatedTestDatabaseUrl(sourceUrl);
     let selectedBootstrap = bootstrap;
-    if (options.compiledRoot) {
-      const compiled = await realpath(options.compiledRoot), temporaryRoot = await realpath(tmpdir());
+    const compiledRoot = options.compiledRoot ?? process.env.ISOLATED_APP_HTTP_COMPILED_ROOT;
+    if (compiledRoot) {
+      const compiled = await realpath(compiledRoot), temporaryRoot = await realpath(tmpdir());
       if (!compiled.startsWith(temporaryRoot + '/') || basename(compiled) !== 'dist'
         || !/^thatcampus-(?:visit-onboarding-build|core-closure2-http)-[A-Za-z0-9]+$/.test(basename(dirname(compiled))))
         throw new Error('Only the explicitly owned temporary visitor HTTP build may replace the default test build.');
@@ -72,6 +74,12 @@ export class IsolatedAppHttp {
         DATABASE_POOL_MAX: "5", RATE_LIMIT_STORE: "memory", COOKIE_SECRET: "isolated-app-http-cookie-secret-20261023",
         COOKIE_SECURE: "false", AI_PROVIDER: "mock", RAZORPAY_ENABLED: "false", INVITATION_EMAIL_ENABLED: "false",
         TELEGRAM_BOT_ENABLED: "false", HOSTED_CAMPUS_SIMULATOR_ENABLED: "false", DEMO_MODE: "false", SIMULATION_GC_ENABLED: "false",
+        ...(options.campusMapPreview ? {
+          CAMPUS_MAP_AREA_SOURCE: "openfreemap", CAMPUS_FLOOR_PLAN_FREE_SEARCH_ENABLED: "true", AGENT_PROVIDER: "vertex", AGENT_GOOGLE_PROJECT: options.campusMapPreview.project,
+          AGENT_GOOGLE_LOCATION: "global", CAMPUS_MAP_AI_ENABLED_UNTIL: options.campusMapPreview.expiresAt,
+          NODE_OPTIONS: "--dns-result-order=ipv4first",
+          GOOGLE_APPLICATION_CREDENTIALS: process.env.GOOGLE_APPLICATION_CREDENTIALS ?? join(homedir(), ".config/gcloud/application_default_credentials.json"),
+        } : {}),
         ...(options.publicUrl ? { PUBLIC_URL: options.publicUrl } : {}),
         SPA_DIST_DIR: "/nonexistent-isolated-http-test-spa", UPLOAD_DIR: this.artifactsDir, LOG_LEVEL: "error" }, stdio: ["ignore", "pipe", "pipe"] });
     for (const stream of [this.server.stdout, this.server.stderr]) stream?.on("data", (chunk: Buffer) => {
@@ -79,7 +87,8 @@ export class IsolatedAppHttp {
       const match = this.diagnostics.match(/ISOLATED_HTTP_READY:(\d+)/u);
       if (match) this.base = `http://127.0.0.1:${match[1]}`;
     });
-    for (let attempt = 0; attempt < 400; attempt += 1) {
+    const startupDeadline = Date.now() + (options.startupTimeoutMs ?? 20_000);
+    while (Date.now() < startupDeadline) {
       if (this.base) return;
       if (this.server.exitCode !== null) throw new Error(`Isolated API exited: ${this.diagnostics}`);
       await new Promise(resolve => setTimeout(resolve, 50));
@@ -104,13 +113,14 @@ export class IsolatedAppHttp {
 export class IsolatedHttpSession {
   private readonly cookies = new Map<string, string>();
   constructor(private readonly app: IsolatedAppHttp) {}
-  async request(path: string, method = "GET", body?: unknown, csrf = true) {
+  async request(path: string, method = "GET", body?: unknown, csrf = true, extraHeaders?: Record<string, string>) {
     const headers = new Headers({ Cookie: [...this.cookies].map(([name, value]) => `${name}=${value}`).join("; ") });
     if (method !== "GET") {
       if (!(body instanceof FormData)) headers.set("Content-Type", "application/json");
       if (csrf) headers.set("X-CSRFToken", this.cookies.get("csrftoken") ?? "");
       headers.set("Idempotency-Key", randomUUID());
     }
+    new Headers(extraHeaders).forEach((value, key) => headers.set(key, value));
     const response = await fetch(this.app.base + path, { method, headers,
       ...(body === undefined ? {} : { body: body instanceof FormData ? body : JSON.stringify(body) }), signal: AbortSignal.timeout(30_000) });
     for (const cookie of response.headers.getSetCookie()) {

@@ -1,3 +1,4 @@
+import { staffOnboardingHref } from './StaffOnboardingScreen';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, View } from 'react-native';
 import { useIsFocused } from 'expo-router';
@@ -72,7 +73,7 @@ function LiveInvitations({ href, onNavigate, schoolId }: Props & { schoolId: str
       <Field label="Recipient email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" maxLength={254} editable={!locked} />
       <Notice message={role === 'staff' ? 'Choose an existing staff person without app access. Work authority follows actual scoped responsibilities, not this email.' : 'People and student or guardian records can exist without accounts. This invitation adds login access only when accepted.'} />
       <Button title="Send invitation email" busy={preparing || writer.busy} disabled={locked || !sourceCurrent || !email.trim() || ['staff', 'student'].includes(role) && !target || role === 'admin' && !data.can_invite_admin} onPress={() => Alert.alert('Send this invitation?', `Invite ${email.trim()} as ${role === 'admin' ? 'an administrator' : role}? An unaccepted invitation for this email may be replaced.`, [{ text: 'Keep editing', style: 'cancel' }, { text: 'Send invitation', onPress: () => void send() }])} />
-      <ControlButton title={role === 'staff' ? 'Open staff onboarding' : 'Open People records'} disabled={locked} onPress={() => onNavigate(role === 'staff' ? `/more/setup/responsibilities?section=directory&school=${schoolId}` : '/areas/people/records')} />
+      <ControlButton title={role === 'staff' ? 'Open staff onboarding' : 'Open People records'} disabled={locked} onPress={() => onNavigate(role === 'staff' ? staffOnboardingHref : '/areas/people/records')} />
     </> : <>
       <Button title="Invite member" disabled={locked || !sourceCurrent} onPress={() => { setTarget(''); setEmail(''); setSaved(null); const next = new URLSearchParams(q); next.set('create', 'invitation'); onNavigate(`${route}?${next}`); }} />
       <ChoiceMenu label="Invitation status" value={filter} options={campusInvitationStatuses.map(value => ({ value, label: value }))} disabled={locked} onChange={value => { setFilter(value); setPage(1); }} />

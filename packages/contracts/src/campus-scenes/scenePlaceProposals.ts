@@ -8,12 +8,12 @@ export interface ScenePlaceProposal {
   action: "create" | "reuse" | "visual"; spaceId: string; parentSpaceId: string; mergedInto: string;
   category: "places" | "other";
 }
-export const SCENE_PLACE_KIND_LABELS: Partial<Record<ScenePlaceKind, string>> = { building: "Building", wing: "Wing", library: "Library", laboratory: "Laboratory", office: "Office", auditorium: "Auditorium", hostel: "Residence building", workshop: "Workshop", staff_room: "Staff room", other: "Other place", classroom: "Classroom", residential_room: "Residential room", gate: "Gate", outdoor_area: "Outdoor area", sports_area: "Sports area" };
-export function scenePlaceKinds(element: CampusSceneElement): ScenePlaceKind[] {
-  if (element.kind === "building") return ["building", "wing", "library", "laboratory", "office", "auditorium", "hostel", "workshop", "staff_room", "other"];
-  if (element.kind === "room") return ["classroom", "laboratory", "library", "office", "staff_room", "workshop", "residential_room", "other"];
+export const SCENE_PLACE_KIND_LABELS: Partial<Record<ScenePlaceKind, string>> = { building: "Building", wing: "Wing", library: "Library", laboratory: "Laboratory", office: "Office", auditorium: "Auditorium", hostel: "Residence building", workshop: "Workshop", staff_room: "Staff room", other: "Other place", classroom: "Classroom", residential_room: "Residential room", gate: "Gate", outdoor_area: "Outdoor area", sports_area: "Sports area", seminar_hall: "Seminar hall", dining_hall: "Dining hall", clinic: "Clinic", server_room: "Server room", parking: "Parking" };
+export function scenePlaceKinds(element: Pick<CampusSceneElement, "kind" | "asset_key">): ScenePlaceKind[] {
+  if (element.kind === "building") return ["building", "wing", "library", "laboratory", "office", "auditorium", "seminar_hall", "dining_hall", "clinic", "hostel", "workshop", "staff_room", "other"];
+  if (element.kind === "room") return ["classroom", "laboratory", "library", "office", "staff_room", "workshop", "auditorium", "seminar_hall", "dining_hall", "clinic", "server_room", "residential_room", "other"];
   if (element.kind === "fixture" && element.asset_key === "gate") return ["gate"];
-  if (element.kind === "surface") return ["outdoor_area", "sports_area", "other"];
+  if (element.kind === "surface") return ["outdoor_area", "sports_area", "parking", "other"];
   return [];
 }
 export function sceneProposalElements(document: CampusSceneDocument, proposals: readonly ScenePlaceProposal[], root: ScenePlaceProposal): CampusSceneElement[] {

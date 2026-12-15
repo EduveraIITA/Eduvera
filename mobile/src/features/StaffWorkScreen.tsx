@@ -15,6 +15,7 @@ import { useApi } from '../lib/query';
 import { Button, Empty, Field, Loading, Notice, Page, Row, Section } from '../ui/components';
 import { ChoiceMenu, ControlButton, Disclosure, Facts, SegmentedControl } from '../ui/DomainControls';
 import { useTheme } from '../ui/theme';
+import { DomainText } from './ResourcesScreen';
 
 type Props = { readPaused?: boolean; readError?: string; href: string; onNavigate: (href: string) => void };
 type StaffOwnerProps = Props & { schoolId: string; data: StaffWorkspace; refreshing: boolean; refresh: () => Promise<unknown> };
@@ -107,13 +108,14 @@ function PersonalStaffWork({ href, onNavigate, schoolId, data, refreshing, refre
     const result = await apiFetch<StaffLeaveImpact>(`${base}/leave-impact/`, { method: 'POST', body: JSON.stringify(material) }); setImpact(result); setImpactBasis(materialKey);
   } catch (cause) { setError(cause instanceof Error ? cause.message : 'Affected work could not be loaded.'); } finally { setPreviewing(false); } }
   const blocked = commands.blocked;
-  return <Page title={coverView ? 'Cover work' : formOpen ? 'Apply for leave' : 'My leave'} subtitle={data.academic_year || 'Your current work profile'} refreshing={refreshing} onRefresh={() => void refresh()}>
-    <WorkLinks href={href} onNavigate={onNavigate} review={data.can_review_staff_leave === true} />
+  return <Page title={coverView ? 'Cover work' : formOpen ? 'Apply for leave' : 'My leave'} subtitle={data.academic_year || undefined} refreshing={refreshing} onRefresh={() => void refresh()}>
+    {formOpen && !coverView ? <ScreenBack title="Back to my leave" disabled={busy} fallbackHref={formHref(false)} />
+      : <WorkLinks href={href} onNavigate={onNavigate} review={data.can_review_staff_leave === true} />}
     <CommandStatus commands={commands} /><StaffReadNotice error={readError} retry={refresh} /><StaffResponseNotesNotice {...notes} busy={busy} />
     {params.get('attention_notification_id') && !exactAttention ? <Notice tone="warning" message="The alert’s exact record or revision is no longer current. It was not marked as opened." /> : null}
     {coverView ? <Section title={selectedCover ? 'Selected cover offer' : 'Your cover work'}>{!ownCover.length ? <Empty title="No cover work assigned" message="Cover offers and accepted duties will appear when assigned to your current profile." /> : visibleCover.map(task => <CoverReply key={task.id} {...notes.bind(`coverage:${task.id}`, task.revision)} task={task} blocked={blocked} busy={busy} onAnswer={(decision, note) => run({ path: `${base}/coverage-tasks/${encodeURIComponent(task.id)}/response/`, operation: 'cover', label: `${decision === 'accepted' ? 'Accept' : 'Decline'} cover offer`, body: { decision, note, expected_revision: task.revision, command_id: Crypto.randomUUID() } })} />)}{selectedCover ? <Button title="All cover work" kind="secondary" onPress={() => onNavigate('/areas/responsibilities/coverage')} /> : <Pages page={currentCoverPage} total={coverPages} onPage={setCoverPage} />}</Section> : <>
-      {formOpen ? <Section title="Your request">
-        {data.leave_review_readiness?.state !== 'ready' ? <Notice tone="warning" message={data.leave_review_readiness?.reason || 'A current leave reviewer must be configured before requests can be submitted.'} /> : data.leave_review_readiness.reviewer ? <Notice message={`Review goes to ${data.leave_review_readiness.reviewer.name}.`} /> : null}
+      {formOpen ? <Section title="Leave details">
+        {data.leave_review_readiness?.state !== 'ready' ? <Notice tone="warning" message={data.leave_review_readiness?.reason || 'A leave reviewer must be assigned before you can submit.'} /> : data.leave_review_readiness.reviewer ? <DomainText>Reviewer · {data.leave_review_readiness.reviewer.name}</DomainText> : null}
         {!data.balances.length ? <Empty title="No active leave policy" message="Ask the campus office to configure the policy for this academic year." /> : <>
           <ChoiceMenu label="Leave type" value={selectedPolicy} options={data.balances.map(balance => { const available = Number(balance.annual_allowance) + Number(balance.adjustments) - Number(balance.used) - Number(balance.pending); return { value: balance.policy_id, label: `${balance.name}${Number.isFinite(available) ? ` · ${available} days available` : ''}` }; })} disabled={blocked} onChange={policy_id => update({ policy_id })} />
           <DateField label="From" value={draft.starts_on} disabled={blocked} onChange={value => update({ starts_on: value, ends_on: draft.ends_on < value ? value : draft.ends_on })} /><DateField label="To" value={draft.ends_on} disabled={blocked} onChange={value => update({ ends_on: value })} />
@@ -124,7 +126,6 @@ function PersonalStaffWork({ href, onNavigate, schoolId, data, refreshing, refre
           {impact && impactBasis === materialKey ? <Section title="Affected published work">{impact.items.length ? impact.items.map(item => <Row key={`${item.kind}:${item.id}`} title={item.title} detail={[dateLabel(item.date), item.starts_at && item.ends_at ? `${item.starts_at}–${item.ends_at}` : null, item.location].filter(Boolean).join(' · ')} />) : <Notice message="No published classes or dated duties were found in this preview." />}{impact.truncated ? <Notice tone="warning" message="This preview is bounded. More affected work exists." /> : null}{impact.limitations.map(item => <Notice key={item} message={item} />)}</Section> : null}
           <Button title="Submit for review" busy={busy} disabled={blocked || !canApply || !datesValid || draft.reason.trim().length < 8} onPress={submit} />
         </>}
-        <ScreenBack title="Back to my leave" disabled={busy} fallbackHref={formHref(false)} />
       </Section> : <>
         <Button title="Apply for leave" disabled={blocked || data.profile.status !== 'active'} onPress={() => onNavigate(formHref(true))} />
         <Section title="Leave balances">{data.balances.length ? <Facts items={data.balances.map(balance => ({ label: balance.name, value: `${balance.used} approved days · ${balance.pending} pending · ${balance.annual_allowance} annual allowance` }))} /> : <Empty title="No active leave policy" />}</Section>

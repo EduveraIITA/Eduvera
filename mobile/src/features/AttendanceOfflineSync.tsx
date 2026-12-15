@@ -6,23 +6,23 @@ import { useSession } from '../auth/SessionProvider';
 import { apiFetch, captureApiContext, getApiOrigin } from '../lib/api';
 import { nativePendingScopeKey, type NativePendingScope } from '../lib/native-pending-action';
 import { attendanceOfflineEndpoint, attendanceOfflineFallbackAllowed, attendanceOfflineRegisterRead, attendanceOfflineScreenMatches, type AttendanceOfflineScreen } from '../lib/attendance-offline-policy';
-import { attendanceOfflineQueue, type AttendanceOfflineQueue, type AttendanceOfflineState } from '../lib/attendance-offline-store';
+import { attendanceOfflineQueue, attendanceOnlineWriteAvailable, type AttendanceOfflineQueue, type AttendanceOfflineState } from '../lib/attendance-offline-store';
 import { Button, Notice, Section } from '../ui/components';
 
 export type { AttendanceOfflineScreen } from '../lib/attendance-offline-policy';
-const initial: AttendanceOfflineState = { ready: false, blocked: false, busy: false, error: '', pending: [] };
+const initial: AttendanceOfflineState = { ready: false, blocked: false, busy: false, error: '', pending: [], storageFailure: null };
 
 /** Ordinary online submission remains owned by the academic register's journal.
  * This adapter handles only an explicit Save on device action before any send. */
 export function useAttendanceOfflineContinuity() {
-  const session = useSession(), cache = useQueryClient(), [state, setState] = useState(initial), [error, setError] = useState(''), controller = useRef<{ key: string; queue: AttendanceOfflineQueue } | null>(null);
+  const session = useSession(), cache = useQueryClient(), [state, setState] = useState(initial), [error, setError] = useState(''), [attempt, setAttempt] = useState(0), controller = useRef<{ key: string; queue: AttendanceOfflineQueue } | null>(null);
   const scope: NativePendingScope | null = session.status === 'authenticated' && session.user && session.schoolId && !session.environment.unavailable ? { actorId: session.user.id, schoolId: session.schoolId, mode: session.environment.mode, namespaceId: session.environment.namespace_id ?? null, origin: getApiOrigin() } : null;
   const key = scope ? nativePendingScopeKey(scope) : '', latest = useRef({ key, scope, session }); latest.current = { key, scope, session };
   useEffect(() => {
     let active = true, unsubscribe: (() => void) | undefined; controller.current = null; setState(initial); setError('');
-    if (scope) void attendanceOfflineQueue(scope).then(queue => { if (!active) return; controller.current = { key, queue }; unsubscribe = queue.subscribe(value => { if (active) setState(value); }); }).catch(cause => { if (active) { setState({ ...initial, ready: true, blocked: true }); setError(cause instanceof Error ? cause.message : 'Secure offline storage is unavailable.'); } });
+    if (scope) void attendanceOfflineQueue(scope).then(queue => { if (!active) return; controller.current = { key, queue }; unsubscribe = queue.subscribe(value => { if (active) setState(value); }); }).catch(cause => { if (active) { setState({ ...initial, ready: true, blocked: true, storageFailure: 'retained_unreadable' }); setError(cause instanceof Error ? cause.message : 'Secure offline storage is unavailable.'); } });
     return () => { active = false; unsubscribe?.(); controller.current = null; };
-  }, [key]);
+  }, [key, attempt]);
   const context = useCallback(() => {
     const value = latest.current, current = controller.current, api = captureApiContext();
     if (!value.scope || current && current.key !== value.key) throw new Error('Confirm the selected campus before continuing.');
@@ -58,8 +58,24 @@ export function useAttendanceOfflineContinuity() {
       onConfirmed: (screen, capture) => { current.assertCurrent(); cache.setQueryData(['campus', current.scopeKey, attendanceOfflineRegisterRead(capture.classSectionId, capture.date)], screen); },
     }); current.assertCurrent(); await cache.invalidateQueries({ queryKey: ['campus', current.scopeKey] }); current.assertCurrent();
   }, [context, cache]);
+  const recoverStorage = useCallback(async () => {
+    const current = context();
+    if (!current.queue) {
+      setAttempt(value => value + 1);
+      return;
+    }
+    setError('');
+    await current.queue.recover();
+    current.assertCurrent();
+  }, [context]);
+  const assertOnlineAvailable = useCallback((classId: string, date: string) => {
+    const current = context(), snapshot = current.queue?.snapshot();
+    if (!snapshot || !attendanceOnlineWriteAvailable(snapshot, classId, date)) {
+      throw new Error('Confirm the device observations before changing this school register.');
+    }
+  }, [context]);
   return { ...state, error: error || state.error, mode: session.environment.mode, namespaceId: session.environment.namespace_id ?? null,
-    cacheSnapshot, load, prepareOfflineCapture, flush,
+    cacheSnapshot, load, prepareOfflineCapture, flush, recoverStorage, assertOnlineAvailable,
     hasPending: (classId: string, date: string) => state.pending.some(item => item.classSectionId === classId && item.date === date),
   };
 }
@@ -78,8 +94,30 @@ export function AttendanceOfflineSync() {
   return null;
 }
 
-export function AttendanceOfflineStatus({ classSectionId, date }: { classSectionId: string; date: string }) {
-  const offline = useAttendanceOfflineContinuity(), capture = offline.pending.find(item => item.classSectionId === classSectionId && item.date === date);
-  if (!capture && !offline.error) return null;
-  return <Section title="Device observations">{offline.error ? <Notice tone="warning" message={offline.error} /> : null}{capture ? <><Notice tone={capture.receipt?.status === 'accepted' ? 'success' : 'warning'} message={capture.phase === 'received' ? capture.receipt?.status === 'accepted' ? 'The school accepted these observations. Confirm the current register before recording another capture.' : 'The school retained these observations for its recorded review or rejection. Confirm the current register before continuing.' : 'Saved securely on this device — not submitted. Other register changes stay blocked until these exact observations sync.'} />{capture.error ? <Notice tone="warning" message={capture.error} /> : null}<Notice message={offline.mode === 'simulation' ? 'This capture belongs only to the selected Simulation. Sync it explicitly in this world.' : 'Live sync retries while the app is active and connected.'} /><Button title={capture.phase === 'received' ? 'Confirm current register' : 'Sync retained observations'} busy={offline.busy} disabled={!offline.ready || offline.blocked} onPress={() => void offline.flush().catch(() => {})} /></> : null}</Section>;
+export function AttendanceOfflineStatus({ offline, classSectionId, date, onReload }: {
+  offline: ReturnType<typeof useAttendanceOfflineContinuity>; classSectionId: string; date: string; onReload(): void;
+}) {
+  const capture = offline.pending.find(item => item.classSectionId === classSectionId && item.date === date);
+  if (!capture && !offline.error && !offline.blocked) return null;
+  return <Section title="Device observations">
+    {offline.storageFailure ? <>
+      <Notice tone="warning" message={offline.storageFailure === 'empty_store_unavailable'
+        ? 'Saving observations on this device is unavailable. You can submit from a current school register while online.'
+        : 'Retained device observations could not be verified. Your saved data was kept. School register changes are paused until the device check succeeds.'} />
+      <Button title="Retry device storage check" kind="secondary" busy={offline.busy} onPress={() => {
+        void offline.recoverStorage().then(onReload).catch(() => {});
+      }} />
+    </> : offline.error ? <Notice tone="warning" message={offline.error} /> : null}
+    {capture ? <>
+      <Notice tone={capture.receipt?.status === 'accepted' ? 'success' : 'warning'} message={capture.phase === 'received'
+        ? capture.receipt?.status === 'accepted' ? 'The school accepted these observations. Confirm the current register before recording another capture.'
+          : 'The school retained these observations for its recorded review or rejection. Confirm the current register before continuing.'
+        : 'Saved securely on this device — not submitted. Other register changes stay blocked until these exact observations sync.'} />
+      {capture.error ? <Notice tone="warning" message={capture.error} /> : null}
+      <Notice message={offline.mode === 'simulation' ? 'This capture belongs only to the selected Simulation. Sync it explicitly in this world.'
+        : 'Live sync retries while the app is active and connected.'} />
+      <Button title={capture.phase === 'received' ? 'Confirm current register' : 'Sync retained observations'}
+        busy={offline.busy} disabled={!offline.ready || offline.blocked} onPress={() => void offline.flush().catch(() => {})} />
+    </> : null}
+  </Section>;
 }

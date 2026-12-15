@@ -10,12 +10,15 @@ import { ExecutionEffectRouter } from "../src/campus-model-core/execution-effect
 import { executionEnvironmentStorage } from "../src/campus-model-core/execution-time.runtime.js";
 import { bindSimulationResources, unbindSimulationResources } from "../src/common/simulation-resources.js";
 import type { DatabaseService } from "../src/database/database.service.js";
+import { ExecutionDataPlaneScope } from "../src/database/execution-data-plane.js";
 import type { Database } from "../src/database/types.js";
 import { createSimulationBranch, SimulationBranchDriver } from "../src/database/simulation-branch.driver.js";
 import { initializeSimulationResources, SimulationResourceStore } from "../src/database/simulation-resources.store.js";
 import { SimulationSnapshotStore } from "../src/database/simulation-snapshot-store.js";
 import { simulationRequestEnvironment } from "../src/database/simulation-world.service.js";
 import { readFacilitiesReadiness } from "../src/institution-onboarding/facilities-readiness.js";
+import { FacilitiesUrgentFollowUpService } from "../src/facilities/facilities-urgent-follow-up.service.js";
+import { SchoolEventService } from "../src/school/school-event.service.js";
 import { createFacilitiesFixture, facilitiesServices } from "./facilities.test-support.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
 
@@ -49,12 +52,18 @@ describe.skipIf(!enabled || !target)("Facilities repairs in actual COW worlds", 
     const opened: DatabaseService[] = [], namespaces: string[] = [];
     const livePhotoId = randomUUID(), branchPhotoId = randomUUID();
     const liveBytes = png("LIVE PRIVATE REPAIR IMAGE"), branchBytes = png("SCENARIO ONLY REPAIR IMAGE");
-    let repairId = "";
+    let repairId = "", offlineWorkerId = "";
     try {
       await f.run(async () => {
         expect((await readFacilitiesReadiness(db, f.core, f.user, f.schoolId)).operation.state).toBe("needs_intake");
+        const worker = await db.insertInto("school_people").values({ school_id: f.schoolId, first_name: "Offline", last_name: "Worker" }).returning("id").executeTakeFirstOrThrow();
+        offlineWorkerId = worker.id;
+        await db.insertInto("staff_profiles").values({ school_id: f.schoolId, person_id: worker.id, user_id: null, staff_code: "COW-REPAIR",
+          staff_kind: "non_teaching", designation: "Technician", joined_on: null, employment_type: "full_time", status: "active",
+          created_by: f.user.id, updated_by: f.user.id }).execute();
         await f.facilities.saveSettings(f.user, f.schoolId, { command_id: randomUUID(), expected_revision: 0,
-          handler_person_id: f.custodianPersonId, verifier_mode: "reporter" });
+          handler_person_id: f.custodianPersonId, offline_worker_person_id: offlineWorkerId, verifier_mode: "reporter",
+          urgent_acceptance_reminder_minutes: 5 });
         expect((await readFacilitiesReadiness(db, f.core, f.borrower, f.schoolId)).operation.state).toBe("ready_to_report");
         const repair = await f.facilities.report(f.borrower, f.schoolId, { command_id: randomUUID(), expected_revision: 0,
           problem: "Fictional hostel window leak", location_note: "Fictional room 17", holding_id: f.holdingId });
@@ -92,11 +101,19 @@ describe.skipIf(!enabled || !target)("Facilities repairs in actual COW worlds", 
       const world = await open(), sibling = await open();
       let clockRepairId = "";
       await world.run(async () => {
+        expect(await world.facilities.settings(f.user, f.schoolId)).toMatchObject({offline_worker:{id:offlineWorkerId}});
+        expect(await world.facilities.detail(f.borrower, f.schoolId, repairId)).toMatchObject({offline_worker:{id:offlineWorkerId}});
         const omitted = await world.facilities.photo(f.borrower, f.schoolId, repairId, livePhotoId);
         expect(omitted).toMatchObject({ evidence_mode: "simulation", source_content_omitted: true });
         expect((await content(omitted.stream)).includes(liveBytes)).toBe(false);
         expect((await readFacilitiesReadiness(world.database, world.core, f.borrower, f.schoolId)).operation)
           .toMatchObject({ state: "repair_recorded", environment_namespace_id: world.namespace });
+        const holding = await world.database.selectFrom("campus_resource_holdings").select("campus_id")
+          .where("school_id", "=", f.schoolId).where("id", "=", f.holdingId).executeTakeFirstOrThrow();
+        expect((await world.facilities.workspace(f.borrower, f.schoolId, { campus_id: holding.campus_id })).repairs)
+          .toEqual([expect.objectContaining({ id: repairId })]);
+        expect((await world.facilities.work(f.user, f.schoolId, { campus_id: holding.campus_id })).needs_me)
+          .toEqual([expect.objectContaining({ repair_id: repairId })]);
         const before = (await world.facilities.work(f.user, f.schoolId)).needs_me.find(item => item.repair_id === repairId)!;
         expect(before.action).toBe("accept");
         const upload = { command_id: branchPhotoId, expected_revision: 2 };
@@ -145,6 +162,10 @@ describe.skipIf(!enabled || !target)("Facilities repairs in actual COW worlds", 
         repair = await world.facilities.act(f.user, f.schoolId, repairId, { command_id: randomUUID(), expected_revision: 5,
           action: "complete", note: "Seal replaced; awaiting the resident's inspection." });
         expect(repair).toMatchObject({ state: "awaiting_verification", revision: 6 });
+        const verificationNotice = await world.database.selectFrom("notifications").select("id")
+          .where("recipient_id", "=", f.borrower.id).where("title", "=", "Repair ready to check")
+          .where("link", "=", `/areas/facilities?repair_id=${repairId}`).executeTakeFirstOrThrow();
+        expect(await db.selectFrom("notifications").select("id").where("id", "=", verificationNotice.id).execute()).toEqual([]);
         expect((await world.facilities.detail(f.borrower, f.schoolId, repairId, { history_page: 2 })).latest_progress)
           .toMatchObject({ action: "completed", revision: 6, note: "Seal replaced; awaiting the resident's inspection." });
         expect((await world.facilities.work(f.borrower, f.schoolId)).needs_me.find(item => item.repair_id === repairId)!.action).toBe("verify");
@@ -158,6 +179,8 @@ describe.skipIf(!enabled || !target)("Facilities repairs in actual COW worlds", 
         repair = await world.facilities.act(f.borrower, f.schoolId, repairId, { command_id: randomUUID(), expected_revision: 9,
           action: "verify", note: "Resident checked: no more dripping." });
         expect(repair).toMatchObject({ id: repairId, state: "closed", revision: 10 });
+        expect(await world.facilities.recentVerifiedWork(f.borrower, f.schoolId, { campus_id: holding.campus_id }))
+          .toEqual([expect.objectContaining({ repair_id: repairId })]);
         expect((await sql<{ count: number }>`SELECT count(*)::int AS count FROM campus_model_agent_authorities
           WHERE school_id=${f.schoolId}::uuid AND grant_source='approved_coordination_policy' AND revoked_at IS NULL
             AND constraints->>'source_domain'='facilities' AND constraints->>'source_record_id'=${repairId}`
@@ -189,7 +212,7 @@ describe.skipIf(!enabled || !target)("Facilities repairs in actual COW worlds", 
         expect(JSON.stringify(refresh)).not.toMatch(/Fictional room|window leak|seal ordered|scenario-leak|PRIVATE/u);
         expect((await world.resources.list(1, 10)).counts.artifacts).toBe(1);
         const clockRepair = await world.facilities.report(f.user, f.schoolId, { command_id: randomUUID(), expected_revision: 0,
-          problem: "Fictional repair awaiting a dated technician", location_note: "Fictional clock-check room" });
+          problem: "Fictional repair awaiting a dated technician", location_note: "Fictional clock-check room", urgent: true });
         clockRepairId = clockRepair.id;
         const endpoint = await world.database.transaction().execute(tx => world.core.resolveAccountEndpoint(tx, {
           school_id: f.schoolId, user_id: f.borrower.id, at: f.now,
@@ -206,6 +229,34 @@ describe.skipIf(!enabled || !target)("Facilities repairs in actual COW worlds", 
         }));
         expect((await sql<{ available: boolean }>`SELECT facilities_repair_next_owner_available(${f.schoolId}::uuid,${clockRepair.id}::uuid) AS available`
           .execute(world.database)).rows[0]!.available).toBe(true);
+      });
+      const scope = new ExecutionDataPlaneScope();
+      const events = new SchoolEventService(world.database, world.core, world.core, scope);
+      const followUp = new FacilitiesUrgentFollowUpService(world.database, scope, events);
+      const ledgers = (database: DatabaseService) => database.selectFrom("facilities_urgent_acceptance_notices").selectAll()
+        .where("school_id", "=", f.schoolId).execute();
+      followUp.onApplicationBootstrap();
+      try {
+        await world.runAt(new Date(Date.parse(f.now) + 4 * 60_000).toISOString(), async () => {
+          await events.advanceSimulationDomainWork();
+          expect(await ledgers(world.database)).toEqual([]);
+        });
+        await world.runAt(new Date(Date.parse(f.now) + 5 * 60_000).toISOString(), async () => {
+          await events.advanceSimulationDomainWork();
+          await events.advanceSimulationDomainWork();
+          expect(await ledgers(world.database)).toEqual([expect.objectContaining({
+            repair_id: clockRepairId, notice_kind: "reminder", recipient_user_id: f.borrower.id,
+          })]);
+          expect(await world.database.selectFrom("notifications").select("id").where("recipient_id", "=", f.borrower.id)
+            .where("title", "=", "Urgent repair awaiting acceptance").where("link", "=", `/areas/facilities?repair_id=${clockRepairId}`).execute())
+            .toHaveLength(1);
+        });
+      } finally { followUp.beforeApplicationShutdown(); }
+      expect(await ledgers(db)).toEqual([]);
+      await sibling.run(async () => expect(await ledgers(sibling.database)).toEqual([]));
+      await sibling.run(async () => {
+        expect(await sibling.database.selectFrom("notifications").select("id").where("title", "=", "Repair ready to check")
+          .where("link", "=", `/areas/facilities?repair_id=${repairId}`).execute()).toEqual([]);
       });
       await world.runAt(new Date(Date.parse(f.now) + 2 * 86_400_000).toISOString(), async () => {
         expect((await sql<{ available: boolean; instant: Date }>`SELECT facilities_repair_next_owner_available(${f.schoolId}::uuid,${clockRepairId}::uuid) AS available,now() AS instant`

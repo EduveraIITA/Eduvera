@@ -150,6 +150,12 @@ export const sceneSourceSchema = z
     generated_at: z.string().datetime({ offset: true }).optional(),
     notes: boundedText(1000).optional(),
     map_coverage: z.enum(["boundary_only_unavailable", "boundary_only_empty"]).optional(),
+    map_evidence: z.object({
+      named_features: z.number().int().min(0).max(1000),
+      buildings_with_levels: z.number().int().min(0).max(1000),
+      buildings_without_levels: z.number().int().min(0).max(1000),
+      public_research: z.enum(["not_requested", "unavailable", "limited", "no_results", "completed", "simulation"]).optional(),
+    }).strict().refine(evidence => evidence.buildings_with_levels + evidence.buildings_without_levels <= 1000).optional(),
     drawn_boundary: z.array(z.object({
       latitude: z.number().finite().min(-85).max(85),
       longitude: z.number().finite().min(-180).max(180),
@@ -340,7 +346,7 @@ export const uploadSceneImageSchema = z
   .object({
     idempotency_key: uuid,
     rights_confirmed: z.literal(true),
-    data_url: z.string().max(Math.ceil((MAX_SCENE_IMAGE_BYTES * 4) / 3) + 100),
+    data_url: z.string().max(Math.ceil((MAX_SCENE_IMAGE_BYTES * 4) / 3) + 100, "The source image exceeds the 4 MiB upload limit."),
     width: z.number().int().positive().max(30_000).optional(),
     height: z.number().int().positive().max(30_000).optional(),
   })

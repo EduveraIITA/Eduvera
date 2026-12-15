@@ -252,6 +252,23 @@ export class InstitutionOnboardingService {
     return { school_id: schoolId };
   }
 
+  private async lockInstitutionClock(db: Transaction<Database>, schoolId: string) {
+    const row = await db.selectFrom("schools").select("timezone").where("id", "=", schoolId).forUpdate().executeTakeFirstOrThrow();
+    return row.timezone;
+  }
+
+  private async alignGeneratedMainCampusClock(db: Transaction<Database>, schoolId: string, previous: string, next: string) {
+    // Generated Main campuses inherit the institution clock until explicitly edited.
+    await sql`UPDATE institution_campuses campus SET timezone=${next}
+      WHERE campus.school_id=${schoolId}::uuid AND campus.is_primary AND campus.status='active'
+        AND campus.campus_type='main' AND campus.parent_campus_id IS NULL AND campus.code='MAIN'
+        AND campus.timezone=${previous} AND NOT EXISTS (
+          SELECT 1 FROM institution_setup_audits audit
+          WHERE audit.school_id=campus.school_id AND audit.target_id=campus.id
+            AND audit.action IN ('campus.created','campus.updated')
+        )`.execute(db);
+  }
+
   async provision(user: AuthUser, sessionHash: string, body: unknown, request: FastifyRequest) {
     this.requireLivePreferences(request);
     const input = provisionWorkspaceSchema.parse(body ?? {});
@@ -269,9 +286,12 @@ export class InstitutionOnboardingService {
         created = true;
       }
       if (!existing) throw new ConflictException("The private workspace could not be resolved.");
-      if (input.timezone && existing.workspace_id && existing.onboarding_model === "progressive_private"
-        && existing.timezone !== input.timezone) {
-        await sql`UPDATE schools SET timezone=${input.timezone} WHERE id=${existing.school_id}::uuid`.execute(db);
+      if (input.timezone && existing.workspace_id && existing.onboarding_model === "progressive_private") {
+        const current = await this.lockInstitutionClock(db, existing.school_id);
+        if (current !== input.timezone) {
+          await sql`UPDATE schools SET timezone=${input.timezone} WHERE id=${existing.school_id}::uuid`.execute(db);
+          await this.alignGeneratedMainCampusClock(db, existing.school_id, current, input.timezone);
+        }
         existing.timezone = input.timezone;
       }
       if (input.goals) await this.replaceGoals(db, user, existing, input.goals, undefined, input.guidance === "whole_campus");
@@ -488,8 +508,13 @@ export class InstitutionOnboardingService {
     const requestId = (request as RequestWithContext).requestId;
     const schoolId = await this.db.transaction().execute(async (db) => {
       const workspace = await this.requireAdminWorkspace(user, db); const workspaceId = await this.ensureProgressiveRecord(db, user, workspace);
+      const currentClock = workspace.onboarding_model === "progressive_private" && input.timezone
+        ? await this.lockInstitutionClock(db, workspace.school_id) : undefined;
       await sql`UPDATE schools SET name=${input.display_name},timezone=COALESCE(${input.timezone ?? null},timezone)
         WHERE id=${workspace.school_id}::uuid`.execute(db);
+      if (currentClock && input.timezone && input.timezone !== currentClock) {
+        await this.alignGeneratedMainCampusClock(db, workspace.school_id, currentClock, input.timezone);
+      }
       const state = (await sql<{ revision: number }>`UPDATE progressive_onboarding_workspaces SET profile_named=true,
         revision=revision+1,updated_at=now() WHERE id=${workspaceId}::uuid RETURNING revision`.execute(db)).rows[0]!;
       const event = await db.insertInto("event_outbox").values({

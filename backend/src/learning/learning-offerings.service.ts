@@ -7,6 +7,7 @@ import { DatabaseService } from "../database/database.service.js";
 import type { AuthUser } from "../common/request.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { assignmentId, learningOfferingCreate, learningOfferingEnroll, learningOfferingEnd, learningOfferingInstructor, learningOfferingReceipts, learningOfferingAcademicCommand } from "./learning-assignment.contracts.js";
+import { academicProgrammeOptions, readAcademicProgrammes, saveAcademicProgramme } from "./academic-programmes.js";
 import { offeringAcademicContext, saveOfferingAcademicContext, type OfferingAcademicContext } from "./learning-offering-academic.js";
 import { LearningAssignmentContextService } from "./learning-assignment-context.service.js";
 import { LearningAssignmentModelService } from "./learning-assignment-model.service.js";
@@ -39,6 +40,19 @@ export class LearningOfferingsService {
   private async canSetup(tx: Transaction<Database>, user: AuthUser, schoolId: string) {
     return Boolean(await tx.selectFrom("school_memberships").select("id").where("school_id", "=", schoolId).where("user_id", "=", user.id).where("role", "=", "admin").where("is_active", "=", true).executeTakeFirst());
   }
+  async programmes(user: AuthUser) {
+    return this.db.transaction().setIsolationLevel("repeatable read").execute(async tx => {
+      const school = await this.context.setup(tx, user);
+      return readAcademicProgrammes(tx, school.id);
+    });
+  }
+  async saveProgramme(user: AuthUser, id: string, body: unknown) {
+    assignmentId.parse(id);
+    return this.db.transaction().execute(async tx => {
+      const school = await this.context.setup(tx, user);
+      return saveAcademicProgramme(tx, school.id, id, user.id, body);
+    });
+  }
   private async summary(tx: Transaction<Database>, user: AuthUser, school: { id: string; today: string; actor: { person_id: string } }, source: { id: string; name: string; revision: number }, manager: boolean): Promise<LearningOfferingSummary> {
     const appointments = await tx.selectFrom("learning_offering_teaching_assignments as appointment").innerJoin("school_people as person", "person.id", "appointment.person_id")
       .select(["appointment.id", "appointment.person_id", "appointment.revision", "appointment.can_publish", "appointment.can_review", "person.first_name", "person.last_name"])
@@ -53,19 +67,33 @@ export class LearningOfferingsService {
       current_instructor: current ? { id: current.id, person_id: current.person_id, name: `${current.first_name} ${current.last_name}`.trim(), revision: current.revision } : null,
       academic_context: await offeringAcademicContext(tx, school.id, source.id), ...(count !== undefined ? { learner_count: count } : {}) };
   }
-  async list(user: AuthUser, query: { page?: string; search?: string } = {}) {
+  async list(user: AuthUser, query: { page?: string; search?: string; kind?: string } = {}) {
     const page = pageOf(query.page), search = (query.search ?? "").trim();
     if (search.length > 150) throw new BadRequestException("Use a shorter search.");
+    if (query.kind !== undefined && query.kind !== "course") throw new BadRequestException("Choose a valid offering type.");
+    const courseOnly = query.kind === "course";
+    const binding = courseOnly || search ? sql`LEFT JOIN learning_offering_academic_contexts binding
+      ON binding.school_id=offering.school_id AND binding.offering_id=offering.id` : sql``;
+    const catalogue = search ? sql`
+      LEFT JOIN academic_terms term ON term.school_id=binding.school_id AND term.id=binding.term_id
+      LEFT JOIN subjects subject ON subject.school_id=binding.school_id AND subject.id=binding.subject_id
+      LEFT JOIN academic_programmes programme ON programme.school_id=binding.school_id AND programme.id=binding.programme_id
+      LEFT JOIN organization_nodes department ON department.school_id=programme.school_id AND department.id=programme.department_id` : sql``;
+    const searchMatch = search ? sql`AND strpos(lower(concat_ws(' ',offering.name,binding.course_code,
+      subject.name,subject.code,term.name,term.academic_year,binding.programme_key,programme.name,department.name)),lower(${search}))>0` : sql``;
     return this.db.transaction().execute(async tx => {
       const school = await this.context.account(tx, user), manager = await this.canSetup(tx, user, school.id);
       const person = await tx.selectFrom("school_people").select(["id", "first_name", "last_name", "revision"]).where("school_id", "=", school.id).where("id", "=", school.actor.person_id).executeTakeFirstOrThrow();
       const items = (await sql<{ id: string; name: string; revision: number }>`SELECT offering.id,offering.name,offering.revision FROM learning_offerings offering
-        WHERE offering.school_id=${school.id}::uuid AND offering.state='active' AND(${search}='' OR strpos(lower(offering.name),lower(${search}))>0)
+        ${binding} ${catalogue}
+        WHERE offering.school_id=${school.id}::uuid AND offering.state='active'
+          ${courseOnly ? sql`AND binding.offering_id IS NOT NULL` : sql``} ${searchMatch}
           AND(${manager} OR EXISTS(SELECT 1 FROM learning_offering_teaching_assignments a WHERE a.school_id=offering.school_id AND a.offering_id=offering.id AND a.person_id=${person.id}::uuid
             AND a.starts_on<=${school.today}::date AND(a.ends_on IS NULL OR a.ends_on>${school.today}::date))
             OR EXISTS(SELECT 1 FROM learning_offering_enrollments e WHERE e.school_id=offering.school_id AND e.offering_id=offering.id AND e.person_id=${person.id}::uuid
               AND e.starts_on<=${school.today}::date AND(e.ends_on IS NULL OR e.ends_on>${school.today}::date))) ORDER BY offering.name,offering.id LIMIT 11 OFFSET ${(page - 1) * 10}`.execute(tx)).rows;
-      const academicReferences = manager ? { terms: await tx.selectFrom("academic_terms").select(["id", "name", "academic_year", "starts_on", "ends_on"]).where("school_id", "=", school.id).where("is_active", "=", true).orderBy("starts_on", "desc").execute(),
+      const academicReferences = manager ? { supports_contact_hours: true as const, terms: await tx.selectFrom("academic_terms").select(["id", "name", "academic_year", "starts_on", "ends_on"]).where("school_id", "=", school.id).where("is_active", "=", true).orderBy("starts_on", "desc").execute(),
+        programmes: await academicProgrammeOptions(tx, school.id),
         subjects: await tx.selectFrom("subjects").select(["id", "name", "code", "color", "icon"]).where("school_id", "=", school.id).orderBy("name").execute() } : undefined;
       return { can_create: manager, actor_person: { id: person.id, name: `${person.first_name} ${person.last_name}`.trim(), revision: person.revision }, today: school.today, timezone: school.timezone,
         ...(academicReferences ? { academic_references: academicReferences } : {}),

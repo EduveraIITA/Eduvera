@@ -132,7 +132,7 @@ describe.skipIf(!enabled)("source-owned leave tracking and complete Work", () =>
         const coverage = await db.insertInto("staff_coverage_tasks").values({ school_id: f.schoolId,
           leave_request_id: coveredLeave.id, absent_staff_profile_id: owner.id, duty_date: "2030-10-08", title: "Retained fixture cover", status: "open" })
           .returning(["id", "revision", "status"]).executeTakeFirstOrThrow();
-        const controller = new StaffOperationsController(f.staff, {} as never);
+        const controller = new StaffOperationsController(f.staff, {} as never, {} as never);
         const caller = { authUser: f.requester } as AuthenticatedRequest;
         const reconcile = vi.spyOn(f.staff, "reconcileCoverageDeadlines");
         const delivery = vi.spyOn(f.bridge, "deliveryReady");
@@ -205,7 +205,7 @@ describe.skipIf(!enabled)("source-owned leave tracking and complete Work", () =>
       const f = await fixture(db);
       await f.run(async () => {
         const surfaces = async (actor: AuthUser) => (await f.manifest(actor)).areas.find(area => area.key === "responsibilities")?.surfaces.map(surface => surface.key).sort() ?? [];
-        expect(await surfaces(f.reviewer)).toEqual(["leave"]);
+        expect(await surfaces(f.reviewer)).toEqual(["leave", "mine"]);
         expect(await surfaces(f.requester)).toEqual(["leave", "mine"]);
         expect(await surfaces(f.unrelated)).toEqual(["leave", "mine"]);
         const submitted = await f.submit();
@@ -214,12 +214,12 @@ describe.skipIf(!enabled)("source-owned leave tracking and complete Work", () =>
         const replacement = await db.selectFrom("staff_profiles").select("id").where("school_id", "=", f.schoolId).where("user_id", "=", f.unrelated.id).executeTakeFirstOrThrow();
         const task = await db.insertInto("staff_coverage_tasks").values({ school_id: f.schoolId, leave_request_id: submitted.id,
           absent_staff_profile_id: absent.id, replacement_staff_profile_id: replacement.id, duty_date: "2030-10-07", title: "Fixture operational cover", status: "open" }).returning("id").executeTakeFirstOrThrow();
-        expect(await surfaces(f.reviewer)).toEqual(["coverage", "leave"]);
+        expect(await surfaces(f.reviewer)).toEqual(["coverage", "leave", "mine"]);
         expect(await surfaces(f.requester)).toEqual(["coverage", "leave", "mine"]);
         expect(await surfaces(f.unrelated)).toEqual(["coverage", "leave", "mine"]);
         expect((await f.staff.workspace(f.reviewer, f.schoolId)).coverage_tasks).toContainEqual(expect.objectContaining({ id: task.id }));
         await db.updateTable("staff_coverage_tasks").set({ status: "cancelled" }).where("id", "=", task.id).execute();
-        expect(await surfaces(f.reviewer)).toEqual(["coverage", "leave"]);
+        expect(await surfaces(f.reviewer)).toEqual(["coverage", "leave", "mine"]);
         await db.updateTable("school_memberships").set({ is_active: false }).where("school_id", "=", f.schoolId)
           .where("user_id", "=", f.reviewer.id).where("role", "=", "admin").execute();
         expect(await surfaces(f.reviewer)).not.toContain("coverage");
@@ -388,9 +388,11 @@ describe.skipIf(!enabled)("source-owned leave tracking and complete Work", () =>
       const branch = await open(), sibling = await open();
       await branch.run(async () => {
         expect((await branch.manifest()).work.counts?.waiting).toBe(1);
-        expect((await branch.manifest(f.reviewer)).areas.find(area => area.key === "responsibilities")?.surfaces.map(surface => surface.key)).toEqual(["leave"]);
+        expect((await branch.manifest(f.reviewer)).areas.find(area => area.key === "responsibilities")?.surfaces.map(surface => surface.key).sort()).toEqual(["leave", "mine"]);
         await installSuccessor(branch.db, { ...f, core: branch.core });
-        expect((await branch.manifest(f.reviewer)).areas.some(area => area.key === "responsibilities")).toBe(false);
+        const formerReviewer = (await branch.manifest(f.reviewer)).areas.find(area => area.key === "responsibilities");
+        expect(formerReviewer?.capabilities).not.toContain("staff.leave.review");
+        expect(formerReviewer?.surfaces.map(surface => surface.key).sort()).toEqual(["leave", "mine"]);
         const setup = await branch.routes.workspace(f.unrelated, f.schoolId);
         expect(setup).toMatchObject({ state: "needs_configuration", can_configure: true });
         const confirmation = { command_id: randomUUID(), confirmed: true, expected: setup.expected };
@@ -416,7 +418,7 @@ describe.skipIf(!enabled)("source-owned leave tracking and complete Work", () =>
           decision: "approved", note: "Approved test arrangement" });
         await branch.db.insertInto("staff_coverage_tasks").values({ school_id: f.schoolId, leave_request_id: next.id,
           absent_staff_profile_id: source.staff_profile_id, duty_date: "2030-10-08", title: "Scenario-only cover", status: "open" }).execute();
-        expect((await branch.manifest(f.reviewer)).areas.find(area => area.key === "responsibilities")?.surfaces.map(surface => surface.key)).toEqual(["coverage"]);
+        expect((await branch.manifest(f.reviewer)).areas.find(area => area.key === "responsibilities")?.surfaces.map(surface => surface.key).sort()).toEqual(["coverage", "leave", "mine"]);
       });
       expect((await f.run(() => f.manifest())).work.counts?.waiting).toBe(1);
       expect((await sibling.run(() => sibling.manifest())).work.counts?.waiting).toBe(1);
@@ -424,8 +426,8 @@ describe.skipIf(!enabled)("source-owned leave tracking and complete Work", () =>
       expect((await sibling.run(() => sibling.manifest(f.reviewer))).work.counts?.needs_me).toBe(1);
       expect((await f.run(() => f.manifest(f.unrelated))).work.counts?.needs_me).toBe(0);
       expect((await sibling.run(() => sibling.manifest(f.unrelated))).work.counts?.needs_me).toBe(0);
-      expect((await f.run(() => f.manifest(f.reviewer))).areas.find(area => area.key === "responsibilities")?.surfaces.map(surface => surface.key)).toEqual(["leave"]);
-      expect((await sibling.run(() => sibling.manifest(f.reviewer))).areas.find(area => area.key === "responsibilities")?.surfaces.map(surface => surface.key)).toEqual(["leave"]);
+      expect((await f.run(() => f.manifest(f.reviewer))).areas.find(area => area.key === "responsibilities")?.surfaces.map(surface => surface.key).sort()).toEqual(["leave", "mine"]);
+      expect((await sibling.run(() => sibling.manifest(f.reviewer))).areas.find(area => area.key === "responsibilities")?.surfaces.map(surface => surface.key).sort()).toEqual(["leave", "mine"]);
     } finally { await Promise.all(opened.map(db => db.destroy())); await store.pool.end(); }
   }, 120_000);
 });

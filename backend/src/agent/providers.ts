@@ -1,10 +1,11 @@
 import { z } from 'zod';
-import { VERTEX_ASSISTANT_MODEL, VertexGenAI, vertexSettings } from './vertex-auth.js';
-import { assertAgentEnabled, VERTEX_ASSISTANT_OUTPUT_TOKENS } from './limits.js';
+import { VertexGenAI, vertexSettings } from './vertex-auth.js';
+import { assertAgentEnabled } from './limits.js';
 import { ModelFailure, type ModelDiagnostic } from './model-errors.js';
-import { ApiError, GoogleGenAI, FunctionCallingConfigMode, ThinkingLevel, type Content, type GenerateContentConfig, type Tool } from '@google/genai';
+import { ApiError, GoogleGenAI, FunctionCallingConfigMode, type Content, type GenerateContentConfig, type Tool } from '@google/genai';
 import pRetry from 'p-retry';
 import { AiSdkAgentModel } from './ai-sdk-model.js';
+import { vertexModelPolicy } from './vertex-model-policy.js';
 
 export type ModelBudget = (inputTokens: number, maxOutputTokens: number) => Promise<void>;
 export type AgentThinkingEffort = 'medium' | 'high';
@@ -109,11 +110,6 @@ export class OllamaAgentModel implements AgentModel {
 
 const googleHttpOptions = { timeout:60_000,retryOptions:{ attempts:1 } };
 const vertexCountDeadlineMs = 4_000;
-const vertexGenerationDeadlines = {
-  lite: { attempt: 12_000, step: 28_000 },
-  flash: { attempt: 16_000, step: 36_000 },
-  high: { attempt: 24_000, step: 30_000 },
-};
 
 async function withProviderDeadline<T>(parent: AbortSignal, milliseconds: number, operation: (signal: AbortSignal) => Promise<T>): Promise<T> {
   parent.throwIfAborted();
@@ -240,18 +236,20 @@ export class GeminiAgentModel implements AgentModel {
   }
 
   async complete(messages:ModelMessage[],tools:ToolDefinition[],signal:AbortSignal,choice?:ToolChoice,thinkingEffort:AgentThinkingEffort='medium'):Promise<ModelReply> {
-    const strict=this.provider==='vertex'&&this.model===VERTEX_ASSISTANT_MODEL;
+    const policy = this.provider === 'vertex' ? vertexModelPolicy(this.model) : undefined;
+    if (this.provider === 'vertex' && !policy) throw new Error('Cloud AI requires an approved Assistant model.');
+    const strict = Boolean(policy && policy.transcript !== 'legacy');
+    const high = thinkingEffort === 'high' ? policy?.high : undefined;
+    const step = high ?? policy?.normal;
     this.appendMessages(messages,strict);
-    const high=strict&&thinkingEffort==='high';
-    const deadlines=high?vertexGenerationDeadlines.high:strict?vertexGenerationDeadlines.flash:vertexGenerationDeadlines.lite;
-    const level=high?ThinkingLevel.HIGH:ThinkingLevel.MEDIUM;
-    const outputTokens=strict?VERTEX_ASSISTANT_OUTPUT_TOKENS[thinkingEffort]:this.provider==='vertex'?2048:2500;
+    const outputTokens = step?.outputTokens ?? 2500;
     const systemInstruction={parts:[{text:messages.filter(message=>message.role==='system').map(message=>message.content).join('\n')}]};
     const config:GenerateContentConfig={
       systemInstruction,
       maxOutputTokens:outputTokens,abortSignal:signal,
       automaticFunctionCalling:{disable:true},
-      ...(strict?{thinkingConfig:{thinkingLevel:level}}:this.provider==='vertex'?{candidateCount:1,thinkingConfig:{thinkingLevel:ThinkingLevel.LOW}}:{}),
+      ...(step ? { thinkingConfig: { thinkingLevel: step.thinking } } : {}),
+      ...(policy?.transcript === 'legacy' ? { candidateCount: 1 } : {}),
       ...(tools.length?{tools:[{functionDeclarations:tools.map(tool=>({name:tool.name,description:tool.description,
         parametersJsonSchema:tool.parameters}))}],
         toolConfig:{functionCallingConfig:choice?.required.length
@@ -295,8 +293,8 @@ export class GeminiAgentModel implements AgentModel {
           stepSignal.throwIfAborted();
         }
         const generate=(phaseSignal:AbortSignal)=>this.client.models.generateContent({model:this.model,contents:this.history,config:{...config,abortSignal:phaseSignal}});
-        const response=await this.measure('generate',attempt,()=>this.provider==='vertex'
-          ? withProviderDeadline(stepSignal,deadlines.attempt,generate) : generate(stepSignal));
+        const response=await this.measure('generate',attempt,()=>step
+          ? withProviderDeadline(stepSignal,step.attemptMs,generate) : generate(stepSignal));
         stepSignal.throwIfAborted();
         if(Buffer.byteLength(JSON.stringify(response),'utf8')>256000)throw new ModelFailure('too_large');
         const candidate=response.candidates?.[0];
@@ -307,6 +305,13 @@ export class GeminiAgentModel implements AgentModel {
         if(finish!=='STOP'||!candidate?.content||!Array.isArray(candidate.content.parts))throw new ModelFailure('empty_response');
         const parts=candidate.content.parts;
         const functionParts=parts.filter(part=>part.functionCall);
+        if (policy?.transcript === 'signed-with-native-ids'
+          && (candidate.content.role !== 'model' || functionParts.some((part, index) => {
+            const id = part.functionCall?.id;
+            const signature = part.thoughtSignature;
+            return typeof id !== 'string' || id.trim() === ''
+              || (index === 0 ? typeof signature !== 'string' || signature.trim() === '' : signature !== undefined);
+          }))) throw new ModelFailure('malformed_call');
         const calls=functionParts.map((part,index)=>{
           const call=part.functionCall!;const id=call.id??`call_${this.consumed}_${index}`;
           if(!tools.some(tool=>tool.name===call.name))throw new ModelFailure('malformed_call');
@@ -347,7 +352,7 @@ export class GeminiAgentModel implements AgentModel {
         }
       },
     });
-    return this.provider==='vertex' ? withProviderDeadline(signal,deadlines.step,completeStep) : completeStep(signal);
+    return step ? withProviderDeadline(signal,step.stepMs,completeStep) : completeStep(signal);
   }
 }
 export function createAgentModel(budget?:ModelBudget, diagnostic?:(event:ModelDiagnostic)=>Promise<void>, timing?:(event:ModelTiming)=>void): AgentModel {

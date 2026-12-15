@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { ensureFixtureGuardianProfile } from './fixture-guardian-profile.test-support.js';
 import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import * as appConfig from '../src/config.js';
 import type { AuthUser } from '../src/common/request.js';
 import { DatabaseService } from '../src/database/database.service.js';
 import { SchoolEventService } from '../src/school/school-event.service.js';
@@ -40,6 +41,46 @@ suite('teacher feedback institution, eligibility and lifecycle boundaries',()=>{
     campaignId=(await service.create(admin,school,input())).id;
   });
   afterAll(async()=>{await db?.destroy();await pool.end();});
+  it('labels an unnamed signed-in teacher without exposing their email to respondents', async () => {
+    await pool.query("UPDATE users SET first_name='',last_name='' WHERE id=$1", [admin.id]);
+    try {
+      const workspace = await service.workspace(admin, school);
+      expect(workspace.teachers).toContainEqual({ id: admin.id, name: admin.email });
+      const created = await service.create(admin, school, { ...input(), teacher_user_id: admin.id });
+      const learner = await service.pending(students[0]!, school);
+      expect(learner.campaigns).toContainEqual(expect.objectContaining({ id: created.id, teacher_name: 'Campus teacher' }));
+      expect(JSON.stringify(learner)).not.toContain(admin.email);
+      await service.close(admin, school, created.id);
+    } finally {
+      await pool.query('UPDATE users SET first_name=$2,last_name=$3 WHERE id=$1', [admin.id, admin.first_name, admin.last_name]);
+    }
+  });
+  it('publishes confidential feedback about an exact active teacher without creating a login', async () => {
+    const makePerson = async (tenant: string, name: string) => (await row(
+      'INSERT INTO school_people(school_id,first_name) VALUES($1,$2) RETURNING id', [tenant,name])).id as string;
+    const person = await makePerson(school,'Priya');
+    const passive = await makePerson(school,'Office worker');
+    const foreign = await makePerson(otherSchool,'Foreign teacher');
+    for (const [id, kind] of [[person,'teaching'],[passive,'non_teaching']]) {
+      await pool.query(`INSERT INTO staff_profiles(school_id,person_id,staff_code,staff_kind,designation,employment_type,status,created_by,updated_by)
+        VALUES($1,$2,$3,$4,'Synthetic worker','full_time','active',$5,$5)`, [school,id,randomUUID(),kind,admin.id]);
+    }
+    expect((await service.workspace(admin,school)).offline_teachers).toEqual([{id:person,name:'Priya'}]);
+    const {teacher_user_id, ...draft} = input();
+    await expect(service.create(admin,school,{...draft,teacher_person_id:passive})).rejects.toThrow(/belong/);
+    await expect(service.create(admin,school,{...draft,teacher_person_id:foreign})).rejects.toThrow(/belong/);
+    await expect(service.create(admin,school,{...draft,teacher_user_id,teacher_person_id:person})).rejects.toThrow(/Choose a teacher/);
+    const {id} = await service.create(admin,school,{...draft,teacher_person_id:person});
+    expect(await row('SELECT teacher_person_id,teacher_user_id FROM teacher_feedback_campaigns WHERE id=$1',[id]))
+      .toEqual({teacher_person_id:person,teacher_user_id:null});
+    expect((await service.pending(students[0]!,school)).campaigns).toContainEqual(expect.objectContaining({id,teacher_name:'Priya'}));
+    expect((await service.pending(outsider,school)).campaigns.some(campaign=>campaign.id===id)).toBe(false);
+    await expect(eventAuthorized(students[0]!.id,id)).resolves.toBe(true);
+    await expect(eventAuthorized(outsider.id,id)).resolves.toBe(false);
+    await expect(service.submit(students[0]!,school,id,{ratings:{Punctuality:'high',Clarity:'high'}})).resolves.toEqual({submitted:true});
+    await service.close(admin,school,id);
+    expect(await service.results(admin,school,id)).toMatchObject({response_count:1,available:false,parameters:[]});
+  });
   it('emits a content-free campaign event only to active administrators and eligible respondents',async()=>{
     const event=await row("SELECT event_type,aggregate_type,aggregate_id,audience_user_ids,payload,notification_user_ids FROM event_outbox WHERE school_id=$1 AND idempotency_key=$2",[school,`teacher-feedback:${campaignId}:campaign-created`]);
     expect(event).toMatchObject({event_type:'teacher_feedback.updated',aggregate_type:'teacher_feedback_campaign',aggregate_id:campaignId,notification_user_ids:[],payload:{campaign_id:campaignId,change_kind:'campaign_created'}});
@@ -144,21 +185,41 @@ suite('teacher feedback institution, eligibility and lifecycle boundaries',()=>{
     expect((await service.results(admin,school,open)).history).toEqual([]);
   });
   it('unlocks one open demo response while keeping ordinary administrators protected',async()=>{
-    const demo=await row("SELECT u.*,s.id AS active_school_id FROM users u JOIN school_memberships m ON m.user_id=u.id AND m.role='admin' JOIN schools s ON s.id=m.school_id WHERE u.username='meera.principal' AND s.code='cis'") as AuthUser;
-    const demoSchool=demo.active_school_id!;
-    const classroom=await row('SELECT id FROM class_sections WHERE school_id=$1 LIMIT 1',[demoSchool]);
-    const id=(await service.create(demo,demoSchool,{...input(),teacher_user_id:demo.id,class_section_id:classroom.id})).id;
-    expect(await service.results(demo,demoSchool,id)).toMatchObject({available:false,demo_preview:true,minimum_responses:1});
-    await pool.query('INSERT INTO teacher_feedback_responses(school_id,campaign_id,respondent_user_id,ratings) VALUES($1,$2,$3,$4)',[demoSchool,id,students[0]!.id,JSON.stringify({Punctuality:'high',Clarity:'na'})]);
-    const preview=await service.results(demo,demoSchool,id);
-    expect(preview).toMatchObject({available:true,demo_preview:true,response_count:1,minimum_responses:1,history:[]});
-    expect(preview.parameters[0]).toMatchObject({counts:{high:1},signal:'strength'});
-    expect(preview.parameters[1]).toMatchObject({counts:null,signal:'insufficient'});
-    await pool.query("INSERT INTO school_memberships(user_id,school_id,role) VALUES($1,$2,'admin')",[admin.id,demoSchool]);
-    const regular={...admin,active_school_id:demoSchool};
-    expect(await service.results(regular,demoSchool,id)).toMatchObject({available:false,demo_preview:false,minimum_responses:5,parameters:[]});
-    await service.close(demo,demoSchool,id);
-    expect(await service.results(regular,demoSchool,id)).toMatchObject({available:false,parameters:[]});
+    const configured = appConfig.config();
+    const config = vi.spyOn(appConfig, 'config').mockReturnValue({ ...configured, DEMO_MODE: true });
+    let demo=await row("SELECT u.*,s.id AS active_school_id FROM users u JOIN school_memberships m ON m.user_id=u.id AND m.role='admin' JOIN schools s ON s.id=m.school_id WHERE u.username='meera.principal' AND s.code='cis'") as AuthUser | undefined;
+    const seeded = Boolean(demo);
+    if (!demo) {
+      const record = await row("INSERT INTO schools(name,code) VALUES('Isolated feedback sample','cis') RETURNING id");
+      const actor = await row("INSERT INTO users(username,email,password_hash,first_name,last_name,role) VALUES('meera.principal','meera.kapoor@example.test','x','Sample','Principal','admin') RETURNING *");
+      await pool.query("INSERT INTO school_memberships(user_id,school_id,role) VALUES($1,$2,'admin')", [actor.id,record.id]);
+      await pool.query("INSERT INTO class_sections(school_id,academic_year,grade,section) VALUES($1,'2026-27','7','A')",[record.id]);
+      demo={...actor,active_school_id:record.id};
+    }
+    if (!demo?.active_school_id) throw new Error('The isolated demo fixture could not be established.');
+    const demoSchool=demo.active_school_id;
+    try {
+      const classroom=await row('SELECT id FROM class_sections WHERE school_id=$1 LIMIT 1',[demoSchool]);
+      const id=(await service.create(demo,demoSchool,{...input(),teacher_user_id:demo.id,class_section_id:classroom.id})).id;
+      expect(await service.results(demo,demoSchool,id)).toMatchObject({available:false,demo_preview:true,minimum_responses:1});
+      await pool.query('INSERT INTO teacher_feedback_responses(school_id,campaign_id,respondent_user_id,ratings) VALUES($1,$2,$3,$4)',[demoSchool,id,students[0]!.id,JSON.stringify({Punctuality:'high',Clarity:'na'})]);
+      const preview=await service.results(demo,demoSchool,id);
+      expect(preview).toMatchObject({available:true,demo_preview:true,response_count:1,minimum_responses:1,history:[]});
+      expect(preview.parameters[0]).toMatchObject({counts:{high:1},signal:'strength'});
+      expect(preview.parameters[1]).toMatchObject({counts:null,signal:'insufficient'});
+      await pool.query("INSERT INTO school_memberships(user_id,school_id,role) VALUES($1,$2,'admin')",[admin.id,demoSchool]);
+      const regular={...admin,active_school_id:demoSchool};
+      expect(await service.results(regular,demoSchool,id)).toMatchObject({available:false,demo_preview:false,minimum_responses:5,parameters:[]});
+      await service.close(demo,demoSchool,id);
+      expect(await service.results(regular,demoSchool,id)).toMatchObject({available:false,parameters:[]});
+    } finally {
+      config.mockRestore();
+      if (!seeded) {
+        const suffix = randomUUID().slice(0, 8);
+        await pool.query('UPDATE schools SET code=$2 WHERE id=$1', [demoSchool, `retired-demo-${suffix}`]);
+        await pool.query('UPDATE users SET username=$2,email=$3 WHERE id=$1', [demo.id, `retired-demo-${suffix}`, `retired-demo-${suffix}@example.test`]);
+      }
+    }
   });
   it('rejects expired requests and revoked memberships',async()=>{
     const id=(await service.create(admin,school,input())).id;

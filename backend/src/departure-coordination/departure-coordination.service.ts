@@ -9,6 +9,9 @@ import type { Database, DepartureMode, TransportDutySwapRequestTable } from "../
 import { SchoolEventService } from "../school/school-event.service.js";
 import { assertActiveSchoolStaffMember, hasScopedSchoolPermission } from "../roles/authorization.js";
 import { assertRiderTransition, assertTripTransition } from "./journey-rules.js";
+import type { ResidentialOutingPickupReceipt } from "../../../packages/contracts/src/wire/features/departure/residential-outings.js";
+import { matchesOutingPickup } from "./residential-outing-movement.js";
+import { residentialPickupItem, residentialPickupSources } from "./residential-outing-pickup.js";
 import { TransportDutyModelBridgeService } from "./transport-duty-model-bridge.service.js";
 
 const uuid=z.string().uuid();
@@ -36,6 +39,11 @@ export class DepartureCoordinationService {
     private readonly events:SchoolEventService,
     private readonly transportDutyModel:TransportDutyModelBridgeService,
   ) {}
+
+  async discovery(user: AuthUser, schoolId: string) {
+    return { can_manage: user.is_active && user.active_school_id === schoolId &&
+      await hasScopedSchoolPermission(this.db,user.id,schoolId,"departure.manage","institution",schoolId) };
+  }
 
   private async membership(user:AuthUser,schoolId:string,admin=false) {
     uuid.parse(schoolId);
@@ -291,7 +299,11 @@ export class DepartureCoordinationService {
       (SELECT jsonb_build_object('id',p.id,'service_date',p.service_date,'revision',p.revision,'mode',p.mode,'state',p.state,'authority_id',p.authority_id,'trip_id',p.trip_id,'stop_id',p.stop_id,'external_arrangement',p.external_arrangement)
         FROM departure_plans p WHERE p.school_id=${selected.school_id}::uuid AND p.student_id=${selected.id}::uuid AND p.service_date=${selectedDate}::date AND p.is_current) plan,
       (SELECT jsonb_build_object('id',r.id,'status',r.status,'requested_mode',r.requested_mode,'reason',r.reason,'created_at',r.created_at)
-        FROM departure_change_requests r WHERE r.student_id=${selected.id}::uuid AND r.service_date=${selectedDate}::date AND r.status='submitted' LIMIT 1) request
+        FROM departure_change_requests r WHERE r.student_id=${selected.id}::uuid AND r.service_date=${selectedDate}::date AND r.status='submitted' LIMIT 1) request,
+      (SELECT jsonb_build_object('plan_id',p.id,'plan_revision',p.revision)
+        FROM departure_plans p WHERE ${!learner && user.active_school_id===selected.school_id} AND p.school_id=${selected.school_id}::uuid
+          AND p.student_id=${selected.id}::uuid AND p.service_date=${selectedDate}::date AND p.is_current
+          AND guardian_pickup_pass_current(p.school_id,p.student_id,p.id,p.revision,${user.id}::uuid,${executionNow()}::timestamptz)) pickup_pass
     `.execute(this.db);
     const journeys=(await sql<any>`SELECT t.id,t.state,t.revision,t.service_date,t.direction,t.scheduled_departure_time,t.departed_at,t.completed_at,
       route.name route_name,route.code route_code,route.vehicle_label,route.provider_name,
@@ -321,7 +333,7 @@ export class DepartureCoordinationService {
       WHERE a.school_id=${selected.school_id}::uuid AND a.student_id=${selected.id}::uuid AND a.status='active'
         AND ${selectedDate}::date BETWEEN a.valid_from AND COALESCE(a.valid_until,'infinity'::date) ORDER BY person.first_name`.execute(this.db)).rows;
     return {student:{...selected},children,service_date:selectedDate,local_date:localDate,can_request:!learner,plan:result.rows[0]?.plan??null,request:learner?null:result.rows[0]?.request??null,requests,
-      trip:journeys.find(journey=>journey.id===result.rows[0]?.plan?.trip_id)??null,journeys,authorities,
+      trip:journeys.find(journey=>journey.id===result.rows[0]?.plan?.trip_id)??null,journeys,authorities,pickup_pass:result.rows[0]?.pickup_pass??null,
       policy:policy??{enabled:true,enabled_modes:["guardian_pickup","authorized_collector","school_transport","external_transport"],change_cutoff:"13:00"},map:{tile_url:process.env.MAP_TILE_URL||"https://tile.openstreetmap.org/{z}/{x}/{y}.png",attribution:"© OpenStreetMap contributors"}};
   }
 
@@ -366,7 +378,10 @@ export class DepartureCoordinationService {
         ORDER BY u.first_name,u.last_name`.execute(this.db),
       sql<any>`SELECT a.*,concat(person.first_name,' ',person.last_name) collector_name FROM departure_collection_authorities a LEFT JOIN guardian_relationships gr ON gr.id=a.guardian_relationship_id LEFT JOIN guardian_school_profiles gp ON gp.school_id=a.school_id AND gp.guardian_id=gr.guardian_id JOIN school_people person ON person.id=COALESCE(a.collector_person_id,gp.person_id) WHERE a.school_id=${schoolId}::uuid AND a.status='active' ORDER BY a.created_at DESC`.execute(this.db),
       sql<any>`SELECT gr.id,gr.student_id,person.id person_id,concat(person.first_name,' ',person.last_name) guardian_name,gr.relationship FROM guardian_relationships gr JOIN guardian_school_profiles gp ON gp.school_id=gr.school_id AND gp.guardian_id=gr.guardian_id JOIN school_people person ON person.id=gp.person_id WHERE gr.school_id=${schoolId}::uuid ORDER BY person.first_name,person.last_name`.execute(this.db),
-      sql<any>`SELECT p.*,concat(person.first_name,' ',person.last_name) student_name,a.collector_name FROM departure_plans p JOIN students s ON s.id=p.student_id JOIN school_people person ON person.id=s.person_id LEFT JOIN LATERAL (SELECT concat(cp.first_name,' ',cp.last_name) collector_name FROM departure_collection_authorities ca LEFT JOIN guardian_relationships gr ON gr.id=ca.guardian_relationship_id LEFT JOIN guardian_school_profiles gp ON gp.school_id=ca.school_id AND gp.guardian_id=gr.guardian_id JOIN school_people cp ON cp.id=COALESCE(ca.collector_person_id,gp.person_id) WHERE ca.id=p.authority_id) a ON true WHERE p.school_id=${schoolId}::uuid AND p.is_current AND (p.service_date BETWEEN current_date AND current_date+7 OR p.id=${planId}::uuid) ORDER BY p.service_date,person.first_name`.execute(this.db),
+      sql<any>`SELECT p.*,concat(person.first_name,' ',person.last_name) student_name,a.collector_name,
+        (p.source='residential_outing' OR EXISTS(SELECT FROM residential_outings outing
+          WHERE outing.school_id=p.school_id AND outing.pickup_plan_id=p.id AND outing.state IN ('approved','away'))) residential_outing_pickup
+        FROM departure_plans p JOIN students s ON s.id=p.student_id JOIN school_people person ON person.id=s.person_id LEFT JOIN LATERAL (SELECT concat(cp.first_name,' ',cp.last_name) collector_name FROM departure_collection_authorities ca LEFT JOIN guardian_relationships gr ON gr.id=ca.guardian_relationship_id LEFT JOIN guardian_school_profiles gp ON gp.school_id=ca.school_id AND gp.guardian_id=gr.guardian_id JOIN school_people cp ON cp.id=COALESCE(ca.collector_person_id,gp.person_id) WHERE ca.id=p.authority_id) a ON true WHERE p.school_id=${schoolId}::uuid AND p.is_current AND (p.service_date BETWEEN current_date AND current_date+7 OR p.id=${planId}::uuid) ORDER BY p.service_date,person.first_name`.execute(this.db),
     ]);
     return {school,policy:policy??{school_id:schoolId,enabled:true,enabled_modes:["guardian_pickup","authorized_collector","independent_departure","school_transport","external_transport"],change_cutoff:"13:00",location_retention_hours:24,location_stale_seconds:90,minimum_location_interval_seconds:10,maximum_location_accuracy_metres:250,revision:0},routes:routes.rows,trips:trips.rows,patterns:patterns.rows,swaps:swaps.rows,requests:requests.rows,students:students.rows,collectors:collectors.rows,authorities:authorities.rows,guardian_links:guardianLinks.rows,plans:plans.rows,map:{tile_url:process.env.MAP_TILE_URL||"https://tile.openstreetmap.org/{z}/{x}/{y}.png",attribution:"© OpenStreetMap contributors"}};
   }
@@ -776,6 +791,88 @@ export class DepartureCoordinationService {
       await this.managedWrite(tx,user,schoolId); const row=await this.upsertPlan(tx,user,schoolId,{...input,source:"administrator"}); await this.audit(tx,schoolId,user.id,"plan.created","departure_plan",row.id,{student_id:row.student_id,mode:row.mode}); await this.emit(tx,schoolId,"departure.updated","departure_plan",row.id,row.student_id,{revision:row.revision}); return row; });
   }
 
+  private assertResidentialPickupScope(user: AuthUser, schoolId: string) {
+    const environment = executionEnvironmentStorage.getStore();
+    if (!user.is_active || user.active_school_id !== schoolId || (environment && environment.institution_id !== schoolId)) {
+      throw new ForbiddenException("Choose the institution that owns this pickup.");
+    }
+  }
+
+  async residentialPickupQueue(user: AuthUser, schoolId: string, outingId?: string) {
+    this.assertResidentialPickupScope(user, schoolId);
+    if (outingId !== undefined) uuid.parse(outingId);
+    await this.membership(user,schoolId,true);
+    return (await residentialPickupSources(this.db, schoolId, outingId)).map(residentialPickupItem);
+  }
+
+  async prepareResidentialPickup(user: AuthUser, schoolId: string, outingId: string, body: unknown) {
+    this.assertResidentialPickupScope(user, schoolId);
+    uuid.parse(outingId);
+    const input = z.object({
+      command_id: uuid, expected_revision: z.number().int().positive(),
+      existing_plan: z.object({ id: uuid, revision: z.number().int().positive() }).strict().nullable(),
+    }).strict().parse(body);
+    const hash = createHash("sha256").update(JSON.stringify(["residential_pickup",outingId,input])).digest("hex");
+    await this.membership(user,schoolId,true);
+    return this.db.transaction().execute(async tx => {
+      await this.managedWrite(tx,user,schoolId);
+      const previous = (await sql<ResidentialOutingPickupReceipt & { actor_user_id: string; input_hash: string }>`
+        SELECT outing_id id, revision, state, command_id, pickup_plan_id, pickup_plan_revision, actor_user_id, input_hash
+        FROM residential_outing_receipts WHERE school_id=${schoolId}::uuid AND command_id=${input.command_id}::uuid
+      `.execute(tx)).rows[0];
+      if (previous) {
+        if (previous.id !== outingId || previous.input_hash !== hash || previous.actor_user_id !== user.id || !previous.pickup_plan_id) {
+          throw new ConflictException("This command reference belongs to another action.");
+        }
+        return {
+          id: previous.id, revision: previous.revision, state: previous.state, command_id: previous.command_id,
+          pickup_plan_id: previous.pickup_plan_id, pickup_plan_revision: previous.pickup_plan_revision,
+        };
+      }
+      const source = (await residentialPickupSources(tx, schoolId, outingId, true))[0];
+      if (!source) throw new ConflictException("This approved outing, pickup window or collection authority is no longer available.");
+      if (source.revision !== input.expected_revision) throw new ConflictException("The outing changed. Reload before preparing pickup.");
+      const item = residentialPickupItem(source);
+      if (item.disposition !== "prepare" && item.disposition !== "link_existing") {
+        throw new ConflictException("Review the current dated departure before linking an outing.");
+      }
+      const current = item.plan;
+      if (current?.id !== input.existing_plan?.id || current?.revision !== input.existing_plan?.revision) {
+        throw new ConflictException("The dated departure changed. Reload before preparing pickup.");
+      }
+      const plan = current ?? await this.upsertPlan(tx,user,schoolId,{
+        student_id:source.student_id,service_date:source.service_date,mode:"guardian_pickup",
+        authority_id:source.authority_id,source:"residential_outing",source_reference_id:source.id,
+      });
+      const now = executionNow();
+      const result: ResidentialOutingPickupReceipt = {
+        id:source.id, revision:source.revision+1, state:"approved", command_id:input.command_id,
+        pickup_plan_id:plan.id, pickup_plan_revision:plan.revision,
+      };
+      await sql`UPDATE residential_outings SET pickup_plan_id=${plan.id}::uuid,revision=${result.revision},updated_at=${now}
+        WHERE school_id=${schoolId}::uuid AND id=${source.id}::uuid`.execute(tx);
+      await sql`INSERT INTO residential_outing_receipts
+        (school_id,command_id,outing_id,actor_user_id,input_hash,revision,state,recorded_at,pickup_plan_id,pickup_plan_revision)
+        VALUES(${schoolId}::uuid,${input.command_id}::uuid,${source.id}::uuid,${user.id}::uuid,${hash},
+          ${result.revision},${result.state},${now},${plan.id}::uuid,${plan.revision})`.execute(tx);
+      await this.audit(tx,schoolId,user.id,"plan.residential_pickup_prepared","departure_plan",plan.id,{outing_id:source.id,plan_revision:plan.revision});
+      await this.emit(tx,schoolId,"departure.updated","departure_plan",plan.id,source.student_id,{revision:plan.revision,action:"residential_pickup_prepared"});
+      return result;
+    });
+  }
+
+  /** Called by the authorized outing cancellation in the same school-locked transaction. */
+  async cancelDerivedResidentialPickup(tx: Transaction<Database>, user: AuthUser, schoolId: string, outingId: string) {
+    const plan = await tx.updateTable("departure_plans").set({
+      state:"cancelled",revision:sql<number>`revision+1`,updated_at:executionNow(),
+    }).where("school_id","=",schoolId).where("source","=","residential_outing").where("source_reference_id","=",outingId)
+      .where("is_current","=",true).where("state","in",["planned","ready","change_pending","exception"])
+      .returning(["id","student_id","revision"]).executeTakeFirst();
+    if (!plan) return;
+    await this.audit(tx,schoolId,user.id,"plan.residential_outing_cancelled","departure_plan",plan.id,{outing_id:outingId});
+    await this.emit(tx,schoolId,"departure.updated","departure_plan",plan.id,plan.student_id,{revision:plan.revision,action:"cancelled"});
+  }
+
   async requestChange(user:AuthUser,body:unknown) {
     const input=this.planInput(body); const family=await this.familyStudent(user,input.student_id); const schoolId=family.selected.school_id;
     return this.db.transaction().execute(async tx=>{
@@ -1019,7 +1116,11 @@ export class DepartureCoordinationService {
       let snapshot:unknown={}; const authorityId=plan.authority_id;
       if(["guardian_pickup","authorized_collector"].includes(plan.mode)) { if(!authorityId) throw new BadRequestException("A current collection authority is required."); const authority=await tx.selectFrom("departure_collection_authorities").selectAll().where("school_id","=",schoolId).where("id","=",authorityId).where("student_id","=",plan.student_id).where("status","=","active").where("valid_from","<=",plan.service_date).where(eb=>eb.or([eb("valid_until","is",null),eb("valid_until",">=",plan.service_date)])).executeTakeFirst(); if(!authority) throw new ForbiddenException("Collection authority is no longer current."); snapshot={authority_id:authority.id,revision:authority.revision,verification_method:authority.verification_method}; }
       if(plan.mode==="independent_departure"&&input.outcome==="handed_over") throw new BadRequestException("Independent departure requires its matching factual outcome.");
-      const terminal=["handed_over","departed_independently"].includes(input.outcome); const row=await tx.insertInto("departure_handovers").values({school_id:schoolId,plan_id:plan.id,student_id:plan.student_id,outcome:input.outcome,authority_id:authorityId??null,authority_snapshot:snapshot,evidence_method:input.evidence_method,note:input.note,occurred_at:new Date(input.occurred_at),recorded_by:user.id}).returningAll().executeTakeFirstOrThrow();
+      const terminal=["handed_over","departed_independently"].includes(input.outcome);
+      if(terminal && await matchesOutingPickup(tx,schoolId,plan.student_id,plan.id)) {
+        throw new ConflictException("Record the residential outing departure in In & Out so the return can be tracked.");
+      }
+      const row=await tx.insertInto("departure_handovers").values({school_id:schoolId,plan_id:plan.id,student_id:plan.student_id,outcome:input.outcome,authority_id:authorityId??null,authority_snapshot:snapshot,evidence_method:input.evidence_method,note:input.note,occurred_at:new Date(input.occurred_at),recorded_by:user.id}).returningAll().executeTakeFirstOrThrow();
       const nextRevision=plan.revision+1;
       await tx.updateTable("departure_plans").set({state:terminal?"completed":"exception",revision:nextRevision,updated_at:executionNow()}).where("id","=",plan.id).execute(); await this.audit(tx,schoolId,user.id,`handover.${input.outcome}`,"departure_plan",plan.id,{student_id:plan.student_id}); await this.emit(tx,schoolId,"departure.updated","departure_plan",plan.id,plan.student_id,{revision:nextRevision,action:input.outcome});
       if(!terminal) await this.enqueueParentAttention(tx,{
@@ -1048,6 +1149,11 @@ export class DepartureCoordinationService {
       if(action==="ready"&&current.service_date!==await this.localDate(tx,schoolId)) throw new ConflictException("Departure checks can be completed only on the service date.");
       if(action==="cancel"&&input.note.length<3) throw new BadRequestException("Give a reason for cancelling this departure plan.");
       if(action==="ready"&&current.state!=="planned") throw new ConflictException("Only a planned departure can be marked ready.");
+      if(action==="ready" && current.source==="residential_outing" &&
+        (!current.source_reference_id ||
+          !(await residentialPickupSources(tx,schoolId,current.source_reference_id,true)).some(outing=>outing.pickup_plan_id===current.id))) {
+        throw new ConflictException("The linked residential outing is no longer approved for pickup.");
+      }
       if(action==="cancel"&&!["planned","change_pending","ready","exception"].includes(current.state)) throw new ConflictException("This departure plan can no longer be cancelled.");
       if(action==="ready"&&["guardian_pickup","authorized_collector"].includes(current.mode)){
         const authority=await tx.selectFrom("departure_collection_authorities").select("id").where("school_id","=",schoolId).where("id","=",current.authority_id??"").where("student_id","=",current.student_id).where("status","=","active").where("valid_from","<=",current.service_date).where(eb=>eb.or([eb("valid_until","is",null),eb("valid_until",">=",current.service_date)])).executeTakeFirst();
@@ -1116,11 +1222,15 @@ export class DepartureCoordinationService {
     if(!authority||Boolean(authority.guardian_relationship_id)!==(input.mode==="guardian_pickup")) throw new BadRequestException("Choose a current receiver matching this learner, date and pickup arrangement.");
   }
 
-  private async upsertPlan(tx:Transaction<Database>,user:AuthUser,schoolId:string,input:{student_id:string;service_date:string;mode:DepartureMode;authority_id?:string|null|undefined;trip_id?:string|null|undefined;stop_id?:string|null|undefined;external_arrangement?:string|undefined;source:"default"|"guardian_request"|"office_assisted"|"administrator"|"transport_assignment";source_reference_id?:string|null|undefined}) {
+  private async upsertPlan(tx:Transaction<Database>,user:AuthUser,schoolId:string,input:{student_id:string;service_date:string;mode:DepartureMode;authority_id?:string|null|undefined;trip_id?:string|null|undefined;stop_id?:string|null|undefined;external_arrangement?:string|undefined;source:"default"|"guardian_request"|"office_assisted"|"administrator"|"transport_assignment"|"residential_outing";source_reference_id?:string|null|undefined}) {
     await this.lockSchool(tx,schoolId);
     if(input.service_date<await this.localDate(tx,schoolId)) throw new BadRequestException("Past departure plans cannot be replaced.");
     const current=await tx.selectFrom("departure_plans").selectAll().where("school_id","=",schoolId).where("student_id","=",input.student_id).where("service_date","=",input.service_date).where("is_current","=",true).forUpdate().executeTakeFirst();
     if(current?.state==="completed") throw new ConflictException("This departure is already completed. Its history cannot be replaced.");
+    if(current && (await sql`SELECT FROM residential_outings WHERE school_id=${schoolId}::uuid AND pickup_plan_id=${current.id}::uuid
+      AND state IN ('approved','away')`.execute(tx)).rows.length) {
+      throw new ConflictException("Resolve the linked residential outing before replacing this departure plan.");
+    }
     const policy=await tx.selectFrom("departure_policies").select(["enabled","enabled_modes"]).where("school_id","=",schoolId).executeTakeFirst();
     if(policy && (!policy.enabled || !policy.enabled_modes.includes(input.mode))) throw new ForbiddenException("This departure arrangement is disabled by institution policy.");
     await this.assertReceiver(tx,schoolId,input);

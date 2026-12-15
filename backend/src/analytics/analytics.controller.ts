@@ -10,7 +10,7 @@ export class AnalyticsController {
   report(@Req() request:AuthenticatedRequest,@Param('schoolId') schoolId:string,@Query() query:Record<string,string>) {
     return this.analytics.principalReport(request.authUser,schoolId,query);
   }
-  // All four personas are authorized independently inside the read model.
+  // Each audience is authorized independently inside the read model.
   // No generic staff permission may widen a family or assigned-class scope.
   @Get(":portal/")
   @Header('Cache-Control','private, no-store')

@@ -45,7 +45,7 @@ test('mounted assessment editor independently reviews and creates physical cours
     'react/jsx-runtime': require('react/jsx-runtime'),
     'react-native': { Text: Box, View: Box, Switch: ({ accessibilityLabel, value, onValueChange }: any) => React.createElement('button', { onClick: () => onValueChange(!value) }, accessibilityLabel) },
     '@tanstack/react-query': { useQueryClient: () => ({ invalidateQueries: async () => {} }) },
-    '../../../packages/contracts/src/workspace-normalizer': { normalizeWorkspaceManifest: () => ({ context: { time_zone: 'Asia/Kolkata' } }), assertWorkspaceManifestContext() {} },
+    '../../../packages/contracts/src/workspace-normalizer': { normalizeWorkspaceManifest: () => ({ context: { time_zone: 'Asia/Kolkata' }, more: { setup: [] } }), assertWorkspaceManifestContext() {} },
     '../auth/SessionProvider': { useSession: () => ({ user: { id: examiner }, schoolId: school, scopeKey: 'live', environment: { mode: 'live', virtual_clock: { now } } }) },
     '../lib/api': { getApiOrigin: () => 'https://campus.example' },
     '../lib/query': { useApi: (path: string | null) => ({ data: path?.includes('/assessments/') ? workspace : path ? {} : undefined, isPending: false }) },
@@ -55,7 +55,7 @@ test('mounted assessment editor independently reviews and creates physical cours
     '../lib/browser-temporal': temporal,
     '../ui/BackNavigation': { ScreenBack: () => null, useCampusNavigation: () => ({}), useScreenExitGuard() {} },
     '../ui/components': { Button, Page: TitledBox, Section: TitledBox, Field: Input, Notice: ({ message }: any) => React.createElement('p', null, message), Row: TitledBox },
-    '../ui/DomainControls': { ControlButton: Button, Disclosure: TitledBox, ChoiceMenu: Input, Facts: ({ items }: any) => React.createElement('dl', null, items.map((item: any) => React.createElement('div', { key: item.label }, item.label, ' ', item.value))) },
+    '../ui/DomainControls': { LabeledSwitch: ({ label, value, onChange, disabled }: any) => React.createElement('button', { onClick: () => onChange(!value), disabled }, label), ControlButton: Button, Disclosure: TitledBox, ChoiceMenu: Input, Facts: ({ items }: any) => React.createElement('dl', null, items.map((item: any) => React.createElement('div', { key: item.label }, item.label, ' ', item.value))) },
     '../ui/TemporalField': { TemporalField: Input },
     '../ui/theme': { useTheme: () => ({ colors: { ink: '#111' } }) },
   };

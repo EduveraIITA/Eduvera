@@ -1,7 +1,7 @@
 import type { WorkspaceArea, WorkspaceAreaSurface, WorkspaceManifest } from '../../../packages/contracts/src/workspace';
 import type { CampusCalendarScope } from '../../../packages/contracts/src/wire/features/calendar/campusCalendarSources';
 
-export type NativeScheduleKind = 'self' | 'dependent' | 'assigned' | 'manage' | 'availability';
+export type NativeScheduleKind = 'self' | 'dependent' | 'assigned' | 'manage' | 'availability' | 'scope-area';
 export interface NativeScheduleAccess {
   area: WorkspaceArea; surface: WorkspaceAreaSurface; kind: NativeScheduleKind; studentId?: string; relationshipLabel?: string;
 }
@@ -21,6 +21,8 @@ function access(area: WorkspaceArea, surface: WorkspaceAreaSurface, prefix: 'cal
   if (person) return { area, surface, ...person };
   if (prefix === 'calendar' && ['assigned', 'manage', 'availability'].includes(surface.key)) return { area, surface, kind: surface.key as 'assigned' | 'manage' | 'availability' };
   if (prefix === 'schedule' && surface.key === 'schedule') return { area, surface, kind: 'assigned' };
+  if (prefix === 'schedule' && surface.key === 'scope-area' && surface.capabilities.includes('schedule.scope.view') &&
+      surface.scopes.some(scope => (scope.kind === 'campus' || scope.kind === 'space' || scope.kind === 'department') && scope.id)) return { area, surface, kind: 'scope-area' };
   return null;
 }
 export function nativeScheduleOptions(manifest: WorkspaceManifest, href: string): NativeScheduleAccess[] {
@@ -44,7 +46,8 @@ export function resolveNativeScheduleAccess(manifest: WorkspaceManifest, href: s
     return calendar && !query.has('student_id') && candidates.length === 1 ? candidates[0]! : null;
   }
   const surface = query.get('surface');
-  if (surface) return calendar ? options.find(option => option.surface.key === surface && ['assigned', 'manage', 'availability'].includes(surface)) ?? null : null;
+  if (surface) return options.find(option => option.surface.key === surface &&
+    (calendar ? ['assigned', 'manage', 'availability'].includes(surface) : surface === 'scope-area')) ?? null;
   if (query.has('surface')) return null;
   if (calendar) {
     const own = options.filter(option => option.kind === 'self');
@@ -54,7 +57,7 @@ export function resolveNativeScheduleAccess(manifest: WorkspaceManifest, href: s
     if (own.length === 1 && relationships.length === 1 && !manage && (!assigned || assigned.surface.scopes.length > 0 && assigned.surface.scopes.every(scope => scope.kind === 'self'))) return own[0]!;
   }
   const assigned = options.find(option => option.kind === 'assigned'); if (assigned) return assigned;
-  if (!calendar) return null;
+  if (!calendar) return options.length === 1 && options[0]?.kind === 'scope-area' ? options[0] : null;
   const manage = options.find(option => option.kind === 'manage'); if (manage) return manage;
   return options.length === 1 ? options[0]! : null;
 }
@@ -125,5 +128,11 @@ export function nativeRelationshipTimetableMatches(value: unknown, selected: Nat
 export function nativeScheduleDestination(href: string, current: URLSearchParams): string {
   const target = new URL(href, 'https://thatcampus.invalid');
   for (const key of ['date', 'view']) { const value = current.get(key); if (value) target.searchParams.set(key, value); }
+  if (['/areas/timetable', '/areas/timetable/schedule'].includes(target.pathname)) {
+    for (const key of ['campus_id', 'campus_context']) {
+      const values = current.getAll(key);
+      if (values.length === 1 && values[0]) target.searchParams.set(key, values[0]);
+    }
+  }
   return `${target.pathname}${target.search}`;
 }

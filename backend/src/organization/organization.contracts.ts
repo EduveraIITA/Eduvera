@@ -13,6 +13,11 @@ export const saveOrganizationSchema = z.object({
   nodes: z.array(organizationNodeSchema).max(250),
 }).strict();
 export type OrganizationNode = z.infer<typeof organizationNodeSchema>;
+export const organizationDepartmentChoiceSchema = z.strictObject({
+  id: organizationNodeSchema.shape.id,
+  expected_name: organizationNodeSchema.shape.name,
+  expected_ancestors: z.array(z.strictObject({ id: organizationNodeSchema.shape.id, name: organizationNodeSchema.shape.name })).max(11).optional(),
+});
 
 export function validateOrganization(nodes: OrganizationNode[]) {
   const byId = new Map(nodes.map(node => [node.id, node]));

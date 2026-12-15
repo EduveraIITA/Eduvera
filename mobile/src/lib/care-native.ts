@@ -72,8 +72,16 @@ export function parseCareOrphans(value: unknown) { const data = row(value); if (
 export function careAvailableActions(detail: CareCaseDetail): CareActionKind[] { if (detail.access.access_level !== 'full' || detail.case.status === 'closed') return []; return ['safety_action', 'contact', 'case_note', ...(['owner', 'reviewer'].includes(detail.access.assignment_role) ? ['reporting_required', 'not_applicable', 'external_report'] : []), 'triage', 'active', 'closed', ...(detail.access.assignment_role === 'owner' ? ['reassign'] : [])] as CareActionKind[]; }
 export interface CareIntake { student_id: string; intake_route: string; source_kind: string; urgency: string; concern_category: string; safety_state: string; ordinary_handler_involved: boolean; details: string }
 export const newCareIntake = (): CareIntake => ({ student_id: '', intake_route: 'primary', source_kind: 'staff_observation', urgency: 'priority', concern_category: 'emotional_wellbeing', safety_state: 'unknown', ordinary_handler_involved: false, details: '' });
+export function careIntakeRouteConfigured(workspace: CareWorkspace, route: string) {
+  return (route === 'primary' || route === 'alternate') && workspace.routes[route] > 0;
+}
+export const careIntakeRouteUnavailable = (route: string) =>
+  `${careLabel(route)} has no configured recipient. Use the institution’s approved reporting route.`;
 export function careIntakeBody(form: CareIntake, workspace: CareWorkspace, commandId: string) {
   const note = form.details.trim(); if (!careUuid(commandId) || note.length < 20 || note.length > 6000 || !among(form.intake_route, routes) || form.ordinary_handler_involved && form.intake_route !== 'alternate' || form.student_id && !workspace.eligible_students.some(student => student.id === form.student_id) || !among(form.source_kind, ['staff_observation', 'child_disclosure', 'guardian_report', 'student_report', 'anonymous', 'other']) || !among(form.urgency, ['urgent', 'priority', 'routine']) || !among(form.concern_category, ['sexual_safety', 'physical_safety', 'emotional_wellbeing', 'neglect', 'bullying', 'cyber_safety', 'other']) || !among(form.safety_state, ['immediate_action_required', 'actions_underway', 'no_immediate_danger', 'unknown'])) fail('Review the current intake details and exact student/recipient route.');
+  if (!careIntakeRouteConfigured(workspace, form.intake_route)) {
+    fail(careIntakeRouteUnavailable(form.intake_route));
+  }
   return { ...form, details: note, student_id: form.student_id || null, observed_at: null, command_id: commandId };
 }
 export function careActionBody(detail: CareCaseDetail, kind: CareActionKind, draft: { note: string; owner: string; authority: string; reportedAt: string; revision: number }, now: string, commandId: string): Record<string, unknown> {

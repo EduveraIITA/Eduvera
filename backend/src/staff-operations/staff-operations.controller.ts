@@ -1,11 +1,12 @@
 import { BadRequestException, Controller, Get, GoneException, Param, Patch, Post, Query, Req } from "@nestjs/common";
 import { AccessRolesService } from "../roles/access-roles.service.js";
 import type { AuthenticatedRequest } from "../common/request.js";
+import { StaffActivationService } from "./staff-activation.service.js";
 import { StaffOperationsService } from "./staff-operations.service.js";
 
 @Controller("api/v1/schools/:schoolId/staff")
 export class StaffOperationsController {
-  constructor(private readonly staff: StaffOperationsService, private readonly accessRoles: AccessRolesService) {}
+  constructor(private readonly staff: StaffOperationsService, private readonly accessRoles: AccessRolesService, private readonly activation: StaffActivationService) {}
 
   @Post("access-roles/")
   createRole(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string) {
@@ -15,6 +16,11 @@ export class StaffOperationsController {
   @Patch("access-roles/:roleId/")
   updateRole(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("roleId") roleId: string) {
     return this.accessRoles.save(req.authUser, schoolId, req.body, roleId);
+  }
+
+  @Post("profiles/:profileId/activation-role/")
+  activateWithRole(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("profileId") profileId: string) {
+    return this.activation.activateWithRole(req.authUser, schoolId, profileId, req.body);
   }
 
   @Post("role-assignments/")
@@ -37,6 +43,21 @@ export class StaffOperationsController {
     @Query("projection_only") projectionOnly?: unknown) {
     if (projectionOnly !== undefined && projectionOnly !== "1") throw new BadRequestException("projection_only must be 1 when supplied.");
     return this.staff.workspace(req.authUser, schoolId, requestId, { projectionOnly: projectionOnly === "1" });
+  }
+
+  @Get("profiles/intake/:commandId/")
+  intakeReceipt(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("commandId") commandId: string) {
+    return this.staff.intakeReceipt(req.authUser, schoolId, commandId);
+  }
+
+  @Get("profiles/intake-batches/:commandId/")
+  profileBatchReceipt(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("commandId") commandId: string) {
+    return this.staff.profileBatchReceipt(req.authUser, schoolId, commandId);
+  }
+
+  @Post("profiles/intake-batches/")
+  createProfileBatch(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string) {
+    return this.staff.createProfileBatch(req.authUser, schoolId, req.body);
   }
 
   @Post("profiles/")

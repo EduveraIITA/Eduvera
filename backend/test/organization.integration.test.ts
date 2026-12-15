@@ -51,6 +51,16 @@ suite("organization structure against disposable PostgreSQL and the real model g
     expect(outcomes.filter(outcome => outcome.status === "fulfilled")).toHaveLength(1);
     expect((await organization.workspace(user, school)).revision).toBe(2);
   });
+  it("lists staff in onboarding and accepts a new reporting node with an onboarding member", async () => {
+    await pool.query("UPDATE staff_profiles SET status='onboarding' WHERE id=$1", [profileId]);
+    const workspace = await organization.workspace(user, school);
+    expect(workspace.staff).toContainEqual(expect.objectContaining({ id: profileId, status: "onboarding" }));
+    const team: OrganizationNode = { id: randomUUID(), parent_id: childId, kind: "team", name: "Onboarding team",
+      description: "", tone: "teal", head_staff_id: null, member_ids: [profileId] };
+    await expect(organization.save(user, school, { expected_revision: workspace.revision, request_id: randomUUID(),
+      nodes: [...workspace.nodes, team] })).resolves.toMatchObject({ revision: workspace.revision + 1, replayed: false });
+    expect((await organization.workspace(user, school)).nodes).toContainEqual(team);
+  });
   it("rechecks revoked membership for reads, replay and event delivery", async () => {
     await pool.query("UPDATE school_memberships SET is_active=false WHERE school_id=$1 AND user_id=$2", [school, user.id]);
     await expect(organization.workspace(user, school)).rejects.toThrow(/administrator/);

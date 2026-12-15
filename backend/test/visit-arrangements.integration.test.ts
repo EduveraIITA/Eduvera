@@ -67,8 +67,37 @@ async function openWorld(store: SimulationSnapshotStore, snapshot: StoredSimulat
 }
 
 describe.skipIf(!enabled)("Arranged visits remain separate from identity, authority and observed movement", () => {
+  it("qualifies unpublished meeting places by their campus, parent and code and retains the exact choice", async () => {
+    const f = await fixture();
+    await f.run(async () => {
+      const branch = await f.topology.createCampus(f.user, f.schoolId, {
+        name: "South Campus", code: "SOUTH", campus_type: "branch", timezone: "UTC",
+      }, resourceLoanRequest(f.user));
+      const building = await f.topology.createSpace(f.user, f.schoolId, {
+        campus_id: branch.id, name: "East Pavilion", code: "EAST", kind: "building",
+      }, resourceLoanRequest(f.user));
+      const room = await f.topology.createSpace(f.user, f.schoolId, {
+        campus_id: branch.id, parent_space_id: building.id, name: "Fictional reception room", code: "EAST-101", kind: "office",
+      }, resourceLoanRequest(f.user));
+      const location_label = "South Campus › East Pavilion › Fictional reception room (EAST-101)";
+      const exact = { id: room.id, campus_id: branch.id, parent_space_id: building.id, location_label };
+      const choices = await f.visits.options(f.user, f.schoolId, { q: "Fictional reception room" });
+      expect(choices.places).toEqual(expect.arrayContaining([expect.objectContaining(exact), expect.objectContaining({ id: f.placeId })]));
+      for (const q of ["EAST-101", "East Pavilion › Fictional"]) {
+        expect((await f.visits.options(f.user, f.schoolId, { q })).places).toMatchObject([exact]);
+      }
+      expect((await f.visits.options(f.user, f.schoolId, { q: "no such place", place_id: room.id })).places).toMatchObject([exact]);
+      await expect(f.visits.options(f.borrower, f.schoolId, { q: "South Campus" })).rejects.toThrow("Manage In & Out");
+      const saved = await f.visits.create(f.user, f.schoolId, f.input({ place_id: room.id }));
+      expect((await f.visits.detail(f.user, f.schoolId, saved.visit.id)).visit.place).toMatchObject({
+        id: room.id, label: "Fictional reception room", location_label,
+      });
+    });
+  }, 60_000);
+
   it("saves a provisional group directly without accounts, individual rosters, arrivals or academic setup", async () => {
     const f = await fixture(), before = await identityCounts(db, f.schoolId), input = f.input();
+    const academicBefore = await academicScaffoldingCounts(db, f.schoolId);
     const topology = () => db.selectFrom("campus_model_entities").select(["domain_id", "label", "metadata", "source_revision", "revision"])
       .where("school_id", "=", f.schoolId).where("domain", "=", "campus_topology").orderBy("domain_id").execute();
     const beforeTopology = await topology();
@@ -83,7 +112,7 @@ describe.skipIf(!enabled)("Arranged visits remain separate from identity, author
     expect(await identityCounts(db, f.schoolId)).toEqual(before);
     expect(await topology()).toEqual(beforeTopology);
     expect(await db.selectFrom("campus_model_schedule_occurrences").select("id").where("school_id", "=", f.schoolId).execute()).toEqual([]);
-    expect(await academicScaffoldingCounts(db, f.schoolId)).toEqual({ students: 0, staff: 0, classes: 0, terms: 0, enrollments: 0, guardians: 0, roles: 0, schedules: 0 });
+    expect(await academicScaffoldingCounts(db, f.schoolId)).toEqual(academicBefore);
     expect(await db.selectFrom("campus_model_observations").select("id").where("school_id", "=", f.schoolId).execute()).toEqual([]);
     expect(await f.run(() => f.visits.confirmation(f.user, f.schoolId, saved.id, input.command_id))).toMatchObject({ state: "accepted" });
     expect(await f.run(() => f.visits.confirmation(f.user, f.schoolId, saved.id, randomUUID()))).toMatchObject({ state: "not_found" });
@@ -178,6 +207,40 @@ describe.skipIf(!enabled)("Arranged visits remain separate from identity, author
     expect((await db.selectFrom("campus_model_observations").select("payload").where("school_id", "=", f.schoolId).execute()).map(row => row.payload))
       .toEqual([expect.objectContaining({ direction: "out", observed_count: 15 })]);
   }, 60_000);
+
+  it("corrects only the latest exact headcount and retains the original observation and history", async () => {
+    const f=await fixture();
+    await f.run(async()=>{
+      const created=await f.visits.create(f.user,f.schoolId,f.input());
+      const id=created.visit.id;
+      const observed=await f.visits.movement(f.user,f.schoolId,id,{...command(1),direction:'in',observed_count:8});
+      const correction={...command(2),direction:'in',observed_count:9,
+        correction:{movement_id:observed.correctable_movement_id!,reason:'PRIVATE verified recount'}};
+      await expect(f.visits.movement(f.borrower,f.schoolId,id,correction)).rejects.toThrow('Manage In & Out');
+      await expect(f.visits.movement(f.user,f.schoolId,id,{...correction,correction:{...correction.correction,movement_id:randomUUID()}})).rejects.toThrow('original observation changed');
+      await expect(f.visits.movement(f.user,f.schoolId,id,{...correction,direction:'out'})).rejects.toThrow('original observation changed');
+      await expect(f.visits.movement(f.user,f.schoolId,id,{...correction,observed_count:8})).rejects.toThrow('different count');
+      const saved=await f.visits.movement(f.user,f.schoolId,id,correction);
+      const exact={movement_id:correction.correction.movement_id,direction:'in',observed_count:9,revision:3};
+      expect(saved).toMatchObject({visit:{party_size:12,last_movement:{direction:'in',observed_count:9,occurred_at:f.now}},movement_correction:exact});
+      expect(saved.history[0]).toMatchObject({correction:correction.correction,last_movement:{observed_count:9}});
+      expect(saved.history[1]).toMatchObject({last_movement:{observed_count:8}});
+      expect(await f.visits.movement(f.user,f.schoolId,id,correction)).toEqual(saved);
+      await expect(f.visits.movement(f.user,f.schoolId,id,{...correction,observed_count:10})).rejects.toThrow('different visit action');
+      await f.visits.movement(f.user,f.schoolId,id,{...command(3),direction:'out',observed_count:10});
+      expect(await f.visits.confirmation(f.user,f.schoolId,id,correction.command_id)).toMatchObject({state:'accepted',result:{visit:{revision:4},movement_correction:exact}});
+      await expect(f.visits.movement(f.user,f.schoolId,id,{...correction,...command(4)})).rejects.toThrow('original observation changed');
+      const observations=await db.selectFrom('campus_model_observations').select(['state','source_record_id','payload'])
+        .where('school_id','=',f.schoolId).where('source_ref','=',id).execute();
+      expect(observations).toHaveLength(3);
+      expect(observations).toEqual(expect.arrayContaining([
+        expect.objectContaining({state:'superseded',source_record_id:exact.movement_id,payload:expect.objectContaining({observed_count:8})}),
+        expect.objectContaining({state:'accepted',payload:expect.objectContaining({observed_count:9})}),
+      ]));
+      const events=await db.selectFrom('event_outbox').select('payload').where('school_id','=',f.schoolId).execute();
+      expect(JSON.stringify(events)).not.toContain(correction.correction.reason);
+    });
+  },60_000);
 
   it("records what was actually observed, including departure first and extra guests, without inventing missing arrivals or rewriting counts", async () => {
     const f = await fixture(), input = f.input(), saved = (await f.run(() => f.visits.create(f.user, f.schoolId, input))).visit;
@@ -277,6 +340,11 @@ describe.skipIf(!enabled || !target)("Visitor arrangements through actual select
       const at = later(f.now, 30);
       await world.runAt(at, async () => {
         expect(await world.visits.detail(f.user, f.schoolId, saved.id)).toEqual(original);
+        await world.database.updateTable('institution_campuses').set({name:'Branch-only reception campus'})
+          .where('school_id', '=', f.schoolId).where('id','=',f.campusId).execute();
+        expect((await world.visits.options(f.user,f.schoolId,{q:'Branch-only reception'})).places).toMatchObject([
+          { id: f.placeId, location_label: expect.stringContaining('Branch-only reception campus › Fictional reception room') },
+        ]);
         const change = { ...input, ...command(1), title: "PRIVATE revised fictional meeting reason", place_id:null,campus_id:f.campusId, ends_at: later(f.now, 180) };
         const changed = await world.visits.update(f.user, f.schoolId, saved.id, change);
         expect(await world.visits.update(f.user, f.schoolId, saved.id, change)).toEqual(changed);
@@ -297,10 +365,18 @@ describe.skipIf(!enabled || !target)("Visitor arrangements through actual select
         expect(await world.visits.create(f.user, f.schoolId, newInput)).toEqual(created);
         expect(await world.database.selectFrom("gate_visit_arrangements").select("id").where("school_id", "=", f.schoolId).execute()).toHaveLength(2);
         expect(await identityCounts(world.database, f.schoolId)).toEqual(originalIdentity);
-        expect((await world.visits.detail(f.user, f.schoolId, saved.id)).visit).toMatchObject({ revision: 5, state: "cancelled" });
-        const observations = await world.database.selectFrom("campus_model_observations").select("payload").where("school_id", "=", f.schoolId).execute();
-        expect(observations).toHaveLength(1);
-        expect(observations[0]!.payload).toMatchObject({ direction: "out", observed_count: 14, person_scope: "provisional_party" });
+        const current=await world.visits.detail(f.user,f.schoolId,saved.id);
+        expect(current.visit).toMatchObject({ revision: 5, state: "cancelled" });
+        const correction={...command(5),direction:'out',observed_count:13,correction:{movement_id:current.correctable_movement_id!,reason:'PRIVATE branch recount'}};
+        const corrected=await world.visits.movement(f.user,f.schoolId,saved.id,correction);
+        expect(corrected.visit.last_movement).toEqual({direction:'out',observed_count:13,occurred_at:at});
+        expect(await world.visits.movement(f.user,f.schoolId,saved.id,correction)).toEqual(corrected);
+        const observations = await world.database.selectFrom("campus_model_observations").select(['state','payload']).where("school_id", "=", f.schoolId).execute();
+        expect(observations).toHaveLength(2);
+        expect(observations).toEqual(expect.arrayContaining([
+          {state:'superseded',payload:expect.objectContaining({ direction:'out',observed_count:14,person_scope:'provisional_party' })},
+          {state:'accepted',payload:expect.objectContaining({ direction:'out',observed_count:13,person_scope:'provisional_party' })},
+        ]));
         const events = await world.database.selectFrom("campus_model_events").select(["payload", "environment_namespace_id"])
           .where("school_id", "=", f.schoolId).where("environment_namespace_id", "=", world.namespace).execute();
         expect(events.length).toBeGreaterThan(0);

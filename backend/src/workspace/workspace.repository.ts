@@ -1,3 +1,4 @@
+import { attendanceTaskPlaces } from "../attendance/attendance-work-place.js";
 import { ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { sql, type Transaction } from "kysely";
 import type { ExecutionEnvironment } from "../campus-model-core/execution-environment.contracts.js";
@@ -5,10 +6,14 @@ import {
   RESPONSIBILITY_PROJECTION_PORT, type EffectiveResponsibilityRecord, type OwnedOperationalMessageRecord,
   type ResponsibilityProjectionPort,
 } from "../campus-model-core/responsibility-projection.port.js";
+import { effectiveSchoolAccess } from "../roles/authorization.js";
+import { campusFilterOptions } from "../common/campus-filter.js";
+import { resolveActivityCampuses } from "../schedule-planning/activity-campus.js";
 import { DatabaseService } from "../database/database.service.js";
 import type { InstitutionMembershipRole } from "../common/request.js";
 import type { Database } from "../database/types.js";
 import type {
+  LegacyAcademicOccurrence,
   OwnedMessageProjection,
   RelationshipAreaProjection,
   ResponsibilityAssignmentProjection,
@@ -22,7 +27,7 @@ function iso(value: Date | string): string {
 
 function scopeKind(kind: string): WorkspaceScopeKind {
   switch (kind) {
-    case "institution": case "campus": case "class": case "offering": case "person": case "event": case "assessment":
+    case "institution": case "campus": case "department": case "class": case "offering": case "person": case "event": case "assessment":
     case "trip": case "space": case "resource": return kind;
     default: return "other";
   }
@@ -56,6 +61,54 @@ export class WorkspaceRepository {
     @Inject(RESPONSIBILITY_PROJECTION_PORT) private readonly projection: ResponsibilityProjectionPort,
   ) {}
 
+  attendanceTaskPlaces(schoolId: string, messages: readonly { id: string; payload: unknown }[]) {
+    return attendanceTaskPlaces(this.db, schoolId, messages);
+  }
+
+  async campusSchedule<T>(schoolId: string, campusId: string, rows: readonly T[],
+    identity: (row: T) => Parameters<typeof resolveActivityCampuses>[2][number]) {
+    const sources = rows.map(identity);
+    const campuses = await resolveActivityCampuses(this.db, schoolId, sources);
+    return rows.filter((_row, index) => {
+      const located = campuses.get(sources[index]!.id);
+      return !located || located === campusId;
+    });
+  }
+
+  async legacyAcademicDay(snapshot: WorkspaceRepositorySnapshot, userId: string, date: string, at: Date) {
+    const schoolId = snapshot.institution.id;
+    const classes = [...new Set(snapshot.relationships.flatMap(item => item.class_section_id ? [item.class_section_id] : []))];
+    const teacherId = snapshot.acting_agent_id && snapshot.membership_roles.includes("staff") ? userId : null;
+    if (!teacherId && !classes.length) return [];
+    const rows = (await sql<LegacyAcademicOccurrence>`
+      SELECT period.id,concat('legacy:',period.id) AS occurrence_id,${date} AS occurrence_date,
+        period.period_number,period.class_section_id AS class_domain_id,
+        academic_class_label(section.cohort_kind,section.grade,section.section) AS class_label,
+        subject.name AS subject_label,period.space_id AS space_domain_id,
+        COALESCE(space.name,NULLIF(trim(period.room),'')) AS space_label,
+        NULL::uuid AS responsible_agent_id,
+        CASE WHEN teacher.id IS NOT NULL THEN concat_ws(' ',teacher.first_name,NULLIF(teacher.last_name,'')) END AS responsible_agent_label,
+        period.title,period.slot_type,dates.starts_at,dates.ends_at,'timetable' AS source_domain,period.source_revision,
+        period.id AS legacy_period_id,COALESCE(period.teacher_user_id=${teacherId}::uuid,false) AS viewer_teaches
+      FROM effective_school_schedule_v4(${schoolId}::uuid,${date}::date) period
+      JOIN class_sections section ON section.id=period.class_section_id AND section.school_id=${schoolId}::uuid
+      LEFT JOIN subjects subject ON subject.id=period.subject_id AND subject.school_id=section.school_id
+      LEFT JOIN campus_spaces space ON space.id=period.space_id AND space.school_id=section.school_id
+      LEFT JOIN users teacher ON teacher.id=period.teacher_user_id
+      CROSS JOIN LATERAL (SELECT
+        ((${date}::date+period.starts_at) AT TIME ZONE ${snapshot.institution.timezone}) AS starts_at,
+        ((${date}::date+period.ends_at) AT TIME ZONE ${snapshot.institution.timezone}) AS ends_at
+      ) dates
+      WHERE period.source_kind='legacy_timetable' AND NOT period.cancelled AND period.slot_type<>'break'
+        AND dates.ends_at>${at}::timestamptz AND (period.teacher_user_id=${teacherId}::uuid OR period.class_section_id=ANY(${classes}::uuid[]))
+      ORDER BY dates.starts_at,period.period_number,period.id LIMIT 100
+    `.execute(this.db)).rows;
+    if (!rows.some(row => row.viewer_teaches)) return rows;
+    const teacherAccess = await effectiveSchoolAccess(this.db,userId,schoolId,"timetable.view");
+    return teacherAccess.sources.length ? rows : rows.flatMap(row => classes.includes(row.class_domain_id)
+      ? [{ ...row, viewer_teaches:false }] : []);
+  }
+
   load(input: {
     user_id: string;
     school_id: string;
@@ -73,6 +126,7 @@ export class WorkspaceRepository {
         ORDER BY role`.execute(transaction)).rows;
       if (!memberships.length) throw new ForbiddenException("You no longer have an active relationship with this institution.");
       const limited = memberships.every(item => item.access_scope === 'assigned_work');
+      const campuses = await campusFilterOptions(transaction, input.school_id, undefined, !limited);
 
       const model = await this.projection.loadEffectiveAgentWork(transaction, input);
       const messages = limited ? [] : await this.messages(transaction, input, model.messages);
@@ -80,8 +134,10 @@ export class WorkspaceRepository {
 
       return {
         institution,
+        campuses,
         membership_roles: memberships.map((item) => item.role),
         access_scope: limited ? 'assigned_work' : 'campus',
+        is_campus_admin: memberships.some(item => item.role === 'admin' && item.access_scope === 'campus'),
         realm_id: model.realm_id,
         environment_namespace_id: model.environment_namespace_id,
         acting_agent_id: model.acting_agent_id,
@@ -144,7 +200,7 @@ export class WorkspaceRepository {
         WHERE guardian.user_id=${input.user_id}::uuid
       ), current_enrollment AS (
         SELECT DISTINCT ON(enrollment.student_id) enrollment.student_id,enrollment.class_section_id,
-          enrollment.revision,section.grade||section.section AS class_label
+          enrollment.revision,academic_class_label(section.cohort_kind,section.grade,section.section) AS class_label
         FROM enrollments enrollment
         JOIN academic_terms term ON term.id=enrollment.term_id
         JOIN class_sections section ON section.id=enrollment.class_section_id

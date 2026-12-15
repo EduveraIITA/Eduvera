@@ -11,6 +11,21 @@ export class InstitutionSetupController {
     return this.setup.workspace(request.authUser, schoolId);
   }
 
+  @Post("retained-writes/:id/discard/") @HttpCode(200)
+  discardWrite(@Req() request: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("id") id: string) {
+    return this.setup.discardSetupWrite(request.authUser, schoolId, id);
+  }
+
+  @Post("imports/")
+  importCsv(@Req() request: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Body() body: unknown) {
+    return this.setup.importSetupCsv(request.authUser, schoolId, body, request);
+  }
+
+  @Get("imports/:commandId/")
+  importReceipt(@Req() request: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("commandId") commandId: string) {
+    return this.setup.setupCsvReceipt(request.authUser, schoolId, commandId);
+  }
+
   @Post("campuses/")
   createCampus(@Req() request: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Body() body: unknown) {
     return this.setup.createCampus(request.authUser, schoolId, body, request);
@@ -66,6 +81,11 @@ export class InstitutionSetupController {
   @Post("observation-sources/")
   registerObservationSource(@Req() request: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Body() body: unknown) {
     return this.setup.registerObservationSource(request.authUser, schoolId, body, request);
+  }
+
+  @Get("observation-sources/receipts/:commandId/")
+  observationSourceReceipt(@Req() request: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("commandId") commandId: string) {
+    return this.setup.observationSourceReceipt(request.authUser, schoolId, commandId);
   }
 
   @Patch("observation-sources/:sourceId/status/")

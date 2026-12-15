@@ -15,3 +15,7 @@ export const stagePrivateFile = files.stage;
 export const privateFilePreview = files.preview;
 /** Camera pixels become an ordinary opaque picked handle; staged bytes use the same encrypted journal owner. */
 export const addCapturedPrivateFile = (blob: Blob, name: string, maximumBytes: number) => files.addPicked(blob, name, blob.type, maximumBytes);
+
+export function cachePrivatePng(bytes: Uint8Array, name: string, maximumBytes: number) {
+  return addCapturedPrivateFile(new Blob([new Uint8Array(bytes).buffer], { type: 'image/png' }), name, maximumBytes);
+}

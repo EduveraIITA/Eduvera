@@ -106,3 +106,12 @@ test('the same compact footer reports one-line and three-line heights without ad
   }
   assert.deepEqual(measured, [107, 152, 107]);
 });
+
+test('a form explicitly clears the measured native dock within scrolling content', () => {
+  const page = components(22).Page({ title: 'Working days and holidays', avoidDockOverlap: true, children: 'Save' });
+  const scroll = nodes(page).find(node => node.type === 'scroll');
+  assert.equal(flatten(scroll.props.style).paddingBottom, undefined);
+  assert.equal(flatten(scroll.props.contentContainerStyle).paddingBottom, 152);
+  assert.equal(scroll.props.contentInsetAdjustmentBehavior, 'never');
+  assert.equal(scroll.props.automaticallyAdjustsScrollIndicatorInsets, false);
+});

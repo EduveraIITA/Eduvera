@@ -9,7 +9,10 @@ export function nativeFeedbackRatingsValid(campaign: Campaign, ratings: unknown)
   return campaign.parameters.length > 0 && Object.keys(values).length === campaign.parameters.length && campaign.parameters.every(parameter => Object.hasOwn(values, parameter) && feedbackRatings.includes(values[parameter] as Rating));
 }
 export function validateNativeFeedbackCreation(body: Record<string, unknown>, workspace: Workspace, now: number) {
-  if (typeof body.title !== 'string' || body.title.trim().length < 3 || body.title.trim().length > 120 || !workspace.teachers.some(teacher => teacher.id === body.teacher_user_id) || !workspace.classes.some(group => group.id === body.class_section_id) || !['students', 'parents'].includes(String(body.audience))) throw new Error('Choose a title, a current teacher, class and audience.');
+  const validTeacher = body.teacher_person_id !== undefined
+    ? body.teacher_user_id === undefined && workspace.offline_teachers?.some(teacher => teacher.id === body.teacher_person_id)
+    : workspace.teachers.some(teacher => teacher.id === body.teacher_user_id);
+  if (typeof body.title !== 'string' || body.title.trim().length < 3 || body.title.trim().length > 120 || !validTeacher || !workspace.classes.some(group => group.id === body.class_section_id) || !['students', 'parents'].includes(String(body.audience))) throw new Error('Choose a title, a current teacher, class and audience.');
   const params = body.parameters;
   if (!Array.isArray(params) || params.length < 1 || params.length > 10 || params.some(value => typeof value !== 'string' || value.trim().length < 3 || value.trim().length > 80) || new Set(params.map(value => value.trim().toLocaleLowerCase())).size !== params.length) throw new Error('Choose 1–10 distinct parameters, each 3–80 characters.');
   const deadline = typeof body.closes_at === 'string' ? Date.parse(body.closes_at) : NaN;

@@ -11,4 +11,10 @@ export interface OrganizationNode {
 
 export interface StaffPerson { id: string; first_name: string; last_name: string; designation: string; status: "active" | "inactive" | "onboarding"; avatar_url?: string }
 
-export interface OrganizationWorkspace { revision: number; nodes: OrganizationNode[]; staff: StaffPerson[]; can_edit: boolean }
+export interface OrganizationWorkspace { revision: number; nodes: OrganizationNode[]; staff: StaffPerson[]; can_edit: boolean; supports_department_paths?: true }
+
+export interface OrganizationDepartmentChoice {
+  id: string;
+  expected_name: string;
+  expected_ancestors?: Array<{ id: string; name: string }>;
+}

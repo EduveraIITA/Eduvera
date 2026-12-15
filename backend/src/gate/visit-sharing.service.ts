@@ -328,20 +328,25 @@ export class VisitSharingService {
       return { can_manage, has_shared: own, has_questions: Boolean(questions), has_registered: registered };
     }); } catch (error) { if (error instanceof ForbiddenException) return { can_manage: false, has_shared: false, has_questions: false, has_registered: false }; throw error; }
   }
-  async work(user: AuthUser, school: string): Promise<{ needs_me: VisitQuestionWorkRecord[]; waiting: VisitQuestionWorkRecord[] }> {
+  async work(user: AuthUser, school: string, scope: { campus_id?: string } = {}): Promise<{ needs_me: VisitQuestionWorkRecord[]; waiting: VisitQuestionWorkRecord[] }> {
     try { return await this.db.transaction().execute(async tx => {
       const actor = await this.actor(tx, user, school), manager = await this.manages(tx, user.id, school), at = executionNow();
+      const campusId = scope.campus_id ?? null;
       const endpoints = await this.identities.listCurrentAccountEndpoints(tx, { school_id: school, at: at.toISOString() });
       const questions = (await sql<{ id: string; visit_id: string; share_root_id: string; revision: number; created_at: Date; coordination_receipt: unknown;
         owner_person_id: string; organiser_person_id: string; owner_label: string; owner_user_id: string | null }>`
         SELECT question.id,question.visit_id,question.share_root_id,question.revision,question.created_at,question.coordination_receipt,
           share.owner_person_id,share.organiser_person_id,btrim(concat(owner.first_name,' ',owner.last_name)) AS owner_label,endpoint.user_id AS owner_user_id
         FROM gate_visit_questions question
+        JOIN gate_visit_arrangements visit ON visit.school_id=question.school_id AND visit.id=question.visit_id
+        LEFT JOIN campus_spaces place ON place.school_id=visit.school_id AND place.id=visit.place_id
         JOIN LATERAL(SELECT * FROM gate_visit_shares candidate WHERE candidate.school_id=question.school_id AND candidate.visit_id=question.visit_id ORDER BY candidate.revision DESC LIMIT 1) share ON share.root_id=question.share_root_id
         JOIN school_people owner ON owner.school_id=share.school_id AND owner.id=share.owner_person_id
         LEFT JOIN LATERAL(SELECT candidate.user_id FROM jsonb_to_recordset(${JSON.stringify(endpoints)}::jsonb) AS candidate(person_id uuid,user_id uuid)
           WHERE candidate.person_id=share.owner_person_id AND gate_visit_actor_can_manage(${school}::uuid,candidate.user_id)) endpoint ON true
         WHERE question.school_id=${school}::uuid AND question.state='waiting_for_review'
+          AND (${campusId}::uuid IS NULL OR COALESCE(visit.destination_campus_id,place.campus_id) IS NULL
+            OR COALESCE(visit.destination_campus_id,place.campus_id)=${campusId}::uuid)
           AND gate_visit_share_current(share.school_id,share.visit_id,share.organiser_person_id,${at}::timestamptz)
           AND(share.organiser_person_id=${actor.person_id}::uuid OR ${manager} AND(share.owner_person_id=${actor.person_id}::uuid
             OR endpoint.user_id IS NULL))

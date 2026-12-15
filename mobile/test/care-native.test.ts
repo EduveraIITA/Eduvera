@@ -48,6 +48,12 @@ test('intake forces alternate route for involved handler and permits only an exa
   assert.equal(careIntakeBody({ ...base, student_id: student }, data, command).student_id, student);
   assert.throws(() => careIntakeBody({ ...base, ordinary_handler_involved: true }, data, command));
   assert.equal(careIntakeBody({ ...base, ordinary_handler_involved: true, intake_route: 'alternate' }, data, command).intake_route, 'alternate');
+  const primaryOnly = { ...data, routes: { primary: 1, alternate: 0 } };
+  assert.throws(() => careIntakeBody({ ...base, ordinary_handler_involved: true, intake_route: 'alternate' }, primaryOnly, command), /Alternate route has no configured recipient/);
+  assert.equal(careIntakeBody(base, primaryOnly, command).intake_route, 'primary');
+  const alternateOnly = { ...data, routes: { primary: 0, alternate: 1 } };
+  assert.throws(() => careIntakeBody(base, alternateOnly, command), /Primary route has no configured recipient/);
+  assert.equal(careIntakeBody({ ...base, intake_route: 'alternate' }, alternateOnly, command).intake_route, 'alternate');
   assert.throws(() => careIntakeBody({ ...base, student_id: other }, data, command)); assert.throws(() => careIntakeBody({ ...base, details: 'short' }, data, command));
 });
 test('case actions come from exact access and assignment rather than team membership or a role label', () => {

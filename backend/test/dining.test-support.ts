@@ -8,6 +8,7 @@ import { DiningModel } from "../src/dining/dining.model.js";
 import { DiningWeeklyService } from "../src/dining/dining-weekly.service.js";
 import {
   createResourceLoanFixture,
+  resourceLoanRequest,
   resourceLoanServices,
 } from "./resource-loans.test-support.js";
 export function diningServices(db: DatabaseService) {
@@ -27,4 +28,28 @@ export function diningServices(db: DatabaseService) {
 }
 export async function createDiningFixture(db: DatabaseService) {
   return { ...(await createResourceLoanFixture(db)), ...diningServices(db) };
+}
+
+export async function createDiningPlaceChoices(f: Awaited<ReturnType<typeof createDiningFixture>>) {
+  return f.run(async () => {
+    const req = resourceLoanRequest(f.user);
+    const south = await f.topology.createCampus(f.user, f.schoolId, {
+      name: "South Campus", code: "SOUTH", campus_type: "branch", timezone: "UTC",
+    }, req);
+    async function hall(campusId: string, wing: string, code: string) {
+      const parent = await f.topology.createSpace(f.user, f.schoolId, {
+        campus_id: campusId, name: wing, code: `${code}-WING`, kind: "building",
+      }, resourceLoanRequest(f.user));
+      return f.topology.createSpace(f.user, f.schoolId, {
+        campus_id: campusId, parent_space_id: parent.id, name: "Dining Hall", code, kind: "dining_hall",
+      }, resourceLoanRequest(f.user));
+    }
+    const first = await hall(f.campusId, "Central Pavilion", "MAIN-MESS");
+    const second = await hall(south.id, "South Pavilion", "SOUTH-MESS");
+    if (typeof first.id !== "string" || typeof second.id !== "string") {
+      throw new Error("Fixture serving halls must have canonical place IDs.");
+    }
+    return { first: { id: first.id, label: "Resources room › Central Pavilion › Dining Hall (MAIN-MESS)" },
+      second: { id: second.id, label: "South Campus › South Pavilion › Dining Hall (SOUTH-MESS)" } };
+  });
 }

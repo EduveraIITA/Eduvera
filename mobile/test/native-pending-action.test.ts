@@ -154,3 +154,17 @@ test('uncertain secure commit preserves its referenced upload and blocks replace
   assert.equal(JSON.parse(store.raw!).payload.file.uri, 'file:///documents/pending/committed-copy');
   const resumed = journal(store.storage, { send: async () => { sends++; } }); await resumed.hydrate(); assert.equal(await resumed.recover(context), true); assert.equal(sends, 1);
 });
+
+test('staff intake recovery reads only the exact command receipt from the same school', () => {
+  const key = id(), endpoint = '/api/v1/schools/campus/staff/profiles/';
+  const action: NativePendingAction = {
+    version: 1, domain: 'people', scope, clientId: key, ownerHref: '/more/setup/responsibilities?section=onboarding',
+    endpoint, refreshPath: `${endpoint}intake/${key}/`, method: 'POST', phase: 'accepted',
+    replayPolicy: 'same_request', createdAt: '2026-12-13T10:00:00Z',
+    payload: { kind: 'json', body: JSON.stringify({ idempotency_key: key }) },
+  };
+  assert.ok(validateNativePendingAction(action, scope, 'people'));
+  for (const refreshPath of [`${endpoint}intake/${id()}/`, action.refreshPath.replace('/campus/', '/other-campus/'), action.refreshPath + '?receipt=other']) {
+    assert.equal(validateNativePendingAction({ ...action, refreshPath }, scope, 'people'), false);
+  }
+});

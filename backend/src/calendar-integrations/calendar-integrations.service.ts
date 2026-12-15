@@ -7,6 +7,7 @@ import {config} from '../config.js';
 import {DatabaseService} from '../database/database.service.js';
 import type {Database} from '../database/types.js';
 import {AssessmentsService} from '../assessments/assessments.service.js';
+import {CampusDatesService} from '../campus-dates/campus-dates.service.js';
 import {CampusEventsService} from '../campus-events/campus-events.service.js';
 import {SchoolService} from '../school/school.service.js';
 import {serializeCalendar,type ICalendarEvent} from './ical.js';
@@ -18,6 +19,14 @@ const rangeInput=z.object({portal,student_id:z.string().uuid().optional(),from:z
 type Portal=z.infer<typeof portal>;
 interface Scope {ownerId:string;schoolId:string;schoolName:string;timezone:string;portal:Portal;studentId:string|null;calendarName:string}
 
+function subscriptionOrigin() {
+  const configured = config().PUBLIC_URL?.replace(/\/$/u, '');
+  if (!configured) return null;
+  try {
+    const url = new URL(configured);
+    return url.protocol === 'https:' && url.origin === configured && !url.port ? url.origin : null;
+  } catch { return null; }
+}
 function hash(value:string){return createHash('sha256').update(value).digest('hex');}
 function plusDays(value:string,amount:number){const date=new Date(`${value}T00:00:00Z`);date.setUTCDate(date.getUTCDate()+amount);return date.toISOString().slice(0,10);}
 function durationDays(from:string,to:string){return Math.round((Date.parse(`${to}T00:00:00Z`)-Date.parse(`${from}T00:00:00Z`))/86_400_000)+1;}
@@ -25,10 +34,11 @@ function durationDays(from:string,to:string){return Math.round((Date.parse(`${to
 @Injectable()
 export class CalendarIntegrationsService {
   constructor(private readonly db:DatabaseService,private readonly school:SchoolService,
-    private readonly assessments:AssessmentsService,private readonly campusEvents:CampusEventsService){}
+    private readonly assessments:AssessmentsService,private readonly campusEvents:CampusEventsService,private readonly campusDates:CampusDatesService){}
 
   private async scope(user:AuthUser,input:{portal:Portal;student_id?:string|undefined}):Promise<Scope>{
     const expected={principal:'admin',teacher:'staff',parent:'guardian',student:'student'}[input.portal] as 'admin'|'staff'|'guardian'|'student';
+    if (!user.is_active || input.student_id && (input.portal === 'principal' || input.portal === 'teacher')) throw new ForbiddenException('This calendar scope is unavailable.');
     let membershipQuery=this.db.selectFrom('school_memberships as membership').innerJoin('schools as school','school.id','membership.school_id')
       .select(['membership.school_id','school.name as school_name','school.timezone']).where('membership.user_id','=',user.id)
       .where('membership.role','=',expected).where('membership.is_active','=',true);
@@ -53,13 +63,13 @@ export class CalendarIntegrationsService {
       SELECT id,token_hint,created_at,last_fetched_at,revision FROM calendar_subscriptions
       WHERE owner_id=${scope.ownerId}::uuid AND school_id=${scope.schoolId}::uuid AND portal=${scope.portal}
         AND student_id IS NOT DISTINCT FROM ${scope.studentId}::uuid AND state='active' LIMIT 1`.execute(this.db)).rows[0];
-    return {scope:{portal:scope.portal,student_id:scope.studentId,calendar_name:scope.calendarName},subscription:item??null};
+    return {scope:{portal:scope.portal,student_id:scope.studentId,calendar_name:scope.calendarName},subscription:item??null,subscription_available:Boolean(selectedSimulationResources() || subscriptionOrigin())};
   }
 
   async createSubscription(request:AuthenticatedRequest){
     const input=scopeInput.parse(request.body);const scope=await this.scope(request.authUser,input);
     const simulated=selectedSimulationResources();
-    const base=simulated?'':config().PUBLIC_URL?.replace(/\/$/,'');
+    const base=simulated?'':subscriptionOrigin();
     if(!simulated&&!base)throw new BadRequestException('Calendar subscriptions require the public application URL to be configured.');
     const raw=randomBytes(32).toString('base64url');const tokenHash=hash(raw);const hint=raw.slice(-6);
     const row=await this.db.transaction().execute(async tx=>{
@@ -103,7 +113,7 @@ export class CalendarIntegrationsService {
 
   async export(request:AuthenticatedRequest,query:Record<string,string|undefined>){
     const input=rangeInput.parse(query);if(input.from>input.to||durationDays(input.from,input.to)>370)throw new BadRequestException('Choose a calendar range of up to 370 days.');
-    const scope=await this.scope(request.authUser,input);const body=await this.calendar(scope,request.authUser,input.from,input.to);
+    const scope=await this.scope(request.authUser,input);const body=await this.calendar(scope,request.authUser,input.from,input.to,{ includeInstitutionTimetable: true });
     await this.audit(this.db,request,scope,'calendar.exported',null,{portal:scope.portal,student_id:scope.studentId,from:input.from,to:input.to});
     return {body,filename:`thatcampus-${input.from}-${input.to}.ics`};
   }
@@ -124,21 +134,27 @@ export class CalendarIntegrationsService {
       throw cause;
     }
     const today=(await sql<{today:string}>`SELECT (now() AT TIME ZONE ${scope.timezone})::date::text AS today`.execute(this.db)).rows[0]!.today;
-    const body=await this.calendar(scope,user,plusDays(today,-30),plusDays(today,370),subscription.created_at);
+    const body=await this.calendar(scope,user,plusDays(today,-30),plusDays(today,370),{ generatedAt: subscription.created_at });
     await sql`UPDATE calendar_subscriptions SET last_fetched_at=now() WHERE id=${subscription.id}::uuid
       AND (last_fetched_at IS NULL OR last_fetched_at<now()-interval '15 minutes')`.execute(this.db);
     return body;
   }
 
-  private async calendar(scope:Scope,user:AuthUser,from:string,to:string,generatedAt?:Date){
-    const [holidays,timetable,events,assessments]=await Promise.all([
-      this.holidays(scope,from,to),this.timetable(scope,from,to),this.events(scope,user,from,to),this.assessmentEvents(scope,user,from,to),
+  private async calendar(scope:Scope,user:AuthUser,from:string,to:string,options: { generatedAt?: Date; includeInstitutionTimetable?: boolean } = {}){
+    const [dates,holidays,timetable,events,assessments]=await Promise.all([
+      this.campusDates.exportDates({ ...user, active_school_id: scope.schoolId }, scope.schoolId, from, to),
+      this.holidays(scope,from,to), this.timetable(scope,from,to,options.includeInstitutionTimetable === true),
+      this.events(scope,user,from,to), this.assessmentEvents(scope,user,from,to),
     ]);
+    const published = dates.map<ICalendarEvent>(date => ({
+      uid: `campus-date-${date.id}@thatcampus`, title: date.title, start: date.starts_on, end: plusDays(date.ends_on, 1),
+      allDay: true, sequence: date.revision, cancelled: date.state === 'cancelled',
+    }));
     const simulated=Boolean(selectedSimulationResources());
     return serializeCalendar({name:simulated?`Simulation · ${scope.calendarName}`:scope.calendarName,timezone:scope.timezone,
-      events:[...holidays,...timetable,...events,...assessments].map(event=>simulated?{...event,title:`Simulation · ${event.title}`,
+      events:[...published,...holidays,...timetable,...events,...assessments].map(event=>simulated?{...event,title:`Simulation · ${event.title}`,
         description:`SIMULATION ONLY — not the Live campus calendar. ${event.description??''}`}:event),
-      ...(generatedAt?{generatedAt}:{}),
+      ...(options.generatedAt ? { generatedAt: options.generatedAt } : {}),
     });
   }
 
@@ -148,8 +164,10 @@ export class CalendarIntegrationsService {
     return rows.map(row=>({uid:`holiday-${row.id}@edura`,title:row.label||'School closed',description:row.reason||'School calendar',start:row.date,end:plusDays(row.date,1),allDay:true,sequence:row.revision}));
   }
 
-  private async timetable(scope:Scope,from:string,to:string):Promise<ICalendarEvent[]>{
-    if(scope.portal==='principal')return [];
+  private async timetable(scope:Scope,from:string,to:string,includeInstitutionTimetable:boolean):Promise<ICalendarEvent[]>{
+    // The authenticated export can include the campus timetable. Existing private
+    // principal links retain their original, narrower timetable scope.
+    if(scope.portal==='principal' && !includeInstitutionTimetable)return [];
     const rows=(await sql<{id:string;date:string;starts_at:Date;ends_at:Date;title:string;room:string;class_name:string;period_number:number;plan_version:number|null}>`
       SELECT schedule.id,day::date::text AS date,
         ((day::date+schedule.starts_at) AT TIME ZONE school.timezone) AS starts_at,
@@ -162,12 +180,12 @@ export class CalendarIntegrationsService {
       JOIN class_sections section ON section.id=schedule.class_section_id
       LEFT JOIN subjects subject ON subject.id=schedule.subject_id
       WHERE NOT schedule.cancelled AND schedule.slot_type<>'break'
-        AND ((${scope.portal}='teacher' AND schedule.teacher_user_id=${scope.ownerId}::uuid)
+        AND ((${scope.portal}='principal' AND ${includeInstitutionTimetable}) OR (${scope.portal}='teacher' AND schedule.teacher_user_id=${scope.ownerId}::uuid)
           OR (${scope.portal} IN ('parent','student') AND EXISTS(SELECT 1 FROM enrollments enrollment JOIN academic_terms term ON term.id=enrollment.term_id
             WHERE enrollment.student_id=${scope.studentId}::uuid AND enrollment.class_section_id=schedule.class_section_id
               AND enrollment.term_id=schedule.term_id AND enrollment.is_active AND enrollment.enrolled_on<=day::date AND day::date BETWEEN term.starts_on AND term.ends_on)))
       ORDER BY day,schedule.starts_at,schedule.period_number`.execute(this.db)).rows;
-    return rows.map(row=>({uid:`period-${row.id}-${row.date}@edura`,title:scope.portal==='teacher'?`${row.title} · ${row.class_name}`:row.title,
+    return rows.map(row=>({uid:`period-${row.id}-${row.date}@edura`,title:scope.portal==='teacher'||scope.portal==='principal'?`${row.title} · ${row.class_name}`:row.title,
       description:`Period ${row.period_number}. Open ThatCampus for current school details.`,location:row.room,start:row.starts_at,end:row.ends_at,sequence:row.plan_version??0}));
   }
 

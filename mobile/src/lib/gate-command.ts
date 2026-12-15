@@ -10,7 +10,7 @@ export interface GateCommandInput {
 }
 export interface NativeGateCommand extends GateCommandInput {
   version: 1; scopeKey: string; schoolId: string; key: string; sourceId: string;
-  kind: 'person' | 'visitor' | 'visit' | 'visit-shared' | 'visit-sharing'; action: string; expectedRevision: number | null;
+  kind: 'person' | 'movement-correction' | 'visitor' | 'visit' | 'visit-shared' | 'visit-sharing'; action: string; expectedRevision: number | null;
   phase: 'unknown' | 'accepted' | 'obsolete'; confirmationPath: string | null; reviewPath: string | null;
 }
 
@@ -25,6 +25,37 @@ export function describeGateCommand(input: GateCommandInput, scopeKey: string, s
     if (input.path === `${root}/movements/` || input.path === `${root}/staff-movements/`) {
       kind = 'person'; sourceId = String(body[input.path === `${root}/movements/` ? 'student_id' : 'staff_profile_id'] ?? ''); action = String(body.direction);
       if (!commandId || body.identity_verified !== true || !['in', 'out'].includes(action)) return null;
+      if (body.residential_outing !== undefined) {
+        const outing = object(body.residential_outing);
+        if (input.path !== `${root}/movements/` || Object.keys(outing).length !== 2 ||
+            typeof outing.id !== 'string' || !uuid.test(outing.id) ||
+            !Number.isSafeInteger(outing.expected_revision) || Number(outing.expected_revision) < 1) return null;
+      }
+    } else if (input.path === `${root}/movement-corrections/`) {
+      kind = 'movement-correction'; sourceId = String(body.movement_id ?? ''); action = String(body.kind);
+      if (!commandId || !['student', 'staff', 'visitor'].includes(action) || typeof body.reason !== 'string' || body.reason !== body.reason.trim() ||
+          body.reason.length < 3 || body.reason.length > 500) return null;
+      const reviews = [body.outing_return, body.visitor_movement, body.pickup_exit].filter(value => value !== undefined);
+      if (reviews.length > 1 || Object.keys(body).length !== 4 + reviews.length) return null;
+      if (body.outing_return !== undefined) {
+        const outing = object(body.outing_return);
+        if (action !== 'student' || Object.keys(outing).length !== 2 || typeof outing.id !== 'string' ||
+            !uuid.test(outing.id) || !Number.isSafeInteger(outing.expected_revision) || Number(outing.expected_revision) < 1) return null;
+      }
+      if ((action === 'visitor') !== (body.visitor_movement !== undefined)) return null;
+      if (body.visitor_movement !== undefined) {
+        const movement = object(body.visitor_movement);
+        if (Object.keys(movement).length !== 2 || !['in','out'].includes(String(movement.direction)) ||
+            !Number.isSafeInteger(movement.expected_revision) || Number(movement.expected_revision) < 1) return null;
+      }
+      if (body.pickup_exit !== undefined) {
+        const pickup = object(body.pickup_exit), outing = object(pickup.outing);
+        if (action !== 'student' || Object.keys(pickup).length !== 3 || !uuid.test(String(pickup.handover_id)) ||
+            !Number.isSafeInteger(pickup.plan_revision) || Number(pickup.plan_revision) < 1 ||
+            (pickup.outing !== null && (Object.keys(outing).length !== 2 || !uuid.test(String(outing.id)) ||
+              !Number.isSafeInteger(outing.revision) || Number(outing.revision) < 1))) return null;
+      }
+      confirmationPath = `${root}/movement-corrections/${commandId}/`;
     } else {
       const visitor = input.path.match(new RegExp(`^${encodedRoot}/visitors/([^/]+)/(approve|deny|in|out)/$`));
       const visit = input.path.match(new RegExp(`^${encodedRoot}/visit-arrangements/([^/]+)/(cancel|movements|update)/$`));
@@ -42,6 +73,14 @@ export function describeGateCommand(input: GateCommandInput, scopeKey: string, s
         const source = `${root}/visit-arrangements/${sourceId}`;
         confirmationPath = `${source}/${kind !== 'visit' ? 'shared/' : ''}commands/${commandId}/`;
         reviewPath = `${source}/${kind === 'visit-sharing' ? 'sharing/' : kind === 'visit-shared' ? 'shared/' : ''}`;
+      }
+      if (kind === 'visit' && body.correction !== undefined) {
+        const correction = object(body.correction);
+        if (action !== 'movement_recorded' || Object.keys(body).length !== 5 || Number(revision) < 1 ||
+            Object.keys(correction).length !== 2 || !uuid.test(String(correction.movement_id)) ||
+            typeof correction.reason !== 'string' || correction.reason !== correction.reason.trim() || correction.reason.length < 3 || correction.reason.length > 500 ||
+            (body.direction !== 'in' && body.direction !== 'out') || !Number.isSafeInteger(body.observed_count) ||
+            Number(body.observed_count) < 1 || Number(body.observed_count) > 5000 || body.occurred_at !== undefined) return null;
       }
       if (kind === 'visit-shared') {
         const sharing = input.sharing;
@@ -76,13 +115,57 @@ export function validateNativeGateCommand(value: unknown, scopeKey: string, scho
 }
 export function nativeGateAcceptedResult(command: NativeGateCommand, value: unknown, receipt = false): boolean {
   const result = object(value);
-  if (command.kind === 'person') return !receipt && result.saved === true && typeof result.id === 'string' && uuid.test(result.id);
+  if (command.kind === 'person') {
+    if (receipt || result.saved !== true || typeof result.id !== 'string' || !uuid.test(result.id)) return false;
+    const requested = object(JSON.parse(command.body)).residential_outing;
+    const outing = object(result.residential_outing);
+    if (requested === undefined) return result.residential_outing === undefined;
+    const exact = object(requested);
+    return outing.id === exact.id && outing.revision === Number(exact.expected_revision) + 1 &&
+      outing.state === (command.action === 'out' ? 'away' : 'returned');
+  }
+  if (command.kind === 'movement-correction') {
+    const body = object(JSON.parse(command.body));
+    if (result.id !== command.key || result.movement_id !== command.sourceId || result.kind !== command.action ||
+        result.reason !== body.reason || typeof result.recorded_at !== 'string' || !Number.isFinite(Date.parse(result.recorded_at))) return false;
+    if (body.visitor_movement !== undefined) {
+      const expected = object(body.visitor_movement), movement = object(result.visitor_movement);
+      return movement.direction === expected.direction && movement.revision === Number(expected.expected_revision) + 1 &&
+        movement.state === (expected.direction === 'in' ? 'approved' : 'inside');
+    }
+    if (body.pickup_exit !== undefined) {
+      const expected = object(body.pickup_exit), pickup = object(result.pickup_exit);
+      const oldOuting = object(expected.outing), outing = object(pickup.outing);
+      return result.outing_return === undefined && result.visitor_movement === undefined &&
+        pickup.handover_id === expected.handover_id && pickup.plan_revision === expected.plan_revision &&
+        uuid.test(String(pickup.replacement_plan_id)) && ['planned','exception'].includes(String(pickup.replacement_state)) &&
+        (expected.outing === null ? pickup.outing === null : outing.id === oldOuting.id && outing.revision === Number(oldOuting.revision) + 1);
+    }
+    if (result.pickup_exit !== undefined) return false;
+    if (body.outing_return === undefined) return result.outing_return === undefined && result.visitor_movement === undefined;
+    const expected = object(body.outing_return), outing = object(result.outing_return);
+    return outing.id === expected.id && outing.revision === Number(expected.expected_revision) + 1 && outing.state === 'away';
+  }
   if (command.kind === 'visitor') {
     const visitor = object(result.visitor), state = ({ approve: 'approved', deny: 'denied', in: 'inside', out: 'out' } as Record<string, string>)[command.action];
-    return !receipt && result.saved === true && visitor.id === command.sourceId && visitor.state === state && visitor.revision === Number(command.expectedRevision) + 1;
+    if (receipt || result.saved !== true || visitor.id !== command.sourceId) return false;
+    const revision = Number(command.expectedRevision) + 1;
+    if (visitor.state === state && visitor.revision === revision) return true;
+    const decision = object(result.decision);
+    return (command.action === 'approve' || command.action === 'deny') && visitor.school_id === command.schoolId
+      && Number.isSafeInteger(visitor.revision) && Number(visitor.revision) >= revision
+      && decision.visitor_id === command.sourceId && decision.school_id === command.schoolId
+      && decision.action === command.action && decision.revision === revision;
   }
   if (command.kind === 'visit') {
     const visit = object(result.visit);
+    const body = object(JSON.parse(command.body));
+    if (body.correction !== undefined) {
+      const original = object(body.correction), corrected = object(result.movement_correction);
+      return visit.id === command.sourceId && Number.isSafeInteger(visit.revision) && Number(visit.revision) >= Number(command.expectedRevision)+1 &&
+        corrected.movement_id === original.movement_id && corrected.direction === body.direction && corrected.observed_count === body.observed_count &&
+        corrected.revision === Number(command.expectedRevision)+1;
+    }
     return visit.id === command.sourceId && Number.isSafeInteger(visit.revision) && Number(visit.revision) > Number(command.expectedRevision);
   }
   if (command.kind === 'visit-sharing') {

@@ -35,3 +35,33 @@ test('an exact indoor resource keeps its footprint and floor-local focus even wi
  assert.ok(focused.bounds.width<7);assert.ok(focused.bounds.height<7);assert.ok(focused.key.includes('desk'));assert.equal(JSON.stringify(document),before);
  const lone=nativeCampusPlaceFocus({...document,elements:[desk]},desk.id,'2d','floor')!;assert.ok(lone.bounds.width<3,'a lone resource cannot borrow outdoor campus corners for padding');
 });
+
+test('editor Fit centers the whole drawing between the left palette and bottom tray', () => {
+  const editor = { width: 1024, height: 680, leftInset: 344, rightInset: 16, topInset: 74, bottomInset: 210, allowFitPan: true };
+  const framed = resolveNativeCampusCamera(null, input({ size: editor, focus: null, overview: true }));
+  const visible = sceneViewportInsets(editor);
+  const draw = framed.frame.viewport;
+  assert.equal(framed.frame.intent, 'fit');
+  close(draw.x + draw.scale * (bounds.x + bounds.width / 2), visible.left + visible.width / 2);
+  close(draw.y + draw.scale * (bounds.y + bounds.height / 2), visible.top + visible.height / 2);
+  assert.ok(draw.x >= visible.left && draw.y >= visible.top);
+  assert.ok(draw.x + draw.scale * bounds.width <= editor.width - visible.right);
+  assert.ok(draw.y + draw.scale * bounds.height <= editor.height - visible.bottom);
+});
+
+test('editor overlay transitions preserve a manual mapping until explicit Fit', () => {
+  const editor = { width: 1024, height: 680, topInset: 74, bottomInset: 65, allowFitPan: true };
+  const first = resolveNativeCampusCamera(null, input({ size: editor }));
+  const fitting = resolveNativeCampusCamera(first.frame, input({ size: editor, camera: initialCampusCamera }));
+  assert.deepEqual(fitting.frame.viewport, fitSceneViewport(editor, bounds));
+  const panned = resolveNativeCampusCamera(fitting.frame, input({ size: editor, camera: { ...fitting.camera, x: fitting.camera.x + 140, y: fitting.camera.y + 40 } }));
+  assert.equal(panned.frame.intent, 'manual');
+  const panels = { ...editor, leftInset: 340, bottomInset: 210 };
+  const opened = resolveNativeCampusCamera(panned.frame, input({ size: panels, camera: panned.camera }));
+  close(opened.frame.viewport.x, panned.frame.viewport.x);
+  close(opened.frame.viewport.y, panned.frame.viewport.y);
+  close(opened.frame.viewport.scale, panned.frame.viewport.scale);
+  const fitted = resolveNativeCampusCamera(opened.frame, input({ size: panels, camera: initialCampusCamera }));
+  assert.equal(fitted.frame.intent, 'fit');
+  assert.deepEqual(fitted.frame.viewport, fitSceneViewport(panels, bounds));
+});

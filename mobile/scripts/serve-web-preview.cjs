@@ -120,8 +120,8 @@ function proxy(req, res, upstream, native = false) {
 function contained(root, filename) { return filename === root || filename.startsWith(root + path.sep); }
 
 /** Static export or web-only Metro development host. Factory targets are
- * loopback-only; the CLI keeps API8000 and binds only127.0.0.1. */
-function createServer({ exportRoot = DEFAULT_EXPORT_ROOT, upstreamOrigin = 'http://127.0.0.1:8000', publicOrigin: configuredPublicOrigin, mode = 'static', metroOrigin = 'http://[::1]:8084', publicRoot = path.resolve(__dirname, '../public') } = {}) {
+ * loopback-only; the CLI keeps API8001 and binds only127.0.0.1. */
+function createServer({ exportRoot = DEFAULT_EXPORT_ROOT, upstreamOrigin = 'http://127.0.0.1:8001', publicOrigin: configuredPublicOrigin, mode = 'static', metroOrigin = 'http://[::1]:8084', publicRoot = path.resolve(__dirname, '../public') } = {}) {
   if (!['static', 'development'].includes(mode)) throw new Error('Use static or development preview mode.');
   const upstream = checkedUpstream(upstreamOrigin), publicOrigin = checkedPublicOrigin(configuredPublicOrigin);
   const root = mode === 'static' ? fs.realpathSync(exportRoot) : null;

@@ -193,6 +193,7 @@ export const publishedSchedulePeriodSchema = z.object({
   slot_type: z.enum(["class", "break", "activity"]),
   subject: campusModelEntitySchema.nullable().default(null),
   teacher_user_id: z.string().uuid().nullable().default(null),
+  teacher_person_id: z.string().uuid().optional(),
   space: campusModelEntitySchema.nullable().default(null),
   room_snapshot: z.string().trim().max(80).default(""),
 }).strict().refine((value) => value.ends_at > value.starts_at, {
@@ -331,9 +332,11 @@ export const publishedDayPlanPeriodSchema = z.object({
   cancelled: z.boolean(),
   subject: campusModelEntitySchema.nullable().default(null),
   teacher_user_id: z.string().uuid().nullable().default(null),
+  teacher_person_id: z.string().uuid().optional(),
   space: campusModelEntitySchema.nullable().default(null),
   room_snapshot: z.string().trim().max(80).default(""),
-}).strict().refine((value) => value.ends_at > value.starts_at, {
+}).strict().refine((value) => !value.teacher_person_id || (!value.teacher_user_id && value.slot_type === "class"),
+  "Choose one teacher for the teaching period.").refine((value) => value.ends_at > value.starts_at, {
   path: ["ends_at"],
   message: "Period end must follow its start.",
 });

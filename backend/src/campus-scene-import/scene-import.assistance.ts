@@ -5,6 +5,13 @@ import { reviewedPlaceElementKinds } from '../campus-scenes/reviewed-places.cont
 
 const A2UI_BASIC_CATALOG = 'https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json';
 const MAX_SUGGESTIONS = 5;
+export const campusResearchSuggestion = z.object({
+  name: z.string().trim().min(2).max(120),
+  detail: z.string().trim().min(2).max(260),
+  source: z.number().int().min(1).max(4),
+}).strict();
+export type CampusResearch = { status: 'unavailable' | 'limited' | 'ready' | 'no_results'; suggestions: { name: string; detail: string; url: string }[] };
+
 const placeNames: Record<string, string> = {
   building: 'Building', wing: 'Wing', library: 'Library', laboratory: 'Laboratory',
   office: 'Office', auditorium: 'Auditorium', hostel: 'Hostel', workshop: 'Workshop',
@@ -18,10 +25,14 @@ const identifiedPlaceNames: Record<string, RegExp> = {
 export type AssistanceStatus = 'ai' | 'map_only' | 'simulation';
 
 export function mappedPlaceCandidates(document: SceneDocument) {
+  const seen = new Set<string>();
   return document.elements.flatMap(element => {
     if (element.id === 'map-boundary' && document.source.map_coverage) return [];
     const allowedKinds = reviewedPlaceElementKinds(element);
     if (!allowedKinds.length) return [];
+    const group = element.source_feature_id ?? element.id;
+    if (seen.has(group)) return [];
+    seen.add(group);
     const namedKind = allowedKinds.find(kind => identifiedPlaceNames[kind]?.test(element.label));
     const defaultKind = element.asset_key === 'sports' ? 'sports_area' : namedKind ?? allowedKinds[0]!;
     const obscured = /^(Building|Gate|Map surface|Lawn|Sports ground|Water|Parking) \d+$/u.test(element.label);
@@ -62,7 +73,7 @@ export const CAMPUS_MAP_HINT_INSTRUCTION = [
 
 type ActionContext = Record<string, string | { '@path': string }>;
 
-export function campusMapAssistance(importId: string, candidates: Candidate[], status: AssistanceStatus, model?: CampusMapHints) {
+export function campusMapAssistance(importId: string, candidates: Candidate[], status: AssistanceStatus, model?: CampusMapHints, research?: CampusResearch) {
   const byId = new Map(candidates.map(candidate => [candidate.id, candidate]));
   const suggested = new Map<string, { candidate: Candidate; question?: string; kind: string }>();
   for (const hint of model?.hints ?? []) {
@@ -118,6 +129,7 @@ export function campusMapAssistance(importId: string, candidates: Candidate[], s
   }
   return {
     status: effectiveStatus,
+    ...(research ? { research } : {}),
     messages: [{
       version: '1.0' as const,
       createSurface: {

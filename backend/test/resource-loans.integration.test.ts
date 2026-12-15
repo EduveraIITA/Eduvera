@@ -8,6 +8,8 @@ import type { Database } from '../src/database/types.js';
 import { createLiveExecutionEnvironment } from '../src/campus-model-core/execution-environment.runtime.js';
 import { executionEnvironmentStorage } from '../src/campus-model-core/execution-time.runtime.js';
 import { readResourceLoansReadiness } from '../src/resource-loans/resource-loan-readiness.js';
+import { ResourceLoanDueNoticesService } from '../src/resource-loans/resource-loan-due-notices.service.js';
+import { ExecutionDataPlaneScope } from '../src/database/execution-data-plane.js';
 import { StaffOperationsService } from '../src/staff-operations/staff-operations.service.js';
 import { createStaffCoverageReconciliationTestDouble } from './staff-coverage-reconciliation.test-support.js';
 import { academicScaffoldingCounts } from './learning-offerings.test-support.js';
@@ -27,13 +29,60 @@ const receive=(f:Fixture,revision:number,parts:Array<{part_id:string;quantity:nu
 const at=<T>(f:Fixture,now:string,fn:()=>Promise<T>)=>executionEnvironmentStorage.run(createLiveExecutionEnvironment({institution_id:f.schoolId,clock:{now:()=>new Date(now),nowIso:()=>now}}),fn);
 
 describe.skipIf(!enabled)('Resources exact physical custody owner',()=>{
+ it('records one current overdue bell notice per deadline and recipient until return or changed terms',async()=>{
+  const f=await createResourceLoanFixture(db),worker=new ResourceLoanDueNoticesService(db,new ExecutionDataPlaneScope(),f.events);
+  const deadline=new Date(Date.parse(f.now)+1).toISOString();
+  let loan=await f.run(()=>f.resources.issue(f.user,f.schoolId,issueInput(f,{due_at:deadline,components:[{label:'Charger',quantity:1}]})));
+  const find=()=>db.selectFrom('notifications').select(['id','recipient_id','body','routine_category'])
+    .where('title','=','Equipment return overdue').where('link','=',`/areas/resources?loan_id=${loan.id}`).execute();
+  expect(await at(f,deadline,()=>worker.enqueueDue())).toBe(0);
+  const overdue=new Date(Date.parse(deadline)+1).toISOString();
+  expect((await at(f,overdue,()=>f.resources.detail(f.borrower,f.schoolId,loan.id))).state).toBe('overdue');
+  expect(await find()).toEqual([]);
+  const added=await at(f,overdue,()=>Promise.all([worker.enqueueDue(),worker.enqueueDue()]));
+  expect(added.reduce((sum,count)=>sum+count,0)).toBe(2);
+  const notices=await find();
+  expect(notices.map(notice=>notice.recipient_id).sort()).toEqual([f.borrower.id,f.user.id].sort());
+  expect(notices.every(notice=>notice.routine_category===null&&!notice.body.includes('Camera'))).toBe(true);
+  const visible=async(notice:typeof notices[number],actor=notice.recipient_id)=>(await sql<{visible:boolean}>`
+    SELECT notification_is_currently_visible(${notice.id}::uuid,${actor}::uuid) visible`.execute(db)).rows[0]?.visible;
+  for(const notice of notices) expect(await visible(notice)).toBe(true);
+  expect(await visible(notices[0]!,randomUUID())).toBe(false);
+  const borrower=notices.find(notice=>notice.recipient_id===f.borrower.id)!;
+  await db.updateTable('school_memberships').set({is_active:false}).where('school_id','=',f.schoolId).where('user_id','=',f.borrower.id).execute();
+  expect(await visible(borrower)).toBe(false);
+  await db.updateTable('school_memberships').set({is_active:true}).where('school_id','=',f.schoolId).where('user_id','=',f.borrower.id).execute();
+  const main=loan.parts.find(part=>part.kind==='item')!;
+  const extra=loan.parts.find(part=>part.kind==='component')!;
+  loan=await at(f,overdue,()=>f.resources.recordReturn(f.user,f.schoolId,loan.id,receive(f,loan.revision,[{part_id:main.id,quantity:1,condition:'usable'}])));
+  expect(loan.outstanding_count).toBe(1);
+  expect(await at(f,overdue,()=>worker.enqueueDue())).toBe(0);
+  loan=await at(f,overdue,()=>f.resources.changeDue(f.user,f.schoolId,loan.id,{...command(loan.revision),
+    due_at:new Date(Date.now()+60_000).toISOString(),reason:'Confirmed a revised return time'}));
+  for(const notice of notices) expect(await visible(notice)).toBe(false);
+  loan=await at(f,overdue,()=>f.resources.changeDue(f.user,f.schoolId,loan.id,{...command(loan.revision),due_at:deadline,reason:'Restored original agreement'}));
+  expect(await at(f,overdue,()=>worker.enqueueDue())).toBe(2);
+  const updated=await find();expect(updated).toHaveLength(4);
+  loan=await at(f,overdue,()=>f.resources.recordReturn(f.user,f.schoolId,loan.id,receive(f,loan.revision,[{part_id:extra.id,quantity:1,condition:'usable'}])));
+  for(const notice of updated) expect(await visible(notice)).toBe(false);
+  expect(await at(f,overdue,()=>worker.enqueueDue())).toBe(0);
+ },60_000);
+
  it('starts from canonical People and topology alone, retains exact commands, and never invents a second catalogue',async()=>{
-  const f=await createResourceLoanFixture(db),input=issueInput(f,{components:[{label:'Charger',quantity:1}]}),loan=await f.run(()=>f.resources.issue(f.user,f.schoolId,input));
+  const f=await createResourceLoanFixture(db),input=issueInput(f,{components:[{label:'Charger',quantity:1}]});
+  const before=await academicScaffoldingCounts(db,f.schoolId),loan=await f.run(()=>f.resources.issue(f.user,f.schoolId,input));
   expect(loan).toMatchObject({id:input.command_id,revision:1,outstanding_count:2,state:'outstanding',holding_id:f.holdingId});
-  expect(await academicScaffoldingCounts(db,f.schoolId)).toEqual({students:0,staff:0,classes:0,terms:0,enrollments:0,guardians:0,roles:0,schedules:0});
+  expect(before).toMatchObject({students:0,classes:0,terms:0,enrollments:0,guardians:0,roles:0,schedules:0});
+  expect(await academicScaffoldingCounts(db,f.schoolId)).toEqual(before);
   expect(await f.run(()=>f.resources.issue(f.user,f.schoolId,input))).toMatchObject({id:loan.id,revision:1});
   await expect(f.run(()=>f.resources.issue(f.user,f.schoolId,{...input,custody_purpose:'Changed command payload'}))).rejects.toThrow('different resource work');
   expect(await f.run(()=>f.resources.confirmation(f.user,f.schoolId,loan.id,input.command_id))).toMatchObject({state:'accepted',result:{id:loan.id,revision:1}});
+  const notice=await db.selectFrom('notifications').select(['id','recipient_id','title','body','attention_eligible','routine_category'])
+   .where('link','=',`/areas/resources?loan_id=${loan.id}`).execute();
+  expect(notice).toMatchObject([{
+   recipient_id:f.borrower.id,title:'Borrowing record created',
+   body:'Open Resources to review the saved record.',attention_eligible:false,routine_category:'equipment_activity',
+  }]);
   const missing=randomUUID();expect(await f.run(()=>f.resources.confirmation(f.user,f.schoolId,missing,missing))).toEqual({state:'not_found'});
   await expect(f.run(()=>f.resources.confirmation(f.user,f.schoolId,randomUUID(),input.command_id))).rejects.toThrow();
   expect((await f.run(()=>f.resources.options(f.user,f.schoolId,{holding_id:f.holdingId}))).holdings.find(item=>item.id===f.holdingId)).toMatchObject({available:false,active_loan_id:loan.id});
@@ -44,6 +93,12 @@ describe.skipIf(!enabled)('Resources exact physical custody owner',()=>{
   expect(native.command_id).not.toBe(input.command_id);
   expect(await db.selectFrom('campus_model_commands').select(['state','command_type','expected_revision']).where('id','=',native.command_id).executeTakeFirstOrThrow()).toEqual({state:'accepted',command_type:'resource_loans.issue',expected_revision:0});
   expect(await f.run(()=>f.resources.workspace(f.user,f.schoolId,{search:'Sana Borrower'}))).toMatchObject({loans:[{id:loan.id}]});
+  const currentVisibility = () => sql<{visible:boolean}>`SELECT notification_is_currently_visible(
+    ${notice[0]!.id}::uuid,${f.borrower.id}::uuid) AS visible`.execute(db);
+  expect((await currentVisibility()).rows[0]?.visible).toBe(true);
+  await db.updateTable('school_memberships').set({is_active:false})
+   .where('school_id','=',f.schoolId).where('user_id','=',f.borrower.id).execute();
+  expect((await currentVisibility()).rows[0]?.visible).toBe(false);
  },60_000);
 
  it('keeps a whole kit unavailable on partial or damaged receipt and appends exact corrections without rewriting evidence',async()=>{
@@ -238,9 +293,11 @@ describe.skipIf(!enabled)('Resources exact physical custody owner',()=>{
   expect(Object.keys(options.people[0]!).sort()).toEqual(['id','label','revision']);
   await expect(run(()=>f.people.list(operator,f.schoolId,{}))).rejects.toThrow();
   await expect(run(()=>f.people.create(resourceLoanRequest(operator),f.schoolId,{first_name:'No broad SIS grant',idempotency_key:randomUUID()}))).rejects.toThrow();
+  const before=await academicScaffoldingCounts(db,f.schoolId);
   const loan=await run(()=>f.resources.issue(operator,f.schoolId,issueInput(f,{borrower_person_id:f.custodianPersonId})));
   expect(loan).toMatchObject({custodian:{id:profileSource.person_id},borrower:{id:f.custodianPersonId},outstanding_count:1});
-  expect(await academicScaffoldingCounts(db,f.schoolId)).toEqual({students:0,staff:1,classes:0,terms:0,enrollments:0,guardians:0,roles:0,schedules:0});
+  expect(before).toMatchObject({students:0,classes:0,terms:0,enrollments:0,guardians:0,roles:0,schedules:0});
+  expect(await academicScaffoldingCounts(db,f.schoolId)).toEqual(before);
  },60_000);
 
  it('retains an existing borrower follow-up without guessing a replacement when custodian permission is revoked',async()=>{

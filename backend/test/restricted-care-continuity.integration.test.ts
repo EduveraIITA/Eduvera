@@ -8,6 +8,7 @@ import { SimulationSnapshotStore } from "../src/database/simulation-snapshot-sto
 import { createSimulationBranch, SimulationBranchDriver } from "../src/database/simulation-branch.driver.js";
 import { simulationRequestEnvironment } from "../src/database/simulation-world.service.js";
 import { executionEnvironmentStorage } from "../src/campus-model-core/execution-time.runtime.js";
+import { RequestsService } from "../src/requests/requests.service.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
 import { createRestrictedCareContinuityFixture } from "./restricted-care-continuity.test-support.js";
 
@@ -131,6 +132,8 @@ describe.runIf(enabled)("restricted care exact intake and confidential continuit
   it.runIf(Boolean(process.env.RESTRICTED_CARE_SIMULATION_TEST_TARGET_URL))("uses real COW commands for new private intake and same-route recovery without changing Live or sibling; captured narratives remain omitted", async () => {
     const f = await fixture(), original = await f.run(() => f.service.openCase(f.reporter, f.schoolId, f.intake()));
     const before = await database.selectFrom("restricted_care_cases").selectAll().where("school_id", "=", f.schoolId).execute();
+    const intakeRoutes = (await f.run(() => f.service.workspace(f.admin, f.schoolId))).routes;
+    expect(intakeRoutes).toEqual({ primary: 2, alternate: 1 });
     const store = new SimulationSnapshotStore(sourceUrl, requireIsolatedTestDatabaseUrl(process.env.RESTRICTED_CARE_SIMULATION_TEST_TARGET_URL), 4), opened: DatabaseService[] = [];
     try {
       const snapshot = await store.capture(f.schoolId, f.now);
@@ -144,22 +147,44 @@ describe.runIf(enabled)("restricted care exact intake and confidential continuit
       };
       const world = await open(), sibling = await open(), input = f.intake({ details: "Synthetic new branch-only protected note. It must never be copied back into Live or another branch." });
       await world.run(async () => {
+        expect((await world.service.workspace(f.admin, f.schoolId)).routes).toEqual(intakeRoutes);
         expect(await world.service.caseDetail(f.owner, f.schoolId, original.id)).toMatchObject({ entries: [], source_content_omitted: true });
         const accepted = await world.service.openCase(f.reporter, f.schoolId, input);
         expect(await world.service.discovery(f.owner, f.schoolId)).toEqual({ can_report: true, can_manage_team: true, has_assignments: true });
         expect((await world.service.caseDetail(f.owner, f.schoolId, accepted.id)).entries[0]!.note).toBe(input.details);
         expect(await world.service.openCase(f.reporter, f.schoolId, input)).toEqual(accepted);
+        expect(await world.service.ownerWork(f.owner, f.schoolId)).toEqual(expect.arrayContaining([expect.objectContaining({ id: accepted.id, revision: accepted.revision })]));
+        expect(await world.service.ownerWork(f.reporter, f.schoolId)).toEqual([]);
+        expect(await world.service.ownerWork(f.admin, f.schoolId)).toEqual([]);
         await world.db.updateTable("school_memberships").set({ is_active: false }).where("school_id", "=", f.schoolId).where("user_id", "=", f.owner.id).execute();
         expect(await world.service.discovery(f.owner, f.schoolId)).toEqual({ can_report: false, can_manage_team: false, has_assignments: false });
+        expect(await world.service.ownerWork(f.owner, f.schoolId)).toEqual([]);
+        expect((await world.service.workspace(f.admin, f.schoolId)).routes).toEqual({ primary: 1, alternate: 1 });
         const recovery = { command_id: randomUUID(), expected_revision: 1, owner_user_id: f.successor.id, note: "Synthetic branch-only responsibility restoration; not a real safeguarding decision." };
         await world.service.recoverOwner(f.admin, f.schoolId, accepted.id, recovery);
         expect((await world.service.caseDetail(f.successor, f.schoolId, accepted.id)).access.assignment_role).toBe("owner");
+        expect(await world.service.ownerWork(f.successor, f.schoolId)).toEqual([expect.objectContaining({ id: accepted.id, revision: 2 })]);
+        const namespace = f.scope.current()!.namespace_id;
+        const requests = new RequestsService(world.db, undefined, f.scope, undefined, world.service);
+        const work = await requests.workspaceItems(f.successor, {
+          school_id: f.schoolId, school_name: "Synthetic care institution", timezone: "Asia/Kolkata",
+          environment_namespace_id: namespace, recorded_at: f.now, membership_roles: ["staff"],
+          relationships: [], assignments: [],
+        });
+        expect(work.filter(item => item.kind === "restricted_care_case")).toEqual([
+          expect.objectContaining({ source_id: accepted.id, source_revision: 2 }),
+        ]);
+        expect(JSON.stringify(work)).not.toContain(input.details);
         expect(await world.service.confirm(f.admin, f.schoolId, recovery.command_id)).toMatchObject({ state: "accepted", result: { id: accepted.id, revision: 2 } });
       });
       expect(await database.selectFrom("restricted_care_cases").selectAll().where("school_id", "=", f.schoolId).execute()).toEqual(before);
       expect((await database.selectFrom("school_memberships").select("is_active").where("school_id", "=", f.schoolId).where("user_id", "=", f.owner.id).executeTakeFirstOrThrow()).is_active).toBe(true);
       expect(await f.run(() => f.service.discovery(f.owner, f.schoolId))).toEqual({ can_report: true, can_manage_team: true, has_assignments: true });
+      expect((await f.run(() => f.service.workspace(f.admin, f.schoolId))).routes).toEqual(intakeRoutes);
+      expect(await f.run(() => f.service.ownerWork(f.owner, f.schoolId))).toEqual([expect.objectContaining({ id: original.id, revision: original.revision })]);
       await sibling.run(async () => {
+        expect((await sibling.service.workspace(f.admin, f.schoolId)).routes).toEqual(intakeRoutes);
+        expect(await sibling.service.ownerWork(f.owner, f.schoolId)).toEqual([expect.objectContaining({ id: original.id, revision: original.revision })]);
         expect(await sibling.db.selectFrom("restricted_care_cases").selectAll().where("school_id", "=", f.schoolId).execute()).toEqual(before);
         expect((await sibling.service.confirm(f.reporter, f.schoolId, input.command_id)).state).toBe("not_found");
       });

@@ -1,3 +1,5 @@
+import { includeCampusLocation } from '../../common/campus-location-filter.js';
+import { placeDisplayCode, campusPlaceCaption, campusPlaceTrail } from '../../common/campus-place-trail.js';
 import {
   ConflictException,
   ForbiddenException,
@@ -20,6 +22,7 @@ import { ResourceLoansService } from "../../resource-loans/resource-loans.servic
 import { retainOperatingDestination } from "../../institution-onboarding/operating-resume.js";
 import { institutionSchoolPermission } from "../../roles/authorization.js";
 import { AccommodationAccess } from "./accommodation.access.js";
+import { hostelEligibility } from './hostel-eligibility.js';
 import {
   AccommodationModel,
   type AccommodationCoordinationReceipt,
@@ -46,6 +49,10 @@ import type {
 type Tx = Transaction<Database>;
 type Stay = Selectable<AccommodationStayTable>;
 type Room = Selectable<AccommodationRoomTable>;
+const spaceCaption = campusPlaceCaption(sql`space.school_id`, sql`space.campus_id`, sql`space.id`, sql`campus.name`, sql`space.code`);
+const holdingCaption = sql<string>`concat_ws(' › ',campus.name,
+  ${campusPlaceTrail(sql`holding.school_id`, sql`holding.campus_id`, sql`holding.space_id`)},
+  concat_ws(' · ',holding.name,holding.asset_tag))`;
 type EndpointCache = Map<
   string,
   Promise<{ person_id: string; user_id: string } | null>
@@ -321,18 +328,48 @@ export class AccommodationService {
       fail("Choose an active physical campus place.");
     return { id: row.id, label: row.name };
   }
-  private async roomDto(tx: Tx, room: Room) {
-    return (await this.roomDtos(tx, [room]))[0]!;
+  private placePaths(tx: Tx, school: string, spaceIds: string[]) {
+    return sql<{
+        root_id: string;
+        id: string;
+        label: string;
+      }>`WITH RECURSIVE ancestors AS(
+        SELECT id AS root_id,id,name,parent_space_id,campus_id,0 AS depth FROM campus_spaces WHERE school_id=${school}::uuid AND id=ANY(${spaceIds}::uuid[])
+        UNION ALL SELECT child.root_id,parent.id,parent.name,parent.parent_space_id,parent.campus_id,child.depth+1 FROM campus_spaces parent JOIN ancestors child ON parent.id=child.parent_space_id AND parent.campus_id=child.campus_id WHERE parent.school_id=${school}::uuid AND child.depth<32)
+        SELECT root_id,id,label FROM(SELECT DISTINCT ancestor.root_id,campus.id,campus.name AS label,1000 AS sort FROM institution_campuses campus JOIN ancestors ancestor ON ancestor.campus_id=campus.id WHERE campus.school_id=${school}::uuid
+         UNION ALL SELECT root_id,id,name AS label,depth AS sort FROM ancestors) path ORDER BY root_id,sort DESC`.execute(
+        tx,
+      );
   }
-  private async roomDtos(tx: Tx, rooms: Room[]) {
+  private async hostelRules(tx: Tx, school: string, spaceId: string) {
+    const path = await sql<{ hostel_id: string; label: string; revision: number; rules: unknown }>`
+      WITH RECURSIVE path AS (
+        SELECT id,parent_space_id,campus_id,name,kind,status,revision,attributes,ARRAY[id] AS visited
+        FROM campus_spaces WHERE school_id=${school}::uuid AND id=${spaceId}::uuid
+        UNION ALL
+        SELECT parent.id,parent.parent_space_id,parent.campus_id,parent.name,parent.kind,parent.status,parent.revision,parent.attributes,path.visited||parent.id
+        FROM campus_spaces parent JOIN path ON parent.id=path.parent_space_id AND parent.campus_id=path.campus_id
+        WHERE parent.school_id=${school}::uuid AND NOT parent.id=ANY(path.visited) AND cardinality(path.visited)<33
+      ) SELECT id AS hostel_id,name AS label,revision,attributes->'hostel_eligibility' AS rules
+      FROM path WHERE kind='hostel' AND status='active' AND attributes ? 'hostel_eligibility' ORDER BY id`.execute(tx);
+    return path.rows.map(({ rules, ...hostel }) => {
+      const result = hostelEligibility.safeParse(rules);
+      if (!result.success) throw new ConflictException('The saved hostel eligibility rules need review before assigning this room.');
+      return { ...hostel, ...result.data };
+    });
+  }
+  private async roomDto(tx: Tx, room: Room, includeOccupancy = false) {
+    return (await this.roomDtos(tx, [room], includeOccupancy))[0]!;
+  }
+  private async roomDtos(tx: Tx, rooms: Room[], includeOccupancy = false) {
     if (!rooms.length) return [];
     const school = rooms[0]!.school_id,
       roomIds = rooms.map((room) => room.id),
       spaceIds = rooms.map((room) => room.space_id);
-    const [spaces, types, places, furnishings, path] = await Promise.all([
+    const [spaces, types, places, furnishings, path, occupancy] = await Promise.all([
       tx
         .selectFrom("campus_spaces")
-        .select(["id", "name"])
+        .select(["id", "name", "code"])
         .where("school_id", "=", school)
         .where("id", "in", spaceIds)
         .execute(),
@@ -353,8 +390,11 @@ export class AccommodationService {
             .onRef("holding.id", "=", "place.holding_id")
             .onRef("holding.school_id", "=", "place.school_id"),
         )
+        .leftJoin("institution_campuses as campus", (join) =>
+          join.onRef("campus.id", "=", "holding.campus_id").onRef("campus.school_id", "=", "holding.school_id"),
+        )
         .selectAll("place")
-        .select(["holding.name as holding_name"])
+        .select(holdingCaption.as("holding_label"))
         .where("place.school_id", "=", school)
         .where("place.room_id", "in", roomIds)
         .orderBy("place.label")
@@ -370,18 +410,14 @@ export class AccommodationService {
        SELECT holding.*,row_number() OVER(PARTITION BY space_id ORDER BY name,id) AS ordinal FROM campus_resource_holdings holding WHERE school_id=${school}::uuid AND space_id=ANY(${spaceIds}::uuid[]) AND state<>'retired') holding WHERE ordinal<=51 ORDER BY space_id,name,id`.execute(
         tx,
       ),
-      sql<{
-        root_id: string;
-        id: string;
-        label: string;
-      }>`WITH RECURSIVE ancestors AS(
-        SELECT id AS root_id,id,name,parent_space_id,campus_id,0 AS depth FROM campus_spaces WHERE school_id=${school}::uuid AND id=ANY(${spaceIds}::uuid[])
-        UNION ALL SELECT child.root_id,parent.id,parent.name,parent.parent_space_id,parent.campus_id,child.depth+1 FROM campus_spaces parent JOIN ancestors child ON parent.id=child.parent_space_id WHERE parent.school_id=${school}::uuid AND child.depth<32)
-        SELECT root_id,id,label FROM(SELECT DISTINCT ancestor.root_id,campus.id,campus.name AS label,1000 AS sort FROM institution_campuses campus JOIN ancestors ancestor ON ancestor.campus_id=campus.id WHERE campus.school_id=${school}::uuid
-         UNION ALL SELECT root_id,id,name AS label,depth AS sort FROM ancestors) path ORDER BY root_id,sort DESC`.execute(
-        tx,
-      ),
+      this.placePaths(tx, school, spaceIds),
+      includeOccupancy ? tx.selectFrom("accommodation_stays").select("room_id")
+        .select(({ fn }) => fn.countAll<number>().as("occupied"))
+        .where("school_id", "=", school).where("room_id", "in", roomIds)
+        .where("actual_move_in_at", "is not", null).where("actual_move_out_at", "is", null)
+        .groupBy("room_id").execute() : [],
     ]);
+    const occupiedByRoom = new Map(occupancy.map(row => [row.room_id, Number(row.occupied)]));
     const spaceById = new Map(spaces.map((space) => [space.id, space])),
       typeById = new Map(types.map((type) => [type.id, type]));
     return rooms.map((room) => {
@@ -394,15 +430,18 @@ export class AccommodationService {
       const items = furnishings.rows.filter(
         (item) => item.space_id === room.space_id,
       );
+      const locationPath = path.rows.filter(ref => ref.root_id === room.space_id)
+        .map(ref => ({ id: ref.id, label: ref.label }));
+      const locationLabel = `${locationPath.map(ref => ref.label).join(' › ')} (${placeDisplayCode(space.code)})`;
       return {
         ...room,
         created_at: iso(room.created_at)!,
         updated_at: iso(room.updated_at)!,
         space: { id: space.id, label: space.name },
         room_type: { id: type.id, label: type.name },
-        location_path: path.rows
-          .filter((ref) => ref.root_id === room.space_id)
-          .map((ref) => ({ id: ref.id, label: ref.label })),
+        location_path: locationPath,
+        location_label: locationLabel,
+        ...(includeOccupancy ? { occupied_places: occupiedByRoom.get(room.id) ?? 0 } : {}),
         places: places
           .filter((place) => place.room_id === room.id)
           .map((place) => ({
@@ -413,7 +452,7 @@ export class AccommodationService {
             holding: place.holding_id
               ? {
                   id: place.holding_id,
-                  label: place.holding_name ?? "Resource",
+                  label: place.holding_label || "Resource",
                 }
               : null,
           })),
@@ -440,9 +479,11 @@ export class AccommodationService {
         coordinator_label: string;
         recorder_label: string;
         room_label: string;
+        room_location_label: string;
         place_label: string | null;
-      }>`SELECT stay.id,concat_ws(' ',resident.first_name,resident.last_name) AS resident_label,concat_ws(' ',coordinator.first_name,coordinator.last_name) AS coordinator_label,concat_ws(' ',recorder.first_name,recorder.last_name) AS recorder_label,space.name AS room_label,place.label AS place_label
+      }>`SELECT stay.id,concat_ws(' ',resident.first_name,resident.last_name) AS resident_label,concat_ws(' ',coordinator.first_name,coordinator.last_name) AS coordinator_label,concat_ws(' ',recorder.first_name,recorder.last_name) AS recorder_label,space.name AS room_label,${spaceCaption} AS room_location_label,place.label AS place_label
      FROM accommodation_stays stay JOIN accommodation_rooms room ON room.id=stay.room_id AND room.school_id=stay.school_id JOIN campus_spaces space ON space.id=room.space_id AND space.school_id=stay.school_id
+     JOIN institution_campuses campus ON campus.id=space.campus_id AND campus.school_id=stay.school_id
      JOIN school_people resident ON resident.id=stay.resident_person_id AND resident.school_id=stay.school_id JOIN school_people coordinator ON coordinator.id=stay.coordinator_person_id AND coordinator.school_id=stay.school_id JOIN school_people recorder ON recorder.id=stay.recorder_person_id AND recorder.school_id=stay.school_id LEFT JOIN accommodation_places place ON place.id=stay.place_id AND place.school_id=stay.school_id
      WHERE stay.school_id=${stays[0]!.school_id}::uuid AND stay.id=ANY(${stays.map((stay) => stay.id)}::uuid[])`.execute(
         tx,
@@ -467,6 +508,7 @@ export class AccommodationService {
         },
         recorder: { id: stay.recorder_person_id, label: row.recorder_label },
         room: { id: stay.room_id, label: row.room_label },
+        room_location_label: row.room_location_label,
         place: stay.place_id
           ? { id: stay.place_id, label: row.place_label ?? "Named place" }
           : null,
@@ -505,10 +547,17 @@ export class AccommodationService {
           link.loan_id,
         )),
       });
+    const unlinked = stay.access_mode === "tracked_required"
+      ? await this.loans.unlinkedAccommodationLoan(tx, stay.school_id, stay.id)
+      : undefined;
+    const pendingAccess = unlinked
+      ? await this.loans.accommodationCustody(tx, user, stay.school_id, stay.id, unlinked.id)
+      : null;
     return {
       access_loans: result,
+      pending_access_loan: pendingAccess,
       access_settled:
-        (stay.access_mode !== "tracked_required" ||
+        !pendingAccess && (stay.access_mode !== "tracked_required" ||
           result.some((link) => link.return_required)) &&
         result
           .filter((link) => link.return_required)
@@ -622,6 +671,9 @@ export class AccommodationService {
       repair: await this.repairSummary(tx, user, stay),
       access_mode: stay.access_mode,
       ...access,
+      can_issue_access: (coordinator || recorder) && stay.state === "accepted" && !stay.actual_move_out_at &&
+        stay.access_mode === "tracked_required" && !access.pending_access_loan &&
+        await this.loans.canIssueForAccommodation(tx, user, stay.school_id),
       route_unavailable: active && !route,
       coordinator_unavailable: !(await this.endpoint(
         tx,
@@ -720,11 +772,63 @@ export class AccommodationService {
       );
   }
   async room(user: AuthUser, school: string, id: string) {
-    return this.db.transaction().execute(async (tx) => {
+    return this.db.transaction().setIsolationLevel("repeatable read").execute(async (tx) => {
       await this.access.manager(tx, user, school);
-      return this.roomDto(tx, await this.roomIn(tx, school, id));
+      const room = await this.roomDto(tx, await this.roomIn(tx, school, id), true);
+      if (room.allocation_mode !== "shared" || !room.places.length) return room;
+
+      const now = executionNow();
+      const { rows } = await sql<{
+        place_id: string | null;
+        occupied: number;
+        reserved: boolean;
+        offered: boolean;
+        access_unsettled: boolean;
+      }>`
+        WITH current_stays AS (
+          SELECT stay.place_id, stay.state,
+            stay.actual_move_in_at IS NOT NULL AND stay.actual_move_out_at IS NULL AS present,
+            stay.actual_move_out_at IS NULL AND stay.planned_starts_at <= ${now}
+              AND greatest(stay.planned_ends_at, stay.proposed_ends_at) > ${now} AS current_claim,
+            stay.actual_move_out_at IS NOT NULL AND stay.access_mode = 'tracked_required' AND (
+              NOT EXISTS (
+                SELECT 1 FROM accommodation_access_loans link
+                WHERE link.school_id = stay.school_id AND link.stay_id = stay.id AND link.return_required
+              ) OR EXISTS (
+                SELECT 1 FROM accommodation_access_loans link
+                JOIN resource_loan_status balance ON balance.school_id = link.school_id AND balance.id = link.loan_id
+                WHERE link.school_id = stay.school_id AND link.stay_id = stay.id
+                  AND link.return_required AND balance.outstanding_count > 0
+              )
+            ) AS access_unsettled
+          FROM accommodation_stays stay
+          WHERE stay.school_id = ${school}::uuid AND stay.room_id = ${id}::uuid
+            AND (stay.actual_move_out_at IS NULL OR stay.access_mode = 'tracked_required')
+        )
+        SELECT place_id, count(*) FILTER (WHERE present)::int AS occupied,
+          bool_or(current_claim AND state = 'accepted') AS reserved,
+          bool_or(current_claim AND state = 'offered') AS offered,
+          bool_or(access_unsettled) AS access_unsettled
+        FROM current_stays GROUP BY place_id
+      `.execute(tx);
+      const byPlace = new Map(rows.map((row) => [row.place_id, row]));
+      return {
+        ...room,
+        occupied_without_named_place: byPlace.get(null)?.occupied ?? 0,
+        places: room.places.map((place) => {
+          const evidence = byPlace.get(place.id);
+          const status = evidence?.occupied ? "occupied"
+            : !room.active || !place.active ? "inactive"
+            : evidence?.access_unsettled ? "access_unsettled"
+            : evidence?.reserved ? "reserved"
+            : evidence?.offered ? "offer_pending"
+            : "vacant";
+          return { ...place, status };
+        }),
+      };
     });
   }
+
   async workspace(user: AuthUser, school: string, raw: unknown = {}) {
     const input = accommodationList.parse(raw);
     return this.db.transaction().execute(async (tx) => {
@@ -732,67 +836,45 @@ export class AccommodationService {
         manager = await this.access.manages(tx, user, school),
         pattern = `%${input.search.replace(/[\\%_]/g, "\\$&")}%`,
         participant = sql`${actor.person_id}::uuid IN(stay.resident_person_id,stay.coordinator_person_id,stay.recorder_person_id)`;
-      const rows = (
-        await sql<Stay>`SELECT stay.* FROM accommodation_stays stay JOIN campus_spaces space ON space.id=(SELECT space_id FROM accommodation_rooms WHERE id=stay.room_id AND school_id=stay.school_id) AND space.school_id=stay.school_id JOIN school_people resident ON resident.id=stay.resident_person_id AND resident.school_id=stay.school_id WHERE stay.school_id=${school}::uuid AND ${participant} AND(${input.state === "all"} OR ${input.state === "closed"} AND stay.state IN('closed','cancelled','declined') OR ${input.state === "active"} AND stay.state IN('offered','accepted')) AND(concat_ws(' ',resident.first_name,resident.last_name) ILIKE ${pattern} OR space.name ILIKE ${pattern}) ORDER BY stay.updated_at DESC,stay.id LIMIT 10 OFFSET ${(input.page - 1) * 10}`.execute(
-          tx,
-        )
-      ).rows;
-      const totals = (
-        await sql<{
-          active: number;
-          offered: number;
-          occupied: number;
-          closed: number;
-          total: number;
-        }>`SELECT count(*) FILTER(WHERE stay.state IN('offered','accepted'))::int AS active,count(*) FILTER(WHERE stay.state='offered')::int AS offered,count(*) FILTER(WHERE stay.actual_move_in_at IS NOT NULL AND stay.actual_move_out_at IS NULL)::int AS occupied,count(*) FILTER(WHERE stay.state IN('closed','cancelled','declined'))::int AS closed,count(*) FILTER(WHERE ${input.state === "all"} OR ${input.state === "closed"} AND stay.state IN('closed','cancelled','declined') OR ${input.state === "active"} AND stay.state IN('offered','accepted'))::int AS total FROM accommodation_stays stay WHERE stay.school_id=${school}::uuid AND ${participant}`.execute(
-          tx,
-        )
-      ).rows[0]!;
+      const stayState = input.state === "all" ? sql`true` : input.state === "closed"
+        ? sql`stay.state IN ('closed','cancelled','declined')` : sql`stay.state IN ('offered','accepted')`;
+      const authorizedStays = sql`FROM accommodation_stays stay
+        WHERE stay.school_id=${school}::uuid AND ${participant} AND ${stayState}`;
+      const filteredStays = input.search ? sql`FROM accommodation_stays stay
+        JOIN accommodation_rooms room ON room.id=stay.room_id AND room.school_id=stay.school_id
+        JOIN campus_spaces space ON space.id=room.space_id AND space.school_id=stay.school_id
+        JOIN institution_campuses campus ON campus.id=space.campus_id AND campus.school_id=stay.school_id
+        JOIN school_people resident ON resident.id=stay.resident_person_id AND resident.school_id=stay.school_id
+        WHERE stay.school_id=${school}::uuid AND ${participant} AND ${stayState}
+          AND (concat_ws(' ',resident.first_name,resident.last_name) ILIKE ${pattern} OR ${spaceCaption} ILIKE ${pattern})` : authorizedStays;
+      const offset = (input.page - 1) * 10;
+      const rows = (await sql<Stay>`SELECT stay.* ${filteredStays}
+        ORDER BY stay.updated_at DESC,stay.id LIMIT 10 OFFSET ${offset}`.execute(tx)).rows;
+      const totals = (await sql<{ active:number; offered:number; occupied:number; closed:number; total:number }>`
+        SELECT count(*) FILTER(WHERE stay.state IN('offered','accepted'))::int AS active,
+          count(*) FILTER(WHERE stay.state='offered')::int AS offered,
+          count(*) FILTER(WHERE stay.actual_move_in_at IS NOT NULL AND stay.actual_move_out_at IS NULL)::int AS occupied,
+          count(*) FILTER(WHERE stay.state IN('closed','cancelled','declined'))::int AS closed,
+          count(*) FILTER(WHERE ${stayState})::int AS total
+        FROM accommodation_stays stay WHERE stay.school_id=${school}::uuid AND ${participant}`.execute(tx)).rows[0]!;
       if (input.search) {
-        totals.total = (
-          await sql<{
-            total: number;
-          }>`SELECT count(*)::int AS total FROM accommodation_stays stay JOIN accommodation_rooms room ON room.id=stay.room_id AND room.school_id=stay.school_id JOIN campus_spaces space ON space.id=room.space_id AND space.school_id=stay.school_id JOIN school_people resident ON resident.id=stay.resident_person_id AND resident.school_id=stay.school_id WHERE stay.school_id=${school}::uuid AND ${participant}
-        AND(${input.state === "all"} OR ${input.state === "closed"} AND stay.state IN('closed','cancelled','declined') OR ${input.state === "active"} AND stay.state IN('offered','accepted')) AND(concat_ws(' ',resident.first_name,resident.last_name) ILIKE ${pattern} OR space.name ILIKE ${pattern})`.execute(
-            tx,
-          )
-        ).rows[0]!.total;
+        totals.total = (await sql<{total:number}>`SELECT count(*)::int AS total ${filteredStays}`.execute(tx)).rows[0]!.total;
       }
-      const roomRows =
-          manager && input.view === "rooms"
-            ? await tx
-                .selectFrom("accommodation_rooms as room")
-                .innerJoin("campus_spaces as space", (join) =>
-                  join
-                    .onRef("space.id", "=", "room.space_id")
-                    .onRef("space.school_id", "=", "room.school_id"),
-                )
-                .selectAll("room")
-                .where("room.school_id", "=", school)
-                .where("space.name", "ilike", pattern)
-                .orderBy("space.name")
-                .limit(10)
-                .offset((input.page - 1) * 10)
-                .execute()
-            : [],
-        roomTotal =
-          manager && input.view === "rooms"
-            ? (
-                await tx
-                  .selectFrom("accommodation_rooms as room")
-                  .innerJoin(
-                    "campus_spaces as space",
-                    "space.id",
-                    "room.space_id",
-                  )
-                  .select(({ fn }) => fn.countAll<number>().as("count"))
-                  .where("room.school_id", "=", school)
-                  .where("space.name", "ilike", pattern)
-                  .executeTakeFirstOrThrow()
-              ).count
-            : 0;
+
+      let roomRows: Room[] = [];
+      let roomTotal = 0;
+      if (manager && input.view === "rooms") {
+        let rooms = tx.selectFrom("accommodation_rooms as room")
+          .innerJoin("campus_spaces as space", join => join.onRef("space.id", "=", "room.space_id").onRef("space.school_id", "=", "room.school_id"))
+          .innerJoin("institution_campuses as campus", join => join.onRef("campus.id", "=", "space.campus_id").onRef("campus.school_id", "=", "room.school_id"))
+          .where("room.school_id", "=", school);
+        if (input.state !== "all") rooms = rooms.where("room.active", "=", input.state === "active");
+        if (input.search) rooms = rooms.where(spaceCaption, "ilike", pattern);
+        roomRows = await rooms.selectAll("room").orderBy("campus.name").orderBy("space.name").orderBy("room.id").limit(10).offset(offset).execute();
+        roomTotal = Number((await rooms.select(({ fn }) => fn.countAll<number>().as("count")).executeTakeFirstOrThrow()).count);
+      }
       const stays = await this.summaries(tx, rows);
-      const rooms = await this.roomDtos(tx, roomRows);
+      const rooms = await this.roomDtos(tx, roomRows, manager && input.view === "rooms");
       return {
         view: input.view,
         can_manage: manager,
@@ -860,23 +942,37 @@ export class AccommodationService {
       const canChoose = manager || source,
         pattern = `%${input.search.replace(/[\\%_]/g, "\\$&")}%`,
         offset = (input.page - 1) * 25;
-      const people = canChoose
-        ? (
-            await sql<{
-              id: string;
-              label: string;
-            }>`SELECT id,concat_ws(' ',first_name,last_name) AS label FROM school_people WHERE school_id=${school}::uuid AND retired_at IS NULL AND(concat_ws(' ',first_name,last_name) ILIKE ${pattern} OR id=${input.person_id ?? null}::uuid) ORDER BY first_name,last_name,id LIMIT 25 OFFSET ${offset}`.execute(
-              tx,
-            )
-          ).rows
+      const at = executionNow();
+      const residentFilter = input.people_scope === "resident" ? sql`AND (
+        EXISTS (SELECT 1 FROM students student WHERE student.school_id=person.school_id AND student.person_id=person.id)
+        OR EXISTS (
+          SELECT 1 FROM learning_offering_enrollments enrollment
+          JOIN schools school ON school.id=enrollment.school_id
+          WHERE enrollment.school_id=person.school_id AND enrollment.person_id=person.id
+            AND enrollment.starts_on <= (${at}::timestamptz AT TIME ZONE school.timezone)::date
+            AND (enrollment.ends_on IS NULL OR enrollment.ends_on > (${at}::timestamptz AT TIME ZONE school.timezone)::date)
+        )
+        OR EXISTS (SELECT 1 FROM accommodation_stays stay WHERE stay.school_id=person.school_id
+          AND stay.resident_person_id=person.id AND stay.state='accepted'
+          AND stay.actual_move_out_at IS NULL
+          AND (stay.actual_move_in_at IS NOT NULL OR stay.planned_ends_at > ${at}::timestamptz))
+      )` : sql``;
+      const peopleSelect = sql`SELECT id,concat_ws(' ',first_name,last_name) AS label FROM school_people person
+        WHERE school_id=${school}::uuid AND retired_at IS NULL ${residentFilter}`;
+      const peopleRows = canChoose
+        ? (await sql<{ id: string; label: string }>`${peopleSelect}
+          AND (concat_ws(' ',first_name,last_name) ILIKE ${pattern} OR id=${input.person_id ?? null}::uuid)
+          ORDER BY first_name,last_name,id LIMIT 26 OFFSET ${offset}`.execute(tx)).rows
         : [];
-      if (
-        canChoose &&
-        input.person_id &&
-        !people.some((person) => person.id === input.person_id)
-      ) {
-        const person = await this.person(tx, school, input.person_id);
-        people.push({ id: person.id, label: person.label });
+      const people = peopleRows.slice(0, 25);
+      if (canChoose && input.person_id && !people.some(person => person.id === input.person_id)) {
+        if (input.people_scope === "resident") {
+          const selected = (await sql<{ id: string; label: string }>`${peopleSelect} AND id=${input.person_id}::uuid`.execute(tx)).rows[0];
+          if (selected) people.push(selected);
+        } else {
+          const person = await this.person(tx, school, input.person_id);
+          people.push({ id: person.id, label: person.label });
+        }
       }
       const personOptions = [];
       for (const person of people) {
@@ -886,19 +982,20 @@ export class AccommodationService {
           has_app: hasApp,
         });
       }
-      const spaces =
-        canChoose || sourceRecorder
-          ? (
-              await sql<{
-                id: string;
-                label: string;
-                kind: string;
-                campus_id: string;
-              }>`SELECT space.id,space.name AS label,space.kind,space.campus_id FROM campus_spaces space JOIN institution_campuses campus ON campus.id=space.campus_id AND campus.school_id=space.school_id WHERE space.school_id=${school}::uuid AND space.status='active' AND campus.status='active' AND space.kind<>'virtual' AND(space.name ILIKE ${pattern} OR space.id=${input.space_id ?? null}::uuid) ORDER BY space.name,space.id LIMIT 25 OFFSET ${offset}`.execute(
-                tx,
-              )
-            ).rows
-          : [];
+      const residential = input.space_scope === "residential_room";
+      const roomLocationFilter = residential ? sql`AND space.kind='residential_room' AND NOT EXISTS (
+        SELECT 1 FROM accommodation_rooms room WHERE room.school_id=space.school_id AND room.space_id=space.id
+      )` : sql``;
+      const spaceSelect = sql`SELECT space.id,${spaceCaption} AS label,space.kind,space.campus_id FROM campus_spaces space
+        JOIN institution_campuses campus ON campus.id=space.campus_id AND campus.school_id=space.school_id
+        WHERE space.school_id=${school}::uuid AND space.status='active' AND campus.status='active'
+          AND space.kind<>'virtual' ${roomLocationFilter}`;
+      type SpaceChoice = { id: string; label: string; kind: string; campus_id: string };
+      const spaceRows = (residential ? manager : canChoose || sourceRecorder)
+        ? (await sql<SpaceChoice>`${spaceSelect} AND (${input.search === ''} OR ${spaceCaption} ILIKE ${pattern} OR space.id=${input.space_id ?? null}::uuid)
+          ORDER BY campus.name,space.name,space.id LIMIT 26 OFFSET ${offset}`.execute(tx)).rows
+        : [];
+      const spaces = spaceRows.slice(0, 25);
       const roomTypes = canChoose
         ? (
             await sql<
@@ -925,23 +1022,19 @@ export class AccommodationService {
           );
         roomTypes.push(selected);
       }
-      if (
-        (canChoose || sourceRecorder) &&
-        input.space_id &&
-        !spaces.some((space) => space.id === input.space_id)
-      ) {
-        await this.space(tx, school, input.space_id);
-        const selected = await tx
-          .selectFrom("campus_spaces")
-          .select(["id", "name as label", "kind", "campus_id"])
-          .where("school_id", "=", school)
-          .where("id", "=", input.space_id)
-          .executeTakeFirstOrThrow();
-        spaces.push(selected);
+      if ((residential ? manager : canChoose || sourceRecorder) &&
+        input.space_id && !spaces.some(space => space.id === input.space_id)) {
+        const selected = (await sql<SpaceChoice>`${spaceSelect} AND space.id=${input.space_id}::uuid`.execute(tx)).rows[0];
+        if (selected) spaces.push(selected);
+        else if (!residential) fail("Choose an active physical campus place.");
       }
       const roomRows = canChoose
         ? (
-            await sql<Room>`SELECT room.* FROM accommodation_rooms room JOIN campus_spaces space ON space.id=room.space_id AND space.school_id=room.school_id WHERE room.school_id=${school}::uuid AND(space.name ILIKE ${pattern} OR room.id=${input.room_id ?? null}::uuid) ORDER BY space.name,room.id LIMIT 25 OFFSET ${offset}`.execute(
+            await sql<Room>`SELECT room.* FROM accommodation_rooms room
+              JOIN campus_spaces space ON space.id=room.space_id AND space.school_id=room.school_id
+              JOIN institution_campuses campus ON campus.id=space.campus_id AND campus.school_id=space.school_id
+              WHERE room.school_id=${school}::uuid AND (${input.search === ''} OR ${spaceCaption} ILIKE ${pattern} OR room.id=${input.room_id ?? null}::uuid)
+              ORDER BY campus.name,space.name,room.id LIMIT 25 OFFSET ${offset}`.execute(
               tx,
             )
           ).rows
@@ -965,12 +1058,23 @@ export class AccommodationService {
           roomRows.push(await this.roomIn(tx, school, selected.room_id));
       }
       const rooms = await this.roomDtos(tx, roomRows);
+      const selectedRoom = manager && input.room_id ? roomRows.find(room => room.id === input.room_id) : undefined;
+      const hostelRules = selectedRoom ? await this.hostelRules(tx, school, selectedRoom.space_id) : [];
+      const holdingSelect = sql`SELECT holding.id,${holdingCaption} AS label
+        FROM campus_resource_holdings holding
+        JOIN campus_resource_types type ON type.id=holding.resource_type_id AND type.school_id=holding.school_id
+        LEFT JOIN institution_campuses campus ON campus.id=holding.campus_id AND campus.school_id=holding.school_id
+        WHERE holding.school_id=${school}::uuid AND holding.state<>'retired' AND type.tracking_mode='individual'
+          AND (${input.room_id ?? null}::uuid IS NULL OR holding.space_id=(
+            SELECT space_id FROM accommodation_rooms WHERE school_id=${school}::uuid AND id=${input.room_id ?? null}::uuid
+          ))`;
       const holdings = canChoose
         ? (
             await sql<{
               id: string;
               label: string;
-            }>`SELECT holding.id,concat_ws(' · ',holding.name,holding.asset_tag) AS label FROM campus_resource_holdings holding JOIN campus_resource_types type ON type.id=holding.resource_type_id AND type.school_id=holding.school_id WHERE holding.school_id=${school}::uuid AND holding.state<>'retired' AND type.tracking_mode='individual' AND(${input.room_id ?? null}::uuid IS NULL OR holding.space_id=(SELECT space_id FROM accommodation_rooms WHERE school_id=${school}::uuid AND id=${input.room_id ?? null}::uuid)) AND(holding.name ILIKE ${pattern} OR holding.asset_tag ILIKE ${pattern} OR holding.id=${input.holding_id ?? null}::uuid) ORDER BY holding.name,holding.id LIMIT 25 OFFSET ${offset}`.execute(
+            }>`${holdingSelect} AND (${input.search === ''} OR ${holdingCaption} ILIKE ${pattern} OR holding.id=${input.holding_id ?? null}::uuid)
+              ORDER BY campus.name,holding.name,holding.id LIMIT 25 OFFSET ${offset}`.execute(
               tx,
             )
           ).rows
@@ -984,7 +1088,7 @@ export class AccommodationService {
           await sql<{
             id: string;
             label: string;
-          }>`SELECT holding.id,concat_ws(' · ',holding.name,holding.asset_tag) AS label FROM campus_resource_holdings holding JOIN campus_resource_types type ON type.id=holding.resource_type_id AND type.school_id=holding.school_id WHERE holding.school_id=${school}::uuid AND holding.id=${input.holding_id}::uuid AND holding.state<>'retired' AND type.tracking_mode='individual' AND(${input.room_id ?? null}::uuid IS NULL OR holding.space_id=(SELECT space_id FROM accommodation_rooms WHERE school_id=${school}::uuid AND id=${input.room_id ?? null}::uuid))`.execute(
+          }>`${holdingSelect} AND holding.id=${input.holding_id}::uuid`.execute(
             tx,
           )
         ).rows[0];
@@ -1012,6 +1116,7 @@ export class AccommodationService {
       return {
         actor: { id: actor.person_id, label: actor.label },
         can_manage: manager,
+        supports_named_bed_generation: true,
         can_offer: manager,
         can_create_places: manager,
         can_add_people: canAddPeople,
@@ -1019,11 +1124,12 @@ export class AccommodationService {
         spaces,
         room_types: roomTypes,
         rooms,
+        hostel_eligibility: hostelRules,
         places: rooms.flatMap((room) => room.places),
         holdings,
         campuses,
-        people_has_more: people.length >= 25,
-        spaces_has_more: spaces.length === 25,
+        people_has_more: peopleRows.length > 25,
+        spaces_has_more: spaceRows.length > 25,
         room_types_has_more: roomTypes.length === 25,
         rooms_has_more: roomRows.length >= 25,
         holdings_has_more: holdings.length === 25,
@@ -1152,8 +1258,14 @@ export class AccommodationService {
       .execute(async (tx) => {
         const actor = await this.access.manager(tx, user, school);
         await this.lock(tx, school);
-        const id = input.id ?? input.command_id,
-          previous = await tx
+        const id = input.id ?? input.command_id;
+        if (input.generate_named_beds) {
+          // Lock both parts of this room command before creating either record.
+          // Selected worlds must materialize the child relation before room writes.
+          await tx.selectFrom("accommodation_places").select("id")
+            .where("school_id", "=", school).where("room_id", "=", id).forUpdate().execute();
+        }
+        const previous = await tx
             .selectFrom("accommodation_rooms")
             .selectAll()
             .where("school_id", "=", school)
@@ -1255,6 +1367,20 @@ export class AccommodationService {
           { ...values, reason: input.reason, recorded_at: at },
         );
         await this.model.finishSetup(tx, user, receipt, prepared.prepared);
+        if (input.generate_named_beds) {
+          for (let index = 0; index < saved.sleeping_capacity; index++) {
+            // The enclosing room command owns exact retries. Any failed bed rolls back the room and every child.
+            await this.savePlaceIn(tx, user, school, actor, {
+              command_id: randomUUID(),
+              expected_revision: 0,
+              room_id: saved.id,
+              label: "Bed " + String.fromCharCode(65 + index),
+              holding_id: null,
+              active: true,
+              reason: "Named during room setup",
+            });
+          }
+        }
         return this.roomDto(tx, saved);
       })
       .catch(nativeError);
@@ -1266,124 +1392,131 @@ export class AccommodationService {
       .execute(async (tx) => {
         const actor = await this.access.manager(tx, user, school);
         await this.lock(tx, school);
-        const id = input.id ?? input.command_id,
-          previous = await tx
-            .selectFrom("accommodation_places")
-            .selectAll()
-            .where("school_id", "=", school)
-            .where("id", "=", id)
-            .forUpdate()
-            .executeTakeFirst(),
-          prepared = await this.model.prepare(
-            tx,
-            user,
-            actor,
-            { id, school_id: school, revision: previous?.revision ?? 0 },
-            "setup.place",
-            input,
-            "accommodation.manage",
-            { scope: school },
-          );
-        if (prepared.replay) return previous!;
-        const room = await this.roomIn(tx, school, input.room_id, true);
-        if (!room.active || room.allocation_mode !== "shared")
-          fail("Named places belong to an active shared room.");
-        if (previous) {
-          if (input.reason.length < 3)
-            fail("Add a short reason for this place change.");
-          if (previous.room_id !== input.room_id)
-            fail("A named place cannot be moved to a different room.");
-          if (
-            await tx
-              .selectFrom("accommodation_stays")
-              .select("id")
-              .where("school_id", "=", school)
-              .where("place_id", "=", id)
-              .where("state", "in", ["offered", "accepted"])
-              .executeTakeFirst()
-          )
-            fail("This named place has a current offer or stay.");
-        }
-        if (input.active) {
-          const count = await tx
-            .selectFrom("accommodation_places")
-            .select(({ fn }) => fn.countAll<number>().as("count"))
-            .where("school_id", "=", school)
-            .where("room_id", "=", room.id)
-            .where("active", "=", true)
-            .where("id", "!=", id)
-            .executeTakeFirstOrThrow();
-          if (Number(count.count) >= room.sleeping_capacity)
-            fail(
-              "Every sleeping place is already named. Increase unused capacity before adding another.",
-            );
-        }
-        if (input.holding_id) {
-          const item = await tx
-            .selectFrom("campus_resource_holdings as holding")
-            .innerJoin(
-              "campus_resource_types as type",
-              "type.id",
-              "holding.resource_type_id",
-            )
-            .select(["holding.space_id", "holding.state", "type.tracking_mode"])
-            .where("holding.school_id", "=", school)
-            .where("holding.id", "=", input.holding_id)
-            .executeTakeFirst();
-          if (
-            !item ||
-            item.state === "retired" ||
-            item.tracking_mode !== "individual" ||
-            item.space_id !== room.space_id
-          )
-            fail(
-              "Choose an individually identified furnishing currently placed in this room.",
-            );
-        }
-        const at = executionNow(),
-          values = {
-            room_id: room.id,
-            label: input.label,
-            holding_id: input.holding_id,
-            active: input.active,
-            revision: (previous?.revision ?? 0) + 1,
-            updated_at: at,
-          },
-          saved = previous
-            ? await tx
-                .updateTable("accommodation_places")
-                .set(values)
-                .where("school_id", "=", school)
-                .where("id", "=", id)
-                .returningAll()
-                .executeTakeFirstOrThrow()
-            : await tx
-                .insertInto("accommodation_places")
-                .values({ id, school_id: school, created_at: at, ...values })
-                .returningAll()
-                .executeTakeFirstOrThrow();
-        const receipt = await this.setupReceipt(
-          tx,
-          user,
-          school,
-          actor.person_id,
-          id,
-          "place",
-          saved.revision,
-          prepared.prepared.command_id,
-          {
-            name: input.label,
-            room_id: room.id,
-            holding_id: input.holding_id,
-            active: input.active,
-            reason: input.reason,
-            recorded_at: at,
-          },
-        );
-        await this.model.finishSetup(tx, user, receipt, prepared.prepared);
-        return saved;
+        return this.savePlaceIn(tx, user, school, actor, input);
       })
       .catch(nativeError);
+  }
+  private async savePlaceIn(
+    tx: Tx, user: AuthUser, school: string,
+    actor: Awaited<ReturnType<AccommodationAccess["manager"]>>,
+    input: z.infer<typeof accommodationPlace>,
+  ) {
+    const id = input.id ?? input.command_id,
+      previous = await tx
+        .selectFrom("accommodation_places")
+        .selectAll()
+        .where("school_id", "=", school)
+        .where("id", "=", id)
+        .forUpdate()
+        .executeTakeFirst(),
+      prepared = await this.model.prepare(
+        tx,
+        user,
+        actor,
+        { id, school_id: school, revision: previous?.revision ?? 0 },
+        "setup.place",
+        input,
+        "accommodation.manage",
+        { scope: school },
+      );
+    if (prepared.replay) return previous!;
+    const room = await this.roomIn(tx, school, input.room_id, true);
+    if (!room.active || room.allocation_mode !== "shared")
+      fail("Named places belong to an active shared room.");
+    if (previous) {
+      if (input.reason.length < 3)
+        fail("Add a short reason for this place change.");
+      if (previous.room_id !== input.room_id)
+        fail("A named place cannot be moved to a different room.");
+      if (
+        await tx
+          .selectFrom("accommodation_stays")
+          .select("id")
+          .where("school_id", "=", school)
+          .where("place_id", "=", id)
+          .where("state", "in", ["offered", "accepted"])
+          .executeTakeFirst()
+      )
+        fail("This named place has a current offer or stay.");
+    }
+    if (input.active) {
+      const count = await tx
+        .selectFrom("accommodation_places")
+        .select(({ fn }) => fn.countAll<number>().as("count"))
+        .where("school_id", "=", school)
+        .where("room_id", "=", room.id)
+        .where("active", "=", true)
+        .where("id", "!=", id)
+        .executeTakeFirstOrThrow();
+      if (Number(count.count) >= room.sleeping_capacity)
+        fail(
+          "Every sleeping place is already named. Increase unused capacity before adding another.",
+        );
+    }
+    if (input.holding_id) {
+      const item = await tx
+        .selectFrom("campus_resource_holdings as holding")
+        .innerJoin(
+          "campus_resource_types as type",
+          "type.id",
+          "holding.resource_type_id",
+        )
+        .select(["holding.space_id", "holding.state", "type.tracking_mode"])
+        .where("holding.school_id", "=", school)
+        .where("holding.id", "=", input.holding_id)
+        .executeTakeFirst();
+      if (
+        !item ||
+        item.state === "retired" ||
+        item.tracking_mode !== "individual" ||
+        item.space_id !== room.space_id
+      )
+        fail(
+          "Choose an individually identified furnishing currently placed in this room.",
+        );
+    }
+    const at = executionNow(),
+      values = {
+        room_id: room.id,
+        label: input.label,
+        holding_id: input.holding_id,
+        active: input.active,
+        revision: (previous?.revision ?? 0) + 1,
+        updated_at: at,
+      },
+      saved = previous
+        ? await tx
+            .updateTable("accommodation_places")
+            .set(values)
+            .where("school_id", "=", school)
+            .where("id", "=", id)
+            .returningAll()
+            .executeTakeFirstOrThrow()
+        : await tx
+            .insertInto("accommodation_places")
+            .values({ id, school_id: school, created_at: at, ...values })
+            .returningAll()
+            .executeTakeFirstOrThrow();
+    const receipt = await this.setupReceipt(
+      tx,
+      user,
+      school,
+      actor.person_id,
+      id,
+      "place",
+      saved.revision,
+      prepared.prepared.command_id,
+      {
+        name: input.label,
+        room_id: room.id,
+        holding_id: input.holding_id,
+        active: input.active,
+        reason: input.reason,
+        recorded_at: at,
+      },
+    );
+    await this.model.finishSetup(tx, user, receipt, prepared.prepared);
+    return saved;
   }
   private receipt(
     tx: Tx,
@@ -1470,6 +1603,7 @@ export class AccommodationService {
               coordinator_person_id: input.coordinator_person_id,
               recorder_person_id: input.recorder_person_id,
               resident_person_id: input.resident_person_id,
+              ...(input.hostel_eligibility_review ? { hostel_eligibility_review: input.hostel_eligibility_review } : {}),
             },
           );
         if (prepared.replay) return this.result(tx, user, existing!);
@@ -1481,6 +1615,12 @@ export class AccommodationService {
           fail("Name a current app-enabled coordinator and physical recorder.");
         const room = await this.roomIn(tx, school, input.room_id, true);
         if (!room.active) fail("Choose an active residential room.");
+        const hostelRules = await this.hostelRules(tx, school, room.space_id);
+        const reviewed = input.hostel_eligibility_review ?? [];
+        if (reviewed.length !== hostelRules.length || !hostelRules.every(rule => reviewed.some(entry =>
+          entry.hostel_id === rule.hostel_id && entry.revision === rule.revision))) {
+          fail('Review the current hostel eligibility rules for this resident before saving.');
+        }
         if (input.origin_space_id)
           await this.space(tx, school, input.origin_space_id);
         if (input.repair_id) {
@@ -1553,6 +1693,7 @@ export class AccommodationService {
             actor.person_id,
             prepared.prepared.command_id,
             action,
+            hostelRules.length ? { note: 'The arranging user confirmed the resident meets the current hostel eligibility rules.' } : {},
           );
         await this.model.finish(
           tx,
@@ -1815,6 +1956,11 @@ export class AccommodationService {
             fail(
               "Record the resident’s actual move-out; cancellation cannot remove occupancy.",
             );
+          if (stay.access_mode === "tracked_required") {
+            const access = await this.accessSummary(tx, user, stay);
+            if (access.pending_access_loan || access.access_loans.some(loan => loan.return_required && loan.outstanding > 0))
+              fail("Link any issued temporary item and record its return before withdrawing this stay.");
+          }
           if (input.note.length < 3) fail("Add a short withdrawal reason.");
           patch.state = "cancelled";
           patch.proposed_ends_at = null;
@@ -2232,6 +2378,7 @@ export class AccommodationService {
   async work(
     user: AuthUser,
     school: string,
+    scope: { campus_id?: string } = {},
   ): Promise<{
     needs_me: AccommodationWorkRecord[];
     waiting: AccommodationWorkRecord[];
@@ -2243,6 +2390,8 @@ export class AccommodationService {
           manager = await this.access.manages(tx, user, school);
         const rows = (
           await sql<Stay>`SELECT stay.* FROM accommodation_stays stay WHERE stay.school_id=${school}::uuid AND stay.state IN('offered','accepted')
+    AND (${actor.person_id}::uuid NOT IN(stay.resident_person_id,stay.coordinator_person_id,stay.recorder_person_id)
+      OR ${includeCampusLocation(scope.campus_id,sql.ref('stay.school_id'),sql`(SELECT room.space_id FROM accommodation_rooms room WHERE room.school_id=stay.school_id AND room.id=stay.room_id)`)})
     AND(${actor.person_id}::uuid IN(stay.resident_person_id,stay.coordinator_person_id,stay.recorder_person_id)
       OR ${manager} AND(NOT accommodation_person_available(${school}::uuid,stay.coordinator_person_id) OR NOT accommodation_person_available(${school}::uuid,stay.recorder_person_id))) ORDER BY stay.updated_at,stay.id`.execute(
             tx,

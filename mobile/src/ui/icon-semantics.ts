@@ -74,6 +74,7 @@ export const productIconDefinitions = {
   coverage: ['UserSwitch', 'responsibilities'],
   care: ['HandHeart', 'care'],
   feedback: ['Target', 'neutral'],
+  'app-feedback': ['ChatCenteredText', 'neutral'],
   policies: ['FileText', 'neutral'],
   governance: ['Scales', 'neutral'],
   operatingRules: ['SlidersHorizontal', 'neutral'],
@@ -188,6 +189,7 @@ export function iconForDestination(href: string, fallback?: string | null): Prod
     return 'building';
   }
   if (under('/more/setup')) return 'settings';
+  if (under('/more/app-feedback')) return 'app-feedback';
   if (under('/more/account/security') || under('/account/security')) return 'security';
   if (under('/more/account') || under('/account') || under('/profile')) return 'profile';
   if (under('/more/connections')) return 'connections';

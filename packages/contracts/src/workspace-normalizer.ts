@@ -107,6 +107,7 @@ function workItem(value: unknown, name: string): WorkspaceWorkItem {
     kind: oneOf(item.kind, kinds, "task"),
     urgency: oneOf(item.urgency, urgencies, "normal"),
     due_label: optionalString(item.due_label),
+    ...(item.subject_label !== undefined ? { subject_label: optionalString(item.subject_label) } : {}),
     href: internalHref(item.href, `${name}.href`),
     action_label: string(item.action_label, `${name}.action_label`),
     direction: oneOf(item.direction, ["needs_me", "waiting"] as const, "needs_me"),
@@ -126,7 +127,7 @@ function stringList(value: unknown, name: string) {
 }
 
 const scopeKinds: readonly WorkspaceScopeKind[] = [
-  "self", "dependent", "institution", "campus", "class", "offering", "person", "event", "assessment", "trip", "space", "resource", "other",
+  "self", "dependent", "institution", "campus", "department", "class", "offering", "person", "event", "assessment", "trip", "space", "resource", "other",
 ];
 
 function scope(value: unknown, name: string): WorkspaceScope {
@@ -248,6 +249,13 @@ export function normalizeWorkspaceManifest(value: unknown): WorkspaceManifest {
       time_zone: optionalTimeZone(context.time_zone),
       scope_label: optionalString(context.scope_label),
       date_label: optionalString(context.date_label),
+      ...(context.campuses === undefined ? {} : {
+        campus_id: optionalString(context.campus_id),
+        campuses: list(context.campuses, "context.campuses").map((value, index) => {
+          const campus = record(value, `context.campuses[${index}]`);
+          return { id: string(campus.id, "campus.id"), name: string(campus.name, "campus.name") };
+        }),
+      }),
       environment: selectedEnvironment,
     },
     today: {

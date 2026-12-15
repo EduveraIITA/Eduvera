@@ -4,20 +4,20 @@
  * in simulation-conformance.registry.ts and reviewing the reported drift.
  */
 export const SIMULATION_CONFORMANCE_BUILD = Object.freeze({
-  revision: 313,
-  fingerprint: "sha256:4a0954d99055dce1d1e104ca2b82487fc09406182937d273a6d2d80528b5d0a7",
+  revision: 559,
+  fingerprint: "sha256:64ba14510f9fd4acc2152de3f95319cc0a5874027070092554940c51da28bd45",
   components: Object.freeze({
     conformance_verifier: "sha256:d8d2b1637cc305beb3580f9e4a52a664607260542411268e567a37b78e2f9203",
-    effects: "sha256:da95f65c10ac6871491c508c05b468374b3d7ebfc60be8274157fc47bda536c9",
-    evidence_tests: "sha256:f46cc984ae238d2fcb40064218aed0fd582202fbcdc4bc4f797e07acf5dfa323",
-    frontend_environment: "sha256:d375e9a31a34ee612f4c20790a8b23f0e36ec492d9e8f34330df5aacb2463cd1",
-    module_graph: "sha256:79789da159ca60bca377fc5fcb5d942054c10adaeeadacbe2f38cc3e7399bc58",
-    operational_sources: "sha256:08062a0fd416260eae3cbb43c5d0a7ecbd4fea055d67b776ff4c67b7876bfa1a",
-    platform_runtime_sources: "sha256:55f91b812f9bf304bfa65df27a4180678da6f0250e145ef7f1447c3512148610",
-    schema: "sha256:8a1a9b2ae5a40cc6550baeee279da52871f13b4414b1c6defbd59cf61733c432",
-    shared_contracts: "sha256:376ccd3b2da8efb1c933ef87b15dc7e51379b5b86c9dc2604ff92e8557940838",
-    shared_material: "sha256:193d3b9d97415c54fcce108149aeefa0169aef4ca0d4fb1b382c85c3bd577cfe",
+    effects: "sha256:691416da87ae2f81cbd22e278c5ca993b76d090947f3a502257469005d0bcc32",
+    evidence_tests: "sha256:9d18620a8c130a8f7b1f95e708efe94c75b2d1eeb15e16b5d5fa270aab7542bb",
+    frontend_environment: "sha256:37cc10edacda269cfc2122305f0e593c35bbf4674725c580397165ac2a2b8254",
+    module_graph: "sha256:a2fb3e5bdf683e0a842ca059bd935c9cb5fed86db0be070ead8ff9a883f15a41",
+    operational_sources: "sha256:7ce927759f826416e807fe01269ab8c709ccfbd6f504d40685c79e0780973183",
+    platform_runtime_sources: "sha256:c46895e9f2ceb20ebd4ac9da2dd346a997a629cc621d62f86780591bdbf60d26",
+    schema: "sha256:242d0da08de64a0c8f81116ea65b1462214b70deb67a3e54ab432599d66e87ff",
+    shared_contracts: "sha256:79c5ac298e8c284f98b9e6e96b598cb3f4cb71080d8ee5cfeccf4f9d05a79ad7",
+    shared_material: "sha256:b699c4813fc539c3b89707b6535cfda16da3c51f26e36063833baab9231507f9",
     time: "sha256:8282f680ec6f7d753a70ee3e6eaae46115eb210240f88633497ae08f3b7a8874",
-    workers: "sha256:0ab06cbdc928949e5c79566abc8303218395f4026e99631ac3f3799fadd0289d",
+    workers: "sha256:8847dd314746e6e7c3a0de8ed2dc245f00651a125891738a8ca8dfe55839a47c",
   }),
 } as const);

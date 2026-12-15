@@ -13,5 +13,8 @@ export class ActivityPlanningController {
   @Post('plans/:id/publish') @HttpCode(200) publish(@Req() r: AuthenticatedRequest, @Param('schoolId') school: string, @Param('id') id: string) { return this.service.publish(r, school, id, r.body); }
   @Post('plans/:id/revise') @HttpCode(200) revise(@Req() r: AuthenticatedRequest, @Param('schoolId') school: string, @Param('id') id: string) { return this.service.revise(r, school, id, r.body); }
   @Post('plans/:id/cancel') @HttpCode(200) cancel(@Req() r: AuthenticatedRequest, @Param('schoolId') school: string, @Param('id') id: string) { return this.service.cancel(r, school, id, r.body); }
-  @Get('occurrences') occurrences(@Req() r: AuthenticatedRequest, @Param('schoolId') school: string, @Query() query: unknown) { return this.service.listOccurrences(r.authUser, school, query); }
+  @Get('occurrences') occurrences(@Req() r: AuthenticatedRequest, @Param('schoolId') school: string, @Query() query: unknown, @Query('scope_view') scoped?: unknown) {
+    return scoped === undefined ? this.service.listOccurrences(r.authUser, school, query)
+      : this.service.listScopedOccurrences(r.authUser, school, query);
+  }
 }

@@ -15,11 +15,12 @@ test('memory remains readable and deletable in Live with Pro disabled and is nev
   for (const enabled of [false, true]) assert.equal(accountMemoryAvailable('simulation', 'campus', enabled), false);
 });
 test('connection contexts come only from contributed work and exact relationships; stale selection never falls back', () => {
-  const manifest = { more: { groups: [{ key: 'work', items: [{ key: 'governance' }, { key: 'responsibilities' }] }], setup: [] }, areas: [{ scopes: [{ kind: 'self' }, { kind: 'dependent', id: learner, label: 'Learner' }, { kind: 'dependent' }, { kind: 'class', id: learner }], surfaces: [{ scopes: [{ kind: 'dependent', id: learner }] }] }] } as unknown as WorkspaceManifest;
-  const contexts = accountConnectionContexts(manifest);
-  assert.deepEqual(contexts.map(value => [value.key, value.audience, value.studentId]), [['institution', 'principal', undefined], ['assigned-work', 'teacher', undefined], ['self:self', 'student', undefined], [`dependent:${learner}`, 'parent', learner]]);
+  const manifest = { more: { groups: [{ key: 'work', items: [{ key: 'governance' }, { key: 'responsibilities' }] }], setup: [] }, areas: [{ scopes: [{ kind: 'self', id: memoryId }, { kind: 'dependent', id: learner, label: 'Learner' }, { kind: 'dependent' }, { kind: 'class', id: learner }], surfaces: [{ scopes: [{ kind: 'dependent', id: learner }] }] }] } as unknown as WorkspaceManifest;
+  const contexts = accountConnectionContexts(manifest, new Set(['admin', 'staff', 'student', 'guardian']));
+  assert.deepEqual(contexts.map(value => [value.key, value.audience, value.studentId]), [['institution', 'principal', undefined], ['assigned-work', 'teacher', undefined], [`self:${memoryId}`, 'student', memoryId], [`dependent:${learner}`, 'parent', learner]]);
+  assert.deepEqual(accountConnectionContexts(manifest, new Set(['admin'])).map(value => value.audience), ['principal']);
   assert.equal(selectedAccountConnection(contexts, 'revoked-learner'), null); assert.equal(selectedAccountConnection(contexts, '')?.key, 'institution');
-  assert.deepEqual(accountConnectionContexts({ ...manifest, more: { setup: [] }, areas: [] }), []);
+  assert.deepEqual(accountConnectionContexts({ ...manifest, more: { setup: [] }, areas: [] }, new Set()), []);
 });
 test('Pro preference and actor cache matching reject malformed or different account values', () => {
   assert.deepEqual(parseAccountProPreference({ enabled: false, preview: true }), { enabled: false, preview: true });

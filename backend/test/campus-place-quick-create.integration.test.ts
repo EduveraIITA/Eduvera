@@ -22,7 +22,7 @@ import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
 const enabled = process.env.PLACE_DATABASE_TEST_ISOLATED === "true";
 const sourceUrl = enabled ? requireIsolatedTestDatabaseUrl(process.env.PLACE_TEST_SOURCE_DATABASE_URL) : "postgresql://invalid.invalid/place_source_test";
 const targetUrl = enabled ? requireIsolatedTestDatabaseUrl(process.env.PLACE_TEST_TARGET_DATABASE_URL) : "postgresql://invalid.invalid/place_world_test";
-const request = (user: AuthUser) => ({ authUser: user, requestId: randomUUID(), ip: "127.0.0.1" }) as AuthenticatedRequest;
+const request = (user: AuthUser) => ({ authUser: user, requestId: randomUUID(), ip: "127.0.0.1", headers: {} }) as AuthenticatedRequest;
 const createBody = (name = "Workshop room") => ({ name, code: `PLACE-${randomUUID().slice(0, 8).toUpperCase()}`,
   kind: "other", create_campus_if_missing: true, idempotency_key: randomUUID() });
 
@@ -119,7 +119,7 @@ describe.skipIf(!enabled)("canonical place creation for progressive attendance",
     expect(campus).toMatchObject({ id: place.campus_id, is_primary: true, code: "MAIN", name: "Your campus" });
     expect(await planning.catalogue(user, schoolId)).toMatchObject({ can_create_places: true,
       campuses: [expect.objectContaining({ id: campus.id, label: "Your campus", is_primary: true })],
-      spaces: [expect.objectContaining({ id: place.id, label: input.name })] });
+      spaces: [expect.objectContaining({ id: place.id, label: `Your campus › ${input.name} (${input.code})` })] });
     const counts = (await sql<{ commands: number; pending: number; audits: number; outcomes: number; events: number; relationships: number }>`SELECT
       (SELECT count(*)::int FROM campus_model_commands WHERE school_id=${schoolId}::uuid AND command_type='space.created') AS commands,
       (SELECT count(*)::int FROM campus_model_commands WHERE school_id=${schoolId}::uuid AND state='pending') AS pending,
@@ -236,7 +236,25 @@ describe.skipIf(!enabled)("canonical place creation for progressive attendance",
 
   it("uses the same canonical command inside the selected Simulation while Live and a sibling keep their captured places", async () => {
     const { schoolId, user } = await fixture();
-    const livePlace = await setup.createSpace(user, schoolId, createBody("Live existing room"), request(user));
+    const livePlace = await setup.createSpace(user, schoolId, {
+      ...createBody("Live existing room"), capacity: 40, exam_capacity: 20, av_notes: "Source HDMI",
+    }, request(user));
+    const section = await db.insertInto("class_sections").values({ school_id: schoolId, grade: "Simulation", section: "A", academic_year: "2026-27" })
+      .returning("id").executeTakeFirstOrThrow();
+    const seatType = await setup.createResourceType(user, schoolId, { code: "SEATS", name: "Synthetic seats", category: "furniture",
+      tracking_mode: "pooled", unit_label: "seats" }, request(user));
+    const seats = { campus_id: livePlace.campus_id, space_id: livePlace.id, resource_type_id: seatType.id,
+      name: "Captured chairs", quantity: 2, manufacturer: "Fixture maker", next_inspection_on: "2027-06-12" };
+    const capturedHolding = await setup.createAsset(user, schoolId, seats, request(user));
+    const csvPlaces = { kind: "spaces", campus_id: livePlace.campus_id, command_id: randomUUID(), rows: [
+      { name: "Scenario classroom", code: "SCENARIO-ROOM", kind: "classroom", parent_code: "SCENARIO-BLOCK", capacity: 24 },
+      { name: "Scenario block", code: "SCENARIO-BLOCK", kind: "building", parent_code: null, capacity: null },
+    ] };
+    const csvEquipment = { kind: "equipment", campus_id: livePlace.campus_id, command_id: randomUUID(), rows: [
+      { name: "Scenario seats", resource_type_code: "SEATS", place_code: "SCENARIO-ROOM", quantity: 24, asset_tag: null },
+    ] };
+    const sourceInput = { command_id: randomUUID(), kind: "device", label: "Branch-only gate reader",
+      external_ref: randomUUID(), capabilities: ["observe:gate.movement"], scope_type: "institution", scope_id: null };
     const livePrepared = await preparedProjection(user, schoolId);
     const capturedAt = new Date().toISOString(); const scenarioId = randomUUID(); const runId = randomUUID(); const siblingId = randomUUID();
     const address = (id: string) => ({ institution_id: schoolId, school_id: schoolId, scenario_id: scenarioId, run_id: id, namespace_id: `scenario:${scenarioId}:run:${id}` as const });
@@ -249,17 +267,58 @@ describe.skipIf(!enabled)("canonical place creation for progressive attendance",
       manifest_ref: captured.manifest_ref, checked_at: captured.manifest_checked_at });
     const siblingEnvironment = simulationRequestEnvironment({ ...address(siblingId), virtual_now: capturedAt, source_snapshot_ref: sibling.source_snapshot.ref,
       manifest_ref: sibling.manifest_ref, checked_at: sibling.manifest_checked_at });
-    const input = { ...createBody("Scenario-only workshop"), campus_id: String(livePlace.campus_id) };
+    const input = { ...createBody("Scenario-only seminar hall"), kind: "seminar_hall", campus_id: String(livePlace.campus_id) };
     const isolated = await scope.run(environment, async () => {
       await expect(db.transaction().execute(tx => core.recordAcceptedChange(tx, livePrepared))).rejects.toThrow("prepared campus change");
       const place = await setup.createSpace(user, schoolId, input, request(user));
       expect(await setup.createSpace(user, schoolId, input, request(user))).toEqual(place);
+      const effective_from = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", day: "2-digit", month: "2-digit", year: "numeric" })
+        .format(new Date(capturedAt));
+      const placement = { campus_id: livePlace.campus_id, effective_from, expected_current_revision: null };
+      await expect(setup.placeClass(user, schoolId, section.id, { ...placement, home_space_id: livePlace.id }, request(user)))
+        .rejects.toThrow("Choose an active classroom");
+      expect(await setup.placeClass(user, schoolId, section.id, { ...placement, home_space_id: place.id }, request(user)))
+        .toMatchObject({ home_space_id: place.id, class_section_id: section.id });
       const catalogue = await planning.catalogue(user, schoolId);
       expect(catalogue.spaces.map(row => row.id)).toEqual(expect.arrayContaining([livePlace.id, place.id]));
+      expect(await setup.updateSpace(user, schoolId, String(livePlace.id), {
+        campus_id: livePlace.campus_id, name: livePlace.name, code: livePlace.code, kind: livePlace.kind,
+        capacity: 40, exam_capacity: 12, av_notes: "Branch projector", expected_revision: livePlace.revision,
+      }, request(user))).toMatchObject({ capacity: 40, exam_capacity: 12, av_notes: "Branch projector", revision: 2 });
+      const imported = await setup.importSetupCsv(user, schoolId, csvPlaces, request(user));
+      expect(await setup.setupCsvReceipt(user, schoolId, csvPlaces.command_id)).toEqual(imported);
+      expect(await setup.importSetupCsv(user, schoolId, csvPlaces, request(user))).toEqual(imported);
+      const equipment = await setup.importSetupCsv(user, schoolId, csvEquipment, request(user));
+      expect(await setup.setupCsvReceipt(user, schoolId, csvEquipment.command_id)).toEqual(equipment);
+      expect(await setup.importSetupCsv(user, schoolId, csvEquipment, request(user))).toEqual(equipment);
+      const revised = await setup.updateAsset(user, schoolId, capturedHolding.id, {
+        ...seats, next_inspection_on: "2027-11-02", expected_revision: capturedHolding.revision,
+      }, request(user));
+      expect(revised).toMatchObject({ next_inspection_on: "2027-11-02", revision: capturedHolding.revision + 1 });
+      const approved = await setup.registerObservationSource(user, schoolId, sourceInput, request(user));
+      expect(await setup.registerObservationSource(user, schoolId, sourceInput, request(user))).toEqual(approved);
+      expect(await setup.observationSourceReceipt(user, schoolId, sourceInput.command_id)).toEqual(approved);
+      const current = await setup.workspace(user, schoolId);
+      expect(current.observation_sources).toContainEqual(expect.objectContaining({ id: approved.id }));
+      const room = current.spaces.find(row => row.code === "SCENARIO-ROOM");
+      expect(room).toMatchObject({ capacity: 24, parent_space_id: current.spaces.find(row => row.code === "SCENARIO-BLOCK")?.id });
+      expect(current.holdings).toContainEqual(expect.objectContaining({ space_id: room?.id, quantity: 24 }));
       return place;
     });
-    expect((await setup.workspace(user, schoolId)).spaces.map(row => row.id)).toEqual([livePlace.id]);
-    expect((await scope.run(siblingEnvironment, () => setup.workspace(user, schoolId))).spaces.map(row => row.id)).toEqual([livePlace.id]);
+    const unchangedHolding = expect.objectContaining({ id: capturedHolding.id, next_inspection_on: "2027-06-12", revision: capturedHolding.revision });
+    expect((await setup.workspace(user, schoolId)).holdings).toEqual([unchangedHolding]);
+    expect((await scope.run(siblingEnvironment, () => setup.workspace(user, schoolId))).holdings).toEqual([unchangedHolding]);
+    await expect(setup.setupCsvReceipt(user, schoolId, csvEquipment.command_id)).rejects.toThrow("unavailable");
+    await expect(setup.observationSourceReceipt(user, schoolId, sourceInput.command_id)).rejects.toThrow("unavailable");
+    await expect(scope.run(siblingEnvironment, () => setup.observationSourceReceipt(user, schoolId, sourceInput.command_id))).rejects.toThrow("unavailable");
+    expect((await setup.workspace(user, schoolId)).observation_sources).toEqual([]);
+    expect((await scope.run(siblingEnvironment, () => setup.workspace(user, schoolId))).observation_sources).toEqual([]);
+    const unchangedRoom = expect.objectContaining({ id: livePlace.id, capacity: 40, exam_capacity: 20, av_notes: "Source HDMI", revision: 1 });
+    expect((await setup.workspace(user, schoolId)).spaces).toEqual([unchangedRoom]);
+    expect((await scope.run(siblingEnvironment, () => setup.workspace(user, schoolId))).spaces).toEqual([unchangedRoom]);
+    expect((await setup.workspace(user, schoolId)).classes[0]).toMatchObject({ id: section.id, placement_id: null });
+    expect((await scope.run(siblingEnvironment, () => setup.workspace(user, schoolId))).classes[0])
+      .toMatchObject({ id: section.id, placement_id: null });
     expect((await source.query("SELECT 1 FROM campus_spaces WHERE id=$1", [isolated.id])).rowCount).toBe(0);
     const isolatedTrace = await scope.run(environment, () => sql<{ count: number; namespace: string }>`SELECT count(*)::int AS count,min(environment_namespace_id) AS namespace
       FROM campus_model_commands WHERE school_id=${schoolId}::uuid AND idempotency_key=${`campus-place:${user.id}:${input.idempotency_key}`}`.execute(db));

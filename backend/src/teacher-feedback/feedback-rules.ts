@@ -1,11 +1,11 @@
 import { z } from 'zod';
 export const DEFAULT_PARAMETERS = ['Punctuality', 'Teaching clarity', 'Doubt resolution', 'Class engagement', 'Respect and fairness', 'Pace of teaching', 'Feedback on work', 'Parent communication'];
 export const campaignInput = z.object({
-  teacher_user_id: z.uuid(), class_section_id: z.uuid(), title: z.string().trim().min(3).max(120),
+  teacher_user_id: z.uuid().optional(), teacher_person_id: z.uuid().optional(), class_section_id: z.uuid(), title: z.string().trim().min(3).max(120),
   audience: z.enum(['students', 'parents']), closes_at: z.iso.datetime({ offset: true }),
   parameters: z.array(z.string().trim().min(3).max(80)).min(1).max(10)
     .refine(values => new Set(values.map(v => v.toLowerCase())).size === values.length, 'Use distinct parameters'),
-});
+}).refine(value => Boolean(value.teacher_user_id) !== Boolean(value.teacher_person_id), 'Choose one teaching subject');
 export const responseInput = z.object({ ratings: z.record(z.string(), z.enum(['low', 'okay', 'high', 'na'])) });
 export type Ratings = z.infer<typeof responseInput>['ratings'];
 export function validRatingKeys(parameters: string[], ratings: Ratings) {

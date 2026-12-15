@@ -3,7 +3,8 @@ import { formatCampusDateTime } from '../lib/browser-temporal';
 import { mayAmendExamSchedule } from '../lib/assessment-schedule-amendments';
 import { iconForDestination } from '../ui/icon-semantics';
 import { useOperationContext } from '../lib/use-operation-context';
-import { assessmentWorkspacePath } from '../lib/assessment-authoring';
+import { assessmentWorkspacePath, examRoomLocationLabel } from '../lib/assessment-authoring';
+import { TemporalField } from '../ui/TemporalField';
 import { ScreenBack, useScreenExitGuard } from '../ui/BackNavigation';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -21,15 +22,15 @@ import { academicOfferingHref } from '../lib/academic-report-context';
 import { assessmentResultRelationships, reportRelationshipKey, resolveAssessmentResultRelationship } from '../lib/academic-report-policy';
 import { publishedOwnReportAttentionProof, publishedReportAttentionProof } from '../lib/report-attention';
 import { useReportAttention } from '../lib/use-report-attention';
-import { Button, Empty, Field, Loading, Notice, Page, Row, SearchField, Section } from '../ui/components';
+import { Button, Empty, Field, LinkButton, ListGroup, Loading, Notice, Page, Row, SearchField, Section } from '../ui/components';
 import { ChoiceMenu, ControlButton, Disclosure, Facts, InfoDisclosure } from '../ui/DomainControls';
 import { useTheme } from '../ui/theme';
-import { PrintMarksheetControls } from './reports/PrintMarksheetControls';
+import { PrintMarksheetControls, PrintTranscriptControls } from './reports/PrintMarksheetControls';
 import { PolicyDetails } from './reports/AcademicReportForms';
 import { AssessmentAuthoringScreen } from './AssessmentAuthoringScreen';
 import { AssessmentExamDay } from './AssessmentExamDayScreen';
 import { AssessmentEvidenceScreen } from './AssessmentEvidenceScreen';
-import { assessmentLifecycleInput,assessmentOperationAcceptedPath,assessmentOperationSaved,assessmentResultsInput } from '../lib/assessment-operations';
+import { assessmentDraftTimeInput,assessmentLifecycleInput,assessmentOperationAcceptedPath,assessmentOperationSaved,assessmentResultsInput } from '../lib/assessment-operations';
 import { AssessmentPages, AssessmentResultRow, AssessmentStatus, PublishedResultRow, PublishedResultSummary } from './assessments/AssessmentViews';
 
 type Props = { href: string; onNavigate: (href: string) => void };
@@ -58,7 +59,10 @@ export function AssessmentsScreen(props: Props) {
   if (manifestQuery.isPending) return <Page title="Assessments"><Loading /></Page>;
   if (manifestQuery.isError || !manifest) return <Page title="Assessments"><Empty title="Assessment access could not be confirmed" message={manifestQuery.error?.message} onRetry={() => void manifestQuery.refetch()} /></Page>;
   const surfaces = manifest.areas.find(area => area.key === 'assessments')?.surfaces ?? [], q = queryOf(props.href), path = props.href.split('?')[0];
-  if (path === '/areas/assessments') return <Page title="Assessments" subtitle="Your assessment work and published results"><Section title="Available to you">{surfaces.length ? surfaces.map(surface => <Row key={surface.key} title={surface.label} detail={surface.description} icon={iconForDestination(surface.href)} iconDestination={surface.href} onPress={() => props.onNavigate(academicOfferingHref(surface.href, props.href))} />) : <Empty title="No assessment work is currently available" />}</Section></Page>;
+  if (path === '/areas/assessments' && surfaces.some(item => item.key === 'manage')) {
+    return <AssignedAssessments key={`${scopeKey}:landing`} {...props} href="/areas/assessments/manage" schoolId={schoolId} landingLinks={surfaces.filter(item => item.key !== 'manage')} />;
+  }
+  if (path === '/areas/assessments') return <Page title="Assessments">{surfaces.length ? <ListGroup inset>{surfaces.map((surface, index) => <Row key={surface.key} variant="plain" separator={index > 0} title={surface.label} detail={surface.description} icon={iconForDestination(surface.href)} iconDestination={surface.href} onPress={() => props.onNavigate(academicOfferingHref(surface.href, props.href))} />)}</ListGroup> : <Empty title="No assessment work is currently available" />}</Page>;
   if (path.endsWith('/results') || path === '/areas/results') {
     const resultHref = path === '/areas/results' ? `/areas/assessments/results${q.size ? `?${q}` : ''}` : props.href;
     const options = assessmentResultRelationships(manifest), relationship = resolveAssessmentResultRelationship(manifest, resultHref), explicit = q.has('scope') || q.has('student_id') || q.has('person_id');
@@ -124,20 +128,25 @@ export function NativeFamilyResults({ href, onNavigate, schoolId, studentId, per
     {q.has('attention_notification_id') && selected && !attentionProof && !(reportId ? reports.isPending : results.isPending) ? <Notice tone="warning" message="This published result no longer matches the alert. It was not marked as opened." /> : null}
     {!selected && relationships && relationships.length > 1 ? <ChoiceMenu label="Learner" value={`${q.get('scope')}:${personId ?? studentId}`} options={relationships} onChange={value => { const option = relationships.find(item => item.value === value); if (option) onNavigate(option.href); }} /> : null}
     {selected ? (reportId ? reports.isPending : results.isPending) ? <Loading /> : exactResult && resultPrimary ? <>
-      <PrintMarksheetControls schoolId={schoolId} {...target} selection={{ kind: 'assessment', assessmentId: exactResult.id, publicationId: exactResult.publication_id }} /><PublishedResultSummary label={resultPrimary.label} value={resultPrimary.value} secondary={resultPrimary.secondary ? `Grade ${resultPrimary.secondary}` : nice(exactResult.outcome)} />
+      <PublishedResultSummary label={resultPrimary.label} value={resultPrimary.value} secondary={resultPrimary.secondary ? `Grade ${resultPrimary.secondary}` : nice(exactResult.outcome)} />
+      <PrintMarksheetControls schoolId={schoolId} {...target} selection={{ kind: 'assessment', assessmentId: exactResult.id, publicationId: exactResult.publication_id }} />
       <Facts items={[{ label: 'Subject', value: exactResult.subject_name }, { label: 'Term', value: `${exactResult.term_name} · ${exactResult.academic_year}` }]} />
       {exactResult.feedback ? <Section title="Remarks"><Row title="Teacher" detail={exactResult.feedback} variant="plain" /></Section> : null}
       <InfoDisclosure title="Record details"><Facts items={[{ label: 'Release', value: String(exactResult.sequence) }, { label: 'Published', value: when(exactResult.published_at) }, { label: 'Cycle', value: exactResult.cycle_name }, { label: exactResult.context_kind === 'learning_offering' ? 'Course' : 'Class', value: exactResult.class_name ?? 'Not recorded' }]} />{exactResult.result_policy ? <Row title={exactResult.result_policy.name} detail={`Version ${exactResult.result_policy.version} · ${policyDescription(exactResult.result_policy)}`} variant="plain" /> : null}</InfoDisclosure>
     </> : exactReport && reportPrimary ? <>
-      <PrintMarksheetControls schoolId={schoolId} {...target} selection={{ kind: 'report', batchId: exactReport.batch_id }} /><PublishedResultSummary label={reportPrimary.label} value={exactReport.outcome === 'withheld' ? 'Withheld' : reportPrimary.value} secondary={[reportPrimary.secondary ? `Grade ${reportPrimary.secondary}` : '', nice(exactReport.outcome), exactReport.sequence > 1 ? 'Corrected release' : ''].filter(Boolean).join(' · ')} />
+      <PublishedResultSummary label={reportPrimary.label} value={exactReport.outcome === 'withheld' ? 'Withheld' : reportPrimary.value} secondary={[reportPrimary.secondary ? `Grade ${reportPrimary.secondary}` : '', nice(exactReport.outcome), exactReport.sequence > 1 ? 'Corrected release' : ''].filter(Boolean).join(' · ')} />
+      <PrintMarksheetControls schoolId={schoolId} {...target} selection={{ kind: 'report', batchId: exactReport.batch_id }} />
       <Facts items={[{ label: 'Term', value: `${exactReport.term_name} · ${exactReport.academic_year}` }, { label: 'Subjects', value: `${exactReport.subjects.filter(subject => subject.outcome === 'complete').length} of ${exactReport.subjects.length} complete` }, ...(exactReport.cgpa != null ? [{ label: 'CGPA', value: exactReport.outcome === 'withheld' ? 'Withheld' : resultNumber(exactReport.cgpa, exactReport.result_policy) }] : [])]} />
       {exactReport.gpa_unavailable_reason || exactReport.cgpa_unavailable_reason ? <Notice message={`Calculation unavailable: ${nice(exactReport.cgpa_unavailable_reason ?? exactReport.gpa_unavailable_reason ?? '')}. Missing results were not converted to zero.`} /> : null}
-      <Section title="Subjects">{exactReport.subjects.map(subject => <Row key={subject.id} title={subject.subject_name} detail={subject.outcome === 'withheld' || exactReport.outcome === 'withheld' ? 'Withheld' : [subject.course_code || null, subject.grade || null, !['grade', 'gpa'].includes(exactReport.result_policy?.configuration.result_format ?? '') && subject.percentage != null ? `${resultNumber(subject.percentage, exactReport.result_policy)}%` : null, exactReport.result_policy?.configuration.result_format === 'gpa' && subject.grade_points != null ? `${resultNumber(subject.grade_points, exactReport.result_policy)} grade points` : null, subject.credits != null ? `${creditNumber(subject.credits)} credits` : null, subject.passed === false ? 'Below pass' : subject.outcome !== 'complete' ? nice(subject.outcome) : null].filter(Boolean).join(' · ')} />)}</Section>
+      <Section title="Subjects"><ListGroup inset>{exactReport.subjects.map((subject, index) => <Row key={subject.id} variant="plain" separator={index > 0} title={subject.subject_name} detail={subject.outcome === 'withheld' || exactReport.outcome === 'withheld' ? 'Withheld' : [subject.course_code || null, subject.grade || null, !['grade', 'gpa'].includes(exactReport.result_policy?.configuration.result_format ?? '') && subject.percentage != null ? `${resultNumber(subject.percentage, exactReport.result_policy)}%` : null, exactReport.result_policy?.configuration.result_format === 'gpa' && subject.grade_points != null ? `${resultNumber(subject.grade_points, exactReport.result_policy)} grade points` : null, subject.credits != null ? `${creditNumber(subject.credits)} credits` : null, subject.passed === false ? 'Below pass' : subject.outcome !== 'complete' ? nice(subject.outcome) : null].filter(Boolean).join(' · ')} />)}</ListGroup></Section>
       {exactReport.class_teacher_comment || exactReport.principal_comment ? <Section title="Remarks">{exactReport.class_teacher_comment ? <Row title="Class teacher" detail={exactReport.class_teacher_comment} variant="plain" /> : null}{exactReport.principal_comment ? <Row title="Principal" detail={exactReport.principal_comment} variant="plain" /> : null}</Section> : null}
       <InfoDisclosure title="Record details"><Facts items={[{ label: 'Release', value: String(exactReport.sequence) }, { label: 'Published', value: when(exactReport.published_at) }, { label: 'Class', value: exactReport.class_name ?? 'Not recorded' }]} />{exactReport.correction_reason ? <Row title="Correction reason" detail={exactReport.correction_reason} variant="plain" /> : null}{exactReport.result_policy ? <><Row title={exactReport.result_policy.name} detail={`Version ${exactReport.result_policy.version} · ${policyDescription(exactReport.result_policy)}`} variant="plain" /><PolicyDetails configuration={exactReport.result_policy.configuration} />{exactReport.cumulative_sources?.map((source, index) => <Row key={index} title={source.course_code} detail={`Term ${source.term_index} · ${creditNumber(source.credits)} credits · ${source.grade_points == null ? 'Unknown' : resultNumber(source.grade_points, exactReport.result_policy)} points · ${source.included ? 'Included' : 'Superseded attempt'} · ${nice(source.outcome)} · Release ${source.batch_id.slice(0, 8).toUpperCase()}`} variant="plain" />)}</> : null}</InfoDisclosure>
     </> : <Empty title="This published result is unavailable" message={(reportId ? reports.error?.message : results.error?.message) ?? 'The exact publication no longer matches an available result. No different publication was selected.'} onRetry={() => { void results.refetch(); void reports.refetch(); }} /> : <>
       {resultUnavailable ? <Empty title="Assessment results could not load" message={results.error?.message ?? 'The returned learner does not match this exact result account.'} onRetry={() => void results.refetch()} /> : null}{reportUnavailable ? <Empty title="Term reports could not load" message={reports.error?.message ?? 'The returned learner does not match this exact report account.'} onRetry={() => void reports.refetch()} /> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><ChoiceMenu label="Academic year" value={year} options={yearChoices} onChange={changeYear} /><ChoiceMenu label="Result type" value={kind} options={kindChoices} onChange={changeKind} /><ControlButton title={searchOpen ? 'Close search' : 'Search'} kind="secondary" onPress={toggleSearch} /></View>
+      {!reportUnavailable && !!reportData?.reports.length ? <InfoDisclosure title="Export academic transcript">
+        <PrintTranscriptControls schoolId={schoolId} {...target} />
+      </InfoDisclosure> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><ChoiceMenu label="Academic year" value={year} options={yearChoices} onChange={changeYear} /><ChoiceMenu label="Result type" value={kind} options={kindChoices} onChange={changeKind} /><LinkButton title={searchOpen ? 'Close search' : 'Search'} expanded={searchOpen} onPress={toggleSearch} /></View>
       {searchOpen ? <SearchField label="Find a result" value={search} onChangeText={changeSearch} placeholder="Subject, assessment or report" /> : null}
       {results.isPending && reports.isPending ? <Loading /> : records.length ? <Section title={`${records.length} published ${records.length === 1 ? 'result' : 'results'}`}>{pageRecords(currentPage).map(record => {
         const result = 'result' in record ? record.result : undefined, report = 'report' in record ? record.report : undefined;
@@ -149,7 +158,7 @@ export function NativeFamilyResults({ href, onNavigate, schoolId, studentId, per
   </Page>;
 }
 
-function AssignedAssessments({ href, onNavigate, schoolId }: Props & { schoolId: string }) {
+function AssignedAssessments({ href, onNavigate, schoolId, landingLinks }: Props & { schoolId: string; landingLinks?: readonly { key: string; href: string; label: string; description?: string | null }[] }) {
   const q = queryOf(href), selectedId = q.get('assessment');
   const projection = !!selectedId && q.getAll('projection_only').length === 1 && q.get('projection_only') === '1';
   const workspace = useApi<AssessmentWorkspace>(assessmentWorkspacePath(schoolId));
@@ -171,46 +180,71 @@ function AssignedAssessments({ href, onNavigate, schoolId }: Props & { schoolId:
   if (invalidSelection) return <Page title="Assessments"><Empty title="Choose one exact assessment" /></Page>;
   if (selectedId && ['schedule-amendment','confirm-schedule'].includes(q.get('edit') ?? '')) return <AssessmentScheduleAmendmentScreen href={href} schoolId={schoolId} assessmentId={selectedId} confirm={q.get('edit') === 'confirm-schedule'} />;
   if (['assessment','class-test','cycle'].includes(q.get('create') ?? '') || q.get('edit') === 'arrangements' && !!selectedId) return <AssessmentAuthoringScreen href={href} schoolId={schoolId} mode={q.get('edit') === 'arrangements' ? 'arrangements' : q.get('create') === 'cycle' ? 'cycle' : 'assessment'} assessmentId={selectedId ?? undefined} />;
-  if (selectedId) return detail.isPending ? <Page title="Assessment"><Loading /></Page> : accessLost || !usableDetail ? <Page title="Assessment"><ScreenBack title="Back to assessments" fallbackHref={backDestination} /><Empty title="Assessment unavailable" message={detail.error?.message ?? 'The returned assessment did not match this exact selection.'} onRetry={() => void detail.refetch()} /></Page> : <AssessmentDetail key={selectedId} {...{ href, onNavigate, schoolId, backDestination }} initial={usableDetail} readFailure={detail.isError ? detail.error.message : ''} refresh={async () => { const transport = captureApiContext(); await detail.refetch({ throwOnError: true }); transport.assertCurrent(); await workspace.refetch(); transport.assertCurrent(); }} />;
+  if (selectedId) return detail.isPending ? <Page title="Assessment"><Loading /></Page> : accessLost || !usableDetail ? <Page title="Assessment"><ScreenBack title="Back to assessments" fallbackHref={backDestination} /><Empty title="Assessment unavailable" message={detail.error?.message ?? 'The returned assessment did not match this exact selection.'} onRetry={() => void detail.refetch()} /></Page> : <AssessmentDetail key={selectedId} {...{ href, onNavigate, schoolId, backDestination }} initial={usableDetail} timeZone={usableDetail.assessment.time_zone ?? workspace.data?.time_zone} staff={workspace.data?.mode === 'admin' ? workspace.data.references.staff : []} readFailure={detail.isError ? detail.error.message : ''} refresh={async () => { const transport = captureApiContext(); await detail.refetch({ throwOnError: true }); transport.assertCurrent(); await workspace.refetch(); transport.assertCurrent(); }} />;
   return <Page title={workspace.data?.mode === 'admin' ? 'Assessment coordination' : 'Assessments & marking'} refreshing={workspace.isRefetching} onRefresh={() => void workspace.refetch()}>
-    <ScreenBack title="Back to assessments" fallbackHref={'/areas/assessments'} />
+    {!landingLinks ? <ScreenBack title="Back to assessments" fallbackHref={'/areas/assessments'} /> : null}
+    {landingLinks?.length ? <ListGroup inset>{landingLinks.map(surface => <Row key={surface.key} variant="plain"
+      title={surface.label} detail={surface.description ?? undefined} icon={iconForDestination(surface.href)}
+      onPress={() => onNavigate(surface.href)} />)}</ListGroup> : null}
     {workspace.isPending ? <Loading /> : workspace.isError ? <Empty title="Assessments could not load" message={workspace.error.message} onRetry={() => void workspace.refetch()} /> : <>
       {workspace.data?.mode === 'admin' || workspace.data?.mode === 'staff' && workspace.data.can_plan_class_test ? <View style={{flexDirection: 'row',flexWrap: 'wrap',gap: 8}}><Button title={workspace.data.mode === 'admin' ? 'Plan assessment' : 'Plan class test'} onPress={() => onNavigate(hrefWith(href,{create: workspace.data?.mode === 'admin' ? 'assessment' : 'class-test'}))} />{workspace.data.mode === 'admin' ? <ControlButton title="Create assessment cycle" onPress={() => onNavigate(hrefWith(href,{create: 'cycle'}))} /> : null}</View> : null}
+      {workspace.data?.mode === 'admin' && workspace.data.references?.terms.length === 0 ? <Section title="Set up the academic calendar">
+        <Notice message="Add an academic term before planning an assessment cycle." />
+        <ControlButton title="Open academic setup" onPress={() => onNavigate('/more/setup/institution/academics')} />
+      </Section> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <ChoiceMenu label="Filter assessments" value={status} options={assessmentChoices} onChange={changeStatus} />
-        <ControlButton title={searchOpen ? 'Close search' : 'Search'} kind="secondary" onPress={toggleSearch} />
+        <LinkButton title={searchOpen ? 'Close search' : 'Search'} expanded={searchOpen} onPress={toggleSearch} />
       </View>
       {searchOpen ? <SearchField label="Find an assessment" value={search} onChangeText={changeSearch} placeholder="Title, subject or class" /> : null}
-      <Section title="Assessments">{items.length ? pageItems.map(item => <Row key={item.id} title={item.title} detail={`${item.class_name} · ${item.subject_name}\n${item.scheduled_at ? formatCampusDateTime(item.scheduled_at, item.time_zone ?? workspace.data?.time_zone) : 'Not scheduled'}`} icon={iconForDestination(href)} iconDestination={href} onPress={() => openAssessment(item.id)}><AssessmentStatus value={item.status} /></Row>) : <Empty title="No assessments in this view" />}</Section>
+      <Section title="Assessments">{items.length ? <ListGroup inset>{pageItems.map((item, index) => <Row key={item.id} variant="plain" separator={index > 0} title={item.title} detail={`${item.class_name} · ${item.subject_name}\n${item.scheduled_at ? formatCampusDateTime(item.scheduled_at, item.time_zone ?? workspace.data?.time_zone) : 'Not scheduled'}`} icon={iconForDestination(href)} iconDestination={href} onPress={() => openAssessment(item.id)}><AssessmentStatus value={item.status} /></Row>)}</ListGroup> : <Empty title="No assessments match this view" />}</Section>
       <AssessmentPages page={currentPage} pages={pages} total={items.length} pageSize={10} onPage={setPage} />
     </>}
   </Page>;
 }
 
-function AssessmentDetail({ href, onNavigate, schoolId, initial, refresh, readFailure, backDestination }: Props & {
-  schoolId: string; initial: Detail; refresh: () => Promise<void>; readFailure: string; backDestination: string;
+function AssessmentDetail({ href, onNavigate, schoolId, initial, staff, refresh, readFailure, backDestination, timeZone }: Props & {
+  schoolId: string; initial: Detail; timeZone?: string; staff: Array<{ id: string; first_name: string; last_name: string; designation: string | null }>; refresh: () => Promise<void>; readFailure: string; backDestination: string;
 }) {
   const [baseline, setBaseline] = useState(initial);
   const { user, environment } = useSession(), { colors } = useTheme(), item = baseline.assessment;
   const root = `/api/v1/schools/${encodeURIComponent(schoolId)}/assessments/${encodeURIComponent(item.id)}`;
   const [drafts, setDrafts] = useState<ResultDraft[]>(baseline.results.map(result => ({ result_id: result.id, outcome: result.outcome, marks: result.marks ?? '', grade: result.grade, feedback: result.feedback, expected_revision: result.revision, reason: '' })));
   const [search, setSearch] = useState(''), [page, setPage] = useState(1), [note, setNote] = useState(''), [reading, setReading] = useState(false), [error, setError] = useState('');
+  const [draftTime, setDraftTime] = useState<{ scheduled: string; duration: string } | null>(null);
+  const [discarding, setDiscarding] = useState(false);
+  const [moderator, setModerator] = useState('');
   const [correcting,setCorrecting] = useState(false);
   const [examState,setExamState] = useState({dirty: false,pending: false});
   const captureOperation=useOperationContext(JSON.stringify([href,item.id]));
-  const writer = useNativePendingAction<Detail>({ captureOperation,scope: { actorId: user!.id, schoolId, mode: environment.mode, namespaceId: environment.namespace_id ?? null, origin: getApiOrigin() }, domain: 'assessments', ownerHref: href, refreshPath: `${root}/`,resolveRefreshPath: assessmentOperationAcceptedPath, accepted: async (value, assertCurrent,action) => { const latest = assessmentOperationSaved(value,action); if (latest.assessment.id !== item.id) throw new Error('The saved assessment did not match this action.'); await refresh(); assertCurrent(); setBaseline(latest); setDrafts(latest.results.map(result => ({ result_id: result.id, outcome: result.outcome, marks: result.marks ?? '', grade: result.grade, feedback: result.feedback, expected_revision: result.revision, reason: '' }))); setNote(''); } });
+  const writer = useNativePendingAction<Detail>({ captureOperation,scope: { actorId: user!.id, schoolId, mode: environment.mode, namespaceId: environment.namespace_id ?? null, origin: getApiOrigin() }, domain: 'assessments', ownerHref: href, refreshPath: `${root}/`,resolveRefreshPath: assessmentOperationAcceptedPath, accepted: async (value, assertCurrent,action) => { const latest = assessmentOperationSaved(value,action); if (latest.assessment.id !== item.id) throw new Error('The saved assessment did not match this action.'); await refresh(); assertCurrent(); setBaseline(latest); setDrafts(latest.results.map(result => ({ result_id: result.id, outcome: result.outcome, marks: result.marks ?? '', grade: result.grade, feedback: result.feedback, expected_revision: result.revision, reason: '' }))); setNote(''); setDraftTime(null); setDiscarding(false); } });
   const busy = writer.busy || reading, pending = writer.action;
   const changes = drafts.filter(draft => { const original = baseline.results.find(result => result.id === draft.result_id)!; return draft.outcome !== original.outcome || draft.marks !== (original.marks ?? '') || draft.grade !== original.grade || draft.feedback !== original.feedback; });
   const dirty = changes.length > 0;
   const ownsResults = pending?.ownerHref === href && pending.source?.kind === 'assessment_results',ownsWorkflow = pending?.ownerHref === href && pending.source?.kind === 'assessment_lifecycle';
-  useScreenExitGuard({ dirty: dirty && !ownsResults || !!note.trim() && !ownsWorkflow, blocked: busy, title: 'Leave this register?', message: 'Your unsaved result edits and workflow note will be lost. A retained submitted action remains recoverable.' });
+  useScreenExitGuard({ dirty: dirty && !ownsResults || (!!note.trim() || !!draftTime) && !ownsWorkflow, blocked: busy, title: 'Leave this register?', message: 'Your unsaved result edits and workflow note will be lost. A retained submitted action remains recoverable.' });
   const remoteChanged = initial.assessment.revision > baseline.assessment.revision || initial.viewer_role !== baseline.viewer_role || initial.exam_operation?.sitting.revision !== baseline.exam_operation?.sitting.revision || initial.exam_operation?.viewer_assignment?.status !== baseline.exam_operation?.viewer_assignment?.status;
   const locked = writer.locked || reading || !!environment.unavailable || remoteChanged || !!readFailure || examState.dirty;
-  useEffect(() => { if (busy || dirty || note.trim() || pending || initial.assessment.revision < baseline.assessment.revision) return; setBaseline(initial); setDrafts(initial.results.map(result => ({ result_id: result.id, outcome: result.outcome, marks: result.marks ?? '', grade: result.grade, feedback: result.feedback, expected_revision: result.revision, reason: '' }))); }, [initial, busy, dirty, pending,note]);
+  useEffect(() => { if (busy || dirty || draftTime || note.trim() || pending || initial.assessment.revision < baseline.assessment.revision) return; setBaseline(initial); setDrafts(initial.results.map(result => ({ result_id: result.id, outcome: result.outcome, marks: result.marks ?? '', grade: result.grade, feedback: result.feedback, expected_revision: result.revision, reason: '' }))); }, [initial, busy, dirty, pending, note, draftTime]);
   const canCoordinate = baseline.viewer_role === 'admin';
+  const mayEditDraftTime = canCoordinate && item.status === 'draft' && item.context_kind === 'class_term'
+    && !['exam', 'practical', 'viva'].includes(item.assessment_kind) && !!timeZone;
+  const saveDraftTime = () => {
+    if (!draftTime || locked || !mayEditDraftTime) return;
+    setError('');
+    try {
+      void writer.run(assessmentDraftTimeInput(baseline, schoolId, draftTime.scheduled, Number(draftTime.duration)));
+    } catch (cause) {
+      setError(errorText(cause));
+    }
+  };
   const mayRecordResults = (canCoordinate || baseline.viewer_role === 'examiner') && user?.id !== item.moderator_user_id;
   const canMark = (item.status === 'marking' || item.status === 'published' && correcting) && mayRecordResults;
-  const canModerate = baseline.viewer_role === 'moderator' || canCoordinate && user?.id === item.moderator_user_id;
+  const pilot = item.pilot_single_reviewer === true;
+  const canModerate = pilot ? canCoordinate && baseline.pilot_review_available === true
+    : baseline.viewer_role === 'moderator' || canCoordinate && user?.id === item.moderator_user_id;
+  const alternateReviewers = staff.filter(person => person.id !== item.examiner_user_id && person.id !== item.submitted_by);
+  const mayAssignModerator = pilot && canCoordinate && alternateReviewers.length > 0 && ['draft', 'scheduled', 'marking', 'submitted'].includes(item.status);
   const operation = baseline.exam_operation, preview = baseline.roster_preview;
   const roster = operation
     ? item.status === 'draft' && operation.sitting.state === 'planning'
@@ -219,7 +253,7 @@ function AssessmentDetail({ href, onNavigate, schoolId, initial, refresh, readFa
     : preview
       ? `${preview.count} learners · ${preview.frozen ? 'Frozen' : 'Preview'} for ${preview.as_of}`
       : `${item.roster_count || baseline.results.length} learners`;
-  const act = (action: string, message: string) => { if (locked || dirty) return; Alert.alert(message, 'This uses the current saved assessment revision and your current authority.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Confirm', onPress: () => {try {void writer.run(assessmentLifecycleInput(baseline,schoolId,action,note.trim() || message));}catch(cause){setError(errorText(cause));}} }]); };
+  const act = (action: string, message: string) => { if (locked || dirty || draftTime) return; Alert.alert(message, action === 'cancel' ? 'The draft will be cancelled and kept in assessment history.' : 'Review this change before continuing.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Confirm', onPress: () => {try {void writer.run(assessmentLifecycleInput(baseline,schoolId,action,note.trim() || message,moderator));}catch(cause){setError(errorText(cause));}} }]); };
   const save = () => { try { const records = changes.map(draft => { const original = baseline.results.find(result => result.id === draft.result_id)!; if (draft.outcome === 'unrecorded') throw new Error('Choose an explicit outcome for every changed result.'); if (original.outcome !== 'unrecorded' && draft.reason.trim().length < 3) throw new Error('Add a reason when correcting an existing result.'); return { ...draft,reason: original.outcome === 'unrecorded' ? 'Initial marks entry' : draft.reason.trim(), marks: draft.outcome === 'scored' ? nativeAssessmentMark(draft.marks, item.maximum_marks) : null }; }); if (records.length) void writer.run(assessmentResultsInput(baseline,schoolId,records)); } catch (cause) { setError(errorText(cause)); } };
   const update = (id: string, values: Partial<ResultDraft>) => setDrafts(current => current.map(draft => draft.result_id === id ? { ...draft, ...values } : draft));
   const rows = baseline.results.filter(result => `${result.first_name} ${result.last_name}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())), pages = Math.max(1, Math.ceil(rows.length / 15)), currentPage = Math.min(page, pages);
@@ -233,22 +267,53 @@ function AssessmentDetail({ href, onNavigate, schoolId, initial, refresh, readFa
     {operation?.schedule_state === 'awaiting_confirmation' ? <Notice tone={operation.readiness?.can_schedule ? 'success' : 'warning'} message={operation.readiness?.can_schedule ? 'Ready for officer confirmation. Confirm the revised schedule before starting the sitting.' : 'Revised arrangements are published. The sitting is waiting for invigilation and schedule checks.'} /> : null}
     {readFailure ? <Notice tone="warning" message={`The saved assessment could not refresh. Your unsent entries remain here; new writes are disabled until a fresh read succeeds. ${readFailure}`} /> : null}
     {correcting && item.status === 'published' ? <><ScreenBack priority={1} title="Back to published result register" disabled={busy} onPress={() => {setCorrecting(false);setDrafts(baseline.results.map(result => ({result_id: result.id,outcome: result.outcome,marks: result.marks ?? '',grade: result.grade,feedback: result.feedback,expected_revision: result.revision,reason: ''})));}} /><Notice message="Corrections need independent moderation and a new release. The currently published result stays visible to families." /></> : null}
-    <Facts items={[{ label: 'When & where', value: `${item.scheduled_at ? formatCampusDateTime(item.scheduled_at, operation?.time_zone ?? item.time_zone) : 'Not scheduled'}${item.venue ? `\n${item.venue}` : ''}` }, { label: 'Examiner', value: item.examiner_name }, { label: 'Moderator', value: item.moderator_name }, { label: 'Roster', value: roster }, { label: 'Maximum marks', value: item.maximum_marks }]} />
-    {item.instructions ? <Row title="Instructions" detail={item.instructions} variant="plain" /> : null}
+    <Facts items={[{ label: 'When & where', value: `${item.scheduled_at ? formatCampusDateTime(item.scheduled_at, operation?.time_zone ?? item.time_zone) : 'Not scheduled'}${operation ? `\n${examRoomLocationLabel(operation.space)}` : item.venue ? `\n${item.venue}` : ''}` }, { label: 'Roster', value: roster }, { label: 'Maximum marks', value: item.maximum_marks }]} />
+    <InfoDisclosure title="Assessment details">
+      <Facts items={[{ label: 'Examiner', value: item.examiner_name }, { label: 'Moderator', value: item.moderator_name }]} />
+    </InfoDisclosure>
+    {item.instructions ? <Text selectable style={{ color: colors.ink, fontSize: 16, lineHeight: 24 }}>{item.instructions}</Text> : null}
     {item.result_policy ? <InfoDisclosure title="Grading policy"><Text style={{ color: colors.muted, fontSize: 14, lineHeight: 21 }}>{item.result_policy.name} · Version {item.result_policy.version} · {policyDescription(item.result_policy)}. Grades and points are calculated from marks using this fixed policy.</Text></InfoDisclosure> : null}
+    {pilot ? <Notice message={canCoordinate && !canModerate && item.status === 'submitted'
+      ? 'An independent moderator must be assigned before this register can be reviewed.'
+      : 'Single-reviewer pilot. A self-review requires a recorded audit note.'} /> : null}
+    {mayAssignModerator && !pending && !dirty ? <Section title="Switch to independent review">
+      <ChoiceMenu label="Independent moderator" value={moderator} options={alternateReviewers.map(person => ({
+        value: person.id, label: `${person.first_name} ${person.last_name}`.trim() || person.designation || 'Staff member',
+      }))} onChange={setModerator} disabled={locked} />
+      <Field label="Moderator assignment note" value={note} onChangeText={setNote} editable={!locked} maxLength={1000} />
+      <ControlButton title="Assign independent moderator" disabled={locked || !alternateReviewers.some(person => person.id === moderator) || note.trim().length < 3}
+        onPress={() => act('assign-moderator', 'Assign this person to independently review the register?')} />
+    </Section> : null}
     {item.moderation_note ? <Notice message={item.moderation_note} tone="warning" /> : null}{writer.resumeHref ? <ControlButton title="Return to retained assessment action" kind="secondary" onPress={() => onNavigate(writer.resumeHref!)} /> : null}{error || writer.error ? <Notice message={error || writer.error} tone="danger" /> : null}
     {remoteChanged ? <><Notice message="This assessment changed elsewhere. Your local edits are retained. Load the saved record before continuing." tone="warning" /><Button title="Load saved assessment" kind="secondary" disabled={busy} onPress={loadSaved} /></> : null}
-    {pending ? <><Notice message="The exact action is securely retained across relaunch. A current-state read does not replace its owning command result." tone="warning" /><Button title={pending.phase === 'accepted' ? 'Refresh saved record' : pending.replayPolicy === 'inspect_only' ? 'Inspect saved record' : 'Retry identical request'} busy={busy} onPress={() => void writer.recover()} /><Button title="Load saved record" kind="secondary" disabled={busy} onPress={loadSaved} /></> : null}
-    {!dirty && (canCoordinate && ['draft', 'scheduled', 'moderated'].includes(item.status) || canModerate && item.status === 'submitted' || canMark && baseline.results.length > 0) ? <>
-      {canModerate && item.status === 'submitted' ? <Field label="Review or correction note" value={note} onChangeText={setNote} maxLength={1000} editable={!locked} /> : <Disclosure title="Workflow note (optional)"><Field label="Workflow note" value={note} onChangeText={setNote} maxLength={1000} editable={!locked} /></Disclosure>}
+    {pending ? <><Notice message="The earlier action is saved for recovery. Confirm its outcome before making another change." tone="warning" /><Button title={pending.phase === 'accepted' ? 'Refresh saved record' : pending.replayPolicy === 'inspect_only' ? 'Inspect saved record' : 'Retry identical request'} busy={busy} onPress={() => void writer.recover()} /><Button title="Load saved record" kind="secondary" disabled={busy} onPress={loadSaved} /></> : null}
+    {draftTime && mayEditDraftTime && timeZone ? <Section title="Edit draft time">
+      {item.assessment_kind === 'class_test' ? <Notice message="Choose a future school day and a period for this class and subject." /> : null}
+      <TemporalField label={`Date and time · ${timeZone}`} mode="datetime" timeZone={timeZone} value={draftTime.scheduled}
+        onChange={scheduled => setDraftTime(value => value && { ...value, scheduled })} disabled={locked} />
+      <Field label="Duration in minutes" value={draftTime.duration}
+        onChangeText={duration => setDraftTime(value => value && { ...value, duration })} keyboardType="number-pad" maxLength={4} editable={!locked} />
+      <Button title="Save draft time" disabled={locked || !draftTime.scheduled || !/^\d+$/.test(draftTime.duration) || Number(draftTime.duration) < 1 || Number(draftTime.duration) > 1440} onPress={saveDraftTime} />
+      <ControlButton title="Cancel time edits" disabled={busy || !!pending} onPress={() => { setDraftTime(null); setError(''); }} />
+    </Section> : null}
+    {discarding && canCoordinate && item.status === 'draft' ? <Section title="Discard draft">
+      <Field label="Reason for discarding draft" value={note} onChangeText={setNote} maxLength={1000} editable={!locked} />
+      <ControlButton title="Review discard" disabled={locked || note.trim().length < 3} onPress={() => act('cancel', 'Discard this draft?')} />
+      <ControlButton title="Keep draft" disabled={busy || !!pending} onPress={() => { setDiscarding(false); setNote(''); }} />
+    </Section> : null}
+    {!dirty && !draftTime && !discarding && (canCoordinate && ['draft', 'scheduled', 'moderated'].includes(item.status) || canModerate && item.status === 'submitted' || canMark && baseline.results.length > 0) ? <>
+      {canModerate && item.status === 'submitted' ? <Field label={pilot ? "Pilot review audit note" : "Review or correction note"} value={note} onChangeText={setNote} maxLength={1000} editable={!locked} /> : <Disclosure title="Workflow note (optional)"><Field label="Workflow note" value={note} onChangeText={setNote} maxLength={1000} editable={!locked} /></Disclosure>}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {canCoordinate && mayAmendExamSchedule(baseline,environment.virtual_clock?.now ?? new Date().toISOString()) ? <ControlButton title="Change scheduled arrangements" disabled={locked || !!note.trim()} onPress={() => onNavigate(hrefWith(href,{edit:'schedule-amendment'}))} /> : null}
         {canCoordinate && operation?.schedule_state === 'awaiting_confirmation' ? <ControlButton title="Confirm revised schedule" disabled={locked || !!note.trim() || !operation.readiness?.can_schedule} onPress={() => onNavigate(hrefWith(href,{edit:'confirm-schedule'}))} /> : null}
         {canCoordinate && item.status === 'draft' && operation?.sitting.state === 'planning' ? <ControlButton title="Edit examination arrangements" disabled={locked || !!note.trim()} onPress={() => onNavigate(hrefWith(href,{edit: 'arrangements'}))} /> : null}
+        {mayEditDraftTime ? <ControlButton title="Edit draft time" disabled={locked || !!note.trim()}
+          onPress={() => { setError(''); setDraftTime({ scheduled: item.scheduled_at ?? '', duration: String(item.duration_minutes ?? 40) }); }} /> : null}
+        {canCoordinate && item.status === 'draft' ? <ControlButton title="Discard draft" disabled={locked} onPress={() => { setError(''); setDiscarding(true); }} /> : null}
         {canCoordinate && item.status === 'draft' ? <ControlButton title="Schedule assessment" kind="primary" disabled={locked || operation?.readiness?.can_schedule === false} onPress={() => act('schedule', 'Schedule this assessment?')} /> : null}
         {canCoordinate && item.status === 'scheduled' && (!operation || operation.sitting.state === 'completed') ? <ControlButton title="Open marking" kind="primary" disabled={locked} onPress={() => act('open-marking', 'Open this result register for marking?')} /> : null}
         {canMark && baseline.results.length ? <ControlButton title="Submit for moderation" kind="primary" disabled={locked} onPress={() => act('submit', 'Submit this completed register for moderation?')} /> : null}
-        {canModerate && item.status === 'submitted' ? <><ControlButton title="Approve register" kind="primary" disabled={locked} onPress={() => act('approve', 'Approve this reviewed result register?')} /><ControlButton title="Return for correction" kind="secondary" disabled={locked || note.trim().length < 3} onPress={() => act('return', 'Return this register to its examiner?')} /></> : null}
+        {canModerate && item.status === 'submitted' ? <><ControlButton title={pilot ? "Approve pilot review" : "Approve register"} kind="primary" disabled={locked || pilot && note.trim().length < 3} onPress={() => act('approve', 'Approve this reviewed result register?')} /><ControlButton title="Return for correction" kind="secondary" disabled={locked || note.trim().length < 3} onPress={() => act('return', 'Return this register to its examiner?')} /></> : null}
         {canCoordinate && item.status === 'moderated' ? <ControlButton title="Publish results" kind="primary" disabled={locked} onPress={() => act('publish', 'Release these approved results to learners and guardians?')} /> : null}
       </View>
     </> : null}

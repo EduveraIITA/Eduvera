@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseCampusIndoorDescription, parseCampusIndoorRoomResources } from '../src/lib/campus-indoor-description';
+import { parseCampusIndoorDescription, parseCampusIndoorRoomResources, selectedIndoorRoomIndex } from '../src/lib/campus-indoor-description';
 
 test('extracts explicit floors, room names, and exact resource quantities from a description', () => {
   const result = parseCampusIndoorDescription(
@@ -119,4 +119,30 @@ test('selected-room item extraction flags other room declarations and ambiguous 
   const result = parseCampusIndoorRoomResources('Library has two fans. 3 classrooms, no lights, about 10 books and a desk.');
   assert.deepEqual(result.resources, [{ name: 'books', quantity: null }, { name: 'desk', quantity: 1 }]);
   assert.equal(result.warnings.length, 3);
+});
+
+test('keeps explicitly named classrooms and a lecture theatre as distinct rooms', () => {
+  const named = parseCampusIndoorDescription('Two classrooms Grade 1A and Grade 1B and a Library', {defaultFloorName:'Ground floor'});
+  assert.deepEqual(named.floors[0]?.rooms.map(room => [room.name, room.kind, room.quantity]), [
+    ['Grade 1A', 'classroom', 1], ['Grade 1B', 'classroom', 1], ['Library', 'library', 1],
+  ]);
+  assert.deepEqual(named.warnings, []);
+  const theatre = parseCampusIndoorDescription('CS Lecture Theatre 1', {defaultFloorName:'Ground floor'});
+  assert.equal(theatre.floors[0]?.rooms[0]?.name, 'CS Lecture Theatre 1');
+  assert.deepEqual(theatre.warnings, []);
+});
+
+
+test('reads room names from a complete building description', () => {
+  const result = parseCampusIndoorDescription('This building includes the Physics Lab and the Library.', { defaultFloorName: 'Ground floor' });
+  assert.deepEqual(result.floors.flatMap(floor => floor.rooms.map(room => room.name)), ['Physics Lab', 'Library']);
+});
+
+
+test('recognizes an explicitly selected room when a description adds its type to the name', () => {
+  const suggestion = parseCampusIndoorDescription('This floor has the Grade 1A classroom.', { defaultFloorName: 'Ground floor' }).floors[0]!.rooms[0]!;
+  const room = { name: 'Grade 1A', kind: 'classroom', existing: 'selected-place' };
+  assert.equal(selectedIndoorRoomIndex([room], suggestion), 0);
+  assert.equal(selectedIndoorRoomIndex([room, { ...room, existing: 'duplicate-label' }], suggestion), -1);
+  assert.equal(selectedIndoorRoomIndex([{ ...room, existing: undefined }], suggestion), -1);
 });

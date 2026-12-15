@@ -25,6 +25,8 @@ import type { StaffCoverageReconciliationPort } from '../src/staff-operations/st
 import type { DatabaseService } from '../src/database/database.service.js';
 import type { Database } from '../src/database/types.js';
 import type { AuthenticatedRequest, AuthUser } from '../src/common/request.js';
+import { OperatingRulesController } from "../src/operating-rules/operating-rules.module.js";
+import { sessionQrAttendanceWindow } from "../src/operating-rules/campus-qr-rules.js";
 import { requireIsolatedTestDatabaseUrl } from './test-database.js';
 
 const enabled = process.env.TEST_DATABASE_ISOLATED === 'true';
@@ -169,10 +171,10 @@ describe.runIf(enabled)('attendance history distinguishes recorded human, softwa
     });
   }, 60000);
 
-  it('distinguishes an actual human QR report from its configured software entry decision', async () => {
+  it('enforces a campus QR window without changing configured human and software attribution', async () => {
     const f = await fixture();
     await f.run(async () => {
-      f.setNow(`${f.day}T11:35:00.000Z`);
+      f.setNow(`${f.day}T10:26:00.000Z`);
       const setup = await new ProgressiveSetupService(applicationDb, f.core, f.core, f.core).setupAttendance(f.user, f.schoolId, {
         group_name: 'History QR', participant_names: ['QR Attendee'], responsible: { kind: 'current_user', self_teaches: true, display_name: 'History Teacher' },
         session: { starts_at: '11:00', ends_at: '12:00', weekdays: [1, 2, 3, 4, 5, 6, 7] },
@@ -180,10 +182,18 @@ describe.runIf(enabled)('attendance history distinguishes recorded human, softwa
       await sql`UPDATE institution_operating_rules SET attendance_academic_mode='scheduled_session',
         attendance_academic_channels=ARRAY['staff_roll_call','student_qr'],attendance_self_check_in_mode='automatic',
         revision=revision+1,updated_by=${f.user.id}::uuid,updated_at=${f.now()}::timestamptz WHERE school_id=${f.schoolId}::uuid`.execute(db);
+      const [branch, sibling] = await db.insertInto("institution_campuses").values([
+        { school_id: f.schoolId, code: "QR-BRANCH", name: "Branch QR", campus_type: "branch", timezone: "Asia/Kolkata" },
+        { school_id: f.schoolId, code: "QR-SIBLING", name: "Sibling QR", campus_type: "branch", timezone: "UTC" },
+      ]).returning("id").execute();
+      const room = await db.insertInto("campus_spaces").values({ school_id: f.schoolId, campus_id: branch!.id,
+        kind: "classroom", name: "QR room", code: "QR-ROOM" }).returning("id").executeTakeFirstOrThrow();
+      await db.insertInto("class_campus_placements").values({ school_id: f.schoolId, class_section_id: setup.resources.class_section_id,
+        campus_id: sibling!.id, is_primary: true, effective_from: f.day, assigned_by: f.user.id }).execute();
       const subject = await db.insertInto('subjects').values({ school_id: f.schoolId, code: 'HIST', name: 'History lesson', short_name: 'History' }).returning('id').executeTakeFirstOrThrow();
       await db.transaction().execute(async tx => {
         const slot = (await sql<{ id: string; revision: number; weekday: number; period_number: number; term_id: string; class_section_id: string }>`
-          UPDATE timetable_slots SET slot_type='class',subject_id=${subject.id}::uuid,title='History lesson',revision=revision+1
+          UPDATE timetable_slots SET slot_type='class',subject_id=${subject.id}::uuid,title='History lesson',space_id=${room.id}::uuid,revision=revision+1
           WHERE class_section_id=${setup.resources.class_section_id}::uuid AND weekday=EXTRACT(ISODOW FROM ${f.day}::date)::int
           RETURNING id,revision,weekday,period_number,term_id,class_section_id`.execute(tx)).rows[0]!;
         const term = await tx.selectFrom('academic_terms').select(['starts_on', 'ends_on']).where('id', '=', slot.term_id).executeTakeFirstOrThrow();
@@ -192,7 +202,7 @@ describe.runIf(enabled)('attendance history distinguishes recorded human, softwa
           timezone: 'UTC', occurred_at: f.now(), class_section: { kind: 'class', domain: 'academic_structure', domain_id: slot.class_section_id,
             label: 'History QR cohort', lifecycle_state: 'active', source_revision: 1, metadata: {} },
           slot: { weekday: slot.weekday, period_number: slot.period_number, starts_at: '11:00', ends_at: '12:00', title: 'History lesson', slot_type: 'class',
-            teacher_user_id: f.user.id, subject: { kind: 'subject', domain: 'academic_structure', domain_id: subject.id, label: 'History lesson', lifecycle_state: 'active', source_revision: 1, metadata: {} }, space: null, room_snapshot: '' }, correlation_id: randomUUID() });
+            teacher_user_id: f.user.id, subject: { kind: 'subject', domain: 'academic_structure', domain_id: subject.id, label: 'History lesson', lifecycle_state: 'active', source_revision: 1, metadata: {} }, space: { kind: 'space', domain: 'campus_topology', domain_id: room.id, label: 'QR room', lifecycle_state: 'active', source_revision: 1, metadata: {} }, room_snapshot: '' }, correlation_id: randomUUID() });
       });
       const account = await db.insertInto('users').values({ username: `history-qr-${randomUUID()}`, email: `history-qr-${randomUUID()}@example.test`,
         password_hash: 'isolated-test-only', first_name: 'QR', last_name: 'Attendee', role: 'student' })
@@ -201,16 +211,45 @@ describe.runIf(enabled)('attendance history distinguishes recorded human, softwa
       await db.updateTable('students').set({ user_id: account.id }).where('id', '=', learner.id).execute();
       await db.insertInto('school_memberships').values({ school_id: f.schoolId, user_id: account.id, role: 'student' }).execute();
       await db.transaction().execute(tx => f.core.linkAccountEndpoint(tx, { school_id: f.schoolId, person_id: learner.person_id, user_id: account.id,
-        actor_user_id: f.user.id, effective_from: new Date(Date.parse(f.now()) - 1000).toISOString(), effective_until: null,
+        actor_user_id: f.user.id, effective_from: `${f.day}T10:25:00.000Z`, effective_until: null,
         source_domain: 'people', source_record_id: learner.id, source_revision: 1, metadata: { fixture: true } }));
       const events = new SchoolEventService(applicationDb, f.core), academic = new AcademicParticipationBridge(applicationDb, f.attendance);
       const sessions = new AttendanceModelService(applicationDb, events, f.attendance, academic, f.core, f.core);
       const school = new SchoolService(applicationDb, events, {} as StaffCoverageReconciliationPort, f.core, undefined, undefined, undefined, academic);
       new AcademicParticipationEffects(f.attendance, school, sessions, events);
       const sessionId = (await sessions.workspace(f.user, f.day)).registers[0]!.session_id as string;
+      f.setNow(`${f.day}T10:30:00.000Z`);
       const qr = await sessions.issueQr(f.user, sessionId, request(f.user));
       const participant: AuthUser = { ...account, active_school_id: f.schoolId };
-      expect((await sessions.selfCheckIn(participant, qr.token, request(participant))).status).toBe('recorded');
+      await expect(sessions.selfCheckIn(participant, qr.token, request(participant))).rejects.toThrow("outside");
+      const controller = new OperatingRulesController(applicationDb);
+      const inherited = await controller.getCampusQrRule(request(f.user), f.schoolId, branch!.id);
+      expect(inherited).toMatchObject({ revision: 0, override: null, institution_default: { opens_before_minutes: 10, closes_after_minutes: 30 } });
+      const input = { request_id: randomUUID(), expected_revision: 0, expected_institution_revision: inherited.institution_revision,
+        override: { opens_before_minutes: 45, closes_after_minutes: 5 } };
+      const save = (body: unknown) => controller.putCampusQrRule({ ...request(f.user), body }, f.schoolId, branch!.id);
+      await expect(controller.putCampusQrRule({ ...request(participant), body: input }, f.schoolId, branch!.id)).rejects.toThrow("administrator");
+      await expect(save({ ...input, override: { ...input.override, opens_before_minutes: 241 } })).rejects.toThrow();
+      const result = await save(input);
+      expect(await save(input)).toEqual(result);
+      await expect(save({ ...input, override: { ...input.override, closes_after_minutes: 6 } })).rejects.toThrow("different check-in");
+      await expect(save({ ...input, request_id: randomUUID() })).rejects.toThrow("changed");
+      expect(await controller.getCampusQrRule(request(f.user), f.schoolId, sibling!.id)).toMatchObject({ revision: 0, override: null });
+      expect(await sessionQrAttendanceWindow(applicationDb, f.schoolId, sessionId, f.day)).toMatchObject({
+        campus_id: branch!.id, campus_rule_revision: 1, opens_at: new Date(`${f.day}T10:15:00.000Z`),
+        closes_at: new Date(`${f.day}T12:05:00.000Z`),
+      });
+      const checkedIn = await sessions.selfCheckIn(participant, qr.token, request(participant));
+      expect(checkedIn.status).toBe("recorded");
+      const restored = { ...input, expected_revision: 1, request_id: randomUUID(), override: null };
+      expect(await save(restored)).toMatchObject({ revision: 2, override: null });
+      expect(await save(input)).toEqual(result);
+      expect(await sessionQrAttendanceWindow(applicationDb, f.schoolId, sessionId, f.day)).toMatchObject({
+        campus_id: branch!.id, campus_rule_revision: null, opens_at: new Date(`${f.day}T10:50:00.000Z`),
+      });
+      const evidence = await sql<{ source_snapshot: unknown }>`SELECT source_snapshot FROM activity_attendance_evidence
+        WHERE id=${checkedIn.evidence_id}::uuid`.execute(db);
+      expect(evidence.rows[0]?.source_snapshot).toMatchObject({ window: { campus_rule: { campus_id: branch!.id, revision: 1 } } });
       const register = (await sql<{ register_id: string }>`SELECT register_id FROM activity_attendance_source_contexts
         WHERE school_id=${f.schoolId}::uuid AND source_id=${sessionId} AND state='active'`.execute(db)).rows[0]!;
       const history = await f.attendance.history(f.user, f.schoolId, register.register_id, {});
@@ -222,6 +261,12 @@ describe.runIf(enabled)('attendance history distinguishes recorded human, softwa
 
   it.runIf(Boolean(targetUrl))('uses the same history projection for inherited and corrected human records in a COW world without changing Live or a sibling', async () => {
     const f = await fixture(true), store = new SimulationSnapshotStore(sourceUrl, requireIsolatedTestDatabaseUrl(targetUrl), 4), opened: Kysely<Database>[] = [];
+    const campus = await db.insertInto("institution_campuses").values({ school_id: f.schoolId, name: "QR world campus", code: "QR-WORLD", campus_type: "branch" }).returning("id").executeTakeFirstOrThrow();
+    const liveRules = new OperatingRulesController(applicationDb);
+    const inherited = await f.run(() => liveRules.getCampusQrRule(request(f.user), f.schoolId, campus.id));
+    const input = { request_id: randomUUID(), expected_revision: 0, expected_institution_revision: inherited.institution_revision,
+      override: { opens_before_minutes: 15, closes_after_minutes: 25 } };
+    const liveReceipt = await f.run(() => liveRules.putCampusQrRule({ ...request(f.user), body: input }, f.schoolId, campus.id));
     try {
       await f.run(async () => { f.setNow(`${f.day}T09:32:00.000Z`); await f.attendance.finalizeDue(f.schoolId); });
       const captured = await store.capture(f.schoolId, f.now());
@@ -235,7 +280,7 @@ describe.runIf(enabled)('attendance history distinguishes recorded human, softwa
         opened.push(database);
         const environment = simulationRequestEnvironment({ institution_id: f.schoolId, scenario_id: scenarioId, run_id: runId, virtual_now: f.now(),
           source_snapshot_ref: `sha256:${captured.content_hash}`, manifest_ref: 'attendance-history-test', checked_at: f.now() });
-        return { ...services(database), run: <T>(action: () => Promise<T>) => executionEnvironmentStorage.run(environment, action) };
+        return { ...services(database), rules: new OperatingRulesController(database as DatabaseService), run: <T>(action: () => Promise<T>) => executionEnvironmentStorage.run(environment, action) };
       };
       const branch = await open(), sibling = await open();
       const original = await f.run(() => f.attendance.history(f.user, f.schoolId, f.registerId, {}));
@@ -243,6 +288,11 @@ describe.runIf(enabled)('attendance history distinguishes recorded human, softwa
       const withoutTokens = (value: typeof activityOriginal) => 'activities' in value
         ? value.activities.map(item => Object.fromEntries(Object.entries(item).filter(([key]) => key !== 'id'))) : [];
       await branch.run(async () => {
+        expect(await branch.rules.getCampusQrRule(request(f.user), f.schoolId, campus.id)).toMatchObject({ revision: 1, override: input.override });
+        const reset = { ...input, expected_revision: 1, request_id: randomUUID(), override: null };
+        expect(await branch.rules.putCampusQrRule({ ...request(f.user), body: reset }, f.schoolId, campus.id)).toMatchObject({ revision: 2, override: null });
+        expect(await branch.rules.putCampusQrRule({ ...request(f.user), body: input }, f.schoolId, campus.id)).toEqual(liveReceipt);
+
         expect(await branch.attendance.history(f.user, f.schoolId, f.registerId, {})).toEqual(original);
         const inherited = await branch.attendance.history(f.user, f.schoolId, f.registerId, { view: 'activities' });
         expect(withoutTokens(inherited)).toEqual(withoutTokens(activityOriginal));
@@ -262,6 +312,8 @@ describe.runIf(enabled)('attendance history distinguishes recorded human, softwa
         expect(activities.total).toBe(activityOriginal.total + 2);
         expect('activities' in activities && activities.activities.some(item => item.reason === 'Run-local correction only' && item.correction_count === 1)).toBe(true);
       });
+      expect(await f.run(() => liveRules.getCampusQrRule(request(f.user), f.schoolId, campus.id))).toMatchObject({ revision: 1, override: input.override });
+      expect(await sibling.run(() => sibling.rules.getCampusQrRule(request(f.user), f.schoolId, campus.id))).toMatchObject({ revision: 1, override: input.override });
       expect(await f.run(() => f.attendance.history(f.user, f.schoolId, f.registerId, {}))).toEqual(original);
       expect(await sibling.run(() => sibling.attendance.history(f.user, f.schoolId, f.registerId, {}))).toEqual(original);
       expect(withoutTokens(await f.run(() => f.attendance.history(f.user, f.schoolId, f.registerId, { view: 'activities' })))).toEqual(withoutTokens(activityOriginal));

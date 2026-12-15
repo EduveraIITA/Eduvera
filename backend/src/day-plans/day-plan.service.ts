@@ -41,6 +41,7 @@ import {
   insertPeriods,
   periods,
   validatePeriodSpaces,
+  validateScheduledStaffPeople,
 } from "./repository.js";
 import {
   effectiveSchedule,
@@ -54,6 +55,7 @@ import {
   teacherSummary,
   adminSummary,
 } from "./day-plan.queries.js";
+import { dayPlanTermIssues } from "./campus-term-impact.js";
 import { planEvent } from "./events.js";
 import { assertSpacesNotResidential } from "../common/campus-space-use.js";
 
@@ -61,7 +63,7 @@ interface DayPlanProjectionRow {
   id:string; period_number:number; starts_at:string; ends_at:string; title:string;
   slot_type:"class"|"break"|"activity"; room:string; cancelled:boolean;
   subject_id:string|null; subject_name:string|null; subject_code:string|null;
-  teacher_user_id:string|null; space_id:string|null; space_name:string|null; space_revision:number|null;
+  teacher_user_id:string|null; teacher_person_id:string|null; space_id:string|null; space_name:string|null; space_revision:number|null;
 }
 const baselineHash = (rows: PlanPeriod[]) =>
   createHash("sha256")
@@ -105,7 +107,7 @@ export class DayPlanService {
       dateSchema.parse(date),
     );
   }
-  teacherSummary(user: AuthUser, schoolId: string, start: string, end: string) {
+  teacherSummary(user: AuthUser, schoolId: string, start: string, end: string, campusId?: string) {
     const startDate = dateSchema.parse(start);
     const endDate = dateSchema.parse(end);
     const startMs = Date.parse(`${startDate}T00:00:00Z`);
@@ -123,6 +125,7 @@ export class DayPlanService {
       uuid.parse(schoolId),
       startDate,
       endDate,
+      campusId === undefined ? undefined : uuid.parse(campusId),
     );
   }
   adminSummary(
@@ -218,7 +221,7 @@ export class DayPlanService {
     if (!this.temporal) return;
     const context = (await sql<{
       timezone:string; class_label:string; published_at:Date|string;
-    }>`SELECT school.timezone,concat('Class ',section.grade,section.section) AS class_label,
+    }>`SELECT school.timezone,academic_class_label(section.cohort_kind,section.grade,section.section) AS class_label,
         plan_version.published_at
       FROM day_plans plan
       JOIN schools school ON school.id=plan.school_id
@@ -229,7 +232,7 @@ export class DayPlanService {
     const rows = (await sql<DayPlanProjectionRow>`SELECT period.id,period.period_number,period.starts_at::text,
         period.ends_at::text,period.title,period.slot_type,period.room,period.cancelled,
         period.subject_id,subject.name AS subject_name,subject.code AS subject_code,
-        membership.user_id AS teacher_user_id,space.id AS space_id,space.name AS space_name,
+        membership.user_id AS teacher_user_id,period.teacher_person_id,space.id AS space_id,space.name AS space_name,
         space.revision AS space_revision
       FROM day_plan_periods period
       LEFT JOIN subjects subject ON subject.id=period.subject_id
@@ -254,6 +257,7 @@ export class DayPlanService {
         period_id: row.id, period_number: row.period_number, starts_at: row.starts_at,
         ends_at: row.ends_at, title: row.title, slot_type: row.slot_type, cancelled: row.cancelled,
         teacher_user_id: row.teacher_user_id,
+        ...(row.teacher_person_id ? { teacher_person_id: row.teacher_person_id } : {}),
         subject: row.subject_id ? {
           kind: "subject", domain: "academic_structure", domain_id: row.subject_id,
           label: row.subject_name ?? row.subject_code ?? row.title,
@@ -386,11 +390,19 @@ export class DayPlanService {
           throw new ConflictException(
             "Create a new draft before editing this plan.",
           );
-        await this.guardStarted(db, plan, input.periods);
+        // Older clients omit the person field. Preserve an existing appointment on
+        // the same period unless they choose an account or change the period type.
+        const previous = new Map((await periods(db, id, plan.draft_version)).map(row => [row.period_number, row]));
+        const rows = input.periods.map(row => ({
+          ...row,
+          teacher_person_id: row.teacher_person_id === undefined && !row.teacher_user_id && row.slot_type === "class"
+            ? previous.get(row.period_number)?.teacher_person_id ?? null : row.teacher_person_id ?? null,
+        }));
+        await this.guardStarted(db, plan, rows);
         await sql`DELETE FROM day_plan_periods WHERE plan_id=${id}::uuid AND version=${plan.draft_version}`.execute(
           db,
         );
-        await insertPeriods(db, plan, plan.draft_version, input.periods);
+        await insertPeriods(db, plan, plan.draft_version, rows);
         await sql`UPDATE day_plan_versions SET notice=${input.notice},reason=${input.reason} WHERE plan_id=${id}::uuid AND version=${plan.draft_version}`.execute(
           db,
         );
@@ -452,6 +464,7 @@ export class DayPlanService {
           rows.flatMap((p) => (p.teacher_user_id ? [p.teacher_user_id] : [])),
           true,
         );
+        await validateScheduledStaffPeople(db, plan.school_id, rows);
         const conflicts = await scheduleConflicts(
           db,
           plan.school_id,
@@ -471,6 +484,12 @@ export class DayPlanService {
           throw new ConflictException(
             "The underlying timetable changed after this draft was prepared. Discard the draft and prepare a fresh revision.",
           );
+        const termIssues = await dayPlanTermIssues(db, plan, rows, old, true);
+        if (termIssues.length) {
+          const first = termIssues[0]!;
+          const scope = first.campus_name ?? "the institution";
+          throw new BadRequestException({ message: `Period ${first.period_number} falls outside the term dates for ${scope}.`, term_window_issues: termIssues });
+        }
         const coverageReconciliationInput = {
           school_id: plan.school_id,
           from: String(plan.date),
@@ -505,7 +524,7 @@ export class DayPlanService {
             );
           const unchanged = previous && samePeriod(previous, row);
           const status =
-            row.cancelled || row.slot_type === "break"
+            row.cancelled || row.slot_type === "break" || row.teacher_person_id
               ? "not_required"
               : !row.teacher_user_id
                 ? "unassigned"

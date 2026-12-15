@@ -28,12 +28,14 @@ export const periodSchema = z
     room: text(80),
     space_id: uuid.nullable().optional(),
     teacher_user_id: uuid.nullable(),
+    teacher_person_id: uuid.nullable().optional(),
     cancelled: z.boolean(),
     materials: z
       .array(text(120).refine((v) => !!v, "Enter a material name."))
       .max(12),
   })
   .strict()
+  .refine((p) => !p.teacher_person_id || (!p.teacher_user_id && p.slot_type === "class"), "Choose one teacher for the teaching period.")
   .refine((p) => p.ends_at > p.starts_at, "End time must follow start time.");
 export type PlanPeriod = z.infer<typeof periodSchema>;
 export interface StoredPeriod extends PlanPeriod {
@@ -113,6 +115,7 @@ export function comparable(p: PlanPeriod) {
     room: p.room,
     space_id: p.space_id ?? null,
     teacher_user_id: p.teacher_user_id,
+    ...(p.teacher_person_id ? { teacher_person_id: p.teacher_person_id } : {}),
     cancelled: p.cancelled,
     materials: p.materials,
   };

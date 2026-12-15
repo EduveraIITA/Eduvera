@@ -58,8 +58,8 @@ export function createBrowserPrivateFiles(storage: Storage, cryptoSource: () => 
       if (!parseBrowserPrivateFileUri(uri)) throw new Error(message);
       await storage.deleteItemAsync(await slot(uri));
     },
-    async preview(uri: string) {
-      const value = await read(uri, maximumBytes), url = URL.createObjectURL(new Blob([new Uint8Array(value.bytes).buffer], { type: value.type }));
+    async preview(uri: string, mimeType?: string) {
+      const value = await read(uri, maximumBytes), url = URL.createObjectURL(new Blob([new Uint8Array(value.bytes).buffer], { type: mimeType ?? value.type }));
       return { uri: url, release: () => URL.revokeObjectURL(url) };
     },
   };

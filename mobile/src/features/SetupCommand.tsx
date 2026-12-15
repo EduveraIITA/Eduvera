@@ -10,7 +10,7 @@ import { createChunkedNativePendingStorage } from '../lib/native-pending-action'
 import { useScreenExitGuard } from '../ui/BackNavigation';
 import { Button, Notice } from '../ui/components';
 import { setupCommandPath, setupCommandRead, setupIntentValid, setupReceiptMatches, setupReplayable, type SetupIntent } from './SetupCommandPolicy';
-type Entry = { pending: SetupIntent | null; ready: boolean; blocked: boolean; busy: boolean; error: string; message: string; storage?: ReturnType<typeof createChunkedNativePendingStorage>; loaded?: Promise<void>; listeners: Set<() => void> };
+type Entry = { pending: SetupIntent | null; ready: boolean; blocked: boolean; busy: boolean; error: string; message: string; messageSource?: string; storage?: ReturnType<typeof createChunkedNativePendingStorage>; loaded?: Promise<void>; listeners: Set<() => void> };
 const entries = new Map<string, Entry>();
 function entryFor(scope: string) { let entry = entries.get(scope); if (!entry) { entry = { pending: null, ready: false, blocked: false, busy: false, error: '', message: '', listeners: new Set() }; entries.set(scope, entry); } return entry; }
 function update(entry: Entry, values: Partial<Entry>) { Object.assign(entry, values); for (const listener of entry.listeners) listener(); }
@@ -30,7 +30,7 @@ export function useSetupCommand(schoolId: string, source = '') {
   useScreenExitGuard({ blocked: entry.busy });
   async function run(input?: Omit<SetupIntent, 'version' | 'scope' | 'schoolId' | 'accepted'>) {
     if (!entry.ready || entry.blocked || entry.busy || !active.current || input && entry.pending) return undefined;
-    const intent = entry.pending ?? (input ? { ...input, version: 1 as const, scope: scopeKey, schoolId, proof: { ...input.proof, actorUserId: user?.id }, body: { ...input.body, ...(input.operation === 'organization' ? { request_id: Crypto.randomUUID() } : input.operation === 'invigilationPolicy' ? { idempotency_key: Crypto.randomUUID() } : {}) } } : null);
+    const intent = entry.pending ?? (input ? { ...input, version: 1 as const, scope: scopeKey, schoolId, proof: { ...input.proof, actorUserId: user?.id }, body: { ...input.body, ...((input.operation === 'organization' || input.operation === 'campusQrRule' || input.operation === 'campusEventWindow' || input.operation === 'campusObservationWindow' || input.operation === 'campusDailyDeadline' || input.operation === 'campusTermWindow' || input.operation === 'academicProgramme') ? { request_id: Crypto.randomUUID() } : input.operation === 'invigilationPolicy' ? { idempotency_key: Crypto.randomUUID() } : {}) } } : null);
     if (!intent || !setupIntentValid(intent, scopeKey, schoolId)) { update(entry, { error: 'The exact reviewed institution action could not be retained. Nothing was sent.' }); return undefined; }
     const recovering = !!entry.pending; let assertOperation: () => void; try { assertOperation = captureOperation(); } catch (cause) { update(entry, { error: cause instanceof Error ? cause.message : 'Return to the original institution screen.' }); return undefined; } const context = captureApiContext();
     const guard = () => { assertOperation(); context.assertCurrent(); if (!active.current) throw new Error('The original screen is no longer active. Recover its retained action before another change.'); };
@@ -46,14 +46,14 @@ export function useSetupCommand(schoolId: string, source = '') {
         intent.accepted = result; update(entry, { pending: intent }); await persist();
       }
       await client.invalidateQueries({ queryKey: ['campus', scopeKey] }, { throwOnError: true }); guard();
-      await clear(); update(entry, { message: 'The owning service recorded this action. Current records refreshed.' }); return intent.accepted;
+      await clear(); update(entry, { message: 'Changes saved.', messageSource: source }); return intent.accepted;
     } catch (cause) {
       try { guard(); } catch { return undefined; }
-      if (!recovering && intent.accepted === undefined && cause instanceof ApiError && cause.status >= 400 && cause.status < 500 && ![408, 409, 429].includes(cause.status)) { try { await clear(); } catch { update(entry, { blocked: true }); } }
+      if ((!recovering || (intent.operation === 'campusQrRule' || intent.operation === 'campusEventWindow' || intent.operation === 'campusObservationWindow' || intent.operation === 'campusDailyDeadline' || intent.operation === 'campusTermWindow' || intent.operation === 'academicProgramme') && cause instanceof ApiError && cause.status === 412) && intent.accepted === undefined && cause instanceof ApiError && cause.status >= 400 && cause.status < 500 && ![408, 409, 429].includes(cause.status)) { try { await clear(); } catch { update(entry, { blocked: true }); } }
       update(entry, { error: intent.accepted !== undefined ? 'The action was accepted. Finish local recovery before another institution change.' : cause instanceof Error ? cause.message : 'The outcome is unknown. Its exact evidence remains retained.' }); return undefined;
     } finally { update(entry, { busy: false }); }
   }
-  return { ...entry, locked: !entry.ready || entry.blocked || entry.busy || !!entry.pending, run };
+  return { ...entry, message: entry.messageSource === source ? entry.message : '', locked: !entry.ready || entry.blocked || entry.busy || !!entry.pending, run };
 }
 export type SetupWriter = ReturnType<typeof useSetupCommand>;
 export function SetupCommandStatus({ writer }: { writer: SetupWriter }) { return <>{writer.error ? <Notice tone="danger" message={writer.error} /> : null}{writer.message ? <Notice tone="success" message={writer.message} /> : null}{writer.pending ? <><Notice tone="warning" message={writer.pending.accepted !== undefined ? 'This action was accepted. Finish refreshing its recorded result.' : 'This institution action has an unknown outcome. Its exact source and content remain securely retained.'} /><Button title={writer.pending.accepted !== undefined ? 'Finish accepted action' : setupReplayable(writer.pending) ? 'Recover identical original action' : 'Inspect current records'} busy={writer.busy} onPress={() => { void writer.run(); }} /></> : null}</>; }

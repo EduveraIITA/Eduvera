@@ -4,6 +4,7 @@ import { Readable } from "node:stream";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { sql, type Transaction } from "kysely";
 import { jsonArrayFrom } from "kysely/helpers/postgres";
+import { classCampuses } from "../common/class-campus-view.js";
 import type { AuthUser } from "../common/request.js";
 import { DatabaseService } from "../database/database.service.js";
 import type { Database } from "../database/types.js";
@@ -565,12 +566,12 @@ export class LearningAssignmentsService {
   }
 
   /** Exact native obligations. No generic completion flag, guessed owner or private prose. */
-  async projectWork(user: AuthUser): Promise<LearningAssignmentWorkItem[]> {
+  async projectWork(user: AuthUser, scope?: { campusId: string; localDate: string }): Promise<LearningAssignmentWorkItem[]> {
     return this.db.transaction().setIsolationLevel("repeatable read").execute(async tx => {
       let school: Awaited<ReturnType<LearningAssignmentContextService["account"]>>;
       try { school = await this.context.account(tx, user); }
       catch (cause) { if (cause instanceof ForbiddenException) return []; throw cause; }
-      const rows = (await sql<{ assignment: AssignmentSource; student_id: string; person_id: string; learner_user_id: string | null; student_label: string;
+      const candidates = (await sql<{ assignment: AssignmentSource; student_id: string; person_id: string; learner_user_id: string | null; student_label: string;
         reviewer_label: string; attempt_id: string | null; attempt_number: number | null; submitted_at: Date | null;
         review_message_id: string | null; revision_message_id: string | null; decision: "reviewed" | "request_changes" | null; reviewed_at: Date | null }>`
         SELECT to_jsonb(assignment) AS assignment,audience.learner_id AS student_id,audience.person_id,CASE WHEN assignment.context_kind='class_term' THEN student.user_id ELSE person.account_user_id END AS learner_user_id,
@@ -589,6 +590,12 @@ export class LearningAssignmentsService {
         WHERE assignment.school_id=${school.id}::uuid AND assignment.state='published'
           AND (student.user_id=${user.id}::uuid OR audience.person_id=${school.actor.person_id}::uuid OR assignment.reviewer_id=${user.id}::uuid)
           AND review.decision IS DISTINCT FROM 'reviewed' ORDER BY assignment.created_at,assignment.id,audience.learner_id`.execute(tx)).rows;
+      const classIds = new Set(candidates.flatMap(({ assignment }) => assignment.class_section_id ? [assignment.class_section_id] : []));
+      const campuses = scope ? await classCampuses(tx, school.id, scope.localDate, [...classIds]) : null;
+      const rows = campuses ? candidates.filter(({ assignment }) => {
+        const campus = assignment.class_section_id ? campuses.get(assignment.class_section_id) : undefined;
+        return !campus || campus === scope?.campusId;
+      }) : candidates;
       const result: LearningAssignmentWorkItem[] = [], reviewerAccess = new Map<string, boolean>();
       const handoverMessages = await assignmentHandoverReferences(tx, school.id, rows.flatMap(row => row.attempt_id ? [row.attempt_id] : []));
       for (const row of rows) {

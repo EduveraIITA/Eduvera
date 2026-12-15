@@ -3,6 +3,21 @@ import { DEFAULT_STAFF_PERMISSIONS } from "../src/roles/permissions.js";
 import { ROLE_CONTEXTS, roleOptions, rolePermissions } from "../src/roles/scoped-role-policy.js";
 
 describe("gate action in the role editor policy", () => {
+  it("offers each operational starter with one supported action and keeps case authority outside role drafts", () => {
+    const presets = roleOptions().operational_presets;
+    expect(presets.map(preset => [preset.code, preset.permissions])).toEqual([
+      ["hostel_warden", ["accommodation.manage"]],
+      ["maintenance_lead", ["facilities.manage"]],
+      ["gate_security", ["gate.manage"]],
+      ["mess_manager", ["dining.manage"]],
+    ]);
+    for (const preset of presets) {
+      expect(preset.context_kind).toBe("institution");
+      expect(() => rolePermissions("campus", preset.permissions)).toThrow("supported actions");
+      expect(DEFAULT_STAFF_PERMISSIONS).not.toContain(preset.permissions[0]);
+    }
+    expect(() => rolePermissions("institution", ["safeguarding.review"])).toThrow("supported actions");
+  });
   it("keeps session teaching explicit without adding attendance or private assignment authority", () => {
     expect(DEFAULT_STAFF_PERMISSIONS).not.toContain("learning.sessions.manage");
     expect(roleOptions().permissions).toContainEqual(expect.objectContaining({ code: "learning.sessions.manage" }));

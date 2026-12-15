@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accommodationWork, assignmentWork, facilitiesWork, financeArrangementWork, hasNativeWorkflowProjection, resourceLoanWork } from "../src/workspace/workflow-work.projection.js";
+import { accommodationWork, assignmentWork, facilitiesVerifiedWork, facilitiesWork, financeArrangementWork, hasNativeWorkflowProjection, resourceLoanWork } from "../src/workspace/workflow-work.projection.js";
 import { mergeWorkItems } from "../src/workspace/workspace.service.js";
 import type { LearningAssignmentWorkItem } from "../src/learning/learning-assignments.service.js";
 import type { FinanceArrangementWorkRecord } from "../src/operations/finance-arrangements.read.js";
@@ -53,10 +53,21 @@ describe("native workflow Work projection", () => {
       .toMatchObject({ state: "needs_reassignment", tone: "attention", action_label: "Review routing" });
     expect(facilitiesWork({ ...item, state: "needs_reassignment" }, "waiting"))
       .toMatchObject({ state: "needs_reassignment", tone: "attention", status_label: "Repair routing needs review", action_label: "View repair" });
+    expect(facilitiesWork({ ...item, stage: "waiting" }, "waiting")).toMatchObject({ detail: "Work delayed", status_label: "Waiting for Campus caretaker" });
+    expect(facilitiesWork({ ...item, stage: "awaiting_verification", action: "verify" }, "needs_me"))
+      .toMatchObject({ detail: "Work reported complete · awaiting verification · Campus caretaker", action_label: "Check repair" });
     expect(JSON.stringify(repair)).not.toMatch(/problem|photo|location_note|reporter_person_id/u);
     expect(hasNativeWorkflowProjection({ source_domain: "facilities", reaction_kind: "facilities_repair_handling" })).toBe(true);
     expect(hasNativeWorkflowProjection({ source_domain: "facilities", reaction_kind: "facilities_repair_verification" })).toBe(true);
     expect(hasNativeWorkflowProjection({ source_domain: "other", reaction_kind: "facilities_repair_verification" })).toBe(false);
+  });
+  it("projects a checked closure by immutable receipt without adding an actionable Work item", () => {
+    const closed = facilitiesVerifiedWork({ repair_id: "repair", receipt_id: "verified-receipt", verified_at: now.toISOString(),
+      verified_by: "Campus checker", href: "/areas/facilities?repair_id=repair" });
+    expect(closed).toMatchObject({ id: "facilities:verified:verified-receipt", status_label: "Verified closed", detail: "Checked by Campus checker",
+      href: "/areas/facilities?repair_id=repair", starts_at: now.toISOString(), tone: "success" });
+    expect(closed).not.toHaveProperty("direction");
+    expect(closed).not.toHaveProperty("owner");
   });
   it("keeps a borrowing question attached to its exact native source without exposing its private text", () => {
     const item = { id: "question", loan_id: "loan", question_id: "question", revision: 3,

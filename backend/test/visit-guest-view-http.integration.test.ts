@@ -17,7 +17,7 @@ interface Detail { visit: { id: string; revision: number; state: string }; share
   question: { id: string; revision: number; state: string; entries: Array<{ note: string }> } | null }
 interface Sharing { share_revision: number; current: { id: string } | null }
 interface Manifest { context: { access_scope: string }; areas: Array<{ key: string }>;
-  more: { groups: Array<{ key: string }> }; work: { items: Array<{ href: string }> } }
+  more: { groups: Array<{ key: string }> }; today: { attention: { total: number } }; work: { items: Array<{ href: string }> } }
 
 describe.runIf(enabled)('Visitor self-service through the compiled ordinary AppModule', () => {
   beforeAll(() => app.start(source), 30_000);
@@ -33,6 +33,8 @@ describe.runIf(enabled)('Visitor self-service through the compiled ordinary AppM
     const guest = app.session(), owner = app.session();
     await guest.login(f.email, f.password, f.schoolId);
     await owner.login(f.user.email, f.password, f.schoolId);
+    const sibling = await owner.json<{ id: string }>(`/api/v1/schools/${f.schoolId}/institution-setup/campuses/`, 'POST',
+      { name: 'Other visit campus', code: 'VISIT-OTHER', campus_type: 'branch' });
     const base = `/api/v1/gate/schools/${f.schoolId}/visit-arrangements`, path = `${base}/${f.visit.id}`;
     expect((await app.session().request(`${path}/shared`)).status).toBe(401);
     const manifest = await guest.json<Manifest>('/api/v1/workspace/');
@@ -43,7 +45,7 @@ describe.runIf(enabled)('Visitor self-service through the compiled ordinary AppM
     let detail = await guest.json<Detail>(`${path}/shared`);
     expect(detail.visit).toMatchObject({ id: f.visit.id, state: 'confirmed' });
     expect(detail.question).toBeNull();
-    expect(JSON.stringify(detail)).not.toMatch(/last_movement|observed_count|actor_user_id|avatar_url|account_user_id/u);
+    expect(JSON.stringify(detail)).not.toMatch(/last_movement|observed_count|actor_user_id|avatar_url|account_user_id|location_label|parent_space_id/u);
     for (const denied of [base, `${base}/options`, `${path}/sharing`, path,
       `/api/v1/schools/${f.schoolId}/people/participants`, `/api/v1/schools/${f.schoolId}/institution-setup/`])
       expect((await guest.request(denied)).status).toBe(403);
@@ -52,7 +54,19 @@ describe.runIf(enabled)('Visitor self-service through the compiled ordinary AppM
     detail = await guest.json<Detail>(`${path}/shared/questions`, 'POST', ask);
     expect(detail.question).toMatchObject({ revision: 1, state: 'waiting_for_review' });
     const question = detail.question!;
-    expect((await owner.json<Manifest>('/api/v1/workspace/')).work.items.some(item => item.href.includes(f.visit.id))).toBe(true);
+    const work = (campusId?: string) => owner.json<Manifest>('/api/v1/workspace/?projection_only=1'
+      + (campusId ? '&campus_id=' + campusId : ''));
+    const hasQuestion = (manifest: Manifest) => manifest.work.items.some(item => item.href.includes(f.visit.id));
+    const all = await work(), original = await work(f.campusId), other = await work(sibling.id);
+    expect(hasQuestion(all)).toBe(true);
+    expect(hasQuestion(original)).toBe(true);
+    expect(hasQuestion(other)).toBe(false);
+    expect(original.today.attention.total).toBe(other.today.attention.total + 1);
+    const moved = await owner.json<Detail>(`${path}/update`, 'POST',
+      { ...f.input, ...visitGuestCommand(f.visit.revision), place_id: null, campus_id: sibling.id });
+    expect(hasQuestion(await work(f.campusId))).toBe(false);
+    expect(hasQuestion(await work(sibling.id))).toBe(true);
+    expect((await guest.json<Detail>(`${path}/shared`)).question!.id).toBe(question.id);
     detail = await owner.json<Detail>(`${path}/shared/questions/${question.id}/replies`, 'POST',
       { ...visitGuestCommand(question.revision), note: 'Meet at reception beside the accessible entrance.' });
     expect(detail.question).toMatchObject({ state: 'answered', revision: 2 });
@@ -60,7 +74,7 @@ describe.runIf(enabled)('Visitor self-service through the compiled ordinary AppM
       expect.objectContaining({ note: 'Meet at reception beside the accessible entrance.' }),
     ]));
     expect((await owner.json<Manifest>('/api/v1/workspace/')).work.items.some(item => item.href.includes(f.visit.id))).toBe(false);
-    await owner.json(`${path}/cancel`, 'POST', visitGuestCommand(f.visit.revision));
+    await owner.json(`${path}/cancel`, 'POST', visitGuestCommand(moved.visit.revision));
     expect((await guest.json<Detail>(`${path}/shared`)).visit.state).toBe('cancelled');
     const managed = await owner.json<Sharing>(`${path}/sharing`);
     await owner.json(`${path}/shares/${managed.current!.id}/revoke`, 'POST', visitGuestCommand(managed.share_revision));

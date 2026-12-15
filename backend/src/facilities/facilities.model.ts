@@ -12,6 +12,7 @@ import type { Database } from '../database/types.js';
 import type { AuthUser } from '../common/request.js';
 import type { FacilitiesRepairTable,FacilitiesRepairReceiptTable,FacilitiesAction,FacilitiesIntakeRuleTable } from './facilities.types.js';
 import { facilitiesHref } from './facilities.contracts.js';
+import { recordOperationalNotification } from '../school/operational-notification.js';
 type Repair=Selectable<FacilitiesRepairTable>;type Tx=Transaction<Database>;
 export interface FacilitiesCoordinationReceipt {event_id:string;source_revision:number;event_type:string;message_id:string|null;recipient_user_id:string|null;capability:string;route_unavailable:boolean}
 const hash=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -120,7 +121,15 @@ export class FacilitiesModel {
   const retained:FacilitiesCoordinationReceipt={event_id:eventId,source_revision:repair.revision,event_type:event.event_type,message_id:messageId,recipient_user_id:messageId?recipient!.user_id:null,capability:repair.state==='awaiting_verification'?'facilities.verify':'facilities.handle',route_unavailable:repair.state!=='closed'&&!recipient};
   await tx.updateTable('facilities_repairs').set({coordination_receipt:retained}).where('school_id','=',repair.school_id).where('id','=',repair.id).execute();
   await this.complete(tx,repair.school_id,prepared,repair.revision,outbox.id,repair.id,{action:receipt.action,external_access_id:repair.external_assignment_id});
-  await tx.insertInto('event_outbox').values({school_id:repair.school_id,event_type:'facilities.updated',aggregate_type:'facility_repair',aggregate_id:repair.id,audience_user_ids:[...new Set(audience)],payload:{...payload,refresh:['facilities','workspace','attention']},idempotency_key:`facilities:${prepared.command_id}:refresh`,created_at:executionNow(),notification_user_ids:[],notification_payload:null}).execute();
+  const refresh = await tx.insertInto('event_outbox').values({school_id:repair.school_id,event_type:'facilities.updated',aggregate_type:'facility_repair',aggregate_id:repair.id,audience_user_ids:[...new Set(audience)],payload:{...payload,refresh:['facilities','workspace','attention']},idempotency_key:`facilities:${prepared.command_id}:refresh`,created_at:executionNow(),notification_user_ids:[],notification_payload:null}).returning('id').executeTakeFirstOrThrow();
+  if (recipient && messageId && recipient.user_id !== user.id &&
+      (previous?.recipient_user_id !== recipient.user_id || receipt.action === 'reopened')) {
+   await recordOperationalNotification(tx, refresh.id, [recipient.user_id], {
+    title: repair.state === 'awaiting_verification' ? 'Repair ready to check' : 'Repair assigned to you',
+    body: 'Open the repair to see the details and your next step.',
+    link: facilitiesHref(repair.id),
+   });
+  }
   await this.refreshAsset(tx,repair,receipt,prepared);
   return retained;
  }

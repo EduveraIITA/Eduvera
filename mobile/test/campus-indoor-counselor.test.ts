@@ -122,6 +122,15 @@ test('indoor guidance resumes a draft answer, forwards optional actions and wait
     assert.equal(pins.at(-1)?.individually, undefined);
     await act(async () => button('Place each item individually').click());
     assert.equal(pins.at(-1)?.individually, true);
+
+    props.rooms = [{ id: 'lab', name: 'Lab', kind: 'laboratory', pinned: true,
+      items: [{ id: 'extinguisher', name: 'Extinguisher', quantity: 1, pinned: true }] }];
+    props.renderItemResources = (roomId, itemId) => React.createElement('span', null, `Resource controls for ${roomId}/${itemId}`);
+    await render();
+    assert.match(container.textContent!, /Resource controls for lab\/extinguisher/);
+    props.activePin = { roomId: 'lab', itemId: 'extinguisher' };
+    await render();
+    assert.doesNotMatch(container.textContent!, /Resource controls for/);
   } finally {
     await act(async () => renderer.unmount());
     Object.assign(globals, previous);

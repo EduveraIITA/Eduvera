@@ -1,3 +1,4 @@
+import { setupCsvActionAllowed } from './setup-csv';
 import { campusMembershipActionAllowed } from './people-access';
 import { campusInvitationActionAllowed } from './campus-invitations';
 import { campusSceneActionAllowed } from './campus-scene-policy';
@@ -107,7 +108,7 @@ export function nativeAuthoringActionAllowed(record: NativePendingAction, scope:
   if (record.domain === 'attendance') return attendanceFollowupActionAllowed(record, scope) || attendanceReconciliationActionAllowed(record, scope) || attendancePhotoActionAllowed(record, scope);
   if (record.domain === 'schedule') return nativeScheduleAuthoringAllowed(record, scope);
   if (record.domain === 'calendar') return nativeCalendarDateAuthoringAllowed(record, scope);
-  if (record.domain === 'resources') return resourceSetup(record, scope) || canonicalSpaceActionAllowed(record, scope) || campusTopologyActionAllowed(record, scope);
+  if (record.domain === 'resources') return setupCsvActionAllowed(record, scope) || resourceSetup(record, scope) || canonicalSpaceActionAllowed(record, scope) || campusTopologyActionAllowed(record, scope);
   if (record.domain === 'facilities') return facilities(record, scope);
   if (record.domain === 'events') return events(record, scope);
   return true;

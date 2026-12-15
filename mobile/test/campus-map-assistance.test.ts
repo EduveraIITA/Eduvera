@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { CampusSceneWorkspace } from '../../packages/contracts/src/campus-scenes/contracts';
 import type { CampusSceneDocument, CampusSceneElement } from '../../packages/contracts/src/campus-scenes/types';
-import { applyCampusMapHints, assistedFacilityReview, campusMapAssistance } from '../src/lib/campus-map-assistance';
-import { campusSceneActionAllowed, canResumeCampusMapSetup, canStartCampusMapSetup } from '../src/lib/campus-scene-policy';
+import { applyCampusMapHints, assistedFacilityReview, campusMapAssistance, campusPublicResearchStatus, checkedCampusResearch } from '../src/lib/campus-map-assistance';
+import { campusSceneActionAllowed, canResumeCampusMapSetup, canStartCampusMapSetup, nativeSceneDocument } from '../src/lib/campus-scene-policy';
+import { campusAreaContainsPoint } from '../src/features/campus/CampusAreaMapPolicy';
 import type { NativePendingAction, NativePendingScope } from '../src/lib/native-pending-action';
 
 const campusId = '77285488-ed78-4802-8ecb-c45b0d22a1e2';
@@ -61,6 +62,12 @@ test('guided setup resumes only an unpublished map layout', () => {
   assert.equal(canResumeCampusMapSetup(workspace, campusId, false), false);
   assert.equal(canResumeCampusMapSetup(workspace, key, true), false);
   assert.equal(canResumeCampusMapSetup({ ...workspace, scene: { ...scene, draft: document } }, campusId, true), false);
+  const outline: CampusSceneDocument = { ...map, source: { kind: 'open_map', label: 'Drawn campus boundary',
+    map_coverage: 'boundary_only_unavailable', drawn_boundary: [{ latitude: 12, longitude: 77 },
+      { latitude: 12.001, longitude: 77 }, { latitude: 12, longitude: 77.001 }] },
+    elements: [{ ...map.elements[0]!, id: 'map-boundary' }] };
+  assert.equal(canResumeCampusMapSetup({ ...workspace, scene: { ...scene, draft: outline } }, campusId, true), true);
+
   assert.equal(canResumeCampusMapSetup({ ...workspace, scene: { ...scene, published_version: 1 } }, campusId, true), false);
 });
 
@@ -97,4 +104,52 @@ test('the retained map import replays only its bounded polygon and exact campus 
   assert.equal(campusSceneActionAllowed(action(boundary.slice(0, 2)), scope), false);
   assert.equal(campusSceneActionAllowed(action([...boundary, {latitude:90,longitude:77}]), scope), false);
   assert.equal(campusSceneActionAllowed(action(boundary,{url:'https://example.test/map'}), scope), false);
+});
+
+test('courtyard wings retain their outlines and resolve together as one reviewed place', () => {
+  const west = { ...building, source_feature_id: 'source-1' };
+  const east = { ...building, id: 'building-2', source_feature_id: 'source-1' };
+  const reviewed = assistedFacilityReview({ ...document, elements: [west, east] }, {
+    [west.id]: { label: 'Courtyard library', kind: ['library'] },
+  }, []);
+  assert.equal(reviewed.rows.length, 1);
+  assert.deepEqual(reviewed.rows[0]?.element_ids, [west.id, east.id]);
+  assert.deepEqual(reviewed.document.elements.map(element => element.geometry), [west.geometry, east.geometry]);
+});
+
+test('public research links stay bounded and cannot open executable URLs', () => {
+  const result = campusMapAssistance({status:'map_only',messages:[{}],research:{suggestions:[
+    {name:'Public library',detail:'Check the outline',url:'https://school.edu/campus-plan.pdf'},
+    {name:'Executable',detail:'No',url:'javascript:alert(1)'},
+    {name:'Private URL',detail:'No',url:'https://school.edu/campus-plan.pdf?token=secret'},
+  ]}});
+  assert.deepEqual(result?.research?.suggestions.map(item=>item.name), ['Public library']);
+});
+
+test('the public map search match must lie within the current drawn outline', () => {
+  const boundary = [
+    {latitude:21.12,longitude:79.04}, {latitude:21.12,longitude:79.06},
+    {latitude:21.14,longitude:79.06}, {latitude:21.14,longitude:79.04},
+  ];
+  assert.equal(campusAreaContainsPoint(boundary, {latitude:21.13,longitude:79.05}), true);
+  assert.equal(campusAreaContainsPoint(boundary, {latitude:21.13,longitude:79.07}), false);
+  assert.equal(campusAreaContainsPoint(boundary.slice(1, 3), {latitude:21.13,longitude:79.05}), false);
+});
+
+test('public research needs a deliberate campus identity and a safe plan link when search is unavailable', () => {
+  assert.deepEqual(checkedCampusResearch(' VNIT Nagpur ', '', true), {name:'VNIT Nagpur'});
+  assert.equal(checkedCampusResearch('VNIT Nagpur', '', false), undefined);
+  assert.equal(checkedCampusResearch('VNIT Nagpur', 'https://school.edu/path?token=private', true), undefined);
+  assert.deepEqual(checkedCampusResearch('VNIT Nagpur','https://school.edu/map.pdf', false), {
+    name:'VNIT Nagpur',planUrl:'https://school.edu/map.pdf',
+  });
+});
+
+test('opening a saved draft distinguishes skipped, attempted and unknown public-source checks', () => {
+  assert.equal(campusPublicResearchStatus(document, null), 'This draft has no public-source check record.');
+  const source = {...document.source, map_evidence:{named_features:1,buildings_with_levels:0,buildings_without_levels:1,public_research:'not_requested' as const}};
+  assert.equal(nativeSceneDocument({...document,source}), true);
+  assert.equal(campusPublicResearchStatus({...document,source},null),'Public sources were skipped.');
+  assert.match(campusPublicResearchStatus({...document,source:{...source,map_evidence:{...source.map_evidence,public_research:'no_results'}}},null),/No matching details/);
+  assert.equal(nativeSceneDocument({...document,source:{...source,map_evidence:{...source.map_evidence,buildings_without_levels:-1}}}), false);
 });
