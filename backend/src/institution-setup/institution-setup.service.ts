@@ -10,7 +10,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { FastifyRequest } from "fastify";
 import { sql, type Transaction } from "kysely";
 import { z } from "zod";
-import { presentationFormatLocale } from "../common/institution-presentation.contracts.js";
+import { scopedInstitutionTerminology, presentationFormatLocale } from "../common/institution-presentation.contracts.js";
 import { AuditService } from "../common/audit.service.js";
 import type { AuthUser } from "../common/request.js";
 import { CAMPUS_MODEL_CORE_PORT, type CampusModelCorePort } from "../campus-model-core/campus-model-core.port.js";
@@ -58,6 +58,7 @@ const campusFields = {
   address_line: text(240), city: text(100), state: text(100), postal_code: text(16),
   country_code: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'Choose a valid country or territory.').nullable().optional(),
   format_locale: presentationFormatLocale.nullable().optional(),
+  terminology: scopedInstitutionTerminology.optional(),
   timezone: z.string().trim().min(3).max(80).refine(value => {
     try { new Intl.DateTimeFormat("en", { timeZone: value }); return true; } catch { return false; }
   }, "Choose a valid campus time zone."),
@@ -312,7 +313,7 @@ export class InstitutionSetupService {
     ];
     return { school: { ...school, operating_locale: defaults?.preferences.locale ?? null, starting_country_code: defaults?.startingCountry ?? null,
         education_modes: defaults?.preferences.education_modes ?? [], terminology: defaults?.preferences.terminology ?? {} },
-      campuses, spaces, supports_campus_format_locale: true, supports_class_creation_placement: true, supports_setup_csv: true, supports_resource_type_csv: true, supports_resource_type_icons: true, supports_source_receipts: true, supports_equipment_details: true, supports_room_exam_setup: true, supports_hostel_eligibility: true, resource_types: resourceTypes,
+      campuses, spaces, supports_campus_format_locale: true, supports_campus_terminology: true, supports_class_creation_placement: true, supports_setup_csv: true, supports_resource_type_csv: true, supports_resource_type_icons: true, supports_source_receipts: true, supports_equipment_details: true, supports_room_exam_setup: true, supports_hostel_eligibility: true, resource_types: resourceTypes,
       holdings: holdings.map(holding => holding.quantity === 1 && holding.unit_label === "items"
         ? { ...holding, unit_label: "item" } : holding), classes: classLocations, staff, history, activity, signals, observation_sources: observationSources, readiness,
       summary: { campuses: activeCampuses.length, spaces: spaces.filter((item) => item.status === "active").length,

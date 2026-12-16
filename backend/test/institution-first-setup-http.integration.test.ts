@@ -133,13 +133,14 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Institution first
     });
     const siteInput = { name: "Perth study centre", code: "PERTH", campus_type: "learning_centre", country_code: "AU", timezone: "Australia/Perth" };
     const site = await f.session.json<{ id: string; revision: number }>(topology + "campuses/", "POST", {
-      ...siteInput, format_locale: "EN-us",
+      ...siteInput, format_locale: "EN-us", terminology: { learning_group: "Cohort" },
     });
     const siteDisplay = `${display}campuses/${site.id}/`;
     const siteWrite = `${topology}campuses/${site.id}/`;
     expect(await staff.json(siteDisplay)).toMatchObject({
       locale: "en-GB", terminology: { subject: "Module" },
       campus_format: { campus_id: site.id, revision: site.revision, locale: "en-US", source: "campus" },
+      campus_terminology: { campus_id: site.id, revision: site.revision, overrides: { learning_group: "Cohort" } },
     });
     const invalidCampusRead = `/api/v1/schools/${foreign.id}/institution-setup/preferences/campuses/${site.id}/`;
     expect((await foreign.session.request(invalidCampusRead)).status).toBe(404);
@@ -147,12 +148,13 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Institution first
     expect((await f.session.request(siteWrite, "PATCH", { ...siteInput, expected_revision: site.revision, format_locale: "bad_format" })).status).toBe(400);
     const { timezone: _originalZone, ...legacyInput } = siteInput;
     const legacySite = await f.session.json<{ revision: number }>(siteWrite, "PATCH", { ...legacyInput, expected_revision: site.revision });
-    expect(legacySite).toMatchObject({ format_locale: "en-US", timezone: "Australia/Perth" });
+    expect(legacySite).toMatchObject({ format_locale: "en-US", timezone: "Australia/Perth", terminology: { learning_group: "Cohort" } });
     expect((await f.session.request(siteWrite, "PATCH", { ...legacyInput, expected_revision: site.revision, format_locale: null })).status).toBe(409);
-    const resetSite = await f.session.json<{ revision: number }>(siteWrite, "PATCH", { ...legacyInput, expected_revision: legacySite.revision, format_locale: null });
+    const resetSite = await f.session.json<{ revision: number }>(siteWrite, "PATCH", { ...legacyInput, expected_revision: legacySite.revision, format_locale: null, terminology: {} });
     expect(resetSite).toMatchObject({ format_locale: null, timezone: "Australia/Perth" });
     expect(await staff.json(siteDisplay)).toMatchObject({
       campus_format: { campus_id: site.id, revision: resetSite.revision, locale: "en-GB", source: "institution" },
+      campus_terminology: { campus_id: site.id, revision: resetSite.revision, overrides: {} },
     });
     expect((await staff.request(profilePath, "PATCH", complete)).status).toBe(404);
     await f.session.json(profilePath, "PATCH", {

@@ -183,6 +183,7 @@ export function LearningOfferingPanel({ id, href, onNavigate, children, renderCo
   if (query.isPending) return <Page title="Learning group"><Loading /></Page>;
   if (query.isError || !query.data || !validDetail(query.data, id)) return <Page title="Learning group"><Empty title="This group is unavailable" message={query.error?.message} onRetry={() => void query.refetch()} /></Page>;
   const data = query.data;
+  const terms = { ...data.institution_terminology, ...data.academic_context?.programme_terminology };
   const actions: Array<{ title: string; icon: string; destination: string }> = [
     { title: isAcademicSetupReturn(href) ? 'Academic setup' : 'All learning groups', icon: 'learning', destination: isAcademicSetupReturn(href) ? academicSetupStartHref : '/areas/messages/assignments' },
     ...(data.can_manage ? [
@@ -199,7 +200,7 @@ export function LearningOfferingPanel({ id, href, onNavigate, children, renderCo
     ] : []),
   ];
   const header = <Section title={data.can_publish || data.can_review ? data.name : data.academic_context ? 'Course information' : 'Group information'}>
-    {data.academic_context ? <Facts items={[{label:'Course',value:`${data.academic_context.course_code} · ${data.academic_context.subject_name}`},{label:'Term',value:`${data.academic_context.term_name} · ${data.academic_context.credits} credits`}, ...(data.academic_context.contact_hours ? [{ label: 'Hours per week', value: courseContactHoursLabel(data.academic_context.contact_hours) }] : []), ...(data.academic_context.programme_name ? [{ label: 'Programme', value: data.academic_context.programme_name }] : []), ...(data.academic_context.department_name ? [{ label: 'Department', value: data.academic_context.department_name }] : [])]} /> : null}
+    {data.academic_context ? <Facts items={[{label:terms.subject ?? 'Course',value:`${data.academic_context.course_code} · ${data.academic_context.subject_name}`},{label:terms.academic_period ?? 'Term',value:`${data.academic_context.term_name} · ${data.academic_context.credits} credits`}, ...(data.academic_context.contact_hours ? [{ label: 'Hours per week', value: courseContactHoursLabel(data.academic_context.contact_hours) }] : []), ...(data.academic_context.programme_name ? [{ label: terms.programme ?? 'Programme', value: data.academic_context.programme_name }] : []), ...(data.academic_context.department_name ? [{ label: 'Department', value: data.academic_context.department_name }] : [])]} /> : null}
     <Section title="Actions"><ListGroup inset borderless>{actions.map((action, index) => <Row key={action.title} title={action.title} icon={action.icon} variant="plain" separator={index > 0} onPress={() => onNavigate(action.destination)} />)}</ListGroup></Section>
   </Section>;
   return data.can_publish || data.can_review ? renderContent ? renderContent(header, !query.isFetching) : <>{header}{children}</> : <Page title={data.name}>{header}<Facts items={[{ label: 'Instructor', value: data.current_instructor?.name ?? 'Not appointed' }, { label: 'Learners', value: data.learner_count === undefined ? 'Your learning group' : String(data.learner_count) }]} /><Notice message={data.can_manage ? 'You can manage the group. Private submissions remain with their learner and assigned reviewer.' : 'Work and private submissions follow your current learning relationship.'} /></Page>;

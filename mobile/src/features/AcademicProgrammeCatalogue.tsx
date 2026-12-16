@@ -4,7 +4,10 @@ import type { AcademicProgramme, AcademicProgrammeCatalogue } from '../../../pac
 import { useSession } from '../auth/SessionProvider';
 import { canRetainScopedRead } from "../lib/scoped-read-policy";
 import { useApi } from '../lib/query';
-import { academicSetupStartHref, isAcademicSetupReturn } from '../lib/academic-setup-entry';
+import { academicDisplayContext, academicSetupStartHref, academicSetupTerms, institutionPresentationPath, isAcademicSetupReturn } from '../lib/academic-setup-entry';
+import type { InstitutionPresentation, InstitutionTerminology } from '../../../packages/contracts/src/institution-first-setup';
+import { terminologyFields, terminologyOverrides } from '../lib/institution-first-setup';
+import { AcademicTerminologyFields } from './setup/AcademicTerminologyFields';
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
 import { Alert } from '../ui/Alert';
 import { ChoiceMenu, ControlButton } from '../ui/DomainControls';
@@ -14,7 +17,7 @@ import { academicProgrammeFieldsValid } from './SetupCommandPolicy';
 
 const coursesHref = '/areas/messages/assignments?view=courses';
 const programmesHref = '/areas/messages/assignments?view=programmes';
-type Draft = Pick<AcademicProgramme, 'code' | 'name' | 'award' | 'department_id'>;
+type Draft = Pick<AcademicProgramme, 'code' | 'name' | 'award' | 'department_id'> & { terminology: InstitutionTerminology };
 
 export function AcademicProgrammeCatalogueScreen({ href, onNavigate }: { href: string; onNavigate(href: string): void }) {
   const { schoolId, scopeKey } = useSession();
@@ -23,6 +26,8 @@ export function AcademicProgrammeCatalogueScreen({ href, onNavigate }: { href: s
 
 function ProgrammeWorkspace({ schoolId, href, onNavigate }: { schoolId: string; href: string; onNavigate(href: string): void }) {
   const query = useApi<AcademicProgrammeCatalogue>('/api/v1/learning/offerings/programmes/');
+  const preferences = useApi<InstitutionPresentation>(query.data?.supports_programme_terminology && !query.isError ? institutionPresentationPath(schoolId) : null);
+  const inherited = preferences.isSuccess && !preferences.isError ? academicSetupTerms(academicDisplayContext(preferences.data, schoolId)) : undefined;
   const writer = useSetupCommand(schoolId, href);
   const navigation = useCampusNavigation(href);
   const params = new URLSearchParams(href.split('?')[1]), edit = params.get('programme');
@@ -39,7 +44,7 @@ function ProgrammeWorkspace({ schoolId, href, onNavigate }: { schoolId: string; 
     {query.isPending ? <Loading /> : !data || !canRetainScopedRead(data, query.error) ? <Empty title="Programme access could not load" message={query.error?.message} onRetry={() => void query.refetch()} />
       : <>{query.isError ? <Notice tone="warning" message="Refresh the programme catalogue before saving." /> : null}
         {edit ? selected || edit === 'new'
-          ? <ProgrammeEditor key={edit} initial={selected} data={data} writer={writer}
+          ? <ProgrammeEditor key={edit} initial={selected} data={data} writer={writer} inherited={inherited}
             locked={query.isError} onDone={() => navigation.complete(continueIntake ? intakePath : fromSetupList)} />
           : <Empty title="This programme is unavailable" />
           : <><Button title="Add programme" disabled={writer.locked || query.isError} onPress={() => onNavigate(fromSetupList + '&programme=new')} />
@@ -52,14 +57,17 @@ function ProgrammeWorkspace({ schoolId, href, onNavigate }: { schoolId: string; 
   </Page>;
 }
 
-function ProgrammeEditor({ initial, data, writer, locked, onDone }: {
-  initial?: AcademicProgramme; data: AcademicProgrammeCatalogue; writer: SetupWriter; locked: boolean; onDone(): void;
+function ProgrammeEditor({ initial, data, writer, inherited, locked, onDone }: {
+  initial?: AcademicProgramme; data: AcademicProgrammeCatalogue; writer: SetupWriter; inherited?: InstitutionTerminology | undefined; locked: boolean; onDone(): void;
 }) {
   const [id] = useState(() => initial?.id ?? randomUUID());
   const [basis, setBasis] = useState(initial), [draft, setDraft] = useState<Draft>(() => fieldsFrom(initial));
   const latest = basis ? data.programmes.find(item => item.id === id) : undefined;
   const stale = !!basis && latest?.revision !== basis.revision;
-  const values = { code: draft.code.trim().toUpperCase(), name: draft.name.trim(), award: draft.award.trim(), department_id: draft.department_id };
+  const terminology = terminologyOverrides(draft.terminology);
+  const terminologyChanged = JSON.stringify(terminology) !== JSON.stringify(terminologyOverrides(basis?.terminology ?? {}));
+  const values = { code: draft.code.trim().toUpperCase(), name: draft.name.trim(), award: draft.award.trim(), department_id: draft.department_id,
+    ...(data.supports_programme_terminology && terminologyChanged ? { terminology } : {}) };
   const dirty = JSON.stringify(draft) !== JSON.stringify(fieldsFrom(basis));
   const disabled = locked || writer.locked || stale;
   useScreenExitGuard({ dirty: dirty && !writer.pending, message: 'Discard these unsaved programme details?' });
@@ -71,13 +79,17 @@ function ProgrammeEditor({ initial, data, writer, locked, onDone }: {
     <ChoiceMenu label="Department" showLabel value={draft.department_id ?? ''} disabled={disabled}
       options={[{ value: '', label: 'No department' }, ...data.departments.map(item => ({ value: item.id, label: item.name }))]}
       onChange={value => set('department_id', value || null)} />
+    {data.supports_programme_terminology ? <AcademicTerminologyFields values={draft.terminology} inherited={inherited} disabled={disabled}
+      onChange={value => set('terminology', value)} /> : null}
     {stale && latest ? <><Notice tone="warning" message="The programme changed while you were editing." />
       <ControlButton title="Load saved programme" disabled={writer.locked} onPress={() => Alert.alert('Discard these edits?', 'Load the current programme details.', [
         { text: 'Keep editing', style: 'cancel' }, { text: 'Load details', onPress: () => { setBasis(latest); setDraft(fieldsFrom(latest)); } },
       ])} /></> : null}
     <Button title="Review programme" disabled={disabled || !dirty || !academicProgrammeFieldsValid(values)} onPress={() => {
       const department = data.departments.find(item => item.id === values.department_id);
-      Alert.alert(`Save ${values.name}?`, [values.code, values.award, department?.name].filter(Boolean).join(' · '), [
+      const changedTerms = terminologyChanged ? terminologyFields.flatMap(({ key, label }) =>
+        terminology[key] !== basis?.terminology?.[key] ? [`${label} → ${terminology[key] ?? inherited?.[key] ?? 'Institution wording'}`] : []) : [];
+      Alert.alert(`Save ${values.name}?`, [[values.code, values.award, department?.name].filter(Boolean).join(' · '), ...changedTerms].join('\n'), [
         { text: 'Keep editing', style: 'cancel' },
         { text: 'Save programme', onPress: () => {
           void writer.run({ operation: 'academicProgramme', resource: id, method: 'PUT', body: { ...values, expected_revision: basis?.revision ?? 0 } })
@@ -94,5 +106,6 @@ function ProgrammeEditor({ initial, data, writer, locked, onDone }: {
 }
 
 function fieldsFrom(source?: AcademicProgramme): Draft {
-  return { code: source?.code ?? '', name: source?.name ?? '', award: source?.award ?? '', department_id: source?.department_id ?? null };
+  return { code: source?.code ?? '', name: source?.name ?? '', award: source?.award ?? '', department_id: source?.department_id ?? null,
+    terminology: terminologyOverrides(source?.terminology ?? {}) };
 }

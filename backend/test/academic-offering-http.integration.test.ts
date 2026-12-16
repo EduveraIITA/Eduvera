@@ -65,10 +65,11 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
     await owner.json(chart, 'PUT', graph(0, [department]));
     const root = '/api/v1/learning/offerings/', id = randomUUID(), path = root + 'programmes/' + id + '/';
     const input = { request_id: randomUUID(), expected_revision: 0, code: 'MTECH-DATA-ENGINEERING',
-      name: 'Data Engineering', award: 'MTech', department_id: department.id };
+      name: 'Data Engineering', award: 'MTech', department_id: department.id, terminology: { subject: 'Module', academic_period: 'Block' } };
     expect((await learner.request(root + 'programmes/')).status).toBe(403);
     expect((await learner.request(path, 'PUT', input)).status).toBe(403);
     expect((await owner.request(path, 'PUT', { ...input, department_id: randomUUID() })).status).toBe(400);
+    expect((await owner.request(path, 'PUT', { ...input, terminology: { unsafe: 'Other' } })).status).toBe(400);
     const saved = await owner.json(path, 'PUT', input);
     expect(saved).toMatchObject({ id, revision: 1, school_id: f.schoolId, department_id: department.id });
     expect(await owner.json(path, 'PUT', input)).toEqual(saved);
@@ -118,10 +119,11 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
     expect(await owner.json(course, 'POST', { command_id: randomUUID(), expected_revision: 2, academic_context: legacyInput }))
       .toMatchObject({ revision: 3, academic_context });
     expect((await owner.request(path, 'PUT', { ...input, request_id: randomUUID(), expected_revision: 1, code: 'REKEY' })).status).toBe(400);
-    expect(await owner.json(path, 'PUT', { ...input, request_id: randomUUID(), expected_revision: 1, name: 'Data Engineering and Systems' }))
-      .toMatchObject({ revision: 2, code: input.code });
+    const { terminology, ...legacyProgramme } = input;
+    expect(await owner.json(path, 'PUT', { ...legacyProgramme, request_id: randomUUID(), expected_revision: 1, name: 'Data Engineering and Systems' }))
+      .toMatchObject({ revision: 2, code: input.code, terminology });
     expect(await learner.json(root + f.source.id + '/')).toMatchObject({
-      academic_context: { programme_id: id, programme_key: input.code, programme_name: 'Data Engineering and Systems', department_name: 'School of Computing', contact_hours: academic_context.contact_hours },
+      academic_context: { programme_id: id, programme_key: input.code, programme_name: 'Data Engineering and Systems', department_name: 'School of Computing', contact_hours: academic_context.contact_hours, programme_terminology: terminology },
     });
     expect(await owner.json(root + f.destination.id + '/')).toMatchObject({ academic_context: { programme_id: null, programme_key: input.code, contact_hours: null } });
     const planner = '/api/v1/schools/' + f.schoolId + '/activities/catalogue';
@@ -131,6 +133,12 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
     expect(await owner.json(course, 'POST', { command_id: randomUUID(), expected_revision: 3,
       academic_context: { ...academic_context, contact_hours: null } }))
       .toMatchObject({ revision: 4, academic_context: { credits: academic_context.credits, contact_hours: null } });
+    expect((await owner.request(path, 'PUT', { ...input, request_id: randomUUID(), expected_revision: 1, terminology: {} })).status).toBe(412);
+    const reset = { ...legacyProgramme, name: 'Data Engineering and Systems', request_id: randomUUID(), expected_revision: 2, terminology: {} };
+    const resetReceipt = await owner.json(path, 'PUT', reset);
+    expect(resetReceipt).toMatchObject({ revision: 3, terminology: {} });
+    expect(await owner.json(path, 'PUT', reset)).toEqual(resetReceipt);
+    expect(await learner.json(root + f.source.id + '/')).toMatchObject({ revision: 4, academic_context: { programme_id: id, programme_terminology: {} } });
   }, 60_000);
 
   it('uses the exact course room campus for term admission and rechecks the rule at publication', async () => {

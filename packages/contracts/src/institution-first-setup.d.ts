@@ -33,6 +33,7 @@ export interface InstitutionPresentation {
   education_modes: EducationMode[];
   terminology: InstitutionTerminology;
   campus_format?: { campus_id: string; revision: number; locale: string | null; source: 'campus' | 'institution' | 'app_default' };
+  campus_terminology?: { campus_id: string; revision: number; overrides: InstitutionTerminology };
 }
 export interface SaveInstitutionFirstSetup {
   request_id: string;

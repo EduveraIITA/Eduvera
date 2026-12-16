@@ -224,6 +224,21 @@ save, reload and reset. Rendering preference changes in the Teaching Schedule
 summary, rendered Simulation and native device checks remain open.
 [Campus regional format evidence](../artifacts/beta-polish-local/international-operations/campus-format/).
 
+Migration 355 applied to the populated isolated database and a replay applied
+no new migrations. The existing campus and programme owners verified exact
+saved vocabulary, legacy omission, explicit reset and stale revisions. The
+compiled programme journey checked that an enrolled learner sees terms from
+the linked programme, that programme setup remains restricted, and that course
+bindings and contact hours survive the terminology change. Two actual COW
+suites changed campus or programme wording in one selected world and checked
+the retained Live and sibling values. Nineteen targeted backend cases, those
+two COW cases, 2,385 mobile tests, both type checks, backend and web builds and
+conformance revision 591 passed. The isolated web review verified programme
+save and reset, learner-visible terms, institution fallback and the campus
+placement label at 320, 393 and 1,024 px. Rendered Simulation, native screens
+and combined campus/programme conflict review are still open.
+[Scoped vocabulary evidence](../artifacts/beta-polish-local/international-operations/scoped-vocabulary/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

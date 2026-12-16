@@ -32,6 +32,7 @@ export interface InstitutionCampus {
   id: string; school_id: string; parent_campus_id: string | null; name: string; code: string; campus_type: "main" | "branch" | "learning_centre" | "virtual";
   status: "active" | "inactive"; is_primary: boolean; address_line: string; city: string; state: string; postal_code: string;
   timezone: string; revision: number; country_code?: string | null; format_locale?: string | null;
+  terminology?: InstitutionTerminology;
 }
 
 export const campusSpaceKinds = [
@@ -92,6 +93,7 @@ export interface CampusObservationSource {
 
 export interface InstitutionSetup {
   supports_campus_format_locale?: true;
+  supports_campus_terminology?: true;
   supports_setup_csv?: true;
   supports_resource_type_csv?: true;
   supports_resource_type_icons?: true;

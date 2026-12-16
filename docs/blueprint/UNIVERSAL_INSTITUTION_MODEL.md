@@ -558,6 +558,18 @@ The institution-level locale and vocabulary keep their existing semantics.
 Teaching Schedule uses the campus format for month and year summary labels.
 Calendar identity, civil dates and the operating clock remain independent.
 
+Migration 355 stores scoped vocabulary on campus and academic programme records.
+Their existing editors own the reviewed change and reject stale revisions.
+Omitting vocabulary preserves it. Saving an empty set restores inheritance.
+The exact campus projection returns the local overrides separately from the
+institution terminology. Campus Setup applies the selected campus learner-group
+label in its placement list. Course setup and the current course summary prefer
+explicit terms from the linked programme and fall back to institution wording.
+The approved course relationship controls access to the programme vocabulary.
+Vocabulary edits leave academic bindings and issued evidence intact. Workflows
+that combine a campus and programme still need explicit review for conflicting
+vocabulary where neither context is the sole presentation owner.
+
 Use BCP 47 language tags, Unicode locale conventions and named IANA zones. Keep civil
 date-only records as dates and timed records tied to an actual zone and instant when
 resolved. Calendar display, the first displayed weekday and real teaching days are

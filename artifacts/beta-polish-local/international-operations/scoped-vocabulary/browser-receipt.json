@@ -1,0 +1,58 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "screen": "programme-terminology-editor",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "programme-terminology-editor",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "programme-terminology-editor",
+      "width": 1024,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "programme-terminology-learner",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "programme-terminology-learner",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "programme-terminology-learner",
+      "width": 1024,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "campus-terminology-locations",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "campus-terminology-locations",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "campus-terminology-locations",
+      "width": 1024,
+      "horizontalOverflow": 0
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "checks": [
+    "Programme terms saved in existing editor and rendered for a signed-in learner",
+    "Removing programme overrides retained the institutional Module label",
+    "Campus terms saved in existing editor and visible in the placement list"
+  ]
+}

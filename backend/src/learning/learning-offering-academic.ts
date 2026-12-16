@@ -3,6 +3,8 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import { z } from "zod";
 import type { Database } from "../database/types.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
+import type { InstitutionTerminology } from "../../../packages/contracts/src/institution-first-setup.js";
+import { retainedInstitutionTerminology } from "../common/institution-presentation.contracts.js";
 
 type Db = Kysely<Database> | Transaction<Database>;
 const weeklyHour = z.number().finite().min(0).max(168).multipleOf(0.01);
@@ -25,19 +27,23 @@ export interface OfferingAcademicContext extends z.infer<typeof offeringAcademic
   term_name: string; academic_year: string; starts_on: string; ends_on: string;
   subject_name: string; color: string; icon: string;
   programme_name?: string | null; programme_award?: string | null; department_name?: string | null;
+  programme_terminology?: InstitutionTerminology;
 }
 
 /** Read only after the calling owner has checked its own current authority. */
-export async function offeringAcademicContext(db: Db, schoolId: string, offeringId: string): Promise<OfferingAcademicContext | null> {
-  const row = (await sql<Omit<OfferingAcademicContext, "credits"> & { credits: string }>`SELECT binding.term_id,binding.subject_id,binding.course_code,binding.credits,binding.programme_key,binding.programme_id,
+export async function offeringAcademicContext(db: Db, schoolId: string, offeringId: string, includeProgrammeTerminology = false): Promise<OfferingAcademicContext | null> {
+  const row = (await sql<Omit<OfferingAcademicContext, "credits" | "programme_terminology"> & { credits: string; programme_terms?: unknown }>`SELECT binding.term_id,binding.subject_id,binding.course_code,binding.credits,binding.programme_key,binding.programme_id,
     ${contactHoursProjection} AS contact_hours,term.name AS term_name,term.academic_year,term.starts_on::text,term.ends_on::text,subject.name AS subject_name,subject.color,subject.icon,
     programme.name AS programme_name,programme.award AS programme_award,department.name AS department_name
+    ${includeProgrammeTerminology ? sql`, programme.terminology AS programme_terms` : sql``}
     FROM learning_offering_academic_contexts binding JOIN academic_terms term ON term.id=binding.term_id AND term.school_id=binding.school_id
     JOIN subjects subject ON subject.id=binding.subject_id AND subject.school_id=binding.school_id
     LEFT JOIN academic_programmes programme ON programme.school_id=binding.school_id AND programme.id=binding.programme_id
     LEFT JOIN organization_nodes department ON department.school_id=programme.school_id AND department.id=programme.department_id
     WHERE binding.school_id=${schoolId}::uuid AND binding.offering_id=${offeringId}::uuid`.execute(db)).rows[0];
-  return row ? { ...row, credits: Number(row.credits) } : null;
+  if (!row) return null;
+  const { programme_terms, ...binding } = row;
+  return { ...binding, credits: Number(binding.credits), ...(programme_terms ? { programme_terminology: retainedInstitutionTerminology(programme_terms) } : {}) };
 }
 
 export async function validateOfferingAcademicContext(db: Db, schoolId: string, raw: unknown) {

@@ -1,0 +1,18 @@
+{
+  "base_revision": "ed82c71",
+  "migration": "355_scoped_academic_terminology.sql",
+  "migration_applied_and_replayed": true,
+  "simulation_conformance_revision": 591,
+  "simulation_conformance_digest": "sha256:a4b15ce3faac9c22f9d341142aad6973f2b849679dc81cc2631994c9a1b95f4c",
+  "passed": {
+    "compiled_http": 10,
+    "learning_offering_database": 9,
+    "copy_on_write_simulation": 2,
+    "mobile": 2385,
+    "backend_typecheck": true,
+    "mobile_typecheck": true,
+    "backend_build": true,
+    "expo_web_export": true
+  },
+  "unrun": ["rendered Simulation", "native checks", "production deployment"]
+}

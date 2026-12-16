@@ -166,6 +166,7 @@ export interface InstitutionCampusTable {
   address_line: Generated<string>; city: Generated<string>; state: Generated<string>;
   country_code: Generated<string | null>;
   format_locale: Generated<string | null>;
+  terminology: Generated<Record<string, string>>;
   postal_code: Generated<string>; timezone: Generated<string>; revision: Generated<number>;
   created_by: string | null; updated_by: string | null; created_at: Timestamp; updated_at: Timestamp;
 }
@@ -1094,7 +1095,7 @@ interface CampusQrAttendanceRuleRevisionTable {
 export interface Database extends LearningAssignmentTables, TeachingSessionTables {
   academic_programmes: {
     school_id: string; id: string; code: string; name: string; award: string; department_id: string | null;
-    revision: number; updated_by: string; updated_at: Timestamp;
+    revision: number; updated_by: string; updated_at: Timestamp; terminology: Generated<Record<string, string>>;
   };
   academic_programme_commands: {
     school_id: string; actor_id: string; request_id: string; request_hash: string; result: Json; recorded_at: Timestamp;

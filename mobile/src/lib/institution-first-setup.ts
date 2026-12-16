@@ -34,6 +34,19 @@ export const terminologyFields = [
   { key: 'home_room', label: 'Default room' },
 ] as const;
 
+export function terminologyOverrides(value: InstitutionTerminology): InstitutionTerminology {
+  return Object.fromEntries(terminologyFields.flatMap(({ key }) => {
+    const label = value[key]?.trim();
+    return label ? [[key, label]] : [];
+  }));
+}
+
+export function validTerminologyOverrides(value: unknown): value is InstitutionTerminology {
+  return !!value && typeof value === 'object' && !Array.isArray(value) && Object.entries(value).every(([key, label]) =>
+    terminologyFields.some(field => field.key === key) && typeof label === 'string' && label === label.trim()
+    && label.length > 0 && label.length <= 48 && !/[\x00-\x1F\x7F]/.test(label));
+}
+
 export type InstitutionProfileDraft = Omit<SaveInstitutionFirstSetup['profile'], 'display_name'> & { display_name: string };
 
 export function profileDraft(workspace: NonNullable<ProgressiveWorkspace['workspace']>, saved: InstitutionFirstSetup): InstitutionProfileDraft {

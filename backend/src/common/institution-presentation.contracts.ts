@@ -8,6 +8,13 @@ export const institutionTerminology = z.strictObject({
   teaching_group: label, academic_period: label, home_room: label,
 });
 
+export const scopedInstitutionTerminology = institutionTerminology.transform(value =>
+  Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === "string")));
+
+export function retainedInstitutionTerminology(value: unknown) {
+  return scopedInstitutionTerminology.safeParse(value).data ?? {};
+}
+
 export function canonicalPresentationLocale(value: string | null | undefined) {
   try { return value ? new Intl.Locale(value).toString() : null; }
   catch { return null; }

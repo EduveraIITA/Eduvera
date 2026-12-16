@@ -1,4 +1,5 @@
 import { boundedInteger, clockTime, categoryRuleBodyValid, workflowRulesValid, workflowNumbers } from './InstitutionRulesPolicy';
+import { validTerminologyOverrides } from '../lib/institution-first-setup';
 export type SetupOperation = 'authorityDraft' | 'regulatoryProfile' | 'policyDraft' | 'policySubmit' | 'policyReview' | 'promotion' | 'workflow' | 'category' | 'examPolicy' | 'invigilationPolicy' | 'organization' | 'campusQrRule' | 'campusEventWindow' | 'campusObservationWindow' | 'campusDailyDeadline' | 'campusTermWindow' | 'academicProgramme';
 export interface SetupIntent { version: 1; scope: string; schoolId: string; operation: SetupOperation; resource: string; method: 'POST' | 'PATCH' | 'PUT'; body: Record<string, unknown>; proof?: Record<string, unknown>; accepted?: unknown }
 export const setupUuid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
@@ -74,7 +75,8 @@ function receiptMatches(intent: SetupIntent, value: unknown) { const result = ob
   if (intent.operation === 'promotion') return result.confirmed === true && setupRevision(result.count);
   if (intent.operation === 'academicProgramme') return result.school_id === intent.schoolId && result.id === intent.resource &&
     result.request_id === body.request_id && result.revision === Number(body.expected_revision) + 1 &&
-    ['code', 'name', 'award', 'department_id'].every(key => result[key] === body[key]);
+    ['code', 'name', 'award', 'department_id'].every(key => result[key] === body[key]) &&
+    (body.terminology === undefined || same(result.terminology, body.terminology));
   if (intent.operation === 'campusTermWindow') {
     const [term, campus] = intent.resource.split(':');
     return result.school_id === intent.schoolId && result.term_id === term && result.campus_id === campus &&
@@ -109,7 +111,8 @@ export function academicProgrammeFieldsValid(body: Record<string, unknown>) {
   return typeof body.code === 'string' && body.code === body.code.trim().toUpperCase() && body.code.length >= 2 && body.code.length <= 80 &&
     typeof body.name === 'string' && body.name === body.name.trim() && body.name.length >= 2 && body.name.length <= 120 &&
     typeof body.award === 'string' && body.award === body.award.trim() && body.award.length <= 100 &&
-    (body.department_id === null || setupUuid(body.department_id));
+    (body.department_id === null || setupUuid(body.department_id)) &&
+    (body.terminology === undefined || validTerminologyOverrides(body.terminology));
 }
 
 export function campusEventWindowValid(value: unknown) {

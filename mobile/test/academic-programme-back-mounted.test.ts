@@ -1,3 +1,4 @@
+import { terminologyOverrides } from '../src/lib/institution-first-setup';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -36,6 +37,7 @@ test('programme list and editor keep their exact back targets and guard unsaved 
     '../auth/SessionProvider': { useSession: () => ({ schoolId: 'school', scopeKey: 'fixture' }) },
     '../lib/scoped-read-policy': { canRetainScopedRead },
     '../lib/academic-setup-entry': academicSetupEntry,
+    '../lib/institution-first-setup': { terminologyOverrides },
     '../lib/query': { useApi: () => ({ data }) },
     '../ui/BackNavigation': {
       useCampusNavigation: () => ({}),
