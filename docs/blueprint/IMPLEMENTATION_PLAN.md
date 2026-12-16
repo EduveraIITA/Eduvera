@@ -64,6 +64,14 @@ Activity Planning now shows the exact class calendar and teaching period in
 the draft review. Adding the same class as a participant group leaves its roster
 bound to the selected period. Course Setup distinguishes identically named terms
 by calendar and keeps intake and grading windows out of teaching choices.
+People enrolment and CSV choices now identify their teaching calendars, and CSV
+upload requires an explicit teaching period. Compatibility writers apply the
+same class and teaching-calendar guard. The existing Promote a class editor
+filters compatible classes and binds named-calendar confirmation to the reviewed
+roster and effective dates. Future placements take effect in the People current
+placement when the destination date arrives. Issued records retain their
+original placement. The [enrolment and promotion checks](../VERIFICATION.md#international-institution-setup)
+cover the dated review, browser confirmation and selected-world isolation.
 The class Assignment composer and publication owner now use exact teaching
 periods from that class’s calendar. Published audiences and submitted work
 retain their original references. Assessment creation, scheduling and a new

@@ -1,3 +1,4 @@
+import { sameTeachingCalendar } from '../common/academic-teaching-periods.js';
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { institutionSchoolPermission } from "../roles/authorization.js";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
@@ -106,10 +107,11 @@ export class PeopleService {
   async options(user: AuthUser, schoolId: string) {
     await this.authorize(this.db, user, schoolId);
     const results = (await sql`SELECT c.id AS class_section_id,t.id AS term_id,academic_class_label(c.cohort_kind,c.grade,c.section) AS class_name,
-      t.name AS term_name,t.starts_on::text,t.ends_on::text,(now() AT TIME ZONE sc.timezone)::date::text AS today,
+      t.name AS term_name,t.academic_year,t.calendar_id,calendar.name AS calendar_name,t.starts_on::text,t.ends_on::text,
+      (${executionNow().toISOString()}::timestamptz AT TIME ZONE sc.timezone)::date::text AS today,
       COALESCE((SELECT max(e.roll_number)+1 FROM enrollments e WHERE e.class_section_id=c.id AND e.term_id=t.id),1)::int AS next_roll
-      FROM class_sections c JOIN academic_terms t ON t.school_id=c.school_id AND t.academic_year=c.academic_year
-        AND t.calendar_id IS NOT DISTINCT FROM c.calendar_id AND t.period_kind='teaching'
+      FROM class_sections c JOIN academic_terms t ON ${sameTeachingCalendar('c', 't')}
+      LEFT JOIN academic_calendars calendar ON calendar.school_id=t.school_id AND calendar.id=t.calendar_id
       JOIN schools sc ON sc.id=c.school_id WHERE c.school_id=${schoolId}::uuid AND t.is_active
       ORDER BY c.grade,c.section,t.starts_on`.execute(this.db)).rows;
     return { results };
@@ -144,9 +146,12 @@ export class PeopleService {
         JOIN guardian_school_profiles gp ON gp.guardian_id=g.guardian_id AND gp.school_id=s.school_id
         JOIN school_people person ON person.id=gp.person_id WHERE g.student_id=s.id),'[]'::jsonb) AS guardians
       FROM students s JOIN school_people p ON p.id=s.person_id
+      JOIN schools school ON school.id=s.school_id
       LEFT JOIN LATERAL (SELECT e.id,e.class_section_id,e.term_id,t.name AS term_name,academic_class_label(c.cohort_kind,c.grade,c.section) AS class_name,e.roll_number,e.enrolled_on::text,e.revision
         FROM enrollments e JOIN class_sections c ON c.id=e.class_section_id JOIN academic_terms t ON t.id=e.term_id
-        WHERE e.student_id=s.id AND e.is_active ORDER BY t.starts_on DESC LIMIT 1) enrollment ON true
+        WHERE e.student_id=s.id AND e.is_active
+          AND greatest(e.enrolled_on,t.starts_on)<=(${executionNow().toISOString()}::timestamptz AT TIME ZONE school.timezone)::date
+        ORDER BY t.starts_on DESC,e.enrolled_on DESC,e.id DESC LIMIT 1) enrollment ON true
       WHERE s.school_id=${input.school_id}::uuid AND (${input.initial??null}::text IS NULL OR upper(left(p.first_name,1))=${input.initial??null})
         AND (${input.cursor??null}::uuid IS NULL OR (lower(p.first_name),lower(coalesce(p.last_name,'')),s.id)>
         (SELECT lower(cursor_person.first_name),lower(coalesce(cursor_person.last_name,'')),cursor.id FROM students cursor
@@ -173,29 +178,41 @@ export class PeopleService {
     const studentId=z.string().uuid().parse(studentIdValue);const schoolId=z.string().uuid().parse(schoolIdValue);
     await this.authorize(this.db,user,schoolId);
     const student=(await sql<{id:string;person_id:string;name:string;today:string}>`SELECT s.id,s.person_id,
-      trim(concat_ws(' ',p.first_name,p.last_name)) AS name,(now() AT TIME ZONE school.timezone)::date::text AS today
+      trim(concat_ws(' ',p.first_name,p.last_name)) AS name,(${executionNow().toISOString()}::timestamptz AT TIME ZONE school.timezone)::date::text AS today
       FROM students s JOIN schools school ON school.id=s.school_id JOIN school_people p ON p.id=s.person_id AND p.school_id=s.school_id
       WHERE s.id=${studentId}::uuid AND s.school_id=${schoolId}::uuid`.execute(this.db)).rows[0];
     if(!student) throw new NotFoundException("Student not found in this institution.");
-    const history=(await sql`SELECT e.id,e.class_section_id,e.term_id,e.roll_number,e.enrolled_on::text,e.is_active,
+    const history=(await sql<{
+      id: string; class_section_id: string; term_id: string; roll_number: number;
+      enrolled_on: string; is_active: boolean; effective_from: string; inactive_from: string | null;
+      exit_kind: string | null; exit_reason: string | null; revision: number;
+      class_name: string; term_name: string; ended_by_name: string; ended_at: Date | null;
+    }>`SELECT e.id,e.class_section_id,e.term_id,e.roll_number,e.enrolled_on::text,e.is_active,
+      greatest(e.enrolled_on,t.starts_on)::text AS effective_from,
       e.inactive_from::text,e.exit_kind,e.exit_reason,e.revision,academic_class_label(c.cohort_kind,c.grade,c.section) AS class_name,t.name AS term_name,
       concat_ws(' ',actor.first_name,actor.last_name) AS ended_by_name,e.ended_at
       FROM enrollments e JOIN class_sections c ON c.id=e.class_section_id JOIN academic_terms t ON t.id=e.term_id
       LEFT JOIN users actor ON actor.id=e.ended_by WHERE e.student_id=${studentId}::uuid
-      ORDER BY e.is_active DESC,e.enrolled_on DESC,e.id DESC`.execute(this.db)).rows;
-    return {student_id:student.id,person_id:student.person_id,learner:student.name,today:student.today,current:history.find((item:any)=>item.is_active)??null,history};
+      ORDER BY e.is_active DESC,t.starts_on DESC,e.enrolled_on DESC,e.id DESC`.execute(this.db)).rows;
+    return {student_id:student.id,person_id:student.person_id,learner:student.name,today:student.today,
+      current:history.find(item=>item.is_active && item.effective_from<=student.today)??null,history};
   }
 
   private async validateLifecycle(db:Db,input:LifecycleInput,lock=false) {
     const current=(await sql<{id:string;student_id:string;learner:string;class_section_id:string;term_id:string;roll_number:number;revision:number;today:string;class_name:string;term_name:string;starts_on:string;ends_on:string}>`
       SELECT e.id,e.student_id,trim(concat_ws(' ',p.first_name,p.last_name)) AS learner,e.class_section_id,e.term_id,e.roll_number,e.revision,
-        (now() AT TIME ZONE school.timezone)::date::text AS today,academic_class_label(c.cohort_kind,c.grade,c.section) AS class_name,
+        (${executionNow().toISOString()}::timestamptz AT TIME ZONE school.timezone)::date::text AS today,academic_class_label(c.cohort_kind,c.grade,c.section) AS class_name,
         t.name AS term_name,t.starts_on::text,t.ends_on::text
       FROM enrollments e JOIN students s ON s.id=e.student_id JOIN schools school ON school.id=s.school_id
       JOIN school_people p ON p.id=s.person_id AND p.school_id=s.school_id
       JOIN class_sections c ON c.id=e.class_section_id JOIN academic_terms t ON t.id=e.term_id
       WHERE e.id=${input.expected_enrollment_id}::uuid AND e.student_id=${input.student_id}::uuid
-        AND s.school_id=${input.school_id}::uuid AND e.is_active ${lock?sql`FOR UPDATE OF e FOR SHARE OF p`:sql``}`.execute(db)).rows[0];
+        AND s.school_id=${input.school_id}::uuid AND e.is_active
+        AND e.id=(SELECT candidate.id FROM enrollments candidate JOIN academic_terms period ON period.id=candidate.term_id
+          WHERE candidate.student_id=e.student_id AND candidate.is_active
+            AND greatest(candidate.enrolled_on,period.starts_on)<=(${executionNow().toISOString()}::timestamptz AT TIME ZONE school.timezone)::date
+          ORDER BY period.starts_on DESC,candidate.enrolled_on DESC,candidate.id DESC LIMIT 1)
+        ${lock?sql`FOR UPDATE OF e FOR SHARE OF p`:sql``}`.execute(db)).rows[0];
     if(!current) throw new ConflictException("This student's current enrollment changed. Reload the profile and review again.");
     if(current.revision!==input.expected_revision) throw new ConflictException("This student's enrollment changed. Reload the profile and review again.");
     if(input.effective_on!==current.today) throw new BadRequestException("This first connected-student release applies changes today. Use class promotion for a future term.");
@@ -205,10 +222,9 @@ export class PeopleService {
       if(input.target_class_section_id===current.class_section_id) throw new BadRequestException("Choose a different class.");
       target=(await sql<{class_section_id:string;term_id:string;class_name:string;term_name:string}>`SELECT c.id AS class_section_id,t.id AS term_id,
         academic_class_label(c.cohort_kind,c.grade,c.section) AS class_name,t.name AS term_name FROM class_sections c
-        JOIN academic_terms t ON t.school_id=c.school_id AND t.academic_year=c.academic_year
-        AND t.calendar_id IS NOT DISTINCT FROM c.calendar_id AND t.period_kind='teaching'
+        JOIN academic_terms t ON ${sameTeachingCalendar('c', 't')}
         WHERE c.id=${input.target_class_section_id}::uuid AND t.id=${input.target_term_id}::uuid
-          AND c.school_id=${input.school_id}::uuid AND ${input.effective_on}::date BETWEEN t.starts_on AND t.ends_on
+          AND c.school_id=${input.school_id}::uuid AND t.is_active AND ${input.effective_on}::date BETWEEN t.starts_on AND t.ends_on
         ${lock?sql`FOR SHARE OF c,t`:sql``}`.execute(db)).rows[0]??null;
       if(!target) throw new BadRequestException("Choose another class in the student's current term.");
       const occupied=(await sql`SELECT id FROM enrollments WHERE class_section_id=${input.target_class_section_id}::uuid
@@ -408,9 +424,8 @@ export class PeopleService {
     }
     const section = (await sql<{class_name:string;term_name:string;today:string;starts_on:string;ends_on:string}>`
       SELECT academic_class_label(c.cohort_kind,c.grade,c.section) AS class_name,t.name AS term_name,t.starts_on::text,t.ends_on::text,
-        (now() AT TIME ZONE s.timezone)::date::text AS today
-      FROM class_sections c JOIN academic_terms t ON t.school_id=c.school_id AND t.academic_year=c.academic_year
-        AND t.calendar_id IS NOT DISTINCT FROM c.calendar_id AND t.period_kind='teaching'
+        (${executionNow().toISOString()}::timestamptz AT TIME ZONE s.timezone)::date::text AS today
+      FROM class_sections c JOIN academic_terms t ON ${sameTeachingCalendar('c', 't')}
       JOIN schools s ON s.id=c.school_id WHERE c.id=${input.class_section_id}::uuid AND t.id=${input.term_id}::uuid
         AND c.school_id=${input.school_id}::uuid AND t.is_active ${lock?sql`FOR UPDATE OF c FOR SHARE OF t`:sql``}`.execute(db)).rows[0];
     if (!section) throw new BadRequestException("Choose a class and active term belonging to this school.");

@@ -385,9 +385,22 @@ identity or unrelated academic, financial, family, transport or care history.
 The supported bounded operations are Move class, Withdraw and Transfer out.
 Each ends the current placement on campus-local today with an audited reason;
 Move creates a new placement in the same term with a reviewed class and roll.
-Bulk next-term progression uses its own Promote class review. Future-dated
-lifecycle scheduling needs date-aware readers or a reviewed transition runner and
-is not supplied by this slice.
+Bulk next-term progression uses the existing Promote a class flow. Its source
+and destination classes must belong to their chosen teaching calendars and academic
+years. The destination starts after the source period ends. The preview binds
+the two periods, mappings, reviewed roster and effective placement dates to a
+fingerprint. The service checks it again under the scheduling lock. Named
+calendars require the fingerprint. Older callers can still confirm on the
+institution calendar without the additive field, under the same scope and date
+checks. An unconfirmed save is reconciled through investigation of the existing
+records and audit rather than automatic retry.
+
+Enrolment and CSV choices identify the exact teaching period and show its
+calendar. CSV upload requires explicit period selection for the entire file.
+Promotion starts each new placement on the later of the destination start and
+the institution date. The People directory and lifecycle read defer those
+placements until their effective date and retain the source in history.
+Same-term Move, Withdraw and Transfer out continue to take effect today.
 
 Load the current enrollment and ordered history. Preview checks `sis.manage`,
 current enrollment ID/revision, local date, same-term target, roll availability
@@ -398,7 +411,8 @@ stale or expired reviews require fresh review. Impact counts identify submitted
 registers, upcoming non-final assessments, active transport and open departure
 plans without claiming those downstream records were changed.
 
-`is_active` identifies current placement; `inactive_from` is exclusive, so an old
+`is_active` identifies a placement that has not ended through the lifecycle.
+Current placement also depends on its effective date. `inactive_from` is exclusive, so an old
 placement is valid before that date and a replacement begins on it. `exit_kind`,
 `exit_reason`, `ended_by`, `ended_at` and `revision` retain decision evidence.
 Partial uniqueness permits same-term history but enforces one active placement per

@@ -5,7 +5,7 @@ import type { EXECUTION_EFFECT_KINDS } from "../campus-model-core/execution-effe
  * rewrite a stale lock unless this number is increased first, so accepting
  * platform drift always leaves a reviewed Simulation change in the diff.
  */
-export const SIMULATION_CONFORMANCE_REVISION = 594 as const;
+export const SIMULATION_CONFORMANCE_REVISION = 595 as const;
 
 export const SIMULATION_DATA_PLANE_CAPABILITIES = Object.freeze([
   "snapshot",
@@ -459,7 +459,7 @@ export const SIMULATION_CONFORMANCE_EVIDENCE = Object.freeze([
     test_file: "backend/test/enrollment-roster-world.integration.test.ts",
     module_classes: ["PeopleModule", "SchoolModule", "ActivityAttendanceModule"],
     capabilities: ["snapshot", "queries", "commands", "events"],
-    proves: "Actual People intake and file import pass the same fresh-transaction Core command verifier and participation owner in a captured branch. Daily and scheduled-session expectations change with their register revision, submitted state reopens, old marks and observations remain, and new learners start unrecorded and can be marked through both owning adapters. Live and a sibling remain unchanged; this does not assert HTTP or event delivery.",
+    proves: "Actual People intake and file import pass the same fresh-transaction Core command verifier and participation owner in a captured branch. Daily and scheduled-session expectations change with their register revision, submitted state reopens, old marks and observations remain, and new learners start unrecorded and can be marked through both owning adapters. The branch also promotes the reviewed roster into a future named teaching period and keeps its earlier current placement and accepted registers. Live and a sibling retain the original states. HTTP and event delivery are outside this proof.",
   },
   {
     id: "world:exact-person-owning-attachments",

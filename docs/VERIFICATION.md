@@ -268,6 +268,25 @@ course choosers and the saved draft at 320, 393 and 1,024 px. No schema migratio
 is required. Native-device and rendered Simulation checks remain open.
 [Activity and course calendar evidence](../artifacts/beta-polish-local/international-operations/activity-teaching-periods/).
 
+Enrolment, CSV upload and class promotion were exercised with distinct
+teaching calendars that have identical period names. The browser checked that
+changing periods clears the stale class selection, stages a CSV against the
+chosen period and class, and promotes two learners using the exact reviewed
+fingerprint. PostgreSQL integration covers wrong-calendar and intake-window
+refusals, missing and stale promotion review, duplicate confirmation, dated
+placements, class moves, historic assessment and report evidence and two real
+copy-on-write runs. In the promotion run, the old placement remains current
+before the destination starts and the new placement becomes current on its
+start date. Live and the sibling retain their original records.
+
+All 23 backend integration cases and 2,388 mobile tests passed. Both type
+checks, the compiled backend, Expo web export and Simulation conformance
+revision 595 passed. Browser captures at 320, 393 and 1,024 px showed no
+horizontal overflow. This check used synthetic accounts in an isolated preview.
+Native devices, rendered Simulation, full onboarding acceptance and deployment
+remain open. No schema migration was required for this change.
+[Enrolment and promotion evidence](../artifacts/beta-polish-local/international-operations/enrollment-promotion/verification.json).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

@@ -1,0 +1,27 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/enrollment-roster-world.integration.test.ts (1 test) 34375ms
+   ✓ reviewed enrollment roster parity in captured worlds > runs intake and import through the actual prepared-command verifier and one kernel, retaining Live and sibling truth  34373ms
+ ✓ test/academic-history-integrity.integration.test.ts (5 tests) 7503ms
+   ✓ dated academic history integrity > marks the assessment-date roster after actual A→B→A moves without duplicate rows or late joiners  2048ms
+   ✓ dated academic history integrity > separates current family access from frozen class/term context on assessment and report printing  591ms
+   ✓ dated academic history integrity > uses the latest mapped publication's exact enrollment roll rather than a current-placement join  651ms
+   ✓ dated academic history integrity > uses actual COW People moves and late marking/publication/report commands with unchanged source and sibling  3983ms
+ ✓ test/enrollment-roster-session.integration.test.ts (4 tests) 4828ms
+   ✓ reviewed roster changes preserve both academic modes > reopens daily_class, retains old evidence, and makes the new learner recordable through its owning adapter  1136ms
+   ✓ reviewed roster changes preserve both academic modes > reopens scheduled_session, retains old evidence, and makes the new learner recordable through its owning adapter  1245ms
+   ✓ reviewed roster changes preserve both academic modes > preflights a submitted session import, reconciles it once, and refuses a later locked session without partial people  1360ms
+   ✓ reviewed roster changes preserve both academic modes > waits for the schedule before taking the QR session lock, then issues against the newly accepted revision  1086ms
+ ✓ test/enrollment-roster-participation.integration.test.ts (4 tests) 2620ms
+   ✓ reviewed enrollment converges canonical attendance expectations > captures the old expectation, preserves accepted marks, adds an unrecorded learner and replays once  738ms
+   ✓ reviewed enrollment converges canonical attendance expectations > blocks a newly finalized context before any reviewed intake or expectation effect commits  588ms
+   ✓ reviewed enrollment converges canonical attendance expectations > rolls enrollment, old/new expectations and the exact command chain back if journalling fails  639ms
+   ✓ reviewed enrollment converges canonical attendance expectations > serializes direct canonical marks and enrollment before either projection lock can invert  653ms
+ ✓ test/people-lifecycle.integration.test.ts (4 tests) 792ms
+ ✓ test/legacy-people-model.integration.test.ts (5 tests) 698ms
+
+ Test Files  6 passed (6)
+      Tests  23 passed (23)
+   Start at  03:13:53
+   Duration  54.19s (transform 665ms, setup 0ms, collect 2.49s, tests 50.82s, environment 0ms, prepare 208ms)

@@ -68,6 +68,7 @@ export const rolloverSchema = z.object({
   source_term_id: uuid, target_term_id: uuid,
   mappings: z.array(z.object({ from_class_id: uuid, to_class_id: uuid })).min(1).max(200),
   confirm: z.boolean().default(false),
+  review_fingerprint: z.string().regex(/^[a-f0-9]{64}$/).optional(),
 }).refine((data) => data.source_term_id !== data.target_term_id, "Select different source and target terms.")
   .refine((data) => new Set(data.mappings.map((m) => m.from_class_id)).size === data.mappings.length, "Duplicate source class.");
 export const invoiceSchema = z.object({

@@ -11,6 +11,7 @@ import { simulationRequestEnvironment } from "../src/database/simulation-world.s
 import { executionEnvironmentStorage } from "../src/campus-model-core/execution-time.runtime.js";
 import { ProgressiveWorkspaceProvisioner } from "../src/institution-onboarding/progressive-workspace.provisioner.js";
 import { ProgressiveSetupService } from "../src/institution-activation/progressive-setup.service.js";
+import { OperationsService } from "../src/operations/operations.service.js";
 import { PeopleService } from "../src/people/people.service.js";
 import { PeopleImportService } from "../src/people/people-import.service.js";
 import { IMPORT_COLUMNS } from "../src/people/import-csv.js";
@@ -58,6 +59,14 @@ describe.runIf(enabled&&Boolean(targetUrl))("reviewed enrollment roster parity i
   it("runs intake and import through the actual prepared-command verifier and one kernel, retaining Live and sibling truth",async()=>{
     const f=await fixture(),now=new Date().toISOString(),store=new SimulationSnapshotStore(sourceUrl,requireIsolatedTestDatabaseUrl(targetUrl),4);
     const opened:Kysely<Database>[]=[];
+    const calendar=await db.insertInto("academic_calendars").values({school_id:f.schoolId,name:"Next programme calendar"}).returning("id").executeTakeFirstOrThrow();
+    const dates=(await sql<{ start: string; end: string; year: string }>`SELECT (ends_on+1)::text AS start,(ends_on+120)::text AS end,
+      extract(year FROM ends_on+1)::int::text AS year FROM academic_terms WHERE id=${f.termId}::uuid`.execute(db)).rows[0]!;
+    const target=await db.insertInto("academic_terms").values({school_id:f.schoolId,calendar_id:calendar.id,academic_year:dates.year,
+      name:"Next teaching period",starts_on:dates.start,ends_on:dates.end,attendance_threshold:"75",is_active:true}).returning("id").executeTakeFirstOrThrow();
+    const destination=await db.insertInto("class_sections").values({school_id:f.schoolId,calendar_id:calendar.id,academic_year:dates.year,
+      grade:"Next programme",section:"A"}).returning("id").executeTakeFirstOrThrow();
+    const promotion={source_term_id:f.termId,target_term_id:target.id,mappings:[{from_class_id:f.classId,to_class_id:destination.id}]};
     const registerIds=[f.registerId,f.sessionRegister];
     const projection=async(connection:Kysely<Database>)=>({
       roster:(await sql`SELECT * FROM activity_attendance_roster WHERE register_id=ANY(${registerIds}::uuid[]) ORDER BY register_id,person_id`.execute(connection)).rows,
@@ -78,9 +87,11 @@ describe.runIf(enabled&&Boolean(targetUrl))("reviewed enrollment roster parity i
         const connection=new Kysely<Database>({dialect:{createDriver:()=>driver,createAdapter:()=>compiler.createAdapter(),
           createQueryCompiler:()=>compiler.createQueryCompiler(),createIntrospector:db=>compiler.createIntrospector(db)}});
         opened.push(connection);
-        const environment=simulationRequestEnvironment({institution_id:f.schoolId,scenario_id:scenarioId,run_id:runId,virtual_now:now,
+        const environmentAt=(virtualNow:string)=>simulationRequestEnvironment({
+          institution_id:f.schoolId,scenario_id:scenarioId,run_id:runId,virtual_now:virtualNow,
           source_snapshot_ref:`sha256:${captured.content_hash}`,manifest_ref:"enrollment-roster-test",checked_at:now});
-        return {...services(connection),connection,namespace,run:<T>(action:()=>Promise<T>)=>executionEnvironmentStorage.run(environment,action)};
+        return {...services(connection),connection,namespace,
+          run:<T>(action:()=>Promise<T>,at=now)=>executionEnvironmentStorage.run(environmentAt(at),action)};
       };
       const branch=await open(),sibling=await open();
       await branch.run(async()=>{
@@ -147,8 +158,24 @@ describe.runIf(enabled&&Boolean(targetUrl))("reviewed enrollment roster parity i
           const marked=await projection(branch.connection);
           expect(marked.entries).toEqual(expect.arrayContaining(original.entries));
           expect(marked.observations).toEqual(expect.arrayContaining(original.observations));
+          const operations=new OperationsService(branch.connection as DatabaseService,{} as never);
+          const preview=await operations.rollover(f.user,f.schoolId,promotion);
+          expect(preview).toMatchObject({confirmed:false,count:4});
+          const acceptedPromotion=await operations.rollover(f.user,f.schoolId,{...promotion,confirm:true,review_fingerprint:preview.review_fingerprint});
+          expect(acceptedPromotion).toEqual({...preview,confirmed:true});
+          expect(acceptedPromotion.enrollments.every(row=>row.enrolled_on===dates.start&&row.term_id===target.id)).toBe(true);
+          const lifecycle=await branch.people.lifecycle(f.user,acceptedPromotion.enrollments[0]!.student_id,f.schoolId);
+          expect(lifecycle.current).toMatchObject({term_id:f.termId});
+          expect(lifecycle.history).toEqual(expect.arrayContaining([expect.objectContaining({term_id:target.id,effective_from:dates.start})]));
+          expect((await projection(branch.connection)).register).toEqual(marked.register);
         } finally {proof.mockRestore();}
       });
+      const futureCurrent = await branch.run(async () => {
+        const placement = await branch.connection.selectFrom("enrollments").select("student_id")
+          .where("term_id","=",target.id).executeTakeFirstOrThrow();
+        return (await branch.people.lifecycle(f.user,placement.student_id,f.schoolId)).current;
+      },`${dates.start}T00:00:00Z`);
+      expect(futureCurrent).toMatchObject({term_id:target.id,effective_from:dates.start});
       expect(await projection(db)).toEqual(original);
       expect(await sibling.run(()=>projection(sibling.connection))).toEqual(original);
     } finally {for(const connection of opened)await connection.destroy();await store.pool.end();}

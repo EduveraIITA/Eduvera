@@ -1,3 +1,4 @@
+import type { AcademicCalendarLabel, AcademicCalendarScope } from './academic-calendar';
 import type { ResourceIconCode } from './resource-icons';
 import type { EducationMode, InstitutionTerminology } from './onboarding';
 interface CatalogRecord { id: string; revision: number; updated_at: string; updated_by: string | null }
@@ -24,6 +25,10 @@ export interface Administration {
   school: { id: string; name: string; code: string };
   students: Array<{ id: string }>;
   terms: Term[]; classes: ClassSection[]; subjects: Subject[]; members: Member[];
+  promotion?: {
+    terms: Array<Pick<Term, 'id' | 'revision' | 'starts_on' | 'ends_on' | 'is_active'> & AcademicCalendarLabel>;
+    classes: Array<Pick<ClassSection, 'id' | 'revision' | 'grade' | 'section' | 'cohort_kind'> & AcademicCalendarScope>;
+  };
   invitations: Invitation[]; grants: Array<{ user_id: string; permission: string }>;
   audit: Array<{ id: string; action: string; target_id: string | null; metadata: Record<string, unknown>; created_at: string; first_name: string; last_name: string }>;
 }

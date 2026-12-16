@@ -1,7 +1,18 @@
+import { academicCalendarChoiceLabel } from './academic-calendar-choice';
 import { isPeopleDate, peopleReason } from './people-policy';
 
-export interface EnrollmentOption { class_section_id: string; term_id: string; class_name: string; term_name: string; starts_on: string; ends_on: string; today: string; next_roll: number }
-export interface EnrollmentHistory { id: string; class_section_id: string; term_id: string; class_name: string; term_name: string; roll_number: number; enrolled_on: string; inactive_from: string | null; exit_kind: string | null; exit_reason: string | null; revision: number }
+export interface EnrollmentOption { class_section_id: string; term_id: string; class_name: string; term_name: string; academic_year?: string; calendar_id?: string | null; calendar_name?: string | null; starts_on: string; ends_on: string; today: string; next_roll: number }
+export function enrollmentPeriodLabel(option: EnrollmentOption) {
+  return option.academic_year ? academicCalendarChoiceLabel({
+    name: option.term_name, academic_year: option.academic_year, calendar_id: option.calendar_id, calendar_name: option.calendar_name,
+  }) : option.term_name;
+}
+
+export function enrollmentChoiceLabel(option: EnrollmentOption) {
+  return `${option.class_name} · ${enrollmentPeriodLabel(option)}`;
+}
+
+export interface EnrollmentHistory { id: string; class_section_id: string; term_id: string; class_name: string; term_name: string; roll_number: number; enrolled_on: string; effective_from?: string; inactive_from: string | null; exit_kind: string | null; exit_reason: string | null; revision: number }
 export interface EnrollmentLifecycle { today: string; current: EnrollmentHistory | null; history: EnrollmentHistory[] }
 export interface EnrollmentInput { school_id: string; person: { id: string; expected_revision: number }; admission_number: string; date_of_birth: string | null; class_section_id: string; term_id: string; roll_number: number; enrolled_on: string; guardian: null; can_authorize_leave: false }
 export interface EnrollmentReview { id: string; expires_at: string; input: EnrollmentInput & { first_name?: string; last_name?: string }; class_name: string; term_name: string; guardian: unknown; warnings: string[] }

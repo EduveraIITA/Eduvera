@@ -72,7 +72,9 @@ export class OperationsController {
 
   @Get("schools/:schoolId/administration/")
   @RequirePermission("sis.manage")
-  overview(@Req() req: AuthenticatedRequest, @Param("schoolId") school: string) { return this.operations.overview(req.authUser, school); }
+  overview(@Req() req: AuthenticatedRequest, @Param("schoolId") school: string, @Query("include") include?: string) {
+    return this.operations.overview(req.authUser, school, include === "promotion");
+  }
 
   @Post("schools/:schoolId/catalog/:kind/")
   @RequirePermission("sis.manage")

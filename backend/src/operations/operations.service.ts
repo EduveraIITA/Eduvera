@@ -1,5 +1,7 @@
 import { InstitutionSetupService } from "../institution-setup/institution-setup.service.js";
 import { existingAcademicYearKey, normalizeAcademicYear } from "../common/academic-year.js";
+import { sameTeachingCalendar } from "../common/academic-teaching-periods.js";
+import { lockSchedule } from "../day-plans/schedule.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { hasActiveModelEntity } from "../campus-model-core/operational-realm.js";
 import { invitationCodeHash, issueInvitationCode } from '../common/invitation-code.js';
@@ -219,7 +221,7 @@ export class OperationsService {
     }
   }
 
-  async overview(user: AuthUser, schoolId: string) {
+  async overview(user: AuthUser, schoolId: string, includePromotion = false) {
     await this.authorize(user, schoolId, "sis.manage");
     const [school, students, terms, classes, subjects, members, guardians, enrollments, audit, invitations, grants] = await Promise.all([
       this.db.selectFrom("schools").selectAll().where("id", "=", schoolId).executeTakeFirstOrThrow(),
@@ -259,7 +261,21 @@ export class OperationsService {
       sql`SELECT user_id,permission FROM school_access_exceptions WHERE school_id=${schoolId}::uuid
         AND status='active' AND campus_permission_date(${schoolId}::uuid) BETWEEN valid_from AND valid_until`.execute(this.db),
     ]);
-    return { supports_class_matrix: true, supports_coaching_batches: true, supports_class_planning_term: true, school, students: students.rows, terms: terms.rows, classes: classes.rows, subjects: subjects.rows, members: members.rows, guardians: guardians.rows, enrollments: enrollments.rows, audit: audit.rows, invitations: invitations.rows, grants: grants.rows };
+    const promotion = includePromotion ? await this.promotionReferences(schoolId) : undefined;
+    return { supports_class_matrix: true, supports_coaching_batches: true, supports_class_planning_term: true, school, students: students.rows, terms: terms.rows, classes: classes.rows, subjects: subjects.rows, members: members.rows, guardians: guardians.rows, enrollments: enrollments.rows, audit: audit.rows, invitations: invitations.rows, grants: grants.rows,
+      ...(promotion ? { promotion } : {}) };
+  }
+
+  private async promotionReferences(schoolId: string) {
+    const [terms, classes] = await Promise.all([
+      sql`SELECT term.id,term.revision,term.name,term.academic_year,term.calendar_id,calendar.name AS calendar_name,
+            term.starts_on::text,term.ends_on::text,term.is_active
+          FROM academic_terms term LEFT JOIN academic_calendars calendar ON calendar.school_id=term.school_id AND calendar.id=term.calendar_id
+          WHERE term.school_id=${schoolId}::uuid AND term.period_kind='teaching' ORDER BY term.starts_on DESC,term.id`.execute(this.db),
+      sql`SELECT id,revision,grade,section,academic_year,calendar_id,cohort_kind FROM class_sections
+          WHERE school_id=${schoolId}::uuid ORDER BY grade,section,id`.execute(this.db),
+    ]);
+    return { terms: terms.rows, classes: classes.rows };
   }
 
   private async catalogUsage(db: Db, kind: "terms" | "classes" | "subjects", id: string) {
@@ -532,10 +548,17 @@ export class OperationsService {
     });
   }
 
-  private async checkEnrollment(db: Db, schoolId: string, classId: string, termId: string) {
-    const row = await sql`SELECT c.id FROM class_sections c JOIN academic_terms t ON t.school_id=c.school_id AND t.academic_year=c.academic_year
-      WHERE c.id=${classId}::uuid AND t.id=${termId}::uuid AND c.school_id=${schoolId}::uuid AND t.is_active`.execute(db);
-    if (!row.rows.length) throw new BadRequestException("Class and active term must belong to this school and academic year.");
+  private async checkEnrollment(db: Db, schoolId: string, classId: string, termId: string, active = true) {
+    const { rows: [row] } = await sql<{ id: string; revision: number; calendar_id: string | null; starts_on: string; ends_on: string; today: string }>`
+      SELECT c.id,c.revision,c.calendar_id,t.starts_on::text,t.ends_on::text,
+        (${executionNow().toISOString()}::timestamptz AT TIME ZONE s.timezone)::date::text AS today
+      FROM class_sections c JOIN academic_terms t ON ${sameTeachingCalendar('c', 't')}
+      JOIN schools s ON s.id=c.school_id
+      WHERE c.id=${classId}::uuid AND t.id=${termId}::uuid AND c.school_id=${schoolId}::uuid AND (${active} IS FALSE OR t.is_active)
+      FOR SHARE OF c,t`.execute(db);
+    if (!row) throw new BadRequestException("Choose a class and teaching period in the same academic calendar and year.");
+    if (active && row.today > row.ends_on) throw new BadRequestException("Choose a destination teaching period that has not ended.");
+    return { ...row, enrolled_on: row.today < row.starts_on ? row.starts_on : row.today };
   }
 
   private async schoolStudent(db: Db, schoolId: string, studentId: string) {
@@ -546,20 +569,22 @@ export class OperationsService {
   }
 
   private async createStudent(db: Transaction<Database>, schoolId: string, data: z.infer<typeof studentSchema>, id = randomUUID()) {
-    await this.checkEnrollment(db, schoolId, data.class_section_id, data.term_id);
+    const placement = await this.checkEnrollment(db, schoolId, data.class_section_id, data.term_id);
     // An unguessable hash is deliberately not a usable initial password.
     const user = await sql<{ id: string }>`INSERT INTO users(username,email,password_hash,first_name,last_name,role,onboarding_pending)
       VALUES (${`student.${randomUUID()}`},${data.email},${digest(randomBytes(32).toString("hex"))},${data.first_name},${data.last_name},'student',true) RETURNING id`.execute(db);
     const userId = user.rows[0]!.id;
     const student = await db.insertInto("students").values({ id, user_id: userId, school_id: schoolId, admission_number: data.admission_number, date_of_birth: data.date_of_birth, blood_group: null, emergency_contact: null }).returningAll().executeTakeFirstOrThrow();
     await db.insertInto("school_memberships").values({ user_id: userId, school_id: schoolId, role: "student" }).execute();
-    await db.insertInto("enrollments").values({ student_id: student.id, class_section_id: data.class_section_id, term_id: data.term_id, roll_number: data.roll_number }).execute();
+    await db.insertInto("enrollments").values({ student_id: student.id, class_section_id: data.class_section_id, term_id: data.term_id,
+      roll_number: data.roll_number, enrolled_on: placement.enrolled_on }).execute();
     return student;
   }
 
   async student(user: AuthUser, schoolId: string, body: unknown, id?: string) {
     return this.mutate(user, schoolId, "sis.manage", `student.${id ? "updated" : "created"}`, async (db) => {
       if (!id) {
+        await lockSchedule(db, schoolId);
         const data = studentSchema.parse(body);
         if (!this.legacyPeopleModel) throw new ConflictException("The reviewed People identity path is unavailable.");
         const targetId = randomUUID();
@@ -605,6 +630,7 @@ export class OperationsService {
       return result.data;
     });
     return this.mutate(user, schoolId, "sis.manage", confirm ? "students.imported" : "students.import_preview", async (db) => {
+      await lockSchedule(db, schoolId);
       const seen = new Set<string>();
       for (const row of rows) {
         await this.checkEnrollment(db, schoolId, row.class_section_id, row.term_id);
@@ -642,9 +668,10 @@ export class OperationsService {
   async enroll(user: AuthUser, schoolId: string, body: unknown) {
     const data = enrollmentSchema.parse(body);
     return this.mutate(user, schoolId, "sis.manage", "student.enrolled", async (db) => {
+      await lockSchedule(db, schoolId);
       await this.schoolStudent(db, schoolId, data.student_id);
-      await this.checkEnrollment(db, schoolId, data.class_section_id, data.term_id);
-      const enrollment = await db.insertInto("enrollments").values(data).returningAll().executeTakeFirstOrThrow();
+      const placement = await this.checkEnrollment(db, schoolId, data.class_section_id, data.term_id);
+      const enrollment = await db.insertInto("enrollments").values({ ...data, enrolled_on: placement.enrolled_on }).returningAll().executeTakeFirstOrThrow();
       await this.enqueuePeopleUpdate(db, {
         schoolId, aggregateType: "enrollment", aggregateId: enrollment.id, action: "student_enrolled",
         studentId: data.student_id, classSectionId: data.class_section_id,
@@ -658,22 +685,38 @@ export class OperationsService {
   async rollover(user: AuthUser, schoolId: string, body: unknown) {
     const data = rolloverSchema.parse(body);
     return this.mutate(user, schoolId, "sis.manage", data.confirm ? "term.promoted" : "term.promotion_preview", async (db) => {
-      const source = await db.selectFrom("academic_terms").selectAll().where("id", "=", data.source_term_id).where("school_id", "=", schoolId).executeTakeFirst();
-      const target = await db.selectFrom("academic_terms").selectAll().where("id", "=", data.target_term_id).where("school_id", "=", schoolId).where("is_active", "=", true).executeTakeFirst();
-      if (!source || !target || target.starts_on <= source.ends_on) throw new BadRequestException("Target term must start after the source term ends.");
-      const preview: Array<{ student_id: string; class_section_id: string; term_id: string; roll_number: number }> = [];
+      await lockSchedule(db, schoolId);
+      const source = await db.selectFrom("academic_terms").selectAll().where("id", "=", data.source_term_id).where("school_id", "=", schoolId)
+        .where("period_kind", "=", "teaching").forShare().executeTakeFirst();
+      const target = await db.selectFrom("academic_terms").selectAll().where("id", "=", data.target_term_id).where("school_id", "=", schoolId)
+        .where("period_kind", "=", "teaching").where("is_active", "=", true).forShare().executeTakeFirst();
+      if (!source || !target || target.starts_on <= source.ends_on) throw new BadRequestException("Choose a destination teaching period that starts after the source period ends.");
+      const preview: Array<{ student_id: string; class_section_id: string; term_id: string; roll_number: number; enrolled_on: string }> = [];
+      const rosterEvidence = [];
       for (const mapping of data.mappings) {
-        const from = await db.selectFrom("class_sections").select("id").where("id", "=", mapping.from_class_id).where("school_id", "=", schoolId).where("academic_year", "=", source.academic_year).executeTakeFirst();
-        if (!from) throw new BadRequestException("Source class must belong to the source school and year.");
-        await this.checkEnrollment(db, schoolId, mapping.to_class_id, target.id);
-        const students = await db.selectFrom("enrollments").select(["student_id", "roll_number"]).where("class_section_id", "=", from.id).where("term_id", "=", source.id).where("is_active", "=", true).orderBy("roll_number").execute();
-        for (const student of students) preview.push({ ...student, class_section_id: mapping.to_class_id, term_id: target.id });
+        const from = await this.checkEnrollment(db, schoolId, mapping.from_class_id, source.id, false);
+        const to = await this.checkEnrollment(db, schoolId, mapping.to_class_id, target.id);
+        const students = await db.selectFrom("enrollments as enrollment").innerJoin("students as student", "student.id", "enrollment.student_id")
+          .select(["enrollment.id", "enrollment.revision", "enrollment.student_id", "enrollment.roll_number"])
+          .where("student.school_id", "=", schoolId).where("enrollment.class_section_id", "=", from.id)
+          .where("enrollment.term_id", "=", source.id).where("enrollment.is_active", "=", true)
+          .where("enrollment.enrolled_on", "<=", source.ends_on).orderBy("enrollment.roll_number").orderBy("enrollment.id").forShare().execute();
+        rosterEvidence.push({ from: [from.id, from.revision, from.calendar_id], to: [to.id, to.revision, to.calendar_id], students });
+        for (const student of students) preview.push({ student_id: student.student_id, roll_number: student.roll_number,
+          class_section_id: to.id, term_id: target.id, enrolled_on: to.enrolled_on });
       }
-      const rolls = new Set<string>();
+      const reviewFingerprint = digest(JSON.stringify({ schoolId, source: [source.id, source.revision], target: [target.id, target.revision], rosterEvidence, preview }));
+      if (data.confirm && (source.calendar_id || target.calendar_id || data.review_fingerprint !== undefined) &&
+          data.review_fingerprint !== reviewFingerprint) {
+        throw new ConflictException("The promotion roster or calendar changed. Review the current promotion before confirming.");
+      }
+      const rolls = new Set<string>(), learners = new Set<string>();
       for (const row of preview) {
         const key = `${row.class_section_id}:${row.roll_number}`;
         if (rolls.has(key)) throw new ConflictException("Merged classes have overlapping roll numbers. Promote them separately after assigning distinct rolls.");
         rolls.add(key);
+        if (learners.has(row.student_id)) throw new ConflictException("A learner appears in more than one source class. Review their enrollment before promoting.");
+        learners.add(row.student_id);
         const conflict = await db.selectFrom("enrollments").select("id").where("term_id", "=", target.id)
           .where((eb) => eb.or([eb("student_id", "=", row.student_id), eb.and([eb("class_section_id", "=", row.class_section_id), eb("roll_number", "=", row.roll_number)])])).executeTakeFirst();
         if (conflict) throw new ConflictException("Target enrollments already exist. No changes were made.");
@@ -687,7 +730,7 @@ export class OperationsService {
         });
       }
       // Historical enrollments remain intact; date-aware readers select the term.
-      return { confirmed: data.confirm, count: preview.length, enrollments: preview };
+      return { confirmed: data.confirm, count: preview.length, enrollments: preview, review_fingerprint: reviewFingerprint };
     });
   }
 

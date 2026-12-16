@@ -147,3 +147,19 @@ test('observation policy commands use their own campus endpoint and exact replay
   assert.equal(setupIntentValid({ ...action, body: { ...action.body, override: { ...override, observation_hours_after: 169 } } },
     action.scope, schoolId), false);
 });
+
+test('promotion receipts preserve legacy recovery while binding the modern reviewed roster', () => {
+  const body = { source_term_id: id, target_term_id: key, mappings: [{ from_class_id: key, to_class_id: actor }], confirm: true };
+  const legacy = intent('promotion', body, { proof: { previewCount: 3 } });
+  const fingerprint = 'a'.repeat(64);
+  const reviewed = intent('promotion', { ...body, review_fingerprint: fingerprint }, { proof: { previewCount: 3 } });
+  assert.equal(setupIntentValid(legacy, base.scope, schoolId), true);
+  assert.equal(setupReceiptMatches(legacy, { confirmed: true, count: 3 }), true);
+  assert.equal(setupIntentValid(reviewed, base.scope, schoolId), true);
+  assert.equal(setupIntentValid({ ...reviewed, body: { ...reviewed.body, review_fingerprint: 'invalid' } }, base.scope, schoolId), false);
+  assert.equal(setupReceiptMatches(reviewed, { confirmed: true, count: 3, review_fingerprint: fingerprint }), true);
+  assert.equal(setupReceiptMatches(reviewed, { confirmed: true, count: 3 }), false);
+  assert.equal(setupReceiptMatches(reviewed, { confirmed: true, count: 4, review_fingerprint: fingerprint }), false);
+  assert.equal(setupReceiptMatches(reviewed, { confirmed: true, count: 3, review_fingerprint: 'b'.repeat(64) }), false);
+  assert.equal(setupReplayable(reviewed), false);
+});

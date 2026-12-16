@@ -1,0 +1,59 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "screen": "promotion-selection",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "promotion-selection",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "promotion-selection",
+      "width": 1024,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "promotion-review",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "promotion-review",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "promotion-review",
+      "width": 1024,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "enrollment-csv-period",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "enrollment-csv-period",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "enrollment-csv-period",
+      "width": 1024,
+      "horizontalOverflow": 0
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "checks": [
+    "Same-name teaching periods disclose exact calendars and their compatible classes",
+    "Promotion sends its reviewed fingerprint and stores each learner from the destination start date",
+    "CSV upload requires an explicit teaching period, stages the selected faculty period and validates the exact compatible class"
+  ],
+  "promotedCount": 2
+}

@@ -1,0 +1,27 @@
+{
+  "base_revision": "f618816",
+  "simulation_conformance_revision": 595,
+  "simulation_conformance_digest": "sha256:2141eca13c704298ad6346308fb522e43a639c28d94400cf098c878b50d95d51",
+  "passed": {
+    "postgres_integration": 23,
+    "selected_world_integration_subset": 2,
+    "mobile": 2388,
+    "backend_typecheck": true,
+    "mobile_typecheck": true,
+    "backend_build": true,
+    "expo_web_export": true,
+    "authenticated_browser": true
+  },
+  "evidence": {
+    "postgres_integration": "integration.log",
+    "mobile": "mobile-tests-summary.tap",
+    "browser": "browser/browser-receipt.json",
+    "backend_build": "backend-build.log"
+  },
+  "unrun": [
+    "native devices",
+    "rendered Simulation",
+    "full international acceptance",
+    "deployment"
+  ]
+}

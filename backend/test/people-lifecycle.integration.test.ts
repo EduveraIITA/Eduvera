@@ -69,7 +69,7 @@ suite("connected student enrollment lifecycle",()=>{
   it("reviews and commits a same-term move without deleting the prior placement",async()=>{
     const lifecycle=await people.lifecycle(admin.authUser,studentId,schoolId);const current=lifecycle.current as {id:string;revision:number};
     const preview=await people.previewLifecycle(admin,studentId,{school_id:schoolId,action:"move_class",expected_enrollment_id:current.id,expected_revision:current.revision,effective_on:today,target_class_section_id:classB,target_term_id:termId,roll_number:4,reason:"Balanced class placement"});
-    expect(preview).toMatchObject({target:{class_name:"Class 7B"},impact:{submitted_registers:2}});
+    expect(preview).toMatchObject({target:{class_name:"Class 7 B"},impact:{submitted_registers:2}});
     const refusal=vi.spyOn(core,"recordAcceptedEvent").mockRejectedValueOnce(new Error("Isolated model journal refusal"));
     await expect(people.commitLifecycle(admin,preview.id)).rejects.toThrow("Isolated model journal refusal");refusal.mockRestore();
     expect((await people.lifecycle(admin.authUser,studentId,schoolId)).current).toMatchObject({id:current.id,revision:current.revision});
