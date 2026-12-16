@@ -100,13 +100,27 @@ same typed refusal on retry.
 
 The calendar checkpoint passed 92 tests in 13 focused backend suites, 15 tests
 through the isolated compiled HTTP application and 2,383 mobile tests. Both type
-checks, the backend build and Simulation conformance revision 575 passed. An
-additional Progressive Attendance suite still has the same two failures on this
-checkpoint and on baseline `067cc27`. They cover the founder’s teaching-staff
-count and the fixture’s expected pre-repair permissions. The delivery record
-covers named calendar authoring and the downstream consumers. This checkpoint
-has no fresh rendered-device or deployment acceptance.
+checks, the backend build and Simulation conformance revision 575 passed.
 [Calendar and attendance evidence](../artifacts/beta-polish-local/international-operations/calendar-identity/).
+
+First Attendance setup was then exercised with a selected class, an identically
+named period in the institution calendar and a newer intake period. It now writes
+only the selected class’s teaching roster and schedule, uses the inherited
+calendar for new classes, and returns the first selected weekday. The database
+checks also cover duplicate-free resubmission and rejection before effects when
+the period or date is unresolved. A real selected-world setup leaves the source
+and sibling class schedules and rosters empty.
+
+Three stale assertions were reproduced on the earlier checkpoints. The tests now
+verify that the founder’s administrative work profile survives, that the explicit
+class appointment already projects the correct responsibility, that reusing an
+identity adds no membership or grant, and that the workspace includes Dining.
+Current checks passed across 63 focused backend tests and 10 authenticated HTTP
+tests, plus the backend build, type check and Simulation conformance revision 577.
+The current mobile onboarding uses the ordinary Timetable activity route for
+starting roll call. These results verify the class-based setup API and its
+readiness projection. Rendered and native-device acceptance remain open.
+[First Attendance evidence](../artifacts/beta-polish-local/international-operations/first-attendance-calendar/).
 
 ## Profile details placeholder · 16 December 2026
 

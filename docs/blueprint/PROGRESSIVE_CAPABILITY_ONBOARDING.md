@@ -333,6 +333,14 @@ Prerequisite resolution classifies every requested item as reusable, required no
 conflicting/duplicate or unavailable by authority/rule. The journey explains why a required item is
 needed and returns to the same outcome after it is supplied.
 
+In first Attendance setup, a selected class keeps its own teaching calendar and
+exact period. New classes in this flow inherit the institution calendar. The
+setup asks for review when that calendar has several applicable periods and
+retains the same class, period and roster on repeat submissions. The return link
+uses the first selected weekday within the period. The ordinary Timetable
+activity flow continues to support roll call for groups and people without a
+formal class.
+
 ### 7.1 Readiness for an action, not an institution-wide count
 
 Qualify readiness by requested operation, actor, scope, selected world, source

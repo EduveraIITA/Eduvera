@@ -1,0 +1,48 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/activity-attendance.integration.test.ts (22 tests) 34841ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > keeps daily attendance on the class calendar when a newer parallel period has the same name  9026ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > projects a published schedule and retries scoped Read-only attendance queue reads without materializing or refreshing registers  1100ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > keeps scheduled academic session and participation register initialization out of the Assistant queue read  1685ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > reads recorded attendance without initializing an empty register or inferring attendance from the roster  365ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > keeps observation transitions and current identity isolated in two captured worlds  5021ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > connects unified scheduled attendance to an exact lesson after a retained student gate exit  1346ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > keeps complete ten-register facets and search isolated while materializing only visible pages  7672ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > retains an original pending QR report and reviews it without inventing its missing signer  1042ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > imports historical identity, unknown observation time and receipts without manufacturing observations  543ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > presents only exact legacy daily labels using the current scoped class formatter  2457ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > submits a fresh academic class through the same accepted writer and legacy UI contract  1069ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > converges scheduled lesson submission, corrections and final review onto the same kernel  1115ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > records no-account mixed people, requires complete submission, corrects with history and retains exact idempotency  330ms
+ ✓ test/progressive-attendance-readiness.integration.test.ts (11 tests) 7025ms
+   ✓ actor and occurrence qualified progressive Attendance > does not infer an administrator's operating responsibility from someone else's published plan  313ms
+   ✓ actor and occurrence qualified progressive Attendance > keeps an ended plan's submitted review exact and separate from the recorder's waiting state  364ms
+   ✓ actor and occurrence qualified progressive Attendance > keeps healthy future automatic finalization out of human review until the exact deadline, without claiming Final  409ms
+   ✓ actor and occurrence qualified progressive Attendance > retains deliberate manual override and returns a reopened final register to human review, not automatic completion  304ms
+   ✓ actor and occurrence qualified progressive Attendance > re-evaluates source state in one Simulation and leaves Live and its sibling unchanged  4435ms
+ ✓ test/day-plans.integration.test.ts (20 tests) 7509ms
+   ✓ Daily school plans > preserves publication on draft edits and discard  338ms
+   ✓ Daily school plans > serializes competing allocations across two classes  316ms
+   ✓ Daily school plans > records unavailable and assisted responses separately from attendance  322ms
+   ✓ Daily school plans > supersedes old assignments and requests fresh confirmation for changed arrangements  448ms
+   ✓ Daily school plans > keeps unchanged teacher confirmations when only the family notice changes  447ms
+   ✓ Daily school plans > detects weekly edits which would invalidate a published allocation  504ms
+   ✓ Daily school plans > revalidates event audiences for new substitutes and keeps draft/coverage data private  360ms
+   ✓ Daily school plans > grants register access only after acceptance and only for the assignment date  377ms
+   ✓ Daily school plans > rejects publication from a stale weekly baseline even without a resource conflict  726ms
+   ✓ Daily school plans > calculates subject attendance from dated published periods and excludes cancellations  428ms
+ ✓ test/participation-continuity-workflow.integration.test.ts (5 tests) 2814ms
+   ✓ captured academic attendance through the real shared acceptance workflow > accepts an offline snapshot once, retains its observation time and immutable neutral receipt  826ms
+   ✓ captured academic attendance through the real shared acceptance workflow > quarantines paper observations until explicit review then commits review, evidence and decisions together  517ms
+   ✓ captured academic attendance through the real shared acceptance workflow > does not reuse an inactive administrator membership when a current staff membership remains  406ms
+   ✓ captured academic attendance through the real shared acceptance workflow > rolls back accepted decisions and receipts if the final capture transition fails, then safely retries  557ms
+   ✓ captured academic attendance through the real shared acceptance workflow > labels only human-confirmed matched presence as camera-assisted and binds the photo to the same command  506ms
+ ✓ test/progressive-attendance-identity.integration.test.ts (5 tests) 2158ms
+   ✓ progressive Attendance canonical identity bridge > uses a selected class’s exact calendar and starts new classes on the inherited calendar  816ms
+   ✓ progressive Attendance canonical identity bridge > gives a new founder one person-backed operational profile and exact canonical class work  540ms
+   ✓ progressive Attendance canonical identity bridge > rediscovers the class register without a class/date deep link and preserves exact responsibility scope  691ms
+
+ Test Files  5 passed (5)
+      Tests  63 passed (63)
+   Start at  01:22:23
+   Duration  57.49s (transform 1.01s, setup 0ms, collect 2.53s, tests 54.35s, environment 0ms, prepare 147ms)

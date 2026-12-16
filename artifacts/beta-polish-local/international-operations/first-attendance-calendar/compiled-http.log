@@ -1,0 +1,16 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/institution-first-setup-http.integration.test.ts (4 tests) 2522ms
+   ✓ Institution first setup through ordinary HTTP > resumes mixed-institution setup across sessions and replays an accepted request without another effect  306ms
+   ✓ Institution first setup through ordinary HTTP > lets Gate continue after an explicit skip once the first physical clock is confirmed  461ms
+ ✓ test/academic-catalogue-recovery-http.integration.test.ts (6 tests) 4414ms
+   ✓ academic catalogue recovery through the current compiled ordinary HTTP application > sets up a selected class in its teaching calendar through authenticated Attendance setup  836ms
+   ✓ academic catalogue recovery through the current compiled ordinary HTTP application > lets a fresh founder prepare a year, activate a legacy term, review attendance and enroll learners  744ms
+   ✓ academic catalogue recovery through the current compiled ordinary HTTP application > preserves exact accepted receipts across later edits, proves stale refusal and rechecks permissions and session revocation  629ms
+   ✓ academic catalogue recovery through the current compiled ordinary HTTP application > atomically saves a room with the class and replays both without duplicating placement  764ms
+   ✓ academic catalogue recovery through the current compiled ordinary HTTP application > creates a reviewed matrix once and rolls back the whole batch when any class exists  375ms
+
+ Test Files  2 passed (2)
+      Tests  10 passed (10)
+   Start at  01:22:41
+   Duration  7.88s (transform 184ms, setup 0ms, collect 702ms, tests 6.94s, environment 0ms, prepare 62ms)

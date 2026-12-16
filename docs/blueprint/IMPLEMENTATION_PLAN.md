@@ -42,8 +42,11 @@ purposes without rewriting existing terms. Daily Plan distinguishes compatible
 periods from ambiguous overlaps and preserves issued plan references. Daily class
 Attendance scopes register selection to the class’s calendar. It retains the exact
 teaching period on opened registers, capture batches and authorised queue links.
+The first Attendance setup API keeps an existing class on its own calendar,
+uses the institution calendar for new classes and opens the first scheduled day.
 Named calendar setup, broader period selection in Assignments, Assessments and
-Reports, class-timetable clocks and site closures remain open.
+Reports, operating-clock confirmation for first Attendance, class-timetable clocks
+and site closures remain open.
 
 The two [phone-sized reviews and regression evidence](../VERIFICATION.md#international-institution-setup)
 are synthetic. Remaining acceptance covers school, coaching, university and vocational

@@ -7,6 +7,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { CampusModelCoreService } from "../src/campus-model-core/campus-model-core.service.js";
 import { ResponsibilityProjectionService } from "../src/campus-model-core/responsibility-projection.service.js";
 import { ProgressiveSetupService } from "../src/institution-activation/progressive-setup.service.js";
+import { datePlusDays, institutionLocalDate } from "../src/institution-activation/progressive-setup.contracts.js";
 import { ProgressiveWorkspaceProvisioner } from "../src/institution-onboarding/progressive-workspace.provisioner.js";
 import { WorkspaceRepository } from "../src/workspace/workspace.repository.js";
 import { institutionSnapshot } from "../src/analytics/institution-metrics.js";
@@ -69,6 +70,58 @@ function discoverRegisters(user: AuthUser) {
 }
 
 describe.skipIf(!enabled)("progressive Attendance canonical identity bridge", () => {
+  it("uses a selected class’s exact calendar and starts new classes on the inherited calendar", async () => {
+    const { user, schoolId } = await founder();
+    const date = institutionLocalDate("Asia/Kolkata");
+    const calendar = await db.insertInto("academic_calendars").values({ school_id: schoolId, name: "Undergraduate" })
+      .returning("id").executeTakeFirstOrThrow();
+    const values = { school_id: schoolId, name: "Teaching block", academic_year: "2026-27",
+      starts_on: datePlusDays(date, -2), ends_on: datePlusDays(date, 10), attendance_threshold: "75", is_active: true };
+    const inherited = await db.insertInto("academic_terms").values({ ...values, starts_on: datePlusDays(date, -1) })
+      .returning("id").executeTakeFirstOrThrow();
+    const scoped = await db.insertInto("academic_terms").values({ ...values, calendar_id: calendar.id })
+      .returning("id").executeTakeFirstOrThrow();
+    await db.insertInto("academic_terms").values({ ...values, calendar_id: calendar.id, period_kind: "intake", starts_on: date }).execute();
+    const group = await db.insertInto("class_sections").values({ school_id: schoolId, calendar_id: calendar.id,
+      academic_year: values.academic_year, grade: "Design", section: "A" }).returning("id").executeTakeFirstOrThrow();
+    const input = { participant_names: ["Calendar Learner"], responsible: { kind: "current_user", self_teaches: true },
+      session: { starts_at: "09:00", ends_at: "10:00", weekdays: [1, 2, 3, 4, 5, 6, 7] } };
+    const accepted = await setup.setupAttendance(user, schoolId, { ...input, existing_class_id: group.id }, request(user));
+    expect(accepted.resources).toMatchObject({ class_section_id: group.id, term_id: scoped.id });
+    expect(accepted.readiness).toMatchObject({ status: "working", operation: { scope: { id: group.id, date } } });
+    expect((await discoverRegisters(user)).registers).toEqual(expect.arrayContaining([
+      expect.objectContaining({ class_section_id: group.id, term_id: scoped.id }),
+    ]));
+    const tomorrow = datePlusDays(date, 1), nextWeekday = new Date(`${tomorrow}T12:00:00Z`).getUTCDay() || 7;
+    const created = await setup.setupAttendance(user, schoolId, {
+      ...input, group_name: "New class", session: { ...input.session, weekdays: [nextWeekday] },
+    }, request(user));
+    expect(created.resources.term_id).toBe(inherited.id);
+    expect(created.destination).toBe(`/areas/attendance/registers?class_section_id=${created.resources.class_section_id}&date=${tomorrow}`);
+    const snapshot = async () => ({
+      terms: await db.selectFrom("academic_terms").select("id").where("school_id", "=", schoolId).orderBy("id").execute(),
+      slots: await db.selectFrom("timetable_slots").select(["id", "term_id"]).where("class_section_id", "=", group.id).orderBy("id").execute(),
+      roster: await db.selectFrom("enrollments").select(["id", "term_id"]).where("class_section_id", "=", group.id).orderBy("id").execute(),
+    });
+    const before = await snapshot();
+    expect(before.slots.every(slot => slot.term_id === scoped.id)).toBe(true);
+    expect(before.roster.map(student => student.term_id)).toEqual([scoped.id]);
+    const rerun = await setup.setupAttendance(user, schoolId, { ...input, existing_class_id: group.id }, request(user));
+    expect(rerun.created).toMatchObject({ group: false, participants: 0, assignment: false, sessions: 0 });
+    expect(await snapshot()).toEqual(before);
+    await db.updateTable("academic_terms").set({ ends_on: date }).where("id", "=", scoped.id).execute();
+    await expect(setup.setupAttendance(user, schoolId, { ...input, existing_class_id: group.id,
+      participant_names: ["Out of window"], session: { ...input.session, weekdays: [nextWeekday] } }, request(user)))
+      .rejects.toThrow("None of the selected days fall within this teaching period");
+    expect(await snapshot()).toEqual(before);
+    await db.insertInto("academic_terms").values({ ...values, name: "Parallel default block" }).execute();
+    await expect(setup.setupAttendance(user, schoolId, { ...input, group_name: "Unresolved" }, request(user)))
+      .rejects.toThrow("More than one teaching period applies");
+    expect(await db.selectFrom("class_sections").select("id").where("school_id", "=", schoolId)
+      .where("grade", "=", "Unresolved").execute()).toEqual([]);
+    expect(await db.selectFrom("students").select("id").where("school_id", "=", schoolId).execute()).toHaveLength(2);
+  });
+
   it("gives a new founder one person-backed operational profile and exact canonical class work", async () => {
     const { user, schoolId } = await founder();
     const initialIdentity = await db.transaction().execute((transaction) => core.resolveAccountEndpoint(transaction, {
@@ -105,9 +158,12 @@ describe.skipIf(!enabled)("progressive Attendance canonical identity bridge", ()
     expect(counts).toEqual({ profiles: 1, people: 3 });
     const metrics = await institutionSnapshot(applicationDb, {
       school: schoolId, term: accepted.resources.term_id, today: accepted.destination.split("date=")[1]!,
-      from: "2000-01-01", to: new Date().toISOString().slice(0, 10), classId: null,
+      from: "2000-01-01", to: accepted.destination.split("date=")[1]!, classId: null, timezone: "Asia/Kolkata",
     });
-    expect(metrics.teaching_staff).toBe(1);
+    // The approved register appointment is already asserted above. The founder's
+    // existing work profile still describes the person's administrative role.
+    expect(profile.staff_kind).toBe("non_teaching");
+    expect(metrics).toMatchObject({ teaching_staff: 0, non_teaching_staff: 1, students: 2 });
     await db.updateTable("staff_profiles").set({ status: "inactive" }).where("id", "=", profile.id).execute();
     const inactive = await repository.load({ school_id: schoolId, user_id: user.id, at: new Date(), execution_environment: null });
     expect(inactive.assignments).toEqual([]);
@@ -126,7 +182,10 @@ describe.skipIf(!enabled)("progressive Attendance canonical identity bridge", ()
       role: "class_teacher", subject_id: null, valid_from: "2026-01-01", valid_until: "2099-12-31", assigned_by: user.id,
     }).returning(['id','access_revision']).executeTakeFirstOrThrow();
     const before = await repository.load({ school_id: schoolId, user_id: user.id, at: new Date(), execution_environment: null });
-    expect(before.assignments).toEqual([]);
+    expect(before.membership_roles).toEqual(["admin"]);
+    expect(before.assignments).toEqual(expect.arrayContaining([
+      expect.objectContaining({ action_key: "attendance.record", scope: expect.objectContaining({ id: group.id }) }),
+    ]));
     await db.insertInto("audit_events").values({
       actor_id: user.id, school_id: schoolId, action: "progressive.attendance.configured", target_type: "class_section",
       target_id: group.id, request_id: randomUUID(), ip_hash: null, metadata: { responsible_user_id: user.id },
@@ -140,9 +199,10 @@ describe.skipIf(!enabled)("progressive Attendance canonical identity bridge", ()
     const repair=()=>db.transaction().execute(tx=>ensureOperationalStaffProfile(tx,core,{school_id:schoolId,user_id:user.id,
       actor_user_id:user.id,at:new Date().toISOString(),staff_kind:'teaching',designation:'Attendance responsible person'}));
     const repaired=await repair();expect((await repair()).id).toBe(repaired.id);
-    // The narrow identity bridge does not grant a membership. Progressive setup
-    // owns this explicit access decision separately from the work record.
-    expect((await repository.load({school_id:schoolId,user_id:user.id,at:new Date(),execution_environment:null})).assignments).toEqual([]);
+    // Current provisioning already linked the founder to a profile, and the
+    // explicit class appointment projects access. The identity bridge adds no grant.
+    expect((await repository.load({ school_id: schoolId, user_id: user.id, at: new Date(), execution_environment: null })))
+      .toMatchObject({ membership_roles: before.membership_roles, assignments: before.assignments });
     await db.insertInto('school_memberships').values({school_id:schoolId,user_id:user.id,role:'staff',is_active:true}).execute();
     await sql`SELECT reconcile_campus_responsibility_binding_source(${schoolId}::uuid,'class_assignment',${retainedAssignment.id}::uuid,${retainedAssignment.access_revision})`.execute(db);
     const after = await repository.load({ school_id: schoolId, user_id: user.id, at: new Date(), execution_environment: null });

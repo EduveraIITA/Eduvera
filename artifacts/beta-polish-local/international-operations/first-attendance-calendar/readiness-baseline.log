@@ -1,0 +1,57 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/campus-catalogue-release.TjrERu/backend
+
+ ❯ test/progressive-attendance-readiness.integration.test.ts (11 tests | 1 failed | 10 skipped) 379ms
+   ↓ actor and occurrence qualified progressive Attendance > keeps an empty private campus at the first activity without materializing records or requiring other subsystems
+   × actor and occurrence qualified progressive Attendance > does not infer an administrator's operating responsibility from someone else's published plan 378ms
+     → expected [ 'accommodation', …(12) ] to deeply equal [ 'accommodation', …(11) ]
+   ↓ actor and occurrence qualified progressive Attendance > keeps an ended plan's submitted review exact and separate from the recorder's waiting state
+   ↓ actor and occurrence qualified progressive Attendance > keeps healthy future automatic finalization out of human review until the exact deadline, without claiming Final
+   ↓ actor and occurrence qualified progressive Attendance > restores the exact reviewer before the deadline when the accepted automatic policy revision changes
+   ↓ actor and occurrence qualified progressive Attendance > restores human review for conflicting evidence even while the automatic deadline is in the future
+   ↓ actor and occurrence qualified progressive Attendance > does not repair an inactive policy approver from a read and leaves the active appointed reviewer responsible
+   ↓ actor and occurrence qualified progressive Attendance > retains deliberate manual override and returns a reopened final register to human review, not automatic completion
+   ↓ actor and occurrence qualified progressive Attendance > discovers the occurrence's own local date without claiming a future register is open
+   ↓ actor and occurrence qualified progressive Attendance > drops revoked technical permission while retaining the published person appointment
+   ↓ actor and occurrence qualified progressive Attendance > re-evaluates source state in one Simulation and leaves Live and its sibling unchanged
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/progressive-attendance-readiness.integration.test.ts > actor and occurrence qualified progressive Attendance > does not infer an administrator's operating responsibility from someone else's published plan
+AssertionError: expected [ 'accommodation', …(12) ] to deeply equal [ 'accommodation', …(11) ]
+
+- Expected
++ Received
+
+@@ -1,9 +1,10 @@
+  [
+    "accommodation",
+    "assignments",
+    "attendance",
++   "dining",
+    "examinations",
+    "facilities",
+    "fees",
+    "gate",
+    "messages",
+
+ ❯ test/progressive-attendance-readiness.integration.test.ts:126:12
+    124|         const cards = await f.setup.workspace(f.user, f.schoolId);
+    125|         expect([...cards.working_now, ...cards.useful_next, ...cards.a…
+    126|           .toEqual(["accommodation", "assignments", "attendance", "exa…
+       |            ^
+    127|       });
+    128|     });
+ ❯ test/progressive-attendance-readiness.integration.test.ts:115:7
+ ❯ test/academic-participation.test-support.ts:31:56
+ ❯ ../../../backend/node_modules/kysely/dist/esm/kysely.js:572:32
+ ❯ DefaultConnectionProvider.provideConnection ../../../backend/node_modules/kysely/dist/esm/driver/default-connection-provider.js:10:20
+ ❯ rollbackAcademicFixture test/academic-participation.test-support.ts:31:8
+ ❯ test/progressive-attendance-readiness.integration.test.ts:113:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 10 skipped (11)
+   Start at  01:17:11
+   Duration  1.14s (transform 419ms, setup 0ms, collect 655ms, tests 379ms, environment 0ms, prepare 23ms)

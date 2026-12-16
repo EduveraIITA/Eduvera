@@ -5,7 +5,7 @@ import type { EXECUTION_EFFECT_KINDS } from "../campus-model-core/execution-effe
  * rewrite a stale lock unless this number is increased first, so accepting
  * platform drift always leaves a reviewed Simulation change in the diff.
  */
-export const SIMULATION_CONFORMANCE_REVISION = 575 as const;
+export const SIMULATION_CONFORMANCE_REVISION = 577 as const;
 
 export const SIMULATION_DATA_PLANE_CAPABILITIES = Object.freeze([
   "snapshot",
@@ -773,7 +773,7 @@ export const SIMULATION_SAFETY_EVIDENCE = Object.freeze([
   { id: "safety:appointed-attendance-review-work", kind: "real_postgres", test_file: "backend/test/activity-attendance-roles.integration.test.ts",
     proves: "Submitted generic-activity review work uses the exact current occurrence reviewer and permission, survives the recent-day horizon, refuses revoked review and unrelated administrator ownership, and clears on accepted finalization. Captured submit/review changes remain in the selected COW world with unchanged Live/sibling work. Does not add notification automation or prove general Work paging/reassignment." },
   { id: "safety:actor-attendance-readiness", kind: "real_postgres", test_file: "backend/test/progressive-attendance-readiness.integration.test.ts",
-    proves: "Administrative Attendance setup discovery requires this actor's current appointment and permission, links the exact source date/occurrence and preserves older submitted reviews. Healthy future automatic finalization remains submitted/viewable without required human review; due, changed-policy, pending-evidence, inactive-approver and reopened records return to the exact reviewer. COW policy/submission reads leave Live/sibling unchanged. Other goal readiness, durable continuation and executor health before due are not covered." },
+    proves: "Administrative Attendance setup discovery requires this actor's current appointment and permission, links the exact source date/occurrence and preserves older submitted reviews. Healthy future automatic finalization remains submitted and viewable; due, changed-policy, pending-evidence, inactive-approver and reopened records return to the exact reviewer. First Attendance setup in the selected world writes the roster and schedule to the selected class's teaching calendar despite an identically named default period. Live and its sibling retain the original policy, submission and empty class setup." },
   { id: "safety:actor-timetable-continuation", kind: "real_postgres", test_file: "backend/test/progressive-timetable-readiness.integration.test.ts",
     proves: "Timetable readiness qualifies the current account's identity, management or exact published participation and selected-world clock. Accepted own drafts retain one exact first-use source, publication alone advances operating state, stale revisions require recovery, and other administrators cannot adopt or overwrite the personal continuation. A real COW draft revision and replayed publication create one occurrence with unchanged People, Live/sibling plans and Live onboarding. Daily Plan options reflect the class's dated primary placement in the selected branch while source and sibling retain their original placement. This is owning-service and Auth summary evidence, not invitation, full teaching, HTTP or realtime parity." },
   { id: "safety:authenticated-appointed-review-handoff", kind: "http_journey", test_file: "backend/test/activity-review-http.integration.test.ts",

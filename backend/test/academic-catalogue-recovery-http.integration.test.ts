@@ -73,6 +73,42 @@ describe.skipIf(!enabled)('academic catalogue recovery through the current compi
     });
   }, 30_000);
 
+  it('sets up a selected class in its teaching calendar through authenticated Attendance setup', async () => {
+    const suffix = randomUUID(), password = `Calendar-${randomUUID()}!`;
+    const account = await db.insertInto('users').values({
+      username: `calendar-${suffix}`, email: `calendar-${suffix}@example.test`,
+      password_hash: await hashPassword(password), first_name: 'Calendar', last_name: 'Founder', role: 'admin',
+    }).returning(['id', 'email', 'first_name', 'last_name']).executeTakeFirstOrThrow();
+    const core = new CampusModelCoreService(db, new ExecutionDataPlaneScope());
+    const school = await db.transaction().execute(tx => new ProgressiveWorkspaceProvisioner(core).createForAccount(tx, account, 'UTC'));
+    const calendar = await db.insertInto('academic_calendars').values({ school_id: school, name: 'Degree calendar' })
+      .returning('id').executeTakeFirstOrThrow();
+    const today = new Date().toISOString().slice(0, 10);
+    const terms = (await sql<{ id: string; calendar_id: string | null }>`INSERT INTO academic_terms(school_id,calendar_id,name,academic_year,starts_on,ends_on,is_active)
+      VALUES(${school}::uuid,NULL,'Semester one','2026-27',${today}::date,${today}::date+14,true),
+        (${school}::uuid,${calendar.id}::uuid,'Semester one','2026-27',${today}::date-1,${today}::date+14,true)
+      RETURNING id, calendar_id`.execute(db)).rows;
+    const term = terms.find(item => item.calendar_id === calendar.id)!;
+    const group = await db.insertInto('class_sections').values({ school_id: school, calendar_id: calendar.id,
+      academic_year: '2026-27', grade: 'Civil Eng', section: 'A' }).returning('id').executeTakeFirstOrThrow();
+    const founder = app.session();
+    await founder.login(account.email, password, school);
+    const body = { existing_class_id: group.id, participant_names: ['Synthetic Learner'],
+      responsible: { kind: 'current_user', self_teaches: true },
+      session: { starts_at: '09:00', ends_at: '10:00', weekdays: [1, 2, 3, 4, 5, 6, 7] } };
+    const path = `/api/v1/schools/${school}/get-started/attendance/`;
+    expect(await founder.json(path, 'POST', body)).toMatchObject({
+      resources: { class_section_id: group.id, term_id: term.id },
+      destination: `/areas/attendance/registers?class_section_id=${group.id}&date=${today}`,
+    });
+    expect(await founder.json(path, 'POST', body)).toMatchObject({
+      resources: { class_section_id: group.id, term_id: term.id },
+      created: { group: false, participants: 0, assignment: false, sessions: 0 },
+    });
+    expect(await db.selectFrom('enrollments').select('term_id').where('class_section_id', '=', group.id).execute())
+      .toEqual([{ term_id: term.id }]);
+  }, 30_000);
+
   it('lets a fresh founder prepare a year, activate a legacy term, review attendance and enroll learners', async () => {
     const suffix = randomUUID(), password = `Beta-${randomUUID()}!`;
     const account = await db.insertInto('users').values({

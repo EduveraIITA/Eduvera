@@ -1,0 +1,41 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/progressive-attendance-identity.integration.test.ts (5 tests | 1 failed | 4 skipped) 457ms
+   × progressive Attendance canonical identity bridge > uses a selected class’s exact calendar and starts new classes on the inherited calendar 456ms
+     → expected { …(5) } to match object { …(2) }
+(3 matching properties omitted from actual)
+   ↓ progressive Attendance canonical identity bridge > gives a new founder one person-backed operational profile and exact canonical class work
+   ↓ progressive Attendance canonical identity bridge > reuses the exact retained person through the current work-profile bridge, and replay does nothing
+   ↓ progressive Attendance canonical identity bridge > rediscovers the class register without a class/date deep link and preserves exact responsibility scope
+   ↓ progressive Attendance canonical identity bridge > does not replace an explicit subject-session or disabled policy, or infer a grain without accepted setup
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/progressive-attendance-identity.integration.test.ts > progressive Attendance canonical identity bridge > uses a selected class’s exact calendar and starts new classes on the inherited calendar
+AssertionError: expected { …(5) } to match object { …(2) }
+(3 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "class_section_id": "7adb13ee-6834-4055-8a36-17f4ea592040",
+-   "term_id": "5448b443-9e47-4f19-bd61-6bab9876c136",
++   "term_id": "340b4016-33b4-4f08-bada-79f445d3f6b1",
+  }
+
+ ❯ test/progressive-attendance-identity.integration.test.ts:90:32
+     88|       session: { starts_at: "09:00", ends_at: "10:00", weekdays: [1, 2…
+     89|     const accepted = await setup.setupAttendance(user, schoolId, { ...…
+     90|     expect(accepted.resources).toMatchObject({ class_section_id: group…
+       |                                ^
+     91|     expect(accepted.readiness).toMatchObject({ status: "working", oper…
+     92|     expect((await discoverRegisters(user)).registers).toEqual(expect.a…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 skipped (5)
+   Start at  01:14:49
+   Duration  1.01s (transform 256ms, setup 0ms, collect 449ms, tests 457ms, environment 0ms, prepare 21ms)
