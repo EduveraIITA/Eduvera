@@ -21,7 +21,7 @@ import {
   type CoverageReconciliationInput,
   type StaffCoverageReconciliationPort,
 } from "../staff-operations/staff-coverage-reconciliation.service.js";
-import { catalogMutationSchema, classCreationSchema, classMatrixSchema, classUpdateSchema, enrollmentSchema, invoiceSchema, parseStudentCsv, paymentSchema, personSchema, rolloverSchema, studentSchema, studentUpdateSchema, subjectSchema, termSchema, uuid } from "./schemas.js";
+import { academicCalendarSchema, catalogMutationSchema, classCreationSchema, classMatrixSchema, classUpdateSchema, enrollmentSchema, invoiceSchema, parseStudentCsv, paymentSchema, personSchema, rolloverSchema, studentSchema, studentUpdateSchema, subjectSchema, termSchema, uuid } from "./schemas.js";
 import { PersonAccountInvitationsService, assertLiveAppAccountControl, invitationWorkContext } from "./person-account-invitations.service.js";
 import { LegacyPeopleModelService } from "./legacy-people-model.service.js";
 import { FeeLedgerService } from "./fee-ledger.service.js";
@@ -223,7 +223,7 @@ export class OperationsService {
 
   async overview(user: AuthUser, schoolId: string, includePromotion = false) {
     await this.authorize(user, schoolId, "sis.manage");
-    const [school, students, terms, classes, subjects, members, guardians, enrollments, audit, invitations, grants] = await Promise.all([
+    const [school, students, terms, classes, subjects, members, guardians, enrollments, audit, invitations, grants, calendars] = await Promise.all([
       this.db.selectFrom("schools").selectAll().where("id", "=", schoolId).executeTakeFirstOrThrow(),
       sql`SELECT s.id,s.admission_number,s.date_of_birth,p.first_name,p.last_name,
         COALESCE(u.email,p.contact_email) AS email,u.is_active,u.onboarding_pending
@@ -260,9 +260,10 @@ export class OperationsService {
       sql`SELECT id,email,role,expires_at,accepted_at,revoked_at FROM school_invitations WHERE school_id=${schoolId}::uuid ORDER BY created_at DESC LIMIT 100`.execute(this.db),
       sql`SELECT user_id,permission FROM school_access_exceptions WHERE school_id=${schoolId}::uuid
         AND status='active' AND campus_permission_date(${schoolId}::uuid) BETWEEN valid_from AND valid_until`.execute(this.db),
+      this.db.selectFrom("academic_calendars").selectAll().where("school_id", "=", schoolId).orderBy("name").orderBy("id").execute(),
     ]);
     const promotion = includePromotion ? await this.promotionReferences(schoolId) : undefined;
-    return { supports_class_matrix: true, supports_coaching_batches: true, supports_class_planning_term: true, school, students: students.rows, terms: terms.rows, classes: classes.rows, subjects: subjects.rows, members: members.rows, guardians: guardians.rows, enrollments: enrollments.rows, audit: audit.rows, invitations: invitations.rows, grants: grants.rows,
+    return { calendars, supports_class_matrix: true, supports_coaching_batches: true, supports_class_planning_term: true, school, students: students.rows, terms: terms.rows, classes: classes.rows, subjects: subjects.rows, members: members.rows, guardians: guardians.rows, enrollments: enrollments.rows, audit: audit.rows, invitations: invitations.rows, grants: grants.rows,
       ...(promotion ? { promotion } : {}) };
   }
 
@@ -315,7 +316,7 @@ export class OperationsService {
       FROM school_memberships membership
       JOIN users account ON account.id=membership.user_id AND account.is_active
       WHERE membership.school_id=${schoolId}::uuid AND membership.is_active`.execute(db);
-    const aggregateType = { terms: "term", classes: "class", subjects: "subject", class_matrix: "class_matrix" }[kind];
+    const aggregateType = { terms: "term", classes: "class", subjects: "subject", class_matrix: "class_matrix", calendars: "academic_calendar" }[kind];
     await db.insertInto("event_outbox").values({
       school_id: schoolId,
       event_type: "administration.updated",
@@ -338,10 +339,13 @@ export class OperationsService {
   async saveCatalog(user: AuthUser, schoolId: string, kind: string, body: unknown, id?: string) {
     if (kind === "class_matrix" && !id) return this.saveClassMatrix(user, schoolId, body);
     if (id) uuid.parse(id);
-    if (kind !== "terms" && kind !== "classes" && kind !== "subjects") throw new NotFoundException();
+    if (kind !== "terms" && kind !== "classes" && kind !== "subjects" && kind !== "calendars") throw new NotFoundException();
     const catalogKind = kind;
     const controls = catalogMutationSchema.parse(body);
     const raw = z.record(z.string(), z.unknown()).parse(body);
+    if ((kind === "terms" || kind === "classes") && ("calendar_id" in raw || "period_kind" in raw)) {
+      throw new BadRequestException("This editor currently saves terms and classes in the institution calendar only.");
+    }
     const identified = "command_id" in raw || "catalog_id" in raw
       ? z.object({ command_id: uuid, catalog_id: uuid }).parse(raw) : null;
     if (identified && !id && controls.expected_revision !== undefined) throw new BadRequestException("A new catalogue record has no previous revision.");
@@ -351,8 +355,13 @@ export class OperationsService {
     if (("campus_id" in raw || "home_space_id" in raw) && (!classCreation || !command)) {
       throw new BadRequestException("Campus and home room can be set when creating an identified class. Use Campus Setup for later moves.");
     }
-    const normalized = catalogKind === "terms" ? termSchema.parse(body)
-      : catalogKind === "classes" ? classCreation ?? classUpdateSchema.parse(body) : subjectSchema.parse(body);
+    if (kind === "calendars" && !command) throw new BadRequestException("An exact catalogue command is required to save a calendar.");
+    const calendar = kind === "calendars" ? academicCalendarSchema.parse(raw) : null;
+    if (calendar && Object.keys(raw).some(field => !["name", "command_id", "catalog_id", "expected_revision", "confirmed", "change_reason"].includes(field))) {
+      throw new BadRequestException("Only the calendar's name can be saved here.");
+    }
+    const normalized = calendar ?? (catalogKind === "terms" ? termSchema.parse(body)
+      : catalogKind === "classes" ? classCreation ?? classUpdateSchema.parse(body) : subjectSchema.parse(body));
     const payload = { kind: catalogKind, id: command?.catalog_id ?? id ?? null, values: normalized,
       expected_revision: command?.expected_revision ?? controls.expected_revision ?? 0, confirmed: controls.confirmed, change_reason: controls.change_reason };
     if (id && controls.expected_revision === undefined) throw new BadRequestException("Refresh this record before editing it.");
@@ -370,6 +379,25 @@ export class OperationsService {
       };
       const changed = (current: Record<string, unknown>, values: Record<string, unknown>, fields: string[]) => fields.some((field) => comparable(current[field]) !== comparable(values[field]));
 
+      if (kind === "calendars") {
+        if (!calendar || !command) throw new Error("Calendar input was not prepared.");
+        if (command.catalog_id === schoolId) throw new CatalogueRuleRefusal("The institution calendar uses its own identity.");
+        const current = id ? await db.selectFrom("academic_calendars").select("name")
+          .where("school_id", "=", schoolId).where("id", "=", id).executeTakeFirst() : undefined;
+        if (id && !current) throw new NotFoundException();
+        if (current?.name === calendar.name) throw new CatalogueRuleRefusal("Change the calendar name before saving.");
+        const duplicate = await db.selectFrom("academic_calendars").select("id").where("school_id", "=", schoolId)
+          .where("id", "!=", command.catalog_id).where(sql<boolean>`lower(btrim(name)) = lower(${calendar.name})`).executeTakeFirst();
+        if (duplicate) throw new CatalogueRuleRefusal("Another calendar already has that name.", 409);
+        const row = id
+          ? await db.updateTable("academic_calendars").set(calendar).where("school_id", "=", schoolId)
+            .where("id", "=", id).where("revision", "=", command.expected_revision).returningAll().executeTakeFirstOrThrow()
+          : await db.insertInto("academic_calendars").values({ ...calendar, id: command.catalog_id, school_id: schoolId })
+            .returningAll().executeTakeFirstOrThrow();
+        auditMetadata = { catalog_kind: catalogKind, revision: row.revision };
+        await this.enqueueCatalogUpdate(db, schoolId, catalogKind, row, id ? "updated" : "created");
+        return row;
+      }
       if (kind === "terms") {
         const data = termSchema.parse(body);
         if (id) {
@@ -379,7 +407,7 @@ export class OperationsService {
           if (normalizeAcademicYear(current.academic_year) !== data.academic_year) throw new CatalogueRuleRefusal("Create a new term to change the academic year.");
           const values = { ...data, academic_year: current.academic_year, attendance_threshold: data.attendance_threshold.toFixed(2) };
           if (!changed(current, values, ["name", "starts_on", "ends_on", "attendance_threshold", "is_active"])) throw new CatalogueRuleRefusal("No term changes were detected.");
-          const usage = await this.catalogUsage(db, catalogKind, id); requireReviewedImpact(usage);
+          const usage = await this.catalogUsage(db, "terms", id); requireReviewedImpact(usage);
           const row = await db.updateTable("academic_terms").set({ ...values, updated_by: user.id }).where("id", "=", id).where("revision", "=", controls.expected_revision).returningAll().executeTakeFirst();
           if (!row) throw new ConflictException("This term changed while it was being saved. Refresh and try again.");
           auditMetadata = { catalog_kind: catalogKind, revision: row.revision, reason: controls.change_reason, usage };
@@ -417,7 +445,7 @@ export class OperationsService {
           if (normalizeAcademicYear(current.academic_year) !== data.academic_year) throw new CatalogueRuleRefusal("Create a new class for the next academic year.");
           await validateNewTerm(current.planning_term_id);
           if (!changed(current, data, Object.keys(data).filter(field => field !== "academic_year"))) throw new CatalogueRuleRefusal("No class changes were detected.");
-          const usage = await this.catalogUsage(db, catalogKind, id); requireReviewedImpact(usage);
+          const usage = await this.catalogUsage(db, "classes", id); requireReviewedImpact(usage);
           const row = await db.updateTable("class_sections").set({ ...data, academic_year: current.academic_year, updated_by: user.id }).where("id", "=", id).where("revision", "=", controls.expected_revision).returningAll().executeTakeFirst();
           if (!row) throw new ConflictException("This class changed while it was being saved. Refresh and try again.");
           auditMetadata = { catalog_kind: catalogKind, revision: row.revision, reason: controls.change_reason, usage };
@@ -450,7 +478,7 @@ export class OperationsService {
         if (!current) throw new NotFoundException();
         if (current.revision !== controls.expected_revision) throw new ConflictException("This subject changed after you opened it. Refresh and review the latest values.");
         if (!changed(current, data, ["code", "name", "short_name", "color", "icon"])) throw new CatalogueRuleRefusal("No subject changes were detected.");
-        const usage = await this.catalogUsage(db, catalogKind, id); requireReviewedImpact(usage);
+        const usage = await this.catalogUsage(db, "subjects", id); requireReviewedImpact(usage);
         const row = await db.updateTable("subjects").set({ ...data, updated_by: user.id }).where("id", "=", id).where("revision", "=", controls.expected_revision).returningAll().executeTakeFirst();
         if (!row) throw new ConflictException("This subject changed while it was being saved. Refresh and try again.");
         auditMetadata = { catalog_kind: catalogKind, revision: row.revision, reason: controls.change_reason, usage };
@@ -465,7 +493,7 @@ export class OperationsService {
       const targetId = typeof result === "object" && result !== null && "id" in result && typeof result.id === "string" ? result.id : undefined;
       return { ...(targetId ? { targetId } : {}), metadata: auditMetadata };
     }, command ? this.catalogueLifecycle(user, schoolId, catalogKind, command, payload, async db => {
-      const table = { terms: "academic_terms", classes: "class_sections", subjects: "subjects" } as const;
+      const table = { terms: "academic_terms", classes: "class_sections", subjects: "subjects", calendars: "academic_calendars" } as const;
       const current = await db.selectFrom(table[catalogKind]).select("revision").where("school_id", "=", schoolId)
         .where("id", "=", command.catalog_id).executeTakeFirst();
       return current?.revision ?? 0;
@@ -538,7 +566,7 @@ export class OperationsService {
   }
 
   async confirmCatalog(user: AuthUser, schoolId: string, kind: string, id: string, commandId: string) {
-    if (!["terms", "classes", "subjects", "class_matrix"].includes(kind)) throw new NotFoundException();
+    if (!["terms", "classes", "subjects", "class_matrix", "calendars"].includes(kind)) throw new NotFoundException();
     uuid.parse(id); uuid.parse(commandId);
     if (!this.catalogueModel) throw new ConflictException("Exact catalogue recovery is unavailable.");
     return this.db.transaction().execute(async db => {

@@ -48,7 +48,7 @@ async function fixture() {
   const owner: AuthUser = { ...account, active_school_id: schoolId };
   return { ...s, schoolId, owner };
 }
-const input = (values: Record<string, unknown>) => ({ ...values, command_id: randomUUID(), catalog_id: randomUUID() });
+const input = <Values extends Record<string, unknown>>(values: Values) => ({ ...values, command_id: randomUUID(), catalog_id: randomUUID() });
 const classValues = { academic_year: '2026-27', grade: 'MTech', section: 'A', board: '', room_number: 'CC2-201' };
 async function refused(work: Promise<unknown>) {
   try { await work; throw new Error('Expected exact terminal catalogue refusal'); }
@@ -63,6 +63,7 @@ describe.skipIf(!enabled)('exact academic catalogue action recovery', () => {
   it('creates and edits each catalogue with exact receipts, concurrent replay and unchanged first acceptance after later edits', async () => {
     const f = await fixture();
     const cases = [
+      ['calendars', { name: 'Engineering undergraduate' }],
       ['terms', { name: 'Semester I', academic_year: '2026-27', starts_on: '2026-07-01', ends_on: '2026-12-31', attendance_threshold: 80, is_active: true }],
       ['classes', classValues],
       ['subjects', { code: 'CSE501', name: 'Advanced Algorithms', short_name: 'Algorithms', color: '#237A62', icon: 'laptop' }],
@@ -87,6 +88,40 @@ describe.skipIf(!enabled)('exact academic catalogue action recovery', () => {
     }
     await db.updateTable('school_memberships').set({ is_active: false }).where('school_id', '=', f.schoolId).where('user_id', '=', f.owner.id).execute();
     await expect(f.operations.saveCatalog(f.owner, f.schoolId, 'classes', input(classValues))).rejects.toThrow();
+  }, 60000);
+
+  it('keeps calendar commands scoped and independent of the legacy institution catalogue', async () => {
+    const f = await fixture(), other = await fixture();
+    const calendar = input({ name: "Engineering" });
+    await f.operations.saveCatalog(f.owner, f.schoolId, 'calendars', calendar);
+    expect(await f.operations.overview(f.owner, f.schoolId)).toMatchObject({
+      calendars: [{ id: calendar.catalog_id, revision: 1, name: 'Engineering', school_id: f.schoolId }],
+    });
+    expect((await f.operations.overview(other.owner, other.schoolId)).calendars).toEqual([]);
+    const duplicate = input({ name: " engineering " });
+    const proof = await refused(f.operations.saveCatalog(f.owner, f.schoolId, 'calendars', duplicate));
+    expect(proof).toMatchObject({ kind: 'calendars', terminal_state: 'conflicted', source_id: duplicate.catalog_id, expected_revision: 0 });
+    expect(await refused(f.operations.saveCatalog(f.owner, f.schoolId, 'calendars', duplicate))).toEqual(proof);
+    await expect(f.operations.saveCatalog(f.owner, f.schoolId, 'calendars', { name: 'Unidentified' })).rejects.toThrow('exact catalogue command');
+    await expect(f.operations.saveCatalog(f.owner, f.schoolId, 'calendars', { ...input({ name: 'Foreign' }), period_kind: randomUUID() })).rejects.toThrow('name can be saved');
+    await expect(f.operations.saveCatalog(f.owner, other.schoolId, 'calendars', calendar)).rejects.toThrow();
+    await expect(f.operations.confirmCatalog(other.owner, f.schoolId, 'calendars', calendar.catalog_id, calendar.command_id)).rejects.toThrow();
+
+    const term = await f.operations.saveCatalog(f.owner, f.schoolId, 'terms', {
+      name: 'Semester I', academic_year: '2026-27', starts_on: '2026-07-01', ends_on: '2026-12-31',
+    });
+    expect(term).toMatchObject({ calendar_id: null, period_kind: 'teaching' });
+    await expect(f.operations.saveCatalog(f.owner, f.schoolId, 'terms', input({
+      name: 'Draft intake', academic_year: '2026-27', starts_on: '2026-07-01', ends_on: '2026-12-31',
+      calendar_id: calendar.catalog_id, period_kind: 'intake',
+    }))).rejects.toThrow('institution calendar only');
+    const form = { name: 'Engineering undergraduate', catalog_id: calendar.catalog_id, command_id: randomUUID(), expected_revision: 1 };
+    await f.operations.saveCatalog(f.owner, f.schoolId, 'calendars', form, calendar.catalog_id);
+    await expect(f.operations.saveCatalog(f.owner, f.schoolId, 'calendars', { ...form, command_id: randomUUID() }, calendar.catalog_id))
+      .rejects.toThrow('This academic record changed');
+    const state = await f.operations.overview(f.owner, f.schoolId);
+    expect(state.calendars).toMatchObject([{ id: calendar.catalog_id, revision: 2 }]);
+    expect(state.terms).toContainEqual(expect.objectContaining({ id: term.id, calendar_id: null, revision: term.revision }));
   }, 60000);
 
   it('rolls back a failed native write and refuses stale, changed-source, foreign-campus and revoked-actor confirmations', async () => {
@@ -228,7 +263,15 @@ describe.skipIf(!enabled || !target)('academic catalogue real selected-world rec
         return { ...services(database), database, namespace, run: <T>(work: () => Promise<T>) => executionEnvironmentStorage.run(environment, work) };
       };
       const world = await open(), sibling = await open(), duplicate = input(classValues), change = { ...classValues, room_number: 'CC2-230', catalog_id: original.catalog_id, command_id: randomUUID(), expected_revision: 1, confirmed: true, change_reason: 'Reviewed the linked synthetic timetable.' };
+      const calendar = input({ name: 'Rehearsal engineering calendar' });
       await world.run(async () => {
+        const createdCalendar = await world.operations.saveCatalog(f.owner, f.schoolId, 'calendars', calendar);
+        expect(createdCalendar).toMatchObject({ id: calendar.catalog_id, revision: 1 });
+        await expect(world.operations.saveCatalog(f.owner, f.schoolId, 'calendars', {
+          ...calendar, command_id: randomUUID(), expected_revision: 1, name: 'Renamed in rehearsal',
+        }, calendar.catalog_id)).resolves.toMatchObject({ id: calendar.catalog_id, revision: 2 });
+        await expect(world.operations.confirmCatalog(f.owner, f.schoolId, 'calendars', calendar.catalog_id, calendar.command_id))
+          .resolves.toMatchObject({ result: { revision: 1, name: calendar.name } });
         const roles = new AccessRolesService(world.database);
         const scoped = await roles.save(f.owner, f.schoolId, {
           name: 'Scoped branch viewer', context_kind: 'campus', permissions: ['schedule.scope.view'],
@@ -303,6 +346,10 @@ describe.skipIf(!enabled || !target)('academic catalogue real selected-world rec
           .where('school_id', '=', f.schoolId).execute()).toHaveLength(5);
       });
       const unchanged = async (database: DatabaseService) => {
+        expect(await database.selectFrom('academic_calendars').select('id').where('school_id', '=', f.schoolId)
+          .where('id', '=', calendar.catalog_id).execute()).toEqual([]);
+        expect(await database.selectFrom('campus_model_commands').select('id')
+          .where('correlation_id', '=', calendar.command_id).execute()).toEqual([]);
         expect(await database.selectFrom('campus_spaces').select(['kind','revision']).where('id','=',String(room.id)).executeTakeFirstOrThrow())
           .toEqual({ kind:'seminar_hall',revision:1 });
         expect(await database.selectFrom('class_sections').select('id').where('school_id', '=', f.schoolId).where('board', '=', 'Simulation').execute()).toHaveLength(0);

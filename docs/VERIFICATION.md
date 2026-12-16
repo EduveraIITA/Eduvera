@@ -336,6 +336,20 @@ Named-calendar aggregate selection, scoped authoring, rendered Simulation,
 native devices and deployment remain open.
 [Recurring planning and Insights evidence](../artifacts/beta-polish-local/international-operations/recurring-insights-calendars/verification.json).
 
+Named calendar create and rename use the existing catalogue command and
+receipt. Migration 358 applied once on populated isolated PostgreSQL and the
+repeat applied no changes. The 12 backend cases cover exact replay after a
+rename, durable duplicate refusal, stale revision and current-access checks.
+A selected copy-on-write run created and renamed a calendar and recovered the
+original receipt. The source and sibling retained neither the new calendar nor
+its command. The browser opened Academic calendars from Terms, accepted both
+commands, read back the renamed revision after reload, and returned to Terms.
+The form and list were reviewed at phone and wide widths. All 2,391 mobile
+tests, both type checks, the backend build, web, iOS and Android exports and
+conformance revision 599 passed. Native runtime, rendered Simulation, scoped
+period authoring and effective calendar assignments remain open.
+[Named calendar evidence](../artifacts/beta-polish-local/international-operations/calendar-catalogue/verification.json).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

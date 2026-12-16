@@ -9,10 +9,10 @@ import { DOMAIN_COMMAND_GATEWAY_PORT, type DomainCommandGatewayPort } from "../c
 import { DOMAIN_COMMAND_RECEIPT_READ_PORT, type DomainCommandReceiptReadPort } from "../campus-model-core/domain-command-receipt-read.port.js";
 import { DOMAIN_EVENT_JOURNAL_PORT, type DomainEventJournalPort } from "../campus-model-core/domain-event-journal.port.js";
 import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from "../campus-model-core/human-agent-identity.port.js";
-import { classCreationSchema, classMatrixSchema, subjectSchema, termSchema } from './schemas.js';
+import { academicCalendarSchema, classCreationSchema, classMatrixSchema, subjectSchema, termSchema } from './schemas.js';
 
 export type CatalogueSaved = Record<string, unknown> & { id: string; school_id: string; revision: number };
-export type CatalogueKind = "terms" | "classes" | "subjects" | "class_matrix";
+export type CatalogueKind = "terms" | "classes" | "subjects" | "class_matrix" | "calendars";
 export type CatalogueCommand = { command_id: string; catalog_id: string; expected_revision: number };
 const handler = "academic.catalogue", domain = "academic_catalogue";
 const key = (actor: string, command: string) => `academic-catalogue:${actor}:${command}`;
@@ -26,6 +26,7 @@ export class CatalogueRuleRefusal extends HttpException {
   constructor(message: string, status = 400) { super(message, status); }
 }
 const duplicateConstraints = {
+  calendars: ['academic_calendars', 'academic_calendars_pkey'],
   terms: ['academic_terms', 'academic_terms_school_id_academic_year_name_key'],
   classes: ['class_sections', 'class_sections_school_id_academic_year_grade_section_key'],
   class_matrix: ['class_sections', 'class_sections_school_id_academic_year_grade_section_key'],
@@ -37,11 +38,11 @@ export function knownCatalogueRefusal(error: unknown, kind: CatalogueKind) {
   const [table, constraint] = duplicateConstraints[kind];
   return failure?.code === '23505' && failure.table === table && failure.constraint === constraint;
 }
-const reviewedRequestSchema = z.object({ kind: z.enum(['terms', 'classes', 'subjects', 'class_matrix']), id: z.uuid(), values: z.record(z.string(), z.unknown()),
+const reviewedRequestSchema = z.object({ kind: z.enum(['terms', 'classes', 'subjects', 'class_matrix', 'calendars']), id: z.uuid(), values: z.record(z.string(), z.unknown()),
   expected_revision: z.number().int().nonnegative(), confirmed: z.boolean(), change_reason: z.string().max(240) }).strict();
 const refusalSchema = z.object({ confirmation: z.literal('terminal_refusal'), receipt_state: z.literal('completed'),
   handler: z.literal('academic.catalogue'), terminal_state: z.enum(['rejected', 'conflicted']), school_id: z.uuid(), actor_user_id: z.uuid(),
-  environment_namespace_id: z.string().min(1), kind: z.enum(['terms', 'classes', 'subjects', 'class_matrix']), source_id: z.uuid(), command_id: z.uuid(),
+  environment_namespace_id: z.string().min(1), kind: z.enum(['terms', 'classes', 'subjects', 'class_matrix', 'calendars']), source_id: z.uuid(), command_id: z.uuid(),
   expected_revision: z.number().int().nonnegative(), payload_hash: z.string().regex(/^[a-f0-9]{64}$/),
   reason_code: z.enum(['academic_catalogue_duplicate', 'academic_catalogue_rule_refused']), reviewed_request: reviewedRequestSchema,
   message: z.string().min(1).max(500),
@@ -50,7 +51,8 @@ const namespace = (schoolId: string) => executionEnvironmentStorage.getStore()?.
 // JSONB does not preserve key order. Restore the existing owner schema order so
 // original pre-refusal catalogue commitments remain compatible across releases.
 const reviewedHash = (request: z.infer<typeof reviewedRequestSchema>) => cataloguePayloadHash({ ...request,
-  values: request.kind === 'terms' ? termSchema.parse(request.values) : request.kind === 'classes' ? classCreationSchema.parse(request.values) : request.kind === 'class_matrix' ? classMatrixSchema.parse(request.values) : subjectSchema.parse(request.values) });
+  values: request.kind === 'calendars' ? academicCalendarSchema.parse(request.values)
+    : request.kind === 'terms' ? termSchema.parse(request.values) : request.kind === 'classes' ? classCreationSchema.parse(request.values) : request.kind === 'class_matrix' ? classMatrixSchema.parse(request.values) : subjectSchema.parse(request.values) });
 const refusalException = (proof: z.infer<typeof refusalSchema>) => new ConflictException({
   code: 'catalogue_command_refused', message: proof.message, fields: { catalogue_refusal: proof },
 });

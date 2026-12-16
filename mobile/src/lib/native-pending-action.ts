@@ -88,7 +88,7 @@ function domainEndpoint(domain: NativePendingDomain, path: string) {
   if (domain === 'calendar') return /^\/api\/v1\/schools\/[^/]+\/campus-dates(?:\/|\?|$)/.test(path);
   if (domain === 'schedule') return /^\/api\/v1\/(?:schedule-planning|day-plans)(?:\/|\?|$)/.test(path) || /^\/api\/v1\/schools\/[^/]+\/activities\/(?:plans|catalogue)(?:\/|\?|$)/.test(path) || /^\/api\/v1\/principal\/(?:timetable\/targets\/|calendar\/closures\/(?:\d{4}-\d{2}-\d{2}\/)?)(?:\?|$)/.test(path);
   if (domain === 'attendance') return /^\/api\/v1\/coordination\/follow-ups(?:\/|\?|$)/.test(path) || /^\/api\/v1\/attendance-continuity\/cases\/[0-9a-f-]{36}\/decision\/$/i.test(path) || /^\/api\/v1\/attendance\/workspace\?/.test(path) || /^\/api\/v1\/photo-attendance\/(?:classes|students|sessions)\//.test(path);
-  if (domain === 'people') return /^\/api\/v1\/schools\/[^/]+\/(?:people|members|invitations|staff\/profiles|catalog\/(?:terms|classes|subjects|class_matrix))\//.test(path) || /^\/api\/v1\/people\/imports(?:\/|$)/.test(path) || path === '/api/v1/people/guardian-links' || peopleGuardianAuthority.test(path) || peopleReviewCommit.test(path);
+  if (domain === 'people') return /^\/api\/v1\/schools\/[^/]+\/(?:people|members|invitations|staff\/profiles|catalog\/(?:terms|classes|subjects|class_matrix|calendars))\//.test(path) || /^\/api\/v1\/people\/imports(?:\/|$)/.test(path) || path === '/api/v1/people/guardian-links' || peopleGuardianAuthority.test(path) || peopleReviewCommit.test(path);
   if (domain === 'messages') return path.startsWith('/api/v1/chat/');
   if (domain === 'simulation') return /^\/api\/v1\/schools\/[^/]+\/simulation\/(?:runs)(?:\/|\?|$)/.test(path);
   if (domain === 'resources') return /^\/api\/v1\/schools\/[^/]+\/institution-setup\//.test(path);

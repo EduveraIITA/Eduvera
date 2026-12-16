@@ -265,6 +265,16 @@ identifiers and explicit dates. Reconcile legacy values that map unambiguously a
 an authorised administrator to resolve ambiguous mappings. Keep current ownership
 through enrolment, schedules, attendance, marks, reports and exports.
 
+Academic Structure lists named calendars and saves new names and renames using
+the existing `sis.manage` catalogue command and receipt. Migration 358 gives
+existing calendars a starting revision while preserving their IDs. A rename
+keeps the date windows, enrolments and links attached to that identity.
+Names added by the editor must be distinct within the institution.
+Institution terms and classes still use their existing calendar writer.
+A request containing explicit calendar or period-purpose fields is refused
+by that writer until scoped authoring is enabled. Effective campus, programme
+and offering assignments have their own acceptance gate.
+
 ## Digital twin integration
 
 People owns the authoritative person. Creation uses the prepared Core command,

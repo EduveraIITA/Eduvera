@@ -18,6 +18,7 @@ export const studentUpdateSchema = z.object({
   first_name: text(150).optional(), last_name: z.string().trim().max(150).optional(),
   admission_number: text(64), date_of_birth: date.nullable(),
 });
+export const academicCalendarSchema = z.object({ name: text(120) });
 export const termSchema = z.object({
   academic_year: academicYear, name: text(100), starts_on: date, ends_on: date,
   attendance_threshold: z.number().min(0).max(100).default(85), is_active: z.boolean().default(true),

@@ -1,11 +1,11 @@
 import { academicYearInput, academicYearLabel } from './academic-year';
-import type { Administration, CatalogKind, ClassSection, Subject, Term } from '../../../packages/contracts/src/institution';
+import type { AcademicCalendarRecord, Administration, CatalogKind, ClassSection, Subject, Term } from '../../../packages/contracts/src/institution';
 import type { NativePendingAction, NativePendingScope } from './native-pending-action';
 import { nativeCalendarValidDate } from './native-calendar';
 
 export type AcademicCatalogueKind = CatalogKind;
-export type AcademicCatalogueRow = (Term | ClassSection | Subject) & { school_id: string };
-export type AcademicCatalogue = Omit<Administration, 'terms' | 'classes' | 'subjects'> & Record<AcademicCatalogueKind, AcademicCatalogueRow[]>;
+export type AcademicCatalogueRow = (Term | ClassSection | Subject | AcademicCalendarRecord) & { school_id: string };
+export type AcademicCatalogue = Omit<Administration, 'terms' | 'classes' | 'subjects'> & Record<Exclude<AcademicCatalogueKind, 'calendars'>, AcademicCatalogueRow[]>;
 export type AcademicCatalogueValues = Record<string, string | number | boolean | null>;
 export const academicFieldLabels: Readonly<Record<string, string>> = {
   academic_year: 'Academic year', name: 'Name', starts_on: 'Starts on', ends_on: 'Ends on',
@@ -23,7 +23,7 @@ function savedWallMinute(value: unknown) {
   return wallMinute.test(minute) ? minute : undefined;
 }
 
-export const academicCatalogueKinds: AcademicCatalogueKind[] = ['terms', 'classes', 'subjects'];
+export const academicCatalogueKinds: AcademicCatalogueKind[] = ['terms', 'classes', 'subjects', 'calendars'];
 export const academicSubjectIcons = ['book-open', 'calculator', 'flask-conical', 'languages', 'palette', 'dumbbell', 'laptop', 'globe-2'] as const;
 export const academicCatalogueUuid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 const revision = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
@@ -36,7 +36,7 @@ export function academicCatalogueName(kind: AcademicCatalogueKind, row: Academic
     : String('name' in row ? row.name : '');
 }
 export function academicCatalogueUsage(kind: AcademicCatalogueKind, row?: AcademicCatalogueRow) {
-  const fields = kind === 'terms' ? [['enrollment_count', 'enrollments'], ['timetable_count', 'periods'], ['register_count', 'registers']] : kind === 'classes' ? [['enrollment_count', 'enrollments'], ['timetable_count', 'periods'], ['assignment_count', 'staff assignments']] : [['timetable_count', 'periods'], ['attendance_count', 'attendance records'], ['diary_count', 'diary items'], ['day_plan_count', 'day plans']];
+  const fields = kind === 'calendars' ? [] : kind === 'terms' ? [['enrollment_count', 'enrollments'], ['timetable_count', 'periods'], ['register_count', 'registers']] : kind === 'classes' ? [['enrollment_count', 'enrollments'], ['timetable_count', 'periods'], ['assignment_count', 'staff assignments']] : [['timetable_count', 'periods'], ['attendance_count', 'attendance records'], ['diary_count', 'diary items'], ['day_plan_count', 'day plans']];
   const details = fields.map(([key, label]) => ({ label, count: Number((row as unknown as Record<string, unknown> | undefined)?.[key] ?? 0) }));
   return { total: details.reduce((total, item) => total + item.count, 0), details };
 }
@@ -46,6 +46,7 @@ export function academicCatalogueUsageScope(kind: AcademicCatalogueKind) {
   return `Counts include ${names.slice(0, -1).join(', ')} and ${names.at(-1)}. Other linked records may not be included.`;
 }
 export function academicCatalogueFields(kind: AcademicCatalogueKind, row?: AcademicCatalogueRow): AcademicCatalogueValues {
+  if (kind === 'calendars') return { name: (row as AcademicCalendarRecord | undefined)?.name ?? '' };
   if (kind === 'terms') { const term = row as Term | undefined; return { name: term?.name ?? '', academic_year: academicYearLabel(term?.academic_year ?? ''), starts_on: term?.starts_on ?? '', ends_on: term?.ends_on ?? '', attendance_threshold: term?.attendance_threshold ?? '85', is_active: term?.is_active ?? true }; }
   if (kind === 'classes') {
     const cls = row as ClassSection | undefined;
@@ -66,7 +67,9 @@ export function academicCatalogueInput(kind: AcademicCatalogueKind, values: Acad
     return value;
   };
   let result: AcademicCatalogueValues;
-  if (kind === 'terms' || kind === 'classes') {
+  if (kind === 'calendars') {
+    result = { name: text('name', 120) };
+  } else if (kind === 'terms' || kind === 'classes') {
     const academic_year = academicYearInput(String(values.academic_year ?? ''));
     if (row && academic_year !== academicYearLabel((row as Term | ClassSection).academic_year)) throw new Error('Create a new record to change its academic year.');
     if (kind === 'terms') {
@@ -119,10 +122,16 @@ export function academicCatalogueInput(kind: AcademicCatalogueKind, values: Acad
 }
 export function academicCatalogueMatches(value: unknown, schoolId: string): value is AcademicCatalogue {
   const data = value as AcademicCatalogue | null;
-  return !!data && data.school?.id === schoolId && academicCatalogueKinds.every(kind => Array.isArray(data[kind]) && data[kind].every(row => academicCatalogueUuid(row.id) && row.school_id === schoolId && revision(row.revision) && academicCatalogueUsage(kind, row).details.every(item => Number.isSafeInteger(item.count) && item.count >= 0)));
+  return !!data && data.school?.id === schoolId && academicCatalogueKinds.every(kind => {
+    const rows = data[kind];
+    if (kind === 'calendars' && rows === undefined) return true;
+    return Array.isArray(rows) && rows.every(row => academicCatalogueUuid(row.id) && row.school_id === schoolId && revision(row.revision)
+      && (kind !== 'calendars' || 'name' in row && typeof row.name === 'string' && !!row.name.trim())
+      && academicCatalogueUsage(kind, row).details.every(item => Number.isSafeInteger(item.count) && item.count >= 0));
+  });
 }
 function mutation(action: NativePendingAction) {
-  const root = `/api/v1/schools/${encodeURIComponent(action.scope.schoolId)}/catalog/`, match = /^(terms|classes|subjects)\/(?:([0-9a-f-]{36})\/)?$/i.exec(action.endpoint.slice(root.length));
+  const root = `/api/v1/schools/${encodeURIComponent(action.scope.schoolId)}/catalog/`, match = /^(terms|classes|subjects|calendars)\/(?:([0-9a-f-]{36})\/)?$/i.exec(action.endpoint.slice(root.length));
   if (!action.endpoint.startsWith(root) || !match || action.payload.kind !== 'json') throw new Error('The retained academic catalogue action is invalid.');
   return { kind: match[1] as AcademicCatalogueKind, id: match[2], body: JSON.parse(action.payload.body) as AcademicCatalogueValues };
 }
@@ -173,7 +182,7 @@ export function acceptedAcademicCatalogue(value: unknown, action: NativePendingA
   }
   if (!academicCatalogueMatches(value, action.scope.schoolId)) throw new Error('The saved catalogue belongs to another campus or is incomplete.');
   const read = new URL(action.refreshPath, 'https://thatcampus.invalid'), { kind, body } = mutation(action), id = read.searchParams.get('catalog_id'), expected = Number(read.searchParams.get('catalog_revision'));
-  const row = value[kind].find(item => item.id === id);
+  const row = value[kind]?.find(item => item.id === id);
   if (read.searchParams.get('catalog_kind') !== kind || !row || row.revision !== expected || !fieldsMatch(row as unknown as Record<string, unknown>, body, kind)) throw new Error('The exact saved academic record could not be confirmed. Keep this retained action and refresh again.');
   return { data: value, row, kind };
 }
@@ -182,7 +191,7 @@ export function nativePeopleAcademicCatalogueAllowed(record: NativePendingAction
     if (record.replayPolicy === 'same_request') return identifiedCatalogueAllowed(record, scope);
     if (record.domain !== 'people' || record.replayPolicy !== 'inspect_only' || record.payload.kind !== 'json' || !record.source) return false;
     const { kind, id, body } = mutation(record), root = academicCatalogueRead(scope.schoolId), read = new URL(record.refreshPath, 'https://thatcampus.invalid');
-    if (record.endpoint !== academicCatalogueEndpoint(scope.schoolId, kind, id) || read.pathname !== root || 'school_id' in body || ['command_id', 'idempotency_key', 'client_id'].some(key => key in body) || record.source.kind !== `academic_catalog_${kind}`) return false;
+    if (kind === 'calendars' || record.endpoint !== academicCatalogueEndpoint(scope.schoolId, kind, id) || read.pathname !== root || 'school_id' in body || ['command_id', 'idempotency_key', 'client_id'].some(key => key in body) || record.source.kind !== `academic_catalog_${kind}`) return false;
     const fields = Object.keys(academicCatalogueFields(kind)), allowed = [...fields, ...(id ? ['expected_revision', 'confirmed', 'change_reason'] : [])];
     if (Object.keys(body).some(key => !allowed.includes(key)) || !fields.every(key => key in body) || kind === 'terms' && typeof body.attendance_threshold !== 'number') return false;
     const normalized = academicCatalogueInput(kind, body);

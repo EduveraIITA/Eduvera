@@ -1,0 +1,68 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "screen": "01-calendar-list",
+      "width": 320,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "01-calendar-list",
+      "width": 393,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "01-calendar-list",
+      "width": 1024,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "02-new-calendar",
+      "width": 320,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "02-new-calendar",
+      "width": 393,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "02-new-calendar",
+      "width": 1024,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "03-renamed-after-reload",
+      "width": 320,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "03-renamed-after-reload",
+      "width": 393,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "03-renamed-after-reload",
+      "width": 1024,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "checks": [
+    "Discovered calendars from Terms",
+    "Created an exact named calendar receipt",
+    "Renamed and reloaded revision 2",
+    "Returned to the institution term list"
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "baseline": "f2442b8ccf1ee512c60ed73cfd613d4d6c0d4787",
+  "environment": "Disposable fixtures in isolated PostgreSQL 17 and a private compiled browser preview",
+  "migration": {
+    "file": "358_academic_calendar_revision.sql",
+    "firstApply": "applied",
+    "secondApply": "no changes"
+  },
+  "backend": {
+    "casesPassed": 12,
+    "suites": [
+      "academic-catalogue-recovery.integration.test.ts",
+      "academic-catalogue-recovery-http.integration.test.ts"
+    ],
+    "selectedWorld": "Created then renamed a calendar. Recovered the creation receipt. The source and sibling retained neither the calendar nor its command.",
+    "existingClient": "Omitted-scope writes still target the existing institution calendar and retain its periods and class records."
+  },
+  "mobile": {
+    "testsPassed": 2391,
+    "typecheck": "passed",
+    "expoExports": [
+      "web",
+      "ios",
+      "android"
+    ]
+  },
+  "browser": {
+    "receipt": "browser/browser-receipt.json",
+    "screenshots": [
+      "browser/01-calendar-list-1024.png",
+      "browser/01-calendar-list-320.png",
+      "browser/01-calendar-list-393.png",
+      "browser/02-new-calendar-1024.png",
+      "browser/02-new-calendar-320.png",
+      "browser/02-new-calendar-393.png",
+      "browser/03-renamed-after-reload-1024.png",
+      "browser/03-renamed-after-reload-320.png",
+      "browser/03-renamed-after-reload-393.png",
+      "browser/04-calendar-list-light-393.png"
+    ]
+  },
+  "backendTypecheck": "passed",
+  "backendBuild": "passed",
+  "simulationConformance": {
+    "revision": 599,
+    "fingerprint": "sha256:6a9e7423e4fb88c896f88f19e93b55f967e5a65638785e82e3461a3704050548"
+  },
+  "open": [
+    "Named periods and classes through Academic Structure",
+    "Effective campus, programme and offering bindings",
+    "Grading and intake consumers and explicit aggregate reporting selection",
+    "Rendered Simulation",
+    "Native runtime checks",
+    "Deployment"
+  ]
+}

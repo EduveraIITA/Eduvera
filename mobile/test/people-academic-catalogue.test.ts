@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { acceptedAcademicCatalogue, academicCatalogueEndpoint, academicCatalogueFields, academicCatalogueInput, academicCatalogueRead, academicCatalogueRefreshPath, academicCatalogueUsage, academicCatalogueUsageScope, nativePeopleAcademicCatalogueAllowed, type AcademicCatalogue, type AcademicCatalogueRow } from '../src/lib/people-academic-catalogue';
+import { acceptedAcademicCatalogue, academicCatalogueEndpoint, academicCatalogueFields, academicCatalogueInput, academicCatalogueMatches, academicCatalogueRead, academicCatalogueRefreshPath, academicCatalogueUsage, academicCatalogueUsageScope, nativePeopleAcademicCatalogueAllowed, type AcademicCatalogue, type AcademicCatalogueRow } from '../src/lib/people-academic-catalogue';
 import { NativePendingActionJournal, validateNativePendingAction, type NativePendingAction, type NativePendingScope } from '../src/lib/native-pending-action';
 
 const school = '10000000-0000-4000-8000-000000000001', id = '10000000-0000-4000-8000-000000000002', key = '10000000-0000-4000-8000-000000000003', actor = '10000000-0000-4000-8000-000000000004';
@@ -297,4 +297,26 @@ test('class semester changes and clears require an exact current receipt and pre
     assert.throws(() => academicCatalogueRefreshPath({ ...receipt, planning_term_id: undefined }, action));
   }
   assert.ok(academicCatalogueRefreshPath({ ...planned, revision: 4, room_number: '205' }, record));
+});
+
+test('named calendar forms retain exact receipts and keep the old administration response usable', () => {
+  const record: NativePendingAction = { ...identified(),
+    ownerHref: '/more/setup/institution/academics?academic_catalog=calendars&academic_edit=new',
+    endpoint: academicCatalogueEndpoint(school, 'calendars'),
+    source: { kind: 'academic_catalog_calendars', sourceId: id, revision: 0 },
+    payload: { kind: 'json', body: JSON.stringify({ name: 'Engineering', catalog_id: id, command_id: key }) } };
+  const calendar = { id, school_id: school, revision: 1, name: 'Engineering', updated_at: '2026-12-01T00:00:00Z' };
+  assert.deepEqual(academicCatalogueInput('calendars', { name: '  Engineering  ' }), { name: 'Engineering' });
+  assert.throws(() => academicCatalogueInput('calendars', { name: '' }));
+  assert.equal(academicCatalogueMatches(overview(cls), school), true);
+  assert.equal(academicCatalogueMatches({ ...overview(cls), calendars: [calendar] }, school), true);
+  assert.equal(academicCatalogueMatches({ ...overview(cls), calendars: [{ ...calendar, school_id: actor }] }, school), false);
+  assert.equal(validateNativePendingAction(record, scope, 'people'), true);
+  assert.equal(validateNativePendingAction({ ...record, replayPolicy: 'inspect_only' }, scope, 'people'), false);
+  const refreshPath = academicCatalogueRefreshPath(calendar, record);
+  const accepted = { ...record, phase: 'accepted' as const, refreshPath };
+  const receipt = { ...confirmation(record, calendar), kind: 'calendars' };
+  assert.deepEqual(acceptedAcademicCatalogue(receipt, accepted).row, calendar);
+  assert.throws(() => acceptedAcademicCatalogue({ ...receipt, result: { ...calendar, name: 'Another calendar' } }, accepted));
+  assert.throws(() => acceptedAcademicCatalogue({ ...receipt, kind: 'terms' }, accepted));
 });

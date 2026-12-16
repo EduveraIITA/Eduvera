@@ -3,6 +3,8 @@ import type { ResourceIconCode } from './resource-icons';
 import type { EducationMode, InstitutionTerminology } from './onboarding';
 interface CatalogRecord { id: string; revision: number; updated_at: string; updated_by: string | null }
 
+export interface AcademicCalendarRecord { id: string; school_id: string; name: string; revision: number; updated_at: string }
+
 export interface Term extends CatalogRecord { name: string; academic_year: string; starts_on: string; ends_on: string; attendance_threshold: string; is_active: boolean; enrollment_count: number; timetable_count: number; register_count: number }
 
 export interface ClassSection extends CatalogRecord {
@@ -25,6 +27,7 @@ export interface Administration {
   school: { id: string; name: string; code: string };
   students: Array<{ id: string }>;
   terms: Term[]; classes: ClassSection[]; subjects: Subject[]; members: Member[];
+  calendars?: AcademicCalendarRecord[];
   promotion?: {
     terms: Array<Pick<Term, 'id' | 'revision' | 'starts_on' | 'ends_on' | 'is_active'> & AcademicCalendarLabel>;
     classes: Array<Pick<ClassSection, 'id' | 'revision' | 'grade' | 'section' | 'cohort_kind'> & AcademicCalendarScope>;
@@ -154,7 +157,7 @@ export interface FeeLedger { currency: "INR"; invoices: Invoice[]; payments: Pay
 
 export interface FeeLedgerReadOptions { cursor?: string; payment_cursor?: string; review_cursor?: string; invoice_id?: string; batch_id?: string; receipt_id?: string; review_id?: string; search?: string; group_collections?: string }
 
-export type CatalogKind = "terms" | "classes" | "subjects";
+export type CatalogKind = "terms" | "classes" | "subjects" | "calendars";
 
 export type CatalogMutation = Record<string, unknown> & { expected_revision?: number; confirmed?: boolean; change_reason?: string };
 

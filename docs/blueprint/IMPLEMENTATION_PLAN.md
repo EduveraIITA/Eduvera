@@ -59,7 +59,7 @@ Recurring class timetable now includes named teaching periods and limits class
 and target choices to the selected calendar and year. Insights distinguishes
 parallel classes and applies the exact teaching period to selected class
 Analytics. Principal Insights counts historical placements within their supported
-dates. Named-calendar aggregate selection and catalogue authoring remain open.
+dates. Named-calendar aggregate selection remains open.
 A course room now supplies the campus time zone during draft and publication.
 Online and off-site courses accept the reviewed scheduling zone. Publication
 checks for overlapping instants across local dates and retains accepted times
@@ -92,8 +92,10 @@ roster freeze validate the class's exact teaching calendar. The Assessment
 and Report forms identify the calendar and filter the class choices. New class
 schemes use that same teaching calendar. Issued reports and freezes retain their
 original references after a class move. The verification section links the
-focused scope and historical correction checks. Named calendar authoring,
-separate grading-window bindings, downstream calendar coverage, and operating
+focused scope and historical correction checks. Academic Structure now creates
+and renames named calendar identities using exact catalogue receipts and an
+additive revision migration. Scoped term and class authoring, effective calendar
+assignments, separate grading-window bindings, downstream calendar coverage, and operating
 clocks for first Attendance and class timetables remain open, along with site closures.
 
 The two [phone-sized reviews and regression evidence](../VERIFICATION.md#international-institution-setup)
