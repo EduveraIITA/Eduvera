@@ -69,10 +69,11 @@ describe.skipIf(!enabled || !target)('Published asset operations in actual isola
         const regional = await world.topology.updateCampus(f.user, f.schoolId, regionalCampusId, input, resourceLoanRequest(f.user));
         expect(regional).toMatchObject({ country_code: 'IE', state: 'Leinster', timezone: 'Europe/Dublin' });
         await expect(world.topology.updateCampus(f.user, f.schoolId, regionalCampusId, input, resourceLoanRequest(f.user))).rejects.toThrow('Campus details changed');
-        const { country_code: omitted, ...legacy } = input;
+        const { country_code: omitted, timezone: omittedZone, ...legacy } = input;
         expect(omitted).toBe('IE');
+        expect(omittedZone).toBe('Europe/Dublin');
         expect(await world.topology.updateCampus(f.user, f.schoolId, regionalCampusId,
-          { ...legacy, expected_revision: regional.revision }, resourceLoanRequest(f.user))).toMatchObject({ country_code: 'IE' });
+          { ...legacy, expected_revision: regional.revision }, resourceLoanRequest(f.user))).toMatchObject({ country_code: 'IE', timezone: 'Europe/Dublin' });
 
         let map = await world.operations.view(f.borrower, f.schoolId, { campus_id: f.campusId });
         expect(map.environment).toEqual({ kind: 'simulation', namespace_id: world.namespace });

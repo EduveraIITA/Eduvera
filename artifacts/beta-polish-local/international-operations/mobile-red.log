@@ -1,0 +1,45 @@
+✔ creation preserves exact canonical person revisions and does not invent academic setup (1.233792ms)
+✔ reviewed learners must be unique, current and separate from the instructor (0.141792ms)
+✔ campus date validates real calendar dates without silently normalizing overflow (0.077917ms)
+✔ direct learning roster stays bounded and allows passive learners (0.103208ms)
+✔ creation receipt confirms original source and exact learner set before accepted read (0.2655ms)
+✔ setup-only offering reuses idempotent acceptance and rejects roster-backed outcomes (0.091542ms)
+✔ academic starters recommend selected modes and keep other valid choices available (0.196375ms)
+✖ academic setup carries accepted regional terminology into catalogue links (1.11675ms)
+✔ accepts the selected scoped programme intake and refuses wrong receipts and follow-up reads (0.257375ms)
+✔ end receipt compares exact registration revision rather than group revision (0.157084ms)
+✔ enrollment and appointment receipts require the next exact group revision (0.088208ms)
+✔ new group restart recovers exact source and key; accepted refresh failure never creates again (0.849542ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 11
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 345.714875
+
+✖ failing tests:
+
+test at test/learning-offering-policy.test.ts:2:7879
+✖ academic setup carries accepted regional terminology into catalogue links (1.11675ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+
+  + 'Subjects'
+  - 'Module catalogue'
+
+      at TestContext.<anonymous> (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/mobile/test/learning-offering-policy.test.ts:70:12)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Subjects',
+    expected: 'Module catalogue',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

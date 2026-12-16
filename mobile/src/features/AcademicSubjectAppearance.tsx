@@ -55,7 +55,7 @@ export function AcademicSubjectAppearance({ icon, color, disabled, onIcon, onCol
       </View>
     </View>
     <View style={{ gap: 6 }}>
-      <Text style={{ color: colors.ink, fontSize: 14, fontWeight: '600' }}>Subject color</Text>
+      <Text style={{ color: colors.ink, fontSize: 14, fontWeight: '600' }}>Timetable color</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
         {colorOptions.map(option => {
           const selected = option.color.toUpperCase() === color.toUpperCase();

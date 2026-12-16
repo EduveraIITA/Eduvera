@@ -58,10 +58,10 @@ const campusFields = {
   country_code: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'Choose a valid country or territory.').nullable().optional(),
   timezone: z.string().trim().min(3).max(80).refine(value => {
     try { new Intl.DateTimeFormat("en", { timeZone: value }); return true; } catch { return false; }
-  }, "Choose a valid campus time zone.").default("Asia/Kolkata"),
+  }, "Choose a valid campus time zone."),
 };
-const campusCreate = z.object(campusFields).strict();
-const campusUpdate = z.object({ ...campusFields, expected_revision: z.number().int().positive() }).strict();
+const campusCreate = z.object({ ...campusFields, timezone: campusFields.timezone.default("Asia/Kolkata") }).strict();
+const campusUpdate = z.object({ ...campusFields, timezone: campusFields.timezone.optional(), expected_revision: z.number().int().positive() }).strict();
 const spaceFields = {
   campus_id: uuid, parent_space_id: uuid.nullable().default(null), name: z.string().trim().min(2).max(160),
   code: z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9_-]{0,39}$/),
@@ -452,7 +452,10 @@ export class InstitutionSetupService {
         throw new UnprocessableEntityException("Move or clear current and future class home rooms before changing this campus to virtual.");
       }
       if (data.is_primary && !current.is_primary) await db.updateTable("institution_campuses").set({ is_primary: false, updated_by: user.id }).where("school_id", "=", schoolId).where("is_primary", "=", true).execute();
-      const { expected_revision, ...values } = data; const updated = await db.updateTable("institution_campuses").set({ ...values, updated_by: user.id }).where("id", "=", campusId).where("school_id", "=", schoolId).where("revision", "=", expected_revision).returningAll().executeTakeFirst();
+      const { expected_revision, timezone, ...values } = data;
+      const updated = await db.updateTable("institution_campuses").set({
+        ...values, ...(timezone === undefined ? {} : { timezone }), updated_by: user.id,
+      }).where("id", "=", campusId).where("school_id", "=", schoolId).where("revision", "=", expected_revision).returningAll().executeTakeFirst();
       if (!updated) throw new ConflictException("Campus details changed. Refresh and review the latest version.");
       const campusRef = this.ref("campus_topology", updated.id);
       const parentRef = parent ? this.ref("campus_topology", parent.id) : this.ref("institutions", institution.id);

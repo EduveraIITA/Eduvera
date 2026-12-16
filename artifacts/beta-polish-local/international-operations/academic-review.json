@@ -1,0 +1,58 @@
+{
+  "review": "UK terminology through setup and catalogue",
+  "fixture": "disposable PG17 with a synthetic account",
+  "viewport": [
+    393,
+    852
+  ],
+  "scenarios": [
+    {
+      "label": "01-review",
+      "route": "/onboarding/start?step=profile",
+      "screenshot": "academic-01-review.png",
+      "viewport": [
+        393,
+        852
+      ],
+      "observation": "The reviewed vocabulary includes Module and all six labels."
+    },
+    {
+      "label": "02-hub",
+      "route": "/more/setup/institution/academics?start=1",
+      "screenshot": "academic-02-hub.png",
+      "viewport": [
+        393,
+        852
+      ],
+      "horizontalOverflow": 0
+    },
+    {
+      "label": "03-create-module",
+      "route": "/more/setup/institution/academics?academic_catalog=subjects&from_academic_start=1&academic_edit=new",
+      "screenshot": "academic-03-create-module.png",
+      "viewport": [
+        393,
+        852
+      ],
+      "observation": "Name, code and save use Module. The fixture module was created through the owning catalogue endpoint with HTTP 201."
+    },
+    {
+      "label": "04-reloaded-catalogue",
+      "route": "/more/setup/institution/academics?academic_catalog=subjects&from_academic_start=1",
+      "screenshot": "academic-04-reloaded-catalogue.png",
+      "viewport": [
+        393,
+        852
+      ],
+      "horizontalOverflow": 0
+    }
+  ],
+  "errors": [
+    {
+      "http": 429,
+      "path": "/api/v1/auth/register/"
+    }
+  ],
+  "result": "pass across creation and sign-in runs",
+  "attempts": "The earlier automation located multiple visible nodes with the same text after a successful save. A new signup attempt was rate-limited. The subsequent check signed in to the same synthetic workspace, located the record by its labelled row and verified it again after reload. The tested screen uses current web code and the existing isolated preview backend. The campus clock fix was verified independently via compiled HTTP and copy-on-write tests."
+}

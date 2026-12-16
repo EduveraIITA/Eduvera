@@ -121,7 +121,7 @@ export function InstitutionProfileReview({ draft, academic, campuses }: Pick<Fie
       { label: 'Date style', value: previewWorkspaceDate(locale) },
     ]} />
     {academic || draft.education_modes.length ? <Disclosure title="Your academic terms">
-      <Facts items={terminologyFields.slice(0, 5).map(field => ({ label: field.label,
+      <Facts items={terminologyFields.map(field => ({ label: field.label,
         value: draft.terminology[field.key]?.trim() || defaults[field.key] }))} />
     </Disclosure> : null}
   </>;

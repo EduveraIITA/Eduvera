@@ -43,6 +43,23 @@ export directory. These checks did not deploy, install or exercise physical devi
 The browser reviews used synthetic operators. No usability metric from actual
 institution staff, translated product coverage, or global regulatory claim is recorded.
 
+The first implementation follow-up replayed two failures on the original code.
+UK profile review showed Module while the catalogue showed Subjects. A PATCH
+renaming a London campus without a time-zone field changed the clock to Kolkata.
+The campus regression now passes through HTTP, including stale revision refusal,
+and in a real copy-on-write run where Live retains its original clock. The HTTP
+suite also verifies that the unscoped year planner still refuses overlapping
+dates without creating another period. Independent calendars remain open.
+
+Current evidence includes 2,383 passing mobile tests, the mobile type check,
+backend compilation, four isolated setup HTTP tests and the campus operations
+test with separate Live and Simulation databases. Simulation conformance
+revision 570 covers this slice. The mobile browser wording review uses a
+fictional UK university at 393 × 852 on the isolated preview.
+[Review receipt](../artifacts/beta-polish-local/international-operations/academic-review.json) ·
+[Create module](../artifacts/beta-polish-local/international-operations/academic-03-create-module.png) ·
+[Reloaded catalogue](../artifacts/beta-polish-local/international-operations/academic-04-reloaded-catalogue.png).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

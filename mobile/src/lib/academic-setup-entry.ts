@@ -1,4 +1,5 @@
 import type { EducationMode, InstitutionTerminology } from '../../../packages/contracts/src/onboarding';
+import { terminologyPreview } from './institution-first-setup';
 import type { NativePendingAction } from './native-pending-action';
 
 const academics = '/more/setup/institution/academics';
@@ -77,13 +78,29 @@ const modes: readonly { mode: EducationMode; entries: readonly Entry[] }[] = [
   ] },
 ];
 
-export const academicSetupRecords = (terms?: InstitutionTerminology) => [
-  { key: 'roster', title: 'Import a roster', detail: 'Review a spreadsheet of people before adding them.', icon: 'import', href: `${people}?edit=add&${origin}` },
-  { key: 'classes', title: 'Classes and batches', icon: 'classes', href: catalogue('classes') },
-  { key: 'subjects', title: terms?.subject ? `${terms.subject} catalogue` : 'Subjects', icon: 'learning', href: catalogue('subjects') },
-  { key: 'periods', title: terms?.academic_period ? `${terms.academic_period} settings` : 'Teaching periods', icon: 'calendar', href: catalogue('terms') },
-  { key: 'courses', title: 'Courses and learning groups', icon: 'learning', href: `${learning}?view=courses&${origin}` },
-] satisfies readonly Entry[];
+type AcademicDisplayContext = {
+  education_modes?: readonly EducationMode[] | undefined;
+  operating_locale?: string | null | undefined;
+  terminology?: InstitutionTerminology | undefined;
+};
+
+export function academicSetupTerms(context?: AcademicDisplayContext) {
+  if (!context || (!context.education_modes?.length && !Object.keys(context.terminology ?? {}).length)) return undefined;
+  return {
+    ...terminologyPreview(context.education_modes ?? [], context.operating_locale ?? null),
+    ...context.terminology,
+  };
+}
+
+export function academicSetupRecords(terms?: InstitutionTerminology) {
+  return [
+    { key: 'roster', title: 'Import a roster', detail: 'Review a spreadsheet of people before adding them.', icon: 'import', href: `${people}?edit=add&${origin}` },
+    { key: 'classes', title: 'Classes and batches', icon: 'classes', href: catalogue('classes') },
+    { key: 'subjects', title: terms?.subject ? `${terms.subject} catalogue` : 'Subjects', icon: 'learning', href: catalogue('subjects') },
+    { key: 'periods', title: terms?.academic_period ? `${terms.academic_period} settings` : 'Teaching periods', icon: 'calendar', href: catalogue('terms') },
+    { key: 'courses', title: 'Courses and learning groups', icon: 'learning', href: `${learning}?view=courses&${origin}` },
+  ] satisfies readonly Entry[];
+}
 
 export function academicSetupEntries(selectedModes: readonly EducationMode[], supportsCoaching: boolean, terms?: InstitutionTerminology) {
   const seen = new Set<string>();
@@ -96,6 +113,9 @@ export function academicSetupEntries(selectedModes: readonly EducationMode[], su
     ...entry,
     title: entry.key === 'programme' && terms?.programme ? `Add ${terms.programme}`
       : entry.key === 'group' && terms?.learning_group ? `Add ${terms.learning_group}` : entry.title,
+    ...(entry.key === 'course' && terms?.subject && terms.academic_period ? {
+      detail: `Set up delivery and enrolment · ${terms.subject} · ${terms.academic_period}`,
+    } : {}),
     recommended: selectedModes.includes(item.mode),
   })));
   const recommended = entries.filter(entry => entry.recommended);

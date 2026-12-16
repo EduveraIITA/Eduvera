@@ -1,0 +1,39 @@
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/institution-first-setup-http.integration.test.ts (3 tests | 1 failed) 2270ms
+   ✓ Institution first setup through ordinary HTTP > resumes mixed-institution setup across sessions and replays an accepted request without another effect  431ms
+   × Institution first setup through ordinary HTTP > keeps existing campus timezone authority and rejects cross-workspace edits 243ms
+     → expected { …(19) } to match object { name: 'London campus renamed', …(1) }
+(17 matching properties omitted from actual)
+   ✓ Institution first setup through ordinary HTTP > lets Gate continue after an explicit skip once the first physical clock is confirmed 223ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/institution-first-setup-http.integration.test.ts > Institution first setup through ordinary HTTP > keeps existing campus timezone authority and rejects cross-workspace edits
+AssertionError: expected { …(19) } to match object { name: 'London campus renamed', …(1) }
+(17 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "name": "London campus renamed",
+-   "timezone": "Europe/London",
++   "timezone": "Asia/Kolkata",
+  }
+
+ ❯ test/institution-first-setup-http.integration.test.ts:127:21
+    125|     const edit = { name: "London campus renamed", code: "LON", campus_…
+    126|     const renamed = await first.session.json<{ name: string; timezone:…
+    127|     expect(renamed).toMatchObject({ name: edit.name, timezone: "Europe…
+       |                     ^
+    128|     expect((await first.session.request(campusPath, "PATCH", edit)).st…
+    129|     const site = await db.selectFrom("institution_campuses").select("t…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  00:28:17
+   Duration  2.50s (transform 44ms, setup 0ms, collect 138ms, tests 2.27s, environment 0ms, prepare 21ms)

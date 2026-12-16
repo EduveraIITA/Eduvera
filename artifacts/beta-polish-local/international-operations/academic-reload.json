@@ -1,0 +1,32 @@
+{
+  "review": "Academic setup and campus scope",
+  "fixture": "disposable PG17 with a synthetic account",
+  "viewport": [
+    393,
+    852
+  ],
+  "scenarios": [
+    {
+      "label": "02-hub",
+      "route": "/more/setup/institution/academics?start=1",
+      "screenshot": "academic-02-hub.png",
+      "viewport": [
+        393,
+        852
+      ],
+      "horizontalOverflow": 0
+    },
+    {
+      "label": "04-reloaded-catalogue",
+      "route": "/more/setup/institution/academics?academic_catalog=subjects&from_academic_start=1",
+      "screenshot": "academic-04-reloaded-catalogue.png",
+      "viewport": [
+        393,
+        852
+      ],
+      "horizontalOverflow": 0
+    }
+  ],
+  "errors": [],
+  "result": "pass"
+}

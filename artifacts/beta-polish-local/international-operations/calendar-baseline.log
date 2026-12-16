@@ -1,0 +1,8 @@
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/institution-first-setup-http.integration.test.ts (4 tests) 1985ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  00:30:41
+   Duration  2.50s (transform 71ms, setup 0ms, collect 391ms, tests 1.99s, environment 0ms, prepare 40ms)

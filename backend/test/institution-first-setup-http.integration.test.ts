@@ -101,7 +101,7 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Institution first
   it("keeps existing campus timezone authority and rejects cross-workspace edits", async () => {
     const first = await founder(), other = await founder();
     await first.session.json(workspacePath, "POST", { timezone: "UTC" });
-    const london = await first.session.json<{ id: string }>(`/api/v1/schools/${first.id}/institution-setup/campuses/`, "POST", {
+    const london = await first.session.json<{ id: string; revision: number }>(`/api/v1/schools/${first.id}/institution-setup/campuses/`, "POST", {
       name: "London campus", code: "LON", campus_type: "main", timezone: "Europe/London",
     });
     const setup: SaveInstitutionFirstSetup = {
@@ -121,8 +121,34 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Institution first
     });
     expect(saved.first_setup).toMatchObject({ campus_id: london.id, clock_confirmed: true, confirmed_timezone: "Europe/London" });
     expect(saved.workspace.timezone).toBe("UTC");
+    const campusPath = `/api/v1/schools/${first.id}/institution-setup/campuses/${london.id}/`;
+    const edit = { name: "London campus renamed", code: "LON", campus_type: "main", expected_revision: london.revision };
+    const renamed = await first.session.json<{ name: string; timezone: string }>(campusPath, "PATCH", edit);
+    expect(renamed).toMatchObject({ name: edit.name, timezone: "Europe/London" });
+    expect((await first.session.request(campusPath, "PATCH", edit)).status).toBe(409);
     const site = await db.selectFrom("institution_campuses").select("timezone").where("id", "=", london.id).executeTakeFirstOrThrow();
     expect(site.timezone).toBe("Europe/London");
+  }, 30_000);
+
+  it("keeps an implicit academic year from overlapping until a separate calendar can be selected", async () => {
+    const f = await founder();
+    const year = new Date().getUTCFullYear() + 2;
+    const prepare = (label: number, starts: string, ends: string) => ({
+      school_id: f.id,
+      idempotency_key: randomUUID(),
+      academic_year: String(label),
+      terms: [{ name: "Semester 1", starts_on: starts, ends_on: ends }],
+    });
+    const path = "/api/v1/schedule-planning/years";
+    const original = prepare(year, `${year}-01-10`, `${year}-06-20`);
+    await f.session.json(path, "POST", original);
+    const overlapping = prepare(year + 1, `${year}-02-01`, `${year}-07-20`);
+    const conflict = await f.session.request(path, "POST", overlapping);
+    expect(conflict.status).toBe(409);
+    expect(await conflict.text()).toContain("These dates overlap an existing academic year.");
+    const periods = await db.selectFrom("academic_terms").select(["academic_year", "name"])
+      .where("school_id", "=", f.id).execute();
+    expect(periods).toEqual([{ academic_year: String(year), name: "Semester 1" }]);
   }, 30_000);
 
   it("lets Gate continue after an explicit skip once the first physical clock is confirmed", async () => {

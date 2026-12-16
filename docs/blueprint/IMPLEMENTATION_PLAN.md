@@ -25,6 +25,14 @@ split-year labels without modifying previous keys. Campus Setup stores a site's 
 and zone independently. Academic and campus screens read approved display defaults from
 the selected store. Core command, event and receipt machinery was reused.
 
+The academic setup review, catalogue and create form now use the same institution
+vocabulary, including regional higher-education defaults and explicit overrides.
+Campus edits from older clients retain the stored time zone when they omit that
+field. Both changes are covered by the [current verification](../VERIFICATION.md#international-institution-setup).
+Academic setup still reads the administrative setup view. A lightweight, scoped
+settings read for ordinary staff and programme-specific terminology remain open.
+The shared year planner still rejects overlapping institution years.
+
 The two [phone-sized reviews and regression evidence](../VERIFICATION.md#international-institution-setup)
 are synthetic. Remaining acceptance covers school, coaching, university and vocational
 staff using their own task vocabulary and supported data imports. It also covers broader

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { learningOfferingCreation, learningOfferingDay, learningOfferingPeople, learningOfferingRefreshPath, learningOfferingSetupOnly, learningOfferingStart } from '../src/lib/learning-offering-policy';
-import { academicSetupEntries, academicSetupRecords, acceptedProgrammeIntake, isAcademicSetupReturn, programmeIntakeEndpoint, programmeIntakeRefreshPath } from '../src/lib/academic-setup-entry';
+import { academicSetupEntries, academicSetupRecords, academicSetupTerms, acceptedProgrammeIntake, isAcademicSetupReturn, programmeIntakeEndpoint, programmeIntakeRefreshPath } from '../src/lib/academic-setup-entry';
 import type { NativePendingAction } from '../src/lib/native-pending-action';
 import { NativePendingActionJournal } from '../src/lib/native-pending-action';
 
@@ -64,6 +64,16 @@ test('academic starters recommend selected modes and keep other valid choices av
   assert.ok(isAcademicSetupReturn(recommended[1]!.href));
   assert.equal(isAcademicSetupReturn(recommended[1]!.href + '&from_academic_start=1'), false);
 });
+test('academic setup carries accepted regional terminology into catalogue links', () => {
+  for (const [locale, subject] of [['en-GB', 'Module'], ['en-AU', 'Unit'], ['en-US', 'Course']] as const) {
+    const profile = { education_modes: ['higher_education'] as const, operating_locale: locale, terminology: {} };
+    assert.equal(academicSetupRecords(academicSetupTerms(profile)).find(row => row.key === 'subjects')?.title,
+      `${subject} catalogue`);
+  }
+  const profile = { education_modes: ['higher_education'] as const, operating_locale: 'en-GB' };
+  assert.equal(academicSetupRecords(academicSetupTerms({ ...profile, terminology: { subject: 'Seminar' } })).find(row => row.key === 'subjects')?.title, 'Seminar catalogue');
+});
+
 test('accepts the selected scoped programme intake and refuses wrong receipts and follow-up reads', () => {
   const programme_intake = { programme_id: learnerId, intake_label: '2026 intake', starting_stage: 'Year 1' };
   const { scope } = action(root, 0, {});

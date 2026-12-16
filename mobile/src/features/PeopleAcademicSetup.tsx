@@ -20,7 +20,7 @@ import { useNativePendingAction } from '../lib/native-pending-action';
 import { useOperationContext } from '../lib/use-operation-context';
 import { acceptedAcademicCatalogue, academicFieldLabels, academicCatalogueEndpoint, academicCatalogueFields, academicCatalogueInput, academicCatalogueKinds, academicCatalogueMatches, academicCatalogueName, academicCatalogueRead, academicCatalogueRefreshPath, academicCatalogueUsage, academicCatalogueUsageScope, academicCatalogueUuid, type AcademicCatalogue, type AcademicCatalogueKind, type AcademicCatalogueRow, type AcademicCatalogueValues } from '../lib/people-academic-catalogue';
 import { peopleAcademicHref } from '../lib/people-academic-classes';
-import { academicSetupEntries, academicSetupRecords, academicSetupStartHref, isAcademicSetupReturn } from '../lib/academic-setup-entry';
+import { academicSetupEntries, academicSetupRecords, academicSetupTerms, academicSetupStartHref, isAcademicSetupReturn } from '../lib/academic-setup-entry';
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
 import { TemporalField } from '../ui/TemporalField';
 import { ClockField } from '../ui/ClockField';
@@ -29,7 +29,7 @@ import { ChoiceMenu, ControlButton, Disclosure, Facts, SegmentedControl } from '
 
 type Props = { href: string; onNavigate: (href: string) => void };
 const singular: Record<AcademicCatalogueKind, string> = { terms: 'term', classes: 'class', subjects: 'subject' };
-const caption: Record<AcademicCatalogueKind, string> = { terms: 'Terms', classes: 'Classes', subjects: 'Subjects' };
+const defaultCaption: Record<AcademicCatalogueKind, string> = { terms: 'Terms', classes: 'Classes', subjects: 'Subjects' };
 function metadata(kind: AcademicCatalogueKind, row: AcademicCatalogueRow, campusSetup?: InstitutionSetup, terms: readonly Term[] = []) {
   if (kind === 'terms') { const term = row as Term; return `${term.academic_year} · ${workspaceDateLabel(term.starts_on)} – ${workspaceDateLabel(term.ends_on)}\nAttendance minimum ${Number(term.attendance_threshold)}% · ${term.is_active ? 'Active' : 'Inactive'}`; }
   if (kind === 'classes') {
@@ -63,7 +63,7 @@ function AcademicCatalogueWorkspace({ href, onNavigate, schoolId, manifestCurren
   const start = params.getAll('start').length === 1 && params.get('start') === '1' && !params.has('academic_catalog') && !params.has('academic_edit');
   const fromAcademicStart = isAcademicSetupReturn(href);
   const topologyPath = `/api/v1/schools/${encodeURIComponent(schoolId)}/institution-setup/`;
-  const campusQuery = useApi<InstitutionSetup>(start || kind === 'classes' ? topologyPath : null);
+  const campusQuery = useApi<InstitutionSetup>(manifestCurrent ? topologyPath : null);
   const campusSetup = campusQuery.isSuccess && !campusQuery.isError && campusQuery.data?.school?.id === schoolId
     && Array.isArray(campusQuery.data.campuses) && Array.isArray(campusQuery.data.spaces) && Array.isArray(campusQuery.data.classes)
     ? campusQuery.data : undefined;
@@ -106,9 +106,16 @@ function AcademicCatalogueWorkspace({ href, onNavigate, schoolId, manifestCurren
   if (data && edit && (edit === 'new' || row) && opened.current?.key !== `${kind}:${edit}`) opened.current = { key: `${kind}:${edit}`, row };
   const visibleError = (writer.locked || attemptedHref === href) ? writer.error : '';
   const pending = <><DiscardRetainedPeopleReview writer={writer} />{visibleError ? <Notice tone={writer.action?.phase === 'accepted' ? 'success' : 'warning'} message={visibleError} /> : null}{writer.obsolete ? <Button title="Review current academic records" disabled={query.isRefetching} onPress={() => { const assertCurrent = captureOperation(); void query.refetch().then(result => { assertCurrent(); if (!result.isError && academicCatalogueMatches(result.data, schoolId)) { writer.reviewed(); onRefreshAccess(); } }).catch(() => {}); }} /> : null}{writer.resumeHref ? <Button title="Return to retained People action" kind="secondary" onPress={() => onNavigate(writer.resumeHref!)} /> : writer.action ? <><Notice message={writer.action.replayPolicy === 'same_request' ? 'Your exact catalogue change is securely retained. Recover it to confirm the saved result without creating a duplicate.' : 'This older request has no exact receipt. Saved records can be inspected; campus support must resolve it before another write.'} /><Button title={writer.action.phase === 'accepted' ? 'Confirm saved academic record' : writer.action.replayPolicy === 'same_request' ? 'Recover catalogue change' : 'Inspect current academic records'} busy={writer.busy} onPress={() => void writer.recover()} /></> : null}</>;
-  const refresh = () => { onRefreshAccess(); void query.refetch(); };
+  const refresh = () => { onRefreshAccess(); void query.refetch(); if (manifestCurrent) void campusQuery.refetch(); };
+  const terms = academicSetupTerms(campusSetup?.school);
+  const caption = {
+    ...defaultCaption,
+    ...(terms?.subject && terms.subject !== 'Subject' ? { subjects: terms.subject } : {}),
+    ...(terms?.academic_period && terms.academic_period !== 'Term' ? { terms: terms.academic_period } : {}),
+  };
+  const recordKind = kind === 'subjects' ? terms?.subject ?? 'subject'
+    : kind === 'terms' ? terms?.academic_period ?? 'term' : 'class';
   if (start) {
-    const terms = campusSetup?.school.terminology;
     const entries = academicSetupEntries(campusSetup?.school.education_modes ?? [], data?.supports_coaching_batches === true, terms);
     const rows = (items: typeof entries.recommended | ReturnType<typeof academicSetupRecords>) => <ListGroup inset borderless>
       {items.map((item, index) => <Row key={item.key} title={item.title} variant="plain" icon={item.icon}
@@ -116,7 +123,7 @@ function AcademicCatalogueWorkspace({ href, onNavigate, schoolId, manifestCurren
         onPress={authority && !writer.locked ? () => onNavigate(item.href) : undefined} />)}
     </ListGroup>;
     return <Page title="Academic setup" refreshing={query.isRefetching} onRefresh={refresh} avoidDockOverlap>
-      <ScreenBack title="Institution settings" preferFallback fallbackHref="/more/setup/institution" disabled={writer.busy} />
+      <ScreenBack title="Institution" preferFallback fallbackHref="/more/setup/institution" disabled={writer.busy} />
       {pending}
       {query.isPending ? <Loading /> : !authority ? <Empty title="Academic setup access could not be confirmed"
         message={query.error?.message} onRetry={refresh} /> : <>
@@ -152,13 +159,13 @@ function AcademicCatalogueWorkspace({ href, onNavigate, schoolId, manifestCurren
       <SegmentedControl label="Academic catalogue" value={kind} disabled={writer.locked} options={academicCatalogueKinds.map(value => ({ value, label: caption[value], count: data[value].length }))} onChange={value => { setSearch(''); setPage(1); setSaved(null); onNavigate(peopleAcademicHref(href, { academic_catalog: value, academic_edit: '' })); }} />
       {query.isError ? <Notice tone="warning" message="Current setup access could not be refreshed. Saved records remain visible; refresh before changing them." /> : null}
       <SearchField label={`Find ${caption[kind].toLocaleLowerCase()}`} placeholder={`Search ${caption[kind].toLocaleLowerCase()}`} value={search} onChangeText={value => { setSearch(value.slice(0, 120)); setPage(1); }} onClear={() => { setSearch(''); setPage(1); }} />
-      <ControlButton title={kind === 'classes' && data.supports_coaching_batches ? 'Add class or batch' : `Add ${singular[kind]}`} kind="primary" disabled={writer.locked || !authority} onPress={() => { setSaved(null); onNavigate(peopleAcademicHref(href, { academic_edit: 'new' })); }} />
+      <ControlButton title={kind === 'classes' && data.supports_coaching_batches ? 'Add class or batch' : `Add ${recordKind}`} kind="primary" disabled={writer.locked || !authority} onPress={() => { setSaved(null); onNavigate(peopleAcademicHref(href, { academic_edit: 'new' })); }} />
       {kind === 'terms' && data.terms.length ? <ControlButton title="Campus term windows" disabled={writer.locked || !authority}
         onPress={() => onNavigate(peopleAcademicHref(href, { academic_edit: 'campus-windows' }))} /> : null}
       {kind === 'classes' && data.supports_class_matrix ? <ControlButton title="Add classes in bulk" disabled={writer.locked || !authority}
         onPress={() => { setMatrixResult(null); onNavigate(peopleAcademicHref(href, { academic_edit: 'matrix' })); }} /> : null}
 
-      <Section title={countLabel(visible.length, singular[kind], caption[kind].toLocaleLowerCase())}>{visible.length ? <ListGroup inset>{visible.slice((currentPage - 1) * 20, currentPage * 20).map((item, index) => <Row key={item.id} separator={index > 0} variant="plain" title={academicCatalogueName(kind, item)} detail={metadata(kind, item, campusSetup, data?.terms as Term[] | undefined)} status={academicCatalogueUsage(kind, item).total ? `Counted records · ${academicCatalogueUsage(kind, item).total}` : undefined} statusTone="muted" onPress={() => { setSaved(null); onNavigate(peopleAcademicHref(href, { academic_edit: item.id })); }} />)}</ListGroup> : <Empty title={search ? 'No matching records' : `No ${caption[kind].toLocaleLowerCase()} yet`} />}</Section>
+      <Section title={countLabel(visible.length, recordKind, 'records')}>{visible.length ? <ListGroup inset>{visible.slice((currentPage - 1) * 20, currentPage * 20).map((item, index) => <Row key={item.id} separator={index > 0} variant="plain" title={academicCatalogueName(kind, item)} detail={metadata(kind, item, campusSetup, data?.terms as Term[] | undefined)} status={academicCatalogueUsage(kind, item).total ? `Counted records · ${academicCatalogueUsage(kind, item).total}` : undefined} statusTone="muted" onPress={() => { setSaved(null); onNavigate(peopleAcademicHref(href, { academic_edit: item.id })); }} />)}</ListGroup> : <Empty title={search ? 'No matching records' : `No records in ${caption[kind]} yet`} />}</Section>
       {pages > 1 ? <View style={{ flexDirection: 'row', gap: 8 }}><ControlButton title="Previous records" disabled={currentPage <= 1} onPress={() => setPage(currentPage - 1)} /><ControlButton title={`More records · ${currentPage} of ${pages}`} disabled={currentPage >= pages} onPress={() => setPage(currentPage + 1)} /></View> : null}
     </>}
     <ControlButton title="Courses & learning groups" disabled={writer.busy || !authority} onPress={() => onNavigate('/areas/messages/assignments?view=courses')} />
@@ -178,7 +185,12 @@ function AcademicCatalogueEditor({ href, onNavigate, kind, initial, latest, writ
   const placement = campusPlacementReturn(href, 'classes');
   const [campusChoice, setCampusChoice] = useState<string | null>(null), [roomChoice, setRoomChoice] = useState('');
   const coaching = kind === 'classes' && values.cohort_kind === 'coaching_batch';
-  const recordLabel = coaching ? 'coaching batch' : singular[kind];
+  const displayTerms = academicSetupTerms(campusSetup?.school);
+  const period = displayTerms?.academic_period ?? 'Term';
+  const subject = displayTerms?.subject ?? 'Subject';
+  const roomLabel = displayTerms?.home_room ?? 'Home room';
+  const recordLabel = coaching ? 'coaching batch' : kind === 'terms' ? displayTerms?.academic_period ?? singular[kind]
+    : kind === 'subjects' ? displayTerms?.subject ?? singular[kind] : singular[kind];
   const classTerm = kind === 'classes' ? (basis as ClassSection | undefined)?.planning_term_id : null;
   const matchingTerms = planningTerms?.filter(term => academicYearLabel(term.academic_year) === academicYearLabel(String(values.academic_year ?? ''))
     && (term.is_active || term.id === classTerm)) ?? [];
@@ -274,7 +286,7 @@ function AcademicCatalogueEditor({ href, onNavigate, kind, initial, latest, writ
       <ControlButton title="Edit details" disabled={writer.locked} onPress={() => setReview(null)} />
     </Section> : <>
       {kind !== 'subjects' ? <Field label="Academic year" value={String(values.academic_year)} placeholder="e.g. 2026 or 2026-27" maxLength={9} editable={!blocked && !basis} onChangeText={value => set('academic_year', value)} /> : null}
-      {kind === 'terms' ? <><Field label="Term name" value={String(values.name)} maxLength={100} editable={!blocked} onChangeText={value => set('name', value)} /><TemporalField label="Starts on" mode="date" value={String(values.starts_on)} onChange={value => set('starts_on', value)} disabled={blocked} /><TemporalField label="Ends on" mode="date" value={String(values.ends_on)} onChange={value => set('ends_on', value)} disabled={blocked} /><Field label="Attendance minimum (%)" value={String(values.attendance_threshold)} keyboardType="decimal-pad" maxLength={6} editable={!blocked} onChangeText={value => set('attendance_threshold', value)} /><SegmentedControl label="Available for current operations" value={values.is_active ? 'active' : 'inactive'} options={[{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]} disabled={blocked} onChange={value => set('is_active', value === 'active')} /></> : null}
+      {kind === 'terms' ? <><Field label={`${period} name`} value={String(values.name)} maxLength={100} editable={!blocked} onChangeText={value => set('name', value)} /><TemporalField label="Starts on" mode="date" value={String(values.starts_on)} onChange={value => set('starts_on', value)} disabled={blocked} /><TemporalField label="Ends on" mode="date" value={String(values.ends_on)} onChange={value => set('ends_on', value)} disabled={blocked} /><Field label="Attendance minimum (%)" value={String(values.attendance_threshold)} keyboardType="decimal-pad" maxLength={6} editable={!blocked} onChangeText={value => set('attendance_threshold', value)} /><SegmentedControl label="Available for current operations" value={values.is_active ? 'active' : 'inactive'} options={[{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]} disabled={blocked} onChange={value => set('is_active', value === 'active')} /></> : null}
       {kind === 'classes' ? <>
         {supportsCoaching ? <SegmentedControl label="Group type" value={String(values.cohort_kind ?? 'class')} disabled={blocked}
           options={[{ value: 'class', label: 'Class' }, { value: 'coaching_batch', label: 'Coaching batch' }]} onChange={setGroupType} /> : null}
@@ -294,7 +306,7 @@ function AcademicCatalogueEditor({ href, onNavigate, kind, initial, latest, writ
         {basis ? <>
         {campusSetup ? <Section title="Campus location"><Facts items={[
           { label: 'Campus', value: matchingCampus?.name ?? 'Unplaced' },
-          { label: 'Home room', value: existingRoom ? campusPlaceLabel(existingRoom, campusSetup.spaces) : 'No fixed room' },
+          { label: roomLabel, value: existingRoom ? campusPlaceLabel(existingRoom, campusSetup.spaces) : 'No fixed room' },
         ]} /><ControlButton title="Change location in Campus Setup" disabled={writer.locked}
           onPress={() => onNavigate('/more/setup/institution/campus?' + new URLSearchParams({
             section: 'classes', class_id: basis.id, ...(matchingCampus ? { campus_id: matchingCampus.id } : {}),
@@ -305,11 +317,11 @@ function AcademicCatalogueEditor({ href, onNavigate, kind, initial, latest, writ
         <ChoiceMenu showLabel label="Campus" value={selectedCampus?.id ?? ''} disabled={blocked}
           options={[...(activeCampuses.length > 1 ? [{ value: '', label: 'Choose later' }] : []), ...activeCampuses.map(campus => ({ value: campus.id, label: campus.name }))]}
           onChange={id => { setCampusChoice(id); setRoomChoice(''); setReview(null); setError(''); }} />
-        {selectedCampus && selectedCampus.campus_type !== 'virtual' ? <ChoiceMenu showLabel label="Home room (optional)" value={roomChoice} disabled={blocked}
+        {selectedCampus && selectedCampus.campus_type !== 'virtual' ? <ChoiceMenu showLabel label={`${roomLabel} (optional)`} value={roomChoice} disabled={blocked}
           options={[{ value: '', label: 'No fixed room' }, ...rooms.map(room => ({ value: room.id, label: campusPlaceLabel(room, campusSetup.spaces) }))]}
           onChange={id => { setRoomChoice(id); setReview(null); setError(''); }} /> : null}
       </> : null}</> : null}
-      {kind === 'subjects' ? <><Field label="Subject code" value={String(values.code)} maxLength={16} editable={!blocked} autoCapitalize="characters" onChangeText={value => set('code', value)} /><Field label="Subject name" value={String(values.name)} maxLength={100} editable={!blocked} onChangeText={value => set('name', value)} /><Field label="Short name" value={String(values.short_name)} maxLength={40} editable={!blocked} onChangeText={value => set('short_name', value)} /><AcademicSubjectAppearance icon={String(values.icon)} color={String(values.color)} disabled={blocked} onIcon={value => set('icon', value)} onColor={value => set('color', value)} /></> : null}
+      {kind === 'subjects' ? <><Field label={`${subject} code`} value={String(values.code)} maxLength={16} editable={!blocked} autoCapitalize="characters" onChangeText={value => set('code', value)} /><Field label={`${subject} name`} value={String(values.name)} maxLength={100} editable={!blocked} onChangeText={value => set('name', value)} /><Field label="Short name" value={String(values.short_name)} maxLength={40} editable={!blocked} onChangeText={value => set('short_name', value)} /><AcademicSubjectAppearance icon={String(values.icon)} color={String(values.color)} disabled={blocked} onIcon={value => set('icon', value)} onColor={value => set('color', value)} /></> : null}
       {basis ? <Disclosure title={`Counted records · ${linked.total}`}><Facts items={linked.details.map(item => ({ label: item.label, value: String(item.count) }))} /><Notice message={`${academicCatalogueUsageScope(kind)} This record keeps its identity. Connected schedules and histories use updated details immediately.`} /></Disclosure> : null}
       {requiresReview ? <Field label="Reason for change" placeholder="e.g. Correcting an entry" value={reason} onChangeText={value => { setReason(value); setReview(null); }} multiline maxLength={240} editable={!blocked} /> : null}
       <Button title={requiresReview ? 'Review linked changes' : basis ? 'Save changes' : `Save ${recordLabel}`} disabled={blocked} busy={writer.busy} onPress={prepare} />
