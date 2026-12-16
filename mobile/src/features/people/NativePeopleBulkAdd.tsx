@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
-import { guessPeopleImportMapping, hasPeopleImportValues, mapPeopleImportRows, parsePeoplePaste, type PeopleImportMapping, type PeopleImportRow, type PeopleImportSheet } from '../../../../packages/contracts/src/peopleBulkImport';
+import { guessPeopleImportMapping, hasPeopleImportValues, mapPeopleImportRows, parsePeoplePaste, peopleImportTemplate, type PeopleImportMapping, type PeopleImportRow, type PeopleImportSheet } from '../../../../packages/contracts/src/peopleBulkImport';
 import { useSession } from '../../auth/SessionProvider';
 import { apiFetch, captureApiContext } from '../../lib/api';
+import { shareLocalText } from '../../lib/share-local-document';
 import { pickPeopleImport } from '../../lib/people-import-file';
 import { usePeopleCreate, type CreatedCampusPerson } from '../../lib/use-people-create';
 import { useCampusNavigation, useScreenExitGuard } from '../../ui/BackNavigation';
@@ -32,6 +33,20 @@ function PeopleBulkComposer({href,onDone,onClose,schoolId}:Props & {schoolId:str
   const changeRow=(number:number,values:Partial<Review>)=>replaceRows(currentRows.current.map(row=>row.row===number ? {...row,...values}:row));
   function load(next:PeopleImportSheet[], name:string) {if(!next.some(value=>value.rows.some(hasPeopleImportValues)))throw new Error('No names were found. Choose a populated sheet.');const index=Math.max(0,next.findIndex(value=>value.rows.some(hasPeopleImportValues)));setSheets(next);setSheetIndex(index);setMapping(guessPeopleImportMapping(next[index]!));setFilename(name);setStage('map');setError('');}
   async function chooseFile(){if(locked)return;setBusy(true);setError('');try{const context=captureApiContext(),value=await pickPeopleImport();context.assertCurrent();if(value)load(value.sheets,value.name);}catch(cause){setError(cause instanceof Error?cause.message:'The file could not be read.');}finally{setBusy(false);}}
+  async function downloadTemplate() {
+    if (locked) return;
+    setBusy(true);
+    setError('');
+    try {
+      const context = captureApiContext();
+      await shareLocalText(peopleImportTemplate.text, peopleImportTemplate.name, () => context.assertCurrent(),
+        { mimeType: 'text/csv', dialogTitle: 'Save people CSV template' });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The template could not be saved.');
+    } finally {
+      if (mounted.current) setBusy(false);
+    }
+  }
   async function review(pasted=false){if(locked)return;setBusy(true);setError('');try{
     const context=captureApiContext();const input=pasted?{name:'Pasted names',rows:parsePeoplePaste(text)}:sheet;if(!input)throw new Error('Choose names to review.');
     const parsed=mapPeopleImportRows(input,pasted?guessPeopleImportMapping(input):mapping);if(!parsed.length)throw new Error('Add at least one name.');
@@ -55,7 +70,7 @@ function PeopleBulkComposer({href,onDone,onClose,schoolId}:Props & {schoolId:str
     {stage==='choose'?null:<Text accessibilityRole="header" aria-level={2} style={{color:colors.ink,fontSize:22,lineHeight:29,fontWeight:'600'}}>{stage==='map'?'Match your columns':stage==='review'?'Review people':'Addition results'}</Text>}
     {error? <Notice tone="danger" message={error}/>:null}{writer.error?<Notice tone="warning" message={writer.error}/>:null}
     {writer.resumeHref?<ControlButton title="Open the original People action" onPress={()=>onNavigate(writer.resumeHref!)}/>:writer.action?<ControlButton title={writer.action.phase==='accepted'?'Refresh the saved person':'Recover the identical People request'} busy={writer.busy} onPress={()=>{void writer.recover().then(saved=>{if(saved&&created.current){const unresolved=currentRows.current.find(row=>row.decision==='create'&&!row.accepted);if(unresolved)changeRow(unresolved.row,{accepted:created.current});else onDone([created.current]);}});}}/>:null}
-    {stage==='choose'?<><Field label="Names or spreadsheet rows" value={text} onChangeText={setText} multiline maxLength={1024*1024} editable={!locked} placeholder="One name per line, or paste spreadsheet columns"/><Button title="Review names" busy={busy} disabled={locked||!text.trim()} onPress={()=>{void review(true);}}/><ControlButton title="Choose Excel, CSV or TSV file" disabled={locked} onPress={()=>{void chooseFile();}}/><Notice message="Up to 100 people. Participation does not require enrollment or an app account. Names never merge identities automatically."/></>:null}
+    {stage==='choose'?<><Field label="Names or spreadsheet rows" value={text} onChangeText={setText} multiline maxLength={1024*1024} editable={!locked} placeholder="One name per line, or paste spreadsheet columns"/><Button title="Review names" busy={busy} disabled={locked||!text.trim()} onPress={()=>{void review(true);}}/><ControlButton title="Choose Excel, CSV or TSV file" disabled={locked} onPress={()=>{void chooseFile();}}/><ControlButton title="Get CSV template" disabled={locked} onPress={()=>{void downloadTemplate();}}/><Notice message="Add up to 100 people. Only the full name is required. The template includes optional connection, email and phone columns. Review any name matches before adding people."/></>:null}
     {stage==='map'&&sheet?<><Notice message={`${filename} · ${sheet.name}`}/>{sheets.length>1?<ChoiceMenu label="Sheet" value={String(sheetIndex)} options={sheets.map((value,index)=>({value:String(index),label:value.name}))} disabled={locked} onChange={value=>{const index=Number(value);setSheetIndex(index);setMapping(guessPeopleImportMapping(sheets[index]!));}}/>:null}<ControlButton title={mapping.hasHeader?'First row contains column names':'First row contains a person'} disabled={locked} onPress={()=>setMapping({...mapping,hasHeader:!mapping.hasHeader})}/>{([{key:'nameColumn',label:'Name',required:true},{key:'connectionColumn',label:'Connection to campus'},{key:'emailColumn',label:'Contact email'},{key:'phoneColumn',label:'Contact phone'}] as const).map(value=><ChoiceMenu key={value.key} label={value.label} value={mapping[value.key]===null||mapping[value.key]===undefined?'':String(mapping[value.key])} options={[...(value.key==='nameColumn'?[]:[{value:'',label:'Not included'}]),...columns]} disabled={locked} onChange={next=>setMapping({...mapping,[value.key]:next===''?null:Number(next)})}/>)}<Button title="Review names and matches" busy={busy} disabled={locked} onPress={()=>{void review();}}/><ControlButton title="Choose another file" disabled={locked} onPress={()=>setStage('choose')}/></>:null}
     {stage==='review'||stage==='result'?<><Notice message={`${accepted.length} confirmed · ${rows.filter(row=>row.decision!=='skip'&&!row.accepted).length} remaining. Each confirmed person is kept when later additions need recovery.`}/>{rows.slice((page-1)*8,page*8).map(row=><Section key={row.row} title={`Row ${row.row} · ${row.name}`}>
       {row.accepted?<Row title={row.accepted.label} status="Confirmed"/>:<>{row.errors.length?<Notice tone="danger" message={row.errors.join('\n')}/>:null}{row.repeated?<Notice tone="warning" message="This name repeats in your import. Explicitly choose a separate person, an existing identity, or skip it."/>:null}{row.check?.total?<Notice message={`${row.check.total} campus people have this name. Review identity before choosing.${row.check.truncated?' Only the first five matches are shown.':''}`}/>:null}

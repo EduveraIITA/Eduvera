@@ -1,3 +1,4 @@
+import { campusPlacementCreateHref } from '../lib/campus-placement-route';
 import { workspaceDateLabel, countLabel, staffCodeLabel } from '../lib/workspace-labels';
 import { hostelEligibilityBody, hostelEligibilityDraft } from '../lib/hostel-eligibility';
 import { HostelEligibilityFields } from './HostelEligibilityFields';
@@ -270,6 +271,9 @@ function TopologyWorkspace({ href, onNavigate, schoolId, initialCampusId }: Prop
      <ControlButton title="Add place" kind="primary" disabled={locked||selected.status!=='active'} onPress={()=>{setInitialParent(undefined);setCreateSpace(true);}}/>
      {data.supports_setup_csv && selected.status==='active' ? <ControlButton title="Import CSV" disabled={locked} onPress={()=>importCsv('spaces')} /> : null}
    </View> : view === 'sources' ? <ControlButton title="Approve device or connection" kind="primary" disabled={locked} onPress={()=>setEditor({kind:'source'})} /> : null}
+   {(view === 'classes' || view === 'people') && selected.status === 'active' ? <ControlButton
+     title={view === 'classes' ? 'Add class or batch' : 'Add staff member'} kind="primary" disabled={locked}
+     onPress={() => onNavigate(campusPlacementCreateHref(view, campusId, placementQueue))} /> : null}
    {(view === 'places' ? localSpaces.length > 0 : filtered.length > 0 || search) ? <SearchField variant="pill" label={'Search ' + title.toLowerCase()} placeholder={placeholder} value={search}
      onChangeText={value=>{setSearch(value);setPage(1);}} disabled={locked}/> : null}
    {view === 'places' ? <CampusPlaceHierarchy places={localSpaces} search={search} locked={locked} expanded={expandedPlaces} onExpand={expandPlace}
@@ -293,9 +297,11 @@ function TopologyWorkspace({ href, onNavigate, schoolId, initialCampusId }: Prop
          </Row>;
        })}</ListGroup>
        <DomainPages page={currentPage} hasMore={currentPage<pages} onChange={setPage} disabled={locked} />
-     </> : <Empty title={search.trim() ? 'No matching records' : placementQueue ? 'Everyone here has a campus' :
+     </> : <Empty title={search.trim() ? 'No matching records' : placementQueue ? (view === 'classes' ? 'No unassigned classes' : 'No unassigned staff') :
        view === 'classes' ? 'No classes here yet' : view === 'people' ? 'No staff here yet' : 'No connected devices or services'}
-       message={search.trim() ? 'Try a different search.' : undefined} />}
+       message={search.trim() ? 'Try a different search.' : placementQueue ? undefined
+         : view === 'classes' ? 'Add a class or batch to set its campus and home room.'
+         : view === 'people' ? 'Add a staff member or attach an existing person to this campus.' : undefined} />}
  </>;
 }
 function TopologyRecordEditor({editor,data,campusId,root,write,reload,onClose,backTitle}:{backTitle:string;editor:Editor;data:InstitutionSetup;campusId:string;root:string;write:Write;reload():Promise<InstitutionSetup>;onClose():void}){

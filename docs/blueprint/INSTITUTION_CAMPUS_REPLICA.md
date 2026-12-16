@@ -135,7 +135,15 @@ catalogue by receipt IDs.
 A repeated file can open matching existing types by code without a write.
 Neither imported codes nor the receipt grant access to a catalogue entry.
 
-### Effective-dated placements
+#Class locations and Staff placements link to the existing creation forms for
+an active campus, even when the list has no records. The form suggests that
+campus, and Back or a confirmed save returns to the originating placement view.
+Staff onboarding can create a person or attach a person who already exists.
+The separate **Add people** importer has a blank CSV template for full name
+and optional connection, email and phone. Bulk person creation does not
+establish employment or enrollment.
+
+## Effective-dated placements
 
 `class_campus_placements` assigns an academic class/cohort to a campus and optional home space for an effective period. `staff_campus_assignments` does the same for staff and supports more than one concurrent campus while allowing only one current primary campus.
 

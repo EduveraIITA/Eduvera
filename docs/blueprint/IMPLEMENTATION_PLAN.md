@@ -292,6 +292,8 @@ discard finds the request already committed, Campus Setup verifies the receipt
 and refreshes the current record without sending a second mutation.
 Setup readiness shows each active campus and its space, class and staff counts.
 Unplaced staff and class counts open filtered lists in Campus Setup for placement.
+The placement lists can open class creation or staff onboarding with their
+current campus and return to that view. Add people offers a blank CSV template.
 Academic Structure supports one reviewed grade-by-section batch of up to 100
 classes, with exact recovery and all-or-none duplicate handling. Campus Setup
 supports reviewed CSV uploads or pasted rows for up to 100 spaces or equipment

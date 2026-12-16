@@ -1,3 +1,8 @@
+export const peopleImportTemplate = {
+  name: 'campus-people-template.csv',
+  text: 'Full name,Connection to campus,Contact email,Contact phone\r\n',
+} as const;
+
 export const PEOPLE_IMPORT_LIMITS = { bytes: 1024 * 1024, people: 100, columns: 20, sheets: 10 } as const;
 export type PeopleImportSheet = { name: string; rows: unknown[][] };
 export type PeopleImportConnection = "learner" | "worker" | "contractor" | "visitor" | "other";

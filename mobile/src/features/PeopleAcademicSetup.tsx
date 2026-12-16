@@ -1,3 +1,4 @@
+import { campusPlacementReturn } from '../lib/campus-placement-route';
 import { CampusTermWindows } from './CampusTermWindows';
 import { AcademicClassMatrix } from './AcademicClassMatrix';
 import { acceptedClassMatrix, classMatrixEndpoint, classMatrixRefreshPath } from '../lib/class-matrix';
@@ -90,7 +91,10 @@ function AcademicCatalogueWorkspace({ href, onNavigate, schoolId, manifestCurren
       if (matrix) setMatrixResult(matrix);
     },
   });
-  useEffect(() => { if (saved && !writer.action && !writer.busy) { navigation.complete(peopleAcademicHref(href, { academic_catalog: saved.kind, academic_edit: '' })); } }, [saved, writer.action, writer.busy]);
+  const placement = campusPlacementReturn(href, 'classes');
+  useEffect(() => {
+    if (saved && !writer.action && !writer.busy) navigation.complete(placement?.href ?? peopleAcademicHref(href, { academic_catalog: saved.kind, academic_edit: '' }));
+  }, [saved, writer.action, writer.busy, placement?.href, navigation.complete, href]);
   const valid = academicCatalogueKinds.includes(kind) && params.getAll('academic_catalog').length <= 1 && params.getAll('academic_edit').length <= 1 && (!edit || edit === 'new' || kind === 'terms' && edit === 'campus-windows' || kind === 'classes' && edit === 'matrix' || academicCatalogueUuid(edit));
   if (!valid) return <Page title="Academic structure"><Empty title="This academic catalogue link is incomplete" /><Button title="Open academic structure" onPress={() => onNavigate(peopleAcademicHref(href, { academic_catalog: 'terms', academic_edit: '' }))} /></Page>;
   const data = academicCatalogueMatches(query.data, schoolId) ? query.data : null, authority = manifestCurrent && query.isSuccess && !query.isError;
@@ -119,7 +123,7 @@ function AcademicCatalogueWorkspace({ href, onNavigate, schoolId, manifestCurren
   const fromEnrollment = params.getAll('from_enrollment').length === 1 && params.get('from_enrollment') === '1';
   const visible = data?.[kind].filter(item => `${academicCatalogueName(kind, item)} ${metadata(kind, item, campusSetup, data?.terms as Term[] | undefined)}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())) ?? [], pages = Math.max(1, Math.ceil(visible.length / 20)), currentPage = Math.min(page, pages);
   return <Page title="Academic structure" refreshing={query.isRefetching} onRefresh={refresh}>
-    <ScreenBack title={fromEnrollment ? 'Back to enrollment' : 'Back to campus setup'} preferFallback={fromEnrollment} disabled={writer.busy} fallbackHref={fromEnrollment ? '/areas/people/records?create=student' : '/more/setup/institution'} />{pending}
+    <ScreenBack title={placement?.title ?? (fromEnrollment ? 'Back to enrollment' : 'Back to campus setup')} preferFallback={!!placement || fromEnrollment} disabled={writer.busy} fallbackHref={placement?.href ?? (fromEnrollment ? '/areas/people/records?create=student' : '/more/setup/institution')} />{pending}
     {query.isPending ? <Loading /> : !data ? <Empty title="The academic catalogue could not load" message={query.error?.message} onRetry={() => void query.refetch()} /> : <>
       {edit ? <Notice tone="warning" message="This academic record is no longer available. Select a current record before editing." /> : null}
       {saved ? <Notice tone="success" message={`${academicCatalogueName(saved.kind, saved.row)} saved and confirmed.`} /> : null}
@@ -141,6 +145,7 @@ function AcademicCatalogueWorkspace({ href, onNavigate, schoolId, manifestCurren
 
 function AcademicCatalogueEditor({ href, onNavigate, kind, initial, latest, writer, pending, onSave, saved, authority, onRefresh, refreshing, campusSetup, supportsCoaching, planningTerms }: Props & { schoolId: string; campusSetup?: InstitutionSetup; supportsCoaching: boolean; planningTerms?: Term[]; kind: AcademicCatalogueKind; initial?: AcademicCatalogueRow; latest?: AcademicCatalogueRow; writer: ReturnType<typeof useNativePendingAction<unknown>>; pending: React.ReactNode; onSave: (values: AcademicCatalogueValues, row?: AcademicCatalogueRow) => Promise<boolean>; saved: boolean; authority: boolean; onRefresh: () => void; refreshing: boolean }) {
   const [basis, setBasis] = useState(initial), [values, setValues] = useState(() => academicCatalogueFields(kind, initial)), [reason, setReason] = useState(''), [review, setReview] = useState<{body:AcademicCatalogueValues;usageKey:string} | null>(null), [error, setError] = useState(''), restored = useRef(false);
+  const placement = campusPlacementReturn(href, 'classes');
   const [campusChoice, setCampusChoice] = useState<string | null>(null), [roomChoice, setRoomChoice] = useState('');
   const coaching = kind === 'classes' && values.cohort_kind === 'coaching_batch';
   const recordLabel = coaching ? 'coaching batch' : singular[kind];
@@ -152,14 +157,14 @@ function AcademicCatalogueEditor({ href, onNavigate, kind, initial, latest, writ
 
   const activeCampuses = campusSetup?.supports_class_creation_placement === true
     ? campusSetup.campuses.filter(campus => campus.status === 'active') : [];
-  const selectedCampus = activeCampuses.find(campus => campus.id === (campusChoice ?? (activeCampuses.length === 1 ? activeCampuses[0]?.id : '')));
+  const selectedCampus = activeCampuses.find(campus => campus.id === (campusChoice ?? placement?.campusId ?? (activeCampuses.length === 1 ? activeCampuses[0]?.id : '')));
   const rooms = selectedCampus && selectedCampus.campus_type !== 'virtual'
     ? campusSetup?.spaces.filter(space => space.campus_id === selectedCampus.id && space.status === 'active' && isCampusHomeRoomKind(space.kind)) ?? []
     : [];
   const selectedRoom = rooms.find(room => room.id === roomChoice);
   const existingPlacement = campusSetup?.classes.find(item => item.id === basis?.id);
   const existingRoom = campusSetup?.spaces.find(space => space.id === existingPlacement?.home_space_id);
-  const back = peopleAcademicHref(href, { academic_edit: '' }), stale = !!basis && (!latest || latest.id !== basis.id || latest.revision !== basis.revision), blocked = writer.locked || stale || !authority;
+  const back = placement?.href ?? peopleAcademicHref(href, { academic_edit: '' }), stale = !!basis && (!latest || latest.id !== basis.id || latest.revision !== basis.revision), blocked = writer.locked || stale || !authority;
   const currentBasis = basis && !stale ? latest : basis;
   const linked = academicCatalogueUsage(kind, currentBasis), requiresReview = !!basis && linked.total > 0;
   const usageKey = JSON.stringify(linked.details);
@@ -225,7 +230,7 @@ function AcademicCatalogueEditor({ href, onNavigate, kind, initial, latest, writ
     reviewFacts.push({ label: 'Shift', value: 'Clear saved shift' });
   }
   return <Page avoidDockOverlap title={`${basis ? 'Edit' : 'Add'} ${recordLabel}`} onRefresh={onRefresh} refreshing={refreshing}>
-    <ScreenBack preferFallback title="Academics" disabled={writer.busy} fallbackHref={back} />{pending}{error ? <Notice tone="danger" message={error} /> : null}{!authority ? <Notice tone="warning" message="Current setup access could not be confirmed. Your unsaved details are kept while the catalogue refreshes." /> : null}
+    <ScreenBack preferFallback title={placement?.title ?? "Academics"} disabled={writer.busy} fallbackHref={back} />{pending}{error ? <Notice tone="danger" message={error} /> : null}{!authority ? <Notice tone="warning" message="Current setup access could not be confirmed. Your unsaved details are kept while the catalogue refreshes." /> : null}
     {stale ? <><Notice tone="warning" message="The saved record changed while you were editing. Your choices are kept until you review the current revision." />{latest ? <><Button title="Use current saved details" disabled={writer.locked} onPress={() => { setBasis(latest); setValues(academicCatalogueFields(kind, latest)); setReview(null); }} /><Button title="Keep my details and review current impact" kind="secondary" disabled={writer.locked} onPress={() => { setBasis(latest); setReview(null); }} /></> : null}</> : null}
     {proposal ? <Section title="Review linked changes">
       <Facts items={reviewFacts} />

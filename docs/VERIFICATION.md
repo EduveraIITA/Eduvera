@@ -2249,6 +2249,20 @@ resource editor review and revision. The maintained Simulation conformance
 lock includes the changed UI and checks. Existing historical snapshot acceptance
 and a complete Simulation browser tour remain unverified.
 
+In the local 393 × 852 browser preview, Class locations and Staff
+placements opened their owning forms with South Campus preselected. The
+header Back control returned to the same campus and placement section from
+both forms. A second fixture with no classes opened class creation from the
+empty list and returned to it. The Add people download contained only the four expected CSV
+headers, and the import parser mapped a synthetic populated row. The browser
+navigation and download issued no writes. Mobile TypeScript, all 2,373 mobile
+tests, 11 container guards and the revision 566 conformance lock passed.
+[Class locations](../artifacts/beta-polish-local/campus-catalogue/placement-before-classes.png) ·
+[Empty class locations](../artifacts/beta-polish-local/campus-catalogue/placement-empty-classes.png) ·
+[Staff placements](../artifacts/beta-polish-local/campus-catalogue/placement-before-people.png) ·
+[Add people](../artifacts/beta-polish-local/campus-catalogue/placement-people-template.png) ·
+[Browser checks](../artifacts/beta-polish-local/campus-catalogue/placement-create-and-template.json).
+
 The [earlier upload recovery run](../artifacts/beta-polish-local/resource-type-csv-browser.json),
 [previous simulator screenshot](../artifacts/beta-polish-local/campus-polish-ios/equipment-redesign.png)
 and [older browser checks](../artifacts/beta-polish-local/campus-polish-redesign/evidence.json)

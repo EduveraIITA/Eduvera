@@ -1,3 +1,4 @@
+import { campusPlacementReturn } from '../lib/campus-placement-route';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { diningInput } from '../../../packages/contracts/src/dining-time';
@@ -53,6 +54,7 @@ export function StaffOnboardingScreen({ href, schoolId, readPaused, onNavigate }
   const navigation = useCampusNavigation(href), clock = useOperationClock(href);
   const root = `/api/v1/schools/${encodeURIComponent(schoolId)}`;
   const endpoint = `${root}/staff/profiles/`;
+  const placement = campusPlacementReturn(href, 'people');
   const captureOperation = useOperationContext(href);
   const campusSetup = useApi<InstitutionSetup>(`${root}/institution-setup/`);
   const refreshDepartments = useRefreshWorkDepartments(schoolId);
@@ -82,11 +84,11 @@ export function StaffOnboardingScreen({ href, schoolId, readPaused, onNavigate }
   });
   useEffect(() => {
     if (savedProfile && !writer.action && !writer.busy) {
-      navigation.complete(`${directory}/${savedProfile}`);
+      navigation.complete(placement?.href ?? `${directory}/${savedProfile}`);
     }
-  }, [navigation.complete, savedProfile, writer.action, writer.busy]);
+  }, [navigation.complete, placement?.href, savedProfile, writer.action, writer.busy]);
   const campuses = campusSetup.data?.campuses.filter(campus => campus.status === 'active') ?? [];
-  const campus = campuses.find(item => item.id === (campusId || (campuses.length === 1 ? campuses[0]?.id : '')));
+  const campus = campuses.find(item => item.id === (campusId || placement?.campusId || (campuses.length === 1 ? campuses[0]?.id : '')));
   const effectiveDate = date || (campus && clock.now ? diningInput(clock.now, campus.timezone).slice(0, 10) : '');
   const personReady = !!reviewedPerson && !person.error && person.data?.id === reviewedPerson.id &&
     person.data.revision === reviewedPerson.revision && !person.data.source_profiles?.some(profile => profile.kind === 'work');
@@ -111,7 +113,7 @@ export function StaffOnboardingScreen({ href, schoolId, readPaused, onNavigate }
   }
 
   return <Page title="Add staff member" avoidDockOverlap>
-    <ScreenBack title="Back to staff directory" preferFallback fallbackHref={directory} disabled={writer.busy} />
+    <ScreenBack title={placement?.title ?? "Back to staff directory"} preferFallback fallbackHref={placement?.href ?? directory} disabled={writer.busy} />
     {writer.error ? <Notice tone="warning" message={writer.error} /> : null}
     {writer.resumeHref ? <Button title="Open retained People action" onPress={() => onNavigate(writer.resumeHref!)} /> : null}
     {writer.action && !writer.resumeHref ? <Button title={writer.action.phase === 'accepted' ? 'Confirm saved staff member' : 'Recover staff onboarding'}

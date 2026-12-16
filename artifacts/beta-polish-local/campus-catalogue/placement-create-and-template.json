@@ -1,0 +1,32 @@
+{
+  "captures": [
+    {
+      "name": "placement-before-classes",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "placement-create-classes",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "placement-before-people",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "placement-create-people",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "placement-people-template",
+      "width": 393,
+      "overflow": 0
+    }
+  ],
+  "writes": [],
+  "blocked": [],
+  "errors": []
+}
