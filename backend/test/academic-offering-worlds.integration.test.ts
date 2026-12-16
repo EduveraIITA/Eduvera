@@ -78,9 +78,12 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
         const driver=new SimulationBranchDriver(store.pool,branch,snapshot),compiler=new PostgresDialect({pool:store.pool});
         const connection=new Kysely<Database>({dialect:{createDriver:()=>driver,createAdapter:()=>compiler.createAdapter(),createQueryCompiler:()=>compiler.createQueryCompiler(),createIntrospector:connection=>compiler.createIntrospector(connection)}}) as DatabaseService;
         opened.push(connection);
-        const selected=simulationRequestEnvironment({institution_id:f.schoolId,scenario_id:scenario,run_id:run,virtual_now:now,source_snapshot_ref:`sha256:${snapshot.content_hash}`,manifest_ref:"academic-offering-cycle-world-test",checked_at:now});
         const services=academicOfferingServices(connection);
-        return{connection,namespace,...services,run:<T>(work:()=>Promise<T>)=>services.examScope.run(selected,()=>executionEnvironmentStorage.run(selected,work))};
+        return{connection,namespace,...services,run:<T>(work:()=>Promise<T>,virtual_now=now)=>{
+          const at=simulationRequestEnvironment({institution_id:f.schoolId,scenario_id:scenario,run_id:run,virtual_now,
+            source_snapshot_ref:`sha256:${snapshot.content_hash}`,manifest_ref:"academic-offering-cycle-world-test",checked_at:now});
+          return services.examScope.run(at,()=>executionEnvironmentStorage.run(at,work));
+        }};
       };
       const branch=await open(),sibling=await open();
       await branch.run(async()=>{
@@ -96,10 +99,21 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
         await branch.connection.updateTable('academic_terms').set({ starts_on: f.date(5) })
           .where('id', '=', parallelPeriod.id).where('school_id', '=', f.schoolId).execute();
         expect(await calendarCandidates(branch.connection)).toEqual([]);
-        const edit = { ...programme, request_id: randomUUID(), expected_revision: 1, name: "Branch Data Engineering", terminology: { subject: "Unit" }, format_locale: "en-US", default_calendar_id:calendar.id };
+        const edit = { ...programme, request_id: randomUUID(), expected_revision: 1, name: "Branch Data Engineering", terminology: { subject: "Unit" }, format_locale: "en-US",
+          calendar_default_change:{effective_on:f.date(3),calendar_id:calendar.id} };
         const saved = await branch.offerings.saveProgramme(f.owner, programmeId, edit);
-        expect(saved).toMatchObject({ id: programmeId, revision: 2, default_calendar_id:calendar.id });
+        expect(saved).toMatchObject({ id: programmeId, revision: 2, default_calendar_id:null, calendar_default_change:edit.calendar_default_change });
         expect(await branch.offerings.saveProgramme(f.owner, programmeId, edit)).toEqual(saved);
+        const boundary = await branch.connection.selectFrom('academic_programmes').select('calendar_change_at').where('id','=',programmeId).executeTakeFirstOrThrow();
+        const instant = boundary.calendar_change_at!.toISOString();
+        const before = new Date(Date.parse(instant)-1).toISOString();
+        await branch.run(async()=>{
+          expect(await branch.offerings.programmes(f.owner)).toMatchObject({programmes:[{id:programmeId,default_calendar_id:null,calendar_default_change:edit.calendar_default_change}]});
+        },before);
+        await branch.run(async()=>{
+          expect(await branch.offerings.programmes(f.owner)).toMatchObject({programmes:[{id:programmeId,default_calendar_id:calendar.id,calendar_default_change:null}]});
+          expect(await branch.offerings.saveProgramme(f.owner,programmeId,edit)).toEqual(saved);
+        },instant);
         const parallel = f.courses.find(course => course.id === f.parallel.id)!;
         const contact_hours = { lecture: 2.25, tutorial: 1, practical: 3 };
         await branch.offerings.configureAcademicContext(f.owner, parallel.id, { command_id: randomUUID(), expected_revision: 1,
@@ -205,7 +219,7 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
         expect(await selected.run(()=>selected.offerings.list(f.learner.actor,{kind:'course',search:'Branch Data Engineering'})))
           .toMatchObject({items:[],has_more:false});
         expect(await selected.run(() => selected.offerings.programmes(f.owner)))
-          .toMatchObject({ programmes: [{ id: programmeId, revision: 1, name: programme.name, terminology: programme.terminology, format_locale: "en-GB",default_calendar_id:null }] });
+          .toMatchObject({ programmes: [{ id: programmeId, revision: 1, name: programme.name, terminology: programme.terminology, format_locale: "en-GB",default_calendar_id:null,calendar_default_change:null }] });
         expect(await selected.run(() => selected.offerings.detail(f.learner.actor, f.parallel.id)))
           .toMatchObject({ academic_context: { programme_id: null, programme_key: programme.code, contact_hours: null } });
       }

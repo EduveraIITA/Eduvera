@@ -1,0 +1,86 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "screen": "01-campus-schedule",
+      "width": 320,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "01-campus-schedule",
+      "width": 393,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "01-campus-schedule",
+      "width": 1024,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "02-campus-pending",
+      "width": 320,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "02-campus-pending",
+      "width": 393,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "02-campus-pending",
+      "width": 1024,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "03-programme-schedule",
+      "width": 320,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "03-programme-schedule",
+      "width": 393,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "03-programme-schedule",
+      "width": 1024,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "04-course-current-calendar",
+      "width": 320,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "04-course-current-calendar",
+      "width": 393,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "04-course-current-calendar",
+      "width": 1024,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "checks": [
+    "Campus saved and reloaded a future calendar",
+    "Campus cancellation retained its active default",
+    "Programme saved a future change with an exact date",
+    "New course still used the active programme calendar before the boundary"
+  ]
+}

@@ -1,4 +1,5 @@
 import type { InstitutionTerminology } from '../../../institution-first-setup';
+import type { AcademicCalendarDefaultChange } from '../../../academic-calendar';
 
 export interface AcademicProgramme {
   school_id: string;
@@ -11,6 +12,7 @@ export interface AcademicProgramme {
   terminology?: InstitutionTerminology;
   format_locale?: string | null;
   default_calendar_id?: string | null;
+  calendar_default_change?: AcademicCalendarDefaultChange | null;
 }
 
 export interface AcademicProgrammeOption {
@@ -31,6 +33,7 @@ export interface AcademicProgrammeCatalogue {
   programmes: Array<AcademicProgramme & { department_name: string | null }>;
   departments: Array<{ id: string; name: string }>;
   named_calendars?: Array<{ id: string; name: string }>;
+  supports_scheduled_calendar_defaults?: true;
 }
 
 export interface AcademicProgrammeReceipt extends AcademicProgramme {

@@ -578,8 +578,15 @@ Changing a default leaves that period and existing class calendar links in
 place. Omission preserves the default for older clients. Explicit reset clears
 it. A campus may host courses that use a different calendar. The campus's
 separate teaching-window rule still applies to the course's exact period.
-Future-dated default changes and combined contexts with several candidate
-defaults require separate acceptance.
+Each owner can retain one scheduled default change. Its effective date uses
+the campus clock for a campus and the institution clock for a programme. The
+write records the reviewed local midnight as an instant. Subsequent clock edits
+leave that instant intact. From the boundary, reads resolve the new default for
+new authoring and existing academic bindings stay in place. A pending change
+can be replaced or removed through the same revision check. Older requests
+omit it without changing it. A null scheduled calendar means the institution
+calendar becomes the default on that date. Combined contexts with several
+candidate defaults still require a common resolution policy and acceptance.
 
 Migration 355 stores scoped vocabulary on campus and academic programme records.
 Their existing editors own the reviewed change and reject stale revisions.

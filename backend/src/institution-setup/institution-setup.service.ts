@@ -1,5 +1,6 @@
 import { assertCountryChange } from "../common/institution-country.js";
 import { namedAcademicCalendarOptions, validateNamedCalendarDefault } from "../common/academic-teaching-periods.js";
+import { academicCalendarDefaultChange, calendarDefaultsOn, calendarDefaultWrite } from "../common/academic-calendar-default.js";
 import { classLabel } from '../common/class-label.js';
 import { setupCsvSchema, type SetupCsv } from './topology-csv.contracts.js';
 import { resourceTypeCreate, resourceTypeUpdate, type ResourceTypeCreate } from './resource-type.contracts.js';
@@ -62,6 +63,7 @@ const campusFields = {
   format_locale: presentationFormatLocale.nullable().optional(),
   terminology: scopedInstitutionTerminology.optional(),
   default_calendar_id: uuid.nullable().optional(),
+  calendar_default_change: academicCalendarDefaultChange,
   timezone: z.string().trim().min(3).max(80).refine(value => {
     try { new Intl.DateTimeFormat("en", { timeZone: value }); return true; } catch { return false; }
   }, "Choose a valid campus time zone."),
@@ -317,7 +319,8 @@ export class InstitutionSetupService {
     ];
     return { school: { ...school, operating_locale: defaults?.preferences.locale ?? null, starting_country_code: defaults?.startingCountry ?? null,
         education_modes: defaults?.preferences.education_modes ?? [], terminology: approvedInstitutionTerminology(defaults?.preferences) },
-      campuses, spaces, named_calendars: namedCalendars, supports_campus_format_locale: true, supports_campus_terminology: true, supports_class_creation_placement: true, supports_setup_csv: true, supports_resource_type_csv: true, supports_resource_type_icons: true, supports_source_receipts: true, supports_equipment_details: true, supports_room_exam_setup: true, supports_hostel_eligibility: true, resource_types: resourceTypes,
+      campuses: campuses.map(campus => calendarDefaultsOn(campus)),
+      spaces, named_calendars: namedCalendars, supports_scheduled_calendar_defaults: true, supports_campus_format_locale: true, supports_campus_terminology: true, supports_class_creation_placement: true, supports_setup_csv: true, supports_resource_type_csv: true, supports_resource_type_icons: true, supports_source_receipts: true, supports_equipment_details: true, supports_room_exam_setup: true, supports_hostel_eligibility: true, resource_types: resourceTypes,
       holdings: holdings.map(holding => holding.quantity === 1 && holding.unit_label === "items"
         ? { ...holding, unit_label: "item" } : holding), classes: classLocations, staff, history, activity, signals, observation_sources: observationSources, readiness,
       summary: { campuses: activeCampuses.length, spaces: spaces.filter((item) => item.status === "active").length,
@@ -445,16 +448,22 @@ export class InstitutionSetupService {
       await lockCampusSpaceUse(db, schoolId);
       assertCountryChange(data.country_code);
       await validateNamedCalendarDefault(db, schoolId, data.default_calendar_id);
+      await validateNamedCalendarDefault(db, schoolId, data.calendar_default_change?.calendar_id);
       const institution = await db.selectFrom("schools").select(["id", "name"]).where("id", "=", schoolId).forUpdate().executeTakeFirstOrThrow();
       const parent = data.parent_campus_id ? await this.campus(schoolId, data.parent_campus_id, db) : null;
       if (data.is_primary) await db.updateTable("institution_campuses").set({ is_primary: false, updated_by: user.id }).where("school_id", "=", schoolId).where("is_primary", "=", true).execute();
-      const created = await db.insertInto("institution_campuses").values({ school_id: schoolId, ...data, created_by: user.id, updated_by: user.id }).returningAll().executeTakeFirstOrThrow();
+      const { calendar_default_change, default_calendar_id, ...fields } = data;
+      const now = executionNow();
+      const calendar = await calendarDefaultWrite(db, undefined, fields.timezone, default_calendar_id, calendar_default_change, now);
+      const created = await db.insertInto("institution_campuses").values({ school_id: schoolId, ...fields, ...calendar, created_by: user.id, updated_by: user.id }).returningAll().executeTakeFirstOrThrow();
       const campusRef = this.ref("campus_topology", created.id);
       const parentRef = parent ? this.ref("campus_topology", parent.id) : this.ref("institutions", institution.id);
       const profile = await this.nameUnconfiguredWorkspace(db, institution, created);
       const entities = [this.institutionEntity(profile), this.campusEntity(created), ...(parent ? [this.campusEntity(parent)] : [])];
-      await this.setupEvent(db, { schoolId, actorId: user.id, action: "campus.created", targetType: "institution_campus", targetId: created.id, metadata: { name: created.name, default_calendar_id: created.default_calendar_id }, requestId: request.requestId,
-        model: { target: campusRef, entities, relationships: [this.setRelationship({ type: "part_of", source: campusRef, target: parentRef, effectiveFrom: this.time(created.created_at), sourceRecordId: created.id, sourceRevision: created.revision })], expectedRevision: 0, resultingRevision: created.revision, safeContext: { campus_code: created.code } } }); return created; });
+      const result = calendarDefaultsOn(created, now);
+      await this.setupEvent(db, { schoolId, actorId: user.id, action: "campus.created", targetType: "institution_campus", targetId: created.id, metadata: { name: created.name, default_calendar_id: result.default_calendar_id, calendar_default_change: result.calendar_default_change }, requestId: request.requestId,
+        auditMetadata: { calendar_change_at: created.calendar_change_at },
+        model: { target: campusRef, entities, relationships: [this.setRelationship({ type: "part_of", source: campusRef, target: parentRef, effectiveFrom: this.time(created.created_at), sourceRecordId: created.id, sourceRevision: created.revision })], expectedRevision: 0, resultingRevision: created.revision, safeContext: { campus_code: created.code } } }); return result; });
     await this.externalAudit("institution.setup.campus.created", request, user, schoolId, "institution_campus", row.id); return row;
   }
   async updateCampus(user: AuthUser, schoolId: string, campusId: string, body: unknown, request: Request) {
@@ -464,6 +473,7 @@ export class InstitutionSetupService {
       const parent = data.parent_campus_id ? await this.campus(schoolId, data.parent_campus_id, db) : null;
       assertCountryChange(data.country_code, current.country_code);
       await validateNamedCalendarDefault(db, schoolId, data.default_calendar_id);
+      await validateNamedCalendarDefault(db, schoolId, data.calendar_default_change?.calendar_id);
       if (current.is_primary && (!data.is_primary || data.status === "inactive")) throw new ConflictException("Choose another primary campus before changing this one.");
       if (data.status === "inactive") { const usage = (await sql<{ used: boolean }>`SELECT EXISTS(SELECT 1 FROM class_campus_placements WHERE campus_id=${campusId}::uuid AND (effective_until IS NULL OR effective_until>=(${executionNow()}::timestamptz AT TIME ZONE ${current.timezone})::date) UNION ALL SELECT 1 FROM staff_campus_assignments WHERE campus_id=${campusId}::uuid AND (effective_until IS NULL OR effective_until>=(${executionNow()}::timestamptz AT TIME ZONE ${current.timezone})::date) UNION ALL SELECT 1 FROM campus_resource_holdings WHERE campus_id=${campusId}::uuid AND state<>'retired') AS used`.execute(db)).rows[0]?.used; if (usage) throw new ConflictException("Move current classes, staff and resources before inactivating this campus."); }
       if (data.campus_type === "virtual" && current.campus_type !== "virtual"
@@ -471,18 +481,22 @@ export class InstitutionSetupService {
         throw new UnprocessableEntityException("Move or clear current and future class home rooms before changing this campus to virtual.");
       }
       if (data.is_primary && !current.is_primary) await db.updateTable("institution_campuses").set({ is_primary: false, updated_by: user.id }).where("school_id", "=", schoolId).where("is_primary", "=", true).execute();
-      const { expected_revision, timezone, ...values } = data;
+      const { expected_revision, timezone, default_calendar_id, calendar_default_change, ...values } = data;
+      const now = executionNow();
+      const calendar = await calendarDefaultWrite(db, current, timezone ?? current.timezone, default_calendar_id, calendar_default_change, now);
       const updated = await db.updateTable("institution_campuses").set({
-        ...values, ...(timezone === undefined ? {} : { timezone }), updated_by: user.id,
+        ...values, ...calendar, ...(timezone === undefined ? {} : { timezone }), updated_by: user.id,
       }).where("id", "=", campusId).where("school_id", "=", schoolId).where("revision", "=", expected_revision).returningAll().executeTakeFirst();
       if (!updated) throw new ConflictException("Campus details changed. Refresh and review the latest version.");
       const campusRef = this.ref("campus_topology", updated.id);
       const parentRef = parent ? this.ref("campus_topology", parent.id) : this.ref("institutions", institution.id);
       const profile = await this.nameUnconfiguredWorkspace(db, institution, updated);
       const entities = [this.institutionEntity(profile), this.campusEntity(updated), ...(parent ? [this.campusEntity(parent)] : [])];
+      const result = calendarDefaultsOn(updated, now);
       await this.setupEvent(db, { schoolId, actorId: user.id, action: "campus.updated", targetType: "institution_campus", targetId: campusId, requestId: request.requestId,
-        auditMetadata: { previous_default_calendar_id: current.default_calendar_id, default_calendar_id: updated.default_calendar_id },
-        model: { target: campusRef, entities, relationships: [this.setRelationship({ type: "part_of", source: campusRef, target: parentRef, effectiveFrom: this.time(), sourceRecordId: updated.id, sourceRevision: updated.revision })], expectedRevision: expected_revision, resultingRevision: updated.revision, safeContext: { campus_code: updated.code } } }); return updated; });
+        auditMetadata: { previous_default_calendar_id: calendarDefaultsOn(current, now).default_calendar_id,
+          default_calendar_id: result.default_calendar_id, calendar_default_change: result.calendar_default_change, calendar_change_at: updated.calendar_change_at },
+        model: { target: campusRef, entities, relationships: [this.setRelationship({ type: "part_of", source: campusRef, target: parentRef, effectiveFrom: this.time(), sourceRecordId: updated.id, sourceRevision: updated.revision })], expectedRevision: expected_revision, resultingRevision: updated.revision, safeContext: { campus_code: updated.code } } }); return result; });
     await this.externalAudit("institution.setup.campus.updated", request, user, schoolId, "institution_campus", campusId); return row;
   }
 

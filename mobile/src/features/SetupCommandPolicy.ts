@@ -1,5 +1,6 @@
 import { boundedInteger, clockTime, categoryRuleBodyValid, workflowRulesValid, workflowNumbers } from './InstitutionRulesPolicy';
 import { validTerminologyOverrides } from '../lib/institution-first-setup';
+import { sameCalendarDefaultChange, validCalendarDefaultChange } from '../lib/academic-calendar-default';
 export type SetupOperation = 'authorityDraft' | 'regulatoryProfile' | 'policyDraft' | 'policySubmit' | 'policyReview' | 'promotion' | 'workflow' | 'category' | 'examPolicy' | 'invigilationPolicy' | 'organization' | 'campusQrRule' | 'campusEventWindow' | 'campusObservationWindow' | 'campusDailyDeadline' | 'campusTermWindow' | 'academicProgramme';
 export interface SetupIntent { version: 1; scope: string; schoolId: string; operation: SetupOperation; resource: string; method: 'POST' | 'PATCH' | 'PUT'; body: Record<string, unknown>; proof?: Record<string, unknown>; accepted?: unknown }
 export const setupUuid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
@@ -82,7 +83,8 @@ function receiptMatches(intent: SetupIntent, value: unknown) { const result = ob
     ['code', 'name', 'award', 'department_id'].every(key => result[key] === body[key]) &&
     (body.terminology === undefined || same(result.terminology, body.terminology)) &&
     (body.format_locale === undefined || result.format_locale === body.format_locale) &&
-    (body.default_calendar_id === undefined || result.default_calendar_id === body.default_calendar_id);
+    (body.default_calendar_id === undefined || result.default_calendar_id === body.default_calendar_id) &&
+    (body.calendar_default_change === undefined || sameCalendarDefaultChange(result.calendar_default_change, body.calendar_default_change));
   if (intent.operation === 'campusTermWindow') {
     const [term, campus] = intent.resource.split(':');
     return result.school_id === intent.schoolId && result.term_id === term && result.campus_id === campus &&
@@ -126,7 +128,8 @@ export function academicProgrammeFieldsValid(body: Record<string, unknown>) {
     (body.department_id === null || setupUuid(body.department_id)) &&
     (body.terminology === undefined || validTerminologyOverrides(body.terminology)) &&
     (body.format_locale === undefined || body.format_locale === null || canonicalProgrammeLocale(body.format_locale)) &&
-    (body.default_calendar_id === undefined || body.default_calendar_id === null || setupUuid(body.default_calendar_id));
+    (body.default_calendar_id === undefined || body.default_calendar_id === null || setupUuid(body.default_calendar_id)) &&
+    (body.calendar_default_change === undefined || validCalendarDefaultChange(body.calendar_default_change));
 }
 
 export function campusEventWindowValid(value: unknown) {

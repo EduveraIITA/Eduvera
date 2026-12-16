@@ -47,7 +47,7 @@ export function LearningOfferingsHub({ href, onNavigate, surfaces }: Props & { s
   const [searchText, setSearchText] = useState(search);
   const router = useRouter();
   useEffect(() => setSearchText(search), [search]);
-  const query = useApi<LearningOfferingList>(`${root}?${new URLSearchParams({ page: String(page), search, ...(courses ? { kind: 'course' } : {}) })}`);
+  const query = useApi<LearningOfferingList>(`${root}?${new URLSearchParams({ page: String(page), search, ...(courses ? { kind: 'course' } : {}) })}`, { staleTime: q.get('group_setup') === '1' ? 0 : undefined });
   if (q.get('view') === 'programmes') return <AcademicProgrammeCatalogueScreen href={href} onNavigate={onNavigate} />;
   if (q.get('group_setup') === '1') return <OfferingSetup {...{ href, onNavigate, courses }} source={query.isError ? undefined : query.data} onRetry={() => void query.refetch()} loading={query.isPending} error={query.error?.message} />;
   const data = query.data;

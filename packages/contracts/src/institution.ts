@@ -1,4 +1,4 @@
-import type { AcademicCalendarLabel, AcademicCalendarScope, AcademicPeriodKind } from './academic-calendar';
+import type { AcademicCalendarDefaultChange, AcademicCalendarLabel, AcademicCalendarScope, AcademicPeriodKind } from './academic-calendar';
 import type { ResourceIconCode } from './resource-icons';
 import type { EducationMode, InstitutionTerminology } from './onboarding';
 interface CatalogRecord { id: string; revision: number; updated_at: string; updated_by: string | null }
@@ -43,6 +43,7 @@ export interface InstitutionCampus {
   status: "active" | "inactive"; is_primary: boolean; address_line: string; city: string; state: string; postal_code: string;
   timezone: string; revision: number; country_code?: string | null; format_locale?: string | null;
   default_calendar_id?: string | null;
+  calendar_default_change?: AcademicCalendarDefaultChange | null;
   terminology?: InstitutionTerminology;
 }
 
@@ -105,6 +106,7 @@ export interface CampusObservationSource {
 export interface InstitutionSetup {
   supports_campus_format_locale?: true;
   named_calendars?: Array<{ id: string; name: string }>;
+  supports_scheduled_calendar_defaults?: true;
   supports_campus_terminology?: true;
   supports_setup_csv?: true;
   supports_resource_type_csv?: true;

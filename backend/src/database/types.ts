@@ -167,6 +167,9 @@ export interface InstitutionCampusTable {
   country_code: Generated<string | null>;
   format_locale: Generated<string | null>;
   default_calendar_id: Generated<string | null>;
+  next_calendar_id: Generated<string | null>;
+  calendar_change_on: Generated<string | null>;
+  calendar_change_at: Generated<Date | null>;
   terminology: Generated<Record<string, string>>;
   postal_code: Generated<string>; timezone: Generated<string>; revision: Generated<number>;
   created_by: string | null; updated_by: string | null; created_at: Timestamp; updated_at: Timestamp;
@@ -1097,7 +1100,8 @@ export interface Database extends LearningAssignmentTables, TeachingSessionTable
   academic_programmes: {
     school_id: string; id: string; code: string; name: string; award: string; department_id: string | null;
     revision: number; updated_by: string; updated_at: Timestamp; terminology: Generated<Record<string, string>>; format_locale: Generated<string | null>;
-    default_calendar_id: Generated<string | null>;
+    default_calendar_id: Generated<string | null>; next_calendar_id: Generated<string | null>;
+    calendar_change_on: Generated<string | null>; calendar_change_at: Generated<Date | null>;
   };
   academic_programme_commands: {
     school_id: string; actor_id: string; request_id: string; request_hash: string; result: Json; recorded_at: Timestamp;

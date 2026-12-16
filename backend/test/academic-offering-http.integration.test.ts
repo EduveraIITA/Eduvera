@@ -161,6 +161,19 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
     expect(await owner.json(path, 'PUT', reset)).toEqual(resetReceipt);
     expect(await learner.json(root + f.source.id + '/')).toMatchObject({ revision: 4, academic_context: { programme_id: id, programme_terminology: {} },
       academic_presentation: { locale: null, locale_source: 'app_default' } });
+    const effective_on = new Date(Date.now()+20*86_400_000).toISOString().slice(0,10);
+    const scheduled = {...legacyProgramme, request_id:randomUUID(), expected_revision:3,
+      calendar_default_change:{effective_on,calendar_id:calendar.id}};
+    expect((await owner.request(path,'PUT',{...scheduled,calendar_default_change:{...scheduled.calendar_default_change,effective_on:'2020-01-01'}})).status).toBe(400);
+    const acceptedChange = await owner.json(path,'PUT',scheduled);
+    expect(acceptedChange).toMatchObject({revision:4,default_calendar_id:null,calendar_default_change:scheduled.calendar_default_change});
+    expect(await owner.json(catalogue(''))).toMatchObject({academic_references:{programmes:[expect.objectContaining({id,default_calendar_id:null})]}});
+    expect(await owner.json(path,'PUT',{...legacyProgramme,request_id:randomUUID(),expected_revision:4,name:'Programme with pending change'}))
+      .toMatchObject({revision:5,calendar_default_change:scheduled.calendar_default_change});
+    expect(await owner.json(path,'PUT',{...legacyProgramme,request_id:randomUUID(),expected_revision:5,calendar_default_change:null}))
+      .toMatchObject({revision:6,calendar_default_change:null});
+    expect(await owner.json(path,'PUT',scheduled)).toEqual(acceptedChange);
+    expect(await learner.json(root+f.source.id+'/')).toMatchObject({academic_context:{term_id:original.term_id,calendar_id:null}});
   }, 60_000);
 
   it('resolves campus format and programme wording on a scheduled course without changing its clock or authorization', async () => {

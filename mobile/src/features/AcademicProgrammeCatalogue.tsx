@@ -14,10 +14,16 @@ import { ChoiceMenu, ControlButton, Disclosure } from '../ui/DomainControls';
 import { Button, Empty, Field, ListGroup, Loading, Notice, Page, Row, Section } from '../ui/components';
 import { SetupCommandStatus, useSetupCommand, type SetupWriter } from './SetupCommand';
 import { academicProgrammeFieldsValid } from './SetupCommandPolicy';
+import type { AcademicCalendarDefaultChange } from '../../../packages/contracts/src/academic-calendar';
+import { sameCalendarDefaultChange } from '../lib/academic-calendar-default';
+import { workspaceDateLabel } from '../lib/workspace-labels';
+import { AcademicCalendarDefaultFields } from './setup/AcademicCalendarDefaultFields';
 
 const coursesHref = '/areas/messages/assignments?view=courses';
 const programmesHref = '/areas/messages/assignments?view=programmes';
-type Draft = Pick<AcademicProgramme, 'code' | 'name' | 'award' | 'department_id'> & { terminology: InstitutionTerminology; formatLocale: string; calendarId: string };
+type Draft = Pick<AcademicProgramme, 'code' | 'name' | 'award' | 'department_id'> & {
+  terminology: InstitutionTerminology; formatLocale: string; calendarId: string; calendarChange: AcademicCalendarDefaultChange | null;
+};
 
 export function AcademicProgrammeCatalogueScreen({ href, onNavigate }: { href: string; onNavigate(href: string): void }) {
   const { schoolId, scopeKey } = useSession();
@@ -69,11 +75,13 @@ function ProgrammeEditor({ initial, data, writer, inherited, institutionLocale, 
   const terminologyChanged = JSON.stringify(terminology) !== JSON.stringify(terminologyOverrides(basis?.terminology ?? {}));
   const formatChanged = data.supports_programme_format_locale && draft.formatLocale !== (basis?.format_locale ?? '');
   const calendarChanged = !!data.named_calendars && draft.calendarId !== (basis?.default_calendar_id ?? '');
+  const scheduleChanged = data.supports_scheduled_calendar_defaults && !sameCalendarDefaultChange(draft.calendarChange, basis?.calendar_default_change ?? null);
   const formatChoices = [...new Set([institutionLocale, 'en-AU', 'en-GB', 'en-IN', 'en-US', 'en-CA', draft.formatLocale].filter((value): value is string => !!value))];
   const values = { code: draft.code.trim().toUpperCase(), name: draft.name.trim(), award: draft.award.trim(), department_id: draft.department_id,
     ...(data.supports_programme_terminology && terminologyChanged ? { terminology } : {}),
     ...(formatChanged ? { format_locale: draft.formatLocale || null } : {}),
-    ...(calendarChanged ? { default_calendar_id: draft.calendarId || null } : {}) };
+    ...(calendarChanged ? { default_calendar_id: draft.calendarId || null } : {}),
+    ...(scheduleChanged ? { calendar_default_change: draft.calendarChange } : {}) };
   const dirty = JSON.stringify(draft) !== JSON.stringify(fieldsFrom(basis));
   const disabled = locked || writer.locked || stale;
   useScreenExitGuard({ dirty: dirty && !writer.pending, message: 'Discard these unsaved programme details?' });
@@ -88,6 +96,8 @@ function ProgrammeEditor({ initial, data, writer, inherited, institutionLocale, 
     {data.named_calendars?.length ? <ChoiceMenu showLabel wrapSelectedLabel label="Default academic calendar" value={draft.calendarId} disabled={disabled}
       options={[{ value:'', label:'Use institution calendar' }, ...data.named_calendars.map(item => ({ value:item.id, label:item.name }))]}
       onChange={value => set('calendarId', value)} /> : null}
+    {data.supports_scheduled_calendar_defaults && data.named_calendars?.length ? <AcademicCalendarDefaultFields
+      calendars={data.named_calendars} change={draft.calendarChange} disabled={disabled} onChange={value => set('calendarChange', value)} /> : null}
     {data.supports_programme_terminology ? <AcademicTerminologyFields values={draft.terminology} inherited={inherited} disabled={disabled}
       onChange={value => set('terminology', value)} /> : null}
     {data.supports_programme_format_locale ? <Disclosure title="Regional format">
@@ -105,9 +115,12 @@ function ProgrammeEditor({ initial, data, writer, inherited, institutionLocale, 
       const changedTerms = terminologyChanged ? terminologyFields.flatMap(({ key, label }) =>
         terminology[key] !== basis?.terminology?.[key] ? [`${label} → ${terminology[key] ?? inherited?.[key] ?? 'Institution wording'}`] : []) : [];
       const calendar = data.named_calendars?.find(item => item.id === draft.calendarId);
+      const scheduled = draft.calendarChange;
+      const next = data.named_calendars?.find(item => item.id === scheduled?.calendar_id);
       Alert.alert(`Save ${values.name}?`, [[values.code, values.award, department?.name].filter(Boolean).join(' · '), ...changedTerms,
         ...(formatChanged ? [`Regional format → ${draft.formatLocale ? displayLanguage(draft.formatLocale) : 'Institution default'}`] : []),
-        ...(calendarChanged ? [`Calendar for new courses → ${calendar?.name ?? 'Institution calendar'}`] : [])].join('\n'), [
+        ...(calendarChanged ? [`Calendar for new courses → ${calendar?.name ?? 'Institution calendar'}`] : []),
+        ...(scheduleChanged ? [scheduled ? `${next?.name ?? 'Institution calendar'} from ${workspaceDateLabel(scheduled.effective_on)}` : 'Remove the scheduled calendar change'] : [])].join('\n'), [
         { text: 'Keep editing', style: 'cancel' },
         { text: 'Save programme', onPress: () => {
           void writer.run({ operation: 'academicProgramme', resource: id, method: 'PUT', body: { ...values, expected_revision: basis?.revision ?? 0 } })
@@ -125,5 +138,6 @@ function ProgrammeEditor({ initial, data, writer, inherited, institutionLocale, 
 
 function fieldsFrom(source?: AcademicProgramme): Draft {
   return { code: source?.code ?? '', name: source?.name ?? '', award: source?.award ?? '', department_id: source?.department_id ?? null,
-    terminology: terminologyOverrides(source?.terminology ?? {}), formatLocale: source?.format_locale ?? '', calendarId: source?.default_calendar_id ?? '' };
+    terminology: terminologyOverrides(source?.terminology ?? {}), formatLocale: source?.format_locale ?? '', calendarId: source?.default_calendar_id ?? '',
+    calendarChange: source?.calendar_default_change ?? null };
 }

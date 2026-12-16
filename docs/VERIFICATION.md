@@ -409,6 +409,22 @@ the backend build, three Expo exports and conformance revision 603 passed.
 Native runtime and rendered Simulation checks remain open.
 [Calendar defaults evidence](../artifacts/beta-polish-local/international-operations/calendar-defaults/verification.json).
 
+Scheduled calendar defaults use migration 360. The isolated migrator applied it
+once and made no changes on repeat. Compiled HTTP accepted a future programme
+change, rejected a past date, preserved the pending change on an older edit,
+cancelled it by revision, and replayed the original receipt. The existing
+course retained its exact teaching period. A selected-world programme read
+changed at the recorded virtual instant. A separate campus run checked the
+milliseconds immediately before and at Kathmandu midnight after the campus
+clock had been changed to Perth. Live and siblings kept their original values.
+The ordinary web workflow saved, reloaded and removed a campus change, scheduled
+a programme change and checked that new course setup still used the current
+calendar before activation. Rendered captures cover 320, 393 and 1,024 px.
+All 14 focused backend and 2,397 mobile tests, both type checks, the backend
+build, three Expo exports and conformance revision 604 passed. Native runtime
+and rendered Simulation walkthroughs remain open.
+[Scheduled calendar defaults evidence](../artifacts/beta-polish-local/international-operations/scheduled-calendar-defaults/verification.json).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

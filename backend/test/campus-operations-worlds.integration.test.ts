@@ -59,13 +59,14 @@ describe.skipIf(!enabled || !target)('Published asset operations in actual isola
         const database = new Kysely<Database>({ dialect: { createDriver: () => driver, createAdapter: () => compiler.createAdapter(),
           createQueryCompiler: () => compiler.createQueryCompiler(), createIntrospector: connection => compiler.createIntrospector(connection) } }) as DatabaseService;
         opened.push(database); namespaces.push(namespace);
-        const environment = simulationRequestEnvironment({ institution_id: f.schoolId, scenario_id: scenarioId, run_id: runId,
-          virtual_now: f.now, source_snapshot_ref: `sha256:${snapshot.content_hash}`, manifest_ref: 'campus-operations-actual-cow', checked_at: f.now });
+        const at = (virtual_now: string) => simulationRequestEnvironment({ institution_id: f.schoolId, scenario_id: scenarioId, run_id: runId,
+          virtual_now, source_snapshot_ref: `sha256:${snapshot.content_hash}`, manifest_ref: 'campus-operations-actual-cow', checked_at: f.now });
+        const environment = at(f.now);
         const resources = new SimulationResourceStore(store.pool, environment), effects = new ExecutionEffectRouter();
         effects.bindSimulationSinks({ environment, sinks: EXECUTION_EFFECT_KINDS.map(kind => resources.sink(kind)) });
         bindSimulationResources({ environment, artifacts: resources, effects, effectReplay: resources });
         return { ...campusOperationsServices(database), database, namespace,
-          run: <T>(operation: () => Promise<T>) => executionEnvironmentStorage.run(environment, operation) };
+          run: <T>(operation: () => Promise<T>, virtual_now = f.now) => executionEnvironmentStorage.run(at(virtual_now), operation) };
       };
       const world = await open(), sibling = await open();
       await db.updateTable("progressive_onboarding_workspaces").set({
@@ -108,6 +109,20 @@ describe.skipIf(!enabled || !target)('Published asset operations in actual isola
           ...capturedPreferences, campus_format: { campus_id: regionalCampusId, locale: 'en-IE', source: 'campus' },
           campus_terminology: { campus_id: regionalCampusId, overrides: branchTerms },
         });
+
+        const effective_on = new Date(Date.parse(f.now) + 3*86_400_000).toISOString().slice(0,10);
+        const calendarChange = { effective_on, calendar_id:null };
+        const scheduled = await world.topology.updateCampus(f.user,f.schoolId,regionalCampusId,
+          {...legacy,expected_revision:regional.revision+1,timezone:'Asia/Kathmandu',calendar_default_change:calendarChange},resourceLoanRequest(f.user));
+        expect(scheduled).toMatchObject({default_calendar_id:calendar.id,calendar_default_change:calendarChange});
+        const moved = await world.topology.updateCampus(f.user,f.schoolId,regionalCampusId,
+          {...legacy,expected_revision:scheduled.revision,timezone:'Australia/Perth'},resourceLoanRequest(f.user));
+        expect(moved.calendar_default_change).toEqual(calendarChange);
+        const instant = Date.parse(effective_on + 'T00:00:00Z') - (5*60+45)*60_000;
+        const at = async (time:number) => world.run(async()=>
+          (await world.topology.workspace(f.user,f.schoolId)).campuses.find(campus=>campus.id===regionalCampusId),new Date(time).toISOString());
+        expect(await at(instant-1)).toMatchObject({default_calendar_id:calendar.id,calendar_default_change:calendarChange});
+        expect(await at(instant)).toMatchObject({default_calendar_id:null,calendar_default_change:null});
 
         let map = await world.operations.view(f.borrower, f.schoolId, { campus_id: f.campusId });
         expect(map.environment).toEqual({ kind: 'simulation', namespace_id: world.namespace });

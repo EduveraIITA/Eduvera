@@ -1,0 +1,50 @@
+{
+  "baseline": "9c3544b59d4385ac538a2d796da6309517c856ce",
+  "scope": "One scheduled campus or programme default change, with a retained effective instant and revisioned replace or cancel",
+  "migration": {
+    "number": 360,
+    "database": "isolated PostgreSQL",
+    "applied": true,
+    "repeat": "no changes"
+  },
+  "backend": {
+    "passed": 14,
+    "typecheck": "passed",
+    "build": "passed",
+    "details": "backend-tests.txt"
+  },
+  "mobile": {
+    "passed": 2397,
+    "command": "node --import tsx --test --test-reporter=tap test/*.test.ts",
+    "typecheck": "passed",
+    "expo_exports_passed": [
+      "web",
+      "ios",
+      "android"
+    ]
+  },
+  "browser": {
+    "result": "passed",
+    "receipt": "browser/browser-receipt.json",
+    "widths": [
+      320,
+      393,
+      1024
+    ]
+  },
+  "simulation": {
+    "revision": 604,
+    "fingerprint": "sha256:f84d7e8011bee9d151b3385fab5516e37ae68305219a21928933f18365df6873",
+    "verified": [
+      "programme activates at the exact recorded instant and replays its pre-activation receipt",
+      "campus reset activates at Kathmandu midnight despite a later Perth time zone edit",
+      "source and siblings retain original campus and programme configuration"
+    ]
+  },
+  "open": [
+    "combined-scope conflicts",
+    "intake and grading consumers",
+    "native runtime walkthrough",
+    "rendered Simulation walkthrough"
+  ]
+}

@@ -55,7 +55,7 @@ export class LearningOfferingsService {
     assignmentId.parse(id);
     return this.db.transaction().execute(async tx => {
       const school = await this.context.setup(tx, user);
-      return saveAcademicProgramme(tx, school.id, id, user.id, body);
+      return saveAcademicProgramme(tx, school.id, id, user.id, school.timezone, body);
     });
   }
   private async summary(tx: Transaction<Database>, user: AuthUser, school: { id: string; today: string; actor: { person_id: string } }, source: { id: string; name: string; revision: number }, manager: boolean): Promise<LearningOfferingSummary> {
