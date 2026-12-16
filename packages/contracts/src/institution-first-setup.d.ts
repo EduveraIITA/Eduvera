@@ -32,6 +32,7 @@ export interface InstitutionPresentation {
   locale_source: 'explicit' | 'country_default' | 'app_default';
   education_modes: EducationMode[];
   terminology: InstitutionTerminology;
+  campus_format?: { campus_id: string; revision: number; locale: string | null; source: 'campus' | 'institution' | 'app_default' };
 }
 export interface SaveInstitutionFirstSetup {
   request_id: string;

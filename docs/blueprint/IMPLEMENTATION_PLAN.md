@@ -33,8 +33,11 @@ The member-safe institution presentation read supplies approved vocabulary and
 locale. Academic Setup uses it for its display defaults. The restricted staff
 Assessment form uses it for the subject label and reviewed date format while
 keeping the actual assessment time zone. Existing Campus Setup reads are still
-used for authorised campus and room placement. Per-campus and programme-specific
-overrides, versioned starter templates and wider propagation remain open.
+used for authorised campus and room placement. Campus Setup now saves and resets
+a campus regional format using the existing campus revision. Teaching Schedule
+month and year summaries apply the selected campus format or its inherited
+institution default. Campus vocabulary, programme overrides, versioned starter
+templates and wider propagation remain open.
 An eligible class teacher can now open Assessments from Areas and plan their
 first class test before receiving an examiner assignment. Workspace discovery
 and the assessment owner use the same dated teaching and reviewer scope.

@@ -548,6 +548,16 @@ answers and the administrative topology. The assigned-work-only boundary for
 visitors and external operators still applies.
 Simulation reads the captured preference in the selected world.
 
+Campus Setup owns the optional campus regional format. A blank override uses the
+institution format and then the app default. A campus format edit uses the current
+campus revision. An omitted field preserves the previous value for older clients.
+`GET /api/v1/schools/:schoolId/institution-setup/preferences/campuses/:campusId/`
+requires the same current membership and resolves an active campus in that exact
+institution. Its `campus_format` reports the campus, revision, locale and source.
+The institution-level locale and vocabulary keep their existing semantics.
+Teaching Schedule uses the campus format for month and year summary labels.
+Calendar identity, civil dates and the operating clock remain independent.
+
 Use BCP 47 language tags, Unicode locale conventions and named IANA zones. Keep civil
 date-only records as dates and timed records tied to an actual zone and instant when
 resolved. Calendar display, the first displayed weekday and real teaching days are

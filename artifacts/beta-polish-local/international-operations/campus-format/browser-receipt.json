@@ -1,0 +1,43 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "screen": "campus-format-editor",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "campus-format-editor",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "campus-format-editor",
+      "width": 1024,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "campus-format-saved",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "campus-format-saved",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "campus-format-saved",
+      "width": 1024,
+      "horizontalOverflow": 0
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "checks": [
+    "Admin set a campus format in the existing edit form, reloaded, then reset to the institution default",
+    "Staff read scoped regional formatting and retained the institution academic vocabulary",
+    "Campus clock retained after both saves"
+  ]
+}

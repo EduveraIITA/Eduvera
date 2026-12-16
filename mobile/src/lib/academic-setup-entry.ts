@@ -88,6 +88,9 @@ export type AcademicDisplayContext = {
 export const institutionPresentationPath = (schoolId: string) =>
   `/api/v1/schools/${encodeURIComponent(schoolId)}/institution-setup/preferences/`;
 
+export const campusPresentationPath = (schoolId: string, campusId: string) =>
+  `${institutionPresentationPath(schoolId)}campuses/${encodeURIComponent(campusId)}/`;
+
 export function academicDisplayContext(response: InstitutionPresentation | undefined, schoolId: string): AcademicDisplayContext | undefined {
   if (response?.schema_version !== 1 || response.school_id !== schoolId) return undefined;
   return { education_modes: response.education_modes, operating_locale: response.locale, terminology: response.terminology };

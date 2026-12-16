@@ -15,6 +15,8 @@ import { academicCoverageAvailable, academicCoverageBody, academicCoverageFinger
 import { nativeCalendarDay, nativeCalendarValidDate } from '../lib/native-calendar';
 import { useNativePendingAction } from '../lib/native-pending-action';
 import { useApi } from '../lib/query';
+import { campusPresentationPath, institutionPresentationPath } from '../lib/academic-setup-entry';
+import type { InstitutionPresentation } from '../../../packages/contracts/src/institution-first-setup';
 import { useOperationContext } from '../lib/use-operation-context';
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
 import { ControlButton, Facts, SegmentedControl } from '../ui/DomainControls';
@@ -34,6 +36,10 @@ function AcademicTeacherDay({href,schoolId,timeZone,date,today,onNavigate,choice
   const campus = useWorkspaceCampusView(timetableCampusParams(q,
     ['coverage', 'day_plan_id', 'schedule_id'].some(key => q.has(key))));
   const campusId = campus.campusId ?? '';
+  const preferences = useApi<InstitutionPresentation>(campusId ? campusPresentationPath(schoolId, campusId) : institutionPresentationPath(schoolId));
+  const approved = preferences.isSuccess && !preferences.isError && preferences.data?.school_id === schoolId
+    && preferences.data.schema_version === 1 ? preferences.data : undefined;
+  const locale = campusId ? (approved?.campus_format?.campus_id === campusId ? approved.campus_format.locale : undefined) : approved?.locale;
   const campusRoute = timetableCampusRoute(campusId, campus.followsShared);
   const path = academicTeacherRead(schoolId,date), query = useApi<TeacherDay>(path, { refetchInterval: 15_000 });
   const range = academicSummaryRange(date, view);
@@ -78,12 +84,12 @@ function AcademicTeacherDay({href,schoolId,timeZone,date,today,onNavigate,choice
     {view !== 'day' && summary.isPending ? <Loading /> : view !== 'day' && !summaryData
       ? <Empty title="Teaching overview could not load" message={summary.error?.message} onRetry={() => void summary.refetch()} />
       : view === 'year' ? <Section title="Teaching year">{yearRows.length ? yearRows.map(month =>
-        <Row key={month.date} title={new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(month.date + 'T12:00:00Z'))}
+        <Row key={month.date} title={new Intl.DateTimeFormat(locale ?? 'en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(month.date + 'T12:00:00Z'))}
           detail={[countLabel(month.periods, 'period'), month.pending ? `${month.pending} pending` : '', month.declined ? `${month.declined} declined` : '',
             month.cancelled ? `${month.cancelled} cancelled` : ''].filter(Boolean).join(' · ')} onPress={() => selectDate(month.date, 'month')} />)
         : <Empty title={campusId ? 'No teaching periods at the selected campus' : 'No teaching periods this year'} />}</Section>
       : view === 'month' ? <Section title="Teaching month">{monthRows.map(row =>
-        <Row key={row.date} title={workspaceDateLabel(row.date)}
+        <Row key={row.date} title={workspaceDateLabel(row.date, {locale})}
           detail={[countLabel(row.periods, 'period'), countLabel(row.classes, 'class', 'classes'), row.pending ? `${row.pending} response needed` : '',
             row.declined ? `${row.declined} declined` : '', row.cancelled ? `${row.cancelled} cancelled` : ''].filter(Boolean).join(' · ')}
           status={row.date === date ? 'Selected date' : undefined} onPress={() => selectDate(row.date, 'day')} />)}</Section> : null}

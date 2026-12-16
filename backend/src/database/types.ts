@@ -165,6 +165,7 @@ export interface InstitutionCampusTable {
   status: Generated<"active" | "inactive">; is_primary: Generated<boolean>;
   address_line: Generated<string>; city: Generated<string>; state: Generated<string>;
   country_code: Generated<string | null>;
+  format_locale: Generated<string | null>;
   postal_code: Generated<string>; timezone: Generated<string>; revision: Generated<number>;
   created_by: string | null; updated_by: string | null; created_at: Timestamp; updated_at: Timestamp;
 }

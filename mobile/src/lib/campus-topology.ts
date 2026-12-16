@@ -10,12 +10,20 @@ const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}(?:-[0-9a-
 export function currentCampusTopology(value:InstitutionSetup,school:string){if(value.school?.id!==school||['campuses','spaces','resource_types','holdings','classes','staff','observation_sources','readiness','activity','signals'].some(key=>!Array.isArray(value[key as keyof InstitutionSetup])))throw new Error('Current campus setup could not be confirmed for this institution.');return value;}
 const text=(value:string,min:number,max:number)=>value.trim().length>=min&&value.trim().length<=max;
 function validParent<T extends {id:string}>(rows:T[],id:string|undefined,parent:string,parentOf:(row:T)=>string|null){let next=parent;const seen=new Set<string>();while(next){if(next===id||seen.has(next))return false;seen.add(next);const row=rows.find(r=>r.id===next);if(!row)return false;next=parentOf(row)??'';}return true;}
-export function topologyCampusBody(data:InstitutionSetup,current:InstitutionCampus|undefined,input:{name:string;code:string;type:string;status:string;primary:boolean;parent:string;address:string;city:string;state:string;postal:string;timezone:string;country?:string}){
+export function topologyCampusBody(data:InstitutionSetup,current:InstitutionCampus|undefined,input:{name:string;code:string;type:string;status:string;primary:boolean;parent:string;address:string;city:string;state:string;postal:string;timezone:string;country?:string;formatLocale?:string}){
  const timezone=input.timezone.trim(), country=input.country?.trim().toUpperCase();
+ const formatLocale = input.formatLocale?.trim();
+ let format: { format_locale?: string | null } = {};
+ if (data.supports_campus_format_locale && formatLocale !== undefined && formatLocale !== (current?.format_locale ?? '')) {
+   try {
+     if (formatLocale.length > 80) throw new RangeError();
+     format = { format_locale: formatLocale ? new Intl.Locale(formatLocale).toString() : null };
+   } catch { throw new Error('Enter a valid regional format, such as en-GB.'); }
+ }
  if(!isInstitutionTimeZone(timezone))throw new Error('Choose the time zone this campus uses.');
  if(country&&!/^[A-Z]{2}$/.test(country))throw new Error('Choose a valid country or territory.');
  if(!text(input.name,2,160)||!/^[A-Z0-9][A-Z0-9_-]{0,31}$/.test(input.code.trim().toUpperCase())||!['main','branch','learning_centre','virtual'].includes(input.type)||!['active','inactive'].includes(input.status)||!text(input.address,0,240)||!text(input.city,0,100)||!text(input.state,0,100)||!text(input.postal,0,16)||!validParent(data.campuses,current?.id,input.parent,c=>c.parent_campus_id)||current&&!data.campuses.some(c=>c.id===current.id&&c.revision===current.revision))throw new Error('Review the campus name, unique code and parent campus.');
- return{name:input.name.trim(),code:input.code.trim().toUpperCase(),campus_type:input.type,status:input.status,is_primary:input.primary,parent_campus_id:input.parent||null,address_line:input.address.trim(),city:input.city.trim(),state:input.state.trim(),postal_code:input.postal.trim(),timezone,...country!==undefined?{country_code:country||null}:{},...current?{expected_revision:current.revision}:{}};
+ return{name:input.name.trim(),code:input.code.trim().toUpperCase(),campus_type:input.type,status:input.status,is_primary:input.primary,parent_campus_id:input.parent||null,address_line:input.address.trim(),city:input.city.trim(),state:input.state.trim(),postal_code:input.postal.trim(),timezone,...format,...country!==undefined?{country_code:country||null}:{},...current?{expected_revision:current.revision}:{}};
 }
 export function topologySpaceBody(data:InstitutionSetup,current:CampusSpace,input:{campus:string;parent:string;name:string;code:string;kind:string;capacity:string;accessible:boolean;bookable:boolean;status:string}){
  const campus=data.campuses.find(c=>c.id===input.campus&&(c.status==='active'||c.id===current.campus_id)),places=data.spaces.filter(s=>s.campus_id===input.campus);
@@ -89,6 +97,8 @@ export function campusTopologyResultPath(value:unknown,action:NativePendingActio
  const result=value as Record<string,unknown>|null,kind=action.source?.kind;if(!result||!uuid(result.id)||result.school_id!==action.scope.schoolId||action.payload.kind!=='json')throw new Error('The exact owning campus setup result is unavailable.');
  if(isSourceReceiptAction(action)&&result.command_id!==action.clientId)throw new Error('The response belongs to a different source command.');
  const b=JSON.parse(action.payload.body) as Record<string,unknown>,source=action.source!,placement=kind==='topology_class_placement'||kind==='topology_staff_placement';
+ if ((kind === 'topology_campus' || kind === 'campus_creation') && 'format_locale' in b && result.format_locale !== b.format_locale)
+   throw new Error('The campus response did not confirm the selected regional format.');
  if(kind==='topology_source_registration'){
    const capabilities=Array.isArray(result.capabilities)?result.capabilities:[];
    const requested=Array.isArray(b.capabilities)?b.capabilities:[];

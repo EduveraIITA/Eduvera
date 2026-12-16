@@ -42,6 +42,22 @@ test('campuses save a scoped country and named time zone without changing the in
   assert.deepEqual(institutionCountryTimeZones('IN'), ['Asia/Kolkata']);
   assert.ok(institutionCountryTimeZones('AU').includes('Australia/Perth'));
 });
+test('campus format is revisioned, preserves old requests, and requires an exact save response', () => {
+  const campusRow = { ...data.campuses[0]!, format_locale: 'en-GB' };
+  const supported = { ...data, supports_campus_format_locale: true as const };
+  const input = {name:'Main campus',code:'main',type:'main',status:'active',primary:true,parent:'',address:'',city:'',state:'',postal:'',timezone:'Asia/Kolkata'};
+  const body = topologyCampusBody(supported, campusRow, { ...input, formatLocale: 'EN-us' });
+  assert.equal(body.format_locale, 'en-US');
+  assert.equal(body.expected_revision, 2);
+  assert.equal(topologyCampusBody(supported, campusRow, { ...input, formatLocale: '' }).format_locale, null);
+  assert.equal('format_locale' in topologyCampusBody(supported, campusRow, input), false);
+  assert.equal('format_locale' in topologyCampusBody(data, campusRow, { ...input, formatLocale: 'en-US' }), false);
+  assert.throws(() => topologyCampusBody(supported, campusRow, { ...input, formatLocale: 'invalid_locale' }), /valid regional format/);
+  const request = action(`campuses/${campus}/`, body, 'topology_campus', campus, 2);
+  const result = { ...body, id: campus, school_id: school, revision: 3 };
+  assert.equal(campusTopologyResultPath(result, request), root);
+  assert.throws(() => campusTopologyResultPath({ ...result, format_locale: 'en-GB' }, request), /regional format/);
+});
 test('observation approval binds an exact capability and active area, equipment distinguishes pools from individual identities',()=>{
  const input={kind:'device',label:'Gate reader',externalRef:'reader-001',capability:'observe:gate.movement',scope:'space',campus,space:child,confirmed:true};assert.deepEqual(topologySourceBody(data,input).capabilities,['observe:gate.movement']);assert.throws(()=>topologySourceBody(data,{...input,confirmed:false}));assert.throws(()=>topologySourceBody(data,{...input,campus:other}));assert.throws(()=>topologySourceBody(data,{...input,capability:'decide:attendance'}));assert.equal(topologySourceBody(data,{...input,scope:'institution'}).scope_id,null);
  const item={campus,space:child,type:other,name:'Desks',quantity:'24',tag:'',state:'available',notes:''};assert.equal(topologyHoldingCreateBody(data,item).quantity,24);assert.throws(()=>topologyHoldingCreateBody(data,{...item,tag:'TAG'}));const individual={...data,resource_types:[{...data.resource_types[0]!,tracking_mode:'individual' as const}]};assert.throws(()=>topologyHoldingCreateBody(individual,item));assert.equal(topologyHoldingCreateBody(individual,{...item,tag:'PC-1',quantity:'1'}).quantity,1);

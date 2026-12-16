@@ -131,6 +131,29 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Institution first
       schema_version: 1, school_id: f.id, profile_revision: 2, locale: "en-GB", locale_source: "country_default",
       education_modes: ["higher_education"], terminology: { subject: "Module" },
     });
+    const siteInput = { name: "Perth study centre", code: "PERTH", campus_type: "learning_centre", country_code: "AU", timezone: "Australia/Perth" };
+    const site = await f.session.json<{ id: string; revision: number }>(topology + "campuses/", "POST", {
+      ...siteInput, format_locale: "EN-us",
+    });
+    const siteDisplay = `${display}campuses/${site.id}/`;
+    const siteWrite = `${topology}campuses/${site.id}/`;
+    expect(await staff.json(siteDisplay)).toMatchObject({
+      locale: "en-GB", terminology: { subject: "Module" },
+      campus_format: { campus_id: site.id, revision: site.revision, locale: "en-US", source: "campus" },
+    });
+    const invalidCampusRead = `/api/v1/schools/${foreign.id}/institution-setup/preferences/campuses/${site.id}/`;
+    expect((await foreign.session.request(invalidCampusRead)).status).toBe(404);
+    expect((await staff.request(siteWrite, "PATCH", { ...siteInput, expected_revision: site.revision, format_locale: null })).status).toBe(403);
+    expect((await f.session.request(siteWrite, "PATCH", { ...siteInput, expected_revision: site.revision, format_locale: "bad_format" })).status).toBe(400);
+    const { timezone: _originalZone, ...legacyInput } = siteInput;
+    const legacySite = await f.session.json<{ revision: number }>(siteWrite, "PATCH", { ...legacyInput, expected_revision: site.revision });
+    expect(legacySite).toMatchObject({ format_locale: "en-US", timezone: "Australia/Perth" });
+    expect((await f.session.request(siteWrite, "PATCH", { ...legacyInput, expected_revision: site.revision, format_locale: null })).status).toBe(409);
+    const resetSite = await f.session.json<{ revision: number }>(siteWrite, "PATCH", { ...legacyInput, expected_revision: legacySite.revision, format_locale: null });
+    expect(resetSite).toMatchObject({ format_locale: null, timezone: "Australia/Perth" });
+    expect(await staff.json(siteDisplay)).toMatchObject({
+      campus_format: { campus_id: site.id, revision: resetSite.revision, locale: "en-GB", source: "institution" },
+    });
     expect((await staff.request(profilePath, "PATCH", complete)).status).toBe(404);
     await f.session.json(profilePath, "PATCH", {
       ...complete, request_id: randomUUID(), expected_revision: 2,
@@ -145,6 +168,7 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Institution first
     await db.updateTable("school_memberships").set({ is_active: false })
       .where("school_id", "=", f.id).where("user_id", "=", user.id).execute();
     expect((await returning.request(display)).status).toBe(403);
+    expect((await returning.request(siteDisplay)).status).toBe(403);
   }, 30_000);
 
   it("keeps existing campus timezone authority and rejects cross-workspace edits", async () => {

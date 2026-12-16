@@ -16,6 +16,11 @@ export class InstitutionSetupController {
     return this.setup.memberPresentation(request.authUser, schoolId);
   }
 
+  @Get("preferences/campuses/:campusId/")
+  campusPreferences(@Req() request: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("campusId") campusId: string) {
+    return this.setup.memberPresentation(request.authUser, schoolId, campusId);
+  }
+
   @Post("retained-writes/:id/discard/") @HttpCode(200)
   discardWrite(@Req() request: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("id") id: string) {
     return this.setup.discardSetupWrite(request.authUser, schoolId, id);

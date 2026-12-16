@@ -1,4 +1,5 @@
 import { institutionCountryName, institutionCountryTimeZones } from '../../../packages/contracts/src/institution-geography';
+import { displayLanguage, previewWorkspaceDate, workspaceLanguages } from '../lib/institution-first-setup';
 import { CountryChoice, TimeZoneChoice } from '../ui/InstitutionGeographyFields';
 import { campusPlacementCreateHref } from '../lib/campus-placement-route';
 import { workspaceDateLabel, countLabel, staffCodeLabel } from '../lib/workspace-labels';
@@ -234,6 +235,8 @@ function TopologyWorkspace({ href, onNavigate, schoolId, initialCampusId }: Prop
  </>;
  if (view === 'settings') return <>{back}{feedback}<PageTitle title="Campus settings" />{scope}
    <Facts items={[{label:'Code',value:selected.code},{label:'Type',value:label(selected.campus_type)},{label:'Time zone',value:selected.timezone}, ...(selected.country_code ? [{label:'Country or territory',value:institutionCountryName(selected.country_code, data.school.operating_locale ?? 'en')}] : [])]} />
+   {data.supports_campus_format_locale ? <Row variant="plain" title="Regional date format"
+     detail={`${selected.format_locale ? displayLanguage(selected.format_locale) : 'Institution default'} · ${previewWorkspaceDate(selected.format_locale ?? data.school.operating_locale ?? null)}`} /> : null}
    <ControlButton title="Edit campus" kind="primary" disabled={locked} onPress={()=>setEditor({kind:'campus',id:campusId})} />
    <ListGroup inset borderless>
      <Row variant="plain" icon="building" title="Add campus" onPress={locked ? undefined : () => setEditor({kind:'campus'})} />
@@ -312,7 +315,7 @@ function TopologyRecordEditor({editor,data,campusId,root,write,reload,onClose,ba
  const campusRow=editor.kind==='campus'?data.campuses.find(c=>c.id===editor.id):undefined,spaceRow=editor.kind==='space'?data.spaces.find(s=>s.id===editor.id):undefined,classRow=editor.kind==='class'?data.classes.find(c=>c.id===editor.id):undefined,staffRow=editor.kind==='staff'?data.staff.find(s=>s.id===editor.id):undefined,sourceRecord=campusRow??spaceRow??classRow??staffRow;
  const savedPlacementCampus=classRow?.campus_id??staffRow?.campus_id;
  const placementCampus=data.campuses.some(campus=>campus.id===savedPlacementCampus&&campus.status==='active')?savedPlacementCampus:campusId;
- const [reviewed,setReviewed]=useState(sourceRecord),initial=useRef({eligibility:hostelEligibilityDraft(spaceRow?.attributes?.hostel_eligibility),name:campusRow?.name??spaceRow?.name??'',code:campusRow?.code??spaceRow?.code??'',campus:spaceRow?.campus_id??placementCampus??'',parent:campusRow?.parent_campus_id??spaceRow?.parent_space_id??'',kind:campusRow?.campus_type??spaceRow?.kind??(editor.kind==='campus'&&!data.campuses.some(campus=>campus.campus_type==='main')?'main':'branch'),status:campusRow?.status??spaceRow?.status??'active',primary:campusRow?.is_primary??(editor.kind==='campus'&&data.campuses.length===0),address:campusRow?.address_line??'',city:campusRow?.city??'',state:campusRow?.state??'',postal:campusRow?.postal_code??'',country:campusRow?.country_code??(!editor.id&&!data.campuses.length?data.school.starting_country_code??'':''),timezone:campusRow?.timezone??data.school.timezone,capacity:spaceRow?.capacity?String(spaceRow.capacity):'',examSeats:String(spaceRow?.exam_capacity??''),avNotes:spaceRow?.av_notes??'',accessible:spaceRow?.is_accessible??false,bookable:spaceRow?.is_bookable??false,space:classRow?.home_space_id??'',date:'',sourceKind:'device',externalRef:'',capability:'observe:gate.movement',scope:'campus',confirmed:false}),[form,setForm]=useState(initial.current),[error,setError]=useState(''),[preparing,setPreparing]=useState(false),pending=useRef(false),clock=useOperationClock(`${root}:${editor.kind}:${editor.id??'new'}`),capture=useOperationContext(`${root}:${editor.kind}:${editor.id??'new'}`);
+ const [reviewed,setReviewed]=useState(sourceRecord),initial=useRef({eligibility:hostelEligibilityDraft(spaceRow?.attributes?.hostel_eligibility),name:campusRow?.name??spaceRow?.name??'',code:campusRow?.code??spaceRow?.code??'',campus:spaceRow?.campus_id??placementCampus??'',parent:campusRow?.parent_campus_id??spaceRow?.parent_space_id??'',kind:campusRow?.campus_type??spaceRow?.kind??(editor.kind==='campus'&&!data.campuses.some(campus=>campus.campus_type==='main')?'main':'branch'),status:campusRow?.status??spaceRow?.status??'active',primary:campusRow?.is_primary??(editor.kind==='campus'&&data.campuses.length===0),address:campusRow?.address_line??'',city:campusRow?.city??'',state:campusRow?.state??'',postal:campusRow?.postal_code??'',country:campusRow?.country_code??(!editor.id&&!data.campuses.length?data.school.starting_country_code??'':''),timezone:campusRow?.timezone??data.school.timezone,formatLocale:campusRow?.format_locale??'',capacity:spaceRow?.capacity?String(spaceRow.capacity):'',examSeats:String(spaceRow?.exam_capacity??''),avNotes:spaceRow?.av_notes??'',accessible:spaceRow?.is_accessible??false,bookable:spaceRow?.is_bookable??false,space:classRow?.home_space_id??'',date:'',sourceKind:'device',externalRef:'',capability:'observe:gate.movement',scope:'campus',confirmed:false}),[form,setForm]=useState(initial.current),[error,setError]=useState(''),[preparing,setPreparing]=useState(false),pending=useRef(false),clock=useOperationClock(`${root}:${editor.kind}:${editor.id??'new'}`),capture=useOperationContext(`${root}:${editor.kind}:${editor.id??'new'}`);
  const update = <K extends keyof typeof form>(key: K, value: typeof form[K]) => {
    setForm(previous => ({
      ...previous,
@@ -331,7 +334,7 @@ function TopologyRecordEditor({editor,data,campusId,root,write,reload,onClose,ba
  const fingerprint=(record:typeof sourceRecord)=>JSON.stringify(record&&('class_revision'in record?{id:record.id,revision:record.placement_revision,placement:record.placement_id,date:record.effective_from}:'staff_code'in record?{id:record.id,revision:record.assignment_revision,assignment:record.assignment_id,date:record.effective_from}:{id:record.id,revision:record.revision})),changed=!!editor.id&&fingerprint(sourceRecord)!==fingerprint(reviewed),dirty=JSON.stringify(form)!==JSON.stringify(initial.current),locked=write.locked||preparing;
  useScreenExitGuard({blocked:write.busy||preparing,dirty:dirty&&!write.action,onLeave:onClose});
  const save=async(reviewOnly=false)=>{if(locked||pending.current)return;pending.current=true;setPreparing(true);setError('');try{const assertCurrent=capture(),fresh=await reload();assertCurrent();const record=editor.kind==='campus'?fresh.campuses.find(c=>c.id===editor.id):editor.kind==='space'?fresh.spaces.find(s=>s.id===editor.id):editor.kind==='class'?fresh.classes.find(c=>c.id===editor.id):editor.kind==='staff'?fresh.staff.find(s=>s.id===editor.id):undefined;if(reviewOnly){if(editor.id&&!record)throw new Error('This exact record is no longer available.');setReviewed(record);return;}if(editor.id&&(!record||fingerprint(record)!==fingerprint(reviewed)))throw new Error('This exact source changed. Your entries are kept; review its current version.');let body:Record<string,unknown>,path='',method:'POST'|'PATCH'='POST',kind='',revision=0;
- if(editor.kind==='campus'){const current=record as InstitutionCampus|undefined;body=topologyCampusBody(fresh,current,{name:form.name,code:form.code,type:form.kind,status:form.status,primary:form.primary,parent:form.parent,address:form.address,city:form.city,state:form.state,postal:form.postal,timezone:form.timezone,...form.kind==='virtual' ? {} : {country:form.country}});path=`${root}campuses/${editor.id?`${editor.id}/`:''}`;method=editor.id?'PATCH':'POST';kind=editor.id?'topology_campus':'campus_creation';revision=current?.revision??0;}
+ if(editor.kind==='campus'){const current=record as InstitutionCampus|undefined;body=topologyCampusBody(fresh,current,{name:form.name,code:form.code,type:form.kind,status:form.status,primary:form.primary,parent:form.parent,address:form.address,city:form.city,state:form.state,postal:form.postal,timezone:form.timezone,formatLocale:form.formatLocale,...form.kind==='virtual' ? {} : {country:form.country}});path=`${root}campuses/${editor.id?`${editor.id}/`:''}`;method=editor.id?'PATCH':'POST';kind=editor.id?'topology_campus':'campus_creation';revision=current?.revision??0;}
  else if(editor.kind==='space'){const current=record as CampusSpace;body = {
    ...topologySpaceBody(fresh,current,{campus:form.campus,parent:form.parent,name:form.name,code:form.code,kind:form.kind,capacity:form.capacity,accessible:form.accessible,bookable:form.bookable,status:form.status}),
    ...roomExamSetupBody(fresh.supports_room_exam_setup,
@@ -358,6 +361,10 @@ function TopologyRecordEditor({editor,data,campusId,root,write,reload,onClose,ba
  const campusMenu = <ChoiceMenu {...menu} label="Campus" value={form.campus}
    options={[{value:'',label:'Choose a campus'}, ...selectedCampuses.map(c=>({value:c.id,label:c.name}))]}
    onChange={id => {update('campus',id);update('space','');}} />;
+ const formatLocaleChoices = [...new Set([
+   ...(form.country ? workspaceLanguages.map(language => `${language}-${form.country}`) : workspaceLanguages),
+   'en-AU', 'en-GB', 'en-IN', 'en-US', 'en-CA', form.formatLocale,
+ ])].filter(Boolean).map(value => ({value,label:displayLanguage(value)})).sort((a, b) => a.label.localeCompare(b.label));
  const saveTitle = editor.kind === 'source' ? 'Approve and activate source' : editor.kind === 'class' ? 'Save class location'
    : editor.kind === 'staff' ? 'Save placement' : editor.kind === 'space' ? 'Save place' : 'Save campus';
  return <Section title={title} pageTitle>
@@ -381,6 +388,11 @@ function TopologyRecordEditor({editor,data,campusId,root,write,reload,onClose,ba
        }
      }} /> : null}
      <TimeZoneChoice value={form.timezone} countryCode={form.kind === 'virtual' ? '' : form.country} onChange={zone => update('timezone', zone)} disabled={locked} />
+     {data.supports_campus_format_locale ? <Disclosure title="Regional formats">
+       <ChoiceMenu {...menu} label="Date and number format" value={form.formatLocale}
+         options={[{value:'',label:'Use institution default'},...formatLocaleChoices]} onChange={value=>update('formatLocale',value)} />
+       <DomainText>{previewWorkspaceDate(form.formatLocale || data.school.operating_locale || null)}</DomainText>
+     </Disclosure> : null}
      {form.kind !== 'virtual' ? <Disclosure title="Address · optional">
        <Field label="Address" placeholder="e.g. 12 Park Road" value={form.address} onChangeText={v=>update('address',v)} maxLength={240} editable={!locked}/>
        <Field label="City" placeholder="e.g. Pune" value={form.city} onChangeText={v=>update('city',v)} maxLength={100} editable={!locked}/>

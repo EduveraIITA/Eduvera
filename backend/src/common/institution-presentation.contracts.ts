@@ -7,3 +7,12 @@ export const institutionTerminology = z.strictObject({
   learning_group: label, programme: label, subject: label,
   teaching_group: label, academic_period: label, home_room: label,
 });
+
+export function canonicalPresentationLocale(value: string | null | undefined) {
+  try { return value ? new Intl.Locale(value).toString() : null; }
+  catch { return null; }
+}
+
+export const presentationFormatLocale = z.string().trim().min(2).max(80)
+  .transform(canonicalPresentationLocale)
+  .refine((value): value is string => value !== null, "Choose a valid regional format.");

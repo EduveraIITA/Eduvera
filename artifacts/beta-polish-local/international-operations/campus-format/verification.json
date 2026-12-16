@@ -1,0 +1,17 @@
+{
+  "base_revision": "d3506468440dde480ba79ba28afd2b57984b5509",
+  "migration": "354_campus_format_locale.sql",
+  "migration_applied_and_replayed": true,
+  "simulation_conformance_revision": 590,
+  "simulation_conformance_digest": "sha256:1fc722315432ecb5e2e43626d64d834211814937c2cfcff6c0070b8287769049",
+  "passed": {
+    "institution_first_setup_compiled_http": 5,
+    "campus_operations_real_cow": 1,
+    "mobile": 2385,
+    "backend_typecheck": true,
+    "mobile_typecheck": true,
+    "backend_build": true,
+    "expo_web_export": true
+  },
+  "unrun": ["Teaching Schedule rendered preference change", "rendered Simulation", "native device acceptance", "production deployment"]
+}

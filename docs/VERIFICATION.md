@@ -210,6 +210,20 @@ revision 589 passed. The Simulation evidence is at service level. A native
 device and rendered Simulation were outside these checks.
 [First class-test evidence](../artifacts/beta-polish-local/international-operations/first-class-test/).
 
+Campus regional formatting exercised migration 354 on populated isolated
+PostgreSQL 17, followed by a migration replay. The compiled HTTP suite verifies
+active ordinary staff reads, cross-institution refusal, lost membership, invalid
+formats, stale edits, older-client omission and reset. It confirms that a campus
+format leaves the approved institution vocabulary and the operating zone intact.
+An actual copy-on-write branch captured the campus format and changed it through
+Campus Setup. Live and a sibling retained the original format. Both type checks,
+the backend build, web export and Simulation conformance revision 590 passed.
+All 2,385 mobile tests and all six targeted backend cases passed.
+The local web review used the existing editor at 320, 393 and 1,024 px and verified
+save, reload and reset. Rendering preference changes in the Teaching Schedule
+summary, rendered Simulation and native device checks remain open.
+[Campus regional format evidence](../artifacts/beta-polish-local/international-operations/campus-format/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile
