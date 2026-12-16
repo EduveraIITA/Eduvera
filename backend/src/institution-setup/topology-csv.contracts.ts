@@ -17,6 +17,6 @@ const basis = { command_id: z.uuid(), campus_id: z.uuid() };
 export const setupCsvSchema = z.discriminatedUnion('kind', [
   z.strictObject({ ...basis, kind: z.literal('spaces'), rows: z.array(space).min(1).max(100) }),
   z.strictObject({ ...basis, kind: z.literal('equipment'), rows: z.array(equipment).min(1).max(100) }),
-  z.strictObject({ command_id: basis.command_id, kind: z.literal('resource_types'), rows: z.array(resourceTypeCreate).min(1).max(100) }),
+  z.strictObject({ command_id: basis.command_id, kind: z.literal('resource_types'), rows: z.array(resourceTypeCreate.omit({ icon_code: true })).min(1).max(100) }),
 ]);
 export type SetupCsv = z.infer<typeof setupCsvSchema>;

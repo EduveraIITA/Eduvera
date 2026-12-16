@@ -1,3 +1,4 @@
+import { isResourceIconCode, type ResourceIconCode } from '../../../packages/contracts/src/resource-icons';
 import { campusResourceCategories, campusResourceTrackingModes, type CampusResourceHolding, type CampusResourceType } from '../../../packages/contracts/src/institution';
 import type { ResourceCondition, ResourceItemCreation, ResourceLoanDetail } from '../../../packages/contracts/src/wire/features/resources/resourceApi';
 import type { RecordedCommand } from './recorded-command';
@@ -78,13 +79,16 @@ export async function acceptedResourceItemBatch(command: RecordedCommand, result
   } catch { return false; }
 }
 
-export function resourceTypeBody(input: { code: string; name: string; category: string; tracking_mode: string; unit_label: string; is_active: boolean }, current?: CampusResourceType) {
+export function resourceTypeBody(input: { code: string; name: string; category: string; tracking_mode: string; unit_label: string; is_active: boolean; icon_code?: ResourceIconCode | null }, current?: CampusResourceType) {
   const code = input.code.trim().toUpperCase(), name = input.name.trim(), unit = input.unit_label.trim();
   const category = campusResourceCategories.find(value => value === input.category);
   const tracking = campusResourceTrackingModes.find(value => value === input.tracking_mode);
   if (!/^[A-Z0-9][A-Z0-9_-]{0,39}$/.test(code) || name.length < 2 || name.length > 120 || name.includes('\0') || unit.length < 1 || unit.length > 32 || unit.includes('\0') || !category || !tracking) throw new Error('Review the type code, name, category, tracking and unit label.');
   if (current && (!uuid(current.id) || !Number.isSafeInteger(current.revision) || current.revision < 1)) throw new Error('The current resource type could not be confirmed.');
-  return { code, name, category, tracking_mode: tracking, unit_label: unit, is_active: input.is_active, ...(current ? { expected_revision: current.revision } : {}) };
+  if (input.icon_code != null && !isResourceIconCode(input.icon_code)) throw new Error('Choose one of the available icons.');
+  return { code, name, category, tracking_mode: tracking, unit_label: unit, is_active: input.is_active,
+    ...(input.icon_code !== undefined ? { icon_code: input.icon_code } : {}),
+    ...(current ? { expected_revision: current.revision } : {}) };
 }
 export function resourceHoldingBody(current: CampusResourceHolding, values: { name: string; asset_tag: string; quantity: string; state: string; notes: string }) {
   const name = values.name.trim(), tag = values.asset_tag.trim();

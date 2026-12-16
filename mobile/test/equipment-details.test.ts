@@ -1,7 +1,10 @@
+import { resourceIconCodes } from '../../packages/contracts/src/resource-icons';
+import { productIconDefinitions } from '../src/ui/icon-semantics';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { CampusResourceHolding, CampusResourceType, CampusSpace } from '../../packages/contracts/src/institution';
-import { confirmsEquipmentDetails, equipmentCatalogueRows, equipmentDetailsBody, equipmentMaintenanceSummary, resourceTypeRows } from '../src/lib/equipment-details';
+import { confirmsEquipmentDetails, equipmentCatalogueRows, equipmentDetailsBody, equipmentMaintenanceSummary, equipmentIcon, resourceTypeRows } from '../src/lib/equipment-details';
 
 test('equipment edits submit only changes, preserving date-only values and explicit clears', () => {
   const previous = { manufacturer: 'Maker', serial_number: 'A-12', expires_on: '2028-08-24' };
@@ -94,4 +97,16 @@ test('equipment search resolves type codes by ID within the supplied inventory',
   assert.deepEqual(equipmentCatalogueRows(catalogue, [second], 'ART-KEYBOARD'), []);
   assert.deepEqual(equipmentCatalogueRows(catalogue, [first, second], 'digital-keys key-01'), []);
   assert.deepEqual(equipmentCatalogueRows(catalogue, [], 'ART-KEYBOARD'), []);
+});
+
+test('the shared icon codes match the writer and resolve to themed app icons', () => {
+  const writer = readFileSync(new URL('../../backend/src/institution-setup/resource-type.contracts.ts', import.meta.url), 'utf8');
+  const block = writer.match(/export const resourceIconCodes = \[([\s\S]*?)\] as const;/)?.[1] ?? '';
+  assert.deepEqual([...block.matchAll(/'([^']+)'/g)].map(match => match[1]), [...resourceIconCodes]);
+  for (const code of resourceIconCodes) assert.ok(productIconDefinitions[equipmentIcon('safety', 'Pump', code)]);
+  assert.equal(equipmentIcon('computer', 'Computer'), 'resource-computer');
+  assert.equal(equipmentIcon('other', 'Digital Piano'), 'resource-music');
+  assert.equal(equipmentIcon('safety', 'Existing cabinet', 'audio'), 'resource-audio');
+  assert.equal(equipmentIcon(undefined, 'Pipe leak', null, 'tools'), 'resource-water');
+  assert.equal(equipmentIcon(undefined, 'Door stuck', null, 'tools'), 'resource-door');
 });

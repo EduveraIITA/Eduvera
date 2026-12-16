@@ -12,6 +12,7 @@ import { acceptedChangeProjectionHash } from "../src/campus-model-core/accepted-
 import { createLiveExecutionEnvironment } from "../src/campus-model-core/execution-environment.runtime.js";
 import type { AcceptedCampusModelChange } from "../src/campus-model-core/contracts.js";
 import { InstitutionSetupService } from "../src/institution-setup/institution-setup.service.js";
+import { resourceIconCodes } from "../src/institution-setup/resource-type.contracts.js";
 import { ProgressiveWorkspaceProvisioner } from "../src/institution-onboarding/progressive-workspace.provisioner.js";
 import { ActivityPlanningService } from "../src/schedule-planning/activity-planning.service.js";
 import { ResponsibilityProjectionService } from "../src/campus-model-core/responsibility-projection.service.js";
@@ -90,6 +91,32 @@ describe.skipIf(!enabled)("canonical place creation for progressive attendance",
       .where("school_id", "=", schoolId).where("aggregate_type", "=", "campus_resource_type").execute();
     expect(changeEvents.map(event => event.aggregate_id).sort()).toEqual(audit.map(row => row.target_id).sort());
     await expect(setup.importSetupCsv(user, schoolId, { ...input, rows: rows.slice(0, 1) }, retainedRequest())).rejects.toThrow("different import");
+  });
+
+  it("saves an icon override, preserves it for older clients and supports resetting to automatic", async () => {
+    const { schoolId, user } = await fixture();
+    const outsider = await fixture();
+    const input = { name: "Workshop audio", code: "AUDIO", category: "other", tracking_mode: "pooled", unit_label: "units", is_active: true };
+    await expect(setup.createResourceType(user, schoolId, { ...input, icon_code: "private-url" }, request(user))).rejects.toThrow();
+    await expect(setup.createResourceType(outsider.user, schoolId, { ...input, icon_code: "audio" }, request(outsider.user))).rejects.toThrow();
+    const type = await setup.createResourceType(user, schoolId, { ...input, icon_code: "audio" }, request(user));
+    expect(type.icon_code).toBe("audio");
+    const older = await setup.updateResourceType(user, schoolId, type.id, {
+      ...input, name: "Workshop speakers", expected_revision: type.revision,
+    }, request(user));
+    expect(older.icon_code).toBe("audio");
+    await expect(setup.updateResourceType(user, schoolId, type.id, {
+      ...input, icon_code: null, expected_revision: type.revision,
+    }, request(user))).rejects.toThrow("changed");
+    const reset = await setup.updateResourceType(user, schoolId, type.id, {
+      ...input, icon_code: null, expected_revision: older.revision,
+    }, request(user));
+    expect(reset.icon_code).toBeNull();
+    expect(await setup.workspace(user, schoolId)).toMatchObject({
+      supports_resource_type_icons: true,
+      resource_types: [expect.objectContaining({ id: type.id, icon_code: null })],
+    });
+    expect(new Set(resourceIconCodes).size).toBe(resourceIconCodes.length);
   });
 
   it("rejects a resource type CSV with conflicting codes, untrusted scope or a discarded request without a partial write", async () => {

@@ -1,6 +1,8 @@
+import { equipmentIcon } from '../lib/equipment-details';
+import { useTheme } from '../ui/theme';
 import { ScreenBack, useCampusNavigation, useHeaderBack, useScreenExitGuard } from '../ui/BackNavigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState, Linking, View } from 'react-native';
+import { AppState, Linking, Text, View } from 'react-native';
 import { useIsFocused, useRoute } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Crypto from 'expo-crypto';
@@ -299,6 +301,13 @@ function RepairPhotos({ schoolId, repair, disabled, selected, onSelected, onUplo
     {error ? <Notice tone="warning" message={error} /> : null}
   </Section>;
 }
+function UrgentRepairLabel() {
+  const { colors } = useTheme();
+  return <Text style={{ alignSelf: 'flex-start', color: colors.danger, backgroundColor: colors.dangerSoft,
+    borderRadius: 10, overflow: 'hidden', paddingHorizontal: 8, paddingVertical: 2,
+    fontWeight: '600', fontSize: 12, lineHeight: 18 }}>Urgent</Text>;
+}
+
 function RepairsList({ root, href, params, change, destination, write }: {
   root: string;
   href: string;
@@ -334,7 +343,17 @@ function RepairsList({ root, href, params, change, destination, write }: {
     {data.repairs.length ? <ListGroup><View style={{ paddingHorizontal: 16 }}>{data.repairs.map((repair, index) => {
       const selected = { repair_id: repair.id };
       const status = stateLabel[repair.state] ?? repair.state;
-      return <Row key={repair.id} variant="plain" separator={index > 0} title={repair.title} detail={`${repair.place?.label ?? repair.item?.label ?? repair.location_note}\nResponsible · ${repair.handler.label}`} status={status} icon="facilities" onPress={() => change(selected)} />;
+      const urgent = repair.urgent && repair.state !== 'closed';
+      const tone = repair.state === 'closed' ? 'positive'
+        : repair.state === 'waiting' || repair.state === 'awaiting_verification' ? 'warning' : 'link';
+      const icon = equipmentIcon(repair.item?.category, repair.item?.resource_type_name ?? repair.item?.label ?? repair.title,
+        repair.item?.icon_code, 'tools');
+      return <Row key={repair.id} variant="plain" separator={index > 0} title={repair.title}
+        detail={repair.place?.label ?? repair.item?.label ?? (repair.location_note || undefined)}
+        status={status} statusTone={tone} icon={icon} onPress={() => change(selected)}>
+        {urgent ? <UrgentRepairLabel /> : null}
+        <DomainText>{repair.handler.label}</DomainText>
+      </Row>;
     })}</View></ListGroup> : <Empty title={search ? 'No matching repairs' : 'No repairs in this view'} message="Reports and their progress will appear here." />}
     <DomainPages page={data.pagination.page} hasMore={data.pagination.page * data.pagination.page_size < data.pagination.total} onChange={page => change({ page: String(page) })} />
     {data.can_manage && data.settings.can_manage ? <Disclosure title="Repair settings" defaultOpen={!data.settings.configured}><ControlButton title={data.settings.configured ? 'Repair setup' : 'Start handling repair reports'} kind="secondary" disabled={write.locked} onPress={() => change({ action: 'settings', repair_id: undefined })} /></Disclosure> : null}

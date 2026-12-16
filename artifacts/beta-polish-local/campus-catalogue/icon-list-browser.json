@@ -1,0 +1,30 @@
+{
+  "captures": [
+    {
+      "name": "61-equipment-icons",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "62-icon-picker",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "63-saved-icon-choice",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "64-resource-type-icons",
+      "width": 393,
+      "overflow": 0
+    }
+  ],
+  "writes": [
+    "PATCH",
+    "PATCH"
+  ],
+  "blocked": [],
+  "errors": []
+}

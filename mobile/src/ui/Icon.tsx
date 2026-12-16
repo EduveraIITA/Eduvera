@@ -1,3 +1,34 @@
+import { ArmchairIcon } from 'phosphor-react-native/src/icons/Armchair';
+import { BarbellIcon } from 'phosphor-react-native/src/icons/Barbell';
+import { BasketballIcon } from 'phosphor-react-native/src/icons/Basketball';
+import { BicycleIcon } from 'phosphor-react-native/src/icons/Bicycle';
+import { BookOpenIcon } from 'phosphor-react-native/src/icons/BookOpen';
+import { BroomIcon } from 'phosphor-react-native/src/icons/Broom';
+import { ChalkboardIcon } from 'phosphor-react-native/src/icons/Chalkboard';
+import { DoorIcon } from 'phosphor-react-native/src/icons/Door';
+import { DropIcon } from 'phosphor-react-native/src/icons/Drop';
+import { FanIcon } from 'phosphor-react-native/src/icons/Fan';
+import { FireExtinguisherIcon } from 'phosphor-react-native/src/icons/FireExtinguisher';
+import { LightbulbIcon } from 'phosphor-react-native/src/icons/Lightbulb';
+import { MicrophoneIcon } from 'phosphor-react-native/src/icons/Microphone';
+import { PlantIcon } from 'phosphor-react-native/src/icons/Plant';
+import { PrinterIcon } from 'phosphor-react-native/src/icons/Printer';
+import { PresentationChartIcon } from 'phosphor-react-native/src/icons/PresentationChart';
+import { SnowflakeIcon } from 'phosphor-react-native/src/icons/Snowflake';
+import { SpeakerHighIcon } from 'phosphor-react-native/src/icons/SpeakerHigh';
+import { StethoscopeIcon } from 'phosphor-react-native/src/icons/Stethoscope';
+import { ToiletIcon } from 'phosphor-react-native/src/icons/Toilet';
+import { ToolboxIcon } from 'phosphor-react-native/src/icons/Toolbox';
+import { VideoCameraIcon } from 'phosphor-react-native/src/icons/VideoCamera';
+import { WashingMachineIcon } from 'phosphor-react-native/src/icons/WashingMachine';
+import { WifiHighIcon } from 'phosphor-react-native/src/icons/WifiHigh';
+import { ChairIcon } from 'phosphor-react-native/src/icons/Chair';
+import { DesktopIcon } from 'phosphor-react-native/src/icons/Desktop';
+import { DeviceTabletIcon } from 'phosphor-react-native/src/icons/DeviceTablet';
+import { FirstAidIcon } from 'phosphor-react-native/src/icons/FirstAid';
+import { MonitorIcon } from 'phosphor-react-native/src/icons/Monitor';
+import { MusicNotesIcon } from 'phosphor-react-native/src/icons/MusicNotes';
+import { MapPinIcon } from 'phosphor-react-native/src/icons/MapPin';
 import { ArchiveIcon } from 'phosphor-react-native/src/icons/Archive';
 import { ArrowLeftIcon } from 'phosphor-react-native/src/icons/ArrowLeft';
 import { ArrowRightIcon } from 'phosphor-react-native/src/icons/ArrowRight';
@@ -81,6 +112,39 @@ export { iconForDestination } from './icon-semantics';
 export type { ProductIconName } from './icon-semantics';
 
 const glyphs = {
+  Armchair: ArmchairIcon,
+  Barbell: BarbellIcon,
+  Basketball: BasketballIcon,
+  Bicycle: BicycleIcon,
+  BookOpen: BookOpenIcon,
+  Broom: BroomIcon,
+  Chalkboard: ChalkboardIcon,
+  Door: DoorIcon,
+  Drop: DropIcon,
+  Fan: FanIcon,
+  FireExtinguisher: FireExtinguisherIcon,
+  Lightbulb: LightbulbIcon,
+  Microphone: MicrophoneIcon,
+  Plant: PlantIcon,
+  Printer: PrinterIcon,
+  PresentationChart: PresentationChartIcon,
+  Snowflake: SnowflakeIcon,
+  SpeakerHigh: SpeakerHighIcon,
+  Stethoscope: StethoscopeIcon,
+  Toilet: ToiletIcon,
+  Toolbox: ToolboxIcon,
+  VideoCamera: VideoCameraIcon,
+  WashingMachine: WashingMachineIcon,
+  WifiHigh: WifiHighIcon,
+
+  Chair: ChairIcon,
+  Desktop: DesktopIcon,
+  DeviceTablet: DeviceTabletIcon,
+  FirstAid: FirstAidIcon,
+  Monitor: MonitorIcon,
+  MusicNotes: MusicNotesIcon,
+  MapPin: MapPinIcon,
+
   Archive: ArchiveIcon,
   ArrowLeft: ArrowLeftIcon,
   ArrowRight: ArrowRightIcon,

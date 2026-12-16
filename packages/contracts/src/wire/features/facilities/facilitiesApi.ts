@@ -1,3 +1,5 @@
+import type { CampusResourceType } from '../../../institution';
+import type { ResourceIconCode } from '../../../resource-icons';
 /** Shared declaration-only contracts used by the universal frontend.
  * Keep domain authority and HTTP execution with the owning services. */
 import type { RepairState } from '../../../repair-state';
@@ -28,7 +30,9 @@ export interface FacilitiesSettings {
 
 export interface RepairSummary {
   id: string; title: string; state: RepairState; revision: number; reporter: FacilitiesPerson; handler: FacilitiesPerson;
-  place: { id: string; label: string } | null; item: { id: string; label: string; asset_tag?: string | null } | null;
+  place: { id: string; label: string } | null; item: { id: string; label: string; asset_tag?: string | null; icon_code?: ResourceIconCode | null;
+    category?: CampusResourceType['category']; resource_type_name?: string } | null;
+  urgent?: boolean;
   location_note: string; expected_finish_at: string | null; wait_reason: RepairWait | null; updated_at: string;
 }
 

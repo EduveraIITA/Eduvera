@@ -2228,6 +2228,27 @@ uniqueness, permission and batch atomicity were unchanged.
 [Resolved review](../artifacts/beta-polish-local/campus-catalogue/59-equipment-conflicts-reviewed.png) ·
 [Browser receipt](../artifacts/beta-polish-local/campus-catalogue/equipment-conflicts.json).
 
+The icon and list redesign was verified at 393 × 852 in the local preview.
+A synthetic resource type saved a custom icon and read it back after reopening
+the editor. Resetting to Automatic cleared the saved choice. A second fixture
+used a deliberate override to verify the same icon on a lending item and its
+linked repair. The repair list showed the urgent and waiting labels in their
+respective colors. No production data was used.
+[Equipment](../artifacts/beta-polish-local/campus-catalogue/61-equipment-icons.png) ·
+[Icon picker](../artifacts/beta-polish-local/campus-catalogue/62-icon-picker.png) ·
+[Resource types](../artifacts/beta-polish-local/campus-catalogue/64-resource-type-icons.png) ·
+[Repairs](../artifacts/beta-polish-local/campus-catalogue/65-facility-icons.png) ·
+[Lending](../artifacts/beta-polish-local/campus-catalogue/66-lending-icons.png).
+
+Mobile TypeScript, 2,371 mobile tests, 45 release checks and conformance
+revision 565 passed. The 37 isolated PostgreSQL and HTTP integration checks
+include icon save, preservation when an older client omits the field, explicit
+reset, stale revision and permission rejection. Migration 349 is additive.
+The optional field uses the existing institution and selected-world connection,
+resource editor review and revision. The maintained Simulation conformance
+lock includes the changed UI and checks. Existing historical snapshot acceptance
+and a complete Simulation browser tour remain unverified.
+
 The [earlier upload recovery run](../artifacts/beta-polish-local/resource-type-csv-browser.json),
 [previous simulator screenshot](../artifacts/beta-polish-local/campus-polish-ios/equipment-redesign.png)
 and [older browser checks](../artifacts/beta-polish-local/campus-polish-redesign/evidence.json)

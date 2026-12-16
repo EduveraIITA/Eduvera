@@ -304,7 +304,10 @@ class and staff assignments separately from campus settings, connections and
 setup activity. Campus Setup and Resources share the catalogue and reviewed CSV
 flow for up to 100 types. The import preserves the manual draft, opens saved
 types from the receipt and links duplicate codes to existing types without
-a partial save. The redesigned screens have local web evidence. Native visual
+a partial save. Equipment CSV lets reviewers change duplicate asset tags,
+skip rows and confirm the remaining batch. Catalogue, lending and repairs
+show themed icons and status labels. A resource type can save an icon from the
+shared catalogue or use its automatic icon. The redesigned screens have local web evidence. Native visual
 and hosted acceptance remain open.
 Equipment holdings now record serial,
 manufacturer, model, inspection, expiry, warranty and maintenance-contract

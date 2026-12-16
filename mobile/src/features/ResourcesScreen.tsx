@@ -17,6 +17,7 @@ import { useApi } from '../lib/query';
 import { apiFetch, captureApiContext, getApiOrigin } from '../lib/api';
 import { useRecordedCommand } from '../lib/recorded-command';
 import { useNativePendingAction } from '../lib/native-pending-action';
+import { equipmentIcon } from '../lib/equipment-details';
 import { setupCsvReceipt, setupCsvRefreshPath } from '../lib/setup-csv';
 import { acceptedResourceItemBatch, confirmedResourceSetupChange, currentResourceReturns, resourceReceivableParts, resourceReturnBody } from '../lib/resources-policy';
 import { useOperationClock } from '../lib/use-operation-clock';
@@ -274,12 +275,16 @@ function ResourceList({ root, params, onNavigate, write }: DomainScreenProps & {
       const pooled = item.tracking_mode === 'pooled';
       const label = resourceTagLabel(item.asset_tag) || (pooled ? 'Pooled stock' : 'No asset tag');
       const status = pooled ? `${workspaceStatusLabel(item.state)} · Inventory only` : item.available ? 'Available' : item.unavailable_reason ?? 'Unavailable';
-      return <Row key={item.id} variant="plain" separator={index > 0} title={item.name} detail={`${label} · ${resourceItemLocation(item)}`}
-        status={status} icon="resources" onPress={() => change({ holding_id: item.id })} />;
+      return <Row key={item.id} variant="plain" separator={index > 0} title={item.name} detail={label}
+        icon={equipmentIcon(item.category, item.resource_type_name || item.name, item.icon_code)} onPress={() => change({ holding_id: item.id })}>
+        <ResourceListSecondary label={resourceItemLocation(item)} />
+        <ResourceListSecondary label={status} tone={pooled || item.state === 'retired' ? 'muted' : item.available ? 'positive' : 'warning'} />
+      </Row>;
     })}</View></ListGroup> : <Empty title="No items found" message="Try another name, tag, serial number or location." />
       : data.loans.length ? <ListGroup><View style={{ paddingHorizontal: 16 }}>{data.loans.map((loan, index) => (
         <Row key={loan.id} variant="plain" separator={index > 0} title={loan.title} detail={`${[data.view === 'mine' ? loan.custodian.label : loan.borrower.label, resourceTagLabel(loan.asset_tag)].filter(Boolean).join(' · ')}\nDue ${domainDate(loan.due_at)}`}
-          status={workspaceStatusLabel(loan.state)} icon="loans" onPress={() => change({ loan_id: loan.id })} />
+          status={workspaceStatusLabel(loan.state)} icon="loans" statusTone={loan.state === 'overdue' ? 'warning' : loan.state === 'returned' ? 'positive' : 'muted'}
+          onPress={() => change({ loan_id: loan.id })} />
       ))}</View></ListGroup> : <Empty title={search ? 'No matching loans' : 'No loans to show'} message="An issued item and its return record will appear here." />}
     <DomainPages page={data.pagination.page} hasMore={data.pagination.page * data.pagination.page_size < data.pagination.total} onChange={value => change({ page: String(value) })} />
     {data.can_issue || data.can_manage ? <Disclosure title="Resource actions"><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{data.can_issue ? <ControlButton title="Add an item" kind="secondary" disabled={write.locked} onPress={() => change({ action: 'item', loan_id: undefined })} /> : null}{data.can_manage ? <ControlButton title="Catalogue setup" kind="secondary" disabled={write.locked} onPress={() => change({ view: 'setup', action: undefined, loan_id: undefined })} /> : null}</View></Disclosure> : null}
@@ -382,6 +387,12 @@ type LoanAction = ResourceQuestionEditor | 'return' | 'correct' | 'due' | 'reply
 type QuestionEditorState = { kind: ResourceQuestionEditor; revision: number; note: string; claimedAt: string; epoch: number };
 type QuestionReview = { details: ResourceQuestionDetails; confirm(): void; cancel(): void };
 const questionEditorKind = (action: LoanAction | null): action is ResourceQuestionEditor => action === 'question' || action === 'claim';
+
+function ResourceListSecondary({ label, tone = 'muted' }: { label: string; tone?: 'muted' | 'positive' | 'warning' }) {
+  const { colors } = useTheme();
+  return <Text numberOfLines={tone === 'muted' ? 1 : undefined} accessibilityLabel={label}
+    style={{ color: colors[tone], fontSize: 13, lineHeight: 19, fontWeight: tone === 'muted' ? '400' : '600' }}>{label}</Text>;
+}
 
 function ResourceLoan({ root, loan, write, saved, href }: { root: string; loan: ResourceLoanDetail; write: RecordedWrite; saved: number; href: string }) {
   const clock = useOperationClock(`${root}/loans/${loan.id}`);

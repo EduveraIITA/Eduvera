@@ -5,6 +5,8 @@ import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import React, { act } from 'react';
 import ts from 'typescript';
+import * as icons from '../../packages/contracts/src/resource-icons';
+import * as equipment from '../src/lib/equipment-details';
 import * as institution from '../../packages/contracts/src/institution';
 import * as policy from '../src/lib/resources-policy';
 import * as topology from '../src/lib/campus-topology';
@@ -27,7 +29,7 @@ test('catalogue editor shows readable labels, explains tracking, and keeps categ
       { id: 'type2', name: 'Music Stand', code: 'ART-MUSIC-STAND', is_active: true, tracking_mode: 'pooled', revision: 1 },
       { id: 'inactive', name: 'Old type', code: 'OLD', is_active: false, tracking_mode: 'individual', revision: 1 },
     ],
-    supports_equipment_details: false, supports_resource_type_csv: true,
+    supports_equipment_details: false, supports_resource_type_csv: true, supports_resource_type_icons: true,
   };
   let csv: any, closed = 0;
   const Box = ({ children, title, message }: any) => React.createElement('div', null, title, message, children);
@@ -35,20 +37,21 @@ test('catalogue editor shows readable labels, explains tracking, and keeps categ
     inputs.set(label, onChangeText ?? onChange); props.set(label, { value, options, ...rest });
     return React.createElement('div', null, label, options?.find((item: any) => item.value === value)?.label);
   };
-  const Button = ({ title, disabled, onPress }: any) => React.createElement('button', { disabled, onClick: onPress }, title);
+  const Button = ({ title, disabled, onPress, children, accessibilityLabel }: any) => React.createElement('button', { disabled, onClick: onPress, 'aria-label': accessibilityLabel }, title, children);
   const Switch = ({ label, value, onChange, disabled }: any) => React.createElement('button', { disabled, onClick: () => onChange(!value) }, label);
   const dependencies: Record<string, unknown> = {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { Text: Box, View: Box, Pressable: Button },
-    '../../../packages/contracts/src/institution': institution,
+    '../../../packages/contracts/src/institution': institution, '../../../packages/contracts/src/resource-icons': icons,
     '../lib/workspace-labels': labels, '../lib/resources-policy': policy,
     '../lib/campus-topology': topology,
     './CampusSetupCsv': { CampusSetupCsv: (input: any) => { csv = input; return React.createElement('div', null, 'CSV importer'); } },
-    '../lib/equipment-details': { equipmentTextFields: [], equipmentDateFields: [] },
+    '../lib/equipment-details': { ...equipment, equipmentTextFields: [], equipmentDateFields: [] },
+    '../ui/Icon': { Icon: () => null },
     '../lib/use-operation-context': { useOperationContext: () => () => () => {} },
     '../lib/api': { apiFetch: async () => catalogue },
     '../ui/BackNavigation': { ScreenBack: () => null, useScreenExitGuard: () => {} },
     '../ui/DomainControls': { ChoiceMenu: Input, SegmentedControl: Input, ControlButton: Button, Disclosure: Box, LabeledSwitch: Switch },
-    '../ui/components': { Button, Section: Box, Field: Input, Notice: Box, usePageScroll: () => () => {} },
+    '../ui/components': { Button, Section: Box, Field: Input, Notice: Box, Row: Button, usePageScroll: () => () => {} },
     '../ui/theme': { useTheme: () => ({ colors: { muted: '#777' } }) },
   };
   const exports: Record<string, React.ComponentType<any>> = {};
@@ -72,8 +75,13 @@ test('catalogue editor shows readable labels, explains tracking, and keeps categ
     await change('Unit label', 'kits');
     assert.equal(button('Save resource type').disabled, true, 'changing a field invalidates the review');
     await act(async () => button('I reviewed this resource type.').click());
+    await act(async () => button('Icon').click());
+    await change('Find an icon', 'piano');
+    await act(async () => button('Musical instruments').click());
+    assert.equal(button('Save resource type').disabled, true, 'choosing an icon invalidates the old review');
+    await act(async () => button('I reviewed this resource type.').click());
     await act(async () => button('Save resource type').click());
-    assert.equal(sent.length, 1); assert.equal(sent[0].body.category, 'lab_equipment'); assert.equal(sent[0].body.tracking_mode, 'pooled');
+    assert.equal(sent.length, 1); assert.equal(sent[0].body.category, 'lab_equipment'); assert.equal(sent[0].body.icon_code, 'music'); assert.equal(sent[0].body.tracking_mode, 'pooled');
     await open('holding', { initialResourceTypeId: 'type1', initialCampusId: 'main' });
     assert.equal(props.get('Resource type').value, 'type1');
     assert.equal(props.get('Resource type').options[1].label, 'Digital Piano · ART-KEYBOARD');

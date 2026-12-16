@@ -5,7 +5,7 @@ import type { EXECUTION_EFFECT_KINDS } from "../campus-model-core/execution-effe
  * rewrite a stale lock unless this number is increased first, so accepting
  * platform drift always leaves a reviewed Simulation change in the diff.
  */
-export const SIMULATION_CONFORMANCE_REVISION = 564 as const;
+export const SIMULATION_CONFORMANCE_REVISION = 565 as const;
 
 export const SIMULATION_DATA_PLANE_CAPABILITIES = Object.freeze([
   "snapshot",
@@ -578,7 +578,9 @@ export const SIMULATION_SAFETY_EVIDENCE = Object.freeze([
   {"id": "safety:native-learning-offering-current-access", "kind": "unit_boundary", "test_file": "mobile/test/learning-offering-access.test.ts", "proves": "The actual mounted group/course parent removes cached protected content after403 or lost current management while preserving its unknown journal. Transient failures retain the unsent reason. Controlled ports do not establish a real domain command or rendered-device journey."},
 
   { id: "safety:native-campus-inventory", kind: "unit_boundary", test_file: "mobile/test/campus-inventory-mounted.test.ts",
-    proves: "The mounted inventory resolves imported IDs only from the current catalogue, excludes other campuses' equipment, and passes the selected type and campus to the editor. Live and Simulation palettes use the same view. Controlled providers do not establish server authorization or native rendering." },
+    proves: "The mounted inventory resolves imported IDs only from the current catalogue, excludes other campuses' equipment, and passes the selected type and campus to the editor. Live and Simulation palettes use the same view. Icon defaults and current stored overrides are derived from the same scoped catalogue. Controlled providers do not establish server authorization or native rendering." },
+  { id: "safety:native-resource-icon-selection", kind: "unit_boundary", test_file: "mobile/test/resource-catalogue-presentation-mounted.test.ts",
+    proves: "The mounted resource type editor presents the scoped icon catalogue and requires a new review after selecting a new icon. The confirmed request carries the exact reviewed icon code. Request collaborators are controlled." },
   { id: "safety:native-campus-import", kind: "unit_boundary", test_file: "mobile/test/setup-csv-mounted.test.ts",
     proves: "The mounted CSV review keeps file selection local, rejects stale or duplicate codes without dispatch, limits the existing-type shortcut to records in the chosen file, and only dispatches the equipment rows the user explicitly resolves or retains. File and save adapters are controlled." },
   { id: "safety:native-institution-browser-journal", kind: "unit_boundary", test_file: "mobile/test/setup-command-browser-storage.test.ts",
@@ -1057,6 +1059,8 @@ export const SIMULATION_FRONTEND_ENVIRONMENT_FILES = Object.freeze([
   "mobile/src/features/ResourceCatalog.tsx",
   "mobile/src/features/ResourcesScreen.tsx",
   "mobile/src/lib/equipment-details.ts",
+  "mobile/src/ui/Icon.tsx",
+  "mobile/src/ui/icon-semantics.ts",
   "mobile/src/lib/setup-csv.ts",
   "mobile/src/features/ScheduleScreen.tsx",
   "mobile/src/ui/BackNavigation.tsx",
@@ -1556,6 +1560,7 @@ export const SIMULATION_FRONTEND_ENVIRONMENT_FILES = Object.freeze([
 
 /** Shared adapters are outside Nest domain roots but still cross material boundaries. */
 export const SIMULATION_SHARED_MATERIAL_FILES = Object.freeze([
+  "packages/contracts/src/resource-icons.ts",
   "backend/src/common/account-email.ts",
   "backend/src/common/account-email-queue.ts",
 

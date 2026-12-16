@@ -1,3 +1,4 @@
+import { isResourceIconCode, resourceIconCodes, type ResourceIconCode } from '../../../packages/contracts/src/resource-icons';
 import { campusPlaceLabel } from '../lib/campus-place-label';
 import { resourceTagLabel, workspaceStatusLabel } from '../lib/workspace-labels';
 import { useEffect, useRef, useState } from 'react';
@@ -17,7 +18,7 @@ import { CampusSetupCsv } from './CampusSetupCsv';
 import { Alert } from '../ui/Alert';
 import { ScreenBack, useScreenExitGuard } from '../ui/BackNavigation';
 import { ChoiceMenu, ControlButton, Disclosure, LabeledSwitch, SegmentedControl } from '../ui/DomainControls';
-import { equipmentDateFields, equipmentDetailsBody, equipmentTextFields } from '../lib/equipment-details';
+import { equipmentDateFields, equipmentDetailsBody, equipmentIcon, equipmentTextFields, resourceIconLabels } from '../lib/equipment-details';
 import { TemporalField } from '../ui/TemporalField';
 import { Icon } from '../ui/Icon';
 import { Button, Empty, Field, Loading, Notice, Row, Section, usePageScroll } from '../ui/components';
@@ -85,6 +86,7 @@ export function ResourceTopologyEditor({
   mode, id, setupRoot, catalogue, write, locked: ownerLocked, saved, onClose, initialCampusId,
   initialResourceTypeId, openTypeImport, onViewExisting, onTypeCreated, backTitle, onReload, resourceTypeImport,
 }: TopologyEditorProps) {
+  const { colors } = useTheme();
   const [preparing,setPreparing]=useState(false),pending=useRef(false),capture=useOperationContext(`${setupRoot}:${mode}:${id??'new'}`),locked=ownerLocked||preparing;
   const [importing, setImporting] = useState<{ previousCommandId?: string; direct?: boolean } | null>(() =>
     openTypeImport && mode === 'type' && !id && catalogue.supports_resource_type_csv
@@ -121,6 +123,15 @@ export function ResourceTopologyEditor({
     return (value: T) => { setConfirmed(false); setError(''); change(value); };
   }
   const initialType = row as CampusResourceType | undefined;
+  const [iconCode, setIconCode] = useState<ResourceIconCode | null>(() => isResourceIconCode(initialType?.icon_code) ? initialType.icon_code : null);
+  const [iconPicker, showIconPicker] = useState(false);
+  const [iconQuery, setIconQuery] = useState('');
+  const iconSearch = iconQuery.trim().toLowerCase();
+  const matchingIcon = equipmentIcon(undefined, iconSearch);
+  const visibleIcons = iconPicker ? resourceIconCodes.filter(code =>
+    (code + ' ' + resourceIconLabels[code]).toLowerCase().includes(iconSearch) ||
+    matchingIcon !== 'resource-equipment' && matchingIcon === `resource-${code}`) : [];
+
   const [initialDetails] = useState<CampusEquipmentDetails>(() => mode === 'holding' ? original ?? {} : {});
   const [details, setDetails] = useState(initialDetails);
   const detailsDirty = [...equipmentTextFields, ...equipmentDateFields].some(([key]) => (details[key] || null) !== (initialDetails[key] || null));
@@ -130,7 +141,7 @@ export function ResourceTopologyEditor({
   }
   const needsAssetTag=mode==='holding'&&selectedType?.tracking_mode==='individual'&&!tag.trim();
   const automaticTag = tag === original?.asset_tag && resourceTagLabel(tag) !== tag;
-  const dirty = name !== (row?.name ?? startingType?.name ?? '') || code !== (mode === 'type' ? initialType?.code ?? '' : '') || tag !== (original?.asset_tag ?? '') || notes !== (original?.notes ?? '') || quantity !== String(original?.quantity ?? 1) || state !== (original?.state ?? 'available') || campus !== (original?.campus_id ?? initialCampusId ?? '') || space !== (original?.space_id ?? '') || typeId !== (original?.resource_type_id ?? startingType?.id ?? '') || category !== (initialType?.category ?? 'other') || tracking !== (initialType?.tracking_mode ?? 'individual') || unit !== (initialType?.unit_label ?? 'items') || active !== (initialType?.is_active ?? true) || detailsDirty || confirmed;
+  const dirty = name !== (row?.name ?? startingType?.name ?? '') || code !== (mode === 'type' ? initialType?.code ?? '' : '') || tag !== (original?.asset_tag ?? '') || notes !== (original?.notes ?? '') || quantity !== String(original?.quantity ?? 1) || state !== (original?.state ?? 'available') || campus !== (original?.campus_id ?? initialCampusId ?? '') || space !== (original?.space_id ?? '') || typeId !== (original?.resource_type_id ?? startingType?.id ?? '') || category !== (initialType?.category ?? 'other') || tracking !== (initialType?.tracking_mode ?? 'individual') || unit !== (initialType?.unit_label ?? 'items') || active !== (initialType?.is_active ?? true) || iconCode !== (initialType?.icon_code ?? null) || detailsDirty || confirmed;
   useScreenExitGuard({ blocked: write.busy||preparing, dirty:dirty&&!write.action, onLeave: onClose });
   const close = () => { if (!dirty) onClose(); else Alert.alert('Discard catalogue changes?', write.action ? 'Your unsaved entries will be lost. You can still check your earlier request.' : 'Your unsaved entries will be lost.', [{ text: 'Keep editing', style: 'cancel' }, { text: 'Discard', style: 'destructive', onPress: onClose }]); };
   const lastSaved = useRef(saved);
@@ -147,7 +158,13 @@ export function ResourceTopologyEditor({
     try {
       setError('');const assertCurrent=capture(),fresh=await apiFetch<InstitutionSetup>(setupRoot);assertCurrent();if(fresh.school.id!==catalogue.school.id)throw new Error('The current campus catalogue changed.');if(id){const latest=(mode==='type'?fresh.resource_types:fresh.holdings).find(r=>r.id===id);if(latest?.revision!==reviewed?.revision){await onReload?.();assertCurrent();throw new Error('This exact source changed. Review its current version with these entries.');}} if (!confirmed || changed || id && !row) throw new Error('Review the current catalogue record before saving.');
       let body: Record<string, unknown>, endpoint: string;
-      if (mode === 'type') { body = resourceTypeBody({ code, name, category, tracking_mode: tracking, unit_label: unit, is_active: active }, reviewed as CampusResourceType | undefined); endpoint = `${setupRoot}resource-types/${id ? `${encodeURIComponent(id)}/` : ''}`; }
+      if (mode === 'type') {
+        const iconChanged = iconCode !== ((reviewed as CampusResourceType | undefined)?.icon_code ?? null);
+        if (iconChanged && !fresh.supports_resource_type_icons) throw new Error('Icon choices are unavailable on this server. Your entries are still here.');
+        body = resourceTypeBody({ code, name, category, tracking_mode: tracking, unit_label: unit, is_active: active,
+          ...(iconChanged ? { icon_code: iconCode } : {}) }, reviewed as CampusResourceType | undefined);
+        endpoint = `${setupRoot}resource-types/${id ? `${encodeURIComponent(id)}/` : ''}`;
+      }
       else if (mode === 'holding') {
         const currentType = fresh.resource_types.find(type => type.id === typeId);
         if (!selectedType || !currentType || selectedType.revision !== currentType.revision) {
@@ -241,6 +258,25 @@ export function ResourceTopologyEditor({
       <ChoiceMenu label="Category" showLabel variant="surface" wrapSelectedLabel value={category}
         options={campusResourceCategories.map(value => ({ value, label: workspaceStatusLabel(value) }))}
         disabled={locked} onChange={edit(value => setCategory(value as typeof category))} />
+      {catalogue.supports_resource_type_icons ? <>
+        <Row variant="plain" title="Icon" detail={iconCode ? resourceIconLabels[iconCode] : 'Automatic'}
+          icon={equipmentIcon(category, name, iconCode)} onPress={locked ? undefined : () => { showIconPicker(!iconPicker); setIconQuery(''); }} />
+        {iconPicker ? <>
+          <Field label="Find an icon" placeholder="e.g. piano, lighting or safety" value={iconQuery} onChangeText={setIconQuery} editable={!locked} />
+          <ControlButton title="Use automatic icon" disabled={locked} onPress={() => { edit(setIconCode)(null); showIconPicker(false); }} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {visibleIcons.map(code => <Pressable key={code} accessibilityRole="button" accessibilityLabel={resourceIconLabels[code]}
+              accessibilityState={{ selected: iconCode === code, disabled: locked }} disabled={locked}
+              onPress={() => { edit(setIconCode)(code); showIconPicker(false); }}
+              style={{ flexBasis: 96, flexGrow: 1, minHeight: 65, borderRadius: 12, backgroundColor: iconCode === code ? colors.surface : colors.row,
+                padding: 8, gap: 4, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name={equipmentIcon(undefined, '', code)} size={23} />
+              <Text style={{ color: colors.ink, fontSize: 12, lineHeight: 16, textAlign: 'center' }}>{resourceIconLabels[code]}</Text>
+            </Pressable>)}
+          </View>
+          {!visibleIcons.length ? <Copy>No icons match. Try another name.</Copy> : null}
+        </> : null}
+      </> : null}
       <FormHeading>Tracking</FormHeading>
       <SegmentedControl label="Tracking" value={tracking} options={[{ value: 'individual', label: 'Individual copies' }, { value: 'pooled', label: 'Pooled quantity' }]}
         disabled={locked} onChange={edit(value => setTracking(value as typeof tracking))} />

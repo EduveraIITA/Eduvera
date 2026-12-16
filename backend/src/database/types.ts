@@ -176,6 +176,7 @@ export interface CampusSpaceTable {
   created_by: string | null; updated_by: string | null; created_at: Timestamp; updated_at: Timestamp;
 }
 export interface CampusResourceTypeTable {
+  icon_code: Generated<string | null>;
   id: Generated<string>; school_id: string; code: string; name: string;
   category: "computer" | "display" | "tablet" | "lab_equipment" | "furniture" | "vehicle" | "network" | "safety" | "other";
   tracking_mode: "pooled" | "individual"; unit_label: Generated<string>; is_active: Generated<boolean>;

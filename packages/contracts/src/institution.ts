@@ -1,3 +1,4 @@
+import type { ResourceIconCode } from './resource-icons';
 interface CatalogRecord { id: string; revision: number; updated_at: string; updated_by: string | null }
 
 export interface Term extends CatalogRecord { name: string; academic_year: string; starts_on: string; ends_on: string; attendance_threshold: string; is_active: boolean; enrollment_count: number; timetable_count: number; register_count: number }
@@ -59,6 +60,7 @@ export const campusResourceTrackingModes = ['individual', 'pooled'] as const;
 
 export interface CampusResourceType {
   id: string; school_id: string; code: string; name: string; category: typeof campusResourceCategories[number];
+  icon_code?: ResourceIconCode | null;
   tracking_mode: typeof campusResourceTrackingModes[number]; unit_label: string; is_active: boolean; revision: number;
 }
 
@@ -76,7 +78,7 @@ export interface CampusEquipmentDetails {
 export interface CampusResourceHolding extends CampusEquipmentDetails {
   id: string; school_id: string; campus_id: string; space_id: string | null; resource_type_id: string; name: string;
   quantity: number; asset_tag: string | null; state: "available" | "unavailable" | "retired"; notes: string; revision: number;
-  resource_type_name: string; category: CampusResourceType["category"]; tracking_mode: CampusResourceType["tracking_mode"]; unit_label: string;
+  resource_type_name: string; icon_code?: ResourceIconCode | null; category: CampusResourceType["category"]; tracking_mode: CampusResourceType["tracking_mode"]; unit_label: string;
 }
 
 export interface CampusObservationSource {
@@ -90,6 +92,7 @@ export interface CampusObservationSource {
 export interface InstitutionSetup {
   supports_setup_csv?: true;
   supports_resource_type_csv?: true;
+  supports_resource_type_icons?: true;
   supports_source_receipts?: true;
   supports_equipment_details?: true;
   supports_room_exam_setup?: true;

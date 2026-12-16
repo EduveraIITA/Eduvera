@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import type { CampusResourceType, InstitutionCampus, InstitutionSetup } from '../../../packages/contracts/src/institution';
-import { equipmentCatalogueRows, equipmentMaintenanceSummary, resourceTypeRows } from '../lib/equipment-details';
+import { equipmentCatalogueRows, equipmentMaintenanceSummary, equipmentIcon, resourceTypeRows } from '../lib/equipment-details';
 import type { useNativePendingAction } from '../lib/native-pending-action';
 import { useApi } from '../lib/query';
 import { countLabel, resourceQuantityLabel, resourceTagLabel, workspaceStatusLabel } from '../lib/workspace-labels';
 import { ScreenBack } from '../ui/BackNavigation';
 import { ControlButton, Facts, SegmentedControl } from '../ui/DomainControls';
 import { Empty, ListGroup, Loading, PageTitle, Row, SearchField, Section, usePageScroll } from '../ui/components';
+import { Icon } from '../ui/Icon';
 import { useTheme } from '../ui/theme';
 import { ResourceTopologyEditor, type ResourceTypeImportResult } from './ResourceCatalog';
 import { DomainPages, DomainText } from './ResourcesScreen';
@@ -40,17 +41,41 @@ export function ResourceCatalogue(props: Owner) {
 function EquipmentList({ rows, locked, onEdit, campus }: {
   rows: ReturnType<typeof equipmentCatalogueRows>; locked: boolean; onEdit(id: string): void; campus?: InstitutionCampus;
 }) {
-  return <ListGroup inset borderless>{rows.map(({ item, location }, index) => {
-    const detail = [
-      [item.name !== item.resource_type_name && item.resource_type_name,
-        item.tracking_mode === 'pooled' ? resourceQuantityLabel(item.quantity, item.unit_label) : resourceTagLabel(item.asset_tag)].filter(Boolean).join(' · '),
-      campus && location.startsWith(campus.name + ' › ') ? location.slice(campus.name.length + 3) : location,
-      equipmentMaintenanceSummary(item),
-    ].filter(Boolean).join('\n');
-    return <Row key={item.id} variant="plain" separator={index > 0} title={item.name} detail={detail}
-      status={item.state === 'available' ? undefined : workspaceStatusLabel(item.state)}
-      statusTone={item.state === 'retired' ? 'muted' : 'warning'} onPress={locked ? undefined : () => onEdit(item.id)} />;
+  const { colors } = useTheme();
+  return <ListGroup inset borderless>{rows.map(({ item, location, shortLocation, campusName }, index) => {
+    const maintenance = equipmentMaintenanceSummary(item);
+    const pooled = item.tracking_mode === 'pooled';
+    const trackingLabel = pooled ? resourceQuantityLabel(item.quantity, item.unit_label) : resourceTagLabel(item.asset_tag);
+    const needsAttention = item.state === 'unavailable';
+    return <Row key={item.id} variant="plain" separator={index > 0} title={item.name}
+      icon={equipmentIcon(item.category, item.resource_type_name || item.name, item.icon_code)}
+      detail={item.name !== item.resource_type_name ? item.resource_type_name : undefined}
+      onPress={locked ? undefined : () => onEdit(item.id)}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+        <Icon name="equipmentLocation" size={13} muted />
+        <Text numberOfLines={1} accessibilityLabel={location} style={{ flex: 1, color: colors.muted, fontSize: 13, lineHeight: 19 }}>
+          {[shortLocation, !campus ? campusName : null].filter(Boolean).join(' · ')}
+        </Text>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+        {trackingLabel ? pooled ? <InventoryPill label={trackingLabel} /> : <InventoryMetadata label={trackingLabel} /> : null}
+        {item.state !== 'available' ? <InventoryPill label={workspaceStatusLabel(item.state)} warning={needsAttention} /> : null}
+      </View>
+      {maintenance ? <InventoryMetadata label={maintenance} /> : null}
+    </Row>;
   })}</ListGroup>;
+}
+
+function InventoryMetadata({ label }: { label: string }) {
+  const { colors } = useTheme();
+  return <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 18 }}>{label}</Text>;
+}
+
+function InventoryPill({ label, warning = false }: { label: string; warning?: boolean }) {
+  const { colors } = useTheme();
+  return <Text style={{ alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, overflow: 'hidden',
+    backgroundColor: warning ? colors.warningSoft : colors.surface, color: warning ? colors.warning : colors.muted,
+    fontWeight: '600', fontSize: 12, lineHeight: 18 }}>{label}</Text>;
 }
 
 export function CampusInventory({ catalogue, campus, initialView, onImportEquipment, ...owner }: InventoryProps) {
@@ -150,9 +175,14 @@ export function CampusInventory({ catalogue, campus, initialView, onImportEquipm
         {count > 10 ? range + ' of ' : ''}{countLabel(count, types ? 'resource type' : 'equipment record')}
       </Text>
       {types ? <ListGroup inset borderless>{matches.slice(offset, offset + 10).map((type, i) =>
-        <Row variant="plain" key={type.id} separator={i > 0} title={type.name} detail={type.code + ' · ' + tracking(type)}
-          status={type.is_active ? undefined : 'Inactive'} statusTone="muted"
-          onPress={locked ? undefined : () => { setDetailPage(1); setDetailId(type.id); }} />)}</ListGroup>
+        <Row variant="plain" key={type.id} separator={i > 0} title={type.name} icon={equipmentIcon(type.category, type.name, type.icon_code)}
+          onPress={locked ? undefined : () => { setDetailPage(1); setDetailId(type.id); }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+            <InventoryMetadata label={type.code} />
+            <InventoryPill label={tracking(type)} />
+            {type.is_active ? null : <InventoryPill label="Inactive" warning />}
+          </View>
+        </Row>)}</ListGroup>
         : <EquipmentList rows={equipment.slice(offset, offset + 10)} campus={campus} locked={locked} onEdit={id => setEditor({ mode: 'holding', id })} />}
       <DomainPages page={current} hasMore={current * 10 < count} onChange={setPage} disabled={locked} />
     </> : <Empty title={query.trim() ? (types ? 'No matching types' : 'No matching equipment')

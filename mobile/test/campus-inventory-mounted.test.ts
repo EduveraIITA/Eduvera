@@ -21,11 +21,12 @@ for (const mode of ['live', 'simulation'] as const) test('authorized ' + mode + 
   const root = require('react-dom/client').createRoot(dom.window.document.querySelector('main'));
   const noop = () => {};
   const Box = ({ title, children, detail }: any) => React.createElement('div', null, title, detail, children);
-  const Button = ({ title, onPress, disabled, detail }: any) => React.createElement('button', { onClick: onPress, disabled }, title, detail);
+  const Button = ({ title, onPress, disabled, detail, children, icon }: any) => React.createElement('button', { onClick: onPress, disabled, 'data-icon': icon }, title, detail, children);
   let editor: any;
   const dependencies: Record<string, unknown> = {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { Text: Box, View: Box },
     '../lib/workspace-labels': labels, '../lib/equipment-details': equipment,
+    '../ui/Icon': { Icon: () => null },
     '../ui/theme': { useTheme: () => ({ colors: themePalettes[mode].dark }) },
     '../ui/components': { PageTitle: Box, ListGroup: Box, Row: Button, Section: Box, SearchField: Box, Empty: Box, usePageScroll: () => noop },
     '../ui/DomainControls': { SegmentedControl: Box, Facts: Box, ControlButton: Button },
@@ -59,7 +60,10 @@ for (const mode of ['live', 'simulation'] as const) test('authorized ' + mode + 
     await act(async () => editor.onTypeCreated('MIC'));
     assert.match(text(), /Microphone/);
     await press('Resource types'); assert.doesNotMatch(text(), /1 type imported/);
-    await press('Piano'); assert.match(text(), /Stage instrument/); assert.doesNotMatch(text(), /South instrument/);
+    await press('Piano'); assert.match(text(), /Stage instrument/);
+    assert.equal(dom.window.document.querySelector('[data-icon="resource-music"]')?.textContent?.startsWith('Stage instrument'), true);
+    assert.match(text(), /A-1/); assert.match(text(), /Campus inventory/);
+    assert.doesNotMatch(text(), /South instrument/);
     await press('Add equipment'); assert.equal(editor.initialResourceTypeId, type.id); assert.equal(editor.initialCampusId, campus.id);
   } finally { await act(async () => root.unmount()); dom.window.close(); Object.assign(globalThis, previous); }
 });

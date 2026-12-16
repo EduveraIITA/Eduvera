@@ -114,6 +114,13 @@ even when there are no holdings. Both Campus Setup and the Resources catalogue
 offer a searchable list of types. Opening a type shows its tracking method,
 unit and authorized equipment in the current scope. Adding equipment from a
 type preselects it without creating a holding until the user saves.
+The icon defaults to the resource category or a recognizable type name.
+Authorized catalogue editors can save one of the app's icon codes on a type
+or reset it to Automatic. All equipment of that type inherits the selection.
+Lending and linked repairs use the same icon. The update uses the existing
+resource type revision and review. An omitted icon field preserves the
+current choice, an explicit null resets it, and CSV columns stay unchanged.
+
 
 Resource types and the Add resource type form accept a UTF-8 CSV file or pasted
 text with up to 100 types and a 64 KiB limit. Use

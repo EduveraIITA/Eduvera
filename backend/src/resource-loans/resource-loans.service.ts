@@ -148,10 +148,10 @@ export class ResourceLoansService {
  }
  private async item(tx:Tx,schoolId:string,id:string,lock=false) {
   if(lock)await tx.selectFrom('campus_resource_holdings').select('id').where('school_id','=',schoolId).where('id','=',id).forUpdate().executeTakeFirstOrThrow();
-  const row=(await sql<{id:string;name:string;asset_tag:string|null;campus_id:string;campus_name:string;location_label:string;location_code:string|null;revision:number;tracking_mode:string;state:string;parent_active:boolean;type_active:boolean;active_loan_id:string|null;held:boolean}>`
+  const row=(await sql<{id:string;name:string;asset_tag:string|null;campus_id:string;campus_name:string;location_label:string;location_code:string|null;revision:number;resource_type_name:string;category:string;icon_code:string|null;tracking_mode:string;state:string;parent_active:boolean;type_active:boolean;active_loan_id:string|null;held:boolean}>`
    SELECT holding.id,holding.name,holding.asset_tag,holding.campus_id,campus.name AS campus_name,
     concat_ws(' › ',campus.name,${campusPlaceTrail(sql.ref('holding.school_id'),sql.ref('holding.campus_id'),sql.ref('holding.space_id'))}) AS location_label,
-    space.code AS location_code,holding.revision,type.tracking_mode,holding.state,
+    space.code AS location_code,holding.revision,type.name AS resource_type_name,type.category,type.icon_code,type.tracking_mode,holding.state,
     campus.status='active' AND (space.id IS NULL OR space.status='active') AS parent_active,type.is_active AS type_active,
     (SELECT loan.id FROM resource_loans loan JOIN resource_loan_status balance ON balance.id=loan.id AND balance.school_id=loan.school_id WHERE loan.school_id=holding.school_id AND loan.holding_id=holding.id AND balance.outstanding_count>0 ORDER BY loan.issue_order DESC LIMIT 1) AS active_loan_id,
     EXISTS(SELECT 1 FROM resource_loans loan JOIN resource_loan_status balance ON balance.id=loan.id AND balance.school_id=loan.school_id WHERE loan.school_id=holding.school_id AND loan.holding_id=holding.id AND balance.held) AS held
@@ -162,7 +162,7 @@ export class ResourceLoansService {
   if(!row)throw new NotFoundException('Choose an existing resource from this campus.');
   if(lock)await sql`SELECT space.id FROM campus_spaces space JOIN campus_resource_holdings holding ON holding.space_id=space.id AND holding.school_id=space.school_id WHERE holding.school_id=${schoolId}::uuid AND holding.id=${id}::uuid FOR SHARE OF space`.execute(tx);
   const reason=row.tracking_mode!=='individual'?'Pooled quantities are not exact copies; lending is unavailable in this version.':!row.asset_tag?.trim()?'This copy needs an exact asset tag before issue.':row.state!=='available'?`Resource is ${row.state}.`:!row.parent_active?'Its campus or location is inactive.':!row.type_active?'Its resource type is inactive.':row.active_loan_id?'An issued kit still has outstanding parts.':row.held?'A received part is damaged or held.':null;
-  return {id:row.id,name:row.name,asset_tag:row.asset_tag,campus_id:row.campus_id,campus_name:row.campus_name,location_label:row.location_label,location_code:row.location_code,revision:row.revision,tracking_mode:row.tracking_mode,state:row.state,available:reason===null,unavailable_reason:reason,active_loan_id:row.active_loan_id};
+  return {id:row.id,name:row.name,asset_tag:row.asset_tag,campus_id:row.campus_id,campus_name:row.campus_name,location_label:row.location_label,location_code:row.location_code,revision:row.revision,resource_type_name:row.resource_type_name,category:row.category,icon_code:row.icon_code,tracking_mode:row.tracking_mode,state:row.state,available:reason===null,unavailable_reason:reason,active_loan_id:row.active_loan_id};
  }
  options(user:AuthUser,schoolId:string,raw:unknown={}){const input=resourceLoanOptions.parse(raw);return this.db.transaction().execute(async tx=>{
   const actor=await this.access.campus(tx,user,schoolId),canManage=await this.access.manages(tx,user,schoolId);

@@ -243,7 +243,7 @@ export class InstitutionSetupService {
       this.db.selectFrom("campus_resource_holdings as holding").innerJoin("campus_resource_types as type", "type.id", "holding.resource_type_id")
         .select(["holding.id", "holding.school_id", "holding.campus_id", "holding.space_id", "holding.resource_type_id", "holding.name", "holding.quantity", "holding.asset_tag", "holding.state", "holding.notes", "holding.revision",
           "holding.serial_number", "holding.manufacturer", "holding.model_name", "holding.next_inspection_on",
-          "holding.expires_on", "holding.warranty_ends_on", "holding.maintenance_contract_ends_on", "type.name as resource_type_name", "type.category", "type.tracking_mode", "type.unit_label"])
+          "holding.expires_on", "holding.warranty_ends_on", "holding.maintenance_contract_ends_on", "type.name as resource_type_name", "type.category", "type.icon_code", "type.tracking_mode", "type.unit_label"])
         .where("holding.school_id", "=", schoolId).orderBy("holding.name").execute(),
       sql<any>`SELECT section.id,section.grade,section.section,section.cohort_kind,section.academic_year,section.revision AS class_revision,
           placement.id AS placement_id,placement.campus_id,placement.home_space_id,placement.revision AS placement_revision,
@@ -293,7 +293,7 @@ export class InstitutionSetupService {
       { key: "classes", label: "Class campuses", complete: classes.length === 0 || assignedClasses === classes.length, detail: `${assignedClasses}/${classes.length} assigned` },
       { key: "staff", label: "Staff campuses", complete: locatedStaff === currentStaff.length, detail: `${locatedStaff}/${currentStaff.length} assigned` },
     ];
-    return { school, campuses, spaces, supports_class_creation_placement: true, supports_setup_csv: true, supports_resource_type_csv: true, supports_source_receipts: true, supports_equipment_details: true, supports_room_exam_setup: true, supports_hostel_eligibility: true, resource_types: resourceTypes,
+    return { school, campuses, spaces, supports_class_creation_placement: true, supports_setup_csv: true, supports_resource_type_csv: true, supports_resource_type_icons: true, supports_source_receipts: true, supports_equipment_details: true, supports_room_exam_setup: true, supports_hostel_eligibility: true, resource_types: resourceTypes,
       holdings: holdings.map(holding => holding.quantity === 1 && holding.unit_label === "items"
         ? { ...holding, unit_label: "item" } : holding), classes: classLocations, staff, history, activity, signals, observation_sources: observationSources, readiness,
       summary: { campuses: activeCampuses.length, spaces: spaces.filter((item) => item.status === "active").length,
@@ -610,7 +610,8 @@ export class InstitutionSetupService {
   private async saveResourceTypeIn(db: Transaction<Database>, user: AuthUser, institution: { id: string; name: string },
     data: ResourceTypeCreate, update: { id: string; revision: number } | null, requestId?: string) {
     const schoolId = institution.id;
-    const values = { code: data.code, name: data.name, category: data.category, tracking_mode: data.tracking_mode, unit_label: data.unit_label, is_active: data.is_active };
+    const values = { code: data.code, name: data.name, category: data.category, tracking_mode: data.tracking_mode, unit_label: data.unit_label, is_active: data.is_active,
+      ...(data.icon_code !== undefined ? { icon_code: data.icon_code } : {}) };
     if (update && data.tracking_mode === "pooled") {
       const serialized = await db.selectFrom("campus_resource_holdings").select("id").where("school_id", "=", schoolId)
         .where("resource_type_id", "=", update.id).where("serial_number", "is not", null).executeTakeFirst();

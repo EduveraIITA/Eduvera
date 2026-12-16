@@ -1,3 +1,5 @@
+import type { CampusResourceType } from '../../../institution';
+import type { ResourceIconCode } from '../../../resource-icons';
 /** Shared declaration-only contracts used by the universal frontend.
  * Keep domain authority and HTTP execution with the owning services. */
 export type ResourceView = "loans" | "items" | "mine";
@@ -6,6 +8,7 @@ export type ResourceCondition = "usable" | "damaged" | "held";
 
 export interface ResourceItem {
   id: string; name: string; asset_tag: string | null; campus_id: string; campus_name: string; location_label?: string; location_code?: string | null; revision: number;
+  resource_type_name?: string; category?: CampusResourceType['category']; icon_code?: ResourceIconCode | null;
   tracking_mode: string; state: string; available: boolean; unavailable_reason: string | null; active_loan_id: string | null;
 }
 
