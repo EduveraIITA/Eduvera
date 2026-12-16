@@ -1,0 +1,50 @@
+{
+  "baseline": "f1380c251cf224452408e2984acc93d87f8e0899",
+  "scope": "Revisioned current campus and programme defaults, explicit class and course calendar choices",
+  "migration": {
+    "number": 359,
+    "database": "isolated PostgreSQL",
+    "applied": true,
+    "repeat": "no changes"
+  },
+  "backend": {
+    "passed": 14,
+    "typecheck": "passed",
+    "build": "passed",
+    "details": "backend-tests.txt"
+  },
+  "mobile": {
+    "passed": 2396,
+    "command": "node --import tsx --test --test-reporter=tap test/*.test.ts",
+    "typecheck": "passed",
+    "expo_exports_passed": [
+      "web",
+      "ios",
+      "android"
+    ]
+  },
+  "browser": {
+    "result": "passed",
+    "receipt": "browser/browser-receipt.json",
+    "widths": [
+      320,
+      393,
+      1024
+    ]
+  },
+  "simulation": {
+    "revision": 603,
+    "fingerprint": "sha256:a960226bab8322e2a742e310d63df464a2c4a6a7c21b5d052edbe46a26203bf5",
+    "verified": [
+      "selected-world campus default save and omitted-field preservation",
+      "selected-world programme default change and exact replay",
+      "source and sibling retain their original campus and programme configuration"
+    ]
+  },
+  "open": [
+    "future-dated default changes",
+    "combined-scope default conflicts",
+    "native runtime walkthrough",
+    "rendered Simulation walkthrough"
+  ]
+}

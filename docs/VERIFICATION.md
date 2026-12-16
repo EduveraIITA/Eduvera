@@ -393,6 +393,22 @@ build, three Expo exports and conformance revision 602 passed. Native runtime
 and the rendered Simulation walkthrough remain open.
 [Named year preparation evidence](../artifacts/beta-polish-local/international-operations/named-year-preparation/verification.json).
 
+Campus and programme calendar defaults use migration 359 and their existing
+revision owners. The isolated migrator applied it once and did no work on
+repeat. Authenticated HTTP verified programme saves, replay, selection from the
+owning institution, stale-write refusal and explicit reset. An older programme
+edit preserved the default and the existing course kept its original exact
+teaching period. Two selected-world tests verified campus and programme changes
+with unchanged Live and sibling rows. The campus change also preserved the
+default when an older client omitted the field. The web walkthrough used the
+campus's default for a new class and the programme's default for a new course,
+then saved an explicit alternative to both and checked their exact stored
+periods. Screenshots at 320, 393 and 1,024 px cover the existing editors and
+course review. All 14 focused backend and 2,396 mobile tests, both type checks,
+the backend build, three Expo exports and conformance revision 603 passed.
+Native runtime and rendered Simulation checks remain open.
+[Calendar defaults evidence](../artifacts/beta-polish-local/international-operations/calendar-defaults/verification.json).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

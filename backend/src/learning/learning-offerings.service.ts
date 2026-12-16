@@ -17,7 +17,7 @@ import { electiveSelection, ElectiveRuleRefusal, type ElectiveSelection } from "
 import { previewOfferingElectiveRoster, type ElectiveRosterPreview, type ElectiveRosterApplyReceipt, type ElectiveRosterSourceProof } from "./learning-offering-elective-roster.js";
 import { PREPARED_DOMAIN_COMMAND_VERIFICATION_PORT, type PreparedDomainCommandVerificationPort } from "../campus-model-core/domain-command-gateway.port.js";
 import { approvedInstitutionTerminology, readAcademicPresentation, readInstitutionPresentation } from "../institution-setup/institution-presentation.js";
-import { teachingPeriodReferences } from "../common/academic-teaching-periods.js";
+import { namedAcademicCalendarOptions, teachingPeriodReferences } from "../common/academic-teaching-periods.js";
 import type { AcademicPresentation, InstitutionTerminology } from "../../../packages/contracts/src/institution-first-setup.js";
 
 export interface LearningOfferingSummary {
@@ -100,6 +100,7 @@ export class LearningOfferingsService {
       const preferences = manager ? (await readInstitutionPresentation(tx, school.id))?.preferences : undefined;
       const academicReferences = manager ? { supports_contact_hours: true as const, terms: await teachingPeriodReferences(tx, school.id, true),
         programmes: await academicProgrammeOptions(tx, school.id),
+        named_calendars: await namedAcademicCalendarOptions(tx, school.id),
         institution_terminology: approvedInstitutionTerminology(preferences), institution_locale: preferences?.locale ?? null,
         subjects: await tx.selectFrom("subjects").select(["id", "name", "code", "color", "icon"]).where("school_id", "=", school.id).orderBy("name").execute() } : undefined;
       return { can_create: manager, ...(manager ? { supports_setup_only: true as const } : {}), actor_person: { id: person.id, name: `${person.first_name} ${person.last_name}`.trim(), revision: person.revision }, today: school.today, timezone: school.timezone,

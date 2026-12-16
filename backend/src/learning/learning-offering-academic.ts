@@ -25,6 +25,7 @@ export const offeringAcademicInput = z.object({
 }).strict();
 export interface OfferingAcademicContext extends z.infer<typeof offeringAcademicInput> {
   term_name: string; academic_year: string; starts_on: string; ends_on: string;
+  calendar_id?: string | null; calendar_name?: string | null;
   subject_name: string; color: string; icon: string;
   programme_name?: string | null; programme_award?: string | null; department_name?: string | null;
   programme_terminology?: InstitutionTerminology;
@@ -34,9 +35,11 @@ export interface OfferingAcademicContext extends z.infer<typeof offeringAcademic
 export async function offeringAcademicContext(db: Db, schoolId: string, offeringId: string, includeProgrammeTerminology = false): Promise<OfferingAcademicContext | null> {
   const row = (await sql<Omit<OfferingAcademicContext, "credits" | "programme_terminology"> & { credits: string; programme_terms?: unknown }>`SELECT binding.term_id,binding.subject_id,binding.course_code,binding.credits,binding.programme_key,binding.programme_id,
     ${contactHoursProjection} AS contact_hours,term.name AS term_name,term.academic_year,term.starts_on::text,term.ends_on::text,subject.name AS subject_name,subject.color,subject.icon,
+    term.calendar_id,calendar.name AS calendar_name,
     programme.name AS programme_name,programme.award AS programme_award,department.name AS department_name
     ${includeProgrammeTerminology ? sql`, programme.terminology AS programme_terms` : sql``}
     FROM learning_offering_academic_contexts binding JOIN academic_terms term ON term.id=binding.term_id AND term.school_id=binding.school_id
+    LEFT JOIN academic_calendars calendar ON calendar.id=term.calendar_id AND calendar.school_id=term.school_id
     JOIN subjects subject ON subject.id=binding.subject_id AND subject.school_id=binding.school_id
     LEFT JOIN academic_programmes programme ON programme.school_id=binding.school_id AND programme.id=binding.programme_id
     LEFT JOIN organization_nodes department ON department.school_id=programme.school_id AND department.id=programme.department_id
@@ -98,11 +101,12 @@ export async function offeringAcademicReferences(db: Db, schoolId: string, acade
         AND(appointment.ends_on IS NULL OR appointment.ends_on>(${executionNow()}::timestamptz AT TIME ZONE school.timezone)::date)) AS current_instructor,
     CASE WHEN binding.offering_id IS NULL THEN NULL ELSE jsonb_build_object('term_id',binding.term_id,'subject_id',binding.subject_id,'course_code',binding.course_code,
       'credits',binding.credits,'contact_hours',${contactHoursProjection},'programme_key',binding.programme_key,'programme_id',binding.programme_id,'term_name',term.name,'academic_year',term.academic_year,'starts_on',term.starts_on::text,'ends_on',term.ends_on::text,
-      'subject_name',subject.name,'color',subject.color,'icon',subject.icon,
+      'subject_name',subject.name,'color',subject.color,'icon',subject.icon,'calendar_id',term.calendar_id,'calendar_name',calendar.name,
       'programme_name',programme.name,'programme_award',programme.award,'department_name',department.name) END AS academic_context
     FROM learning_offerings offering JOIN schools school ON school.id=offering.school_id
     LEFT JOIN learning_offering_academic_contexts binding ON binding.school_id=offering.school_id AND binding.offering_id=offering.id
     LEFT JOIN academic_terms term ON term.school_id=binding.school_id AND term.id=binding.term_id
+    LEFT JOIN academic_calendars calendar ON calendar.id=term.calendar_id AND calendar.school_id=term.school_id
     LEFT JOIN subjects subject ON subject.school_id=binding.school_id AND subject.id=binding.subject_id
     LEFT JOIN academic_programmes programme ON programme.school_id=binding.school_id AND programme.id=binding.programme_id
     LEFT JOIN organization_nodes department ON department.school_id=programme.school_id AND department.id=programme.department_id

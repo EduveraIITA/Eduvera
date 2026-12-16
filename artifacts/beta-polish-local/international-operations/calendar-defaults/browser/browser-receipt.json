@@ -1,0 +1,105 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "screen": "01-campus-default",
+      "width": 320,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "01-campus-default",
+      "width": 393,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "01-campus-default",
+      "width": 1024,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "02-class-override",
+      "width": 320,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "02-class-override",
+      "width": 393,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "02-class-override",
+      "width": 1024,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "03-programme-default",
+      "width": 320,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "03-programme-default",
+      "width": 393,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "03-programme-default",
+      "width": 1024,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "04-course-override",
+      "width": 320,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "04-course-override",
+      "width": 393,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "04-course-override",
+      "width": 1024,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "05-course-review",
+      "width": 320,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "05-course-review",
+      "width": 393,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "05-course-review",
+      "width": 1024,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "checks": [
+    "Edited the campus calendar in existing settings",
+    "Class form inherited it and cleared the old term on an explicit override",
+    "Class saved and returned to its campus list",
+    "Programme default saved and preselected in new course",
+    "Course used a reviewed override and retained exact scope on readback"
+  ]
+}

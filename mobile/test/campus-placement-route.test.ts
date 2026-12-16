@@ -20,6 +20,15 @@ test('campus setup opens the owning create forms with a scoped return to each pl
   }
 });
 
+test('a campus calendar travels only to the class form and leaves the placement return intact', () => {
+  const calendarId='02d2ad1b-144b-43f7-b9af-0d439585dd06';
+  const href=campusPlacementCreateHref('classes',campusId,false,calendarId);
+  assert.equal(new URLSearchParams(href.split('?')[1]).get('calendar_id'),calendarId);
+  assert.equal(campusPlacementReturn(href,'classes')?.href,
+    `/more/setup/institution/campus?campus_id=${campusId}&section=classes`);
+  assert.doesNotMatch(campusPlacementCreateHref('people',campusId,false,calendarId),/calendar_id/);
+});
+
 test('the people CSV template is blank and maps every supported optional column', () => {
   const sheet = { name: 'People', rows: parsePeopleDelimited(peopleImportTemplate.text, ',') };
   const mapping = guessPeopleImportMapping(sheet);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { AssessmentWorkspace } from '../../packages/contracts/src/assessments';
 import type { ActivityCatalogue, ActivityPlanInput } from '../../packages/contracts/src/wire/features/activities/api';
-import { courseContextInput, courseContextMatches } from '../src/lib/learning-academic-context';
+import { courseCalendarId, courseContextInput, courseContextMatches, courseTeachingPeriods } from '../src/lib/learning-academic-context';
 import { learningOfferingRefreshPath } from '../src/lib/learning-offering-policy';
 import { assessmentPlanPayload, assessmentAuthoringRefreshPath, assessmentAuthoringAccepted, type AssessmentPlanDraft } from '../src/lib/assessment-authoring';
 import { scheduleActivityInput, scheduleActivityLeadChoices } from '../src/lib/schedule-planning-policy';
@@ -34,6 +34,18 @@ test('course setup rejects stale or ambiguous catalogue identities and invalid c
   for (const credits of ['0','-1','1000.0001','4.00001','Infinity','4e1']) assert.throws(()=>courseContextInput({...draft,credits},references));
   assert.throws(()=>courseContextInput({...draft,term:id(22)},references));
   assert.throws(()=>courseContextInput(draft,{...references,subjects:[...references.subjects,...references.subjects]}));
+});
+test('a programme default narrows new choices while an existing course or explicit override retains its period', () => {
+  const programme = { id:id(23), name:'Engineering', code:'ENG', award:'BEng', department_name:null, default_calendar_id:id(24) };
+  const named = { ...references.terms[0]!, id:id(25), calendar_id:id(24) };
+  const catalog = { ...references, terms:[...references.terms,named], named_calendars:[{id:id(24),name:'Engineering calendar'}], programmes:[programme] };
+  const draft = { term:'', subject, code:'CS501', credits:'4', programme:programme.code, programmeId:programme.id };
+  assert.equal(courseCalendarId(draft,catalog),id(24));
+  assert.deepEqual(courseTeachingPeriods(draft,catalog),[named]);
+  assert.equal(courseContextInput({...draft,term:named.id},catalog).term_id,named.id);
+  assert.equal(courseContextInput({...draft,term},catalog).term_id,term);
+  assert.equal(courseContextInput({...draft,term,calendarId:''},catalog).term_id,term);
+  assert.throws(()=>courseContextInput({...draft,term:named.id,calendarId:''},catalog),/current term/);
 });
 function pending(endpoint:string, body:Record<string,unknown>, sourceId:string, revision:number, domain:NativePendingAction['domain']='learning'):NativePendingAction { return {version:1,domain,scope,clientId:command,ownerHref:'/areas/messages/assignments?scope=offering&offering_id='+offering,endpoint,refreshPath:'/api/v1/learning/offerings/'+offering+'/',method:'POST',payload:{kind:'json',body:JSON.stringify({command_id:command,...body})},source:{kind:'offering',sourceId,revision},phase:'unknown',replayPolicy:'same_request',createdAt:'2026-11-08T10:00:00Z'}; }
 test('course configuration acceptance requires the exact command action and normalized academic intent', () => {

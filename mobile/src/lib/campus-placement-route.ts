@@ -4,13 +4,14 @@ const staffSetup = '/more/setup/responsibilities';
 const campusIdPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 type PlacementSection = 'classes' | 'people';
 
-export function campusPlacementCreateHref(section: PlacementSection, campusId: string, unassigned: boolean) {
+export function campusPlacementCreateHref(section: PlacementSection, campusId: string, unassigned: boolean, defaultCalendarId?: string | null) {
   const target = section === 'classes' ? academicSetup : staffSetup;
   const params = new URLSearchParams(section === 'classes'
     ? { academic_catalog: 'classes', academic_edit: 'new' }
     : { section: 'onboarding' });
   params.set('from_placements', '1');
   params.set('campus_id', campusId);
+  if (section === 'classes' && defaultCalendarId && campusIdPattern.test(defaultCalendarId)) params.set('calendar_id', defaultCalendarId);
   if (unassigned) params.set('placement', 'unassigned');
   return target + '?' + params;
 }

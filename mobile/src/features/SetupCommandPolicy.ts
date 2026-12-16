@@ -81,7 +81,8 @@ function receiptMatches(intent: SetupIntent, value: unknown) { const result = ob
     result.request_id === body.request_id && result.revision === Number(body.expected_revision) + 1 &&
     ['code', 'name', 'award', 'department_id'].every(key => result[key] === body[key]) &&
     (body.terminology === undefined || same(result.terminology, body.terminology)) &&
-    (body.format_locale === undefined || result.format_locale === body.format_locale);
+    (body.format_locale === undefined || result.format_locale === body.format_locale) &&
+    (body.default_calendar_id === undefined || result.default_calendar_id === body.default_calendar_id);
   if (intent.operation === 'campusTermWindow') {
     const [term, campus] = intent.resource.split(':');
     return result.school_id === intent.schoolId && result.term_id === term && result.campus_id === campus &&
@@ -124,7 +125,8 @@ export function academicProgrammeFieldsValid(body: Record<string, unknown>) {
     typeof body.award === 'string' && body.award === body.award.trim() && body.award.length <= 100 &&
     (body.department_id === null || setupUuid(body.department_id)) &&
     (body.terminology === undefined || validTerminologyOverrides(body.terminology)) &&
-    (body.format_locale === undefined || body.format_locale === null || canonicalProgrammeLocale(body.format_locale));
+    (body.format_locale === undefined || body.format_locale === null || canonicalProgrammeLocale(body.format_locale)) &&
+    (body.default_calendar_id === undefined || body.default_calendar_id === null || setupUuid(body.default_calendar_id));
 }
 
 export function campusEventWindowValid(value: unknown) {

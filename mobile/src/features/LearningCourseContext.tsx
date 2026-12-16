@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { LearningOfferingAcademicReferences, LearningOfferingDetail } from '../../../packages/contracts/src/wire/features/learning/offeringApi';
 import { useSession } from '../auth/SessionProvider';
 import { academicCalendarChoiceLabel } from '../lib/academic-calendar-choice';
-import { academicNumberLabel, contactHourTypes, courseContactHoursLabel, courseContextDraft, courseContextInput, weeklyContactHours, type CourseContextDraft } from '../lib/learning-academic-context';
+import { academicNumberLabel, contactHourTypes, courseContactHoursLabel, courseCalendarId, courseContextDraft, courseContextInput, courseTeachingPeriods, weeklyContactHours, type CourseContextDraft } from '../lib/learning-academic-context';
 import { learningOfferingRefreshPath } from '../lib/learning-offering-policy';
 import { useLearningCommand } from '../lib/learning-write';
 import { useOperationContext } from '../lib/use-operation-context';
@@ -15,11 +15,12 @@ export function CourseContextFields({ draft, references, disabled, onChange }: {
   const set = (key: keyof CourseContextDraft, value: string) => onChange({ ...draft, [key]: value });
   const programmeTerms = references?.programmes?.find(item => item.id === draft.programmeId)?.terminology;
   const terms = { ...references?.institution_terminology, ...programmeTerms };
+  const calendarId = courseCalendarId(draft,references);
+  const periods = courseTeachingPeriods(draft,references);
+  const calendarOptions = references?.named_calendars;
+  const selectCalendar = (value: string) => onChange({ ...draft, calendarId:value,
+    term: references?.terms.some(term => term.id === draft.term && (term.calendar_id ?? '') === value) ? draft.term : '' });
   return <>
-    <ChoiceMenu showLabel wrapSelectedLabel label={terms.academic_period ?? 'Term'} value={draft.term} options={references?.terms.map(term => ({ value: term.id, label: academicCalendarChoiceLabel(term) })) ?? []} disabled={disabled} onChange={value => set('term', value)} />
-    <ChoiceMenu showLabel label={terms.subject ?? 'Subject'} value={draft.subject} options={references?.subjects.map(subject => ({ value: subject.id, label: subject.name })) ?? []} disabled={disabled} onChange={value => onChange({ ...draft, subject: value, code: draft.code || references?.subjects.find(subject => subject.id === value)?.code || '' })} />
-    <Field label="Course code" value={draft.code} onChangeText={value => set('code', value)} maxLength={80} editable={!disabled} autoCapitalize="characters" placeholder="e.g. CS501" />
-    <Field label="Credits" value={draft.credits} onChangeText={value => set('credits', value)} keyboardType="decimal-pad" editable={!disabled} placeholder="e.g. 4" />
     {references?.programmes ? <ChoiceMenu label={terms.programme ?? 'Programme'} showLabel wrapSelectedLabel value={draft.programmeId || (draft.programme ? 'legacy' : '')} disabled={disabled}
       options={[
         { value: '', label: 'No programme' },
@@ -31,9 +32,20 @@ export function CourseContextFields({ draft, references, disabled, onChange }: {
       onChange={value => {
         if (value === 'legacy') return;
         const item = references.programmes?.find(programme => programme.id === value);
-        onChange({ ...draft, programme: item?.code ?? '', ...(item ? { programmeId: item.id } : { programmeId: '' }) });
+        const nextCalendar = item?.default_calendar_id ?? '';
+        onChange({ ...draft, programme: item?.code ?? '', programmeId: item?.id ?? '',
+          ...(calendarOptions?.length ? { calendarId:nextCalendar,
+            term: references.terms.some(term => term.id === draft.term && (term.calendar_id ?? '') === nextCalendar) ? draft.term : '' } : {}) });
       }} /> : <Field label="Programme · optional" value={draft.programme} onChangeText={value => set('programme', value)}
         maxLength={80} editable={!disabled} autoCapitalize="characters" placeholder="e.g. MTECH-CS" />}
+    {calendarOptions?.length ? <ChoiceMenu label="Academic calendar" showLabel wrapSelectedLabel value={calendarId} disabled={disabled}
+      options={[{ value:'', label:'Institution calendar' }, ...calendarOptions.map(item => ({ value:item.id,label:item.name }))]}
+      onChange={selectCalendar} /> : null}
+    <ChoiceMenu showLabel wrapSelectedLabel label={terms.academic_period ?? 'Term'} value={draft.term} options={periods.map(term => ({ value: term.id, label: academicCalendarChoiceLabel(term) }))} disabled={disabled} onChange={value => set('term', value)} />
+    {calendarOptions?.length && !periods.length ? <Notice message="This calendar has no active teaching periods." /> : null}
+    <ChoiceMenu showLabel label={terms.subject ?? 'Subject'} value={draft.subject} options={references?.subjects.map(subject => ({ value: subject.id, label: subject.name })) ?? []} disabled={disabled} onChange={value => onChange({ ...draft, subject: value, code: draft.code || references?.subjects.find(subject => subject.id === value)?.code || '' })} />
+    <Field label="Course code" value={draft.code} onChangeText={value => set('code', value)} maxLength={80} editable={!disabled} autoCapitalize="characters" placeholder="e.g. CS501" />
+    <Field label="Credits" value={draft.credits} onChangeText={value => set('credits', value)} keyboardType="decimal-pad" editable={!disabled} placeholder="e.g. 4" />
     {references?.supports_contact_hours ? <Disclosure title="Weekly contact hours · optional" defaultOpen={!!draft.contactHours}>
       {contactHourTypes.map(([kind, label]) => <Field key={kind} label={label} value={draft.contactHours?.[kind] ?? ''}
         placeholder="0" keyboardType="decimal-pad" maxLength={6} editable={!disabled}

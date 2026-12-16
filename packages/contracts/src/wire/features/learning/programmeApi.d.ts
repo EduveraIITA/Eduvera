@@ -10,6 +10,7 @@ export interface AcademicProgramme {
   department_id: string | null;
   terminology?: InstitutionTerminology;
   format_locale?: string | null;
+  default_calendar_id?: string | null;
 }
 
 export interface AcademicProgrammeOption {
@@ -20,6 +21,7 @@ export interface AcademicProgrammeOption {
   department_name: string | null;
   terminology?: InstitutionTerminology;
   format_locale?: string | null;
+  default_calendar_id?: string | null;
 }
 
 export interface AcademicProgrammeCatalogue {
@@ -28,6 +30,7 @@ export interface AcademicProgrammeCatalogue {
   supports_programme_format_locale?: true;
   programmes: Array<AcademicProgramme & { department_name: string | null }>;
   departments: Array<{ id: string; name: string }>;
+  named_calendars?: Array<{ id: string; name: string }>;
 }
 
 export interface AcademicProgrammeReceipt extends AcademicProgramme {

@@ -96,9 +96,10 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
         await branch.connection.updateTable('academic_terms').set({ starts_on: f.date(5) })
           .where('id', '=', parallelPeriod.id).where('school_id', '=', f.schoolId).execute();
         expect(await calendarCandidates(branch.connection)).toEqual([]);
-        const edit = { ...programme, request_id: randomUUID(), expected_revision: 1, name: "Branch Data Engineering", terminology: { subject: "Unit" }, format_locale: "en-US" };
-        expect(await branch.offerings.saveProgramme(f.owner, programmeId, edit)).toMatchObject({ id: programmeId, revision: 2 });
-        expect(await branch.offerings.saveProgramme(f.owner, programmeId, edit)).toMatchObject({ id: programmeId, revision: 2 });
+        const edit = { ...programme, request_id: randomUUID(), expected_revision: 1, name: "Branch Data Engineering", terminology: { subject: "Unit" }, format_locale: "en-US", default_calendar_id:calendar.id };
+        const saved = await branch.offerings.saveProgramme(f.owner, programmeId, edit);
+        expect(saved).toMatchObject({ id: programmeId, revision: 2, default_calendar_id:calendar.id });
+        expect(await branch.offerings.saveProgramme(f.owner, programmeId, edit)).toEqual(saved);
         const parallel = f.courses.find(course => course.id === f.parallel.id)!;
         const contact_hours = { lecture: 2.25, tutorial: 1, practical: 3 };
         await branch.offerings.configureAcademicContext(f.owner, parallel.id, { command_id: randomUUID(), expected_revision: 1,
@@ -204,7 +205,7 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
         expect(await selected.run(()=>selected.offerings.list(f.learner.actor,{kind:'course',search:'Branch Data Engineering'})))
           .toMatchObject({items:[],has_more:false});
         expect(await selected.run(() => selected.offerings.programmes(f.owner)))
-          .toMatchObject({ programmes: [{ id: programmeId, revision: 1, name: programme.name, terminology: programme.terminology, format_locale: "en-GB" }] });
+          .toMatchObject({ programmes: [{ id: programmeId, revision: 1, name: programme.name, terminology: programme.terminology, format_locale: "en-GB",default_calendar_id:null }] });
         expect(await selected.run(() => selected.offerings.detail(f.learner.actor, f.parallel.id)))
           .toMatchObject({ academic_context: { programme_id: null, programme_key: programme.code, contact_hours: null } });
       }

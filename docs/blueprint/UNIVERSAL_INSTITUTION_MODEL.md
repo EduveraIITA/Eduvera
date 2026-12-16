@@ -568,6 +568,19 @@ The institution-level locale and vocabulary keep their existing semantics.
 Teaching Schedule uses the campus format for month and year summary labels.
 Calendar identity, civil dates and the operating clock remain independent.
 
+Campus Setup and Programme Setup each own an optional current academic calendar
+default with the record's existing revision checks. A class started from Campus
+Setup starts with that campus default. A course starts with the selected
+programme's default. When no default applies, the institution calendar is the
+starting choice. These editors let the administrator choose another named
+calendar. A course's exact teaching period determines its calendar once saved.
+Changing a default leaves that period and existing class calendar links in
+place. Omission preserves the default for older clients. Explicit reset clears
+it. A campus may host courses that use a different calendar. The campus's
+separate teaching-window rule still applies to the course's exact period.
+Future-dated default changes and combined contexts with several candidate
+defaults require separate acceptance.
+
 Migration 355 stores scoped vocabulary on campus and academic programme records.
 Their existing editors own the reviewed change and reject stale revisions.
 Omitting vocabulary preserves it. Saving an empty set restores inheritance.

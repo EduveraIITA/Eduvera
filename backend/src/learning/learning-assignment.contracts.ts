@@ -39,6 +39,7 @@ export const learningOfferingAcademicCommand = assignmentCommand.extend({ academ
 const offeringEnrollmentReceipt = z.object({ id: assignmentId, person_id: assignmentId, revision: z.number().int().positive() }).strict();
 const offeringAcademicReceiptContext = offeringAcademicInput.extend({ term_name: z.string(), academic_year: z.string(), starts_on: z.iso.date(), ends_on: z.iso.date(),
   subject_name: z.string(), color: z.string(), icon: z.string(), programme_name: z.string().nullable().optional(),
+  calendar_id: assignmentId.nullable().optional(), calendar_name: z.string().nullable().optional(),
   programme_award: z.string().nullable().optional(), department_name: z.string().nullable().optional() }).strict();
 const offeringCreated = z.object({ id: assignmentId, revision: z.number().int().positive(), academic_context: offeringAcademicReceiptContext.optional() }).strict();
 export const learningOfferingReceipts = {

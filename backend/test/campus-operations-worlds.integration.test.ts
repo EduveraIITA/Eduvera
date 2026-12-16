@@ -32,6 +32,7 @@ describe.skipIf(!enabled || !target)('Published asset operations in actual isola
     const f = await createCampusOperationsFixture(db), store = new SimulationSnapshotStore(source, requireIsolatedTestDatabaseUrl(target), 3);
     const opened: DatabaseService[] = [], namespaces: string[] = [];
     let repairId = '', eventId = '', regionalCampusId = '';const otherRepairIds:string[]=[];
+      const calendar = await db.insertInto('academic_calendars').values({school_id:f.schoolId,name:'Field timetable calendar'}).returning('id').executeTakeFirstOrThrow();
     try {
       await f.run(async () => {
         const remoteCampus=await f.topology.createCampus(f.user,f.schoolId,{name:'Remote field campus',code:'FIELD',campus_type:'branch',
@@ -89,18 +90,20 @@ describe.skipIf(!enabled || !target)('Published asset operations in actual isola
         const region = await world.database.selectFrom('institution_campuses').selectAll().where('id', '=', regionalCampusId).executeTakeFirstOrThrow();
         expect(region).toMatchObject({ country_code: 'GB', state: 'England', timezone: 'Europe/London' });
         const input = { name: region.name, code: region.code, campus_type: region.campus_type,
-          expected_revision: region.revision, timezone: 'Europe/Dublin', state: 'Leinster', country_code: 'IE', format_locale: 'en-IE', terminology: { learning_group: 'Tutorial group' } };
+          expected_revision: region.revision, timezone: 'Europe/Dublin', state: 'Leinster', country_code: 'IE', format_locale: 'en-IE', terminology: { learning_group: 'Tutorial group' }, default_calendar_id:calendar.id };
         await expect(world.topology.updateCampus(f.user, f.schoolId, regionalCampusId,
           { ...input, country_code: 'ZZ' }, resourceLoanRequest(f.user))).rejects.toThrow('Choose a country or territory');
+        await expect(world.topology.updateCampus(f.user, f.schoolId, regionalCampusId,
+          { ...input, default_calendar_id: randomUUID() }, resourceLoanRequest(f.user))).rejects.toThrow('Choose an academic calendar');
         const regional = await world.topology.updateCampus(f.user, f.schoolId, regionalCampusId, input, resourceLoanRequest(f.user));
-        expect(regional).toMatchObject({ country_code: 'IE', state: 'Leinster', timezone: 'Europe/Dublin' });
+        expect(regional).toMatchObject({ country_code: 'IE', state: 'Leinster', timezone: 'Europe/Dublin', default_calendar_id:calendar.id });
         await expect(world.topology.updateCampus(f.user, f.schoolId, regionalCampusId, input, resourceLoanRequest(f.user))).rejects.toThrow('Campus details changed');
-        const { country_code: omitted, timezone: omittedZone, format_locale: omittedFormat, terminology: branchTerms, ...legacy } = input;
+        const { country_code: omitted, timezone: omittedZone, format_locale: omittedFormat, terminology: branchTerms, default_calendar_id:omittedCalendar, ...legacy } = input;
         expect(omitted).toBe('IE');
         expect(omittedZone).toBe('Europe/Dublin');
         expect(omittedFormat).toBe('en-IE');
         expect(await world.topology.updateCampus(f.user, f.schoolId, regionalCampusId,
-          { ...legacy, expected_revision: regional.revision }, resourceLoanRequest(f.user))).toMatchObject({ country_code: 'IE', timezone: 'Europe/Dublin', format_locale: 'en-IE' });
+          { ...legacy, expected_revision: regional.revision }, resourceLoanRequest(f.user))).toMatchObject({ country_code: 'IE', timezone: 'Europe/Dublin', format_locale: 'en-IE',default_calendar_id:omittedCalendar });
         expect(await world.topology.memberPresentation(f.borrower, f.schoolId, regionalCampusId)).toMatchObject({
           ...capturedPreferences, campus_format: { campus_id: regionalCampusId, locale: 'en-IE', source: 'campus' },
           campus_terminology: { campus_id: regionalCampusId, overrides: branchTerms },
@@ -152,9 +155,9 @@ describe.skipIf(!enabled || !target)('Published asset operations in actual isola
         await expect(world.operations.view(f.borrower, f.schoolId, { campus_id: f.campusId })).rejects.toThrow();
       });
       const unchanged = async (services: ReturnType<typeof campusOperationsServices>, database: DatabaseService) => {
-        expect(await database.selectFrom('institution_campuses').select(['country_code', 'state', 'timezone', 'format_locale', 'terminology'])
+        expect(await database.selectFrom('institution_campuses').select(['country_code', 'state', 'timezone', 'format_locale', 'terminology','default_calendar_id'])
           .where('id', '=', regionalCampusId).executeTakeFirstOrThrow())
-          .toEqual({ country_code: 'GB', state: 'England', timezone: 'Europe/London', format_locale: 'en-GB', terminology: { learning_group: 'Class' } });
+          .toEqual({ country_code: 'GB', state: 'England', timezone: 'Europe/London', format_locale: 'en-GB', terminology: { learning_group: 'Class' },default_calendar_id:null });
         expect(await services.facilities.detail(f.user, f.schoolId, repairId)).toMatchObject({ state: 'reported', revision: 1, asset_impact: 'not_working' });
         expect(await services.events.detail(f.user, eventId, f.schoolId)).toMatchObject({ status: 'draft', revision: 1, space_id: f.placeId });
         expect((await services.operations.view(f.borrower, f.schoolId, { campus_id: f.campusId })).assets[0]?.signal).toMatchObject({ state: 'reported_fault', open_reports: 1 });

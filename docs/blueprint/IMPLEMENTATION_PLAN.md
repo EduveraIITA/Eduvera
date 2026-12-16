@@ -101,7 +101,10 @@ can overlap. Named classes select a compatible teaching period, and first
 Attendance uses that exact authored calendar. Prepare academic year supports
 named calendars and explicit source teaching periods. Copied timetable drafts
 remain unpublished, new terms remain inactive, and legacy institution requests
-retain their existing scope. Effective calendar assignments,
+retain their existing scope. Campus and programme editors save an optional
+current calendar default. Class creation from Campus Setup and new course
+setup use the relevant default, allow an explicit override and keep existing
+record bindings. Future-dated and combined-scope calendar assignment,
 separate intake and grading workflows, downstream calendar coverage, and operating
 clocks for first Attendance and class timetables remain open, along with site closures.
 

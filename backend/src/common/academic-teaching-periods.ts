@@ -1,6 +1,19 @@
-import { sql, type Kysely } from "kysely";
+import { BadRequestException } from "@nestjs/common";
+import { sql, type Kysely, type Transaction } from "kysely";
 import type { AcademicTeachingPeriodReference } from "../../../packages/contracts/src/academic-calendar.js";
 import type { Database } from "../database/types.js";
+
+export function namedAcademicCalendarOptions(db: Kysely<Database>, schoolId: string) {
+  return db.selectFrom('academic_calendars').select(['id', 'name']).where('school_id', '=', schoolId)
+    .orderBy('name').orderBy('id').execute();
+}
+
+export async function validateNamedCalendarDefault(db: Transaction<Database>, schoolId: string, calendarId?: string | null) {
+  if (calendarId && !await db.selectFrom('academic_calendars').select('id').where('school_id', '=', schoolId)
+    .where('id', '=', calendarId).forKeyShare().executeTakeFirst()) {
+    throw new BadRequestException('Choose an academic calendar in this institution.');
+  }
+}
 
 export function sameTeachingCalendar(classAlias: string, periodAlias: string) {
   return sql`${sql.ref(`${periodAlias}.school_id`)}=${sql.ref(`${classAlias}.school_id`)}

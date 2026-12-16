@@ -6,6 +6,7 @@ import type { AcademicProgrammeCatalogue, AcademicProgrammeReceipt } from "../..
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import type { Database } from "../database/types.js";
 import { canonicalPresentationLocale, presentationFormatLocale, scopedInstitutionTerminology, retainedInstitutionTerminology } from "../common/institution-presentation.contracts.js";
+import { namedAcademicCalendarOptions, validateNamedCalendarDefault } from "../common/academic-teaching-periods.js";
 
 const inputSchema = z.object({
   request_id: z.uuid(),
@@ -16,12 +17,14 @@ const inputSchema = z.object({
   department_id: z.uuid().nullable(),
   terminology: scopedInstitutionTerminology.optional(),
   format_locale: presentationFormatLocale.nullable().optional(),
+  default_calendar_id: z.uuid().nullable().optional(),
 }).strict();
 
 async function programmeRows(tx: Transaction<Database>, schoolId: string) {
   return (await sql<AcademicProgrammeCatalogue["programmes"][number]>`
     SELECT programme.school_id,programme.id,programme.code,programme.name,programme.award,
-      programme.revision,programme.department_id,programme.terminology,programme.format_locale,department.name AS department_name
+      programme.revision,programme.department_id,programme.terminology,programme.format_locale,
+      programme.default_calendar_id,department.name AS department_name
     FROM academic_programmes programme
     LEFT JOIN organization_nodes department ON department.id=programme.department_id AND department.school_id=programme.school_id
     WHERE programme.school_id=${schoolId}::uuid ORDER BY programme.name,programme.id`.execute(tx)).rows;
@@ -31,12 +34,13 @@ export async function readAcademicProgrammes(tx: Transaction<Database>, schoolId
   const programmes = await programmeRows(tx, schoolId);
   const departments = (await sql<{ id: string; name: string }>`SELECT id,name FROM organization_nodes
     WHERE school_id=${schoolId}::uuid AND kind='department' ORDER BY name,id`.execute(tx)).rows;
-  return { school_id: schoolId, programmes, departments, supports_programme_terminology: true, supports_programme_format_locale: true };
+  return { school_id: schoolId, programmes, departments, named_calendars: await namedAcademicCalendarOptions(tx, schoolId),
+    supports_programme_terminology: true, supports_programme_format_locale: true };
 }
 
 export async function academicProgrammeOptions(tx: Transaction<Database>, schoolId: string) {
-  return (await programmeRows(tx, schoolId)).map(({ id, code, name, award, department_name, terminology, format_locale }) => ({
-    id, code, name, award, department_name, terminology: retainedInstitutionTerminology(terminology), format_locale: canonicalPresentationLocale(format_locale),
+  return (await programmeRows(tx, schoolId)).map(({ id, code, name, award, department_name, terminology, format_locale, default_calendar_id }) => ({
+    id, code, name, award, department_name, default_calendar_id, terminology: retainedInstitutionTerminology(terminology), format_locale: canonicalPresentationLocale(format_locale),
   }));
 }
 
@@ -52,10 +56,11 @@ export async function saveAcademicProgramme(tx: Transaction<Database>, schoolId:
     if (prior.request_hash !== hash) throw new ConflictException("This save key already belongs to a different programme change.");
     return prior.result;
   }
-  const before = await tx.selectFrom("academic_programmes").select(["code", "name", "award", "department_id", "revision", "terminology", "format_locale"])
+  const before = await tx.selectFrom("academic_programmes").select(["code", "name", "award", "department_id", "revision", "terminology", "format_locale", "default_calendar_id"])
     .where("school_id", "=", schoolId).where("id", "=", id).forUpdate().executeTakeFirst();
   if ((before?.revision ?? 0) !== expected_revision) throw new PreconditionFailedException("The programme changed. Reload its current details before saving.");
   if (before && before.code !== fields.code) throw new BadRequestException("The programme code stays fixed for courses and reports.");
+  await validateNamedCalendarDefault(tx, schoolId, fields.default_calendar_id);
   if (fields.department_id && !(await sql`SELECT id FROM organization_nodes WHERE school_id=${schoolId}::uuid
     AND id=${fields.department_id}::uuid AND kind='department' FOR SHARE`.execute(tx)).rows.length) {
     throw new BadRequestException("Choose a department from this institution.");
@@ -68,7 +73,8 @@ export async function saveAcademicProgramme(tx: Transaction<Database>, schoolId:
   else await tx.insertInto("academic_programmes").values({ school_id: schoolId, id, ...update }).execute();
   const result: AcademicProgrammeReceipt = { school_id: schoolId, id, request_id, ...fields, revision: update.revision,
     terminology: fields.terminology ?? retainedInstitutionTerminology(before?.terminology),
-    format_locale: fields.format_locale === undefined ? canonicalPresentationLocale(before?.format_locale) : fields.format_locale };
+    format_locale: fields.format_locale === undefined ? canonicalPresentationLocale(before?.format_locale) : fields.format_locale,
+    default_calendar_id: fields.default_calendar_id === undefined ? before?.default_calendar_id ?? null : fields.default_calendar_id };
   await tx.insertInto("academic_programme_commands").values({ school_id: schoolId, actor_id: actor, request_id,
     request_hash: hash, result }).execute();
   await tx.insertInto("audit_events").values({ school_id: schoolId, actor_id: actor, action: "academic_programme.saved",

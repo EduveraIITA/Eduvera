@@ -19,6 +19,7 @@ export interface LearningOfferingAcademicInput {
 }
 export interface LearningOfferingAcademicContext extends LearningOfferingAcademicInput {
   term_name: string; academic_year: string; starts_on: string; ends_on: string;
+  calendar_id?: string | null; calendar_name?: string | null;
   subject_name: string; color: string; icon: string;
   programme_name?: string | null; programme_award?: string | null; department_name?: string | null;
   programme_terminology?: InstitutionTerminology;
@@ -28,6 +29,7 @@ export interface LearningOfferingAcademicReferences {
   supports_contact_hours?: true;
   institution_terminology?: InstitutionTerminology;
   programmes?: AcademicProgrammeOption[];
+  named_calendars?: Array<{ id: string; name: string }>;
   terms: AcademicTeachingPeriodReference[];
   subjects: Array<{ id: string; name: string; code?: string; color: string; icon: string }>;
 }

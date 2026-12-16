@@ -6,8 +6,22 @@ export const contactHourTypes = [
 type ContactHoursDraft = Record<keyof CourseWeeklyContactHours, string>;
 export type CourseContextDraft = {
   term: string; subject: string; code: string; credits: string; programme: string; programmeId?: string;
+  calendarId?: string;
   contactHours?: ContactHoursDraft | undefined;
 };
+
+export function courseCalendarId(draft: CourseContextDraft, references: LearningOfferingAcademicReferences | undefined) {
+  const period = references?.terms.find(term => term.id === draft.term);
+  return draft.calendarId ?? (period ? period.calendar_id ?? '' :
+    references?.programmes?.find(programme => programme.id === draft.programmeId)?.default_calendar_id ?? '');
+}
+
+export function courseTeachingPeriods(draft: CourseContextDraft, references: LearningOfferingAcademicReferences | undefined) {
+  const periods = references?.terms ?? [];
+  if (!references?.named_calendars?.length) return periods;
+  const calendarId = courseCalendarId(draft, references);
+  return periods.filter(term => (term.calendar_id ?? '') === calendarId);
+}
 const object = (value: unknown): Record<string, unknown> | null => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 
 export function courseContextDraft(source?: LearningOfferingAcademicInput | null): CourseContextDraft {
@@ -45,7 +59,7 @@ export function academicNumberLabel(value: number, locale?: string | null) {
 /** The optional course binding reuses current catalogue identities. Membership
  * dates remain with the offering's enrollment owner. */
 export function courseContextInput(draft: CourseContextDraft, references: LearningOfferingAcademicReferences | undefined): LearningOfferingAcademicInput {
-  if (!references || references.terms.filter(item => item.id === draft.term).length !== 1 || references.subjects.filter(item => item.id === draft.subject).length !== 1) throw new Error('Choose a current term and subject for this course.');
+  if (!references || courseTeachingPeriods(draft, references).filter(item => item.id === draft.term).length !== 1 || references.subjects.filter(item => item.id === draft.subject).length !== 1) throw new Error('Choose a current term and subject for this course.');
   const courseCode = draft.code.trim().toUpperCase(), programme = draft.programme.trim().toUpperCase();
   if (courseCode.length < 2 || courseCode.length > 80) throw new Error('Use a course code from 2 to 80 characters.');
   if (!/^\d+(?:\.\d{1,4})?$/.test(draft.credits.trim()) || !Number.isFinite(Number(draft.credits)) || Number(draft.credits) <= 0 || Number(draft.credits) > 1000) throw new Error('Enter course credits above zero and at most 1000, using up to four decimal places.');
