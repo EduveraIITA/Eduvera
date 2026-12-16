@@ -111,16 +111,71 @@ describe.skipIf(!enabled)('exact academic catalogue action recovery', () => {
       name: 'Semester I', academic_year: '2026-27', starts_on: '2026-07-01', ends_on: '2026-12-31',
     });
     expect(term).toMatchObject({ calendar_id: null, period_kind: 'teaching' });
-    await expect(f.operations.saveCatalog(f.owner, f.schoolId, 'terms', input({
-      name: 'Draft intake', academic_year: '2026-27', starts_on: '2026-07-01', ends_on: '2026-12-31',
-      calendar_id: calendar.catalog_id, period_kind: 'intake',
-    }))).rejects.toThrow('institution calendar only');
+    const termValues = { name: 'Semester I', academic_year: '2026-27', starts_on: '2026-07-01', ends_on: '2026-12-31',
+      calendar_id: calendar.catalog_id, period_kind: 'teaching' };
+    const authored = input(termValues);
+    expect(await f.operations.saveCatalog(f.owner, f.schoolId, 'terms', authored)).toMatchObject({
+      id:authored.catalog_id, calendar_id:calendar.catalog_id, period_kind:'teaching', revision:1,
+    });
+    const overlap = input({ ...termValues, name: 'Overlapping semester' });
+    const overlapProof = await refused(f.operations.saveCatalog(f.owner, f.schoolId, 'terms', overlap));
+    expect(overlapProof).toMatchObject({ terminal_state:'conflicted', reviewed_request:{ values:{
+      calendar_id:calendar.catalog_id, period_kind:'teaching',
+    } } });
+    expect(await refused(f.operations.saveCatalog(f.owner, f.schoolId, 'terms', overlap))).toEqual(overlapProof);
+    await expect(f.operations.saveCatalog(f.owner, f.schoolId, 'terms', { ...overlap, period_kind:'grading' }))
+      .rejects.toThrow('different catalogue details');
+
+    const draftOverlap = input({ ...termValues, name:'Inactive overlap', is_active:false });
+    expect(await refused(f.operations.saveCatalog(f.owner, f.schoolId, 'terms', draftOverlap)))
+      .toMatchObject({ terminal_state:'conflicted' });
+    const intake = input({ ...termValues, name:'Intake window', period_kind:'intake' });
+    const grading = input({ ...termValues, name:'Grading window', period_kind:'grading' });
+    for (const window of [intake,grading]) {
+      await expect(f.operations.saveCatalog(f.owner, f.schoolId, 'terms', window))
+        .resolves.toMatchObject({ calendar_id:calendar.catalog_id, period_kind:window.period_kind });
+    }
+    const duplicateIntake = input({ ...termValues, name:'Intake window', period_kind:'intake' });
+    expect(await refused(f.operations.saveCatalog(f.owner, f.schoolId, 'terms', duplicateIntake)))
+      .toMatchObject({ reason_code:'academic_catalogue_duplicate' });
+
+    const cohort = input({ ...classValues, calendar_id:calendar.catalog_id, planning_term_id:authored.catalog_id });
+    expect(await f.operations.saveCatalog(f.owner, f.schoolId, 'classes', cohort)).toMatchObject({
+      id:cohort.catalog_id, calendar_id:calendar.catalog_id, planning_term_id:authored.catalog_id, revision:1,
+    });
+    await expect(f.operations.saveCatalog(f.owner, f.schoolId, 'classes', cohort))
+      .resolves.toMatchObject({ id:cohort.catalog_id, revision:1 });
+    for (const termId of [intake.catalog_id,grading.catalog_id,term.id]) {
+      expect(await refused(f.operations.saveCatalog(f.owner, f.schoolId, 'classes', input({ ...cohort, section:'B', planning_term_id:termId }))))
+        .toMatchObject({ reason_code:'academic_catalogue_rule_refused' });
+    }
+    const duplicateClass = input({ ...classValues, calendar_id:calendar.catalog_id });
+    expect(await refused(f.operations.saveCatalog(f.owner, f.schoolId, 'classes', duplicateClass)))
+      .toMatchObject({ reason_code:'academic_catalogue_duplicate' });
+    const otherCalendar = input({name:'Science calendar'});
+    await f.operations.saveCatalog(f.owner, f.schoolId, 'calendars', otherCalendar);
+    await expect(f.operations.saveCatalog(f.owner, f.schoolId, 'terms', input({ ...termValues, calendar_id:otherCalendar.catalog_id })))
+      .resolves.toMatchObject({ calendar_id:otherCalendar.catalog_id, period_kind:'teaching' });
+    await expect(f.operations.saveCatalog(f.owner, other.schoolId, 'terms', authored)).rejects.toThrow();
+
+    const { command_id: _commandId, calendar_id: _calendarId, ...changedCohort } = cohort;
+    expect(await refused(f.operations.saveCatalog(f.owner, f.schoolId, 'classes', {
+      ...changedCohort, command_id:randomUUID(), expected_revision:1, grade:'MSc',
+    }, cohort.catalog_id))).toMatchObject({ message:'Create a new class to change its calendar.' });
+    const edit = { ...authored, command_id:randomUUID(), expected_revision:1, name:'Semester One' };
+    await expect(f.operations.saveCatalog(f.owner, f.schoolId, 'terms', edit, authored.catalog_id))
+      .resolves.toMatchObject({ revision:2, name:'Semester One' });
+    await expect(f.operations.saveCatalog(f.owner, f.schoolId, 'terms', authored))
+      .resolves.toMatchObject({ revision:1, name:'Semester I' });
     const form = { name: 'Engineering undergraduate', catalog_id: calendar.catalog_id, command_id: randomUUID(), expected_revision: 1 };
     await f.operations.saveCatalog(f.owner, f.schoolId, 'calendars', form, calendar.catalog_id);
     await expect(f.operations.saveCatalog(f.owner, f.schoolId, 'calendars', { ...form, command_id: randomUUID() }, calendar.catalog_id))
       .rejects.toThrow('This academic record changed');
     const state = await f.operations.overview(f.owner, f.schoolId);
-    expect(state.calendars).toMatchObject([{ id: calendar.catalog_id, revision: 2 }]);
+    expect(state.calendars).toEqual(expect.arrayContaining([expect.objectContaining({ id:calendar.catalog_id, revision:2 })]));
+    expect(state.named_academics).toMatchObject({ classes:[{ id:cohort.catalog_id, calendar_id:calendar.catalog_id }] });
+    expect(state.terms).toHaveLength(1);
+    expect(state.classes).toHaveLength(0);
     expect(state.terms).toContainEqual(expect.objectContaining({ id: term.id, calendar_id: null, revision: term.revision }));
   }, 60000);
 
@@ -272,6 +327,17 @@ describe.skipIf(!enabled || !target)('academic catalogue real selected-world rec
         }, calendar.catalog_id)).resolves.toMatchObject({ id: calendar.catalog_id, revision: 2 });
         await expect(world.operations.confirmCatalog(f.owner, f.schoolId, 'calendars', calendar.catalog_id, calendar.command_id))
           .resolves.toMatchObject({ result: { revision: 1, name: calendar.name } });
+        const branchPeriod = input({ name:'Named teaching', academic_year:classValues.academic_year, starts_on:date, ends_on:date,
+          calendar_id:calendar.catalog_id, period_kind:'teaching' });
+        await world.operations.saveCatalog(f.owner, f.schoolId, 'terms', branchPeriod);
+        const branchClass = input({ ...classValues, calendar_id:calendar.catalog_id, planning_term_id:branchPeriod.catalog_id });
+        await world.operations.saveCatalog(f.owner, f.schoolId, 'classes', branchClass);
+        expect(await world.operations.overview(f.owner, f.schoolId, true)).toMatchObject({
+          named_academics:{ terms:[{id:branchPeriod.catalog_id}], classes:[{id:branchClass.catalog_id}] },
+          promotion:{ terms:expect.arrayContaining([expect.objectContaining({id:branchPeriod.catalog_id})]) },
+        });
+        expect(await world.operations.confirmCatalog(f.owner, f.schoolId, 'classes', branchClass.catalog_id, branchClass.command_id))
+          .toMatchObject({ state:'accepted', result:{calendar_id:calendar.catalog_id,planning_term_id:branchPeriod.catalog_id} });
         const roles = new AccessRolesService(world.database);
         const scoped = await roles.save(f.owner, f.schoolId, {
           name: 'Scoped branch viewer', context_kind: 'campus', permissions: ['schedule.scope.view'],
@@ -346,6 +412,8 @@ describe.skipIf(!enabled || !target)('academic catalogue real selected-world rec
           .where('school_id', '=', f.schoolId).execute()).toHaveLength(5);
       });
       const unchanged = async (database: DatabaseService) => {
+        expect(await database.selectFrom('academic_terms').select('id').where('school_id','=',f.schoolId).where('calendar_id','=',calendar.catalog_id).execute()).toEqual([]);
+        expect(await database.selectFrom('class_sections').select('id').where('school_id','=',f.schoolId).where('calendar_id','=',calendar.catalog_id).execute()).toEqual([]);
         expect(await database.selectFrom('academic_calendars').select('id').where('school_id', '=', f.schoolId)
           .where('id', '=', calendar.catalog_id).execute()).toEqual([]);
         expect(await database.selectFrom('campus_model_commands').select('id')

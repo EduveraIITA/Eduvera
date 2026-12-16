@@ -270,10 +270,18 @@ the existing `sis.manage` catalogue command and receipt. Migration 358 gives
 existing calendars a starting revision while preserving their IDs. A rename
 keeps the date windows, enrolments and links attached to that identity.
 Names added by the editor must be distinct within the institution.
-Institution terms and classes still use their existing calendar writer.
-A request containing explicit calendar or period-purpose fields is refused
-by that writer until scoped authoring is enabled. Effective campus, programme
-and offering assignments have their own acceptance gate.
+The same editor creates and revises named teaching, intake and grading periods
+and classes. A named write binds the exact calendar and, for periods, the type
+to the catalogue receipt. Existing periods keep their calendar and type.
+The institution calendar remains the default for requests from older clients
+and the existing class matrix. Teaching periods in separate calendars can use
+the same name and dates. New or changed teaching dates within the same named
+calendar and academic year must be disjoint. Classes may select an active
+teaching period in their own calendar and academic year.
+
+Intake and grading periods are editable dates. Separate workflows for applying
+those dates and for effective campus, programme and offering assignments
+remain acceptance gates.
 
 ## Digital twin integration
 

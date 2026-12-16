@@ -36,7 +36,10 @@ export function knownCatalogueRefusal(error: unknown, kind: CatalogueKind) {
   if (error instanceof CatalogueRuleRefusal) return [400, 409].includes(error.getStatus());
   const failure = error as { code?: string; table?: string; constraint?: string } | null;
   const [table, constraint] = duplicateConstraints[kind];
-  return failure?.code === '23505' && failure.table === table && failure.constraint === constraint;
+  const namedConstraint = kind === 'terms' ? 'academic_terms_scoped_period_name_key'
+    : kind === 'classes' ? 'class_sections_scoped_year_grade_section_key' : undefined;
+  return failure?.code === '23505' && failure.table === table &&
+    (failure.constraint === constraint || !!namedConstraint && failure.constraint === namedConstraint);
 }
 const reviewedRequestSchema = z.object({ kind: z.enum(['terms', 'classes', 'subjects', 'class_matrix', 'calendars']), id: z.uuid(), values: z.record(z.string(), z.unknown()),
   expected_revision: z.number().int().nonnegative(), confirmed: z.boolean(), change_reason: z.string().max(240) }).strict();

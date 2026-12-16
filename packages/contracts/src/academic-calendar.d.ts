@@ -1,4 +1,6 @@
 /** Omitted calendar fields identify a reference from an older server. */
+export type AcademicPeriodKind = "teaching" | "intake" | "grading";
+
 export interface AcademicCalendarScope {
   academic_year: string;
   calendar_id?: string | null;

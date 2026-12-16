@@ -21,7 +21,7 @@ const windowInput = z.object({
 async function scope(db: PlanDb, req: AuthenticatedRequest, schoolId: string, termId: string, campusId: string, writing = false) {
   await authorizeCampusPolicy(db, req.authUser, schoolId, campusId, CAMPUS_TERM_MANAGE, writing);
   const term = await db.selectFrom('academic_terms').select(['starts_on', 'ends_on', 'revision'])
-    .where('school_id', '=', schoolId).where('id', '=', termId)
+    .where('school_id', '=', schoolId).where('id', '=', termId).where('period_kind', '=', 'teaching')
     .$if(writing, query => query.forShare()).executeTakeFirst();
   if (!term) throw new NotFoundException('Choose a current term and an active campus in this institution.');
   return term;

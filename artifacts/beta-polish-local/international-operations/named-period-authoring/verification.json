@@ -1,0 +1,60 @@
+{
+  "baseline": "9bbcf3b4e3ef825a222c0d7ace454bf35f23ab60",
+  "environment": "Disposable PostgreSQL fixtures, two isolated copy-on-write runs, and a private compiled API and Expo browser preview",
+  "backend": {
+    "testsPassed": 47,
+    "suites": [
+      "academic-catalogue-recovery.integration.test.ts",
+      "academic-catalogue-recovery-http.integration.test.ts",
+      "timetable-campus-http.integration.test.ts",
+      "staff-operations.integration.test.ts",
+      "staff-leave-impact.integration.test.ts"
+    ],
+    "evidence": [
+      "Named teaching, intake and grading periods use the exact calendar and purpose in their receipts.",
+      "Parallel calendars accept the same dates. Overlapping teaching periods in one calendar and year and scoped duplicates return durable refusals.",
+      "Classes reject a different calendar or non-teaching period. A class authored through the authenticated catalogue opens first Attendance with its exact teaching period.",
+      "Older catalogue writers and readers retain their institution calendar. The selected-world calendar, period, class and receipts do not enter the source or sibling.",
+      "Campus term windows reject an intake period. Staff leave regressions and a selected-world corrected read passed."
+    ],
+    "typecheck": "passed",
+    "build": "passed"
+  },
+  "mobile": {
+    "testsPassed": 2393,
+    "typecheck": "passed",
+    "expoExports": [
+      "web",
+      "ios",
+      "android"
+    ]
+  },
+  "browser": {
+    "receipt": "browser/browser-receipt.json",
+    "screenshots": [
+      "browser/01-teaching-period-editor-1024.png",
+      "browser/01-teaching-period-editor-320.png",
+      "browser/01-teaching-period-editor-393.png",
+      "browser/02-named-periods-1024.png",
+      "browser/02-named-periods-320.png",
+      "browser/02-named-periods-393.png",
+      "browser/03-class-editor-1024.png",
+      "browser/03-class-editor-320.png",
+      "browser/03-class-editor-393.png",
+      "browser/04-save-period-320.png",
+      "browser/05-save-class-393.png",
+      "browser/06-named-classes-light-393.png"
+    ]
+  },
+  "simulationConformance": {
+    "revision": 601,
+    "fingerprint": "sha256:4158215838d6c60e72f23ecba1d235e462004d69096c9f39e42e241bd7eec101"
+  },
+  "open": [
+    "Effective campus, programme and offering calendar assignments",
+    "Dedicated intake and grading workflows",
+    "Year preparation per calendar, reviewed historical repair, and integrated overlap acceptance",
+    "Native runtime and rendered Simulation checks",
+    "Deployment"
+  ]
+}

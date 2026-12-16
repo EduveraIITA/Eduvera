@@ -229,16 +229,16 @@ export class OperationsService {
         COALESCE(u.email,p.contact_email) AS email,u.is_active,u.onboarding_pending
         FROM students s JOIN school_people p ON p.id=s.person_id AND p.school_id=s.school_id
         LEFT JOIN users u ON u.id=s.user_id WHERE s.school_id=${schoolId}::uuid ORDER BY s.admission_number`.execute(this.db),
-      sql`SELECT term.*,
+      sql<{ calendar_id: string | null }>`SELECT term.*,
         (SELECT count(*)::int FROM enrollments enrollment WHERE enrollment.term_id=term.id) AS enrollment_count,
         (SELECT count(*)::int FROM timetable_slots slot WHERE slot.term_id=term.id) AS timetable_count,
         (SELECT count(*)::int FROM attendance_registers register WHERE register.term_id=term.id) AS register_count
-        FROM academic_terms term WHERE term.school_id=${schoolId}::uuid AND term.calendar_id IS NULL ORDER BY term.starts_on DESC`.execute(this.db),
-      sql`SELECT section.*,
+        FROM academic_terms term WHERE term.school_id=${schoolId}::uuid ORDER BY term.starts_on DESC,term.id`.execute(this.db),
+      sql<{ calendar_id: string | null }>`SELECT section.*,
         (SELECT count(*)::int FROM enrollments enrollment WHERE enrollment.class_section_id=section.id) AS enrollment_count,
         (SELECT count(*)::int FROM timetable_slots slot WHERE slot.class_section_id=section.id) AS timetable_count,
         (SELECT count(*)::int FROM class_section_staff_assignments assignment WHERE assignment.class_section_id=section.id) AS assignment_count
-        FROM class_sections section WHERE section.school_id=${schoolId}::uuid AND section.calendar_id IS NULL ORDER BY section.grade,section.section`.execute(this.db),
+        FROM class_sections section WHERE section.school_id=${schoolId}::uuid ORDER BY section.grade,section.section,section.id`.execute(this.db),
       sql`SELECT subject.*,
         (SELECT count(*)::int FROM timetable_slots slot WHERE slot.subject_id=subject.id) AS timetable_count,
         (SELECT count(*)::int FROM subject_attendance attendance WHERE attendance.subject_id=subject.id) AS attendance_count,
@@ -263,7 +263,10 @@ export class OperationsService {
       this.db.selectFrom("academic_calendars").selectAll().where("school_id", "=", schoolId).orderBy("name").orderBy("id").execute(),
     ]);
     const promotion = includePromotion ? await this.promotionReferences(schoolId) : undefined;
-    return { calendars, supports_class_matrix: true, supports_coaching_batches: true, supports_class_planning_term: true, school, students: students.rows, terms: terms.rows, classes: classes.rows, subjects: subjects.rows, members: members.rows, guardians: guardians.rows, enrollments: enrollments.rows, audit: audit.rows, invitations: invitations.rows, grants: grants.rows,
+    return { calendars, supports_class_matrix: true, supports_coaching_batches: true, supports_class_planning_term: true, school, students: students.rows,
+      terms: terms.rows.filter(row => row.calendar_id === null), classes: classes.rows.filter(row => row.calendar_id === null),
+      named_academics: { terms: terms.rows.filter(row => row.calendar_id !== null), classes: classes.rows.filter(row => row.calendar_id !== null) },
+      subjects: subjects.rows, members: members.rows, guardians: guardians.rows, enrollments: enrollments.rows, audit: audit.rows, invitations: invitations.rows, grants: grants.rows,
       ...(promotion ? { promotion } : {}) };
   }
 
@@ -343,14 +346,19 @@ export class OperationsService {
     const catalogKind = kind;
     const controls = catalogMutationSchema.parse(body);
     const raw = z.record(z.string(), z.unknown()).parse(body);
-    if ((kind === "terms" || kind === "classes") && ("calendar_id" in raw || "period_kind" in raw)) {
-      throw new BadRequestException("This editor currently saves terms and classes in the institution calendar only.");
-    }
     const identified = "command_id" in raw || "catalog_id" in raw
       ? z.object({ command_id: uuid, catalog_id: uuid }).parse(raw) : null;
     if (identified && !id && controls.expected_revision !== undefined) throw new BadRequestException("A new catalogue record has no previous revision.");
     if (identified && id && identified.catalog_id !== id) throw new BadRequestException("This command belongs to another catalogue record.");
     const command: CatalogueCommand | null = identified ? { ...identified, expected_revision: id ? controls.expected_revision ?? -1 : 0 } : null;
+    const scoped = "calendar_id" in raw;
+    if (scoped && (!command || kind !== "terms" && kind !== "classes")) {
+      throw new BadRequestException("A named calendar requires an exact term or class catalogue command.");
+    }
+    if ((kind === "terms" || kind === "classes") && ("period_kind" in raw) !== (scoped && kind === "terms")) {
+      throw new BadRequestException("Choose a period type when saving a term in a named calendar.");
+    }
+    const selectedCalendar = scoped ? uuid.parse(raw.calendar_id) : null;
     const classCreation = catalogKind === "classes" && !id ? classCreationSchema.parse(body) : null;
     if (("campus_id" in raw || "home_space_id" in raw) && (!classCreation || !command)) {
       throw new BadRequestException("Campus and home room can be set when creating an identified class. Use Campus Setup for later moves.");
@@ -398,15 +406,33 @@ export class OperationsService {
         await this.enqueueCatalogUpdate(db, schoolId, catalogKind, row, id ? "updated" : "created");
         return row;
       }
+      if (selectedCalendar) {
+        const selected = await db.selectFrom("academic_calendars").select("id").where("school_id", "=", schoolId)
+          .where("id", "=", selectedCalendar).forShare().executeTakeFirst();
+        if (!selected) throw new CatalogueRuleRefusal("Choose a calendar from this institution.");
+      }
       if (kind === "terms") {
-        const data = termSchema.parse(body);
+        const { calendar_id, period_kind = "teaching", ...data } = termSchema.parse(body);
+        const checkDates = async (year: string) => {
+          if (!calendar_id || period_kind !== "teaching") return;
+          const collision = await db.selectFrom("academic_terms").select("id")
+            .where("school_id", "=", schoolId).where("calendar_id", "=", calendar_id)
+            .where("academic_year", "=", year).where("period_kind", "=", "teaching")
+            .where("starts_on", "<=", data.ends_on).where("ends_on", ">=", data.starts_on)
+            .$if(!!id, query => query.where("id", "!=", id!)).executeTakeFirst();
+          if (collision) throw new CatalogueRuleRefusal("Teaching dates overlap another period in this calendar and year.", 409);
+        };
         if (id) {
-          const current = await db.selectFrom("academic_terms").selectAll().where("id", "=", id).where("school_id", "=", schoolId).where("calendar_id", "is", null).executeTakeFirst();
+          const current = await db.selectFrom("academic_terms").selectAll().where("id", "=", id).where("school_id", "=", schoolId).executeTakeFirst();
           if (!current) throw new NotFoundException();
+          if (current.calendar_id !== selectedCalendar || current.period_kind !== period_kind) {
+            throw new CatalogueRuleRefusal("Create a new period to change its calendar or type.");
+          }
           if (current.revision !== controls.expected_revision) throw new ConflictException("This term changed after you opened it. Refresh and review the latest values.");
           if (normalizeAcademicYear(current.academic_year) !== data.academic_year) throw new CatalogueRuleRefusal("Create a new term to change the academic year.");
           const values = { ...data, academic_year: current.academic_year, attendance_threshold: data.attendance_threshold.toFixed(2) };
           if (!changed(current, values, ["name", "starts_on", "ends_on", "attendance_threshold", "is_active"])) throw new CatalogueRuleRefusal("No term changes were detected.");
+          if (changed(current, values, ["starts_on", "ends_on"]) || data.is_active && !current.is_active) await checkDates(current.academic_year);
           const usage = await this.catalogUsage(db, "terms", id); requireReviewedImpact(usage);
           const row = await db.updateTable("academic_terms").set({ ...values, updated_by: user.id }).where("id", "=", id).where("revision", "=", controls.expected_revision).returningAll().executeTakeFirst();
           if (!row) throw new ConflictException("This term changed while it was being saved. Refresh and try again.");
@@ -414,13 +440,17 @@ export class OperationsService {
           await this.enqueueCatalogUpdate(db, schoolId, catalogKind, row, "updated");
           return { ...row, ...usage };
         }
-        const row = await db.insertInto("academic_terms").values({ ...(command ? { id: command.catalog_id } : {}), ...data, academic_year: await existingAcademicYearKey(db, schoolId, data.academic_year) ?? data.academic_year, school_id: schoolId, attendance_threshold: data.attendance_threshold.toFixed(2), updated_by: user.id }).returningAll().executeTakeFirstOrThrow();
+        const year = await existingAcademicYearKey(db, schoolId, data.academic_year, selectedCalendar) ?? data.academic_year;
+        await checkDates(year);
+        const row = await db.insertInto("academic_terms").values({ ...(command ? { id: command.catalog_id } : {}), ...data,
+          calendar_id: selectedCalendar, period_kind, academic_year: year, school_id: schoolId,
+          attendance_threshold: data.attendance_threshold.toFixed(2), updated_by: user.id }).returningAll().executeTakeFirstOrThrow();
         auditMetadata = { catalog_kind: catalogKind, revision: row.revision };
         await this.enqueueCatalogUpdate(db, schoolId, catalogKind, row, "created");
         return { ...row, enrollment_count: 0, timetable_count: 0, register_count: 0, total: 0 };
       }
       if (kind === "classes") {
-        const { cohort_kind, shift_starts_at, shift_ends_at, ...details } = classUpdateSchema.parse(body);
+        const { calendar_id: _calendarId, cohort_kind, shift_starts_at, shift_ends_at, ...details } = classUpdateSchema.parse(body);
         const data = {
           ...details,
           ...(cohort_kind === undefined ? {} : {
@@ -433,14 +463,16 @@ export class OperationsService {
           const termId = data.planning_term_id;
           if (!termId || termId === currentTermId) return;
           const term = await db.selectFrom("academic_terms").select(["academic_year", "is_active"])
-            .where("id", "=", termId).where("school_id", "=", schoolId).where("calendar_id", "is", null).forShare().executeTakeFirst();
+            .where("id", "=", termId).where("school_id", "=", schoolId).where("period_kind", "=", "teaching")
+            .where(sql<boolean>`calendar_id IS NOT DISTINCT FROM ${selectedCalendar}::uuid`).forShare().executeTakeFirst();
           if (!term?.is_active || normalizeAcademicYear(term.academic_year) !== data.academic_year) {
             throw new CatalogueRuleRefusal("Choose an active term from this institution and academic year.");
           }
         };
         if (id) {
-          const current = await db.selectFrom("class_sections").selectAll().where("id", "=", id).where("school_id", "=", schoolId).where("calendar_id", "is", null).executeTakeFirst();
+          const current = await db.selectFrom("class_sections").selectAll().where("id", "=", id).where("school_id", "=", schoolId).executeTakeFirst();
           if (!current) throw new NotFoundException();
+          if (current.calendar_id !== selectedCalendar) throw new CatalogueRuleRefusal("Create a new class to change its calendar.");
           if (current.revision !== controls.expected_revision) throw new ConflictException("This class changed after you opened it. Refresh and review the latest values.");
           if (normalizeAcademicYear(current.academic_year) !== data.academic_year) throw new CatalogueRuleRefusal("Create a new class for the next academic year.");
           await validateNewTerm(current.planning_term_id);
@@ -453,7 +485,9 @@ export class OperationsService {
           return { ...row, ...usage };
         }
         await validateNewTerm();
-        const row = await db.insertInto("class_sections").values({ ...(command ? { id: command.catalog_id } : {}), ...data, academic_year: await existingAcademicYearKey(db, schoolId, data.academic_year) ?? data.academic_year, school_id: schoolId, updated_by: user.id }).returningAll().executeTakeFirstOrThrow();
+        const row = await db.insertInto("class_sections").values({ ...(command ? { id: command.catalog_id } : {}), ...data,
+          calendar_id: selectedCalendar, academic_year: await existingAcademicYearKey(db, schoolId, data.academic_year, selectedCalendar) ?? data.academic_year,
+          school_id: schoolId, updated_by: user.id }).returningAll().executeTakeFirstOrThrow();
         const requested = !!classCreation?.campus_id;
         const authority = await this.authorize(user, schoolId, "sis.manage", db);
         if (requested && authority.role !== "admin") throw new ForbiddenException("Campus placement requires an institution administrator.");

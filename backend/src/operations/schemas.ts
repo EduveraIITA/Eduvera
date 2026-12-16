@@ -22,12 +22,14 @@ export const academicCalendarSchema = z.object({ name: text(120) });
 export const termSchema = z.object({
   academic_year: academicYear, name: text(100), starts_on: date, ends_on: date,
   attendance_threshold: z.number().min(0).max(100).default(85), is_active: z.boolean().default(true),
+  calendar_id: uuid.optional(), period_kind: z.enum(["teaching", "intake", "grading"]).optional(),
 }).refine((data) => data.ends_on >= data.starts_on, { message: "Term end must follow its start.", path: ["ends_on"] });
 export const classSchema = z.object({
   academic_year: academicYear, grade: text(16), section: text(16),
   board: z.string().trim().max(100).default(""), room_number: z.string().trim().max(32).default(""),
 });
 const classDetails = classSchema.extend({
+  calendar_id: uuid.optional(),
   planning_term_id: z.uuid().nullable().optional(),
   cohort_kind: z.enum(["class", "coaching_batch"]).optional(),
   shift_starts_at: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$|^$/).optional(),

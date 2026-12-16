@@ -1,3 +1,5 @@
+import type { AcademicCalendarLabel } from '../../../packages/contracts/src/academic-calendar';
+import { academicCalendarChoiceLabel } from '../lib/academic-calendar-choice';
 import { useState } from 'react';
 import type { InstitutionSetup } from '../../../packages/contracts/src/institution';
 import type { CampusTermDates, CampusTermWindow } from '../../../packages/contracts/src/wire/features/campusTermWindows';
@@ -19,7 +21,7 @@ const draftFrom = (source: CampusTermWindow) => ({
   dates: source.override ?? source.institution_term,
 });
 
-type TermChoice = { id: string; name: string; academic_year: string };
+type TermChoice = AcademicCalendarLabel & { id: string };
 type CampusChoice = { id: string; name: string };
 
 export function CampusTermWindows({ schoolId, terms, href, locked }: { schoolId: string; terms: TermChoice[]; href: string; locked: boolean }) {
@@ -52,8 +54,8 @@ export function CampusTermWindowFields({ schoolId, terms, campuses, writer, limi
   useScreenExitGuard({ dirty: dirty && !writer.pending, message: 'Discard these unsaved campus term dates?' });
   return <Section title="Timetable planning">
       <Notice message="Set dates for new recurring timetables. Existing schedules and attendance stay as recorded." />
-      <ChoiceMenu label="Institution term" showLabel value={termId} disabled={blocked}
-        options={terms.map(item => ({ value: item.id, label: `${item.name} · ${item.academic_year}` }))}
+      <ChoiceMenu label="Teaching period" showLabel wrapSelectedLabel value={termId} disabled={blocked}
+        options={terms.map(item => ({ value: item.id, label: academicCalendarChoiceLabel(item) }))}
         onChange={value => change(() => setTermId(value))} />
       {!fixedCampusId ? <ChoiceMenu label="Campus" showLabel value={campusId} disabled={blocked} options={[
         { value: '', label: 'Choose a campus' }, ...campuses.map(item => ({ value: item.id, label: item.name })),

@@ -320,3 +320,30 @@ test('named calendar forms retain exact receipts and keep the old administration
   assert.throws(() => acceptedAcademicCatalogue({ ...receipt, result: { ...calendar, name: 'Another calendar' } }, accepted));
   assert.throws(() => acceptedAcademicCatalogue({ ...receipt, kind: 'terms' }, accepted));
 });
+
+test('named period intents and accepted catalogue receipts retain the exact calendar and period type', () => {
+  const calendar = '10000000-0000-4000-8000-000000000010';
+  const values = { academic_year:'2026-27', name:'Intake', starts_on:'2026-06-01', ends_on:'2026-07-01',
+    attendance_threshold:85, is_active:true, calendar_id:calendar, period_kind:'intake' };
+  const record: NativePendingAction = {
+    ...identified(), ownerHref:`/more/setup/institution/academics?academic_catalog=terms&calendar_id=${calendar}&academic_edit=new`,
+    endpoint:academicCatalogueEndpoint(school,'terms'), source:{kind:'academic_catalog_terms',sourceId:id,revision:0},
+    payload:{kind:'json',body:JSON.stringify({...values,command_id:key,catalog_id:id})},
+  };
+  assert.equal(validateNativePendingAction(record,scope,'people'), true);
+  for (const invalid of [
+    { ...values, calendar_id:undefined }, { ...values, period_kind:undefined },
+    { ...values, period_kind:'unexpected' }, { ...values, calendar_id:'invalid' },
+  ]) {
+    assert.equal(validateNativePendingAction({ ...record, payload:{kind:'json',body:JSON.stringify({...invalid,command_id:key,catalog_id:id})} },scope,'people'),false);
+  }
+  const row: AcademicCatalogueRow = { ...values, period_kind:'intake', attendance_threshold:'85.00',
+    school_id:school, id, revision:1, enrollment_count:0, timetable_count:0, register_count:0,
+    updated_at:'2026-10-29T00:00:00Z', updated_by:actor };
+  const refreshPath = academicCatalogueRefreshPath(row,record);
+  const accepted = { ...record, phase:'accepted' as const, refreshPath };
+  const result = { ...confirmation(record,row), kind:'terms' };
+  assert.equal(acceptedAcademicCatalogue(result,accepted).row.id,id);
+  assert.throws(() => academicCatalogueRefreshPath({ ...row, calendar_id:actor },record));
+  assert.throws(() => acceptedAcademicCatalogue({ ...result,result:{ ...row,period_kind:'teaching' } },accepted));
+});

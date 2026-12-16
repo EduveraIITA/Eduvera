@@ -364,6 +364,21 @@ three Expo exports and conformance revision 600 passed. Native runtime and
 rendered Simulation checks remain open.
 [Insights teaching-period evidence](../artifacts/beta-polish-local/international-operations/insights-period-selection/verification.json).
 
+Named-calendar authoring was tested from Academic Structure through the
+existing catalogue receipts. The browser created a teaching period, an intake
+period and a class, checked that its teaching-period selector excluded the
+intake and other calendars, and retained the list scope after reload.
+Screenshots cover 320, 393 and 1,024 px. The Save controls cleared the dock
+after scrolling. Compiled HTTP created the calendar, period and class and
+continued into first Attendance in that period. It refused campus timetable
+dates for an intake period. PostgreSQL verified parallel dates, same-calendar
+overlap and duplicate refusals, immutable scope and replay. The selected
+copy-on-write run kept its named catalogue records and receipts separate from
+the source and sibling. All 47 backend and 2,393 mobile tests, both type
+checks, the backend build, three Expo exports and conformance revision 601
+passed. Native runtime and rendered Simulation checks remain open.
+[Named period and class evidence](../artifacts/beta-polish-local/international-operations/named-period-authoring/verification.json).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

@@ -1,3 +1,4 @@
+import { teachingPeriodReferences } from "../common/academic-teaching-periods.js";
 import { ForbiddenException, NotFoundException } from "@nestjs/common";
 import { sql, type Kysely, type Transaction } from "kysely";
 import type { CampusPolicyAccess } from "../../../packages/contracts/src/wire/features/campusPolicyAccess.js";
@@ -85,8 +86,7 @@ export async function readCampusPolicyAccess(db: Db, user: AuthUser, school: str
     }
   }
   const terms = [...campuses.values()].some(campus => campus.term_windows)
-    ? await db.selectFrom("academic_terms").select(["id", "name", "academic_year"]).where("school_id", "=", school)
-      .orderBy("starts_on", "desc").orderBy("id").execute()
+    ? await teachingPeriodReferences(db, school, false)
     : [];
   return { school_id: school, campuses: [...campuses.values()], terms };
 }

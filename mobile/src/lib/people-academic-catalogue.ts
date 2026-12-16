@@ -1,6 +1,7 @@
 import { academicYearInput, academicYearLabel } from './academic-year';
 import type { AcademicCalendarRecord, Administration, CatalogKind, ClassSection, Subject, Term } from '../../../packages/contracts/src/institution';
 import type { NativePendingAction, NativePendingScope } from './native-pending-action';
+import type { AcademicPeriodKind } from '../../../packages/contracts/src/academic-calendar';
 import { nativeCalendarValidDate } from './native-calendar';
 
 export type AcademicCatalogueKind = CatalogKind;
@@ -22,6 +23,12 @@ function savedWallMinute(value: unknown) {
   const minute = value.length === 8 && value.endsWith(':00') ? value.slice(0, 5) : value;
   return wallMinute.test(minute) ? minute : undefined;
 }
+
+export const academicPeriodKinds: Record<AcademicPeriodKind, string> = {
+  teaching: 'Teaching', intake: 'Intake', grading: 'Grading',
+};
+const isPeriodKind = (value: unknown): value is AcademicPeriodKind => typeof value === 'string' && Object.hasOwn(academicPeriodKinds, value);
+export const catalogueCalendarId = (row?: AcademicCatalogueRow) => row && 'calendar_id' in row ? row.calendar_id ?? null : null;
 
 export const academicCatalogueKinds: AcademicCatalogueKind[] = ['terms', 'classes', 'subjects', 'calendars'];
 export const academicSubjectIcons = ['book-open', 'calculator', 'flask-conical', 'languages', 'palette', 'dumbbell', 'laptop', 'globe-2'] as const;
@@ -47,10 +54,11 @@ export function academicCatalogueUsageScope(kind: AcademicCatalogueKind) {
 }
 export function academicCatalogueFields(kind: AcademicCatalogueKind, row?: AcademicCatalogueRow): AcademicCatalogueValues {
   if (kind === 'calendars') return { name: (row as AcademicCalendarRecord | undefined)?.name ?? '' };
-  if (kind === 'terms') { const term = row as Term | undefined; return { name: term?.name ?? '', academic_year: academicYearLabel(term?.academic_year ?? ''), starts_on: term?.starts_on ?? '', ends_on: term?.ends_on ?? '', attendance_threshold: term?.attendance_threshold ?? '85', is_active: term?.is_active ?? true }; }
+  if (kind === 'terms') { const term = row as Term | undefined; return { name: term?.name ?? '', academic_year: academicYearLabel(term?.academic_year ?? ''), starts_on: term?.starts_on ?? '', ends_on: term?.ends_on ?? '', attendance_threshold: term?.attendance_threshold ?? '85', is_active: term?.is_active ?? true, ...(term?.calendar_id ? { calendar_id: term.calendar_id, period_kind: term.period_kind ?? 'teaching' } : {}) }; }
   if (kind === 'classes') {
     const cls = row as ClassSection | undefined;
     return { academic_year: academicYearLabel(cls?.academic_year ?? ''), grade: cls?.grade ?? '', section: cls?.section ?? '', board: cls?.board ?? '', room_number: cls?.room_number ?? '',
+      ...(cls?.calendar_id ? { calendar_id: cls.calendar_id } : {}),
       ...(cls && Object.hasOwn(cls, 'planning_term_id') ? { planning_term_id: cls.planning_term_id ?? '' } : {}),
       ...(cls?.cohort_kind ? { cohort_kind: cls.cohort_kind, shift_starts_at: savedWallMinute(cls.shift_starts_at) ?? '', shift_ends_at: savedWallMinute(cls.shift_ends_at) ?? '' } : {}),
     };
@@ -102,6 +110,17 @@ export function academicCatalogueInput(kind: AcademicCatalogueKind, values: Acad
     if (!/^#[0-9A-F]{6}$/.test(color) || !academicSubjectIcons.includes(icon as typeof academicSubjectIcons[number])) throw new Error('Choose a subject icon and six-digit color.');
     result = { code: text('code', 16).toUpperCase(), name: text('name', 100), short_name: text('short_name', 40), color, icon };
   }
+  if (values.calendar_id !== undefined) {
+    if (kind !== 'terms' && kind !== 'classes' || !academicCatalogueUuid(values.calendar_id)
+      || row && catalogueCalendarId(row) !== values.calendar_id) throw new Error('Choose the current academic calendar.');
+    result.calendar_id = values.calendar_id;
+  } else if (row && catalogueCalendarId(row)) throw new Error('Choose the current academic calendar.');
+  if (kind === 'terms' && result.calendar_id) {
+    if (!isPeriodKind(values.period_kind) || row && (row as Term).period_kind !== values.period_kind) {
+      throw new Error('Choose the current period type.');
+    }
+    result.period_kind = values.period_kind;
+  } else if (values.period_kind !== undefined) throw new Error('Choose a named calendar before selecting a period type.');
   if (values.campus_id !== undefined || values.home_space_id !== undefined) {
     if (kind !== 'classes' || row || !academicCatalogueUuid(values.campus_id) ||
         values.home_space_id !== undefined && !academicCatalogueUuid(values.home_space_id)) {
@@ -122,14 +141,26 @@ export function academicCatalogueInput(kind: AcademicCatalogueKind, values: Acad
 }
 export function academicCatalogueMatches(value: unknown, schoolId: string): value is AcademicCatalogue {
   const data = value as AcademicCatalogue | null;
-  return !!data && data.school?.id === schoolId && academicCatalogueKinds.every(kind => {
-    const rows = data[kind];
-    if (kind === 'calendars' && rows === undefined) return true;
-    return Array.isArray(rows) && rows.every(row => academicCatalogueUuid(row.id) && row.school_id === schoolId && revision(row.revision)
-      && (kind !== 'calendars' || 'name' in row && typeof row.name === 'string' && !!row.name.trim())
+  if (!data || data.school?.id !== schoolId) return false;
+  const rowsMatch = (kind: AcademicCatalogueKind, rows: unknown): rows is AcademicCatalogueRow[] =>
+    Array.isArray(rows) && rows.every(row => academicCatalogueUuid(row.id) && row.school_id === schoolId && revision(row.revision)
+      && (kind !== 'calendars' || typeof row.name === 'string' && !!row.name.trim())
       && academicCatalogueUsage(kind, row).details.every(item => Number.isSafeInteger(item.count) && item.count >= 0));
-  });
+  if (!academicCatalogueKinds.every(kind => kind === 'calendars' && data.calendars === undefined || rowsMatch(kind, data[kind]))) return false;
+  if (data.named_academics === undefined) return true;
+  const named = data.named_academics;
+  if (!named || !data.calendars) return false;
+  const calendars = new Set(data.calendars.map(calendar => calendar.id));
+  return rowsMatch('terms', named.terms) && named.terms.every(term => !!term.calendar_id && calendars.has(term.calendar_id) && isPeriodKind(term.period_kind))
+    && rowsMatch('classes', named.classes) && named.classes.every(cls => !!cls.calendar_id && calendars.has(cls.calendar_id));
 }
+export function academicCatalogueRows(data: AcademicCatalogue, kind: AcademicCatalogueKind, calendarId: string | null): readonly AcademicCatalogueRow[] {
+  if (calendarId && (kind === 'terms' || kind === 'classes')) {
+    return data.named_academics?.[kind].filter(item => item.calendar_id === calendarId) ?? [];
+  }
+  return data[kind] ?? [];
+}
+
 function mutation(action: NativePendingAction) {
   const root = `/api/v1/schools/${encodeURIComponent(action.scope.schoolId)}/catalog/`, match = /^(terms|classes|subjects|calendars)\/(?:([0-9a-f-]{36})\/)?$/i.exec(action.endpoint.slice(root.length));
   if (!action.endpoint.startsWith(root) || !match || action.payload.kind !== 'json') throw new Error('The retained academic catalogue action is invalid.');
@@ -137,6 +168,8 @@ function mutation(action: NativePendingAction) {
 }
 function fieldsMatch(row: Record<string, unknown>, body: AcademicCatalogueValues, kind: AcademicCatalogueKind) {
   const fields = Object.keys(academicCatalogueFields(kind));
+  if ((kind === 'classes' || kind === 'terms') && (row.calendar_id ?? null) !== (body.calendar_id ?? null)) return false;
+  if (kind === 'terms' && (row.period_kind ?? 'teaching') !== (body.period_kind ?? 'teaching')) return false;
   if (kind === 'classes' && body.cohort_kind !== undefined) fields.push(...coachingFields);
   if (kind === 'classes' && Object.hasOwn(body, 'planning_term_id')) {
     if (body.planning_term_id !== null && !academicCatalogueUuid(body.planning_term_id)) return false;
@@ -210,7 +243,7 @@ export function academicCatalogueConfirmationPath(schoolId: string, kind: Academ
 function identifiedCatalogueAllowed(record: NativePendingAction, scope: NativePendingScope): boolean {
   if (record.domain !== 'people' || record.payload.kind !== 'json' || !record.source) return false;
   const { kind, id, body } = mutation(record), fields = Object.keys(academicCatalogueFields(kind));
-  const allowed = [...fields, 'command_id', 'catalog_id', ...(kind === 'classes' ? [...coachingFields, 'planning_term_id'] : []),
+  const allowed = [...fields, 'command_id', 'catalog_id', ...(kind === 'classes' ? [...coachingFields, 'planning_term_id', 'calendar_id'] : kind === 'terms' ? ['calendar_id', 'period_kind'] : []),
     ...(id ? ['expected_revision', 'confirmed', 'change_reason'] : kind === 'classes' ? ['campus_id', 'home_space_id'] : [])];
   if (record.endpoint !== academicCatalogueEndpoint(scope.schoolId, kind, id) || body.command_id !== record.clientId
     || !academicCatalogueUuid(body.catalog_id) || record.source.kind !== `academic_catalog_${kind}` || record.source.sourceId !== body.catalog_id

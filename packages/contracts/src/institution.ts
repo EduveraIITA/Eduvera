@@ -1,15 +1,16 @@
-import type { AcademicCalendarLabel, AcademicCalendarScope } from './academic-calendar';
+import type { AcademicCalendarLabel, AcademicCalendarScope, AcademicPeriodKind } from './academic-calendar';
 import type { ResourceIconCode } from './resource-icons';
 import type { EducationMode, InstitutionTerminology } from './onboarding';
 interface CatalogRecord { id: string; revision: number; updated_at: string; updated_by: string | null }
 
 export interface AcademicCalendarRecord { id: string; school_id: string; name: string; revision: number; updated_at: string }
 
-export interface Term extends CatalogRecord { name: string; academic_year: string; starts_on: string; ends_on: string; attendance_threshold: string; is_active: boolean; enrollment_count: number; timetable_count: number; register_count: number }
+export interface Term extends CatalogRecord { name: string; academic_year: string; starts_on: string; ends_on: string; attendance_threshold: string; is_active: boolean; enrollment_count: number; timetable_count: number; register_count: number; calendar_id?: string | null; period_kind?: AcademicPeriodKind }
 
 export interface ClassSection extends CatalogRecord {
   grade: string; section: string; academic_year: string; room_number: string; board: string;
   enrollment_count: number; timetable_count: number; assignment_count: number;
+  calendar_id?: string | null;
   planning_term_id?: string | null;
   cohort_kind?: 'class' | 'coaching_batch'; shift_starts_at?: string | null; shift_ends_at?: string | null;
 }
@@ -28,6 +29,7 @@ export interface Administration {
   students: Array<{ id: string }>;
   terms: Term[]; classes: ClassSection[]; subjects: Subject[]; members: Member[];
   calendars?: AcademicCalendarRecord[];
+  named_academics?: { terms: (Term & { school_id: string })[]; classes: (ClassSection & { school_id: string })[] };
   promotion?: {
     terms: Array<Pick<Term, 'id' | 'revision' | 'starts_on' | 'ends_on' | 'is_active'> & AcademicCalendarLabel>;
     classes: Array<Pick<ClassSection, 'id' | 'revision' | 'grade' | 'section' | 'cohort_kind'> & AcademicCalendarScope>;

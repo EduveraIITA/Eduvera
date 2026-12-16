@@ -96,8 +96,11 @@ schemes use that same teaching calendar. Issued reports and freezes retain their
 original references after a class move. The verification section links the
 focused scope and historical correction checks. Academic Structure now creates
 and renames named calendar identities using exact catalogue receipts and an
-additive revision migration. Scoped term and class authoring, effective calendar
-assignments, separate grading-window bindings, downstream calendar coverage, and operating
+additive revision migration. The same catalogue writes and recovers named teaching,
+intake and grading periods and classes. Teaching dates in separate calendars
+can overlap. Named classes select a compatible teaching period, and first
+Attendance uses that exact authored calendar. Effective calendar assignments,
+separate intake and grading workflows, downstream calendar coverage, and operating
 clocks for first Attendance and class timetables remain open, along with site closures.
 
 The two [phone-sized reviews and regression evidence](../VERIFICATION.md#international-institution-setup)

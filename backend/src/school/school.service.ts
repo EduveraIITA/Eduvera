@@ -3700,7 +3700,7 @@ export class SchoolService {
     const membership = await this.requireSchoolRole(user, ["admin"]);
     const [term, schoolDate] = await Promise.all([
       this.db.selectFrom("academic_terms").select(["id", "starts_on", "ends_on"])
-        .where("id", "=", data.term_id).where("school_id", "=", membership.school_id).executeTakeFirst(),
+        .where("id", "=", data.term_id).where("school_id", "=", membership.school_id).where("period_kind", "=", "teaching").executeTakeFirst(),
       this.schoolLocalDate(membership.school_id),
     ]);
     if (!term || data.starts_on < dateOnly(term.starts_on) || data.ends_on > dateOnly(term.ends_on)) {

@@ -825,7 +825,8 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
     const access = { access_roles: accessRoles, role_assignments: roleAssignments,
       ...(member.role === "admin" ? { role_options: roleOptions(), timetable_role_targets: timetableTargets } : {}) };
     const yearResult = await sql<{ academic_year: string }>`SELECT academic_year FROM academic_terms
-      WHERE school_id=${schoolId}::uuid ORDER BY is_active DESC,(CURRENT_DATE BETWEEN starts_on AND ends_on) DESC,starts_on DESC LIMIT 1`.execute(db);
+      WHERE school_id=${schoolId}::uuid AND period_kind='teaching'
+      ORDER BY is_active DESC,(CURRENT_DATE BETWEEN starts_on AND ends_on) DESC,starts_on DESC LIMIT 1`.execute(db);
     const academicYear = yearResult.rows[0]?.academic_year ?? "";
     const coveragePolicyResult = await sql`SELECT policy.*,
         supervisor_person.first_name AS supervisor_first_name,
@@ -1681,7 +1682,7 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
       const policy = await db.selectFrom("staff_leave_policies").select(["id", "academic_year", "revision"]).where("school_id", "=", schoolId)
         .where("id", "=", data.policy_id).where("is_active", "=", true).executeTakeFirst();
       if (!policy) throw new NotFoundException("This leave policy is not available.");
-      const term = await sql`SELECT 1 FROM academic_terms WHERE school_id=${schoolId}::uuid AND academic_year=${policy.academic_year}
+      const term = await sql`SELECT 1 FROM academic_terms WHERE school_id=${schoolId}::uuid AND academic_year=${policy.academic_year} AND period_kind='teaching'
         AND ${data.starts_on}::date BETWEEN starts_on AND ends_on AND ${data.ends_on}::date BETWEEN starts_on AND ends_on LIMIT 1`.execute(db);
       if (!term.rows.length) throw new BadRequestException("Choose dates within the policy academic year.");
       return this.readLeaveAffectedWork(db, { school_id: schoolId, staff_profile_id: profile.id, teacher_user_id: user.id, ...data }, {
@@ -1708,7 +1709,7 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
       if (!profile) throw new NotFoundException("Your active staff profile is not ready.");
       const policy = await db.selectFrom("staff_leave_policies").selectAll().where("id", "=", data.policy_id).where("school_id", "=", schoolId).where("is_active", "=", true).executeTakeFirst();
       if (!policy) throw new NotFoundException("This leave policy is not available.");
-      const term = await sql`SELECT 1 FROM academic_terms WHERE school_id=${schoolId}::uuid AND academic_year=${policy.academic_year}
+      const term = await sql`SELECT 1 FROM academic_terms WHERE school_id=${schoolId}::uuid AND academic_year=${policy.academic_year} AND period_kind='teaching'
         AND ${data.starts_on}::date BETWEEN starts_on AND ends_on AND ${data.ends_on}::date BETWEEN starts_on AND ends_on LIMIT 1`.execute(db);
       if (!term.rows.length) throw new BadRequestException("Choose dates within the policy academic year.");
       const overlap = await sql`SELECT 1 FROM staff_leave_requests WHERE staff_profile_id=${profile.id}::uuid AND status IN ('submitted','approved')

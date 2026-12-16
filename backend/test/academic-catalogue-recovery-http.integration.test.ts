@@ -81,18 +81,35 @@ describe.skipIf(!enabled)('academic catalogue recovery through the current compi
     }).returning(['id', 'email', 'first_name', 'last_name']).executeTakeFirstOrThrow();
     const core = new CampusModelCoreService(db, new ExecutionDataPlaneScope());
     const school = await db.transaction().execute(tx => new ProgressiveWorkspaceProvisioner(core).createForAccount(tx, account, 'UTC'));
-    const calendar = await db.insertInto('academic_calendars').values({ school_id: school, name: 'Degree calendar' })
-      .returning('id').executeTakeFirstOrThrow();
-    const today = new Date().toISOString().slice(0, 10);
-    const terms = (await sql<{ id: string; calendar_id: string | null }>`INSERT INTO academic_terms(school_id,calendar_id,name,academic_year,starts_on,ends_on,is_active)
-      VALUES(${school}::uuid,NULL,'Semester one','2026-27',${today}::date,${today}::date+14,true),
-        (${school}::uuid,${calendar.id}::uuid,'Semester one','2026-27',${today}::date-1,${today}::date+14,true)
-      RETURNING id, calendar_id`.execute(db)).rows;
-    const term = terms.find(item => item.calendar_id === calendar.id)!;
-    const group = await db.insertInto('class_sections').values({ school_id: school, calendar_id: calendar.id,
-      academic_year: '2026-27', grade: 'Civil Eng', section: 'A' }).returning('id').executeTakeFirstOrThrow();
     const founder = app.session();
     await founder.login(account.email, password, school);
+    const claim = () => ({ catalog_id:randomUUID(), command_id:randomUUID() });
+    const catalogue = `/api/v1/schools/${school}/catalog`;
+    const calendar = await founder.json<{id:string}>(catalogue + '/calendars/', 'POST', { ...claim(), name:'Degree calendar' });
+    const today = new Date().toISOString().slice(0, 10);
+    const baseTerm = { name:'Semester one', academic_year:'2026-27', starts_on:today,
+      ends_on:new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0,10) };
+    const term = await founder.json<{id:string}>(catalogue + '/terms/', 'POST', {
+      ...claim(), ...baseTerm, calendar_id:calendar.id, period_kind:'teaching',
+    });
+    const intake = await founder.json<{id:string}>(catalogue + '/terms/', 'POST', {
+      ...claim(), ...baseTerm, name:'Degree intake', calendar_id:calendar.id, period_kind:'intake',
+    });
+    const legacy = await founder.json<{id:string}>(catalogue + '/terms/', 'POST', baseTerm);
+    const group = await founder.json<{id:string}>(catalogue + '/classes/', 'POST', {
+      ...claim(), calendar_id:calendar.id, academic_year:baseTerm.academic_year, grade:'Civil Eng', section:'A',
+      planning_term_id:term.id,
+    });
+    const campus = await founder.json<{id:string}>(`/api/v1/schools/${school}/institution-setup/campuses/`, 'POST', {
+      name:'Engineering campus', code:'ENG', campus_type:'main',
+    });
+    const windows = `/api/v1/schools/${school}/campus-term-windows`;
+    expect((await founder.request(`${windows}/${intake.id}/${campus.id}`)).status).toBe(404);
+    expect((await founder.request(`${windows}/${term.id}/${campus.id}`)).status).toBe(200);
+    expect(await founder.json(`/api/v1/schools/${school}/administration/`)).toMatchObject({
+      terms:[{ id:legacy.id, calendar_id:null }], classes:[],
+      named_academics:{terms:expect.arrayContaining([expect.objectContaining({ id:term.id, calendar_id:calendar.id })]), classes:[{id:group.id}]},
+    });
     const body = { existing_class_id: group.id, participant_names: ['Synthetic Learner'],
       responsible: { kind: 'current_user', self_teaches: true },
       session: { starts_at: '09:00', ends_at: '10:00', weekdays: [1, 2, 3, 4, 5, 6, 7] } };
