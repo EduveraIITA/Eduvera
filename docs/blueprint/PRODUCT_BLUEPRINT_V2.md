@@ -341,6 +341,11 @@ prioritise the first journey and its missing prerequisites; they never hide, dis
 permanently scope the rest of ThatCampus. Every supported capability remains available to
 add later to the same connected campus.
 
+After purpose selection, one resumable [first setup](PROGRESSIVE_CAPABILITY_ONBOARDING.md#61-one-first-setup-for-each-new-workspace)
+offers shared institution and locale preferences and relevant education defaults.
+It supports mixed models and site-specific settings. The chosen operation determines
+which details are needed before it can run.
+
 The platform creates its stable internal realm/workspace identity without asking the user to
 invent a public-facing name. It requests a campus or institution display name only when that
 name has a concrete use, such as inviting other people, issuing an outward-facing record,

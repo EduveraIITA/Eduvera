@@ -174,11 +174,10 @@ Live account-control effects. Email delivery availability is reported truthfully
 creating an invitation or an email provider accepting it is not recipient
 acceptance and is not proof that app access has been activated.
 
-Ask **What should staff and families see?** only when a display name has a concrete consumer, such
-as an invitation, outbound document/message, second location, branding surface, invoice or
-verification request. Ask for terminology at its point of use — for example, **What do you call
-this group? Class, batch, course, or something else?** — rather than asking the person to classify
-their whole organisation.
+Offer an optional workspace name in first setup so the founder can recognise it in the app.
+Require the appropriate outward-facing name only when an invitation, document, invoice,
+branding surface or verification request uses it. Keep the legal name and evidence with
+their owning workflow.
 
 Organisation verification lives inside the working app as a trust task. Its neutral state is:
 
@@ -209,8 +208,8 @@ and evidence needed. It does not erase, freeze or invalidate private work.
                          |                         |
                          +--- ADD THE NEXT ONE -----+
 
-       Campus name · structure · terminology · verification
-                 are added only when actually needed.
+       First setup saves shared preferences once. Domain setup
+                 asks only for the missing prerequisites.
 ```
 
 Selected outcomes are labelled **Start here**. Unselected outcomes are labelled **Add anytime**.
@@ -233,8 +232,9 @@ before asking for broad setup.
 7. **Connected promise:** the progressive-campus diagram shows Start here, Add anytime and the
    shared foundation. If several outcomes are selected, ThatCampus recommends the shortest shared
    path and lets the user change priority.
-8. **Minimum setup:** the selected domain asks only for prerequisites needed for its first real
-   operation, reusing or importing existing data where possible.
+8. **First setup** offers a short, resumable workspace profile and relevant defaults after the
+   purpose choice. Continue to the selected domain with any remaining prerequisites and
+   reuse or import existing data where possible.
 9. **First outcome:** the user performs the operation in the normal workspace — not a setup-only
    mini-app — and sees an accepted result.
 10. **Progressive operation:** Today opens with the result, useful next steps and a quiet path to
@@ -249,6 +249,71 @@ request returns the workspace already created for that request. Additional
 workspaces use the normal campus switcher and receive separate memberships and
 onboarding records.
 
+### 6.1 One first setup for each new workspace
+
+Product direction for international onboarding. This section defines the target experience.
+The founder answers questions in one journey after choosing what to run. Members who join
+by invitation, applicants and participants follow their existing entry paths. The workspace
+name, profile and existing answers are reused when an administrator adds another capability,
+opens setup on another device or returns after interruption. A second campus or programme
+gets its own scoped setup through the existing owner. It does not replay workspace onboarding.
+
+| Step | What the founder sees | Decision and scope |
+| --- | --- | --- |
+| 1. What would you like to run? | Choose outcomes or explore | Keep purpose first. Suggest the shortest path to a first operation. Exploring requires no institutional profile. |
+| 2. About your institution | Workspace name, **Where will you operate first?**, workspace language and a preview of the first location and time zone | Offer name and language with visible defaults. Select country or territory when known and region only where it changes a relevant choice. Offer physical, online and hybrid. For a physical site, confirm its own zone before the first date-sensitive write. For online delivery, confirm the scheduling zone independent of location. Allow private exploration or draft setup with unknown country or incomplete details. A browser or device zone is a suggestion. |
+| 3. How is learning organised? | A multi-select of **School**, **College or university**, **Tutoring or test prep**, **Vocational or professional training**, and **Other / decide later** | Show when an academic goal needs it, or when the founder chooses to personalise academics. The choices suggest labels and first tasks. They can coexist across campuses or programmes and may be changed. Ask only for the education levels that matter to the chosen academic work. |
+| 4. Review your setup | A short preview of names, vocabulary and dates as they will appear, plus **Start setup** | Show only choices with an effect on the selected path. Let the founder edit suggestions or skip optional settings. For academic starts, offer **Use an existing roster or catalogue** and **Set up one group or course** within the same journey. Domain forms validate and own the actual writes. |
+
+The shared profile records the meaning and scope of each saved answer, including explicit
+choices, accepted defaults and fields left unknown. A suggestion from language, region or
+institution activity has no effect until accepted. The first setup has one durable
+continuation and handles duplicate submission, restart and conflicting edits by reusing the
+existing workspace and current saved revision. Resuming an existing draft or accepted
+operation keeps its validated continuation. **Institution settings** is the canonical
+destination for later edits to shared preferences. Existing institutions get an optional
+review of their current settings when it is relevant. They keep their established settings,
+work and access.
+
+The short start should let a tutor or gate operator go straight to the first useful task.
+A founder who already has academic data can choose **Set up academics** in the same journey
+and enter or import curriculum, programmes, calendars and their first groups together. Ask
+the following only when the founder chooses that setup or the first operation needs it.
+
+| Starting academic setup | Ask first | Collect when useful |
+| --- | --- | --- |
+| School | Level or year group and class/section name, with examples. Reuse an existing roster or create the first group. | Curriculum or exam board per applicable programme or stream, academic calendar and actual teaching days, optional homeroom, grading policy and reporting periods. |
+| College or university | Choose whether the first job is to manage a programme/intake or teach a course. Reuse or add the relevant programme, cohort or offering. | Official programme name/code and award where appropriate, owning faculty/department, intake, stage, study period, credits and their scheme, teaching sections and timetable. |
+| Tutoring or test prep | Name the first tutoring group or batch, or start with an individual learner. | Exam or subject, rolling or fixed intake, regular meeting times, on-site or online delivery. A formal year and award stay optional. |
+| Vocational or professional training | Name the first course, workshop or run. Use familiar labels for its learners and trainers. | Qualification/framework, competencies, accreditation, delivery mode and placements when the workflow needs them. Regulated evidence belongs to the qualification or governance workflow. |
+| Mixed institution or other | Choose the first applicable setup or start with neutral wording. | Add another programme, site or way of working inside the same authorised workspace. Neutral setup can start with people, places and activities. |
+
+Start with a few relevant choices and one primary action per screen. Put optional detail
+behind clear actions that say what will become possible. For instance, **Add teaching dates**
+helps publish a timetable, and **Add award details** helps prepare credential records.
+Use examples such as **Grade 8 · Section B**, **JEE Main · Weekend batch**, and
+**B.Tech Computer Science · 2026 intake**. The default room setting appears only where a
+group needs a base. Teaching assignments, timetable publication, roster effects, fees,
+regulated claims and verification remain explicit domain actions. Accepting defaults
+creates no empty curricula, sample learners, approvals or policy assignments.
+
+Keep regulatory registration, legal identifiers, payment details, learner identity
+documents and dates of birth out of the shared profile. The authorised operator
+provides them only inside an applicable workflow. If two features use the same
+confirmed fact at the same scope, offer to reuse it. Evidence or consent required
+by an owning workflow still has to satisfy that workflow's rules.
+
+Retain reviewed onboarding imports and source identifiers through the existing domain
+resolution paths. An owner who already runs a student information or training system
+can select it as the source for the records they already manage. The setup explains which
+records ThatCampus can import or read and which system remains responsible for changing them.
+Keep preview, match review, role checks and correction with the data owner. See
+[External-system coexistence](EXTERNAL_SYSTEM_COEXISTENCE.md).
+
+See [localisation and configuration scopes](UNIVERSAL_INSTITUTION_MODEL.md#13-locale-jurisdiction-and-terminology)
+and [academic meanings](PEOPLE_GROUPS_AND_CONNECTIONS.md#academic-structure-for-multiple-education-models)
+for the records that make these choices work.
+
 ## 7. Minimum paths by outcome
 
 | Starting outcome | Ask now | Do not ask yet | First accepted value |
@@ -259,6 +324,10 @@ onboarding records.
 | Examinations | candidate group, subject/assessment, date/window, responsible person | unrelated daily timetable, gate topology, full staff directory | create the first valid examination plan |
 | Messages | sender context, first audience, delivery/consent requirements for that channel | full campus topology, unrelated learners/staff | send or safely queue the first message |
 | Whole campus | choose the first two or three operational outcomes and show their shared route | a universal completion checklist | complete the first outcome and retain the expansion map |
+
+Date-sensitive actions in the table use the explicitly confirmed effective operating
+zone. A missing zone is the prerequisite for that write. The founder may continue with
+unrelated setup, supported private drafts or exploration.
 
 Prerequisite resolution classifies every requested item as reusable, required now, optional later,
 conflicting/duplicate or unavailable by authority/rule. The journey explains why a required item is
@@ -395,6 +464,26 @@ experience, ask only for information needed by the current task, let intent pers
 state without becoming permanent scope, and collect trust evidence incrementally at the action that
 requires it. External references supporting this decision are listed in the accompanying design
 story paper under `design/progressive-onboarding-story/`.
+
+### International research and product decisions
+
+| Evidence | Decision for ThatCampus |
+| --- | --- |
+| [UNESCO ISCED and country mappings](https://www.uis.unesco.org/en/methods-and-tools/isced), [IB programmes](https://www.ibo.org/programmes/teach-more-than-one-ib-programme/), [India NCrF](https://www.ugc.gov.in/pdfnews/9028476_Report-of-National-Credit-Framework.pdf#page=20), [Australian AQF qualifications](https://www.aqf.edu.au/framework/aqf-qualifications) and [European ECTS](https://education.ec.europa.eu/eu/education-levels/higher-education/inclusive-and-connected-higher-education/european-credit-transfer-and-accumulation-system) | Support multiple educational activities, programmes and frameworks in one institution. Treat mappings, awards, credits and authorisations as scoped facts with their own evidence. |
+| [University of Leeds glossary](https://catalogue.leeds.ac.uk/Glossary), [Oregon State section guide](https://registrar.oregonstate.edu/how-read-schedule-classes) and [University of Melbourne glossary](https://study.unimelb.edu.au/support/glossary) | The same word can designate a degree, a teaching subject or an instance. Define academic meanings first and render vocabulary by context. |
+| [NIC-Japan education system](https://www.nicjp.niad.ac.jp/en/japanese-system/about.html), [Monash teaching periods policy](https://publicpolicydms.monash.edu/Monash/documents/1935774), [Umm Al-Qura academic calendar](https://uqu.edu.sa/en/App/AcademicCalendar), [Unicode CLDR](https://unicode.org/reports/tr35/tr35-dates.html#Week_Data) and [IANA time zones](https://www.iana.org/time-zones) | A calendar belongs to its operating scope. Allow institution-defined period names, multiple calendars, calendar display conventions and effective site time zones. Confirm teaching days separately. |
+| [Ed-Fi teaching model](https://docs.ed-fi.org/reference/data-exchange/data-standard/5/model-reference/teaching-and-learning-domain/best-practices/), [1EdTech OneRoster](https://standards.1edtech.org/oneroster/) and [1EdTech Edu-API](https://www.1edtech.org/standards/edu-api) | Separate people, catalogues, offerings, periods and enrolments. Use explicit external ID mappings and adapters. These specifications inform the model and do not establish conformance. |
+| [PowerSchool years and terms](https://ps.powerschool-docs.com/pssis-admin/latest/years-and-terms), [Oracle PeopleSoft academic structure](https://docs.oracle.com/cd/E17221_01/cs9pbr2/eng/psbooks/lsfn/htm/lsfn06.htm) and [Arlo multi-region delivery](https://support.arlo.co/hc/en-gb/articles/211903023-Manage-courses-in-multiple-regions-currencies-tax-rates) | Keep grading periods distinct from teaching periods, campus distinct from academic ownership, and reusable catalogues distinct from scheduled delivery. Expose those choices as each operation needs them. |
+| [Athabasca University admissions](https://www.athabascau.ca/registrar/enrolment-services/program-admissions.html) and [Stanford enrolment groups](https://studentservices.stanford.edu/my-academics/enroll-classes/when-do-i-enroll/enrollment-group-frequently-asked-questions) | Provide for year-round admission, standalone courses and parallel programme enrolments. Intake, programme membership and course enrolment have different lifecycles. |
+| [GOV.UK form structure](https://www.gov.uk/service-manual/design/form-structure) | Ask questions with a named scope and purpose. Branch within the same setup, keep an explicit skip path and measure whether people reach real work. |
+
+Choose configurable defaults and optional scoped templates in a single workspace.
+Separate school, coaching and university products would duplicate rosters and settings
+for mixed institutions. A fully generic builder would require a small operator to design
+its own data model. A country-only template would miss international curricula and
+institutions that operate in more than one country. Start with a neutral setup usable
+without a country template. Claim a local template, language, connector or regulated
+workflow only for the exact tested scope and supported content.
 
 ## Company provisioning and invitation operations
 

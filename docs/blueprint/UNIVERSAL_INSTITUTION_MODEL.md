@@ -515,6 +515,46 @@ UI vocabulary is mapped from semantic concepts: a `learning_group` may display a
 Class, Batch, Section or Tutorial Group. The semantic identifier remains stable while
 the frontend stays natural for the institution.
 
+### Personalisation and operating scope
+
+Use the [first setup](PROGRESSIVE_CAPABILITY_ONBOARDING.md#61-one-first-setup-for-each-new-workspace)
+to propose an institution default. Keep these concerns separately editable under their
+owners. Scope resolves each setting independently.
+
+| Scope | Owns |
+| --- | --- |
+| Person | App language and personal formatting preferences. These affect presentation without moving an event to another date or overriding the language of an issued institutional record. |
+| Institution | Workspace display identity, supported and default locale, shared vocabulary, education activities and levels, and references to institution-owned calendars or defaults. |
+| Campus or virtual operating context | Country/territory and relevant subdivision for a physical site, named IANA time zone, local operating days and closures, and applicable scoped defaults. An online context can have a scheduling zone without a physical site. |
+| Academic unit, programme or offering | Relevant vocabulary, curriculum/framework, award and the declared academic calendar. A programme may operate at several sites. A site may host several programmes and calendars. The owning workflow resolves real conflicts explicitly. |
+| Dated operation | Applicable scope, confirmed time zone, calendar/date semantics and the policy or programme revision the operation used. Preserve original dates, relationships and evidence. Use the original scheduling zone to generate local recurring times through daylight-saving transitions, and resolve ambiguous or invalid local times explicitly. |
+| Governed activity | Independently reviewed legal operator and jurisdictions, applicable privacy/retention, safeguarding and consent, and verified affiliations or accreditation. Finance owns currency and tax under its transaction scope. A template, language preference, device location or campus country never confirms these facts or changes permissions. |
+
+Resolve vocabulary from explicit authorised context overrides to the institution default
+and then the translated neutral label. Use country or education model only to propose
+initial defaults. Translate the available app strings independently from administrator
+labels and preserve person and institution names in their original script. Support
+name entry without requiring a given/family split unless the owning workflow legitimately
+needs those fields. Apply the same contextual terms in navigation, forms, search, imports
+and live reports. Historical documents retain the wording and facts as issued.
+
+Use BCP 47 language tags, Unicode locale conventions and named IANA zones. Keep civil
+date-only records as dates and timed records tied to an actual zone and instant when
+resolved. Calendar display, the first displayed weekday and real teaching days are
+independent. Prefer an explicit calendar and confirmed zone over device assumptions
+when creating dated operations. An unresolved operating scope remains visible and
+blocks only the action that depends on it. [W3C locale identifiers](https://www.w3.org/TR/ltli/) ·
+[Unicode CLDR](https://unicode.org/reports/tr35/tr35-dates.html#Week_Data) ·
+[IANA time zones](https://www.iana.org/time-zones) ·
+[W3C names](https://www.w3.org/International/questions/qa-personal-names).
+
+Starter templates are versioned suggestions with a named source and scope. Show the
+proposed values and keep the confirmed version and local overrides. Template updates
+can propose a reviewed change and cannot silently replace adopted settings, change
+issued history, assert compliance, transfer records across tenants or grant authority.
+Separately governed institutions use separate workspaces. Sharing, cross-registration
+and consolidated reporting across those boundaries require explicit future contracts.
+
 ## 14. Physical topology and resources
 
 Topology is optional and progressively refinable. A site may begin as one space and later

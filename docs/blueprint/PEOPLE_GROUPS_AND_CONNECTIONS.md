@@ -240,6 +240,31 @@ the generic group end action must explain that limit instead of inventing one.
 See [Scheduling](PEOPLE_SCHEDULING_AND_ATTENDANCE.md) and
 [Finance](FEE_INSTALMENT_AGREEMENTS.md#course-change-financial-review).
 
+#### Academic structure for multiple education models
+
+This is the target for [institution onboarding](PROGRESSIVE_CAPABILITY_ONBOARDING.md#61-one-first-setup-for-each-new-workspace)
+and its academic setup. Reuse the existing programme catalogue, People, Organization,
+enrolment, offering and scheduling owners. Extend their contracts progressively.
+
+| Academic concept | Meaning and examples |
+| --- | --- |
+| Programme or curriculum | A planned course of study such as **B.Tech Computer Science** or an IB Diploma Programme. A qualification, awarding body, branch/major or external framework can be attached where it applies. Version requirements when they differ by cohort. Academic ownership is separate from physical campus. |
+| Intake, cohort and stage | **2026 intake** identifies who entered together. **Year 1** or **Level 4** identifies a stage of study. An intake can progress over time. Some learners and offerings need neither link. A school class can have an optional homeroom. |
+| Catalogue subject or course | A reusable learning definition like **Data Structures**. Its display label can be Subject, Course, Module or Unit. Credits and contact hours are separate. When credits are used, retain their named basis and source. Equivalence requires a reviewed academic mapping. |
+| Offering and teaching group | A delivery of a catalogue course, with a dated or rolling window when needed. A **Lab Group B** or section can have its own roster, instructor and meetings. Several cohorts or programmes can share an offering. A simple coaching batch can operate starting with one group and no qualification, formal year or catalogued subject. |
+| Academic calendar, period and session | An academic calendar contains institution-defined date windows such as **Semester 1**, a marking period or a short block. Parallel and overlapping windows can exist where the owning rules permit them. An intake window is distinct from a teaching or grading period. A dated timetable occurrence has its own time and place or virtual context. |
+| Enrolment and membership | Programme enrolment, cohort membership and offering enrolment are separate effective-dated references to the same canonical person. An elective, visiting learner or standalone workshop can have its own eligible roster. Staff appointment, app access and safeguarding authority remain separate. |
+
+The canonical route into academic setup lets people start at their first task, using
+the existing editors with relevant vocabulary. Campus Setup shows placement and opens
+the owning academic editor. Maintain stable IDs, source links and existing history as
+the consumers of class and term records migrate. Retain legacy class and coaching
+records and their accepted labels until their read, write, import and history paths
+are covered. Replace the required year-string key gradually with scoped period
+identifiers and explicit dates. Reconcile legacy values that map unambiguously and ask
+an authorised administrator to resolve ambiguous mappings. Keep current ownership
+through enrolment, schedules, attendance, marks, reports and exports.
+
 ## Digital twin integration
 
 People owns the authoritative person. Creation uses the prepared Core command,

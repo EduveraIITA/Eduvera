@@ -6,6 +6,44 @@ or a claim that the full product blueprint is complete. Requirements live in the
 live in [Verification](../VERIFICATION.md). The original chronological record is
 recoverable through its [archive manifest](../VERIFICATION.md#documentation-recovery).
 
+## International institution setup
+
+[First setup and research](PROGRESSIVE_CAPABILITY_ONBOARDING.md#61-one-first-setup-for-each-new-workspace),
+[configuration scopes](UNIVERSAL_INSTITUTION_MODEL.md#13-locale-jurisdiction-and-terminology)
+and [academic structure](PEOPLE_GROUPS_AND_CONNECTIONS.md#academic-structure-for-multiple-education-models)
+define the product direction. Status is design only. Current workspace provisioning accepts
+goals, guidance and a timezone suggested by the device. Governance separately owns a
+country and education-level profile. The existing Class and Coaching batch editor stores
+both through grade/section fields with a narrow year-string contract. The programme
+catalogue and course offerings provide verified source-code starting points.
+
+Delivery order and exit gates:
+
+1. Prototype and test the first setup at phone size with staff who run a school, coaching
+   centre and university. Reuse the current resume, profile and capability entry.
+   Record whether each person can start, skip, pick up on another device, and answer a
+   scope question correctly without being asked for identical information again.
+2. Deliver shared profile, confirmed site/online zone and scoped vocabulary in the
+   existing onboarding. Verify idempotent submission, draft recovery, existing workspace
+   and invitation paths, permissions, locale and date handling, and isolated-world behavior.
+   Measure time to first accepted operation, abandonment, repeated required questions,
+   mistaken defaults and successful completion of the intended task.
+3. Integrate class-led, batch-led and course-led academic setup with existing owners.
+   Verify old reads/writes, current enrolment and reporting, reviewed imports, canonical
+   links, history, and schedule/attendance behavior across the migration. Exercise
+   overlapping periods, elective students, stable external source IDs and a rolling
+   course. Every supported domain change tests Live and an isolated run.
+4. Validate representative starts before claiming local support. First test an Indian
+   school with a homeroom, a coaching centre with a rolling batch, and a college with
+   intake and elective lab sections. Validate international patterns with a UK
+   programme/module setup, a US course/section calendar and an Australian vocational
+   provider with an optional qualification. Include a mixed institution, a
+   two-country site configuration with differing calendars and time zones, a
+   daylight-saving transition, and diacritics and a right-to-left language fixture.
+   Verify the additional institution boundary separately. General onboarding does not
+   establish translation quality, regulation, payment, integration certification or
+   cross-institution operation.
+
 ## Pilot follow-up on the isolated preview
 
 The six reported pilot gaps were addressed in the active Expo app and owning
