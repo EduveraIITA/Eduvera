@@ -95,7 +95,7 @@ export class LearningOfferingsService {
       const academicReferences = manager ? { supports_contact_hours: true as const, terms: await tx.selectFrom("academic_terms").select(["id", "name", "academic_year", "starts_on", "ends_on"]).where("school_id", "=", school.id).where("is_active", "=", true).orderBy("starts_on", "desc").execute(),
         programmes: await academicProgrammeOptions(tx, school.id),
         subjects: await tx.selectFrom("subjects").select(["id", "name", "code", "color", "icon"]).where("school_id", "=", school.id).orderBy("name").execute() } : undefined;
-      return { can_create: manager, actor_person: { id: person.id, name: `${person.first_name} ${person.last_name}`.trim(), revision: person.revision }, today: school.today, timezone: school.timezone,
+      return { can_create: manager, ...(manager ? { supports_setup_only: true as const } : {}), actor_person: { id: person.id, name: `${person.first_name} ${person.last_name}`.trim(), revision: person.revision }, today: school.today, timezone: school.timezone,
         ...(academicReferences ? { academic_references: academicReferences } : {}),
         items: await Promise.all(items.slice(0, 10).map(item => this.summary(tx, user, school, item, manager))), page, has_more: items.length > 10 };
     });
@@ -180,16 +180,27 @@ export class LearningOfferingsService {
       const prepared = await this.model.prepareOffering(tx, user, source, "create", { command_id: data.command_id, expected_revision: 0 }, data);
       if (prepared.status === "completed") return { ...learningOfferingReceipts.create.parse(prepared.metadata), replayed: true };
       if (existing) throw new ConflictException("This learning group already exists.");
-      if (data.participants.some(person => person.id === data.instructor.id)) throw new BadRequestException("Choose learners separately from the instructor. Self-assessed assignments are not supported in this first learning group setup.");
       const selection = { source_id: source.id, command_id: data.command_id, expected_revision: 0, current_revision: source.revision };
-      this.date(data.starts_on, school.today); await this.instructor(tx, user, school.id, data.instructor, selection);
+      if (!("setup_only" in data)) {
+        if (data.participants.some(person => person.id === data.instructor.id)) throw new BadRequestException("Choose learners separately from the instructor. Self-assessed assignments are not supported in this first learning group setup.");
+        this.date(data.starts_on, school.today);
+        await this.instructor(tx, user, school.id, data.instructor, selection);
+      }
       const saved = await tx.insertInto("learning_offerings").values({ id: data.offering_id, school_id: school.id, name: data.name, state: "active", revision: 1, created_by: user.id, created_at: executionNow(), updated_at: executionNow() }).returningAll().executeTakeFirstOrThrow();
-      const appointment = await tx.insertInto("learning_offering_teaching_assignments").values({ id: randomUUID(), school_id: school.id, offering_id: saved.id, person_id: data.instructor.id,
-        selected_person_revision: data.instructor.expected_revision, can_publish: true, can_review: true, starts_on: data.starts_on, ends_on: null, revision: 1,
-        created_by: user.id, created_at: executionNow(), ended_by: null, ended_at: null, end_reason: null }).returning("id").executeTakeFirstOrThrow();
-      const enrollments = await this.addEnrollments(tx, user, school.id, saved.id, data.participants, data.starts_on, selection);
+      let people: { setup_only: true; enrollments: [] } | { teaching_assignment_id: string; enrollments: Awaited<ReturnType<LearningOfferingsService["addEnrollments"]>> };
+      if ("setup_only" in data) {
+        people = { setup_only: true, enrollments: [] };
+      } else {
+        const appointment = await tx.insertInto("learning_offering_teaching_assignments").values({ id: randomUUID(), school_id: school.id, offering_id: saved.id, person_id: data.instructor.id,
+          selected_person_revision: data.instructor.expected_revision, can_publish: true, can_review: true, starts_on: data.starts_on, ends_on: null, revision: 1,
+          created_by: user.id, created_at: executionNow(), ended_by: null, ended_at: null, end_reason: null }).returning("id").executeTakeFirstOrThrow();
+        people = {
+          teaching_assignment_id: appointment.id,
+          enrollments: await this.addEnrollments(tx, user, school.id, saved.id, data.participants, data.starts_on, selection),
+        };
+      }
       const academic = data.academic_context ? await saveOfferingAcademicContext(tx, school.id, saved.id, user.id, data.academic_context) : null;
-      const result = { id: saved.id, revision: saved.revision, teaching_assignment_id: appointment.id, enrollments, ...(academic ? { academic_context: academic } : {}) };
+      const result = { id: saved.id, revision: saved.revision, ...people, ...(academic ? { academic_context: academic } : {}) };
       const event = await this.model.offeringEvent(tx, user, saved, "created", prepared.command_id, [user.id]);
       await this.model.finishOffering(tx, saved, prepared.command_id, result, event);
       return { ...result, replayed: false };

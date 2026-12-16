@@ -8,6 +8,7 @@ import { useSession } from '../../auth/SessionProvider';
 import { apiFetch, captureApiContext } from '../../lib/api';
 import { ApiError } from '../../lib/api-client';
 import { confirmsStartingPoint, selectedStartingGoals, startingGoalsRequest } from '../../lib/onboarding-policy';
+import { institutionProfileSource, institutionProfileStart } from '../../lib/institution-first-setup';
 import { ScreenBack, useScreenExitGuard } from '../../ui/BackNavigation';
 import { ChoiceMenu, ControlButton, Disclosure } from '../../ui/DomainControls';
 import { Button, Notice, Page, Row, Section } from '../../ui/components';
@@ -39,9 +40,8 @@ export function PurposeJourney({ href, onNavigate, data }: OnboardingProps & { d
     setBusy(true); setError(''); let sent = false;
     try {
       const context = captureApiContext();
-      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      const request = whole ? { path: '/api/v1/onboarding/workspace/', method: 'POST', body: { guidance: 'whole_campus', timezone } }
-        : startingGoalsRequest(selected, first, data, timezone);
+      const request = whole ? { path: institutionProfileSource, method: 'POST', body: { guidance: 'whole_campus' } }
+        : startingGoalsRequest(selected, first, data);
       sent = true;
       const accepted = await apiFetch<ProgressiveWorkspace>(request.path, { method: request.method, body: JSON.stringify(request.body) });
       context.assertCurrent();
@@ -52,12 +52,13 @@ export function PurposeJourney({ href, onNavigate, data }: OnboardingProps & { d
       // A fresh workspace is loaded under the new session scope. For an
       // existing one, replace the earlier purpose view with its exact receipt.
       if (accepted.workspace?.id === session.schoolId) {
-        const key = ['campus', session.scopeKey, '/api/v1/onboarding/workspace/'];
+        const key = ['campus', session.scopeKey, institutionProfileSource];
         await cache.cancelQueries({ queryKey: key, exact: true });
         context.assertCurrent();
         cache.setQueryData(key, accepted);
       }
-      const target = whole ? '/more/setup/whole-campus' : `/more/setup/capabilities?task=${encodeURIComponent(first)}`;
+      const target = accepted.first_setup?.offer_onboarding ? institutionProfileStart
+        : whole ? '/more/setup/whole-campus' : `/more/setup/capabilities?task=${encodeURIComponent(first)}`;
       await session.refresh(); router.replace(target as never);
     } catch (cause) { if (sent && (!(cause instanceof ApiError) || cause.status >= 500 || [408, 409, 429].includes(cause.status))) setUnknown(true); setError(cause instanceof Error ? cause.message : 'Your starting point could not be confirmed.'); }
     finally { setBusy(false); }
@@ -85,6 +86,7 @@ export function PurposeJourney({ href, onNavigate, data }: OnboardingProps & { d
       <Button title={`Continue${selected.length ? ` · ${selected.length} selected` : ''}`} disabled={!selected.length || busy || unknown} onPress={() => onNavigate(`${href.split('?')[0]}?step=connect&goals=${encodeURIComponent(selected.join(','))}`)} />
       <ControlButton title="Set up the whole campus" disabled={!live || busy || unknown} onPress={() => { void start(true); }} />
       <Text style={{ color: colors.muted, fontSize: 15, lineHeight: 23 }}>One shared campus, with people and records reused across your work.</Text>
+      <ControlButton title="Explore a sample campus" disabled={busy || unknown} onPress={() => router.push('/demo' as never)} />
       <ControlButton title="Joining someone else’s campus? Use your invitation" disabled={busy} onPress={() => router.push('/join' as never)} />
     </>}
   </Page>;

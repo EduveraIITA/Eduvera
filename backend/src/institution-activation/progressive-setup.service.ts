@@ -1,4 +1,4 @@
-import { executionNow } from "../campus-model-core/execution-time.runtime.js";
+import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { retainOperatingDestination } from "../institution-onboarding/operating-resume.js";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { createHash } from "node:crypto";
@@ -19,6 +19,7 @@ import { readResourceLoansReadiness, type ResourceLoansOperationReadiness } from
 import { readFacilitiesReadiness, type FacilitiesOperationReadiness } from "../institution-onboarding/facilities-readiness.js";
 import { readAccommodationReadiness, type AccommodationOperationReadiness } from "../institution-onboarding/accommodation-readiness.js";
 import { readDiningReadiness, type DiningOperationReadiness } from "../institution-onboarding/dining-readiness.js";
+import { sameTimezone } from "../institution-onboarding/first-setup-profile.js";
 import {
   attendanceProgressiveSetupSchema, datePlusDays, gateProgressiveSetupSchema,
   institutionLocalDate, institutionLocalWeekday, progressiveCapabilitySchema,
@@ -66,6 +67,26 @@ export class ProgressiveSetupService {
   ) {}
 
   private setupPath(capability: ProgressiveCapability) { return `/more/setup/capabilities?task=${capability}`; }
+
+  private async firstGateClock(db: Db, schoolId: string, timezone: string) {
+    const profile = (await sql<{ status: string; timezone: string | null }>`
+      SELECT workspace.first_setup_status AS status,
+        CASE WHEN workspace.first_setup_config->>'delivery' IS DISTINCT FROM 'online'
+          AND workspace.first_setup_config->>'campus_id' IS NULL
+          THEN workspace.first_setup_config->>'confirmed_timezone' END AS timezone
+      FROM progressive_onboarding_workspaces workspace
+      WHERE workspace.school_id=${schoolId}::uuid
+        AND EXISTS (SELECT 1 FROM progressive_onboarding_audits audit
+          WHERE audit.workspace_id=workspace.id AND audit.action='first_setup_saved')
+        AND NOT EXISTS (SELECT 1 FROM institution_campuses campus
+          WHERE campus.school_id=workspace.school_id AND campus.status='active' AND campus.campus_type<>'virtual')
+    `.execute(db)).rows[0];
+    const destination = executionEnvironmentStorage.getStore()?.kind === "simulation"
+      ? "/more/setup/institution/campus" as const : "/more/setup/institution?view=settings" as const;
+    return profile && !(profile.status === "complete" && profile.timezone && sameTimezone(profile.timezone, timezone))
+      ? { state: "confirmation_required" as const, destination }
+      : null;
+  }
 
   private async access(user: AuthUser, schoolId: string) {
     await institutionSchoolPermission(this.db, user, schoolId, "sis.manage");
@@ -298,8 +319,8 @@ export class ProgressiveSetupService {
   }
 
   async workspace(user: AuthUser, schoolId: string) {
-    await this.access(user, schoolId);
-    const [readiness, classes, students, staff, gates, selectedGoals] = await Promise.all([
+    const school = await this.access(user, schoolId);
+    const [readiness, classes, students, staff, gates, selectedGoals, firstGateClock] = await Promise.all([
       this.readiness(user, schoolId),
       this.db.selectFrom("class_sections").select(["id", "grade", "section"]).where("school_id", "=", schoolId).orderBy("grade").orderBy("section").execute(),
       this.db.selectFrom("students as s").innerJoin("school_people as p", "p.id", "s.person_id").select(["s.id", "p.first_name", "p.last_name", "s.admission_number"]).where("s.school_id", "=", schoolId).orderBy("p.first_name").limit(200).execute(),
@@ -309,6 +330,7 @@ export class ProgressiveSetupService {
         .innerJoin("progressive_onboarding_workspaces as workspace", "workspace.id", "selection.workspace_id")
         .select(["selection.goal_key", "selection.priority"]).where("workspace.school_id", "=", schoolId)
         .orderBy("selection.priority").execute(),
+      this.firstGateClock(this.db, schoolId, school.timezone),
     ]);
     const working = readiness.filter((item) => item.status === "working");
     const notReady = readiness.filter((item) => item.status === "needs_setup");
@@ -321,6 +343,7 @@ export class ProgressiveSetupService {
       working_now: working,
       useful_next: useful,
       available_anytime: notReady.filter((item) => !suggested.has(item.capability)),
+      ...(firstGateClock ? { first_gate_clock: firstGateClock } : {}),
       options: {
         classes: classes.map((item) => ({ id: item.id, label: `${item.grade}${item.section}`.trim() })),
         students: students.map((item) => ({ id: item.id, label: `${item.first_name} ${item.last_name}`.trim(), detail: item.admission_number })),
@@ -486,17 +509,44 @@ export class ProgressiveSetupService {
 
   async setupGate(user: AuthUser, schoolId: string, body: unknown, request: AuthenticatedRequest) {
     const input = gateProgressiveSetupSchema.parse(body);
-    const school = await this.access(user, schoolId);
+    await this.access(user, schoolId);
     const operatorId = input.operator.kind === "current_user" ? user.id : input.operator.user_id;
-    const today = institutionLocalDate(school.timezone);
     return this.db.transaction().execute(async (db) => {
       await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`progressive-gate:${schoolId}`},0))`.execute(db);
+      const school = await db.selectFrom("schools").select(["name", "timezone"])
+        .where("id", "=", schoolId).forUpdate().executeTakeFirstOrThrow();
       const operator = await db.selectFrom("school_memberships").select("role").where("school_id", "=", schoolId).where("user_id", "=", operatorId).where("is_active", "=", true).where("role", "in", ["admin", "staff"]).executeTakeFirst();
       if (!operator) throw new BadRequestException("Choose an active administrator or staff operator from this institution.");
-      let campus = await db.selectFrom("institution_campuses").selectAll().where("school_id", "=", schoolId).where("status", "=", "active").orderBy("is_primary", "desc").executeTakeFirst();
-      if (!campus) campus = await db.insertInto("institution_campuses").values({ school_id: schoolId, parent_campus_id: null, name: `${school.name} campus`, code: "MAIN", campus_type: "main", status: "active", is_primary: true, timezone: school.timezone, created_by: user.id, updated_by: user.id }).returningAll().executeTakeFirstOrThrow();
-      let gate = input.existing_gate_id ? await db.selectFrom("campus_spaces").selectAll().where("school_id", "=", schoolId).where("id", "=", input.existing_gate_id).where("kind", "=", "gate").executeTakeFirst() : null;
+      let gate = input.existing_gate_id ? await db.selectFrom("campus_spaces").selectAll().where("school_id", "=", schoolId)
+        .where("id", "=", input.existing_gate_id).where("kind", "=", "gate").where("status", "=", "active").executeTakeFirst() : null;
       if (input.existing_gate_id && !gate) throw new NotFoundException("The selected entry point is not available in this institution.");
+      const location = !gate ? (await sql<{ country_code: string | null; campus_id: string | null }>`
+        SELECT first_setup_config->>'country_code' AS country_code,first_setup_config->>'campus_id' AS campus_id
+        FROM progressive_onboarding_workspaces WHERE school_id=${schoolId}::uuid AND first_setup_status='complete'
+          AND first_setup_config->>'delivery' IS DISTINCT FROM 'online'`.execute(db)).rows[0] : null;
+      let campusQuery = db.selectFrom("institution_campuses").selectAll().where("school_id", "=", schoolId)
+        .where("status", "=", "active").where("campus_type", "!=", "virtual");
+      const scope = gate?.campus_id ?? location?.campus_id;
+      if (scope) campusQuery = campusQuery.where("id", "=", scope);
+      const before = await campusQuery.orderBy("is_primary", "desc").orderBy("id").executeTakeFirst();
+      if (gate && !before) throw new BadRequestException("Choose an entry point at an active physical campus.");
+      if (scope && !before) throw new BadRequestException("Choose an active physical location in Institution settings.");
+      const clock = !before ? await this.firstGateClock(db, schoolId, school.timezone) : null;
+      if (clock) {
+        throw new BadRequestException(clock.destination === "/more/setup/institution/campus"
+          ? "Add the first rehearsal location and its time zone in Campus setup."
+          : "Confirm the time zone for your first location in Institution settings.");
+      }
+      if (!before && await db.selectFrom("institution_campuses").select("id").where("school_id", "=", schoolId)
+        .where(eb => eb.or([eb("is_primary", "=", true), eb("code", "=", "MAIN")])).executeTakeFirst()) {
+        throw new BadRequestException("Add a physical location in Campus setup before creating an entry point.");
+      }
+      const campus = before ?? await db.insertInto("institution_campuses").values({
+        school_id: schoolId, parent_campus_id: null, name: `${Array.from(school.name).slice(0, 153).join("")} campus`, code: "MAIN", campus_type: "main",
+        status: "active", is_primary: true, timezone: school.timezone, country_code: location?.country_code ?? null,
+        created_by: user.id, updated_by: user.id,
+      }).returningAll().executeTakeFirstOrThrow();
+      const today = institutionLocalDate(campus.timezone);
       let createdGate = false;
       if (!gate) {
         gate = await db.selectFrom("campus_spaces").selectAll().where("school_id", "=", schoolId).where("campus_id", "=", campus.id).where("kind", "=", "gate").where(sql`lower(trim(name))`, "=", input.gate_name!.toLocaleLowerCase()).executeTakeFirst();

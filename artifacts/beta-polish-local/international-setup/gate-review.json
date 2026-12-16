@@ -1,0 +1,46 @@
+{
+  "origin": "http://127.0.0.1:8083",
+  "viewport": {
+    "width": 393,
+    "height": 852
+  },
+  "mode": "dark",
+  "checks": [
+    "Purpose and gate choice work before institute details. No academic question blocks gate setup.",
+    "Device zone remains a suggestion. Saved profile draft retains the chosen zone without changing the workspace clock or public name.",
+    "A fresh browser sign-in resumes the same workspace profile and restores the draft name, country and zone.",
+    "Skipping an optional profile is durable. Creating a first entry point explains the missing clock and links to Institution settings.",
+    "Settings save returns to gate setup. The normal gate owner accepted an entry point with the confirmed operating zone."
+  ],
+  "screenshots": [
+    "gate-review-01-purpose.png",
+    "gate-review-02-about.png",
+    "gate-review-03-review.png",
+    "gate-review-04-zone-required.png",
+    "gate-review-05-gate-ready.png"
+  ],
+  "apiErrors": [],
+  "consoleErrors": [],
+  "externalRequests": [],
+  "trace": [
+    "Create your account",
+    "What would you like to run?",
+    "Your campus starts here",
+    "About your institution",
+    "Review your setup",
+    "Welcome back",
+    "About your institution",
+    "Set up entry & exit",
+    "Institution settings",
+    "Set up entry & exit"
+  ],
+  "profile": {
+    "before": "not_started",
+    "later": "draft",
+    "skip": "skipped",
+    "final": "complete",
+    "zone": "Asia/Tokyo",
+    "locale": "ja-JP"
+  },
+  "status": "passed"
+}

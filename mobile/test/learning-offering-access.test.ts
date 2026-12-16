@@ -39,6 +39,7 @@ async function mounted(mode: 'group_manage' | 'course_setup', retained: boolean,
       refetch: async () => ({ data }) } : { data: { academic_references: {} }, isPending: false, isError: false } },
     '../lib/learning-write': { useLearningCommand: writer }, '../lib/use-people-create': { usePeopleCreate: () => ({ writer: { action: null } }) },
     '../lib/learning-offering-policy': require('../src/lib/learning-offering-policy'), '../lib/learning-academic-context': require('../src/lib/learning-academic-context'),
+    '../lib/academic-setup-entry': require('../src/lib/academic-setup-entry'),
     '../ui/BackNavigation': { ScreenBack: () => null, useCampusNavigation: () => ({}), useScreenExitGuard() {} }, '../ui/TemporalField': { TemporalField: Box },
     '../ui/components': { Page: Box, Section: Box, Row: Box, Empty: Box, Loading: Box, Notice: Box, ListGroup: Box, SearchField: Box, Button: Control,
       Field: ({ label, value, onChangeText }: {label:string;value:string;onChangeText(value:string):void}) => { if (label === 'Reason') reason = value;

@@ -7,6 +7,42 @@ cleanup itself did not run product tests, change data, deploy code or certify a
 device. Use the [contract map](blueprint/README.md) for the owning requirements and
 the [implementation plan](blueprint/IMPLEMENTATION_PLAN.md) for current priorities.
 
+## International institution setup
+
+Two authenticated localhost reviews used fictional workspaces and an independent
+PostgreSQL 17 target on port 8083. Reviewers checked the 393 px dark layout, headings,
+input alignment, action order and continuity after saves. The Gate review exercised
+purpose-first entry, draft recovery after a fresh sign-in, skip, the missing-clock
+explanation, the return from settings and an accepted Tokyo entry point. The academic
+review exercised a mixed institution, programme and intake with a separate starting
+stage, a rolling tutoring batch, a vocational workshop and a school class with a
+calendar year. The London and Perth campuses used separate countries and operating
+zones in one workspace. A 320 px light review checked the academic hub. No horizontal
+overflow or unexpected API/browser errors were observed in the passing runs. The
+review identified and corrected a route race after a successful
+profile save, an incorrect Gate Back label and a review summary that pushed the
+advanced academic action down the phone screen.
+[Gate receipt](../artifacts/beta-polish-local/international-setup/gate-review.json) ·
+[Academic receipt](../artifacts/beta-polish-local/international-setup/academic-review.json) ·
+[Setup review screen](../artifacts/beta-polish-local/international-setup/academic-03-review.png) ·
+[Saved intake](../artifacts/beta-polish-local/international-setup/academic-06-saved-intake.png) ·
+[Second campus](../artifacts/beta-polish-local/international-setup/academic-10-second-country.png).
+
+Nine isolated onboarding HTTP tests and sixteen Learning/People tests passed, including
+replays, stale revisions, wrong scope, and a real selected-world intake and offering.
+Eight topology and year validation checks passed, including a campus country and zone
+change confined to one actual branch. A separate isolated HTTP Simulation exercised
+missing-clock remediation in the run's Campus Setup and accepted Gate creation while
+Live remained unchanged.
+[Simulation Gate receipt](../artifacts/beta-polish-local/international-setup/simulation-gate.json).
+
+All 2,382 mobile tests, backend and mobile type checks, backend compilation,
+Simulation conformance revision 569 and Expo web, iOS and Android exports passed. The production
+web-export verifier passed after excluding a local-only preview fixture link from the
+export directory. These checks did not deploy, install or exercise physical devices.
+The browser reviews used synthetic operators. No usability metric from actual
+institution staff, translated product coverage, or global regulatory claim is recorded.
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

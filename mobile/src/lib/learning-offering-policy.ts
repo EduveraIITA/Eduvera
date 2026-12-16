@@ -10,7 +10,13 @@ export function learningOfferingRefreshPath(value: unknown, action: NativePendin
   const root = '/api/v1/learning/offerings/', revision = receipt?.revision;
   if (!source || source.kind !== 'offering' || !uuid(source.sourceId) || !receipt || receipt.id !== source.sourceId || !Number.isSafeInteger(revision) || Number(revision) < 1 || !body) throw new Error('The group receipt did not identify this retained action.');
   const groupPath = `${root}${source.sourceId}/`;
-  if (action.endpoint === root || action.endpoint === groupPath + 'enrollments/') {
+  if (action.endpoint === root && body.setup_only === true) {
+    if (receipt.setup_only !== true || Number(revision) !== 1 || body.offering_id !== source.sourceId || source.revision !== 0
+      || Object.hasOwn(receipt, 'teaching_assignment_id') || !Array.isArray(receipt.enrollments) || receipt.enrollments.length !== 0)
+      throw new Error('The new group receipt did not match the reviewed setup without people.');
+    if (body.academic_context ? !courseContextMatches(receipt.academic_context, body.academic_context) : receipt.academic_context != null)
+      throw new Error('The receipt did not confirm the reviewed course details.');
+  } else if (action.endpoint === root || action.endpoint === groupPath + 'enrollments/') {
     const selected = Array.isArray(body.participants) ? body.participants : [], enrollments = Array.isArray(receipt.enrollments) ? receipt.enrollments : [];
     if (!selected.length || selected.length !== enrollments.length || selected.some(selectedPerson => !enrollments.some(saved => { const person = object(selectedPerson), row = object(saved); return person && row && row.person_id === person.id && uuid(row.id) && Number.isSafeInteger(row.revision) && Number(row.revision) > 0; }))) throw new Error('The receipt did not confirm the exact reviewed learners.');
     if (action.endpoint === root && (!uuid(receipt.teaching_assignment_id) || Number(revision) !== 1 || body.offering_id !== source.sourceId || source.revision !== 0)) throw new Error('The new group receipt did not match its original creation.');
@@ -43,9 +49,19 @@ export function learningOfferingStart(value: string, today: string) {
   if (!learningOfferingDay(value) || !learningOfferingDay(today) || value > today) throw new Error('Choose a valid start date on or before the campus date.');
   return value;
 }
+function offeringIdentity(id: string, name: string) {
+  const label = name.trim();
+  if (!label || label.length > 150 || label.includes('\0')) throw new Error('Use a group name from 1 to 150 characters.');
+  return { offering_id: id, name: label };
+}
+
+export function learningOfferingSetupOnly(id: string, name: string) {
+  return { ...offeringIdentity(id, name), setup_only: true as const };
+}
+
 export function learningOfferingCreation(id: string, name: string, people: readonly OfferingPerson[], instructor: OfferingPerson | null, startsOn: string, today: string) {
-  if (!name.trim() || name.trim().length > 150) throw new Error('Use a group name from 1 to 150 characters.');
+  const identity = offeringIdentity(id, name);
   if (!instructor) throw new Error('Choose an instructor with current app access.');
   const selected = learningOfferingPeople([instructor])[0]!;
-  return { offering_id: id, name: name.trim(), participants: learningOfferingPeople(people, [instructor.id]), instructor: selected, starts_on: learningOfferingStart(startsOn, today) };
+  return { ...identity, participants: learningOfferingPeople(people, [instructor.id]), instructor: selected, starts_on: learningOfferingStart(startsOn, today) };
 }

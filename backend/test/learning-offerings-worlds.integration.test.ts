@@ -4,6 +4,7 @@ import { Pool, types } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { DatabaseService } from "../src/database/database.service.js";
 import type { Database } from "../src/database/types.js";
+import type { AuthenticatedRequest } from "../src/common/request.js";
 import { EXECUTION_EFFECT_KINDS } from "../src/campus-model-core/execution-effects.contracts.js";
 import { ExecutionEffectRouter } from "../src/campus-model-core/execution-effects.runtime.js";
 import { executionEnvironmentStorage } from "../src/campus-model-core/execution-time.runtime.js";
@@ -37,6 +38,13 @@ describe.skipIf(!enabled || !target)("canonical-person offering selected-world o
     const now = new Date().toISOString(), store = new SimulationSnapshotStore(url, requireIsolatedTestDatabaseUrl(target), 2);
     const opened: Kysely<Database>[] = [], namespaces: string[] = [];
     const branchOnly = { offering_id: randomUUID(), assignment_id: randomUUID() };
+    const draftGroupInput = { command_id: randomUUID(), offering_id: randomUUID(), name: "Scenario short course", setup_only: true };
+    const programmeId = randomUUID(), request = { authUser: f.owner, requestId: randomUUID() } as AuthenticatedRequest;
+    await f.offerings.saveProgramme(f.owner, programmeId, { request_id: randomUUID(), expected_revision: 0,
+      code: "SCENARIO-UG", name: "Foundations", award: "", department_id: null });
+    const intakeInput = { name: "Autumn intake", idempotency_key: randomUUID(),
+      programme_intake: { programme_id: programmeId, intake_label: "Autumn 2026", starting_stage: null } };
+    let branchIntakeId: string;
     try {
       const snapshot = await store.capture(f.schoolId, now);
       await initializeSimulationResources(store.pool);
@@ -59,6 +67,18 @@ describe.skipIf(!enabled || !target)("canonical-person offering selected-world o
       };
       const world = await open(), sibling = await open();
       await world.run(async () => {
+        const draft = await world.offerings.create(f.owner, draftGroupInput);
+        expect(draft).toMatchObject({ setup_only: true, enrollments: [], replayed: false });
+        expect(await world.offerings.create(f.owner, draftGroupInput)).toMatchObject({ ...draft, replayed: true });
+        const intake = await world.people.createGroup(request, f.schoolId, intakeInput);
+        branchIntakeId = intake.id;
+        expect(await world.people.createGroup(request, f.schoolId, intakeInput)).toEqual(intake);
+        expect(await world.people.groupDetail(f.owner, f.schoolId, intake.id, {})).toMatchObject({
+          member_count: 0, programme_intake: { ...intakeInput.programme_intake, programme_name: "Foundations" },
+        });
+        const intakeCommands = await world.database.selectFrom("campus_model_commands").select(["state", "environment_namespace_id", "command_type"])
+          .where("correlation_id", "=", request.requestId).execute();
+        expect(intakeCommands).toEqual([{ state: "accepted", environment_namespace_id: world.namespace, command_type: "people.participation_group.save" }]);
         const omitted = await world.assignments.file(f.instructor.actor, id, f.learner.id, liveFile.file_id);
         expect(omitted.source_content_omitted).toBe(true);
         expect(await content(omitted.stream)).not.toContain("LIVE OFFERING FILE MUST NOT BE READ BY A BRANCH");
@@ -81,9 +101,15 @@ describe.skipIf(!enabled || !target)("canonical-person offering selected-world o
         const enrollment = (await sql<{ id: string; revision: number }>`SELECT id,revision FROM learning_offering_enrollments
           WHERE school_id=${f.schoolId}::uuid AND offering_id=${offering.id}::uuid AND person_id=${f.learner.id}::uuid`.execute(world.database)).rows[0]!;
         await world.offerings.endEnrollment(f.owner, offering.id, enrollment.id, { command_id: randomUUID(), expected_revision: enrollment.revision, reason: "Scenario-only enrollment end." });
-        expect(await academicScaffoldingCounts(world.database, f.schoolId)).toEqual({ students: 0, staff: 0, classes: 0, terms: 0, enrollments: 0, guardians: 0, roles: 0, schedules: 0 });
+        expect(await academicScaffoldingCounts(world.database, f.schoolId)).toEqual({ students: 0, staff: 1, classes: 0, terms: 0, enrollments: 0, guardians: 0, roles: 0, schedules: 0 });
         expect((await world.resources.list(1, 10)).counts.artifacts).toBe(1);
       });
+      await sibling.run(async () => {
+        await expect(sibling.offerings.detail(f.owner, draftGroupInput.offering_id)).rejects.toThrow();
+        await expect(sibling.people.groupDetail(f.owner, f.schoolId, branchIntakeId, {})).rejects.toThrow();
+      });
+      await expect(f.offerings.detail(f.owner, draftGroupInput.offering_id)).rejects.toThrow();
+      await expect(f.people.groupDetail(f.owner, f.schoolId, branchIntakeId!, {})).rejects.toThrow();
       // Server-owned request clocks exercise the same services on dates independent of the host clock.
       // This is selected-clock integration evidence, not a claim about the durable time-advance worker.
       const future = new Date(Date.parse(now) + 2 * 86_400_000).toISOString(), ended = new Date(Date.parse(now) + 3 * 86_400_000).toISOString();

@@ -25,10 +25,47 @@ async function rejectedResponse(operation: () => Promise<unknown>) {
 }
 
 describe.skipIf(!enabled)("canonical-person learning offerings", () => {
+  it("saves a rolling group and programme intake before assigning people, with exact and scoped recovery", async () => {
+    const f = await createLearningOfferingFixture(db);
+    const input = { command_id: randomUUID(), offering_id: randomUUID(), name: "Rolling evening workshop", setup_only: true };
+    const created = await f.offerings.create(f.owner, input);
+    expect(created).toMatchObject({ id: input.offering_id, setup_only: true, enrollments: [], replayed: false });
+    expect(created).not.toHaveProperty("teaching_assignment_id");
+    expect(await f.offerings.create(f.owner, input)).toMatchObject({ ...created, replayed: true });
+    expect(await f.offerings.detail(f.owner, input.offering_id)).toMatchObject({ current_instructor: null, enrollments: [], academic_context: null, can_manage: true });
+    await expect(f.offerings.detail(f.learner.actor, input.offering_id)).rejects.toThrow();
+    await expect(f.offerings.create(f.learner.actor, { ...input, command_id: randomUUID() })).rejects.toThrow();
+
+    const programmeId = randomUUID();
+    await f.offerings.saveProgramme(f.owner, programmeId, {
+      request_id: randomUUID(), expected_revision: 0, code: "CS-BTECH", name: "Computer Science",
+      award: "B.Tech", department_id: null,
+    });
+    const req = { authUser: f.owner, requestId: randomUUID() } as AuthenticatedRequest;
+    const intake = { name: "September intake", programme_intake: { programme_id: programmeId, intake_label: "September 2026", starting_stage: "Year 1" }, idempotency_key: randomUUID() };
+    const group = await f.people.createGroup(req, f.schoolId, intake);
+    expect(group).toMatchObject({ revision: 1, programme_intake: { ...intake.programme_intake, programme_name: "Computer Science" } });
+    expect(await f.people.createGroup(req, f.schoolId, intake)).toEqual(group);
+    await expect(f.people.createGroup(req, f.schoolId, { ...intake, programme_intake: { ...intake.programme_intake, starting_stage: "Year 2" } })).rejects.toThrow();
+    await expect(f.people.createGroup(req, f.schoolId, { ...intake, idempotency_key: randomUUID() })).rejects.toThrow("already has that intake");
+    await expect(f.people.createGroup(req, f.schoolId, { ...intake, idempotency_key: randomUUID(),
+      programme_intake: { ...intake.programme_intake, programme_id: randomUUID() } })).rejects.toThrow("current programme");
+    expect(await f.people.groupDetail(f.owner, f.schoolId, group.id, {})).toMatchObject({ member_count: 0, programme_intake: group.programme_intake });
+    expect(await f.people.groupCatalogue(f.owner, f.schoolId, { search: "Computer Science" })).toMatchObject({
+      results: [{ id: group.id, programme_name: "Computer Science" }],
+    });
+    const today = (await f.offerings.list(f.owner)).today;
+    await f.people.replaceMembers(req, f.schoolId, group.id, { person_ids: [f.learner.id], effective_on: today, expected_revision: 1, idempotency_key: randomUUID() });
+    expect(await f.people.groupDetail(f.owner, f.schoolId, group.id, {})).toMatchObject({ member_ids: [f.learner.id], programme_intake: group.programme_intake });
+    expect(await f.offerings.detail(f.owner, input.offering_id)).toMatchObject({ enrollments: [] });
+  }, 60_000);
   it("starts one offering from ordinary invited members, then completes private drafts, revision and review with no academic scaffolding", async () => {
     const f = await createLearningOfferingFixture(db);
-    const empty = { students: 0, staff: 0, classes: 0, terms: 0, enrollments: 0, guardians: 0, roles: 0, schedules: 0 };
-    expect(await academicScaffoldingCounts(db, f.schoolId)).toEqual(empty);
+    const initial = { students: 0, staff: 1, classes: 0, terms: 0, enrollments: 0, guardians: 0, roles: 0, schedules: 0 };
+    expect(await academicScaffoldingCounts(db, f.schoolId)).toEqual(initial);
+    const staffProfiles = () => db.selectFrom("staff_profiles").select(["id", "user_id", "person_id"]).where("school_id", "=", f.schoolId).execute();
+    const founderProfile = await staffProfiles();
+    expect(founderProfile).toEqual([{ id: expect.any(String), user_id: f.owner.id, person_id: expect.any(String) }]);
     for (const actor of [f.instructor, f.learner, f.secondLearner]) {
       expect(actor.actor.role).toBe("member");
       expect(await db.selectFrom("school_memberships").select("role").where("school_id", "=", f.schoolId).where("user_id", "=", actor.actor.id).execute())
@@ -90,7 +127,8 @@ describe.skipIf(!enabled)("canonical-person learning offerings", () => {
       attempts: [{ attempt_number: 2, review: { decision: "reviewed" } }, { id: receipt.attempt_id, body: save.body, review: { decision: "request_changes" } }] });
     expect((await f.assignments.projectWork(f.instructor.actor)).filter(item => item.assignment_id === id)).toEqual([]);
     expect((await f.assignments.projectWork(f.learner.actor)).filter(item => item.assignment_id === id)).toEqual([]);
-    expect(await academicScaffoldingCounts(db, f.schoolId)).toEqual(empty);
+    expect(await academicScaffoldingCounts(db, f.schoolId)).toEqual(initial);
+    expect(await staffProfiles()).toEqual(founderProfile);
     const safe = await db.selectFrom("campus_model_commands").select("safe_context").where("school_id", "=", f.schoolId).execute();
     expect(JSON.stringify(safe)).not.toContain(save.body); expect(JSON.stringify(safe)).not.toContain(changes.feedback);
     expect((await sql`SELECT id FROM invitation_email_jobs
@@ -144,7 +182,7 @@ describe.skipIf(!enabled)("canonical-person learning offerings", () => {
     await f.assignments.review(f.instructor.actor, task.assignment_id, person.id, { command_id: randomUUID(), expected_revision: 1, review_id: randomUUID(), attempt_id: receipt.attempt_id,
       decision: "request_changes", feedback: "Keep this request attached to the founder's canonical learner identity." });
     expect(await f.assignments.projectWork(f.owner)).toContainEqual(expect.objectContaining({ assignment_id: task.assignment_id, action: "revise", stream: "needs_me" }));
-    expect(await academicScaffoldingCounts(db, f.schoolId)).toEqual({ students: 0, staff: 0, classes: 0, terms: 0, enrollments: 0, guardians: 0, roles: 0, schedules: 0 });
+    expect(await academicScaffoldingCounts(db, f.schoolId)).toEqual({ students: 0, staff: 1, classes: 0, terms: 0, enrollments: 0, guardians: 0, roles: 0, schedules: 0 });
   }, 60_000);
 
   it("freezes exact registrations, rejects stale publication review and does not restore old write rights after rejoining", async () => {
@@ -287,6 +325,6 @@ describe.skipIf(!enabled)("canonical-person learning offerings", () => {
     expect((await read()).rows).toEqual(before);
     expect(await legacy.assignments.detail(legacy.learner.actor, id, legacy.learner.id)).toMatchObject({ state: "reviewed", attempts: [{ id: attempt.attempt_id, manifest_hash: attempt.manifest_hash,
       body: "Existing class work remains exact.", review: { decision: "reviewed", feedback: "Retained class review." } }] });
-    expect(await academicScaffoldingCounts(db, f.schoolId)).toEqual({ students: 0, staff: 0, classes: 0, terms: 0, enrollments: 0, guardians: 0, roles: 0, schedules: 0 });
+    expect(await academicScaffoldingCounts(db, f.schoolId)).toEqual({ students: 0, staff: 1, classes: 0, terms: 0, enrollments: 0, guardians: 0, roles: 0, schedules: 0 });
   }, 60_000);
 });

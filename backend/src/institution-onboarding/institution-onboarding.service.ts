@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
+import { createHash } from "node:crypto";
 import type { FastifyRequest } from "fastify";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { z } from "zod";
@@ -7,6 +8,7 @@ import type { AuthUser, RequestWithContext } from "../common/request.js";
 import { CAMPUS_MODEL_CORE_PORT, type CampusModelCorePort } from "../campus-model-core/campus-model-core.port.js";
 import { DatabaseService } from "../database/database.service.js";
 import type { Database } from "../database/types.js";
+import type { FirstSetupCampus, InstitutionFirstSetup, InstitutionFirstSetupProfile } from "../../../packages/contracts/src/institution-first-setup.js";
 import { ProgressiveWorkspaceProvisioner } from "./progressive-workspace.provisioner.js";
 import { canonicalProgressiveGoalDestination } from "./progressive-goal-destination.js";
 import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from "../campus-model-core/human-agent-identity.port.js";
@@ -20,6 +22,8 @@ import { accommodationPath, accommodationSetupPath, parseAccommodationContinuati
 import { diningPath, diningSetupPath, parseDiningContinuation, readDiningReadiness, resolveDiningContinuation, vettedDiningResume } from "./dining-readiness.js";
 import { goalKey, onboardingTimezone as timezone, provisionWorkspaceSchema, updateStartingGoalsSchema,
   wholeCampusGuidancePath, wholeCampusGuidanceResume, type CampusSetupGuidance, type GoalKey } from "./progressive-onboarding.contracts.js";
+import { canOfferFirstSetup, firstSetupView, firstSetupWrite, sameTimezone,
+  type FirstSetupSource, type FirstSetupWrite } from "./first-setup-profile.js";
 
 type Db = Kysely<Database> | Transaction<Database>;
 const updateResume = z.object({
@@ -37,13 +41,15 @@ const formalApplication = z.object({
   regulator_reference: z.string().trim().min(3).max(180), declaration_accepted: z.literal(true),
 }).strict();
 
-interface WorkspaceRow {
+interface WorkspaceRow extends FirstSetupSource {
   workspace_id: string | null; school_id: string; name: string; code: string; timezone: string;
   onboarding_model: string; verification_status: string; created_at: Date | string; profile_named: boolean | null;
   status: "purpose_required" | "ready" | null; resume_step: "purpose" | "first_use" | "operating" | null;
   resume_goal_key: GoalKey | null; resume_path: string | null; resume_updated_at: Date | string | null;
   resume_owner_user_id: string | null;
   guidance: CampusSetupGuidance;
+  first_setup_revision: number | null;
+  first_setup_config: (InstitutionFirstSetupProfile & { display_name?: string | undefined }) | null;
 }
 
 export const createCampusWorkspaceInput = z.object({
@@ -63,7 +69,8 @@ export class InstitutionOnboardingService {
         school.name,school.code,school.timezone,school.onboarding_model,school.verification_status,
         school.created_at,progressive.profile_named,progressive.status,progressive.resume_step,
         progressive.resume_goal_key,progressive.resume_path,progressive.updated_at AS resume_updated_at,progressive.owner_user_id AS resume_owner_user_id,
-        progressive.guidance
+        progressive.guidance,progressive.provisioned_for_account_id,progressive.first_setup_status,
+        progressive.first_setup_revision,progressive.first_setup_config
       FROM school_memberships membership JOIN schools school ON school.id=membership.school_id
       LEFT JOIN progressive_onboarding_workspaces progressive ON progressive.school_id=school.id
       WHERE membership.user_id=${user.id}::uuid AND membership.role='admin' AND membership.is_active AND membership.access_scope='campus'
@@ -93,11 +100,18 @@ export class InstitutionOnboardingService {
     }
   }
 
+  private offerLivePreferences(request?: FastifyRequest) {
+    const context = request as RequestWithContext | undefined;
+    return executionEnvironmentStorage.getStore()?.kind !== "simulation"
+      && context?.executionEnvironment?.kind !== "simulation" && context?.executionEnvironmentView?.mode !== "simulation"
+      && !context?.publicDemo && !context?.internalAgentDelegation && !context?.hostedCampusSimulator;
+  }
+
   private async ensureProgressiveRecord(db: Db, user: AuthUser, workspace: WorkspaceRow) {
     if (workspace.workspace_id) return workspace.workspace_id;
     return (await sql<{ id: string }>`INSERT INTO progressive_onboarding_workspaces(
-        school_id,owner_user_id,profile_named,status,resume_step,resume_path
-      ) VALUES(${workspace.school_id}::uuid,${user.id}::uuid,true,'ready','operating','/today')
+        school_id,owner_user_id,profile_named,status,resume_step,resume_path,first_setup_status
+      ) VALUES(${workspace.school_id}::uuid,${user.id}::uuid,true,'ready','operating','/today','skipped')
       ON CONFLICT(school_id) DO UPDATE SET school_id=EXCLUDED.school_id RETURNING id`.execute(db)).rows[0]!.id;
   }
 
@@ -108,7 +122,14 @@ export class InstitutionOnboardingService {
       .map((item) => ({ ...item, destination: canonicalProgressiveGoalDestination(item.key, item.destination) }));
   }
 
-  private async snapshot(user: AuthUser, db: Db = this.db, selected?: WorkspaceRow | null) {
+  private async firstSetupCampuses(db: Db, schoolId: string): Promise<FirstSetupCampus[]> {
+    return db.selectFrom("institution_campuses")
+      .select(["id", "name", "timezone", "campus_type", "is_primary"])
+      .where("school_id", "=", schoolId).where("status", "=", "active")
+      .orderBy("is_primary", "desc").orderBy("name").orderBy("id").execute();
+  }
+
+  private async snapshot(user: AuthUser, db: Db = this.db, selected?: WorkspaceRow | null, offerSetup = this.offerLivePreferences()) {
     const workspace = selected === undefined ? await this.selectedWorkspace(user, db) : selected;
     const definitions = await this.catalogue(db);
     const selections = workspace?.workspace_id ? (await sql<{ goal_key: GoalKey; priority: number; updated_at: Date | string }>`
@@ -156,6 +177,7 @@ export class InstitutionOnboardingService {
     const diningResume = workspace?.resume_goal_key === "dining" && workspace.resume_step !== "purpose"
       ? await vettedDiningResume(db, this.identities, user, { school_id: workspace.school_id,
         owner_user_id: workspace.resume_owner_user_id, resume_path: resumePath }) : null;
+    const camps = workspace && offerSetup ? await this.firstSetupCampuses(db, workspace.school_id) : [];
     return {
       status,
       guidance: workspace?.guidance ?? null,
@@ -164,6 +186,7 @@ export class InstitutionOnboardingService {
       workspace: workspace ? { id: workspace.school_id, display_name: workspace.profile_named === false ? "Your campus" : workspace.name,
         profile_named: workspace.profile_named ?? true, timezone: workspace.timezone, onboarding_model: workspace.onboarding_model,
         verification_status: workspace.verification_status, created_at: workspace.created_at } : null,
+      ...(workspace && offerSetup ? { first_setup: firstSetupView(user, workspace, camps, offerSetup), first_setup_campuses: camps } : {}),
       goals: { selected: chosen, primary: selections[0]?.goal_key ?? null,
         updated_at: selections.reduce<Date | string | null>((latest, item) => !latest || new Date(item.updated_at) > new Date(latest) ? item.updated_at : latest, null) },
       resume: workspace ? Object.assign({ step: workspace.resume_step ?? (chosen.length ? "operating" : "purpose"), workspace_id: workspace.school_id,
@@ -175,7 +198,9 @@ export class InstitutionOnboardingService {
     };
   }
 
-  async workspace(user: AuthUser) { return this.snapshot(user); }
+  async workspace(user: AuthUser, request?: FastifyRequest) {
+    return this.snapshot(user, this.db, undefined, this.offerLivePreferences(request));
+  }
 
   private hasSourceContinuation(workspace: WorkspaceRow) {
     const path = workspace.resume_path;
@@ -288,11 +313,12 @@ export class InstitutionOnboardingService {
       if (!existing) throw new ConflictException("The private workspace could not be resolved.");
       if (input.timezone && existing.workspace_id && existing.onboarding_model === "progressive_private") {
         const current = await this.lockInstitutionClock(db, existing.school_id);
-        if (current !== input.timezone) {
+        const profile = await db.selectFrom("progressive_onboarding_workspaces").select("first_setup_status")
+          .where("id", "=", existing.workspace_id).executeTakeFirstOrThrow();
+        if (profile.first_setup_status !== "complete" && current !== input.timezone) {
           await sql`UPDATE schools SET timezone=${input.timezone} WHERE id=${existing.school_id}::uuid`.execute(db);
           await this.alignGeneratedMainCampusClock(db, existing.school_id, current, input.timezone);
         }
-        existing.timezone = input.timezone;
       }
       if (input.goals) await this.replaceGoals(db, user, existing, input.goals, undefined, input.guidance === "whole_campus");
       if (input.guidance !== undefined) await this.saveGuidance(db, user, existing, input.guidance);
@@ -504,19 +530,26 @@ export class InstitutionOnboardingService {
 
   async setProfile(user: AuthUser, body: unknown, request: FastifyRequest) {
     this.requireLivePreferences(request);
+    if (body && typeof body === "object" && "action" in body) {
+      return this.setFirstSetupProfile(user, firstSetupWrite.parse(body), request);
+    }
     const input = updateProfile.parse(body);
     const requestId = (request as RequestWithContext).requestId;
     const schoolId = await this.db.transaction().execute(async (db) => {
-      const workspace = await this.requireAdminWorkspace(user, db); const workspaceId = await this.ensureProgressiveRecord(db, user, workspace);
-      const currentClock = workspace.onboarding_model === "progressive_private" && input.timezone
-        ? await this.lockInstitutionClock(db, workspace.school_id) : undefined;
-      await sql`UPDATE schools SET name=${input.display_name},timezone=COALESCE(${input.timezone ?? null},timezone)
+      const workspace = await this.requireAdminWorkspace(user, db);
+      const currentClock = await this.lockInstitutionClock(db, workspace.school_id);
+      const workspaceId = await this.ensureProgressiveRecord(db, user, workspace);
+      const firstSetup = await db.selectFrom("progressive_onboarding_workspaces").select("first_setup_status")
+        .where("id", "=", workspaceId).executeTakeFirstOrThrow();
+      const newClock = firstSetup.first_setup_status === "complete" ? undefined : input.timezone;
+      await sql`UPDATE schools SET name=${input.display_name},timezone=COALESCE(${newClock ?? null},timezone)
         WHERE id=${workspace.school_id}::uuid`.execute(db);
-      if (currentClock && input.timezone && input.timezone !== currentClock) {
-        await this.alignGeneratedMainCampusClock(db, workspace.school_id, currentClock, input.timezone);
+      if (workspace.onboarding_model === "progressive_private" && newClock && newClock !== currentClock) {
+        await this.alignGeneratedMainCampusClock(db, workspace.school_id, currentClock, newClock);
       }
       const state = (await sql<{ revision: number }>`UPDATE progressive_onboarding_workspaces SET profile_named=true,
-        revision=revision+1,updated_at=now() WHERE id=${workspaceId}::uuid RETURNING revision`.execute(db)).rows[0]!;
+        first_setup_revision=first_setup_revision+1,revision=revision+1,updated_at=now()
+        WHERE id=${workspaceId}::uuid RETURNING revision`.execute(db)).rows[0]!;
       const event = await db.insertInto("event_outbox").values({
         school_id: workspace.school_id,
         event_type: "institution.profile.updated",
@@ -548,12 +581,123 @@ export class InstitutionOnboardingService {
       });
       await sql`INSERT INTO progressive_onboarding_audits(workspace_id,actor_id,action,revision,metadata)
         VALUES(${workspaceId}::uuid,${user.id}::uuid,'profile_named',${state.revision},
-          ${JSON.stringify({ timezone: input.timezone ?? null })}::jsonb)`.execute(db);
+          ${JSON.stringify({ timezone: newClock ?? null })}::jsonb)`.execute(db);
       return workspace.school_id;
     });
     await this.audit.record({ action: "institution.progressive_profile.named", request, actorId: user.id,
       schoolId, targetType: "school", targetId: schoolId, metadata: { timezone: input.timezone ?? null } });
     return this.snapshot({ ...user, active_school_id: schoolId });
+  }
+
+  private async setFirstSetupProfile(user: AuthUser, input: FirstSetupWrite, request: FastifyRequest) {
+    if (user.active_school_id !== input.workspace_id) {
+      throw new ForbiddenException("Open this institution before changing its setup.");
+    }
+    const hash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
+    const result = await this.db.transaction().execute(async db => {
+      const workspace = await this.requireAdminWorkspace(user, db);
+      const institution = await db.selectFrom("schools").select(["name", "timezone"])
+        .where("id", "=", workspace.school_id).forUpdate().executeTakeFirstOrThrow();
+      const authority = await db.selectFrom("school_memberships").select("id").where("school_id", "=", workspace.school_id)
+        .where("user_id", "=", user.id).where("role", "=", "admin").where("is_active", "=", true)
+        .where("access_scope", "=", "campus").forShare().executeTakeFirst();
+      if (!authority) throw new ForbiddenException("Active institution administrator access is required.");
+      const workspaceId = await this.ensureProgressiveRecord(db, user, workspace);
+      const current = await db.selectFrom("progressive_onboarding_workspaces")
+        .select(["first_setup_revision", "first_setup_status", "profile_named", "resume_step", "status", "provisioned_for_account_id"])
+        .where("id", "=", workspaceId).forUpdate().executeTakeFirstOrThrow();
+      const prior = (await sql<{ actor_id: string; payload_hash: string; revision: number }>`
+        SELECT actor_id,metadata->>'payload_hash' AS payload_hash,(metadata->>'first_setup_revision')::int AS revision
+        FROM progressive_onboarding_audits
+        WHERE workspace_id=${workspaceId}::uuid AND action='first_setup_saved' AND metadata->>'request_id'=${input.request_id}`
+        .execute(db)).rows[0];
+      if (prior) {
+        if (prior.actor_id !== user.id || prior.payload_hash !== hash) {
+          throw new ConflictException("This setup request was already used. Review the saved settings before retrying.");
+        }
+        return { revision: prior.revision, replayed: true };
+      }
+      if (current.first_setup_revision !== input.expected_revision) {
+        throw new ConflictException("Institution settings changed. Reload the saved setup before continuing.");
+      }
+      const firstPass = canOfferFirstSetup(user, { ...workspace, ...current }, true);
+      if (firstPass && current.status !== "ready") {
+        throw new ConflictException("Choose a starting point before completing first setup.");
+      }
+      if (input.action !== "complete" && (!firstPass || current.status !== "ready")) {
+        throw new ConflictException("First setup is unavailable. Open Institution settings to make changes.");
+      }
+      const { display_name: displayName, ...profile } = input.profile;
+      const status: InstitutionFirstSetup["status"] =
+        input.action === "save_draft" ? "draft" : input.action === "complete" ? "complete" : "skipped";
+      const activeCampuses = status === "skipped" ? [] : await this.firstSetupCampuses(db, workspace.school_id);
+      const selectedCampus = activeCampuses.find(item => item.id === profile.campus_id);
+      if (status !== "skipped" && profile.campus_id && !selectedCampus) {
+        throw new BadRequestException("Choose an active location in this institution.");
+      }
+      let institutionClock = institution.timezone;
+      const clock = profile.confirmed_timezone;
+      if (status === "complete" && clock) {
+        if (selectedCampus && !sameTimezone(selectedCampus.timezone, clock)) {
+          throw new ConflictException("That location has a different time zone. Change its clock in Campus setup.");
+        }
+        const canConfirmFirstDefault = current.provisioned_for_account_id === user.id
+          && workspace.onboarding_model === "progressive_private" && current.status === "ready"
+          && current.resume_step !== "operating" && !activeCampuses.length
+          && (firstPass || !!await db.selectFrom("progressive_onboarding_audits").select("id")
+            .where("workspace_id", "=", workspaceId).where("action", "=", "first_setup_saved").executeTakeFirst());
+        if (!selectedCampus && canConfirmFirstDefault) {
+          institutionClock = clock;
+        } else if (!selectedCampus && profile.delivery !== "online" && !sameTimezone(institutionClock, clock)) {
+          throw new ConflictException("Choose the operating location to confirm its time zone.");
+        }
+      }
+      const applyName = status === "complete" && displayName !== undefined;
+      const activeName = applyName ? displayName : institution.name;
+      const profileNamed = current.profile_named || applyName;
+      if (activeName !== institution.name || institutionClock !== institution.timezone) {
+        await db.updateTable("schools").set({ name: activeName, timezone: institutionClock })
+          .where("id", "=", workspace.school_id).execute();
+      }
+      // A draft restores the form. An explicit skip discards pending answers without applying them.
+      const config = status === "skipped" ? {} : {
+        ...profile, ...(status === "draft" && displayName !== undefined ? { display_name: displayName } : {}),
+      };
+      const revision = current.first_setup_revision + 1;
+      const saved = (await sql<{ revision: number }>`UPDATE progressive_onboarding_workspaces SET
+          first_setup_status=${status},first_setup_config=${JSON.stringify(config)}::jsonb,first_setup_revision=${revision},
+          profile_named=${profileNamed},revision=revision+1,updated_at=now()
+          WHERE id=${workspaceId}::uuid RETURNING revision`.execute(db)).rows[0]!;
+      await sql`INSERT INTO progressive_onboarding_audits(workspace_id,actor_id,action,revision,metadata)
+        VALUES(${workspaceId}::uuid,${user.id}::uuid,'first_setup_saved',${saved.revision},
+          ${JSON.stringify({ request_id: input.request_id, payload_hash: hash, status, first_setup_revision: revision })}::jsonb)`.execute(db);
+      if (status === "complete") {
+        const event = await db.insertInto("event_outbox").values({
+          school_id: workspace.school_id, event_type: "institution.profile.updated",
+          aggregate_type: "institution", aggregate_id: workspace.school_id, audience_user_ids: [user.id],
+          payload: { refresh: ["institution-profile"], profile_named: profileNamed },
+          idempotency_key: `institution-first-setup:${input.request_id}:${workspace.school_id}`,
+        }).returning("id").executeTakeFirstOrThrow();
+        await this.campusModel.recordAcceptedChange(db, {
+          school_id: workspace.school_id, actor_user_id: user.id, command_type: "institution.first_setup_completed",
+          target: { domain: "institutions", domain_id: workspace.school_id },
+          idempotency_key: `campus-model:${event.id}`, correlation_id: input.request_id, causation_id: null,
+          expected_revision: null, authority_evidence: ["active_institution_administrator"], operating_rule_version_ref: null,
+          source_domain: "institution_onboarding", safe_context: { profile_named: profileNamed },
+          entities: [{ kind: "institution", domain: "institutions", domain_id: workspace.school_id,
+            label: activeName, lifecycle_state: "active", source_revision: saved.revision, metadata: {} }],
+          relationships: [], outcome: { code: "first_setup_completed", explanation: "Institution preferences were saved.",
+            resulting_revision: saved.revision, metadata: {} }, domain_event_id: event.id,
+        });
+      }
+      return { revision, replayed: false };
+    });
+    if (!result.replayed) {
+      await this.audit.record({ action: "institution.first_setup.saved", request, actorId: user.id,
+        schoolId: input.workspace_id, targetType: "school", targetId: input.workspace_id,
+        metadata: { action: input.action, first_setup_revision: result.revision } });
+    }
+    return { ...await this.snapshot(user), first_setup_receipt: { request_id: input.request_id, ...result } };
   }
 
   async submitFormal(user: AuthUser, body: unknown, request: FastifyRequest) {

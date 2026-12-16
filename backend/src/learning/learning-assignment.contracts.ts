@@ -24,10 +24,13 @@ export const offeringAssignmentDraft = assignmentDraft.omit({ class_section_id: 
 }).strict();
 export const learningAssignmentDraft = z.union([assignmentDraft, offeringAssignmentDraft]);
 export const learningPersonReference = z.object({ id: assignmentId, expected_revision: z.number().int().positive() }).strict();
-export const learningOfferingCreate = z.object({ command_id: assignmentId, offering_id: assignmentId, name: text(150).min(1),
+const offeringIdentity = z.object({ command_id: assignmentId, offering_id: assignmentId, name: text(150).min(1) }).strict();
+// Retain the property order of existing serialized command commitments.
+const offeringWithPeople = offeringIdentity.extend({
   participants: z.array(learningPersonReference).min(1).max(100), instructor: learningPersonReference, starts_on: z.iso.date(),
   academic_context: offeringAcademicInput.optional(),
-}).strict().refine(value => new Set(value.participants.map(item => item.id)).size === value.participants.length, "Choose each participant once.");
+}).refine(value => new Set(value.participants.map(item => item.id)).size === value.participants.length, "Choose each participant once.");
+export const learningOfferingCreate = z.union([offeringWithPeople, offeringIdentity.extend({ setup_only: z.literal(true), academic_context: offeringAcademicInput.optional() })]);
 export const learningOfferingEnroll = assignmentCommand.extend({ participants: z.array(learningPersonReference).min(1).max(100), starts_on: z.iso.date() }).strict()
   .refine(value => new Set(value.participants.map(item => item.id)).size === value.participants.length, "Choose each participant once.");
 export const learningOfferingEnd = assignmentCommand.extend({ reason: text(500).min(3) }).strict();
@@ -37,8 +40,10 @@ const offeringEnrollmentReceipt = z.object({ id: assignmentId, person_id: assign
 const offeringAcademicReceiptContext = offeringAcademicInput.extend({ term_name: z.string(), academic_year: z.string(), starts_on: z.iso.date(), ends_on: z.iso.date(),
   subject_name: z.string(), color: z.string(), icon: z.string(), programme_name: z.string().nullable().optional(),
   programme_award: z.string().nullable().optional(), department_name: z.string().nullable().optional() }).strict();
+const offeringCreated = z.object({ id: assignmentId, revision: z.number().int().positive(), academic_context: offeringAcademicReceiptContext.optional() }).strict();
 export const learningOfferingReceipts = {
-  create: z.object({ id: assignmentId, revision: z.number().int().positive(), teaching_assignment_id: assignmentId, enrollments: z.array(offeringEnrollmentReceipt), academic_context: offeringAcademicReceiptContext.optional() }).strict(),
+  create: z.union([offeringCreated.extend({ teaching_assignment_id: assignmentId, enrollments: z.array(offeringEnrollmentReceipt) }),
+    offeringCreated.extend({ setup_only: z.literal(true), enrollments: z.tuple([]) })]),
   academic: z.object({ id: assignmentId, revision: z.number().int().positive(), action: z.literal("academic.configure"), academic_context: offeringAcademicReceiptContext }).strict(),
   enroll: z.object({ id: assignmentId, revision: z.number().int().positive(), enrollments: z.array(offeringEnrollmentReceipt) }).strict(),
   instructor: z.object({ id: assignmentId, revision: z.number().int().positive(), teaching_assignment_id: assignmentId }).strict(),

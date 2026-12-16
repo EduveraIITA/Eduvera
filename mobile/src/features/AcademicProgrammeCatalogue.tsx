@@ -4,6 +4,7 @@ import type { AcademicProgramme, AcademicProgrammeCatalogue } from '../../../pac
 import { useSession } from '../auth/SessionProvider';
 import { canRetainScopedRead } from "../lib/scoped-read-policy";
 import { useApi } from '../lib/query';
+import { academicSetupStartHref, isAcademicSetupReturn } from '../lib/academic-setup-entry';
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
 import { Alert } from '../ui/Alert';
 import { ChoiceMenu, ControlButton } from '../ui/DomainControls';
@@ -24,23 +25,28 @@ function ProgrammeWorkspace({ schoolId, href, onNavigate }: { schoolId: string; 
   const query = useApi<AcademicProgrammeCatalogue>('/api/v1/learning/offerings/programmes/');
   const writer = useSetupCommand(schoolId, href);
   const navigation = useCampusNavigation(href);
-  const edit = new URLSearchParams(href.split('?')[1]).get('programme');
+  const params = new URLSearchParams(href.split('?')[1]), edit = params.get('programme');
+  const academicOrigin = isAcademicSetupReturn(href);
+  const intakePath = '/areas/people/participants?view=groups&edit=create_intake&from_academic_start=1';
+  const continueIntake = academicOrigin && params.getAll('then').length === 1 && params.get('then') === 'intake' && edit === 'new';
+  const fromSetupList = academicOrigin ? programmesHref + '&from_academic_start=1' : programmesHref;
   const data = query.data?.school_id === schoolId ? query.data : undefined;
   const selected = data?.programmes.find(item => item.id === edit);
   return <Page title={edit === 'new' ? 'Add programme' : selected?.name ?? 'Programmes'} refreshing={query.isRefetching} onRefresh={() => void query.refetch()}>
-    <ScreenBack preferFallback title={edit ? 'Programmes' : 'Courses'} fallbackHref={edit ? programmesHref : coursesHref} disabled={writer.busy} />
+    <ScreenBack preferFallback title={continueIntake ? 'Programme intake' : academicOrigin ? (edit ? 'Programmes' : 'Academic setup') : edit ? 'Programmes' : 'Courses'}
+      fallbackHref={continueIntake ? intakePath : edit ? fromSetupList : academicOrigin ? academicSetupStartHref : coursesHref} disabled={writer.busy} />
     <SetupCommandStatus writer={writer} />
     {query.isPending ? <Loading /> : !data || !canRetainScopedRead(data, query.error) ? <Empty title="Programme access could not load" message={query.error?.message} onRetry={() => void query.refetch()} />
       : <>{query.isError ? <Notice tone="warning" message="Refresh the programme catalogue before saving." /> : null}
         {edit ? selected || edit === 'new'
           ? <ProgrammeEditor key={edit} initial={selected} data={data} writer={writer}
-            locked={query.isError} onDone={() => navigation.complete(programmesHref)} />
+            locked={query.isError} onDone={() => navigation.complete(continueIntake ? intakePath : fromSetupList)} />
           : <Empty title="This programme is unavailable" />
-          : <><Button title="Add programme" disabled={writer.locked || query.isError} onPress={() => onNavigate(programmesHref + '&programme=new')} />
+          : <><Button title="Add programme" disabled={writer.locked || query.isError} onPress={() => onNavigate(fromSetupList + '&programme=new')} />
             {data.programmes.length ? <ListGroup inset>
               {data.programmes.map((item, index) => <Row key={item.id} title={item.name}
                 detail={[item.code, item.award, item.department_name].filter(Boolean).join(' · ')} variant="plain" separator={index > 0}
-                onPress={() => onNavigate(programmesHref + '&programme=' + item.id)} />)}
+                onPress={() => onNavigate(fromSetupList + '&programme=' + item.id)} />)}
             </ListGroup> : <Empty title="No programmes yet" />}</>}
       </>}
   </Page>;
@@ -59,9 +65,9 @@ function ProgrammeEditor({ initial, data, writer, locked, onDone }: {
   useScreenExitGuard({ dirty: dirty && !writer.pending, message: 'Discard these unsaved programme details?' });
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft(old => ({ ...old, [key]: value }));
   return <Section title="Programme details">
-    <Field label="Programme name" value={draft.name} editable={!disabled} maxLength={120} onChangeText={value => set('name', value)} />
-    <Field label="Programme code" value={draft.code} editable={!disabled && !basis} maxLength={80} autoCapitalize="characters" onChangeText={value => set('code', value)} />
-    <Field label="Degree or award · optional" value={draft.award} editable={!disabled} maxLength={100} onChangeText={value => set('award', value)} />
+    <Field label="Programme name" placeholder="e.g. Computer Science" value={draft.name} editable={!disabled} maxLength={120} onChangeText={value => set('name', value)} />
+    <Field label="Programme code" placeholder="e.g. CS-BTECH" value={draft.code} editable={!disabled && !basis} maxLength={80} autoCapitalize="characters" onChangeText={value => set('code', value)} />
+    <Field label="Degree or award · optional" placeholder="e.g. Bachelor of Technology" value={draft.award} editable={!disabled} maxLength={100} onChangeText={value => set('award', value)} />
     <ChoiceMenu label="Department" showLabel value={draft.department_id ?? ''} disabled={disabled}
       options={[{ value: '', label: 'No department' }, ...data.departments.map(item => ({ value: item.id, label: item.name }))]}
       onChange={value => set('department_id', value || null)} />

@@ -1,0 +1,39 @@
+export type EducationMode = 'school' | 'higher_education' | 'tutoring' | 'vocational' | 'other';
+export type EducationLevel = 'early_years' | 'primary' | 'lower_secondary' | 'upper_secondary' | 'post_secondary'
+  | 'undergraduate' | 'postgraduate' | 'continuing_education' | 'other';
+export type InstitutionTerminology = Partial<Record<'learning_group' | 'programme' | 'subject' | 'teaching_group'
+  | 'academic_period' | 'home_room', string>>;
+export type InstitutionDelivery = 'physical' | 'online' | 'hybrid';
+export interface InstitutionFirstSetupProfile {
+  country_code: string | null;
+  subdivision_code: string | null;
+  locale: string | null;
+  delivery: InstitutionDelivery | null;
+  campus_id: string | null;
+  confirmed_timezone: string | null;
+  education_modes: EducationMode[];
+  education_levels: EducationLevel[];
+  terminology: InstitutionTerminology;
+}
+export interface InstitutionFirstSetup extends InstitutionFirstSetupProfile {
+  revision: number;
+  status: 'not_started' | 'draft' | 'complete' | 'skipped';
+  offer_onboarding: boolean;
+  clock_confirmed: boolean;
+  draft_display_name: string | null;
+}
+export interface SaveInstitutionFirstSetup {
+  request_id: string;
+  workspace_id: string;
+  expected_revision: number;
+  action: 'save_draft' | 'complete' | 'skip';
+  profile: InstitutionFirstSetupProfile & { display_name?: string };
+}
+export interface FirstSetupCampus { id: string; name: string; timezone: string; campus_type: string; is_primary: boolean }
+export interface InstitutionFirstSetupResume {
+  kind: 'institution_first_setup';
+  path: '/onboarding/start?step=profile';
+  actor_user_id: string;
+  school_id: string;
+  requires_recheck: true;
+}

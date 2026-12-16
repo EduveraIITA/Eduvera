@@ -20,6 +20,7 @@ import { useNativePendingAction } from '../lib/native-pending-action';
 import { useOperationContext } from '../lib/use-operation-context';
 import { acceptedAcademicCatalogue, academicFieldLabels, academicCatalogueEndpoint, academicCatalogueFields, academicCatalogueInput, academicCatalogueKinds, academicCatalogueMatches, academicCatalogueName, academicCatalogueRead, academicCatalogueRefreshPath, academicCatalogueUsage, academicCatalogueUsageScope, academicCatalogueUuid, type AcademicCatalogue, type AcademicCatalogueKind, type AcademicCatalogueRow, type AcademicCatalogueValues } from '../lib/people-academic-catalogue';
 import { peopleAcademicHref } from '../lib/people-academic-classes';
+import { academicSetupEntries, academicSetupRecords, academicSetupStartHref, isAcademicSetupReturn } from '../lib/academic-setup-entry';
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
 import { TemporalField } from '../ui/TemporalField';
 import { ClockField } from '../ui/ClockField';
@@ -59,8 +60,10 @@ export function PeopleAcademicSetup(props: Props) {
 function AcademicCatalogueWorkspace({ href, onNavigate, schoolId, manifestCurrent, onRefreshAccess }: Props & { schoolId: string; manifestCurrent: boolean; onRefreshAccess: () => void }) {
   const { user, environment, scopeKey } = useSession(), cache = useQueryClient(), navigation = useCampusNavigation(href), params = new URLSearchParams(href.split('?')[1] ?? '');
   const kind = (params.get('academic_catalog') ?? 'terms') as AcademicCatalogueKind, edit = params.get('academic_edit'), readPath = academicCatalogueRead(schoolId), query = useApi<AcademicCatalogue>(readPath);
+  const start = params.getAll('start').length === 1 && params.get('start') === '1' && !params.has('academic_catalog') && !params.has('academic_edit');
+  const fromAcademicStart = isAcademicSetupReturn(href);
   const topologyPath = `/api/v1/schools/${encodeURIComponent(schoolId)}/institution-setup/`;
-  const campusQuery = useApi<InstitutionSetup>(kind === 'classes' ? topologyPath : null);
+  const campusQuery = useApi<InstitutionSetup>(start || kind === 'classes' ? topologyPath : null);
   const campusSetup = campusQuery.isSuccess && !campusQuery.isError && campusQuery.data?.school?.id === schoolId
     && Array.isArray(campusQuery.data.campuses) && Array.isArray(campusQuery.data.spaces) && Array.isArray(campusQuery.data.classes)
     ? campusQuery.data : undefined;
@@ -104,6 +107,25 @@ function AcademicCatalogueWorkspace({ href, onNavigate, schoolId, manifestCurren
   const visibleError = (writer.locked || attemptedHref === href) ? writer.error : '';
   const pending = <><DiscardRetainedPeopleReview writer={writer} />{visibleError ? <Notice tone={writer.action?.phase === 'accepted' ? 'success' : 'warning'} message={visibleError} /> : null}{writer.obsolete ? <Button title="Review current academic records" disabled={query.isRefetching} onPress={() => { const assertCurrent = captureOperation(); void query.refetch().then(result => { assertCurrent(); if (!result.isError && academicCatalogueMatches(result.data, schoolId)) { writer.reviewed(); onRefreshAccess(); } }).catch(() => {}); }} /> : null}{writer.resumeHref ? <Button title="Return to retained People action" kind="secondary" onPress={() => onNavigate(writer.resumeHref!)} /> : writer.action ? <><Notice message={writer.action.replayPolicy === 'same_request' ? 'Your exact catalogue change is securely retained. Recover it to confirm the saved result without creating a duplicate.' : 'This older request has no exact receipt. Saved records can be inspected; campus support must resolve it before another write.'} /><Button title={writer.action.phase === 'accepted' ? 'Confirm saved academic record' : writer.action.replayPolicy === 'same_request' ? 'Recover catalogue change' : 'Inspect current academic records'} busy={writer.busy} onPress={() => void writer.recover()} /></> : null}</>;
   const refresh = () => { onRefreshAccess(); void query.refetch(); };
+  if (start) {
+    const terms = campusSetup?.school.terminology;
+    const entries = academicSetupEntries(campusSetup?.school.education_modes ?? [], data?.supports_coaching_batches === true, terms);
+    const rows = (items: typeof entries.recommended | ReturnType<typeof academicSetupRecords>) => <ListGroup inset borderless>
+      {items.map((item, index) => <Row key={item.key} title={item.title} variant="plain" icon={item.icon}
+        detail={'detail' in item ? item.detail : undefined} separator={index > 0}
+        onPress={authority && !writer.locked ? () => onNavigate(item.href) : undefined} />)}
+    </ListGroup>;
+    return <Page title="Academic setup" refreshing={query.isRefetching} onRefresh={refresh} avoidDockOverlap>
+      <ScreenBack title="Institution settings" preferFallback fallbackHref="/more/setup/institution" disabled={writer.busy} />
+      {pending}
+      {query.isPending ? <Loading /> : !authority ? <Empty title="Academic setup access could not be confirmed"
+        message={query.error?.message} onRetry={refresh} /> : <>
+        <Section title="Set up what you teach">{rows(entries.recommended)}</Section>
+        {entries.other.length ? <Disclosure title="Other ways to organise learning">{rows(entries.other)}</Disclosure> : null}
+        <Section title="Reuse existing records">{rows(academicSetupRecords(terms))}</Section>
+      </>}
+    </Page>;
+  }
   if (edit === 'campus-windows' && data && kind === 'terms') {
     return <CampusTermWindows schoolId={schoolId} terms={data.terms as Term[]} href={href} locked={writer.locked || !authority} />;
   }
@@ -123,7 +145,7 @@ function AcademicCatalogueWorkspace({ href, onNavigate, schoolId, manifestCurren
   const fromEnrollment = params.getAll('from_enrollment').length === 1 && params.get('from_enrollment') === '1';
   const visible = data?.[kind].filter(item => `${academicCatalogueName(kind, item)} ${metadata(kind, item, campusSetup, data?.terms as Term[] | undefined)}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())) ?? [], pages = Math.max(1, Math.ceil(visible.length / 20)), currentPage = Math.min(page, pages);
   return <Page title="Academic structure" refreshing={query.isRefetching} onRefresh={refresh}>
-    <ScreenBack title={placement?.title ?? (fromEnrollment ? 'Back to enrollment' : 'Back to campus setup')} preferFallback={!!placement || fromEnrollment} disabled={writer.busy} fallbackHref={placement?.href ?? (fromEnrollment ? '/areas/people/records?create=student' : '/more/setup/institution')} />{pending}
+    <ScreenBack title={placement?.title ?? (fromEnrollment ? 'Back to enrollment' : fromAcademicStart ? 'Academic setup' : 'Back to campus setup')} preferFallback={!!placement || fromEnrollment || fromAcademicStart} disabled={writer.busy} fallbackHref={placement?.href ?? (fromEnrollment ? '/areas/people/records?create=student' : fromAcademicStart ? academicSetupStartHref : '/more/setup/institution')} />{pending}
     {query.isPending ? <Loading /> : !data ? <Empty title="The academic catalogue could not load" message={query.error?.message} onRetry={() => void query.refetch()} /> : <>
       {edit ? <Notice tone="warning" message="This academic record is no longer available. Select a current record before editing." /> : null}
       {saved ? <Notice tone="success" message={`${academicCatalogueName(saved.kind, saved.row)} saved and confirmed.`} /> : null}
@@ -140,11 +162,19 @@ function AcademicCatalogueWorkspace({ href, onNavigate, schoolId, manifestCurren
       {pages > 1 ? <View style={{ flexDirection: 'row', gap: 8 }}><ControlButton title="Previous records" disabled={currentPage <= 1} onPress={() => setPage(currentPage - 1)} /><ControlButton title={`More records · ${currentPage} of ${pages}`} disabled={currentPage >= pages} onPress={() => setPage(currentPage + 1)} /></View> : null}
     </>}
     <ControlButton title="Courses & learning groups" disabled={writer.busy || !authority} onPress={() => onNavigate('/areas/messages/assignments?view=courses')} />
+    {!fromAcademicStart && !placement && !fromEnrollment ? <ControlButton title="Set up a programme, class or training group"
+      disabled={writer.busy || !authority} onPress={() => onNavigate(academicSetupStartHref)} /> : null}
   </Page>;
 }
 
 function AcademicCatalogueEditor({ href, onNavigate, kind, initial, latest, writer, pending, onSave, saved, authority, onRefresh, refreshing, campusSetup, supportsCoaching, planningTerms }: Props & { schoolId: string; campusSetup?: InstitutionSetup; supportsCoaching: boolean; planningTerms?: Term[]; kind: AcademicCatalogueKind; initial?: AcademicCatalogueRow; latest?: AcademicCatalogueRow; writer: ReturnType<typeof useNativePendingAction<unknown>>; pending: React.ReactNode; onSave: (values: AcademicCatalogueValues, row?: AcademicCatalogueRow) => Promise<boolean>; saved: boolean; authority: boolean; onRefresh: () => void; refreshing: boolean }) {
-  const [basis, setBasis] = useState(initial), [values, setValues] = useState(() => academicCatalogueFields(kind, initial)), [reason, setReason] = useState(''), [review, setReview] = useState<{body:AcademicCatalogueValues;usageKey:string} | null>(null), [error, setError] = useState(''), restored = useRef(false);
+  const startCohort = isAcademicSetupReturn(href) && kind === 'classes' && !initial
+    ? new URLSearchParams(href.split('?')[1] ?? '').get('cohort') : null;
+  const initialFields = () => {
+    const fields = academicCatalogueFields(kind, initial);
+    return supportsCoaching && startCohort === 'coaching_batch' ? { ...fields, cohort_kind: 'coaching_batch' } : fields;
+  };
+  const [basis, setBasis] = useState(initial), [values, setValues] = useState(initialFields), [reason, setReason] = useState(''), [review, setReview] = useState<{body:AcademicCatalogueValues;usageKey:string} | null>(null), [error, setError] = useState(''), restored = useRef(false);
   const placement = campusPlacementReturn(href, 'classes');
   const [campusChoice, setCampusChoice] = useState<string | null>(null), [roomChoice, setRoomChoice] = useState('');
   const coaching = kind === 'classes' && values.cohort_kind === 'coaching_batch';
@@ -185,7 +215,7 @@ function AcademicCatalogueEditor({ href, onNavigate, kind, initial, latest, writ
     } catch { /* Secure journal validation owns unreadable storage. */ }
   }, [writer.ready, writer.action, href, kind, basis, usageKey]);
   useEffect(() => { if (writer.obsolete) setReview(null); }, [writer.obsolete]);
-  const dirty = JSON.stringify(values) !== JSON.stringify(academicCatalogueFields(kind, basis)) || !!reason || !!campusChoice || !!roomChoice;
+  const dirty = JSON.stringify(values) !== JSON.stringify(basis ? academicCatalogueFields(kind, basis) : initialFields()) || !!reason || !!campusChoice || !!roomChoice;
   useScreenExitGuard({ dirty: dirty && !writer.action && !saved, blocked: writer.busy, title: 'Leave academic record?', message: 'Unsaved catalogue details will be discarded.' });
   const set = (key: string, value: string | boolean) => { setValues(current => ({ ...current, [key]: value })); setReview(null); setError(''); };
   const setGroupType = (type: string) => {
@@ -243,13 +273,13 @@ function AcademicCatalogueEditor({ href, onNavigate, kind, initial, latest, writ
         busy={writer.busy} onPress={() => { if (!blocked && !usageChanged && !termSelectionStale) void onSave(proposal, currentBasis); }} />
       <ControlButton title="Edit details" disabled={writer.locked} onPress={() => setReview(null)} />
     </Section> : <>
-      {kind !== 'subjects' ? <Field label="Academic year" value={String(values.academic_year)} placeholder="2026-27" maxLength={9} editable={!blocked && !basis} onChangeText={value => set('academic_year', value)} /> : null}
+      {kind !== 'subjects' ? <Field label="Academic year" value={String(values.academic_year)} placeholder="e.g. 2026 or 2026-27" maxLength={9} editable={!blocked && !basis} onChangeText={value => set('academic_year', value)} /> : null}
       {kind === 'terms' ? <><Field label="Term name" value={String(values.name)} maxLength={100} editable={!blocked} onChangeText={value => set('name', value)} /><TemporalField label="Starts on" mode="date" value={String(values.starts_on)} onChange={value => set('starts_on', value)} disabled={blocked} /><TemporalField label="Ends on" mode="date" value={String(values.ends_on)} onChange={value => set('ends_on', value)} disabled={blocked} /><Field label="Attendance minimum (%)" value={String(values.attendance_threshold)} keyboardType="decimal-pad" maxLength={6} editable={!blocked} onChangeText={value => set('attendance_threshold', value)} /><SegmentedControl label="Available for current operations" value={values.is_active ? 'active' : 'inactive'} options={[{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]} disabled={blocked} onChange={value => set('is_active', value === 'active')} /></> : null}
       {kind === 'classes' ? <>
         {supportsCoaching ? <SegmentedControl label="Group type" value={String(values.cohort_kind ?? 'class')} disabled={blocked}
           options={[{ value: 'class', label: 'Class' }, { value: 'coaching_batch', label: 'Coaching batch' }]} onChange={setGroupType} /> : null}
-        <Field label={coaching ? 'Course' : 'Grade'} value={String(values.grade)} maxLength={16} editable={!blocked} onChangeText={value => set('grade', value)} />
-        <Field label={coaching ? 'Batch' : 'Section'} value={String(values.section)} maxLength={16} editable={!blocked} onChangeText={value => set('section', value)} />
+        <Field label={coaching ? 'Course or exam' : 'Grade or year group'} placeholder={coaching ? 'e.g. JEE Main' : 'e.g. Grade 8'} value={String(values.grade)} maxLength={16} editable={!blocked} onChangeText={value => set('grade', value)} />
+        <Field label={coaching ? 'Batch' : 'Section'} placeholder={coaching ? 'e.g. Weekend' : 'e.g. Section B'} value={String(values.section)} maxLength={16} editable={!blocked} onChangeText={value => set('section', value)} />
         {planningTerms ? <ChoiceMenu label="Term or semester · optional" showLabel value={termId}
           disabled={blocked} options={[{ value: '', label: 'No term selected' },
             ...(termId && !matchingTerms.some(term => term.id === termId) ? [{ value: termId, label: 'Selected term unavailable' }] : []),

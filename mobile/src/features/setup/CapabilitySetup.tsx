@@ -1,4 +1,3 @@
-import { WorkspaceNameEditor } from './WorkspaceNameEditor';
 import { betaDestinationVisible, betaGoalVisible } from '../../lib/beta-availability';
 import { iconForDestination } from '../../ui/icon-semantics';
 import { useEffect, useRef } from 'react';
@@ -7,6 +6,7 @@ import type { CapabilityReadiness, ProgressiveSetup, ProgressiveWorkspace } from
 import { useSession } from '../../auth/SessionProvider';
 import { useApi } from '../../lib/query';
 import { capabilityDestination, currentSetup, setupDestination } from '../../lib/onboarding-policy';
+import { institutionProfileStart, institutionSettings } from '../../lib/institution-first-setup';
 import { ScreenBack, useCampusNavigation } from '../../ui/BackNavigation';
 import { ControlButton, InfoDisclosure } from '../../ui/DomainControls';
 import { Button, Empty, Loading, Notice, Page, Row, Section } from '../../ui/components';
@@ -15,9 +15,9 @@ import { GateStart } from './GateStart';
 
 export function CapabilitySetup({ href, onNavigate, workspace, onRefresh }: OnboardingProps & { workspace: ProgressiveWorkspace; onRefresh: () => void }) {
   const session = useSession(), { complete } = useCampusNavigation(href), school = session.schoolId, focused = useIsFocused();
-  const source = useApi<ProgressiveSetup>(school ? `/api/v1/schools/${school}/get-started/` : null);
-  const data = !source.isError ? currentSetup(workspace, source.data, school) : null;
   const params = new URL(href, 'https://thatcampus.invalid').searchParams, task = params.get('task'), configure = params.get('configure');
+  const source = useApi<ProgressiveSetup>(school ? `/api/v1/schools/${school}/get-started/` : null, { staleTime: task === 'gate' ? 0 : undefined });
+  const data = !source.isError ? currentSetup(workspace, source.data, school) : null;
   const all = data ? [...data.working_now, ...data.useful_next, ...data.available_anytime].filter(value => betaGoalVisible(value.capability, value.destination)) : [], item = all.find(value => value.capability === task);
   const didRedirect = useRef('');
   const destination = item && ['assignments', 'fees', 'resources', 'facilities', 'accommodation', 'dining'].includes(item.capability) ? capabilityDestination(item) : null;
@@ -42,7 +42,8 @@ export function CapabilitySetup({ href, onNavigate, workspace, onRefresh }: Onbo
     <Row title="Set up the whole campus" detail="Build a campus view and connect useful places." icon="campus" onPress={() => onNavigate('/more/setup/whole-campus')} />
     {group('Working now', data.working_now)}{group('Useful next', data.useful_next)}
     <InfoDisclosure title="More campus options">{group('Available anytime', data.available_anytime)}<ControlButton title="Change my starting points" onPress={() => onNavigate('/onboarding/start')} /></InfoDisclosure>
-    {workspace.workspace ? <WorkspaceNameEditor name={workspace.workspace.display_name} onSaved={onRefresh} /> : null}
+    {workspace.first_setup?.offer_onboarding ? <Row title="Continue institution setup" detail="Review the saved workspace preferences." icon="settings" onPress={() => onNavigate(institutionProfileStart)} />
+      : workspace.workspace ? <Row title="Institution settings" detail={workspace.workspace.display_name} icon="settings" onPress={() => onNavigate(institutionSettings)} /> : null}
     <ControlButton title="Set up later" onPress={() => onNavigate('/today')} />
   </Page>;
 }

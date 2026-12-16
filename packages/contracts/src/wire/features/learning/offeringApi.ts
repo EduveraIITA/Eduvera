@@ -45,7 +45,7 @@ export interface LearningOfferingSummary {
 }
 
 export interface LearningOfferingList {
-  can_create: boolean; actor_person: OfferingPerson | null; timezone: string; today: string;
+  can_create: boolean; supports_setup_only?: true; actor_person: OfferingPerson | null; timezone: string; today: string;
   items: LearningOfferingSummary[]; page: number; has_more: boolean;
   academic_references?: LearningOfferingAcademicReferences;
 }

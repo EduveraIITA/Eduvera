@@ -9,6 +9,10 @@ export interface CompanyWorkspace {schools:Institution[];invitations:Invitation[
 export interface InvitationWorkspace {invitations:Invitation[];students:Array<{id:string;name:string;admission_number:string;email:string|null}>;guardians:Array<{id:string;name:string;email:string|null}>;staff:Array<{id:string;name:string;email:string|null;staff_code:string}>;roles:Array<{id:string;name:string}>;can_invite_admin:boolean}
 export type GoalKey = 'attendance'|'gate'|'timetable'|'assignments'|'fees'|'resources'|'facilities'|'accommodation'|'dining'|'examinations'|'performance'|'staff'|'messages';
 export interface StartingGoal {key:GoalKey|'whole_campus'|'explore';label:string;description:string;destination:string;selection_kind:'goal'|'shortcut'|'demo';selected:boolean}
+export type { EducationMode, EducationLevel, InstitutionTerminology, InstitutionDelivery,
+  InstitutionFirstSetupProfile, InstitutionFirstSetup, SaveInstitutionFirstSetup, FirstSetupCampus,
+  InstitutionFirstSetupResume } from './institution-first-setup.js';
+import type { InstitutionFirstSetup, FirstSetupCampus } from './institution-first-setup.js';
 export interface ProgressiveWorkspace {
   status:'workspace_required'|'purpose_required'|'ready';
   workspace:null|{id:string;display_name:string;profile_named:boolean;timezone:string;verification_status:string;onboarding_model:string};
@@ -18,6 +22,9 @@ export interface ProgressiveWorkspace {
   catalogue:StartingGoal[];applications:InstitutionApplication[];
   guidance?:'whole_campus'|null;
   guidance_resume?:null|{kind:'whole_campus';path:'/more/setup/whole-campus';actor_user_id:string;school_id:string;requires_recheck:true};
+  first_setup?: InstitutionFirstSetup;
+  first_setup_campuses?: FirstSetupCampus[];
+  first_setup_receipt?: { request_id: string; revision: number; replayed: boolean };
 }
 export interface AttendanceOperationReadiness {
   actor_user_id:string;
@@ -50,5 +57,7 @@ export interface AccommodationOperationReadiness {actor_user_id:string;environme
 export interface DiningOperationReadiness {actor_user_id:string;environment_namespace_id:string;action:'view'|'publish'|'configure'|'unavailable';state:'menu_published'|'draft_recorded'|'ready_to_plan'|'needs_service'|'unavailable';scope:{kind:'session'|'plan';id:string}|null;source_revision:number|null;evaluated_at:string;requires_recheck:true;destination:string}
 export interface CapabilityReadiness {capability:GoalKey;label:string;status:'working'|'needs_setup';destination:string;setup_path:string;counts:Record<string,number>;missing:Array<{key:string;label:string;reason:string;destination:string}>;operation?:AttendanceOperationReadiness;timetable_operation?:TimetableOperationReadiness;assignments_operation?:AssignmentsOperationReadiness;fees_operation?:FeesOperationReadiness;resources_operation?:ResourceLoansOperationReadiness;facilities_operation?:FacilitiesOperationReadiness;accommodation_operation?:AccommodationOperationReadiness;dining_operation?:DiningOperationReadiness}
 export interface SetupOption {id:string;label:string}
-export interface ProgressiveSetup {school_id:string;working_now:CapabilityReadiness[];useful_next:CapabilityReadiness[];available_anytime:CapabilityReadiness[];options:{classes:SetupOption[];students:SetupOption[];staff:SetupOption[];gates:SetupOption[]}}
+export interface ProgressiveSetup {school_id:string;working_now:CapabilityReadiness[];useful_next:CapabilityReadiness[];available_anytime:CapabilityReadiness[];
+  first_gate_clock?: { state: 'confirmation_required'; destination: '/more/setup/institution?view=settings' | '/more/setup/institution/campus' };
+  options:{classes:SetupOption[];students:SetupOption[];staff:SetupOption[];gates:SetupOption[]}}
 export interface SetupResult {capability:GoalKey;status:'working';readiness:CapabilityReadiness;destination:string;notes:string[];created:Record<string,number|boolean>;reused:Record<string,number|boolean>}

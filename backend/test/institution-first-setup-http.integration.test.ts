@@ -1,0 +1,157 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { InstitutionFirstSetup, InstitutionFirstSetupResume, SaveInstitutionFirstSetup } from "../../packages/contracts/src/institution-first-setup.js";
+import { DatabaseService } from "../src/database/database.service.js";
+import { IsolatedAppHttp } from "./isolated-app-http.test-support.js";
+import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
+
+interface WorkspaceResponse {
+  active_school_id: string;
+  workspace: { display_name: string; timezone: string; verification_status: string };
+  first_setup: InstitutionFirstSetup;
+  first_setup_receipt?: { request_id: string; revision: number; replayed: boolean };
+  goals: { selected: string[] };
+}
+
+const workspacePath = "/api/v1/onboarding/workspace/";
+const profilePath = "/api/v1/onboarding/workspace-profile/";
+const password = "FirstSetup!Synthetic!948027";
+const defaults: SaveInstitutionFirstSetup["profile"] = {
+  country_code: null, subdivision_code: null, locale: null, delivery: null, campus_id: null,
+  confirmed_timezone: null, education_modes: [], education_levels: [], terminology: {},
+};
+
+describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Institution first setup through ordinary HTTP", () => {
+  const app = new IsolatedAppHttp();
+  let db: DatabaseService;
+
+  beforeAll(async () => {
+    const url = requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL);
+    db = new DatabaseService();
+    await app.start(url);
+  }, 30_000);
+  afterAll(async () => { await app.stop(); await db?.destroy(); });
+
+  async function founder(goals = ["attendance", "timetable"]) {
+    const session = app.session();
+    const email = `institution-start-${randomUUID()}@example.test`;
+    await session.json("/api/v1/auth/csrf/");
+    const { user } = await session.json<{ user: { id: string } }>("/api/v1/auth/register/", "POST", { email, password });
+    const before = await session.json<{ onboarding: { first_setup_resume: InstitutionFirstSetupResume | null } }>("/api/v1/auth/me/");
+    expect(before.onboarding.first_setup_resume).toBeNull();
+    const data = await session.json<WorkspaceResponse>(workspacePath, "POST", { goals });
+    return { data, id: data.active_school_id, session, email, actor: user.id };
+  }
+
+  it("resumes mixed-institution setup across sessions and replays an accepted request without another effect", async () => {
+    const f = await founder();
+    expect(f.data.first_setup).toMatchObject({ status: "not_started", revision: 0, offer_onboarding: true, clock_confirmed: false });
+    const input: SaveInstitutionFirstSetup = {
+      request_id: randomUUID(), workspace_id: f.id, action: "save_draft", expected_revision: 0,
+      profile: {
+        ...defaults, display_name: "Université Example", country_code: "ca", subdivision_code: "ca-qc",
+        locale: "fr-ca", delivery: "hybrid", confirmed_timezone: "America/Toronto",
+        education_modes: ["school", "higher_education"], education_levels: ["upper_secondary", "undergraduate"],
+        terminology: { subject: "Module", academic_period: "Session" },
+      },
+    };
+    const draft = await f.session.json<WorkspaceResponse>(profilePath, "PATCH", input);
+    expect(draft.workspace).toMatchObject({ display_name: "Your campus", timezone: "UTC" });
+    expect(draft.first_setup).toMatchObject({
+      status: "draft", revision: 1, country_code: "CA", subdivision_code: "CA-QC",
+      locale: "fr-CA", draft_display_name: "Université Example", clock_confirmed: false,
+    });
+    const otherDevice = app.session();
+    await otherDevice.login(f.email, password, f.id);
+    const resumed = await otherDevice.json<{ onboarding: { first_setup_resume: InstitutionFirstSetupResume | null } }>("/api/v1/auth/me/");
+    expect(resumed.onboarding.first_setup_resume).toMatchObject({
+      kind: "institution_first_setup", path: "/onboarding/start?step=profile", actor_user_id: f.actor, school_id: f.id,
+    });
+    expect((await otherDevice.json<WorkspaceResponse>(workspacePath)).first_setup).toEqual(draft.first_setup);
+    expect((await f.session.request(profilePath, "PATCH", { ...input, request_id: randomUUID() })).status).toBe(409);
+    const complete = { ...input, request_id: randomUUID(), action: "complete", expected_revision: 1 } as const;
+    const [accepted, replay] = await Promise.all([
+      otherDevice.json<WorkspaceResponse>(profilePath, "PATCH", complete),
+      f.session.json<WorkspaceResponse>(profilePath, "PATCH", complete),
+    ]);
+    expect([accepted.first_setup_receipt?.replayed, replay.first_setup_receipt?.replayed].sort()).toEqual([false, true]);
+    expect(accepted.first_setup).toMatchObject({ status: "complete", revision: 2, offer_onboarding: false,
+      clock_confirmed: true, draft_display_name: null });
+    expect(accepted.workspace).toMatchObject({ display_name: "Université Example", timezone: "America/Toronto", verification_status: "not_verified" });
+    expect(accepted.goals.selected).toEqual(["attendance", "timetable"]);
+    expect((await f.session.request(profilePath, "PATCH", {
+      ...complete, profile: { ...complete.profile, locale: "en-CA" },
+    })).status).toBe(409);
+    const after = await f.session.json<{ onboarding: { first_setup_resume: InstitutionFirstSetupResume | null } }>("/api/v1/auth/me/");
+    expect(after.onboarding.first_setup_resume).toBeNull();
+    const event = await db.selectFrom("event_outbox").select("id").where("school_id", "=", f.id)
+      .where("idempotency_key", "=", `institution-first-setup:${complete.request_id}:${f.id}`).execute();
+    expect(event).toHaveLength(1);
+    const edit = { ...complete, request_id: randomUUID(), expected_revision: 2,
+      profile: { ...complete.profile, locale: "en-CA" } };
+    expect((await f.session.json<WorkspaceResponse>(profilePath, "PATCH", edit)).first_setup).toMatchObject({ revision: 3, locale: "en-CA" });
+    const lateReplay = await f.session.json<WorkspaceResponse>(profilePath, "PATCH", complete);
+    expect(lateReplay.first_setup).toMatchObject({ revision: 3, locale: "en-CA" });
+    expect(lateReplay.first_setup_receipt).toMatchObject({ revision: 2, replayed: true });
+    const legacyDevice = await f.session.json<WorkspaceResponse>(workspacePath, "POST", { timezone: "Europe/London" });
+    expect(legacyDevice.active_school_id).toBe(f.id);
+    expect(legacyDevice.workspace.timezone).toBe("America/Toronto");
+  }, 30_000);
+
+  it("keeps existing campus timezone authority and rejects cross-workspace edits", async () => {
+    const first = await founder(), other = await founder();
+    await first.session.json(workspacePath, "POST", { timezone: "UTC" });
+    const london = await first.session.json<{ id: string }>(`/api/v1/schools/${first.id}/institution-setup/campuses/`, "POST", {
+      name: "London campus", code: "LON", campus_type: "main", timezone: "Europe/London",
+    });
+    const setup: SaveInstitutionFirstSetup = {
+      request_id: randomUUID(), workspace_id: first.id, action: "complete", expected_revision: 0,
+      profile: { ...defaults, delivery: "physical", campus_id: london.id, confirmed_timezone: "America/New_York" },
+    };
+    expect((await other.session.request(profilePath, "PATCH", setup)).status).toBe(403);
+    expect((await first.session.request(profilePath, "PATCH", setup)).status).toBe(409);
+    expect((await first.session.request(profilePath, "PATCH", {
+      ...setup, profile: { ...setup.profile, country_code: "GB", subdivision_code: "IN-MH" },
+    })).status).toBe(400);
+    expect((await first.session.request(profilePath, "PATCH", {
+      ...setup, profile: { ...setup.profile, confirmed_timezone: "+00:00" },
+    })).status).toBe(400);
+    const saved = await first.session.json<WorkspaceResponse>(profilePath, "PATCH", {
+      ...setup, profile: { ...setup.profile, confirmed_timezone: "Europe/London" },
+    });
+    expect(saved.first_setup).toMatchObject({ campus_id: london.id, clock_confirmed: true, confirmed_timezone: "Europe/London" });
+    expect(saved.workspace.timezone).toBe("UTC");
+    const site = await db.selectFrom("institution_campuses").select("timezone").where("id", "=", london.id).executeTakeFirstOrThrow();
+    expect(site.timezone).toBe("Europe/London");
+  }, 30_000);
+
+  it("lets Gate continue after an explicit skip once the first physical clock is confirmed", async () => {
+    const f = await founder(["gate"]);
+    const gatePath = `/api/v1/schools/${f.id}/get-started/gate/`;
+    const payload = { gate_name: "Reception", operator: { kind: "current_user", confirm: true } };
+    const skipped = await f.session.json<WorkspaceResponse>(profilePath, "PATCH", {
+      request_id: randomUUID(), workspace_id: f.id, action: "skip", expected_revision: 0,
+      profile: { ...defaults, display_name: "Unsaved location" },
+    });
+    expect(skipped.first_setup).toMatchObject({ status: "skipped", offer_onboarding: false, clock_confirmed: false, draft_display_name: null });
+    expect(skipped.workspace.display_name).toBe("Your campus");
+    expect(await f.session.json(`/api/v1/schools/${f.id}/get-started/`)).toMatchObject({
+      first_gate_clock: { state: "confirmation_required", destination: "/more/setup/institution?view=settings" },
+    });
+    expect((await f.session.request(gatePath, "POST", payload)).status).toBe(400);
+    await f.session.json(profilePath, "PATCH", {
+      request_id: randomUUID(), workspace_id: f.id, action: "complete", expected_revision: 1,
+      profile: { ...defaults, country_code: "NZ", delivery: "physical", confirmed_timezone: "Pacific/Auckland" },
+    });
+    const localDate = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Pacific/Auckland", year: "numeric", month: "2-digit", day: "2-digit" }).format();
+    const before = localDate();
+    const created = await f.session.json<{ status: string; resources: { campus_id: string; operator_assignment_id: string } }>(gatePath, "POST", payload);
+    expect(created.status).toBe("working");
+    const site = await db.selectFrom("institution_campuses").select(["timezone", "country_code"])
+      .where("id", "=", created.resources.campus_id).executeTakeFirstOrThrow();
+    expect(site).toEqual({ timezone: "Pacific/Auckland", country_code: "NZ" });
+    const appointment = await db.selectFrom("staff_responsibility_assignments").select("starts_on")
+      .where("id", "=", created.resources.operator_assignment_id).executeTakeFirstOrThrow();
+    expect([before, localDate()]).toContain(appointment.starts_on);
+  }, 30_000);
+});

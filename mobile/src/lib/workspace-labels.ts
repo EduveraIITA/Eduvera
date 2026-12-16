@@ -42,27 +42,28 @@ export function personInitials(name: string) {
 const zonedInstant = /^\d{4}-\d{2}-\d{2}T.+(?:Z|[+-]\d{2}:\d{2})$/;
 
 /** Format civil days without shifting them, and instants in the supplied campus zone. */
-export function workspaceDateLabel(value: string, options: { timeZone?: string; weekday?: boolean; time?: boolean } = {}) {
+export function workspaceDateLabel(value: string, options: { timeZone?: string; weekday?: boolean; time?: boolean; locale?: string | null | undefined } = {}) {
   const civil = /^\d{4}-\d{2}-\d{2}$/.test(value);
   if (!civil && !zonedInstant.test(value)) return value;
   const date = new Date(civil ? `${value}T12:00:00Z` : value);
   if (!Number.isFinite(date.getTime()) || civil && date.toISOString().slice(0, 10) !== value) return value;
   try {
-    const day = new Intl.DateTimeFormat('en-IN', {
+    const day = new Intl.DateTimeFormat(options.locale ?? 'en-IN', {
       timeZone: civil ? 'UTC' : options.timeZone ?? 'UTC',
       ...(options.weekday ? { weekday: 'long' } : {}),
       day: 'numeric', month: 'short', year: 'numeric',
     }).format(date);
-    const time = !civil && options.time ? workspaceClockLabel(value, options.timeZone) : null;
+    const time = !civil && options.time ? workspaceClockLabel(value, options.timeZone, options.locale) : null;
     return time ? `${day} · ${time}` : day;
   } catch {
     return value;
   }
 }
 
-export function workspaceClockLabel(value: string, timeZone = 'UTC') {
+export function workspaceClockLabel(value: string, timeZone = 'UTC', locale?: string | null) {
   if (!zonedInstant.test(value) || !Number.isFinite(Date.parse(value))) return null;
   try {
+    if (locale) return new Intl.DateTimeFormat(locale, { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(value));
     const parts = new Intl.DateTimeFormat('en-IN', { timeZone, hour: 'numeric', minute: '2-digit', hour12: true })
       .formatToParts(new Date(value));
     const hour = parts.find(part => part.type === 'hour')?.value;

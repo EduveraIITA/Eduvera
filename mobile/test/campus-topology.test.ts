@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { InstitutionSetup } from '../../packages/contracts/src/institution';
+import { institutionCountryCodes, institutionCountryName, institutionCountryTimeZones, isInstitutionTimeZone } from '../../packages/contracts/src/institution-geography';
 import { campusPlaceAncestors, campusPlaceLabel } from '../src/lib/campus-place-label';
 import { campusReadiness, campusTopologyResultPath, confirmSourceReceipt, topologyCampusBody, topologyHoldingCreateBody, topologyPlacementBody, topologySourceBody, topologySpaceBody } from '../src/lib/campus-topology';
 import { NativePendingActionJournal, validateNativePendingAction, type NativePendingAction } from '../src/lib/native-pending-action';
@@ -26,6 +27,20 @@ test('campus and place changes retain actual hierarchy, valid timezone and same-
 test('effective placements preserve original source revision and do not invent home rooms or staff authority',()=>{
  const input={campus,space:child,date:'2026-10-29'},body=topologyPlacementBody(data,'class',other,1,input);assert.equal(body.expected_current_revision,1);assert.equal(body.home_space_id,child);assert.throws(()=>topologyPlacementBody(data,'class',other,null,input));assert.throws(()=>topologyPlacementBody(data,'class',other,1,{...input,space}));assert.throws(()=>topologyPlacementBody(data,'class',other,1,{...input,date:'2026-10-01'}));
  const staff=topologyPlacementBody(data,'staff',person,null,input);assert.equal(staff.expected_current_revision,null);assert.equal('home_space_id'in staff,false);assert.equal('role'in staff,false);
+});
+test('campuses save a scoped country and named time zone without changing the institution default', () => {
+  const input = { name: 'London campus', code: 'london', type: 'branch', status: 'active', primary: false,
+    parent: campus, address: '', city: 'London', state: 'England', postal: '', timezone: 'Europe/London' };
+  assert.equal(topologyCampusBody(data, undefined, { ...input, country: 'gb' }).country_code, 'GB');
+  assert.equal(topologyCampusBody(data, data.campuses[1]!, { ...input, country: '' }).country_code, null);
+  assert.equal('country_code' in topologyCampusBody(data, data.campuses[1]!, input), false);
+  assert.equal(data.school.timezone, 'Asia/Kolkata');
+  assert.throws(() => topologyCampusBody(data, undefined, { ...input, timezone: '+05:30' }), /time zone/);
+  assert.equal(isInstitutionTimeZone('Asia/Calcutta'), true);
+  assert.ok(institutionCountryCodes.length > 240);
+  assert.equal(institutionCountryName('JP'), 'Japan');
+  assert.deepEqual(institutionCountryTimeZones('IN'), ['Asia/Kolkata']);
+  assert.ok(institutionCountryTimeZones('AU').includes('Australia/Perth'));
 });
 test('observation approval binds an exact capability and active area, equipment distinguishes pools from individual identities',()=>{
  const input={kind:'device',label:'Gate reader',externalRef:'reader-001',capability:'observe:gate.movement',scope:'space',campus,space:child,confirmed:true};assert.deepEqual(topologySourceBody(data,input).capabilities,['observe:gate.movement']);assert.throws(()=>topologySourceBody(data,{...input,confirmed:false}));assert.throws(()=>topologySourceBody(data,{...input,campus:other}));assert.throws(()=>topologySourceBody(data,{...input,capability:'decide:attendance'}));assert.equal(topologySourceBody(data,{...input,scope:'institution'}).scope_id,null);

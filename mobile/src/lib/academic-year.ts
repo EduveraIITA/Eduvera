@@ -4,7 +4,7 @@ export function academicYearLabel(value: string) {
 
 export function academicYearInput(value: string) {
   const canonical = academicYearLabel(value);
-  if (!/^\d{4}-\d{2}(?:\d{2})?$/.test(canonical)) throw new Error('Use an academic year such as 2026-27.');
+  if (!/^\d{4}(?:-\d{2}(?:\d{2})?)?$/.test(canonical)) throw new Error('Enter a calendar or academic year, such as 2026 or 2026-27.');
   return canonical;
 }
 

@@ -8,7 +8,7 @@ export class InstitutionOnboardingController {
 
   @Get("workspace/")
   workspace(@Req() request: AuthenticatedRequest) {
-    return this.onboarding.workspace(request.authUser);
+    return this.onboarding.workspace(request.authUser, request);
   }
 
   @Post("workspace/")

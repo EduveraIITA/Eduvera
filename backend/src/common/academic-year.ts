@@ -8,7 +8,7 @@ export function normalizeAcademicYear(value: string) {
 }
 
 export const academicYear = z.string().transform(normalizeAcademicYear)
-  .pipe(z.string().regex(/^\d{4}-\d{2}(?:\d{2})?$/, "Use an academic year such as 2026-27."));
+  .pipe(z.string().regex(/^\d{4}(?:-\d{2}(?:\d{2})?)?$/, "Enter a calendar or academic year, such as 2026 or 2026-27."));
 
 /** Keep date, timetable, and enrollment joins on an existing cohort's key. */
 export async function existingAcademicYearKey(db: Transaction<Database>, schoolId: string, year: string) {

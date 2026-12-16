@@ -11,7 +11,8 @@ import { apiFetch, captureApiContext } from '../lib/api';
 import { useApi } from '../lib/query';
 import { useLearningCommand } from '../lib/learning-write';
 import { usePeopleCreate } from '../lib/use-people-create';
-import { learningOfferingCreation, learningOfferingPeople, learningOfferingRefreshPath, learningOfferingStart } from '../lib/learning-offering-policy';
+import { learningOfferingCreation, learningOfferingPeople, learningOfferingRefreshPath, learningOfferingSetupOnly, learningOfferingStart } from '../lib/learning-offering-policy';
+import { academicSetupStartHref, isAcademicSetupReturn } from '../lib/academic-setup-entry';
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
 import { TemporalField } from '../ui/TemporalField';
 import { Button, Empty, Field, ListGroup, Loading, Notice, Page, Row, SearchField, Section } from '../ui/components';
@@ -87,6 +88,14 @@ export function LearningOfferingsHub({ href, onNavigate, surfaces }: Props & { s
 function OfferingSetup({ href, onNavigate, courses, source, loading, error, onRetry }: Props & { courses:boolean; source?: LearningOfferingList; loading: boolean; error?: string; onRetry: () => void }) {
   const { schoolId, scopeKey } = useSession(), client = useQueryClient(), peopleCreation = usePeopleCreate(href,schoolId!);
   const navigation = useCampusNavigation(href);
+  const fromAcademicStart = isAcademicSetupReturn(href);
+  const offeringType = qOf(href).get('group_example');
+  const type = courses ? { label: 'Course', example: 'Data Structures · Lab B' }
+    : offeringType === 'batch' ? { label: 'Batch', example: 'JEE Main · Weekend batch' }
+    : offeringType === 'workshop' ? { label: 'Workshop', example: 'Electrical Installation · March run' }
+    : { label: 'Learning group', example: 'Saturday robotics' };
+  const [includePeople, setIncludePeople] = useState(!fromAcademicStart);
+  const setupOnly = source?.supports_setup_only === true && !includePeople;
   const [offeringId, setOfferingId] = useState(() => Crypto.randomUUID()), [name, setName] = useState(''), [people, setPeople] = useState<OfferingPerson[]>([]), [instructor, setInstructor] = useState<OfferingPerson | null>(null), [startsOn, setStartsOn] = useState(source?.today ?? '');
   const [isCourse, setIsCourse] = useState(courses), [course, setCourse] = useState(emptyCourseContext);
   const [picker, setPicker] = useState<'learners' | 'instructor' | null>(() => qOf(href).has('group_add_people') ? 'learners' : null), [review, setReview] = useState(false), [localError, setLocalError] = useState(''), [createdId, setCreatedId] = useState<string | null>(null), [restored, setRestored] = useState(false), [checking, setChecking] = useState(false);
@@ -96,12 +105,15 @@ function OfferingSetup({ href, onNavigate, courses, source, loading, error, onRe
   useEffect(() => { if (!startsOn && source?.today) setStartsOn(source.today); }, [source?.today, startsOn]);
   useEffect(() => { if (restored || !write.ready) return; const body = retainedBody(write); if (write.action?.ownerHref === href && write.action.endpoint === root && typeof body?.offering_id === 'string') {
     setOfferingId(body.offering_id); setName(typeof body.name === 'string' ? body.name : ''); setStartsOn(typeof body.starts_on === 'string' ? body.starts_on : '');
-    setIsCourse(!!body.academic_context);
+    setIsCourse(!!body.academic_context); setIncludePeople(body.setup_only !== true);
     if (body.academic_context && typeof body.academic_context === 'object') setCourse(courseContextDraft(body.academic_context as LearningOfferingAcademicInput));
     const ref = (value: unknown): OfferingPerson | null => { const person = value as Record<string, unknown> | null; return person && typeof person.id === 'string' && Number.isSafeInteger(person.expected_revision) ? { id: person.id, name: `Person ${person.id}`, revision: Number(person.expected_revision) } : null; };
     setPeople(Array.isArray(body.participants) ? body.participants.map(ref).filter((value): value is OfferingPerson => !!value) : []); setInstructor(ref(body.instructor)); setReview(true);
   } setRestored(true); }, [write.ready, write.action, restored, href]);
-  useEffect(() => { if (createdId && !write.action && !write.busy) navigation.complete(groupHref(createdId)); }, [createdId, write.action, write.busy, onNavigate]);
+  useEffect(() => {
+    if (!createdId || write.action || write.busy) return;
+    navigation.complete(groupHref(createdId) + (fromAcademicStart ? '&from_academic_start=1' : ''));
+  }, [createdId, write.action, write.busy, fromAcademicStart, navigation.complete]);
   const disabled = write.locked || checking || !source?.can_create, dirty = !!name || !!people.length || !!instructor || isCourse !== courses
     || (isCourse && JSON.stringify(course) !== JSON.stringify(emptyCourseContext)) || (!!startsOn && startsOn !== source?.today);
   useScreenExitGuard({ dirty: dirty && !write.action && !createdId, blocked: write.busy || checking, title: 'Leave this learning group?', message: 'Unsaved choices will be lost. Saved groups remain available.' });
@@ -111,19 +123,50 @@ function OfferingSetup({ href, onNavigate, courses, source, loading, error, onRe
     transport.assertCurrent(); if (!alive.current) return; const selectedInstructor = instructor ? current.at(-1) : null; if (selectedInstructor && (!selectedInstructor.has_account || selectedInstructor.account_state === 'inactive')) throw new Error('Choose an instructor with current active app access.');
     const refs = current.map(person => ({ id: person.id, name: person.label, revision: person.revision })); setPeople(refs.slice(0, people.length)); setInstructor(instructor ? refs.at(-1) ?? null : null); setReview(false); write.reviewed();
   } catch (cause) { if (alive.current) setLocalError(errorText(cause)); } finally { if (alive.current) setChecking(false); } };
-  const save = () => { if (disabled || !source) return; try { const body = { ...learningOfferingCreation(offeringId, name, people, instructor, startsOn, source.today), ...(isCourse ? { academic_context: courseContextInput(course, source.academic_references) } : {}) }; setLocalError(''); void write.run({ endpoint: root, body, source: { kind: 'offering', sourceId: offeringId, revision: 0 } }); } catch (cause) { setLocalError(errorText(cause)); } };
+  const body = () => {
+    const identity = setupOnly ? learningOfferingSetupOnly(offeringId, name)
+      : learningOfferingCreation(offeringId, name, people, instructor, startsOn, source?.today ?? '');
+    return { ...identity, ...(isCourse ? { academic_context: courseContextInput(course, source?.academic_references) } : {}) };
+  };
+  const save = () => {
+    if (disabled || !source) return;
+    try {
+      setLocalError('');
+      void write.run({ endpoint: root, body: body(), source: { kind: 'offering', sourceId: offeringId, revision: 0 } });
+    } catch (cause) { setLocalError(errorText(cause)); }
+  };
+  const reviewDraft = () => {
+    try { body(); setLocalError(''); setReview(true); }
+    catch (cause) { setLocalError(errorText(cause)); }
+  };
   if (picker && schoolId) return <LearningPeoplePicker {...{ href, onNavigate }} schoolId={schoolId} instructor={picker === 'instructor'} selected={picker === 'instructor' ? instructor ? [instructor] : [] : people} excluded={picker === 'instructor' ? people.map(person => person.id) : instructor ? [instructor.id] : []} disabled={disabled} onCancel={() => { setPicker(null); }} onDone={selected => { if (picker === 'instructor') setInstructor(selected[0]!); else setPeople(selected); setPicker(null); setReview(false); }} />;
-  return <Page title={review ? (isCourse ? 'Review course' : 'Review learning group') : (courses ? 'Set up course' : 'Set up learning group')}><ScreenBack title={courses ? "Courses" : "Learning groups"} disabled={write.busy} fallbackHref={hrefWith(href, { group_setup: '' })} /><Pending {...{ write, onNavigate }} />{localError ? <Notice tone="danger" message={localError} /> : null}
+  const label = isCourse ? 'course' : type.label.toLocaleLowerCase();
+  return <Page title={review ? `Review ${label}` : `Set up ${label}`}><ScreenBack title={fromAcademicStart ? 'Academic setup' : courses ? 'Courses' : 'Learning groups'} preferFallback={fromAcademicStart} disabled={write.busy} fallbackHref={fromAcademicStart ? academicSetupStartHref : hrefWith(href, { group_setup: '' })} /><Pending {...{ write, onNavigate }} />{localError ? <Notice tone="danger" message={localError} /> : null}
     {loading ? <Loading /> : !source ? <Empty title="Group setup access could not be confirmed" message={error} onRetry={onRetry} /> : !source.can_create ? <Notice tone="warning" message="Your current account cannot set up learning groups." /> : null}
     {write.obsolete ? <><Notice tone="warning" message="The owning service proved this original action inapplicable. Review current people before creating a new command." /><Button title="Review current people" busy={checking} disabled={write.busy} onPress={() => void reviewCurrentPeople()} /></> : null}
-    {write.action ? <Notice message="The original request contains the reviewed learner and instructor identities. Retry uses their original revisions and does not rebuild from this screen." /> : review ? <><Facts items={[{ label: isCourse ? 'Course name' : 'Group', value: name }, { label: 'Instructor', value: instructor?.name ?? 'Retained in original command' }, { label: 'Learners', value: `${people.length}` }, { label: 'From', value: `${workspaceDateLabel(startsOn)} · ${source?.timezone ?? ''}` }]} />{isCourse ? <CourseContextFacts draft={course} references={source?.academic_references} /> : null}<Section title="Learners">{people.map(person => <Row key={person.id} title={person.name} variant="plain" />)}</Section><Notice message="The named instructor can publish assignments and review this group’s work. Learner app access remains a separate choice." /><Button title={isCourse ? "Create course" : "Create learning group"} disabled={disabled} busy={write.busy} onPress={save} /><ControlButton title="Keep editing" disabled={write.locked || checking} onPress={() => setReview(false)} /></> : <>
-      <Field label={isCourse ? "Course name" : "Group name"} value={name} onChangeText={setName} maxLength={150} editable={!disabled} placeholder={isCourse ? "e.g. Data Systems" : "e.g. Saturday robotics"} />
-      <Section title={`Learners${people.length ? ` · ${people.length}` : ''}`}><Button title={people.length ? 'Choose learners' : 'Choose existing people'} kind="secondary" disabled={disabled} onPress={() => setPicker('learners')} />{people.map(person => <Row key={person.id} variant="plain" title={person.name}><ControlButton title={`Remove ${person.name}`} disabled={disabled} onPress={() => setPeople(people.filter(item => item.id !== person.id))} /></Row>)}</Section>
-      <Section title="Who will teach?"><Row title={instructor?.name ?? 'Choose an instructor'} detail="Can publish assignments and review this group’s work" onPress={disabled ? undefined : () => setPicker('instructor')} /></Section>
-      <Disclosure title="Start date"><TemporalField label={`From · ${source?.timezone ?? 'campus time'}`} mode="date" value={startsOn} disabled={disabled} maximumDate={source?.today ? new Date(source.today + 'T23:59:59') : undefined} onChange={setStartsOn} /></Disclosure>
+    {write.action ? null : review ? <>
+      <Facts items={[{ label: 'Name', value: name }, ...(setupOnly ? []
+        : [{ label: 'Instructor', value: instructor?.name ?? '' }, { label: 'Learners', value: String(people.length) }, { label: 'From', value: `${workspaceDateLabel(startsOn)} · ${source?.timezone ?? ''}` }])]} />
+      {isCourse ? <CourseContextFacts draft={course} references={source?.academic_references} /> : null}
+      {setupOnly ? <Notice message="You can add learners and appoint an instructor after saving." /> : <>
+        <Section title="Learners">{people.map(person => <Row key={person.id} title={person.name} variant="plain" />)}</Section>
+        <Notice message="The named instructor can publish assignments and review this group’s work. Learner app access is managed separately." />
+      </>}
+      <Button title={`Create ${label}`} disabled={disabled} busy={write.busy} onPress={save} />
+      <ControlButton title="Keep editing" disabled={write.locked || checking} onPress={() => setReview(false)} />
+    </> : <>
+      <Field label={courses || isCourse ? 'Course name' : type.label === 'Learning group' ? 'Group name' : `${type.label} name`}
+        value={name} onChangeText={setName} maxLength={150} editable={!disabled} placeholder={`e.g. ${type.example}`} />
       {courses ? <Section title="Course details"><CourseContextFields draft={course} references={source?.academic_references} disabled={disabled} onChange={setCourse} /></Section> :
       <Disclosure title="Connect to an academic course · optional"><ControlButton title={isCourse ? 'Keep as a basic learning group' : 'Add course details'} disabled={disabled} onPress={() => setIsCourse(!isCourse)} />{isCourse ? <CourseContextFields draft={course} references={source?.academic_references} disabled={disabled} onChange={setCourse} /> : <Notice message="A basic learning group needs no term or subject. Add course details when you want scheduling, attendance, assessments and reports to share its enrollment." />}</Disclosure>}
-      <Button title={isCourse ? "Review course" : "Review learning group"} disabled={disabled || !name.trim() || !people.length || !instructor || !startsOn} onPress={() => { try { learningOfferingCreation(offeringId, name, people, instructor, startsOn, source!.today); if (isCourse) courseContextInput(course, source?.academic_references); setLocalError(''); setReview(true); } catch (cause) { setLocalError(errorText(cause)); } }} />
+      {source?.supports_setup_only ? <ControlButton title={setupOnly ? 'Add learners and instructor now' : 'Add learners and instructor later'} disabled={disabled}
+        onPress={() => { setIncludePeople(setupOnly); setLocalError(''); }} /> : null}
+      {!setupOnly ? <>
+        <Section title={`Learners${people.length ? ` · ${people.length}` : ''}`}><Button title={people.length ? 'Choose learners' : 'Choose existing people'} kind="secondary" disabled={disabled} onPress={() => setPicker('learners')} />{people.map(person => <Row key={person.id} variant="plain" title={person.name}><ControlButton title={`Remove ${person.name}`} disabled={disabled} onPress={() => setPeople(people.filter(item => item.id !== person.id))} /></Row>)}</Section>
+        <Section title="Who will teach?"><Row title={instructor?.name ?? 'Choose an instructor'} detail="Can publish assignments and review this group’s work" onPress={disabled ? undefined : () => setPicker('instructor')} /></Section>
+        <Disclosure title="Membership starts"><TemporalField label={`From · ${source?.timezone ?? 'campus time'}`} mode="date" value={startsOn} disabled={disabled} maximumDate={source?.today ? new Date(source.today + 'T23:59:59') : undefined} onChange={setStartsOn} /></Disclosure>
+      </> : null}
+      <Button title={`Review ${label}`} disabled={disabled || !name.trim() || !setupOnly && (!people.length || !instructor || !startsOn)} onPress={reviewDraft} />
     </>}
     <InfoDisclosure title="People and app access"><Notice message="Choose or add canonical campus people. Passive learners can join without an app account; instructors need active app access. Add one person or import a reviewed list here through the canonical People workflow." /></InfoDisclosure>
   </Page>;
@@ -141,7 +184,7 @@ export function LearningOfferingPanel({ id, href, onNavigate, children, renderCo
   if (query.isError || !query.data || !validDetail(query.data, id)) return <Page title="Learning group"><Empty title="This group is unavailable" message={query.error?.message} onRetry={() => void query.refetch()} /></Page>;
   const data = query.data;
   const actions: Array<{ title: string; icon: string; destination: string }> = [
-    { title: 'All learning groups', icon: 'learning', destination: '/areas/messages/assignments' },
+    { title: isAcademicSetupReturn(href) ? 'Academic setup' : 'All learning groups', icon: 'learning', destination: isAcademicSetupReturn(href) ? academicSetupStartHref : '/areas/messages/assignments' },
     ...(data.can_manage ? [
       { title: 'Manage group', icon: 'groups', destination: hrefWith(href, { group_manage: '1' }) },
       { title: 'Course details', icon: 'learning', destination: hrefWith(href, { course_setup: '1' }) },

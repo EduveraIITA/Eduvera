@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { learningOfferingCreation, learningOfferingDay, learningOfferingPeople, learningOfferingRefreshPath, learningOfferingStart } from '../src/lib/learning-offering-policy';
+import { learningOfferingCreation, learningOfferingDay, learningOfferingPeople, learningOfferingRefreshPath, learningOfferingSetupOnly, learningOfferingStart } from '../src/lib/learning-offering-policy';
+import { academicSetupEntries, academicSetupRecords, acceptedProgrammeIntake, isAcademicSetupReturn, programmeIntakeEndpoint, programmeIntakeRefreshPath } from '../src/lib/academic-setup-entry';
 import type { NativePendingAction } from '../src/lib/native-pending-action';
 import { NativePendingActionJournal } from '../src/lib/native-pending-action';
 
@@ -38,6 +39,47 @@ test('creation receipt confirms original source and exact learner set before acc
   assert.throws(() => learningOfferingRefreshPath({ ...receipt, enrollments: [{ id: enrollmentId, person_id: appointmentId, revision: 1 }] }, pending));
   assert.throws(() => learningOfferingRefreshPath({ ...receipt, enrollments: [] }, pending));
   assert.throws(() => learningOfferingRefreshPath({ ...receipt, revision: 2 }, pending));
+});
+test('setup-only offering reuses idempotent acceptance and rejects roster-backed outcomes', () => {
+  const input = learningOfferingSetupOnly(groupId, '  Saturday robotics  ');
+  assert.deepEqual(input, { offering_id: groupId, name: 'Saturday robotics', setup_only: true });
+  const pending = action(root, 0, input);
+  const receipt = { id: groupId, revision: 1, setup_only: true, enrollments: [] };
+  assert.equal(learningOfferingRefreshPath(receipt, pending), root + groupId + '/');
+  assert.throws(() => learningOfferingRefreshPath({ ...receipt, setup_only: false }, pending));
+  assert.throws(() => learningOfferingRefreshPath({ ...receipt, teaching_assignment_id: appointmentId }, pending));
+  assert.throws(() => learningOfferingRefreshPath({ ...receipt, enrollments: [learnerId] }, pending));
+});
+test('academic starters recommend selected modes and keep other valid choices available', () => {
+  const { recommended, other } = academicSetupEntries(['higher_education', 'vocational'], true, {
+    programme: 'Program', subject: 'Module', academic_period: 'Semester',
+  });
+  assert.deepEqual(recommended.map(item => item.key), ['programme', 'intake', 'course', 'workshop']);
+  assert.equal(recommended[0]?.title, 'Add Program');
+  assert.ok(other.some(item => item.key === 'class'));
+  assert.ok(other.some(item => item.key === 'rolling'));
+  assert.ok(!academicSetupEntries(['tutoring'], false).recommended.some(item => item.key === 'formal'));
+  assert.equal(academicSetupEntries([], false).other.length, 0);
+  assert.ok(academicSetupRecords({ subject: 'Module' }).some(item => item.title === 'Module catalogue'));
+  assert.ok(isAcademicSetupReturn(recommended[1]!.href));
+  assert.equal(isAcademicSetupReturn(recommended[1]!.href + '&from_academic_start=1'), false);
+});
+test('accepts the selected scoped programme intake and refuses wrong receipts and follow-up reads', () => {
+  const programme_intake = { programme_id: learnerId, intake_label: '2026 intake', starting_stage: 'Year 1' };
+  const { scope } = action(root, 0, {});
+  const command: NativePendingAction = { ...action(root, 0, {}), domain: 'people', source: undefined,
+    ownerHref: '/areas/people/participants?view=groups&edit=create_intake&from_academic_start=1',
+    endpoint: programmeIntakeEndpoint(scope.schoolId), payload: { kind: 'json', body: JSON.stringify({ idempotency_key: appointmentId, name: '2026 intake', programme_intake }) },
+  };
+  const group = { id: groupId, name: '2026 intake', revision: 1, programme_intake: { ...programme_intake, programme_name: 'Computer Science' } };
+  const receipt = { ...group, school_id: scope.schoolId, review_id: appointmentId };
+  const refreshPath = programmeIntakeRefreshPath(receipt, command);
+  assert.equal(refreshPath, programmeIntakeEndpoint(scope.schoolId) + '/' + groupId);
+  assert.throws(() => programmeIntakeRefreshPath({ ...receipt, school_id: 'other' }, command));
+  assert.throws(() => programmeIntakeRefreshPath({ ...receipt, review_id: learnerId }, command));
+  assert.equal(acceptedProgrammeIntake({ ...group, revision: 3 }, { ...command, refreshPath }), groupId);
+  assert.throws(() => acceptedProgrammeIntake({ ...group, id: learnerId }, { ...command, refreshPath }));
+  assert.throws(() => acceptedProgrammeIntake({ ...group, programme_intake: { ...programme_intake, starting_stage: 'Year 2' } }, { ...command, refreshPath }));
 });
 test('end receipt compares exact registration revision rather than group revision', () => {
   const pending = action(`${root}${groupId}/enrollments/${enrollmentId}/end/`, 2, { expected_revision: 2, reason: 'Leaving group' });

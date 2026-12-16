@@ -2,6 +2,7 @@ import { confirmsHostelEligibility, validHostelEligibility } from './hostel-elig
 import { confirmsRoomExamSetup } from './room-exam-setup';
 import { confirmsEquipmentDetails } from './equipment-details';
 import { isCampusHomeRoomKind, type CampusSpace, type InstitutionCampus, type InstitutionSetup } from '../../../packages/contracts/src/institution';
+import { isInstitutionTimeZone } from '../../../packages/contracts/src/institution-geography';
 import type { NativePendingAction, NativePendingScope } from './native-pending-action';
 import { canonicalSpaceKinds } from './canonical-space';
 import { diningCalendarDate } from './dining-operations';
@@ -9,10 +10,12 @@ const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[0-9a-f]{8}(?:-[0-9a-
 export function currentCampusTopology(value:InstitutionSetup,school:string){if(value.school?.id!==school||['campuses','spaces','resource_types','holdings','classes','staff','observation_sources','readiness','activity','signals'].some(key=>!Array.isArray(value[key as keyof InstitutionSetup])))throw new Error('Current campus setup could not be confirmed for this institution.');return value;}
 const text=(value:string,min:number,max:number)=>value.trim().length>=min&&value.trim().length<=max;
 function validParent<T extends {id:string}>(rows:T[],id:string|undefined,parent:string,parentOf:(row:T)=>string|null){let next=parent;const seen=new Set<string>();while(next){if(next===id||seen.has(next))return false;seen.add(next);const row=rows.find(r=>r.id===next);if(!row)return false;next=parentOf(row)??'';}return true;}
-export function topologyCampusBody(data:InstitutionSetup,current:InstitutionCampus|undefined,input:{name:string;code:string;type:string;status:string;primary:boolean;parent:string;address:string;city:string;state:string;postal:string;timezone:string}){
- let timezone=false;try{new Intl.DateTimeFormat('en',{timeZone:input.timezone.trim()}).format();timezone=true;}catch{}
- if(!text(input.name,2,160)||!/^[A-Z0-9][A-Z0-9_-]{0,31}$/.test(input.code.trim().toUpperCase())||!['main','branch','learning_centre','virtual'].includes(input.type)||!['active','inactive'].includes(input.status)||!timezone||input.timezone.trim().length>80||!text(input.address,0,240)||!text(input.city,0,100)||!text(input.state,0,100)||!text(input.postal,0,16)||!validParent(data.campuses,current?.id,input.parent,c=>c.parent_campus_id)||current&&!data.campuses.some(c=>c.id===current.id&&c.revision===current.revision))throw new Error('Review the campus name, unique code, timezone and actual parent hierarchy.');
- return{name:input.name.trim(),code:input.code.trim().toUpperCase(),campus_type:input.type,status:input.status,is_primary:input.primary,parent_campus_id:input.parent||null,address_line:input.address.trim(),city:input.city.trim(),state:input.state.trim(),postal_code:input.postal.trim(),timezone:input.timezone.trim(),...current?{expected_revision:current.revision}:{}};
+export function topologyCampusBody(data:InstitutionSetup,current:InstitutionCampus|undefined,input:{name:string;code:string;type:string;status:string;primary:boolean;parent:string;address:string;city:string;state:string;postal:string;timezone:string;country?:string}){
+ const timezone=input.timezone.trim(), country=input.country?.trim().toUpperCase();
+ if(!isInstitutionTimeZone(timezone))throw new Error('Choose the time zone this campus uses.');
+ if(country&&!/^[A-Z]{2}$/.test(country))throw new Error('Choose a valid country or territory.');
+ if(!text(input.name,2,160)||!/^[A-Z0-9][A-Z0-9_-]{0,31}$/.test(input.code.trim().toUpperCase())||!['main','branch','learning_centre','virtual'].includes(input.type)||!['active','inactive'].includes(input.status)||!text(input.address,0,240)||!text(input.city,0,100)||!text(input.state,0,100)||!text(input.postal,0,16)||!validParent(data.campuses,current?.id,input.parent,c=>c.parent_campus_id)||current&&!data.campuses.some(c=>c.id===current.id&&c.revision===current.revision))throw new Error('Review the campus name, unique code and parent campus.');
+ return{name:input.name.trim(),code:input.code.trim().toUpperCase(),campus_type:input.type,status:input.status,is_primary:input.primary,parent_campus_id:input.parent||null,address_line:input.address.trim(),city:input.city.trim(),state:input.state.trim(),postal_code:input.postal.trim(),timezone,...country!==undefined?{country_code:country||null}:{},...current?{expected_revision:current.revision}:{}};
 }
 export function topologySpaceBody(data:InstitutionSetup,current:CampusSpace,input:{campus:string;parent:string;name:string;code:string;kind:string;capacity:string;accessible:boolean;bookable:boolean;status:string}){
  const campus=data.campuses.find(c=>c.id===input.campus&&(c.status==='active'||c.id===current.campus_id)),places=data.spaces.filter(s=>s.campus_id===input.campus);

@@ -27,6 +27,7 @@ import { vettedResourceLoansResume } from "../resource-loans/resource-loan-readi
 import { vettedFacilitiesResume } from "../institution-onboarding/facilities-readiness.js";
 import { vettedAccommodationResume } from "../institution-onboarding/accommodation-readiness.js";
 import { wholeCampusGuidanceResume, type CampusSetupGuidance } from "../institution-onboarding/progressive-onboarding.contracts.js";
+import { firstSetupResume, type FirstSetupSource } from "../institution-onboarding/first-setup-profile.js";
 import {
   ExecutionDataPlaneError,
   ExecutionDataPlaneRegistry,
@@ -951,7 +952,7 @@ export class AuthService {
     const isReferenceInstitutionDemo = config().DEMO_MODE
       && Boolean(user.active_school_id)
       && institutionDemoUsernames.has(user.username);
-    const progressive = (await sql<{
+    const progressive = (await sql<FirstSetupSource & {
       status: "purpose_required" | "ready";
       selected_count: number;
       resume_step: "purpose" | "first_use" | "operating";
@@ -961,13 +962,15 @@ export class AuthService {
       owner_user_id: string;
       guidance: CampusSetupGuidance;
     }>`SELECT workspace.status,count(selection.goal_key)::int AS selected_count,
-        workspace.resume_step,workspace.resume_goal_key,workspace.resume_path,workspace.school_id,workspace.owner_user_id,workspace.guidance
+        workspace.resume_step,workspace.resume_goal_key,workspace.resume_path,workspace.school_id,workspace.owner_user_id,workspace.guidance,
+        workspace.provisioned_for_account_id,workspace.first_setup_status,institution.onboarding_model
       FROM progressive_onboarding_workspaces workspace
       JOIN school_memberships membership ON membership.school_id=workspace.school_id
+      JOIN schools institution ON institution.id=workspace.school_id
       LEFT JOIN progressive_onboarding_goal_selections selection ON selection.workspace_id=workspace.id
       WHERE membership.user_id=${user.id}::uuid AND membership.role='admin' AND membership.is_active AND membership.access_scope='campus'
         AND (${user.active_school_id ?? null}::uuid IS NULL OR workspace.school_id=${user.active_school_id ?? null}::uuid)
-      GROUP BY workspace.id ORDER BY (workspace.school_id=${user.active_school_id ?? null}::uuid) DESC LIMIT 1`.execute(this.db)).rows[0];
+      GROUP BY workspace.id,institution.id ORDER BY (workspace.school_id=${user.active_school_id ?? null}::uuid) DESC LIMIT 1`.execute(this.db)).rows[0];
     const onboardingStatus = memberships.length === 0 ? "workspace_required"
       : progressive?.status === "purpose_required" && progressive.selected_count === 0 ? "purpose_required" : "ready";
     const timetableResume = progressive?.resume_goal_key === "timetable" && progressive.resume_step !== "purpose"
@@ -993,6 +996,8 @@ export class AuthService {
         guidance: progressive?.guidance ?? null,
         guidance_resume: wholeCampusGuidanceResume(user, progressive,
           options.allowGuidanceResume !== false && executionEnvironmentStorage.getStore()?.kind !== "simulation"),
+        first_setup_resume: firstSetupResume(user, progressive, options.allowGuidanceResume !== false
+          && !isReferenceInstitutionDemo && executionEnvironmentStorage.getStore()?.kind !== "simulation"),
         resume: progressive ? Object.assign({ step: progressive.resume_step, goal: progressive.resume_goal_key, path: progressive.resume_path },
           timetableResume ?? {}, assignmentsResume ?? {}, feesResume ?? {}, resourcesResume ?? {}, facilitiesResume ?? {}, accommodationResume ?? {}) : null,
       },

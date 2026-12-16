@@ -1,3 +1,5 @@
+import type { InstitutionFirstSetupResume } from './institution-first-setup.js';
+
 /** Shared entry routing. Source identity is rechecked by the destination owner. */
 export interface AuthEntryState {
   status: string;
@@ -8,6 +10,7 @@ export interface AuthEntryState {
   onboarding?: {
     status:string; selected_goal_count?:number; guidance?:string|null;
     guidance_resume?:{kind:string;path:string;requires_recheck:boolean;actor_user_id:string;school_id:string}|null;
+    first_setup_resume?: InstitutionFirstSetupResume | null;
     resume?:{step?:string;goal?:string|null;path:string;continuation?:{kind:string;requires_recheck:boolean;actor_user_id:string;school_id:string;source_id:string;source_revision:number}}|null;
   };
 }
@@ -64,6 +67,15 @@ export function authDestination(auth: AuthEntryState, options: { resumeUnfinishe
         && /^[1-9]\d*$/.test(url.searchParams.get("revision") ?? "")
         && Number.isSafeInteger(Number(url.searchParams.get("revision")))) return `${url.pathname}${url.search}`;
     } catch { /* Invalid retained context falls back to the shared home. */ }
+  }
+  const first = auth.onboarding?.first_setup_resume;
+  if (options.resumeUnfinishedSetup !== false && auth.executionEnvironment?.mode !== "simulation"
+    && auth.onboarding?.status === "ready" && first?.kind === "institution_first_setup"
+    && first.path === "/onboarding/start?step=profile" && first.requires_recheck === true
+    && Boolean(auth.user?.id) && first.actor_user_id === auth.user?.id && auth.user?.active_school_id === first.school_id
+    && (!auth.executionEnvironment?.institutionId || auth.executionEnvironment.institutionId === first.school_id)
+    && auth.memberships.some(item => item.school_id === first.school_id && item.role === "admin" && item.access_scope !== "assigned_work")) {
+    return first.path;
   }
   const guide = auth.onboarding?.guidance_resume;
   if (options.resumeUnfinishedSetup !== false && auth.executionEnvironment?.mode !== "simulation"

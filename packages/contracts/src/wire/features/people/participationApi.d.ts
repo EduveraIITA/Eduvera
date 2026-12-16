@@ -13,6 +13,15 @@ export interface ParticipantPage {
   capabilities?: { can_invite: boolean; can_manage_enrollment?: boolean };
 }
 
+/** A descriptive intake on an existing People group. Enrolment and timetable records
+ * continue to own academic eligibility and attendance. */
+export interface ProgrammeIntake {
+  programme_id: string;
+  programme_name: string;
+  intake_label: string;
+  starting_stage: string | null;
+}
+
 export interface PersonSourceProfile { kind: "learning" | "work" | "guardian"; id: string; label: string; href: string }
 
 export interface PersonCapabilities { can_correct_name?: boolean; can_edit_profile?: boolean; can_manage_connections?: boolean; can_manage_groups?: boolean; can_invite?: boolean; can_enroll?: boolean; can_add_work_profile?: boolean; can_link_guardian?: boolean }

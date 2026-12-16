@@ -1,0 +1,10 @@
+{
+  "status": "passed",
+  "check": "institution first setup and selected-world Gate",
+  "checks": [
+    "Live incomplete physical clock blocks only auto-generated first Gate",
+    "Simulation does not expose Live institution profile, resume or edits and owns its clock correction",
+    "One explicit NZ campus in the isolated run unlocks its locally dated Gate",
+    "Live profile, timezone, campuses and gates stayed unchanged"
+  ]
+}

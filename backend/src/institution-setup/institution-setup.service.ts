@@ -24,6 +24,7 @@ import { DOMAIN_COMMAND_RECEIPT_READ_PORT, type DomainCommandReceiptReadPort } f
 import { institutionSchoolPermission } from "../roles/authorization.js";
 import { lockCampusSpaceUse } from "../common/campus-space-use.js";
 import { lendingItemInput,lendingItemPayloadHash,lendingCopyIds,lendingCopyTags,type LendingItemInput } from './lending-item.contracts.js';
+import type { InstitutionFirstSetupProfile } from '../../../packages/contracts/src/institution-first-setup.js';
 
 type Db = DatabaseService | Transaction<Database>;
 type Request = FastifyRequest & { requestId?: string };
@@ -54,6 +55,7 @@ const campusFields = {
   campus_type: z.enum(["main", "branch", "learning_centre", "virtual"]),
   status: z.enum(["active", "inactive"]).default("active"), is_primary: z.boolean().default(false),
   address_line: text(240), city: text(100), state: text(100), postal_code: text(16),
+  country_code: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/, 'Choose a valid country or territory.').nullable().optional(),
   timezone: z.string().trim().min(3).max(80).refine(value => {
     try { new Intl.DateTimeFormat("en", { timeZone: value }); return true; } catch { return false; }
   }, "Choose a valid campus time zone.").default("Asia/Kolkata"),
@@ -236,7 +238,7 @@ export class InstitutionSetupService {
     await this.requireAdmin(user, schoolId);
     const school = await this.db.selectFrom("schools").select(["id", "name", "code", "timezone", "institution_kind"]).where("id", "=", schoolId).executeTakeFirst();
     if (!school) throw new NotFoundException("Institution not found.");
-    const [campuses, spaces, resourceTypes, holdings, classes, staff, history, activity, signals, observationSources] = await Promise.all([
+    const [campuses, spaces, resourceTypes, holdings, classes, staff, history, activity, signals, observationSources, defaults] = await Promise.all([
       this.db.selectFrom("institution_campuses").selectAll().where("school_id", "=", schoolId).orderBy("is_primary", "desc").orderBy("name").execute(),
       this.db.selectFrom("campus_spaces").selectAll().where("school_id", "=", schoolId).orderBy("name").execute(),
       this.db.selectFrom("campus_resource_types").selectAll().where("school_id", "=", schoolId).orderBy("name").execute(),
@@ -272,6 +274,11 @@ export class InstitutionSetupService {
       this.campusModel.recentActivity(schoolId),
       this.campusModel.operationalSignals(schoolId),
       this.observationSources.listObservationSources(schoolId),
+      sql<Pick<InstitutionFirstSetupProfile, 'locale' | 'country_code' | 'education_modes' | 'terminology'>>`SELECT
+          first_setup_config->>'locale' AS locale, first_setup_config->>'country_code' AS country_code,
+          first_setup_config->'education_modes' AS education_modes, first_setup_config->'terminology' AS terminology
+        FROM progressive_onboarding_workspaces WHERE school_id=${schoolId}::uuid AND first_setup_status='complete'`
+        .execute(this.db).then(result => result.rows[0]),
     ]);
     const activeCampuses = campuses.filter((item) => item.status === "active");
     const activeCampusIds = new Set(activeCampuses.map(campus => campus.id));
@@ -293,7 +300,9 @@ export class InstitutionSetupService {
       { key: "classes", label: "Class campuses", complete: classes.length === 0 || assignedClasses === classes.length, detail: `${assignedClasses}/${classes.length} assigned` },
       { key: "staff", label: "Staff campuses", complete: locatedStaff === currentStaff.length, detail: `${locatedStaff}/${currentStaff.length} assigned` },
     ];
-    return { school, campuses, spaces, supports_class_creation_placement: true, supports_setup_csv: true, supports_resource_type_csv: true, supports_resource_type_icons: true, supports_source_receipts: true, supports_equipment_details: true, supports_room_exam_setup: true, supports_hostel_eligibility: true, resource_types: resourceTypes,
+    return { school: { ...school, operating_locale: defaults?.locale ?? null, starting_country_code: defaults?.country_code ?? null,
+        education_modes: defaults?.education_modes ?? [], terminology: defaults?.terminology ?? {} },
+      campuses, spaces, supports_class_creation_placement: true, supports_setup_csv: true, supports_resource_type_csv: true, supports_resource_type_icons: true, supports_source_receipts: true, supports_equipment_details: true, supports_room_exam_setup: true, supports_hostel_eligibility: true, resource_types: resourceTypes,
       holdings: holdings.map(holding => holding.quantity === 1 && holding.unit_label === "items"
         ? { ...holding, unit_label: "item" } : holding), classes: classLocations, staff, history, activity, signals, observation_sources: observationSources, readiness,
       summary: { campuses: activeCampuses.length, spaces: spaces.filter((item) => item.status === "active").length,
@@ -394,7 +403,12 @@ export class InstitutionSetupService {
     if (institution.name !== "Your campus" || campus.name === institution.name || campus.status !== "active"
       || campus.campus_type !== "main" || !campus.is_primary || campus.parent_campus_id) return institution;
     const named = (await sql<{ id: string; name: string }>`UPDATE schools school SET name=${campus.name},
-        timezone=CASE WHEN school.timezone='UTC' AND NOT EXISTS (
+        timezone=CASE WHEN school.timezone='UTC'
+        AND NOT (workspace.first_setup_status='complete'
+          AND workspace.first_setup_config->>'confirmed_timezone' IS NOT NULL
+          AND workspace.first_setup_config->>'campus_id' IS NULL
+          AND workspace.first_setup_config->>'delivery' IS DISTINCT FROM 'online')
+        AND NOT EXISTS (
           SELECT 1 FROM audit_events audit WHERE audit.school_id=school.id
             AND audit.action IN ('institution.progressive_workspace.provisioned','institution.progressive_workspace.selected')
             AND audit.metadata->>'timezone' IS NOT NULL

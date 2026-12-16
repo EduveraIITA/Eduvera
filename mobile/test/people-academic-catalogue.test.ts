@@ -31,6 +31,8 @@ test('term validation rejects calendar overflow and retains inactive choice', ()
   const term = { name: 'Term 1', academic_year: '2026-27', starts_on: '2026-04-01', ends_on: '2027-03-31', attendance_threshold: '85.25', is_active: false };
   assert.equal(academicCatalogueInput('terms', term).is_active, false);
   assert.equal(academicCatalogueInput('terms', term).attendance_threshold, 85.25);
+  assert.equal(academicCatalogueInput('terms', { ...term, academic_year: '2027' }).academic_year, '2027');
+  assert.equal(academicCatalogueInput('terms', { ...term, academic_year: '2026–27' }).academic_year, '2026-27');
   assert.throws(() => academicCatalogueInput('terms', { ...term, starts_on: '2026-02-30' }));
   assert.throws(() => academicCatalogueInput('terms', { ...term, attendance_threshold: '101' }));
 });

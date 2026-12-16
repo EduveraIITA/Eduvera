@@ -2,6 +2,7 @@ import { countLabel, personInitials, workspaceDateLabel, workspaceStatusLabel } 
 import { DiscardRetainedPeopleReview } from './people/DiscardRetainedPeopleReview';
 import { discardPeopleReview } from '../lib/discard-people-review';
 import { useEnrollmentAcademicSetup } from '../lib/use-enrollment-academic-setup';
+import { academicSetupStartHref, acceptedProgrammeIntake, isAcademicSetupReturn, programmeIntakeEndpoint, programmeIntakeRefreshPath } from '../lib/academic-setup-entry';
 import { peopleEditorCanRetain, peopleEditorHasChanges } from '../lib/people-editor-policy';
 import { usePeopleEditorGuard, usePeopleSourceWriter } from './people/usePeopleEditorGuard';
 import { useOperationContext } from '../lib/use-operation-context';
@@ -18,18 +19,20 @@ import { useApi } from '../lib/query';
 import { checkNewPeopleReviewExpiry, enrollmentChangeInput, enrollmentInput, guardianAuthorityBelongsToPerson, guardianAuthorityInput, peopleReviewExpired, validatePeopleReview, workProfileInput, type EnrollmentAction, type EnrollmentChangeReview, type EnrollmentHistory, type EnrollmentLifecycle, type EnrollmentOption, type EnrollmentReview, type GuardianAuthority, type WorkOnboardingItem, type WorkProfile } from '../lib/people-lifecycle';
 import { usePeopleReview } from '../lib/people-review';
 import { Button, Empty, Field, ListGroup, Loading, Notice, Page, Row, SearchField, Section } from '../ui/components';
-import { ControlButton, Disclosure, Facts, InfoDisclosure, SegmentedControl } from '../ui/DomainControls';
+import { ChoiceMenu, ControlButton, Disclosure, Facts, InfoDisclosure, SegmentedControl } from '../ui/DomainControls';
 import { useTheme } from '../ui/theme';
 import { usePeopleCreate } from '../lib/use-people-create';
 import { NativePeopleBulkAdd } from './people/NativePeopleBulkAdd';
 import { useRefreshWorkDepartments, WorkDepartmentField, workDepartmentInput, type WorkDepartment } from './WorkDepartmentField';
+import type { AcademicProgrammeCatalogue } from '../../../packages/contracts/src/wire/features/learning/programmeApi';
+import type { ProgrammeIntake } from '../../../packages/contracts/src/wire/features/people/participationApi';
 export { NativePeopleBulkAdd as NativePeopleBulkCreate } from './people/NativePeopleBulkAdd';
 
 type Props = { href: string; onNavigate: (href: string) => void; retrySource?(): void };
 type Person = { id: string; label: string; affiliations?: string[]; has_account?: boolean; account_state?: 'active' | 'inactive' | 'not_linked'; is_you?: boolean; pending_invitation?: { id: string; expires_at: string; state: 'pending' | 'expired' } };
 type PersonDetail = Person & { first_name: string; last_name: string; revision: number; capabilities?: PeopleCapabilities; affiliation_sources: Array<{ affiliation: string; source: string }>; profile?: { contact_email: string; contact_phone: string }; source_profiles?: Array<{ id: string; kind: string; label: string; href: string }> };
-type Group = { id: string; source_id: string; kind: 'participation' | 'class' | 'organization'; name: string; member_count: number; parent?: { id: string; name: string } | null; href: string | null };
-type GroupDetail = { id: string; name: string; revision: number; member_count: number; member_ids?: string[]; total: number; page_size: number; members: Array<{ person_id: string; label: string; starts_on?: string; ends_on?: string | null }>; parent?: { id: string; name: string; starts_on?: string } | null; source_href?: string | null; capabilities?: { can_manage: boolean }; parent_history?: Array<{ id: string; parent_name: string | null; starts_on: string; ends_on: string | null }> };
+type Group = { id: string; source_id: string; kind: 'participation' | 'class' | 'organization'; name: string; member_count: number; parent?: { id: string; name: string } | null; programme_name?: string | null; href: string | null };
+type GroupDetail = { id: string; name: string; revision: number; member_count: number; member_ids?: string[]; total: number; page_size: number; members: Array<{ person_id: string; label: string; starts_on?: string; ends_on?: string | null }>; parent?: { id: string; name: string; starts_on?: string } | null; source_href?: string | null; programme_intake?: ProgrammeIntake; capabilities?: { can_manage: boolean }; parent_history?: Array<{ id: string; parent_name: string | null; starts_on: string; ends_on: string | null }> };
 type Connection = { id: string; revision: number; type: 'mentor_of' | 'guardian_of'; direction: string; related_person: { id: string; label: string }; starts_on: string | null; ends_on: string | null; source_kind: string; source_href: string | null; can_end: boolean; history?: Array<{ revision: number; effective_on: string; reason: string }> };
 type Invitation = { id: string; person_id: string | null; school_id: string; email: string; expires_at: string; accepted_at: string | null; revoked_at: string | null; delivery?: string | null };
 type PeoplePage<T> = { results: T[]; page: number; page_size: number; total: number; capabilities?: { can_invite?: boolean; can_manage_enrollment?: boolean } };
@@ -40,6 +43,10 @@ const pageOf = (value: string | null) => Math.max(1, Number.parseInt(value ?? '1
 const queryOf = (href: string) => new URLSearchParams(href.split('?')[1] ?? '');
 function hrefWith(href: string, values: Record<string, string>) { const query = queryOf(href); for (const [key, value] of Object.entries(values)) { if (value) query.set(key, value); else query.delete(key); } return `${href.split('?')[0]}${query.size ? `?${query}` : ''}`; }
 function access(person: Person) { return person.account_state === 'inactive' ? 'App account inactive' : person.has_account ? `App account${person.is_you ? ' · You' : ''}` : person.pending_invitation ? `Invitation ${person.pending_invitation.state}` : 'No app account'; }
+function groupDescription(group: Group) {
+  const category = group.programme_name || (group.kind === 'participation' ? 'Participation group' : group.kind === 'organization' ? 'Organization' : 'Class');
+  return `${countLabel(group.member_count, 'member')} · ${category}${group.parent ? `\nWithin ${group.parent.name}` : ''}`;
+}
 const errorMessage = (cause: unknown) => cause instanceof Error ? cause.message : 'This could not be confirmed.';
 function Pagination({ page, total, size, onPage }: { page: number; total: number; size: number; onPage: (page: number) => void }) { const { colors } = useTheme(); const pages = Math.max(1, Math.ceil(total / Math.max(1, size))); return pages > 1 || page > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><ControlButton title="Previous" disabled={page <= 1} onPress={() => onPage(page - 1)} /><Text style={{ color: colors.muted, fontSize: 14, lineHeight: 21 }}>Page {page} of {pages}</Text><ControlButton title="Next" disabled={page >= pages} onPress={() => onPage(page + 1)} /></View> : null; }
 function Pending({ writer, onNavigate }: { writer: Writer; onNavigate: Props['onNavigate'] }) {
@@ -83,8 +90,17 @@ function PeopleWorkspace(props: Props & { schoolId: string; sourcePaused?: boole
   const groupId = query.get('group_id') || (segments.includes('groups') ? segments[segments.indexOf('groups') + 1] : null);
   const navigation = useCampusNavigation(props.href);
   const [workProfileSaved, setWorkProfileSaved] = useState(false);
+  const [savedIntake, setSavedIntake] = useState<string | null>(null);
   const recoveryPath = personId ? `${rootOf(props.schoolId)}/participants/${encodeURIComponent(personId)}` : `${rootOf(props.schoolId)}/participants?page=1`;
-  const pendingWriter = useNativePendingAction<PersonDetail | PeoplePage<Person>>({captureOperation: useOperationContext(JSON.stringify([props.href, recoveryPath])),  scope: { actorId: user!.id, schoolId: props.schoolId, mode: environment.mode, namespaceId: environment.namespace_id ?? null, origin: getApiOrigin() }, domain: 'people', ownerHref: props.href, refreshPath: recoveryPath, accepted: async (value, assertCurrent, action) => {
+  const pendingWriter = useNativePendingAction<PersonDetail | PeoplePage<Person>>({captureOperation: useOperationContext(JSON.stringify([props.href, recoveryPath])),  scope: { actorId: user!.id, schoolId: props.schoolId, mode: environment.mode, namespaceId: environment.namespace_id ?? null, origin: getApiOrigin() }, domain: 'people', ownerHref: props.href, refreshPath: recoveryPath, resolveRefreshPath: programmeIntakeRefreshPath, accepted: async (value, assertCurrent, action) => {
+    const intakeId = acceptedProgrammeIntake(value, action);
+    if (intakeId) {
+      await client.invalidateQueries({ queryKey: ['campus', scopeKey], refetchType: 'none' });
+      assertCurrent();
+      client.setQueryData(['campus', scopeKey, action.refreshPath + '?page=1'], value);
+      setSavedIntake(intakeId);
+      return;
+    }
     const addingWork = query.get('edit') === 'add_work' && action.method === 'POST' &&
       action.endpoint === `/api/v1/schools/${encodeURIComponent(props.schoolId)}/staff/profiles/` && action.source?.sourceId === personId;
     if (addingWork && (!value || !('id' in value) || value.id !== personId || !value.source_profiles?.some(profile => profile.kind === 'work'))) {
@@ -98,6 +114,10 @@ function PeopleWorkspace(props: Props & { schoolId: string; sourcePaused?: boole
       navigation.complete(hrefWith(props.href, { edit: '' }));
     }
   }, [workProfileSaved, pendingWriter.action, pendingWriter.busy, navigation.complete, props.href]);
+  useEffect(() => {
+    if (!savedIntake || pendingWriter.action || pendingWriter.busy) return;
+    navigation.complete(hrefWith('/areas/people/participants', { view: 'groups', group_id: savedIntake, from_academic_start: '1' }));
+  }, [savedIntake, pendingWriter.action, pendingWriter.busy, navigation.complete]);
   const pausedWriter = usePeopleSourceWriter(pendingWriter, !!props.sourcePaused);
   const writer = props.sourcePaused ? { ...pausedWriter, error: pausedWriter.error || 'The original person source could not refresh. Your edits are kept; retry the source before saving.' } : pausedWriter;
   if (environment.unavailable) return <Page title="People"><Empty title="Simulation unavailable" message="Return to Live or recover this Simulation before opening People." /></Page>;
@@ -116,6 +136,7 @@ function Directory({ href, onNavigate, schoolId, writer: sourceWriter }: Context
   const writer = usePeopleSourceWriter(sourceWriter, !!people.error || groups && !!groupList.error);
   const result = groups ? groupList : people, canCreate = peopleEditorCanRetain(people.data, people.error) && people.data?.capabilities?.can_manage_enrollment === true;
   const edit = query.get('edit'), close = () => onNavigate(hrefWith(href, { edit: '' }));
+  const academicOrigin = isAcademicSetupReturn(href);
   const chooser = hrefWith(href, { edit: 'add_options' });
   const open = (mode: string) => onNavigate(hrefWith(href, { edit: mode }));
   const staffAccess = useApi<{ mode: string }>(edit === 'add_options' && canCreate
@@ -138,8 +159,15 @@ function Directory({ href, onNavigate, schoolId, writer: sourceWriter }: Context
   </Page>;
   if (edit === 'add' && canCreate) return <Page title="Import people" avoidDockOverlap>
     <DiscardRetainedPeopleReview writer={writer} />
-    <ScreenBack title="Add people" preferFallback fallbackHref={chooser} disabled={writer.busy} />
-    <NativePeopleBulkAdd href={href} onDone={close} onClose={() => onNavigate(chooser)} />
+    <ScreenBack title={academicOrigin ? 'Academic setup' : 'Add people'} preferFallback fallbackHref={academicOrigin ? academicSetupStartHref : chooser} disabled={writer.busy} />
+    <NativePeopleBulkAdd href={href} onDone={academicOrigin ? () => onNavigate(academicSetupStartHref) : close}
+      onClose={() => onNavigate(academicOrigin ? academicSetupStartHref : chooser)} />
+  </Page>;
+  if (edit === 'create_intake' && academicOrigin && groups) return <Page title="Add a programme intake" avoidDockOverlap>
+    <ScreenBack title="Academic setup" preferFallback fallbackHref={academicSetupStartHref} disabled={writer.busy} />
+    <Pending writer={writer} onNavigate={onNavigate} />
+    {people.isPending ? <Loading /> : !canCreate ? <Empty title="People management access could not be confirmed" message={people.error?.message} />
+      : <ProgrammeIntakeFields schoolId={schoolId} writer={writer} onNavigate={onNavigate} />}
   </Page>;
   if (edit === 'add_person' && canCreate) return <Page title="Add a campus person" header={null} avoidDockOverlap>
     <ScreenBack title="Add people" preferFallback fallbackHref={chooser} disabled={writer.busy} />
@@ -151,7 +179,7 @@ function Directory({ href, onNavigate, schoolId, writer: sourceWriter }: Context
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}><View style={{ flex: 1, minWidth: 170 }}><SegmentedControl label="People directory view" value={groups ? 'groups' : 'people'} options={[{ value: 'people', label: 'People' }, { value: 'groups', label: 'Groups' }]} onChange={value => onNavigate(hrefWith('/areas/people/participants', { view: value === 'groups' ? 'groups' : '', page: '' }))} /></View>{canCreate && !edit ? <ControlButton title={groups ? 'Create group' : 'Add people'} kind="primary" disabled={writer.locked} onPress={() => onNavigate(hrefWith(href, { edit: groups ? 'create_group' : 'add_options' }))} /> : null}</View>
     {edit === 'create_group' && canCreate ? <GroupEditor schoolId={schoolId} writer={writer} onClose={close} /> : null}
     <SearchField label={groups ? 'Find a group' : 'Find a person'} value={search} onChangeText={value => setSearch(value.slice(0, 80))} placeholder={groups ? 'Group name' : 'Person name'} onSubmit={() => onNavigate(hrefWith(href, { search: search.trim(), page: '' }))} onClear={() => { setSearch(''); onNavigate(hrefWith(href, { search: '', page: '' })); }} />
-    {result.isPending ? <Loading /> : result.isError ? <Empty title={`${groups ? 'Groups' : 'People'} could not load`} message={result.error.message} onRetry={() => void result.refetch()} /> : !result.data?.results.length ? <Empty title={search ? 'No matches' : groups ? 'No groups available' : 'No people available'} message={search ? 'Try another name or clear the search.' : 'Your current campus access determines what appears here.'} /> : <Section title={`${groups ? countLabel(result.data.total, 'group') : countLabel(result.data.total, 'person', 'people')}`}><ListGroup><View style={{ paddingHorizontal: 16 }}>{groups ? groupList.data?.results.map((group, index) => <Row key={group.id} variant="plain" separator={index > 0} icon={group.kind === 'class' ? 'classes' : group.kind === 'organization' ? 'organization' : 'groups'} title={group.name} detail={`${countLabel(group.member_count, 'member')} · ${group.kind === 'participation' ? 'Participation group' : group.kind === 'organization' ? 'Organization' : 'Class'}${group.parent ? `\nWithin ${group.parent.name}` : ''}`} onPress={() => onNavigate(hrefWith('/areas/people/participants', { view: 'groups', group_id: group.source_id, group_kind: group.kind }))} />) : people.data?.results.map((person, index) => <Row key={person.id} variant="plain" separator={index > 0} icon="person" title={person.label} detail={(person.affiliations ?? []).map(peopleAffiliationLabel).join(' · ') || 'Campus person'} status={access(person)} onPress={() => onNavigate(hrefWith(href, { person_id: person.id, edit: '' }))} />)}</View></ListGroup></Section>}
+    {result.isPending ? <Loading /> : result.isError ? <Empty title={`${groups ? 'Groups' : 'People'} could not load`} message={result.error.message} onRetry={() => void result.refetch()} /> : !result.data?.results.length ? <Empty title={search ? 'No matches' : groups ? 'No groups available' : 'No people available'} message={search ? 'Try another name or clear the search.' : 'Your current campus access determines what appears here.'} /> : <Section title={`${groups ? countLabel(result.data.total, 'group') : countLabel(result.data.total, 'person', 'people')}`}><ListGroup><View style={{ paddingHorizontal: 16 }}>{groups ? groupList.data?.results.map((group, index) => <Row key={group.id} variant="plain" separator={index > 0} icon={group.kind === 'class' ? 'classes' : group.kind === 'organization' ? 'organization' : 'groups'} title={group.name} detail={groupDescription(group)} onPress={() => onNavigate(hrefWith('/areas/people/participants', { view: 'groups', group_id: group.source_id, group_kind: group.kind }))} />) : people.data?.results.map((person, index) => <Row key={person.id} variant="plain" separator={index > 0} icon="person" title={person.label} detail={(person.affiliations ?? []).map(peopleAffiliationLabel).join(' · ') || 'Campus person'} status={access(person)} onPress={() => onNavigate(hrefWith(href, { person_id: person.id, edit: '' }))} />)}</View></ListGroup></Section>}
     {result.data ? <Pagination page={result.data.page ?? page} total={result.data.total} size={result.data.page_size} onPage={next => onNavigate(hrefWith(href, { page: String(next) }))} /> : null}
   </Page>;
 }
@@ -255,10 +283,16 @@ function GroupProfile({ href, onNavigate, schoolId, writer: sourceWriter, id }: 
   const current = peopleEditorCanRetain(group.data, group.error) ? group.data : undefined, edit = query.get('edit'), close = () => onNavigate(hrefWith(href, { edit: '' }));
   const writer = usePeopleSourceWriter(sourceWriter, !!group.error || !current);
   return <Page title={current?.name ?? 'Group'} subtitle={current ? countLabel(current.member_count, 'member') : 'Campus group'} refreshing={group.isRefetching} onRefresh={() => void group.refetch()}>
-    <ScreenBack title="Back to groups" fallbackHref={'/areas/people/participants?view=groups'} /><Pending writer={writer} onNavigate={onNavigate} />
+    <ScreenBack title={isAcademicSetupReturn(href) ? 'Academic setup' : 'Back to groups'}
+      preferFallback={isAcademicSetupReturn(href)} fallbackHref={isAcademicSetupReturn(href) ? academicSetupStartHref : '/areas/people/participants?view=groups'} /><Pending writer={writer} onNavigate={onNavigate} />
     {group.isPending ? <Loading /> : !current ? <Empty title="Group unavailable" message={group.error?.message} onRetry={() => void group.refetch()} /> : <>
       {group.error ? <><Notice tone="warning" message="The latest group could not refresh. Your edits are kept; saving is paused until the source is confirmed." /><ControlButton title="Retry group refresh" onPress={() => void group.refetch()} /></> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{!native && current.capabilities?.can_manage && !edit ? <ControlButton title="Edit dated members" disabled={writer.locked} onPress={() => onNavigate(hrefWith(href, { edit: 'members' }))} /> : null}{current.source_href ? <ControlButton title="Open group source" onPress={() => onNavigate(current.source_href!)} /> : null}</View>
+      {current.programme_intake ? <Facts items={[
+        { label: 'Programme', value: current.programme_intake.programme_name },
+        { label: 'Intake', value: current.programme_intake.intake_label },
+        ...(current.programme_intake.starting_stage ? [{ label: 'Starting stage', value: current.programme_intake.starting_stage }] : []),
+      ]} /> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{!native && current.capabilities?.can_manage && !edit ? <ControlButton title={current.programme_intake && !current.member_count ? 'Add members' : 'Edit dated members'} disabled={writer.locked} onPress={() => onNavigate(hrefWith(href, { edit: 'members' }))} /> : null}{current.source_href ? <ControlButton title="Open group source" onPress={() => onNavigate(current.source_href!)} /> : null}</View>
       {native && current.parent ? <Facts items={[{ label: 'Parent group', value: current.parent.name }]} /> : null}
       {!native && current.capabilities?.can_manage && edit === 'members' ? <GroupEditor schoolId={schoolId} group={current} writer={writer} onClose={close} /> : !native && current.capabilities?.can_manage && edit === 'parent' ? <GroupParentEditor schoolId={schoolId} group={current} writer={writer} onClose={close} /> : null}
       <Section title="Members">{current.members.length ? <ListGroup><View style={{ paddingHorizontal: 16 }}>{current.members.map((member, index) => <Row key={member.person_id} variant="plain" separator={index > 0} title={member.label} detail={member.starts_on ? `From ${member.starts_on}${member.ends_on ? ` to ${member.ends_on}` : ''}` : undefined} onPress={() => onNavigate(`/areas/people/participants/${encodeURIComponent(member.person_id)}`)} />)}</View></ListGroup> : <Empty title="No members on this page" />}<Pagination page={page} total={current.total} size={current.page_size} onPage={next => onNavigate(hrefWith(href, { group_page: String(next) }))} /></Section>
@@ -270,6 +304,45 @@ function GroupProfile({ href, onNavigate, schoolId, writer: sourceWriter, id }: 
       <InfoDisclosure title="About group membership"><Notice message="Membership describes a connection. Operational authority and app access are managed separately. Published activities retain their captured roster until a plan change is published." /></InfoDisclosure>
     </>}
   </Page>;
+}
+
+function ProgrammeIntakeFields({ schoolId, writer, onNavigate }: Pick<ContextProps, 'schoolId' | 'writer' | 'onNavigate'>) {
+  const programmes = useApi<AcademicProgrammeCatalogue>('/api/v1/learning/offerings/programmes/');
+  const [programmeId, setProgrammeId] = useState(''), [intake, setIntake] = useState(''), [stage, setStage] = useState('');
+  const [review, setReview] = useState(false), [submitted, setSubmitted] = useState(false), [error, setError] = useState('');
+  const guard = usePeopleEditorGuard({ source: schoolId + ':programme-intake', busy: writer.busy,
+    dirty: !writer.action && !submitted && !!(programmeId || intake || stage), onError: setError });
+  if (programmes.isPending) return <Loading />;
+  const catalogue = programmes.isSuccess && !programmes.isError && programmes.data?.school_id === schoolId ? programmes.data : null;
+  if (!catalogue) return <Empty title="Programme access could not be confirmed" message={programmes.error?.message} onRetry={() => void programmes.refetch()} />;
+  if (!catalogue.programmes.length) return <><Empty title="Add a programme first" />
+    <Button title="Add programme" onPress={() => onNavigate('/areas/messages/assignments?view=programmes&programme=new&from_academic_start=1&then=intake')} />
+  </>;
+  if (writer.action) return null;
+  const programme = catalogue.programmes.find(item => item.id === programmeId);
+  const disabled = writer.locked || !programme || !intake.trim();
+  return review ? <>
+    <Facts items={[{ label: 'Programme', value: programme?.name ?? 'Choose again' }, { label: 'Intake', value: intake.trim() },
+      ...(stage.trim() ? [{ label: 'Starting stage', value: stage.trim() }] : [])]} />
+    <Notice message="Add members after saving. People join courses through their own enrolments." />
+    <Button title="Create intake" disabled={disabled} busy={writer.busy} onPress={() => {
+      if (disabled || !programme) return;
+      setSubmitted(true);
+      void writer.run({ endpoint: programmeIntakeEndpoint(schoolId), serverKey: 'idempotency_key', replayPolicy: 'same_request',
+        body: { name: intake.trim(), programme_intake: { programme_id: programme.id, intake_label: intake.trim(), starting_stage: stage.trim() || null } } })
+        .then(saved => { if (!saved) setSubmitted(false); });
+    }} />
+    <ControlButton title="Keep editing" disabled={writer.locked} onPress={() => setReview(false)} />
+  </> : <>
+    <ChoiceMenu label="Programme" showLabel value={programmeId}
+      options={[{ value: '', label: 'Choose a programme' }, ...catalogue.programmes.map(item => ({ value: item.id, label: item.name }))]}
+      disabled={writer.locked} onChange={setProgrammeId} />
+    <Field label="Intake name" placeholder="e.g. September 2026 intake" value={intake} onChangeText={setIntake} editable={!writer.locked} maxLength={100} />
+    <Field label="Starting stage · optional" placeholder="e.g. Year 1" value={stage} onChangeText={setStage} editable={!writer.locked} maxLength={100} />
+    {error ? <Notice tone="warning" message={error} /> : null}
+    <Button title="Review intake" disabled={disabled} onPress={() => setReview(true)} />
+    <ControlButton title="Cancel" disabled={writer.locked} onPress={() => guard.leave(() => onNavigate(academicSetupStartHref))} />
+  </>;
 }
 
 function GroupEditor({ schoolId, group, writer, onClose }: { schoolId: string; group?: GroupDetail; writer: Writer; onClose(): void }) {

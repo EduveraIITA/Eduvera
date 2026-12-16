@@ -30,10 +30,12 @@ describe.skipIf(!enabled || !target)('Published asset operations in actual isola
   it('verifies and reopens a fault, publishes and cancels an exact located event only in one branch, while Live and a sibling remain unchanged', async () => {
     const f = await createCampusOperationsFixture(db), store = new SimulationSnapshotStore(source, requireIsolatedTestDatabaseUrl(target), 3);
     const opened: DatabaseService[] = [], namespaces: string[] = [];
-    let repairId = '', eventId = '';const otherRepairIds:string[]=[];
+    let repairId = '', eventId = '', regionalCampusId = '';const otherRepairIds:string[]=[];
     try {
       await f.run(async () => {
-        const remoteCampus=await f.topology.createCampus(f.user,f.schoolId,{name:'Remote field campus',code:'FIELD',campus_type:'branch'},resourceLoanRequest(f.user));
+        const remoteCampus=await f.topology.createCampus(f.user,f.schoolId,{name:'Remote field campus',code:'FIELD',campus_type:'branch',
+          country_code:'gb',state:'England',timezone:'Europe/London'},resourceLoanRequest(f.user));
+        regionalCampusId = remoteCampus.id;
         const remotePlace=await f.topology.createSpace(f.user,f.schoolId,{campus_id:remoteCampus.id,name:'Field workshop',code:'FIELD-W',kind:'workshop'},resourceLoanRequest(f.user));
         for(let index=0;index<21;index++)otherRepairIds.push((await f.facilities.report(f.user,f.schoolId,{...command(0),space_id:remotePlace.id,problem:`Field workshop repair ${index+1}`})).id);
         const repair = await f.facilities.report(f.user, f.schoolId, { ...command(0), holding_id: f.holdingId,
@@ -60,6 +62,18 @@ describe.skipIf(!enabled || !target)('Published asset operations in actual isola
       };
       const world = await open(), sibling = await open();
       await world.run(async () => {
+        const region = await world.database.selectFrom('institution_campuses').selectAll().where('id', '=', regionalCampusId).executeTakeFirstOrThrow();
+        expect(region).toMatchObject({ country_code: 'GB', state: 'England', timezone: 'Europe/London' });
+        const input = { name: region.name, code: region.code, campus_type: region.campus_type,
+          expected_revision: region.revision, timezone: 'Europe/Dublin', state: 'Leinster', country_code: 'IE' };
+        const regional = await world.topology.updateCampus(f.user, f.schoolId, regionalCampusId, input, resourceLoanRequest(f.user));
+        expect(regional).toMatchObject({ country_code: 'IE', state: 'Leinster', timezone: 'Europe/Dublin' });
+        await expect(world.topology.updateCampus(f.user, f.schoolId, regionalCampusId, input, resourceLoanRequest(f.user))).rejects.toThrow('Campus details changed');
+        const { country_code: omitted, ...legacy } = input;
+        expect(omitted).toBe('IE');
+        expect(await world.topology.updateCampus(f.user, f.schoolId, regionalCampusId,
+          { ...legacy, expected_revision: regional.revision }, resourceLoanRequest(f.user))).toMatchObject({ country_code: 'IE' });
+
         let map = await world.operations.view(f.borrower, f.schoolId, { campus_id: f.campusId });
         expect(map.environment).toEqual({ kind: 'simulation', namespace_id: world.namespace });
         expect(map.assets[0]).toMatchObject({ signal: { state: 'reported_fault', impact: 'not_working' }, repairs: [] });
@@ -104,6 +118,9 @@ describe.skipIf(!enabled || !target)('Published asset operations in actual isola
         await expect(world.operations.view(f.borrower, f.schoolId, { campus_id: f.campusId })).rejects.toThrow();
       });
       const unchanged = async (services: ReturnType<typeof campusOperationsServices>, database: DatabaseService) => {
+        expect(await database.selectFrom('institution_campuses').select(['country_code', 'state', 'timezone'])
+          .where('id', '=', regionalCampusId).executeTakeFirstOrThrow())
+          .toEqual({ country_code: 'GB', state: 'England', timezone: 'Europe/London' });
         expect(await services.facilities.detail(f.user, f.schoolId, repairId)).toMatchObject({ state: 'reported', revision: 1, asset_impact: 'not_working' });
         expect(await services.events.detail(f.user, eventId, f.schoolId)).toMatchObject({ status: 'draft', revision: 1, space_id: f.placeId });
         expect((await services.operations.view(f.borrower, f.schoolId, { campus_id: f.campusId })).assets[0]?.signal).toMatchObject({ state: 'reported_fault', open_reports: 1 });

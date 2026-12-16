@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 import { sql, type Transaction } from "kysely";
 import { z } from "zod";
@@ -14,6 +14,7 @@ import { SchoolEventService } from "../school/school-event.service.js";
 import type { CampusModelEntitySnapshot } from "../campus-model-core/contracts.js";
 import { PEOPLE_RELATIONSHIP_PROJECTION_PORT, type PeopleRelationshipEdge, type PeopleRelationshipProjectionPort } from "../campus-model-core/people-relationship-projection.port.js";
 import { participantNameCheckSchema, readParticipantNameMatches } from "./participant-name-check.js";
+import type { ProgrammeIntake } from "../../../packages/contracts/src/wire/features/people/participationApi.js";
 
 const uuid = z.string().uuid();
 const paging = z.object({ search: z.string().trim().max(80).default(""), page: z.coerce.number().int().min(1).max(100000).default(1) }).strict();
@@ -49,6 +50,15 @@ export const participationGroupSchema = z.object({
     new Set(value.expected_people.map(person => person.id)).size === value.expected_people.length &&
     value.expected_people.every(person => value.person_ids.includes(person.id))), 'Review every selected person.')
   .refine((value) => !value.ends_on || value.ends_on >= value.starts_on, "Group end must not precede its start.");
+const programmeIntakeCreateSchema = z.strictObject({
+  name: z.string().trim().min(1).max(150),
+  programme_intake: z.strictObject({
+    programme_id: uuid,
+    intake_label: z.string().trim().min(1).max(100),
+    starting_stage: z.string().trim().min(1).max(100).nullable().default(null),
+  }),
+  idempotency_key: uuid,
+});
 export const replaceMembersSchema = z.object({
   person_ids: z.array(uuid).min(1).max(2000), effective_on: z.iso.date(), expected_revision: z.number().int().positive(), idempotency_key: uuid,
   reviewed_people: z.strictObject({ previous_fingerprint:z.string().regex(/^[a-f0-9]{64}$/u),proposed:revisionSelection }).optional(),
@@ -139,10 +149,12 @@ export class ParticipationPeopleService {
 
   private async command<T>(req: AuthenticatedRequest, schoolId: string, key: string, input: unknown,
     target: CampusModelEntitySnapshot, expectedRevision: number,
-    execute: (db: Transaction<Database>, prepared: PreparedDomainCommand) => Promise<T>, auditMetadata?: () => Record<string, unknown>): Promise<T> {
+    execute: (db: Transaction<Database>, prepared: PreparedDomainCommand) => Promise<T>, auditMetadata?: () => Record<string, unknown>,
+    authorizeMore?: (db: Transaction<Database>) => Promise<void>): Promise<T> {
     const hash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
     return this.db.transaction().execute(async (db) => {
       await this.authorize(db, req.authUser, schoolId);
+      await authorizeMore?.(db);
       const actor = await this.identity.resolveAccountEndpoint(db, { school_id: schoolId, user_id: req.authUser.id, at: executionNow().toISOString() });
       if (!actor.acting) throw new ConflictException("Current app access is required before changing People data or retrying a change.");
       await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`people:${schoolId}:${req.authUser.id}:${key}`},0))`.execute(db);
@@ -317,18 +329,38 @@ export class ParticipationPeopleService {
   }
 
   createGroup(req: AuthenticatedRequest, schoolId: string, raw: unknown) {
-    const input = participationGroupSchema.parse(raw);
+    const input = z.union([participationGroupSchema, programmeIntakeCreateSchema]).parse(raw);
     const id = randomUUID();
+    const intake = "programme_intake" in input ? input.programme_intake : undefined;
     return this.command(req, schoolId, input.idempotency_key, input,
       { kind: "participation_group", domain: "people", domain_id: id, label: input.name, lifecycle_state: "active", source_revision: 1, metadata: {} }, 0,
       async (db, prepared) => {
-        await this.peopleExist(db, schoolId, input.person_ids, input.expected_people);
-        await sql`INSERT INTO participation_groups(id,school_id,name,created_by,created_at) VALUES(${id}::uuid,${schoolId}::uuid,${input.name},${req.authUser.id}::uuid,${executionNow().toISOString()}::timestamptz)`.execute(db);
-        await sql`INSERT INTO participation_group_members(school_id,group_id,person_id,starts_on,ends_on,created_by,recorded_at)
-          SELECT ${schoolId}::uuid,${id}::uuid,person_id,${input.starts_on}::date,${input.ends_on}::date,${req.authUser.id}::uuid,${executionNow().toISOString()}::timestamptz FROM unnest(${input.person_ids}::uuid[]) person_id`.execute(db);
+        let savedIntake: ProgrammeIntake | undefined;
+        if (intake) {
+          const programme = await db.selectFrom("academic_programmes").select(["id", "name"])
+            .where("school_id", "=", schoolId).where("id", "=", intake.programme_id).forUpdate().executeTakeFirst();
+          if (!programme) throw new BadRequestException("Choose a current programme from this institution.");
+          const existing = (await sql`SELECT 1 FROM participation_groups WHERE school_id=${schoolId}::uuid
+            AND academic_programme_id=${programme.id}::uuid AND lower(intake_label)=lower(${intake.intake_label}) AND is_active`.execute(db)).rows[0];
+          if (existing) throw new BadRequestException("This programme already has that intake. Open the existing group.");
+          savedIntake = { ...intake, programme_name: programme.name };
+        }
+        if ("person_ids" in input) await this.peopleExist(db, schoolId, input.person_ids, input.expected_people);
+        await sql`INSERT INTO participation_groups(id,school_id,name,created_by,created_at,academic_programme_id,intake_label,starting_stage)
+          VALUES(${id}::uuid,${schoolId}::uuid,${input.name},${req.authUser.id}::uuid,${executionNow().toISOString()}::timestamptz,
+            ${intake?.programme_id ?? null}::uuid,${intake?.intake_label ?? null},${intake?.starting_stage ?? null})`.execute(db);
+        if ("person_ids" in input) {
+          await sql`INSERT INTO participation_group_members(school_id,group_id,person_id,starts_on,ends_on,created_by,recorded_at)
+            SELECT ${schoolId}::uuid,${id}::uuid,person_id,${input.starts_on}::date,${input.ends_on}::date,${req.authUser.id}::uuid,${executionNow().toISOString()}::timestamptz FROM unnest(${input.person_ids}::uuid[]) person_id`.execute(db);
+        }
         await this.projectMembers(db, req, schoolId, { id, name: input.name, revision: 1, is_active: true }, prepared);
-        return { id, name: input.name, revision: 1, ...(input.expected_people ? { review_id:input.idempotency_key,school_id:schoolId } : {}) };
-      });
+        return { id, name: input.name, revision: 1, ...(savedIntake ? { programme_intake: savedIntake } : {}),
+          ...(savedIntake || "expected_people" in input && input.expected_people ? { review_id: input.idempotency_key, school_id: schoolId } : {}) };
+      }, intake ? () => ({ programme_id: intake.programme_id, academic_intake_created: true }) : undefined,
+      intake ? async db => {
+        if ((await effectiveSchoolAccess(db, req.authUser.id, schoolId)).role !== "admin")
+          throw new ForbiddenException("Current institution administrator access is required to set up a programme intake.");
+      } : undefined);
   }
 
   async replaceMembers(req: AuthenticatedRequest, schoolId: string, id: string, raw: unknown) {
@@ -485,7 +517,7 @@ export class ParticipationPeopleService {
       await this.authorize(db, user, schoolId);
       const administrator = (await effectiveSchoolAccess(db, user.id, schoolId)).role === "admin";
       const date = await this.today(db, schoolId), pattern = `%${input.search.replace(/[\\%_]/g, "\\$&")}%`;
-      const result = await sql<{ results: Array<{ id: string; kind: "participation" | "class" | "organization"; name: string; member_count: number; parent: { id: string; name: string } | null }>; total: number }>`
+      const result = await sql<{ results: Array<{ id: string; kind: "participation" | "class" | "organization"; name: string; member_count: number; parent: { id: string; name: string } | null; programme_name: string | null }>; total: number }>`
         WITH catalogue AS (
           SELECT g.id,'participation'::text AS kind,g.name,
             (SELECT count(*)::int FROM participation_group_members m JOIN school_people p ON p.school_id=m.school_id AND p.id=m.person_id
@@ -493,22 +525,24 @@ export class ParticipationPeopleService {
             (SELECT jsonb_build_object('id',parent.id,'name',parent.name) FROM participation_group_parents edge
               JOIN participation_groups parent ON parent.school_id=edge.school_id AND parent.id=edge.parent_group_id
               WHERE edge.school_id=g.school_id AND edge.group_id=g.id AND edge.starts_on<=${date}::date AND (edge.ends_on IS NULL OR edge.ends_on>=${date}::date)
-              ORDER BY edge.starts_on DESC LIMIT 1) AS parent FROM participation_groups g WHERE g.school_id=${schoolId}::uuid AND g.is_active
+              ORDER BY edge.starts_on DESC LIMIT 1) AS parent,programme.name AS programme_name
+            FROM participation_groups g LEFT JOIN academic_programmes programme ON programme.school_id=g.school_id AND programme.id=g.academic_programme_id
+            WHERE g.school_id=${schoolId}::uuid AND g.is_active
           UNION ALL SELECT c.id,'class','Class '||c.grade||c.section||' · '||c.academic_year,
             (SELECT count(DISTINCT student.person_id)::int FROM enrollments e JOIN students student ON student.id=e.student_id AND student.school_id=c.school_id
               JOIN school_people person ON person.school_id=student.school_id AND person.id=student.person_id AND person.retired_at IS NULL
               JOIN academic_terms term ON term.id=e.term_id AND term.school_id=c.school_id
               WHERE e.class_section_id=c.id AND e.enrolled_on<=${date}::date AND (e.inactive_from IS NULL OR e.inactive_from>${date}::date)
-                AND term.starts_on<=${date}::date AND term.ends_on>=${date}::date),NULL::jsonb
+                AND term.starts_on<=${date}::date AND term.ends_on>=${date}::date),NULL::jsonb,NULL::text
             FROM class_sections c WHERE c.school_id=${schoolId}::uuid
           UNION ALL SELECT n.id,'organization',n.name,
             (SELECT count(DISTINCT profile.person_id)::int FROM organization_node_members member JOIN staff_profiles profile
               ON profile.school_id=member.school_id AND profile.id=member.staff_id
               JOIN school_people person ON person.school_id=profile.school_id AND person.id=profile.person_id AND person.retired_at IS NULL
               WHERE member.school_id=n.school_id AND member.node_id=n.id),
-            (SELECT jsonb_build_object('id',parent.id,'name',parent.name) FROM organization_nodes parent WHERE parent.school_id=n.school_id AND parent.id=n.parent_id)
+            (SELECT jsonb_build_object('id',parent.id,'name',parent.name) FROM organization_nodes parent WHERE parent.school_id=n.school_id AND parent.id=n.parent_id),NULL::text
             FROM organization_nodes n WHERE n.school_id=${schoolId}::uuid AND ${administrator}
-        ), filtered AS (SELECT * FROM catalogue WHERE name ILIKE ${pattern}), page AS (
+        ), filtered AS (SELECT * FROM catalogue WHERE name ILIKE ${pattern} OR programme_name ILIKE ${pattern}), page AS (
           SELECT * FROM filtered ORDER BY lower(name),kind,id LIMIT 25 OFFSET ${(input.page - 1) * 25}
         ) SELECT COALESCE((SELECT jsonb_agg(to_jsonb(page) ORDER BY lower(name),kind,id) FROM page),'[]'::jsonb) AS results,
           (SELECT count(*)::int FROM filtered) AS total`.execute(db);
@@ -552,6 +586,10 @@ export class ParticipationPeopleService {
       await this.authorize(db, user, schoolId);
       const group = (await sql<GroupRow>`SELECT id,name,revision,is_active FROM participation_groups WHERE school_id=${schoolId}::uuid AND id=${id}::uuid AND is_active`.execute(db)).rows[0];
       if (!group) throw new NotFoundException("Group not found in this institution.");
+      const intake = (await sql<ProgrammeIntake>`SELECT programme.id AS programme_id,programme.name AS programme_name,
+        g.intake_label,g.starting_stage FROM participation_groups g
+        JOIN academic_programmes programme ON programme.id=g.academic_programme_id AND programme.school_id=g.school_id
+        WHERE g.school_id=${schoolId}::uuid AND g.id=${id}::uuid`.execute(db)).rows[0];
       const date = await this.today(db, schoolId);
       const memberIds = (await sql<{ person_id: string }>`SELECT m.person_id FROM participation_group_members m JOIN school_people p ON p.school_id=m.school_id AND p.id=m.person_id
         WHERE m.school_id=${schoolId}::uuid AND m.group_id=${id}::uuid AND p.retired_at IS NULL AND m.starts_on<=${date}::date
@@ -572,6 +610,7 @@ export class ParticipationPeopleService {
         WHERE edge.school_id=${schoolId}::uuid AND edge.group_id=${id}::uuid AND edge.starts_on<=${date}::date
           AND (edge.ends_on IS NULL OR edge.ends_on>=${date}::date) ORDER BY edge.starts_on DESC LIMIT 1`.execute(db)).rows[0];
       return { ...group, members, member_ids: memberIds, member_count: memberIds.length,
+        ...(intake ? { programme_intake: intake } : {}),
         parent: activeParent ? { id: activeParent.parent_group_id, name: activeParent.parent_name, starts_on: activeParent.starts_on } : null,
         parent_history: parentHistory, page: input.page, page_size: 25, total: memberIds.length, capabilities: { can_manage: true } };
     });

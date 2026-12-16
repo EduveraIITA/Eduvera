@@ -7,6 +7,7 @@ import React, { act, type ComponentType, type PropsWithChildren } from 'react';
 import ts from 'typescript';
 import type { AcademicProgrammeCatalogue } from '../../packages/contracts/src/wire/features/learning/programmeApi';
 import { canRetainScopedRead } from '../src/lib/scoped-read-policy';
+import * as academicSetupEntry from '../src/lib/academic-setup-entry';
 
 const require = createRequire(import.meta.url);
 const { JSDOM } = require('jsdom') as { JSDOM: new (html: string) => { window: Window & typeof globalThis } };
@@ -34,6 +35,7 @@ test('programme list and editor keep their exact back targets and guard unsaved 
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
     '../auth/SessionProvider': { useSession: () => ({ schoolId: 'school', scopeKey: 'fixture' }) },
     '../lib/scoped-read-policy': { canRetainScopedRead },
+    '../lib/academic-setup-entry': academicSetupEntry,
     '../lib/query': { useApi: () => ({ data }) },
     '../ui/BackNavigation': {
       useCampusNavigation: () => ({}),
@@ -86,6 +88,10 @@ test('programme list and editor keep their exact back targets and guard unsaved 
     await render(editor);
     assert.equal(back()?.disabled, true);
     assert.equal(exitGuard?.dirty, true);
+
+    writer.busy = false;
+    await render(programmes + '&from_academic_start=1');
+    assert.equal(back()?.getAttribute('data-back-target'), academicSetupEntry.academicSetupStartHref);
   } finally {
     await act(async () => renderer.unmount());
     Object.assign(global, previous);

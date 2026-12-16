@@ -77,9 +77,9 @@ export function setupGateBody(gate: string, existing: string, operator: string, 
 
 /** Provisioning owns timezone; an existing workspace's goal update owns primary.
  * Keep each request within its exact schema, including purpose-required accounts. */
-export function startingGoalsRequest(values: readonly string[], primary: string, workspace: ProgressiveWorkspace, timezone: string) {
+export function startingGoalsRequest(values: readonly string[], primary: string, workspace: ProgressiveWorkspace, timezone?: string) {
   const selection = startingGoalsBody(values, primary, workspace);
   return workspace.workspace
     ? { path: '/api/v1/onboarding/goals/', method: 'PUT' as const, body: selection }
-    : { path: '/api/v1/onboarding/workspace/', method: 'POST' as const, body: { goals: selection.goals, timezone } };
+    : { path: '/api/v1/onboarding/workspace/', method: 'POST' as const, body: { goals: selection.goals, ...(timezone ? { timezone } : {}) } };
 }

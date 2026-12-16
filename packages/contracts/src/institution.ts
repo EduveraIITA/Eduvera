@@ -1,4 +1,5 @@
 import type { ResourceIconCode } from './resource-icons';
+import type { EducationMode, InstitutionTerminology } from './onboarding';
 interface CatalogRecord { id: string; revision: number; updated_at: string; updated_by: string | null }
 
 export interface Term extends CatalogRecord { name: string; academic_year: string; starts_on: string; ends_on: string; attendance_threshold: string; is_active: boolean; enrollment_count: number; timetable_count: number; register_count: number }
@@ -30,7 +31,7 @@ export interface Administration {
 export interface InstitutionCampus {
   id: string; school_id: string; parent_campus_id: string | null; name: string; code: string; campus_type: "main" | "branch" | "learning_centre" | "virtual";
   status: "active" | "inactive"; is_primary: boolean; address_line: string; city: string; state: string; postal_code: string;
-  timezone: string; revision: number;
+  timezone: string; revision: number; country_code?: string | null;
 }
 
 export const campusSpaceKinds = [
@@ -98,7 +99,8 @@ export interface InstitutionSetup {
   supports_room_exam_setup?: true;
   supports_hostel_eligibility?: true;
   supports_class_creation_placement?: true;
-  school: { id: string; name: string; code: string; timezone: string; institution_kind: string };
+  school: { id: string; name: string; code: string; timezone: string; institution_kind: string; operating_locale?: string | null;
+    starting_country_code?: string | null; education_modes?: EducationMode[]; terminology?: InstitutionTerminology };
   campuses: InstitutionCampus[]; spaces: CampusSpace[]; resource_types: CampusResourceType[]; holdings: CampusResourceHolding[];
   classes: Array<{ id: string; grade: string; section: string; cohort_kind?: ClassSection['cohort_kind']; academic_year: string; class_revision: number; placement_id: string | null; campus_id: string | null; home_space_id: string | null; home_space_name: string | null; home_space_available?: boolean; placement_revision: number | null; effective_from: string | null; effective_until: string | null }>;
   staff: Array<{ id: string; first_name: string; last_name: string; staff_code: string; designation: string; status: string; assignment_id: string | null; campus_id: string | null; assignment_revision: number | null; effective_from: string | null; effective_until: string | null }>;

@@ -5,7 +5,7 @@ import type { EXECUTION_EFFECT_KINDS } from "../campus-model-core/execution-effe
  * rewrite a stale lock unless this number is increased first, so accepting
  * platform drift always leaves a reviewed Simulation change in the diff.
  */
-export const SIMULATION_CONFORMANCE_REVISION = 567 as const;
+export const SIMULATION_CONFORMANCE_REVISION = 569 as const;
 
 export const SIMULATION_DATA_PLANE_CAPABILITIES = Object.freeze([
   "snapshot",
@@ -178,8 +178,8 @@ export const SIMULATION_CONFORMANCE_EVIDENCE = Object.freeze([
   },
   {
     id: "world:campus-asset-operations", kind: "real_postgres", test_file: "backend/test/campus-operations-worlds.integration.test.ts",
-    module_classes: ["FacilitiesModule", "CampusScenesModule", "CampusViewModule", "CampusEventsModule"], capabilities: ["snapshot", "queries", "commands", "events"],
-    proves: "Published exact individual holdings expose only explicit aggregate reported asset status to current members while repair text, people, photos and source IDs remain participant-only. The existing Facilities owner distinguishes work claimed complete, verified closure, further-work reopening, record amendments and ambiguous legacy reopening without changing native resource availability. A real COW branch verifies and reopens its own report and changes, publishes and cancels an explicitly located Event through the same owners and typed Core path; Live and a sibling retain their captured status, canonical places and source state. Native tests retain exact retries, multiple-report dominance, place/campus boundaries, legacy unmapped Event sessions and explicit session inheritance. This is database/service evidence, not independent physical inspection, measured presence or ordinary learner Simulation eligibility.",
+    module_classes: ["FacilitiesModule", "CampusScenesModule", "CampusViewModule", "CampusEventsModule", "InstitutionSetupModule"], capabilities: ["snapshot", "queries", "commands", "events"],
+    proves: "Published exact individual holdings expose only explicit aggregate reported asset status to current members while repair text, people, photos and source IDs remain participant-only. The existing Facilities owner distinguishes work claimed complete, verified closure, further-work reopening, record amendments and ambiguous legacy reopening without changing native resource availability. A real COW branch verifies and reopens its own report and changes, publishes and cancels an explicitly located Event through the same owners and typed Core path; Live and a sibling retain their captured status, canonical places and source state. A campus country and zone change stays in the selected branch, rejects a stale edit, and retains the country when omitted by an older client. Native tests retain exact retries, multiple-report dominance, place/campus boundaries, legacy unmapped Event sessions and explicit session inheritance. This is database/service evidence, not independent physical inspection, measured presence or ordinary learner Simulation eligibility.",
   },
   {
     id: "runtime:campus-asset-realtime", kind: "runtime_boundary", test_file: "backend/test/facilities-realtime.test.ts",
@@ -483,9 +483,9 @@ export const SIMULATION_CONFORMANCE_EVIDENCE = Object.freeze([
     id: "world:person-learning-offerings",
     kind: "real_postgres",
     test_file: "backend/test/learning-offerings-worlds.integration.test.ts",
-    module_classes: ["LearningAssignmentsModule"],
+    module_classes: ["LearningAssignmentsModule", "PeopleModule"],
     capabilities: ["snapshot", "queries", "commands", "events"],
-    proves: "A real two-branch COW capture retains canonical-person offering work. New offering, enrollment, dated appointment, assignment publication, exact receipts, run-local replacement files and review closure change only one branch; Live and its sibling remain unchanged. Independent virtual dates enforce end-exclusive registration and teaching access. No grading, group submission, historical reviewer transfer or provider invitation is asserted.",
+    proves: "A real two-branch COW capture retains canonical-person offering work. New offering, enrollment, dated appointment, assignment publication, exact receipts, run-local replacement files and review closure change only one branch; Live and its sibling remain unchanged. Setting up a named offering and creating a separately reviewed programme intake group have their own isolated receipts and do not add enrolments or appointments. Independent virtual dates enforce end-exclusive registration and teaching access. No grading, group submission, historical reviewer transfer or provider invitation is asserted.",
   },
   {
     id: "world:person-fees-first",
@@ -868,6 +868,7 @@ const attendanceModelEvidence = [
 ] as const;
 const institutionSetupEvidence = [
   "world:campus-floor-plan-onboarding",
+  "world:campus-asset-operations",
   "world:campus-reviewed-place-batch",
   "world:whole-campus-guided-places",
   "world:tenant-capture-cow-restart",
@@ -909,7 +910,7 @@ export const SIMULATION_MODULE_REGISTRY = Object.freeze([
   { module_class: "AiModule", module_file: "backend/src/ai/ai.module.ts", source_roots: ["backend/src/ai"], disposition: "provider_administration", exclusion_reason: "AI provider configuration and remote inference are external provider administration; Simulation requires a separate sink/fixture.", evidence: [] },
   { module_class: "AgentModule", module_file: "backend/src/agent/agent.module.ts", source_roots: ["backend/src/agent"], disposition: "provider_administration", exclusion_reason: "Assistant provider execution, memory, passive screen navigation and AG-UI run projections use the Live-only Assistant owner. The run owner refuses a selected Simulation before reading Live threads, resolving a destination or using Live APIs.", evidence: [] },
   { module_class: "CoordinationModule", module_file: "backend/src/coordination/coordination.module.ts", source_roots: ["backend/src/coordination"], disposition: "campus_operational", evidence: [] },
-  { module_class: "PeopleModule", module_file: "backend/src/people/people.module.ts", source_roots: ["backend/src/people"], disposition: "campus_operational", evidence: ["world:native-people-transport-workers", "world:canonical-people-connections", "world:exact-person-owning-attachments", "world:fee-charge-audience", "world:reviewed-enrollment-roster", "world:canonical-staff-current-identity", "world:explicit-guardian-current-identity"] },
+  { module_class: "PeopleModule", module_file: "backend/src/people/people.module.ts", source_roots: ["backend/src/people"], disposition: "campus_operational", evidence: ["world:native-people-transport-workers", "world:canonical-people-connections", "world:person-learning-offerings", "world:exact-person-owning-attachments", "world:fee-charge-audience", "world:reviewed-enrollment-roster", "world:canonical-staff-current-identity", "world:explicit-guardian-current-identity"] },
   { module_class: "DayPlanModule", module_file: "backend/src/day-plans/day-plan.module.ts", source_roots: ["backend/src/day-plans"], disposition: "campus_operational", evidence: ["world:day-plan-published-revision", "world:day-plan-teaching-person", "http:daily-plan-campus-term-windows"] },
   { module_class: "PhotoAttendanceModule", module_file: "backend/src/photo-attendance/photo-attendance.module.ts", source_roots: ["backend/src/photo-attendance"], disposition: "campus_operational", evidence: [] },
   { module_class: "OperationsModule", module_file: "backend/src/operations/operations.module.ts", source_roots: ["backend/src/operations"], disposition: "campus_operational", evidence: ["world:academic-catalogue-recovery", "http:academic-catalogue-recovery", "world:person-fees-first", "world:fee-charge-batches", "world:fee-recording-corrections", "world:native-fee-payment-review", "world:explicit-guardian-current-identity", "runtime:isolated-realtime"] },
@@ -917,7 +918,7 @@ export const SIMULATION_MODULE_REGISTRY = Object.freeze([
   { module_class: "StaffOperationsModule", module_file: "backend/src/staff-operations/staff-operations.module.ts", source_roots: ["backend/src/staff-operations"], disposition: "campus_operational", evidence: ["world:worker-events-fencing", "world:exact-person-owning-attachments", "world:canonical-staff-current-identity", "world:day-plan-published-revision", "world:staff-leave-review-continuity", "world:staff-leave-impact-preview", "world:campus-insights-appointment"] },
   { module_class: "GovernanceModule", module_file: "backend/src/governance/governance.module.ts", source_roots: ["backend/src/governance"], disposition: "campus_operational", evidence: ["world:personal-policy-work"] },
   { module_class: "RestrictedCareModule", module_file: "backend/src/restricted-care/restricted-care.module.ts", source_roots: ["backend/src/restricted-care"], disposition: "campus_operational", evidence: ["world:restricted-care-continuity"] },
-  { module_class: "InstitutionOnboardingModule", module_file: "backend/src/institution-onboarding/institution-onboarding.module.ts", source_roots: ["backend/src/institution-onboarding"], disposition: "live_control_plane", exclusion_reason: "Live account/workspace preferences and provisioning, including founder recovery at upgrade and generated Main-campus clock inheritance, are Live controls. Optional whole-campus guidance rejects Simulation writes before any query. Source-vetted reads delegate to selected-world owning-domain helpers; captured guidance is historical context and the selected-world campus guide uses native topology/scenes without Live preference I/O. This is not blanket Auth/onboarding parity.", evidence: [] },
+  { module_class: "InstitutionOnboardingModule", module_file: "backend/src/institution-onboarding/institution-onboarding.module.ts", source_roots: ["backend/src/institution-onboarding"], disposition: "live_control_plane", exclusion_reason: "Workspace provisioning, founder first setup and subsequent preference writes are Live account controls. Simulation refuses those writes and cannot use an unconfirmed Live profile as its clock. Campus and academic owners can read completed presentation defaults from their selected store. The campus guide uses selected-world topology and scenes. This does not establish general Auth parity.", evidence: [] },
   { module_class: "InstitutionActivationModule", module_file: "backend/src/institution-activation/institution-activation.module.ts", source_roots: ["backend/src/institution-activation"], disposition: "campus_operational", evidence: ["world:progressive-native-setup", "world:progressive-fees-first", "runtime:isolated-realtime"] },
   { module_class: "InstitutionSetupModule", module_file: "backend/src/institution-setup/institution-setup.module.ts", source_roots: ["backend/src/institution-setup"], disposition: "campus_operational", evidence: institutionSetupEvidence },
   { module_class: "AssessmentsModule", module_file: "backend/src/assessments/assessments.module.ts", source_roots: ["backend/src/assessments"], disposition: "campus_operational", evidence: ["world:scheduled-exam-amendment", "http:owned-event-exam-policy-worlds", "world:configurable-grading-policies", "world:academic-history-integrity", "world:assessment-evidence-integrity", "world:academic-offering-cycle", "http:academic-offering-cycle"] },
@@ -1565,6 +1566,11 @@ export const SIMULATION_FRONTEND_ENVIRONMENT_FILES = Object.freeze([
 /** Shared adapters are outside Nest domain roots but still cross material boundaries. */
 export const SIMULATION_SHARED_MATERIAL_FILES = Object.freeze([
   "packages/contracts/src/resource-icons.ts",
+  "packages/contracts/src/institution-geography.ts",
+  "backend/src/common/academic-year.ts",
+  "mobile/src/lib/academic-year.ts",
+  "mobile/src/lib/academic-setup-entry.ts",
+  "mobile/src/ui/InstitutionGeographyFields.tsx",
   "backend/src/common/account-email.ts",
   "backend/src/common/account-email-queue.ts",
 

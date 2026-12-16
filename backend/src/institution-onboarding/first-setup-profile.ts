@@ -1,0 +1,96 @@
+import { z } from "zod";
+import type { AuthUser } from "../common/request.js";
+import type { FirstSetupCampus, InstitutionFirstSetup, InstitutionFirstSetupProfile,
+  InstitutionFirstSetupResume } from "../../../packages/contracts/src/institution-first-setup.js";
+import { onboardingTimezone } from "./progressive-onboarding.contracts.js";
+
+type FirstSetupStatus = InstitutionFirstSetup["status"];
+export interface FirstSetupSource {
+  school_id: string;
+  onboarding_model: string;
+  provisioned_for_account_id: string | null;
+  first_setup_status: FirstSetupStatus | null;
+  status: "purpose_required" | "ready" | null;
+}
+
+const label = z.string().trim().min(1).max(48).regex(/^[^\x00-\x1F\x7F]+$/);
+const locale = z.string().trim().min(2).max(48).transform((value, ctx) => {
+  try { return new Intl.Locale(value).toString(); }
+  catch { ctx.addIssue({ code: "custom", message: "Choose a valid language and regional format." }); return z.NEVER; }
+});
+const namedZone = onboardingTimezone.refine(value => !/^[+-]/.test(value), "Choose a named time zone.");
+const educationModes = z.enum(["school", "higher_education", "tutoring", "vocational", "other"]);
+const educationLevels = z.enum(["early_years", "primary", "lower_secondary", "upper_secondary", "post_secondary",
+  "undergraduate", "postgraduate", "continuing_education", "other"]);
+const firstSetupValues = z.strictObject({
+  display_name: z.string().trim().min(2).max(180).regex(/^[^\x00-\x1F\x7F]+$/).optional(),
+  country_code: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).nullable(),
+  subdivision_code: z.string().trim().toUpperCase().regex(/^[A-Z]{2}-[A-Z0-9]{1,3}$/).nullable(),
+  locale: locale.nullable(),
+  delivery: z.enum(["physical", "online", "hybrid"]).nullable(),
+  campus_id: z.uuid().nullable(),
+  confirmed_timezone: namedZone.nullable(),
+  education_modes: z.array(educationModes).max(5).refine(values => values.length === new Set(values).size),
+  education_levels: z.array(educationLevels).max(9).refine(values => values.length === new Set(values).size),
+  terminology: z.strictObject({
+    learning_group: label.optional(), programme: label.optional(), subject: label.optional(),
+    teaching_group: label.optional(), academic_period: label.optional(), home_room: label.optional(),
+  }),
+}).superRefine((profile, ctx) => {
+  if (profile.subdivision_code && !profile.subdivision_code.startsWith(`${profile.country_code}-`)) {
+    ctx.addIssue({ code: "custom", path: ["subdivision_code"], message: "Choose a region in the selected country." });
+  }
+});
+
+export const firstSetupWrite = z.strictObject({
+  request_id: z.uuid(),
+  workspace_id: z.uuid(),
+  expected_revision: z.int().min(0).max(2_147_483_646),
+  action: z.enum(["save_draft", "complete", "skip"]),
+  profile: firstSetupValues,
+});
+export type FirstSetupWrite = z.infer<typeof firstSetupWrite>;
+type RetainedFirstSetupValues = InstitutionFirstSetupProfile & { display_name?: string | undefined };
+
+export function canOfferFirstSetup(user: AuthUser, row: FirstSetupSource, eligible: boolean) {
+  return eligible && user.is_active && user.id === row.provisioned_for_account_id
+    && user.active_school_id === row.school_id && row.onboarding_model === "progressive_private"
+    && (row.first_setup_status === "not_started" || row.first_setup_status === "draft");
+}
+
+export function firstSetupResume(user: AuthUser, row: FirstSetupSource | undefined, eligible: boolean): InstitutionFirstSetupResume | null {
+  return row?.status === "ready" && canOfferFirstSetup(user, row, eligible)
+    ? { kind: "institution_first_setup", path: "/onboarding/start?step=profile", actor_user_id: user.id,
+      school_id: row.school_id, requires_recheck: true }
+    : null;
+}
+
+export function sameTimezone(a: string, b: string) {
+  try {
+    return new Intl.DateTimeFormat("en", { timeZone: a }).resolvedOptions().timeZone
+      === new Intl.DateTimeFormat("en", { timeZone: b }).resolvedOptions().timeZone;
+  } catch {
+    return false;
+  }
+}
+
+const emptyFirstSetup: InstitutionFirstSetupProfile = {
+  country_code: null, subdivision_code: null, locale: null, delivery: null, campus_id: null,
+  confirmed_timezone: null, education_modes: [], education_levels: [], terminology: {},
+};
+
+export function firstSetupView(user: AuthUser, row: FirstSetupSource & {
+  first_setup_revision: number | null; first_setup_config: RetainedFirstSetupValues | null; timezone: string;
+}, campuses: FirstSetupCampus[], eligible: boolean): InstitutionFirstSetup {
+  const { display_name, ...profile } = { ...emptyFirstSetup, ...row.first_setup_config };
+  const campus = campuses.find(item => item.id === profile.campus_id);
+  const currentZone = profile.campus_id ? campus?.timezone
+    : profile.delivery === "online" ? profile.confirmed_timezone : row.timezone;
+  return { ...profile, revision: row.first_setup_revision ?? 0,
+    status: row.first_setup_status ?? "skipped",
+    draft_display_name: row.first_setup_status === "draft" ? display_name ?? null : null,
+    offer_onboarding: canOfferFirstSetup(user, row, eligible),
+    clock_confirmed: row.first_setup_status === "complete" && !!profile.confirmed_timezone
+      && !!currentZone && sameTimezone(currentZone, profile.confirmed_timezone),
+  };
+}

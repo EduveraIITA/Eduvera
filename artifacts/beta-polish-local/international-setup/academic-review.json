@@ -1,0 +1,124 @@
+{
+  "review": "Academic setup and campus scope",
+  "fixture": "disposable PG17 with a synthetic account",
+  "viewport": [
+    393,
+    852
+  ],
+  "scenarios": [
+    {
+      "label": "01-operating-context",
+      "route": "/onboarding/start?step=profile",
+      "screenshot": "academic-01-operating-context.png",
+      "viewport": [
+        393,
+        852
+      ],
+      "horizontalOverflow": 0
+    },
+    {
+      "label": "02-mixed-education",
+      "route": "/onboarding/start?step=profile",
+      "screenshot": "academic-02-mixed-education.png",
+      "viewport": [
+        393,
+        852
+      ],
+      "horizontalOverflow": 0
+    },
+    {
+      "label": "03-review",
+      "route": "/onboarding/start?step=profile",
+      "screenshot": "academic-03-review.png",
+      "viewport": [
+        393,
+        852
+      ],
+      "horizontalOverflow": 0
+    },
+    {
+      "label": "04-academic-hub",
+      "route": "/more/setup/institution/academics?start=1",
+      "screenshot": "academic-04-academic-hub.png",
+      "viewport": [
+        393,
+        852
+      ],
+      "horizontalOverflow": 0
+    },
+    {
+      "label": "05-intake-review",
+      "route": "/areas/people/participants?view=groups&edit=create_intake&from_academic_start=1",
+      "screenshot": "academic-05-intake-review.png",
+      "viewport": [
+        393,
+        852
+      ],
+      "horizontalOverflow": 0
+    },
+    {
+      "label": "06-saved-intake",
+      "route": "/areas/people/participants?view=groups&group_id=853499cc-2e43-436a-b3e9-4bd0f7d6f5ac&from_academic_start=1",
+      "screenshot": "academic-06-saved-intake.png",
+      "viewport": [
+        393,
+        852
+      ],
+      "horizontalOverflow": 0,
+      "reloadPreserved": true
+    },
+    {
+      "label": "07-rolling-batch",
+      "route": "/areas/messages/assignments?scope=offering&offering_id=1309b4b9-f1cb-441f-86bd-c39c06ce58a8&from_academic_start=1",
+      "screenshot": "academic-07-rolling-batch.png",
+      "viewport": [
+        393,
+        852
+      ],
+      "horizontalOverflow": 0
+    },
+    {
+      "label": "08-workshop",
+      "route": "/areas/messages/assignments?scope=offering&offering_id=fe07b876-29fe-4446-a8f6-169f33a07681&from_academic_start=1",
+      "screenshot": "academic-08-workshop.png",
+      "viewport": [
+        393,
+        852
+      ],
+      "horizontalOverflow": 0
+    },
+    {
+      "label": "09-school-calendar-year",
+      "route": "/more/setup/institution/academics?academic_catalog=classes&from_academic_start=1&academic_edit=new&cohort=class",
+      "screenshot": "academic-09-school-calendar-year.png",
+      "viewport": [
+        393,
+        852
+      ],
+      "horizontalOverflow": 0,
+      "saved": true
+    },
+    {
+      "label": "10-second-country",
+      "route": "/more/setup/institution/campus",
+      "screenshot": "academic-10-second-country.png",
+      "viewport": [
+        393,
+        852
+      ],
+      "horizontalOverflow": 0
+    },
+    {
+      "label": "11-narrow-academic-hub",
+      "route": "/more/setup/institution/academics?start=1",
+      "screenshot": "academic-11-narrow-academic-hub.png",
+      "viewport": [
+        320,
+        744
+      ],
+      "horizontalOverflow": 0
+    }
+  ],
+  "errors": [],
+  "result": "pass"
+}

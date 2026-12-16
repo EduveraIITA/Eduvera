@@ -6,6 +6,7 @@ import test from 'node:test';
 import React from 'react';
 import ts from 'typescript';
 import * as labels from '../src/lib/workspace-labels';
+import * as academicSetup from '../src/lib/academic-setup-entry';
 
 const require = createRequire(import.meta.url);
 const { renderToStaticMarkup } = require('react-dom/server') as { renderToStaticMarkup(node: React.ReactNode): string };
@@ -27,6 +28,7 @@ test('course overview groups only authorized actions in their original order wit
     const deps: Record<string, unknown> = {
       react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { View: Box },
       '../lib/learning-academic-context': { courseContextDraft: () => ({}) },
+      '../lib/academic-setup-entry': academicSetup,
       '../lib/query': { useApi: (path: string | null) => ({ data: path ? data : undefined, isPending: false, isFetching: false }) },
       '../ui/components': { Page: Box, Section: Box, ListGroup: Box, Row, Notice: Box },
       '../ui/DomainControls': { Facts: ({ items }: any) => React.createElement('div', null, items.map((item: any) => React.createElement('span', { key: item.label }, item.label, ': ', item.value))) },

@@ -163,6 +163,7 @@ export interface InstitutionCampusTable {
   campus_type: "main" | "branch" | "learning_centre" | "virtual";
   status: Generated<"active" | "inactive">; is_primary: Generated<boolean>;
   address_line: Generated<string>; city: Generated<string>; state: Generated<string>;
+  country_code: Generated<string | null>;
   postal_code: Generated<string>; timezone: Generated<string>; revision: Generated<number>;
   created_by: string | null; updated_by: string | null; created_at: Timestamp; updated_at: Timestamp;
 }
@@ -226,6 +227,9 @@ export interface ProgressiveOnboardingWorkspaceTable {
   resume_step: Generated<"purpose" | "first_use" | "operating">; resume_goal_key: string | null;
   resume_path: Generated<string>; revision: Generated<number>; created_at: Timestamp; updated_at: Timestamp;
   guidance: "whole_campus" | null;
+  first_setup_status: Generated<"not_started" | "draft" | "complete" | "skipped">;
+  first_setup_revision: Generated<number>;
+  first_setup_config: Generated<Json>;
 }
 export interface ProgressiveOnboardingGoalSelectionTable {
   workspace_id: string; goal_key: string; priority: number; selected_by: string;
@@ -233,7 +237,7 @@ export interface ProgressiveOnboardingGoalSelectionTable {
 }
 export interface ProgressiveOnboardingAuditTable {
   id: Generated<string>; workspace_id: string; actor_id: string;
-  action: "workspace_provisioned" | "goals_selected" | "resume_updated" | "profile_named" | "verification_submitted" | "guidance_selected";
+  action: "workspace_provisioned" | "goals_selected" | "resume_updated" | "profile_named" | "verification_submitted" | "guidance_selected" | "first_setup_saved";
   revision: number; metadata: Json; created_at: Timestamp;
 }
 export interface ModelSemanticTypeDefinitionTable {

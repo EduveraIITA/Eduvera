@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { authDestination, type AuthEntryState } from '../../packages/contracts/src/auth-entry';
+import type { InstitutionFirstSetup, ProgressiveWorkspace, SaveInstitutionFirstSetup } from '../../packages/contracts/src/onboarding';
+import {
+  confirmsInstitutionProfile, firstSetupIsAcademic, institutionProfileInput, institutionProfileStart,
+  institutionStartDestination, previewWorkspaceDate, profileDraft, terminologyPreview,
+} from '../src/lib/institution-first-setup';
+import { startingGoalsRequest } from '../src/lib/onboarding-policy';
+
+const schoolId = '10000000-0000-4000-8000-000000000001';
+const requestId = '20000000-0000-4000-8000-000000000001';
+const actorId = '30000000-0000-4000-8000-000000000001';
+const setup: InstitutionFirstSetup = {
+  revision: 2, status: 'draft', offer_onboarding: true, draft_display_name: 'Northfield',
+  country_code: 'US', subdivision_code: 'US-CA', locale: 'en-US', delivery: 'hybrid',
+  campus_id: null, confirmed_timezone: 'America/Los_Angeles', clock_confirmed: false,
+  education_modes: ['school', 'higher_education'], education_levels: ['upper_secondary', 'undergraduate'],
+  terminology: { academic_period: 'Block' },
+};
+const workspace: NonNullable<ProgressiveWorkspace['workspace']> = {
+  id: schoolId, display_name: 'Your campus', profile_named: false, timezone: 'UTC',
+  verification_status: 'unverified', onboarding_model: 'progressive_private',
+};
+const data: ProgressiveWorkspace = {
+  status: 'ready', goals: { selected: ['attendance', 'gate'], primary: 'gate' }, workspace, first_setup: setup,
+  resume: { step: 'first_use', goal: 'gate', path: '/more/setup/capabilities?task=gate' },
+  catalogue: [{ key: 'gate', selection_kind: 'goal', label: 'Entry & exit', description: '', destination: '/areas/in-out', selected: true }],
+  applications: [],
+};
+
+test('first-setup draft restores the proposed name, explicit clock, language and several education models', () => {
+  const draft = profileDraft(workspace, setup);
+  assert.equal(draft.display_name, 'Northfield');
+  assert.equal(draft.confirmed_timezone, 'America/Los_Angeles');
+  assert.deepEqual(draft.education_modes, ['school', 'higher_education']);
+  assert.equal(draft.terminology.academic_period, 'Block');
+  assert.equal(profileDraft(workspace, { ...setup, status: 'complete', clock_confirmed: false }).confirmed_timezone, null);
+});
+
+test('first setup submits only explicit preferences and excludes technical display placeholders', () => {
+  const draft = profileDraft(workspace, { ...setup, draft_display_name: null, confirmed_timezone: null, locale: null });
+  const profile = institutionProfileInput({ ...draft, display_name: ' ', subdivision_code: ' us-ca ', terminology: { subject: ' Module ', programme: ' ' } });
+  assert.equal('display_name' in profile, false);
+  assert.equal(profile.confirmed_timezone, null);
+  assert.equal(profile.locale, null);
+  assert.equal(profile.subdivision_code, 'US-CA');
+  assert.deepEqual(profile.terminology, { subject: 'Module' });
+  assert.equal(institutionProfileInput({ ...draft, country_code: 'GB', subdivision_code: null }, true).locale, 'en-GB');
+  assert.equal(institutionProfileInput({ ...draft, country_code: 'GB', subdivision_code: null, locale: 'cy-GB' }, true).locale, 'cy-GB');
+  assert.equal('timezone' in startingGoalsRequest(['gate'], 'gate', { ...data, workspace: null }).body, false);
+});
+
+test('profile acknowledgement binds the exact request, revision, institution and accepted values', () => {
+  const request: SaveInstitutionFirstSetup = {
+    request_id: requestId, workspace_id: schoolId, expected_revision: 1, action: 'save_draft',
+    profile: institutionProfileInput(profileDraft(workspace, setup)),
+  };
+  const receipt = { ...data, first_setup_receipt: { request_id: requestId, revision: 2, replayed: false } };
+  assert.equal(confirmsInstitutionProfile(receipt, request), true);
+  assert.equal(confirmsInstitutionProfile(data, request), false);
+  assert.equal(confirmsInstitutionProfile({ ...receipt, workspace: { ...workspace, id: actorId } }, request), false);
+  assert.equal(confirmsInstitutionProfile({ ...receipt, first_setup: { ...setup, revision: 3 } }, request), false);
+  assert.equal(confirmsInstitutionProfile({ ...receipt, first_setup: { ...setup, locale: 'en-GB' } }, request), false);
+});
+
+test('mixed institutions preview neutral terms while academic paths retain their scoped vocabulary', () => {
+  assert.equal(terminologyPreview(['school', 'higher_education'], 'en-US').subject, 'Subject');
+  assert.equal(terminologyPreview(['school'], 'en-US').learning_group, 'Class');
+  assert.equal(terminologyPreview(['tutoring'], 'en-IN').learning_group, 'Batch');
+  assert.equal(terminologyPreview(['higher_education'], 'en-GB').subject, 'Module');
+  assert.equal(terminologyPreview(['higher_education'], 'en-US').programme, 'Program');
+  assert.equal(terminologyPreview(['vocational'], 'en-AU').subject, 'Unit');
+  assert.notEqual(previewWorkspaceDate('en-US'), previewWorkspaceDate('en-GB'));
+  assert.equal(institutionStartDestination(data), '/more/setup/capabilities?task=gate');
+  assert.equal(firstSetupIsAcademic(data), true);
+  assert.equal(firstSetupIsAcademic({ ...data, goals: { selected: ['gate'], primary: 'gate' } }), false);
+});
+
+test('root auth resumes only the exact authorized first setup and preserves a vetted timetable draft', () => {
+  const auth: AuthEntryState = {
+    status: 'authenticated', user: { id: actorId, active_school_id: schoolId },
+    memberships: [{ school_id: schoolId, role: 'admin', access_scope: 'campus' }],
+    executionEnvironment: { mode: 'live', institutionId: schoolId },
+    onboarding: { status: 'ready', first_setup_resume: { kind: 'institution_first_setup', path: institutionProfileStart, school_id: schoolId,
+      actor_user_id: actorId, requires_recheck: true } },
+  };
+  assert.equal(authDestination(auth), institutionProfileStart);
+  assert.equal(authDestination(auth, { resumeUnfinishedSetup: false }), '/today');
+  assert.equal(authDestination({ ...auth, user: { id: schoolId, active_school_id: schoolId } }), '/today');
+  assert.equal(authDestination({ ...auth, executionEnvironment: { mode: 'simulation', institutionId: schoolId } }), '/today');
+  assert.equal(authDestination({ ...auth, memberships: [{ school_id: schoolId, role: 'admin', access_scope: 'assigned_work' }] }), '/today');
+  const path = `/areas/timetable/planning?plan=${requestId}&plan_revision=3&date=2026-12-17&section=drafts`;
+  assert.equal(authDestination({ ...auth, onboarding: { ...auth.onboarding, status: 'ready', resume: {
+    step: 'first_use', goal: 'timetable', path, continuation: { kind: 'activity_plan', requires_recheck: true,
+      actor_user_id: actorId, school_id: schoolId, source_id: requestId, source_revision: 3 },
+  } } }), path);
+});

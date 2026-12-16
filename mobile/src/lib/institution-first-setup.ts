@@ -1,0 +1,136 @@
+import type { EducationLevel, EducationMode, InstitutionFirstSetup, InstitutionTerminology, ProgressiveWorkspace, SaveInstitutionFirstSetup } from '../../../packages/contracts/src/onboarding';
+
+export const institutionProfileSource = '/api/v1/onboarding/workspace/';
+export const institutionProfileEndpoint = '/api/v1/onboarding/workspace-profile/';
+export const institutionProfileStart = '/onboarding/start?step=profile';
+export const institutionSettings = '/more/setup/institution?view=settings';
+
+export const educationModes: ReadonlyArray<{ value: EducationMode; label: string }> = [
+  { value: 'school', label: 'School' },
+  { value: 'higher_education', label: 'College or university' },
+  { value: 'tutoring', label: 'Tutoring or test prep' },
+  { value: 'vocational', label: 'Vocational or professional training' },
+  { value: 'other', label: 'Other' },
+];
+
+export const educationLevels: ReadonlyArray<{ value: EducationLevel; label: string; modes: readonly EducationMode[] }> = [
+  { value: 'early_years', label: 'Early years', modes: ['school', 'tutoring'] },
+  { value: 'primary', label: 'Primary', modes: ['school', 'tutoring'] },
+  { value: 'lower_secondary', label: 'Lower secondary', modes: ['school', 'tutoring'] },
+  { value: 'upper_secondary', label: 'Upper secondary', modes: ['school', 'tutoring', 'vocational'] },
+  { value: 'post_secondary', label: 'Post-secondary', modes: ['higher_education', 'vocational', 'tutoring'] },
+  { value: 'undergraduate', label: 'Undergraduate', modes: ['higher_education', 'tutoring'] },
+  { value: 'postgraduate', label: 'Postgraduate', modes: ['higher_education', 'tutoring'] },
+  { value: 'continuing_education', label: 'Adult or continuing education', modes: ['higher_education', 'tutoring', 'vocational'] },
+  { value: 'other', label: 'Other level', modes: ['other'] },
+];
+
+export const terminologyFields = [
+  { key: 'learning_group', label: 'Learner group' },
+  { key: 'programme', label: 'Programme of study' },
+  { key: 'subject', label: 'Subject or module' },
+  { key: 'teaching_group', label: 'Teaching group' },
+  { key: 'academic_period', label: 'Teaching period' },
+  { key: 'home_room', label: 'Default room' },
+] as const;
+
+export type InstitutionProfileDraft = Omit<SaveInstitutionFirstSetup['profile'], 'display_name'> & { display_name: string };
+
+export function profileDraft(workspace: NonNullable<ProgressiveWorkspace['workspace']>, saved: InstitutionFirstSetup): InstitutionProfileDraft {
+  return {
+    display_name: saved.draft_display_name ?? (workspace.profile_named ? workspace.display_name : ''),
+    country_code: saved.country_code, subdivision_code: saved.subdivision_code, locale: saved.locale,
+    delivery: saved.delivery, campus_id: saved.campus_id,
+    confirmed_timezone: saved.clock_confirmed || saved.status === 'draft' ? saved.confirmed_timezone : null,
+    education_modes: saved.education_modes, education_levels: saved.education_levels, terminology: saved.terminology,
+  };
+}
+
+export function institutionStartDestination(workspace: ProgressiveWorkspace) {
+  if (workspace.guidance === 'whole_campus') return '/more/setup/whole-campus';
+  return workspace.goals.primary
+    ? `/more/setup/capabilities?task=${encodeURIComponent(workspace.goals.primary)}` : '/more/setup/capabilities';
+}
+
+export function firstSetupIsAcademic(workspace: ProgressiveWorkspace) {
+  return workspace.goals.selected.some(goal => ['attendance', 'timetable', 'assignments', 'examinations', 'performance'].includes(goal));
+}
+
+export function terminologyPreview(modes: readonly EducationMode[], locale: string | null): Required<InstitutionTerminology> {
+  const base = { learning_group: 'Learning group', programme: 'Programme', subject: 'Subject', teaching_group: 'Teaching group', academic_period: 'Teaching period', home_room: 'Default room' };
+  const region = locale?.split('-').slice(1).find(part => /^[A-Z]{2}$/.test(part));
+  if (modes.length !== 1) return base;
+  if (modes.includes('school')) return { ...base, learning_group: 'Class', academic_period: 'Term', home_room: 'Homeroom' };
+  if (modes.includes('tutoring')) return { ...base, learning_group: 'Batch', subject: 'Subject' };
+  if (modes.includes('vocational')) return { ...base, learning_group: 'Cohort', programme: 'Training programme', subject: 'Unit' };
+  if (modes.includes('higher_education')) return {
+    ...base, learning_group: 'Cohort', programme: region === 'US' ? 'Program' : 'Programme',
+    subject: region === 'GB' ? 'Module' : region === 'AU' ? 'Unit' : 'Course', teaching_group: 'Section',
+    academic_period: region === 'GB' || region === 'US' ? 'Term' : 'Teaching period',
+  };
+  return base;
+}
+
+export const workspaceLanguages = [
+  'ar', 'bn', 'bs', 'ca', 'cs', 'da', 'de', 'el', 'en', 'es', 'fa', 'fi', 'fil', 'fr', 'gu', 'he', 'hi', 'hr', 'hu',
+  'id', 'it', 'ja', 'kn', 'ko', 'lt', 'ml', 'mr', 'ms', 'ne', 'nl', 'no', 'pa', 'pl', 'pt', 'ro', 'ru', 'si', 'sk',
+  'sr', 'sv', 'sw', 'ta', 'te', 'th', 'tr', 'uk', 'ur', 'vi', 'zh', 'zh-Hant',
+];
+
+export function displayLanguage(locale: string) {
+  try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(locale) ?? locale; }
+  catch { return locale; }
+}
+
+export function displayRegion(country: string) {
+  try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(country) ?? country; }
+  catch { return country; }
+}
+
+export function institutionDefaultLocale(country: string | null) {
+  return country ? `en-${country}` : null;
+}
+
+export function institutionEffectiveLocale(profile: Pick<InstitutionProfileDraft, 'country_code' | 'locale'>) {
+  return profile.locale ?? institutionDefaultLocale(profile.country_code);
+}
+
+export function previewWorkspaceDate(locale: string | null) {
+  try {
+    return new Intl.DateTimeFormat(locale ?? 'en-IN', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date('2026-12-17T12:00:00Z'));
+  } catch { return '17 Dec 2026'; }
+}
+
+export function institutionProfileInput(draft: InstitutionProfileDraft, acceptDefaults = false): SaveInstitutionFirstSetup['profile'] {
+  const { display_name, ...profile } = draft;
+  const name = display_name.trim();
+  if (name.length === 1) throw new Error('Use at least two characters for the institution name, or leave it blank.');
+  const subdivision_code = profile.subdivision_code?.trim().toUpperCase() || null;
+  if (subdivision_code && (!/^[A-Z]{2}-[A-Z0-9]{1,3}$/.test(subdivision_code) || !subdivision_code.startsWith(`${profile.country_code}-`))) {
+    throw new Error('Enter a region code that starts with the selected country code.');
+  }
+  return {
+    ...profile, ...(name ? { display_name: name } : {}),
+    subdivision_code,
+    locale: acceptDefaults ? institutionEffectiveLocale(profile) : profile.locale,
+    terminology: Object.fromEntries(Object.entries(profile.terminology).map(([key, label]) => [key, label.trim()]).filter(([, label]) => label)),
+  };
+}
+
+export function confirmsInstitutionProfile(workspace: ProgressiveWorkspace, request: SaveInstitutionFirstSetup) {
+  const saved = workspace.first_setup;
+  const receipt = workspace.first_setup_receipt;
+  if (workspace.workspace?.id !== request.workspace_id || !saved || saved.revision !== request.expected_revision + 1
+    || receipt?.request_id !== request.request_id || receipt.revision !== saved.revision) return false;
+  if (request.action === 'skip') return saved.status === 'skipped';
+  const { profile } = request;
+  if (saved.status !== (request.action === 'save_draft' ? 'draft' : 'complete')
+    || profile.display_name && (request.action === 'save_draft' ? saved.draft_display_name : workspace.workspace.display_name) !== profile.display_name) return false;
+  const equalSet = (left: readonly string[], right: readonly string[]) => left.length === right.length && left.every(value => right.includes(value));
+  return (['country_code', 'subdivision_code', 'locale', 'delivery', 'campus_id', 'confirmed_timezone'] as const)
+    .every(key => saved[key] === profile[key])
+    && equalSet(saved.education_modes, profile.education_modes)
+    && equalSet(saved.education_levels, profile.education_levels)
+    && equalSet(Object.keys(saved.terminology), Object.keys(profile.terminology))
+    && terminologyFields.every(({ key }) => saved.terminology[key] === profile.terminology[key]);
+}

@@ -22,6 +22,12 @@ describe("school operations validation", () => {
     expect(date.safeParse("2024-02-29").success).toBe(true);
     expect(termSchema.safeParse({ academic_year: "2026-27", name: "Term 1", starts_on: "2026-04-01", ends_on: "2026-03-01" }).success).toBe(false);
   });
+  it("accepts both calendar-year and split-year academic periods", () => {
+    const period = { name: "Teaching block", starts_on: "2027-01-10", ends_on: "2027-03-08" };
+    expect(termSchema.parse({ ...period, academic_year: "2027" }).academic_year).toBe("2027");
+    expect(termSchema.parse({ ...period, academic_year: " 2026–27 " }).academic_year).toBe("2026-27");
+    expect(termSchema.safeParse({ ...period, academic_year: "2027-1" }).success).toBe(false);
+  });
   it("rejects fractional, negative and excessive monetary values", () => {
     const invoice = { student_id: studentId, reference: "F1", description: "Tuition", due_on: "2026-10-01" };
     for (const amount_paise of [0, -1, 1.1, 100_000_001]) expect(invoiceSchema.safeParse({ ...invoice, amount_paise }).success).toBe(false);
