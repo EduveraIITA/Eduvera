@@ -1,0 +1,15 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/academic-offering-http.integration.test.ts (6 tests) 12343ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > creates a department-linked programme and binds a course while preserving its reporting key  2301ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > resolves campus format and programme wording on a scheduled course without changing its clock or authorization  935ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > uses the exact course room campus for term admission and rechecks the rule at publication  1231ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > publishes lab batches using the dated intersection and retains the captured roster after group edits  1441ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > plans, amends and completes a course practical through the ordinary exam API using frozen canonical learners  3388ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > publishes nonempty course rosters and a multi-course GPA report with current authority, legacy opt-in compatibility and own-person privacy  2360ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  03:22:22
+   Duration  13.44s (transform 602ms, setup 0ms, collect 991ms, tests 12.34s, environment 0ms, prepare 23ms)

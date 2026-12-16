@@ -287,6 +287,23 @@ Native devices, rendered Simulation, full onboarding acceptance and deployment
 remain open. No schema migration was required for this change.
 [Enrolment and promotion evidence](../artifacts/beta-polish-local/international-operations/enrollment-promotion/verification.json).
 
+Migration 356 added optional programme formatting to populated isolated
+PostgreSQL 17 data. The second migration run applied no changes. Compiled
+HTTP exercised revision checks, exact replay, omission by older clients,
+explicit reset, learner access without catalogue access, and a Perth plan with
+a campus format and conflicting programme vocabulary. The same course used
+its programme format online with a Kathmandu schedule. The plan's saved clock
+and dates remained unchanged by the format reset. A selected copy-on-write
+branch saved a programme format and preserved the source and sibling values.
+
+The browser saved and reset the preference as an administrator, verified it as an
+enrolled learner, and inspected the combined course plan at 320, 393 and 1,024 px.
+It also checked that the publication control clears the phone navigation after
+scrolling. Thirty-six backend cases across four suites, 2,389 mobile tests, both
+type checks, the backend build, Expo web export and conformance revision 596 passed.
+Native devices, rendered Simulation and deployment remain open.
+[Programme formatting evidence](../artifacts/beta-polish-local/international-operations/programme-format/verification.json).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

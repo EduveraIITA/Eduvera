@@ -9,6 +9,7 @@ export interface AcademicProgramme {
   award: string;
   department_id: string | null;
   terminology?: InstitutionTerminology;
+  format_locale?: string | null;
 }
 
 export interface AcademicProgrammeOption {
@@ -18,11 +19,13 @@ export interface AcademicProgrammeOption {
   award: string;
   department_name: string | null;
   terminology?: InstitutionTerminology;
+  format_locale?: string | null;
 }
 
 export interface AcademicProgrammeCatalogue {
   school_id: string;
   supports_programme_terminology?: true;
+  supports_programme_format_locale?: true;
   programmes: Array<AcademicProgramme & { department_name: string | null }>;
   departments: Array<{ id: string; name: string }>;
 }

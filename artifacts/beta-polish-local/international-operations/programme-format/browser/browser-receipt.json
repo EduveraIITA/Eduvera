@@ -1,0 +1,58 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "screen": "programme-format-editor",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "programme-format-editor",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "programme-format-editor",
+      "width": 1024,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "programme-format-learner",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "programme-format-learner",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "programme-format-learner",
+      "width": 1024,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "campus-programme-plan",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "campus-programme-plan",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "campus-programme-plan",
+      "width": 1024,
+      "horizontalOverflow": 0
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "checks": [
+    "An administrator saved and reset the programme regional format in the existing editor",
+    "An enrolled learner received the reviewed programme format, then the institution default after reset",
+    "A saved course plan shows programme wording and campus date formatting with its original Perth scheduling time zone"
+  ]
+}

@@ -31,8 +31,15 @@ export function weeklyContactHours(draft: ContactHoursDraft | undefined): Course
   return hours;
 }
 
-export function courseContactHoursLabel(hours: CourseWeeklyContactHours) {
-  return `${hours.lecture} lecture · ${hours.tutorial} tutorial · ${hours.practical} practical`;
+export function courseContactHoursLabel(hours: CourseWeeklyContactHours, locale?: string | null) {
+  const format = (value: number) => academicNumberLabel(value, locale);
+  return `${format(hours.lecture)} lecture · ${format(hours.tutorial)} tutorial · ${format(hours.practical)} practical`;
+}
+
+export function academicNumberLabel(value: number, locale?: string | null) {
+  if (!locale) return String(value);
+  try { return new Intl.NumberFormat(locale, { maximumFractionDigits: 4 }).format(value); }
+  catch { return String(value); }
 }
 
 /** The optional course binding reuses current catalogue identities. Membership

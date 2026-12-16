@@ -6,6 +6,7 @@ import test from 'node:test';
 import React from 'react';
 import ts from 'typescript';
 import * as labels from '../src/lib/workspace-labels';
+import * as academicContext from '../src/lib/learning-academic-context';
 import * as academicSetup from '../src/lib/academic-setup-entry';
 
 const require = createRequire(import.meta.url);
@@ -22,12 +23,13 @@ test('course overview groups only authorized actions in their original order wit
   ]) {
     const selected: Array<{title:string; onPress:()=>void}> = [], destinations: string[] = [];
     const data = { id: 'course-1', revision: 1, enrollments: [], name: 'Data Systems', can_manage: scenario.manage, can_publish: scenario.publish, can_review: scenario.review, current_instructor: null, learner_count: 1,
-      academic_context: scenario.course ? { course_code: 'DE501', subject_name: 'Data Systems', term_name: 'Term', credits: 4, programme_name: 'Data Engineering' } : null };
+      academic_context: scenario.course ? { course_code: 'DE501', subject_name: 'Data Systems', term_name: 'Term', starts_on: '2026-12-17', ends_on: '2027-01-30', credits: 4, programme_name: 'Data Engineering' } : null,
+      academic_presentation: scenario.course ? { locale: 'en-US', terminology: { subject: 'Module' } } : undefined };
     const Box = ({ title, children }: any) => React.createElement('div', null, title, children);
     const Row = ({ title, onPress }: any) => { selected.push({ title, onPress }); return React.createElement('button', null, title); };
     const deps: Record<string, unknown> = {
       react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { View: Box },
-      '../lib/learning-academic-context': { courseContextDraft: () => ({}) },
+      '../lib/learning-academic-context': academicContext, '../lib/workspace-labels': labels,
       '../lib/academic-setup-entry': academicSetup,
       '../lib/query': { useApi: (path: string | null) => ({ data: path ? data : undefined, isPending: false, isFetching: false }) },
       '../ui/components': { Page: Box, Section: Box, ListGroup: Box, Row, Notice: Box },
@@ -42,6 +44,10 @@ test('course overview groups only authorized actions in their original order wit
     const html = renderToStaticMarkup(React.createElement('div', { style: { width } }, element));
     assert.deepEqual(selected.map(item => item.title), scenario.names);
     assert.match(html, /Actions/); assert.match(html, /Data Systems/);
+    if (scenario.course) {
+      assert.match(html, /Module: DE501/);
+      assert.match(html, /Dec 17, 2026 – Jan 30, 2027/);
+    }
     selected.forEach(item => item.onPress());
     const expected: Record<string,string> = { 'All learning groups':'/areas/messages/assignments', 'Manage group':href+'&group_manage=1', 'Course details':href+'&course_setup=1', 'Plan sessions':'/areas/timetable/planning?create=activity&offering_id=course-1', 'Manage lab groups':'/areas/people/participants?view=groups', Assessments:'/areas/assessments?offering_id=course-1', Reports:'/areas/reports?offering_id=course-1' };
     assert.deepEqual(destinations, scenario.names.map(name => expected[name]));

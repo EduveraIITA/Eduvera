@@ -24,7 +24,7 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
   it("completes a course viva and publishes multi-course reports only in the selected world, preserving Live and sibling authority/history",async()=>{
     const f=await createAcademicOfferingFixture(db),now=f.now,store=new SimulationSnapshotStore(source,requireIsolatedTestDatabaseUrl(target),2),opened:DatabaseService[]=[];
     const programmeId = randomUUID();
-    const programme = { request_id: randomUUID(), expected_revision: 0, code: "MTECH-DATA-ENGINEERING", name: "Data Engineering", award: "MTech", department_id: null, terminology: { subject: "Module" } };
+    const programme = { request_id: randomUUID(), expected_revision: 0, code: "MTECH-DATA-ENGINEERING", name: "Data Engineering", award: "MTech", department_id: null, terminology: { subject: "Module" }, format_locale: "en-GB" };
     await f.run(() => f.offerings.saveProgramme(f.owner, programmeId, programme));
     const labBatchId = randomUUID();
     await sql`INSERT INTO participation_groups(id,school_id,name,created_by)
@@ -96,7 +96,7 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
         await branch.connection.updateTable('academic_terms').set({ starts_on: f.date(5) })
           .where('id', '=', parallelPeriod.id).where('school_id', '=', f.schoolId).execute();
         expect(await calendarCandidates(branch.connection)).toEqual([]);
-        const edit = { ...programme, request_id: randomUUID(), expected_revision: 1, name: "Branch Data Engineering", terminology: { subject: "Unit" } };
+        const edit = { ...programme, request_id: randomUUID(), expected_revision: 1, name: "Branch Data Engineering", terminology: { subject: "Unit" }, format_locale: "en-US" };
         expect(await branch.offerings.saveProgramme(f.owner, programmeId, edit)).toMatchObject({ id: programmeId, revision: 2 });
         expect(await branch.offerings.saveProgramme(f.owner, programmeId, edit)).toMatchObject({ id: programmeId, revision: 2 });
         const parallel = f.courses.find(course => course.id === f.parallel.id)!;
@@ -107,7 +107,8 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
         expect(await branch.offerings.list(f.learner.actor,{kind:'course',search:'Branch Data Engineering'}))
           .toMatchObject({items:[{id:parallel.id,academic_context:{programme_name:'Branch Data Engineering'}}]});
         expect(await branch.offerings.detail(f.learner.actor, parallel.id))
-          .toMatchObject({ academic_context: { programme_id: programmeId, programme_name: edit.name, contact_hours, programme_terminology: edit.terminology } });
+          .toMatchObject({ academic_context: { programme_id: programmeId, programme_name: edit.name, contact_hours, programme_terminology: edit.terminology },
+            academic_presentation: { locale: "en-US", locale_source: "programme", terminology: edit.terminology } });
 
         const day = f.date(10);
         await branch.connection.updateTable('institution_campuses').set({ timezone: 'Asia/Kathmandu' })
@@ -203,7 +204,7 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
         expect(await selected.run(()=>selected.offerings.list(f.learner.actor,{kind:'course',search:'Branch Data Engineering'})))
           .toMatchObject({items:[],has_more:false});
         expect(await selected.run(() => selected.offerings.programmes(f.owner)))
-          .toMatchObject({ programmes: [{ id: programmeId, revision: 1, name: programme.name, terminology: programme.terminology }] });
+          .toMatchObject({ programmes: [{ id: programmeId, revision: 1, name: programme.name, terminology: programme.terminology, format_locale: "en-GB" }] });
         expect(await selected.run(() => selected.offerings.detail(f.learner.actor, f.parallel.id)))
           .toMatchObject({ academic_context: { programme_id: null, programme_key: programme.code, contact_hours: null } });
       }

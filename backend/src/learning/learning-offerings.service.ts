@@ -16,9 +16,9 @@ import { activityOccurrenceId } from "../schedule-planning/activity-occurrence.e
 import { electiveSelection, ElectiveRuleRefusal, type ElectiveSelection } from "./learning-elective-change.contracts.js";
 import { previewOfferingElectiveRoster, type ElectiveRosterPreview, type ElectiveRosterApplyReceipt, type ElectiveRosterSourceProof } from "./learning-offering-elective-roster.js";
 import { PREPARED_DOMAIN_COMMAND_VERIFICATION_PORT, type PreparedDomainCommandVerificationPort } from "../campus-model-core/domain-command-gateway.port.js";
-import { approvedInstitutionTerminology, readInstitutionPresentation } from "../institution-setup/institution-presentation.js";
+import { approvedInstitutionTerminology, readAcademicPresentation, readInstitutionPresentation } from "../institution-setup/institution-presentation.js";
 import { teachingPeriodReferences } from "../common/academic-teaching-periods.js";
-import type { InstitutionTerminology } from "../../../packages/contracts/src/institution-first-setup.js";
+import type { AcademicPresentation, InstitutionTerminology } from "../../../packages/contracts/src/institution-first-setup.js";
 
 export interface LearningOfferingSummary {
   id: string; name: string; revision: number; can_manage: boolean; can_publish: boolean; can_review: boolean;
@@ -28,6 +28,7 @@ export interface LearningOfferingSummary {
   academic_context: OfferingAcademicContext | null;
 }
 export interface LearningOfferingDetail extends LearningOfferingSummary {
+  academic_presentation?: AcademicPresentation;
   institution_terminology?: InstitutionTerminology;
   starts_on: string; today: string; timezone: string; enrollment_change_mode: "initial_setup" | "reviewed_change";
   enrollments: Array<{ id: string; person_id: string; name: string; revision: number; starts_on: string; ends_on: string | null }>;
@@ -96,9 +97,10 @@ export class LearningOfferingsService {
             AND a.starts_on<=${school.today}::date AND(a.ends_on IS NULL OR a.ends_on>${school.today}::date))
             OR EXISTS(SELECT 1 FROM learning_offering_enrollments e WHERE e.school_id=offering.school_id AND e.offering_id=offering.id AND e.person_id=${person.id}::uuid
               AND e.starts_on<=${school.today}::date AND(e.ends_on IS NULL OR e.ends_on>${school.today}::date))) ORDER BY offering.name,offering.id LIMIT 11 OFFSET ${(page - 1) * 10}`.execute(tx)).rows;
+      const preferences = manager ? (await readInstitutionPresentation(tx, school.id))?.preferences : undefined;
       const academicReferences = manager ? { supports_contact_hours: true as const, terms: await teachingPeriodReferences(tx, school.id, true),
         programmes: await academicProgrammeOptions(tx, school.id),
-        institution_terminology: approvedInstitutionTerminology((await readInstitutionPresentation(tx, school.id))?.preferences),
+        institution_terminology: approvedInstitutionTerminology(preferences), institution_locale: preferences?.locale ?? null,
         subjects: await tx.selectFrom("subjects").select(["id", "name", "code", "color", "icon"]).where("school_id", "=", school.id).orderBy("name").execute() } : undefined;
       return { can_create: manager, ...(manager ? { supports_setup_only: true as const } : {}), actor_person: { id: person.id, name: `${person.first_name} ${person.last_name}`.trim(), revision: person.revision }, today: school.today, timezone: school.timezone,
         ...(academicReferences ? { academic_references: academicReferences } : {}),
@@ -120,9 +122,11 @@ export class LearningOfferingsService {
         .select(["registration.id", "registration.person_id", "registration.revision", "registration.starts_on", "registration.ends_on", "person.first_name", "person.last_name"])
         .where("registration.school_id", "=", school.id).where("registration.offering_id", "=", id).where("registration.ends_on", "is", null).orderBy("person.first_name").orderBy("person.id").limit(100).execute() : [];
       const first = await tx.selectFrom("learning_offering_teaching_assignments").select("starts_on").where("school_id", "=", school.id).where("offering_id", "=", id).orderBy("created_at").limit(1).executeTakeFirst();
-      const terminology = item.academic_context ? approvedInstitutionTerminology((await readInstitutionPresentation(tx, school.id))?.preferences) : undefined;
+      const academic = item.academic_context
+        ? await readAcademicPresentation(tx, school.id, { programmeId: item.academic_context.programme_id ?? null })
+        : undefined;
       return { ...item, starts_on: first?.starts_on ?? school.today, today: school.today, timezone: school.timezone,
-        ...(terminology ? { institution_terminology: terminology } : {}),
+        ...(academic ? { institution_terminology: academic.institutionTerminology, academic_presentation: academic.presentation } : {}),
         enrollment_change_mode: await this.courseRosterIsOperating(tx,school.id,id) ? "reviewed_change" : "initial_setup",
         enrollments: enrollments.map(({ first_name, last_name, ...row }) => ({ ...row, name: `${first_name} ${last_name}`.trim() })) };
     });

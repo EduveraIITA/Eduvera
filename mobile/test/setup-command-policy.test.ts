@@ -163,3 +163,17 @@ test('promotion receipts preserve legacy recovery while binding the modern revie
   assert.equal(setupReceiptMatches(reviewed, { confirmed: true, count: 3, review_fingerprint: 'b'.repeat(64) }), false);
   assert.equal(setupReplayable(reviewed), false);
 });
+
+test('programme regional format is validated and bound to the exact reviewed save', () => {
+  const body = { request_id: key, expected_revision: 2, code: 'COMPUTING', name: 'Computing', award: '', department_id: null };
+  const legacy = intent('academicProgramme', body, { resource: id, method: 'PUT' });
+  const receipt = { ...body, school_id: schoolId, id, revision: 3 };
+  assert.equal(setupReceiptMatches(legacy, receipt), true);
+  for (const format_locale of ['en-AU', null]) {
+    const exact = { ...legacy, body: { ...body, format_locale } };
+    assert.equal(setupIntentValid(exact, base.scope, schoolId), true);
+    assert.equal(setupReceiptMatches(exact, receipt), false);
+    assert.equal(setupReceiptMatches(exact, { ...receipt, format_locale }), true);
+  }
+  assert.equal(setupIntentValid({ ...legacy, body: { ...body, format_locale: 'invalid_locale' } }, base.scope, schoolId), false);
+});

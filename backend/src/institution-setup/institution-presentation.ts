@@ -1,6 +1,6 @@
 import { sql, type Kysely } from "kysely";
 import { z } from "zod";
-import type { InstitutionPresentation } from "../../../packages/contracts/src/institution-first-setup.js";
+import type { AcademicPresentation, InstitutionPresentation, InstitutionTerminology } from "../../../packages/contracts/src/institution-first-setup.js";
 import type { Database } from "../database/types.js";
 import { canonicalPresentationLocale, institutionEducationMode, institutionTerminology, retainedInstitutionTerminology } from "../common/institution-presentation.contracts.js";
 import { retainedStarterTemplate } from "../institution-onboarding/institution-starter-catalogue.js";
@@ -12,7 +12,7 @@ export function approvedInstitutionTerminology(preferences?: InstitutionPresenta
   return { ...preferences?.starter_template?.terminology, ...preferences?.terminology };
 }
 
-export async function readInstitutionPresentation(db: Kysely<Database>, schoolId: string, memberId?: string, campusId?: string) {
+export async function readInstitutionPresentation(db: Kysely<Database>, schoolId: string, memberId?: string, campusId?: string, programmeId?: string) {
   const { rows: [row] } = await sql<{
     revision: number | null;
     locale: string | null;
@@ -24,6 +24,8 @@ export async function readInstitutionPresentation(db: Kysely<Database>, schoolId
     campus_revision: number | null;
     campus_format_locale: string | null;
     campus_terminology: unknown;
+    programme_format_locale: string | null;
+    programme_terminology: unknown;
   }>`SELECT profile.first_setup_revision AS revision,
       profile.first_setup_config->>'locale' AS locale,
       profile.first_setup_config->>'country_code' AS country_code,
@@ -31,12 +33,15 @@ export async function readInstitutionPresentation(db: Kysely<Database>, schoolId
       profile.first_setup_config->'terminology' AS terminology,
       profile.first_setup_config->'starter_template' AS starter_template,
       campus.id AS campus_id, campus.revision AS campus_revision, campus.format_locale AS campus_format_locale,
-      campus.terminology AS campus_terminology
+      campus.terminology AS campus_terminology,
+      programme.format_locale AS programme_format_locale,programme.terminology AS programme_terminology
     FROM schools school
     LEFT JOIN progressive_onboarding_workspaces profile
       ON profile.school_id=school.id AND profile.first_setup_status='complete'
     LEFT JOIN institution_campuses campus
       ON campus.school_id=school.id AND campus.status='active' AND campus.id=${campusId ?? null}::uuid
+    LEFT JOIN academic_programmes programme
+      ON programme.school_id=school.id AND programme.id=${programmeId ?? null}::uuid
     WHERE school.id=${schoolId}::uuid ${memberId ? sql`AND EXISTS(
       SELECT 1 FROM school_memberships membership
       JOIN users account ON account.id=membership.user_id AND account.is_active
@@ -53,6 +58,8 @@ export async function readInstitutionPresentation(db: Kysely<Database>, schoolId
     .filter((entry): entry is [string, string] => typeof entry[1] === "string");
   return {
     startingCountry: country,
+    programmeLocale: canonicalPresentationLocale(row.programme_format_locale),
+    programmeTerms: retainedInstitutionTerminology(row.programme_terminology),
     preferences: {
       schema_version: 1,
       school_id: schoolId,
@@ -70,4 +77,26 @@ export async function readInstitutionPresentation(db: Kysely<Database>, schoolId
       } : {}),
     } satisfies InstitutionPresentation,
   };
+}
+
+/** Called after the course or plan owner has resolved and authorized the saved context. */
+export async function readAcademicPresentation(
+  db: Kysely<Database>, schoolId: string, context: { programmeId?: string | null; campusId?: string | null },
+) {
+  const result = await readInstitutionPresentation(db, schoolId, undefined, context.campusId ?? undefined, context.programmeId ?? undefined);
+  if (!result) return undefined;
+  const { preferences, programmeLocale, programmeTerms } = result;
+  const campusTerms = preferences.campus_terminology?.overrides ?? {};
+  const campusLocale = preferences.campus_format?.source === 'campus' ? preferences.campus_format.locale : null;
+  const vocabularyConflicts = (Object.keys(programmeTerms) as Array<keyof InstitutionTerminology>)
+    .filter(key => campusTerms[key] !== undefined && campusTerms[key] !== programmeTerms[key]);
+  const institutionTerminology = approvedInstitutionTerminology(preferences);
+  const presentation: AcademicPresentation = {
+    terminology: { ...institutionTerminology, ...campusTerms, ...programmeTerms },
+    vocabulary_conflicts: vocabularyConflicts,
+    locale: campusLocale ?? programmeLocale ?? preferences.locale,
+    locale_source: campusLocale ? 'campus' : programmeLocale ? 'programme' : preferences.locale ? 'institution' : 'app_default',
+    format_conflict: !!campusLocale && !!programmeLocale && campusLocale !== programmeLocale,
+  };
+  return { institutionTerminology, presentation };
 }

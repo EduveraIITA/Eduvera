@@ -37,6 +37,15 @@ export interface InstitutionFirstSetup extends InstitutionFirstSetupProfile {
 }
 
 /** Institution-level presentation available to current members. */
+/** Current display choices for an already-authorized course or a dated plan. */
+export interface AcademicPresentation {
+  terminology: InstitutionTerminology;
+  vocabulary_conflicts: Array<keyof InstitutionTerminology>;
+  locale: string | null;
+  locale_source: 'campus' | 'programme' | 'institution' | 'app_default';
+  format_conflict: boolean;
+}
+
 export interface InstitutionPresentation {
   schema_version: 1;
   school_id: string;

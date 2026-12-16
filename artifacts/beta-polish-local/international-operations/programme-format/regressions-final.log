@@ -1,0 +1,21 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/institution-first-setup-http.integration.test.ts (6 tests) 2109ms
+   ✓ Institution first setup through ordinary HTTP > lets ordinary staff read approved presentation settings without topology or founder drafts  454ms
+ ✓ test/unified-activity-planning.integration.test.ts (23 tests) 9097ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > keeps a class’s exact teaching roster when the same class is also selected as a group  466ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > publishes no-account overnight activity, replays commands, rejects person conflicts and preserves cancelled history  453ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > prepares a dated replacement and publishes atomically without changing the earlier plan or occurrence  574ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > uses the same person conflict engine against the existing academic effective timetable  463ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > does not erase an ongoing overnight occurrence when a dated change starts the following day  624ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > publishes disjoint temporary windows on a resumed recurring base without overlapping or erasing earlier lineage  892ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > routes the original academic editor through the gateway and the shared cross-purpose conflict engine  1922ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > filters retained cancelled occurrences before calendar totals and stable page boundaries  518ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > cancels all retained future expectations including an independently extended occurrence500 days away  325ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > supersedes a retained far-future expectation without erasing its original publication basis  559ms
+
+ Test Files  2 passed (2)
+      Tests  29 passed (29)
+   Start at  03:24:21
+   Duration  12.04s (transform 323ms, setup 0ms, collect 640ms, tests 11.21s, environment 0ms, prepare 41ms)

@@ -1095,7 +1095,7 @@ interface CampusQrAttendanceRuleRevisionTable {
 export interface Database extends LearningAssignmentTables, TeachingSessionTables {
   academic_programmes: {
     school_id: string; id: string; code: string; name: string; award: string; department_id: string | null;
-    revision: number; updated_by: string; updated_at: Timestamp; terminology: Generated<Record<string, string>>;
+    revision: number; updated_by: string; updated_at: Timestamp; terminology: Generated<Record<string, string>>; format_locale: Generated<string | null>;
   };
   academic_programme_commands: {
     school_id: string; actor_id: string; request_id: string; request_hash: string; result: Json; recorded_at: Timestamp;

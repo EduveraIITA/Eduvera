@@ -28,10 +28,10 @@ export function activityClassChoiceLabel(candidate: ActivityCatalogue['classes']
     : academicCalendarChoiceLabel({ ...candidate, name: candidate.label, academic_year: candidate.academic_year });
 }
 /** Present the saved civil dates without implying an open-ended series ends on its first day. */
-export function scheduleActivityDateRange(plan: Pick<ActivityPlanInput, 'starts_on' | 'ends_on' | 'recurrence'>): string {
-  const first = workspaceDateLabel(plan.starts_on);
+export function scheduleActivityDateRange(plan: Pick<ActivityPlanInput, 'starts_on' | 'ends_on' | 'recurrence'>, locale?: string | null): string {
+  const first = workspaceDateLabel(plan.starts_on, { locale });
   if (plan.recurrence === 'weekly' && !plan.ends_on) return `From ${first}`;
-  return plan.ends_on && plan.ends_on !== plan.starts_on ? `${first} – ${workspaceDateLabel(plan.ends_on)}` : first;
+  return plan.ends_on && plan.ends_on !== plan.starts_on ? `${first} – ${workspaceDateLabel(plan.ends_on, { locale })}` : first;
 }
 
 export function scheduleActivityRecurrence(plan: Pick<ActivityPlanInput, 'recurrence' | 'weekdays'>): string {

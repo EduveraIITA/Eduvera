@@ -80,7 +80,8 @@ function receiptMatches(intent: SetupIntent, value: unknown) { const result = ob
   if (intent.operation === 'academicProgramme') return result.school_id === intent.schoolId && result.id === intent.resource &&
     result.request_id === body.request_id && result.revision === Number(body.expected_revision) + 1 &&
     ['code', 'name', 'award', 'department_id'].every(key => result[key] === body[key]) &&
-    (body.terminology === undefined || same(result.terminology, body.terminology));
+    (body.terminology === undefined || same(result.terminology, body.terminology)) &&
+    (body.format_locale === undefined || result.format_locale === body.format_locale);
   if (intent.operation === 'campusTermWindow') {
     const [term, campus] = intent.resource.split(':');
     return result.school_id === intent.schoolId && result.term_id === term && result.campus_id === campus &&
@@ -111,12 +112,19 @@ export function campusTermDatesValid(value: unknown) {
   return !!dates && Object.keys(dates).length === 2 && setupDay(dates.starts_on) && setupDay(dates.ends_on) && dates.starts_on <= dates.ends_on;
 }
 
+function canonicalProgrammeLocale(value: unknown) {
+  if (typeof value !== 'string' || value.length > 80) return false;
+  try { return new Intl.Locale(value).toString() === value; }
+  catch { return false; }
+}
+
 export function academicProgrammeFieldsValid(body: Record<string, unknown>) {
   return typeof body.code === 'string' && body.code === body.code.trim().toUpperCase() && body.code.length >= 2 && body.code.length <= 80 &&
     typeof body.name === 'string' && body.name === body.name.trim() && body.name.length >= 2 && body.name.length <= 120 &&
     typeof body.award === 'string' && body.award === body.award.trim() && body.award.length <= 100 &&
     (body.department_id === null || setupUuid(body.department_id)) &&
-    (body.terminology === undefined || validTerminologyOverrides(body.terminology));
+    (body.terminology === undefined || validTerminologyOverrides(body.terminology)) &&
+    (body.format_locale === undefined || body.format_locale === null || canonicalProgrammeLocale(body.format_locale));
 }
 
 export function campusEventWindowValid(value: unknown) {

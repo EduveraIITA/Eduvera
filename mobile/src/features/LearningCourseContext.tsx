@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { LearningOfferingAcademicReferences, LearningOfferingDetail } from '../../../packages/contracts/src/wire/features/learning/offeringApi';
 import { useSession } from '../auth/SessionProvider';
 import { academicCalendarChoiceLabel } from '../lib/academic-calendar-choice';
-import { contactHourTypes, courseContactHoursLabel, courseContextDraft, courseContextInput, weeklyContactHours, type CourseContextDraft } from '../lib/learning-academic-context';
+import { academicNumberLabel, contactHourTypes, courseContactHoursLabel, courseContextDraft, courseContextInput, weeklyContactHours, type CourseContextDraft } from '../lib/learning-academic-context';
 import { learningOfferingRefreshPath } from '../lib/learning-offering-policy';
 import { useLearningCommand } from '../lib/learning-write';
 import { useOperationContext } from '../lib/use-operation-context';
@@ -49,10 +49,11 @@ export function CourseContextFields({ draft, references, disabled, onChange }: {
 export function CourseContextFacts({ draft, references }: { draft: CourseContextDraft; references?: LearningOfferingAcademicReferences }) {
   const programme = references?.programmes?.find(item => item.id === draft.programmeId);
   const terms = { ...references?.institution_terminology, ...programme?.terminology };
+  const locale = programme?.format_locale ?? references?.institution_locale;
   const period = references?.terms.find(term => term.id === draft.term);
   let hours;
   try { hours = weeklyContactHours(draft.contactHours); } catch { /* An invalid retained draft remains editable only after review. */ }
-  return <Facts items={[{ label: terms.academic_period ?? 'Term', value: period ? academicCalendarChoiceLabel(period) : 'Unavailable' }, { label: terms.subject ?? 'Subject', value: references?.subjects.find(subject => subject.id === draft.subject)?.name ?? draft.subject }, { label: 'Course code', value: draft.code.trim().toUpperCase() }, { label: 'Credits', value: draft.credits }, ...(hours ? [{ label: 'Hours per week', value: courseContactHoursLabel(hours) }] : []), ...(draft.programme.trim() ? [{ label: terms.programme ?? 'Programme', value: programme ? `${programme.name} · ${programme.code}` : draft.programme.trim().toUpperCase() }] : []), ...(programme?.award ? [{ label: 'Award', value: programme.award }] : []), ...(programme?.department_name ? [{ label: 'Department', value: programme.department_name }] : [])]} />;
+  return <Facts items={[{ label: terms.academic_period ?? 'Term', value: period ? academicCalendarChoiceLabel(period) : 'Unavailable' }, { label: terms.subject ?? 'Subject', value: references?.subjects.find(subject => subject.id === draft.subject)?.name ?? draft.subject }, { label: 'Course code', value: draft.code.trim().toUpperCase() }, { label: 'Credits', value: academicNumberLabel(Number(draft.credits), locale) }, ...(hours ? [{ label: 'Hours per week', value: courseContactHoursLabel(hours, locale) }] : []), ...(draft.programme.trim() ? [{ label: terms.programme ?? 'Programme', value: programme ? `${programme.name} · ${programme.code}` : draft.programme.trim().toUpperCase() }] : []), ...(programme?.award ? [{ label: 'Award', value: programme.award }] : []), ...(programme?.department_name ? [{ label: 'Department', value: programme.department_name }] : [])]} />;
 }
 
 /** One course editor, reached from the existing learning group and catalogue. */

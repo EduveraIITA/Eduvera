@@ -1,0 +1,36 @@
+{
+  "base_revision": "decbb51",
+  "migration": {
+    "name": "356_programme_format_locale.sql",
+    "populated_isolated_database": true,
+    "repeat_applied": 0
+  },
+  "simulation_conformance_revision": 596,
+  "simulation_conformance_digest": "sha256:de0cf136258b991242b60980ce7d5e4be87783021d3025cdf4c455b4a8f40885",
+  "passed": {
+    "compiled_offering_http": 6,
+    "additional_setup_and_planning": 29,
+    "selected_world": 1,
+    "mobile": 2389,
+    "backend_typecheck": true,
+    "mobile_typecheck": true,
+    "backend_build": true,
+    "expo_web_export": true,
+    "authenticated_browser": true
+  },
+  "evidence": {
+    "http": "http.log",
+    "setup_and_planning": "regressions-final.log",
+    "world": "world.log",
+    "browser": "browser/browser-receipt.json",
+    "mobile": "mobile-tests-summary.tap",
+    "build": "build-final.log",
+    "migration": "migrate.log"
+  },
+  "unrun": [
+    "native devices",
+    "rendered Simulation",
+    "full international acceptance",
+    "deployment"
+  ]
+}

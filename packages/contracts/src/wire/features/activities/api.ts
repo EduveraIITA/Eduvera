@@ -2,6 +2,7 @@
  * Keep domain authority and HTTP execution with the owning services. */
 import type { ActivityRegisterCategory, ActivityRegisterSummary } from '../../../activity-register';
 import type { LearningOfferingAcademicContext, LearningOfferingReference } from '../learning/offeringApi';
+import type { AcademicPresentation } from '../../../institution-first-setup';
 import type { AcademicCalendarScope } from '../../../academic-calendar';
 
 export type ActivityPurpose = "teaching" | "duty" | "training" | "meeting" | "other";
@@ -45,6 +46,7 @@ export interface ActivityPlan extends ActivityPlanInput {
   id: string; state: "draft" | "published" | "cancelled"; revision: number;
   can_edit: boolean; source: "activity" | "academic"; source_ref: string;
   academic_context?: LearningOfferingAcademicContext | null;
+  academic_presentation?: AcademicPresentation;
   lab_batch_name?: string | null;
   source_href?: string;
   replaces_version_id?: string | null; revision_reason?: string | null; superseded_on?: string | null;

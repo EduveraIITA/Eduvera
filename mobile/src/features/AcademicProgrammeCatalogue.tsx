@@ -6,18 +6,18 @@ import { canRetainScopedRead } from "../lib/scoped-read-policy";
 import { useApi } from '../lib/query';
 import { academicDisplayContext, academicSetupStartHref, academicSetupTerms, institutionPresentationPath, isAcademicSetupReturn } from '../lib/academic-setup-entry';
 import type { InstitutionPresentation, InstitutionTerminology } from '../../../packages/contracts/src/institution-first-setup';
-import { terminologyFields, terminologyOverrides } from '../lib/institution-first-setup';
+import { displayLanguage, previewWorkspaceDate, terminologyFields, terminologyOverrides } from '../lib/institution-first-setup';
 import { AcademicTerminologyFields } from './setup/AcademicTerminologyFields';
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
 import { Alert } from '../ui/Alert';
-import { ChoiceMenu, ControlButton } from '../ui/DomainControls';
+import { ChoiceMenu, ControlButton, Disclosure } from '../ui/DomainControls';
 import { Button, Empty, Field, ListGroup, Loading, Notice, Page, Row, Section } from '../ui/components';
 import { SetupCommandStatus, useSetupCommand, type SetupWriter } from './SetupCommand';
 import { academicProgrammeFieldsValid } from './SetupCommandPolicy';
 
 const coursesHref = '/areas/messages/assignments?view=courses';
 const programmesHref = '/areas/messages/assignments?view=programmes';
-type Draft = Pick<AcademicProgramme, 'code' | 'name' | 'award' | 'department_id'> & { terminology: InstitutionTerminology };
+type Draft = Pick<AcademicProgramme, 'code' | 'name' | 'award' | 'department_id'> & { terminology: InstitutionTerminology; formatLocale: string };
 
 export function AcademicProgrammeCatalogueScreen({ href, onNavigate }: { href: string; onNavigate(href: string): void }) {
   const { schoolId, scopeKey } = useSession();
@@ -45,7 +45,7 @@ function ProgrammeWorkspace({ schoolId, href, onNavigate }: { schoolId: string; 
       : <>{query.isError ? <Notice tone="warning" message="Refresh the programme catalogue before saving." /> : null}
         {edit ? selected || edit === 'new'
           ? <ProgrammeEditor key={edit} initial={selected} data={data} writer={writer} inherited={inherited}
-            locked={query.isError} onDone={() => navigation.complete(continueIntake ? intakePath : fromSetupList)} />
+            institutionLocale={preferences.data?.locale ?? null} locked={query.isError} onDone={() => navigation.complete(continueIntake ? intakePath : fromSetupList)} />
           : <Empty title="This programme is unavailable" />
           : <><Button title="Add programme" disabled={writer.locked || query.isError} onPress={() => onNavigate(fromSetupList + '&programme=new')} />
             {data.programmes.length ? <ListGroup inset>
@@ -57,7 +57,8 @@ function ProgrammeWorkspace({ schoolId, href, onNavigate }: { schoolId: string; 
   </Page>;
 }
 
-function ProgrammeEditor({ initial, data, writer, inherited, locked, onDone }: {
+function ProgrammeEditor({ initial, data, writer, inherited, institutionLocale, locked, onDone }: {
+  institutionLocale: string | null;
   initial?: AcademicProgramme; data: AcademicProgrammeCatalogue; writer: SetupWriter; inherited?: InstitutionTerminology | undefined; locked: boolean; onDone(): void;
 }) {
   const [id] = useState(() => initial?.id ?? randomUUID());
@@ -66,8 +67,11 @@ function ProgrammeEditor({ initial, data, writer, inherited, locked, onDone }: {
   const stale = !!basis && latest?.revision !== basis.revision;
   const terminology = terminologyOverrides(draft.terminology);
   const terminologyChanged = JSON.stringify(terminology) !== JSON.stringify(terminologyOverrides(basis?.terminology ?? {}));
+  const formatChanged = data.supports_programme_format_locale && draft.formatLocale !== (basis?.format_locale ?? '');
+  const formatChoices = [...new Set([institutionLocale, 'en-AU', 'en-GB', 'en-IN', 'en-US', 'en-CA', draft.formatLocale].filter((value): value is string => !!value))];
   const values = { code: draft.code.trim().toUpperCase(), name: draft.name.trim(), award: draft.award.trim(), department_id: draft.department_id,
-    ...(data.supports_programme_terminology && terminologyChanged ? { terminology } : {}) };
+    ...(data.supports_programme_terminology && terminologyChanged ? { terminology } : {}),
+    ...(formatChanged ? { format_locale: draft.formatLocale || null } : {}) };
   const dirty = JSON.stringify(draft) !== JSON.stringify(fieldsFrom(basis));
   const disabled = locked || writer.locked || stale;
   useScreenExitGuard({ dirty: dirty && !writer.pending, message: 'Discard these unsaved programme details?' });
@@ -81,6 +85,12 @@ function ProgrammeEditor({ initial, data, writer, inherited, locked, onDone }: {
       onChange={value => set('department_id', value || null)} />
     {data.supports_programme_terminology ? <AcademicTerminologyFields values={draft.terminology} inherited={inherited} disabled={disabled}
       onChange={value => set('terminology', value)} /> : null}
+    {data.supports_programme_format_locale ? <Disclosure title="Regional format">
+      <ChoiceMenu showLabel label="Date and number format" value={draft.formatLocale} disabled={disabled}
+        options={[{ value: '', label: 'Use institution default' }, ...formatChoices.map(value => ({ value, label: displayLanguage(value) }))]}
+        onChange={value => set('formatLocale', value)} />
+      <Notice variant="plain" message={previewWorkspaceDate(draft.formatLocale || institutionLocale)} />
+    </Disclosure> : null}
     {stale && latest ? <><Notice tone="warning" message="The programme changed while you were editing." />
       <ControlButton title="Load saved programme" disabled={writer.locked} onPress={() => Alert.alert('Discard these edits?', 'Load the current programme details.', [
         { text: 'Keep editing', style: 'cancel' }, { text: 'Load details', onPress: () => { setBasis(latest); setDraft(fieldsFrom(latest)); } },
@@ -89,7 +99,7 @@ function ProgrammeEditor({ initial, data, writer, inherited, locked, onDone }: {
       const department = data.departments.find(item => item.id === values.department_id);
       const changedTerms = terminologyChanged ? terminologyFields.flatMap(({ key, label }) =>
         terminology[key] !== basis?.terminology?.[key] ? [`${label} → ${terminology[key] ?? inherited?.[key] ?? 'Institution wording'}`] : []) : [];
-      Alert.alert(`Save ${values.name}?`, [[values.code, values.award, department?.name].filter(Boolean).join(' · '), ...changedTerms].join('\n'), [
+      Alert.alert(`Save ${values.name}?`, [[values.code, values.award, department?.name].filter(Boolean).join(' · '), ...changedTerms, ...(formatChanged ? [`Regional format → ${draft.formatLocale ? displayLanguage(draft.formatLocale) : 'Institution default'}`] : [])].join('\n'), [
         { text: 'Keep editing', style: 'cancel' },
         { text: 'Save programme', onPress: () => {
           void writer.run({ operation: 'academicProgramme', resource: id, method: 'PUT', body: { ...values, expected_revision: basis?.revision ?? 0 } })
@@ -107,5 +117,5 @@ function ProgrammeEditor({ initial, data, writer, inherited, locked, onDone }: {
 
 function fieldsFrom(source?: AcademicProgramme): Draft {
   return { code: source?.code ?? '', name: source?.name ?? '', award: source?.award ?? '', department_id: source?.department_id ?? null,
-    terminology: terminologyOverrides(source?.terminology ?? {}) };
+    terminology: terminologyOverrides(source?.terminology ?? {}), formatLocale: source?.format_locale ?? '' };
 }

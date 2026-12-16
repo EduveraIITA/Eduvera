@@ -566,9 +566,25 @@ institution terminology. Campus Setup applies the selected campus learner-group
 label in its placement list. Course setup and the current course summary prefer
 explicit terms from the linked programme and fall back to institution wording.
 The approved course relationship controls access to the programme vocabulary.
-Vocabulary edits leave academic bindings and issued evidence intact. Workflows
-that combine a campus and programme still need explicit review for conflicting
-vocabulary where neither context is the sole presentation owner.
+Vocabulary edits leave academic bindings and issued evidence intact.
+
+The programme editor also owns an optional regional date and number format
+under the existing save revision. An omitted field preserves the saved format.
+An explicit reset restores inheritance. Ordinary course reads resolve it
+through the member's authorised offering. Scheduled course plan details derive
+the campus from the saved physical place. The programme owns academic wording
+when the two scopes differ. Campus wording fills gaps before institution wording.
+For display dates and numbers, an explicit physical-campus format takes
+precedence, then programme format, then institution format. Online plans
+without a physical location use the programme or institution format. The
+plan displays the policy when the overrides conflict.
+
+These preferences are read with the current course or plan. The selected
+scheduling zone, timetable instants, academic period identity, roster and issued
+documents keep their owning rules and evidence. The preference projection does
+not grant access to a programme catalogue, a draft plan or another person's
+course. Combined resolution in additional editing and reporting surfaces
+requires the relevant owning context.
 
 Use BCP 47 language tags, Unicode locale conventions and named IANA zones. Keep civil
 date-only records as dates and timed records tied to an actual zone and instant when

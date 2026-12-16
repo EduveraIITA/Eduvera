@@ -25,6 +25,7 @@ import { assertClassCampusTermWindow, campusTermConflict, campusTermConflictMess
 import { lockSchedule } from '../day-plans/schedule.js';
 import { assessmentWorkHref, eventWorkHref } from '../workspace/canonical-application-links.js';
 import { assertSpacesNotResidential } from '../common/campus-space-use.js';
+import { readAcademicPresentation } from '../institution-setup/institution-presentation.js';
 import { offeringAcademicContext, offeringAcademicReferences } from '../learning/learning-offering-academic.js';
 import type { ElectiveRosterPreview, ElectiveRosterApplyReceipt } from '../learning/learning-offering-elective-roster.js';
 import { ElectiveRuleRefusal } from '../learning/learning-elective-change.contracts.js';
@@ -333,11 +334,22 @@ export class ActivityPlanningService {
           AND (EXISTS(SELECT 1 FROM schedule_activity_occurrence_people participant WHERE participant.occurrence_id=occurrence.id AND participant.person_id=${personId}::uuid)
             OR EXISTS(SELECT 1 FROM schedule_activity_occurrence_recorders recorder WHERE recorder.occurrence_id=occurrence.id AND recorder.person_id=${personId}::uuid)) LIMIT 1`.execute(this.db)).rows[0];
       if (!owned || row.state === 'draft') throw new ForbiddenException('This plan is outside your current timetable responsibilities.');
-      const plan = await this.view(this.db, row);
+      const plan = await this.planWithPresentation(row);
       return { ...plan, person_ids: plan.person_ids.filter(person => person === personId), group_ids: [], lab_batch_id: null, lab_batch_name: null, can_edit: false,
         can_plan_change:false,pending_revision_id:null,replacement_windows:[],replacement_window_count:0 };
     }
-    return this.view(this.db, row);
+    return this.planWithPresentation(row);
+  }
+
+  private async planWithPresentation(row: PlanRow) {
+    const plan = await this.view(this.db, row);
+    if (!plan.academic_context) return plan;
+    const location = plan.space_id ? await this.db.selectFrom('campus_spaces').select('campus_id')
+      .where('id', '=', plan.space_id).where('school_id', '=', plan.school_id).executeTakeFirst() : undefined;
+    const academic = await readAcademicPresentation(this.db, plan.school_id, {
+      programmeId: plan.academic_context.programme_id ?? null, campusId: location?.campus_id ?? null,
+    });
+    return academic ? { ...plan, academic_presentation: academic.presentation } : plan;
   }
 
   private async validate(db: PlanningDb, schoolId: string, input: ActivityPlanInput, publishing = false) {

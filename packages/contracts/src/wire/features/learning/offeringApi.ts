@@ -1,5 +1,5 @@
 import type { AcademicProgrammeOption } from './programmeApi';
-import type { InstitutionTerminology } from '../../../institution-first-setup';
+import type { AcademicPresentation, InstitutionTerminology } from '../../../institution-first-setup';
 import type { AcademicTeachingPeriodReference } from '../../../academic-calendar';
 
 /** Shared declaration-only contracts used by the universal frontend.
@@ -24,6 +24,7 @@ export interface LearningOfferingAcademicContext extends LearningOfferingAcademi
   programme_terminology?: InstitutionTerminology;
 }
 export interface LearningOfferingAcademicReferences {
+  institution_locale?: string | null;
   supports_contact_hours?: true;
   institution_terminology?: InstitutionTerminology;
   programmes?: AcademicProgrammeOption[];
@@ -55,6 +56,7 @@ export interface LearningOfferingList {
 }
 
 export interface LearningOfferingDetail extends LearningOfferingSummary {
+  academic_presentation?: AcademicPresentation;
   institution_terminology?: InstitutionTerminology;
   starts_on: string; today: string; timezone: string; enrollment_change_mode?: "initial_setup" | "reviewed_change";
   enrollments: Array<{ id: string; person_id: string; name: string; revision: number; starts_on: string; ends_on: string | null }>;

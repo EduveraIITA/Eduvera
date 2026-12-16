@@ -41,8 +41,13 @@ reset academic vocabulary. Campus placement and course screens consume their
 own scope. First setup now retains the reviewed institution starter terminology
 version and its six values independently of regional formats and custom labels.
 Institution Settings previews a changed suggestion before an administrator adopts
-it. Combined campus and programme conflict review, scoped starter presets, programme
-format and academic calendar bindings, and wider propagation remain open.
+it. The existing programme editor now saves and resets regional format.
+An authorised course uses its programme wording and format, inherited from
+institution defaults where unset. Saved course plans with a physical place use
+explicit campus format and programme academic wording. Their detail explains
+conflicting choices while the scheduling zone remains independent. Additional
+contextual editors and reports, scoped starter presets and calendar bindings
+remain open.
 An eligible class teacher can now open Assessments from Areas and plan their
 first class test before receiving an examiner assignment. Workspace discovery
 and the assessment owner use the same dated teaching and reviewer scope.
