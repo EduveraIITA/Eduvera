@@ -12,7 +12,16 @@ export const period = z.object({
 export const start = command.extend({ term_id: uuid, class_section_id: uuid, starts_on: date, ends_on: date, source_id: uuid.optional() }).strict();
 export const save = command.extend({ expected_revision: z.number().int().positive(), starts_on: date, ends_on: date, periods: z.array(period).max(168) }).strict().refine(p=>new Set(p.periods.map(r=>`${r.weekday}:${r.period_number}`)).size===p.periods.length&&new Set(p.periods.map(r=>r.id)).size===p.periods.length,'Period numbers and identities must be unique within each day.');
 export const action = command.extend({ expected_revision: z.number().int().positive() }).strict();
-export const year = command.extend({ academic_year: academicYear, source_year: z.string().trim().min(1).max(9).optional(), terms: z.array(z.object({ name: z.string().trim().min(1).max(100), starts_on: date, ends_on: date })).min(1).max(6) }).strict();
+const yearTerm = z.object({
+  name: z.string().trim().min(1).max(100), starts_on: date, ends_on: date, source_term_id: uuid.optional(),
+});
+export const year = command.extend({
+  academic_year: academicYear,
+  calendar_id: uuid.optional(),
+  source_year: z.string().trim().min(1).max(9).optional(),
+  terms: z.array(yearTerm).min(1).max(6),
+}).strict().refine(input => input.terms.every(term => !term.source_term_id || !!input.calendar_id && !!input.source_year),
+  { path: ['terms'], message: 'Select a source class year before choosing a timetable to copy in a named calendar.' });
 export type Period = z.infer<typeof period>;
 export interface Version { id:string; school_id:string; class_section_id:string; term_id:string; state:'draft'|'published'|'discarded'; starts_on:string; ends_on:string; revision:number; baseline:boolean; }
 

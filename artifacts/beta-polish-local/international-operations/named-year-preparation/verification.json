@@ -1,0 +1,49 @@
+{
+  "baseline": "c9a757cde9006241b5cb1c218c8ee4c8dfa5be09",
+  "scope": "Named academic year preparation using existing Schedule Planning and the native pending-action journal",
+  "backend": {
+    "passed": 21,
+    "files": [
+      "test/schedule-planning.integration.test.ts",
+      "test/staff-coverage-mutation-order.test.ts"
+    ],
+    "log": "backend-tests.txt",
+    "typecheck": "passed",
+    "build": "passed"
+  },
+  "mobile": {
+    "passed": 2394,
+    "command": "node --import tsx --test --test-reporter=tap test/*.test.ts",
+    "log": "mobile-test-summary.tap",
+    "typecheck": "passed",
+    "expo_exports_passed": [
+      "web",
+      "ios",
+      "android"
+    ]
+  },
+  "browser": {
+    "result": "passed",
+    "receipt": "browser/browser-receipt.json",
+    "setup": "Authenticated synthetic founder on compiled isolated HTTPS preview",
+    "tested_widths": [
+      320,
+      393,
+      1024
+    ]
+  },
+  "simulation": {
+    "revision": 602,
+    "fingerprint": "sha256:a28b7fbcb1d5809852cd446d45daf590a112026fc2a7b9e42f38907885a078e3",
+    "verified": [
+      "selected-world command and receipt replay",
+      "copied exact published source pattern into a draft",
+      "unchanged source and sibling worlds"
+    ]
+  },
+  "open": [
+    "native runtime walkthrough",
+    "rendered Simulation walkthrough",
+    "full integrated acceptance matrix"
+  ]
+}

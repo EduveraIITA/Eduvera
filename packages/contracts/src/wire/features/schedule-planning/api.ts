@@ -7,6 +7,10 @@ export interface ScheduleVersion { id:string; class_section_id:string; term_id:s
 
 export interface ScheduleScreen extends PrincipalTimetableResponse {
   school_id: string;
+  year_preparation?: {
+    calendars: Array<{ id: string; name: string }>;
+    class_years: Array<{ calendar_id: string | null; academic_year: string }>;
+  };
   recurring_staff_without_login?: Array<{ id: string; name: string; retained_only?: boolean }>;
   recurring_places?: SchedulePlaceChoice[];
   versions: ScheduleVersion[];

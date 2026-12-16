@@ -94,19 +94,31 @@ Daily Plan resolves a class against teaching periods from its own calendar and
 year. An applicable planning term selected on the class resolves an overlapping
 legacy period. When no such choice resolves the overlap, the class stays visible
 with an action to review it in Academic structure. Existing plans keep the
-exact period stored on the plan. The default year planner does not treat other
-calendars as conflicts. The ordinary editor still prepares the institution
-calendar. Creation and activation of named calendars through product workflows,
-and rollout to the other period consumers, remain open.
+exact period stored on the plan. Academic Structure owns revisioned calendar,
+period and class authoring. Effective campus, programme and offering calendar
+assignments and dedicated intake and grading workflows have separate acceptance.
 
 Recurring class timetable exposes named teaching calendars. Period choices
 show the calendar, and changing the choice clears the previous class and
 version. The class list, timetable and teaching targets use that exact teaching
 calendar and year. The institution calendar remains the default for the
-compatibility timetable and the existing year-preparation flow. When there are
+compatibility timetable. When there are
 only named calendars and more than one candidate, recurring planning asks for a
 period. Migration 357 validates the calendar of new and revised teaching targets
 without rewriting prior targets.
+
+Prepare academic year uses the existing schedule command and receipt. An omitted
+calendar keeps the institution calendar and its existing year-reuse behavior.
+With a named calendar, the editor offers source class years only from that
+calendar and lets the administrator choose a source teaching period per new
+term. The source pattern is the effective recurring timetable at the end of
+the selected source period. Leaving the source blank copies class structure
+without creating a draft for that term. The command rejects ambiguous saved
+source-year keys and foreign or non-teaching source periods. It checks dates
+against teaching periods within the chosen calendar and keeps other calendars
+independent. The retained receipt binds the target year, calendar and source
+period IDs in new-term date order. The existing review, publication and current
+permission rules still apply to copied drafts.
 
 ## Campus term windows
 

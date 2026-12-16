@@ -1,0 +1,13 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/schedule-planning.integration.test.ts (15 tests) 6696ms
+   ✓ annual scheduling > keeps recurring timetable reads and targets inside the selected teaching calendar  575ms
+   ✓ annual scheduling > keeps a teaching appointment without app access through recurring and daily publication  439ms
+   ✓ annual scheduling > publishes recurring and daily teaching appointments only in the selected world  4449ms
+ ✓ test/staff-coverage-mutation-order.test.ts (6 tests) 25ms
+
+ Test Files  2 passed (2)
+      Tests  21 passed (21)
+   Start at  04:33:35
+   Duration  7.85s (transform 423ms, setup 0ms, collect 877ms, tests 6.72s, environment 0ms, prepare 60ms)

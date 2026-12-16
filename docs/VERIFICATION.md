@@ -379,6 +379,20 @@ checks, the backend build, three Expo exports and conformance revision 601
 passed. Native runtime and rendered Simulation checks remain open.
 [Named period and class evidence](../artifacts/beta-polish-local/international-operations/named-period-authoring/verification.json).
 
+Named academic year preparation was verified with two calendars, two different
+source timetables and a non-teaching source candidate. The new first term used
+the later source timetable chosen by ID. An unmapped term had no draft.
+PostgreSQL confirmed same-calendar conflict, parallel-calendar dates, refusal of
+cross-calendar and intake sources, exact replay and no copied enrollment.
+The selected Simulation world copied its published pattern into one draft and
+retained the receipt while Live and a sibling had no new term. The authenticated
+web review submitted the ordinary form and navigated to the exact new calendar
+and term. Screenshots cover 320, 393 and 1,024 px and light and dark variants.
+The 21 focused backend and 2,394 mobile tests, both type checks, the backend
+build, three Expo exports and conformance revision 602 passed. Native runtime
+and the rendered Simulation walkthrough remain open.
+[Named year preparation evidence](../artifacts/beta-polish-local/international-operations/named-year-preparation/verification.json).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

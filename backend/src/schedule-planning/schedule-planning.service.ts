@@ -60,21 +60,29 @@ export class SchedulePlanningService {
       const minutes=(time:string)=>Number(time.slice(0,2))*60+Number(time.slice(3,5));
       return {...row,weekly_periods:rows.length,weekly_minutes:rows.reduce((sum,p)=>sum+minutes(p.ends_at)-minutes(p.starts_at),0)};
     });
-    const [campusView, campusTermWindows, recurringPlaces, recurringStaff] = await Promise.all([
+    const [campusView, campusTermWindows, recurringPlaces, recurringStaff, calendars, classYears] = await Promise.all([
       classCampusView(this.db, schoolId, on, data.classes),
       selected ? activeCampusTermWindows(this.db, schoolId, selected.id) : [],
       planningPlaces(this.db, schoolId),
       scheduledStaffPeople(this.db, schoolId, periods.flatMap(row=>row.teacher_person_id?[row.teacher_person_id]:[]), true),
+      this.db.selectFrom('academic_calendars').select(['id', 'name']).where('school_id', '=', schoolId).orderBy('name').orderBy('id').execute(),
+      this.db.selectFrom('class_sections').select(['calendar_id', 'academic_year']).distinct().where('school_id', '=', schoolId)
+        .orderBy('academic_year', 'desc').execute(),
     ]);
-    return {...data,...campusView,campus_term_windows:campusTermWindows,recurring_places:recurringPlaces,recurring_staff_without_login:recurringStaff,coverage,school_id:schoolId,versions:versions.map(v=>({...v,periods:periods.filter(p=>p.version_id===v.id)}))};
+    return {...data,...campusView,year_preparation:{ calendars, class_years:classYears },campus_term_windows:campusTermWindows,recurring_places:recurringPlaces,recurring_staff_without_login:recurringStaff,coverage,school_id:schoolId,versions:versions.map(v=>({...v,periods:periods.filter(p=>p.version_id===v.id)}))};
   }
 
   private async command<T>(req:AuthenticatedRequest,input:{school_id:string;idempotency_key:string},identity:unknown,run:(db:Transaction<Database>)=>Promise<T>) {
     const hash=createHash('sha256').update(JSON.stringify(identity)).digest('hex');
     const refused:{error:HttpException|null}={error:null};
+    const intent=identity as {kind?:string;id?:string;expected_revision?:number};
     const result=await this.db.transaction().execute(async db=>{
       await sql`SET LOCAL statement_timeout='30s'`.execute(db);
       await sql`SET LOCAL lock_timeout='5s'`.execute(db);
+      // The catalogue writer takes the institution lock before any schedule lock.
+      if (intent.kind === 'schedule.year') {
+        await sql`SELECT pg_advisory_xact_lock(hashtextextended(${input.school_id},0))`.execute(db);
+      }
       await lockSchedule(db,input.school_id);
       await authorize(db,req.authUser,input.school_id,'admin',true);
       const old=(await sql<{request_hash:string;result:T}>`SELECT request_hash,result FROM day_plan_commands WHERE school_id=${input.school_id}::uuid AND actor_id=${req.authUser.id}::uuid AND command_key=${input.idempotency_key}::uuid`.execute(db)).rows[0];
@@ -83,7 +91,6 @@ export class SchedulePlanningService {
         if(retainedRefusal(old.result)) { refused.error=new HttpException(old.result.activity_command_refusal.response,old.result.activity_command_refusal.status_code);return undefined as T; }
         return old.result;
       }
-      const intent=identity as {kind?:string;id?:string;expected_revision?:number};
       const target=intent.id?(await sql<{revision:number}>`SELECT revision FROM schedule_versions WHERE school_id=${input.school_id}::uuid AND id=${intent.id}::uuid AND planning_origin='academic'`.execute(db)).rows[0]:null;
       const prepared=await this.commandGateway.prepareDomainCommand(db,{
         school_id:input.school_id,actor_user_id:req.authUser.id,command_type:intent.kind??'schedule.change',
@@ -99,13 +106,13 @@ export class SchedulePlanningService {
       await sql`SAVEPOINT academic_planning_effects`.execute(db);
       try {
         const result=await run(db);
-        const outcome=result as {id?:string;revision?:number};
-        const sourceId=outcome.id??intent.id;
+        const outcome=result as {id?:string;revision?:number;term_id?:string};
+        const sourceId=outcome.id??intent.id??(intent.kind==='schedule.year'?outcome.term_id:undefined);
         const domainEvent=sourceId?(await sql<{id:string}>`SELECT id FROM event_outbox WHERE school_id=${input.school_id}::uuid
           AND idempotency_key LIKE ${`schedule:${sourceId}:${req.requestId}:%`} ORDER BY created_at DESC LIMIT 1`.execute(db)).rows[0]:null;
         await this.commandGateway.completeDomainCommand(db,{school_id:input.school_id,command_id:prepared.command_id,terminal_state:'accepted',code:'academic_schedule_changed',
           explanation:'The owning academic timetable domain accepted this change.',resulting_revision:outcome.revision??null,domain_event_id:domainEvent?.id??null,
-          metadata:{schedule_id:outcome.id??intent.id??null},completed_at:executionNow().toISOString()});
+          metadata:{schedule_id:outcome.id??intent.id??null,...(intent.kind==='schedule.year'?{term_id:outcome.term_id}: {})},completed_at:executionNow().toISOString()});
         await sql`RELEASE SAVEPOINT academic_planning_effects`.execute(db);
         await sql`INSERT INTO day_plan_commands(school_id,actor_id,command_key,request_hash,result) VALUES(${input.school_id}::uuid,${req.authUser.id}::uuid,${input.idempotency_key}::uuid,${hash},${JSON.stringify(result)}::jsonb)`.execute(db);
         return result;
@@ -418,45 +425,83 @@ export class SchedulePlanningService {
   prepareYear(req:AuthenticatedRequest,body:unknown) {
     const input=year.parse(body);
     return this.command(req,input,{kind:'schedule.year',...input},async db=>{
-      const today=(await dayContext(db,input.school_id,input.terms[0]!.starts_on)).today;
-      const terms=[...input.terms].sort((a,b)=>a.starts_on.localeCompare(b.starts_on));
-      if(terms.some((t,i)=>t.starts_on<=today || t.ends_on<t.starts_on || Date.parse(t.ends_on)-Date.parse(t.starts_on)>370*86400000 || (i>0&&terms[i-1]!.ends_on>=t.starts_on)))throw new BadRequestException('Use future, non-overlapping term dates, each no longer than 371 days.');
-      if(new Set(terms.map(t=>t.name)).size!==terms.length)throw new BadRequestException('Term names must be distinct.');
-      if(await existingAcademicYearKey(db,input.school_id,input.academic_year))throw new ConflictException('This academic year already exists. Select it in settings.');
-      const existing=(await sql`SELECT 1 FROM academic_terms WHERE school_id=${input.school_id}::uuid AND calendar_id IS NULL AND starts_on<=${terms.at(-1)!.ends_on}::date AND ends_on>=${terms[0]!.starts_on}::date`.execute(db)).rows;
-      if(existing.length)throw new ConflictException('These dates overlap an existing academic year.');
-      const ids:string[]=[];
-      for(const t of terms) {
-        const row=await db.insertInto('academic_terms').values({school_id:input.school_id,academic_year:input.academic_year,name:t.name,starts_on:t.starts_on,ends_on:t.ends_on,is_active:false,attendance_threshold:'85.00'}).returning('id').executeTakeFirstOrThrow(); ids.push(row.id);
+      const schoolId = input.school_id, calendarId = input.calendar_id ?? null;
+      if (calendarId && !await db.selectFrom('academic_calendars').select('id')
+        .where('school_id', '=', schoolId).where('id', '=', calendarId).forShare().executeTakeFirst()) {
+        throw new BadRequestException('Choose an academic calendar in this institution.');
       }
-      if(input.source_year) {
+      const today = (await dayContext(db, schoolId, input.terms[0]!.starts_on)).today;
+      const terms = [...input.terms].sort((a,b) => a.starts_on.localeCompare(b.starts_on));
+      if (terms.some((t,i) => t.starts_on <= today || t.ends_on < t.starts_on
+        || Date.parse(t.ends_on)-Date.parse(t.starts_on) > 370*86400000 || (i > 0 && terms[i-1]!.ends_on >= t.starts_on))) {
+        throw new BadRequestException('Use future, non-overlapping term dates, each no longer than 371 days.');
+      }
+      if (new Set(terms.map(t => t.name)).size !== terms.length) throw new BadRequestException('Term names must be distinct.');
+      if (await existingAcademicYearKey(db, schoolId, input.academic_year, calendarId)) {
+        throw new ConflictException('This academic year already exists. Select it in settings.');
+      }
+      const ranges = calendarId ? terms : [{ starts_on:terms[0]!.starts_on, ends_on:terms.at(-1)!.ends_on }];
+      const existing = (await sql`SELECT 1 FROM academic_terms existing
+        WHERE existing.school_id=${schoolId}::uuid AND existing.calendar_id IS NOT DISTINCT FROM ${calendarId}::uuid
+          AND existing.period_kind='teaching' AND EXISTS (
+            SELECT 1 FROM jsonb_to_recordset(${JSON.stringify(ranges)}::jsonb) AS requested(starts_on date,ends_on date)
+            WHERE existing.starts_on<=requested.ends_on AND existing.ends_on>=requested.starts_on
+          ) LIMIT 1`.execute(db)).rows.length;
+      if (existing) throw new ConflictException('These dates overlap an existing academic year.');
+
+      const ids: string[] = [];
+      for (const term of terms) {
+        const saved = await db.insertInto('academic_terms').values({
+          school_id:schoolId, calendar_id:calendarId, academic_year:input.academic_year, name:term.name,
+          starts_on:term.starts_on, ends_on:term.ends_on, is_active:false, attendance_threshold:'85.00',
+        }).returning('id').executeTakeFirstOrThrow();
+        ids.push(saved.id);
+      }
+      if (input.source_year) {
         const cohorts = await db.selectFrom('class_sections').select('academic_year').distinct()
-          .where('school_id', '=', input.school_id).where('calendar_id', 'is', null)
+          .where('school_id', '=', schoolId).where(sql<boolean>`calendar_id IS NOT DISTINCT FROM ${calendarId}::uuid`)
           .where(sql<string>`translate(btrim(academic_year), '‐‑‒–—―−', '-------')`, '=', normalizeAcademicYear(input.source_year))
           .execute();
         const exact = cohorts.find(cohort => cohort.academic_year === input.source_year);
-        if (!exact && cohorts.length > 1) throw new ConflictException('The source year has several saved class structures. Review Academic structure before copying it.');
+        if (cohorts.length > 1 && (calendarId || !exact)) {
+          throw new ConflictException('The source year has several saved class structures. Review Academic structure before copying it.');
+        }
         const sourceKey = exact?.academic_year ?? cohorts[0]?.academic_year;
         if (!sourceKey) throw new BadRequestException('The source year has no classes to reuse.');
-        const source = await db.selectFrom('class_sections').selectAll().where('school_id', '=', input.school_id).where('calendar_id', 'is', null).where('academic_year', '=', sourceKey).execute();
-        const sourceTerms = await db.selectFrom('academic_terms').select(['id', 'ends_on']).where('school_id', '=', input.school_id).where('calendar_id', 'is', null).where('academic_year', '=', sourceKey).orderBy('starts_on').execute();
-        for(const c of source) {
+        const classes = await db.selectFrom('class_sections').selectAll().where('school_id', '=', schoolId)
+          .where(sql<boolean>`calendar_id IS NOT DISTINCT FROM ${calendarId}::uuid`).where('academic_year', '=', sourceKey).execute();
+        const sourceTerms = await db.selectFrom('academic_terms').select(['id', sql<string>`ends_on::text`.as('ends_on')]).where('school_id', '=', schoolId)
+          .where(sql<boolean>`calendar_id IS NOT DISTINCT FROM ${calendarId}::uuid`).where('academic_year', '=', sourceKey)
+          .where('period_kind', '=', 'teaching').orderBy('starts_on').orderBy('id').execute();
+        const patterns = terms.map((term, index) => {
+          if (!calendarId) return sourceTerms[index] ?? sourceTerms.at(-1);
+          if (!term.source_term_id) return undefined;
+          const chosen = sourceTerms.find(candidate => candidate.id === term.source_term_id);
+          if (!chosen) throw new BadRequestException('Choose a teaching period from the selected source year and calendar.');
+          return chosen;
+        });
+        for (const source of classes) {
           const copied = await db.insertInto('class_sections').values({
-            school_id: input.school_id, academic_year: input.academic_year, grade: c.grade, section: c.section,
-            board: c.board, room_number: c.room_number, cohort_kind: c.cohort_kind,
-            shift_starts_at: c.shift_starts_at, shift_ends_at: c.shift_ends_at,
+            school_id: schoolId, calendar_id: calendarId, academic_year: input.academic_year, grade: source.grade, section: source.section,
+            board: source.board, room_number: source.room_number, cohort_kind: source.cohort_kind,
+            shift_starts_at: source.shift_starts_at, shift_ends_at: source.shift_ends_at,
           }).returning('id').executeTakeFirstOrThrow();
-          for(let i=0;i<terms.length;i++) {
-            const old=sourceTerms[i]??sourceTerms.at(-1);
-            if(!old)continue;
-            const t=terms[i]!;
-            const draft=(await sql<{id:string}>`INSERT INTO schedule_versions(school_id,term_id,class_section_id,starts_on,ends_on,created_by) VALUES(${input.school_id}::uuid,${ids[i]}::uuid,${copied.id}::uuid,${t.starts_on}::date,${t.ends_on}::date,${req.authUser.id}::uuid) RETURNING id`.execute(db)).rows[0]!;
-            await this.reusePattern(db,draft.id,input.school_id,c.id,old.id,String(old.ends_on));
+          for (const [i, term] of terms.entries()) {
+            const old = patterns[i];
+            if (!old) continue;
+            const draft = (await sql<{id:string}>`INSERT INTO schedule_versions
+              (school_id,term_id,class_section_id,starts_on,ends_on,created_by)
+              VALUES(${schoolId}::uuid,${ids[i]!}::uuid,${copied.id}::uuid,${term.starts_on}::date,
+                ${term.ends_on}::date,${req.authUser.id}::uuid) RETURNING id`.execute(db)).rows[0]!;
+            await this.reusePattern(db,draft.id,schoolId,source.id,old.id,old.ends_on);
           }
         }
       }
-      await this.audit(db,req,input.school_id,ids[0]!,'year_prepared',{academic_year:input.academic_year,term_ids:ids,source_year:input.source_year??null});
-      return {term_id:ids[0]!,term_ids:ids};
+      await this.audit(db,req,schoolId,ids[0]!,'year_prepared',{
+        academic_year:input.academic_year, term_ids:ids, source_year:input.source_year??null,
+        ...(calendarId ? {calendar_id:calendarId, source_term_ids:terms.map(term=>term.source_term_id??null)} : {}),
+      });
+      return {term_id:ids[0]!,term_ids:ids,...(calendarId ? {calendar_id:calendarId,academic_year:input.academic_year,source_term_ids:terms.map(term=>term.source_term_id??null)} : {})};
     });
   }
 }

@@ -19,7 +19,7 @@ import { getApiOrigin } from '../lib/api';
 import { useApi } from '../lib/query';
 import { useNativePendingAction, type NativePendingInput } from '../lib/native-pending-action';
 import { useOperationContext } from '../lib/use-operation-context';
-import { academicDateRange, academicScheduleRead, academicScheduleRefreshPath, cleanSchedulePeriod, validateSchedulePeriods, verifySavedRecurringPeriodLinks } from '../lib/schedule-academic-policy';
+import { academicDateRange, academicScheduleRead, academicScheduleRefreshPath, cleanSchedulePeriod, validateSchedulePeriods, verifyPreparedAcademicYear, verifySavedRecurringPeriodLinks } from '../lib/schedule-academic-policy';
 import { nativeCalendarShiftDay, nativeCalendarValidDate } from '../lib/native-calendar';
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
 import { TemporalField } from '../ui/TemporalField';
@@ -38,6 +38,7 @@ export function ScheduleAcademic({ href, schoolId, onNavigate }: Props) {
   const write = useNativePendingAction<AcademicData>({ scope: { actorId: user!.id, schoolId, mode: environment.mode, namespaceId: environment.namespace_id ?? null, origin: getApiOrigin() }, domain: 'schedule', ownerHref: href, refreshPath: academicScheduleRead(query.data?.school_id === schoolId ? query.data.selected_term_id ?? term : term), resolveRefreshPath: academicScheduleRefreshPath, captureOperation,
     accepted: async (value, assertCurrent, action) => { if (!value || value.school_id !== schoolId || !Array.isArray(value.versions) || !Array.isArray(value.terms)) throw new Error('The academic schedule read did not match this institution.'); const read = new URL(action.refreshPath, 'https://thatcampus.invalid'), version = read.searchParams.get('version_id') ?? undefined, selectedTerm = read.searchParams.get('term_id') ?? undefined;
       if (selectedTerm && value.selected_term_id !== selectedTerm) throw new Error('The academic schedule read selected a different term.'); if (version && action.endpoint.endsWith('/discard') ? value.versions.some(item => item.id === version) : version && !value.versions.some(item => item.id === version)) throw new Error('The exact accepted version could not be verified.');
+      verifyPreparedAcademicYear(value, action);
       verifySavedRecurringPeriodLinks(value, action, version);
       await cache.invalidateQueries({ queryKey: ['campus', scopeKey], refetchType: 'none' }); assertCurrent(); if(action.endpoint==='/api/v1/schedule-planning/drafts'&&version)setAcknowledgedLessonDraft(version);if(action.endpoint.endsWith('/save')&&action.source?.kind==='academic_schedule')setAcknowledgedLessonSave({id:action.source.sourceId,revision:action.source.revision}); setAccepted({ data: value, term: selectedTerm, version, preparedYear: action.endpoint === '/api/v1/schedule-planning/years' }); } });
   useEffect(() => {
@@ -81,11 +82,94 @@ export function ScheduleAcademic({ href, schoolId, onNavigate }: Props) {
   </Page>;
 }
 type FormProps = { data: AcademicData; disabled: boolean; busy: boolean };
+type NewYearTerm = { name: string; starts_on: string; ends_on: string; source_term_id?: string };
+
 function AcademicYear({ data, disabled, busy, onSave }: FormProps & { onSave: (body: Record<string, unknown>) => void }) {
-  const [name, setName] = useState(''), [source, setSource] = useState(''), [terms, setTerms] = useState([{ name: 'Term 1', starts_on: '', ends_on: '' }]), [review, setReview] = useState(false), [error, setError] = useState('');
+  const calendars = data.year_preparation?.calendars ?? [];
+  const [calendarId, setCalendarId] = useState(() => {
+    const current = data.terms.find(term => term.id === data.selected_term_id)?.calendar_id;
+    return calendars.some(item => item.id === current) ? current! : '';
+  });
+  const [name, setName] = useState('');
+  const [source, setSource] = useState('');
+  const [terms, setTerms] = useState<NewYearTerm[]>([{ name: 'Term 1', starts_on: '', ends_on: '' }]);
+  const [review, setReview] = useState(false);
+  const [error, setError] = useState('');
+  const classYears = (data.year_preparation?.class_years ?? data.terms)
+    .filter(item => (item.calendar_id ?? '') === calendarId).map(item => item.academic_year);
+  const sourceOptions = academicYearReuseOptions(classYears);
+  const matchingYears = new Set(classYears.filter(year => academicYearLabel(year) === source));
+  const ambiguousSource = !!calendarId && !!source && matchingYears.size > 1;
+  const sourceTerms = matchingYears.size === 1 ? data.terms.filter(term =>
+    term.calendar_id === calendarId && matchingYears.has(term.academic_year)) : [];
+  const calendar = calendars.find(item => item.id === calendarId);
+
   useScreenExitGuard({ dirty: !!name && !disabled, blocked: busy, title: 'Leave this academic year?', message: 'Only a saved preparation is retained.' });
-  const validate = () => { const year = academicYearInput(name); const sorted = [...terms].sort((a, b) => a.starts_on.localeCompare(b.starts_on)); if (new Set(terms.map(term => term.name.trim())).size !== terms.length || sorted.some((term, index) => !term.name.trim() || term.name.length > 100 || !nativeCalendarValidDate(term.starts_on) || !nativeCalendarValidDate(term.ends_on) || term.starts_on <= data.school_date || term.ends_on < term.starts_on || Date.parse(term.ends_on) - Date.parse(term.starts_on) > 370 * 86400000 || index > 0 && sorted[index - 1]!.ends_on >= term.starts_on)) throw new Error('Use distinct term names and future, non-overlapping date ranges of up to 371 days.'); return year; };
-  return <>{review ? <><Facts items={[{ label: 'Academic year', value: academicYearLabel(name) }, { label: 'Reuse', value: source || 'Start fresh' }]} />{terms.map((term, index) => <Row key={index} title={term.name} detail={`${term.starts_on} – ${term.ends_on}`} />)}<Notice message="Terms remain inactive. Reuse copies classes and timetable drafts. Learners, holiday dates and published timetables are not copied." />{error ? <Notice tone="danger" message={error} /> : null}<Button title="Prepare academic year" disabled={disabled} busy={busy} onPress={() => { try { const year = validate(); onSave({ academic_year: year, ...(source ? { source_year: source } : {}), terms: terms.map(term => ({ ...term, name: term.name.trim() })) }); } catch (cause) { setError((cause as Error).message); } }} /><ControlButton title="Keep editing" disabled={disabled} onPress={() => setReview(false)} /></> : <><Field label="Academic year" value={name} onChangeText={setName} maxLength={9} editable={!disabled} placeholder="2027-28" /><ChoiceMenu label="Reuse class structure" showLabel value={source} options={[{ value: '', label: 'Start fresh' }, ...academicYearReuseOptions(data.terms.filter(term => !term.calendar_id).map(term => term.academic_year))]} disabled={disabled} onChange={setSource} />{terms.map((term, index) => <Section key={index} title={`Term ${index + 1}`}><Field placeholder="e.g. Autumn term" label="Term name" value={term.name} onChangeText={value => setTerms(old => old.map((item, at) => at === index ? { ...item, name: value } : item))} maxLength={100} editable={!disabled} /><TemporalField label="Starts on" mode="date" value={term.starts_on} disabled={disabled} onChange={value => setTerms(old => old.map((item, at) => at === index ? { ...item, starts_on: value } : item))} /><TemporalField label="Ends on" mode="date" value={term.ends_on} disabled={disabled} onChange={value => setTerms(old => old.map((item, at) => at === index ? { ...item, ends_on: value } : item))} />{index ? <ControlButton title="Remove term" disabled={disabled} onPress={() => setTerms(old => old.filter((_, at) => at !== index))} /> : null}</Section>)}{terms.length < 6 ? <ControlButton title="Add term" disabled={disabled} onPress={() => setTerms(old => [...old, { name: `Term ${old.length + 1}`, starts_on: '', ends_on: '' }])} /> : null}{error ? <Notice tone="danger" message={error} /> : null}<Button title="Review academic year" disabled={disabled} onPress={() => { try { validate(); setError(''); setReview(true); } catch (cause) { setError((cause as Error).message); } }} /></>}</>;
+  const changeTerm = (index: number, value: Partial<NewYearTerm>) =>
+    setTerms(old => old.map((item, at) => at === index ? { ...item, ...value } : item));
+  const chooseSource = (value: string) => {
+    setSource(value);
+    setTerms(old => old.map(({ source_term_id, ...term }) => term));
+  };
+  const prepare = () => {
+    const year = academicYearInput(name);
+    const sorted = [...terms].sort((a,b) => a.starts_on.localeCompare(b.starts_on));
+    if (ambiguousSource) throw new Error('This source year has several saved class structures. Review it in Academic structure before copying.');
+    if (calendarId && !calendar || source && !sourceOptions.some(item => item.value === source)
+      || terms.some(term => term.source_term_id && !sourceTerms.some(item => item.id === term.source_term_id))) {
+      throw new Error('Choose a current calendar, class year and timetable source.');
+    }
+    if (new Set(terms.map(term => term.name.trim())).size !== terms.length || sorted.some((term, index) =>
+      !term.name.trim() || term.name.length > 100 || !nativeCalendarValidDate(term.starts_on) || !nativeCalendarValidDate(term.ends_on)
+      || term.starts_on <= data.school_date || term.ends_on < term.starts_on || Date.parse(term.ends_on) - Date.parse(term.starts_on) > 370 * 86_400_000
+      || index > 0 && sorted[index - 1]!.ends_on >= term.starts_on)) {
+      throw new Error('Use distinct term names and future, non-overlapping date ranges of up to 371 days.');
+    }
+    return { academic_year:year, ...(calendarId ? { calendar_id:calendarId } : {}), ...(source ? { source_year:source } : {}),
+      terms:terms.map(({ source_term_id, ...term }) => ({ ...term, name:term.name.trim(), ...(source_term_id ? { source_term_id } : {}) })) };
+  };
+  const submit = () => {
+    try {
+      const body = prepare();
+      setError('');
+      if (review) onSave(body);
+      else setReview(true);
+    } catch (cause) { setError((cause as Error).message); }
+  };
+  if (review) return <>
+    <Facts items={[{ label:'Academic calendar', value:calendar?.name ?? 'Institution calendar' },
+      { label:'Academic year', value:academicYearLabel(name) }, { label:'Reuse class structure', value:source || 'Start fresh' }]} />
+    {terms.map((term,index) => <Row key={index} title={term.name.trim()}
+      detail={`${workspaceDateLabel(term.starts_on)} – ${workspaceDateLabel(term.ends_on)}${calendarId && source ? ' · ' +
+        (sourceTerms.find(item => item.id === term.source_term_id)?.name ?? 'No timetable draft') : ''}`} />)}
+    <Notice message="Terms remain inactive. Copied timetables are drafts. Learners and holiday dates stay in their original year." />
+    {error ? <Notice tone="danger" message={error} /> : null}
+    <Button title="Prepare academic year" disabled={disabled} busy={busy} onPress={submit} />
+    <ControlButton title="Keep editing" disabled={disabled} onPress={() => setReview(false)} />
+  </>;
+  return <>
+    {calendars.length ? <ChoiceMenu label="Academic calendar" showLabel wrapSelectedLabel value={calendarId} disabled={disabled}
+      options={[{ value:'', label:'Institution calendar' }, ...calendars.map(item => ({ value:item.id,label:item.name }))]}
+      onChange={value => { setCalendarId(value); chooseSource(''); }} /> : null}
+    <Field label="Academic year" value={name} onChangeText={setName} maxLength={9} editable={!disabled} placeholder="2027-28" />
+    <ChoiceMenu label="Reuse class structure" showLabel value={source} options={[{ value:'',label:'Start fresh' }, ...sourceOptions]}
+      disabled={disabled} onChange={chooseSource} />
+    {terms.map((term,index) => <Section key={index} title={`Term ${index + 1}`}>
+      <Field placeholder="e.g. Autumn term" label="Term name" value={term.name} onChangeText={value => changeTerm(index,{ name:value })}
+        maxLength={100} editable={!disabled} />
+      <TemporalField label="Starts on" mode="date" value={term.starts_on} disabled={disabled} onChange={value => changeTerm(index,{ starts_on:value })} />
+      <TemporalField label="Ends on" mode="date" value={term.ends_on} disabled={disabled} onChange={value => changeTerm(index,{ ends_on:value })} />
+      {calendarId && source && sourceTerms.length ? <ChoiceMenu label="Copy timetable from" showLabel wrapSelectedLabel
+        value={term.source_term_id ?? ''} disabled={disabled}
+        options={[{ value:'',label:'No timetable draft' }, ...sourceTerms.map(item => ({ value:item.id,label:item.name }))]}
+        onChange={value => changeTerm(index,{ source_term_id:value || undefined })} /> : null}
+      {index ? <ControlButton title="Remove term" disabled={disabled} onPress={() => setTerms(old => old.filter((_,at) => at !== index))} /> : null}
+    </Section>)}
+    {terms.length < 6 ? <ControlButton title="Add term" disabled={disabled}
+      onPress={() => setTerms(old => [...old, { name:`Term ${old.length + 1}`, starts_on:'', ends_on:'' }])} /> : null}
+    {error ? <Notice tone="danger" message={error} /> : null}
+    <Button title="Review academic year" disabled={disabled} onPress={submit} />
+  </>;
 }
 function AcademicPattern({ data, selectedClass, disabled: globalDisabled, busy, run, href, onNavigate, campusRoute }: FormProps & { campusRoute: ReturnType<typeof timetableCampusRoute>; selectedClass: AcademicData['classes'][number]; run: (input: NativePendingInput) => Promise<boolean>; href: string; onNavigate: Props['onNavigate'] }) {
   const q = new URLSearchParams(href.split('#')[0]!.split('?')[1] ?? ''), periodId = q.get('period'), requestedDay = Number(q.get('day')), focused = [...data.versions.flatMap(version => version.periods.map(period => ({ ...period, classId: version.class_section_id }))), ...data.slots.map(period => ({ ...period, title: period.display_title, classId: period.class_section_id }))].find(period => period.id === periodId && period.classId === selectedClass.id && (!Number.isInteger(requestedDay) || requestedDay < 1 || requestedDay > 7 || period.weekday === requestedDay));

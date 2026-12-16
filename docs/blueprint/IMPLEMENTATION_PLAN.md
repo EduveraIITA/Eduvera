@@ -66,8 +66,7 @@ A course room now supplies the campus time zone during draft and publication.
 Online and off-site courses accept the reviewed scheduling zone. Publication
 checks for overlapping instants across local dates and retains accepted times
 after a campus clock change. Activity register authority continues to follow the
-institution day while session dates follow the occurrence. The shared year
-planner still rejects overlapping years within the institution calendar.
+institution day while session dates follow the occurrence.
 Migration 353 establishes calendar identity and teaching, grading and intake
 purposes without rewriting existing terms. Daily Plan distinguishes compatible
 periods from ambiguous overlaps and preserves issued plan references. Daily class
@@ -99,7 +98,10 @@ and renames named calendar identities using exact catalogue receipts and an
 additive revision migration. The same catalogue writes and recovers named teaching,
 intake and grading periods and classes. Teaching dates in separate calendars
 can overlap. Named classes select a compatible teaching period, and first
-Attendance uses that exact authored calendar. Effective calendar assignments,
+Attendance uses that exact authored calendar. Prepare academic year supports
+named calendars and explicit source teaching periods. Copied timetable drafts
+remain unpublished, new terms remain inactive, and legacy institution requests
+retain their existing scope. Effective calendar assignments,
 separate intake and grading workflows, downstream calendar coverage, and operating
 clocks for first Attendance and class timetables remain open, along with site closures.
 

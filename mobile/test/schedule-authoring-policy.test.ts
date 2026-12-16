@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NativePendingActionJournal, validateNativePendingAction, type NativePendingAction, type NativePendingScope } from '../src/lib/native-pending-action';
 import { activityTeachingPeriodLabel, activityTeachingPeriods, scheduleActivityDateRange, scheduleActivityInput, scheduleActivityLocation, scheduleActivityParticipants, scheduleActivityRecurrence, scheduleActivityRefreshPath, scheduleActivityRoot } from '../src/lib/schedule-planning-policy';
-import { academicScheduleRead, academicScheduleRefreshPath, cleanSchedulePeriod, validateSchedulePeriods } from '../src/lib/schedule-academic-policy';
+import { academicScheduleRead, academicScheduleRefreshPath, cleanSchedulePeriod, validateSchedulePeriods, verifyPreparedAcademicYear } from '../src/lib/schedule-academic-policy';
 import { dayPlanOptions, dayPlanRead, dayPlanRefreshPath, cleanDayPeriod, validateDayPeriods } from '../src/lib/schedule-day-policy';
 import type { ActivityCatalogue, ActivityPlanInput } from '../../packages/contracts/src/wire/features/activities/api';
 import type { ScheduleScreen } from '../../packages/contracts/src/wire/features/schedule-planning/api';
@@ -111,6 +111,29 @@ test('legacy setting actions are inspect-only and bound to exact technical conte
   assert.equal(validateNativePendingAction(target, scope, 'schedule'), true);
   assert.equal(validateNativePendingAction({ ...target, replayPolicy: 'same_request' }, scope, 'schedule'), false);
   assert.equal(validateNativePendingAction({ ...target, refreshPath: academicScheduleRead(person) }, scope, 'schedule'), false);
+});
+test('year preparation resumes only the reviewed calendar, year and ordered timetable sources', () => {
+  const endpoint = '/api/v1/schedule-planning/years';
+  const first = { name:'First', starts_on:'2028-03-01', ends_on:'2028-05-31' };
+  const second = { name:'Second', starts_on:'2028-06-01', ends_on:'2028-10-01' };
+  const body = {school_id:school, academic_year:'2028', source_year:'2027', terms:[second, {...first, source_term_id:person}]};
+  const named = record(endpoint,academicScheduleRead(),{...body,calendar_id:source},'academic_year',school,0);
+  const legacy = record(endpoint,academicScheduleRead(),{...body,terms:[first,second]},'academic_year',school,0);
+  assert.equal(validateNativePendingAction(named,scope,'schedule'),true);
+  assert.equal(validateNativePendingAction(legacy,scope,'schedule'),true);
+  assert.equal(validateNativePendingAction(record(endpoint,academicScheduleRead(),body,'academic_year',school,0),scope,'schedule'),false);
+  const retained = { term_id:term, term_ids:[term,key] };
+  const exact = {...retained,calendar_id:source, academic_year:'2028',source_term_ids:[person,null]};
+  assert.equal(academicScheduleRefreshPath(exact,named),academicScheduleRead(term));
+  assert.equal(academicScheduleRefreshPath(retained,legacy),academicScheduleRead(term));
+  assert.throws(() => academicScheduleRefreshPath(retained,named),/reviewed calendar/);
+  assert.throws(() => academicScheduleRefreshPath({...exact,calendar_id:key},named),/reviewed calendar/);
+  assert.throws(() => academicScheduleRefreshPath({...exact,academic_year:'2029'},named),/reviewed calendar/);
+  assert.throws(() => academicScheduleRefreshPath({...exact,source_term_ids:[null,person]},named),/reviewed calendar/);
+  assert.throws(() => academicScheduleRefreshPath({...exact,term_ids:[term,term]},named),/reviewed terms/);
+  const period = { ...first, id:term, calendar_id:source, academic_year:'2028' } as ScheduleScreen['terms'][number];
+  verifyPreparedAcademicYear({selected_term_id:term,terms:[period]} as ScheduleScreen,named);
+  assert.throws(() => verifyPreparedAcademicYear({selected_term_id:term,terms:[{...period,calendar_id:key}]} as ScheduleScreen,named),/saved teaching period/);
 });
 test('Daily Plan shared gate and receipts retain exact school, class date and plan ID', () => {
   const start = record('/api/v1/day-plans', dayPlanOptions(school, '2026-10-29'), { school_id: school, class_section_id: source, date: '2026-10-29' }, 'day_plan', school, 0);

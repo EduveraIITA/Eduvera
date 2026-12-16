@@ -1,0 +1,78 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "screen": "01-year-editor",
+      "width": 320,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "01-year-editor",
+      "width": 393,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "01-year-editor",
+      "width": 1024,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "scrolled editor",
+      "width": 320,
+      "reviewActionClearsDock": true
+    },
+    {
+      "screen": "scrolled editor",
+      "width": 393,
+      "reviewActionClearsDock": true
+    },
+    {
+      "screen": "02-year-review",
+      "width": 320,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "02-year-review",
+      "width": 393,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "02-year-review",
+      "width": 1024,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "03-saved-schedule",
+      "width": 320,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "03-saved-schedule",
+      "width": 393,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "03-saved-schedule",
+      "width": 1024,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "checks": [
+    "Named and parallel calendars only show eligible timetable sources",
+    "Earlier and later source patterns are different",
+    "Confirmation copies the exact selected source into one draft",
+    "Accepted navigation selects the saved term"
+  ]
+}

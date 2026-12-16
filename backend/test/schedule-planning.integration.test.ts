@@ -207,7 +207,7 @@ describe('annual scheduling',()=>{
         createQueryCompiler:()=>compiler.createQueryCompiler(),createIntrospector:connection=>compiler.createIntrospector(connection)}}) as DatabaseService;
       const environment=simulationRequestEnvironment({institution_id:school,scenario_id:scenarioId,run_id:runId,virtual_now:now,
         source_snapshot_ref:`sha256:${snapshot.content_hash}`,manifest_ref:'recurring-passive-teacher-test',checked_at:now});
-      let versionId='', dayPlanId='', namedVersionId='';
+      let versionId='', dayPlanId='', namedVersionId='', preparedTermId='';
       try {
         await executionEnvironmentStorage.run(environment,async()=>{
           const core=new CampusModelCoreService(world),events=new SchoolEventService(world,core),branchCoverage=createStaffCoverageReconciliationTestDouble();
@@ -222,17 +222,29 @@ describe('annual scheduling',()=>{
           expect((await branchService.screen(req.authUser,term)).versions.find(row=>row.id===versionId)).toMatchObject({
             state:'published',periods:[{teacher_person_id:person.id,teacher_user_id:null}],
           });
-          const named=await branchService.start(req,{...cmd(),term_id:namedTerm.id,class_section_id:namedClass.id,starts_on:starts,ends_on:ends});
+          const namedEnds=add(from,60);
+          const named=await branchService.start(req,{...cmd(),term_id:namedTerm.id,class_section_id:namedClass.id,starts_on:starts,ends_on:namedEnds});
           namedVersionId=named.id;
           const namedPeriod={...rows('Named calendar appointment')[0]!,slot_type:'class' as const,teacher_person_id:person.id};
-          await branchService.save(req,named.id,{...cmd(),expected_revision:1,starts_on:starts,ends_on:ends,periods:[namedPeriod]});
+          await branchService.save(req,named.id,{...cmd(),expected_revision:1,starts_on:starts,ends_on:namedEnds,periods:[namedPeriod]});
           await expect(branchService.publish(req,named.id,{...cmd(),expected_revision:2})).rejects.toThrow(/teacher|conflict/i);
-          await branchService.save(req,named.id,{...cmd(),expected_revision:2,starts_on:starts,ends_on:ends,
+          await branchService.save(req,named.id,{...cmd(),expected_revision:2,starts_on:starts,ends_on:namedEnds,
             periods:[{...namedPeriod,starts_at:'16:00',ends_at:'16:30'}]});
           await branchService.publish(req,named.id,{...cmd(),expected_revision:3});
           expect((await branchService.screen(req.authUser,namedTerm.id)).versions).toEqual(expect.arrayContaining([
             expect.objectContaining({id:named.id,class_section_id:namedClass.id,term_id:namedTerm.id,state:'published'}),
           ]));
+          const nextYear = String(Number(today.slice(0,4)) + 3);
+          const rollover = {...cmd(),calendar_id:calendar.id,academic_year:nextYear,source_year:base.academic_year,
+            terms:[{name:'Next teaching period',starts_on:add(today,160),ends_on:add(today,190),source_term_id:namedTerm.id}]};
+          const prepared = await branchService.prepareYear(req,rollover);
+          preparedTermId = prepared.term_id;
+          expect(await branchService.prepareYear({...req,requestId:randomUUID()},rollover)).toEqual(prepared);
+          expect((await branchService.screen(req.authUser,preparedTermId)).versions).toEqual([
+            expect.objectContaining({state:'draft',term_id:preparedTermId,periods:[expect.objectContaining({
+              title:'Named calendar appointment',teacher_person_id:person.id,
+            })]}),
+          ]);
           const daily = new DayPlanService(world,events,new SchoolService(world,events,branchCoverage),branchCoverage,core);
           const day = await daily.start(req,{...cmd(),date:starts,class_section_id:classId});
           dayPlanId=day.id;
@@ -247,6 +259,16 @@ describe('annual scheduling',()=>{
         expect((await service.screen(req.authUser,term)).versions.some(row=>row.id===versionId)).toBe(false);
         expect((await service.screen(req.authUser,namedTerm.id)).versions.some(row=>row.id===namedVersionId)).toBe(false);
         expect((await pool.query('SELECT id FROM day_plans WHERE id=$1',[dayPlanId])).rows).toEqual([]);
+        expect((await pool.query('SELECT id FROM academic_terms WHERE id=$1',[preparedTermId])).rows).toEqual([]);
+        const siblingId=randomUUID(), siblingRun=randomUUID();
+        const sibling=await createSimulationBranch(store.pool,snapshot,{run_id:siblingRun,school_id:school,scenario_id:siblingId,namespace_id:`scenario:${siblingId}:run:${siblingRun}`});
+        const siblingDriver=new SimulationBranchDriver(store.pool,sibling,snapshot);
+        const siblingDb=new Kysely<Database>({dialect:{createDriver:()=>siblingDriver,createAdapter:()=>compiler.createAdapter(),
+          createQueryCompiler:()=>compiler.createQueryCompiler(),createIntrospector:connection=>compiler.createIntrospector(connection)}});
+        try {
+          expect(await siblingDb.selectFrom('academic_terms').select('id').where('id','=',namedTerm.id).executeTakeFirst()).toEqual(namedTerm);
+          expect(await siblingDb.selectFrom('academic_terms').select('id').where('id','=',preparedTermId).executeTakeFirst()).toBeUndefined();
+        } finally { await siblingDb.destroy(); }
       } finally { await world.destroy(); }
     } finally { await store.pool.end(); }
   },120_000);
@@ -309,6 +331,53 @@ describe('annual scheduling',()=>{
     expect((await pool.query('SELECT * FROM enrollments WHERE term_id=$1',[result.term_id])).rowCount).toBe(0);
     expect((await pool.query('SELECT * FROM schedule_versions WHERE term_id=$1 AND state=\'draft\'',[result.term_id])).rowCount).toBe(2);
     expect((await pool.query('SELECT * FROM schedule_versions WHERE term_id=$1 AND state=\'published\'',[result.term_id])).rowCount).toBe(0);
+  });
+  it('copies only explicitly mapped teaching patterns inside the named calendar', async () => {
+    const [faculty, parallel] = await db.insertInto('academic_calendars').values([
+      {school_id:school,name:'Year preparation faculty'}, {school_id:school,name:'Year preparation parallel'},
+    ]).returning('id').execute();
+    const calendar = faculty!.id, otherCalendar = parallel!.id;
+    const baseYear = Number(today.slice(0,4));
+    const sourceYear = `${baseYear - 1}-${String(baseYear).slice(-2)}`;
+    const targetYear = String(baseYear + 2);
+    const historicalPeriods = await db.insertInto('academic_terms').values([
+      {name:'Before',starts_on:add(today,-90),ends_on:add(today,-60),calendar_id:calendar},
+      {name:'After',starts_on:add(today,-58),ends_on:add(today,-30),calendar_id:calendar},
+      {name:'Intake',starts_on:add(today,-58),ends_on:add(today,-30),calendar_id:calendar,period_kind:'intake' as const},
+      {name:'After',starts_on:add(today,-58),ends_on:add(today,-30),calendar_id:otherCalendar},
+    ].map(item=>({...item,school_id:school,academic_year:sourceYear,attendance_threshold:'85.00'}))).returning('id').execute();
+    const [before, after, intake, unrelated] = historicalPeriods.map(item=>item.id);
+    const source = await db.insertInto('class_sections').values({school_id:school,calendar_id:calendar,
+      academic_year:sourceYear,grade:'Faculty',section:'A',room_number:'R1'}).returning('id').executeTakeFirstOrThrow();
+    await db.insertInto('class_sections').values({school_id:school,calendar_id:otherCalendar,academic_year:sourceYear,
+      grade:'Parallel',section:'A'}).execute();
+    await pool.query(`INSERT INTO timetable_slots(class_section_id,term_id,weekday,period_number,starts_at,ends_at,slot_type,title)
+      VALUES ($1,$2,1,1,'09:00','10:00','activity','Earlier pattern'),($1,$3,1,1,'11:00','12:00','activity','Later pattern')`,
+    [source.id,before,after]);
+    const first = {name:'First future period',starts_on:add(today,300),ends_on:add(today,320),source_term_id:after!};
+    const second = {name:'Second future period',starts_on:add(today,350),ends_on:add(today,370)};
+    const input = {...cmd(),calendar_id:calendar,academic_year:targetYear,source_year:sourceYear,terms:[second,first]};
+    for (const invalid of [intake!,unrelated!]) {
+      await expect(service.prepareYear(req,{...input,...cmd(),terms:[{...first,source_term_id:invalid}]}))
+        .rejects.toThrow('teaching period from the selected source year and calendar');
+    }
+    const prepared = await service.prepareYear(req,input);
+    expect(prepared).toMatchObject({calendar_id:calendar,academic_year:targetYear,source_term_ids:[after,null]});
+    await expect(service.prepareYear({...req,requestId:randomUUID()},input)).resolves.toEqual(prepared);
+    await expect(service.prepareYear(req,{...input,terms:[second,{...first,source_term_id:before!}]})).rejects.toThrow('different action');
+    const screen = await service.screen(req.authUser,prepared.term_id);
+    expect(screen.year_preparation).toMatchObject({calendars:expect.arrayContaining([{id:calendar,name:'Year preparation faculty'}]),
+      class_years:expect.arrayContaining([{calendar_id:calendar,academic_year:sourceYear}])});
+    expect(screen.classes).toEqual([expect.objectContaining({grade:'Faculty',section:'A',room_number:'R1'})]);
+    expect(screen.versions).toEqual([expect.objectContaining({state:'draft',periods:[expect.objectContaining({title:'Later pattern'})]})]);
+    expect((await service.screen(req.authUser,prepared.term_ids[1])).versions).toEqual([]);
+    expect((await pool.query('SELECT id FROM enrollments WHERE term_id=ANY($1::uuid[])',[prepared.term_ids])).rowCount).toBe(0);
+    await expect(service.prepareYear(req,{...cmd(),calendar_id:calendar,academic_year:String(baseYear+3),terms:[second]}))
+      .rejects.toThrow('overlap an existing academic year');
+    await expect(service.prepareYear(req,{...cmd(),calendar_id:otherCalendar,academic_year:targetYear,terms:[second]}))
+      .resolves.toMatchObject({calendar_id:otherCalendar,source_term_ids:[null]});
+    expect((await pool.query('SELECT title FROM timetable_slots WHERE class_section_id=$1 ORDER BY title',[source.id])).rows)
+      .toEqual([{title:'Earlier pattern'},{title:'Later pattern'}]);
   });
   it('checks branch term dates on draft and again at publish while retaining prior schedules', async () => {
     const campus = await db.insertInto('institution_campuses').values({

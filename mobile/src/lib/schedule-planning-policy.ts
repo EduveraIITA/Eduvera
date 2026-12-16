@@ -173,7 +173,15 @@ export function nativeScheduleAuthoringAllowed(record: NativePendingAction, scop
     if (!academicRead) return false;
     if (record.endpoint.startsWith('/api/v1/schedule-planning')) {
       if (!exactKey || body.school_id !== scope.schoolId || record.method !== 'POST') return false;
-      if (record.endpoint === '/api/v1/schedule-planning/years') return source.kind === 'academic_year' && source.sourceId === scope.schoolId && source.revision === 0 && typeof body.academic_year === 'string' && Array.isArray(body.terms) && body.terms.length >= 1 && body.terms.length <= 6;
+      if (record.endpoint === '/api/v1/schedule-planning/years') {
+        if (source.kind !== 'academic_year' || source.sourceId !== scope.schoolId || source.revision !== 0
+          || typeof body.academic_year !== 'string' || !Array.isArray(body.terms) || body.terms.length < 1 || body.terms.length > 6) return false;
+        if ('calendar_id' in body && !uuid(body.calendar_id)) return false;
+        return body.terms.every(value => {
+          const term = object(value);
+          return !!term && (!('source_term_id' in term) || uuid(body.calendar_id) && typeof body.source_year === 'string' && uuid(term.source_term_id));
+        });
+      }
       if (record.endpoint === '/api/v1/schedule-planning/drafts') return source.kind === 'academic_schedule' && source.sourceId === scope.schoolId && source.revision === 0 && uuid(body.term_id) && uuid(body.class_section_id) && read.searchParams.get('term_id') === body.term_id;
       const match = /^\/api\/v1\/schedule-planning\/([0-9a-f-]{36})\/(save|publish|discard)$/i.exec(record.endpoint);
       return !!match && source.kind === 'academic_schedule' && source.sourceId === match[1] && revision() && (!read.searchParams.has('version_id') || read.searchParams.get('version_id') === source.sourceId);
