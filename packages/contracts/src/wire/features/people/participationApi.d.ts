@@ -1,3 +1,5 @@
+import type { AcademicCalendarLabel } from '../../../academic-calendar';
+
 /** Shared declaration-only contracts used by the universal frontend.
  * Keep domain authority and HTTP execution with the owning services. */
 export interface CampusPersonInvitation { id: string; expires_at: string; state: "pending" | "expired" }
@@ -15,11 +17,27 @@ export interface ParticipantPage {
 
 /** A descriptive intake on an existing People group. Enrolment and timetable records
  * continue to own academic eligibility and attendance. */
-export interface ProgrammeIntake {
+export interface ProgrammeIntakeSelection {
   programme_id: string;
-  programme_name: string;
   intake_label: string;
   starting_stage: string | null;
+  campus_id?: string;
+  intake_period_id?: string;
+  intake_period_revision?: number;
+}
+
+export interface ProgrammeIntake extends ProgrammeIntakeSelection {
+  programme_name: string;
+  campus_name?: string;
+  intake_window?: AcademicIntakeWindow;
+}
+
+export interface AcademicIntakeWindow extends AcademicCalendarLabel {
+  id: string;
+  starts_on: string;
+  ends_on: string;
+  calendar_id: string;
+  revision: number;
 }
 
 export interface PersonSourceProfile { kind: "learning" | "work" | "guardian"; id: string; label: string; href: string }

@@ -279,6 +279,16 @@ the same name and dates. New or changed teaching dates within the same named
 calendar and academic year must be disjoint. Classes may select an active
 teaching period in their own calendar and academic year.
 
+The existing programme intake form can link a campus and one reviewed active
+intake window. It suggests an agreeing campus and programme calendar, or the
+one configured default. When both exist and disagree, the administrator must
+choose which calendar to use before linking a window. The selected window is
+checked for current revision, institution and intake purpose. The People group
+keeps the exact campus, window and reviewed revision if defaults later change.
+Its current detail can show updated window dates, while the accepted receipt
+keeps the dates that were reviewed. The optional link leaves dated membership,
+course enrolment and app access with their existing owners.
+
 Intake and grading periods are editable dates. Separate workflows for applying
 those dates and for effective campus, programme and offering assignments
 remain acceptance gates.

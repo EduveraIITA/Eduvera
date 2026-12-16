@@ -1,0 +1,55 @@
+{
+  "baseline": "71f1bf77684899b714cf40e40cb5ede7685dff5c",
+  "scope": "Explicit programme intake calendar selection with campus and programme defaults and an optional reviewed intake window",
+  "migration": {
+    "number": 361,
+    "database": "isolated PostgreSQL",
+    "applied": true,
+    "repeat": "no changes"
+  },
+  "backend": {
+    "passed": 23,
+    "typecheck": "passed",
+    "build": "passed",
+    "details": "backend-tests.txt"
+  },
+  "mobile": {
+    "passed": 2398,
+    "command": "node --import tsx --test --test-reporter=tap test/*.test.ts",
+    "typecheck": "passed",
+    "expo_exports_passed": [
+      "web",
+      "ios",
+      "android"
+    ]
+  },
+  "browser": {
+    "result": "passed",
+    "receipt": "browser/browser-receipt.json",
+    "widths": [
+      320,
+      393,
+      1024
+    ],
+    "themes": [
+      "dark",
+      "light review"
+    ]
+  },
+  "simulation": {
+    "revision": 605,
+    "fingerprint": "sha256:97c5ccd746bb3aea80006896c44f87fe4d996b3566cd7b913168320e11b27ca2",
+    "verified": [
+      "captured campus and intake window available in selected run",
+      "selected-world intake links exact window and campus and replays its receipt",
+      "new group absent in source and sibling",
+      "unchanged academic scaffolding counts"
+    ]
+  },
+  "open": [
+    "grading window consumers",
+    "combined-scope contexts beyond intake",
+    "native runtime walkthrough",
+    "rendered Simulation walkthrough"
+  ]
+}

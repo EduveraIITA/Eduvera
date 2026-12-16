@@ -425,6 +425,23 @@ build, three Expo exports and conformance revision 604 passed. Native runtime
 and rendered Simulation walkthroughs remain open.
 [Scheduled calendar defaults evidence](../artifacts/beta-polish-local/international-operations/scheduled-calendar-defaults/verification.json).
 
+Programme intake uses migration 361. The isolated migrator applied it once
+and did no work on repeat. Authenticated HTTP verified that the administrator
+could load the exact campus and programme defaults and active intake windows.
+The People command refused a teaching period, a foreign window, an unavailable
+campus and a stale window revision. The accepted group retained its exact
+optional campus and window through replay and a later programme default change.
+The selected-world test saved the linked intake with an empty membership and
+verified its absence in Live and a sibling. The ordinary web form cleared the
+previous window when campus and programme defaults conflicted. It required an
+explicit calendar to link the window and opened the saved group on confirmation.
+Screenshots cover 320, 393 and 1,024 px and a light review. The review and create
+actions cleared the dock after scrolling. All 23 focused backend and 2,398
+mobile tests, both type checks, the backend build, three Expo exports and
+conformance revision 605 passed. Native runtime and rendered Simulation
+walkthroughs remain open.
+[Programme intake calendar evidence](../artifacts/beta-polish-local/international-operations/programme-intake-calendar/verification.json).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

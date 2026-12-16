@@ -22,7 +22,7 @@ const inputSchema = z.object({
   calendar_default_change: academicCalendarDefaultChange,
 }).strict();
 
-async function programmeRows(tx: Transaction<Database>, schoolId: string) {
+async function programmeRows(tx: Transaction<Database>, schoolId: string, now = executionNow()) {
   const result = await sql<AcademicProgrammeCatalogue["programmes"][number] & {
     default_calendar_id: string | null; next_calendar_id: string | null; calendar_change_on: string | null; calendar_change_at: Date | null;
   }>`
@@ -33,17 +33,32 @@ async function programmeRows(tx: Transaction<Database>, schoolId: string) {
     FROM academic_programmes programme
     LEFT JOIN organization_nodes department ON department.id=programme.department_id AND department.school_id=programme.school_id
     WHERE programme.school_id=${schoolId}::uuid ORDER BY programme.name,programme.id`.execute(tx);
-  const now = executionNow();
   return result.rows.map(programme => calendarDefaultsOn(programme, now));
 }
 
-export async function readAcademicProgrammes(tx: Transaction<Database>, schoolId: string): Promise<AcademicProgrammeCatalogue> {
-  const programmes = await programmeRows(tx, schoolId);
+export async function readAcademicProgrammes(tx: Transaction<Database>, schoolId: string, includeIntake: boolean): Promise<AcademicProgrammeCatalogue> {
+  const now = executionNow();
+  const programmes = await programmeRows(tx, schoolId, now);
   const departments = (await sql<{ id: string; name: string }>`SELECT id,name FROM organization_nodes
     WHERE school_id=${schoolId}::uuid AND kind='department' ORDER BY name,id`.execute(tx)).rows;
   return { school_id: schoolId, programmes, departments, named_calendars: await namedAcademicCalendarOptions(tx, schoolId),
     supports_scheduled_calendar_defaults: true,
-    supports_programme_terminology: true, supports_programme_format_locale: true };
+    supports_programme_terminology: true, supports_programme_format_locale: true,
+    ...(includeIntake ? { intake_references: await intakeReferences(tx, schoolId, now) } : {}) };
+}
+
+async function intakeReferences(tx: Transaction<Database>, schoolId: string, now: Date): Promise<NonNullable<AcademicProgrammeCatalogue['intake_references']>> {
+  const campuses = await tx.selectFrom('institution_campuses')
+    .select(['id','name','default_calendar_id','next_calendar_id','calendar_change_on','calendar_change_at'])
+    .where('school_id','=',schoolId).where('status','=','active').orderBy('name').orderBy('id').execute();
+  const periods = await tx.selectFrom('academic_terms as period').innerJoin('academic_calendars as calendar', join => join
+    .onRef('period.calendar_id','=','calendar.id').onRef('period.school_id','=','calendar.school_id'))
+    .select(['period.id','period.name','period.academic_year','period.starts_on','period.ends_on',
+      'period.revision','calendar.id as calendar_id','calendar.name as calendar_name'])
+    .where('period.school_id','=',schoolId).where('period.period_kind','=','intake').where('period.is_active','=',true)
+    .orderBy('period.starts_on','desc').orderBy('period.id').execute();
+  return { campuses: campuses.map(campus => ({ id:campus.id, name:campus.name,
+    default_calendar_id:calendarDefaultsOn(campus,now).default_calendar_id })), periods };
 }
 
 export async function academicProgrammeOptions(tx: Transaction<Database>, schoolId: string) {

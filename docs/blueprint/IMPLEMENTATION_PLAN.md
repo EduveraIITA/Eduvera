@@ -105,8 +105,10 @@ retain their existing scope. Campus and programme editors save an optional
 current calendar default. Class creation from Campus Setup and new course
 setup use the relevant default, allow an explicit override and keep existing
 record bindings. Each editor can schedule one replacement or reset and retain
-the reviewed operating midnight across later clock edits. Combined-scope calendar assignment,
-separate intake and grading workflows, downstream calendar coverage, and operating
+the reviewed operating midnight across later clock edits. Programme intake
+combines campus and programme defaults, asks for an explicit calendar if they
+disagree and saves a reviewed intake-window revision with the existing People
+group. Further combined-scope consumers, grading workflows, downstream calendar coverage, and operating
 clocks for first Attendance and class timetables remain open, along with site closures.
 
 The two [phone-sized reviews and regression evidence](../VERIFICATION.md#international-institution-setup)

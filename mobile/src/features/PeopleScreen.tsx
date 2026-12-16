@@ -25,7 +25,8 @@ import { usePeopleCreate } from '../lib/use-people-create';
 import { NativePeopleBulkAdd } from './people/NativePeopleBulkAdd';
 import { useRefreshWorkDepartments, WorkDepartmentField, workDepartmentInput, type WorkDepartment } from './WorkDepartmentField';
 import type { AcademicProgrammeCatalogue } from '../../../packages/contracts/src/wire/features/learning/programmeApi';
-import type { ProgrammeIntake } from '../../../packages/contracts/src/wire/features/people/participationApi';
+import { academicCalendarChoiceLabel, suggestAcademicCalendar } from '../lib/academic-calendar-choice';
+import type { AcademicIntakeWindow, ProgrammeIntake, ProgrammeIntakeSelection } from '../../../packages/contracts/src/wire/features/people/participationApi';
 export { NativePeopleBulkAdd as NativePeopleBulkCreate } from './people/NativePeopleBulkAdd';
 
 type Props = { href: string; onNavigate: (href: string) => void; retrySource?(): void };
@@ -290,6 +291,8 @@ function GroupProfile({ href, onNavigate, schoolId, writer: sourceWriter, id }: 
       {current.programme_intake ? <Facts items={[
         { label: 'Programme', value: current.programme_intake.programme_name },
         { label: 'Intake', value: current.programme_intake.intake_label },
+        ...(current.programme_intake.campus_name ? [{ label:'Campus',value:current.programme_intake.campus_name }] : []),
+        ...(current.programme_intake.intake_window ? [{ label:'Intake window',value:intakeWindowLabel(current.programme_intake.intake_window) }] : []),
         ...(current.programme_intake.starting_stage ? [{ label: 'Starting stage', value: current.programme_intake.starting_stage }] : []),
       ]} /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{!native && current.capabilities?.can_manage && !edit ? <ControlButton title={current.programme_intake && !current.member_count ? 'Add members' : 'Edit dated members'} disabled={writer.locked} onPress={() => onNavigate(hrefWith(href, { edit: 'members' }))} /> : null}{current.source_href ? <ControlButton title="Open group source" onPress={() => onNavigate(current.source_href!)} /> : null}</View>
@@ -306,12 +309,19 @@ function GroupProfile({ href, onNavigate, schoolId, writer: sourceWriter, id }: 
   </Page>;
 }
 
+function intakeWindowLabel(window: AcademicIntakeWindow) {
+  return academicCalendarChoiceLabel(window) + '\n' +
+    workspaceDateLabel(window.starts_on) + ' – ' + workspaceDateLabel(window.ends_on);
+}
+
 function ProgrammeIntakeFields({ schoolId, writer, onNavigate }: Pick<ContextProps, 'schoolId' | 'writer' | 'onNavigate'>) {
-  const programmes = useApi<AcademicProgrammeCatalogue>('/api/v1/learning/offerings/programmes/');
+  const programmes = useApi<AcademicProgrammeCatalogue>('/api/v1/learning/offerings/programmes/?include_intake=1', { staleTime:0 });
   const [programmeId, setProgrammeId] = useState(''), [intake, setIntake] = useState(''), [stage, setStage] = useState('');
-  const [review, setReview] = useState(false), [submitted, setSubmitted] = useState(false), [error, setError] = useState('');
+  const [campusId, setCampusId] = useState(''), [selectedCalendar, setSelectedCalendar] = useState<string>(), [periodId, setPeriodId] = useState('');
+  const [review, setReview] = useState<{ selection: ProgrammeIntakeSelection; programme: string; campus?: string; window?: AcademicIntakeWindow }>();
+  const [submitted, setSubmitted] = useState(false), [error, setError] = useState('');
   const guard = usePeopleEditorGuard({ source: schoolId + ':programme-intake', busy: writer.busy,
-    dirty: !writer.action && !submitted && !!(programmeId || intake || stage), onError: setError });
+    dirty: !writer.action && !submitted && !!(programmeId || intake || stage || campusId || periodId), onError: setError });
   if (programmes.isPending) return <Loading />;
   const catalogue = programmes.isSuccess && !programmes.isError && programmes.data?.school_id === schoolId ? programmes.data : null;
   if (!catalogue) return <Empty title="Programme access could not be confirmed" message={programmes.error?.message} onRetry={() => void programmes.refetch()} />;
@@ -320,27 +330,68 @@ function ProgrammeIntakeFields({ schoolId, writer, onNavigate }: Pick<ContextPro
   </>;
   if (writer.action) return null;
   const programme = catalogue.programmes.find(item => item.id === programmeId);
-  const disabled = writer.locked || !programme || !intake.trim();
-  return review ? <>
-    <Facts items={[{ label: 'Programme', value: programme?.name ?? 'Choose again' }, { label: 'Intake', value: intake.trim() },
-      ...(stage.trim() ? [{ label: 'Starting stage', value: stage.trim() }] : [])]} />
-    <Notice message="Add members after saving. People join courses through their own enrolments." />
-    <Button title="Create intake" disabled={disabled} busy={writer.busy} onPress={() => {
-      if (disabled || !programme) return;
-      setSubmitted(true);
-      void writer.run({ endpoint: programmeIntakeEndpoint(schoolId), serverKey: 'idempotency_key', replayPolicy: 'same_request',
-        body: { name: intake.trim(), programme_intake: { programme_id: programme.id, intake_label: intake.trim(), starting_stage: stage.trim() || null } } })
-        .then(saved => { if (!saved) setSubmitted(false); });
-    }} />
-    <ControlButton title="Keep editing" disabled={writer.locked} onPress={() => setReview(false)} />
-  </> : <>
+  const references = catalogue.intake_references;
+  const campus = references?.campuses.find(item => item.id === campusId);
+  const suggested = suggestAcademicCalendar(campus?.default_calendar_id,programme?.default_calendar_id);
+  const calendarId = selectedCalendar ?? suggested.calendarId ?? '';
+  const periods = references?.periods.filter(item => item.calendar_id === calendarId) ?? [];
+  const period = periods.find(item => item.id === periodId);
+  const staleSelection = !!(campusId && !campus || periodId && !period);
+  const staleReview = !!(review?.window && (review.window.id !== period?.id || review.window.revision !== period.revision));
+  const disabled = writer.locked || !programme || !intake.trim() || staleSelection || staleReview;
+  const resetCalendar = () => { setSelectedCalendar(undefined); setPeriodId(''); };
+  const calendarName = (id: string | null | undefined) => catalogue.named_calendars?.find(item => item.id === id)?.name;
+
+  if (review) {
+    const { selection } = review;
+    return <>
+      <Facts items={[{ label:'Programme',value:review.programme }, { label:'Intake',value:selection.intake_label },
+        ...(review.campus ? [{label:'Campus',value:review.campus}] : []),
+        ...(review.window ? [{label:'Intake window',value:intakeWindowLabel(review.window)}] : []),
+        ...(selection.starting_stage ? [{label:'Starting stage',value:selection.starting_stage}] : [])]} />
+      {staleSelection || staleReview ? <Notice tone="warning" message="The campus or intake window changed. Edit the details and review the current selection." /> : null}
+      <Notice message="Add members after saving. People join courses through their own enrolments." />
+      <Button title="Create intake" disabled={disabled} busy={writer.busy} onPress={() => {
+        if (disabled) return;
+        setSubmitted(true);
+        void writer.run({ endpoint: programmeIntakeEndpoint(schoolId), serverKey:'idempotency_key', replayPolicy:'same_request',
+          body:{name:selection.intake_label,programme_intake:selection} }).then(saved => { if (!saved) setSubmitted(false); });
+      }} />
+      <ControlButton title="Keep editing" disabled={writer.locked} onPress={() => setReview(undefined)} />
+    </>;
+  }
+
+  return <>
     <ChoiceMenu label="Programme" showLabel value={programmeId}
-      options={[{ value: '', label: 'Choose a programme' }, ...catalogue.programmes.map(item => ({ value: item.id, label: item.name }))]}
-      disabled={writer.locked} onChange={setProgrammeId} />
+      options={[{value:'',label:'Choose a programme'}, ...catalogue.programmes.map(item => ({value:item.id,label:item.name}))]}
+      disabled={writer.locked} onChange={value => {setProgrammeId(value);resetCalendar();}} />
     <Field label="Intake name" placeholder="e.g. September 2026 intake" value={intake} onChangeText={setIntake} editable={!writer.locked} maxLength={100} />
     <Field label="Starting stage · optional" placeholder="e.g. Year 1" value={stage} onChangeText={setStage} editable={!writer.locked} maxLength={100} />
+    {references?.campuses.length ? <ChoiceMenu label="Campus · optional" showLabel wrapSelectedLabel value={campusId}
+      options={[{value:'',label:'No specific campus'}, ...references.campuses.map(item => ({value:item.id,label:item.name}))]}
+      disabled={writer.locked} onChange={value => {setCampusId(value);resetCalendar();}} /> : null}
+    {programme && references && catalogue.named_calendars?.length ? <Section title="Intake window · optional">
+      {suggested.conflict ? <Notice variant="plain" message={
+        `${programme.name} uses ${calendarName(programme.default_calendar_id)}. ${campus?.name} uses ${calendarName(campus?.default_calendar_id)}. Choose the calendar for this intake window.`
+      } /> : null}
+      <ChoiceMenu label="Academic calendar" showLabel wrapSelectedLabel value={calendarId}
+        options={[{value:'',label:'Choose a named calendar'}, ...catalogue.named_calendars.map(item => ({value:item.id,label:item.name}))]}
+        disabled={writer.locked} onChange={value => {setSelectedCalendar(value);setPeriodId('');}} />
+      {calendarId ? periods.length ? <ChoiceMenu label="Intake window" showLabel wrapSelectedLabel value={periodId}
+        options={[{value:'',label:'No intake window'}, ...periods.map(item => ({value:item.id,label:intakeWindowLabel(item).replace('\n',' · ')}))]}
+        disabled={writer.locked} onChange={setPeriodId} />
+        : <Notice variant="plain" message="This calendar has no active intake windows." /> : null}
+    </Section> : null}
+    {staleSelection ? <Notice tone="warning" message="Choose a current campus or intake window." /> : null}
     {error ? <Notice tone="warning" message={error} /> : null}
-    <Button title="Review intake" disabled={disabled} onPress={() => setReview(true)} />
+    <Button title="Review intake" disabled={disabled} onPress={() => {
+      if (!programme || disabled) return;
+      setReview({programme:programme.name,campus:campus?.name,window:period,selection:{
+        programme_id:programme.id,intake_label:intake.trim(),starting_stage:stage.trim() || null,
+        ...(campus ? {campus_id:campus.id} : {}),
+        ...(period ? {intake_period_id:period.id,intake_period_revision:period.revision} : {}),
+      }});
+    }} />
     <ControlButton title="Cancel" disabled={writer.locked} onPress={() => guard.leave(() => onNavigate(academicSetupStartHref))} />
   </>;
 }

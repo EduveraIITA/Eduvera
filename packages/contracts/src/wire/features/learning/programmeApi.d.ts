@@ -1,5 +1,6 @@
 import type { InstitutionTerminology } from '../../../institution-first-setup';
 import type { AcademicCalendarDefaultChange } from '../../../academic-calendar';
+import type { AcademicIntakeWindow } from '../people/participationApi';
 
 export interface AcademicProgramme {
   school_id: string;
@@ -34,6 +35,10 @@ export interface AcademicProgrammeCatalogue {
   departments: Array<{ id: string; name: string }>;
   named_calendars?: Array<{ id: string; name: string }>;
   supports_scheduled_calendar_defaults?: true;
+  intake_references?: {
+    campuses: Array<{ id: string; name: string; default_calendar_id: string | null }>;
+    periods: AcademicIntakeWindow[];
+  };
 }
 
 export interface AcademicProgrammeReceipt extends AcademicProgramme {

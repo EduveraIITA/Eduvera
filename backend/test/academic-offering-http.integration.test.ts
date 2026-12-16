@@ -100,8 +100,36 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
       .where('school_id','=',f.schoolId).where('id','=',original.term_id).executeTakeFirstOrThrow();
     const parallel = await db.insertInto('academic_terms').values({ ...originalPeriod, school_id:f.schoolId, calendar_id:calendar.id, is_active:true }).returning('id').executeTakeFirstOrThrow();
     const intake = await db.insertInto('academic_terms').values({ ...originalPeriod, school_id:f.schoolId, calendar_id:calendar.id, period_kind:'intake', is_active:true }).returning('id').executeTakeFirstOrThrow();
+    const campusCalendar = await db.insertInto('academic_calendars').values({school_id:f.schoolId,name:'Campus intake calendar'}).returning('id').executeTakeFirstOrThrow();
+    const campusWindow = await db.insertInto('academic_terms').values({...originalPeriod,school_id:f.schoolId,
+      calendar_id:campusCalendar.id,period_kind:'intake',is_active:true}).returning(['id','revision']).executeTakeFirstOrThrow();
+    const otherWindow = await db.insertInto('academic_terms').values({...originalPeriod,school_id:foreign.schoolId,
+      calendar_id:foreignCalendar.id,period_kind:'intake',is_active:true}).returning('id').executeTakeFirstOrThrow();
+    const campus = await owner.json<{id:string}>(`/api/v1/schools/${f.schoolId}/institution-setup/campuses/`,'POST',{
+      name:'Faculty site',code:'FACULTY',campus_type:'branch',timezone:'Asia/Kolkata',default_calendar_id:campusCalendar.id,
+    });
+    expect(await owner.json(root+'programmes/?include_intake=1')).toMatchObject({
+      programmes:[expect.objectContaining({id,default_calendar_id:calendar.id})],
+      intake_references:{campuses:expect.arrayContaining([{id:campus.id,name:'Faculty site',default_calendar_id:campusCalendar.id}]),
+        periods:expect.arrayContaining([expect.objectContaining({id:intake.id,calendar_id:calendar.id}),
+          expect.objectContaining({id:campusWindow.id,calendar_id:campusCalendar.id})])},
+    });
+    expect((await learner.request(root+'programmes/?include_intake=1')).status).toBe(403);
+    const groups = `/api/v1/schools/${f.schoolId}/people/participation-groups`;
+    const linked = {programme_id:id,intake_label:'Faculty intake',starting_stage:null,campus_id:campus.id,
+      intake_period_id:campusWindow.id,intake_period_revision:campusWindow.revision};
+    const createIntake = {name:'Faculty intake',idempotency_key:randomUUID(),programme_intake:linked};
+    for (const patch of [{intake_period_id:parallel.id},{intake_period_id:otherWindow.id},{campus_id:randomUUID()}]) {
+      expect((await owner.request(groups,'POST',{...createIntake,programme_intake:{...linked,...patch}})).status).toBe(400);
+    }
+    expect((await owner.request(groups,'POST',{...createIntake,programme_intake:{...linked,intake_period_revision:campusWindow.revision+1}})).status).toBe(409);
+    const linkedGroup = await owner.json<{id:string}>(groups,'POST',createIntake);
+    expect(linkedGroup).toMatchObject({programme_intake:{...linked,intake_window:{id:campusWindow.id,calendar_id:campusCalendar.id}}});
+    expect(await owner.json(groups,'POST',createIntake)).toEqual(linkedGroup);
+    expect(await owner.json(groups+'/'+linkedGroup.id)).toMatchObject({member_count:0,
+      programme_intake:{...linked,intake_window:{id:campusWindow.id,calendar_id:campusCalendar.id}}});
     const exactReferences = await owner.json<{academic_references:{terms:Array<{id:string}>}}>(catalogue(''));
-    expect(exactReferences).toMatchObject({academic_references:{named_calendars:[{id:calendar.id,name:'Faculty calendar'}],
+    expect(exactReferences).toMatchObject({academic_references:{named_calendars:expect.arrayContaining([{id:calendar.id,name:'Faculty calendar'}]),
       programmes:[expect.objectContaining({id,default_calendar_id:calendar.id})]}});
     expect(exactReferences.academic_references.terms).toEqual(expect.arrayContaining([
       expect.objectContaining({ id:original.term_id, name:originalPeriod.name, calendar_id:null }),
@@ -159,6 +187,7 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
     const resetReceipt = await owner.json(path, 'PUT', reset);
     expect(resetReceipt).toMatchObject({ revision: 3, terminology: {}, format_locale: null, default_calendar_id:null });
     expect(await owner.json(path, 'PUT', reset)).toEqual(resetReceipt);
+    expect(await owner.json(groups+'/'+linkedGroup.id)).toMatchObject({programme_intake:{...linked,intake_window:{calendar_id:campusCalendar.id}}});
     expect(await learner.json(root + f.source.id + '/')).toMatchObject({ revision: 4, academic_context: { programme_id: id, programme_terminology: {} },
       academic_presentation: { locale: null, locale_source: 'app_default' } });
     const effective_on = new Date(Date.now()+20*86_400_000).toISOString().slice(0,10);

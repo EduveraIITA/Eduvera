@@ -42,8 +42,18 @@ describe.skipIf(!enabled || !target)("canonical-person offering selected-world o
     const programmeId = randomUUID(), request = { authUser: f.owner, requestId: randomUUID() } as AuthenticatedRequest;
     await f.offerings.saveProgramme(f.owner, programmeId, { request_id: randomUUID(), expected_revision: 0,
       code: "SCENARIO-UG", name: "Foundations", award: "", department_id: null });
+    const calendar = await db.insertInto('academic_calendars').values({school_id:f.schoolId,name:'Scenario intake calendar'}).returning('id').executeTakeFirstOrThrow();
+    const campus = await db.insertInto('institution_campuses').values({school_id:f.schoolId,name:'Scenario intake campus',code:'INTAKE',campus_type:'branch',
+      default_calendar_id:calendar.id}).returning('id').executeTakeFirstOrThrow();
+    const date = now.slice(0,10);
+    const window = await db.insertInto('academic_terms').values({school_id:f.schoolId,calendar_id:calendar.id,
+      name:'Autumn enrolment window',academic_year:date.slice(0,4),period_kind:'intake',starts_on:date,ends_on:date,
+      is_active:true,attendance_threshold:'85.00'}).returning(['id','revision']).executeTakeFirstOrThrow();
     const intakeInput = { name: "Autumn intake", idempotency_key: randomUUID(),
-      programme_intake: { programme_id: programmeId, intake_label: "Autumn 2026", starting_stage: null } };
+      programme_intake: { programme_id: programmeId, intake_label: "Autumn 2026", starting_stage: null,
+        campus_id:campus.id,intake_period_id:window.id,intake_period_revision:window.revision } };
+    const initial = { students:0,staff:1,classes:0,terms:1,enrollments:0,guardians:0,roles:0,schedules:0 };
+    expect(await academicScaffoldingCounts(db,f.schoolId)).toEqual(initial);
     let branchIntakeId: string;
     try {
       const snapshot = await store.capture(f.schoolId, now);
@@ -67,6 +77,10 @@ describe.skipIf(!enabled || !target)("canonical-person offering selected-world o
       };
       const world = await open(), sibling = await open();
       await world.run(async () => {
+        expect(await world.offerings.programmes(f.owner,true)).toMatchObject({intake_references:{
+          campuses:expect.arrayContaining([expect.objectContaining({id:campus.id,default_calendar_id:calendar.id})]),
+          periods:[expect.objectContaining({id:window.id,calendar_id:calendar.id})],
+        }});
         const draft = await world.offerings.create(f.owner, draftGroupInput);
         expect(draft).toMatchObject({ setup_only: true, enrollments: [], replayed: false });
         expect(await world.offerings.create(f.owner, draftGroupInput)).toMatchObject({ ...draft, replayed: true });
@@ -74,7 +88,8 @@ describe.skipIf(!enabled || !target)("canonical-person offering selected-world o
         branchIntakeId = intake.id;
         expect(await world.people.createGroup(request, f.schoolId, intakeInput)).toEqual(intake);
         expect(await world.people.groupDetail(f.owner, f.schoolId, intake.id, {})).toMatchObject({
-          member_count: 0, programme_intake: { ...intakeInput.programme_intake, programme_name: "Foundations" },
+          member_count: 0, programme_intake: { ...intakeInput.programme_intake, programme_name: "Foundations",
+            intake_window:{id:window.id,calendar_id:calendar.id} },
         });
         const intakeCommands = await world.database.selectFrom("campus_model_commands").select(["state", "environment_namespace_id", "command_type"])
           .where("correlation_id", "=", request.requestId).execute();
@@ -101,15 +116,17 @@ describe.skipIf(!enabled || !target)("canonical-person offering selected-world o
         const enrollment = (await sql<{ id: string; revision: number }>`SELECT id,revision FROM learning_offering_enrollments
           WHERE school_id=${f.schoolId}::uuid AND offering_id=${offering.id}::uuid AND person_id=${f.learner.id}::uuid`.execute(world.database)).rows[0]!;
         await world.offerings.endEnrollment(f.owner, offering.id, enrollment.id, { command_id: randomUUID(), expected_revision: enrollment.revision, reason: "Scenario-only enrollment end." });
-        expect(await academicScaffoldingCounts(world.database, f.schoolId)).toEqual({ students: 0, staff: 1, classes: 0, terms: 0, enrollments: 0, guardians: 0, roles: 0, schedules: 0 });
+        expect(await academicScaffoldingCounts(world.database, f.schoolId)).toEqual(initial);
         expect((await world.resources.list(1, 10)).counts.artifacts).toBe(1);
       });
       await sibling.run(async () => {
         await expect(sibling.offerings.detail(f.owner, draftGroupInput.offering_id)).rejects.toThrow();
         await expect(sibling.people.groupDetail(f.owner, f.schoolId, branchIntakeId, {})).rejects.toThrow();
+        expect(await academicScaffoldingCounts(sibling.database, f.schoolId)).toEqual(initial);
       });
       await expect(f.offerings.detail(f.owner, draftGroupInput.offering_id)).rejects.toThrow();
       await expect(f.people.groupDetail(f.owner, f.schoolId, branchIntakeId!, {})).rejects.toThrow();
+      expect(await academicScaffoldingCounts(db,f.schoolId)).toEqual(initial);
       // Server-owned request clocks exercise the same services on dates independent of the host clock.
       // This is selected-clock integration evidence, not a claim about the durable time-advance worker.
       const future = new Date(Date.parse(now) + 2 * 86_400_000).toISOString(), ended = new Date(Date.parse(now) + 3 * 86_400_000).toISOString();

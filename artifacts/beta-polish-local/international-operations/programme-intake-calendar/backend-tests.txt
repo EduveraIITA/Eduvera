@@ -1,0 +1,29 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/academic-offering-http.integration.test.ts (6 tests) 11713ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > creates a department-linked programme and binds a course while preserving its reporting key  2247ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > resolves campus format and programme wording on a scheduled course without changing its clock or authorization  912ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > uses the exact course room campus for term admission and rechecks the rule at publication  977ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > publishes lab batches using the dated intersection and retains the captured roster after group edits  1406ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > plans, amends and completes a course practical through the ordinary exam API using frozen canonical learners  3044ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > publishes nonempty course rosters and a multi-course GPA report with current authority, legacy opt-in compatibility and own-person privacy  2434ms
+ ✓ test/learning-offerings-worlds.integration.test.ts (1 test) 8061ms
+   ✓ canonical-person offering selected-world operation > captures person-based contexts, replaces omitted evidence and changes only one real COW branch  8061ms
+ ✓ test/learning-offerings.integration.test.ts (9 tests) 8839ms
+   ✓ canonical-person learning offerings > saves a rolling group and programme intake before assigning people, with exact and scoped recovery  1293ms
+   ✓ canonical-person learning offerings > starts one offering from ordinary invited members, then completes private drafts, revision and review with no academic scaffolding  1189ms
+   ✓ canonical-person learning offerings > keeps simultaneous offerings and source-specific review handoffs independent for the same canonical people  912ms
+   ✓ canonical-person learning offerings > explicitly appoints the founder through their canonical endpoint without inventing a staff profile or rewriting the person account cache  824ms
+   ✓ canonical-person learning offerings > freezes exact registrations, rejects stale publication review and does not restore old write rights after rejoining  1112ms
+   ✓ canonical-person learning offerings > rechecks exact teaching appointments, source-aware SSE and current endpoints instead of inheriting administrator authority  1080ms
+   ✓ canonical-person learning offerings > rolls back native setup when Core outcome fails and rejects stale or foreign People references without partial setup  969ms
+   ✓ canonical-person learning offerings > rejects instructor/learner overlap at creation, enrollment and new appointment without committing partial authority  513ms
+   ✓ canonical-person learning offerings > preserves the existing class adapter's immutable identities, submitted content and reviews while a new offering operates  946ms
+ ✓ test/academic-offering-worlds.integration.test.ts (1 test) 7487ms
+   ✓ canonical academic offerings in captured COW worlds > completes a course viva and publishes multi-course reports only in the selected world, preserving Live and sibling authority/history  7486ms
+ ✓ test/learning-offering-contracts.test.ts (6 tests) 5ms
+
+ Test Files  5 passed (5)
+      Tests  23 passed (23)
+   Start at  05:08:44
+   Duration  38.58s (transform 702ms, setup 0ms, collect 1.93s, tests 36.11s, environment 0ms, prepare 116ms)

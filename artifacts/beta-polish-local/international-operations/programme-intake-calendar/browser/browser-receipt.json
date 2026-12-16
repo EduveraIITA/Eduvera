@@ -1,0 +1,87 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "screen": "01-competing-defaults",
+      "width": 320,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "01-competing-defaults",
+      "width": 393,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "01-competing-defaults",
+      "width": 1024,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "02-selected-window",
+      "width": 320,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "02-selected-window",
+      "width": 393,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "02-selected-window",
+      "width": 1024,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "03-intake-review",
+      "width": 320,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "03-intake-review",
+      "width": 393,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "03-intake-review",
+      "width": 1024,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "05-saved-intake",
+      "width": 320,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "05-saved-intake",
+      "width": 393,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    },
+    {
+      "screen": "05-saved-intake",
+      "width": 1024,
+      "horizontalOverflow": 0,
+      "visibleHeaders": 1
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "checks": [
+    "Programme default initially selected",
+    "Selecting a competing campus cleared the previously selected window",
+    "Explicit campus calendar showed only its intake windows",
+    "Saved the exact campus and window revision into an empty People group",
+    "Create action cleared dock at 320 px"
+  ]
+}

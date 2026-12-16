@@ -14,7 +14,7 @@ import { SchoolEventService } from "../school/school-event.service.js";
 import type { CampusModelEntitySnapshot } from "../campus-model-core/contracts.js";
 import { PEOPLE_RELATIONSHIP_PROJECTION_PORT, type PeopleRelationshipEdge, type PeopleRelationshipProjectionPort } from "../campus-model-core/people-relationship-projection.port.js";
 import { participantNameCheckSchema, readParticipantNameMatches } from "./participant-name-check.js";
-import type { ProgrammeIntake } from "../../../packages/contracts/src/wire/features/people/participationApi.js";
+import type { AcademicIntakeWindow, ProgrammeIntake } from "../../../packages/contracts/src/wire/features/people/participationApi.js";
 
 const uuid = z.string().uuid();
 const paging = z.object({ search: z.string().trim().max(80).default(""), page: z.coerce.number().int().min(1).max(100000).default(1) }).strict();
@@ -56,7 +56,11 @@ const programmeIntakeCreateSchema = z.strictObject({
     programme_id: uuid,
     intake_label: z.string().trim().min(1).max(100),
     starting_stage: z.string().trim().min(1).max(100).nullable().default(null),
-  }),
+    campus_id: uuid.optional(),
+    intake_period_id: uuid.optional(),
+    intake_period_revision: z.number().int().positive().optional(),
+  }).refine(intake => (intake.intake_period_id === undefined) === (intake.intake_period_revision === undefined),
+    "Review the current intake window before saving."),
   idempotency_key: uuid,
 });
 export const replaceMembersSchema = z.object({
@@ -343,12 +347,27 @@ export class ParticipationPeopleService {
           const existing = (await sql`SELECT 1 FROM participation_groups WHERE school_id=${schoolId}::uuid
             AND academic_programme_id=${programme.id}::uuid AND lower(intake_label)=lower(${intake.intake_label}) AND is_active`.execute(db)).rows[0];
           if (existing) throw new BadRequestException("This programme already has that intake. Open the existing group.");
-          savedIntake = { ...intake, programme_name: programme.name };
+          const campus = intake.campus_id ? await db.selectFrom('institution_campuses').select('name')
+            .where('school_id','=',schoolId).where('id','=',intake.campus_id).where('status','=','active').forShare().executeTakeFirst() : undefined;
+          if (intake.campus_id && !campus) throw new BadRequestException('Choose an active campus in this institution.');
+          const period = intake.intake_period_id ? await db.selectFrom('academic_terms as period').innerJoin('academic_calendars as calendar', join => join
+            .onRef('period.calendar_id','=','calendar.id').onRef('period.school_id','=','calendar.school_id'))
+            .select(['period.id','period.name','period.academic_year','period.starts_on','period.ends_on','period.revision',
+              'calendar.id as calendar_id','calendar.name as calendar_name'])
+            .where('period.school_id','=',schoolId).where('period.id','=',intake.intake_period_id)
+            .where('period.period_kind','=','intake').where('period.is_active','=',true).forShare('period').executeTakeFirst() : undefined;
+          if (intake.intake_period_id && !period) throw new BadRequestException('Choose an active intake window in this institution.');
+          if (period && period.revision !== intake.intake_period_revision) throw new ConflictException('The intake window changed. Review its current dates before saving.');
+          savedIntake = { programme_id:programme.id, programme_name:programme.name, intake_label:intake.intake_label,
+            starting_stage:intake.starting_stage, ...(campus && intake.campus_id ? {campus_id:intake.campus_id,campus_name:campus.name} : {}),
+            ...(period ? {intake_period_id:period.id,intake_period_revision:period.revision,intake_window:period} : {}) };
         }
         if ("person_ids" in input) await this.peopleExist(db, schoolId, input.person_ids, input.expected_people);
-        await sql`INSERT INTO participation_groups(id,school_id,name,created_by,created_at,academic_programme_id,intake_label,starting_stage)
+        await sql`INSERT INTO participation_groups(id,school_id,name,created_by,created_at,academic_programme_id,intake_label,starting_stage,
+          intake_campus_id,intake_period_id,intake_period_revision)
           VALUES(${id}::uuid,${schoolId}::uuid,${input.name},${req.authUser.id}::uuid,${executionNow().toISOString()}::timestamptz,
-            ${intake?.programme_id ?? null}::uuid,${intake?.intake_label ?? null},${intake?.starting_stage ?? null})`.execute(db);
+            ${intake?.programme_id ?? null}::uuid,${intake?.intake_label ?? null},${intake?.starting_stage ?? null},
+            ${intake?.campus_id ?? null}::uuid,${intake?.intake_period_id ?? null}::uuid,${intake?.intake_period_revision ?? null})`.execute(db);
         if ("person_ids" in input) {
           await sql`INSERT INTO participation_group_members(school_id,group_id,person_id,starts_on,ends_on,created_by,recorded_at)
             SELECT ${schoolId}::uuid,${id}::uuid,person_id,${input.starts_on}::date,${input.ends_on}::date,${req.authUser.id}::uuid,${executionNow().toISOString()}::timestamptz FROM unnest(${input.person_ids}::uuid[]) person_id`.execute(db);
@@ -356,7 +375,9 @@ export class ParticipationPeopleService {
         await this.projectMembers(db, req, schoolId, { id, name: input.name, revision: 1, is_active: true }, prepared);
         return { id, name: input.name, revision: 1, ...(savedIntake ? { programme_intake: savedIntake } : {}),
           ...(savedIntake || "expected_people" in input && input.expected_people ? { review_id: input.idempotency_key, school_id: schoolId } : {}) };
-      }, intake ? () => ({ programme_id: intake.programme_id, academic_intake_created: true }) : undefined,
+      }, intake ? () => ({ programme_id: intake.programme_id, academic_intake_created: true,
+        ...(intake.campus_id ? {intake_campus_id:intake.campus_id} : {}),
+        ...(intake.intake_period_id ? {intake_period_id:intake.intake_period_id,intake_period_revision:intake.intake_period_revision} : {}) }) : undefined,
       intake ? async db => {
         if ((await effectiveSchoolAccess(db, req.authUser.id, schoolId)).role !== "admin")
           throw new ForbiddenException("Current institution administrator access is required to set up a programme intake.");
@@ -586,10 +607,27 @@ export class ParticipationPeopleService {
       await this.authorize(db, user, schoolId);
       const group = (await sql<GroupRow>`SELECT id,name,revision,is_active FROM participation_groups WHERE school_id=${schoolId}::uuid AND id=${id}::uuid AND is_active`.execute(db)).rows[0];
       if (!group) throw new NotFoundException("Group not found in this institution.");
-      const intake = (await sql<ProgrammeIntake>`SELECT programme.id AS programme_id,programme.name AS programme_name,
-        g.intake_label,g.starting_stage FROM participation_groups g
+      const intakeScope = (await sql<Pick<ProgrammeIntake,'programme_id'|'programme_name'|'intake_label'|'starting_stage'> & {
+        campus_id: string | null; campus_name: string | null; intake_period_id: string | null;
+        intake_period_revision: number | null; intake_window: AcademicIntakeWindow | null;
+      }>`SELECT programme.id AS programme_id,programme.name AS programme_name,
+        g.intake_label,g.starting_stage,g.intake_campus_id AS campus_id,campus.name AS campus_name,
+        g.intake_period_id,g.intake_period_revision,
+        CASE WHEN period.id IS NOT NULL THEN jsonb_build_object('id',period.id,'name',period.name,'calendar_id',period.calendar_id,
+          'calendar_name',calendar.name,'academic_year',period.academic_year,'starts_on',period.starts_on,'ends_on',period.ends_on,
+          'revision',period.revision) END AS intake_window
+        FROM participation_groups g
         JOIN academic_programmes programme ON programme.id=g.academic_programme_id AND programme.school_id=g.school_id
+        LEFT JOIN institution_campuses campus ON campus.id=g.intake_campus_id AND campus.school_id=g.school_id
+        LEFT JOIN academic_terms period ON period.id=g.intake_period_id AND period.school_id=g.school_id
+        LEFT JOIN academic_calendars calendar ON calendar.id=period.calendar_id AND calendar.school_id=period.school_id
         WHERE g.school_id=${schoolId}::uuid AND g.id=${id}::uuid`.execute(db)).rows[0];
+      let intake: ProgrammeIntake | undefined;
+      if (intakeScope) {
+        const { campus_id, campus_name, intake_period_id, intake_period_revision, intake_window, ...details } = intakeScope;
+        intake = { ...details, ...(campus_id && campus_name ? {campus_id,campus_name} : {}),
+          ...(intake_period_id && intake_period_revision && intake_window ? {intake_period_id,intake_period_revision,intake_window} : {}) };
+      }
       const date = await this.today(db, schoolId);
       const memberIds = (await sql<{ person_id: string }>`SELECT m.person_id FROM participation_group_members m JOIN school_people p ON p.school_id=m.school_id AND p.id=m.person_id
         WHERE m.school_id=${schoolId}::uuid AND m.group_id=${id}::uuid AND p.retired_at IS NULL AND m.starts_on<=${date}::date

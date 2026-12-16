@@ -4,6 +4,7 @@ import { learningOfferingCreation, learningOfferingDay, learningOfferingPeople, 
 import { academicDisplayContext, academicSetupEntries, academicSetupRecords, academicSetupTerms, acceptedProgrammeIntake, isAcademicSetupReturn, programmeIntakeEndpoint, programmeIntakeRefreshPath } from '../src/lib/academic-setup-entry';
 import type { NativePendingAction } from '../src/lib/native-pending-action';
 import { NativePendingActionJournal } from '../src/lib/native-pending-action';
+import { suggestAcademicCalendar } from '../src/lib/academic-calendar-choice';
 
 const learner = { id: 'learner', name: 'A learner', revision: 3 }, instructor = { id: 'instructor', name: 'An instructor', revision: 5 };
 test('creation preserves exact canonical person revisions and does not invent academic setup', () => {
@@ -96,6 +97,23 @@ test('accepts the selected scoped programme intake and refuses wrong receipts an
   assert.equal(acceptedProgrammeIntake({ ...group, revision: 3 }, { ...command, refreshPath }), groupId);
   assert.throws(() => acceptedProgrammeIntake({ ...group, id: learnerId }, { ...command, refreshPath }));
   assert.throws(() => acceptedProgrammeIntake({ ...group, programme_intake: { ...programme_intake, starting_stage: 'Year 2' } }, { ...command, refreshPath }));
+  const linked = {...programme_intake,campus_id:appointmentId,intake_period_id:enrollmentId,intake_period_revision:7};
+  const scoped: NativePendingAction = {...command,payload:{kind:'json',body:JSON.stringify({
+    idempotency_key:appointmentId,name:group.name,programme_intake:linked,
+  })}};
+  const saved = {...receipt,programme_intake:{...linked,intake_window:{id:enrollmentId},programme_name:'Computer Science'}};
+  assert.equal(programmeIntakeRefreshPath(saved,scoped),refreshPath);
+  assert.throws(()=>programmeIntakeRefreshPath(receipt,scoped));
+  assert.throws(()=>programmeIntakeRefreshPath({...saved,programme_intake:{...saved.programme_intake,intake_period_revision:8}},scoped));
+  assert.throws(()=>acceptedProgrammeIntake({...saved,programme_intake:{...saved.programme_intake,campus_id:groupId}},{...scoped,refreshPath}));
+  assert.throws(()=>acceptedProgrammeIntake({...saved,programme_intake:{...saved.programme_intake,intake_window:{id:groupId}}},{...scoped,refreshPath}));
+});
+test('conflicting campus and programme calendars require an explicit choice', () => {
+  assert.deepEqual(suggestAcademicCalendar(groupId,learnerId),{calendarId:null,conflict:true});
+  assert.deepEqual(suggestAcademicCalendar(groupId,groupId),{calendarId:groupId,conflict:false});
+  assert.deepEqual(suggestAcademicCalendar(groupId,null),{calendarId:groupId,conflict:false});
+  assert.deepEqual(suggestAcademicCalendar(null,learnerId),{calendarId:learnerId,conflict:false});
+  assert.deepEqual(suggestAcademicCalendar(null,null),{calendarId:null,conflict:false});
 });
 test('end receipt compares exact registration revision rather than group revision', () => {
   const pending = action(`${root}${groupId}/enrollments/${enrollmentId}/end/`, 2, { expected_revision: 2, reason: 'Leaving group' });

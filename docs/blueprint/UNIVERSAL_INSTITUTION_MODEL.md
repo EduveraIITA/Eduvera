@@ -585,8 +585,10 @@ leave that instant intact. From the boundary, reads resolve the new default for
 new authoring and existing academic bindings stay in place. A pending change
 can be replaced or removed through the same revision check. Older requests
 omit it without changing it. A null scheduled calendar means the institution
-calendar becomes the default on that date. Combined contexts with several
-candidate defaults still require a common resolution policy and acceptance.
+calendar becomes the default on that date. Programme intake uses the current
+campus and programme defaults together. Conflicting values require an explicit
+choice to link an intake window through the [People owner](PEOPLE_GROUPS_AND_CONNECTIONS.md#academic-structure-for-multiple-education-models).
+Combined-scope consumers beyond this workflow require their own acceptance.
 
 Migration 355 stores scoped vocabulary on campus and academic programme records.
 Their existing editors own the reviewed change and reject stale revisions.

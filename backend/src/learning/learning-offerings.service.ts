@@ -45,10 +45,10 @@ export class LearningOfferingsService {
   private async canSetup(tx: Transaction<Database>, user: AuthUser, schoolId: string) {
     return Boolean(await tx.selectFrom("school_memberships").select("id").where("school_id", "=", schoolId).where("user_id", "=", user.id).where("role", "=", "admin").where("is_active", "=", true).executeTakeFirst());
   }
-  async programmes(user: AuthUser) {
+  async programmes(user: AuthUser, includeIntake = false) {
     return this.db.transaction().setIsolationLevel("repeatable read").execute(async tx => {
       const school = await this.context.setup(tx, user);
-      return readAcademicProgrammes(tx, school.id);
+      return readAcademicProgrammes(tx, school.id, includeIntake);
     });
   }
   async saveProgramme(user: AuthUser, id: string, body: unknown) {

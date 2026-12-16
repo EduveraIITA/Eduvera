@@ -27,10 +27,12 @@ function intakeCommand(action: NativePendingAction) {
   return body?.programme_intake && body.idempotency_key === action.clientId ? body : null;
 }
 
-function matchesIntake(value: unknown, body: { name: string; programme_intake: Record<string, string | null> }) {
-  const row = value as { name?: string; programme_intake?: Record<string, string | null> } | null;
-  return row?.name === body.name && ['programme_id', 'intake_label', 'starting_stage'].every(
-    field => row.programme_intake?.[field] === body.programme_intake[field]);
+function matchesIntake(value: unknown, body: { name: string; programme_intake: Record<string, unknown> }) {
+  const row = value as { name?: string; programme_intake?: Record<string, unknown> } | null;
+  return row?.name === body.name && ['programme_id', 'intake_label', 'starting_stage', 'campus_id', 'intake_period_id', 'intake_period_revision'].every(
+    field => row.programme_intake?.[field] === body.programme_intake[field]) &&
+    (body.programme_intake.intake_period_id === undefined ||
+      (row.programme_intake?.intake_window as { id?:string } | undefined)?.id === body.programme_intake.intake_period_id);
 }
 
 const groupId = (value: unknown): value is string =>
