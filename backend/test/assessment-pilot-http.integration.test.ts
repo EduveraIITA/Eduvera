@@ -93,6 +93,72 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === 'true')('Assessment pilot 
     })).toMatchObject({ status: 'moderated', pilot_single_reviewer: false });
   }, 30_000);
 
+  it('lets an appointed teacher plan their first class test through the ordinary Assessments entry', async () => {
+    const password = 'Synthetic-First-Class-Test-' + randomUUID();
+    const f = await createClassPracticeFixture(db, { passwordHash: await hashPassword(password) });
+    const admin = app.session(), staff = app.session(), unrelated = app.session();
+    await admin.login(f.owner.username, password, f.schoolId);
+    await staff.login(f.teacher.username, password, f.schoolId);
+    await unrelated.login(f.otherTeacher.username, password, f.schoolId);
+    const root = `/api/v1/schools/${f.schoolId}/assessments`;
+    const date = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+    const cycle = await admin.json<{ id: string }>(root + '/cycles/', 'POST', {
+      term_id: f.termId, name: 'Teaching and assessment cycle', code: 'CLASS-TEST', starts_on: date(-10), ends_on: date(15),
+    });
+    const subject = await db.insertInto('subjects').values({ school_id: f.schoolId, name: 'Data literacy',
+      short_name: 'Data', code: 'DATA' }).returning('id').executeTakeFirstOrThrow();
+    const otherSubject = await db.insertInto('subjects').values({ school_id: f.schoolId, name: 'Design',
+      short_name: 'Design', code: 'DESIGN' }).returning('id').executeTakeFirstOrThrow();
+    const appointment = await db.insertInto('class_section_staff_assignments').values({
+      school_id: f.schoolId, class_section_id: f.classId, user_id: f.teacher.id, role: 'subject_teacher',
+      subject_id: subject.id, valid_from: date(-2), valid_until: date(10), assigned_by: f.owner.id,
+    }).returning('id').executeTakeFirstOrThrow();
+    const manifest = (actor: typeof staff) => actor.json<{ revision: string; areas: { key: string; capabilities: string[]; surfaces: { href: string }[] }[] }>('/api/v1/workspace/');
+    const workspace = () => staff.json(root + '/workspace/?academic_context=offering_v1');
+    expect(await workspace()).toMatchObject({ mode: 'staff', can_plan_class_test: true, assessments: [],
+      references: { subjects: [{ id: subject.id, class_section_ids: [f.classId] }] } });
+    const initial = await manifest(staff);
+    expect(initial.areas.find(area => area.key === 'assessments')).toMatchObject({
+      capabilities: ['assessments.view'], surfaces: [{ href: '/areas/assessments/assigned' }],
+    });
+    expect(initial.areas.some(area => area.key === 'reports')).toBe(false);
+    expect((await manifest(unrelated)).areas.some(area => area.key === 'assessments')).toBe(false);
+
+    const body = {
+      cycle_id: cycle.id, class_section_id: f.classId, subject_id: subject.id, title: 'Reading a data table',
+      assessment_kind: 'class_test', maximum_marks: 20, scheduled_at: date(2) + 'T12:00:00.000Z', duration_minutes: 30,
+      examiner_user_id: f.teacher.id, moderator_user_id: f.owner.id,
+    };
+    expect((await staff.request(root + '/', 'POST', { ...body, subject_id: otherSubject.id })).status).toBe(403);
+    expect((await staff.request(root + '/', 'POST', { ...body, moderator_user_id: f.otherTeacher.id })).status).toBe(400);
+    await db.updateTable('class_section_staff_assignments').set({ valid_until: date(-1) }).where('id', '=', appointment.id).execute();
+    expect(await workspace()).toMatchObject({ mode: 'staff', can_plan_class_test: false, assessments: [] });
+    const ended = await manifest(staff);
+    expect(ended.areas.some(area => area.key === 'assessments')).toBe(false);
+    expect(ended.revision).not.toBe(initial.revision);
+    expect((await staff.request(root + '/', 'POST', body)).status).toBe(403);
+    await db.updateTable('class_section_staff_assignments').set({ valid_from: date(1), valid_until: date(10) }).where('id', '=', appointment.id).execute();
+    expect((await manifest(staff)).areas.some(area => area.key === 'assessments')).toBe(false);
+    expect((await staff.request(root + '/', 'POST', body)).status).toBe(403);
+    await db.updateTable('class_section_staff_assignments').set({ valid_from: date(-2) }).where('id', '=', appointment.id).execute();
+
+    const planned = await staff.json<Assessment>(root + '/', 'POST', body);
+    expect(planned.status).toBe('draft');
+    expect(await staff.json(root + '/' + planned.id + '/')).toMatchObject({
+      viewer_role: 'examiner', assessment: { examiner_user_id: f.teacher.id, moderator_user_id: f.owner.id },
+    });
+    expect((await unrelated.request(root + '/' + planned.id + '/')).status).toBe(403);
+    const weekday = new Date(date(2) + 'T12:00:00Z').getUTCDay() || 7;
+    await db.insertInto('timetable_slots').values({
+      class_section_id: f.classId, term_id: f.termId, weekday, period_number: 1,
+      starts_at: '12:00', ends_at: '13:00', slot_type: 'class', title: 'Data teaching period',
+      subject_id: subject.id, teacher_user_id: f.teacher.id,
+    }).execute();
+    expect((await staff.request(root + '/' + planned.id + '/actions/schedule/', 'POST', { expected_revision: planned.revision })).status).toBe(403);
+    expect(await admin.json(root + '/' + planned.id + '/actions/schedule/', 'POST', { expected_revision: planned.revision }))
+      .toMatchObject({ id: planned.id, status: 'scheduled' });
+  }, 30_000);
+
   it('revises a draft with scoped authority, shows scheduled work separately from results, and discards a draft', async () => {
     const password = 'Synthetic-Draft-' + randomUUID();
     const f = await createClassPracticeFixture(db, { passwordHash: await hashPassword(password) });

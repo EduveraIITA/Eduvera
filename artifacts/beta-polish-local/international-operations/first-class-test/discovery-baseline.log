@@ -1,0 +1,43 @@
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/assessment-pilot-http.integration.test.ts (3 tests | 1 failed | 2 skipped) 1895ms
+   ↓ Assessment pilot through compiled HTTP > requires sole staff authority, records a reviewed result, and switches an open pilot to independent review
+   × Assessment pilot through compiled HTTP > lets an appointed teacher plan their first class test through the ordinary Assessments entry 785ms
+     → expected undefined to match object { …(2) }
+   ↓ Assessment pilot through compiled HTTP > revises a draft with scoped authority, shows scheduled work separately from results, and discards a draft
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/assessment-pilot-http.integration.test.ts > Assessment pilot through compiled HTTP > lets an appointed teacher plan their first class test through the ordinary Assessments entry
+AssertionError: expected undefined to match object { …(2) }
+
+- Expected:
+{
+  "capabilities": [
+    "assessments.view",
+  ],
+  "surfaces": [
+    {
+      "href": "/areas/assessments/assigned",
+    },
+  ],
+}
+
++ Received:
+undefined
+
+ ❯ test/assessment-pilot-http.integration.test.ts:121:68
+    119|       references: { subjects: [{ id: subject.id, class_section_ids: [f…
+    120|     const initial = await manifest(staff);
+    121|     expect(initial.areas.find(area => area.key === 'assessments')).toM…
+       |                                                                    ^
+    122|       capabilities: ['assessments.view'], surfaces: [{ href: '/areas/a…
+    123|     });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 skipped (3)
+   Start at  02:12:15
+   Duration  2.64s (transform 234ms, setup 0ms, collect 606ms, tests 1.90s, environment 0ms, prepare 39ms)

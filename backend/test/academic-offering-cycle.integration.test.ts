@@ -103,10 +103,10 @@ describe.runIf(enabled)("canonical-person college learning cycle through actual 
   it("retains exact accepted assessment intent, dated frozen membership and current authority after a lost response",async()=>{
     const f=await createAcademicOfferingFixture(db);
     await f.run(async()=>{
-      expect(await f.assessments.discovery(f.instructor.actor,f.schoolId)).toEqual({has_assigned:false,can_plan_course:true});
+      expect(await f.assessments.discovery(f.instructor.actor,f.schoolId)).toEqual({has_assigned:false,can_plan_class_test: false, can_plan_course:true});
       const published=await publishAcademicOfferingAssessment(db,f,f.source.id,{marks:0});
-      expect(await f.assessments.discovery(f.instructor.actor,f.schoolId)).toEqual({has_assigned:true,can_plan_course:true});
-      expect(await f.assessments.discovery(f.learner.actor,f.schoolId)).toEqual({has_assigned:false,can_plan_course:false});
+      expect(await f.assessments.discovery(f.instructor.actor,f.schoolId)).toEqual({has_assigned:true,can_plan_class_test: false, can_plan_course:true});
+      expect(await f.assessments.discovery(f.learner.actor,f.schoolId)).toEqual({has_assigned:false,can_plan_class_test: false, can_plan_course:false});
       await expect(f.assessments.discovery({...f.instructor.actor,active_school_id:randomUUID()},f.schoolId)).rejects.toThrow("Choose this institution");
       const replay=await f.assessments.createAssessment(f.instructor.actor,f.schoolId,published.input);expect(replay).toMatchObject({id:published.id,replayed:true,status:"draft"});
       const calendar=await f.assessments.calendar(f.learner.actor,f.schoolId,f.date(2),f.date(2),undefined,"offering_v1",f.learner.id);
@@ -135,15 +135,15 @@ describe.runIf(enabled)("canonical-person college learning cycle through actual 
         AND user_id=${f.instructor.actor.id}::uuid AND permission='assessments.mark'`.execute(db);
       // The accepted examiner role independently retains mark authority after
       // its original manual exception ends; do not hide valid alternate proof.
-      expect(await f.assessments.discovery(f.instructor.actor,f.schoolId)).toEqual({has_assigned:true,can_plan_course:true});
+      expect(await f.assessments.discovery(f.instructor.actor,f.schoolId)).toEqual({has_assigned:true,can_plan_class_test: false, can_plan_course:true});
       await db.updateTable("staff_responsibility_types").set({is_active:false}).where("school_id","=",f.schoolId).where("code","=","internal_examiner").execute();
-      expect(await f.assessments.discovery(f.instructor.actor,f.schoolId)).toEqual({has_assigned:false,can_plan_course:false});
+      expect(await f.assessments.discovery(f.instructor.actor,f.schoolId)).toEqual({has_assigned:false,can_plan_class_test: false, can_plan_course:false});
       const workspace=await f.assessments.workspace(f.instructor.actor,f.schoolId,"offering_v1");expect(workspace.assessments).toEqual([]);
       expect((await f.assessments.calendar(f.instructor.actor,f.schoolId,f.date(2),f.date(2),undefined,"offering_v1")).items).toEqual([]);
       await expect(f.assessments.detail(f.instructor.actor,f.schoolId,published.id)).rejects.toThrow("role does not allow this action on this assessment");
       expect((await sql<{allowed:boolean}>`SELECT event_user_is_authorized(${f.schoolId}::uuid,'assessment.updated',${JSON.stringify({assessment_id:published.id,action:"results-recorded"})}::jsonb,${f.instructor.actor.id}::uuid) AS allowed`.execute(db)).rows[0]!.allowed).toBe(false);
       await db.updateTable("school_memberships").set({is_active:false}).where("school_id","=",f.schoolId).where("user_id","=",f.instructor.actor.id).execute();
-      expect(await f.assessments.discovery(f.instructor.actor,f.schoolId)).toEqual({has_assigned:false,can_plan_course:false});
+      expect(await f.assessments.discovery(f.instructor.actor,f.schoolId)).toEqual({has_assigned:false,can_plan_class_test: false, can_plan_course:false});
       await expect(f.assessments.createAssessment(f.instructor.actor,f.schoolId,published.input)).rejects.toThrow();
       await db.updateTable("school_memberships").set({is_active:false}).where("school_id","=",f.schoolId).where("user_id","=",f.learner.actor.id).execute();
       await expect(f.assessments.calendar(f.learner.actor,f.schoolId,f.date(2),f.date(2),undefined,"offering_v1",f.learner.id)).rejects.toThrow("currently linked");

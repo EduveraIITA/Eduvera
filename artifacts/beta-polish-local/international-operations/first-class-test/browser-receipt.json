@@ -1,0 +1,84 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "screen": "teacher-assessments",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "teacher-assessments",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "teacher-assessments",
+      "width": 1024,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "first-class-test",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "first-class-test",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "first-class-test",
+      "width": 1024,
+      "horizontalOverflow": 0
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [
+    {
+      "path": "/api/v1/schools/[record]/assessments/workspace/",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/schools/[record]/institution-setup/preferences/",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/schools/[record]/assessments/workspace/",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/schools/[record]/institution-setup/preferences/",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/schools/[record]/assessments/",
+      "status": 201,
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/schools/[record]/assessments/[record]/",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/schools/[record]/assessments/[record]/",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/schools/[record]/assessments/workspace/",
+      "status": 200,
+      "method": "GET"
+    }
+  ],
+  "checks": [
+    "Staff with no assessment assignment open the planner from Areas",
+    "An ended appointment removes the entry",
+    "Teacher creates the first draft and can open its exact detail; administrator confirms scheduling and freezes the two enrolled learners"
+  ]
+}

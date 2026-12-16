@@ -531,7 +531,7 @@ interface WorkspaceAreaDiscovery {
   readonly visitsDiscovery: VisitsDiscovery;
   readonly departureDiscovery: { can_manage: boolean };
   readonly careDiscovery: RestrictedCareDiscovery;
-  readonly assessmentDiscovery: { has_assigned: boolean; can_plan_course: boolean };
+  readonly assessmentDiscovery: { has_assigned: boolean; can_plan_class_test: boolean; can_plan_course: boolean };
 }
 
 function areas(snapshot: WorkspaceRepositorySnapshot, workItems: readonly WorkspaceWorkRecord[], {
@@ -918,10 +918,10 @@ function areas(snapshot: WorkspaceRepositorySnapshot, workItems: readonly Worksp
       key: "assignments:setup", label: "Learning groups", description: "Start a learning group and appoint its teaching responsibility",
       href: "/areas/messages/assignments",
     }]);
-  if ((assessmentDiscovery.has_assigned || assessmentDiscovery.can_plan_course) && !snapshot.membership_roles.includes("admin")) add("assessments",
+  if ((assessmentDiscovery.has_assigned || assessmentDiscovery.can_plan_class_test || assessmentDiscovery.can_plan_course) && !snapshot.membership_roles.includes("admin")) add("assessments",
     assessmentDiscovery.can_plan_course ? "assessments.mark" : "assessments.view",
     [{ kind: "self", label: "My assessment assignments" }], null, [{ key: "assigned", label: "Assessments & marking",
-      description: "Plan authorized course tests and follow your assigned assessment work", href: "/areas/assessments/assigned" }]);
+      description: "Plan tests for your teaching groups and follow assigned assessment work", href: "/areas/assessments/assigned" }]);
   if (snapshot.membership_roles.includes("admin")) {
     const institutionScope: WorkspaceScope = {
       kind: "institution",
@@ -1191,7 +1191,7 @@ export class WorkspaceService {
       this.projectionReads.run(() => !limited && this.dining ? this.dining.discovery(user, schoolId) : { can_manage: false, has_services: false, has_published_sessions: false }),
       this.projectionReads.run(() => this.visits ? this.visits.discovery(user, schoolId) : { can_manage: false, has_shared: false, has_questions: false }),
       this.projectionReads.run(() => !limited && this.care ? this.care.discovery(user, schoolId) : { can_report: false, can_manage_team: false, has_assignments: false }),
-      this.projectionReads.run(() => !limited && snapshot.membership_roles.includes("staff") && !snapshot.membership_roles.includes("admin") && this.assessments ? this.assessments.discovery(user, schoolId) : { has_assigned: false, can_plan_course: false }),
+      this.projectionReads.run(() => !limited && snapshot.membership_roles.includes("staff") && !snapshot.membership_roles.includes("admin") && this.assessments ? this.assessments.discovery(user, schoolId) : { has_assigned: false, can_plan_class_test: false, can_plan_course: false }),
       this.projectionReads.run(() => !limited && this.staffLeave ? this.staffLeave.discovery(user, schoolId, at) : {
         has_personal_staff_work: false, can_review_staff_leave: false, coverage_available: false, source_revisions: [],
       } satisfies StaffLeaveDiscovery),

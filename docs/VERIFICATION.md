@@ -190,6 +190,26 @@ backend build, Expo web export and conformance revision 587 passed. Native
 devices and rendered Simulation remain unverified for this preference change.
 [Preference evidence](../artifacts/beta-polish-local/international-operations/member-presentation/).
 
+The first-class-test follow-up reproduced an absent Assessments entry even
+though the owning API returned an eligible class and subject for the teacher.
+The current shared scope publishes the entry before the first assessment
+assignment. The authenticated browser opened it from Areas, created a draft as
+the teacher, and scheduled and opened marking as the administrator. The two
+enrolled learners appeared when marking opened. At 320, 393 and 1024 px the
+reviewed teacher screens fit their viewports. Ending the teaching appointment
+removed the planner in the browser.
+
+The isolated HTTP regression also keeps ordinary staff and unrelated subjects
+out, refuses an appointment that begins after the institution's current day,
+and preserves administrator scheduling authority. In the selected PostgreSQL
+world a future appointment became eligible at the virtual day, allowed a
+teacher draft, and stopped granting new planning access after it ended. The
+new draft remained absent from Live and the sibling. The 72 backend and 2,384
+mobile tests, both type checks, backend build, Expo web export and conformance
+revision 589 passed. The Simulation evidence is at service level. A native
+device and rendered Simulation were outside these checks.
+[First class-test evidence](../artifacts/beta-polish-local/international-operations/first-class-test/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

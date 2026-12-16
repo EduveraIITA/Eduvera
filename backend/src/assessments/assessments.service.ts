@@ -1,3 +1,4 @@
+import { assessmentReviewerAccounts, classTestTeachingPairs } from './class-test-scope.js';
 import { assessmentRooms } from './assessment-rooms.js';
 import { assessmentGrading } from "./assessment-grading.js";
 import { gradingPolicyConfigurationSchema, policySemanticFingerprint } from "../academic-reports/grading-policy.js";
@@ -411,11 +412,11 @@ export class AssessmentsService {
 
   /** Navigation metadata only. The owning detail/action rechecks exact authority.
    * Do not load instructions, marks, rosters or full workspace references here. */
-  async discovery(user: AuthUser, schoolId: string): Promise<{ has_assigned: boolean; can_plan_course: boolean }> {
+  async discovery(user: AuthUser, schoolId: string): Promise<{ has_assigned: boolean; can_plan_class_test: boolean; can_plan_course: boolean }> {
     uuid.parse(schoolId);
     if (user.active_school_id !== schoolId) throw new ForbiddenException("Choose this institution before opening assessment work.");
     return this.db.transaction().execute(async db => {
-      const result = await sql<{ has_assigned: boolean }>`SELECT EXISTS (
+      const result = await sql<{ has_assigned: boolean; can_plan_class_test: boolean }>`SELECT EXISTS (
         SELECT 1 FROM school_memberships membership JOIN users account ON account.id=membership.user_id AND account.is_active
         WHERE membership.school_id=${schoolId}::uuid AND membership.user_id=${user.id}::uuid
           AND membership.is_active AND membership.role IN ('admin','staff') AND (
@@ -428,12 +429,20 @@ export class AssessmentsService {
               WHERE assignment.school_id=membership.school_id AND sitting.school_id=membership.school_id
                 AND assignment.user_id=membership.user_id AND assignment.status IN ('offered','accepted'))
           )
-      ) AS has_assigned`.execute(db);
+      ) AS has_assigned,
+      EXISTS (
+        SELECT 1 FROM school_memberships membership JOIN users account ON account.id=membership.user_id AND account.is_active
+        WHERE membership.school_id=${schoolId}::uuid AND membership.user_id=${user.id}::uuid
+          AND membership.is_active AND membership.role='staff'
+          AND EXISTS (${classTestTeachingPairs(schoolId, user.id)})
+          AND EXISTS (${assessmentReviewerAccounts(schoolId)})
+      ) AS can_plan_class_test`.execute(db);
       const assigned = result.rows[0]?.has_assigned === true;
+      const canPlanClassTest = result.rows[0]?.can_plan_class_test === true;
       // Reuse the actual course-create permission floor, independent of an
       // account title or an appointment alone. Missing current proof stays hidden.
       try { await schoolPermission(db, user, schoolId, "assessments.mark"); }
-      catch (cause) { if (!(cause instanceof ForbiddenException)) throw cause; return { has_assigned: assigned, can_plan_course: false }; }
+      catch (cause) { if (!(cause instanceof ForbiddenException)) throw cause; return { has_assigned: assigned, can_plan_class_test: canPlanClassTest, can_plan_course: false }; }
       const actor = this.identities ? await this.identities.resolveAccountEndpoint(db, {
         school_id: schoolId, user_id: user.id, at: executionNow().toISOString(),
       }) : null;
@@ -446,7 +455,7 @@ export class AssessmentsService {
           AND appointment.starts_on<=(${executionNow()}::timestamptz AT TIME ZONE school.timezone)::date
           AND(appointment.ends_on IS NULL OR appointment.ends_on>(${executionNow()}::timestamptz AT TIME ZONE school.timezone)::date)
       ) AS allowed`.execute(db)).rows[0]?.allowed === true : false;
-      return { has_assigned: assigned, can_plan_course: canPlan };
+      return { has_assigned: assigned, can_plan_class_test: canPlanClassTest, can_plan_course: canPlan };
     });
   }
 
@@ -504,48 +513,26 @@ export class AssessmentsService {
       GROUP BY assessment.id,sitting.id,space.name,cycle.name,subject.name,subject.color,subject.icon,section.grade,section.section,offering.name,examiner.user_id,examiner_user.first_name,examiner_user.last_name,moderator.user_id,moderator_user.first_name,moderator_user.last_name
       ORDER BY assessment.scheduled_at NULLS LAST,assessment.created_at DESC`.execute(this.db);
     if (!admin) {
+      const pairs = classTestTeachingPairs(schoolId, user.id);
       const classes = (await sql<{ id:string; name:string; academic_year:string; calendar_id:string|null }>`
         SELECT DISTINCT section.id,academic_class_label(section.cohort_kind,section.grade,section.section) AS name,section.academic_year,section.calendar_id
-        FROM class_sections section
-        JOIN staff_role_bindings binding ON binding.school_id=section.school_id
-          AND binding.context_kind='class' AND binding.scope_id=section.id
-        WHERE section.school_id=${schoolId}::uuid AND binding.user_id=${user.id}::uuid
-          AND binding.status='active' AND binding.role_active
-          AND binding.source_kind='class_assignment'
-          AND binding.role_id IN (SELECT id FROM staff_responsibility_types
-            WHERE school_id=${schoolId}::uuid AND code IN ('class_teacher','subject_teacher'))
-          AND current_date BETWEEN binding.starts_on AND COALESCE(binding.ends_on,'infinity'::date)
+        FROM class_sections section JOIN (${pairs}) eligible ON eligible.class_section_id=section.id
         ORDER BY section.academic_year DESC,name,section.id
       `.execute(this.db)).rows;
       if (!classes.length && !offerings.length) return { mode: "staff", time_zone: membership.time_zone, can_plan_class_test: false, planner_user_id: user.id, cycles: cycles.rows, assessments: assessments.rows };
       const subjects = (await sql<{ id:string; name:string; color:string; icon:string; class_section_ids:string[] }>`
         SELECT subject.id,subject.name,subject.color,subject.icon,
-          array_agg(DISTINCT binding.scope_id ORDER BY binding.scope_id) AS class_section_ids
-        FROM subjects subject
-        JOIN staff_role_bindings binding ON binding.school_id=subject.school_id
-          AND binding.context_kind='class' AND binding.user_id=${user.id}::uuid
-          AND binding.status='active' AND binding.role_active
-          AND binding.source_kind='class_assignment'
-          AND binding.role_id IN (SELECT id FROM staff_responsibility_types
-            WHERE school_id=${schoolId}::uuid AND code IN ('class_teacher','subject_teacher'))
-          AND (binding.subject_id IS NULL OR binding.subject_id=subject.id)
-          AND current_date BETWEEN binding.starts_on AND COALESCE(binding.ends_on,'infinity'::date)
-        WHERE subject.school_id=${schoolId}::uuid
-          AND (binding.subject_id IS NOT NULL OR EXISTS(
-            SELECT 1 FROM timetable_slots slot
-            WHERE slot.class_section_id=binding.scope_id AND slot.subject_id=subject.id
-          ))
+          array_agg(eligible.class_section_id ORDER BY eligible.class_section_id) AS class_section_ids
+        FROM subjects subject JOIN (${pairs}) eligible ON eligible.subject_id=subject.id
         GROUP BY subject.id,subject.name,subject.color,subject.icon
         ORDER BY subject.name,subject.id
       `.execute(this.db)).rows;
       const reviewers = (await sql<{ id:string; first_name:string; last_name:string; designation:string|null }>`
         SELECT DISTINCT account.id,CASE WHEN profile.id IS NOT NULL THEN person.first_name ELSE account.first_name END AS first_name,
           CASE WHEN profile.id IS NOT NULL THEN person.last_name ELSE account.last_name END AS last_name,profile.designation
-        FROM school_memberships membership
-        JOIN users account ON account.id=membership.user_id AND account.is_active
-        LEFT JOIN staff_profiles profile ON profile.school_id=membership.school_id AND profile.user_id=membership.user_id
+        FROM (${assessmentReviewerAccounts(schoolId)}) account
+        LEFT JOIN staff_profiles profile ON profile.school_id=${schoolId}::uuid AND profile.user_id=account.id
         LEFT JOIN school_people person ON person.school_id=profile.school_id AND person.id=profile.person_id
-        WHERE membership.school_id=${schoolId}::uuid AND membership.role='admin' AND membership.is_active
         ORDER BY first_name,last_name,account.id
       `.execute(this.db)).rows;
       return {
@@ -839,22 +826,13 @@ export class AssessmentsService {
         if(data.assessment_kind!=="class_test") throw new ForbiddenException("Teachers may plan class tests only.");
         if(data.examiner_user_id!==user.id) throw new ForbiddenException("A teacher-planned class test must keep the teacher as examiner.");
         if(!data.scheduled_at) throw new BadRequestException("Choose the class test date and time.");
-        const allowed=(await sql<{allowed:boolean}>`SELECT EXISTS(
-          SELECT 1 FROM staff_role_bindings binding
-          JOIN schools school ON school.id=binding.school_id
-          WHERE binding.school_id=${schoolId}::uuid AND binding.user_id=${user.id}::uuid
-            AND binding.context_kind='class' AND binding.scope_id=${data.class_section_id}::uuid
-            AND binding.status='active' AND binding.role_active
-            AND binding.source_kind='class_assignment'
-            AND binding.role_id IN (SELECT id FROM staff_responsibility_types
-              WHERE school_id=${schoolId}::uuid AND code IN ('class_teacher','subject_teacher'))
-            AND (binding.subject_id IS NULL OR binding.subject_id=${data.subject_id}::uuid)
-            AND (${data.scheduled_at}::timestamptz AT TIME ZONE school.timezone)::date
-              BETWEEN binding.starts_on AND COALESCE(binding.ends_on,'infinity'::date)
-            AND (binding.subject_id IS NOT NULL OR EXISTS(
-              SELECT 1 FROM timetable_slots slot
-              WHERE slot.class_section_id=binding.scope_id AND slot.subject_id=${data.subject_id}::uuid
-            ))
+        const allowed = (await sql<{ allowed: boolean }>`SELECT EXISTS (
+          SELECT 1 FROM (
+            ${classTestTeachingPairs(schoolId, user.id)}
+            INTERSECT
+            ${classTestTeachingPairs(schoolId, user.id, data.scheduled_at)}
+          ) eligible
+          WHERE eligible.class_section_id=${data.class_section_id}::uuid AND eligible.subject_id=${data.subject_id}::uuid
         ) AS allowed`.execute(db)).rows[0]?.allowed;
         if(!allowed) throw new ForbiddenException("This class test is outside your assigned class, subject or dates.");
         const reviewer=await db.selectFrom("school_memberships").select("id").where("school_id","=",schoolId).where("user_id","=",data.moderator_user_id!).where("role","=","admin").where("is_active","=",true).executeTakeFirst();

@@ -103,6 +103,14 @@ course context only; drafts and private marking instructions remain undisclosed.
 
 - An institution administrator creates cycles and assessments, assigns examiner and
   moderator, opens marking, and publishes approved results.
+- A teacher with a current class and subject appointment and an available
+  administrator reviewer can open Assessments from Areas and draft their first
+  class test. Discovery, form options and draft creation share the same class
+  and subject checks. New drafts also require the appointment on the proposed
+  test date. The institution clock or selected Simulation clock determines the
+  current day. Scheduling remains with the administrator and checks the
+  applicable subject period. Discovering the planner grants no marking or
+  moderation authority.
 - An explicitly assigned examiner records marks and optional evidence for that
   assessment. A general teacher role alone does not grant access to every class.
 - An explicitly assigned independent moderator normally reviews the complete

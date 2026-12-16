@@ -55,6 +55,16 @@ describe.runIf(enabled)("assessment score truth in Live and isolated copy-on-wri
     const term = await database.insertInto("academic_terms").values({ school_id: schoolId, calendar_id: calendar.id, academic_year: "QA marks", name: "Test term", starts_on: day(-1), ends_on: day(30), attendance_threshold: "75" }).returning("id").executeTakeFirstOrThrow();
     const section = await database.insertInto("class_sections").values({ school_id: schoolId, calendar_id: calendar.id, academic_year: "QA marks", grade: "BCA", section: "QA" }).returning("id").executeTakeFirstOrThrow();
     const subject = await database.insertInto("subjects").values({ school_id: schoolId, code: "QA-MARKS", name: "Score truth", short_name: "Score truth" }).returning("id").executeTakeFirstOrThrow();
+    const teacherAccount = await database.insertInto("users").values({
+      username: `first-class-test-${suffix}`, email: `first-class-test-${suffix}@example.test`,
+      password_hash: "isolated-test-only", first_name: "First", last_name: "Test", role: "staff",
+    }).returning(["id", "username", "email", "first_name", "last_name", "role", "is_active"]).executeTakeFirstOrThrow();
+    const teacher: AuthUser = { ...teacherAccount, active_school_id: schoolId };
+    await database.insertInto("school_memberships").values({ school_id: schoolId, user_id: teacher.id, role: "staff" }).execute();
+    const appointment = await database.insertInto("class_section_staff_assignments").values({
+      school_id: schoolId, class_section_id: section.id, user_id: teacher.id, role: "subject_teacher",
+      subject_id: subject.id, valid_from: day(1), valid_until: day(3), assigned_by: owner.id,
+    }).returning("id").executeTakeFirstOrThrow();
     for (let index = 0; index < 4; index += 1) {
       const person = await database.insertInto("school_people").values({ school_id: schoolId, first_name: `Learner ${index + 1}`, last_name: "Synthetic" }).returning("id").executeTakeFirstOrThrow();
       const student = await database.insertInto("students").values({ school_id: schoolId, person_id: person.id, admission_number: `QA-${index + 1}` }).returning("id").executeTakeFirstOrThrow();
@@ -107,11 +117,31 @@ describe.runIf(enabled)("assessment score truth in Live and isolated copy-on-wri
       };
       const branch = await open(), sibling = await open();
       const scopedTitle = "New scoped assignment in selected world";
+      const plannedTitle = "First class test in the selected world";
+      const firstTests = (db: Kysely<Database>) => db.selectFrom("assessments").select(["id", "status"])
+        .where("school_id", "=", schoolId).where("title", "=", plannedTitle).execute();
+      expect(await liveRun(() => live.discovery(teacher, schoolId)))
+        .toMatchObject({ can_plan_class_test: false, has_assigned: false });
+
       const readScopedAssignment = (db: Kysely<Database>) => db.selectFrom("assessments").select(["id", "status"])
         .where("school_id", "=", schoolId).where("title", "=", scopedTitle).execute();
       await branch.run(async () => {
         const cycleInput = { name: "Selected calendar test", starts_on: day(-1), ends_on: day(30) };
         const namedCycle = await branch.service.createCycle(owner, schoolId, { ...cycleInput, term_id: term.id, code: "QA-NAMED" });
+        expect(await branch.service.discovery(teacher, schoolId))
+          .toMatchObject({ can_plan_class_test: true, has_assigned: false });
+        expect(await branch.service.workspace(teacher, schoolId)).toMatchObject({
+          can_plan_class_test: true, assessments: [], references: { subjects: [{ id: subject.id, class_section_ids: [section.id] }] },
+        });
+        const first = await branch.service.createAssessment(teacher, schoolId, {
+          cycle_id: namedCycle.id, class_section_id: section.id, subject_id: subject.id, title: plannedTitle,
+          assessment_kind: "class_test", duration_minutes: 30, maximum_marks: 20, scheduled_at: `${day(2)}T12:00:00.000Z`,
+          examiner_user_id: teacher.id, moderator_user_id: owner.id,
+        });
+        expect(await firstTests(branch.db)).toEqual([{ id: first.id, status: "draft" }]);
+        await branch.db.updateTable("class_section_staff_assignments").set({ ended_at: new Date(`${day(1)}T10:00:00.000Z`) })
+          .where("id", "=", appointment.id).execute();
+        expect(await branch.service.discovery(teacher, schoolId)).toMatchObject({ can_plan_class_test: false });
         const defaultCycle = await branch.service.createCycle(owner, schoolId, { ...cycleInput, term_id: defaultTerm.id, code: "QA-DEFAULT" });
         const workspace = await branch.service.workspace(owner, schoolId);
         expect(workspace.cycles).toContainEqual(expect.objectContaining({ id: namedCycle.id, calendar_id: calendar.id, calendar_name: "Parallel teaching calendar" }));
@@ -151,6 +181,10 @@ describe.runIf(enabled)("assessment score truth in Live and isolated copy-on-wri
       expect(await sibling.run(() => read(sibling.db))).toEqual(captured);
       expect(await liveRun(() => readScopedAssignment(database))).toEqual([]);
       expect(await sibling.run(() => readScopedAssignment(sibling.db))).toEqual([]);
+      expect(await liveRun(() => firstTests(database))).toEqual([]);
+      expect(await sibling.run(() => firstTests(sibling.db))).toEqual([]);
+      expect(await sibling.run(() => sibling.service.discovery(teacher, schoolId)))
+        .toMatchObject({ can_plan_class_test: true, has_assigned: false });
     } finally {
       await Promise.all(opened.map(db => db.destroy()));
       await store.pool.end();

@@ -119,7 +119,7 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
         expect((await sql<{ person_id: string; source_kind: string }>`SELECT person_id,source_kind FROM schedule_plan_roster_sources
           WHERE version_id=${labPlanId}::uuid AND participation_role='participant' ORDER BY source_kind`.execute(branch.connection)).rows)
           .toEqual([{ person_id: f.learner.id, source_kind: 'group' }, { person_id: f.learner.id, source_kind: 'learning_offering' }]);
-        expect(await branch.assessments.discovery(f.instructor.actor,f.schoolId)).toEqual({has_assigned:false,can_plan_course:true});
+        expect(await branch.assessments.discovery(f.instructor.actor,f.schoolId)).toEqual({has_assigned:false,can_plan_class_test: false, can_plan_course:true});
         const first=await branch.assessments.createAssessment(f.owner,f.schoolId,exam.input);
         expect(await branch.assessments.createAssessment(f.owner,f.schoolId,exam.input)).toMatchObject({id:first.id});
         const offer=await branch.connection.selectFrom("assessment_sitting_invigilators").select(["id","revision"]).where("assessment_id","=",first.id).executeTakeFirstOrThrow();
@@ -159,7 +159,7 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
         await branch.assessments.action(f.owner,f.schoolId,first.id,"publish",{expected_revision:approved.revision,
           note:"Publish the approved viva results in this run.",idempotency_key:randomUUID()});
         const second=await publishAcademicOfferingAssessment(branch.connection,f,f.parallel.id,{marks:90,services:branch});
-        expect(await branch.assessments.discovery(f.instructor.actor,f.schoolId)).toEqual({has_assigned:true,can_plan_course:true});
+        expect(await branch.assessments.discovery(f.instructor.actor,f.schoolId)).toEqual({has_assigned:true,can_plan_class_test: false, can_plan_course:true});
         expect((await branch.assessments.ownResults(f.learner.actor,f.schoolId,f.learner.id)).results).toHaveLength(2);
         expect((await branch.assessments.calendar(f.learner.actor,f.schoolId,f.date(2),f.date(2),undefined,"offering_v1",f.learner.id)).items).toHaveLength(2);
         let scheme=await branch.reports.createScheme(f.owner,f.schoolId,{context_kind:"learning_offering",offering_ids:[f.source.id,f.parallel.id],term_id:f.termId,
@@ -203,8 +203,8 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
           .where('school_id', '=', f.schoolId).where('campus_id', '=', labCampus).execute()).toEqual([]);
       }
       expect(await counts(db)).toEqual(before);expect(await sibling.run(()=>counts(sibling.connection))).toEqual(before);
-      expect(await f.run(()=>f.assessments.discovery(f.instructor.actor,f.schoolId))).toEqual({has_assigned:false,can_plan_course:true});
-      expect(await sibling.run(()=>sibling.assessments.discovery(f.instructor.actor,f.schoolId))).toEqual({has_assigned:false,can_plan_course:true});
+      expect(await f.run(()=>f.assessments.discovery(f.instructor.actor,f.schoolId))).toEqual({has_assigned:false,can_plan_class_test: false, can_plan_course:true});
+      expect(await sibling.run(()=>sibling.assessments.discovery(f.instructor.actor,f.schoolId))).toEqual({has_assigned:false,can_plan_class_test: false, can_plan_course:true});
       await sibling.run(async()=>{expect((await sibling.assessments.ownResults(f.learner.actor,f.schoolId,f.learner.id)).results).toEqual([]);expect((await sibling.reports.ownReports(f.learner.actor,f.schoolId,f.learner.id)).reports).toEqual([]);expect((await sibling.assessments.calendar(f.learner.actor,f.schoolId,f.date(2),f.date(2),undefined,"offering_v1",f.learner.id)).items).toEqual([]);});
     }finally{await Promise.all(opened.map(connection=>connection.destroy()));await store.pool.end();}
   },120000);

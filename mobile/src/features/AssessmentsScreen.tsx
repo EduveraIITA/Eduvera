@@ -193,13 +193,15 @@ function AssignedAssessments({ href, onNavigate, schoolId, landingLinks }: Props
         <Notice message="Add an academic term before planning an assessment cycle." />
         <ControlButton title="Open academic setup" onPress={() => onNavigate('/more/setup/institution/academics')} />
       </Section> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        <ChoiceMenu label="Filter assessments" value={status} options={assessmentChoices} onChange={changeStatus} />
-        <LinkButton title={searchOpen ? 'Close search' : 'Search'} expanded={searchOpen} onPress={toggleSearch} />
-      </View>
-      {searchOpen ? <SearchField label="Find an assessment" value={search} onChangeText={changeSearch} placeholder="Title, subject or class" /> : null}
-      <Section title="Assessments">{items.length ? <ListGroup inset>{pageItems.map((item, index) => <Row key={item.id} variant="plain" separator={index > 0} title={item.title} detail={`${item.class_name} · ${item.subject_name}\n${item.scheduled_at ? formatCampusDateTime(item.scheduled_at, item.time_zone ?? workspace.data?.time_zone) : 'Not scheduled'}`} icon={iconForDestination(href)} iconDestination={href} onPress={() => openAssessment(item.id)}><AssessmentStatus value={item.status} /></Row>)}</ListGroup> : <Empty title="No assessments match this view" />}</Section>
-      <AssessmentPages page={currentPage} pages={pages} total={items.length} pageSize={10} onPage={setPage} />
+      {workspace.data?.assessments.length ? <>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <ChoiceMenu label="Filter assessments" value={status} options={assessmentChoices} onChange={changeStatus} />
+          <LinkButton title={searchOpen ? 'Close search' : 'Search'} expanded={searchOpen} onPress={toggleSearch} />
+        </View>
+        {searchOpen ? <SearchField label="Find an assessment" value={search} onChangeText={changeSearch} placeholder="Title, subject or class" /> : null}
+        <Section title="Assessments">{items.length ? <ListGroup inset>{pageItems.map((item, index) => <Row key={item.id} variant="plain" separator={index > 0} title={item.title} detail={`${item.class_name} · ${item.subject_name}\n${item.scheduled_at ? formatCampusDateTime(item.scheduled_at, item.time_zone ?? workspace.data?.time_zone) : 'Not scheduled'}`} icon={iconForDestination(href)} iconDestination={href} onPress={() => openAssessment(item.id)}><AssessmentStatus value={item.status} /></Row>)}</ListGroup> : <Empty title="No assessments match this view" />}</Section>
+        <AssessmentPages page={currentPage} pages={pages} total={items.length} pageSize={10} onPage={setPage} />
+      </> : <Empty title="No assessments yet" />}
     </>}
   </Page>;
 }
@@ -253,7 +255,9 @@ function AssessmentDetail({ href, onNavigate, schoolId, initial, staff, refresh,
       : `${countLabel(operation.candidates.length, 'learner')}${operation.candidates.length ? ' · Frozen' : ''}`
     : preview
       ? `${countLabel(preview.count, 'learner')} · ${preview.frozen ? 'Frozen' : 'Preview'} for ${workspaceDateLabel(preview.as_of)}`
-      : countLabel(item.roster_count || baseline.results.length, 'learner');
+      : item.status === 'draft' || item.status === 'scheduled'
+        ? 'Set when marking opens'
+        : countLabel(item.roster_count || baseline.results.length, 'learner');
   const act = (action: string, message: string) => { if (locked || dirty || draftTime) return; Alert.alert(message, action === 'cancel' ? 'The draft will be cancelled and kept in assessment history.' : 'Review this change before continuing.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Confirm', onPress: () => {try {void writer.run(assessmentLifecycleInput(baseline,schoolId,action,note.trim() || message,moderator));}catch(cause){setError(errorText(cause));}} }]); };
   const save = () => { try { const records = changes.map(draft => { const original = baseline.results.find(result => result.id === draft.result_id)!; if (draft.outcome === 'unrecorded') throw new Error('Choose an explicit outcome for every changed result.'); if (original.outcome !== 'unrecorded' && draft.reason.trim().length < 3) throw new Error('Add a reason when correcting an existing result.'); return { ...draft,reason: original.outcome === 'unrecorded' ? 'Initial marks entry' : draft.reason.trim(), marks: draft.outcome === 'scored' ? nativeAssessmentMark(draft.marks, item.maximum_marks) : null }; }); if (records.length) void writer.run(assessmentResultsInput(baseline,schoolId,records)); } catch (cause) { setError(errorText(cause)); } };
   const update = (id: string, values: Partial<ResultDraft>) => setDrafts(current => current.map(draft => draft.result_id === id ? { ...draft, ...values } : draft));

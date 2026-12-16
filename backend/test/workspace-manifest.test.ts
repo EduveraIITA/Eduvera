@@ -457,7 +457,7 @@ describe("responsibility-composed workspace manifest", () => {
   });
 
   it.each([false, true])("discovers current native assessment assignments without broad staff/report authority (simulation=%s)", async simulation => {
-    const assessments = { discovery: vi.fn().mockResolvedValue({ has_assigned: false, can_plan_course: false }) };
+    const assessments = { discovery: vi.fn().mockResolvedValue({ has_assigned: false, can_plan_class_test: false, can_plan_course: false }) };
     const current = service({ ...base, membership_roles: ["staff"], assignments: [] }, { assessments });
     const view = simulation ? { mode: "simulation" as const, institution_id: ids.school,
       namespace_id: "scenario:11111111-1111-4111-8111-111111111111:run:22222222-2222-4222-8222-222222222222" as const,
@@ -468,7 +468,7 @@ describe("responsibility-composed workspace manifest", () => {
     // An account title and ordinary staff membership are insufficient.
     const absent = await current.instance.manifest(user, null, view);
     expect(absent.areas.some(area => area.key === "assessments" || area.key === "reports")).toBe(false);
-    assessments.discovery.mockResolvedValue({ has_assigned: true, can_plan_course: false });
+    assessments.discovery.mockResolvedValue({ has_assigned: true, can_plan_class_test: false, can_plan_course: false });
     const assigned = await current.instance.manifest(user, null, view);
     expect(assessments.discovery).toHaveBeenCalledWith(user, ids.school);
     expect(assigned.context.environment.namespace_id).toBe(view.namespace_id);
@@ -478,11 +478,17 @@ describe("responsibility-composed workspace manifest", () => {
     expect(assigned.areas.some(area => area.key === "reports")).toBe(false);
     expect(assigned.work.items).toEqual([]);
     expect(assigned.revision).not.toBe(absent.revision);
-    assessments.discovery.mockResolvedValue({ has_assigned: false, can_plan_course: false });
+    assessments.discovery.mockResolvedValue({ has_assigned: false, can_plan_class_test: false, can_plan_course: false });
     const revoked = await current.instance.manifest(user, null, view);
     expect(revoked.areas.some(area => area.key === "assessments")).toBe(false);
     expect(revoked.revision).not.toBe(assigned.revision);
-    assessments.discovery.mockResolvedValue({ has_assigned: false, can_plan_course: true });
+    assessments.discovery.mockResolvedValue({ has_assigned: false, can_plan_class_test: true, can_plan_course: false });
+    const firstClassTest = await current.instance.manifest(user, null, view);
+    expect(firstClassTest.areas.find(area => area.key === "assessments")).toMatchObject({ capabilities: ["assessments.view"],
+      surfaces: [{ key: "assigned", href: "/areas/assessments/assigned", capabilities: ["assessments.view"] }] });
+    expect(firstClassTest.areas.some(area => area.key === "reports")).toBe(false);
+    expect(firstClassTest.work.items).toEqual([]);
+    assessments.discovery.mockResolvedValue({ has_assigned: false, can_plan_class_test: false, can_plan_course: true });
     const firstCourseTest = await current.instance.manifest(user, null, view);
     expect(firstCourseTest.areas.find(area => area.key === "assessments")).toMatchObject({ capabilities: ["assessments.mark"],
       surfaces: [{ key: "assigned", href: "/areas/assessments/assigned", capabilities: ["assessments.mark"] }] });

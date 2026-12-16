@@ -35,9 +35,10 @@ Assessment form uses it for the subject label and reviewed date format while
 keeping the actual assessment time zone. Existing Campus Setup reads are still
 used for authorised campus and room placement. Per-campus and programme-specific
 overrides, versioned starter templates and wider propagation remain open.
-The browser teacher fixture had an existing assessment assignment. An
-otherwise eligible class teacher still needs a discovery path to plan their
-first test when they have no prior assessment assignment.
+An eligible class teacher can now open Assessments from Areas and plan their
+first class test before receiving an examiner assignment. Workspace discovery
+and the assessment owner use the same dated teaching and reviewer scope.
+The administrator still schedules the draft.
 A course room now supplies the campus time zone during draft and publication.
 Online and off-site courses accept the reviewed scheduling zone. Publication
 checks for overlapping instants across local dates and retains accepted times
