@@ -5,7 +5,7 @@ import type { EXECUTION_EFFECT_KINDS } from "../campus-model-core/execution-effe
  * rewrite a stale lock unless this number is increased first, so accepting
  * platform drift always leaves a reviewed Simulation change in the diff.
  */
-export const SIMULATION_CONFORMANCE_REVISION = 566 as const;
+export const SIMULATION_CONFORMANCE_REVISION = 567 as const;
 
 export const SIMULATION_DATA_PLANE_CAPABILITIES = Object.freeze([
   "snapshot",
@@ -1058,6 +1058,7 @@ export const SIMULATION_FRONTEND_ENVIRONMENT_FILES = Object.freeze([
   "mobile/src/features/CampusTopologyScreen.tsx",
   "mobile/src/features/StaffOnboardingScreen.tsx",
   "mobile/src/features/people/NativePeopleBulkAdd.tsx",
+  "mobile/src/features/PeopleScreen.tsx",
   "mobile/src/lib/campus-placement-route.ts",
   "mobile/src/features/ResourceCatalog.tsx",
   "mobile/src/features/ResourcesScreen.tsx",

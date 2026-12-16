@@ -139,9 +139,11 @@ Neither imported codes nor the receipt grant access to a catalogue entry.
 an active campus, even when the list has no records. The form suggests that
 campus, and Back or a confirmed save returns to the originating placement view.
 Staff onboarding can create a person or attach a person who already exists.
-The separate **Add people** importer has a blank CSV template for full name
-and optional connection, email and phone. Bulk person creation does not
-establish employment or enrollment.
+**People & groups → Add people** opens staff onboarding, bulk import or
+single-person creation. The staff option follows the staff workspace access
+check. The importer has a blank CSV template for full name and optional
+connection, email and phone. Bulk person creation does not establish
+employment or enrollment.
 
 ## Effective-dated placements
 

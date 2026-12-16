@@ -2263,6 +2263,14 @@ tests, 11 container guards and the revision 566 conformance lock passed.
 [Add people](../artifacts/beta-polish-local/campus-catalogue/placement-people-template.png) ·
 [Browser checks](../artifacts/beta-polish-local/campus-catalogue/placement-create-and-template.json).
 
+The Add people chooser was exercised at 393 × 852 with a synthetic
+administrator. All three options opened their existing forms and returned
+to the chooser with Back. The staff form offered Existing person and the
+importer still downloaded the People CSV template. The test issued no writes.
+The existing import route remains valid for retained import requests.
+[Chooser](../artifacts/beta-polish-local/campus-catalogue/people47-add-options.png) ·
+[Browser checks](../artifacts/beta-polish-local/campus-catalogue/people47-chooser-browser.json).
+
 The [earlier upload recovery run](../artifacts/beta-polish-local/resource-type-csv-browser.json),
 [previous simulator screenshot](../artifacts/beta-polish-local/campus-polish-ios/equipment-redesign.png)
 and [older browser checks](../artifacts/beta-polish-local/campus-polish-redesign/evidence.json)

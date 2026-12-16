@@ -116,11 +116,39 @@ function Directory({ href, onNavigate, schoolId, writer: sourceWriter }: Context
   const writer = usePeopleSourceWriter(sourceWriter, !!people.error || groups && !!groupList.error);
   const result = groups ? groupList : people, canCreate = peopleEditorCanRetain(people.data, people.error) && people.data?.capabilities?.can_manage_enrollment === true;
   const edit = query.get('edit'), close = () => onNavigate(hrefWith(href, { edit: '' }));
-  if (edit === 'add' && canCreate) return <Page title="Add people"><DiscardRetainedPeopleReview writer={writer} /><ScreenBack title="People & groups" fallbackHref={hrefWith(href, { edit: '' })} /><NativePeopleBulkAdd href={href} onDone={close} onClose={close} /></Page>;
+  const chooser = hrefWith(href, { edit: 'add_options' });
+  const open = (mode: string) => onNavigate(hrefWith(href, { edit: mode }));
+  const staffAccess = useApi<{ mode: string }>(edit === 'add_options' && canCreate
+    ? `/api/v1/schools/${encodeURIComponent(schoolId)}/staff/workspace/` : null);
+  const canAddStaff = staffAccess.isSuccess && !staffAccess.isError && staffAccess.data?.mode === 'admin';
+  if (edit === 'add_options' && canCreate) return <Page title="Add people" avoidDockOverlap>
+    <ScreenBack title="People & groups" preferFallback fallbackHref={hrefWith(href, { edit: '' })} />
+    <Pending writer={writer} onNavigate={onNavigate} />
+    <ListGroup inset borderless>
+      {canAddStaff ? <Row variant="plain" icon="staff"
+        title="Add staff" detail="Set up work and a campus placement for someone new or already in People."
+        onPress={writer.locked ? undefined : () => onNavigate('/more/setup/responsibilities?section=onboarding&from_people_add=1')} /> : null}
+      <Row variant="plain" separator={canAddStaff} icon="import"
+        title="Import people" detail="Add multiple people from Excel, CSV, TSV or pasted rows."
+        onPress={writer.locked ? undefined : () => open('add')} />
+      <Row variant="plain" separator icon="person" title="Add a campus person"
+        detail="Add one person to the directory, such as a visitor or contractor."
+        onPress={writer.locked ? undefined : () => open('add_person')} />
+    </ListGroup>
+  </Page>;
+  if (edit === 'add' && canCreate) return <Page title="Import people" avoidDockOverlap>
+    <DiscardRetainedPeopleReview writer={writer} />
+    <ScreenBack title="Add people" preferFallback fallbackHref={chooser} disabled={writer.busy} />
+    <NativePeopleBulkAdd href={href} onDone={close} onClose={() => onNavigate(chooser)} />
+  </Page>;
+  if (edit === 'add_person' && canCreate) return <Page title="Add a campus person" header={null} avoidDockOverlap>
+    <ScreenBack title="Add people" preferFallback fallbackHref={chooser} disabled={writer.busy} />
+    <NativePeopleCreate href={href} onCreated={() => close()} onClose={() => onNavigate(chooser)} />
+  </Page>;
   return <Page title="People & groups" refreshing={result.isRefetching} onRefresh={() => void result.refetch()}>
     <Pending writer={writer} onNavigate={onNavigate} />
     {people.error || groupList.error ? <><Notice tone="warning" message="The latest directory could not refresh. Your draft is kept; saving is paused." /><ControlButton title="Retry People directory" onPress={() => { void people.refetch(); if (groups) void groupList.refetch(); }} /></> : null}
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}><View style={{ flex: 1, minWidth: 170 }}><SegmentedControl label="People directory view" value={groups ? 'groups' : 'people'} options={[{ value: 'people', label: 'People' }, { value: 'groups', label: 'Groups' }]} onChange={value => onNavigate(hrefWith('/areas/people/participants', { view: value === 'groups' ? 'groups' : '', page: '' }))} /></View>{canCreate && !edit ? <ControlButton title={groups ? 'Create group' : 'Add people'} kind="primary" disabled={writer.locked} onPress={() => onNavigate(hrefWith(href, { edit: groups ? 'create_group' : 'add' }))} /> : null}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}><View style={{ flex: 1, minWidth: 170 }}><SegmentedControl label="People directory view" value={groups ? 'groups' : 'people'} options={[{ value: 'people', label: 'People' }, { value: 'groups', label: 'Groups' }]} onChange={value => onNavigate(hrefWith('/areas/people/participants', { view: value === 'groups' ? 'groups' : '', page: '' }))} /></View>{canCreate && !edit ? <ControlButton title={groups ? 'Create group' : 'Add people'} kind="primary" disabled={writer.locked} onPress={() => onNavigate(hrefWith(href, { edit: groups ? 'create_group' : 'add_options' }))} /> : null}</View>
     {edit === 'create_group' && canCreate ? <GroupEditor schoolId={schoolId} writer={writer} onClose={close} /> : null}
     <SearchField label={groups ? 'Find a group' : 'Find a person'} value={search} onChangeText={value => setSearch(value.slice(0, 80))} placeholder={groups ? 'Group name' : 'Person name'} onSubmit={() => onNavigate(hrefWith(href, { search: search.trim(), page: '' }))} onClear={() => { setSearch(''); onNavigate(hrefWith(href, { search: '', page: '' })); }} />
     {result.isPending ? <Loading /> : result.isError ? <Empty title={`${groups ? 'Groups' : 'People'} could not load`} message={result.error.message} onRetry={() => void result.refetch()} /> : !result.data?.results.length ? <Empty title={search ? 'No matches' : groups ? 'No groups available' : 'No people available'} message={search ? 'Try another name or clear the search.' : 'Your current campus access determines what appears here.'} /> : <Section title={`${groups ? countLabel(result.data.total, 'group') : countLabel(result.data.total, 'person', 'people')}`}><ListGroup><View style={{ paddingHorizontal: 16 }}>{groups ? groupList.data?.results.map((group, index) => <Row key={group.id} variant="plain" separator={index > 0} icon={group.kind === 'class' ? 'classes' : group.kind === 'organization' ? 'organization' : 'groups'} title={group.name} detail={`${countLabel(group.member_count, 'member')} · ${group.kind === 'participation' ? 'Participation group' : group.kind === 'organization' ? 'Organization' : 'Class'}${group.parent ? `\nWithin ${group.parent.name}` : ''}`} onPress={() => onNavigate(hrefWith('/areas/people/participants', { view: 'groups', group_id: group.source_id, group_kind: group.kind }))} />) : people.data?.results.map((person, index) => <Row key={person.id} variant="plain" separator={index > 0} icon="person" title={person.label} detail={(person.affiliations ?? []).map(peopleAffiliationLabel).join(' · ') || 'Campus person'} status={access(person)} onPress={() => onNavigate(hrefWith(href, { person_id: person.id, edit: '' }))} />)}</View></ListGroup></Section>}

@@ -55,6 +55,11 @@ export function StaffOnboardingScreen({ href, schoolId, readPaused, onNavigate }
   const root = `/api/v1/schools/${encodeURIComponent(schoolId)}`;
   const endpoint = `${root}/staff/profiles/`;
   const placement = campusPlacementReturn(href, 'people');
+  const [path, query] = href.split('?');
+  const fromPeople = new URLSearchParams(query).getAll('from_people_add');
+  const peopleReturn = path === directory && fromPeople.length === 1 && fromPeople[0] === '1'
+    ? '/areas/people/participants?edit=add_options' : undefined;
+  const returnHref = placement?.href ?? peopleReturn;
   const captureOperation = useOperationContext(href);
   const campusSetup = useApi<InstitutionSetup>(`${root}/institution-setup/`);
   const refreshDepartments = useRefreshWorkDepartments(schoolId);
@@ -84,9 +89,9 @@ export function StaffOnboardingScreen({ href, schoolId, readPaused, onNavigate }
   });
   useEffect(() => {
     if (savedProfile && !writer.action && !writer.busy) {
-      navigation.complete(placement?.href ?? `${directory}/${savedProfile}`);
+      navigation.complete(returnHref ?? `${directory}/${savedProfile}`);
     }
-  }, [navigation.complete, placement?.href, savedProfile, writer.action, writer.busy]);
+  }, [navigation.complete, returnHref, savedProfile, writer.action, writer.busy]);
   const campuses = campusSetup.data?.campuses.filter(campus => campus.status === 'active') ?? [];
   const campus = campuses.find(item => item.id === (campusId || placement?.campusId || (campuses.length === 1 ? campuses[0]?.id : '')));
   const effectiveDate = date || (campus && clock.now ? diningInput(clock.now, campus.timezone).slice(0, 10) : '');
@@ -113,7 +118,7 @@ export function StaffOnboardingScreen({ href, schoolId, readPaused, onNavigate }
   }
 
   return <Page title="Add staff member" avoidDockOverlap>
-    <ScreenBack title={placement?.title ?? "Back to staff directory"} preferFallback fallbackHref={placement?.href ?? directory} disabled={writer.busy} />
+    <ScreenBack title={placement?.title ?? (peopleReturn ? "Add people" : "Back to staff directory")} preferFallback fallbackHref={returnHref ?? directory} disabled={writer.busy} />
     {writer.error ? <Notice tone="warning" message={writer.error} /> : null}
     {writer.resumeHref ? <Button title="Open retained People action" onPress={() => onNavigate(writer.resumeHref!)} /> : null}
     {writer.action && !writer.resumeHref ? <Button title={writer.action.phase === 'accepted' ? 'Confirm saved staff member' : 'Recover staff onboarding'}
