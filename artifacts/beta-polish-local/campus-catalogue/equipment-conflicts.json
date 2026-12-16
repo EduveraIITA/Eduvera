@@ -1,0 +1,24 @@
+{
+  "captures": [
+    {
+      "name": "58-equipment-conflicts",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "59-equipment-conflicts-reviewed",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "60-equipment-conflicts-imported",
+      "width": 393,
+      "overflow": 0
+    }
+  ],
+  "writes": [
+    "POST"
+  ],
+  "blocked": [],
+  "errors": []
+}

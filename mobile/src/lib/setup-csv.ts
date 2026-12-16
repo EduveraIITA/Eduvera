@@ -95,6 +95,30 @@ export function readSetupCsv(kind: SetupCsvKind, text: string): SetupCsvRows {
   })) };
 }
 
+export function equipmentCsvText(rows: readonly EquipmentRow[]) {
+  const lines = rows.map(row => setupCsvColumns.equipment.map(key => {
+    const value = String(row[key] ?? '');
+    return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+  }).join(','));
+  return setupCsvTemplate('equipment').text + lines.join('\r\n');
+}
+
+export function equipmentCsvTagConflicts(rows: readonly EquipmentRow[], holdings: InstitutionSetup['holdings'], skipped: ReadonlySet<number> = new Set()) {
+  const existing = new Map(holdings.flatMap(item => item.asset_tag ? [[item.asset_tag, item] as const] : []));
+  const seen = new Map<string, number>();
+  const conflicts = new Map<number, { tag: string; existingName?: string; earlierIndex?: number }>();
+  for (const [index, row] of rows.entries()) {
+    const tag = row.asset_tag;
+    if (!tag || skipped.has(index)) continue;
+    const item = existing.get(tag);
+    const earlierIndex = seen.get(tag);
+    if (item) conflicts.set(index, { tag, existingName: item.name });
+    else if (earlierIndex !== undefined) conflicts.set(index, { tag, earlierIndex });
+    else seen.set(tag, index);
+  }
+  return conflicts;
+}
+
 export function reviewSetupCsv(value: SetupCsvRows, data: InstitutionSetup, campusId?: string) {
   if (value.kind === 'resource_types') {
     const codes = new Set(data.resource_types.map(type => type.code));
@@ -126,7 +150,6 @@ export function reviewSetupCsv(value: SetupCsvRows, data: InstitutionSetup, camp
     return;
   }
   const types = new Map(data.resource_types.filter(type => type.is_active).map(type => [type.code, type]));
-  const tags = new Set(data.holdings.map(holding => holding.asset_tag));
   for (const row of value.rows) {
     const type = types.get(row.resource_type_code);
     if (!type) throw new Error(`Resource type ${row.resource_type_code} is unavailable.`);
@@ -134,9 +157,9 @@ export function reviewSetupCsv(value: SetupCsvRows, data: InstitutionSetup, camp
     if (type.tracking_mode === 'individual' ? row.quantity !== 1 || !row.asset_tag : !!row.asset_tag) {
       throw new Error(`${row.name}: individual items need quantity 1 and an asset tag. Pooled items have no asset tag.`);
     }
-    if (row.asset_tag && tags.has(row.asset_tag)) throw new Error(`Asset tag ${row.asset_tag} already exists.`);
-    if (row.asset_tag) tags.add(row.asset_tag);
   }
+  const conflict = equipmentCsvTagConflicts(value.rows, data.holdings).values().next().value;
+  if (conflict) throw new Error(`Asset tag ${conflict.tag} already exists.`);
 }
 
 const setupRoot = (school: string) => `/api/v1/schools/${encodeURIComponent(school)}/institution-setup/`;

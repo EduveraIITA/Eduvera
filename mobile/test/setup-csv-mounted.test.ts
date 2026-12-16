@@ -105,6 +105,34 @@ test('setup import reviews a chosen file without committing, catches stale and m
     assert.match(body(), /Capacity 30/);
     await press('Import 1 place');
     assert.equal(sent[1]?.kind, 'spaces');
+    await render('equipment', { data: { ...catalogue,
+      holdings: [{ asset_tag: 'IN-USE', name: 'Existing panel' }],
+      resource_types: [{ code: 'AV-DISPLAY', tracking_mode: 'individual', unit_label: 'units', is_active: true }],
+    } });
+    await press('Paste CSV');
+    await act(async () => edit(csv.setupCsvTemplate('equipment').text +
+      'First panel,AV-DISPLAY,,1,IN-USE\nSecond panel,AV-DISPLAY,,1,NEW-TAG\nThird panel,AV-DISPLAY,,1,NEW-TAG'));
+    await press('Review CSV');
+    assert.match(body(), /2 rows with a duplicate asset tag/);
+    assert.match(body(), /Already in equipment · Existing panel/);
+    assert.match(body(), /Same tag as item 2 in this file/);
+    assert.equal(button('Import 3 equipment records')?.disabled, true);
+    assert.equal(sent.length, 2);
+    await press('Change tag');
+    await act(async () => edit('REPLACEMENT'));
+    await press('Apply tag');
+    await press('Skip 1 conflicting row');
+    assert.match(body(), /1 row skipped · 2 rows to import/);
+    await press('Restore row');
+    assert.equal(button('Import 3 equipment records')?.disabled, true);
+    await press('Skip row');
+    await press('Edit CSV');
+    assert.match(draft, /First panel,AV-DISPLAY,,1,REPLACEMENT/);
+    assert.doesNotMatch(draft, /Third panel/);
+    await press('Review CSV');
+    await press('Import 2 equipment records');
+    assert.deepEqual(JSON.parse(JSON.stringify(sent[2])), csv.readSetupCsv('equipment', csv.setupCsvTemplate('equipment').text +
+      'First panel,AV-DISPLAY,,1,REPLACEMENT\nSecond panel,AV-DISPLAY,,1,NEW-TAG'));
   } finally {
     await act(async () => root.unmount()); dom.window.close(); Object.assign(globalThis, previous);
   }

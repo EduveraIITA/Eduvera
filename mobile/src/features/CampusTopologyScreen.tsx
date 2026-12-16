@@ -151,7 +151,14 @@ function TopologyWorkspace({ href, onNavigate, schoolId, initialCampusId }: Prop
    const backHref='/more/setup/institution/campus?'+new URLSearchParams({campus_id:campusId,section:importKind==='equipment'?'equipment':'places'});
    return <>{feedback}<CampusSetupCsv kind={importKind} campus={selected} data={data} count={!write.action&&!write.busy?importCount:undefined}
      locked={locked||!data.supports_setup_csv||selected.status!=='active'} busy={write.busy} retained={!!write.action} capture={capture}
-     onClose={()=>onNavigate(backHref)} backHref={backHref} onSave={value=>{
+     onClose={()=>onNavigate(backHref)} backHref={backHref}
+     onRefreshEquipment={importKind==='equipment'?async()=>{
+       const assertCurrent=capture();
+       const latest=currentCampusTopology(await apiFetch<InstitutionSetup>(root),schoolId);
+       assertCurrent();
+       client.setQueryData(['campus',session.scopeKey,root],latest);
+     }:undefined}
+     onSave={value=>{
        void write.run({endpoint:setupCsvPath(schoolId),body:{...value,campus_id:campusId},serverKey:'command_id',
          replayPolicy:'same_request',source:{kind:'setup_csv_import',sourceId:campusId,revision:0}});
      }}/></>;

@@ -5,7 +5,7 @@ import type { EXECUTION_EFFECT_KINDS } from "../campus-model-core/execution-effe
  * rewrite a stale lock unless this number is increased first, so accepting
  * platform drift always leaves a reviewed Simulation change in the diff.
  */
-export const SIMULATION_CONFORMANCE_REVISION = 563 as const;
+export const SIMULATION_CONFORMANCE_REVISION = 564 as const;
 
 export const SIMULATION_DATA_PLANE_CAPABILITIES = Object.freeze([
   "snapshot",
@@ -580,7 +580,7 @@ export const SIMULATION_SAFETY_EVIDENCE = Object.freeze([
   { id: "safety:native-campus-inventory", kind: "unit_boundary", test_file: "mobile/test/campus-inventory-mounted.test.ts",
     proves: "The mounted inventory resolves imported IDs only from the current catalogue, excludes other campuses' equipment, and passes the selected type and campus to the editor. Live and Simulation palettes use the same view. Controlled providers do not establish server authorization or native rendering." },
   { id: "safety:native-campus-import", kind: "unit_boundary", test_file: "mobile/test/setup-csv-mounted.test.ts",
-    proves: "The mounted CSV review keeps file selection local, rejects stale or duplicate codes without dispatch, and limits the existing-type shortcut to records in the chosen file. File and save adapters are controlled." },
+    proves: "The mounted CSV review keeps file selection local, rejects stale or duplicate codes without dispatch, limits the existing-type shortcut to records in the chosen file, and only dispatches the equipment rows the user explicitly resolves or retains. File and save adapters are controlled." },
   { id: "safety:native-institution-browser-journal", kind: "unit_boundary", test_file: "mobile/test/setup-command-browser-storage.test.ts",
     proves: "The actual institution setup hook hydrates and retains its exact SHA256-scoped institution-commands journal through the encrypted browser adapter. Live and isolated Simulation scope identities remain separate across actor, campus and selected world. Only the existing manifest/chunk grammar is admitted; credentials, unscoped keys, unsupported native options and unverifiable retained evidence remain refused. Encryption, exact recovery, unknown-outcome retention and backend authority are unchanged. This is client storage and mounted-hook evidence, not a real domain command, rendered device journey, email/provider delivery or broad capability acceptance." },
   { id: "safety:native-setup-tool-entry", kind: "unit_boundary", test_file: "mobile/test/more-tool-boundary-mounted.test.ts",

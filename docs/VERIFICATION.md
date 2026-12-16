@@ -2216,6 +2216,18 @@ deferred under the protected worktree rule.
 [Build and suite output](../artifacts/beta-polish-local/campus-catalogue/checks.txt) ·
 [Database checks](../artifacts/beta-polish-local/campus-catalogue/backend-integration.json).
 
+The follow-up equipment conflict review was exercised at 393 × 852 with a
+synthetic campus. A saved asset tag and a repeated tag in the file both blocked
+confirmation. Changing one tag and skipping the other enabled a single
+confirmed POST (201) for the selected two rows. Fresh readback confirmed the
+two new tags and the original equipment ID. The mounted regression also
+covers restoring a skipped row and retaining resolved rows when editing CSV.
+Mobile TypeScript and the revision 564 conformance lock passed. Server
+uniqueness, permission and batch atomicity were unchanged.
+[Conflict screen](../artifacts/beta-polish-local/campus-catalogue/58-equipment-conflicts.png) ·
+[Resolved review](../artifacts/beta-polish-local/campus-catalogue/59-equipment-conflicts-reviewed.png) ·
+[Browser receipt](../artifacts/beta-polish-local/campus-catalogue/equipment-conflicts.json).
+
 The [earlier upload recovery run](../artifacts/beta-polish-local/resource-type-csv-browser.json),
 [previous simulator screenshot](../artifacts/beta-polish-local/campus-polish-ios/equipment-redesign.png)
 and [older browser checks](../artifacts/beta-polish-local/campus-polish-redesign/evidence.json)

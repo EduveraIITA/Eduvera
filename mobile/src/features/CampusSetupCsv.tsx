@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { campusResourceCategories, campusSpaceKinds, type InstitutionCampus, type InstitutionSetup } from '../../../packages/contracts/src/institution';
 import { pickPrivateFile, readPrivateFile, removePrivateFile } from '../lib/private-file';
-import { readSetupCsv, reviewSetupCsv, setupCsvColumns, setupCsvLimit, setupCsvPlaceLabeler, setupCsvTemplate, type SetupCsvKind, type SetupCsvRows } from '../lib/setup-csv';
+import { equipmentCsvTagConflicts, equipmentCsvText, readSetupCsv, reviewSetupCsv, setupCsvColumns, setupCsvLimit, setupCsvPlaceLabeler, setupCsvTemplate, type SetupCsvKind, type SetupCsvRows } from '../lib/setup-csv';
 import { shareLocalText } from '../lib/share-local-document';
 import { campusPlaceTypeLabel } from '../lib/campus-place-label';
 import { countLabel, resourceQuantityLabel, workspaceStatusLabel } from '../lib/workspace-labels';
@@ -15,6 +15,7 @@ import { DomainPages, DomainText } from './ResourcesScreen';
 
 type Props = {
   data: InstitutionSetup; locked: boolean; busy: boolean; retained: boolean; count?: number;
+  onRefreshEquipment?(): Promise<void>;
   onViewExisting?(ids: ReadonlySet<string>): void;
   capture(): () => void; onClose(): void; onSave(value: SetupCsvRows): void;
 } & ({ kind: 'resource_types'; campus?: never; backHref?: never; returnToTypes?: boolean }
@@ -77,17 +78,22 @@ function reviewDetail(row: SetupCsvRows['rows'][number], place: (code: string) =
   ].join('\n');
 }
 
-export function CampusSetupCsv({ kind, campus, data, locked, busy, retained, count, backHref, returnToTypes, capture, onClose, onSave, onViewExisting }: Props) {
-  const [text, setText] = useState(''), [filename, setFilename] = useState(''), [fileAction, setFileAction] = useState<'pick' | 'template' | null>(null),
+export function CampusSetupCsv({ kind, campus, data, locked, busy, retained, count, backHref, returnToTypes, capture, onClose, onSave, onViewExisting, onRefreshEquipment }: Props) {
+  const [text, setText] = useState(''), [filename, setFilename] = useState(''), [fileAction, setFileAction] = useState<'pick' | 'template' | 'refresh' | null>(null),
     [review, setReview] = useState<SetupCsvRows | null>(null), [page, setPage] = useState(1), [error, setError] = useState('');
   const [editing, setEditing] = useState(false);
   const [existingIds, setExistingIds] = useState<ReadonlySet<string>>();
+  const [skipped, setSkipped] = useState<ReadonlySet<number>>(() => new Set());
+  const [tagEdit, setTagEdit] = useState<{ index: number; value: string }>();
   const { colors } = useTheme();
   const isTypes = kind === 'resource_types', isSpaces = kind === 'spaces';
   const genericName = isTypes && (!data.school.name.trim() || data.school.name === 'Your campus');
   const scope = campus?.name ?? (genericName ? 'the shared catalogue' : data.school.name);
   const destination = destinations[kind];
   const countText = (length: number) => countLabel(length, isTypes ? 'resource type' : isSpaces ? 'place' : 'equipment record');
+  const conflicts = review?.kind === 'equipment' ? equipmentCsvTagConflicts(review.rows, data.holdings, skipped) : undefined;
+  const rowsToSave = review ? review.rows.length - skipped.size : 0;
+  const firstConflict = conflicts?.keys().next().value;
   const reviewPlace = review && campus ? setupCsvPlaceLabeler(review, data, campus.id) : (code: string) => code;
   const fileBusy = fileAction !== null;
   const disabled = locked || busy || retained || fileBusy;
@@ -122,8 +128,10 @@ export function CampusSetupCsv({ kind, campus, data, locked, busy, retained, cou
     setExistingIds(undefined);
     try {
       const value = parseForReview(kind, input);
-      validate(value);
-      setReview(value); setPage(1); setError('');
+      if (value.kind !== 'equipment') validate(value);
+      setSkipped(new Set()); setTagEdit(undefined);
+      const first = value.kind === 'equipment' ? equipmentCsvTagConflicts(value.rows, data.holdings).keys().next().value : undefined;
+      setReview(value); setPage(first === undefined ? 1 : Math.floor(first / 10) + 1); setError('');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Review the CSV rows.');
       setEditing(!fromFile); scrollToTop();
@@ -163,9 +171,32 @@ export function CampusSetupCsv({ kind, campus, data, locked, busy, retained, cou
   }
 
   function save() {
-    if (!review || disabled || count !== undefined) return;
-    try { setExistingIds(undefined); validate(review); onSave(review); }
+    if (!review || disabled || count !== undefined || !rowsToSave || conflicts?.size || tagEdit) return;
+    const value = review.kind === 'equipment' ? { ...review, rows: review.rows.filter((_, index) => !skipped.has(index)) } : review;
+    try { setExistingIds(undefined); validate(value); onSave(value); }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'The setup records changed. Review the CSV again.'); scrollToTop(); }
+  }
+
+  function editCsv() {
+    if (!review || disabled || tagEdit) return;
+    if (review.kind === 'equipment') setText(equipmentCsvText(review.rows.filter((_, index) => !skipped.has(index))));
+    setEditing(true); setReview(null); setError(''); setExistingIds(undefined);
+  }
+
+  function applyTag() {
+    if (review?.kind !== 'equipment' || !tagEdit || disabled) return;
+    const tag = tagEdit.value.trim();
+    if (!tag || tag.length > 80) return;
+    setReview({ ...review, rows: review.rows.map((row, index) => index === tagEdit.index ? { ...row, asset_tag: tag } : row) });
+    setTagEdit(undefined); setError('');
+  }
+
+  async function refreshEquipment() {
+    if (!onRefreshEquipment || disabled) return;
+    setFileAction('refresh');
+    try { await onRefreshEquipment(); setError(''); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Equipment could not refresh. Try again.'); }
+    finally { setFileAction(null); }
   }
 
   const title = count !== undefined ? 'Import complete' : `${review ? 'Review' : 'Import'} ${destination.toLowerCase()}`;
@@ -184,16 +215,48 @@ export function CampusSetupCsv({ kind, campus, data, locked, busy, retained, cou
       {review ? <>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12 }}>
           <Text style={{ color: colors.ink, fontSize: 16, fontWeight: '600', lineHeight: 22 }}>{countText(review.rows.length)}</Text>
-          <ControlButton title="Edit CSV" disabled={disabled} onPress={() => { setEditing(true); setReview(null); setError(''); setExistingIds(undefined); }} />
+          <ControlButton title="Edit CSV" disabled={disabled || !!tagEdit || !rowsToSave} onPress={editCsv} />
         </View>
         {filename ? <DomainText>{filename}</DomainText> : null}
+        {conflicts?.size && firstConflict !== undefined ? <>
+          <Notice tone="warning" message={`${countLabel(conflicts.size, 'row')} with a duplicate asset tag. Change the tags or skip those rows. Existing equipment stays unchanged.`} />
+          {Math.floor(firstConflict / 10) + 1 !== page ? <ControlButton title="Go to first conflict" disabled={disabled || !!tagEdit}
+            onPress={() => setPage(Math.floor(firstConflict / 10) + 1)} /> : null}
+          <ControlButton title={`Skip ${countLabel(conflicts.size, 'conflicting row')}`} disabled={disabled || !!tagEdit}
+            onPress={() => { setSkipped(new Set([...skipped, ...conflicts.keys()])); setError(''); }} />
+        </> : null}
+        {skipped.size ? <DomainText>{countLabel(skipped.size, 'row')} skipped · {countLabel(rowsToSave, 'row')} to import</DomainText> : null}
         <ListGroup inset borderless>
-          {review.rows.slice((page - 1) * 10, page * 10).map((row, index) =>
-            <Row key={(page - 1) * 10 + index} variant="plain" separator={index > 0}
-              title={row.name} detail={reviewDetail(row, reviewPlace, data)} />)}
+          {review.rows.slice((page - 1) * 10, page * 10).map((row, offset) => {
+            const index = (page - 1) * 10 + offset;
+            const conflict = conflicts?.get(index);
+            const omitted = skipped.has(index);
+            const editingTag = tagEdit?.index === index;
+            const details = [reviewDetail(row, reviewPlace, data)];
+            if (omitted) details.push('Skipped');
+            else if (conflict?.existingName) details.push(`Already in equipment · ${conflict.existingName}`);
+            else if (conflict?.earlierIndex !== undefined) details.push(`Same tag as item ${conflict.earlierIndex + 1} in this file`);
+            return <View key={index}>
+              <Row variant="plain" separator={offset > 0} title={row.name} detail={details.join('\n')} />
+              {editingTag ? <>
+                <Field label="New asset tag" placeholder="e.g. AV-042" value={tagEdit.value} maxLength={80}
+                  autoCorrect={false} editable={!disabled} onChangeText={value => setTagEdit({ index, value })} />
+                <ControlButton title="Apply tag" disabled={disabled || !tagEdit.value.trim()} onPress={applyTag} />
+                <ControlButton title="Cancel tag edit" disabled={disabled} onPress={() => setTagEdit(undefined)} />
+              </> : conflict ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <ControlButton title="Change tag" disabled={disabled || !!tagEdit} onPress={() => setTagEdit({ index, value: conflict.tag })} />
+                <ControlButton title="Skip row" disabled={disabled || !!tagEdit} onPress={() => { setSkipped(new Set([...skipped, index])); setError(''); }} />
+              </View> : omitted ? <ControlButton title="Restore row" disabled={disabled || !!tagEdit} onPress={() => {
+                setSkipped(new Set([...skipped].filter(item => item !== index))); setError('');
+              }} /> : null}
+            </View>;
+          })}
         </ListGroup>
-        <DomainPages page={page} onChange={setPage} hasMore={page * 10 < review.rows.length} disabled={busy} />
-        <Button title={`Import ${countText(review.rows.length)}`} busy={busy} disabled={disabled} onPress={save} />
+        <DomainPages page={page} onChange={setPage} hasMore={page * 10 < review.rows.length} disabled={disabled || !!tagEdit} />
+        <Button title={rowsToSave ? `Import ${countText(rowsToSave)}` : 'No rows to import'} busy={busy}
+          disabled={disabled || !rowsToSave || !!conflicts?.size || !!tagEdit} onPress={save} />
+        {review.kind === 'equipment' && onRefreshEquipment ? <ControlButton title="Refresh equipment" disabled={disabled || !!tagEdit}
+          busy={fileAction === 'refresh'} onPress={() => void refreshEquipment()} /> : null}
       </> : <>
         <Text style={{ color: colors.ink, fontSize: 16, lineHeight: 23, marginBottom: 6 }}>
           {isTypes ? 'Add types to your catalogue. Add physical items separately in Equipment.'

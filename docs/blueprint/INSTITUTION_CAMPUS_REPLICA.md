@@ -99,6 +99,13 @@ in the batch. Review shows the full parent path and code, including proposed
 ancestors. Locations for equipment must already exist on the selected campus
 when a place code is supplied. Review edits are local until the existing
 transactional import is submitted.
+Equipment review identifies asset tags already in the institution and later
+occurrences of a repeated tag in the file. The reviewer can replace a tag,
+skip or restore a row, or skip the currently flagged rows as a group. The
+final count reflects the rows selected for import. Refresh equipment to check
+against current holdings if another import took place. The server still
+validates institution-wide uniqueness and saves the selected batch atomically.
+Existing equipment is never overwritten by CSV import.
 
 Campus Setup shows separate counts for Places, Equipment and Resource types.
 Equipment counts holding records at the selected campus, including pooled rows.
