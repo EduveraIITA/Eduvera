@@ -66,6 +66,12 @@ test('teaching plans use one dated course roster and reject mixed lists, foreign
   const catalogue={school_id:school,timezone:'Asia/Kolkata',can_manage:true,people:[{id:actor,label:'Asha',affiliations:[]}],recorders:[],reviewers:[],groups:[],spaces:[],classes:[],terms:[],subjects:[],purposes:['teaching'],offerings:[course]} as ActivityCatalogue;
   const plan:ActivityPlanInput={title:'Distributed systems',purpose:'teaching',description:'',timezone:'Asia/Kolkata',starts_on:'2026-11-10',ends_on:'2026-12-31',recurrence:'weekly',weekdays:[2],starts_at:'09:00',ends_at:'10:00',end_day_offset:0,space_id:null,person_ids:[],group_ids:[],lead_person_id:null,recorder_person_id:null,reviewer_person_id:null,attendance_mode:'none',class_section_id:null,term_id:null,subject_id:null,offering_id:offering,location_kind:'online',location_label:'Classroom link',location_url:''};
   assert.equal(scheduleActivityInput(plan,catalogue).offering_id,offering);
+  const room = id(54), international: ActivityCatalogue = { ...catalogue, supports_scoped_course_clocks: true,
+    spaces: [{ id: room, label: 'Kathmandu campus lab', timezone: 'Asia/Kathmandu' }] };
+  const located = { ...plan, space_id: room, location_kind: 'on_campus' as const, timezone: 'Asia/Kathmandu', location_label: '' };
+  assert.equal(scheduleActivityInput(located, international).timezone, 'Asia/Kathmandu');
+  assert.throws(() => scheduleActivityInput({ ...located, timezone: 'Asia/Kolkata' }, international), /Asia\/Kathmandu/);
+  assert.equal(scheduleActivityInput({ ...plan, timezone: 'Australia/Perth' }, international).timezone, 'Australia/Perth');
   for(const patch of [{person_ids:[actor]},{class_section_id:id(50)},{term_id:term},{offering_id:id(51)},{ends_on:null},{starts_on:'2026-06-30'},{ends_on:'2027-01-01'},{timezone:'UTC'}]) assert.throws(()=>scheduleActivityInput({...plan,...patch},catalogue));
   const instructor=id(52), scoped={...catalogue,offerings:[{...course,current_instructor:{person_id:instructor,name:'Current course instructor'}}]};
   assert.ok(scheduleActivityLeadChoices(scoped,offering).some(person=>person.id===instructor));

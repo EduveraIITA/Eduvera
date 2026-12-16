@@ -31,7 +31,13 @@ Campus edits from older clients retain the stored time zone when they omit that
 field. Both changes are covered by the [current verification](../VERIFICATION.md#international-institution-setup).
 Academic setup still reads the administrative setup view. A lightweight, scoped
 settings read for ordinary staff and programme-specific terminology remain open.
-The shared year planner still rejects overlapping institution years.
+A course room now supplies the campus time zone during draft and publication.
+Online and off-site courses accept the reviewed scheduling zone. Publication
+checks for overlapping instants across local dates and retains accepted times
+after a campus clock change. Activity register authority continues to follow the
+institution day while session dates follow the occurrence. The shared year
+planner still rejects overlapping institution years. Class-timetable clock
+migration, scoped calendars and site closures remain open.
 
 The two [phone-sized reviews and regression evidence](../VERIFICATION.md#international-institution-setup)
 are synthetic. Remaining acceptance covers school, coaching, university and vocational

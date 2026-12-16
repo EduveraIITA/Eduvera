@@ -5,7 +5,7 @@ import type { EXECUTION_EFFECT_KINDS } from "../campus-model-core/execution-effe
  * rewrite a stale lock unless this number is increased first, so accepting
  * platform drift always leaves a reviewed Simulation change in the diff.
  */
-export const SIMULATION_CONFORMANCE_REVISION = 570 as const;
+export const SIMULATION_CONFORMANCE_REVISION = 571 as const;
 
 export const SIMULATION_DATA_PLANE_CAPABILITIES = Object.freeze([
   "snapshot",
@@ -106,10 +106,10 @@ export const SIMULATION_CONFORMANCE_EVIDENCE = Object.freeze([
   {"id": "http:academic-offering-cycle", "kind": "http_journey", "test_file": "backend/test/academic-offering-http.integration.test.ts", "proves": "An explicitly isolated compiled AppModule with ordinary cookies and CSRF exposes scheduled safe course dates before marking, refuses draft/foreign/default-legacy misuse, then runs faculty marking, independent moderation and configured multi-course GPA publication for actual canonical people. Genuine null legacy identities remain null, omitted electives stay excluded, current source authority and logout are rechecked, and unversioned assessment/report workspace data remains legacy class-only. The examiner assignment uses its institution date even when the database session is on a different calendar day. A second fixture exercises physical course practical scheduling, revised invigilation, campus-filtered Work, recorded attendance and published results using ordinary authenticated HTTP. Background hooks are disabled. Rendering, real provider delivery and independently observed physical attendance have separate acceptance.", "module_classes": ["AssessmentsModule", "AcademicReportsModule"], "capabilities": ["queries", "commands", "events"]},
   { id: "http:course-lab-batches", kind: "http_journey", test_file: "backend/test/academic-offering-http.integration.test.ts",
     module_classes: ["SchedulePlanningModule"], capabilities: ["queries", "commands", "events"],
-    proves: "Ordinary authenticated People groups and course Activity plans publish distinct lab batches. Only dated learners in both sources receive occurrences; frozen roster evidence survives subsequent group changes. Older draft writes, empty date intersections and unauthorized builders are refused. Elective impact identifies the affected frozen lab and binds its current group revision. Course drafts and publication check the dated window at the exact room campus. Sibling and unlocated courses still inherit institution dates." },
+    proves: "Ordinary authenticated People groups and course Activity plans publish distinct lab batches. Only dated learners in both sources receive occurrences; frozen roster evidence survives subsequent group changes. Older draft writes, empty date intersections and unauthorized builders are refused. Elective impact identifies the affected frozen lab and binds its current group revision. Course drafts and publication check the dated window and time zone of the exact room campus. Explicit remote courses can use another zone. A published Kathmandu occurrence keeps its original instant after a campus clock edit. A conflicting Honolulu activity on the preceding local date is refused without publication." },
   { id: "world:course-lab-batches", kind: "real_postgres", test_file: "backend/test/academic-offering-worlds.integration.test.ts",
     module_classes: ["SchedulePlanningModule"], capabilities: ["snapshot", "queries", "commands", "events"],
-    proves: "A branch publishes and replays a lab from captured course enrollment and participation-group membership, captures both exact roster sources and leaves the source and sibling without the lab plan or campus term revisions. The branch refuses a dated room plan outside the new term window and publishes after an authorized correction." },
+    proves: "A branch publishes and replays a lab from captured course enrollment and participation-group membership, captures both exact roster sources and leaves the source and sibling without the lab plan or campus term revisions. The branch refuses a dated room plan outside the new term window and publishes after an authorized correction. Its selected campus uses a Kathmandu clock only in the branch. The source and sibling retain their original campus clock." },
   {"id": "http:canonical-course-discovery", "kind": "http_journey", "test_file": "backend/test/academic-offering-http.integration.test.ts", "proves": "The compiled authenticated workspace contributes exact canonical-person results/progress launchers and person scope, without a student alias or a school-wide management grant. The same user can follow its own safe course readers while a foreign person selector refuses. This is narrow Live workspace query/discovery evidence; it does not assert selected-world HTTP or Workspace command/event capabilities.", "module_classes": ["WorkspaceModule"], "capabilities": ["queries"]},
 
   { id: "world:academic-catalogue-recovery", kind: "real_postgres", test_file: "backend/test/academic-catalogue-recovery.integration.test.ts",
@@ -1585,6 +1585,7 @@ export const SIMULATION_SHARED_MATERIAL_FILES = Object.freeze([
   "backend/src/common/campus-report-scope.ts",
   "backend/src/common/class-campus-view.ts",
   "backend/src/common/campus-place-trail.ts",
+  "backend/src/common/time-zone.ts",
   "backend/src/common/attachment-headers.ts",
   "backend/src/common/brand-assets.ts",
   "backend/src/common/api-response-cache.ts",

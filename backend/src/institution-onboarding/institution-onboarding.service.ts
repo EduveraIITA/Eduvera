@@ -1,3 +1,4 @@
+import { sameTimezone } from "../common/time-zone.js";
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import type { FastifyRequest } from "fastify";
@@ -22,7 +23,7 @@ import { accommodationPath, accommodationSetupPath, parseAccommodationContinuati
 import { diningPath, diningSetupPath, parseDiningContinuation, readDiningReadiness, resolveDiningContinuation, vettedDiningResume } from "./dining-readiness.js";
 import { goalKey, onboardingTimezone as timezone, provisionWorkspaceSchema, updateStartingGoalsSchema,
   wholeCampusGuidancePath, wholeCampusGuidanceResume, type CampusSetupGuidance, type GoalKey } from "./progressive-onboarding.contracts.js";
-import { canOfferFirstSetup, firstSetupView, firstSetupWrite, sameTimezone,
+import { canOfferFirstSetup, firstSetupView, firstSetupWrite,
   type FirstSetupSource, type FirstSetupWrite } from "./first-setup-profile.js";
 
 type Db = Kysely<Database> | Transaction<Database>;

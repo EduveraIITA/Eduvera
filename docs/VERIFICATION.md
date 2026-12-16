@@ -60,6 +60,27 @@ fictional UK university at 393 × 852 on the isolated preview.
 [Create module](../artifacts/beta-polish-local/international-operations/academic-03-create-module.png) ·
 [Reloaded catalogue](../artifacts/beta-polish-local/international-operations/academic-04-reloaded-catalogue.png).
 
+The course scheduling follow-up exercised distinct site clocks through the
+compiled HTTP app. A Kathmandu course was rejected with the institution clock,
+a changed clock required another review before publishing, and the accepted
+occurrence kept its original instant through the later campus edit. A Honolulu
+plan on the preceding local date conflicted with the published course at the
+same instant. The draft stayed intact. A separate copy-on-write test changed the
+campus zone only in one run, published a lab with the exact eligible learners
+and confirmed the source and sibling clocks stayed unchanged.
+
+Attendance role dates now use the institution's day across recording, opening
+and queue reads. The register still displays its saved occurrence zone. A
+PostgreSQL regression exercises the period when the institution permits an
+appointed recorder and the Kiritimati occurrence clock has already crossed
+midnight. Mounted form coverage exercises room switching, a refreshed campus
+clock, remote scheduling and old-server fallback with unchanged wall times.
+Tests passed across 2,383 mobile cases and 46 isolated backend cases in six
+suites, including a separately run observation-history Simulation. Both type
+checks, the backend build and Simulation conformance revision 571 verified this
+slice. Native-device and complete multi-calendar acceptance remain separate.
+[Course clock evidence](../artifacts/beta-polish-local/international-operations/course-clocks/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

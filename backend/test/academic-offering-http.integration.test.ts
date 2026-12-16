@@ -139,23 +139,26 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
     const owner = app.session();
     await owner.login(f.owner.username, password, f.schoolId);
     const root = `/api/v1/schools/${f.schoolId}`;
-    const branch = async (name: string, code: string) => {
-      const campus = await owner.json<{ id: string }>(`${root}/institution-setup/campuses/`, 'POST', { name, code, campus_type: 'branch' });
+    const branch = async (name: string, code: string, timezone: string) => {
+      const campus = await owner.json<{ id: string; revision: number }>(`${root}/institution-setup/campuses/`, 'POST', { name, code, campus_type: 'branch', timezone });
       const room = await owner.json<{ id: string }>(`${root}/institution-setup/spaces/`, 'POST', {
         campus_id: campus.id, name: 'Lab 101', code: 'LAB-101', kind: 'laboratory',
       });
       return { campus, room };
     };
-    const north = await branch('North Campus', 'NORTH'), south = await branch('South Campus', 'SOUTH');
+    const north = await branch('North Campus', 'NORTH', 'Asia/Kathmandu'), south = await branch('South Campus', 'SOUTH', 'Europe/London');
     const path = `${root}/activities/plans`;
     expect(await owner.json(`${root}/activities/catalogue`)).toMatchObject({ spaces: expect.arrayContaining([
-      { id: north.room.id, label: 'North Campus › Lab 101 (LAB-101)' },
-      { id: south.room.id, label: 'South Campus › Lab 101 (LAB-101)' },
+      { id: north.room.id, label: 'North Campus › Lab 101 (LAB-101)', timezone: 'Asia/Kathmandu' },
+      { id: south.room.id, label: 'South Campus › Lab 101 (LAB-101)', timezone: 'Europe/London' },
     ]) });
     const day = f.date(2);
     const body = { idempotency_key: randomUUID(), title: 'Distributed systems practical', purpose: 'teaching',
-      timezone: 'UTC', starts_on: day, ends_on: day, recurrence: 'once', starts_at: '14:00', ends_at: '15:00',
+      timezone: 'Asia/Kathmandu', starts_on: day, ends_on: day, recurrence: 'once', starts_at: '14:00', ends_at: '15:00',
       offering_id: f.source.id, lead_person_id: f.instructor.id, space_id: north.room.id, location_kind: 'on_campus' };
+    const wrongClock = await owner.request(path, 'POST', { ...body, timezone: 'UTC', idempotency_key: randomUUID() });
+    expect(wrongClock.status).toBe(400);
+    expect(await wrongClock.text()).toContain('Asia/Kathmandu');
     const draft = await owner.json<State>(path, 'POST', body);
     const term = f.courses.find(course => course.id === f.source.id)!;
     const rule = `${root}/campus-term-windows/${term.term_id}/${north.campus.id}`;
@@ -172,12 +175,37 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
     const blocked = await owner.request(path, 'POST', { ...body, idempotency_key: randomUUID() });
     expect(blocked.status).toBe(400);
     expect(await blocked.text()).toContain(f.date(4));
-    expect(await owner.json(path, 'POST', { ...body, idempotency_key: randomUUID(), space_id: south.room.id })).toMatchObject({ state: 'draft' });
+    expect(await owner.json(path, 'POST', { ...body, idempotency_key: randomUUID(), space_id: south.room.id, timezone: 'Europe/London' })).toMatchObject({ state: 'draft' });
     expect(await owner.json(path, 'POST', { ...body, idempotency_key: randomUUID(), space_id: null,
-      location_kind: 'online', location_label: 'Online practical' })).toMatchObject({ state: 'draft' });
+      location_kind: 'online', location_label: 'Online practical', timezone: 'Australia/Perth' })).toMatchObject({ state: 'draft', timezone: 'Australia/Perth' });
     await setWindow(1, null);
+    const updateNorthClock = (expected_revision: number, timezone: string) =>
+      owner.json<{ revision: number }>(`${root}/institution-setup/campuses/${north.campus.id}/`, 'PATCH', {
+        expected_revision, name: 'North Campus', code: 'NORTH', campus_type: 'branch', timezone,
+      });
+    const changedNorth = await updateNorthClock(north.campus.revision, 'Asia/Kolkata');
+    const staleClock = await owner.request(publishPath, 'POST', { idempotency_key: randomUUID(), expected_revision: draft.revision });
+    expect(staleClock.status).toBe(400);
+    expect(await staleClock.text()).toContain('Asia/Kolkata');
+    expect(await owner.json(`${path}/${draft.id}`)).toMatchObject({ state: 'draft', revision: draft.revision, timezone: 'Asia/Kathmandu' });
+    const restoredNorth = await updateNorthClock(changedNorth.revision, 'Asia/Kathmandu');
     expect(await owner.json(publishPath, 'POST', { idempotency_key: randomUUID(), expected_revision: draft.revision }))
-      .toMatchObject({ state: 'published' });
+      .toMatchObject({ state: 'published', timezone: 'Asia/Kathmandu' });
+    await updateNorthClock(restoredNorth.revision, 'Asia/Kolkata');
+    const occurrences = await owner.json<{ items: unknown[] }>(`${root}/activities/occurrences?from=${day}&until=${day}`);
+    expect(occurrences.items).toContainEqual(expect.objectContaining({ plan_version_id: draft.id, local_date: day,
+      starts_at: `${day}T08:15:00.000Z`, timezone: 'Asia/Kathmandu' }));
+    const previousDate = f.date(1);
+    const crossDate = await owner.json<State>(path, 'POST', { ...body, idempotency_key: randomUUID(),
+      title: 'Online session across midnight', space_id: null, location_kind: 'online', location_label: 'Remote room',
+      starts_on: previousDate, ends_on: previousDate, starts_at: '22:15', ends_at: '23:15', timezone: 'Pacific/Honolulu',
+    });
+    const crossDateConflict = await owner.request(`${path}/${crossDate.id}/publish`, 'POST', {
+      expected_revision: crossDate.revision, idempotency_key: randomUUID(),
+    });
+    expect(crossDateConflict.status).toBe(409);
+    expect(await crossDateConflict.text()).toContain(body.title);
+    expect(await owner.json(`${path}/${crossDate.id}`)).toMatchObject({ state: 'draft', revision: crossDate.revision });
   }, 60_000);
 
   it('publishes lab batches using the dated intersection and retains the captured roster after group edits', async () => {

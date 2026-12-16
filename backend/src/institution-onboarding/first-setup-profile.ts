@@ -1,3 +1,4 @@
+import { sameTimezone } from "../common/time-zone.js";
 import { z } from "zod";
 import type { AuthUser } from "../common/request.js";
 import type { FirstSetupCampus, InstitutionFirstSetup, InstitutionFirstSetupProfile,
@@ -63,15 +64,6 @@ export function firstSetupResume(user: AuthUser, row: FirstSetupSource | undefin
     ? { kind: "institution_first_setup", path: "/onboarding/start?step=profile", actor_user_id: user.id,
       school_id: row.school_id, requires_recheck: true }
     : null;
-}
-
-export function sameTimezone(a: string, b: string) {
-  try {
-    return new Intl.DateTimeFormat("en", { timeZone: a }).resolvedOptions().timeZone
-      === new Intl.DateTimeFormat("en", { timeZone: b }).resolvedOptions().timeZone;
-  } catch {
-    return false;
-  }
 }
 
 const emptyFirstSetup: InstitutionFirstSetupProfile = {

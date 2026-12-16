@@ -9,6 +9,7 @@ import { z } from 'zod';
 import type { AuthenticatedRequest, AuthUser } from '../common/request.js';
 import { DatabaseService } from '../database/database.service.js';
 import type { Database } from '../database/types.js';
+import { sameTimezone } from '../common/time-zone.js';
 import { executionNow } from '../campus-model-core/execution-time.runtime.js';
 import { retainOperatingDestination, retainTimetableContinuation } from '../institution-onboarding/operating-resume.js';
 import { canManageActivityPlanning } from './activity-planning-readiness.js';
@@ -53,6 +54,9 @@ interface PeriodRow {
 }
 const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 const addDays = (date: string, days: number) => isoDate(new Date(Date.parse(date) + days * 86400000));
+// A 24-hour occurrence and up to 26 hours between zones can span parts of
+// three neighboring civil dates. Expand those dates only for conflict checks.
+const conflictDateMargin = 3;
 const PAGE_SIZE = 25;
 const OCCURRENCE_READ_BATCH_SIZE = 500;
 interface ActivityCommandContext { prepared: PreparedDomainCommand | null; savepoint: boolean }
@@ -219,7 +223,7 @@ export class ActivityPlanningService {
       ORDER BY kind,label,id`.execute(this.db)).rows;
     groups.push(...(await this.db.transaction().execute(tx => this.responsibilities.listPlanningTeams(tx, { school_id: schoolId, at: executionNow().toISOString() })))
       .map(team => ({ id: `team:${team.id}`, label: team.label, kind: 'team' })));
-    const spaces = (await planningPlaces(this.db, schoolId)).map(({ id, label }) => ({ id, label }));
+    const spaces = (await planningPlaces(this.db, schoolId)).map(({ id, label, timezone }) => ({ id, label, timezone }));
     const canCreatePlaces = (await sql<{ allowed: boolean }>`SELECT EXISTS(SELECT 1 FROM school_memberships membership
       JOIN users account ON account.id=membership.user_id AND account.is_active
       WHERE membership.school_id=${schoolId}::uuid AND membership.user_id=${user.id}::uuid AND membership.role='admin' AND membership.is_active) AS allowed`.execute(this.db)).rows[0]?.allowed ?? false;
@@ -229,7 +233,7 @@ export class ActivityPlanningService {
     const subjects = (await sql<{ id: string; label: string }>`SELECT id,name AS label FROM subjects WHERE school_id=${schoolId}::uuid ORDER BY name,id`.execute(this.db)).rows;
     const terms = (await sql<{ id: string; label: string; starts_on: string; ends_on: string }>`SELECT id,name AS label,starts_on::text,ends_on::text FROM academic_terms WHERE school_id=${schoolId}::uuid ORDER BY starts_on DESC,id`.execute(this.db)).rows;
     const offerings = await offeringAcademicReferences(this.db, schoolId);
-    return { school_id: schoolId, timezone: school.timezone, offerings, can_manage: true, supports_course_lab_batches: true as const, can_create_places: canCreatePlaces, campuses, people, recorders, reviewers, groups, spaces, classes, subjects, terms,
+    return { school_id: schoolId, timezone: school.timezone, offerings, can_manage: true, supports_course_lab_batches: true as const, supports_scoped_course_clocks: true as const, can_create_places: canCreatePlaces, campuses, people, recorders, reviewers, groups, spaces, classes, subjects, terms,
       purposes: ['teaching', 'duty', 'training', 'meeting', 'other'], people_limit: 2000, people_truncated: people.length === 2000 };
   }
 
@@ -345,8 +349,13 @@ export class ActivityPlanningService {
       if (!permission || (action === 'record' ? !permission.can_record : !permission.can_review))
         throw new BadRequestException(`The selected ${action === 'record' ? 'recorder' : 'reviewer'} does not have current institution attendance ${action} authority. Scheduling an activity cannot grant this permission.`);
     }
-    const place = input.space_id ? (await sql<{ campus_id: string }>`SELECT campus_id FROM campus_spaces
-      WHERE id=${input.space_id}::uuid AND school_id=${schoolId}::uuid AND status='active' FOR SHARE`.execute(db)).rows[0] : undefined;
+    const place = input.space_id ? (await sql<{ campus_id: string; timezone: string }>`
+      SELECT space.campus_id, campus.timezone
+      FROM campus_spaces space
+      JOIN institution_campuses campus ON campus.school_id=space.school_id AND campus.id=space.campus_id
+      WHERE space.id=${input.space_id}::uuid AND space.school_id=${schoolId}::uuid
+        AND space.status='active' AND campus.status='active'
+      FOR SHARE OF space, campus`.execute(db)).rows[0] : undefined;
     if (input.space_id && !place) throw new BadRequestException('Choose an active place in this institution.');
     let teachingTerm = input.term_id;
     if (input.offering_id) {
@@ -359,11 +368,14 @@ export class ActivityPlanningService {
           AND id=${input.lab_batch_id}::uuid AND is_active FOR SHARE`.execute(db)).rows[0];
         if (!batch) throw new BadRequestException('Choose an active lab batch group in this institution.');
       }
-      if(academic){
-        const campus=(await sql<{timezone:string}>`SELECT timezone FROM schools WHERE id=${schoolId}::uuid`.execute(db)).rows[0]!;
-        if(input.timezone!==campus.timezone)throw new ActivityPlanRuleInputRefusal(`Course timetables use the campus timezone (${campus.timezone}) so course enrollment and term dates remain consistent. Use campus time for this course.`);
-      }
       if (academic) {
+        const explicitlyRemote = input.location_kind === 'online' || input.location_kind === 'off_site';
+        const expectedZone = place?.timezone ?? (explicitlyRemote ? null : (await sql<{timezone: string}>`
+          SELECT timezone FROM schools WHERE id=${schoolId}::uuid FOR SHARE`.execute(db)).rows[0]!.timezone);
+        if (expectedZone && !sameTimezone(input.timezone, expectedZone)) {
+          throw new ActivityPlanRuleInputRefusal(
+            `Use the ${place ? 'selected campus' : 'institution'} time zone (${expectedZone}) for this course.`);
+        }
         if (input.starts_on < academic.starts_on || !input.ends_on || input.ends_on > academic.ends_on)
           throw new BadRequestException('Keep this course plan within its configured term. Basic learning groups can use an open recurring plan without a term.');
         teachingTerm = academic.term_id;
@@ -654,7 +666,7 @@ export class ActivityPlanningService {
       // use this same snapshot; a refusal rolls it back with the domain effects.
       await this.captureRosterSources(db, row, req.authUser.id, publishedAt);
       const until = row.ends_on && row.ends_on < addDays(row.starts_on, 30) ? row.ends_on : addDays(row.starts_on, 30);
-      const occurrences = await this.engine.expand(db, schoolId, row.starts_on, until, id);
+      const occurrences = await this.publicationOccurrences(db, schoolId, id, row.starts_on, until);
       const proposed = occurrences.filter(occurrence => occurrence.plan_version_id === id);
       if (!proposed.length) throw new BadRequestException('This plan has no occurrences in its date range.');
       const hasNoLearner = (occurrence: (typeof proposed)[number]) =>
@@ -687,6 +699,7 @@ export class ActivityPlanningService {
       await this.checkConflicts(db, schoolId, proposed, occurrences.filter(occurrence => occurrence.plan_version_id !== id && !willReplace(occurrence)));
       // Persist only a bounded month. Conflict validity is not limited to that
       // horizon: check a complete weekly cycle at every known change boundary.
+      const lastConflictDate = row.ends_on ? addDays(row.ends_on, conflictDateMargin) : null;
       const laterStarts = (await sql<{ date: string }>`WITH boundaries AS (
         SELECT starts_on AS date FROM schedule_versions WHERE school_id=${schoolId}::uuid AND state='published'
         UNION SELECT ends_on+1 FROM schedule_versions WHERE school_id=${schoolId}::uuid AND state='published' AND ends_on IS NOT NULL
@@ -707,14 +720,17 @@ export class ActivityPlanningService {
         UNION SELECT enrollment.inactive_from FROM enrollments enrollment JOIN class_sections section ON section.id=enrollment.class_section_id
           WHERE section.school_id=${schoolId}::uuid AND enrollment.inactive_from IS NOT NULL
         UNION SELECT local_date FROM schedule_activity_occurrences WHERE school_id=${schoolId}::uuid AND source IN ('event','examination') AND state='expected'
-      ) SELECT DISTINCT date::text FROM boundaries WHERE date>${until}::date AND (${row.ends_on}::date IS NULL OR date<=${row.ends_on}::date) ORDER BY date`.execute(db)).rows;
+      ) SELECT DISTINCT date::text FROM boundaries WHERE date>${until}::date AND (${lastConflictDate}::date IS NULL OR date<=${lastConflictDate}::date) ORDER BY date`.execute(db)).rows;
       const zones=(await sql<{timezone:string}>`SELECT activity_timezone AS timezone FROM schedule_versions WHERE school_id=${schoolId}::uuid AND state='published'
         UNION SELECT timezone FROM schools WHERE id=${schoolId}::uuid`.execute(db)).rows.map(zone=>zone.timezone);
       const laterBoundaries=new Set([...laterStarts.map(boundary=>boundary.date),...[...new Set([row.activity_timezone,...zones])]
-        .flatMap(zone=>timezoneTransitionDates(zone,row.starts_on)).filter(date=>date>until&&(!row.ends_on||date<=row.ends_on))]);
+        .flatMap(zone=>timezoneTransitionDates(zone,row.starts_on)).filter(date=>date>until&&(!lastConflictDate||date<=lastConflictDate))]);
       for (const boundary of [...laterBoundaries].sort()) {
         const through = row.ends_on && row.ends_on < addDays(boundary, 7) ? row.ends_on : addDays(boundary, 7);
-        const later = await this.engine.expand(db, schoolId, boundary, through, id);
+        const earliest = addDays(boundary, -conflictDateMargin);
+        const from = earliest > until ? earliest : addDays(until, 1);
+        if (from > through) continue;
+        const later = await this.publicationOccurrences(db, schoolId, id, from, through);
         const expected=later.filter(occurrence => occurrence.plan_version_id === id);
         if(expected.some(occurrence=>!occurrence.participants.some(person=>person.attendance_expected!==false)&&occurrence.attendance_mode!=='none'))
           throw new ActivityPlanRuleInputRefusal(`The captured participant group has no eligible people on ${boundary}. Correct its effective membership or bound this plan before publishing.`);
@@ -775,6 +791,11 @@ export class ActivityPlanningService {
   private replacementConflict(window:{replacement_plan_id:string;from:string;until:string|null}){
     return new ActivityPlanRuleConflict({message:`This date range already has a reviewed change from ${window.from}${window.until?` until ${window.until} (exclusive)`:' onward'}. Open that replacement to change its dates, or choose a disjoint range.`,
       replacement_plan_id:window.replacement_plan_id,from:window.from,until:window.until});
+  }
+
+  private publicationOccurrences(db: PlanningDb, schoolId: string, id: string, from: string, until: string) {
+    return this.engine.expand(db, schoolId, addDays(from, -conflictDateMargin), addDays(until, conflictDateMargin), id,
+      { draftDates: { from, until } });
   }
 
   private async checkConflicts(db: PlanningDb, schoolId: string, proposed: ActivityOccurrence[], existing: ActivityOccurrence[]) {

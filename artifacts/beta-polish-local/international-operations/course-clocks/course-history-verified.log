@@ -1,0 +1,9 @@
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/activity-attendance.integration.test.ts (21 tests | 20 skipped) 2017ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > keeps observation transitions and current identity isolated in two captured worlds  2016ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 20 skipped (21)
+   Start at  00:46:13
+   Duration  3.12s (transform 631ms, setup 0ms, collect 1.00s, tests 2.02s, environment 0ms, prepare 23ms)

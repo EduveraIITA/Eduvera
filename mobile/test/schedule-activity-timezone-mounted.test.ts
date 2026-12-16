@@ -57,6 +57,7 @@ test('the shared activity form labels its current time zone without moving wall 
     '../ui/BackNavigation': { ScreenBack: Box, useScreenExitGuard: () => {} },
     '../ui/WorkspaceCampusContext': { useWorkspaceCampusView: (q: URLSearchParams) => ({ campusId: q.get('campus_id') }) },
     '../ui/TemporalField': { TemporalField: Input },
+    '../ui/InstitutionGeographyFields': { TimeZoneChoice: (props: Omit<Parameters<typeof Input>[0], 'label'> & { label?: string }) => React.createElement(Input, { ...props, label: props.label ?? 'Time zone' }) },
     '../ui/DomainControls': { ChoiceMenu: Input, ControlButton: Button, Disclosure: Box, Facts, SegmentedControl: Input },
     '../ui/components': { Button, Empty: Box, Field: Input, Notice: Box, Page: Box, Section },
   };
@@ -111,7 +112,7 @@ test('the shared activity form labels its current time zone without moving wall 
     await change('Activity type', 'teaching');
     await change('Learning group or course', courseId);
     assert.equal(when(), 'Time zone · Asia/Kolkata', 'a configured course uses the institution timetable zone');
-    assert.equal(inputs.get('Time zone · campus')?.disabled, true);
+    assert.equal(inputValue('Time zone'), undefined);
     assert.equal(inputValue('Starts at'), '09:25');
     assert.equal(inputValue('Ends at'), '11:40');
     await click('Review draft');
@@ -129,6 +130,34 @@ test('the shared activity form labels its current time zone without moving wall 
     catalogue = { ...base, school_id: id(8), timezone: '' };
     await render(href);
     assert.equal(when(), 'Time zone unavailable');
+
+    catalogue = { ...base, school_id: id(9), supports_scoped_course_clocks: true,
+      spaces: [{ ...base.spaces[0]!, timezone: 'Asia/Kathmandu' }, { ...base.spaces[1]!, timezone: 'Europe/London' }] };
+    await render(href + `&offering_id=${courseId}`);
+    await change('Starts at', '09:25');
+    await change('Ends at', '11:40');
+    await change('Location', 'on_campus');
+    await change('Campus place', east);
+    assert.equal(when(), 'Time zone · Asia/Kathmandu');
+    await change('Campus place', west);
+    assert.equal(when(), 'Time zone · Europe/London');
+    assert.equal(inputValue('Starts at'), '09:25');
+    assert.equal(inputValue('Ends at'), '11:40');
+
+    catalogue = { ...catalogue, spaces: catalogue.spaces.map(space => space.id === west ? { ...space, timezone: 'Europe/Paris' } : space) };
+    await render(href + `&offering_id=${courseId}`);
+    assert.match(when(), /This course uses Europe\/Paris/);
+    await click('Use this time zone');
+    assert.equal(when(), 'Time zone · Europe/Paris');
+    await change('Location', 'online');
+    await change('Location or meeting name', 'Remote lab');
+    await change('Scheduling time zone', 'Australia/Perth');
+    await click('Review draft');
+    assert.equal(container.querySelector('[data-fact="Time"]')?.textContent, '09:25 – 11:40 · Australia/Perth');
+    await click('Save activity draft');
+    assert.equal(requests[1]?.body.timezone, 'Australia/Perth');
+    assert.equal(requests[1]?.body.space_id, null);
+
   } finally {
     await act(async () => renderer.unmount());
     Object.assign(global, previous);

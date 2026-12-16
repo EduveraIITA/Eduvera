@@ -46,7 +46,7 @@ export class ActivityAttendanceWorkspaceService {
       SELECT 1 FROM schedule_activity_occurrence_recorders appointment WHERE appointment.school_id=occurrence.school_id
         AND appointment.occurrence_id=occurrence.id AND appointment.person_id=${actor.person_id}::uuid
         AND staff_has_resource_permission(occurrence.school_id,${user.id}::uuid,'attendance.'||appointment.action,
-          'institution',occurrence.school_id,(${executionNow()}::timestamptz AT TIME ZONE occurrence.timezone)::date)) AS allowed
+          'institution',occurrence.school_id,campus_permission_date(occurrence.school_id,${executionNow()}::timestamptz))) AS allowed
       FROM schedule_activity_occurrences occurrence WHERE occurrence.school_id=${schoolId}::uuid
         AND occurrence.id=${occurrenceId}::uuid AND occurrence.source='activity' AND occurrence.attendance_mode='roll_call'`.execute(this.db)).rows[0];
     if (!permitted?.allowed) throw new ForbiddenException("This attendance occurrence is outside your current responsibilities.");
@@ -78,11 +78,11 @@ export class ActivityAttendanceWorkspaceService {
       (EXISTS(SELECT 1 FROM schedule_activity_occurrence_recorders mandate WHERE mandate.occurrence_id=occurrence.id
         AND mandate.person_id=${actor.person_id}::uuid AND mandate.action='record') AND (${actor.administrator}
         OR staff_has_resource_permission(${schoolId}::uuid,${user.id}::uuid,'attendance.record','institution',${schoolId}::uuid,
-          (${executionNow()}::timestamptz AT TIME ZONE occurrence.timezone)::date))) AS can_record,
+          campus_permission_date(occurrence.school_id,${executionNow()}::timestamptz)))) AS can_record,
       (EXISTS(SELECT 1 FROM schedule_activity_occurrence_recorders mandate WHERE mandate.occurrence_id=occurrence.id
         AND mandate.person_id=${actor.person_id}::uuid AND mandate.action='review') AND (${actor.administrator}
         OR staff_has_resource_permission(${schoolId}::uuid,${user.id}::uuid,'attendance.review','institution',${schoolId}::uuid,
-          (${executionNow()}::timestamptz AT TIME ZONE occurrence.timezone)::date))) AS can_review
+          campus_permission_date(occurrence.school_id,${executionNow()}::timestamptz)))) AS can_review
       FROM schedule_activity_occurrences occurrence
       JOIN schedule_versions version ON version.id=occurrence.plan_version_id AND version.school_id=occurrence.school_id
       LEFT JOIN activity_attendance_registers register ON register.occurrence_id=occurrence.id AND register.school_id=occurrence.school_id
@@ -95,7 +95,7 @@ export class ActivityAttendanceWorkspaceService {
           AND EXISTS(SELECT 1 FROM schedule_activity_occurrence_recorders mandate
             WHERE mandate.school_id=occurrence.school_id AND mandate.occurrence_id=occurrence.id AND mandate.person_id=${actor.person_id}::uuid
               AND staff_has_resource_permission(occurrence.school_id,${user.id}::uuid,'attendance.'||mandate.action,
-                'institution',occurrence.school_id,(${executionNow()}::timestamptz AT TIME ZONE occurrence.timezone)::date))))
+                'institution',occurrence.school_id,campus_permission_date(occurrence.school_id,${executionNow()}::timestamptz)))))
       ORDER BY occurrence.starts_at,occurrence.id`.execute(this.db)).rows;
     const finalization = await this.attendance.finalizationStates(schoolId,
       candidates.filter(row => row.state === "submitted" && row.id).map(row => row.id!));

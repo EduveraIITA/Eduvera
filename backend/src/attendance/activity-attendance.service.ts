@@ -160,7 +160,7 @@ export class ActivityAttendanceService {
           AND (version.state='published' OR (version.state='cancelled' AND occurrence.starts_at<version.cancelled_at))
           AND (${actor.administrator} OR staff_has_resource_permission(${schoolId}::uuid,${user.id}::uuid,
             'attendance.review','institution',${schoolId}::uuid,
-            (${executionNow()}::timestamptz AT TIME ZONE occurrence.timezone)::date))
+            campus_permission_date(${schoolId}::uuid,${executionNow()}::timestamptz)))
         ORDER BY register.submitted_at,register.id`.execute(tx)).rows;
       const finalization = await readParticipationFinalization(tx, this.identities, schoolId, reviews.map(item => item.register_id), executionNow().toISOString());
       return reviews.filter(item => finalization.get(item.register_id)?.state !== "automatic_pending")
@@ -174,7 +174,7 @@ export class ActivityAttendanceService {
     return transaction ? read(transaction) : this.db.transaction().execute(read);
   }
 
-  private async occurrenceAuthority(tx: Tx, user: AuthUser, { school_id, occurrence_id, timezone }: Pick<RegisterRow, "school_id" | "occurrence_id" | "timezone">,
+  private async occurrenceAuthority(tx: Tx, user: AuthUser, { school_id, occurrence_id }: Pick<RegisterRow, "school_id" | "occurrence_id">,
     actor: { administrator: boolean; person_id: string }) {
     const mandates = (await sql<{ action: "record" | "review"; source_ref: string; source_revision: number; appointed_by: string }>`
       SELECT appointment.action,appointment.source_ref,appointment.source_revision,appointment.appointed_by
@@ -189,9 +189,9 @@ export class ActivityAttendanceService {
       FOR SHARE OF appointment`.execute(tx)).rows;
     const institution = (await sql<{ record: boolean; review: boolean }>`SELECT
       ${actor.administrator} OR staff_has_resource_permission(${school_id}::uuid,${user.id}::uuid,
-        'attendance.record','institution',${school_id}::uuid,(${executionNow()}::timestamptz AT TIME ZONE ${timezone})::date) AS record,
+        'attendance.record','institution',${school_id}::uuid,campus_permission_date(${school_id}::uuid,${executionNow()}::timestamptz)) AS record,
       ${actor.administrator} OR staff_has_resource_permission(${school_id}::uuid,${user.id}::uuid,
-        'attendance.review','institution',${school_id}::uuid,(${executionNow()}::timestamptz AT TIME ZONE ${timezone})::date) AS review`.execute(tx)).rows[0]!;
+        'attendance.review','institution',${school_id}::uuid,campus_permission_date(${school_id}::uuid,${executionNow()}::timestamptz)) AS review`.execute(tx)).rows[0]!;
     const canRecord = institution.record && mandates.some((mandate) => mandate.action === "record");
     const canReview = institution.review && mandates.some((mandate) => mandate.action === "review");
     const sourceRefs: Array<Record<string, unknown>> = mandates.map((mandate) => ({

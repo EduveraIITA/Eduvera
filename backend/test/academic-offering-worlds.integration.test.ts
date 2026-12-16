@@ -34,8 +34,9 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
     const labPlanId = randomUUID();
     const exam=await f.run(()=>prepareOfferingExam(db,f,"automatic","viva"));
     const {campus_id: examCampus}=await db.selectFrom("campus_spaces").select("campus_id").where("id","=",exam.original.id).executeTakeFirstOrThrow();
-    const { campus_id: labCampus } = await db.selectFrom('campus_spaces').select('campus_id')
-      .where('id', '=', exam.replacement.id).executeTakeFirstOrThrow();
+    const { campus_id: labCampus, timezone: originalLabZone } = await db.selectFrom('campus_spaces as space')
+      .innerJoin('institution_campuses as campus', join => join.onRef('campus.id', '=', 'space.campus_id').onRef('campus.school_id', '=', 'space.school_id'))
+      .select(['space.campus_id', 'campus.timezone']).where('space.id', '=', exam.replacement.id).executeTakeFirstOrThrow();
     const course = f.courses.find(item => item.id === f.source.id)!;
     const { revision: termRevision } = await db.selectFrom('academic_terms').select('revision').where('id', '=', course.term_id).executeTakeFirstOrThrow();
 
@@ -76,8 +77,10 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
           .toMatchObject({ academic_context: { programme_id: programmeId, programme_name: edit.name, contact_hours } });
 
         const day = f.date(10);
+        await branch.connection.updateTable('institution_campuses').set({ timezone: 'Asia/Kathmandu' })
+          .where('id', '=', labCampus).where('school_id', '=', f.schoolId).execute();
         const labInput = {
-          idempotency_key: randomUUID(), title: "Practical A1", purpose: "teaching", timezone: "UTC",
+          idempotency_key: randomUUID(), title: "Practical A1", purpose: "teaching", timezone: "Asia/Kathmandu",
           starts_on: day, ends_on: day, recurrence: "once", starts_at: "14:00", ends_at: "15:00",
           offering_id: f.source.id, lab_batch_id: labBatchId, lead_person_id: f.instructor.id,
           space_id: exam.replacement.id, location_kind: 'on_campus',
@@ -93,7 +96,7 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
         const lab = await branch.planning.create(academicRequest(f.owner), f.schoolId, { ...labInput, idempotency_key: labPlanId });
         const publish = { expected_revision: lab.revision, idempotency_key: randomUUID() };
         const savedLab = await branch.planning.publish(academicRequest(f.owner), f.schoolId, lab.id, publish);
-        expect(savedLab).toMatchObject({ id: labPlanId, state: 'published', lab_batch_id: labBatchId });
+        expect(savedLab).toMatchObject({ id: labPlanId, state: 'published', lab_batch_id: labBatchId, timezone: 'Asia/Kathmandu' });
         expect(await branch.planning.publish(academicRequest(f.owner), f.schoolId, lab.id, publish)).toMatchObject(savedLab);
         expect((await sql<{ person_id: string; source_kind: string }>`SELECT person_id,source_kind FROM schedule_plan_roster_sources
           WHERE version_id=${labPlanId}::uuid AND participation_role='participant' ORDER BY source_kind`.execute(branch.connection)).rows)
@@ -173,6 +176,8 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
       }
       for (const connection of [db, sibling.connection]) {
         expect((await sql`SELECT id FROM schedule_versions WHERE id=${labPlanId}::uuid`.execute(connection)).rows).toEqual([]);
+        expect(await connection.selectFrom('institution_campuses').select('timezone')
+          .where('school_id', '=', f.schoolId).where('id', '=', labCampus).executeTakeFirstOrThrow()).toEqual({ timezone: originalLabZone });
       }
       for (const connection of [db, sibling.connection]) {
         expect(await connection.selectFrom('campus_term_window_revisions').select('revision')

@@ -13,10 +13,11 @@ export interface ActivityCatalogue {
   school_id: string; timezone: string; can_manage: boolean;
   can_create_places?: boolean;
   supports_course_lab_batches?: true;
+  supports_scoped_course_clocks?: true;
   campuses?: Array<ActivityChoice & { is_primary: boolean }>;
   people: ActivityPerson[]; recorders: ActivityChoice[]; reviewers: ActivityChoice[];
   groups: Array<ActivityChoice & { kind: "class" | "team" | "group" }>;
-  spaces: ActivityChoice[]; classes: ActivityChoice[]; subjects: ActivityChoice[];
+  spaces: Array<ActivityChoice & { timezone?: string }>; classes: ActivityChoice[]; subjects: ActivityChoice[];
   terms: Array<ActivityChoice & { starts_on: string; ends_on: string }>;
   offerings?: LearningOfferingReference[];
   purposes: ActivityPurpose[];

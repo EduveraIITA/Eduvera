@@ -11,7 +11,10 @@ import { recurrenceDays, isAmbiguousLocalInstant } from './shared-recurrence.js'
 
 export type PlanningDb = DatabaseService | Transaction<Database>;
 /** Internal projection scope; omitted means every canonical source family. */
-export interface ActivityOccurrenceQuery { source?: 'activity' | 'academic' }
+export interface ActivityOccurrenceQuery {
+  source?: 'activity' | 'academic';
+  draftDates?: { from: string; until: string };
+}
 
 /** Stable domain identity, not a writable Live/Core identity or random projection ID. */
 export function activityOccurrenceId(school: string, source: string, reference: string, date: string) {
@@ -110,6 +113,8 @@ function scheduledOccurrenceSource(schoolId:string,from:string,until:string,incl
         WHERE ${query.source === 'academic' ? sql`false` : sql`true`}
           AND version.school_id=${schoolId}::uuid AND version.planning_origin='activity'
           AND (version.state IN ('published','cancelled') OR version.id=${includeDraftId ?? null}::uuid)
+          ${query.draftDates && includeDraftId ? sql`AND (version.id<>${includeDraftId}::uuid
+            OR day::date BETWEEN ${query.draftDates.from}::date AND ${query.draftDates.until}::date)` : sql``}
           ${query.offering_id ? sql`AND version.offering_id=${query.offering_id}::uuid` : sql``}
       ), academic AS (
         SELECT COALESCE(schedule.source_record_id,schedule.id) AS activity_id,

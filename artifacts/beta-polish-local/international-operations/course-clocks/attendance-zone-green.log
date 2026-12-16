@@ -1,0 +1,9 @@
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/activity-attendance.integration.test.ts (21 tests | 20 skipped) 351ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > uses the institution day for an attendance mandate even when the occurrence has another local date  350ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 20 skipped (21)
+   Start at  00:44:15
+   Duration  1.42s (transform 603ms, setup 0ms, collect 971ms, tests 351ms, environment 0ms, prepare 21ms)

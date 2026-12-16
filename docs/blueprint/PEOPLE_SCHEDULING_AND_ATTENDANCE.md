@@ -182,9 +182,15 @@ selection and offering creation with academic details visible by default.
 
 A teaching activity can select one existing learning offering as its roster source.
 The planner reviews its dated eligible people and current teaching lead through the
-same Activity owner. Configured course plans use the campus timezone and stay within
-their term; basic learning groups retain their supported open recurring plans.
-Publication captures exact enrollment references; the teaching
+same Activity owner. A course in a saved room uses that room's campus time zone.
+Online and off-site courses use the scheduling time zone reviewed in the draft.
+An unspecified location inherits institution time. The course stays within its
+term and any applicable campus term window. Basic learning groups retain their
+supported open recurring plans. Publication checks the current room clock and
+compares conflicts across local dates using actual instants. A later campus clock
+change keeps already-published occurrence times. Attendance uses the occurrence's
+own times for the register and the institution's day for current institution-wide
+authority. Publication captures exact enrollment references. The teaching
 session and attendance register reuse that occurrence and person identity. Neither
 a later group edit nor opening a register silently changes a published audience.
 Recording expected teaching, participation and actual learning work remains distinct.

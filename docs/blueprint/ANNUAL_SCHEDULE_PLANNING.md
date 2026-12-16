@@ -146,7 +146,11 @@ New class and academic course activities use the linked place’s campus window
 when saving a draft or publishing the plan. Without a linked place, class
 activities use the class’s effective primary campus on the scheduled dates.
 Courses without a linked place and classes without a current placement use
-the institution term. Campus filters use the same location precedence for
+the institution term. For course activities, the linked place supplies the
+campus time zone. An explicit online or off-site activity uses the time zone
+reviewed in that plan. A course with an unspecified location uses the institution
+clock. Site clock changes require another review of an affected draft and leave
+published plans intact. Campus filters use the same location precedence for
 class activities. The planner names the campus and place hierarchy in its
 location choices and draft review. A restriction added after draft creation is checked at
 publication. An earlier publication remains in effect under the normal

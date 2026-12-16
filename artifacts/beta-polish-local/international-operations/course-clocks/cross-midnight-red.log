@@ -1,0 +1,36 @@
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/academic-offering-http.integration.test.ts (5 tests | 1 failed | 4 skipped) 1777ms
+   ↓ canonical offering academic cycle through the isolated compiled authenticated app > creates a department-linked programme and binds a course while preserving its reporting key
+   × canonical offering academic cycle through the isolated compiled authenticated app > uses the exact course room campus for term admission and rechecks the rule at publication 1146ms
+     → expected 200 to be 409 // Object.is equality
+   ↓ canonical offering academic cycle through the isolated compiled authenticated app > publishes lab batches using the dated intersection and retains the captured roster after group edits
+   ↓ canonical offering academic cycle through the isolated compiled authenticated app > plans, amends and completes a course practical through the ordinary exam API using frozen canonical learners
+   ↓ canonical offering academic cycle through the isolated compiled authenticated app > publishes nonempty course rosters and a multi-course GPA report with current authority, legacy opt-in compatibility and own-person privacy
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/academic-offering-http.integration.test.ts > canonical offering academic cycle through the isolated compiled authenticated app > uses the exact course room campus for term admission and rechecks the rule at publication
+AssertionError: expected 200 to be 409 // Object.is equality
+
+- Expected
++ Received
+
+- 409
++ 200
+
+ ❯ test/academic-offering-http.integration.test.ts:195:38
+    193|       expected_revision: crossDate.revision, idempotency_key: randomUU…
+    194|     });
+    195|     expect(crossDateConflict.status).toBe(409);
+       |                                      ^
+    196|     expect(await crossDateConflict.text()).toContain(body.title);
+    197|     expect(await owner.json(`${path}/${crossDate.id}`)).toMatchObject(…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 skipped (5)
+   Start at  00:40:01
+   Duration  2.68s (transform 505ms, setup 0ms, collect 801ms, tests 1.78s, environment 0ms, prepare 23ms)

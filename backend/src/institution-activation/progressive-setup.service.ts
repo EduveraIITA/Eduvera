@@ -19,7 +19,7 @@ import { readResourceLoansReadiness, type ResourceLoansOperationReadiness } from
 import { readFacilitiesReadiness, type FacilitiesOperationReadiness } from "../institution-onboarding/facilities-readiness.js";
 import { readAccommodationReadiness, type AccommodationOperationReadiness } from "../institution-onboarding/accommodation-readiness.js";
 import { readDiningReadiness, type DiningOperationReadiness } from "../institution-onboarding/dining-readiness.js";
-import { sameTimezone } from "../institution-onboarding/first-setup-profile.js";
+import { sameTimezone } from "../common/time-zone.js";
 import {
   attendanceProgressiveSetupSchema, datePlusDays, gateProgressiveSetupSchema,
   institutionLocalDate, institutionLocalWeekday, progressiveCapabilitySchema,

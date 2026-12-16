@@ -80,6 +80,27 @@ async function fixture() {
   return { schoolId, user, personId: identity.person_id, people, today, run, create, setNow: (value: string) => { now = new Date(value); } };
 }
 
+async function attendanceRecorder(f: Awaited<ReturnType<typeof fixture>>) {
+  return f.run(async () => {
+    const suffix = randomUUID();
+    const account = await db.insertInto("users").values({ username: `queue-${suffix}`, email: `queue-${suffix}@example.test`,
+      password_hash: "isolated-test-only-hash", first_name: "Queue", last_name: "Recorder", role: "staff" })
+      .returning(["id", "username", "email", "first_name", "last_name", "role", "is_active"]).executeTakeFirstOrThrow();
+    await db.insertInto("school_memberships").values({ school_id: f.schoolId, user_id: account.id, role: "staff", is_active: true }).execute();
+    const identity = await linkFixtureStaffIdentity(applicationDb, { school_id: f.schoolId, user_id: account.id, owner_user_id: f.user.id });
+    const profile = await db.selectFrom("staff_profiles").select("id").where("school_id", "=", f.schoolId).where("user_id", "=", account.id).executeTakeFirstOrThrow();
+    const role = (await sql<{ id: string }>`INSERT INTO staff_responsibility_types(school_id,code,name,category,scope_kind,
+      capability_permissions,workflow_family,source_kind,context_kind,requires_acceptance,updated_by)
+      VALUES(${f.schoolId}::uuid,${`queue_${suffix.slice(0, 8)}`},'Attendance recorder','operations','school',
+        ARRAY['attendance.view','attendance.record'],'queue_recording','institute','institution',false,${f.user.id}::uuid) RETURNING id`.execute(db)).rows[0]!;
+    const assignment = (await sql<{ id: string }>`INSERT INTO staff_responsibility_assignments(school_id,responsibility_type_id,
+      staff_profile_id,scope_label,starts_on,status,assigned_by)
+      VALUES(${f.schoolId}::uuid,${role.id}::uuid,${profile.id}::uuid,'Institution attendance',current_date-1,'active',${f.user.id}::uuid)
+      RETURNING id`.execute(db)).rows[0]!;
+    return { user: { ...account, active_school_id: f.schoolId }, personId: identity.person_id, assignmentId: assignment.id };
+  });
+}
+
 async function configuredAcademicLessonFixture(){
   const campus=await fixture(),{schoolId,user,run}=campus;
   return run(async()=>{
@@ -361,28 +382,49 @@ describe.skipIf(!enabled)("one person-based participation lifecycle with real Po
     });
   }, 60000);
 
+  it("uses the institution day for an attendance mandate even when the occurrence has another local date", async () => {
+    const f = await fixture();
+    const operator = await attendanceRecorder(f);
+    const day = new Date(Date.parse(f.today) + 86400000).toISOString().slice(0, 10);
+    const workspace = new ActivityAttendanceWorkspaceService(applicationDb, planning, service, sessions,
+      new ResponsibilityAttendanceRepository(applicationDb), academic);
+    const occurrence = await f.run(async () => {
+      const plan = await planning.create(request(f.user), f.schoolId, { idempotency_key: randomUUID(),
+        title: "Cross-zone register", purpose: "training", timezone: "Pacific/Kiritimati",
+        starts_on: day, recurrence: "once", starts_at: "12:00", ends_at: "13:00", person_ids: f.people,
+        attendance_mode: "roll_call", recorder_person_id: operator.personId, reviewer_person_id: f.personId,
+      });
+      await planning.publish(request(f.user), f.schoolId, plan.id, { idempotency_key: randomUUID(), expected_revision: plan.revision });
+      return (await planning.ensureOccurrences(f.schoolId, day, day)).find(row => row.plan_version_id === plan.id)!;
+    });
+    await db.updateTable('staff_responsibility_assignments').set({ ends_on: f.today })
+      .where('school_id', '=', f.schoolId).where('id', '=', operator.assignmentId).execute();
+    // Pin the institution clock and independently verify the exact grant boundary.
+    expect((await sql<{ current: boolean; next: boolean }>`SELECT
+      staff_has_resource_permission(${f.schoolId}::uuid,${operator.user.id}::uuid,'attendance.record','institution',
+        ${f.schoolId}::uuid,${f.today}::date) AS current,
+      staff_has_resource_permission(${f.schoolId}::uuid,${operator.user.id}::uuid,'attendance.record','institution',
+        ${f.schoolId}::uuid,${day}::date) AS next`.execute(db)).rows[0]).toEqual({ current: true, next: false });
+    f.setNow(`${f.today}T12:05:00.000Z`);
+    await f.run(async () => {
+      const before = await workspace.list(operator.user, f.schoolId, { date: day, search: "Cross-zone register" });
+      expect(before.total).toBe(1);
+      const opened = await workspace.openOccurrence(operator.user, f.schoolId, occurrence.id);
+      expect(opened.register).toMatchObject({ time_zone: "Pacific/Kiritimati" });
+    });
+    f.setNow(`${day}T00:05:00.000Z`);
+    await f.run(async () => {
+      const after = await workspace.list(operator.user, f.schoolId, { date: day, search: "Cross-zone register" });
+      expect(after.total).toBe(0);
+      await expect(workspace.openOccurrence(operator.user, f.schoolId, occurrence.id)).rejects.toThrow(/attendance|responsibilities/i);
+    });
+  });
+
   it.runIf(Boolean(process.env.SIMULATION_ATTENDANCE_QUEUE_TEST_TARGET_URL))("keeps complete ten-register facets and search isolated while materializing only visible pages", async () => {
     const f = await fixture();
     // This operator has a current staff endpoint and an explicit attendance
     // assignment. Removing that grant must not remove their person or mandates.
-    const operator = await f.run(async () => {
-      const suffix = randomUUID();
-      const account = await db.insertInto("users").values({ username: `queue-${suffix}`, email: `queue-${suffix}@example.test`,
-        password_hash: "isolated-test-only-hash", first_name: "Queue", last_name: "Recorder", role: "staff" })
-        .returning(["id", "username", "email", "first_name", "last_name", "role", "is_active"]).executeTakeFirstOrThrow();
-      await db.insertInto("school_memberships").values({ school_id: f.schoolId, user_id: account.id, role: "staff", is_active: true }).execute();
-      const identity = await linkFixtureStaffIdentity(applicationDb, { school_id: f.schoolId, user_id: account.id, owner_user_id: f.user.id });
-      const profile = await db.selectFrom("staff_profiles").select("id").where("school_id", "=", f.schoolId).where("user_id", "=", account.id).executeTakeFirstOrThrow();
-      const role = (await sql<{ id: string }>`INSERT INTO staff_responsibility_types(school_id,code,name,category,scope_kind,
-        capability_permissions,workflow_family,source_kind,context_kind,requires_acceptance,updated_by)
-        VALUES(${f.schoolId}::uuid,${`queue_${suffix.slice(0, 8)}`},'Attendance recorder','operations','school',
-          ARRAY['attendance.view','attendance.record'],'queue_recording','institute','institution',false,${f.user.id}::uuid) RETURNING id`.execute(db)).rows[0]!;
-      const assignment = (await sql<{ id: string }>`INSERT INTO staff_responsibility_assignments(school_id,responsibility_type_id,
-        staff_profile_id,scope_label,starts_on,status,assigned_by)
-        VALUES(${f.schoolId}::uuid,${role.id}::uuid,${profile.id}::uuid,'Institution attendance',current_date-1,'active',${f.user.id}::uuid)
-        RETURNING id`.execute(db)).rows[0]!;
-      return { user: { ...account, active_school_id: f.schoolId }, personId: identity.person_id, assignmentId: assignment.id };
-    });
+    const operator = await attendanceRecorder(f);
     const publish = (title: string, start: string, end: string) => f.run(async () => {
       const draft = await planning.create(request(f.user), f.schoolId, { idempotency_key: randomUUID(), title, purpose: "training",
         timezone: "Asia/Kolkata", starts_on: f.today, recurrence: "once", starts_at: start, ends_at: end,

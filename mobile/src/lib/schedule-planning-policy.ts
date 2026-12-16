@@ -46,6 +46,23 @@ export function scheduleActivityLeadChoices(catalogue: ActivityCatalogue, offeri
   const instructor = catalogue.offerings?.find(item => item.id === offeringId)?.current_instructor;
   return [...new Map([...catalogue.people.map(person => ({id:person.id,label:person.label})), ...(instructor ? [{id:instructor.person_id,label:instructor.name}] : [])].map(person => [person.id,person])).values()];
 }
+/** Older servers accept only institution time for configured courses. */
+export function scheduleCourseFixedZone(plan: Pick<ActivityPlanInput, 'space_id' | 'location_kind'>, catalogue: ActivityCatalogue) {
+  if (!catalogue.supports_scoped_course_clocks) return catalogue.timezone;
+  if (plan.space_id) return catalogue.spaces.find(space => space.id === plan.space_id)?.timezone;
+  if (plan.location_kind === 'online' || plan.location_kind === 'off_site') return null;
+  return catalogue.timezone;
+}
+
+export function scheduleSameZone(a: string, b: string) {
+  try {
+    return new Intl.DateTimeFormat('en', { timeZone: a }).resolvedOptions().timeZone
+      === new Intl.DateTimeFormat('en', { timeZone: b }).resolvedOptions().timeZone;
+  } catch {
+    return false;
+  }
+}
+
 export function scheduleActivityInput(plan: ActivityPlanInput, catalogue: ActivityCatalogue): ActivityPlanInput {
   if (!catalogue.can_manage) throw new Error('You no longer have permission to plan activities.');
   if (!plan.title.trim() || plan.title.trim().length > 160) throw new Error('Enter an activity title of up to 160 characters.');
@@ -66,7 +83,11 @@ export function scheduleActivityInput(plan: ActivityPlanInput, catalogue: Activi
     if (!offering || plan.purpose !== 'teaching' || plan.class_section_id || plan.term_id || plan.subject_id || plan.person_ids.length || plan.group_ids.length) throw new Error('Choose one current learning group or course for teaching. Its dated enrollment supplies the roster; additional people, groups or class context cannot be mixed in.');
     if (plan.lab_batch_id && !offering.academic_context) throw new Error('Set up the course term before choosing a lab batch.');
     if (offering.academic_context) {
-      if (plan.timezone !== catalogue.timezone) throw new Error('Academic course sessions use the campus time zone.');
+      const expectedZone = scheduleCourseFixedZone(plan, catalogue);
+      if (expectedZone === undefined) throw new Error('Refresh the selected campus place and its time zone.');
+      if (expectedZone && !scheduleSameZone(plan.timezone, expectedZone)) {
+        throw new Error(`Use the ${plan.space_id && catalogue.supports_scoped_course_clocks ? 'selected campus' : 'institution'} time zone (${expectedZone}).`);
+      }
       if (plan.starts_on < offering.academic_context.starts_on || !plan.ends_on || plan.ends_on > offering.academic_context.ends_on) throw new Error('Keep course sessions inside the course term and choose the last date.');
     }
   }
