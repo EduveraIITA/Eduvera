@@ -339,6 +339,29 @@ suite("permission-scoped analytics against PostgreSQL", () => {
     await expect(f.service.principalReport(f.admin,f.school,{})).rejects.toThrow(/principal/);
   }));
 
+  it("keeps a named calendar out of the institution comparison and reads it when the exact class is selected", async () => isolated(async (f, tx) => {
+    const calendar=await tx.insertInto('academic_calendars').values({school_id:f.school,name:'Faculty calendar'}).returning('id').executeTakeFirstOrThrow();
+    const base=await tx.selectFrom('academic_terms').select(['academic_year','name','starts_on','ends_on','attendance_threshold'])
+      .where('id','=',f.term).executeTakeFirstOrThrow();
+    const term=await tx.insertInto('academic_terms').values({...base,school_id:f.school,calendar_id:calendar.id,is_active:true})
+      .returning('id').executeTakeFirstOrThrow();
+    const section=await tx.insertInto('class_sections').values({school_id:f.school,calendar_id:calendar.id,academic_year:base.academic_year,
+      grade:'7',section:'A',planning_term_id:term.id}).returning('id').executeTakeFirstOrThrow();
+    await tx.insertInto('academic_terms').values({...base,name:'Intake',school_id:f.school,calendar_id:calendar.id,is_active:true,period_kind:'intake'}).execute();
+    const report=await f.service.overview(f.admin,f.school,'principal',{});
+    expect(report.term.id).toBe(f.term);
+    expect(report.classes).toContainEqual({id:section.id,name:'Class 7 A · Faculty calendar'});
+    expect(report.institution?.classes.some(item=>item.id===section.id)).toBe(false);
+    expect(report.attendance?.classes.some(item=>item.id===section.id)).toBe(false);
+    const named=await f.service.overview(f.admin,f.school,'principal',{class_id:section.id});
+    expect(named.term).toMatchObject({id:term.id,calendar_id:calendar.id,calendar_name:'Faculty calendar'});
+    expect(named.selected_class_id).toBe(section.id);
+    expect(named.attendance?.classes.map(item=>item.id)).toEqual([section.id]);
+    await expect(f.service.overview(f.teacher,f.school,'teacher',{class_id:section.id})).rejects.toThrow(/not available/);
+    expect(await f.service.principalReport(f.admin,f.school,{class_name:'7A'})).toMatchObject({
+      status:'choose_class',matches:expect.arrayContaining([expect.objectContaining({id:section.id,name:'Class 7 A · Faculty calendar'})]),
+    });
+  }));
   it("removes assessment aggregates immediately when the resource assignment ends", async () => isolated(async (f, tx) => {
     const assessment = await f.assessment(f.classA, f.pupilA, [{ outcome: "withheld", marks: null }], true);
     const before = await f.service.overview(f.teacher, f.school, "teacher", {});

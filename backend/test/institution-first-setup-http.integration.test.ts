@@ -276,9 +276,9 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Institution first
 
     const valid = save("NZ", 0);
     expect(await f.session.json(profilePath, "PATCH", valid)).toMatchObject({ first_setup: { revision: 1, country_code: "NZ" } });
-    await db.updateTable("progressive_onboarding_workspaces").set({
-      first_setup_config: sql<unknown>`jsonb_set(first_setup_config, '{country_code}', '"ZZ"'::jsonb)`,
-    }).where("school_id", "=", f.id).execute();
+    await sql`UPDATE progressive_onboarding_workspaces
+      SET first_setup_config=jsonb_set(first_setup_config,'{country_code}','"ZZ"'::jsonb)
+      WHERE school_id=${f.id}::uuid`.execute(db);
     expect(await f.session.json(prefs)).toMatchObject({ locale: null, locale_source: "app_default" });
     expect((await f.session.request(profilePath, "PATCH", save("QQ", 1))).status).toBe(400);
     const retained = save("ZZ", 1);

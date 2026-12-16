@@ -5,7 +5,7 @@ import type { EXECUTION_EFFECT_KINDS } from "../campus-model-core/execution-effe
  * rewrite a stale lock unless this number is increased first, so accepting
  * platform drift always leaves a reviewed Simulation change in the diff.
  */
-export const SIMULATION_CONFORMANCE_REVISION = 597 as const;
+export const SIMULATION_CONFORMANCE_REVISION = 598 as const;
 
 export const SIMULATION_DATA_PLANE_CAPABILITIES = Object.freeze([
   "snapshot",
@@ -265,7 +265,7 @@ export const SIMULATION_CONFORMANCE_EVIDENCE = Object.freeze([
   {
     id: "world:day-plan-teaching-person", kind: "real_postgres", test_file: "backend/test/schedule-planning.integration.test.ts",
     module_classes: ["DayPlanModule", "SchedulePlanningModule"], capabilities: ["snapshot", "queries", "commands", "events"],
-    proves: "The recurring schedule and dated Daily Plan preserve the same canonical teaching person without an app assignment. Direct integration checks cover foreign-person refusal, an older client omitting the field, publication replay, dated overlap rejection and lead-only occurrence membership. Real copy-on-write publication in the selected run preserves the person and changed materials without adding a recurring version or a Daily Plan to the source.",
+    proves: "The recurring schedule and dated Daily Plan preserve the same canonical teaching person without an app assignment. Direct integration checks cover foreign-person refusal, an older client omitting the field, publication replay, dated overlap rejection and lead-only occurrence membership. Real copy-on-write publication in the selected run preserves the person and changed materials without adding a recurring version or a Daily Plan to the source. A second calendar refuses an overlapping appointment and publishes its own exact term after correcting the hours.",
   },
   {
     id: "world:day-plan-published-revision", kind: "real_postgres", test_file: "backend/test/day-plan-publication-revision.integration.test.ts",

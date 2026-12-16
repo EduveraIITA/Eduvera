@@ -123,4 +123,37 @@ suite("principal insights scoped database aggregation",()=>{
     await expect(service.review(admin,school,{topic:'coverage',class_section_id:otherClass})).rejects.toThrow(/class/);
     await expect(service.review(admin,school,{topic:'fees',sql:'SELECT *'})).rejects.toThrow();
   });
+  it('distinguishes parallel calendars and counts each placement only on its valid dates', async () => {
+    await rollbackAcademicFixture(db,async(transactional,tx)=>{
+      const calendar=await tx.insertInto('academic_calendars').values({school_id:school,name:'Faculty calendar'})
+        .returning('id').executeTakeFirstOrThrow();
+      const namedTerm=await tx.insertInto('academic_terms').values({
+        school_id:school,calendar_id:calendar.id,academic_year:'2026-27',name:'Insight term',starts_on:baseline,ends_on:shiftDate(today,30),attendance_threshold:'85',is_active:true,
+      }).returning('id').executeTakeFirstOrThrow();
+      const namedClass=await tx.insertInto('class_sections').values({
+        school_id:school,calendar_id:calendar.id,academic_year:'2026-27',grade:'7',section:'A',planning_term_id:namedTerm.id,
+      }).returning('id').executeTakeFirstOrThrow();
+      await sql`INSERT INTO timetable_slots(class_section_id,term_id,subject_id,teacher_user_id,weekday,period_number,starts_at,ends_at,slot_type)
+        SELECT ${namedClass.id}::uuid,${namedTerm.id}::uuid,${subject}::uuid,${admin.id}::uuid,weekday,1,'11:00','12:00','class'
+        FROM generate_series(1,7) weekday`.execute(tx);
+      const moveDate=shiftDate(end,-2);
+      await tx.updateTable('enrollments').set({is_active:false,inactive_from:moveDate,exit_kind:'class_move',exit_reason:'Reviewed transfer',ended_at:new Date(),ended_by:admin.id})
+        .where('student_id','=',students[0]!).where('term_id','=',term).execute();
+      await tx.insertInto('enrollments').values({student_id:students[0]!,class_section_id:namedClass.id,term_id:namedTerm.id,
+        enrolled_on:moveDate,roll_number:1}).execute();
+      const report=new PrincipalInsightsService(transactional);
+      const named=await report.overview(admin,school,{date:end,days:14,class_section_id:namedClass.id});
+      expect(named.attendance).toMatchObject({expected:3,recorded:0});
+      expect(named.attendance.classes).toEqual([expect.objectContaining({id:namedClass.id,name:'Class 7 A · 2026-27 · Faculty calendar'})]);
+      expect(named.classes).toEqual(expect.arrayContaining([
+        {id:classId,name:'Class 7 A · 2026-27 · Institution calendar'},
+        {id:namedClass.id,name:'Class 7 A · 2026-27 · Faculty calendar'},
+      ]));
+      const original=await report.overview(admin,school,{date:end,days:14,class_section_id:classId});
+      expect(original.attendance).toMatchObject({expected:39,recorded:25});
+      expect(original.attendance.classes).toEqual([expect.objectContaining({id:classId,name:'Class 7 A · 2026-27 · Institution calendar'})]);
+      expect(named.learning).toEqual([]);
+    });
+  });
+
 });

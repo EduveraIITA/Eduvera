@@ -1,3 +1,4 @@
+import { sameTeachingCalendar } from "../common/academic-teaching-periods.js";
 import { sql, type Kysely } from "kysely";
 import type { Database } from "../database/types.js";
 import { reportClassScope } from "../common/campus-report-scope.js";
@@ -11,7 +12,7 @@ export async function institutionSnapshot(db: Kysely<Database>, scope: Instituti
   const [classResult, staffResult] = await Promise.all([
     sql<{ id: string; name: string; students: number }>`
       SELECT c.id,'Class '||c.grade||c.section AS name,count(s.id)::int AS students
-      FROM class_sections c JOIN academic_terms t ON t.school_id=c.school_id AND t.academic_year=c.academic_year
+      FROM class_sections c JOIN academic_terms t ON ${sameTeachingCalendar("c","t")}
       LEFT JOIN enrollments e ON e.class_section_id=c.id AND e.term_id=t.id AND e.is_active AND e.enrolled_on<=${to}::date
       LEFT JOIN students s ON s.id=e.student_id AND s.school_id=c.school_id
       WHERE c.school_id=${school}::uuid AND t.id=${term}::uuid
@@ -44,7 +45,8 @@ export async function registerSubmission(db: Kysely<Database>, scope: Institutio
   const result = await sql<{ id: string; name: string; expected: number; submitted: number; locked: number; latest_unsubmitted: string | null }>`
     WITH roster AS MATERIALIZED (
       SELECT c.id,'Class '||c.grade||c.section AS name,min(e.enrolled_on) AS first_enrollment
-      FROM class_sections c JOIN enrollments e ON e.class_section_id=c.id AND e.term_id=${term}::uuid
+      FROM class_sections c JOIN academic_terms t ON t.id=${term}::uuid AND ${sameTeachingCalendar("c","t")}
+      JOIN enrollments e ON e.class_section_id=c.id AND e.term_id=t.id
       JOIN students s ON s.id=e.student_id AND s.school_id=c.school_id
       WHERE c.school_id=${school}::uuid AND e.is_active AND e.enrolled_on<=${to}::date
         AND ${reportClassScope(sql.ref("c.id"), scope.campusClasses ?? null, classId)}

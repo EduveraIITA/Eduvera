@@ -1,3 +1,4 @@
+import { sameTeachingCalendar } from "../common/academic-teaching-periods.js";
 import { existingAcademicYearKey, normalizeAcademicYear } from "../common/academic-year.js";
 import { activeCampusTermWindows, assertClassCampusTermWindow, campusTermConflict, campusTermConflictMessage } from './campus-term-windows.js';
 import { planningPlaces } from '../common/campus-place-trail.js';
@@ -47,7 +48,7 @@ export class SchedulePlanningService {
     const schoolId=memberships.find(m=>m.school_id===user.active_school_id)?.school_id ?? (memberships.length===1?memberships[0]!.school_id:null);
     if(!schoolId) throw new ForbiddenException('Select an institution with administrator access.');
     await authorize(this.db,user,schoolId,'admin');
-    const data=await this.school.principalTimetableScreen(user,term);
+    const data=await this.school.principalTimetableScreen(user,term,true);
     const versions=(await sql<Version>`SELECT * FROM schedule_versions WHERE school_id=${schoolId}::uuid AND term_id=${data.selected_term_id}::uuid AND planning_origin='academic' AND state<>'discarded' ORDER BY starts_on DESC,created_at DESC`.execute(this.db)).rows;
     const periods=(await sql<Period & {version_id:string}>`SELECT p.* FROM schedule_periods p JOIN schedule_versions v ON v.id=p.version_id WHERE v.school_id=${schoolId}::uuid AND v.term_id=${data.selected_term_id}::uuid AND v.planning_origin='academic' AND v.state<>'discarded' ORDER BY p.weekday,p.period_number`.execute(this.db)).rows;
     const selected=data.terms.find(t=>t.id===data.selected_term_id);
@@ -182,7 +183,7 @@ export class SchedulePlanningService {
     const context=await dayContext(db,school,from);
     // Published recurring changes begin on a future day, never midway through today's attendance.
     if(from<=context.today) throw new BadRequestException('Choose a start date after today. Use Daily Plan for changes today.');
-    const valid=(await sql`SELECT 1 FROM academic_terms t JOIN class_sections c ON c.school_id=t.school_id AND c.academic_year=t.academic_year AND c.calendar_id IS NOT DISTINCT FROM t.calendar_id WHERE t.period_kind='teaching' AND t.school_id=${school}::uuid AND t.id=${term}::uuid AND c.id=${classId}::uuid AND ${from}::date>=t.starts_on AND ${to}::date<=t.ends_on AND ${to}::date>=${from}::date FOR SHARE OF t`.execute(db)).rows.length;
+    const valid=(await sql`SELECT 1 FROM academic_terms t JOIN class_sections c ON ${sameTeachingCalendar('c', 't')} WHERE t.school_id=${school}::uuid AND t.id=${term}::uuid AND c.id=${classId}::uuid AND ${from}::date>=t.starts_on AND ${to}::date<=t.ends_on AND ${to}::date>=${from}::date FOR SHARE OF t`.execute(db)).rows.length;
     if(!valid) throw new BadRequestException('Choose a class and dates within this term.');
     if((Date.parse(to)-Date.parse(from))/86400000>370) throw new BadRequestException('A timetable can cover up to 371 days.');
     await assertClassCampusTermWindow(db, school, term, classId, from, to);

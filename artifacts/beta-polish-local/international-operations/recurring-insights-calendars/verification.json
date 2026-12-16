@@ -1,0 +1,33 @@
+{
+  "base_revision": "46e64c6",
+  "migration": {
+    "name": "357_curriculum_target_calendar_scope.sql",
+    "populated_isolated_database": true,
+    "repeat_applied": 0
+  },
+  "simulation_conformance_revision": 598,
+  "simulation_conformance_digest": "sha256:fafd4972896722f1162e99949cf6eede721f06809f71f669c4b1289d156d6632",
+  "passed": {
+    "backend_cases": 63,
+    "selected_world_subset": 1,
+    "mobile": 2390,
+    "backend_typecheck": true,
+    "mobile_typecheck": true,
+    "backend_build": true,
+    "expo_web_export": true,
+    "authenticated_browser": true
+  },
+  "evidence": {
+    "backend": "regressions.log",
+    "browser": "browser/browser-receipt.json",
+    "mobile": "mobile-tests-summary.tap",
+    "build": "build.log",
+    "migration": "migration.log"
+  },
+  "unrun": [
+    "native devices",
+    "rendered Simulation",
+    "full international acceptance",
+    "deployment"
+  ]
+}

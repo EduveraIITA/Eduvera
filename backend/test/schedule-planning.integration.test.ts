@@ -54,6 +54,50 @@ afterAll(async()=>{
   await db?.destroy();await pool.end();
 });
 describe('annual scheduling',()=>{
+  it('keeps recurring timetable reads and targets inside the selected teaching calendar', async () => {
+    const base = await db.selectFrom('academic_terms').select(['academic_year','name','starts_on','ends_on','attendance_threshold'])
+      .where('id','=',term).executeTakeFirstOrThrow();
+    const calendar = await db.insertInto('academic_calendars').values({school_id:school,name:'Faculty calendar'})
+      .returning('id').executeTakeFirstOrThrow();
+    const exact = await db.insertInto('academic_terms').values({...base,school_id:school,calendar_id:calendar.id,is_active:true})
+      .returning('id').executeTakeFirstOrThrow();
+    const intake = await db.insertInto('academic_terms').values({...base,school_id:school,calendar_id:calendar.id,period_kind:'intake'})
+      .returning('id').executeTakeFirstOrThrow();
+    const section = await db.insertInto('class_sections').values({school_id:school,academic_year:base.academic_year,
+      calendar_id:calendar.id,grade:'SP',section:'A'}).returning('id').executeTakeFirstOrThrow();
+    const subject = await db.insertInto('subjects').values({school_id:school,code:'CAL-PLAN',name:'Calendar workshop',short_name:'Calendar'})
+      .returning('id').executeTakeFirstOrThrow();
+    const schoolService = new SchoolService(db,new SchoolEventService(db,new CampusModelCoreService(db)),coverage);
+    expect((await schoolService.principalTimetableScreen(req.authUser)).terms.map(row=>row.id)).toEqual([term]);
+    expect((await service.screen(req.authUser)).selected_term_id).toBe(term);
+    const named = await service.screen(req.authUser,exact.id);
+    expect(named.terms).toEqual(expect.arrayContaining([
+      expect.objectContaining({id:term,name:base.name,calendar_id:null}),
+      expect.objectContaining({id:exact.id,name:base.name,calendar_id:calendar.id,calendar_name:'Faculty calendar'}),
+    ]));
+    expect(named.terms.some(row=>row.id===intake.id)).toBe(false);
+    expect(named.classes.map(row=>row.id)).toEqual([section.id]);
+    expect(named.coverage.map(row=>row.class_section_id)).toEqual([section.id]);
+    await expect(service.screen(req.authUser,intake.id)).rejects.toThrow('teaching period');
+    await expect(service.start(req,{...cmd(),term_id:exact.id,class_section_id:classId,starts_on:from,ends_on:to}))
+      .rejects.toThrow('dates within this term');
+    const input = {term_id:exact.id,class_section_id:section.id,subject_id:subject.id,target_minutes:200,expected_revision:0,reason:'Teaching commitment'};
+    await expect(schoolService.setCurriculumSubjectTarget(req.authUser,{...input,class_section_id:classId},req)).rejects.toThrow('same academic calendar');
+    await expect(schoolService.setCurriculumSubjectTarget(req.authUser,{...input,term_id:intake.id},req)).rejects.toThrow('teaching period');
+    await expect(db.insertInto('curriculum_subject_targets').values({school_id:school,term_id:exact.id,class_section_id:classId,
+      subject_id:subject.id,target_minutes:200,updated_by:req.authUser.id}).execute()).rejects.toMatchObject({code:'23514'});
+    await schoolService.setCurriculumSubjectTarget(req.authUser,input,req);
+    expect((await service.screen(req.authUser,exact.id)).coverage).toEqual([
+      expect.objectContaining({class_section_id:section.id,subject_id:subject.id,target_minutes:200,revision:1}),
+    ]);
+    const v = await service.start(req,{...cmd(),term_id:exact.id,class_section_id:section.id,starts_on:from,ends_on:to});
+    await service.save(req,v.id,{...cmd(),expected_revision:1,starts_on:from,ends_on:to,
+      periods:rows('Faculty workshop').map(period=>({...period,starts_at:'16:00',ends_at:'16:30'}))});
+    await service.publish(req,v.id,{...cmd(),expected_revision:2});
+    expect((await effectiveSchedule(db,school,from)).find(row=>row.class_section_id===section.id))
+      .toMatchObject({term_id:exact.id,title:'Faculty workshop'});
+    expect((await service.screen(req.authUser,term)).versions.some(row=>row.id===v.id)).toBe(false);
+  });
   it('keeps drafts invisible, rejects stale edits, and retries idempotently',async()=>{
     const input={...cmd(),term_id:term,class_section_id:classId,starts_on:from,ends_on:to};
     const v=await service.start(req,input);expect(await service.start(req,input)).toEqual(v);
@@ -146,6 +190,13 @@ describe('annual scheduling',()=>{
     const person=await db.insertInto('school_people').values({school_id:school,first_name:'Scenario',last_name:'Teacher'}).returning('id').executeTakeFirstOrThrow();
     await db.insertInto('staff_profiles').values({school_id:school,person_id:person.id,staff_code:'COW-TEACHER',user_id:null,staff_kind:'teaching',
       joined_on:null,created_by:req.authUser.id,updated_by:req.authUser.id,designation:'Teacher',employment_type:'full_time',status:'active'}).execute();
+    const base=await db.selectFrom('academic_terms').select(['academic_year','name','starts_on','ends_on','attendance_threshold']).where('id','=',term).executeTakeFirstOrThrow();
+    const calendar=await db.insertInto('academic_calendars').values({school_id:school,name:'Scenario faculty calendar'})
+      .returning('id').executeTakeFirstOrThrow();
+    const namedTerm=await db.insertInto('academic_terms').values({...base,school_id:school,calendar_id:calendar.id,is_active:true})
+      .returning('id').executeTakeFirstOrThrow();
+    const namedClass=await db.insertInto('class_sections').values({school_id:school,calendar_id:calendar.id,
+      academic_year:base.academic_year,grade:'SP',section:'A'}).returning('id').executeTakeFirstOrThrow();
     const store=new SimulationSnapshotStore(source,target,2);
     const scenarioId=randomUUID(),runId=randomUUID(),namespace=`scenario:${scenarioId}:run:${runId}` as const;
     try {
@@ -156,7 +207,7 @@ describe('annual scheduling',()=>{
         createQueryCompiler:()=>compiler.createQueryCompiler(),createIntrospector:connection=>compiler.createIntrospector(connection)}}) as DatabaseService;
       const environment=simulationRequestEnvironment({institution_id:school,scenario_id:scenarioId,run_id:runId,virtual_now:now,
         source_snapshot_ref:`sha256:${snapshot.content_hash}`,manifest_ref:'recurring-passive-teacher-test',checked_at:now});
-      let versionId='', dayPlanId='';
+      let versionId='', dayPlanId='', namedVersionId='';
       try {
         await executionEnvironmentStorage.run(environment,async()=>{
           const core=new CampusModelCoreService(world),events=new SchoolEventService(world,core),branchCoverage=createStaffCoverageReconciliationTestDouble();
@@ -171,6 +222,17 @@ describe('annual scheduling',()=>{
           expect((await branchService.screen(req.authUser,term)).versions.find(row=>row.id===versionId)).toMatchObject({
             state:'published',periods:[{teacher_person_id:person.id,teacher_user_id:null}],
           });
+          const named=await branchService.start(req,{...cmd(),term_id:namedTerm.id,class_section_id:namedClass.id,starts_on:starts,ends_on:ends});
+          namedVersionId=named.id;
+          const namedPeriod={...rows('Named calendar appointment')[0]!,slot_type:'class' as const,teacher_person_id:person.id};
+          await branchService.save(req,named.id,{...cmd(),expected_revision:1,starts_on:starts,ends_on:ends,periods:[namedPeriod]});
+          await expect(branchService.publish(req,named.id,{...cmd(),expected_revision:2})).rejects.toThrow(/teacher|conflict/i);
+          await branchService.save(req,named.id,{...cmd(),expected_revision:2,starts_on:starts,ends_on:ends,
+            periods:[{...namedPeriod,starts_at:'16:00',ends_at:'16:30'}]});
+          await branchService.publish(req,named.id,{...cmd(),expected_revision:3});
+          expect((await branchService.screen(req.authUser,namedTerm.id)).versions).toEqual(expect.arrayContaining([
+            expect.objectContaining({id:named.id,class_section_id:namedClass.id,term_id:namedTerm.id,state:'published'}),
+          ]));
           const daily = new DayPlanService(world,events,new SchoolService(world,events,branchCoverage),branchCoverage,core);
           const day = await daily.start(req,{...cmd(),date:starts,class_section_id:classId});
           dayPlanId=day.id;
@@ -183,6 +245,7 @@ describe('annual scheduling',()=>{
 
         });
         expect((await service.screen(req.authUser,term)).versions.some(row=>row.id===versionId)).toBe(false);
+        expect((await service.screen(req.authUser,namedTerm.id)).versions.some(row=>row.id===namedVersionId)).toBe(false);
         expect((await pool.query('SELECT id FROM day_plans WHERE id=$1',[dayPlanId])).rows).toEqual([]);
       } finally { await world.destroy(); }
     } finally { await store.pool.end(); }

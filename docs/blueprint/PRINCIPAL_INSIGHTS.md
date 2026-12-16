@@ -137,9 +137,16 @@ it is never an invented zero or 100%. Failed academic and operational requests
 remain independent and recoverable. These home summaries reuse existing query keys,
 active-school authorization, school-event invalidation and minute refreshes.
 
-Historical attendance uses current enrolments and the effective calendar, rather
-than a frozen historical cohort. Follow-up state, fee balances and forward schedule
-are operational views as of today, even when the selected attendance date is older.
+Attendance combines dated enrolments with the effective schedule for the same
+class and teaching period. It counts a closed placement only on dates supported
+by its recorded start and end. The period ends before the recorded inactive date.
+A historical row without a known end supplies no inferred attendance days.
+Parallel classes are distinguished by their calendars. Class-scoped Analytics
+resolves the selected class's teaching period, using its configured planning
+period to resolve a supported overlap. The institution view stays within its
+displayed period. A period choice for a named-calendar-only aggregate remains an
+open product task. Follow-up state, fee balances and forward schedule are
+operational views as of today, even when the selected attendance date is older.
 Topic mastery, verified instructional time, intervention impact, transport causes
 and reopened complaints need additional evidence and are not inferred.
 

@@ -1,0 +1,43 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "screen": "recurring-faculty-term",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "recurring-faculty-term",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "recurring-faculty-term",
+      "width": 1024,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "insights-faculty-class",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "insights-faculty-class",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "insights-faculty-class",
+      "width": 1024,
+      "horizontalOverflow": 0
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "checks": [
+    "Equal term names are distinguished by calendar; the intake window is excluded",
+    "Changing calendar resets class and the actual draft saves the named term and class IDs",
+    "Insights lists the named class with its calendar and the active filtered response uses its exact teaching period"
+  ]
+}

@@ -32,10 +32,10 @@ function fixture(options: { roles?: string[]; permissions?: string[]; classes?: 
         return { rows: role && options.active !== false ? [{ timezone: "Asia/Kolkata", today: world.current() ? executionNow().toISOString().slice(0, 10) : "2026-10-29", membership_role: role }] : [] };
       }
       if (query.sql.includes("SELECT membership.role")) return { rows: options.active !== false && roles.length ? [{ role: roles.includes("admin") ? "admin" : roles[0] }] : [] };
-      if (query.sql.includes("SELECT id,name,starts_on,ends_on,attendance_threshold FROM academic_terms")) return { rows: [{ id: term, name: "Current term", starts_on: "2026-07-01", ends_on: "2026-12-31", attendance_threshold: 75 }] };
+      if (query.sql.includes("SELECT t.id,t.name,t.starts_on::text,t.ends_on::text,t.attendance_threshold,t.calendar_id")) return { rows: [{ id: term, name: "Current term", starts_on: "2026-07-01", ends_on: "2026-12-31", attendance_threshold: 75, calendar_id: null }] };
       if (query.sql.includes("SELECT DISTINCT capability.permission")) return { rows: permissions.map(permission => ({ permission })) };
       if (query.sql.includes("WITH campus AS")) return { rows: permissions.map(permission => ({ permission, source_type: "assignment", source_id: "assignment", source_name: "Assigned duty", scope_label: "Exact class", starts_on: "2026-07-01", ends_on: null })) };
-      if (query.sql.includes("SELECT c.id,'Class '||c.grade||c.section AS name")) return { rows: (options.classes ?? (permissions.length ? [classA] : [])).map(id => ({ id, name: id === classA ? "Class A" : "Class B" })) };
+      if (query.sql.includes("SELECT DISTINCT c.id,")) return { rows: (options.classes ?? (permissions.length ? [classA] : [])).map(id => ({ id, name: id === classA ? "Class A" : "Class B", in_term: true })) };
       throw new Error(`Unexpected query in the read-only analytics fixture: ${query.sql.slice(0, 70)}`);
     }),
   };
@@ -52,7 +52,7 @@ describe("neutral assigned-work Insights eligibility", () => {
     const result = await f.service.overview({ ...actor, role: "member" }, school, "teacher", { period: "30" });
     expect(result).toMatchObject({ portal: "teacher", scope_label: "Your assigned work", student: null, selected_student: null, institution: null, registers: null });
     expect(result.classes).toEqual([{ id: classA, name: "Class A" }]);
-    expect(f.attendance).toHaveBeenCalledWith(f.db, expect.objectContaining({ admin: false, family: false, assignedAdministrator: true, school, user: actorId }), false, result.classes);
+    expect(f.attendance).toHaveBeenCalledWith(f.db, expect.objectContaining({ admin: false, family: false, assignedAdministrator: true, school, user: actorId }), false, expect.arrayContaining(result.classes.map(item=>expect.objectContaining(item))));
     expect(f.assessments).not.toHaveBeenCalled(); expect(f.schoolService.studentForUser).not.toHaveBeenCalled();
     expect(f.observed.some(item => item.query.sql.includes("SELECT membership.role"))).toBe(false);
     expect(f.observed.some(item => item.query.sql.includes("capability.permission IN ('attendance.view','assessments.view')"))).toBe(true);
@@ -69,7 +69,7 @@ describe("neutral assigned-work Insights eligibility", () => {
       const f = fixture({ roles });
       await f.service.overview(actor, school, "teacher", {});
       expect(f.attendance).toHaveBeenCalledWith(f.db, expect.objectContaining({ assignedAdministrator: false, admin: false }), true, expect.any(Array));
-      const classes = f.observed.find(item => item.query.sql.includes("SELECT c.id,"))!.query.sql;
+      const classes = f.observed.find(item => item.query.sql.includes("SELECT DISTINCT c.id,"))!.query.sql;
       expect(classes).toContain("staff_has_class_permission("); expect(classes).toContain("staff_has_resource_permission(");
     }
   });

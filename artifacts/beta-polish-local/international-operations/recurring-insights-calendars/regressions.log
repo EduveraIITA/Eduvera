@@ -1,0 +1,36 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/analytics.integration.test.ts (16 tests) 34259ms
+   ✓ permission-scoped analytics against PostgreSQL > uses exact weighted totals, date bounds and distinct class denominators  1104ms
+   ✓ permission-scoped analytics against PostgreSQL > counts the institute's current enrolment and staff, without treating headcount as capacity  1467ms
+   ✓ permission-scoped analytics against PostgreSQL > keeps institution KPIs out of teacher and family responses, including dual-role accounts  1273ms
+   ✓ permission-scoped analytics against PostgreSQL > counts scheduled class-days once and distinguishes missing schedules from unsubmitted registers  641ms
+   ✓ permission-scoped analytics against PostgreSQL > restricts teachers to currently authorized classes AND the assignment's historical dates  993ms
+   ✓ permission-scoped analytics against PostgreSQL > keeps parent/student/teacher/admin contexts and tenants separate  995ms
+   ✓ permission-scoped analytics against PostgreSQL > bounds an administrator's assigned attendance by class, historical dates and current expiry  1057ms
+   ✓ permission-scoped analytics against PostgreSQL > reads latest publication only, omits private marks, and excludes non-scored outcomes  7704ms
+   ✓ permission-scoped analytics against PostgreSQL > rejects malformed filters and gives null rather than a fabricated zero  12210ms
+   ✓ permission-scoped analytics against PostgreSQL > serves bounded principal learner analytics with published results and honest denominators  2363ms
+   ✓ permission-scoped analytics against PostgreSQL > clarifies ambiguous names and classes, scopes every lookup, and validates pagination  1076ms
+   ✓ permission-scoped analytics against PostgreSQL > keeps a named calendar out of the institution comparison and reads it when the exact class is selected  1134ms
+   ✓ permission-scoped analytics against PostgreSQL > removes assessment aggregates immediately when the resource assignment ends  959ms
+   ✓ permission-scoped analytics against PostgreSQL > projects subject attendance from effective lessons, with distinct denominators and scoped date access  1053ms
+ ✓ test/schedule-planning.integration.test.ts (14 tests) 5889ms
+   ✓ annual scheduling > keeps recurring timetable reads and targets inside the selected teaching calendar  555ms
+   ✓ annual scheduling > keeps a teaching appointment without app access through recurring and daily publication  416ms
+   ✓ annual scheduling > publishes recurring and daily teaching appointments only in the selected world  4123ms
+ ✓ test/principal-insights.integration.test.ts (7 tests) 9593ms
+   ✓ principal insights scoped database aggregation > uses the latest published snapshot rather than draft marks or duplicate publications  337ms
+   ✓ principal insights scoped database aggregation > requires the exact active common academic context and excludes another institution even for a dual-campus administrator  383ms
+   ✓ principal insights scoped database aggregation > returns only the selected operational topic with its definitions and current authorization  317ms
+ ✓ test/institution-first-setup-http.integration.test.ts (7 tests) 2281ms
+   ✓ Institution first setup through ordinary HTTP > lets ordinary staff read approved presentation settings without topology or founder drafts  430ms
+ ✓ test/analytics-assigned-access.test.ts (9 tests) 8ms
+ ✓ test/principal-insights.test.ts (5 tests) 6ms
+ ✓ test/analytics-metrics.test.ts (5 tests) 2ms
+
+ Test Files  7 passed (7)
+      Tests  63 passed (63)
+   Start at  03:40:42
+   Duration  54.27s (transform 590ms, setup 0ms, collect 1.38s, tests 52.04s, environment 0ms, prepare 161ms)

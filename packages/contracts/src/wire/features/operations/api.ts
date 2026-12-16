@@ -172,7 +172,7 @@ export interface AttendanceContinuityWorkspace {
 }
 
 export interface PrincipalTimetableResponse {
-  terms: Array<{ id: string; academic_year: string; name: string; starts_on: string; ends_on: string; is_active: boolean }>;
+  terms: Array<{ id: string; academic_year: string; name: string; starts_on: string; ends_on: string; is_active: boolean; calendar_id?: string | null; calendar_name?: string | null }>;
   selected_term_id: string | null;
   classes: Array<{ id: string; name: string; grade: string; section: string; room_number: string;
     shift_starts_at?: string | null; shift_ends_at?: string | null }>;

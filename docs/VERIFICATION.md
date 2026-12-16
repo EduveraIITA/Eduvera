@@ -317,6 +317,25 @@ both builds and conformance revision 597 passed. Native and rendered
 Simulation checks remain open.
 [Country validation evidence](../artifacts/beta-polish-local/international-operations/country-validation/verification.json).
 
+Recurring planning and Insights were exercised with overlapping calendars whose
+classes and teaching periods share names. The compiled browser walkthrough saved
+a draft with exact named-calendar IDs, checked that switching calendars clears the
+previous class, and opened the named class in Attendance trends. Capture widths
+were 320, 393 and 1,024 px. PostgreSQL verified teaching-target refusal for both
+cross-calendar and intake periods, accepted the exact target, preserved historical
+attendance after a transfer, and kept the main Insights comparison within its
+reporting period. The selected copy-on-write run refused the named calendar's
+overlapping appointment, then published the corrected hours. The source retained
+its earlier schedule.
+
+Migration 357 applied once and its repeat applied no changes. All 63 backend
+tests across seven suites, 2,390 mobile tests, both type checks and builds, and
+conformance revision 598 passed on the current source. The backend typecheck
+included a corrected fixture type from the earlier country-validation slice.
+Named-calendar aggregate selection, scoped authoring, rendered Simulation,
+native devices and deployment remain open.
+[Recurring planning and Insights evidence](../artifacts/beta-polish-local/international-operations/recurring-insights-calendars/verification.json).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

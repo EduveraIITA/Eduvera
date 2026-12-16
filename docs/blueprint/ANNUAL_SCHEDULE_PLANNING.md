@@ -99,6 +99,15 @@ calendars as conflicts. The ordinary editor still prepares the institution
 calendar. Creation and activation of named calendars through product workflows,
 and rollout to the other period consumers, remain open.
 
+Recurring class timetable exposes named teaching calendars. Period choices
+show the calendar, and changing the choice clears the previous class and
+version. The class list, timetable and teaching targets use that exact teaching
+calendar and year. The institution calendar remains the default for the
+compatibility timetable and the existing year-preparation flow. When there are
+only named calendars and more than one candidate, recurring planning asks for a
+period. Migration 357 validates the calendar of new and revised teaching targets
+without rewriting prior targets.
+
 ## Campus term windows
 
 Institution administrators can choose a term and active campus under

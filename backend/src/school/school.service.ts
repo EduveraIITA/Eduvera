@@ -1,3 +1,4 @@
+import { sameTeachingCalendar } from "../common/academic-teaching-periods.js";
 import { bellPreferenceAdmits, bellPreferencesFor, changeBellPreferences, readBellPreferences } from './bell-preferences.js';
 import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { assignedWorkOnly } from '../auth/assigned-work-access.js';
@@ -3530,28 +3531,38 @@ export class SchoolService {
     };
   }
 
-  async principalTimetableScreen(user: AuthUser, requestedTermId?: string) {
+  async principalTimetableScreen(user: AuthUser, requestedTermId?: string, includeNamedCalendars = false) {
     const membership = await this.requireSchoolRole(user, ["admin"]);
-    const terms = await this.db.selectFrom("academic_terms")
-      .select(["id", "academic_year", "name", "starts_on", "ends_on", "is_active"])
-      .where("school_id", "=", membership.school_id).where("calendar_id", "is", null)
-      .orderBy("starts_on", "desc")
-      .execute();
-    const selectedTerm = requestedTermId
-      ? terms.find((term) => term.id === requestedTermId)
-      : terms.find((term) => term.is_active) ?? terms[0];
-    if (requestedTermId && !selectedTerm) throw new BadRequestException("The selected term does not belong to this school.");
+    const terms = (await sql<{
+      id: string; academic_year: string; name: string; starts_on: string; ends_on: string; is_active: boolean;
+      calendar_id: string | null; calendar_name: string | null;
+    }>`
+      SELECT term.id,term.academic_year,term.name,term.starts_on::text,term.ends_on::text,term.is_active,
+        term.calendar_id,calendar.name AS calendar_name
+      FROM academic_terms term LEFT JOIN academic_calendars calendar
+        ON calendar.school_id=term.school_id AND calendar.id=term.calendar_id
+      WHERE term.school_id=${membership.school_id}::uuid AND term.period_kind='teaching'
+        AND (${includeNamedCalendars} OR term.calendar_id IS NULL)
+      ORDER BY term.starts_on DESC,term.id`.execute(this.db)).rows;
+    const institutionTerms = terms.filter(term => term.calendar_id === null);
+    const namedActive = terms.filter(term => term.calendar_id !== null && term.is_active);
+    const defaultTerm = institutionTerms.find(term => term.is_active) ?? institutionTerms[0]
+      ?? (namedActive.length === 1 ? namedActive[0] : terms.length === 1 ? terms[0] : undefined);
+    const selectedTerm = requestedTermId ? terms.find(term => term.id === requestedTermId) : defaultTerm;
+    if (requestedTermId && !selectedTerm) throw new BadRequestException("Choose a teaching period available in this institution.");
     if (!selectedTerm) {
       return {
-        terms: [], selected_term_id: null, classes: [], subjects: [], teachers: [], slots: [], conflicts: [],
+        terms, selected_term_id: null, classes: [], subjects: [], teachers: [], slots: [], conflicts: [],
         calendar_exceptions: [], coverage: [], school_date: await this.schoolLocalDate(membership.school_id),
       };
     }
     const [classes, subjects, teachers, slots, calendarExceptions, coverage, schoolDate] = await Promise.all([
-      this.db.selectFrom("class_sections").selectAll().where("school_id", "=", membership.school_id).where("academic_year", "=", selectedTerm.academic_year).where("calendar_id", "is", null).orderBy("grade").orderBy("section").execute(),
+      this.db.selectFrom("class_sections").selectAll().where("school_id", "=", membership.school_id).where("academic_year", "=", selectedTerm.academic_year)
+        .where(sql<boolean>`calendar_id IS NOT DISTINCT FROM ${selectedTerm.calendar_id}::uuid`).orderBy("grade").orderBy("section").orderBy("id").execute(),
       this.db.selectFrom("subjects").select(["id", "code", "name", "short_name", "color"]).where("school_id", "=", membership.school_id).orderBy("name").execute(),
       this.db.selectFrom("school_memberships as m").innerJoin("users as u", "u.id", "m.user_id").select(["u.id", "u.first_name", "u.last_name"]).where("m.school_id", "=", membership.school_id).where("m.role", "=", "staff").where("m.is_active", "=", true).execute(),
-      sql<any>`SELECT ts.*, cs.grade, cs.section, cs.cohort_kind, s.name AS subject_name, u.first_name, u.last_name FROM timetable_slots ts JOIN class_sections cs ON cs.id=ts.class_section_id LEFT JOIN subjects s ON s.id=ts.subject_id LEFT JOIN users u ON u.id=ts.teacher_user_id WHERE cs.school_id=${membership.school_id}::uuid AND ts.term_id=${selectedTerm.id}::uuid ORDER BY ts.weekday,ts.period_number,cs.grade,cs.section`.execute(this.db),
+      sql<any>`SELECT ts.*, cs.grade, cs.section, cs.cohort_kind, s.name AS subject_name, u.first_name, u.last_name FROM timetable_slots ts JOIN class_sections cs ON cs.id=ts.class_section_id LEFT JOIN subjects s ON s.id=ts.subject_id LEFT JOIN users u ON u.id=ts.teacher_user_id WHERE cs.school_id=${membership.school_id}::uuid AND ts.term_id=${selectedTerm.id}::uuid AND cs.academic_year=${selectedTerm.academic_year}
+        AND cs.calendar_id IS NOT DISTINCT FROM ${selectedTerm.calendar_id}::uuid ORDER BY ts.weekday,ts.period_number,cs.grade,cs.section`.execute(this.db),
       this.db.selectFrom("school_calendar_days")
         .select(["id", "date", "is_instructional", "label", "kind", "reason", "revision"])
         .where("school_id", "=", membership.school_id)
@@ -3594,6 +3605,7 @@ export class SchoolService {
           AND target.class_section_id=class.id AND target.subject_id=subject.id
         WHERE class.school_id=${membership.school_id}::uuid
           AND class.academic_year=${selectedTerm.academic_year}
+          AND class.calendar_id IS NOT DISTINCT FROM ${selectedTerm.calendar_id}::uuid
           AND subject.school_id=${membership.school_id}::uuid
         ORDER BY class.grade,class.section,subject.name
       `.execute(this.db),
@@ -3606,6 +3618,9 @@ export class SchoolService {
         AND a.starts_at < b.ends_at AND b.starts_at < a.ends_at
         AND ((a.teacher_user_id=b.teacher_user_id AND a.teacher_user_id IS NOT NULL) OR (a.room=b.room AND a.room<>''))
       JOIN class_sections cs ON cs.id=a.class_section_id WHERE cs.school_id=${membership.school_id}::uuid AND a.term_id=${selectedTerm.id}::uuid AND b.term_id=${selectedTerm.id}::uuid
+        AND cs.academic_year=${selectedTerm.academic_year} AND cs.calendar_id IS NOT DISTINCT FROM ${selectedTerm.calendar_id}::uuid
+        AND EXISTS(SELECT 1 FROM class_sections peer WHERE peer.id=b.class_section_id AND peer.school_id=cs.school_id
+          AND peer.academic_year=cs.academic_year AND peer.calendar_id IS NOT DISTINCT FROM cs.calendar_id)
       ORDER BY a.weekday,a.starts_at
     `.execute(this.db);
     return {
@@ -3630,19 +3645,16 @@ export class SchoolService {
   async setCurriculumSubjectTarget(user: AuthUser, body: unknown, request: AuthenticatedRequest) {
     const data = curriculumTargetSchema.parse(body);
     const membership = await this.requireSchoolRole(user, ["admin"]);
-    const [term, section, subject] = await Promise.all([
-      this.db.selectFrom("academic_terms").select(["id", "academic_year"])
-        .where("id", "=", data.term_id).where("school_id", "=", membership.school_id).executeTakeFirst(),
-      this.db.selectFrom("class_sections").select(["id", "academic_year"])
-        .where("id", "=", data.class_section_id).where("school_id", "=", membership.school_id).executeTakeFirst(),
-      this.db.selectFrom("subjects").select("id")
-        .where("id", "=", data.subject_id).where("school_id", "=", membership.school_id).executeTakeFirst(),
-    ]);
-    if (!term || !section || !subject || term.academic_year !== section.academic_year) {
-      throw new BadRequestException("The selected term, class and subject must belong to the same school year.");
-    }
     return this.db.transaction().execute(async (tx) => {
       await lockSchedule(tx, membership.school_id);
+      const scope = await sql`SELECT 1 FROM class_sections section
+        JOIN academic_terms period ON ${sameTeachingCalendar("section", "period")}
+        JOIN subjects subject ON subject.school_id=section.school_id AND subject.id=${data.subject_id}::uuid
+        WHERE section.school_id=${membership.school_id}::uuid AND section.id=${data.class_section_id}::uuid
+          AND period.id=${data.term_id}::uuid FOR SHARE OF section,period,subject`.execute(tx);
+      if (!scope.rows.length) {
+        throw new BadRequestException("Choose a class and teaching period from the same academic calendar and year, and an institution subject.");
+      }
       const current = await tx.selectFrom("curriculum_subject_targets").selectAll()
         .where("term_id", "=", data.term_id).where("class_section_id", "=", data.class_section_id)
         .where("subject_id", "=", data.subject_id).forUpdate().executeTakeFirst();
