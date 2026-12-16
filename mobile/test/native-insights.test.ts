@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { AnalyticsOverview } from '../../packages/contracts/src/wire/features/analytics/api';
 import type { WorkspaceAreaSurface, WorkspaceManifest } from '../../packages/contracts/src/workspace';
-import { campusComparisonHref, campusComparisonOptions, campusComparisonSelection, campusComparisonSharesPeriod, changeCampusComparisonSelection, insightsAttendanceDetail, nativeInsightsAnalyticsPath, nativeInsightsContextHref, nativeInsightsFilters, nativeInsightsHref, nativeInsightsOptions, nativeInsightsResponseMatches, nativeInsightsRoute, resolveNativeInsightsAccess } from '../src/lib/native-insights';
+import { campusComparisonHref, campusComparisonOptions, campusComparisonSelection, campusComparisonSharesPeriod, changeCampusComparisonSelection, insightsAttendanceDetail, nativeInsightsAnalyticsPath, nativeInsightsContextHref, nativeInsightsFilters, nativeInsightsHref, nativeInsightsOptions, nativeInsightsResponseMatches, nativeInsightsRoute, nativeInsightsTeachingPeriodsMatch, nativeInsightsTeachingPeriodsPath, resolveNativeInsightsAccess } from '../src/lib/native-insights';
 
 const staff = (kind: 'institution' | 'assigned'): WorkspaceAreaSurface => ({ key: kind, label: kind, href: `/areas/insights?scope=${kind}`, capabilities: [], scopes: [] });
 const learner = (kind: 'self' | 'dependent', studentId: string): WorkspaceAreaSurface => ({ key: `overview:${kind}:${studentId}`, label: studentId, href: `/areas/insights?scope=${kind}&student_id=${studentId}`, capabilities: [], scopes: [{ kind, id: studentId, label: `Learner ${studentId}` }] });
@@ -278,4 +278,27 @@ test('campus dashboard paths and responses stay bound to one appointed campus', 
     { campuses: [...reply.campuses, { id: south, name: 'South' }] }, { portal: 'principal' }]) {
     assert.equal(nativeInsightsResponseMatches({ ...reply, ...patch }, 'school', selected, href), false);
   }
+});
+
+test('exact teaching periods are retained for aggregate reports and revalidated against the response', () => {
+  const id = '12345678-1234-4234-8234-123456789abc', campusId = '56781234-1234-4234-8234-123456789abc';
+  const href = nativeInsightsHref(institution, 'attendance', '/areas/insights?period=30&teaching_period_id=' + id);
+  assert.equal(nativeInsightsAnalyticsPath('school', institution, href), `/api/v1/schools/school/analytics/principal/?period=30&teaching_period_id=${id}`);
+  assert.equal(nativeInsightsTeachingPeriodsPath('school', institution, href), '/api/v1/schools/school/analytics/principal/teaching-periods/');
+  assert.equal(nativeInsightsAnalyticsPath('school', institution, href + '&teaching_period_id=' + id), null);
+  assert.equal(nativeInsightsAnalyticsPath('school', assigned, '/areas/insights?teaching_period_id=' + id), null);
+  assert.ok(!nativeInsightsHref(institution, 'review', href).includes('teaching_period_id'));
+  assert.ok(!nativeInsightsContextHref(dependent, href).includes('teaching_period_id'));
+  assert.ok(campusComparisonHref(institution, campusId, '30', id)?.endsWith('teaching_period_id=' + id));
+  const period = { id, name:'Semester 1', calendar_id:null, calendar_name:null, academic_year:'2026-27',
+    starts_on:'2026-06-01', ends_on:'2026-12-31' };
+  const choices = { school_id:'school', portal:'principal', campus_id:null, campuses:[], teaching_periods:[period] };
+  assert.equal(nativeInsightsTeachingPeriodsMatch(choices, 'school', institution, href), true);
+  assert.equal(nativeInsightsTeachingPeriodsMatch({ ...choices, teaching_periods:[period,period] }, 'school', institution, href), false);
+  assert.equal(nativeInsightsTeachingPeriodsMatch({ ...choices, campus_id:campusId }, 'school', institution, href), false);
+  const base = response();
+  const exact = { ...base, school_id:'school', term:{ ...base.term, id }, range:{ ...base.range, period:'30' } };
+  assert.equal(nativeInsightsResponseMatches(exact, 'school', institution, href), true);
+  assert.equal(nativeInsightsResponseMatches({ ...exact, school_id:undefined }, 'school', institution, href), false);
+  assert.equal(nativeInsightsResponseMatches({ ...exact, term:base.term }, 'school', institution, href), false);
 });

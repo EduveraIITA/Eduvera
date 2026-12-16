@@ -5,9 +5,10 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { AnalyticsOverview } from '../../../packages/contracts/src/wire/features/analytics/api';
 import { assertWorkspaceManifestContext, normalizeWorkspaceManifest } from '../../../packages/contracts/src/workspace-normalizer';
 import { useSession } from '../auth/SessionProvider';
+import { academicCalendarChoiceLabel } from '../lib/academic-calendar-choice';
 import { useApi } from '../lib/query';
 import { ApiError } from '../lib/api';
-import { insightsAttendanceDetail, insightsReportingPeriods, nativeInsightsAnalyticsPath, nativeInsightsContextHref, nativeInsightsFilters, nativeInsightsHref, nativeInsightsOptions, nativeInsightsResponseMatches, nativeInsightsRoute, resolveNativeInsightsAccess, type NativeInsightsAccess } from '../lib/native-insights';
+import { insightsAttendanceDetail, insightsReportingPeriods, nativeInsightsAnalyticsPath, nativeInsightsContextHref, nativeInsightsFilters, nativeInsightsHref, nativeInsightsOptions, nativeInsightsResponseMatches, nativeInsightsRoute, nativeInsightsTeachingPeriodsMatch, nativeInsightsTeachingPeriodsPath, resolveNativeInsightsAccess, type NativeInsightsAccess } from '../lib/native-insights';
 import { Button, Empty, Loading, Page, Row, Section } from '../ui/components';
 import { useWorkspaceCampusView } from '../ui/WorkspaceCampusContext';
 import { CampusFilter } from '../ui/CampusFilter';
@@ -48,7 +49,7 @@ function AuthorizedInsights(props: DomainScreenProps & {
   const access = resolveNativeInsightsAccess(manifest, props.href), options = nativeInsightsOptions(manifest);
   const params = domainParams(props.href);
   const route = nativeInsightsRoute(props.href);
-  const exactSubject = params.has('class') || params.has('class_id') || params.has('insight_class') ||
+  const exactSubject = params.has('class') || params.has('class_id') || params.has('insight_class') || params.has('teaching_period_id') ||
     route.kind === 'institution-review' && !!route.studentId;
   const selectionParams = new URLSearchParams(params);
   if (exactSubject && !params.has('campus_context') && !params.has('campus_id')) selectionParams.set('campus_context', 'exact');
@@ -60,7 +61,7 @@ function AuthorizedInsights(props: DomainScreenProps & {
   const href = access.kind === 'institution' && campus.campusId !== undefined && effectiveCampus !== declaredCampus
     ? domainHref(props.href.split('?')[0]!, params, {
       campus_id: effectiveCampus || undefined, campus_context: 'shared',
-      class: undefined, class_id: undefined, insight_class: undefined,
+      class: undefined, class_id: undefined, insight_class: undefined, teaching_period_id: undefined,
       insight_page: undefined, recording_page: undefined, followups_page: undefined, learning_page: undefined,
       learning_participation_page: undefined, coverage_page: undefined, deadlines_page: undefined, fee_bands_page: undefined,
     })
@@ -73,6 +74,8 @@ function InsightsContent({ href, onNavigate, schoolId, access, options, timeZone
   const { colors } = useTheme();
   const route = nativeInsightsRoute(href), filters = nativeInsightsFilters(href, access);
   const query = useApi<unknown>(nativeInsightsAnalyticsPath(schoolId, access, href));
+  const periods = useApi<unknown>(nativeInsightsTeachingPeriodsPath(schoolId, access, href));
+  const choices = !periods.error && nativeInsightsTeachingPeriodsMatch(periods.data, schoolId, access, href) ? periods.data : undefined;
   const data = !query.error && nativeInsightsResponseMatches(query.data, schoolId, access, href) ? query.data : undefined;
   const updatedTime = data ? workspaceClockLabel(data.generated_at, timeZone) : null;
   const family = access.kind === 'self' || access.kind === 'dependent';
@@ -85,16 +88,33 @@ function InsightsContent({ href, onNavigate, schoolId, access, options, timeZone
   const aggregateOverview = institutionOverview || route.kind === 'overview' && access.kind === 'campus';
   const needsActiveTerm = !review && !family && !denied && query.error instanceof ApiError
     && query.error.status === 404 && query.error.message === 'Set up an active academic term to view Analytics.';
-  const periodControl = <ChoiceMenu label="Trend period" value={filters?.period ?? 'term'} options={insightsReportingPeriods} onChange={value => change({ period: value })} />;
-  return <Page title={title} subtitle={options.length < 2 && (access.kind === 'dependent' || access.kind === 'campus') ? access.contextLabel : undefined} refreshing={query.isRefetching} onRefresh={!review ? () => void query.refetch() : undefined}>
+  const teachingPeriod = filters?.teachingPeriodId;
+  const ambiguousDefault = !teachingPeriod && query.error instanceof ApiError && query.error.status === 400
+    && query.error.message === 'Choose a class to open its teaching calendar.';
+  const teachingOptions = choices?.teaching_periods.map(item => ({ value: item.id, label: academicCalendarChoiceLabel(item) })) ?? [];
+  const refresh = () => {
+    void query.refetch();
+    if (nativeInsightsTeachingPeriodsPath(schoolId, access, href)) void periods.refetch();
+  };
+  const trendPeriods = teachingPeriod ? [
+    { value: 'term', label: 'Full teaching period' }, { value: '30', label: '30 days' }, { value: '90', label: '90 days' },
+  ] : insightsReportingPeriods;
+  const periodControl = <ChoiceMenu label="Trend period" value={filters?.period ?? 'term'} options={trendPeriods} onChange={value => change({ period: value })} />;
+  return <Page title={title} subtitle={options.length < 2 && (access.kind === 'dependent' || access.kind === 'campus') ? access.contextLabel : undefined} refreshing={query.isRefetching} onRefresh={!review ? refresh : undefined}>
     {options.length > 1 ? <ChoiceMenu showLabel label="View" value={access.surface.key} options={options.map(option => ({ value: option.surface.key, label: option.contextLabel }))} onChange={value => { const next = options.find(option => option.surface.key === value); if (next) onNavigate(nativeInsightsContextHref(next, href)); }} /> : null}
     {!review && access.kind === 'institution' ? <CampusFilter
-      campuses={data?.campuses} value={filters?.campusId ?? domainParams(href).get('campus_id') ?? ''}
-      onChange={value => change({ ...selectCampus(value), class: undefined, class_id: undefined, insight_class: undefined })} /> : null}
+      campuses={data?.campuses ?? choices?.campuses} value={filters?.campusId ?? domainParams(href).get('campus_id') ?? ''}
+      onChange={value => change({ ...selectCampus(value), class: undefined, class_id: undefined, insight_class: undefined, teaching_period_id: undefined })} /> : null}
+    {!denied && !review && (teachingOptions.length > 1 || teachingPeriod || ambiguousDefault && teachingOptions.length > 0) ?
+      <ChoiceMenu showLabel wrapSelectedLabel label="Teaching period" value={teachingPeriod ?? ''}
+        options={[{ value: '', label: 'Default teaching period' }, ...teachingOptions,
+          ...(teachingPeriod && !teachingOptions.some(item => item.value === teachingPeriod)
+            ? [{ value: teachingPeriod, label: data?.term.name ?? 'Selected period unavailable' }] : [])]}
+        onChange={value => change({ teaching_period_id: value || undefined, class: undefined, class_id: undefined, insight_class: undefined })} /> : null}
     {!review ? <View style={styles.controls}>
       {!family && route.topic !== 'institution' && (data?.classes.length || filters?.classId) ? <View style={{ flex: 1, minWidth: 140 }}><ChoiceMenu label="Class" wrapSelectedLabel value={filters?.classId ?? ''} options={[{ value: '', label: ['institution', 'campus'].includes(access.kind) ? 'All classes' : 'My work' }, ...(data?.classes.map(item => ({ value: item.id, label: item.name })) ?? []), ...(filters?.classId && !data?.classes.some(item => item.id === filters.classId) ? [{ value: filters.classId, label: 'Selected class' }] : [])]} onChange={value => change({ class: value || undefined, class_id: undefined, insight_class: undefined })} /></View> : <View style={{ flex: 1 }}><DomainText>{data?.scope_label ?? access.contextLabel}</DomainText></View>}
       {!aggregateOverview && route.topic !== 'institution' ? periodControl : null}
-      <ControlButton title="Refresh" disabled={query.isFetching} onPress={() => void query.refetch()} />
+      <ControlButton title="Refresh" disabled={query.isFetching || periods.isFetching} onPress={refresh} />
     </View> : null}
     {!denied && institutionOverview && !needsActiveTerm ? <InstitutionInsights {...{ schoolId, href, onNavigate }} overview="attention" /> : null}
     {denied ? <Empty title="This Insights topic is unavailable" message="Choose an authorized view or return to its overview." />
@@ -105,17 +125,20 @@ function InsightsContent({ href, onNavigate, schoolId, access, options, timeZone
           message={academicSetup ? 'Create an active academic term and class in Setup.' : 'This dashboard will show data after an administrator sets up the academic term.'} />
         {academicSetup ? <Button title="Open Academic setup" onPress={() => onNavigate('/more/setup/institution/academics')} /> : null}
       </>
+      : ambiguousDefault && teachingOptions.length ? <Empty title="Choose a teaching period to view Insights" />
       : query.error || !data ? <><Empty title={query.error instanceof ApiError && query.error.status === 403 ? 'Access to this Insights view is unavailable' : 'Insights could not be confirmed'} message={query.error instanceof ApiError && query.error.status === 403 ? 'The server could not confirm your current access to this work. You can retry or use Change view to choose another authorized context.' : query.error?.message ?? 'The response did not match the selected context and filters.'} onRetry={() => void query.refetch()} />{filters?.classId ? <Button title="Clear class filter" kind="secondary" onPress={() => change({ class: undefined, class_id: undefined, insight_class: undefined })} /> : null}</>
       : <>
-        {aggregateOverview && data.institution ? <Section title={filters?.campusId ? "Campus snapshot" : "Institution snapshot"}><DomainText>Current records · {date(data.institution.as_of)}</DomainText><InsightKpis items={[{ label: 'Enrolled students', value: number(data.institution.students) }, { label: 'Active staff', value: number(data.institution.teaching_staff + data.institution.non_teaching_staff) }, { label: 'Classes with students', value: number(data.institution.populated_classes) }, { label: 'Average class size', value: number(data.institution.average_class_size) }]} onPress={() => onNavigate(nativeInsightsHref(access, 'institution', href))} /></Section> : null}
-        {institutionOverview && filters ? <CampusComparison campuses={data.campuses} access={access} selectedCampus={filters.campusId} period={filters.period} /> : null}
+        {aggregateOverview && data.institution ? <Section title={filters?.campusId ? "Campus snapshot" : "Institution snapshot"}><DomainText>{teachingPeriod ? `Enrolment at ${date(data.institution.enrollment_as_of)} · Staff at ${date(data.institution.as_of)}` : `Current records · ${date(data.institution.as_of)}`}</DomainText><InsightKpis items={[{ label: 'Enrolled students', value: number(data.institution.students) }, { label: 'Active staff', value: number(data.institution.teaching_staff + data.institution.non_teaching_staff) }, { label: 'Classes with students', value: number(data.institution.populated_classes) }, { label: 'Average class size', value: number(data.institution.average_class_size) }]} onPress={() => onNavigate(nativeInsightsHref(access, 'institution', href))} /></Section> : null}
+        {institutionOverview && filters ? <CampusComparison campuses={data.campuses} access={access} selectedCampus={filters.campusId} period={filters.period} teachingPeriodId={teachingPeriod} /> : null}
         {aggregateOverview ? <View style={styles.sectionHeading}><Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.ink }]}>Trends & results</Text>{periodControl}</View> : null}
-        <View style={styles.periodCaption}><DomainText>{route.topic === 'institution' && data.institution ? 'Current records · ' + date(data.institution.as_of) : date(data.range.from) + ' – ' + date(data.range.to)}</DomainText><DomainText>{data.term.name}{data.range.capped && route.topic !== 'institution' ? ' · Latest 366 days' : ''}</DomainText></View>
+        <View style={styles.periodCaption}><DomainText>{route.topic === 'institution' && data.institution
+          ? teachingPeriod ? `Enrolment at ${date(data.institution.enrollment_as_of)} · Staff at ${date(data.institution.as_of)}`
+            : 'Current records · ' + date(data.institution.as_of) : date(data.range.from) + ' – ' + date(data.range.to)}</DomainText><DomainText>{data.term.name}{data.term.calendar_name ? ` · ${data.term.calendar_name}` : ''}{data.range.capped && route.topic !== 'institution' ? ' · Latest 366 days' : ''}</DomainText></View>
         {route.kind === 'overview' ? <>
           <View style={styles.grid}>
             {data.attendance ? <MetricCard title="Attendance" icon="attendancePatterns" value={percent(data.attendance.percentage)} label="recorded attendance" detail={insightsAttendanceDetail(data.attendance, family)} onPress={() => onNavigate(nativeInsightsHref(access, 'attendance', href))}><AttendanceSpark data={data.attendance.trend} /></MetricCard> : null}
-            {data.registers ? <MetricCard title="Register submission" icon="registers" value={percent(data.registers.percentage)} label="of scheduled registers" detail={number(data.registers.submitted + data.registers.locked) + ' of ' + number(data.registers.expected) + ' submitted · ' + number(data.registers.outstanding) + ' not submitted'} onPress={() => onNavigate(nativeInsightsHref(access, 'registers', href))}><DomainText>Current timetable · includes today</DomainText><InsightMeter value={data.registers.percentage} label="Registers submitted or locked" /></MetricCard> : null}
-            {data.assessments ? <MetricCard title="Results" icon="assessmentResults" value={percent(data.assessments.overall.average)} label={family ? 'Personal average' : data.selected_class_id ? 'Class average' : filters?.campusId ? 'Campus average' : access.kind === 'institution' ? 'Institution average' : 'Assigned-work average'} detail={`${number(data.assessments.overall.scored)} scored results · Averages, not term grades`} onPress={() => onNavigate(nativeInsightsHref(access, 'results', href))}><InsightBars rows={data.assessments.subjects.slice(0, 3).map(item => ({ name: item.name, value: item.average }))} /></MetricCard> : null}
+            {data.registers ? <MetricCard title="Register submission" icon="registers" value={percent(data.registers.percentage)} label="of scheduled registers" detail={number(data.registers.submitted + data.registers.locked) + ' of ' + number(data.registers.expected) + ' submitted · ' + number(data.registers.outstanding) + ' not submitted'} onPress={() => onNavigate(nativeInsightsHref(access, 'registers', href))}><DomainText>{teachingPeriod ? 'Scheduled days in this period' : 'Current timetable · includes today'}</DomainText><InsightMeter value={data.registers.percentage} label="Registers submitted or locked" /></MetricCard> : null}
+            {data.assessments ? <MetricCard title="Results" icon="assessmentResults" value={percent(data.assessments.overall.average)} label={family ? 'Personal average' : data.selected_class_id ? 'Class average' : teachingPeriod ? 'Teaching period average' : filters?.campusId ? 'Campus average' : access.kind === 'institution' ? 'Institution average' : 'Assigned-work average'} detail={`${number(data.assessments.overall.scored)} scored results · Averages, not term grades`} onPress={() => onNavigate(nativeInsightsHref(access, 'results', href))}><InsightBars rows={data.assessments.subjects.slice(0, 3).map(item => ({ name: item.name, value: item.average }))} /></MetricCard> : null}
             {data.assessments && !family ? <View style={styles.summaryItem}><InsightPanel title="Assessment progress" icon="assessmentPlanning" onPress={() => onNavigate(nativeInsightsHref(access, 'progress', href))}><InsightDonut compact label="Assessment progress" slices={assessmentSlices(data.assessments.pipeline, true)} /><DomainText>{number(data.assessments.pipeline.filter(item => ['submitted', 'moderated'].includes(item.status)).reduce((sum, item) => sum + item.count, 0))} awaiting review or publication</DomainText></InsightPanel></View> : null}
           </View>
           {!data.attendance && !data.assessments && !data.institution && !data.registers ? <Empty title="No trend data is available in this view" /> : null}
@@ -146,7 +169,7 @@ function AnalyticsDetail({ data, access, href, onNavigate, onCompare }: { data: 
     {access.kind === 'institution' ? <Row title="Attendance review" detail="Students who may need a check-in" variant="plain" onPress={() => onNavigate(domainHref('/areas/insights/review', domainParams(nativeInsightsHref(access, 'review', href)), { via: 'attendance' }))} /> : null}
   </>;
   if (route.topic === 'results' && results) return <>
-    <InsightPanel title="Published results"><InsightMetric value={percent(results.overall.average)} label={family ? 'Personal average' : data.selected_class_id ? 'Class average' : filters?.campusId ? 'Campus average' : access.kind === 'institution' ? 'Institution average' : 'Assigned-work average'} />
+    <InsightPanel title="Published results"><InsightMetric value={percent(results.overall.average)} label={family ? 'Personal average' : data.selected_class_id ? 'Class average' : filters?.teachingPeriodId ? 'Teaching period average' : filters?.campusId ? 'Campus average' : access.kind === 'institution' ? 'Institution average' : 'Assigned-work average'} />
     <DomainText>{number(results.overall.scored)} scored results · {number(results.overall.other)} without a score</DomainText>
     {comparisonControls}
     <InsightRows rows={(comparison ? results.classes : results.subjects).map(item => ({ id: item.id, name: item.name, value: item.average, detail: number(item.scored) + ' scored results' }))} />
@@ -165,11 +188,11 @@ function AnalyticsDetail({ data, access, href, onNavigate, onCompare }: { data: 
   if (route.topic === 'institution' && data.institution && ['institution', 'campus'].includes(access.kind)) {
     const item = data.institution;
     return <><InsightPanel title="Students & classes"><InsightMetric value={number(item.students)} label="enrolled students" /><DomainText>{number(item.populated_classes)} classes with students · {number(item.average_class_size)} students per class</DomainText>
-      <InsightRows unit="count" rows={item.classes.map(cls => ({ id: cls.id, name: cls.name, value: cls.students, detail: 'Active enrolled students' }))} />
+      <InsightRows unit="count" rows={item.classes.map(cls => ({ id: cls.id, name: cls.name, value: cls.students, detail: filters?.teachingPeriodId ? `Enrolled as of ${date(item.enrollment_as_of)}` : 'Active enrolled students' }))} />
       <DomainText>{number(item.configured_classes)} configured classes. Average class size excludes empty classes.</DomainText>
-      <InfoDisclosure title="How enrollment is counted"><DomainText>Active enrollments in the selected term, starting by {date(item.enrollment_as_of)}.{filters?.campusId ? " Classes are grouped by their current primary campus." : ""} Students do not need an app account to count. This is the current enrollment record, not historical intake growth or room capacity.</DomainText></InfoDisclosure>
+      <InfoDisclosure title="How enrollment is counted"><DomainText>{filters?.teachingPeriodId ? `Enrolments active on ${date(item.enrollment_as_of)}.` : `Active enrollments in the selected term, starting by ${date(item.enrollment_as_of)}.`}{filters?.campusId ? " Classes are grouped by their current primary campus." : ""} Students do not need an app account to count. The counts use recorded enrolments and dates.</DomainText></InfoDisclosure>
       {access.kind === 'institution' ? <ControlButton title="View students & guardians" onPress={() => onNavigate('/areas/people/records')} /> : null}</InsightPanel>
-      <InsightPanel title="Staff mix"><InsightDonut label="Active staff mix" slices={[{ label: 'Teaching', value: item.teaching_staff, tone: 'action' }, { label: 'Non-teaching', value: item.non_teaching_staff, tone: 'positive' }]} /><InsightMetric value={number(item.students_per_teacher)} label="students per teacher" />
+      <InsightPanel title="Staff mix"><InsightDonut label="Active staff mix" slices={[{ label: 'Teaching', value: item.teaching_staff, tone: 'action' }, { label: 'Non-teaching', value: item.non_teaching_staff, tone: 'positive' }]} /><InsightMetric value={number(item.students_per_teacher)} label={filters?.teachingPeriodId ? "students per current teacher" : "students per teacher"} />
       <DomainText>Active teaching staff headcount, including part-time staff. Not a full-time-equivalent ratio, teaching load or staffing compliance measure.</DomainText>
       <InfoDisclosure title="How staff are counted"><DomainText>Active staff profiles who have joined by {date(item.as_of)}.{filters?.campusId ? " Only current primary placements at this campus are counted." : ""} Onboarding, inactive and future joiners are excluded; an app account is not required.</DomainText></InfoDisclosure>{access.kind === 'institution' ? <ControlButton title="View staff" onPress={() => onNavigate('/areas/people/records')} /> : null}</InsightPanel></>;
   }

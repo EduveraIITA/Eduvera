@@ -84,10 +84,10 @@ suite("permission-scoped analytics against PostgreSQL", () => {
     }
     await sql`INSERT INTO assessment_cycles(id,school_id,term_id,name,code,starts_on,ends_on,created_by,updated_by)
       VALUES(${cycle}::uuid,${school}::uuid,${term}::uuid,'Term cycle','T1',${today}::date-100,${today}::date+100,${admin.id}::uuid,${admin.id}::uuid)`.execute(tx);
-    async function assessment(cls: string, pupil: string, releases: Array<{ outcome: string; marks: number | null }>, assigned = false) {
+    async function assessment(cls: string, pupil: string, releases: Array<{ outcome: string; marks: number | null }>, assigned = false, cycleId: string = cycle) {
       const id = randomUUID(), result = randomUUID();
       await sql`INSERT INTO assessments(id,school_id,cycle_id,class_section_id,subject_id,title,assessment_kind,maximum_marks,scheduled_at,status,created_by,updated_by)
-        VALUES(${id}::uuid,${school}::uuid,${cycle}::uuid,${cls}::uuid,${subject}::uuid,${id},'class_test',20,(${today}::date-4)::timestamp AT TIME ZONE 'Asia/Kolkata',${releases.length ? 'published' : 'marking'},${admin.id}::uuid,${admin.id}::uuid)`.execute(tx);
+        VALUES(${id}::uuid,${school}::uuid,${cycleId}::uuid,${cls}::uuid,${subject}::uuid,${id},'class_test',20,(${today}::date-4)::timestamp AT TIME ZONE 'Asia/Kolkata',${releases.length ? 'published' : 'marking'},${admin.id}::uuid,${admin.id}::uuid)`.execute(tx);
       await sql`INSERT INTO assessment_results(id,school_id,assessment_id,student_id,outcome,marks,recorded_by,recorded_at)
         VALUES(${result}::uuid,${school}::uuid,${id}::uuid,${pupil}::uuid,'scored',1,${admin.id}::uuid,now())`.execute(tx);
       if (assigned) await sql`INSERT INTO assessment_staff_assignments(school_id,assessment_id,user_id,role,assigned_by)
@@ -347,7 +347,25 @@ suite("permission-scoped analytics against PostgreSQL", () => {
       .returning('id').executeTakeFirstOrThrow();
     const section=await tx.insertInto('class_sections').values({school_id:f.school,calendar_id:calendar.id,academic_year:base.academic_year,
       grade:'7',section:'A',planning_term_id:term.id}).returning('id').executeTakeFirstOrThrow();
-    await tx.insertInto('academic_terms').values({...base,name:'Intake',school_id:f.school,calendar_id:calendar.id,is_active:true,period_kind:'intake'}).execute();
+    const intake = await tx.insertInto('academic_terms').values({...base,name:'Intake',school_id:f.school,calendar_id:calendar.id,is_active:true,period_kind:'intake'}).returning('id').executeTakeFirstOrThrow();
+    const future = await tx.insertInto('academic_terms').values({
+      ...base, name: 'Future period', is_active: true, starts_on: sql`${f.today}::date + 1`, school_id:f.school, calendar_id:calendar.id,
+    }).returning('id').executeTakeFirstOrThrow();
+    const foreign = await tx.insertInto('academic_terms').values({ ...base, school_id:f.otherSchool, calendar_id:null })
+      .returning('id').executeTakeFirstOrThrow();
+    await tx.insertInto('enrollments').values({ student_id: f.pupilA, class_section_id: section.id, term_id: term.id,
+      roll_number: 1, enrolled_on: base.starts_on }).execute();
+    await tx.insertInto('timetable_slots').values({
+      class_section_id: section.id, term_id:term.id, weekday:new Date(f.today+'T12:00:00Z').getUTCDay() || 7,
+      period_number:1, starts_at:'09:00', ends_at:'10:00', slot_type:'activity', title:'Named calendar activity',
+    }).execute();
+    const mark = await f.shared.school.teacherAttendanceScreen(f.admin,section.id,f.today);
+    await f.shared.school.saveStudentAttendance(f.admin,{class_section_id:section.id,date:f.today,student_id:f.pupilA,status:'present',
+      expected_revision:mark.register.revision},{ authUser:f.admin,requestId:randomUUID(),headers:{'idempotency-key':randomUUID()} } as unknown as AuthenticatedRequest);
+    const cycle = await tx.insertInto('assessment_cycles').values({ school_id:f.school,term_id:term.id,name:'Named assessment cycle',
+      code:'NAMED', starts_on:base.starts_on, ends_on:base.ends_on,created_by:f.admin.id,updated_by:f.admin.id })
+      .returning('id').executeTakeFirstOrThrow();
+    await f.assessment(section.id,f.pupilA,[{ outcome:'scored', marks:18 }],false,cycle.id);
     const report=await f.service.overview(f.admin,f.school,'principal',{});
     expect(report.term.id).toBe(f.term);
     expect(report.classes).toContainEqual({id:section.id,name:'Class 7 A · Faculty calendar'});
@@ -357,11 +375,44 @@ suite("permission-scoped analytics against PostgreSQL", () => {
     expect(named.term).toMatchObject({id:term.id,calendar_id:calendar.id,calendar_name:'Faculty calendar'});
     expect(named.selected_class_id).toBe(section.id);
     expect(named.attendance?.classes.map(item=>item.id)).toEqual([section.id]);
+    const choices = await f.service.teachingPeriods(f.admin, f.school, 'principal', {});
+    expect(choices).toMatchObject({ school_id:f.school, campus_id:null, portal:'principal', teaching_periods:[
+      { id:f.term, name:base.name, calendar_id:null, calendar_name:null },
+      { id:term.id, name:base.name, calendar_id:calendar.id, calendar_name:'Faculty calendar' },
+    ] });
+    const aggregate = await f.service.overview(f.admin, f.school, 'principal', { teaching_period_id:term.id });
+    expect(aggregate).toMatchObject({ school_id:f.school, term:{ id:term.id }, classes:[{ id:section.id }],
+      institution:{ students:1, classes:[{id:section.id}] }, attendance:{recorded:1, classes:[{id:section.id}]},
+      assessments:{overall:{scored:1,average:90}}, registers:{ classes:[{id:section.id}] } });
+    const exactClass = await f.service.overview(f.admin, f.school, 'principal', { teaching_period_id:term.id, class_id:section.id });
+    expect(exactClass).toMatchObject({ term:{ id:term.id }, selected_class_id:section.id, institution:null });
+    await expect(f.service.overview(f.admin,f.school,'principal',{teaching_period_id:term.id,class_id:f.classA})).rejects.toThrow('not available');
+    for (const id of [intake.id,future.id,foreign.id,randomUUID()]) {
+      await expect(f.service.overview(f.admin,f.school,'principal',{teaching_period_id:id})).rejects.toThrow('teaching period is unavailable');
+    }
+    await expect(f.service.teachingPeriods(f.teacher,f.school,'principal',{})).rejects.toThrow('Active access');
+    await expect(f.service.overview(f.parent,f.school,'parent',{teaching_period_id:term.id})).rejects.toThrow('institution and campus');
     await expect(f.service.overview(f.teacher,f.school,'teacher',{class_id:section.id})).rejects.toThrow(/not available/);
     expect(await f.service.principalReport(f.admin,f.school,{class_name:'7A'})).toMatchObject({
       status:'choose_class',matches:expect.arrayContaining([expect.objectContaining({id:section.id,name:'Class 7 A · Faculty calendar'})]),
     });
   }));
+  it("uses dated placements and expected register days for an explicitly selected past period", async () => withoutRecordedFacts(async (f,tx) => {
+    const from = new Date(Date.parse(f.today) - 12 * 86_400_000).toISOString().slice(0, 10);
+    const to = new Date(Date.parse(f.today) - 8 * 86_400_000).toISOString().slice(0, 10);
+    const exit = new Date(Date.parse(f.today) - 10 * 86_400_000).toISOString().slice(0, 10);
+    await tx.updateTable('academic_terms').set({starts_on:from,ends_on:to}).where('id','=',f.term).execute();
+    await sql`UPDATE enrollments SET is_active=false,inactive_from=CASE WHEN student_id=${f.pupilA}::uuid THEN ${exit}::date ELSE ${to}::date+1 END,
+      exit_kind='withdrawn',exit_reason='Synthetic dated withdrawal',ended_by=${f.admin.id}::uuid,ended_at=now()
+      WHERE term_id=${f.term}::uuid`.execute(tx);
+    await f.lessons();
+    const exact = await f.service.overview(f.admin,f.school,'principal',{teaching_period_id:f.term});
+    expect(exact.range).toMatchObject({from,to});
+    expect(exact.institution).toMatchObject({students:1,enrollment_as_of:to,as_of:f.today});
+    expect(exact.registers?.classes).toMatchObject([{id:f.classA,expected:2},{id:f.classB,expected:5}]);
+    expect((await f.service.overview(f.admin,f.school,'principal',{})).institution?.students).toBe(0);
+  }));
+
   it("removes assessment aggregates immediately when the resource assignment ends", async () => isolated(async (f, tx) => {
     const assessment = await f.assessment(f.classA, f.pupilA, [{ outcome: "withheld", marks: null }], true);
     const before = await f.service.overview(f.teacher, f.school, "teacher", {});

@@ -1,4 +1,4 @@
-import type { AnalyticsAudience, AnalyticsOverview, AnalyticsPeriod, AttendanceMetric } from '../../../packages/contracts/src/wire/features/analytics/api';
+import type { AnalyticsAudience, AnalyticsOverview, AnalyticsPeriod, AnalyticsTeachingPeriods, AttendanceMetric } from '../../../packages/contracts/src/wire/features/analytics/api';
 import type { WorkspaceArea, WorkspaceAreaSurface, WorkspaceManifest } from '../../../packages/contracts/src/workspace';
 import { isInternalHref } from './api-policy';
 
@@ -32,6 +32,7 @@ export interface NativeInsightsFilters {
   period: AnalyticsPeriod;
   classId?: string;
   campusId?: string;
+  teachingPeriodId?: string;
   comparison: 'class' | 'subject';
 }
 
@@ -41,7 +42,7 @@ export const insightsReportingPeriods: readonly { value: AnalyticsPeriod; label:
 
 const analyticsTopics = new Set<string>(['attendance', 'results', 'progress', 'institution', 'registers']);
 const institutionTopics = new Set<string>(['review', 'recording', 'followups', 'learning-review', 'operations', 'finance']);
-const preservedFilters = ['period', 'class', 'class_id', 'campus_id', 'campus_context', 'compare', 'date', 'insight_days', 'insight_threshold', 'followup', 'via'] as const;
+const preservedFilters = ['period', 'teaching_period_id', 'class', 'class_id', 'campus_id', 'campus_context', 'compare', 'date', 'insight_days', 'insight_threshold', 'followup', 'via'] as const;
 const selectorKeys = ['scope', 'student_id'] as const;
 const campusUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -151,7 +152,7 @@ export function resolveNativeInsightsAccess(manifest: WorkspaceManifest, href: s
 /** Family reads ignore retained staff class filters, as the owning web view does. */
 export function nativeInsightsFilters(href: string, access: NativeInsightsAccess): NativeInsightsFilters | null {
   const url = insightUrl(href);
-  if (!url || hasDuplicate(url.searchParams, ['period', 'class', 'class_id', 'insight_class', 'campus_id', 'compare'])) return null;
+  if (!url || hasDuplicate(url.searchParams, ['period', 'class', 'class_id', 'insight_class', 'campus_id', 'compare', 'teaching_period_id'])) return null;
   const params = url.searchParams, periodValue = params.get('period');
   const requestedCampus = params.get('campus_id');
   if (access.kind === 'campus' && (!access.campusId || requestedCampus !== null && requestedCampus !== access.campusId)) return null;
@@ -160,9 +161,13 @@ export function nativeInsightsFilters(href: string, access: NativeInsightsAccess
   const classes = ['class', 'class_id', 'insight_class'].flatMap(key => params.get(key)?.trim() ? [params.get(key)!] : []);
   if (new Set(classes).size > 1) return null;
   const route = nativeInsightsRoute(href), family = access.kind === 'self' || access.kind === 'dependent';
+  const teachingPeriodId = params.get('teaching_period_id');
+  if (teachingPeriodId !== null && (!campusUuid.test(teachingPeriodId) ||
+    !['institution', 'campus'].includes(access.kind) || route.kind === 'institution-review')) return null;
   return { period: periodValue === '30' || periodValue === '90' ? periodValue : 'term',
     ...(!family && route.topic !== 'institution' && classes[0] ? { classId: classes[0] } : {}),
     ...(campusId ? { campusId } : {}),
+    ...(teachingPeriodId ? { teachingPeriodId } : {}),
     comparison: params.get('compare') === 'class' ? 'class' : 'subject' };
 }
 
@@ -177,7 +182,36 @@ export function nativeInsightsAnalyticsPath(schoolId: string, access: NativeInsi
   if (access.studentId) params.set('student_id', access.studentId);
   if (filters.classId) params.set('class_id', filters.classId);
   if (filters.campusId) params.set('campus_id', filters.campusId);
+  if (filters.teachingPeriodId) params.set('teaching_period_id', filters.teachingPeriodId);
   return `/api/v1/schools/${encodeURIComponent(schoolId)}/analytics/${access.audience}/?${params}`;
+}
+
+/** Discover choices independently of the default report, which can be ambiguous. */
+export function nativeInsightsTeachingPeriodsPath(schoolId: string, access: NativeInsightsAccess, href: string) {
+  if (!['institution', 'campus'].includes(access.kind) || !nativeInsightsAnalyticsPath(schoolId, access, href)) return null;
+  const filters = nativeInsightsFilters(href, access);
+  if (!filters || filters.classId && !filters.teachingPeriodId) return null;
+  const params = new URLSearchParams(filters.campusId ? { campus_id: filters.campusId } : {});
+  return `/api/v1/schools/${encodeURIComponent(schoolId)}/analytics/${access.audience}/teaching-periods/${params.size ? `?${params}` : ''}`;
+}
+
+export function nativeInsightsTeachingPeriodsMatch(value: unknown, schoolId: string, access: NativeInsightsAccess, href: string): value is AnalyticsTeachingPeriods {
+  if (!nativeInsightsTeachingPeriodsPath(schoolId, access, href) || !record(value)
+    || value.school_id !== schoolId || value.portal !== access.audience) return false;
+  const expectedCampus = nativeInsightsFilters(href, access)?.campusId ?? null;
+  if (value.campus_id !== expectedCampus || !rows(value.campuses, item => strings(item, ['id', 'name']) && campusUuid.test(String(item.id)))) return false;
+  if (access.kind === 'campus' && (!Array.isArray(value.campuses) ||
+    value.campuses.length !== 1 || value.campuses[0]?.id !== expectedCampus)) return false;
+  const ids = new Set<string>();
+  return rows(value.teaching_periods, item => {
+    const id = String(item.id);
+    if (!strings(item, ['id', 'name', 'academic_year']) || !campusUuid.test(id) || ids.has(id)
+      || !dated(item.starts_on) || !dated(item.ends_on) || item.starts_on > item.ends_on
+      || (item.calendar_id === null ? item.calendar_name !== null
+        : !campusUuid.test(String(item.calendar_id)) || typeof item.calendar_name !== 'string' || !item.calendar_name.trim())) return false;
+    ids.add(id);
+    return true;
+  });
 }
 
 /** Canonical topic links keep the selected exact contribution and reporting filters. */
@@ -189,6 +223,7 @@ export function nativeInsightsHref(access: NativeInsightsAccess, topic: NativeIn
   if (access.campusId) params.set('campus_id', access.campusId);
   const source = insightUrl(sourceHref);
   if (source) for (const key of preservedFilters) {
+    if (key === 'teaching_period_id' && (institutionTopics.has(topic) || !['institution', 'campus'].includes(access.kind))) continue;
     if ((key === 'campus_id' || key === 'campus_context') && access.kind !== 'institution') continue;
     const values = source.searchParams.getAll(key);
     if (values.length === 1 && values[0]) params.set(key, values[0]);
@@ -202,6 +237,7 @@ export function nativeInsightsContextHref(access: NativeInsightsAccess, currentH
   const route = nativeInsightsRoute(currentHref);
   const topic = route.kind === 'invalid' || route.kind === 'institution-review' && access.kind !== 'institution' ? '' : route.topic;
   const source = insightUrl(currentHref);
+  source?.searchParams.delete('teaching_period_id');
   if (source && (access.kind === 'campus' || source.searchParams.get('scope') === 'campus')) {
     for (const key of ['campus_id', 'campus_context', 'class', 'class_id', 'insight_class']) source.searchParams.delete(key);
   }
@@ -215,9 +251,9 @@ export function campusComparisonOptions(campuses: AnalyticsOverview['campuses'])
     .map(({ id, name }) => ({ value: id, label: name }));
 }
 
-export function campusComparisonHref(access: NativeInsightsAccess, campusId: string, period: AnalyticsPeriod) {
+export function campusComparisonHref(access: NativeInsightsAccess, campusId: string, period: AnalyticsPeriod, teachingPeriodId?: string) {
   if (access.kind !== 'institution' || !campusUuid.test(campusId)) return null;
-  return `/areas/insights?${new URLSearchParams({ scope: 'institution', campus_id: campusId, period })}`;
+  return `/areas/insights?${new URLSearchParams({ scope: 'institution', campus_id: campusId, period, ...(teachingPeriodId ? { teaching_period_id: teachingPeriodId } : {}) })}`;
 }
 
 export function campusComparisonSelection<T extends { value: string }>(options: readonly T[], choices: readonly string[], size: number) {
@@ -270,6 +306,7 @@ export function nativeInsightsResponseMatches(value: unknown, schoolId: string, 
   if ('audience' in value && value.audience !== access.audience) return false;
   if (typeof value.generated_at !== 'string' || !Number.isFinite(Date.parse(value.generated_at)) || typeof value.scope_label !== 'string') return false;
   if (!record(value.term) || !strings(value.term, ['id', 'name']) || !dated(value.term.starts_on) || !dated(value.term.ends_on) || !finite(value.term.attendance_threshold)) return false;
+  if (filters.teachingPeriodId && (value.school_id !== schoolId || value.term.id !== filters.teachingPeriodId)) return false;
   if (!record(value.range) || value.range.period !== filters.period || !dated(value.range.from) || !dated(value.range.to) || typeof value.range.capped !== 'boolean' || !Array.isArray(value.classes)) return false;
   if (value.classes.some(item => !record(item) || typeof item.id !== 'string' || typeof item.name !== 'string')) return false;
   if (filters.classId ? value.selected_class_id !== filters.classId || !value.classes.some(item => item.id === filters.classId) : value.selected_class_id != null) return false;

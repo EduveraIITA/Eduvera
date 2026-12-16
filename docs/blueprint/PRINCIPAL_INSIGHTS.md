@@ -84,6 +84,23 @@ rules is not an institution-wide all-clear.
 
 ## Reporting scope
 
+Institution and campus Insights can select an exact teaching period for aggregate
+trends, results, register submission and enrolment. The picker identifies
+same-name terms by calendar and academic year. It lists active teaching periods
+that have started and have a class in the authorized scope. The report applies
+the exact period to its metrics and class choices. Class detail can retain that
+period. Changing the campus or the teaching period clears the incompatible class
+selection. Campus comparison carries the chosen period and requires matching
+period and dates before presenting results. Appointments and current primary
+placements determine campus scope at read time.
+
+The teaching-period filter applies to the analytics reports. Attendance review,
+coverage, fee balances and other operational panels keep their own date rules.
+An explicitly selected past period uses recorded enrolment start and exit dates
+for its closing cohort and expected register days. The snapshot states the
+enrolment date alongside the current staff count.
+Assigned-work and family views keep their existing period selection rules.
+
 Recorded trend graphs retain their term / 30-day / 90-day range. Attendance and
 learning reviews retain the original 14 / 28 / 56-day comparison window and learning
 threshold. Those controls belong to their topic pages, not the Insights overview.

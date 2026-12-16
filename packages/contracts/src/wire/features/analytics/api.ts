@@ -1,10 +1,19 @@
 /** Shared declaration-only contracts used by the universal frontend.
  * Keep domain authority and HTTP execution with the owning services. */
+import type { AcademicTeachingPeriodReference } from '../../../academic-calendar';
 import type { ApiStudent } from '../school/api';
 
 export type AnalyticsPeriod = "term" | "30" | "90";
 
 export type AnalyticsAudience = "principal" | "teacher" | "parent" | "student" | "campus";
+
+export interface AnalyticsTeachingPeriods {
+  school_id: string;
+  portal: "principal" | "campus";
+  campus_id: string | null;
+  campuses: Array<{ id: string; name: string }>;
+  teaching_periods: AcademicTeachingPeriodReference[];
+}
 
 export interface AttendanceMetric {
   present: number; late: number; half_day: number; absent: number; excused: number;
@@ -28,7 +37,7 @@ export interface AnalyticsOverview {
   campus_id?: string | null;
   campuses?: Array<{ id: string; name: string }>;
   portal: AnalyticsAudience; generated_at: string; student: ApiStudent | null;
-  term: { id: string; name: string; starts_on: string; ends_on: string; attendance_threshold: number };
+  term: { id: string; name: string; starts_on: string; ends_on: string; attendance_threshold: number; calendar_id?: string | null; calendar_name?: string | null };
   range: { period: AnalyticsPeriod; from: string; to: string; capped: boolean };
   scope_label: string;
   selected_class_id?: string | null;

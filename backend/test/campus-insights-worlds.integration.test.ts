@@ -47,6 +47,10 @@ describe.runIf(enabled)('Campus insights in captured worlds', () => {
       const world = await open(), sibling = await open();
       const analytics = (connection: DatabaseService) => new AnalyticsService(connection, classPracticeServices(connection).school);
       const read = (connection: DatabaseService, campusId = f.south.id) => analytics(connection).overview(f.otherTeacher, f.schoolId, 'campus', { campus_id: campusId });
+      const periods = (connection: DatabaseService) => analytics(connection).teachingPeriods(f.otherTeacher, f.schoolId, 'campus', { campus_id:f.south.id });
+      const namedPeriodId = randomUUID();
+      const readNamed = (connection: DatabaseService) => analytics(connection).overview(f.owner, f.schoolId, 'principal',
+        { campus_id:f.south.id, teaching_period_id:namedPeriodId });
       const canOperateGate = (connection: DatabaseService) =>
         hasScopedSchoolPermission(connection, f.otherTeacher.id, f.schoolId, 'gate.manage', 'institution', f.schoolId);
       await world.run(async () => {
@@ -71,7 +75,26 @@ describe.runIf(enabled)('Campus insights in captured worlds', () => {
         expect(await read(world.database)).toMatchObject({ portal: 'campus', campus_id: f.south.id, classes: [{ id: f.classId }],
           institution: { students: 2, classes: [{ id: f.classId }] }, student: null, selected_student: null });
         await expect(read(world.database, f.north.id)).rejects.toThrow('current appointment');
+        const calendar = await world.database.insertInto('academic_calendars').values({ school_id:f.schoolId, name:'Rehearsal calendar' })
+          .returning('id').executeTakeFirstOrThrow();
+        const term = await world.database.selectFrom('academic_terms').select(['name','academic_year','starts_on','ends_on','attendance_threshold'])
+          .where('id','=',f.termId).executeTakeFirstOrThrow();
+        await world.database.insertInto('academic_terms').values({ ...term, id:namedPeriodId, school_id:f.schoolId, calendar_id:calendar.id }).execute();
+        const section = await world.database.insertInto('class_sections').values({
+          school_id:f.schoolId, grade:'7', section:'A', academic_year:term.academic_year, calendar_id:calendar.id,
+        }).returning('id').executeTakeFirstOrThrow();
+        await world.database.insertInto('class_campus_placements').values({
+          school_id:f.schoolId, campus_id:f.south.id, class_section_id:section.id, assigned_by:f.owner.id, effective_from:f.date,
+        }).execute();
+        expect((await periods(world.database)).teaching_periods.map(item=>item.id)).toEqual([f.termId,namedPeriodId]);
+        expect(await analytics(world.database).overview(f.otherTeacher,f.schoolId,'campus',{campus_id:f.south.id,teaching_period_id:namedPeriodId}))
+          .toMatchObject({ term:{id:namedPeriodId}, classes:[{id:section.id}], institution:{classes:[{id:section.id}]} });
+        expect((await readNamed(world.database)).term.id).toBe(namedPeriodId);
+
       });
+      await expect(readNamed(db)).rejects.toThrow('teaching period is unavailable');
+      await sibling.run(() => expect(readNamed(sibling.database)).rejects.toThrow('teaching period is unavailable'));
+      await expect(periods(db)).rejects.toThrow('current appointment');
       await expect(read(db)).rejects.toThrow('current appointment');
       expect(await canOperateGate(db)).toBe(false);
       await sibling.run(() => expect(read(sibling.database)).rejects.toThrow('current appointment'));

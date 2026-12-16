@@ -1,0 +1,52 @@
+{
+  "baseline": "46fb083ee6cdb8428f56e4d78bb58b4c99368e36",
+  "environment": "Compiled isolated API, disposable PostgreSQL fixtures, and isolated Expo web preview",
+  "backend": {
+    "testsPassed": 20,
+    "suites": [
+      "analytics.integration.test.ts",
+      "insights-campus-http.integration.test.ts",
+      "campus-insights-worlds.integration.test.ts"
+    ],
+    "assertions": [
+      "Same-name parallel periods keep their classes, recorded attendance and published results separate.",
+      "Exact past periods apply dated enrolment and exit boundaries to the closing cohort and expected register days.",
+      "Future, intake and foreign periods are refused. Revoked campus access prevents discovery and reporting.",
+      "A period created in the selected copy-on-write branch is available to the appointed campus reader there. The source and sibling cannot read that period."
+    ],
+    "typecheck": "passed",
+    "build": "passed"
+  },
+  "mobile": {
+    "testsPassed": 2392,
+    "typecheck": "passed",
+    "expoExports": [
+      "web",
+      "ios",
+      "android"
+    ]
+  },
+  "browser": {
+    "receipt": "browser/browser-receipt.json",
+    "screenshots": [
+      "browser/01-engineering-results-1024.png",
+      "browser/01-engineering-results-320.png",
+      "browser/01-engineering-results-393.png",
+      "browser/02-design-results-1024.png",
+      "browser/02-design-results-320.png",
+      "browser/02-design-results-393.png",
+      "browser/03-resolved-selection-light-393.png"
+    ]
+  },
+  "simulationConformance": {
+    "revision": 600,
+    "fingerprint": "sha256:5171cc0e59aad3ddfad27685bb8fdf600061dcdea1c9aca55c93b1a9b0d2a414"
+  },
+  "open": [
+    "Scoped period and class authoring",
+    "Effective campus, programme and offering assignments",
+    "Intake and grading window workflows",
+    "Rendered Simulation and native runtime checks",
+    "Deployment"
+  ]
+}

@@ -4,7 +4,7 @@ import type { Database } from "../database/types.js";
 import { reportClassScope } from "../common/campus-report-scope.js";
 import { round } from "./analytics-metrics.js";
 
-type InstitutionScope = { school: string; term: string; today: string; from: string; to: string; classId: string | null; timezone?: string; campusId?: string | null; campusClasses?: string[] | null };
+type InstitutionScope = { school: string; term: string; today: string; from: string; to: string; classId: string | null; timezone?: string; campusId?: string | null; campusClasses?: string[] | null; exactTeachingPeriod?: boolean };
 
 /** Aggregate read models. Callers must supply a current authorized scope. */
 export async function institutionSnapshot(db: Kysely<Database>, scope: InstitutionScope) {
@@ -13,7 +13,8 @@ export async function institutionSnapshot(db: Kysely<Database>, scope: Instituti
     sql<{ id: string; name: string; students: number }>`
       SELECT c.id,'Class '||c.grade||c.section AS name,count(s.id)::int AS students
       FROM class_sections c JOIN academic_terms t ON ${sameTeachingCalendar("c","t")}
-      LEFT JOIN enrollments e ON e.class_section_id=c.id AND e.term_id=t.id AND e.is_active AND e.enrolled_on<=${to}::date
+      LEFT JOIN enrollments e ON e.class_section_id=c.id AND e.term_id=t.id AND e.enrolled_on<=${to}::date
+        AND (e.is_active OR (${!!scope.exactTeachingPeriod} AND e.inactive_from>${to}::date))
       LEFT JOIN students s ON s.id=e.student_id AND s.school_id=c.school_id
       WHERE c.school_id=${school}::uuid AND t.id=${term}::uuid
         AND ${reportClassScope(sql.ref("c.id"), scope.campusClasses ?? null)}
@@ -48,7 +49,8 @@ export async function registerSubmission(db: Kysely<Database>, scope: Institutio
       FROM class_sections c JOIN academic_terms t ON t.id=${term}::uuid AND ${sameTeachingCalendar("c","t")}
       JOIN enrollments e ON e.class_section_id=c.id AND e.term_id=t.id
       JOIN students s ON s.id=e.student_id AND s.school_id=c.school_id
-      WHERE c.school_id=${school}::uuid AND e.is_active AND e.enrolled_on<=${to}::date
+      WHERE c.school_id=${school}::uuid AND e.enrolled_on<=${to}::date
+        AND (e.is_active OR (${!!scope.exactTeachingPeriod} AND e.inactive_from>${from}::date))
         AND ${reportClassScope(sql.ref("c.id"), scope.campusClasses ?? null, classId)}
       GROUP BY c.id,c.grade,c.section
     ), dates AS (
@@ -59,6 +61,11 @@ export async function registerSubmission(db: Kysely<Database>, scope: Institutio
       JOIN roster ON roster.id=slot.class_section_id AND roster.first_enrollment<=dates.date
       WHERE slot.term_id=${term}::uuid AND NOT slot.cancelled AND slot.slot_type IN ('class','activity')
         AND slot.weekday=EXTRACT(ISODOW FROM dates.date)::int
+        ${scope.exactTeachingPeriod ? sql`AND EXISTS (
+          SELECT 1 FROM enrollments enrolled
+          WHERE enrolled.class_section_id=roster.id AND enrolled.term_id=${term}::uuid
+            AND enrolled.enrolled_on<=dates.date AND (enrolled.is_active OR enrolled.inactive_from>dates.date)
+        )` : sql``}
     ) SELECT roster.id,roster.name,count(expected.date)::int AS expected,
       count(*) FILTER(WHERE reg.state='submitted')::int AS submitted,
       count(*) FILTER(WHERE reg.state='locked')::int AS locked,

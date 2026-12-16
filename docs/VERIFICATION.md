@@ -350,6 +350,20 @@ conformance revision 599 passed. Native runtime, rendered Simulation, scoped
 period authoring and effective calendar assignments remain open.
 [Named calendar evidence](../artifacts/beta-polish-local/international-operations/calendar-catalogue/verification.json).
 
+The exact teaching-period picker in Insights was exercised with two named
+calendars containing the same term name and dates. The compiled browser selected
+both aggregates, opened a class in its chosen period, retained that selection after
+reload and recovered when the default was ambiguous. Dark captures covered
+320, 393 and 1,024 px, with a light mobile capture. PostgreSQL verified
+separate attendance and published results, a past period with dated exits,
+and refusal of future, intake and foreign periods. Compiled HTTP verified
+appointment revocation. An isolated copy-on-write run exposed a branch-only
+period to its appointed reader and left the source and sibling without it.
+All 20 backend and 2,392 mobile tests, both type checks, the backend build, all
+three Expo exports and conformance revision 600 passed. Native runtime and
+rendered Simulation checks remain open.
+[Insights teaching-period evidence](../artifacts/beta-polish-local/international-operations/insights-period-selection/verification.json).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

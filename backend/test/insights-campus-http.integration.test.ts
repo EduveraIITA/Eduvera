@@ -110,6 +110,7 @@ describe.runIf(enabled)('Campus filtering through authenticated Insights', () =>
     await other.login(f.teacher.username, password, f.schoolId);
     const root = `/api/v1/schools/${f.schoolId}`, staff = root + '/staff', analytics = root + '/analytics/campus/';
     const campus = (id: string) => analytics + '?campus_id=' + id;
+    const periods = (id: string) => analytics + 'teaching-periods/?campus_id=' + id;
     const workspace = '/api/v1/workspace/?projection_only=1';
     const scope = await db.selectFrom('staff_profiles').select('id')
       .where('school_id', '=', f.schoolId).where('user_id', '=', f.otherTeacher.id).executeTakeFirstOrThrow();
@@ -126,7 +127,11 @@ describe.runIf(enabled)('Campus filtering through authenticated Insights', () =>
     expect(surfaces.filter(surface => surface.key.startsWith('campus:'))).toMatchObject([{
       key: 'campus:' + f.south.id, href: '/areas/insights?scope=campus&campus_id=' + f.south.id,
     }]);
-    const result = await viewer.json(campus(f.south.id));
+    expect(await viewer.json(periods(f.south.id))).toMatchObject({ school_id: f.schoolId,
+      campus_id: f.south.id, teaching_periods: [{ id: f.termId, calendar_id: null }] });
+    expect((await viewer.request(periods(f.north.id))).status).toBe(403);
+    expect((await viewer.request(periods(f.south.id) + '&campus_id=' + f.south.id)).status).toBe(400);
+    const result = await viewer.json(campus(f.south.id) + '&teaching_period_id=' + f.termId);
     expect(result).toMatchObject({ school_id: f.schoolId, campus_id: f.south.id, portal: 'campus',
       campuses: [{ id: f.south.id, name: f.south.name }], classes: [{ id: f.classId }],
       attendance: { classes: [{ id: f.classId }] }, institution: { classes: [{ id: f.classId }] },
@@ -146,6 +151,8 @@ describe.runIf(enabled)('Campus filtering through authenticated Insights', () =>
     await owner.json(staff + '/responsibilities/' + current.id + '/revoke/', 'POST',
       { expected_revision: 1, reason: 'The synthetic appointment ended.' });
     expect((await viewer.request(campus(f.south.id))).status).toBe(403);
+    expect((await viewer.request(periods(f.south.id))).status).toBe(403);
+    expect((await viewer.request(campus(f.south.id) + '&teaching_period_id=' + f.termId)).status).toBe(403);
     const after = await viewer.json<typeof access>(workspace);
     expect(after.areas.flatMap(area => area.surfaces).some(surface => surface.key === 'campus:' + f.south.id)).toBe(false);
   }, 60_000);

@@ -5,7 +5,7 @@ import type { EXECUTION_EFFECT_KINDS } from "../campus-model-core/execution-effe
  * rewrite a stale lock unless this number is increased first, so accepting
  * platform drift always leaves a reviewed Simulation change in the diff.
  */
-export const SIMULATION_CONFORMANCE_REVISION = 599 as const;
+export const SIMULATION_CONFORMANCE_REVISION = 600 as const;
 
 export const SIMULATION_DATA_PLANE_CAPABILITIES = Object.freeze([
   "snapshot",
@@ -80,7 +80,7 @@ export const SIMULATION_CONFORMANCE_EVIDENCE = Object.freeze([
     proves: "The isolated authenticated application uses dated placements to scope principal snapshots and operational insights. Empty campus reports remain empty and filters cannot widen role or tenant access. An explicit campus appointment publishes only its current aggregate view and rejects sibling, future, revoked, named-learner and institution admin requests." },
   { id: "world:campus-insights-appointment", kind: "real_postgres", test_file: "backend/test/campus-insights-worlds.integration.test.ts",
     module_classes: ["AnalyticsModule", "StaffOperationsModule"], capabilities: ["snapshot", "queries", "commands"],
-    proves: "An actual copy-on-write branch creates a dated campus Insights appointment against its captured People and timetable data. The stale reviewed role revision is refused without activating access. The appointed staff account can read the bounded aggregate there, while the other campus, source world and sibling retain their original access. The Gate security starter uses the ordinary role and assignment writer in the same branch. Saving it alone grants nothing, the exact reviewed assignment grants Gate operation without departure approval, and Live and its sibling never receive the grant." },
+    proves: "An actual copy-on-write branch creates a dated campus Insights appointment against its captured People and timetable data. The stale reviewed role revision is refused without activating access. The appointed staff account discovers and reads an exact teaching period in its campus. A branch-only calendar and class remain unavailable to the source and sibling, and the other campus retains its original access. The Gate security starter uses the ordinary role and assignment writer in the same branch. Saving it alone grants nothing, the exact reviewed assignment grants Gate operation without departure approval, and Live and its sibling never receive the grant." },
   { id: "http:campus-policy-responsibilities", kind: "http_journey", test_file: "backend/test/timetable-campus-http.integration.test.ts",
     module_classes: ["SchedulePlanningModule", "OperatingRulesModule", "WorkspaceModule"], capabilities: ["queries", "commands"],
     proves: "Different campus term and QR appointments expose only their own settings and authorized campus choices. A building role cannot grant the permission, a future or revoked appointment cannot access the target and prior successful requests cannot be replayed after revocation. Institution topology and timetable management remain inaccessible." },

@@ -59,7 +59,9 @@ Recurring class timetable now includes named teaching periods and limits class
 and target choices to the selected calendar and year. Insights distinguishes
 parallel classes and applies the exact teaching period to selected class
 Analytics. Principal Insights counts historical placements within their supported
-dates. Named-calendar aggregate selection remains open.
+dates. Institution and campus Insights can also select one exact teaching period
+for aggregate attendance, assessments, registers and enrolment. The existing
+campus appointment and primary-placement scope continue to govern those reads.
 A course room now supplies the campus time zone during draft and publication.
 Online and off-site courses accept the reviewed scheduling zone. Publication
 checks for overlapping instants across local dates and retains accepted times

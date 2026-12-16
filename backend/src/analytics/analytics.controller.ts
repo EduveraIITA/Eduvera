@@ -10,6 +10,13 @@ export class AnalyticsController {
   report(@Req() request:AuthenticatedRequest,@Param('schoolId') schoolId:string,@Query() query:Record<string,string>) {
     return this.analytics.principalReport(request.authUser,schoolId,query);
   }
+  @Get(":portal/teaching-periods/")
+  @Header('Cache-Control', 'private, no-store')
+  teachingPeriods(@Req() request: AuthenticatedRequest, @Param("schoolId") schoolId: string,
+    @Param("portal") portal: string, @Query() query: Record<string, string>) {
+    return this.analytics.teachingPeriods(request.authUser, schoolId, portal, query);
+  }
+
   // Each audience is authorized independently inside the read model.
   // No generic staff permission may widen a family or assigned-class scope.
   @Get(":portal/")
