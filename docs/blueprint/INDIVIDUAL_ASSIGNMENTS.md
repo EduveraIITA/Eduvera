@@ -127,6 +127,11 @@ cannot complete a newer submission. Request changes requires useful feedback and
 creates learner work. Reviewed closes review work; feedback alone is an Update,
 not an invented acknowledgement task. Generic Work carries source IDs, neutral
 status and exact links, never submission text, file names or private feedback.
+The Work campus filter uses the class’s effective primary placement on the
+institution’s local date. It applies to Submit, Revise, Review and Waiting.
+Assignments with no confirmed class campus, including person-based offerings,
+remain visible in every authorized Work view. The filter does not change
+assignment or attempt permissions and exact links remain usable.
 Current native authority and exact open protocol eligibility are both required for
 an actionable handoff. Expired or closed protocol work cannot reappear as actionable
 merely because its native attempt still awaits review; the learner sees the actual

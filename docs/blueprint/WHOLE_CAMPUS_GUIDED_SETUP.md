@@ -42,6 +42,12 @@ pretend optional illustrations are missing institutional data. More complete
 surveys/imports may be offered later in context; do not invent unsupported import
 formats or automatically infer authority, attendance, access, occupancy or consent.
 
+Setup readiness counts current placements in active campuses. The staff check
+includes onboarding and active profiles. Its unplaced staff and class rows open
+those exact filtered Campus Setup lists. Completing a placement uses the existing
+dated editor. When there are several active campuses, the administrator chooses
+one before saving.
+
 ## Truthful progress and corrections
 
 Layout publication, available directions and operational readiness are separate

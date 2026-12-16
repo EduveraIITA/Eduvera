@@ -33,6 +33,30 @@ test('draft initialization follows selected-world time and retains original sour
   const event = source(), bytes = JSON.stringify(event), edit = eventInputFromSource(event); edit.sessions[0]!.title = 'Changed'; edit.audience.student_ids.push(student);
   assert.equal(JSON.stringify(event), bytes); assert.equal(edit.sessions[0]!.id, sessionId); assert.equal('revision' in edit.sessions[0]!, false);
 });
+test('new event suggestions round forward to a whole minute without changing saved or edited instants', () => {
+  for (const [now, expected] of [
+    ['2026-12-16T04:59:00.000Z', '2026-12-23T04:59:00.000Z'],
+    ['2026-12-16T04:59:00.001Z', '2026-12-23T05:00:00.000Z'],
+    ['2026-12-24T23:59:59.999Z', '2027-01-01T00:00:00.000Z'],
+  ] as const) {
+    const draft = newEventInput(now);
+    assert.equal(draft.starts_at, expected);
+    assert.equal(Date.parse(draft.ends_at) - Date.parse(draft.starts_at), 3 * 3600000);
+    assert.equal(draft.sessions[0]!.starts_at, draft.starts_at);
+    assert.equal(draft.sessions[0]!.ends_at, draft.ends_at);
+    assert.ok(Date.parse(draft.starts_at) >= Date.parse(now) + 7 * 86400000);
+    assert.ok(Date.parse(draft.starts_at) - (Date.parse(now) + 7 * 86400000) < 60000);
+  }
+  const saved = source(), start = '2026-11-03T08:00:13.456Z', end = '2026-11-03T11:00:13.456Z';
+  saved.starts_at = start; saved.ends_at = end; saved.sessions[0]!.starts_at = start; saved.sessions[0]!.ends_at = end;
+  const draft = eventInputFromSource(saved), reviewed = validateEventInput(draft, catalog, saved);
+  assert.equal(draft.starts_at, start); assert.equal(draft.ends_at, end);
+  assert.equal(reviewed.starts_at, start); assert.equal(reviewed.sessions[0]!.ends_at, end);
+  draft.starts_at = '2026-11-03T08:00:14.123Z'; draft.sessions[0]!.starts_at = draft.starts_at;
+  const edited = validateEventInput(draft, catalog, saved);
+  assert.equal(edited.starts_at, '2026-11-03T08:00:14.123Z');
+  assert.equal(edited.sessions[0]!.starts_at, edited.starts_at);
+});
 test('draft validation rejects invalid event/session windows and out-of-event source IDs', () => {
   const event = source(), valid = eventInputFromSource(event); assert.equal(validateEventInput(valid, catalog, event).title, valid.title);
   for (const patch of [{ ends_at: valid.starts_at }, { starts_at: 'invalid' }, { sessions: [{ ...valid.sessions[0]!, starts_at: '2000-01-01T00:00:00Z' }] }, { sessions: [{ ...valid.sessions[0]!, id: id(30) }] }, { sessions: [valid.sessions[0]!, valid.sessions[0]!] }, { checklist: [{ id: check, label: 'Water', required: true }] }]) assert.throws(() => validateEventInput({ ...valid, ...patch }, catalog, event));

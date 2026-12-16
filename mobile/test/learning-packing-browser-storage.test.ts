@@ -10,6 +10,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { scopeIdentity } from '../src/lib/api-policy';
 import { createBrowserDeviceStorage } from '../src/lib/device-storage-browser';
 import * as diaryPolicy from '../src/lib/learning-diary-policy';
+import * as workspaceLabels from '../src/lib/workspace-labels';
 
 const require = createRequire(import.meta.url), { JSDOM } = require('jsdom'), { createRoot } = require('react-dom/client');
 const crypto = webcrypto as unknown as Crypto, hash = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -29,39 +30,66 @@ async function raw(factory: IDBFactory, work: (store: IDBObjectStore) => IDBRequ
 }
 /** Mount the real component, including its packing effect and Switch handler.
  * The independent server diary command port throws if a device check touches it. */
-async function mount(factory: IDBFactory, session: Context, run: (h: any) => Promise<void>, selected: { studentId?: string; date?: string; loseWriteReply?: boolean } = {}) {
+async function mount(factory: IDBFactory, session: Context, run: (h: any) => Promise<void>, selected: { studentId?: string; date?: string; loseWriteReply?: boolean; self?: boolean; width?: number; filter?: string; includeUpdates?: boolean } = {}) {
   const dom = new JSDOM('<div id="root"></div>'), previous = { window: globalThis.window, document: globalThis.document };
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
   const storage = createBrowserDeviceStorage({ indexedDB: () => factory, crypto: () => crypto });
-  const studentId = selected.studentId ?? learner, date = selected.date ?? day, requests: string[] = [], exports: any = {}; let domainEffects = 0;
+  const studentId = selected.studentId ?? learner, date = selected.date ?? day, requests: string[] = [], destinations: string[] = [], exports: any = {}; let domainEffects = 0;
   const item = { id: itemId, title: 'Pack laboratory notebook', body: 'Bring your laboratory notebook and material kit.', date, published_at: '2026-11-07T08:00:00Z', item_type: 'homework', item_type_label: 'Practice', completed: false, acknowledged: false, requires_acknowledgement: false, author_name: 'Neha Rao' };
+  const items = selected.includeUpdates ? [item, { ...item, id: id(50), title: 'Already acknowledged', body: 'Class update', item_type: 'notice', item_type_label: 'Update', completed: null, acknowledged: true, requires_acknowledgement: true }, { ...item, id: id(51), title: 'Read the reminder', body: 'Reminder', item_type: 'notice', item_type_label: 'Update', completed: null, requires_acknowledgement: true }] : [item];
   const children = ({ children }: any) => React.createElement('div', null, children);
+  const View = ({ onLayout, children }: React.PropsWithChildren<{ onLayout?: (event: { nativeEvent: { layout: { width: number } } }) => void }>) => {
+    React.useLayoutEffect(() => { onLayout?.({ nativeEvent: { layout: { width: selected.width ?? 353 } } }); }, [onLayout]);
+    return React.createElement('div', null, children);
+  };
+  type PressableProps = React.PropsWithChildren<{ accessibilityLabel?: string; accessibilityState?: { selected?: boolean }; onPress?: () => void; style?: (input: { pressed: boolean }) => Array<{ minWidth?: string | number } | null> }>;
+  const Pressable = ({ children, accessibilityLabel, accessibilityState, onPress, style }: PressableProps) => React.createElement('button', {
+    'aria-label': accessibilityLabel, 'aria-pressed': accessibilityState?.selected, onClick: onPress,
+    'data-min-width': Object.assign({}, ...(style?.({ pressed: false }) ?? [])).minWidth,
+  }, children);
+  const reactNative = { View, Text: children, Pressable, useWindowDimensions: () => ({ fontScale: 1 }), StyleSheet: { create: (styles: unknown) => styles }, Switch: ({ value, disabled, accessibilityLabel, onValueChange }: any) => React.createElement('input', { type: 'checkbox', checked: value, disabled, 'aria-label': accessibilityLabel, onChange: () => onValueChange(!value) }) };
+  const compile = (filename: string) => ts.transpileModule(readFileSync(new URL(filename, import.meta.url), 'utf8'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
+  const controlModules: Record<string, unknown> = {
+    react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': reactNative,
+    'react-native-safe-area-context': {}, 'phosphor-react-native/src/icons/Info': {}, 'phosphor-react-native/src/icons/Check': {}, 'phosphor-react-native/src/icons/CaretDown': {},
+    './theme': { useTheme: () => ({ colors: {} }) }, './Icon': {}, './AssistantMark': {}, './components': {}, './DisclosureBody': {}, './Motion': {},
+  };
+  const controls = {} as typeof import('../src/ui/DomainControls');
+  runInNewContext(compile('../src/ui/DomainControls.tsx'), { exports: controls, require: (name: string) => { assert.ok(name in controlModules, name); return controlModules[name]; } });
   const dependencies: Record<string, unknown> = {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
-    'react-native': { View: children, Text: children, Switch: ({ value, disabled, accessibilityLabel, onValueChange }: any) => React.createElement('input', { type: 'checkbox', checked: value, disabled, 'aria-label': accessibilityLabel, onChange: () => onValueChange(!value) }) },
+    'react-native': reactNative,
     'expo-crypto': { CryptoDigestAlgorithm: { SHA256: 'SHA-256' }, digestStringAsync: async (algorithm: string, value: string) => { assert.equal(algorithm, 'SHA-256'); return hash(value); } },
     '../lib/device-storage': { ...storage, setItemAsync: async (...args: Parameters<typeof storage.setItemAsync>) => { await storage.setItemAsync(...args); if (selected.loseWriteReply) throw new Error('Local write reply lost after commit'); }, WHEN_UNLOCKED_THIS_DEVICE_ONLY: 6 }, '../auth/SessionProvider': { useSession: () => session },
     '../lib/api': { getApiOrigin: () => session.origin, captureApiContext: () => ({ assertCurrent() {} }) },
-    '../lib/query': { useApi: (path: string | null) => { if (path) requests.push(path); return { data: path ? { student: { id: studentId }, date, items: [item], schedule: [] } : undefined, isError: false, isPending: false, isRefetching: false, refetch: async () => { domainEffects++; throw new Error('Packing must not refresh server learning evidence.'); } }; } },
+    '../lib/query': { useApi: (path: string | null) => {
+      if (path) requests.push(path);
+      const student = { id: studentId };
+      const data = !path ? undefined : path.startsWith('/api/v1/screens/student/home/') ? { student } : selected.self ? { results: items } : { student, date, items, schedule: [] };
+      return { data, isError: false, isPending: false, isRefetching: false, refetch: async () => { domainEffects++; throw new Error('Packing must not refresh server learning evidence.'); } };
+    } },
     '../lib/native-pending-action': { useNativePendingAction: () => ({ locked: false, busy: false, error: '', action: null, run() { domainEffects++; throw new Error('A private packing check must not report completion.'); }, recover() { domainEffects++; throw new Error('No packing server command exists.'); } }) },
     '../lib/use-operation-context': { useOperationContext: () => () => () => undefined },
-    '../lib/learning-diary-policy': diaryPolicy, '../lib/learning-authoring-policy': {},
+    '../lib/learning-diary-policy': diaryPolicy, '../lib/learning-authoring-policy': {}, '../lib/workspace-labels': workspaceLabels,
 
     '../ui/Alert': { Alert: { alert() { assert.fail('Packing must not open a workspace review.'); } } },
 
-    '../ui/components': { Page: children, ListGroup: children, Section: ({ title, children }: any) => React.createElement('section', null, React.createElement('h2', null, title), children), Notice: ({ message }: any) => React.createElement('p', null, message), Row: ({ title }: any) => React.createElement('div', null, title), Empty: ({ title }: any) => React.createElement('p', null, title) },
-    '../ui/DomainControls': { Disclosure: children, SegmentedControl: () => null },
-    '../ui/BackNavigation': { useCampusNavigation: () => ({ onNavigate() {} }), useScreenExitGuard() {} }, '../ui/TemporalField': { TemporalField: () => null },
+    '../ui/components': { Page: ({ subtitle, children }: React.PropsWithChildren<{ subtitle: string }>) => React.createElement('div', null, React.createElement('p', { 'data-subtitle': true }, subtitle), children), ListGroup: children, Section: ({ title, children }: any) => React.createElement('section', null, React.createElement('h2', null, title), children), Notice: ({ message }: any) => React.createElement('p', null, message), Row: ({ title, detail }: any) => React.createElement('div', { 'data-entry': title }, title, detail), Empty: ({ title }: any) => React.createElement('p', null, title) },
+    '../ui/DomainControls': { Disclosure: children, SegmentedControl: controls.SegmentedControl },
+    '../ui/BackNavigation': { useCampusNavigation: () => ({ onNavigate: (href: string) => destinations.push(href) }), useScreenExitGuard() {} }, '../ui/TemporalField': { TemporalField: () => null },
     '../ui/theme': { useTheme: () => ({ colors: { ink: '#111' } }) },
   };
-  runInNewContext(ts.transpileModule(readFileSync(new URL('../src/features/LearningDiary.tsx', import.meta.url), 'utf8'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText,
+  runInNewContext(compile('../src/features/LearningDiary.tsx'),
     { exports, Error, Date, URLSearchParams, require(name: string) { assert.ok(name in dependencies, name); return dependencies[name]; } });
   const root = createRoot(dom.window.document.getElementById('root')), checkbox = () => dom.window.document.querySelector('input[type="checkbox"]') as HTMLInputElement;
   try {
-    await act(async () => root.render(React.createElement(exports.LearningPersonalDiary, { href: '/areas/learning/diary', studentId, self: false, date })));
-    for (let turn = 0; checkbox()?.disabled && !dom.window.document.body.textContent?.includes('scope-bound') && !dom.window.document.body.textContent?.includes('could not be verified') && turn < 200; turn++) await act(async () => { await new Promise(resolve => setTimeout(resolve, 1)); });
-    assert.ok(checkbox(), 'The actual preparation checklist must render its Switch.');
-    await run({ checkbox, requests, domainEffects: () => domainEffects, text: () => dom.window.document.body.textContent ?? '', async toggle() { await act(async () => checkbox().click());
+    const href = `/areas/messages/diary?${new URLSearchParams({ scope: selected.self ? 'self' : 'dependent', student_id: studentId, ...(selected.filter ? { filter: selected.filter } : {}), page: '1' })}`;
+    await act(async () => root.render(React.createElement(exports.LearningPersonalDiary, { href, studentId, self: !!selected.self, date })));
+    if (!selected.self) {
+      for (let turn = 0; checkbox()?.disabled && !dom.window.document.body.textContent?.includes('scope-bound') && !dom.window.document.body.textContent?.includes('could not be verified') && turn < 200; turn++) await act(async () => { await new Promise(resolve => setTimeout(resolve, 1)); });
+      assert.ok(checkbox(), 'The actual preparation checklist must render its Switch.');
+    }
+    await run({ document: dom.window.document, checkbox, requests, destinations, domainEffects: () => domainEffects, text: () => dom.window.document.body.textContent ?? '', async toggle() { await act(async () => checkbox().click());
       for (let turn = 0; checkbox().disabled && turn < 200; turn++) await act(async () => { await new Promise(resolve => setTimeout(resolve, 1)); }); } });
   } finally { await act(async () => root.unmount()); Object.assign(globalThis, { ...previous, IS_REACT_ACT_ENVIRONMENT: false }); dom.window.close(); }
 }
@@ -78,6 +106,34 @@ test('actual diary preparation Switch loads and persists privately across encryp
     assert.deepEqual(JSON.parse((await storage.getItemAsync(prefix(session)))!), { [itemId]: true });
     await mount(factory, session, async h => { assert.equal(h.checkbox().disabled, false); assert.equal(h.checkbox().checked, true); await h.toggle(); assert.equal(h.checkbox().checked, false); });
     assert.deepEqual(JSON.parse((await storage.getItemAsync(prefix(session)))!), { [itemId]: false });
+  }
+});
+
+test('diary dates and attention filters stay readable at narrow widths without changing scoped reads', async () => {
+  const selectedDate = '2027-01-01';
+  for (const [self, width] of [[true, 280], [false, 353], [false, 660]] as const) {
+    await mount(new IDBFactory(), context(), async h => {
+      const expectedSubtitle = self ? '25 Dec 2026 – 8 Jan 2027' : '1 Jan 2027';
+      assert.equal(h.document.querySelector('[data-subtitle]').textContent, expectedSubtitle);
+      assert.match(h.document.querySelector('[data-entry="Pack laboratory notebook"]').textContent, /Practice · 1 Jan 2027 · Neha Rao/);
+      const expectedRead = self ? `/api/v1/diary/?student_id=${learner}&date_from=2026-12-25&date_to=2027-01-08` : `/api/v1/screens/parent/diary/?date=2027-01-01&student_id=${learner}`;
+      assert.ok(h.requests.includes(expectedRead));
+      const attention = h.document.querySelector('[aria-label="Needs attention, 2 entries"]') as HTMLButtonElement;
+      assert.equal(attention.textContent, 'Attention2');
+      assert.equal(attention.getAttribute('aria-pressed'), 'true');
+      assert.equal(attention.getAttribute('data-min-width'), width < 460 ? '40%' : '72');
+      assert.match(h.text(), /Read the reminder/);
+      assert.doesNotMatch(h.text(), /Already acknowledged/);
+      const practice = h.document.querySelector('[aria-label="Practice"]') as HTMLButtonElement;
+      await act(async () => practice.click());
+      const destination = new URL(h.destinations[0], 'https://campus.example');
+      assert.equal(destination.pathname, '/areas/messages/diary');
+      assert.equal(destination.searchParams.get('filter'), 'homework');
+      assert.equal(destination.searchParams.get('student_id'), learner);
+      assert.equal(destination.searchParams.get('scope'), self ? 'self' : 'dependent');
+      assert.equal(destination.searchParams.has('page'), false);
+      assert.equal(h.domainEffects(), 0);
+    }, { self, width, date: selectedDate, filter: 'attention', includeUpdates: true });
   }
 });
 test('actual diary keeps preparation separate by actor, campus, origin, Simulation run, learner and date', async () => {

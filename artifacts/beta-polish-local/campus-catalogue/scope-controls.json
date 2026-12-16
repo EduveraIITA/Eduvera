@@ -1,0 +1,57 @@
+{
+  "captures": [
+    {
+      "name": "43-class-location",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "44-placement",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "45-add-campus",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "46-campus-end",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "35-add-device",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "47-approval",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "48-type-end",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "49-equipment-end",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "50-south",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "51-south-detail",
+      "width": 393,
+      "overflow": 0
+    }
+  ],
+  "writes": [],
+  "blocked": [],
+  "errors": []
+}

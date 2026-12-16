@@ -94,17 +94,34 @@ function LeaveForm({ selected, context, writer, onClose, onSaved,medicalDocument
   const disabled = writer.locked || picking;
   useScreenExitGuard({dirty: !writer.pending && (!!start || !!end || !!file || !medicalDocument && !!reason.trim()),blocked: writer.busy || picking,title: 'Leave this unsent request?',message: 'Your unsent leave form and selected document will be lost. A retained submitted action stays recoverable.'});
   const medicalAvailable = !medicalDocument || context?.categories.some(item => item.value === 'medical') === true;
+  const canReview = !disabled && medicalAvailable && (!medicalDocument || !!file) && !!start && !!end && reason.trim().length >= 5;
   async function pick() { setPicking(true); setError(''); try { const transport = captureApiContext(); const next = await chooseLeaveDocument(context?.constraints); transport.assertCurrent(); writer.assertCurrentView(); if (next) choose(next); } catch (cause) { setError(errorText(cause)); } finally { setPicking(false); } }
-  async function save() { setError(''); try { if (!medicalAvailable || medicalDocument && !file) throw new Error('Choose a supporting document for an available medical leave category.'); const body = newLeaveBody({ studentId: selected.studentId, category: medicalDocument ? 'medical' : category, start, end, reason, file, constraints: context?.constraints }); const record = await writer.run({ kind: 'create', studentId: selected.studentId, leaveId: null, action: null, sourceFingerprint: null, body, file }); if (record) await onSaved(record); } catch (cause) { setError(errorText(cause)); } }
+  async function save(body: ReturnType<typeof newLeaveBody>) {
+    setError('');
+    try {
+      const record = await writer.run({ kind: 'create', studentId: selected.studentId, leaveId: null, action: null, sourceFingerprint: null, body, file });
+      if (record) await onSaved(record);
+    } catch (cause) { setError(errorText(cause)); }
+  }
+  function review() {
+    if (!canReview) return;
+    setError('');
+    try {
+      const body = newLeaveBody({ studentId: selected.studentId, category: medicalDocument ? 'medical' : category, start, end, reason, file, constraints: context?.constraints });
+      Alert.alert('Submit this leave request?', `${selected.label} · ${leaveDay(body.starts_on)} to ${leaveDay(body.ends_on)}`, [
+        { text: 'Keep editing', style: 'cancel' }, { text: 'Submit request', onPress: () => void save(body) },
+      ]);
+    } catch (cause) { setError(errorText(cause)); }
+  }
   return <>
     <ScreenBack fallbackHref={leaveChoiceHref(selected)} title="Back to leave requests" disabled={writer.busy || picking} />
-    <Section title={medicalDocument ? 'Submit a medical supporting document' : `Apply for ${selected.relationship === 'self' ? 'your leave' : `${selected.label}'s leave`}`}>{medicalDocument ? <Notice message={medicalAvailable ? 'This creates a medical leave request with the supporting certificate. Campus review and school approval remain separate from attendance decisions.' : 'Medical leave is not currently available in the returned campus options.'} /> : <><DomainText>Primary reason</DomainText><ChoiceMenu label="Leave category" value={category} options={(context?.categories ?? categories).map(item => ({ value: item.value, label: item.label }))} disabled={disabled} onChange={value => setCategory(value as LeaveCategory)} /></>}</Section>
+    <Section title={medicalDocument ? 'Submit a medical supporting document' : `Apply for ${selected.relationship === 'self' ? 'your leave' : `${selected.label}'s leave`}`}>{medicalDocument ? <Notice message={medicalAvailable ? 'This creates a medical leave request with the supporting certificate. Campus review and school approval remain separate from attendance decisions.' : 'Medical leave is not currently available in the returned campus options.'} /> : <ChoiceMenu label="Leave category" showLabel value={category} options={(context?.categories ?? categories).map(item => ({ value: item.value, label: item.label }))} disabled={disabled} onChange={value => setCategory(value as LeaveCategory)} />}</Section>
     <Section title="Leave timeline"><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}><View style={{ flexGrow: 1, flexBasis: '46%', minWidth: 130 }}><DateField label="From date" value={start} onChange={setStart} disabled={disabled} /></View><View style={{ flexGrow: 1, flexBasis: '46%', minWidth: 130 }}><DateField label="To date" value={end} onChange={setEnd} disabled={disabled} /></View></View>{leaveDate(start) && leaveDate(end) && end >= start ? <DomainText>{leaveDuration(start, end)} calendar days · The complete range must fit an active enrollment term.</DomainText> : null}</Section>
-    <Field label="Reason for leave" value={reason} onChangeText={setReason} maxLength={2000} multiline editable={!disabled && !medicalDocument} />
+    <Field label="Reason for leave" value={reason} placeholder="e.g. An appointment during school hours" onChangeText={setReason} maxLength={2000} multiline editable={!disabled && !medicalDocument} />
     <Section title="Supporting document">{context?.constraints.medical_document_after_days !== null && context?.constraints.medical_document_after_days !== undefined ? <Notice message={`Medical leave longer than ${context.constraints.medical_document_after_days} calendar days requires a supporting document.`} /> : <DomainText>Campus policy may require supporting documents for medical leave. Submission will explain any missing evidence.</DomainText>}{file ? <><Row variant="plain" icon="files" title={file.name} detail={`${Math.ceil(file.size / 1024)} KB · Verified ${titleOf(file.type.split('/')[1]!)}`} /><ControlButton title="Remove selected document" disabled={disabled} onPress={() => choose(null)} /></> : null}<ControlButton title={file ? 'Choose another document' : 'Add document'} busy={picking} disabled={writer.locked} onPress={() => void pick()} /><DomainText>PDF, JPEG and PNG · up to the current 10 MiB limit.</DomainText></Section>
     {context?.guardians.length ? <Section title="Leave signing contacts">{context.guardians.map(guardian => <Row variant="plain" separator key={guardian.id} title={guardian.guardian.name} status={guardian.can_authorize_leave ? 'Current leave signing contact' : 'Contact relationship · no current signing authority'} />)}</Section> : null}
     <Notice message="Leave signing and school approval are separate; submission does not mean approval." />{error ? <Notice tone="danger" message={error} /> : null}
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><ControlButton title="Close draft" disabled={disabled} onPress={onClose} /><ControlButton title={medicalDocument ? 'Submit document for medical review' : 'Submit leave request'} kind="primary" disabled={disabled || !medicalAvailable || medicalDocument && !file || !start || !end || reason.trim().length < 5} onPress={() => Alert.alert('Submit this leave request?', `${selected.label} · ${start} to ${end}`, [{ text: 'Keep editing', style: 'cancel' }, { text: 'Submit request', onPress: () => void save() }])} /></View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><ControlButton title="Close draft" disabled={disabled} onPress={onClose} /><ControlButton title={medicalDocument ? 'Submit document for medical review' : 'Submit leave request'} kind="primary" disabled={!canReview} onPress={review} /></View>
   </>;
 }
 function LeaveDetail({ record, relationship, canAuthorize, schoolReview, writer, constraints, refresh }: { record: LeaveRecord; relationship?: LeaveSelection['relationship']; canAuthorize: boolean; schoolReview: boolean; writer: Writer; constraints?: LeaveConstraints; refresh(): Promise<void> }) {

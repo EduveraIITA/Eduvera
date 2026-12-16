@@ -23,6 +23,13 @@ test('civil window validates range, leap overflow, optional last day and bounded
   assert.equal(calendarDateReason('  Correcting dates  '), 'Correcting dates');
   assert.throws(() => calendarDateReason('x'));
 });
+test('important date validation identifies only invalid text fields', () => {
+  assert.throws(() => calendarDateFields({ ...values, title: '', category: '' }), { message: 'Use a title from 2 to 160 characters.' });
+  assert.throws(() => calendarDateFields({ ...values, category: 'x' }), { message: 'Use a category from 2 to 80 characters.' });
+  assert.throws(() => calendarDateFields({ ...values, title: '', category: 'x' }), { message: 'Use a title from 2 to 160 characters. Use a category from 2 to 80 characters.' });
+  assert.throws(() => calendarDateFields({ ...values, description: 'x'.repeat(4001) }), { message: 'Keep the description to 4000 characters or less.' });
+  assert.equal(calendarDateFields({ ...values, category: '' }).category_label, 'Campus date');
+});
 test('publish receipt binds exact school and reviewed fields before its new source read', () => {
   const fields = calendarDateFields(values), action = pending('publish', fields), receipt = { ...item, ...fields, revision: 1 };
   assert.equal(calendarDateRefreshPath(receipt, action), `${root}/${id}`);

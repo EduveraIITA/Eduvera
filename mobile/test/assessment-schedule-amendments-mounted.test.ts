@@ -8,6 +8,7 @@ import ts from 'typescript';
 import { examRoomCapacityLabel, examRoomChoice, examRoomLocationLabel } from '../src/lib/assessment-authoring';
 import * as policy from '../src/lib/assessment-schedule-amendments';
 import * as temporal from '../src/lib/browser-temporal';
+import * as assessmentPresentation from '../src/lib/assessment-presentation';
 const require=createRequire(import.meta.url),{JSDOM}=require('jsdom'),{createRoot}=require('react-dom/client');
 const source=readFileSync(new URL('../src/features/AssessmentScheduleAmendmentScreen.tsx',import.meta.url),'utf8');
 const id=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
@@ -22,7 +23,7 @@ async function harness(run:(h:any)=>Promise<void>){
  let detail=structuredClone(fixture),epoch=0,obsolete=false,retained:any=null,blocked=false,dirty=false,reviewed=0;
  const fields=new Map<string,(value:string)=>void>(),requests:any[]=[],sent:any[]=[],recovered:any[]=[];
  const View=({children}:any)=>React.createElement('div',null,children),Button=({title,onPress,disabled}:any)=>React.createElement('button',{disabled,onClick:onPress},title);
- const input=({label,value,onChangeText,onChange,editable,disabled}:any)=>{fields.set(label,onChangeText??onChange);return React.createElement('input',{'aria-label':label,value,readOnly:true,disabled:disabled||editable===false});};
+ const input=({label,value,onChangeText,onChange,editable,disabled,placeholder}:any)=>{fields.set(label,onChangeText??onChange);return React.createElement('input',{'aria-label':label,value,placeholder,readOnly:true,disabled:disabled||editable===false});};
  const writer={busy:false,get locked(){return obsolete||!!retained;},get action(){return retained;},get obsolete(){return obsolete;},resumeHref:null,error:'',
   run:async(value:any)=>{sent.push(value);},recover:async()=>{recovered.push(true);},reviewed(){reviewed++;obsolete=false;}};
  const dependencies:any={react:React,'react/jsx-runtime':require('react/jsx-runtime'),'react-native':{View,Text:View,Switch:({value,onValueChange,accessibilityLabel,disabled}:any)=>React.createElement('input',{type:'checkbox',checked:value,onChange:()=>onValueChange(!value),'aria-label':accessibilityLabel,disabled})},
@@ -38,6 +39,7 @@ async function harness(run:(h:any)=>Promise<void>){
   '../lib/assessment-authoring':{ examRoomCapacityLabel, examRoomChoice, examRoomLocationLabel },
   '../lib/assessment-schedule-amendments':policy,
   '../lib/browser-temporal':temporal,
+  '../lib/assessment-presentation':assessmentPresentation,
   '../ui/BackNavigation':{ScreenBack:()=>null,useCampusNavigation:()=>({onNavigate(){},complete(){}}),useScreenExitGuard:(value:any)=>{dirty=value.dirty;}},
   '../ui/components':{Button,Page:({title,children}:any)=>React.createElement('main',null,title,children),Section:({title,children}:any)=>React.createElement('section',null,title,children),Field:input,
    Notice:({message}:any)=>React.createElement('p',null,message),Empty:({title}:any)=>React.createElement('p',null,title),Loading:()=>null,Row:({title,detail}:any)=>React.createElement('p',null,title,detail)},
@@ -49,7 +51,7 @@ async function harness(run:(h:any)=>Promise<void>){
  const renderer=createRoot(dom.window.document.getElementById('root'));
  const render=()=>act(async()=>{renderer.render(React.createElement(exports.AssessmentScheduleAmendmentScreen,{href:`/areas/assessments/manage?assessment=${assessment}&edit=schedule-amendment`,schoolId:school,assessmentId:assessment}));});
  const button=(title:string)=>[...dom.window.document.querySelectorAll('button')].find((value:any)=>value.textContent===title) as HTMLButtonElement;
- const h={sent,requests,recovered,text:()=>dom.window.document.body.textContent??'',dirty:()=>dirty,reviewed:()=>reviewed,
+ const h={sent,requests,recovered,text:()=>dom.window.document.body.textContent??'',dirty:()=>dirty,reviewed:()=>reviewed,placeholder:(label:string)=>dom.window.document.querySelector(`input[aria-label="${label}"]`)?.getAttribute('placeholder'),
   input:async(label:string,value:string)=>act(async()=>{assert.ok(fields.has(label),label);fields.get(label)!(value);}),
   click:async(title:string)=>act(async()=>{assert.ok(button(title),title);button(title).click();}),disabled:(title:string)=>button(title).disabled,
   block(){blocked=true;},async changeSource(){detail={...detail,assessment:{...detail.assessment,revision:3},exam_operation:{...detail.exam_operation,sitting:{...detail.exam_operation.sitting,revision:3}}};await render();},
@@ -59,7 +61,8 @@ async function harness(run:(h:any)=>Promise<void>){
 }
 async function edit(h:any){await h.input('New date and time · UTC','2026-11-10T11:00:00.000Z');await h.input('Duration in minutes','90');await h.input('Room or hall',secondRoom);await h.input('Reason for changing the published schedule','Original hall closed for repairs.');}
 test('mounted schedule editor requires an impact review before dispatching the exact revised time and room',async()=>harness(async h=>{
- assert.match(h.text(), /9:00.*UTC/i);await edit(h);assert.equal(h.dirty(),true);assert.equal(h.sent.length,0);await h.click('Review schedule impact');
+ assert.match(h.text(), /10 Nov 2026 · 9:00.*10:00.*UTC/i); assert.equal((h.text().match(/10 Nov 2026/g)??[]).length,1);
+ assert.equal(h.placeholder('Reason for changing the published schedule'),'e.g. The examination room is unavailable');await edit(h);assert.equal(h.dirty(),true);assert.equal(h.sent.length,0);await h.click('Review schedule impact');
  assert.match(h.text(),/Review the schedule revision.*Candidates retained: 1.*Duties needing confirmation: 1/s);assert.equal(h.sent.length,0);
  await h.click('Publish revised arrangements');assert.equal(h.sent.length,1);assert.equal(h.sent[0].body.scheduled_at,'2026-11-10T11:00:00.000Z');assert.equal(h.sent[0].body.space_id,secondRoom);assert.equal(h.sent[0].body.preview_hash,'a'.repeat(64));
 }));

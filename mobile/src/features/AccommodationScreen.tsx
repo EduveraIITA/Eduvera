@@ -1,4 +1,5 @@
 import { ResidentialOutingReview } from './ResidentialOutings';
+import { AccommodationAccessChoice } from './AccommodationAccessChoice';
 import { countLabel, resourceTagLabel } from '../lib/workspace-labels';
 import { useAccommodationOptions } from '../lib/use-accommodation-options';
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
@@ -67,6 +68,28 @@ function stayStatus(stay: Pick<StayRecord, 'state' | 'actual_move_in_at' | 'actu
   return stateLabel(stay.state);
 }
 
+function accommodationDisplayTime(subject = 'Times') {
+  let deviceZone: string | undefined;
+  try {
+    const timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (timeZone) {
+      new Intl.DateTimeFormat('en-IN', { timeZone });
+      deviceZone = timeZone;
+    }
+  } catch {
+    // Some platforms do not expose a usable device time zone.
+  }
+  return {
+    label: deviceZone ? `${subject} shown in your device’s time zone (${deviceZone}).` : `${subject} shown in UTC.`,
+    format: (value: string) => domainDate(value, deviceZone ?? 'UTC'),
+  };
+}
+
+const allocationLabels: Record<AccommodationRoom['allocation_mode'], string> = {
+  whole_room: 'Whole room · exclusive',
+  shared: 'Shared sleeping places',
+};
+
 function occupancyLabel(room: AccommodationRoom) {
   if (room.occupied_places === undefined) return undefined;
   if (room.allocation_mode === 'whole_room') return room.occupied_places ? 'Room occupied' : 'No move-in recorded';
@@ -92,6 +115,7 @@ function AccommodationList({ school, href, root, params, change, write, onSetup,
     <Section title="Residential outing"><ResidentialOutingReview school={school} href={href} onNavigate={onNavigate} /></Section>
   </> : <Empty title="This outing is unavailable" />;
   if (data.view === 'rooms' && !data.can_manage) return <Empty title="Room setup belongs to its responsible team" message="Your own arrangements remain available in Stays." />;
+  const time = accommodationDisplayTime('Stay times');
   return <>
     {data.view === 'stays' || data.can_offer ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
       {data.view === 'stays' ? <View style={{ flex: 1, minWidth: 160 }}><DomainText>{data.totals.active} active{data.totals.offered ? ` · ${data.totals.offered} awaiting response` : ''}</DomainText></View> : null}
@@ -102,9 +126,9 @@ function AccommodationList({ school, href, root, params, change, write, onSetup,
       <View style={{ flexGrow: 1, flexBasis: 240, minWidth: 0 }}><SearchField label={view === 'rooms' ? 'Find room' : 'Find stay'} placeholder={view === 'rooms' ? 'Campus, hostel, room or code' : 'Resident, campus, hostel or room'} value={draft} onChangeText={setDraft} onSubmit={() => updateFilters({ search: draft.trim(), page: '1' })} onClear={() => { setDraft(''); updateFilters({ search: '', page: '1' }); }} /></View>
       <ChoiceMenu showLabel label="Accommodation status" value={state} options={[{ value: 'active', label: view === 'rooms' ? 'Active' : 'Open' }, { value: 'closed', label: view === 'rooms' ? 'Inactive' : 'Closed' }, { value: 'all', label: 'All' }]} onChange={value => updateFilters({ state: value, page: '1' })} />
     </View>
-    {data.view === 'rooms' ? data.rooms.length ? <ListGroup><View style={{ paddingHorizontal: 16 }}>{data.rooms.map((room, index) => <Row key={room.id} variant="plain" separator={index > 0} title={room.location_label ?? room.space.label} detail={[`${room.room_type.label} · ${countLabel(room.sleeping_capacity, 'sleeping place')}`, room.allocation_mode === 'whole_room' ? 'Whole-room allocation' : 'Shared-place allocation'].filter(Boolean).join('\n')} status={room.active ? occupancyLabel(room) ?? 'Active residential use' : 'Inactive'} icon="accommodation" onPress={() => change({ room_id: room.id })} />)}</View></ListGroup> : <Empty title={search ? 'No matching rooms' : state === 'closed' ? 'No inactive rooms' : state === 'active' ? 'No active rooms' : 'No rooms to show'}
+    {data.view === 'rooms' ? data.rooms.length ? <ListGroup><View style={{ paddingHorizontal: 16 }}>{data.rooms.map((room, index) => <Row key={room.id} variant="plain" separator={index > 0} title={room.location_label ?? room.space.label} detail={`${room.room_type.label} · ${countLabel(room.sleeping_capacity, 'sleeping place')}\n${allocationLabels[room.allocation_mode]}`} status={room.active ? occupancyLabel(room) ?? 'Active residential use' : 'Inactive'} icon="accommodation" onPress={() => change({ room_id: room.id })} />)}</View></ListGroup> : <Empty title={search ? 'No matching rooms' : state === 'closed' ? 'No inactive rooms' : state === 'active' ? 'No active rooms' : 'No rooms to show'}
         message={!search && state === 'all' ? 'Use Room setup to register a residential room and its sleeping capacity.' : undefined} />
-      : data.stays.length ? <ListGroup><View style={{ paddingHorizontal: 16 }}>{data.stays.map((stay, index) => <Row key={stay.id} variant="plain" separator={index > 0} title={stay.resident.label} detail={`${stay.room_location_label ?? stay.room.label}${stay.place ? ` · ${stay.place.label}` : ''}\n${domainDate(stay.planned_starts_at)} – ${domainDate(stay.planned_ends_at)}`} status={stayStatus(stay)} icon="accommodation" onPress={() => change({ stay_id: stay.id })} />)}</View></ListGroup> : <Empty title={search ? 'No matching stays' : 'No stays in this view'} message="Offers, resident responses and actual moves stay together." />}
+      : data.stays.length ? <><DomainText>{time.label}</DomainText><ListGroup><View style={{ paddingHorizontal: 16 }}>{data.stays.map((stay, index) => <Row key={stay.id} variant="plain" separator={index > 0} title={stay.resident.label} detail={`${stay.room_location_label ?? stay.room.label}${stay.place ? ` · ${stay.place.label}` : ''}\n${time.format(stay.planned_starts_at)} – ${time.format(stay.planned_ends_at)}`} status={stayStatus(stay)} icon="accommodation" onPress={() => change({ stay_id: stay.id })} />)}</View></ListGroup></> : <Empty title={search ? 'No matching stays' : 'No stays in this view'} message="Offers, resident responses and actual moves stay together." />}
     {data.can_manage && view === 'stays' ? <Disclosure title="Residential outings"><ResidentialOutingReview school={school} href={href} onNavigate={onNavigate} /></Disclosure> : null}
     {data.can_manage?<Disclosure title="Room setup"><ControlButton title="Add room" disabled={write.locked} onPress={()=>onSetup('room')}/><ControlButton title="Room types" disabled={write.locked} onPress={()=>onSetup('types')}/></Disclosure>:null}
     <DomainPages page={data.pagination.page} hasMore={data.pagination.page * data.pagination.page_size < data.pagination.total} onChange={page => updateFilters({ page: String(page) })} />
@@ -128,15 +152,15 @@ function RoomView({ root, href, room, change, write, saved }: {href:string;saved
       ...(room.location_label ? [{ label: 'Location', value: room.location_label }] : []),
       { label: 'Type', value: room.room_type.label }, { label: 'Sleeping capacity', value: String(room.sleeping_capacity) },
       ...(occupancyLabel(room) ? [{ label: 'Occupancy', value: occupancyLabel(room)! }] : []),
-      { label: 'Allocation', value: room.allocation_mode === 'whole_room' ? 'Whole room · exclusive' : 'Shared sleeping places' },
+      { label: 'Allocation', value: allocationLabels[room.allocation_mode] },
     ]} />
     <DomainText>{room.allocation_mode === 'whole_room' ? 'One stay reserves this room exclusively.' : 'Each stay uses one sleeping place; named beds are optional.'}</DomainText>
     {options.data?.can_offer && room.active ? <Button title="Assign this room" disabled={write.locked} onPress={() => change({ offer: '1' })} /> : null}
     {options.data?.can_manage?<ControlButton title="Edit room use" disabled={write.locked} onPress={()=>setEdit(true)}/>:null}
     {room.allocation_mode === 'shared' ? <Section title="Named places">
-      {room.places.length ? <DomainText>Bed status reflects the current room records. Assignments still check availability for the selected dates.</DomainText> : null}
+      {room.places.length ? <DomainText>Bed status reflects the current room records. Assignments still check availability for the selected dates.</DomainText> : <DomainText>No individual beds have been named for this room.</DomainText>}
       {room.occupied_without_named_place ? <DomainText>{countLabel(room.occupied_without_named_place, 'move-in')} without a named bed.</DomainText> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {room.places.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {room.places.map(value => {
           const status = value.status ? bedStatus[value.status] : undefined;
           return <View key={value.id} style={{ flexBasis: 140, flexGrow: 1 }}>
@@ -146,7 +170,7 @@ function RoomView({ root, href, room, change, write, saved }: {href:string;saved
               onPress={options.data?.can_manage && !write.locked ? () => setPlace(value) : undefined} />
           </View>;
         })}
-      </View>
+      </View> : null}
       {options.data?.can_manage && room.active ? <ControlButton title="Add named place" disabled={write.locked} onPress={() => setPlace('new')} /> : null}
     </Section> : null}
     <InfoDisclosure title="Furnishings and resources">{room.furnishings.length ? room.furnishings.map(item => <Row key={item.id} variant="plain" title={item.label} detail={resourceTagLabel(item.asset_tag) || undefined} status={item.state ? stateLabel(item.state) : undefined} icon="resources" />) : <DomainText>No furnishings are recorded in this view. Room capacity does not imply an inventory.</DomainText>}{room.furnishings_has_more ? <DomainText>More furnishings exist in the owning resource records.</DomainText> : null}</InfoDisclosure>
@@ -204,12 +228,14 @@ function StayOffer({ root, href, saved, initialRoomId, repairId, write }: { root
       const interval=accommodationPlannedInterval(starts,ends);await write.run({path:`${root}/stays`,body:{expected_revision:0,arrangement_basis:basis,resident_person_id:resident!.id,room_id:selectedRoom!.id,...(eligibilityReview.length?{hostel_eligibility_review:eligibilityReview}:{}),place_id:placeId||null,coordinator_person_id:responsible!.id,recorder_person_id:moveRecorder!.id,repair_id:repairId??null,origin_space_id:null,origin_note:origin.trim(),...interval,instructions:instructions.trim(),access_mode:access}});}catch(cause){setClockError(cause instanceof Error?cause.message:'The campus clock could not be confirmed.');}finally{pending.current=false;setPreparing(false);}};
   if (options.isPending) return <Loading />;
   if (options.error || !options.data || !options.data.can_offer) return <Empty title="Room assignment is unavailable" message={options.error?.message ?? 'Your current responsibility does not allow this arrangement.'} onRetry={() => { void options.refetch(); }} />;
+  const time = accommodationDisplayTime();
   const choose = (person: AccommodationRef) => { if (selecting === 'room') { setRoom(person); setPlaceId(''); } else if (selecting === 'resident') setResident(person); else if (selecting === 'coordinator') setCoordinator(person); else setRecorder(person); setSelecting(null); setConfirmed(false); };
   return <><View style={selecting||addRoom?{display:'none'}:undefined}>
     {clock.error||clockError||!now?<><Notice tone="warning" message={clockError||clock.error||'Confirm the selected campus clock before planning dates.'}/><ControlButton title="Refresh campus clock" disabled={write.busy||preparing} onPress={()=>{void clock.read().catch(cause=>setClockError(String(cause)));}}/></>:null}
     {reviewing ? <Section title={basis === 'resident_offer' ? 'Review offer' : 'Review assignment'}>
       {staleReview?<><Notice tone="warning" message="The room, people or arrangement changed. Your entries are kept; review these current details before confirming."/><ControlButton title="Review current arrangement details" disabled={locked} onPress={()=>{setReviewFingerprint(currentFingerprint);setConfirmed(false);setEligibilityConfirmed(false);}}/></>:null}
-      <Row title={resident?.label ?? ''} detail={`${selectedRoom?.location_label ?? selectedRoom?.space.label}${placeId ? ` · ${selectedRoom?.places.find(place => place.id === placeId)?.label ?? ''}` : ''}\n${domainDate(starts)} – ${domainDate(ends)}\nCoordinator · ${responsible?.label}\nMove recorder · ${moveRecorder?.label}`} status={basis === 'resident_offer' ? 'Resident response required' : 'Coordinator allocation'} icon="accommodation" />
+      <DomainText>{time.label}</DomainText>
+      <Row title={resident?.label ?? ''} detail={`${selectedRoom?.location_label ?? selectedRoom?.space.label}${placeId ? ` · ${selectedRoom?.places.find(place => place.id === placeId)?.label ?? ''}` : ''}\n${time.format(starts)} – ${time.format(ends)}\nCoordinator · ${responsible?.label}\nMove recorder · ${moveRecorder?.label}`} status={basis === 'resident_offer' ? 'Resident response required' : 'Coordinator allocation'} icon="accommodation" />
       <Notice message={basis === 'resident_offer' ? 'This holds a place for the resident to accept or decline. No move-in or key issue is recorded.' : 'This assigns the room under your authority. It does not claim resident consent, a physical move or key custody.'} />
       <DomainText>{access === 'no_tracked_item' ? 'No tracked access item is needed.' : access === 'existing_access' ? 'Existing access is retained; no temporary return is implied.' : 'A temporary tracked access item must be issued and returned through Resources.'}</DomainText>
       {hostelRules.length ? <Section title="Hostel eligibility">{hostelRules.map(rule => <Facts key={rule.hostel_id} items={[
@@ -228,8 +254,8 @@ function StayOffer({ root, href, saved, initialRoomId, repairId, write }: { root
       {options.data.can_manage?<ControlButton title="Add room" disabled={locked} onPress={()=>setAddRoom(true)}/>:null}
       {selectedRoom?.places.filter(place => place.active).length ? <Section title="Named place · optional"><Button title="Any available sleeping place" kind={!placeId ? 'primary' : 'secondary'} disabled={locked} onPress={() => setPlaceId('')} />{selectedRoom.places.filter(place => place.active).map(place => <Button key={place.id} title={place.label} kind={placeId === place.id ? 'primary' : 'secondary'} disabled={locked} onPress={() => setPlaceId(place.id)} />)}</Section> : null}
       <OperationsTimeField now={clock.now} label="Planned from" precision="minute" value={starts} onChange={setStarts} disabled={write.locked||preparing||!now} /><OperationsTimeField now={clock.now} label="Planned until" precision="minute" value={ends} onChange={setEnds} disabled={write.locked||preparing||!now} />
-      <Section title="Access arrangement"><DomainText>Choose one access option to enable review once the person, room, and dates are set.</DomainText>{(['no_tracked_item', 'existing_access', 'tracked_required'] as AccessMode[]).map(value => <Button key={value} title={value === 'no_tracked_item' ? 'No tracked item needed' : value === 'existing_access' ? 'Keep existing access' : 'Temporary item · return required'} kind={access === value ? 'primary' : 'secondary'} disabled={locked} onPress={() => setAccess(value)} />)}</Section>
-      <Field label="Instructions · optional" value={instructions} onChangeText={setInstructions} editable={!locked} multiline maxLength={2000} /><Field label="Original location · optional" value={origin} onChangeText={setOrigin} editable={!locked} maxLength={300} />
+      <Section title="Access arrangement"><DomainText>Choose an access option.</DomainText><AccommodationAccessChoice value={access} disabled={locked} onChange={setAccess} />{access === 'tracked_required' ? <DomainText>After saving, an authorized person can issue the item in Resources when it is handed over, then link it to the stay.</DomainText> : null}</Section>
+      <Field label="Instructions · optional" value={instructions} onChangeText={setInstructions} editable={!locked} placeholder="e.g. Collect the room key from reception" multiline maxLength={2000} /><Field label="Original location · optional" value={origin} onChangeText={setOrigin} editable={!locked} placeholder="e.g. North campus, Room 12" maxLength={300} />
       <Button title={`Coordinator · ${responsible?.label ?? 'Choose a person'}`} kind="secondary" disabled={locked} onPress={() => setSelecting('coordinator')} /><Button title={`Move recorder · ${moveRecorder?.label ?? 'Choose a person'}`} kind="secondary" disabled={locked} onPress={() => setSelecting('recorder')} />
       
       <Button title={basis === 'resident_offer' ? 'Review offer' : 'Review assignment'} disabled={locked || !valid} onPress={() => {setReviewFingerprint(currentFingerprint);setConfirmed(false);setEligibilityConfirmed(false);setReviewing(true);}} />
@@ -240,18 +266,20 @@ function StayView({ root, stay, write, accepted, readError, onRetry, onNavigate,
   const [action, setAction] = useState<StayAction | 'link_access' | null>(null), [manage, setManage] = useState(false), [details, setDetails] = useState(false);
   const acceptedKey=useRef(accepted?.key);useEffect(()=>{if(accepted?.key&&acceptedKey.current!==accepted.key&&accepted.sourceId===stay.id&&!write.busy&&!write.pending){acceptedKey.current=accepted.key;setAction(null);}},[accepted?.key,write.busy,write.pending]);
   if (stay.recovery_only) return <><Empty title="Accommodation responsibility needs review" message="Private resident and room details are unavailable. Restore the missing responsibility through an authorized handoff." />{stay.allowed_actions.reassign ? <StayActionForm root={root} stay={stay} action="reassign" write={write} readError={readError} onClose={() => setAction(null)} /> : null}</>;
+  const time = accommodationDisplayTime();
   const primary = (['accept', 'accept_extension', 'record_response', 'move_in', ...(stay.overstayed ? ['move_out' as const] : []), 'close'] as StayAction[]).find(value => stay.allowed_actions[value]);
   const secondary = (['decline', 'move_out', 'decline_extension', 'change_end', 'extend', 'cancel', 'correct_move', 'reassign'] as StayAction[]).filter(value => stay.allowed_actions[value] && value !== primary);
   return <>{readError?<Empty title="Current stay access could not refresh" message={`${readError} Your unsaved action is kept.`} onRetry={onRetry}/>:null}<View style={readError ? { display: 'none' } : { gap: 16 }}>
+    <DomainText>{time.label}</DomainText>
     <Facts items={[
       { label: 'Status', value: stayStatus(stay) },
       { label: 'Room', value: [stay.room_location_label ?? stay.room.label, stay.place?.label].filter(Boolean).join(' · ') },
-      stay.actual_move_out_at ? { label: 'Move-out recorded', value: domainDate(stay.actual_move_out_at) }
-        : stay.actual_move_in_at ? { label: 'Move-in recorded', value: domainDate(stay.actual_move_in_at) }
-          : { label: 'Planned start', value: domainDate(stay.planned_starts_at) },
-      { label: 'Planned end', value: domainDate(stay.planned_ends_at) },
+      stay.actual_move_out_at ? { label: 'Move-out recorded', value: time.format(stay.actual_move_out_at) }
+        : stay.actual_move_in_at ? { label: 'Move-in recorded', value: time.format(stay.actual_move_in_at) }
+          : { label: 'Planned start', value: time.format(stay.planned_starts_at) },
+      { label: 'Planned end', value: time.format(stay.planned_ends_at) },
     ]} />
-    {stay.proposed_ends_at ? <Notice tone="warning" message={`New end proposed: ${domainDate(stay.proposed_ends_at)}. The current arrangement stays until accepted.`} /> : null}
+    {stay.proposed_ends_at ? <Notice tone="warning" message={`New end proposed: ${time.format(stay.proposed_ends_at)}. The current arrangement stays until accepted.`} /> : null}
     {stay.overstayed ? <Notice tone="warning" message="No move-out is recorded. The expected end does not make this place empty." /> : null}
     {stay.route_unavailable ? <Notice tone="warning" message="A responsible person cannot receive the next step. An authorized handoff is needed." /> : null}
     {!action && primary ? <Button title={actionLabels[primary]} disabled={write.locked} onPress={() => setAction(primary)} /> : null}
@@ -273,8 +301,8 @@ function StayView({ root, stay, write, accepted, readError, onRetry, onNavigate,
     </Section> : null}
     {stay.repair ? <Section title="Related repair"><Row title={stay.repair.label} status={stateLabel(stay.repair.state)} onPress={stay.repair.href ? () => onNavigate(stay.repair!.href!) : undefined} /><DomainText>Repair verification, movement and key return are separate records.</DomainText></Section> : null}
     <Button title={details ? 'Hide arrangement details' : 'Arrangement details'} kind="secondary" onPress={() => setDetails(!details)} />
-    {details ? <Section title="Arrangement details"><DomainText>{stay.arrangement_basis === 'coordinator_allocation' ? 'Assigned by coordinator' : 'Resident offer'}{`\nCoordinator · ${stay.coordinator.label}\nMove recorder · ${stay.recorder.label}`}{stay.instructions ? `\n${stay.instructions}` : ''}{stay.origin_space || stay.origin_note ? `\nOriginal location · ${stay.origin_space?.label ?? stay.origin_note}` : ''}{stay.destination_space || stay.destination_note ? `\nActual destination · ${stay.destination_space?.label ?? stay.destination_note}` : ''}</DomainText><Notice message="Arrangement, resident response, observed movement, key custody and repair verification retain separate evidence." />{stay.access_mode === 'existing_access' && stay.allowed_actions.link_access ? <Button title="Link existing access" kind="secondary" disabled={write.locked} onPress={() => setAction('link_access')} /> : null}</Section> : null}
-    <Disclosure title="Stay history" defaultOpen={historyPage > 1}>{stay.history.map(entry => <Row key={entry.id} variant="plain" title={entry.movement_retracted ? 'Move record retracted' : stateLabel(entry.action)} detail={`${entry.actor_label} · Recorded ${domainDate(entry.occurred_at)}${entry.observed_at ? `\nObserved ${domainDate(entry.observed_at)}${entry.method ? ` · ${stateLabel(entry.method)}` : ''}` : ''}${entry.note ? `\n${entry.note}` : ''}`} />)}<DomainPages page={historyPage} hasMore={historyPage * stay.history_pagination.page_size < stay.history_pagination.total} onChange={page => change({ history_page: String(page) })} /></Disclosure>
+    {details ? <Section title="Arrangement details"><DomainText>{stay.arrangement_basis === 'coordinator_allocation' ? 'Assigned by coordinator' : 'Resident offer'}{`\nCoordinator · ${stay.coordinator.label}\nMove recorder · ${stay.recorder.label}`}{stay.instructions ? `\n${stay.instructions}` : ''}{stay.origin_space || stay.origin_note ? `\nOriginal location · ${stay.origin_space?.label ?? stay.origin_note}` : ''}{stay.destination_space || stay.destination_note ? `\nActual destination · ${stay.destination_space?.label ?? stay.destination_note}` : ''}</DomainText><Notice message="The room arrangement, resident’s response, move-in or move-out, key handovers and returns, and repair checks are recorded separately." />{stay.access_mode === 'existing_access' && stay.allowed_actions.link_access ? <Button title="Link existing access" kind="secondary" disabled={write.locked} onPress={() => setAction('link_access')} /> : null}</Section> : null}
+    <Disclosure title="Stay history" defaultOpen={historyPage > 1}>{stay.history.map(entry => <Row key={entry.id} variant="plain" title={entry.movement_retracted ? 'Move record retracted' : stateLabel(entry.action)} detail={`${entry.actor_label} · Recorded ${time.format(entry.occurred_at)}${entry.observed_at ? `\nObserved ${time.format(entry.observed_at)}${entry.method ? ` · ${stateLabel(entry.method)}` : ''}` : ''}${entry.note ? `\n${entry.note}` : ''}`} />)}<DomainPages page={historyPage} hasMore={historyPage * stay.history_pagination.page_size < stay.history_pagination.total} onChange={page => change({ history_page: String(page) })} /></Disclosure>
   </View></>;
 }
 function StayActionForm({ root, stay:latestStay, action, write, readError, onClose }: { root: string; stay: StayDetail; action: StayAction; write: RecordedWrite; readError?:string; onClose: () => void }) {
@@ -300,13 +328,14 @@ function StayActionForm({ root, stay:latestStay, action, write, readError, onClo
     await write.run({ sourceId: stay.id, path: `${root}/stays/${encodeURIComponent(stay.id)}/actions`, body });
     }catch(cause){setError(cause instanceof Error?cause.message:'The current stay or campus clock could not be confirmed.');}finally{pending.current=false;setPreparing(false);}
   };
+  const time = accommodationDisplayTime();
   return <Section title={actionLabels[action]}>
     {stale?<><Notice tone="warning" message="This stay changed. Your entries are kept; review current responsibility and arrangement before saving."/><ControlButton title="Use current stay and keep my entries" disabled={locked} onPress={()=>{setBasis(latestStay);setConfirmed(false);}}/></>:null}
     {clock.error||!now?<><Notice tone="warning" message={clock.error||'Confirm the selected campus clock before recording this action.'}/><ControlButton title="Refresh campus clock" disabled={locked} onPress={()=>{void clock.read().catch(cause=>setError(String(cause)));}}/></>:null}
     {action === 'record_response' ? <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Button title="Place offer" kind={responseFor === 'offer' ? 'primary' : 'secondary'} disabled={locked} onPress={() => setResponseFor('offer')} />{!stay.recovery_only && stay.proposed_ends_at ? <Button title="Proposed end date" kind={responseFor === 'extension' ? 'primary' : 'secondary'} disabled={locked} onPress={() => setResponseFor('extension')} /> : null}<Button title="Accepted" kind={response === 'accept' ? 'primary' : 'secondary'} disabled={locked} onPress={() => setResponse('accept')} /><Button title="Declined" kind={response === 'decline' ? 'primary' : 'secondary'} disabled={locked} onPress={() => setResponse('decline')} /></View><Notice message="You are recording an actual response with its source. You are not signing in as the resident." /></> : null}
     {observation ? <><OperationsTimeField now={clock.now} label={action === 'record_response' ? 'Response observed at' : 'Move observed at'} value={observed} onChange={value => { setObserved(value); setConfirmed(false); }} disabled={locked} maximumDate={now?new Date(now):undefined} /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(['in_person', 'phone', 'written'] as const).map(value => <Button key={value} title={stateLabel(value)} kind={method === value ? 'primary' : 'secondary'} disabled={locked} onPress={() => setMethod(value)} />)}</View></> : null}
     {changesEnd ? <><OperationsTimeField now={clock.now} label={action === 'change_end' ? 'New planned end' : 'Proposed end'} precision="minute" value={ends} onChange={value => { setEnds(value); setConfirmed(false); }} disabled={locked} /><DomainText>{action === 'change_end' ? 'The assignment changes after a fresh capacity check. No resident response is recorded.' : 'The current end date remains until the resident responds.'}</DomainText></> : null}
-    {action === 'correct_move' ? <><Section title="Move to correct">{stay.history.filter(entry => ['move_in', 'move_out', 'correct_move', 'moved_in', 'moved_out', 'move_corrected', 'movement_corrected'].includes(entry.action) && !entry.movement_retracted).map(entry => <Button key={entry.id} title={`${stateLabel(entry.action)} · ${entry.observed_at ? domainDate(entry.observed_at) : domainDate(entry.occurred_at)}`} kind={receiptId === entry.id ? 'primary' : 'secondary'} disabled={locked} onPress={() => { setReceiptId(entry.id); setMovement(entry.movement_kind ?? (entry.action.includes('out') ? 'move_out' : 'move_in')); if (entry.observed_at) setObserved(entry.observed_at); setConfirmed(false); }} />)}</Section><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Button title="Move-in" kind={movement === 'move_in' ? 'primary' : 'secondary'} disabled={locked} onPress={() => setMovement('move_in')} /><Button title="Move-out" kind={movement === 'move_out' ? 'primary' : 'secondary'} disabled={locked} onPress={() => setMovement('move_out')} /></View><LabeledSwitch label="Retract a move that did not happen" value={retract} onChange={setRetract} disabled={locked} /><Notice message="Corrections retain the original evidence and recheck actual occupancy. Key custody and repair verification stay separate." /></> : null}
+    {action === 'correct_move' ? <><Section title="Move to correct"><DomainText>{time.label}</DomainText>{stay.history.filter(entry => ['move_in', 'move_out', 'correct_move', 'moved_in', 'moved_out', 'move_corrected', 'movement_corrected'].includes(entry.action) && !entry.movement_retracted).map(entry => <Button key={entry.id} title={`${stateLabel(entry.action)} · ${entry.observed_at ? time.format(entry.observed_at) : time.format(entry.occurred_at)}`} kind={receiptId === entry.id ? 'primary' : 'secondary'} disabled={locked} onPress={() => { setReceiptId(entry.id); setMovement(entry.movement_kind ?? (entry.action.includes('out') ? 'move_out' : 'move_in')); if (entry.observed_at) setObserved(entry.observed_at); setConfirmed(false); }} />)}</Section><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Button title="Move-in" kind={movement === 'move_in' ? 'primary' : 'secondary'} disabled={locked} onPress={() => setMovement('move_in')} /><Button title="Move-out" kind={movement === 'move_out' ? 'primary' : 'secondary'} disabled={locked} onPress={() => setMovement('move_out')} /></View><LabeledSwitch label="Retract a move that did not happen" value={retract} onChange={setRetract} disabled={locked} /><Notice message="Corrections retain the original evidence and recheck actual occupancy. Key custody and repair verification stay separate." /></> : null}
     {needsDestination ? <Field label="Actual destination" value={destination} onChangeText={setDestination} editable={!locked} placeholder="Returned to original room, left campus…" maxLength={300} /> : null}
     {action === 'reassign' ? <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Button title="Coordinator" kind={responsibility === 'coordinator' ? 'primary' : 'secondary'} disabled={locked} onPress={() => { setResponsibility('coordinator'); setPerson(null); }} /><Button title="Move recorder" kind={responsibility === 'recorder' ? 'primary' : 'secondary'} disabled={locked} onPress={() => { setResponsibility('recorder'); setPerson(null); }} /></View><Button title={person?.label ?? 'Choose next person'} kind="secondary" disabled={locked} onPress={() => setPicking(true)} />{picking ? <AccommodationChoices root={root} kind="people" appRequired context={{ stay_id: stay.id }} write={write} onClose={() => setPicking(false)} onSelected={next => { setPerson(next); setPicking(false); }} /> : null}</> : null}
     {action === 'close' && !stay.recovery_only ? <Notice message={`${stay.actual_move_out_at ? 'Move-out is recorded.' : 'Move-out is not recorded.'} ${stay.access_settled ? 'Required access is settled.' : 'Temporary access is unresolved.'} The owning service rechecks every closure condition.`} /> : null}
@@ -324,9 +353,10 @@ function LinkAccess({ root, stay, write, onClose }: { root: string; stay: StayRe
   let id = pending?.loan_id ?? reference.trim();
   if (id.startsWith('/areas/resources?')) id = domainParams(id).get('loan_id') ?? '';
   const valid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
+  const time = accommodationDisplayTime();
   return <Section title={pending ? 'Link the saved issue' : 'Link an existing access loan'}>
     <Notice message="This links the custody record to the stay. Issue, return and move records are recorded separately." />
-    {pending ? <Row title={pending.item.label} detail={`Issued ${domainDate(pending.issued_at)}`} status="Return required" />
+    {pending ? <><DomainText>{time.label}</DomainText><Row title={pending.item.label} detail={`Issued ${time.format(pending.issued_at)}`} status="Return required" /></>
       : <><Field label="Existing loan reference or custody link" value={reference} onChangeText={setReference} editable={!write.locked} />
         <LabeledSwitch label="Return required for this stay" value={required} onChange={setRequired} disabled={write.locked || stay.access_mode === 'tracked_required'} /></>}
     <Field label="Note · optional" value={note} onChangeText={setNote} editable={!write.locked} maxLength={1000} />

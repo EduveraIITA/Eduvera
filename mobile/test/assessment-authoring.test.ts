@@ -17,6 +17,7 @@ const creationReceipt = () => ({id:assessment,school_id:school,revision:1,status
 
 test('assessment planning binds class year, independent reviewers and exact physical arrangements',()=>{
   const value=body(); assert.equal(value.class_section_id,classId); assert.equal(value.title,'Science paper'); assert.equal(value.maximum_marks,100.25); assert.equal(value.venue,'Hall'); assert.equal(value.weight_percent,null); assert.deepEqual(value.invigilator_user_ids,[invigilator]); assert.deepEqual(assessmentAuthoringChoices(workspace,cycle!,classId!).classes.map(value=>value.id),[classId]);
+  assert.throws(()=>assessmentPlanPayload(workspace,{...plan,cycle:''},actor!,now,'Asia/Kolkata'), /Choose a cycle and a course, or a class and subject\./);
   for(const patch of [{classId:otherClass},{moderator:actor},{space:'foreign'},{invigilators:[invigilator!,invigilator!]},{scheduled:now},{maximum:'100.123'},{weight:'101'},{policy:'foreign'}])assert.throws(()=>assessmentPlanPayload(workspace,{...plan,...patch},actor!,now,'Asia/Kolkata'));
 });
 test('staff class tests keep the owning teacher and only their actual class subjects',()=>{

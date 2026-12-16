@@ -47,7 +47,7 @@ export function AppFeedbackScreen() {
       <Text style={{ color: colors.muted, fontSize: 15, lineHeight: 22 }}>Tell the ThatCampus team what worked or what we could improve. Leave out passwords and private campus information.</Text>
       {status === 'sent' ? <Notice tone="success" message="Thanks. Your feedback was sent." /> : null}
       {status === 'failed' ? <Notice tone="danger" message="We couldn’t confirm your feedback was sent. Your text is still here. Please try again." /> : null}
-      <Field label="Your feedback" value={message} onChangeText={value => {
+      <Field label="Your feedback" placeholder="e.g. It would help if I could find my schedule faster." value={message} onChangeText={value => {
         if (dispatching.current) return;
         if (value.trim() !== message.trim()) attempt.current = null;
         setMessage(value);

@@ -33,11 +33,13 @@ test('mounted assessment editor independently reviews and creates physical cours
   const previous = { window: globalThis.window, document: globalThis.document };
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
   const sent: NativePendingInput[] = [], inputs = new Map<string, (value: string) => void>();
+  const inputProps = new Map<string, { showLabel?: boolean; placeholder?: string }>();
   const Box = ({ children }: any) => React.createElement('div', null, children);
   const TitledBox = ({ children, title }: any) => React.createElement('section', null, title, children);
   const Button = ({ title, onPress, disabled }: any) => React.createElement('button', { onClick: onPress, disabled }, title);
-  const Input = ({ label, value, onChange, onChangeText, options }: any) => {
+  const Input = ({ label, value, onChange, onChangeText, options, showLabel, placeholder }: any) => {
     inputs.set(label, onChangeText ?? onChange);
+    inputProps.set(label, { showLabel, placeholder });
     return React.createElement('label', null, label, value, options?.map((option: any) => React.createElement('span', { key: option.value }, option.label)));
   };
   const dependencies: Record<string, unknown> = {
@@ -74,6 +76,9 @@ test('mounted assessment editor independently reviews and creates physical cours
   });
   try {
     await openPlan('direct-course', `${href}&offering_id=${offering}`);
+    for (const label of ['Cycle', 'Participants', 'Course', 'Assessment type']) assert.equal(inputProps.get(label)?.showLabel, true, label);
+    assert.equal(inputProps.get('Title')?.placeholder, 'e.g. Midterm assessment');
+    assert.equal(inputProps.get('Venue')?.placeholder, 'e.g. Room 101 or online');
     assert.match(text(), /Distributed Systems.*register uses enrollment/s);
     await enter('Assessment type', 'exam');
     assert.match(text(), /candidate list uses enrollment on the exam date and is frozen when you schedule/);
@@ -81,7 +86,11 @@ test('mounted assessment editor independently reviews and creates physical cours
     await enter('Date and time · Asia/Kolkata', scheduled);
     await click('Review assessment');
     assert.match(text(), /future examination time.*current bookable space/);
+    const reviewButton = [...dom.window.document.querySelectorAll('button')].find(value => value.textContent === 'Review assessment')!;
+    assert.match(reviewButton.previousElementSibling?.textContent ?? '', /future examination time.*current bookable space/);
+    assert.equal([...dom.window.document.querySelectorAll('p')].filter(value => /future examination time.*current bookable space/.test(value.textContent ?? '')).length, 1);
     await enter('Room or hall', room!);
+    assert.doesNotMatch(text(), /future examination time.*current bookable space/);
     await click('Review assessment');
     assert.match(text(), /Choose between 1 and 20 distinct current invigilators/);
     await click('Invigilator: Ananya Sen');
@@ -104,6 +113,7 @@ test('mounted assessment editor independently reviews and creates physical cours
         // Switch in both directions so an earlier participant selector cannot leak into this plan.
         await enter('Participants', participants === 'class' ? 'course' : 'class');
         await enter('Participants', participants);
+        if (participants === 'class') for (const label of ['Class', 'Subject']) assert.equal(inputProps.get(label)?.showLabel, true, label);
         await enter('Assessment type', kind);
         await enter('Title', `${participants} ${kind}`);
         await enter('Date and time · Asia/Kolkata', scheduled);

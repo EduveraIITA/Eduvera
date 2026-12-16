@@ -46,6 +46,21 @@ Rules:
 
 Relational attributes include capacity, accessibility, bookability and lifecycle status. `attributes` is reserved for non-authoritative extension metadata; authorization, capacity and identity never depend on an opaque JSON field.
 
+Campus Setup's hierarchy shows place codes and recorded room details on each
+row. Search results identify the full parent path and offer child creation for
+active containers. Repeated entry keeps the selected parent and clears the
+previous room's details. Returning from an editor keeps expanded branches
+open within the current Campus Setup visit.
+
+Campus Setup can record a separate exam seating limit and optional AV notes.
+The exam limit can be lower than the general capacity, including when desks
+are spaced differently for a sitting. With no exam limit, Assessments uses
+the general capacity. PostgreSQL checks both values on the same room record
+so an older editor cannot accidentally lower the general capacity below a saved
+exam limit. Omitted fields keep their current values. AV notes are descriptive
+and visible to exam planners and invigilators through their current access.
+[PostgreSQL check constraints](https://www.postgresql.org/docs/17/ddl-constraints.html#DDL-CONSTRAINTS-CHECK-CONSTRAINTS).
+
 Rules:
 
 - a parent must be in the same institution and campus;
@@ -63,14 +78,48 @@ Rules:
 
 `campus_resource_holdings` places that type at a campus and optionally a space. Individual holdings may carry an asset tag and always have quantity one; pooled holdings carry quantity. State is deliberately bounded to available, unavailable or retired. Maintenance workflows and financial asset accounting remain outside this module.
 
-The Add resource type form also accepts a UTF-8 CSV file or pasted text with up
-to 100 types. Types belong to the institution's catalogue and are available
-across its campuses. Use `name,code,category,tracking_mode,unit_label,is_active`.
+Campus Setup can record manufacturer, model, next inspection, expiry, warranty
+end and maintenance-contract end on the holding. Individually tracked items
+can also record a serial number alongside the campus asset tag. A pooled date
+describes the entire holding. If copies need separate inspection or expiry
+dates, give each its own holding. These calendar dates are descriptive. Staff
+still use the existing Repairs and Resources workflows for changes in
+condition or custody.
+
+Only authorized catalogue editors can save these fields. Saves retain the
+existing revision and retained-action checks. A field omitted by an older
+client keeps its current value. Clearing a field sends an explicit null.
+Enter equipment details in the editor after a bulk import. There is no
+scheduled inspection reminder or automatic expiry action.
+
+Campus Setup accepts up to 100 places or equipment rows per reviewed CSV import
+into one selected campus. The downloadable templates contain only the accepted
+column headers. Places can reference an existing active parent or another row
+in the batch. Review shows the full parent path and code, including proposed
+ancestors. Locations for equipment must already exist on the selected campus
+when a place code is supplied. Review edits are local until the existing
+transactional import is submitted.
+
+Campus Setup shows separate counts for Places, Equipment and Resource types.
+Equipment counts holding records at the selected campus, including pooled rows.
+Resource types belong to the institution and remain discoverable across campuses
+even when there are no holdings. Both Campus Setup and the Resources catalogue
+offer a searchable list of types. Opening a type shows its tracking method,
+unit and authorized equipment in the current scope. Adding equipment from a
+type preselects it without creating a holding until the user saves.
+
+Resource types and the Add resource type form accept a UTF-8 CSV file or pasted
+text with up to 100 types and a 64 KiB limit. Use
+`name,code,category,tracking_mode,unit_label,is_active`.
 Name and code need values. Blank optional cells use the manual form defaults.
 Review shows the normalized values before submission. A duplicate code anywhere
 in the file or catalogue rejects the entire import. The batch uses the existing
 catalogue authorization and type writer, records the ordinary per-type events,
 and returns the original receipt on exact retry. It creates no equipment holdings.
+After import, **View resource types** filters the refreshed, authorized
+catalogue by receipt IDs.
+A repeated file can open matching existing types by code without a write.
+Neither imported codes nor the receipt grant access to a catalogue entry.
 
 ### Effective-dated placements
 
@@ -80,7 +129,14 @@ Placements preserve history. A move closes the prior row and creates a new row i
 
 Rules:
 
-- the selected home space belongs to the selected campus;
+- the selected home space is an active teaching place on a physical campus;
+- current and future home-room placements must be moved or cleared before the
+  room can be inactivated, changed to a non-teaching type or its campus made
+  virtual. Room names and parents within the same campus can still change.
+  A room referenced by class placement history keeps its original campus ID;
+- Campus Setup shows the canonical room path and code. A previously saved
+  ineligible room stays visible for correction and is excluded from the
+  available home-room count;
 - overlapping primary placements for the same class or staff member are rejected;
 - a placement cannot begin after it ends;
 - class placement normally follows academic-year boundaries, but an administrator may use another reviewed effective date;
@@ -119,6 +175,16 @@ The overview uses computed readiness rather than self-declared completion. Requi
 - mutations write an append-only setup audit and scoped event-outbox fact in the same transaction;
 - public-demo sessions remain read-only under the existing guard;
 - browser/database roles receive no direct table grants.
+
+Device and connection approval, pause, resume and revocation use the existing
+administrator scope and registration service. Clients that see
+`supports_source_receipts` retain a command ID with the exact request. The
+source change, audit, event and receipt commit together. The existing
+transaction lock serializes retry and discard. A historical receipt can confirm
+an earlier phase even after the source changes. Campus Setup separately reads
+the current source status before reenabling its controls. Older clients and
+servers retain the compatible keyless path, with uncertain results inspected
+without an automatic resend. [PostgreSQL advisory locks](https://www.postgresql.org/docs/17/explicit-locking.html#ADVISORY-LOCKS).
 
 ## Migration and compatibility
 

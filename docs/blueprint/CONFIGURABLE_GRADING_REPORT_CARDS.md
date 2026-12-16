@@ -22,7 +22,7 @@ It supports configurable term/class and explicit course-offering schemes,
 continuous-assessment components,
 subject thresholds, grade bands, class-teacher and principal remarks, independent
 review, publication and corrected releases. It does not implement online testing,
-public rankings, transcripts, certificates, board-specific rules, promotion decisions
+public rankings, signed transcript issuance, certificates, board-specific rules, promotion decisions
 or institution-wide analytics.
 
 ## Roles and authority
@@ -132,10 +132,30 @@ calculation details. Simulation copies retain their run label and print a
 Simulation watermark on each page. The app refetches the exact learner and
 release before rendering the document.
 
+Staff who can open a published release can print or save an individual report
+or a packet. The release view offers consecutive groups of up to 40 learners
+for larger releases. Each learner starts on a new page. The action refetches
+the exact release through the existing batch read and checks its revision and
+every selected report before preparing any document. Drafts and reviewed but
+unpublished batches cannot be exported. The packet reuses the individual
+marksheet layout, frozen values and Simulation label. A browser uses its print
+dialog, including Save as PDF. Native uses the system print or share sheet.
+[Expo Print](https://docs.expo.dev/versions/latest/sdk/print/) ·
+[CSS fragmentation](https://www.w3.org/TR/css-break-3/).
+
 The layout follows common elements visible in [Khallikote Unitary University's grade sheet](https://kuu.ac.in/results/)
 and the credit and term reporting described in [IIIT Allahabad's M.Tech. ordinance](https://examcell.iiita.ac.in/pdf/10.05%20Ordinance%20for%20M%20Tech.pdf).
 The institution name, grades and release evidence come from ThatCampus records.
 Formal certification and signed issuance have their own workflow.
+
+Learners and authorized guardians can print an unsigned academic transcript
+from the current published report cards for the selected learner. Institution
+administrators can print one learner or the current group of learners from a
+published report release. The export refetches the exact selected learners
+and includes their latest published result per scheme. The document identifies
+each source release, preserves withheld results and the source grading policy,
+and does not calculate a new grade or GPA. Simulation exports retain the world
+label.
 
 ## Acceptance and remaining gates
 
@@ -143,7 +163,7 @@ Automated acceptance covers calculation, independent-review denial, family isola
 immutable publication, correction sequencing, demo seeding and responsive UI states.
 An institution must still approve its grade bands, assessment weights, absence policy,
 remark wording, correction SOP and printed form before live use. Board/university
-policy packs, promotion decisions, transcripts, certificates, longitudinal analytics,
+policy packs, promotion decisions, signed transcript issuance, certificates, longitudinal analytics,
 digital signatures and record-retention policy remain later slices.
 
 ## Institution result policies — owner extension, 26 October 2026

@@ -1,0 +1,77 @@
+{
+  "captures": [
+    {
+      "name": "29-places",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "30-add-place",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "31-edit-place",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "32-settings",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "33-edit-campus",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "34-connections",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "35-add-device",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "36-activity",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "37-classes",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "38-staff",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "39-small",
+      "width": 320,
+      "overflow": 0
+    },
+    {
+      "name": "40-small-types",
+      "width": 320,
+      "overflow": 0
+    },
+    {
+      "name": "41-small-new-type",
+      "width": 320,
+      "overflow": 0
+    },
+    {
+      "name": "42-wide",
+      "width": 1280,
+      "overflow": 0
+    }
+  ],
+  "writes": [],
+  "blocked": [],
+  "errors": []
+}

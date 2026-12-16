@@ -61,7 +61,9 @@ export function eventInputFromSource(event: NativeEvent): EventInput {
 export function newEventInput(now: string | number): EventInput {
   const instant = typeof now === 'number' ? now : Date.parse(now);
   if (!Number.isFinite(instant)) throw new Error('Confirm the selected campus clock before planning an event.');
-  const start = new Date(instant + 7 * 86400000).toISOString(), end = new Date(instant + 7 * 86400000 + 3 * 3600000).toISOString();
+  // Only the new-event suggestion is rounded; saved and user-entered instants retain their precision.
+  const startMs = Math.ceil((instant + 7 * 86400000) / 60000) * 60000;
+  const start = new Date(startMs).toISOString(), end = new Date(startMs + 3 * 3600000).toISOString();
   return { event_type: 'other', subject_id: null, title: '', description: '', venue: '', space_id: null, starts_at: start, ends_at: end, audience: { mode: 'school', class_section_ids: [], student_ids: [] }, participation_requirement: 'optional', requires_rsvp: true, requires_guardian_consent: false, payment_required: false, payment_amount_paise: null, payment_due_on: null, sessions: [{ title: 'Main programme', session_type: 'general', venue: '', space_id: null, use_event_space: true, starts_at: start, ends_at: end, attendance_mode: 'none', participant_student_ids: [] }], checklist: [], staff: [] };
 }
 export function eventAudienceStudents(input: EventInput, catalog: EventCatalog) { return catalog.students.filter(student => input.audience.mode === 'school' || input.audience.mode === 'class_sections' && input.audience.class_section_ids.includes(student.class_section_id) || input.audience.mode === 'students' && input.audience.student_ids.includes(student.id)); }

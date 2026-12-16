@@ -40,6 +40,11 @@ export function academicCatalogueUsage(kind: AcademicCatalogueKind, row?: Academ
   const details = fields.map(([key, label]) => ({ label, count: Number((row as unknown as Record<string, unknown> | undefined)?.[key] ?? 0) }));
   return { total: details.reduce((total, item) => total + item.count, 0), details };
 }
+/** Describe the exact categories returned by the catalogue, not all possible links. */
+export function academicCatalogueUsageScope(kind: AcademicCatalogueKind) {
+  const names = academicCatalogueUsage(kind).details.map(item => item.label);
+  return `Counts include ${names.slice(0, -1).join(', ')} and ${names.at(-1)}. Other linked records may not be included.`;
+}
 export function academicCatalogueFields(kind: AcademicCatalogueKind, row?: AcademicCatalogueRow): AcademicCatalogueValues {
   if (kind === 'terms') { const term = row as Term | undefined; return { name: term?.name ?? '', academic_year: academicYearLabel(term?.academic_year ?? ''), starts_on: term?.starts_on ?? '', ends_on: term?.ends_on ?? '', attendance_threshold: term?.attendance_threshold ?? '85', is_active: term?.is_active ?? true }; }
   if (kind === 'classes') {

@@ -23,10 +23,16 @@ test('restricted orphan reassignment uses actual server action and current app-e
  for(const changed of [{...options,pagination:{...options.pagination,page_size:10}},{...options,people:[...options.people,...options.people]},{...options,people:[{...options.people[0],revision:NaN}]}])assert.throws(()=>facilitiesPeople(changed));
 });
 test('external grant is exact revision/person/window and explicitly selected current photos',()=>{
- const person={id:personId,label:'Technician',revision:4},input={revision:8,endsAt:'2026-10-30T10:00:00.000Z',instructions:'Inspect shared pipe only',sharedPhotoIds:[photoId]};
+ const person={id:personId,label:'Technician',revision:4},input={revision:8,endsAt:'2026-10-30T10:00:00.123Z',instructions:'Inspect shared pipe only',sharedPhotoIds:[photoId]};
  const body=facilitiesExternalBody(repair,person,input,now,options);assert.equal(facilitiesExternalGrant.safeParse({...body,command_id:key}).success,true);
- for(const changed of [{...input,revision:7},{...input,endsAt:now},{...input,endsAt:'2028-10-29T10:00:00.000Z'},{...input,sharedPhotoIds:[photoId,photoId]},{...input,sharedPhotoIds:[accessId]}])assert.throws(()=>facilitiesExternalBody(repair,person,changed,now,options));
+ assert.equal(body.ends_at,input.endsAt);
+ for(const changed of [{...input,revision:7},{...input,endsAt:''},{...input,endsAt:now},{...input,endsAt:'2028-10-29T10:00:00.000Z'},{...input,sharedPhotoIds:[photoId,photoId]},{...input,sharedPhotoIds:[accessId]}])assert.throws(()=>facilitiesExternalBody(repair,person,changed,now,options));
  assert.throws(()=>facilitiesExternalBody(repair,{...person,revision:3},input,now,options));assert.throws(()=>facilitiesExternalBody({...repair,recovery_only:true},person,input,now,options));
+ const retained=command(`${root}/repairs/${repairId}/external-access`,body,'unknown');
+ assert.equal(JSON.parse(retained.body).ends_at,input.endsAt);
+ const receipt={state:'accepted',result:{id:repairId,revision:9,action:'external_shared',external_access_id:key}};
+ assert.equal(facilitiesOrdinaryReceipt(receipt,retained).action,'external_shared');
+ assert.throws(()=>facilitiesOrdinaryReceipt({...receipt,result:{...receipt.result,external_access_id:accessId}},retained));
 });
 test('end targets original assignment; accepted receipt remains valid after private access transfer',()=>{
  const source={...repair,external_access:{id:accessId,can_manage:true,state:'expired'}} as RepairDetail;

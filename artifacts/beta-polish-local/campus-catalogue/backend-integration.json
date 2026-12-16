@@ -1,0 +1,142 @@
+{
+  "start": "2026-12-16T10:25:04.755822+00:00",
+  "database_mode": "Disposable loopback PostgreSQL 17 source and separate Simulation target",
+  "source_build": "backend/tsconfig.build.json temporary dist",
+  "suites": [
+    {
+      "file": "campus-place-quick-create.integration.test.ts",
+      "status": "passed",
+      "checks": [
+        {
+          "title": "imports institution resource types before campus setup, with exact replay and operating evidence per type",
+          "status": "passed",
+          "durationMs": 85.563041
+        },
+        {
+          "title": "rejects a resource type CSV with conflicting codes, untrusted scope or a discarded request without a partial write",
+          "status": "passed",
+          "durationMs": 64.094833
+        },
+        {
+          "title": "projects and selects campus placements at local midnight in Asia/Kolkata",
+          "status": "passed",
+          "durationMs": 71.11004200000002
+        },
+        {
+          "title": "projects and selects campus placements at local midnight in America/Los_Angeles",
+          "status": "passed",
+          "durationMs": 67.99079099999994
+        },
+        {
+          "title": "projects and selects campus placements at local midnight in America/New_York",
+          "status": "passed",
+          "durationMs": 58.761041999999975
+        },
+        {
+          "title": "starts participant attendance with unspecified location without inventing a campus or place",
+          "status": "passed",
+          "durationMs": 132.72641699999997
+        },
+        {
+          "title": "creates first canonical campus and place atomically, replays exact retries and retains one accepted trace",
+          "status": "passed",
+          "durationMs": 80.37979199999995
+        },
+        {
+          "title": "requires real administrator authority and explicit tenant/campus context, preserving revision checks",
+          "status": "passed",
+          "durationMs": 81.046333
+        },
+        {
+          "title": "rolls back the new campus, place, audit and pending command when connected projection fails",
+          "status": "passed",
+          "durationMs": 18.81683299999986
+        },
+        {
+          "title": "binds prepared change acceptance to exact payload, actor, tenant, target, type, request, authority and state",
+          "status": "passed",
+          "durationMs": 79.16741699999989
+        },
+        {
+          "title": "uses the same canonical command inside the selected Simulation while Live and a sibling keep their captured places",
+          "status": "passed",
+          "durationMs": 4752.279291999999
+        },
+        {
+          "title": "creates a first physical context only in an explicitly edited empty Simulation",
+          "status": "passed",
+          "durationMs": 1615.0148330000002
+        }
+      ]
+    },
+    {
+      "file": "retained-resource-writes-http.integration.test.ts",
+      "status": "passed",
+      "checks": [
+        {
+          "title": "qualifies duplicate examination rooms in authorized choices, exact details and revision review",
+          "status": "passed",
+          "durationMs": 602.6945000000001
+        },
+        {
+          "title": "serializes cancellation with campus creation and never replays a committed non-keyed save",
+          "status": "passed",
+          "durationMs": 134.27137500000026
+        },
+        {
+          "title": "retires the exact resource item and loan requests without touching committed records",
+          "status": "passed",
+          "durationMs": 435.5317920000002
+        },
+        {
+          "title": "keeps exam seating and AV notes with the canonical room across retry and legacy editing",
+          "status": "passed",
+          "durationMs": 152.24741600000016
+        },
+        {
+          "title": "saves equipment identity and dates, preserves legacy edits and rejects stale, invalid or unauthorized writes",
+          "status": "passed",
+          "durationMs": 152.54462500000045
+        },
+        {
+          "title": "returns exact source approval, pause and revocation receipts for the setup journal",
+          "status": "passed",
+          "durationMs": 115.98524999999972
+        },
+        {
+          "title": "reconciles exact source commands after commit or discard without replaying effects",
+          "status": "passed",
+          "durationMs": 148.04100000000017
+        },
+        {
+          "title": "saves four employment checks in one revision and assigns both founder and unlinked active staff",
+          "status": "passed",
+          "durationMs": 143.73549999999977
+        },
+        {
+          "title": "creates or attaches staff and places them atomically with an actor-scoped receipt",
+          "status": "passed",
+          "durationMs": 178.39029200000004
+        },
+        {
+          "title": "restricts home rooms to active teaching spaces and keeps current and future placements valid",
+          "status": "passed",
+          "durationMs": 194.30941600000006
+        },
+        {
+          "title": "imports nested places and mixed equipment atomically with exact receipts",
+          "status": "passed",
+          "durationMs": 200.02687499999956
+        }
+      ]
+    }
+  ],
+  "migrations": 347,
+  "numTotalTests": 23,
+  "numPassedTests": 23,
+  "numFailedTests": 0,
+  "numPendingTests": 0,
+  "success": true,
+  "temporary_databases_dropped": 2,
+  "end": "2026-12-16T10:25:41.270529+00:00"
+}

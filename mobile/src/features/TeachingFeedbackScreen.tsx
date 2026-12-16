@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { CheckIcon } from 'phosphor-react-native/src/icons/Check';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 import { useIsFocused } from 'expo-router';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -8,7 +9,7 @@ import { useSession } from '../auth/SessionProvider';
 import { useApi } from '../lib/query';
 import { useMoreAction } from '../lib/use-more-action';
 import { workspaceDateLabel } from '../lib/workspace-labels';
-import { feedbackRatingLabels, feedbackRatings, nativeFeedbackAccess, nativeFeedbackNextStep, nativeFeedbackRatingsValid, nativeFeedbackReleasedParameters, nativeFeedbackResultsReleased, nativeFeedbackSortedParameters, validateNativeFeedbackCreation } from '../lib/teaching-feedback';
+import { feedbackRatingLabels, feedbackRatings, nativeFeedbackAccess, nativeFeedbackNextStep, nativeFeedbackParameterLimit, nativeFeedbackRatingsValid, nativeFeedbackReleasedParameters, nativeFeedbackResultsReleased, nativeFeedbackSortedParameters, validateNativeFeedbackCreation } from '../lib/teaching-feedback';
 import { Alert } from '../ui/Alert';
 import { ChoiceMenu, ControlButton, Facts, InfoDisclosure, SegmentedControl } from '../ui/DomainControls';
 import { MotionModal, useReducedMotion } from '../ui/Motion';
@@ -72,12 +73,48 @@ function CreateFeedback({ workspace, locked, busy, error, now, timeZone, onCance
     })),
   ].sort((a,b) => a.label.localeCompare(b.label));
   const teacherSubject = teacher.startsWith('person:') ? { teacher_person_id: teacher.slice(7) } : { teacher_user_id: teacher };
+  const atParameterLimit = parameters.length >= nativeFeedbackParameterLimit;
+  const customParameter = custom.trim();
+  const canAddCustom = !locked && !atParameterLimit && customParameter.length >= 3 && !choices.some(value => value.toLocaleLowerCase() === customParameter.toLocaleLowerCase());
+  function toggleParameter(parameter: string) {
+    setParameters(current => {
+      if (current.includes(parameter)) return current.filter(value => value !== parameter);
+      if (current.length >= nativeFeedbackParameterLimit) return current;
+      return [...current, parameter];
+    });
+  }
+  function addCustomParameter() {
+    if (!canAddCustom) return;
+    setParameters(current => current.length >= nativeFeedbackParameterLimit || current.some(value => value.toLocaleLowerCase() === customParameter.toLocaleLowerCase()) ? current : [...current, customParameter]);
+    setCustom('');
+  }
   return <><Text accessibilityRole="header" aria-level={2} style={{ color: colors.ink, fontSize: 22, lineHeight: 29, fontWeight: '600' }}>Ask for quick feedback</Text><Text style={{ color: colors.muted, fontSize: 14, lineHeight: 21 }}>Choose the teacher, class and the things you want to understand.</Text>
-    <Field label="Title" value={title} onChangeText={setTitle} maxLength={120} editable={!locked} /><ChoiceMenu label="Teacher" value={teacher} options={teacherOptions} onChange={setTeacher} disabled={locked} /><ChoiceMenu label="Class" value={group} options={workspace.classes.map(group => ({ value: group.id, label: `${[group.grade,group.section].filter(Boolean).join(' ')} · ${group.academic_year}` }))} onChange={setGroup} disabled={locked} /><ChoiceMenu label="Ask" value={audience} options={[{ value: 'students', label: 'Students' }, { value: 'parents', label: 'Parents / guardians' }]} onChange={setAudience} disabled={locked} />
+    <Field label="Title" value={title} onChangeText={setTitle} maxLength={120} editable={!locked} />
+    <ChoiceMenu showLabel label="Teacher" value={teacher} options={teacherOptions} onChange={setTeacher} disabled={locked} />
+    <ChoiceMenu showLabel label="Class" value={group} options={workspace.classes.map(group => ({ value: group.id, label: `${[group.grade,group.section].filter(Boolean).join(' ')} · ${group.academic_year}` }))} onChange={setGroup} disabled={locked} />
+    <ChoiceMenu showLabel label="Ask" value={audience} options={[{ value: 'students', label: 'Students' }, { value: 'parents', label: 'Parents / guardians' }]} onChange={setAudience} disabled={locked} />
     <TemporalField label="Closes on" rowLabel={timeZone ? `Closes on · ${timeZone}` : undefined} mode="datetime" timeZone={timeZone} resolveRepeatedTimes value={deadline} onChange={setDeadline} disabled={locked} minimumDate={new Date(now)} maximumDate={new Date(now + 90 * 86_400_000)} />
     {audience === 'parents' ? <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 21 }}>Choose observable topics such as communication and feedback on work. Parents can select Not sure for classroom topics.</Text> : null}
-    <Text style={{ color: colors.ink, fontSize: 16, fontWeight: '600' }}>Parameters · choose up to 10</Text>{choices.map(parameter => <Pressable key={parameter} accessibilityRole="checkbox" accessibilityState={{ checked: parameters.includes(parameter), disabled: locked || !parameters.includes(parameter) && parameters.length >= 10 }} disabled={locked || !parameters.includes(parameter) && parameters.length >= 10} onPress={() => setParameters(previous => previous.includes(parameter) ? previous.filter(value => value !== parameter) : [...previous, parameter])} style={{ minHeight: 44, paddingVertical: 8 }}><Text style={{ color: colors.ink, fontSize: 16 }}>{parameters.includes(parameter) ? '✓ ' : '○ '}{parameter}</Text></Pressable>)}
-    <Field label="Custom parameter" value={custom} onChangeText={setCustom} maxLength={80} editable={!locked} /><ControlButton title="Add parameter" disabled={locked || custom.trim().length < 3 || parameters.length >= 10 || choices.some(value => value.toLocaleLowerCase() === custom.trim().toLocaleLowerCase())} onPress={() => { setParameters([...parameters, custom.trim()]); setCustom(''); }} />
+    <View style={{ gap: 4 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+        <Text accessibilityRole="header" aria-level={3} style={{ color: colors.ink, fontSize: 16, fontWeight: '600' }}>Parameters</Text>
+        <Text accessibilityLiveRegion="polite" style={{ color: colors.muted, fontSize: 14 }}>{parameters.length} of {nativeFeedbackParameterLimit} selected</Text>
+      </View>
+      <View>{choices.map((parameter, index) => {
+        const checked = parameters.includes(parameter);
+        const disabled = locked || atParameterLimit && !checked;
+        return <Pressable key={parameter} accessibilityRole="checkbox" accessibilityLabel={parameter} aria-checked={checked} accessibilityState={{ checked, disabled }} disabled={disabled} onPress={() => toggleParameter(parameter)}
+          style={({ pressed }) => ({ minHeight: 44, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 12,
+            borderTopWidth: index ? StyleSheet.hairlineWidth : 0, borderColor: colors.border, opacity: disabled ? .45 : pressed ? .65 : 1 })}>
+          <Text style={{ flex: 1, color: colors.ink, fontSize: 16, lineHeight: 22 }}>{parameter}</Text>
+          <View pointerEvents="none" style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 1, borderColor: checked ? colors.action : colors.muted, backgroundColor: checked ? colors.action : 'transparent', justifyContent: 'center', alignItems: 'center' }}>
+            {checked ? <CheckIcon color={colors.onAction} size={16} weight="bold" /> : null}
+          </View>
+        </Pressable>;
+      })}</View>
+    </View>
+    <Field label="Custom parameter" placeholder="e.g. Helpfulness of worked examples" value={custom} onChangeText={setCustom} maxLength={80} editable={!locked} />
+    <ControlButton title="Add parameter" disabled={!canAddCustom} onPress={addCustomParameter} />
     <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 21 }}>Responses are confidential. Names are not shown in results. Ratings appear after closing, with at least 5 responses per parameter. Parameters cannot change after publishing.</Text>{error ? <Notice tone="danger" message={error} /> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><ControlButton title="Close" disabled={busy} onPress={onCancel} /><ControlButton title="Publish feedback request" kind="primary" busy={busy} disabled={locked || !deadline || !teacher || !group || !parameters.length} onPress={() => onSubmit({ title: title.trim(), ...teacherSubject, class_section_id: group, audience, parameters, closes_at: deadline })} /></View>
   </>;

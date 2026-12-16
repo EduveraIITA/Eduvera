@@ -10,6 +10,8 @@ import * as presentations from '../../packages/contracts/src/result-presentation
 import * as reportPolicy from '../src/lib/academic-report-policy';
 import * as reportContext from '../src/lib/academic-report-context';
 import * as attention from '../src/lib/report-attention';
+import * as assessmentPresentation from '../src/lib/assessment-presentation';
+import * as workspaceLabels from '../src/lib/workspace-labels';
 
 const require = createRequire(import.meta.url);
 const { JSDOM } = require('jsdom') as { JSDOM: new(html: string) => { window: Window & typeof globalThis } };
@@ -61,6 +63,8 @@ async function withMounted(variant: 'staff' | 'manage' | 'family' | 'self', exer
   const row = ({ title, detail, onPress }: { title: string; detail: string; onPress?: () => void }) =>
     React.createElement(onPress ? 'button' : 'div', { ...(onPress ? { onClick: onPress } : {}) }, title, detail);
   const mocks: Record<string, unknown> = {
+    '../lib/assessment-presentation': assessmentPresentation,
+    '../lib/workspace-labels': workspaceLabels,
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { Text: box, View: box },
     '../../../packages/contracts/src/result-presentation': presentations,
     '../../../packages/contracts/src/workspace-normalizer': { normalizeWorkspaceManifest: () => manifest, assertWorkspaceManifestContext() {} },
@@ -69,7 +73,7 @@ async function withMounted(variant: 'staff' | 'manage' | 'family' | 'self', exer
       if (!path) return {};
       requestPaths.push(path);
       if (path === '/api/v1/workspace') return { data: manifest };
-      if (path.includes('/workspace/')) return { data: { mode: variant === 'manage' ? 'admin' : 'staff', assessments: fixtures } };
+      if (path.includes('/workspace/')) return { data: { mode: variant === 'manage' ? 'admin' : 'staff', assessments: fixtures, time_zone: 'Asia/Kolkata' } };
       if (path.includes('/academic-reports/')) {
         assert.equal(new URL(path, 'https://fixture.test').searchParams.get('student_id'), learner);
         return { data: { student, reports: [] }, dataUpdatedAt: 1 };
@@ -83,7 +87,7 @@ async function withMounted(variant: 'staff' | 'manage' | 'family' | 'self', exer
       if (detailState === 'loading') return { isPending: true };
       if (detailState === 'denied') return { isError: true, error: Object.assign(new Error('Fixture permission denied'), { status: 403 }) };
       const item = fixtures.find(value => path.includes(value.id))!;
-      return { data: { assessment: item, results: [learnerResult], publications: [], viewer_role: 'examiner' } };
+      return { data: { assessment: item, results: [learnerResult], publications: [{ id: release, sequence: 1, published_at: '2026-12-14T10:40:05.123Z', reason: 'Released after review' }], viewer_role: 'examiner', roster_preview: { count: 2, frozen: true, as_of: '2026-12-16' } } };
     } },
     '../lib/api': { getApiOrigin: () => 'https://fixture.test', captureApiContext: () => ({ assertCurrent() {} }) },
     '../lib/back-policy': { sameCampusHref: (left: string, right: string) => left === right },
@@ -98,7 +102,7 @@ async function withMounted(variant: 'staff' | 'manage' | 'family' | 'self', exer
     '../ui/icon-semantics': { iconForDestination: () => 'school' },
     '../ui/BackNavigation': { ScreenBack: button, useCampusNavigation: () => ({}), useScreenExitGuard() {} }, '../ui/Alert': { Alert: { alert: () => assert.fail('Must not trigger manual confirmation') } },
     '../ui/components': { Button: button, Empty: text, Field: text, LinkButton: button, ListGroup: ({ children }: React.PropsWithChildren) => React.createElement('div', { 'data-grouped-list': '' }, children), Loading: () => text({ title: 'Loading' }), Notice: text, Page: text, Row: row, SearchField: text, Section: text },
-    '../ui/DomainControls': { ChoiceMenu: box, ControlButton: button, Disclosure: text, Facts: box, InfoDisclosure: text, SegmentedControl: box },
+    '../ui/DomainControls': { ChoiceMenu: box, ControlButton: button, Disclosure: text, Facts: ({ items }: any) => React.createElement('div', null, items.map((item: any) => React.createElement('div', { key: item.label }, item.label, ' ', item.value))), InfoDisclosure: text, SegmentedControl: box },
     '../ui/theme': { useTheme: () => ({ colors: { muted: '#000' } }) },
     './reports/PrintMarksheetControls': { PrintMarksheetControls: () => React.createElement('div', { 'data-result-print': '' }) }, './reports/AcademicReportForms': { PolicyDetails: box },
     './AssessmentScheduleAmendmentScreen': {}, './AssessmentAuthoringScreen': {}, './AssessmentExamDayScreen': {}, './AssessmentEvidenceScreen': {},
@@ -139,12 +143,16 @@ test('an ordinary assessment row opens the exact editable destination', async ()
     assert.ok(host.requestPaths.some(path => path.endsWith('/' + fixtures[0]!.id + '/')));
     assert.doesNotMatch(host.href(), /projection_only/);
     assert.match(host.document.body.textContent ?? '', /Private coordinator instructions/);
+    assert.match(host.document.body.textContent ?? '', /2 learners · Frozen for 16 Dec 2026/);
+    assert.match(host.document.body.textContent ?? '', /14 Dec 2026 · 4:10:05\.123\sPM GMT\+5:30/);
+    assert.match(host.document.body.textContent ?? '', /Released after review/);
   });
 });
 
 test('a coordinator sees normal assessment planning actions', async () => {
   await withMounted('manage', async host => {
     assert.equal(host.href(), '/areas/assessments/manage');
+    assert.match(host.document.body.textContent ?? '', /^Assessments/);
     assert.match(host.document.body.textContent ?? '', /Plan assessment/);
   });
 });
@@ -160,6 +168,7 @@ test('family and own result rows retain exact publication access through manual 
       assert.equal(params.get('publication_id'), release);
       assert.equal(params.get('student_id'), learner);
       assert.match(host.document.body.textContent ?? '', /Private learner feedback/);
+      assert.match(host.document.body.textContent ?? '', /30 Nov 2026 · 10:00:00\sAM GMT/);
       const actions = Array.from(host.document.querySelectorAll('[data-result-summary], [data-result-print]'));
       assert.equal(actions.length, 2);
       assert.ok(actions[0]!.hasAttribute('data-result-summary'));

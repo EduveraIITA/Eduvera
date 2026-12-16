@@ -383,6 +383,15 @@ test('search, date, scope, pagination and non-editor view changes update the cur
   }
 });
 
+test('a scheme editor opens the requested policies view without changing ordinary report Back', () => {
+  const scheme = '/areas/reports/remarks?view=schemes&create=scheme';
+  assert.equal(campusTransitionKind(scheme, '/areas/reports/remarks?view=policies'), 'open');
+  assert.equal(campusTransitionKind('/areas/reports/remarks?create=scheme', '/areas/reports/remarks?view=policies'), 'open');
+  assert.equal(campusTransitionKind(scheme, '/areas/reports/remarks?view=schemes'), 'return');
+  assert.equal(campusTransitionKind('/areas/reports/remarks?view=policies&create=scheme', '/areas/reports/remarks?view=policies'), 'return');
+  assert.equal(campusTransitionKind('/areas/resources?view=loans&action=issue', '/areas/resources?view=items'), 'return');
+});
+
 test('Work items and More policy/Simulation details create and remove navigation levels', () => {
   for (const query of ['item=work-1', 'request=request-1', 'request_id=request-1', 'invoice=invoice-1', 'invoice_id=invoice-1', 'visit=visit-1', 'leave_id=leave-1']) {
     assert.equal(campusTransitionKind('/work?filter=mine', `/work?filter=mine&${query}`), 'open');
@@ -637,4 +646,25 @@ test('branch policy navigation preserves the exact campus when returning from it
   assert.equal(campusTransitionKind(observations, list), 'return');
   assert.equal(campusTransitionKind(observations, campusPolicyHref({ campusId: 'south', rule: 'observation' })), 'open');
   assert.equal(campusBackFallback(observations)?.href, list);
+});
+
+test('connected People profiles return to the exact retained learner route within the current scope', () => {
+  const peoplePath = ['people', 'participants'];
+  const learner: CampusNavigationRoute = { key: 'learner-profile', name: '[...path]', params: { path: peoplePath, person_id: 'learner', search: 'Sana' } };
+  const guardian: CampusNavigationRoute = { key: 'guardian-profile', name: '[...path]', params: { path: peoplePath, person_id: 'guardian' } };
+  const campus = navigator('tabs', 'tab', [{ key: 'areas', name: 'areas', state: navigator('areas-stack', 'stack', [
+    { key: 'areas-index', name: 'index' }, learner, guardian,
+  ]) }]);
+  const state = navigator('root', 'stack', [{ key: 'campus', name: '(campus)', state: campus }]);
+  const source = '/areas/people/participants?person_id=learner&search=Sana';
+  const target = '/areas/people/participants?person_id=guardian';
+  assert.equal(campusTransitionKind(source, target), 'open');
+  const origin = { scopeKey: liveScope, originKey: learner.key, destinationKey: guardian.key };
+  const back = projectCampusOriginReturn(state, origin, liveScope);
+  assert.ok(back);
+  assert.equal(focusedCampusRoute(back)?.key, learner.key);
+  assert.equal(findRoute(back, learner.key), learner);
+  const reopened = campusHrefForRoute(back, learner.key);
+  assert.ok(reopened && sameCampusHref(reopened, source));
+  assert.equal(projectCampusOriginReturn(state, origin, simulationScope), null);
 });

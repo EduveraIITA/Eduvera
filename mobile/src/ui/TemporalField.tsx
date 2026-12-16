@@ -14,8 +14,9 @@ export function TemporalField(props: TemporalFieldProps) {
     : <DeviceTemporalField {...props} />;
 }
 
-function DeviceTemporalField({ label, mode, value, onChange, disabled, minimumDate, maximumDate, rowLabel,  onEditingChange }: TemporalFieldProps) {
-  const [open, setOpen] = useState<'date' | 'time' | null>(null), date = new Date(mode === 'date' && browserCalendarDay(value) ? value + 'T12:00:00' : value || Date.now());
+function DeviceTemporalField({ label, mode, value, onChange, disabled, minimumDate, maximumDate, rowLabel, initialDate, onEditingChange }: TemporalFieldProps) {
+  const [open, setOpen] = useState<'date' | 'time' | null>(null);
+  const date = value ? new Date(mode === 'date' && browserCalendarDay(value) ? value + 'T12:00:00' : value) : initialDate ?? new Date();
   const change = (selected: Date) => onChange(mode === 'date' ? `${selected.getFullYear()}-${String(selected.getMonth() + 1).padStart(2, '0')}-${String(selected.getDate()).padStart(2, '0')}` : selected.toISOString());
   const choose = (next: 'date' | 'time' | null) => { setOpen(next); onEditingChange?.(next !== null); };
   const display = value ? workspaceDateLabel(value, { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, time: mode === 'datetime' }) : 'Choose';

@@ -24,6 +24,6 @@ export function ScheduleRoomField({ places, spaceId, room, disabled, onPlace, on
       ]}
       onChange={id => onPlace(id || null, places.find(place => place.id === id)?.name.slice(0, 80) ?? room)} /> : null}
     {selected ? <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 20 }}>{selected.label}</Text> : null}
-    <Field label="Room label · optional" value={room} onChangeText={onRoom} maxLength={80} editable={!disabled} />
+    <Field placeholder="e.g. Room 101" label="Room label · optional" value={room} onChangeText={onRoom} maxLength={80} editable={!disabled} />
   </>;
 }

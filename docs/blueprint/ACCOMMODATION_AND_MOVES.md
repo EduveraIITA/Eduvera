@@ -40,6 +40,39 @@ platform defaults.
   acceptance, identity-checked key collection and original-key return are separate
   steps. Their timing rules differ from Ashoka's.
 
+## Temporary residential outings
+
+A guardian can request a dated outing from Family Departure for a learner with
+an occupied stay and current school-verified collection authority. They enter
+one pickup window, a return deadline, destination and reason. The stay's
+coordinator with **Manage accommodation**, or an authorized institutional
+administrator, reviews the exact request in Accommodation. The requesting
+guardian cannot decide it. The stay and bed remain allocated.
+
+Departure staff open the approved outing in Residential pickups and prepare the
+dated plan from its retained learner, collection authority and pickup window.
+They can explicitly link a matching existing plan. A different plan stays in
+place for staff review. Preparing a pickup leaves the normal readiness checks
+and the Gate identity check with their existing owners. The family opens the same
+one-time pickup QR used for ordinary pickup. During the approved pickup
+window, Gate presents and records the exact outing with its attested exit.
+On return, Gate records a separate attested entry and completes the outing.
+An authorized correction of that exact entry restores Away, keeps the bed
+and original movement receipt, and allows Gate to record the actual return.
+Accommodation orders overdue returns ahead of other work while the learner is
+recorded away. The school event worker sends one in-app alert to the current
+assigned coordinator and one to the requesting guardian when each still has
+access. Each alert opens that exact outing. It contains no learner name,
+destination or reason. The bell checks current authority and hides the alert
+after a recorded return. The receipt stays in history. Cancelling the outing
+cancels a plan created only for that outing. A separately created plan that
+staff linked to the outing retains its original state.
+
+Published school examples distinguish boarding approval, collection and return.
+Their specific timings and sign-off rules remain institution policy.
+[Delhi Public School, Udaipur](https://www.dpsudaipur.com/boarding-life/rules-and-regulations/)
+[Residential outing verification](../VERIFICATION.md#residential-outings).
+
 ## One physical model, distinct operating ownership
 
 Canonical topology owns Campus → Hostel/building → optional block/floor → Room.
@@ -56,6 +89,49 @@ allocation consumes one explicitly available sleeping place per resident. Option
 named places/bed positions have stable identity. A position is not a duplicate
 furniture asset; it may explicitly reference an existing exact bed holding.
 Ordinary shared-capacity operation must not require a named-bed inventory.
+
+In Rooms, Add room and room assignment, search matches the campus,
+parent path, room name or room code before pagination. Rooms filters
+active and inactive residential use against the same population as the
+result count. Room assignment carries the full caption into review and
+the saved stay. Authorized Stays searches match the resident or the
+current canonical room caption. A catalogue move refreshes the caption;
+the stay, room identity and earlier movement history are retained. A named bed can link only an eligible exact item from
+its room. Item choices show location and asset tag, and a saved link reads
+the item's current recorded location. Existing room records remain editable
+in their own view. Pick an active room type in the form to apply its
+defaults. A new active shared room with up to 26 sleeping places can opt into
+Generate bed names. The room and all requested named places save in one
+transaction, with exact retry through the room setup command. A failed named
+place rolls back the room and earlier places in that save. When adding a place
+individually, the editor suggests the next unused label such as Bed A. Neither
+operation creates or issues furniture.
+
+The manager's room detail shows the current status of each named bed. A recorded
+move-in remains occupied until an actual move-out, even after the planned end.
+Accepted allocations and pending offers show separate holds during their planned
+window. After departure, unsettled required access items remain visible as a
+separate status. Actual stays without a named bed contribute to the room's
+occupancy and appear separately from named beds. The display contains no resident
+identity and does not establish availability for a proposed date. The owning
+capacity and custody checks still run when a new arrangement is saved.
+
+The Resident picker starts with learners and current residents. This includes
+school student records, current course enrollments and residents with accepted
+arrangements that are still planned or physically in progress. Use All campus
+people when a staff member, guest or another person needs accommodation. This
+is a search filter. The existing domain still checks authority, room availability
+and consent for offers.
+
+An institution administrator can record minimum and maximum ages and documented
+gender and house criteria in Campus Setup on the canonical hostel. Rooms inherit
+the rules of their active parent hostels, including rules above intermediate
+wings and floors. On a new allocation or offer, the arranging user reviews the
+criteria for the resident. The server checks the exact current hostel revisions
+before saving and records the review in stay history. The app leaves the
+eligibility judgment with the arranging user. It stores the criteria without
+collecting resident gender or house information for this check. Changes apply to
+new arrangements while existing allocations and offers retain their history.
 
 Existing resources remain canonical holdings placed in their actual hostel, room
 or shared area. Furniture placement, condition and personal custody are distinct.
@@ -123,7 +199,7 @@ they are not mandatory ceremony for every allocation.
 Offer expiry and automatic reminders/escalation are not hidden defaults. Any
 delivered expiry requires explicit recorded deadline, selected clock, retained
 terminal outcome and safe recovery. Otherwise withdrawal/release is an explicit
-authorized action. No universal fee, refund, eligibility, gender/medical judgment,
+authorized action. No universal fee, refund, inferred eligibility, gender or medical judgment,
 emergency access or legal licence acceptance is automated here.
 
 ## Capacity, correction and truth
@@ -164,12 +240,23 @@ rights; no implicit all-admin resident-data access or blanket Resources authorit
 
 Resource Loans remains the sole custody writer. Its current public operations open
 their own transactions, so room and key actions must not be presented as one atomic
-write unless an actual reviewed composition port is delivered. An owning issue/
-return flow can safely retain accommodation continuation, followed by an exact,
-revision-checked link. Validate resident, institution, exact loan/item and current
-authority. A narrow minimal custody summary can support the authorized stay without
-exposing private borrower questions. Handle a saved loan/link failure explicitly;
-retry/link the existing record, never issue a second key blindly.
+write. For an accepted stay with return-required access, its current coordinator
+or recorder who can issue Resources items can open the owning issue form. That
+form fixes the borrower to the exact resident and suggests the future planned
+end as the due date. The operator selects the copy, reviews the due date and
+confirms actual handover. The owning issue validates and locks the exact stay
+revision, then commits the loan with a retained source reference. An assignment
+alone never issues custody. [PostgreSQL row locks](https://www.postgresql.org/docs/17/explicit-locking.html).
+
+Accommodation shows the exact unlinked custody summary after a confirmed issue,
+including after reload. The operator reviews and links the saved loan in a
+separate revision-checked command. A second stay-bound issue is blocked while
+that link is pending, and a source-bound loan cannot be linked to another stay.
+Return remains a physical confirmation in Resources. Outstanding temporary
+access blocks closure and must be settled before withdrawing a stay for which
+an item was already issued. Existing eligible loans can still be linked using
+their exact reference. Neither route exposes private borrower questions or
+grants Resources authority.
 
 ## Experience, progressive start and Simulation
 

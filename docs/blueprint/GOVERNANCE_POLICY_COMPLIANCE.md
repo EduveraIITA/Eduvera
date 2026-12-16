@@ -76,6 +76,15 @@ pretending that independent review occurred.
 - Acknowledgement records mean “this version was presented and acknowledged”; they do not mean
   informed consent, waiver, legal acceptance or approval of a child-safety decision.
 - Events and notifications carry IDs and revision metadata, not policy bodies.
+- The bell opens an exact published version. If the link cannot match the
+  current version, the screen offers a return to the policy library. Opening a
+  valid notice records a notification read. The user's separate confirmation
+  records the acknowledgement and refreshes their Work list.
+- A required acknowledgement addressed to the signed-in member appears once in
+  Work and contributes to Today. Institution-wide policy work stays visible with
+  a campus filter. The item opens the exact publication and does not inherit
+  its administrative review date. A new published version requires its own
+  acknowledgement.
 
 ### Restricted care workflow (G4)
 

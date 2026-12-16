@@ -36,7 +36,7 @@ export function assessmentPlanPayload(workspace: AssessmentWorkspace, input: Ass
   const references = workspace.references, options = assessmentAuthoringChoices(workspace,input.cycle,input.classId);
   if (!references || workspace.mode === 'staff' && (!workspace.can_plan_class_test || workspace.planner_user_id !== actorId)) throw new Error('Your current assessment planning responsibility is unavailable.');
   const offering = input.offering ? options.offerings.find(value => value.id === input.offering) : undefined;
-  if (!options.cycle || (input.offering ? !offering?.academic_context || offering.academic_context.subject_id !== input.subject : !options.classes.some(value => value.id === input.classId) || !options.subjects.some(value => value.id === input.subject))) throw new Error('Choose the exact current cycle and course, or class and subject.');
+  if (!options.cycle || (input.offering ? !offering?.academic_context || offering.academic_context.subject_id !== input.subject : !options.classes.some(value => value.id === input.classId) || !options.subjects.some(value => value.id === input.subject))) throw new Error('Choose a cycle and a course, or a class and subject.');
   if (input.offering && input.classId) throw new Error('Choose either a course or a class and subject.');
   if (!assessmentKindOptions.some(value => value.value === input.kind) || workspace.mode === 'staff' && (input.kind !== 'class_test' || input.examiner !== actorId)) throw new Error('A teacher-planned class test must keep the assigned teacher as examiner.');
   const physical = physicalAssessmentKind(input.kind);

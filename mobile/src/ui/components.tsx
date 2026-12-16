@@ -17,8 +17,16 @@ import { usePageNavigationTitle } from './BackNavigation';
 const PageScrollContext = createContext<() => void>(() => {});
 export function usePageScroll() { return useContext(PageScrollContext); }
 
-export function Page({ title, subtitle, header, children, refreshing = false, onRefresh, maxWidth = 920, footer, footerPadding = 20, canvas = false, footerSeparator = true, footerKeyboardBehavior = 'keep', scrollRef, avoidDockOverlap = false }: React.PropsWithChildren<{ scrollRef?: React.RefObject<React.ComponentRef<typeof ScrollView> | null>; avoidDockOverlap?: boolean; title: string; subtitle?: string; header?: React.ReactNode; refreshing?: boolean; onRefresh?: () => void; maxWidth?: number; footer?: React.ReactNode; footerPadding?: number; canvas?: boolean; footerSeparator?: boolean; footerKeyboardBehavior?: 'keep' | 'hide' }>) {
-  usePageNavigationTitle(title);
+function titleText(title: string, color: string) {
+  return <Text accessibilityRole="header" aria-level={1} style={[styles.title, { color }]}>{title}</Text>;
+}
+
+export function PageTitle({ title }: { title: string }) {
+  return titleText(title, useTheme().colors.ink);
+}
+
+export function Page({ title, navigationTitle = title, subtitle, header, children, refreshing = false, onRefresh, maxWidth = 920, footer, footerPadding = 20, canvas = false, footerSeparator = true, footerKeyboardBehavior = 'keep', scrollRef, avoidDockOverlap = false }: React.PropsWithChildren<{ scrollRef?: React.RefObject<React.ComponentRef<typeof ScrollView> | null>; avoidDockOverlap?: boolean; title: string; navigationTitle?: string; subtitle?: string; header?: React.ReactNode; refreshing?: boolean; onRefresh?: () => void; maxWidth?: number; footer?: React.ReactNode; footerPadding?: number; canvas?: boolean; footerSeparator?: boolean; footerKeyboardBehavior?: 'keep' | 'hide' }>) {
+  usePageNavigationTitle(navigationTitle);
   const { colors } = useTheme();
   const headerShown = useContext(HeaderShownContext);
   const { assistant, bar } = useContext(NativeDockInsetsContext);
@@ -30,7 +38,7 @@ export function Page({ title, subtitle, header, children, refreshing = false, on
   const [pulled, setPulled] = useState(false), previous = useRef(refreshing);
   useEffect(() => { if (previous.current && !refreshing) setPulled(false); previous.current = refreshing; }, [refreshing]);
   const ScrollContainer = Platform.OS === 'ios' ? ScrollViewMarker : View;
-  const defaultTitle = <Text accessibilityRole="header" aria-level={1} style={[styles.title, { color: colors.ink }]}>{title}</Text>;
+  const defaultTitle = titleText(title, colors.ink);
   // Form pages can reserve the measured floating dock in their scroll content.
   // Use one inset owner. A pinned footer handles its own clearance below.
   return <PageScrollContext.Provider value={scrollToTop}><NativePageSafeArea headerShown={!!headerShown} backgroundColor={colors.canvas}><ExecutionBanner /><NativeScreenInsetsProvider><PageBody footer={footer} footerKeyboardBehavior={footerKeyboardBehavior} footerPadding={footerPadding} footerSeparator={footerSeparator} maxWidth={maxWidth}>
@@ -96,17 +104,18 @@ export function PageBody({ children, footer, footerPadding, footerSeparator, max
     {footer ? <View pointerEvents={passThrough ? 'box-none' : 'auto'} collapsable={false} onLayout={event => onFooterHeightChange?.(Math.ceil(event.nativeEvent.layout.height))} style={{ display: keyboardVisible && footerKeyboardBehavior === 'hide' ? 'none' : 'flex', backgroundColor: footerBackgroundColor ?? colors.canvas, borderTopColor: colors.border, borderTopWidth: footerSeparator ? StyleSheet.hairlineWidth : 0, paddingHorizontal: footerPadding, paddingTop: 12, paddingBottom: 12 + (keyboardVisible ? 0 : bottom) }}><View pointerEvents={passThrough ? 'box-none' : 'auto'} style={{ width: '100%', maxWidth, alignSelf: 'center' }}>{footer}</View></View> : null}
   </KeyboardAvoidingView></View>;
 }
-export function Section({ title, action, children }: React.PropsWithChildren<{ title: string; action?: { title: string; onPress: () => void };  }>) {
+export function Section({ title, action, children, pageTitle }: React.PropsWithChildren<{ title: string; pageTitle?: boolean; action?: { title: string; onPress: () => void };  }>) {
   const { colors } = useTheme();
+  if (pageTitle && !action) return <View style={{ gap: 12 }}><PageTitle title={title} />{children}</View>;
   return <View style={styles.section}><View style={styles.sectionHeader}><Text accessibilityRole="header" aria-level={2} style={[styles.sectionTitle, styles.sectionHeading, { color: colors.ink }]}>{title}</Text>{action ? <LinkButton title={action.title} onPress={action.onPress} /> : null}</View><View style={{ gap: 10 }}>{children}</View></View>;
 }
 export function LinkButton({ title, onPress, disabled, expanded }: { title: string; onPress: () => void; disabled?: boolean; expanded?: boolean;  }) {
   const { colors } = useTheme();
   return <Pressable accessibilityRole="button" accessibilityState={{ disabled, ...(expanded === undefined ? {} : { expanded }) }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.link, { opacity: disabled ? 0.45 : pressed ? 0.65 : 1 }]}><Text style={[styles.linkTitle, { color: colors.link }]}>{title}</Text><View style={expanded === undefined ? undefined : { transform: [{ rotate: expanded ? '-90deg' : '90deg' }] }}><Icon name="chevron" size={16} /></View></Pressable>;
 }
-export function ListGroup({ children, inset = false }: React.PropsWithChildren<{ inset?: boolean;  }>) {
+export function ListGroup({ children, inset = false, borderless = false }: React.PropsWithChildren<{ inset?: boolean; borderless?: boolean;  }>) {
   const { colors } = useTheme();
-  return <View style={[styles.listGroup, { backgroundColor: colors.row, borderColor: colors.border, paddingHorizontal: inset ? 16 : 0 }]}>{children}</View>;
+  return <View style={[styles.listGroup, { backgroundColor: colors.row, borderColor: colors.border, borderWidth: borderless ? 0 : 1, paddingHorizontal: inset ? 16 : 0 }]}>{children}</View>;
 }
 export function Row({ title, detail, status, statusTone = 'link', icon, iconDestination, onPress, children, variant = 'filled', separator = false }: React.PropsWithChildren<{ title: string; detail?: string | null; status?: string | null; statusTone?: 'link' | 'muted' | 'positive' | 'warning' | 'danger'; icon?: string; iconDestination?: string; onPress?: () => void; variant?: 'filled' | 'plain'; separator?: boolean;  }>) {
   const { colors } = useTheme();
@@ -131,18 +140,19 @@ export function SearchField({ label, value, onChangeText, placeholder, onSubmit,
   const pillField = pill || variant === 'pill';
   const canSubmit = !disabled && !busy && !submitDisabled;
   const submit = () => { if (canSubmit) onSubmit?.(); };
-  return <View style={[styles.search, { backgroundColor: outlined || variant === 'outlined' ? colors.surface : pillField ? colors.surfaceSoft : colors.row, borderColor: pillField && focused ? colors.link : colors.border, borderRadius: pillField ? 28 : themeRadii.radiusControl, opacity: disabled ? .55 : 1, overflow: pillField ? 'hidden' : 'visible' }]}><Icon name="search" size={20} muted /><TextInput accessibilityLabel={label} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={colors.muted} autoCorrect={false} autoCapitalize="none" returnKeyType="search" editable={!disabled} onSubmitEditing={submit} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} style={[styles.searchInput, { color: colors.ink }, pillField && Platform.OS === 'web' ? { outlineColor: 'transparent', outlineWidth: 0 } : null]} />{value ? <Pressable accessibilityRole="button" accessibilityLabel={clearLabel ?? `Clear ${label.toLowerCase()}`} disabled={disabled || busy} onPress={() => { onChangeText(''); onClear?.(); }} style={styles.searchClear}><Icon name="close" size={18} muted /></Pressable> : null}{onSubmit ? <Pressable accessibilityRole="button" accessibilityLabel={submitLabel ?? `Submit ${label.toLowerCase()}`} accessibilityState={{ disabled: !canSubmit, busy }} disabled={!canSubmit} onPress={submit} style={styles.searchClear}>{busy ? <BrandLoadingIcon size={18} /> : <Icon name="arrow" size={20} />}</Pressable> : null}</View>;
+  return <View style={[styles.search, { backgroundColor: outlined || variant === 'outlined' ? colors.surface : pillField ? colors.surfaceSoft : colors.row, borderColor: focused ? colors.link : colors.border, borderWidth: focused ? 2 : 1, borderRadius: pillField ? 28 : themeRadii.radiusControl, opacity: disabled ? .55 : 1, overflow: pillField ? 'hidden' : 'visible' }]}><Icon name="search" size={20} muted /><TextInput accessibilityLabel={label} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={colors.muted} autoCorrect={false} autoCapitalize="none" returnKeyType="search" editable={!disabled} onSubmitEditing={submit} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} style={[styles.searchInput, { color: colors.ink }, Platform.OS === 'web' ? { outlineColor: 'transparent', outlineWidth: 0 } : null]} />{value ? <Pressable accessibilityRole="button" accessibilityLabel={clearLabel ?? `Clear ${label.toLowerCase()}`} disabled={disabled || busy} onPress={() => { onChangeText(''); onClear?.(); }} style={styles.searchClear}><Icon name="close" size={18} muted /></Pressable> : null}{onSubmit ? <Pressable accessibilityRole="button" accessibilityLabel={submitLabel ?? `Submit ${label.toLowerCase()}`} accessibilityState={{ disabled: !canSubmit, busy }} disabled={!canSubmit} onPress={submit} style={styles.searchClear}>{busy ? <BrandLoadingIcon size={18} /> : <Icon name="arrow" size={20} />}</Pressable> : null}</View>;
 }
 export function Empty({ title, message, onRetry }: { title: string; message?: string; onRetry?: () => void }) {
   const { colors } = useTheme();
   return <View accessibilityRole="summary" style={styles.empty}><Text style={[styles.sectionTitle, { color: colors.ink }]}>{title}</Text>{message ? <Text style={[styles.subtitle, { color: colors.muted }]}>{message}</Text> : null}{onRetry ? <Button title="Try again" onPress={onRetry} kind="secondary" /> : null}</View>;
 }
 export function Loading({ label = 'Loading campus data…' }: { label?: string }) { const { colors } = useTheme(); return <View accessible accessibilityRole="progressbar" accessibilityLabel={label} accessibilityLiveRegion="polite" accessibilityState={{ busy: true }} style={[styles.empty, { alignItems: 'center' }]}><BrandLoadingIcon size={48} /><Text style={[styles.detail, { color: colors.muted }]}>{label}</Text></View>; }
-export function Notice({ message, tone = 'info' }: { message: string; tone?: 'info' | 'warning' | 'danger' | 'success' }) {
+export function Notice({ message, tone = 'info', variant = 'filled' }: { message: string; tone?: 'info' | 'warning' | 'danger' | 'success'; variant?: 'filled' | 'plain' }) {
   const { colors } = useTheme();
   const color = tone === 'danger' ? colors.danger : tone === 'warning' ? colors.warning : tone === 'success' ? colors.positive : colors.ink;
   const background = tone === 'danger' ? colors.dangerSoft : tone === 'warning' ? colors.warningSoft : tone === 'success' ? colors.positiveSoft : colors.row;
-  return <View accessibilityRole={tone === 'danger' ? 'alert' : 'text'} style={[styles.notice, { backgroundColor: background }]}><Text style={[styles.detail, { color }]}>{message}</Text></View>;
+  const plain = variant === 'plain' && tone === 'info';
+  return <View accessibilityRole={tone === 'danger' ? 'alert' : 'text'} style={plain ? { marginVertical: 8 } : [styles.notice, { backgroundColor: background }]}><Text style={[styles.detail, { color: plain ? colors.muted : color }]}>{message}</Text></View>;
 }
 const styles = StyleSheet.create({
   page: { padding: 20, paddingBottom: 40, flexGrow: 1 }, content: { width: '100%', alignSelf: 'center', gap: 12 },

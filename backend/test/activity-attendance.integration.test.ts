@@ -576,6 +576,75 @@ describe.skipIf(!enabled)("one person-based participation lifecycle with real Po
     });
   },60000);
 
+  it("presents only exact legacy daily labels using the current scoped class formatter", async () => {
+    const f = await fixture(), { schoolId, user, run, today } = f;
+    const other = await fixture();
+    await run(async () => {
+      const configured = await new ProgressiveSetupService(applicationDb,core,core,core).setupAttendance(user,schoolId,
+        {group_name:"Label fixture",participant_names:["Label Learner"],
+          responsible:{kind:"current_user",self_teaches:true,display_name:"Label Owner"},
+          session:{starts_at:"09:00",ends_at:"10:00",weekdays:[1,2,3,4,5,6,7]}},request(user));
+      const classId = configured.resources.class_section_id;
+      await sql`UPDATE class_sections SET cohort_kind='coaching_batch',grade='JEE Dropper',section='Batch A'
+        WHERE school_id=${schoolId}::uuid AND id=${classId}::uuid`.execute(db);
+      const first = await workspace.list(user,schoolId,{date:today,page_size:8});
+      const row = first.registers.find(item => item.source_kind === 'daily_class')!;
+      expect(row.title).toBe('JEE Dropper Batch A daily attendance');
+      expect((await service.detail(user,schoolId,row.id)).register.title).toBe(row.title);
+      const legacyTitle = 'Class JEE DropperBatch A daily attendance';
+      await sql`UPDATE schedule_activity_occurrences SET title=${legacyTitle}
+        WHERE school_id=${schoolId}::uuid AND id=${row.occurrence_id}::uuid`.execute(db);
+      const before = await attendanceReadState(schoolId,today);
+      const detail = await service.detail(user,schoolId,row.id);
+      expect(detail.register.title).toBe('JEE Dropper Batch A daily attendance');
+      for (const projection of [{}, {projection_only: '1'}]) {
+        const queue = await workspace.list(user,schoolId,{date:today,page_size:8,...projection});
+        expect(queue.registers.find(item => item.id === row.id)).toMatchObject({
+          title: 'JEE Dropper Batch A daily attendance', source_kind: 'daily_class', revision: row.revision,
+        });
+      }
+      expect(await attendanceReadState(schoolId,today)).toEqual(before);
+      expect((await sql<{title:string}>`SELECT title FROM schedule_activity_occurrences
+        WHERE school_id=${schoolId}::uuid AND id=${row.occurrence_id}::uuid`.execute(db)).rows[0]!.title).toBe(legacyTitle);
+      await expect(service.detail(other.user,schoolId,row.id)).rejects.toThrow();
+      const custom = 'My retained daily label';
+      await sql`UPDATE schedule_activity_occurrences SET title=${custom}
+        WHERE school_id=${schoolId}::uuid AND id=${row.occurrence_id}::uuid`.execute(db);
+      expect((await service.detail(user,schoolId,row.id)).register.title).toBe(custom);
+      expect((await workspace.list(user,schoolId,{date:today,page_size:8})).registers.find(item => item.id === row.id)?.title).toBe(custom);
+      await sql`UPDATE class_sections SET cohort_kind='class',grade='Grade 10',section='A'
+        WHERE school_id=${schoolId}::uuid AND id=${classId}::uuid`.execute(db);
+      await sql`UPDATE schedule_activity_occurrences SET title='Class Grade 10A daily attendance'
+        WHERE school_id=${schoolId}::uuid AND id=${row.occurrence_id}::uuid`.execute(db);
+      expect((await service.detail(user,schoolId,row.id)).register.title).toBe('Class Grade 10 A daily attendance');
+      expect((await workspace.list(user,schoolId,{date:today,page_size:8,projection_only:'1'})).registers.find(item => item.id === row.id)?.title)
+        .toBe('Class Grade 10 A daily attendance');
+
+      if (process.env.SIMULATION_ATTENDANCE_QUEUE_TEST_TARGET_URL) {
+        const sourceUrl = requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL);
+        const targetUrl = requireIsolatedTestDatabaseUrl(process.env.SIMULATION_ATTENDANCE_QUEUE_TEST_TARGET_URL);
+        const store = new SimulationSnapshotStore(sourceUrl,targetUrl,4);
+        let connection: Kysely<Database> | undefined;
+        try {
+          const snapshot = await store.capture(schoolId,`${today}T04:00:00.000Z`);
+          const runId=randomUUID(),scenarioId=randomUUID();
+          const branch = await createSimulationBranch(store.pool,snapshot,{run_id:runId,school_id:schoolId,scenario_id:scenarioId,namespace_id:`scenario:${scenarioId}:run:${runId}`});
+          const driver=new SimulationBranchDriver(store.pool,branch,snapshot),compiler=new PostgresDialect({pool:store.pool});
+          connection=new Kysely<Database>({dialect:{createDriver:()=>driver,createAdapter:()=>compiler.createAdapter(),createQueryCompiler:()=>compiler.createQueryCompiler(),createIntrospector:c=>compiler.createIntrospector(c)}});
+          const branchDb=connection as DatabaseService,branchCore=new CampusModelCoreService(branchDb,new ExecutionDataPlaneScope());
+          const branchService=new ActivityAttendanceService(branchDb,branchCore,branchCore,branchCore,branchCore,branchCore);
+          const environment=simulationRequestEnvironment({institution_id:schoolId,scenario_id:scenarioId,run_id:runId,virtual_now:`${today}T04:00:00.000Z`,source_snapshot_ref:`sha256:${snapshot.content_hash}`,manifest_ref:'attendance-label-test',checked_at:`${today}T04:00:00.000Z`});
+          await sql`UPDATE class_sections SET grade='Changed in Live' WHERE school_id=${schoolId}::uuid AND id=${classId}::uuid`.execute(db);
+          expect((await service.detail(user,schoolId,row.id)).register.title).toBe('Class Grade 10A daily attendance');
+          const branchDetail=await executionEnvironmentStorage.run(environment,()=>branchService.detail(user,schoolId,row.id));
+          expect(branchDetail.register.title).toBe('Class Grade 10 A daily attendance');
+          expect((await sql<{title:string}>`SELECT title FROM schedule_activity_occurrences
+            WHERE school_id=${schoolId}::uuid AND id=${row.occurrence_id}::uuid`.execute(db)).rows[0]!.title).toBe('Class Grade 10A daily attendance');
+        } finally { await connection?.destroy(); await store.pool.end(); }
+      }
+    });
+  },120000);
+
   it("submits a fresh academic class through the same accepted writer and legacy UI contract", async () => {
     const fixtureData = await fixture(), {schoolId,user,run,today} = fixtureData;
     const setup = new ProgressiveSetupService(applicationDb,core,core,core);

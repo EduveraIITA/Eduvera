@@ -36,7 +36,7 @@ function useVisibleRecord() {
   return { focused, current };
 }
 
-export const staffStatusLabel = (value: string) => ({ submitted: 'Waiting for review', approved: 'Approved', rejected: 'Rejected', withdrawn: 'Withdrawn', offered: 'Response needed', accepted: 'Accepted', declined: 'Declined', completed: 'Completed', cancelled: 'Cancelled', fallback_applied: 'Fallback applied', expired_unconfirmed: 'Expired · unconfirmed' }[value] ?? value.replaceAll('_', ' '));
+export const staffStatusLabel = (value: string) => ({ active: 'Active', submitted: 'Waiting for review', approved: 'Approved', rejected: 'Rejected', withdrawn: 'Withdrawn', offered: 'Response needed', accepted: 'Accepted', declined: 'Declined', completed: 'Completed', cancelled: 'Cancelled', fallback_applied: 'Fallback applied', expired_unconfirmed: 'Expired · unconfirmed' }[value] ?? value.replaceAll('_', ' '));
 // One scope-bound journal spans staff routes so navigating cannot replace an
 // uncertain command with a different action. Assignment responses use their
 // owning API's exact revision body; that API does not accept a command_id.

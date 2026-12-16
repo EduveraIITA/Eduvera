@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Switch, Text, View } from 'react-native';
+import { Switch, Text, View, useWindowDimensions } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import * as DeviceStorage from '../lib/device-storage';
 import type { ApiDiaryItem, ParentDiaryResponse } from '../../../packages/contracts/src/wire/features/school/api';
@@ -8,6 +8,7 @@ import { captureApiContext, getApiOrigin } from '../lib/api';
 import { useApi } from '../lib/query';
 import { useNativePendingAction } from '../lib/native-pending-action';
 import { useOperationContext } from '../lib/use-operation-context';
+import { workspaceDateLabel } from '../lib/workspace-labels';
 import { learningDiaryCommand, learningDiaryRefreshPath } from '../lib/learning-diary-policy';
 import { learningAuthoringObsolete } from '../lib/learning-authoring-policy';
 import { Button, Empty, Field, ListGroup, Loading, Notice, Page, Row, Section } from '../ui/components';
@@ -26,10 +27,13 @@ const needsAction = (item: ApiDiaryItem) => item.item_type === 'homework' && ite
 export function LearningPersonalDiary({ href, studentId, self, date }: { href: string; studentId: string; self: boolean; date: string }) {
   const { user, schoolId, environment, scopeKey } = useSession(), navigation = useCampusNavigation(href), { colors } = useTheme();
   const q = qOf(href), itemId = q.get('diary_item') ?? q.get('item') ?? q.get('diary_id'), filter = q.get('filter') ?? 'all', page = Math.max(1,Number.parseInt(q.get('page') ?? '1',10) || 1);
-  const listPath = self ? `/api/v1/diary/?${new URLSearchParams({ student_id: studentId, date_from: shift(date,-7), date_to: shift(date,7) })}` : `/api/v1/screens/parent/diary/?${new URLSearchParams({ date, student_id: studentId })}`;
+  const range = { from: shift(date, -7), to: shift(date, 7) };
+  const listPath = self ? `/api/v1/diary/?${new URLSearchParams({ student_id: studentId, date_from: range.from, date_to: range.to })}` : `/api/v1/screens/parent/diary/?${new URLSearchParams({ date, student_id: studentId })}`;
   const detailPath = itemId ? `/api/v1/diary/${encodeURIComponent(itemId)}/?student_id=${encodeURIComponent(studentId)}` : null;
   const list = useApi<ParentDiaryResponse | { results: ApiDiaryItem[] }>(listPath), detail = useApi<ApiDiaryItem>(detailPath), selfIdentity = useApi<{ student: { id: string } }>(self ? '/api/v1/screens/student/home/' : null);
   const [note,setNote] = useState(''), [packing,setPacking] = useState<Record<string,boolean>>({}), [packingKey,setPackingKey] = useState<string | null>(null), [localError,setLocalError] = useState(''), [packingBusy,setPackingBusy] = useState(false);
+  const [filterWidth, setFilterWidth] = useState(0);
+  const { fontScale } = useWindowDimensions();
   const clearNote = () => setNote('');
   const packingBusyRef = useRef(false);
   const alive = useRef(true);
@@ -61,7 +65,8 @@ export function LearningPersonalDiary({ href, studentId, self, date }: { href: s
   };
   const visible = items.filter(item => filter === 'attention' ? needsAction(item) : filter === 'homework' ? item.item_type === 'homework' : filter === 'updates' ? item.item_type !== 'homework' : true).sort((a,b) => Number(needsAction(b))-Number(needsAction(a)) || b.date.localeCompare(a.date) || b.published_at.localeCompare(a.published_at));
   const pageItems = visible.slice((page - 1) * 15, page * 15);
-  const filters = [{ value: 'all', label: 'All' }, { value: 'attention', label: 'Needs attention', count: items.filter(needsAction).length }, { value: 'homework', label: 'Practice' }, { value: 'updates', label: 'Updates' }];
+  const attentionCount = items.filter(needsAction).length;
+  const filters = [{ value: 'all', label: 'All' }, { value: 'attention', label: 'Attention', count: attentionCount, accessibilityLabel: `Needs attention, ${attentionCount} ${attentionCount === 1 ? 'entry' : 'entries'}` }, { value: 'homework', label: 'Practice' }, { value: 'updates', label: 'Updates' }];
   const dateDestination = (value: string) => changeHref(href, { date: value, page: '' });
   const filterDestination = (value: string) => changeHref(href, { filter: value, page: '' });
   const itemDestination = (value: string) => changeHref(href, { diary_item: value });
@@ -69,13 +74,15 @@ export function LearningPersonalDiary({ href, studentId, self, date }: { href: s
   const backDestination = changeHref(href, { diary_item: '', item: '', diary_id: '' });
   const paged = page > 1 || page * 15 < visible.length;
   const diaryItemStatus = (item: ApiDiaryItem) => item.item_type === 'homework' ? item.completed ? 'Reported complete' : 'To do' : item.requires_acknowledgement && !item.acknowledged ? 'Acknowledge' : undefined;
-  return <Page title={selected?.title ?? 'Diary & practice'} subtitle={self ? `${shift(date,-7)} – ${shift(date,7)}` : date} onRefresh={() => { void list.refetch(); if (self) void selfIdentity.refetch(); if (itemId) void detail.refetch(); }} refreshing={list.isRefetching || detail.isRefetching}>
+  return <Page title={selected?.title ?? 'Diary & practice'} subtitle={self ? `${workspaceDateLabel(range.from)} – ${workspaceDateLabel(range.to)}` : workspaceDateLabel(date)} onRefresh={() => { void list.refetch(); if (self) void selfIdentity.refetch(); if (itemId) void detail.refetch(); }} refreshing={list.isRefetching || detail.isRefetching}>
     {writer.error || localError ? <Notice tone="danger" message={writer.error || localError} /> : null}{writer.resumeHref ? <Button title="Open retained learning action" onPress={() => navigation.onNavigate(writer.resumeHref!)} /> : null}{writer.action && !writer.resumeHref ? <><Notice message={writer.action.replayPolicy === 'inspect_only' ? 'This legacy diary action has no exact command receipt. An uncertain result stays retained and can only be inspected.' : 'The original action and command identity are securely retained.'} /><Button title={writer.action.phase === 'accepted' ? 'Refresh saved diary' : writer.action.replayPolicy === 'inspect_only' ? 'Inspect saved state' : 'Retry identical action'} busy={writer.busy} onPress={() => void writer.recover()} /></> : null}
     {itemId ? <><ScreenBack title="Diary & practice" fallbackHref={backDestination} />{detail.isPending ? <Loading /> : !selected ? <Empty title="Diary item unavailable" message={detail.error?.message} onRetry={() => void detail.refetch()} /> : <><Row title={selected.subject?.name ?? selected.item_type_label} detail={`${selected.author_name} · ${new Date(selected.published_at).toLocaleString()}${selected.due_at ? `\nDue ${new Date(selected.due_at).toLocaleString()}` : ''}`} /><Text selectable style={{ color: colors.ink,fontSize:16,lineHeight:24 }}>{selected.body}</Text>{selected.item_type === 'homework' ? <><Notice message={selected.completed === true ? 'Reported complete' : selected.completed === false ? 'Not reported complete' : 'Completion status unavailable. Refresh this record.'} /><Button title={selected.completed ? 'Undo reported completion' : 'Report completed'} kind="secondary" disabled={writer.locked || typeof selected.completed !== 'boolean'} onPress={() => void action(selected, 'complete')} /><Notice message="Reported practice is separate from a submitted assignment or a verified learning outcome." /></> : null}{selected.requires_acknowledgement ? <Button title={selected.acknowledged ? 'Acknowledged' : 'Acknowledge this update'} disabled={writer.locked || selected.acknowledged} onPress={() => action(selected, 'acknowledge')} /> : null}<Section title="Private notes"><Notice message="Private to this learner, current guardians and the authorized source author. Latest 100 notes are shown." />{selected.notes.map(entry => <Row key={entry.id} title={entry.author_name} detail={`${entry.body}\n${new Date(entry.created_at).toLocaleString()}`} />)}<Field label="Private note or question" value={note} onChangeText={setNote} multiline maxLength={2000} editable={!writer.locked} /><Button title="Send note" disabled={writer.locked || note.trim().length < 2} busy={writer.busy} onPress={() => action(selected, 'note')} /></Section></>}</> : <>
       <TemporalField label="Learning date" mode="date" value={date} onChange={value => navigation.onNavigate(dateDestination(value))} />
       {!self && list.data && 'schedule' in list.data && (list.data.schedule.length || pack.length) ? <Disclosure title="Day plan and preparation">{list.data.schedule.map(slot => <Row key={slot.id} title={slot.display_title} detail={`${slot.starts_at} – ${slot.ends_at}${slot.teacher?.name ? ` · ${slot.teacher.name}` : ''}${slot.room ? ` · ${slot.room}` : ''}`} />)}{pack.length ? <Section title="Preparation checklist"><Notice message="Saved privately on this device. These checks do not report homework completion." />{pack.map(item => <View key={item.id} style={{ flexDirection:'row',alignItems:'center',gap:12 }}><Switch value={packing[item.id] === true} disabled={!packingKey || packingBusy} accessibilityLabel={`Packed: ${item.title}`} onValueChange={value => void togglePacked(item.id,value)} /><Text style={{ flex:1,color:colors.ink,fontSize:16 }}>{item.title}</Text></View>)}</Section> : null}</Disclosure> : null}
-      <SegmentedControl label="Diary filter" value={filter} options={filters} onChange={value => navigation.onNavigate(filterDestination(value))} />
-      {list.isPending || self && selfIdentity.isPending ? <Loading /> : !validList ? <Empty title="Diary could not load" message={list.error?.message} onRetry={() => void list.refetch()} /> : <Section title="Diary entries">{pageItems.length ? <ListGroup inset>{pageItems.map((item, index) => <Row key={item.id} variant="plain" separator={index > 0} title={item.title} detail={`${item.item_type_label} · ${item.date} · ${item.author_name}`} status={diaryItemStatus(item)} onPress={() => navigation.onNavigate(itemDestination(item.id))} />)}</ListGroup> : <Empty title="No diary updates in this filter" />}</Section>}
+      <View onLayout={event => setFilterWidth(event.nativeEvent.layout.width)}>
+        <SegmentedControl label="Diary filter" value={filter} options={filters} minimumOptionWidth={filterWidth < 460 * fontScale ? '40%' : undefined} onChange={value => navigation.onNavigate(filterDestination(value))} />
+      </View>
+      {list.isPending || self && selfIdentity.isPending ? <Loading /> : !validList ? <Empty title="Diary could not load" message={list.error?.message} onRetry={() => void list.refetch()} /> : <Section title="Diary entries">{pageItems.length ? <ListGroup inset>{pageItems.map((item, index) => <Row key={item.id} variant="plain" separator={index > 0} title={item.title} detail={`${item.item_type_label} · ${workspaceDateLabel(item.date)} · ${item.author_name}`} status={diaryItemStatus(item)} onPress={() => navigation.onNavigate(itemDestination(item.id))} />)}</ListGroup> : <Empty title="No diary updates in this filter" />}</Section>}
       {paged ? <><ControlButton title="Previous diary page" disabled={page <= 1} onPress={() => navigation.onNavigate(pageDestination(page - 1))} /><ControlButton title="Next diary page" disabled={page*15 >= visible.length} onPress={() => navigation.onNavigate(pageDestination(page + 1))} /></> : null}
     </>}
   </Page>;

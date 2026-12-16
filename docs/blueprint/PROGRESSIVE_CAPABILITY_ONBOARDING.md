@@ -26,6 +26,15 @@ is not buying, creating or being confined to a gate product. They are choosing t
 view into one ThatCampus system. Attendance, timetable, examinations, communication, staff
 coordination and future supported capabilities remain available to add to the same campus.
 
+### Institution workspaces and branches
+
+**Profile → Workspaces** shows the signed-in person's institution memberships.
+Creating a workspace provisions a separate institution with its own people,
+records and access. Each physical campus or branch stays in its institution.
+The **Campuses and branches** link opens the selected institution's Campus Setup
+when the current workspace manifest grants access. Adding a branch there
+selects the new location without changing the selected institution.
+
 ## 2. Decisions the first answer makes — and does not make
 
 The purpose selection may determine:
@@ -47,6 +56,13 @@ It must not determine:
 Capability activation is additive and reversible. Selecting several outcomes produces a shared
 route: for example, Attendance and Entry & exit collect people once, then reuse those identities
 in both operations.
+
+In Areas, current starting points keep their authorized workspaces and entry
+prerequisites up front. Areas with work needing attention stay visible. Other
+authorized starter areas appear under **More available areas**. If preferences
+are missing, unavailable or have no matching area, the directory uses its
+ordinary ordering. This preference applies to the selected Live administrator
+workspace and has no effect on permissions, direct links or Work.
 
 Discoverability must reflect the current owning service's authority. The shared
 workspace exposes active institution administrators' existing Assessment coordination

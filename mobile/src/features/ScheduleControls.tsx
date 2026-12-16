@@ -1,17 +1,71 @@
 import { createElement, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { Empty, LinkButton, Row, SearchField } from '../ui/components';
+import { Empty, LinkButton, SearchField } from '../ui/components';
 import { ChoiceMenu, ControlButton, Disclosure } from '../ui/DomainControls';
 import { useTheme } from '../ui/theme';
 import { Icon } from '../ui/Icon';
+import { CheckIcon } from 'phosphor-react-native/src/icons/Check';
 import { nativeCalendarShiftDay, nativeCalendarValidDate } from '../lib/native-calendar';
 import { nativeScheduleDestination, type NativeScheduleAccess } from '../lib/schedule-access';
 const qOf=(href:string)=>new URLSearchParams(href.split('#')[0]!.split('?')[1]??'');
 export function scheduleHref(href: string, values: Record<string, string>) { const q = qOf(href); for (const [key, value] of Object.entries(values)) value ? q.set(key, value) : q.delete(key); return href.split('#')[0]!.split('?')[0] + (q.size ? `?${q}` : ''); }
 export function ChoiceList({ label, options, ids, onChange, disabled, limit = 7 }: { label: string; options: readonly { id: string; label: string }[]; ids: string[]; onChange: (ids: string[]) => void; disabled?: boolean; limit?: number }) {
+  const { colors } = useTheme();
   const [search, setSearch] = useState(''), [page, setPage] = useState(1), filtered = options.filter(option => option.label.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
-  return <Disclosure title={label}>{options.length > 12 ? <SearchField label={`Find ${label.toLowerCase()}`} placeholder="Find a current option" value={search} onChangeText={value => { setSearch(value); setPage(1); }} disabled={disabled} /> : null}{filtered.slice((page - 1) * 12, page * 12).map(option => <Row key={option.id} title={option.label} status={ids.includes(option.id) ? 'Selected' : undefined} onPress={disabled || ids.length >= limit && !ids.includes(option.id) ? undefined : () => onChange(ids.includes(option.id) ? ids.filter(id => id !== option.id) : [...ids, option.id])} />)}{!filtered.length ? <Empty title="No matching current options" /> : null}{page > 1 || page * 12 < filtered.length ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}><ControlButton title="Previous options" disabled={disabled || page <= 1} onPress={() => setPage(page - 1)} /><ControlButton title="Next options" disabled={disabled || page * 12 >= filtered.length} onPress={() => setPage(page + 1)} /></View> : null}</Disclosure>;
+  const visible = filtered.slice((page - 1) * 12, page * 12), searchSubject = label.split(' · ')[0]!.toLocaleLowerCase();
+  return <Disclosure title={label}>
+    {options.length > 12 ? <SearchField label={`Find ${searchSubject}`} placeholder={`Search ${searchSubject}`} value={search} onChangeText={value => { setSearch(value); setPage(1); }} disabled={disabled} /> : null}
+    {visible.map((option, index) => {
+      const checked = ids.includes(option.id), optionDisabled = !!disabled || ids.length >= limit && !checked;
+      return <Pressable key={option.id} accessibilityRole="checkbox" accessibilityLabel={option.label} aria-checked={checked}
+        accessibilityState={{ checked, disabled: optionDisabled }} disabled={optionDisabled}
+        onPress={() => onChange(checked ? ids.filter(id => id !== option.id) : [...ids, option.id])}
+        style={({ pressed }) => ({ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12,
+          paddingVertical: 10, borderTopWidth: index ? StyleSheet.hairlineWidth : 0, borderColor: colors.border,
+          opacity: optionDisabled ? .45 : pressed ? .65 : 1 })}>
+        <Text style={{ flex: 1, fontSize: 16, lineHeight: 22, color: colors.ink }}>{option.label}</Text>
+        <View pointerEvents="none" style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 1,
+          borderColor: checked ? colors.action : colors.muted, backgroundColor: checked ? colors.action : 'transparent',
+          justifyContent: 'center', alignItems: 'center' }}>
+          {checked ? <CheckIcon size={16} weight="bold" color={colors.onAction} /> : null}
+        </View>
+      </Pressable>;
+    })}
+    {!filtered.length ? <Empty title="No matching current options" /> : null}
+    {page > 1 || page * 12 < filtered.length ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}><ControlButton title="Previous options" disabled={disabled || page <= 1} onPress={() => setPage(page - 1)} /><ControlButton title="Next options" disabled={disabled || page * 12 >= filtered.length} onPress={() => setPage(page + 1)} /></View> : null}
+  </Disclosure>;
+}
+
+const weekdays = [
+  ['Mon', 'Monday'], ['Tue', 'Tuesday'], ['Wed', 'Wednesday'], ['Thu', 'Thursday'],
+  ['Fri', 'Friday'], ['Sat', 'Saturday'], ['Sun', 'Sunday'],
+] as const;
+
+export function WeekdayPicker({ selected, disabled, onChange }: {
+  selected: readonly number[];
+  disabled?: boolean;
+  onChange(value: number[]): void;
+}) {
+  const { colors, dark } = useTheme();
+  return <View style={{ gap: 8 }}>
+    <Text style={{ color: colors.ink, fontSize: 14, lineHeight: 20, fontWeight: '600' }}>Repeats on</Text>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+      {weekdays.map(([shortName, fullName], index) => {
+        const day = index + 1, checked = selected.includes(day);
+        return <Pressable key={day} accessibilityRole="checkbox" accessibilityLabel={fullName} aria-checked={checked}
+          accessibilityState={{ checked, disabled }} disabled={disabled}
+          onPress={() => onChange(checked ? selected.filter(value => value !== day) : [...selected, day].sort((a, b) => a - b))}
+          style={({ pressed }) => ({ minWidth: 44, minHeight: 44, paddingHorizontal: 8, borderRadius: 12,
+            justifyContent: 'center', alignItems: 'center', borderWidth: 1,
+            borderColor: checked ? colors.link : colors.border,
+            backgroundColor: checked ? (dark ? colors.border : colors.surface) : colors.row,
+            opacity: disabled ? .45 : pressed ? .65 : 1 })}>
+          <Text style={{ color: checked ? colors.link : colors.ink, fontSize: 14, fontWeight: '600' }}>{shortName}</Text>
+        </Pressable>;
+      })}
+    </View>
+  </View>;
 }
 type TeacherSelection = { teacher_user_id: string | null; teacher_person_id?: string | null };
 export function ScheduleTeacherField({ selection, teachers, offlineTeachers, allowOffline, disabled, onChange }: {
@@ -25,7 +79,7 @@ export function ScheduleTeacherField({ selection, teachers, offlineTeachers, all
   const personPrefix = 'person:';
   const people = (allowOffline ? offlineTeachers ?? [] : []).filter(person =>
     !person.retained_only || person.id === selection.teacher_person_id);
-  return <ChoiceMenu label="Teacher" value={selection.teacher_person_id ? personPrefix + selection.teacher_person_id : selection.teacher_user_id ?? ''}
+  return <ChoiceMenu label="Teacher" showLabel value={selection.teacher_person_id ? personPrefix + selection.teacher_person_id : selection.teacher_user_id ?? ''}
     options={[
       { value: '', label: 'Unassigned' },
       ...teachers.map(teacher => ({ value: teacher.id, label: teacher.name })),

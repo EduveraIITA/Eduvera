@@ -1,4 +1,5 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
 import type { SchedulePeriod } from '../../../packages/contracts/src/schedule-period';
 import { useTheme } from '../ui/theme';
 
@@ -11,13 +12,15 @@ export function RecurringTimetableGrid({ periods, teachers, places, onEdit }: {
   onEdit?: ((period: SchedulePeriod) => void) | undefined;
 }) {
   const { colors } = useTheme();
+  const [viewportWidth, setViewportWidth] = useState(0), [contentWidth, setContentWidth] = useState(0);
   const cells = new Map(periods.map(period => [`${period.weekday}:${period.period_number}`, period]));
   const teacherNames = new Map(teachers.map(teacher => [teacher.id, teacher.name]));
   const roomLabels = new Map(places?.map(place => [place.id, place.label]));
   const periodNumbers = [...new Set(periods.map(period => period.period_number))].sort((a, b) => a - b);
   const weekdays = recurringWeekdays.filter((_, index) => index < 5 || periods.some(period => period.weekday === index + 1));
 
-  return <ScrollView horizontal showsHorizontalScrollIndicator accessibilityLabel="Recurring weekly timetable">
+  return <View style={{ gap: 6 }}><ScrollView horizontal showsHorizontalScrollIndicator accessibilityLabel="Recurring weekly timetable"
+    onLayout={event => setViewportWidth(event.nativeEvent.layout.width)} onContentSizeChange={width => setContentWidth(width)}>
     <View style={[styles.grid, { backgroundColor: colors.border, borderColor: colors.border }]}>
       <View style={styles.row}>
         <Text style={[styles.number, { color: colors.muted, backgroundColor: colors.surfaceSoft }]}>Period</Text>
@@ -44,7 +47,7 @@ export function RecurringTimetableGrid({ periods, teachers, places, onEdit }: {
         })}
       </View>)}
     </View>
-  </ScrollView>;
+  </ScrollView>{viewportWidth > 0 && contentWidth > viewportWidth + 1 ? <Text style={[styles.detail, { color: colors.muted }]}>Scroll sideways to see all days.</Text> : null}</View>;
 }
 
 const styles = StyleSheet.create({

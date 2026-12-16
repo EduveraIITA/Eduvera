@@ -65,6 +65,11 @@ by topology. Resources retain their existing identity and dated placement; human
 retain canonical People identities and explicit acting-agent endpoints. Dining
 references that structure and contributes source-qualified context through the
 existing journal/coordination ports, not copied rooms, resources or people.
+Serving-place choices display campus, parent path and code. Search matches those
+captions case-insensitively, treating percent signs and underscores as literal
+characters. Service and menu receipts keep the canonical place ID and show its
+current caption when reopened. This keeps same-named places distinct without
+introducing a separate location catalogue. [PostgreSQL pattern matching](https://www.postgresql.org/docs/17/functions-matching.html#FUNCTIONS-LIKE).
 Spaces/resources are entities; people, registered
 devices/integrations and configured software are agents. A planned assignment,
 reported presence and observed food handoff are distinct relationships/evidence.
@@ -86,7 +91,13 @@ The default remains a single date. Weekly publication has an explicit first date
 and optional last date; an open-ended plan is not forced to stop after a preview
 horizon. The review shows concrete upcoming dates before publication.
 
-The normal path is Service → Plan menu → Once or Weekly → Review and publish.
+The normal path is Service → Plan menu → Once, Daily or Weekly → Review and
+publish. Daily edits one common menu, operator, place and serving window across
+all seven days. Weekly allows a subset of weekdays and separate details for
+each. Opening a saved draft with seven identical weekday rules shows Daily.
+Switching a varied Weekly draft to Daily uses the currently selected day's
+details for every day. This updates the existing draft and follows the same
+publication review.
 Opening one date shows that date's current menu, hours and source. **Change this
 date** changes only that occurrence through the native dated-session owner;
 the weekly plan and other dates remain unchanged. Cancellation retains a dated
@@ -107,6 +118,11 @@ link. It is not a room reservation, attendance expectation, accepted staff shift
 named meal entitlement or evidence that service opened. Public projections omit
 private counts, issues and correction notes. A cancelled unpublished draft remains
 private. Dining-only entry must not require or grant Timetable management.
+
+The day window is interpreted in the institution time zone. Weekly service
+dates are resolved in each venue's configured plan time zone, then filtered
+by actual overlap with that window. Today retains the venue-local date in the
+owning link even when it differs from the institution day.
 
 Native/reference capability ownership remains independent. An external menu cannot
 be republished locally as if it were native, and a reference-only operator cannot

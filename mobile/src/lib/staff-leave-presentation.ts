@@ -1,0 +1,14 @@
+/** Presentation only. The server's readiness and policy checks remain authoritative. */
+export function staffLeaveSetup(reason: string | null | undefined, hasBalances: boolean) {
+  const missingRoute = reason === 'No confirmed decision route is effective for staff leave.';
+  if (!hasBalances && missingRoute) return {
+    warning: null,
+    emptyTitle: 'Leave is not set up yet',
+    emptyMessage: 'Ask your institution’s office to set up a leave policy and confirm who reviews requests.',
+  };
+  return {
+    warning: missingRoute ? 'A leave reviewer needs to be confirmed before you can submit.' : reason || 'A leave reviewer must be assigned before you can submit.',
+    emptyTitle: 'No leave policy available',
+    emptyMessage: 'Ask your institution’s office to check the leave policy for this academic year.',
+  };
+}

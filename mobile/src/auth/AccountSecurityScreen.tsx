@@ -16,6 +16,8 @@ import { AuthenticatorQr } from './AuthenticatorQr';
 import { accountSecurityEntryHref, verificationEmailFeedback } from './account-recovery';
 import { accountMailLinks } from './account-mail-link';
 import { useAccountMailEntry } from './use-account-mail-entry';
+import { sessionDeviceSummary } from './session-device';
+import { InfoDisclosure } from '../ui/DomainControls';
 
 type Enrollment = { secret: string; otpauth_uri: string };
 export function AccountSecurityScreen({ href }: { href: string }) {
@@ -129,7 +131,7 @@ function AccountSecurityContent({ href, verificationToken }: { href: string; ver
         </> : null}
         {codes.length ? <><Notice tone="warning" message="Save these recovery codes somewhere private. Each works once and they will not be shown again." /><Text selectable style={{ fontFamily: 'monospace', fontSize: 16, lineHeight: 28, color: colors.ink }}>{codes.join('\n')}</Text><Button title="I have saved my codes" kind="secondary" onPress={() => setCodes([])} /></> : null}
       </Section>
-      <Section title="Signed-in sessions">{sessions.isPending ? <Loading /> : sessions.isError ? <Empty title="Sessions unavailable" message={sessions.error.message} onRetry={() => { void sessions.refetch(); }} /> : sessions.data?.results.map((item, index) => <Row key={`${item.last_seen_at}:${index}`} title={item.current ? 'This session' : 'Another signed-in session'} detail={`${item.user_agent || 'Device information unavailable'}\nLast active ${new Date(item.last_seen_at).toLocaleString()}`} status={item.current ? 'Current' : undefined} />)}
+      <Section title="Signed-in sessions">{sessions.isPending ? <Loading /> : sessions.isError ? <Empty title="Sessions unavailable" message={sessions.error.message} onRetry={() => { void sessions.refetch(); }} /> : sessions.data?.results.map((item, index) => <Row key={`${item.last_seen_at}:${index}`} title={item.current ? 'This session' : 'Another signed-in session'} detail={`${sessionDeviceSummary(item.user_agent)}\nLast active ${Number.isFinite(Date.parse(item.last_seen_at)) ? new Date(item.last_seen_at).toLocaleString() : 'unavailable'}`} status={item.current ? 'Current' : undefined}>{item.user_agent ? <InfoDisclosure title="Browser details"><Text selectable style={{ color: colors.muted, fontSize: 14, lineHeight: 21 }}>{item.user_agent}</Text></InfoDisclosure> : null}</Row>)}
         <Button title="Sign out other sessions" kind="danger" busy={busy} disabled={!writable || uncertain} onPress={() => Alert.alert('Sign out other sessions?', 'Your current session will stay signed in.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Sign out others', style: 'destructive', onPress: () => { void perform(async () => {
           const context = captureApiContext(); await apiFetch('/api/v1/auth/sessions/revoke-others/', { method: 'POST', body: '{}' }); context.assertCurrent(); await sessions.refetch(); setMessage('Other sessions have been signed out.');
         }, true); } }])} />

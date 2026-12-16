@@ -375,6 +375,13 @@ Flash-Lite. The models share the configured daily and monthly ledger. The
 Assistant reserves against its configured output ceiling before each billable
 attempt.
 
+The local Gemini 4 Hydrogen candidate uses the same Vertex project and durable
+allowance, with Low initially and one admitted High step when needed. The
+adapter requires the provider's function-call IDs and signed first call part
+before releasing calls to the app. Hydrogen stays inactive until the configured
+project can complete a live synthetic tool loop. The hosted service uses
+Gemini 3.8 Flash. [Gemini 4 migration guide](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/start/get-started-with-gemini-4)
+
 Cloud/provider status must distinguish configuration/auth readiness from an actual
 successful inference. Before use, approve data handling and evaluate the exact
 model against synthetic authorized workflows; authorized records can still be

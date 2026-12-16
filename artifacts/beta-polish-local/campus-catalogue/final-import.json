@@ -1,0 +1,50 @@
+{
+  "source": "User-supplied asset type CSV, compared after fresh request",
+  "origin": "http://localhost:8082",
+  "before": 0,
+  "after": 71,
+  "allSixFieldsMatched": 71,
+  "tracking": {
+    "individual": 20,
+    "pooled": 51
+  },
+  "equipmentAdded": 0,
+  "postStatus": 201,
+  "writes": [
+    "POST"
+  ],
+  "errors": [],
+  "blocked": [],
+  "captures": [
+    {
+      "name": "52-select-file",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "53-reviewed",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "54-confirm",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "55-completed",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "56-import-results",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "57-reopened",
+      "width": 393,
+      "overflow": 0
+    }
+  ]
+}

@@ -113,6 +113,7 @@ function CalendarBody({ href, onNavigate, manifest, selected, options, onRefresh
         <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => change({ date: shiftMonth(1) }, true)} style={styles.iconButton}><Icon name="arrow" size={20} muted /></Pressable>
         {date !== today ? <LinkButton title="Today" onPress={() => change({ date: today }, true)} /> : null}
       </View>
+      <CalendarDatePicker date={date} open={pickerOpen && focused} onClose={() => setPickerOpen(false)} onChange={value => change({ date: value }, true)} />
       <View style={styles.tools}>
         <View style={styles.mode}><SegmentedControl label="Calendar view" value={view} options={viewChoices} onChange={value => change({ view: value })} /></View>
         <View style={styles.secondaryTools}>
@@ -145,7 +146,6 @@ function CalendarBody({ href, onNavigate, manifest, selected, options, onRefresh
       </View>
       <InfoDisclosure title="Calendar sources and time"><Text style={[styles.body, { color: colors.muted }]}>Times use {scope.timeZone}. See Timetable for routine sessions and duties.</Text></InfoDisclosure>
     </View>
-    <CalendarDatePicker date={date} open={pickerOpen && focused} onClose={() => setPickerOpen(false)} onChange={value => change({ date: value }, true)} />
     {currentEntry && focused ? <CalendarDetail entry={currentEntry} timezone={scope.timeZone} onClose={() => change({ entry: '', calendar_page: String(page) })} onNavigate={onNavigate} canManage={canManageDates} onEdit={action => change({ calendar_action: action, calendar_date_id: currentEntry.sourceId, entry: '' })} /> : null}
   </Page>;
 }

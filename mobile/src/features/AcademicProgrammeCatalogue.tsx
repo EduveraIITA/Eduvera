@@ -28,7 +28,7 @@ function ProgrammeWorkspace({ schoolId, href, onNavigate }: { schoolId: string; 
   const data = query.data?.school_id === schoolId ? query.data : undefined;
   const selected = data?.programmes.find(item => item.id === edit);
   return <Page title={edit === 'new' ? 'Add programme' : selected?.name ?? 'Programmes'} refreshing={query.isRefetching} onRefresh={() => void query.refetch()}>
-    <ScreenBack preferFallback title={edit ? 'Programmes' : 'Courses & learning groups'} fallbackHref={edit ? programmesHref : coursesHref} disabled={writer.busy} />
+    <ScreenBack preferFallback title={edit ? 'Programmes' : 'Courses'} fallbackHref={edit ? programmesHref : coursesHref} disabled={writer.busy} />
     <SetupCommandStatus writer={writer} />
     {query.isPending ? <Loading /> : !data || !canRetainScopedRead(data, query.error) ? <Empty title="Programme access could not load" message={query.error?.message} onRetry={() => void query.refetch()} />
       : <>{query.isError ? <Notice tone="warning" message="Refresh the programme catalogue before saving." /> : null}

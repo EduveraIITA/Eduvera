@@ -202,6 +202,12 @@ Avoid stacked title bars, repeated institution names, competing card headings or
 multiple primary calls to action. Search, filter and view controls belong immediately
 above the content they change.
 
+Today, Calendar, Insights and the administrative histories use day, abbreviated
+month and year for display dates. Date headings can include the weekday. Times
+use a 12-hour clock. Workspaces use their confirmed operating time zone, and
+institution-wide audit records use the institution time zone. All-day dates
+retain the recorded calendar day across device time zones.
+
 Owner visual direction, 20 October 2026: use a clean, restrained composition with
 small green/yellow illustration accents from the supplied ThatCampus logo. Warmth
 must coexist with clear operational meaning; decorative blue side stripes are not
@@ -338,6 +344,13 @@ Now is driven by effective schedule, assignments and accepted state. It may show
 Now must not claim live physical location from timetable or a sparse sensor reading.
 Use phrases such as **Scheduled in Room 201** or **Recorded at Main Gate at 8:06 AM**.
 
+A retained legacy timetable period can still be the effective published
+schedule. When its Model Core occurrence is absent, Today reads the
+effective timetable for the assigned teacher or exact enrolled learner or
+guardian. One period appears once. Campus selection and closures apply to
+that source, and this read does not create an occurrence or attendance
+register.
+
 ### 5.2 Needs attention
 
 Needs attention contains only work for which the current user or team is a valid
@@ -362,6 +375,22 @@ delivery mechanics remain in history/audit, not on the home screen.
 
 Each visible automatic result provides **Why this happened** and, where permitted,
 **Correct** or **Request correction**.
+
+Today and Work accept a campus filter within the selected institution.
+Today filters scheduled activities, located class periods and dining availability
+before choosing what to display. Work and the attention summary narrow
+location-backed Repairs, Resources, Accommodation, Dining, visit questions and
+activity attendance reviews already available to the viewer. Visit questions
+use the current destination campus or the campus of the selected place.
+Attendance reviews use the occurrence place. Work without a confirmed campus
+stays visible, including walk-in approvals without a structured location.
+The selected branch narrows Work and attention counts without removing
+authorization to open a different branch’s exact assigned record. The
+All work link carries the campus selected on Today. The selected campus is also
+shared with Repairs, managed Resources, institution Insights and the activity
+Timetable within the same signed-in account, institution and environment. Exact
+links can open a different campus without changing the shared selection. A campus
+filter never adds an assignment or grants access to a record.
 
 ## 6. Shared operational work model
 
@@ -449,12 +478,33 @@ accepted write followed by failed refresh is distinguished from an unknown write
 
 ### 7.1 Semantics
 
-- Notification count: unread informational updates.
+- Notification count: currently visible unread bell entries. Bulk read applies to informational updates.
 - Navigation dot/count: unresolved actionable work within that destination.
 - Status chip: state of the specific domain record.
 - Due/overdue label: time relationship, not a second status.
 
 Reading a notification does not resolve work. Completing work may produce an update.
+
+Repair and Dining issue handoffs, accommodation acceptance and recorded moves,
+recorded equipment issue and return, borrowing due-date changes, and directly
+activated work assignments create neutral bell updates from their accepted
+domain events. The recipient must still have access to the owning record when
+the bell loads or the update is marked read. Work offers and restricted care
+continue through typed delivery and require the exact destination to acknowledge
+the notification. The bell omits private repair, accommodation and care narrative.
+
+Notification preferences let a signed-in person choose whether to see routine
+equipment loan and return updates, and accommodation acceptance and movement
+updates. By default, both appear. The preference belongs to that person's bell
+across their currently authorized campuses. A captured Simulation has its own
+copy for its eligible accounts. Changes there stay in the selected run.
+
+The list, unread badge and bulk-read action apply the same preference before
+pagination. Restoring a category shows the original entries with their
+existing read state and current source access. Changed borrowing deadlines,
+new work handoffs, required acknowledgements, security notices and protected
+care continue to follow their current delivery and acknowledgement rules.
+Source modules explicitly identify routine entries eligible for these settings.
 
 ### 7.2 Aggregation
 

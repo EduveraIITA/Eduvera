@@ -12,6 +12,9 @@ test('workspace labels retain assigned tags and give generated identifiers a rea
   assert.equal(countLabel(1, 'person', 'people'), '1 person');
   assert.equal(countLabel(2, 'person', 'people'), '2 people');
   assert.equal(countLabel(1, 'member'), '1 member');
+  assert.equal(countLabel(0, 'learner'), '0 learners');
+  assert.equal(countLabel(1, 'learner'), '1 learner');
+  assert.equal(countLabel(2, 'learner'), '2 learners');
   assert.equal(countLabel(1, 'feature'), '1 feature');
   assert.equal(countLabel(1, 'suggestion'), '1 suggestion');
   assert.equal(countLabel(1, 'item'), '1 item');

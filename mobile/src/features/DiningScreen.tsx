@@ -1,8 +1,6 @@
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Platform, View } from 'react-native';
-import DateTimePicker from '@react-native-community/datetimepicker';
-import { TemporalField } from '../ui/TemporalField';
+import { Linking, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import type { DiningAvailabilityPage } from '../../../packages/contracts/src/wire/features/calendar/diningAvailability';
 import type { DiningAction, DiningHistory, DiningIssue, DiningIssueDetail, DiningOptions, DiningRef, DiningService, DiningSession, DiningSessionDetail, DiningWorkspace } from '../../../packages/contracts/src/wire/features/dining/diningApi';
@@ -13,7 +11,7 @@ import { sameCampusHref } from '../lib/back-policy';
 import { useOperationClock } from '../lib/use-operation-clock';
 import { OperationsTimeField } from './OperationsTimeField';
 import { useOperationContext } from '../lib/use-operation-context';
-import { diningCalendarDate, diningShiftDate } from '../lib/dining-operations';
+import { diningCalendarDate } from '../lib/dining-operations';
 import { reviewedDiningSource, diningObservedCount, diningOpeningOutsideHours } from '../lib/dining-session-operations';
 import { Alert } from '../ui/Alert';
 import { DiningResponsibility } from './DiningResponsibility';
@@ -23,6 +21,7 @@ import { DiningDateWorkspace } from './DiningDate';
 import { DiningChoices } from './DiningChoices';
 import { DiningWeeklyEditor, DiningWeeklyView, type DiningWeeklyDraft } from './DiningWeekly';
 import { DiningCampusTimeField, diningTimezoneLabel, useDiningTime, useDiningTimezone } from './DiningTimeFields';
+import { DiningDateNavigation } from './DiningDateNavigation';
 import { diningFold, diningInput, diningInstant } from '../../../packages/contracts/src/dining-time';
 import { Button, Empty, Field, ListGroup, Loading, Notice, Page, Row, SearchField, Section } from '../ui/components';
 import { LabeledSwitch, ChoiceMenu, ControlButton, Disclosure, Facts, SegmentedControl } from '../ui/DomainControls';
@@ -43,14 +42,6 @@ function diningAvailabilityHref(item: DiningAvailabilityPage['items'][number], t
     diningCalendarDate(date) && date >= '1900-01-01' && date <= '2200-12-31' ? `/areas/dining?series_id=${id}&date=${date}` : undefined;
   if (!route || !sameCampusHref(item.href, route)) return;
   return item.source_kind === 'session' ? to({ session_id: id }) : to({ series_id: id, date });
-}
-function DateChoice({ value, onChange, open, setOpen }: { value: string; onChange: (value: string) => void; open: boolean; setOpen(open: boolean): void }) {
-  const selected = new Date(`${value}T12:00:00`);
-  if (!Number.isFinite(selected.getTime())) return <Notice tone="warning" message="Choose a valid campus date." />;
-  const date = selected;
-  if (Platform.OS === 'web') return <TemporalField label="Dining date" mode="date" value={value} onChange={onChange} />;
-  const picker = <DateTimePicker accessibilityLabel="Dining date" value={date} mode="date" display={Platform.OS === 'ios' ? 'compact' : 'default'} onChange={(_event, next) => { setOpen(false); if (next) onChange(`${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-${String(next.getDate()).padStart(2, '0')}`); }} />;
-  return Platform.OS === 'ios' ? picker : <><Button title={value} kind="secondary" onPress={() => setOpen(true)} />{open ? picker : null}</>;
 }
 export function DiningScreen(props: DomainScreenProps) {
   const { schoolId, scopeKey } = useSession();
@@ -95,7 +86,8 @@ function DiningBody({ href, onNavigate, schoolId }: DomainScreenProps & { school
   const title = action === 'new_service' ? 'Add dining service' : action === 'new_session' ? 'Plan menu & hours'
     : issueId ? 'Dining issue' : sessionId || seriesId ? 'Serving session' : planId ? 'Menu plan'
       : serviceId && !service.error && service.data?.id === serviceId ? service.data.name : 'Dining';
-  return <Page avoidDockOverlap={!!action} title={title}>
+  const navigationTitle = serviceId && !action && !issueId && !sessionId && !seriesId && !planId ? 'Service' : undefined;
+  return <Page avoidDockOverlap={!!action} title={title} navigationTitle={navigationTitle}>
     <CommandFeedback write={write} />
     {serviceId || sessionId || issueId || planId || seriesId || action ? <ScreenBack title={issueId ? 'Back to dining date' : 'Back to dining'} disabled={write.busy} fallbackHref={backHref} /> : null}
     {content}
@@ -106,18 +98,17 @@ function DiningList({ root, params, change, onNavigate, write, to }: { root: str
   const today = time.now && timezone ? localDate(time.now, timezone) : '';
   const requestedDate=params.get('date'),date=requestedDate?(diningCalendarDate(requestedDate)?requestedDate:''):today;
   const view = params.get('view') === 'services' ? 'services' : 'today', page = Math.max(1, Number(params.get('page')) || 1), search = params.get('search') ?? '';
-  const [draft, setDraft] = useState(search), [pickerOpen, setPickerOpen] = useState(false);
+  const [draft, setDraft] = useState(search);
   const list = useApi<DiningWorkspace>(view === 'services' ? `${root}/workspace?${new URLSearchParams({ view, ...(date ? {date} : {}), search, page: String(page) })}` : null);
   const availability = useApi<DiningAvailabilityPage>(view === 'today' && !!today && !!date ? `${root}/availability?${new URLSearchParams({ from: date, until: date, page: String(page) })}` : null);
   const selected = view === 'today' ? availability : list;
-  const shift = (days: number) => change({ date: diningShiftDate(date, days), page: undefined });
   const hasMore = view === 'today' ? page < (availability.data?.total_pages ?? 1) : Boolean(list.data?.pagination.has_more);
   return <>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
       <View style={{ flex: 1, minWidth: 200 }}><SegmentedControl label="Dining views" value={view} options={diningViews} onChange={value => change({ view: value, page: undefined })} /></View>
       {view === 'services' && list.data?.can_manage ? <ControlButton title="Add service" kind="primary" disabled={write.locked} onPress={() => change({ action: 'new_service' })} /> : null}
     </View>
-    {view === 'today' ? today&&date ? <><View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}><DateChoice value={date} open={pickerOpen} setOpen={setPickerOpen} onChange={value => change({ date: value, page: undefined })} /><ControlButton title="Previous day" kind="secondary" onPress={() => shift(-1)} /><ControlButton title="Today" kind="secondary" onPress={() => change({ date: today, page: undefined })} /><ControlButton title="Next day" kind="secondary" onPress={() => shift(1)} /></View><DomainText>{diningTimezoneLabel(timezone)}</DomainText></> : null : <SearchField label="Find a dining service" placeholder="Find a service" value={draft} onChangeText={setDraft} onSubmit={() => change({ search: draft.trim(), page: undefined })} onClear={() => { setDraft(''); change({ search: undefined, page: undefined }); }} />}
+    {view === 'today' ? today&&date ? <><DiningDateNavigation date={date} today={today} onChange={value => change({ date: value, page: undefined })} /><DomainText>{diningTimezoneLabel(timezone)}</DomainText></> : null : <SearchField label="Find a dining service" placeholder="Find a service" value={draft} onChangeText={setDraft} onSubmit={() => change({ search: draft.trim(), page: undefined })} onClear={() => { setDraft(''); change({ search: undefined, page: undefined }); }} />}
     {view==='today'&&requestedDate&&!date&&today?<ControlButton title="Use current campus date" onPress={()=>change({date:today,page:undefined})}/>:null}
     {view === 'today' && requestedDate && !date ? <Empty title="Choose a valid dining date" />
       : view === 'today' && time.pending ? <Loading label="Checking the campus date…" />
@@ -180,7 +171,7 @@ function ServiceForm({ root, initial, write }: { root: string; initial?: DiningS
     <Field label="Service name" value={name} onChangeText={setName} editable={!write.locked} placeholder="Canteen, lunch club, hostel mess…" maxLength={100} />
     {!initial ? <LabeledSwitch label="Use an existing system as a reference" value={Boolean(reference)} onChange={setReference} disabled={write.locked} /> : null}
     <Button title={`Responsible · ${responsible?.label ?? 'Choose a person'}`} kind="secondary" disabled={write.locked} onPress={() => setPicking('people')} /><Button title={`Usual place · ${place?.label ?? 'Optional'}`} kind="secondary" disabled={write.locked} onPress={() => setPicking('spaces')} />
-    {reference ? <><Field label="Existing system name" value={sourceLabel} onChangeText={setSourceLabel} editable={!write.locked} maxLength={160} /><Field label="HTTPS link · optional" value={sourceUrl} onChangeText={setSourceUrl} editable={!write.locked} keyboardType="url" maxLength={1500} /><DomainText>This is a reference, with no API connection or live sync.</DomainText></> : null}
+    {reference ? <><Field label="Existing system name" value={sourceLabel} onChangeText={setSourceLabel} placeholder="e.g. Dining portal" editable={!write.locked} maxLength={160} /><Field label="HTTPS link · optional" value={sourceUrl} onChangeText={setSourceUrl} placeholder="e.g. https://example.com/dining" editable={!write.locked} keyboardType="url" maxLength={1500} /><DomainText>This is a reference, with no API connection or live sync.</DomainText></> : null}
     {initial ? <><LabeledSwitch label="Available for new dates" value={active} onChange={setActive} disabled={write.locked} /><Field label="Reason" value={reason} onChangeText={setReason} editable={!write.locked} multiline maxLength={1000} /></> : null}
     {options.error ? <Notice tone="danger" message="Current choices could not load. Refresh before saving." /> : null}{error ? <Notice tone="danger" message={error} /> : null}
     <Button title="Save service" busy={write.busy} disabled={write.locked || options.isPending || Boolean(options.error) || !responsible || name.trim().length < 2 || reference && !sourceLabel.trim() || Boolean(initial && reason.trim().length < 3)} onPress={save} />

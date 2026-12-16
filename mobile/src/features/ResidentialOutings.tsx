@@ -1,31 +1,21 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import type {
   ResidentialOuting, ResidentialOutingDecision, ResidentialOutingFamily,
 } from '../../../packages/contracts/src/wire/features/departure/residential-outings';
 import { useDepartureCommand } from '../lib/use-departure-command';
 import { useApi } from '../lib/query';
-import { workspaceDateLabel } from '../lib/workspace-labels';
+import { residentialOutingPresentation } from '../lib/residential-outing-presentation';
 import { Alert } from '../ui/Alert';
 import { Button, Empty, Field, Loading, Notice, Row, Section } from '../ui/components';
 import { ChoiceMenu } from '../ui/DomainControls';
 import { TemporalField } from '../ui/TemporalField';
+import { useTheme } from '../ui/theme';
 
 const path = (school: string) => `/api/v1/departure/schools/${encodeURIComponent(school)}/residential-outings`;
-const states: Record<ResidentialOuting['state'], string> = {
-  submitted: 'Waiting for review', approved: 'Approved', declined: 'Declined',
-  withdrawn: 'Withdrawn', cancelled: 'Cancelled', away: 'Away', returned: 'Returned',
-};
-
 function OutingSummary({ outing }: { outing: ResidentialOuting }) {
-  const stamp = (time: string) => workspaceDateLabel(time, {timeZone:outing.timezone,time:true});
-  const facts = [
-    `Pickup ${stamp(outing.pickup_from)} – ${stamp(outing.pickup_until)}`,
-    `Return by ${stamp(outing.return_by)}`,
-    outing.destination, outing.reason,
-    outing.decision_note, outing.returned_at && `Returned ${stamp(outing.returned_at)}`,
-  ];
-  return <Row title={outing.student_name} detail={facts.filter(Boolean).join('\n')} status={outing.overdue ? 'Return overdue' : states[outing.state]} />;
+  const presentation = residentialOutingPresentation(outing);
+  return <Row title={outing.student_name} detail={presentation.detail} status={presentation.status} />;
 }
 
 function Recovery({ writer }: { writer: ReturnType<typeof useDepartureCommand> }) {
@@ -41,6 +31,7 @@ function outingReference(href: string) {
 }
 
 export function FamilyResidentialOutings({ school, learner, href }: { school:string; learner:string; href:string }) {
+  const { colors } = useTheme();
   const familyPath = `${path(school)}/family/`;
   const focused = outingReference(href);
   const readPath = `${familyPath}?${new URLSearchParams({student_id:learner,...(focused ? {outing_id:focused} : {})})}`;
@@ -75,6 +66,7 @@ export function FamilyResidentialOutings({ school, learner, href }: { school:str
     {!focused && current.can_request ? <Button title={open ? 'Close outing request' : 'Request an outing'} kind="secondary"
       disabled={locked} onPress={() => setOpen(!open)} /> : null}
     {!focused && open && current.can_request ? <Section title="Request an outing">
+      <Text style={{color:colors.muted,fontSize:14,lineHeight:21}}>Times use the campus time zone · {current.timezone}</Text>
       <TemporalField label="Pickup from" mode="datetime" value={from} onChange={value=>{setFrom(value);setAuthority('');}} disabled={locked} timeZone={current.timezone} precision="minute" resolveRepeatedTimes />
       <TemporalField label="Pickup until" mode="datetime" value={until} onChange={setUntil} disabled={locked} timeZone={current.timezone} precision="minute" resolveRepeatedTimes />
       <TemporalField label="Return by" mode="datetime" value={due} onChange={setDue} disabled={locked} timeZone={current.timezone} precision="minute" resolveRepeatedTimes />
@@ -83,8 +75,8 @@ export function FamilyResidentialOutings({ school, learner, href }: { school:str
         onChange={setAuthority} disabled={locked} /> : null}
       {from && eligibility.isError ? <Notice tone="warning" message="Collection authority could not be checked." /> : null}
       {from && eligibility.isSuccess && !choices.length ? <Notice message="Ask the campus to verify collection authority for this date." /> : null}
-      <Field label="Destination" value={destination} onChangeText={setDestination} maxLength={300} editable={!locked} />
-      <Field label="Reason for the outing" value={reason} onChangeText={setReason} maxLength={500} editable={!locked} multiline />
+      <Field label="Destination" placeholder="e.g. Family home" value={destination} onChangeText={setDestination} maxLength={300} editable={!locked} />
+      <Field label="Reason for the outing" placeholder="e.g. Family visit" value={reason} onChangeText={setReason} maxLength={500} editable={!locked} multiline />
       <Button title="Send for warden review" disabled={locked || !valid} onPress={() => void submit()} />
     </Section> : null}
     {!data.isError && current.outings.map(outing => <View key={outing.id} style={{gap:8}}>

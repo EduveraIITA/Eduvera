@@ -17,7 +17,7 @@ export function CourseContextFields({ draft, references, disabled, onChange }: {
     <ChoiceMenu showLabel label="Subject" value={draft.subject} options={references?.subjects.map(subject => ({ value: subject.id, label: subject.name })) ?? []} disabled={disabled} onChange={value => onChange({ ...draft, subject: value, code: draft.code || references?.subjects.find(subject => subject.id === value)?.code || '' })} />
     <Field label="Course code" value={draft.code} onChangeText={value => set('code', value)} maxLength={80} editable={!disabled} autoCapitalize="characters" placeholder="e.g. CS501" />
     <Field label="Credits" value={draft.credits} onChangeText={value => set('credits', value)} keyboardType="decimal-pad" editable={!disabled} placeholder="e.g. 4" />
-    {references?.programmes ? <ChoiceMenu label="Programme" showLabel value={draft.programmeId || (draft.programme ? 'legacy' : '')} disabled={disabled}
+    {references?.programmes ? <ChoiceMenu label="Programme" showLabel wrapSelectedLabel value={draft.programmeId || (draft.programme ? 'legacy' : '')} disabled={disabled}
       options={[
         { value: '', label: 'No programme' },
         ...(!draft.programmeId && draft.programme ? [{ value: 'legacy', label: `Existing key · ${draft.programme}` }] : []),

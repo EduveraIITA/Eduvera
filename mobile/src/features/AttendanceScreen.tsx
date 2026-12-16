@@ -13,6 +13,7 @@ import { AttendanceFollowupInbox } from './AttendanceInsightsScreen';
 import { AttendanceContinuityScreen } from './AttendanceContinuityScreen';
 import type {WorkspaceAreaSurface} from '../../../packages/contracts/src/workspace';
 import { requiresOwningAttendanceSource } from '../lib/attendance-evidence';
+import { participationRegisterPresentation } from '../lib/participation-register-presentation';
 import { useSession } from '../auth/SessionProvider';
 import { apiFetch, captureApiContext, getApiOrigin } from '../lib/api';
 import { attendanceCommandRefused, attendanceResultMatches, prepareGuardedAttendanceCommand, type AttendanceTransportGuard, type RetainedAttendanceCommand } from '../lib/attendance-command-policy';
@@ -239,10 +240,11 @@ function RegisterEditor({ initial, schoolId, backHref, onEvidence, refresh, refr
     {baseline.capabilities.can_record || baseline.capabilities.can_review_evidence || baseline.pending_evidence?.length ? <ControlButton title="Paper reports and evidence review" disabled={locked || dirty} onPress={onEvidence} /> : null}
   </Disclosure>;
   const registerStatus = baseline.register.state === 'locked' ? 'Final' : baseline.register.state === 'submitted' ? 'Submitted' : 'Draft';
-  return <Page title={baseline.register.title} subtitle="Activity attendance" refreshing={refreshing} onRefresh={refresh}>
+  const presentation = participationRegisterPresentation(baseline.register.source_kind);
+  return <Page title={baseline.register.title} subtitle={presentation.subtitle} refreshing={refreshing} onRefresh={refresh}>
     <View style={attendanceStyles.summary}>
       <Text style={[attendanceStyles.caption, attendanceStyles.context, { color: colors.muted }]}>
-        {[registerStatus, registerDate, interval(baseline.register), baseline.register.place_label].filter(Boolean).join(' · ')}
+        {[registerStatus, registerDate, presentation.showInterval ? interval(baseline.register) : '', baseline.register.place_label].filter(Boolean).join(' · ')}
       </Text>
       <LinkButton title="History" onPress={() => setHistoryPage(1)} />
     </View>

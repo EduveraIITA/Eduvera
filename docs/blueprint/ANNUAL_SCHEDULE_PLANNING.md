@@ -5,6 +5,14 @@ This extends blueprint sections 3, 6–8; it does not replace the shared navigat
 
 ## Contract
 
+A recurring teaching period can name an active staff person without an app
+login. That person is an expected participant for dated clash checks. The
+appointment does not grant account access, teaching tools, notification
+delivery or recording authority. Account-linked teaching and dated
+substitutions retain their current checks. Older clients that omit the
+person selection preserve it on the existing period where compatible.
+
+
 - Academic terms and class structures belong to an academic year. Preparing a new
   year does not enroll learners, activate terms, or publish copied schedules.
 - A recurring timetable is a dated, class/term-scoped draft. Published versions
@@ -12,7 +20,9 @@ This extends blueprint sections 3, 6–8; it does not replace the shared navigat
   version expires back to the previously effective pattern.
 - A later starting published version wins within its date range. Equal starting
   dates are rejected rather than resolved by creation order. One open draft per
-  class/term keeps editing understandable. Simultaneous admin edits use revisions.
+  class/term applies to the recurring timetable. Supplemental class activities
+  have their own drafts. Their publication checks real timetable conflicts and
+  does not replace the effective recurring pattern. Simultaneous admin edits use revisions.
 - Existing baselines are frozen before the first publication for that class/term.
   Past dates cannot be changed through the new publication flow.
 - Effective schedule precedence: closure, published dated daily plan, applicable
@@ -37,6 +47,129 @@ and coverage targets, without a second class-editor list. Old class-pattern
 links redirect with their context. One-date changes retain the existing Daily
 Plan workflow. Readers retain compact, appropriately scoped access. Campus
 Calendar owns important dates and changes, not a second routine-session editor.
+
+The planning list can narrow its selected week to an active branch. A linked
+room in that branch qualifies a plan. A recurring academic plan with no
+explicit lesson or activity location uses its class’s primary campus placement
+during the intersection of the plan and selected date ranges. Unlinked
+activities remain in All campuses. Filters retain the existing timetable
+authority and apply before pagination and counts.
+
+Class timetable, Teaching time targets and Daily Plan share the campus selector
+for class choices. Recurring planning uses the institution date within the
+selected term, or the nearest term boundary. Daily Plan uses its chosen date.
+Each choice uses the canonical primary class placement for that date. All
+campuses also shows unplaced classes. A linked class remains accessible in its
+own authorized editor and indicates when it falls outside the chosen filter.
+The selector does not change scheduling authority, teacher or room conflict
+checks, or the institution-wide scope of academic years and closures.
+
+The published activity agenda carries the campus selection from planning.
+An occurrence with a linked room follows that room's campus. An academic
+occurrence without a linked room follows its class's primary placement on the
+occurrence date. The agenda applies the filter and counts after participant
+or management access is established and before pagination. Other assigned
+viewers receive branch choices derived from their authorized occurrences.
+Teacher, learner and guardian timetables retain their own access and published
+schedule sources. Their campus filters use the period's canonical room first
+and the dated primary class placement when no room is recorded. The menu lists
+campuses from the authorized periods in view. All campuses also shows periods
+without a confirmed location. Teacher month and year totals use the selected
+campus. Exact period and assignment links remain readable in their owning
+scope, including when the period falls outside the filter.
+
+## Campus term windows
+
+Institution administrators can choose a term and active campus under
+**Academic structure → Terms → Campus term windows**. Staff appointed to
+**Manage campus term windows** edit their campus dates through **Areas →
+Timetable → Campus rules**. A campus inherits the institution dates until an
+authorized person reviews and saves a smaller window.
+Returning to inheritance records a new revision. It leaves the shared term and
+earlier decisions intact.
+
+New recurring timetable drafts, saves and publications check the window against
+the class's dated primary campus placement. When the class moves mid-plan, each
+campus window applies to its own segment of dates. Unplaced dates inherit the
+institution term. The planner shows a window for the class's primary campus at
+the reference date. The server rechecks the entire requested range. If an
+institution term edit shortens a saved campus window, the campus editor shows
+the effective overlap. Administrators can apply those dates through the usual
+review or restore inheritance. A disjoint override has no scheduling dates
+until it is revised or reset. [PostgreSQL date
+bounds](https://www.postgresql.org/docs/17/functions-conditional.html#FUNCTIONS-GREATEST-LEAST).
+
+The recurring week and individual lesson editors can link a period to an active
+campus room. The picker shows its campus, hierarchy and code. The descriptive
+room label remains editable separately. Saving and publishing recheck the
+linked campus’s term window for the period’s repeating weekday within the
+reviewed dates, alongside the class’s timetable window. Pattern copy, academic
+year reuse and saved-period edits preserve the link. An older save that omits
+the room ID keeps the saved link for that exact period. Clearing a room is an
+explicit choice. Publication compares physical rooms by their canonical IDs.
+Periods with text-only locations retain the label comparison against other
+text-only locations.
+
+Migration 314 adds a tenant-qualified, append-only record with the exact request,
+reviewed term revision and audit. The writer shares the timetable transaction
+lock, so a review cannot race past final publication. Existing published
+patterns remain in force until their normal planning owner changes them.
+
+Daily Plan allows administrators to save and inspect drafts outside a campus
+window. New, moved, and reinstated periods must fit the linked room's campus
+window. Periods without a linked room use the class's primary campus on the
+selected date. The draft shows the periods and applicable dates that block
+publication, and the server recomputes the result at publication. Retaining
+an existing lesson at the same time and place, adjusting its coverage or
+materials, or cancelling it remains available under the usual Daily Plan
+checks. Daily Plan uses the same campus-qualified room picker as recurring
+planning. It lists active physical places without a dedicated residential
+assignment. Editing the descriptive room label preserves the location link.
+Choose No linked room to clear it explicitly. The current published day uses
+the same exact room identity as the effective timetable.
+
+Recurring timetable and Daily Plan use the same teacher choices. An administrator
+can schedule an active staff person for a teaching period without issuing an app
+assignment. A dated draft carries that exact person forward from the published
+timetable. Its published occurrence keeps the person as the teaching lead and
+preserves the separate requirements for acting as an attendance recorder,
+reviewer or coverage respondent. Scheduling checks compare the canonical person
+when checking a dated teacher clash.
+
+An older Daily Plan client omitting the new person field retains the appointment
+on the same teaching period unless it selects an account or changes the period
+type. New clients can clear the person explicitly. A draft based on an old
+baseline that omitted a currently scheduled teaching person must be prepared
+again. Previously published days keep their recorded history.
+
+New class and academic course activities use the linked place’s campus window
+when saving a draft or publishing the plan. Without a linked place, class
+activities use the class’s effective primary campus on the scheduled dates.
+Courses without a linked place and classes without a current placement use
+the institution term. Campus filters use the same location precedence for
+class activities. The planner names the campus and place hierarchy in its
+location choices and draft review. A restriction added after draft creation is checked at
+publication. An earlier publication remains in effect under the normal
+revision and cancellation rules. Enrollment, promotion, exams and historical
+attendance keep their owning term contracts.
+
+## Course lab batches
+
+Open a configured course, then choose **Plan sessions** and select a reusable
+People group under **Lab batch**. **Manage lab groups** opens the existing
+directory for setting up groups such as A1 and A2. Whole-course sessions keep
+their normal roster. A batch session includes only learners with both a dated
+course enrollment and a dated group membership. The responsible instructor,
+permission checks, course term, schedule conflicts and publish review use the
+existing activity owner. Batch membership does not create enrollment, add
+credits, or grant authority.
+
+Publication records both source revisions and their overlapping intervals.
+Later group edits take effect for a published schedule through its dated
+revision flow. Scope grants and record selection stay with their existing
+owners. The course selector and lab batch selection travel together in a saved
+draft. Older clients missing the batch field cannot broaden that draft.
+[PostgreSQL interval bounds](https://www.postgresql.org/docs/17/functions-conditional.html#FUNCTIONS-GREATEST-LEAST).
 
 ## Teaching preferences and reviewed suggestions
 
@@ -82,11 +215,22 @@ must be reconciled before normal deployment; do not rewrite checksums silently.
 ## Delivered scope and deliberate limits
 
 - The earlier standalone class editor was superseded on 14 October. Recurring
-  timetable viewing/editing and draft review now share the canonical calendar
-  workspace. Academic settings retains year preparation, closures and targets.
+  timetable viewing, editing and draft review share the canonical timetable
+  workspace. Recurring class timetable opens a horizontally scrollable weekly
+  grid for the selected term and class. Draft cells open the exact period editor.
+  Published configurations and the regular term pattern appear as read-only
+  grids with their schedules kept separate. Academic settings retains year
+  preparation, closures and targets.
 - An empty pattern can generate school-day timings and a break. Periods use the
   existing subject/teacher editor; a day can be copied to selected weekdays,
   including Sunday. Teaching allocation remains reviewable before publication.
+- Academic Structure saves coaching batches through the existing class-section
+  identity, enrollment and campus room placement. A batch can have one optional
+  same-day shift in campus clock time. Both times must be supplied or cleared
+  together. Timetable planning displays the shift and uses it to initialise and
+  bound generated draft lessons. Editing the shift leaves published timetables,
+  records and attendance in place. Reusing class structure for a future year
+  copies the shift as catalogue data while the new term stays inactive.
 - Calendar teaching-day indicators use the effective schedule. Assessment dates
   are read-only projections with family/staff scope checks, not duplicate events
   or automatic lesson cancellations.

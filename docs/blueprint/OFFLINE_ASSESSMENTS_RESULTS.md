@@ -12,10 +12,15 @@ publication and traceable correction.
 
 ## Product outcome and scope
 
+Examiner and moderator appointment dates use the institution time zone. An
+assignment made before the institution's midnight is available on that local
+day, even when the database session has reached the following day. Current
+membership, the exact assessment appointment and its action checks still apply.
+
 The workflow answers four operational questions:
 
 1. What offline assessment is scheduled, for which class or configured course and subject?
-2. Who may record and who must independently moderate its results?
+2. Who may record and review its results?
 3. Is every learner accounted for with a truthful result state?
 4. Which immutable result revision has actually been published to the learner/family?
 
@@ -47,8 +52,8 @@ Class-based schools retain their existing dated class roster and student selecto
 The institution can use either roster type or both in the same workspace.
 
 Parallel courses keep separate registers. Later elective changes cannot rewrite
-the frozen audience. Examiner, independent moderator and administrator
-publication retain their existing checks. Zero remains a real mark. Absent,
+the frozen audience. Examining, review and administrator publication each
+retain their authority checks. Zero remains a real mark. Absent,
 exempt, withheld and not evaluated stay explicit. Corrections append a reviewed
 publication. Canonical learners receive their own published result. Existing
 family selectors retain their class-history floor and recheck current identity
@@ -57,8 +62,11 @@ for course records.
 [Oracle Campus Solutions examination scheduling](https://docs.oracle.com/en/applications/peoplesoft/campus-solutions/9.2.039/student-records/scheduling-examinations.html)
 uses enrollment context and facilities. The [Cambridge exam-day guide](https://www.cambridgeinternational.org/exam-administration/cambridge-exams-officers-guide/phase-5-exam-day/running-exams/)
 distinguishes advance preparation and examination-day conduct. ThatCampus uses
-one existing sitting editor and register for both academic contexts. The
-institution's existing invigilation policy remains the authority. This slice
+one existing sitting editor and register for both academic contexts. Room
+choices, Exam day and exact schedule revision review show the canonical
+campus and place path with the room code. The sitting and reviewed command
+continue to identify the room by ID. The institution's invigilation policy
+remains the authority. This slice
 covers the existing one-sitting workflow, with multi-room allocation and
 candidate-specific accommodations remaining separate work.
 
@@ -81,13 +89,23 @@ course context only; drafts and private marking instructions remain undisclosed.
   moderator, opens marking, and publishes approved results.
 - An explicitly assigned examiner records marks and optional evidence for that
   assessment. A general teacher role alone does not grant access to every class.
-- An explicitly assigned moderator reviews the complete register and either approves
-  it or returns it with a reason. The examiner cannot moderate the same assessment.
+- An explicitly assigned independent moderator normally reviews the complete
+  register and either approves it or returns it with a reason.
 - Learners and linked guardians see only a published snapshot for their own learner.
   Draft, marking and moderation data never leaks into family views.
 - Custom staff roles expose separate `assessments.view`, `assessments.mark` and
   `assessments.moderate` permissions. Publication remains administrator-only in this
   first slice because it is a consequential institution decision.
+
+An institution administrator can explicitly select **Single-reviewer pilot** on a
+class or course assessment while they are the only active staff member with app
+access. The administrator is the examiner and there is no moderator assignment.
+Approving or returning the submitted register requires an audit note. The server
+rechecks sole-staff eligibility and that the administrator submitted the register.
+If another staff member gains access, the administrator must assign a different,
+eligible reviewer before the review proceeds. The change is audited and the usual
+independent review then applies. Exam-day prerequisites, marking and publication
+rules still apply.
 
 ## State machines
 
@@ -100,8 +118,8 @@ Assessment:
 - `marking` creates the roster from effective enrolments.
 - `submitted` requires every roster row to be recorded as scored, absent, exempt,
   withheld or not evaluated.
-- `moderated` records an independent approval. A returned register goes back to
-  `marking` with the moderator's reason.
+- `moderated` records a reviewed approval under the configured review policy. A
+  returned register goes back to `marking` with the reviewer's reason.
 - `published` creates an immutable publication and per-student snapshot.
 - An administrator can cancel an unpublished assessment with a reason.
 
@@ -126,7 +144,8 @@ gates; local storage is development evidence, not production readiness.
 - Every assessment, assignment, result, evidence and publication is tenant-scoped.
 - The enrolled roster is materialized when marking opens; later enrolment changes do
   not silently rewrite a live or published register.
-- Examiner and moderator are different active institution members.
+- Independent review requires different active institution members as examiner
+  and moderator. A pilot has no moderator and requires an audit note on approval.
 - Marks must be between zero and the assessment maximum.
 - Blank scored input remains unrecorded/invalid, never coerced into zero. The API
   accepts finite numeric marks, not coercible strings/booleans. Explicit zero is
@@ -220,6 +239,13 @@ reject overlapping class periods, room occupancy and accepted invigilators' teac
 commitments, alongside cycle dates, current enrolment, room capacity, active/bookable
 space state, accepted-invigilator minimums and other physical examinations.
 
+For physical sittings, room capacity means the configured exam seating limit,
+or general capacity when the exam limit is blank. The planning and revision
+room choosers show the campus and effective exam seats. AV notes follow that
+room into planning and Exam day. Scheduling and confirmation lock and recheck
+the exact room in the transaction. Changes to room setup do not automatically
+reschedule a published sitting.
+
 The same projection is returned in the existing assessment detail and dedicated
 readiness API, rendered in the existing Exam day panel, and re-evaluated inside the
 serialized schedule transaction. The Schedule action is unavailable while a visible
@@ -295,6 +321,14 @@ the offer and requires a fresh response. Ineligible recipients must be changed.
 Disabling or replacing configuration does not revoke already accepted duties.
 Invigilation response permission does not grant attendance-recording authority.
 
+The campus filter in Work uses the exact sitting’s saved campus and room for
+invigilation offers. The current assignment and its bound Model Core Offer
+share one Work item when both are present. It displays the saved examination
+title and retains the Offer’s response deadline and exact link. An amended sitting puts a newly issued offer under
+its new campus. Offers without a confirmed campus remain in the eligible
+unscoped and campus views. The filter does not change who may see or respond
+to an offer, or the saved examination details.
+
 The selected-world clock, namespace, recipient, current authority, assignment and
 configuration revisions are checked in Live and Simulation. Actual authenticated
 HTTP evidence covers fresh policy approval, stale-offer reissue, explicit acceptance,
@@ -310,12 +344,12 @@ An assigned examiner or currently permitted coordinator deliberately opens
 **Correct a result**, enters the changed outcome/marks and a real correction
 reason, and saves through the existing revision-checked results API. Opening the
 editor changes nothing. Saving starts marking again; it does not silently replace
-the learner's published result. The existing submit → independent moderation →
-administrator publication path creates a new identifiable release, retaining the
-earlier immutable snapshots until and after republication. An examiner cannot
-self-moderate even when that account is also an administrator. Invigilator or
-moderator status alone does not grant result editing; moderator approval does not
-grant publication.
+the learner's published result. Submission, review under the assessment's
+current policy, and administrator publication create a new identifiable release.
+Earlier snapshots remain immutable. Independent review excludes the examiner
+even if they are also an administrator. The sole-staff pilot applies its own
+eligibility check and audit note again. Invigilator or moderator status alone
+does not grant result editing, and moderator approval does not grant publication.
 
 This bounded results lifecycle uses the current DomainCommandGateway before its
 native writes, with actor/authority/revision/hash/causation and atomic domain

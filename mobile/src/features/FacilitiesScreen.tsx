@@ -1,7 +1,7 @@
-import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
+import { ScreenBack, useCampusNavigation, useHeaderBack, useScreenExitGuard } from '../ui/BackNavigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Linking, View } from 'react-native';
-import { useIsFocused } from 'expo-router';
+import { useIsFocused, useRoute } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Crypto from 'expo-crypto';
 import { pickPrivateFile, readPrivateFile, removePrivateFile } from '../lib/private-file';
@@ -19,7 +19,7 @@ import { useOperationContext } from '../lib/use-operation-context';
 import { useOperationClock } from '../lib/use-operation-clock';
 import { FacilitiesExternalAccess } from './FacilitiesExternal';
 import { useNativePendingAction, type NativePendingFile } from '../lib/native-pending-action';
-import { createInitialRepairPhotoAttempt, facilitiesAcceptanceMinutes, facilitiesAcceptedReadPath, facilitiesActionObsolete, facilitiesCanAddPhoto, facilitiesConfirmationPath, facilitiesCurrentReadMatches, facilitiesPhotoFingerprint, facilitiesPhotoMetadata, facilitiesPhotoPath, facilitiesReceiptMatches, facilitiesSettingsBody, facilitiesSettingsFingerprint } from '../lib/facilities-native';
+import { createInitialRepairPhotoAttempt, facilitiesAcceptanceMinutes, facilitiesAcceptedReadPath, facilitiesActionObsolete, facilitiesCanAddPhoto, facilitiesConfirmationPath, facilitiesCurrentReadMatches, facilitiesPhotoFingerprint, facilitiesPhotoMetadata, facilitiesPhotoPath, facilitiesReceiptMatches, facilitiesRepairHistoryLabel, facilitiesSettingsBody, facilitiesSettingsFingerprint } from '../lib/facilities-native';
 import { Button, Empty, Field, ListGroup, Loading, Notice, Page, Row, SearchField, Section } from '../ui/components';
 import { useWorkspaceCampusView } from '../ui/WorkspaceCampusContext';
 import { CampusFilter } from '../ui/CampusFilter';
@@ -128,7 +128,7 @@ function FacilitiesWorkspace({ href, onNavigate, schoolId }: DomainScreenProps &
     <CommandFeedback write={feedbackWrite} />
     <FacilitiesRetainedAction write={privateWrite} onNavigate={onNavigate} otherPending={ordinaryWrite.locked || preparing} onReview={async () => { const context = captureApiContext(); const result = configuring ? await settings.refetch() : await detail.refetch(); context.assertCurrent(); if (result.error) return; privateWrite.reviewed(); }} />
     {notice ? <Notice message={notice} tone="success" /> : null}{photoError ? <Notice message={photoError} tone="warning" /> : null}
-    {reporting || configuring || id ? <ScreenBack title="Back to repairs" disabled={write.locked} fallbackHref={domainHref('/areas/facilities', params, { ...clearReportContext, repair_id: undefined, action: undefined, history_page: undefined })} /> : null}
+    {reporting || configuring || id ? <ScreenBack title="Back to repairs" titleWhenReturningToFallback={!!id} disabled={write.locked} fallbackHref={domainHref('/areas/facilities', params, { ...clearReportContext, repair_id: undefined, action: undefined, history_page: undefined })} /> : null}
     {configuring ? settings.isPending ? <Loading /> : settings.error || !settings.data ? <Empty title="Repair setup could not be loaded" message={settings.error?.message} onRetry={() => { void settings.refetch(); }} /> : <RepairSettings root={root} settings={settings.data} write={write} privateWrite={privateWrite} onBusy={setPreparing} onReview={async () => { const context = captureApiContext(); const result = await settings.refetch(); context.assertCurrent(); if (result.error || !result.data) throw result.error ?? new Error('Repair setup could not be refreshed.'); return result.data; }} />
       : reporting ? settings.isPending ? <Loading /> : settings.error || !settings.data ? <Empty title="The reporting route could not be loaded" message={settings.error?.message} onRetry={() => { void settings.refetch(); }} /> : <ReportRepairContext key={facilitiesReportContextKey(scopeKey, params)} href={href} root={root} settings={settings.data} write={write} photo={photo?.repair ? null : photo?.file ?? null} onPhoto={file => setPhoto(file ? { file, repair: null } : null)} />
       : id ? id === transferred ? <Notice message="Responsibility was transferred. Current access controls private repair details; the retained exact receipt remains available if the queue could not refresh." /> : detail.isPending ? <Loading /> : detail.error || !detail.data || detail.data.id !== id ? <Empty title="This repair could not be loaded" message={detail.error?.message ?? 'The server must confirm this exact repair.'} onRetry={() => { void detail.refetch(); }} />
@@ -173,6 +173,11 @@ function RepairSettings({ root, settings, write, privateWrite, onReview, onBusy 
   const [escalation, setEscalation] = useState(settings.urgent_acceptance_escalation_minutes?.toString() ?? '');
   const [mode, setMode] = useState(settings.verifier_mode), [contact, setContact] = useState(settings.emergency_contact), [choosing, setChoosing] = useState<'handler' | 'verifier' | 'inbox' | null>(null), [error, setError] = useState(''), [saving, setSaving] = useState(false);
   const changed = !saving && !privateWrite.action && facilitiesSettingsFingerprint(settings) !== facilitiesSettingsFingerprint(reviewed), locked = write.locked || saving;
+  const verifierModes = [
+    { value: 'reporter', label: 'The reporter' },
+    { value: 'handler', label: worker ? 'The in-app coordinator' : 'The handler' },
+    { value: 'named', label: 'A named person' },
+  ] as const;
   const review = async () => { const context = captureApiContext(); setError(''); setSaving(true); onBusy(true); try { const latest = await onReview(); context.assertCurrent(); if (!latest.can_manage) throw new Error('You no longer have permission to change repair setup.'); setReviewed(latest); } catch (cause) { try { context.assertCurrent(); setError(repairError(cause)); } catch {} } finally { setSaving(false); onBusy(false); } };
   const save = async () => {
     if (locked || changed || !settings.can_manage) return;
@@ -185,24 +190,26 @@ function RepairSettings({ root, settings, write, privateWrite, onReview, onBusy 
         } : {}) });
       const current = await apiFetch<FacilitiesSettings>(`${root}/settings`); context.assertCurrent();
       if (!active.current || AppState.currentState !== 'active') throw new Error('Return to repair setup before saving these choices.');
-      if (facilitiesSettingsFingerprint(current) !== facilitiesSettingsFingerprint(reviewed)) throw new Error('Repair setup changed. Your choices are kept. Review the current setup before saving.');
+      if (facilitiesSettingsFingerprint(current) !== facilitiesSettingsFingerprint(reviewed)) throw new Error('Repair setup changed. Your choices are kept. Refresh the saved setup before saving.');
       await privateWrite.run({ endpoint: `${root}/settings`, body, serverKey: 'command_id', source: { kind: 'facilities_settings', sourceId: schoolId!, revision: reviewed.revision, fingerprint: facilitiesSettingsFingerprint(reviewed) } }); context.assertCurrent();
     } catch (cause) { try { context.assertCurrent(); setError(repairError(cause)); } catch {} } finally { setSaving(false); onBusy(false); }
   };
   if (!settings.can_manage) return <Empty title="Repair setup is managed by the campus" message="Your current access does not allow changes to the reporting route." />;
   return <>
     <Notice message="These choices apply to new reports. Each existing repair keeps its named responsibilities." />
-    {changed ? <Notice tone="warning" message="The saved setup changed while you were choosing. Your choices are kept. Review the current saved setup before saving." /> : null}
+    {changed ? <Notice tone="warning" message="The saved setup changed while you were choosing. Your choices are kept. Refresh the saved setup before saving." /> : null}
     <Row title="Current saved setup" detail={`Receives reports · ${settings.handler?.label ?? 'Not configured'}\nChecks work · ${settings.verifier_mode === 'reporter' ? 'The reporter' : settings.verifier_mode === 'handler' ? 'The handler' : settings.verifier?.label ?? 'Named person'}${settings.emergency_contact ? `\nEmergency contact · ${settings.emergency_contact}` : ''}`} />
-    <Button title="Review current setup · keep my choices" kind="secondary" disabled={locked} onPress={() => void review()} />
+    <ControlButton title="Refresh saved setup" alignStart disabled={locked} onPress={() => void review()} />
     <Section title="Who handles new repair reports?">
       <Button title={worker?.label ?? handler?.label ?? 'Choose a handler'} kind="secondary" disabled={locked} onPress={() => setChoosing('handler')} />
       {worker ? <><DomainText>{worker.label} handles repairs offline. An app user receives reports and records progress.</DomainText>
         <Button title={handler ? `Receives reports · ${handler.label}` : 'Choose who receives reports in the app'} kind="secondary" disabled={locked} onPress={() => setChoosing('inbox')} /></> : null}
     </Section>
-    <Section title="Who checks completed work?"><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{([['reporter', 'The reporter'], ['handler', worker ? 'The in-app coordinator' : 'The handler'], ['named', 'A named person']] as const).map(([value, label]) => <Button key={value} title={label} kind={mode === value ? 'primary' : 'secondary'} disabled={locked} onPress={() => setMode(value)} />)}</View>
-      {mode === 'named' ? <Button title={verifier?.label ?? 'Choose a verifier'} kind="secondary" disabled={locked} onPress={() => setChoosing('verifier')} /> : null}
-    </Section>
+    <ChoiceMenu label="Who checks completed work?" value={mode} options={verifierModes} showLabel disabled={locked} onChange={value => {
+      const option = verifierModes.find(candidate => candidate.value === value);
+      if (option) setMode(option.value);
+    }} />
+    {mode === 'named' ? <Button title={verifier?.label ?? 'Choose a verifier'} kind="secondary" disabled={locked} onPress={() => setChoosing('verifier')} /> : null}
     {choosing ? <FacilitiesChoices key={choosing} root={root} kind="people" appAccessOnly={choosing !== 'handler' || !supportsOfflineWorker}
       allowOfflineStaff={choosing === 'handler' && supportsOfflineWorker} write={write} onSelected={person => {
         if (choosing === 'handler' && person.hasAppAccess === false) {
@@ -214,10 +221,10 @@ function RepairSettings({ root, settings, write, privateWrite, onReview, onBusy 
         setChoosing(null);
       }} onClose={() => setChoosing(null)} /> : null}
     {supportsUrgentFollowUp ? <Disclosure title="Urgent repair follow-up" defaultOpen={!!(reminder || escalation)}>
-      <DomainText>Send an in-app alert if a new urgent repair is still awaiting acceptance. Leave either time blank to turn it off.</DomainText>
-      <Field label="Remind the handler after (minutes)" value={reminder} onChangeText={value => { setReminder(value); setError(''); }} keyboardType="number-pad" editable={!locked} maxLength={4} />
-      <Field label="Notify the coordinator after (minutes)" value={escalation} onChangeText={value => { setEscalation(value); setError(''); }} keyboardType="number-pad" editable={!locked} maxLength={4} />
-      <DomainText>Escalation goes to the repair coordinator when a different person is handling the repair. Shared external jobs follow their own access rules.</DomainText>
+      <DomainText>For each alert, enter 5 to 1,440 minutes or leave it blank to turn it off. If both alerts are on, notify the coordinator later than the handler.</DomainText>
+      <Field label="Remind the handler after (minutes)" value={reminder} placeholder="For example, 15" onChangeText={value => { setReminder(value); setError(''); }} keyboardType="number-pad" editable={!locked} maxLength={4} />
+      <Field label="Notify the coordinator after (minutes)" value={escalation} placeholder="For example, 30" onChangeText={value => { setEscalation(value); setError(''); }} keyboardType="number-pad" editable={!locked} maxLength={4} />
+      <DomainText>Alerts apply while an urgent repair is waiting to be accepted. The coordinator gets a separate alert when someone else handles the repair. Repairs shared outside the app follow their own access rules.</DomainText>
     </Disclosure> : null}
     <Field label="Emergency contact · optional" value={contact} onChangeText={setContact} editable={!locked} maxLength={300} placeholder="Campus security number or instructions" />
     {error ? <Notice tone="warning" message={error} /> : null}
@@ -269,7 +276,7 @@ function RepairPhotoChooser({ file, disabled, onSelected, onBusy }: { file: Nati
     <DomainText>Private JPEG or PNG · up to 5 MiB. Check that the photo contains only what this repair needs.</DomainText>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Button title={file ? 'Replace from Files' : 'Choose photo from Files'} kind="secondary" disabled={disabled || busy} onPress={() => void choose()} /><Button title="Take a photo" kind="secondary" disabled={disabled || busy} onPress={() => void openCamera()} /></View>
     {showCamera && focused && permission?.granted ? <><View style={{ height: 320, borderRadius: 24, overflow: 'hidden' }}><CameraView ref={camera} facing="back" style={{ flex: 1 }} onCameraReady={() => setReady(true)} onMountError={event => { setError(event.message); closeCamera(); }} accessibilityLabel="Repair photo camera" /></View><Button title="Capture repair photo" disabled={disabled || !ready} busy={busy} onPress={() => void takePhoto()} /><Button title="Close camera" kind="secondary" disabled={busy} onPress={closeCamera} /></> : null}
-    {file ? <><PrivateFilePreview uri={file.uri} label="Selected repair photo preview" /><Row title={file.name} detail={`${Math.ceil(file.size / 1024)} KB · selected on this device`} /><Button title="Remove selected photo" kind="secondary" disabled={disabled || busy} onPress={() => onSelected(null)} /></> : null}
+    {file ? <><PrivateFilePreview uri={file.uri} label="Selected repair photo preview" /><Row title={file.name} detail={`${Math.ceil(file.size / 1024)} KB · selected on this device`} /><ControlButton title="Remove selected photo" alignStart disabled={disabled || busy} onPress={() => { setError(''); onSelected(null); }} /></> : null}
     {busy && !showCamera ? <Loading /> : null}{error ? <Notice tone="warning" message={error} /> : null}
     {permission && !permission.granted && !permission.canAskAgain ? <Button title="Open camera permission settings" kind="secondary" disabled={disabled || busy} onPress={() => { void Linking.openSettings().catch(cause => setError(repairError(cause))); }} /> : null}
   </>;
@@ -284,10 +291,10 @@ function RepairPhotos({ schoolId, repair, disabled, selected, onSelected, onUplo
   return <Section title="Private repair photos">
     {repair.external_view ? <DomainText>Only photos shared for your current repair assignment and your own uploaded photos appear here.</DomainText> : null}
     {repair.photos.map(photo => <View key={photo.id}><Row title={photo.file_name} detail={`${Math.ceil(photo.size / 1024)} KB · ${domainDate(photo.created_at)}`} /><Button title={`Open / share ${photo.file_name}`} kind="secondary" busy={opening === photo.id} disabled={!!opening} onPress={() => void open(photo)} /></View>)}
-    {!repair.photos.length ? <DomainText>No photos have been added.</DomainText> : null}
+    {!repair.photos.length ? <DomainText>No uploaded photos yet.</DomainText> : null}
     {canAdd ? <><RepairPhotoChooser file={selected?.file ?? null} disabled={disabled || !!opening || reviewing} onBusy={setChoosing} onSelected={file => onSelected(file ? { file, repair } : null)} />
       {changed ? <Notice tone="warning" message="This repair changed after you selected the photo. Review its current responsibility and progress before uploading." /> : null}
-      {selected ? <><Button title="Review current repair · keep selected photo" kind="secondary" disabled={locked} onPress={() => void review()} /><Button title="Upload private repair photo" disabled={locked || changed} onPress={() => { void onUpload(selected); }} /></> : null}
+      {selected ? <><ControlButton title="Review current repair" alignStart disabled={locked} onPress={() => void review()} /><Button title="Upload private repair photo" disabled={locked || changed} onPress={() => { void onUpload(selected); }} /></> : null}
     </> : selected ? <Notice tone="warning" message="Your selected photo has not been uploaded. The repair no longer allows adding photos." /> : repair.photos.length >= 20 ? <DomainText>This repair has reached its limit of 20 photos.</DomainText> : null}
     {error ? <Notice tone="warning" message={error} /> : null}
   </Section>;
@@ -374,7 +381,7 @@ function ReportRepair({ root, settings, write, photo, onPhoto, href, prefill: re
     {!settings.configured ? <Notice tone="warning" message="The campus needs to choose who receives repair reports before a report can be sent." /> : null}
     {contextWarning ? <Notice tone="warning" message={contextWarning} /> : null}
     {settings.handler?.label ? <Notice message={`Reports go to ${settings.handler.label}.`} /> : null}
-    <Field label="Where?" value={location} onChangeText={setLocation} editable={!write.locked && !sending} placeholder="Building, room or nearby landmark" maxLength={300} />
+    <Field label="Where?" value={location} onChangeText={setLocation} editable={!write.locked && !sending} placeholder="e.g. Main building, Room 101" maxLength={300} />
     {selected ? <Row title={selected.label} detail={linkedPlace?.label} status="Linked to this report" /> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       <Button title="Choose a place" kind="secondary" disabled={write.locked || sending} onPress={() => setChoose('places')} />
@@ -383,7 +390,7 @@ function ReportRepair({ root, settings, write, photo, onPhoto, href, prefill: re
     </View>
     {choose ? <FacilitiesChoices key={choose} root={root} kind={choose} initialCampusId={domainParams(href).get('campus_id') ?? ''} write={write} onSelected={item => { if (choose === 'people') setReporter(item); else { setSelected({ ...item, kind: choose }); setLinkedPlace(null); setImpact(null); } setChoose(null); }} onClose={() => setChoose(null)} /> : null}
     {selected?.mapStatus ? <Section title="Shared asset status"><DomainText>Only this status is shared on the campus map; your description stays private.</DomainText><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[[null, 'No shared status'], ['not_working', 'Not working'], ['degraded', 'Reduced service']].map(([value, label]) => <Button key={String(value)} title={label!} kind={impact === value ? 'primary' : 'secondary'} disabled={write.locked || sending} onPress={() => setImpact(value as typeof impact)} />)}</View></Section> : null}
-    <Field label="What’s wrong?" value={problem} onChangeText={setProblem} editable={!write.locked && !sending} placeholder="Tell us what needs attention" multiline maxLength={2000} />
+    <Field label="What’s wrong?" value={problem} onChangeText={setProblem} editable={!write.locked && !sending} placeholder="e.g. The door handle is loose" multiline maxLength={2000} />
     <Section title="Photo · optional"><RepairPhotoChooser file={photo} disabled={write.locked || sending} onBusy={setChoosingPhoto}
       onSelected={onPhoto} />
       <DomainText>The report is saved first. Your selected photo is then uploaded privately; its result appears separately.</DomainText></Section>
@@ -401,29 +408,34 @@ function FacilitiesChoices({ root, kind, repairId, initialCampusId = '', appAcce
   const query = useApi<FacilitiesOptions>(`${root}/options?${new URLSearchParams({ search: submitted, page: String(page), ...(repairId ? { repair_id: repairId } : {}), ...(kind !== 'people' && campusId ? { campus_id: campusId } : {}) })}`);
   let malformed = '', people: ReturnType<typeof facilitiesPeople> = [];
   if (kind === 'people' && query.data) { try { people = facilitiesPeople(query.data); } catch (cause) { malformed = repairError(cause); } }
+  const searchField = kind === 'places' ? { label: 'Find a place', placeholder: 'e.g. Building or room', action: 'Search places' }
+    : kind === 'holdings' ? { label: 'Find an item', placeholder: 'e.g. Projector or asset tag', action: 'Search items' }
+      : { label: 'Find a person', placeholder: 'e.g. Name', action: 'Search people' };
   const choices = (kind === 'people' ? people : query.data?.[kind] ?? []).filter(item => !appAccessOnly && !allowOfflineStaff || 'has_app_access' in item && (item.has_app_access === true || allowOfflineStaff && 'active_staff' in item && item.active_staff === true));
+  const choiceRows = choices.map((item, index) => {
+    const location = 'location_label' in item ? item.location_label : undefined;
+    const tag = 'asset_tag' in item && item.asset_tag ? item.asset_tag : undefined;
+    const label = kind === 'places' ? location ?? item.label : [item.label, tag, location].filter(Boolean).join(' · ');
+    const select = () => onSelected({ id: item.id, label, mapStatus: 'map_status_supported' in item && item.map_status_supported === true, ...('revision' in item && typeof item.revision === 'number' ? { revision: item.revision } : {}), ...('has_app_access' in item ? { hasAppAccess: item.has_app_access === true } : {}) });
+    const title = allowOfflineStaff && 'has_app_access' in item && !item.has_app_access ? label + ' · No app access' : label;
+    return <Row key={item.id} title={title} variant="plain" separator={index > 0} onPress={write.locked ? undefined : select} />;
+  });
   return <Section title={kind === 'places' ? 'Choose a place' : kind === 'holdings' ? 'Choose an item' : 'Choose a responsible person'}>
     {kind !== 'people' ? <CampusFilter campuses={query.data?.campuses} value={campusId}
       disabled={write.locked || query.isPending} onChange={id => { setCampusId(id); setPage(1); }} /> : null}
-    <Field label="Search choices" value={search} onChangeText={setSearch} editable={!write.locked} maxLength={80} onSubmitEditing={() => { setSubmitted(search.trim()); setPage(1); }} returnKeyType="search" />
-    <Button title="Search" kind="secondary" disabled={write.locked} onPress={() => { setSubmitted(search.trim()); setPage(1); }} />
-    <ScreenBack title="Back to repair" priority={20} onPress={onClose} />
+    <SearchField label={searchField.label} placeholder={searchField.placeholder} value={search} onChangeText={value => setSearch(value.slice(0, 80))} disabled={write.locked}
+      submitLabel={searchField.action} onSubmit={() => { setSubmitted(search.trim()); setPage(1); }} onClear={() => { setSubmitted(''); setPage(1); }} />
+    <ScreenBack title={repairId && kind === 'people' ? 'Back to assignment' : 'Back to repair'} priority={20} onPress={onClose} />
     {query.isPending ? <Loading /> : query.error || !query.data || malformed ? <Empty title="Choices could not be loaded" message={query.error?.message || malformed} onRetry={() => { void query.refetch(); }} /> : <>
-      {choices.map(item => {
-        const location = 'location_label' in item ? item.location_label : undefined;
-        const tag = 'asset_tag' in item && item.asset_tag ? item.asset_tag : undefined;
-        const label = kind === 'places' ? location ?? item.label
-          : [item.label, tag, location].filter(Boolean).join(' · ');
-        return <Button key={item.id} title={allowOfflineStaff && 'has_app_access' in item && !item.has_app_access ? label + ' · No app access' : label} kind="secondary" disabled={write.locked} onPress={() => onSelected({ id: item.id, label, mapStatus: 'map_status_supported' in item && item.map_status_supported === true, ...('revision' in item && typeof item.revision === 'number' ? { revision: item.revision } : {}), ...('has_app_access' in item ? { hasAppAccess: item.has_app_access === true } : {}) })} />;
-      })}
-      {!choices.length ? <Empty title="No matching choices on this page" message={appAccessOnly ? 'The handler and verifier need current app access. Search or check the next page.' : undefined} /> : null}
+      {choiceRows.length ? <ListGroup inset borderless>{choiceRows}</ListGroup> : <Empty title="No matching choices on this page" message={appAccessOnly ? 'This responsibility requires current app access. Search or check the next page.' : undefined} />}
       <DomainPages page={page} hasMore={kind === 'places' ? query.data.pagination.places_has_more : kind === 'holdings' ? query.data.pagination.holdings_has_more : query.data.pagination.people_has_more} disabled={write.locked} onChange={setPage} />
     </>}
-    <Button title="Close choices" kind="secondary" disabled={write.locked} onPress={onClose} />
+    <ControlButton title={kind === 'places' ? 'Close places' : kind === 'holdings' ? 'Close items' : 'Close choices'} disabled={write.locked} onPress={onClose} />
   </Section>;
 }
 function RepairContent({ root, repair, write, lastAccepted, href, onNavigate, historyPage, onHistoryPage, photos }: { root: string; repair: RepairDetail; write: RecordedWrite; lastAccepted: RecordedCommand | null; href: string; onNavigate: DomainScreenProps['onNavigate']; historyPage: number; onHistoryPage: (page: number) => void; photos: ReactNode }) {
   const { scopeKey } = useSession(), cache = useQueryClient(), source = `${root}/repairs/${repair.id}`, capture = useOperationContext(source), clock = useOperationClock(source);
+  const route = useRoute(), back = useHeaderBack(route.key);
   const [action, setAction] = useState<RepairAction | null>(null), [note, setNote] = useState(''), [status, setStatus] = useState<'in_progress' | 'waiting'>('in_progress');
   const [wait, setWait] = useState<RepairWait>('parts'), [finishAt, setFinishAt] = useState(repair.expected_finish_at ?? ''), [estimate, setEstimate] = useState(Boolean(repair.expected_finish_at));
   const [assignee, setAssignee] = useState<FacilitiesChoice | null>(null), [assigning, setAssigning] = useState(false), [assignTarget, setAssignTarget] = useState<'handler' | 'verifier' | 'coordinator'>('handler');
@@ -483,15 +495,15 @@ function RepairContent({ root, repair, write, lastAccepted, href, onNavigate, hi
         {estimate ? <><NativeTimeField label="Expected finish · estimate only" value={finishAt} onChange={setFinishAt} disabled={write.locked || preparingAction || !Number.isFinite(Date.parse(clock.now))} />{clock.error ? <><Notice tone="warning" message={clock.error} /><ControlButton title="Refresh campus time" onPress={() => void clock.read().then(setFinishAt).catch(cause => setError(repairError(cause)))} /></> : null}</> : null}
       </> : null}
       {action === 'reopen' && repair.asset_impact ? <LabeledSwitch label="This is a record amendment, rather than further repair work." value={amendment} onChange={setAmendment} disabled={write.locked || externalEditing || preparingAction} /> : null}
-      <Field label={action === 'complete' ? 'What was done?' : ['reopen', 'assign'].includes(action) ? 'Reason' : 'Note'} value={note} onChangeText={setNote} editable={!write.locked && !preparingAction} multiline maxLength={2000} />
+      <Field label={action === 'complete' ? 'What was done?' : ['reopen', 'assign'].includes(action) ? 'Reason' : action === 'accept' ? 'Note · optional' : 'Note'} value={note} placeholder={action === 'assign' ? 'For example, maintenance coverage changed' : action === 'accept' ? 'For example, I’ll inspect it after the room is free' : undefined} onChangeText={setNote} editable={!write.locked && !preparingAction} multiline maxLength={2000} />
       {action === 'verify' ? <LabeledSwitch label="I checked the repair and it is satisfactory." value={verified} onChange={setVerified} disabled={write.locked || externalEditing || preparingAction} /> : null}
       {error ? <Notice tone="warning" message={error} /> : null}
       <Button title={titles[action]} busy={write.busy || preparingAction} disabled={write.locked || preparingAction || changed || !permitted || action === 'verify' && !verified || action === 'assign' && !assignee || ['assign', 'update', 'complete', 'reopen'].includes(action) && note.trim().length < 3} onPress={() => void submit()} />
-      <Button title="Cancel" kind="secondary" disabled={write.locked || preparingAction} onPress={() => setAction(null)} />
+      <Button title="Cancel" kind="secondary" disabled={write.locked || preparingAction || assigning || back.disabled} onPress={back.onPress} />
     </Section>}
     <View style={action ? { display: 'none' } : undefined}><FacilitiesExternalAccess root={root} repair={repair} write={write} lastAccepted={lastAccepted} href={href} onNavigate={onNavigate} onEditing={setExternalEditing} /></View>
     {!repair.recovery_only ? <>{photos}
-    <Disclosure title="Repair history" defaultOpen={historyPage > 1}>{repair.history.map(item => <Row key={item.id} variant="plain" title={item.action.replaceAll('_', ' ')} detail={`${item.actor_label} · ${domainDate(item.recorded_at)}${item.note ? `\n${item.note}` : ''}`} status={stateLabel[item.state] ?? item.state} />)}
+    <Disclosure title="Repair history" defaultOpen={historyPage > 1}>{repair.history.map(item => <Row key={item.id} variant="plain" title={facilitiesRepairHistoryLabel(item)} detail={`${item.actor_label} · ${domainDate(item.recorded_at)}${item.note ? `\n${item.note}` : ''}`} status={stateLabel[item.state] ?? item.state} />)}
       <DomainPages page={historyPage} hasMore={Boolean(repair.history_has_more)} disabled={write.locked} onChange={onHistoryPage} />
     </Disclosure>
     <Disclosure title={repair.external_view ? 'Job details' : 'Report details'}><Facts items={[...(!repair.external_view ? [{ label: 'Reported by', value: repair.reporter.label }, { label: 'Recorded by', value: repair.recorder.label }] : []), { label: 'Responsible', value: repair.handler.label }, { label: 'Checks repair', value: repair.verifier.label }]} /></Disclosure></> : null}

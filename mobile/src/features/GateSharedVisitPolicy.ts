@@ -1,4 +1,5 @@
 import type { SharedVisitChange } from '../../../packages/contracts/src/wire/features/gate/visitSharingApi';
+import { workspaceEvidenceTimestampLabel } from '../lib/workspace-labels';
 const object=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
 const text=(value:unknown):value is string=>typeof value==='string';
 const instant=(value:unknown):value is string=>text(value)&&Number.isFinite(Date.parse(value));
@@ -21,4 +22,13 @@ export function gateSharedVisitTime(value:string,timezone:string) {
   if(!Number.isFinite(Date.parse(value)))return 'Time unavailable';
   try{return new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short',timeZone:timezone}).format(new Date(value));}
   catch{return new Date(value).toISOString();}
+}
+
+/** A sharing expiry must never silently fall back to the device's time zone. */
+export function gateSharingExpiryTime(value: string, timezone?: string) {
+  const zone = timezone?.trim();
+  if (!zone) return 'Campus time unavailable';
+  try { new Intl.DateTimeFormat('en-IN', {timeZone: zone}).format(new Date(0)); }
+  catch { return 'Campus time unavailable'; }
+  return workspaceEvidenceTimestampLabel(value.replace(/\.0+(?=Z|[+-]\d{2}:\d{2}$)/i, ''), zone);
 }

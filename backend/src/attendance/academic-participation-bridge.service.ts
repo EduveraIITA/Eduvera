@@ -271,7 +271,7 @@ export class AcademicParticipationBridge {
 
   private async dailyContext(tx: Tx, schoolId: string, classId: string, date: string): Promise<SourceContext> {
     const row = (await sql<{ term_id: string; title: string; timezone: string; starts_at: Date; ends_at: Date; instructional: boolean }>`
-      SELECT term.id AS term_id,concat('Class ',section.grade,section.section,' daily attendance') AS title,school.timezone,
+      SELECT term.id AS term_id,concat(academic_class_label(section.cohort_kind,section.grade,section.section),' daily attendance') AS title,school.timezone,
         (${date}::date::timestamp AT TIME ZONE school.timezone) AS starts_at,
         ((${date}::date+1)::timestamp AT TIME ZONE school.timezone) AS ends_at,
         EXISTS(SELECT 1 FROM effective_school_schedule_v4(school.id,${date}::date) slot WHERE slot.class_section_id=section.id

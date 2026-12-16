@@ -24,14 +24,25 @@ function primitives(assistant: number, measurements: unknown[] = [], reports?: n
     './native-tab-insets-context':{NativeTabInsetsContext:React.createContext(false)},
   };
 }
-function components(overlap: number, measurements: unknown[] = []) {
+function components(overlap: number, measurements: unknown[] = [], navigationTitles: string[] = []) {
   return load('../src/ui/components.tsx',{
     ...primitives(overlap,measurements),'expo-router/react-navigation':{HeaderShownContext:header},'react-native-safe-area-context':{},
     './theme':{useTheme:()=>({colors:{canvas:'#fff',row:'#eee',border:'#bbb'}})},'./Icon':{},'./ExecutionBanner':{ExecutionBanner:'banner'},'./theme-tokens':{themeRadii:{}},'./AssistantMark':{},
-    './native-screen-insets':{NativeScreenInsetsProvider:'insets',useNativeScreenInsets:()=>({bottom:0})},'../lib/campus-workspace-layout':{},'./BackNavigation':{usePageNavigationTitle(){}},
+    './native-screen-insets':{NativeScreenInsetsProvider:'insets',useNativeScreenInsets:()=>({bottom:0})},'../lib/campus-workspace-layout':{},'./BackNavigation':{usePageNavigationTitle(title: string){navigationTitles.push(title);}},
 
   });
 }
+test('an optional compact navigation title preserves the full accessible page heading', () => {
+ const registered: string[] = [];
+ const service = 'Main Campus Lunch and Weekend Dining Service';
+ const { Page } = components(0, [], registered);
+ const page = Page({ title: service, navigationTitle: 'Service' });
+ const heading = nodes(page).find(node => node.props.accessibilityRole === 'header' && node.props['aria-level'] === 1);
+ assert.equal(heading?.props.children, service);
+ assert.deepEqual(registered, ['Service']);
+ components(0, [], registered).Page({ title: 'Menu plan' });
+ assert.deepEqual(registered, ['Service', 'Menu plan']);
+});
 test('ordinary pages keep a full scrolling viewport; UIKit adjusts the floating native tab clearance',()=>{
  const page=components(0).Page({title:'Profile',children:'Rows'}),scroll=nodes(page).find(node=>node.type==='scroll');
  assert.ok(scroll);assert.equal(flatten(scroll.props.style).paddingBottom,undefined);

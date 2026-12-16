@@ -15,6 +15,38 @@ bookmarks redirect with class, learner and period context intact.
 Principal mobile navigation is Overview / Attendance / Insights / More; Timetable
 remains in More and the desktop sidebar. Teacher navigation is unchanged.
 
+In the Expo Insights destination, the institution contribution can narrow its
+overview and review topics to an active campus. Classes and staff count toward
+their current primary placement on the institution's operational date. A chosen
+historical reporting period compares records for those classes. It does not
+reconstruct where learners or staff were placed on each historical day. Fee
+ageing follows the selected class cohort's active enrolments. All campuses
+continues to include unplaced classes and staff. The branch filter changes the
+report scope within the existing principal access rules.
+
+A dated Campus appointment can separately grant **View campus insights**. Areas
+shows the appointee a campus overview with aggregate enrolment and staffing,
+attendance, register submission, results and assessment progress. Each request
+requires the exact active appointed campus. The same current primary placement
+rules apply to these aggregates. Institution review queues, finance and named
+student or staff records retain their own access requirements. The service
+checks the appointment and builds the aggregate in the same [PostgreSQL
+repeatable-read snapshot](https://www.postgresql.org/docs/17/transaction-iso.html#XACT-REPEATABLE-READ).
+A fresh request after revocation will no longer return the branch view.
+
+With at least two active campuses, institution Insights also offers **Compare
+campuses** below the snapshot. Compare two campuses or add a third for the same
+reporting period.
+The section keeps its choices local to Insights and opens two existing
+authorized campus reports when expanded and a third only when requested.
+Matching term, period and snapshot dates are required before results are
+displayed. The figures show enrolled
+students, configured classes, active staff, recorded attendance, register
+submission and average scored result. Missing percentages display “No data,” and a confirmed zero count
+displays zero. The layout repeats each campus name with its value so narrow and
+linear reading orders preserve the association. [W3C WAI guidance on making
+tabular relationships explicit](https://www.w3.org/WAI/tutorials/tables/).
+
 Overview always uses a whole-school 28-day review window and 50% academic threshold,
 ignoring full-dashboard query filters to avoid a silently narrowed daily summary.
 Overview's School pulse uses whole-school current-term analytics, with the reporting

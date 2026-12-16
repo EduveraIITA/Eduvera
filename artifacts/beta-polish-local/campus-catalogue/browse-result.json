@@ -1,0 +1,62 @@
+{
+  "captures": [
+    {
+      "name": "19-new-type",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "20-last-page",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "21-edit-type",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "22-pooled",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "23-duplicate",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "23b-existing",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "24-equipment-code",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "25-edit-equipment",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "26-linked",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "27-wrong-file",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "name": "28-alternate",
+      "width": 393,
+      "overflow": 0
+    }
+  ],
+  "writes": [],
+  "blocked": [],
+  "errors": []
+}

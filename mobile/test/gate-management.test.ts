@@ -3,7 +3,8 @@ import test from 'node:test';
 import { createHash, webcrypto } from 'node:crypto';
 import { IDBFactory } from 'fake-indexeddb';
 import { ApiError } from '../src/lib/api-client';
-import { assertGatePassSource, GatePassIssueJournal, gateManagementFilter, gateManagementPage, gatePassEndpoint, gatePassQr, gatePassStorageKey, readGateIssuedPass, readGatePassIntent, type GatePassIntent } from '../src/lib/gate-management';
+import { assertGatePassSource, GatePassIssueJournal, gateManagementFilter, gateManagementPage, gatePassEndpoint, gatePassQr, gatePassStorageKey, gateRoleSetupHref, readGateIssuedPass, readGatePassIntent, type GatePassIntent } from '../src/lib/gate-management';
+import type { WorkspaceManifest } from '../../packages/contracts/src/workspace';
 import { createGatePassTemporaryFile, shareGatePassQr } from '../src/lib/gate-pass-share-core';
 import { createBrowserDeviceStorage } from '../src/lib/device-storage-browser';
 
@@ -15,6 +16,15 @@ const response = { qr: token, kind: 'pickup', name: 'Synthetic learner', expires
 const intent: GatePassIntent = { version: 1, scope, schoolId: school, subjectId: person, kind: 'pickup', phase: 'unknown' };
 function store(initial: string | null = null) { let raw = initial; const writes: string[] = []; return { read: async () => raw, write: async (value: string) => { raw = value; writes.push(value); }, clear: async () => { raw = null; }, get raw() { return raw; }, writes }; }
 const input = () => ({ kind: 'pickup' as const, subjectId: person, name: response.name, now, assertCurrent() {}, send: async () => response, accepted() {} });
+
+test('Gate role setup points only an authorized administrator to the contributed roles list', () => {
+  const manifest = { more: { setup: [{ key: 'responsibilities', href: '/more/setup/responsibilities' }] } } as unknown as WorkspaceManifest;
+  assert.equal(gateRoleSetupHref(manifest, true), '/more/setup/responsibilities?section=roles');
+  assert.equal(gateRoleSetupHref(manifest, false), null);
+  for (const entry of [[], [{ key: 'responsibilities', label: 'Roles', href: 'https://foreign.example/more/setup/responsibilities' }], [{ key: 'other', label: 'Other', href: '/more/setup/responsibilities' }]]) {
+    assert.equal(gateRoleSetupHref({ ...manifest, more: { setup: entry } } as WorkspaceManifest, true), null);
+  }
+});
 
 test('Gate management filters/pages and pass routes remain bounded to exact owner endpoints', () => {
   assert.equal(gateManagementFilter('inside'), 'inside'); assert.equal(gateManagementFilter('unknown'), 'all');

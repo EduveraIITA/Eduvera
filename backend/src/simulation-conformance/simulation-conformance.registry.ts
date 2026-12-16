@@ -5,7 +5,7 @@ import type { EXECUTION_EFFECT_KINDS } from "../campus-model-core/execution-effe
  * rewrite a stale lock unless this number is increased first, so accepting
  * platform drift always leaves a reviewed Simulation change in the diff.
  */
-export const SIMULATION_CONFORMANCE_REVISION = 561 as const;
+export const SIMULATION_CONFORMANCE_REVISION = 563 as const;
 
 export const SIMULATION_DATA_PLANE_CAPABILITIES = Object.freeze([
   "snapshot",
@@ -577,6 +577,10 @@ export const SIMULATION_SAFETY_EVIDENCE = Object.freeze([
   {"id": "safety:native-course-calendar-read", "kind": "unit_boundary", "test_file": "mobile/test/calendar-offering-read.test.ts", "proves": "Actual Calendar helpers and mounted real QueryClient composition require exact independently contributed person/mine scope, use the existing offering_v1 safe reader and keep legacy family selectors separate. Current authority loss removes cached assessment dates; actor/person/world changes separate query identity and reject late replies. Availability grants no assessment management. This is mounted/read policy evidence, not real HTTP, backend mutation, rendered native or hosted Simulation."},
   {"id": "safety:native-learning-offering-current-access", "kind": "unit_boundary", "test_file": "mobile/test/learning-offering-access.test.ts", "proves": "The actual mounted group/course parent removes cached protected content after403 or lost current management while preserving its unknown journal. Transient failures retain the unsent reason. Controlled ports do not establish a real domain command or rendered-device journey."},
 
+  { id: "safety:native-campus-inventory", kind: "unit_boundary", test_file: "mobile/test/campus-inventory-mounted.test.ts",
+    proves: "The mounted inventory resolves imported IDs only from the current catalogue, excludes other campuses' equipment, and passes the selected type and campus to the editor. Live and Simulation palettes use the same view. Controlled providers do not establish server authorization or native rendering." },
+  { id: "safety:native-campus-import", kind: "unit_boundary", test_file: "mobile/test/setup-csv-mounted.test.ts",
+    proves: "The mounted CSV review keeps file selection local, rejects stale or duplicate codes without dispatch, and limits the existing-type shortcut to records in the chosen file. File and save adapters are controlled." },
   { id: "safety:native-institution-browser-journal", kind: "unit_boundary", test_file: "mobile/test/setup-command-browser-storage.test.ts",
     proves: "The actual institution setup hook hydrates and retains its exact SHA256-scoped institution-commands journal through the encrypted browser adapter. Live and isolated Simulation scope identities remain separate across actor, campus and selected world. Only the existing manifest/chunk grammar is admitted; credentials, unscoped keys, unsupported native options and unverifiable retained evidence remain refused. Encryption, exact recovery, unknown-outcome retention and backend authority are unchanged. This is client storage and mounted-hook evidence, not a real domain command, rendered device journey, email/provider delivery or broad capability acceptance." },
   { id: "safety:native-setup-tool-entry", kind: "unit_boundary", test_file: "mobile/test/more-tool-boundary-mounted.test.ts",
@@ -1045,10 +1049,14 @@ export const SIMULATION_FRONTEND_ENVIRONMENT_FILES = Object.freeze([
   "mobile/src/features/StaffCommandPolicy.ts",
   "mobile/src/features/StaffCsvImportScreen.tsx",
   "mobile/src/lib/staff-csv.ts",
+  "mobile/src/features/CampusInventory.tsx",
+  "mobile/src/features/CampusPlaceHierarchy.tsx",
+  "mobile/src/features/CanonicalSpaceCreate.tsx",
   "mobile/src/features/CampusSetupCsv.tsx",
   "mobile/src/features/CampusTopologyScreen.tsx",
   "mobile/src/features/ResourceCatalog.tsx",
   "mobile/src/features/ResourcesScreen.tsx",
+  "mobile/src/lib/equipment-details.ts",
   "mobile/src/lib/setup-csv.ts",
   "mobile/src/features/ScheduleScreen.tsx",
   "mobile/src/ui/BackNavigation.tsx",

@@ -11,6 +11,7 @@ import { accountSecurityEntryHref, verificationEmailFeedback } from '../src/auth
 import { ApiError } from '../src/lib/api-client';
 import { nativeAuthDestination } from '../src/auth/auth-entry';
 import { accountReturnTitle, safeAccountReturnTarget } from '../src/auth/account-return';
+import { sessionDeviceSummary } from '../src/auth/session-device';
 
 const require = createRequire(import.meta.url), origin = 'https://app2.thatcampus.com', proof = 'local-verification-proof-'.padEnd(43, 'x');
 function load(path: string, dependencies: Record<string, unknown>, window: Window) {
@@ -71,7 +72,7 @@ async function mounted(url: string, work: (h: { document: Document; fields: Map<
     '../ui/components': { Page: Box, Section: Box, Row: Box, Loading: Box, Empty: Box, Notice: Box,
       Field: (field: Field) => { fields.set(field.label, field); return React.createElement('input', { value: field.value, readOnly: true }); },
       Button: (button: Button) => { buttons.set(button.title, button); return React.createElement('button', { disabled: button.disabled || button.busy, onClick: button.onPress }, button.title); } },
-    '../ui/theme': { useTheme: () => ({ colors: {} }) }, './account-return': { accountReturnTitle, safeAccountReturnTarget },
+    '../ui/theme': { useTheme: () => ({ colors: {} }) }, '../ui/DomainControls': { InfoDisclosure: Box }, './session-device': { sessionDeviceSummary }, './account-return': { accountReturnTitle, safeAccountReturnTarget },
     './auth-entry': { nativeAuthDestination }, './visit-join-policy': { visitJoinReturnTarget: () => null }, './AuthenticatorQr': { AuthenticatorQr: () => null },
   };
   const Screen = load('src/auth/AccountSecurityScreen.tsx', dependencies, dom.window).AccountSecurityScreen as React.ComponentType<{ href: string }>;

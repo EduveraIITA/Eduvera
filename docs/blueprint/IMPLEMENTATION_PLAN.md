@@ -6,6 +6,25 @@ or a claim that the full product blueprint is complete. Requirements live in the
 live in [Verification](../VERIFICATION.md). The original chronological record is
 recoverable through its [archive manifest](../VERIFICATION.md#documentation-recovery).
 
+## Pilot follow-up on the isolated preview
+
+The six reported pilot gaps were addressed in the active Expo app and owning
+backend. Initial primary-campus setup can name a generated institution and
+carry its confirmed zone into the default institution clock. An already-named
+institution keeps its profile and clock. Older unnamed institutions can adopt
+an existing primary campus through the current reviewed campus save. The
+assessment landing shows the existing authorized coordination flow and academic
+setup when the term is missing. Calendar and equipment presets prefill their
+existing editors and keep the existing reviews.
+
+Recurring Timetable and Daily Plan can assign teaching to active staff without
+a login. A dated draft and its published day retain the exact assigned person
+and keep attendance and coverage response authority separate. The
+[Daily Plan verification](../VERIFICATION.md#daily-plan-teaching-appointments-without-an-app-account) covers the reproduced bug, browser publication and selected-world isolation. Repair intake can list an offline worker with an explicit app coordinator, who remains
+responsible for the inbox, work updates and verification routing. See the
+[local checks](../VERIFICATION.md#pilot-follow-up-onboarding-staff-and-screen-polish)
+for the precise evidence and release limits.
+
 ## Verified local baseline
 
 The latest normal activation is **release209/schema280**, fingerprint
@@ -101,6 +120,14 @@ source/type and relevant logic checks; defer the Android and browser visual and
 interaction pass together until before release. This sequencing does not waive
 platform, domain, Simulation, recovery or release acceptance.
 
+The current local phone-width polish pass is still in progress. Its latest
+bounded work clarifies academic register navigation and daily-register labels,
+and improves Resources, Accommodation, assessment and visit forms. The
+[verification record](../VERIFICATION.md) distinguishes fresh browser evidence
+from earlier proof and lists untested role, populated-state and native checks.
+The latest attendance label source correction is not active in the running
+local compiled backend; no app2 release is implied.
+
 ## Isolated app2 release
 
 Conformance **225** serves app2 from source `182b012b2ea1edd2d01b11c8017637747eecc3f5` and revision `thatcampus-dt-r-182b012b2ea1-42558280411-1`. Campus invitation links clear their proof from the browser address and the join form. [Actions run 42558280411](https://github.com/EduveraIITA/Eduvera/actions/runs/42558280411).
@@ -127,11 +154,358 @@ Release 215 restricts teaching-context horizon expansion to activity sources, pr
 
 The [8 November functional audit](../../artifacts/core-functionality-audit/review.json) records the pre-closure serving release215. Director, student and faculty [ordinary native-API tours](../../artifacts/core-functionality-audit/cloud-personas.json) pass with five/four/four concurrent map reads in 3154/2768/3165ms, expected management refusals and owned-session revocation. Main-pool metrics show zero held/waiting clients at both observations and zero recorded acquisition failures; these counters do not cover every Simulation pool or establish uninterrupted availability. The [readiness probe](../../artifacts/core-functionality-audit/cloud-readiness.json) returns onboarding/profile successfully, optional SMS unavailable and Assistant `ready=false`. [Current flags](../../artifacts/core-functionality-audit/provider-config.json) show transactional email disabled and the Vertex allowance expired at `2026-11-08T00:00:00Z`. No email, SMS, inference or domain command was dispatched. Distribution is deferred by the owner while core closure is prioritized.
 
-### Resource catalogue setup
+## Everyday Live workflow fixes
 
-Add resource type uses the same reviewed CSV flow for up to 100 institution-wide
-types. It keeps the manual form draft, rejects duplicate codes without a partial
-save, and recovers the original batch through its receipt.
+The beta preview now omits parked tools from the directories, setup, and
+Insights. Calendar, Governance, Organization and Connected apps are visible again after isolated checks of publication, profile, organization saves and export. Ordinary unverified accounts can choose a starter path and provision a
+campus. Email verification continues to gate actions that specifically require
+verified identity. Fresh founders receive an active campus Work Profile. The
+upgrade also repairs the exact historical founder conflict where an unfinished
+bootstrap Work Profile on a second person obscures the original account
+endpoint. It retains the unfinished record without the duplicate account link.
+Reviewed, revoked and ambiguous identities stay under their owning workflows.
+Current institution administrators can open the register projection without
+becoming an appointed recorder or reviewer. The academic catalogue accepts legacy year separators while preserving existing
+class-to-term links. Institution administrators can read Attendance patterns
+without receiving register authority. Enrollment reviews can be discarded with
+server confirmation, including after a dropped commit request. Campus and
+Resources discard serializes with the exact write and reconciles committed
+saves. The browser can preserve an encrypted copy of an unkeyed legacy request
+and release its active lock after a current read. Verified Work
+Profile and repair setup receipts close their editors. Visit setup can add a
+missing meeting place in the form. That picker uses canonical campus paths
+and room codes even without a published map. Its schedule check includes
+recorded descendants of a building. Accommodation choices survive room-editor
+changes and show the campus path and code when selecting rooms and exact bed
+items. Planned stay fields show hours and minutes in the browser, and
+Governance effective dates use the same date labels as Calendar and history.
+Dining presents the confirmed campus date and time zone and uses
+campus-qualified serving places in its choices and saved menus. The remaining beta fixes are
+tracked in [Beta acceptance](../VERIFICATION.md#beta-acceptance). The assessment
+editor and existing results lifecycle now support an explicit
+[sole-staff pilot](OFFLINE_ASSESSMENTS_RESULTS.md#roles-and-authority) with an
+audited review and an independent reviewer handover when another staff member
+gains app access.
+
+The existing bell now includes repair handoffs, accommodation acceptance and
+movement records, and directly activated responsibilities. Each links to its
+owning record and rechecks recipient access. Safeguarding and work offers keep
+their typed delivery and exact acknowledgement path.
+
+Student care now explains when a recipient route is unconfigured and links
+administrators to Care team from the queue. The first primary appointment starts
+on the campus date. The existing case-owner fallback and profile-name update
+were verified on the same case in the isolated preview.
+
+Responsibilities filters assignable roles by scope. Appointment review names
+the exact target and any class subject, and save checks the reviewed role
+revision. Responsibilities supports dated campus, building and department appointments
+for reading the published teaching timetable. Campus and building appointments use
+the exact Campus Setup record. A department appointment uses the saved Organization
+department and the reviewed staff still linked to it. The scoped timetable appears
+separately from the staff member's personal timetable. Institution administrators
+can set or restore a campus QR check-in window for scheduled classes. The
+effective timetable room takes priority over dated class placement. Academic
+structure supports reviewed branch term windows for new recurring timetable
+drafts, saves and publications. Daily Plan selects exact rooms with the shared
+campus-qualified picker, checks new or moved periods by linked room or dated
+class campus, and preserves the correction and cancellation
+paths for existing periods. Class and academic course activity plans use the term
+window of their linked campus place. Class plans without a linked place follow
+the class placement in date validation and campus filters. Enrollment and exams
+use their current term owners. Campus appointments can separately administer term
+dates, QR check-in windows, staff event attendance windows and the daily
+class register deadline at the assigned campus. A distinct campus appointment
+also permits staff to review and change event observation hours or restore
+inheritance. Administrators retain this control for all active campuses.
+The observation appointment does not grant event register access or authority
+over institution defaults. The resolved event session place determines the campus.
+The event register uses the session campus clock or the institution fallback
+for entry and history. History identifies when staff observed attendance and
+when they saved the record. Repeated clock times require an explicit choice
+of occurrence, preserving exact attendance evidence across offset changes.
+A separate **View campus insights** grant opens the aggregate dashboard for that
+campus. Campus Setup opens the selected branch's existing term and attendance
+rule editors. Both app and browser Back retain the branch. Broader branch
+administration and other operating-rule overrides remain open.
+Profile now names institution memberships **Workspaces** and links to campuses
+and branches through the existing Campus Setup contribution.
+
+Recurring class timetable links open the selected class's weekly grid in
+Timetable. Draft cells edit the exact weekday and period, including a canonical
+campus room retained through saves and pattern copies. Published versions retain
+their own read-only grids. The whole-campus starter and founder display-name
+updates were verified in the isolated browser preview.
+Starting-point saves refresh the exact onboarding view before opening its
+workflow. Areas uses the saved starting points to group optional destinations
+in the current Live administrator workspace.
+
+Generated place and asset identifiers stay in their owning records. The setup
+and catalogue screens show readable labels while preserving manually assigned
+codes. Review switches use one shared control that accepts a press on the full
+row. Governance opens the Register after a verified profile save, and the
+published policy library accepts the current version acknowledgement. Policy
+notifications open their exact published revision. An explicit acknowledgement
+clears the corresponding Work item. Setup
+readiness and Account access use the owning catalogue and membership services.
+Generated Main campuses inherit the institution clock while separately
+configured campuses keep their own time zones.
+Today, Calendar, Insights and the institution and Governance histories share
+the date and time display conventions. Institutional history uses the institution
+clock. All-day dates retain their recorded day.
+
+Signed-in users can send free-text app feedback from Profile or the workspace
+header. Before confirming a submission the app waits for its PostgreSQL receipt.
+Active company operators have a private, paged inbox in the Company console.
+See [App feedback verification](../VERIFICATION.md#app-feedback-verification).
+
+The Organization editor stages node edits separately from the outline. Adding or
+discarding a child preserves the parent and the rest of the draft. The existing
+organization service supports links to staff in onboarding. Staff onboarding and
+Add work profile show saved Organization departments with their full reporting
+paths and keep manual entry available. Intake rechecks the reviewed path.
+The Work Profile retains the accepted label when the chart changes.
+
+Campus Setup selects a newly created branch, keeps the place hierarchy open
+after an edit, and supports child creation from exact search results. Repeated
+place entry keeps the selected parent, and source approval verifies its owning
+record. Staff onboarding can save all employment checks at once. Active staff
+can hold a responsibility before accepting app access. From Responsibilities or
+Invitations, one staff intake records an exact new or existing person, Work
+Profile and placement without sending an invitation. Campus Setup supports
+seminar halls, dining halls, clinics, server rooms and parking. A class can
+select an eligible active teaching room through its campus placement.
+Campus Setup displays the room path and code and prevents incompatible room
+changes while current or future placements use it. Academic
+Structure also records the initial campus and optional home room when saving a
+new class. Administrator-created classes and new Work Profiles default to the sole active
+campus. With multiple campuses, placement requires an explicit choice or the
+record stays unplaced.
+Academic Structure also supports coaching batches, with a course, batch name
+and optional same-day shift on the same class-section record. Enrollment,
+Timetable, daily and scheduled Attendance, attendance Work, new attendance
+reminders, leave details and learner and guardian Today use the saved cohort label. Timetable can generate draft lesson times
+within the shift. The existing academic-year and term requirements apply, and
+campus-wide or overnight shifts remain outside this workflow.
+Device and connection approvals and status changes retain exact receipts. When
+discard finds the request already committed, Campus Setup verifies the receipt
+and refreshes the current record without sending a second mutation.
+Setup readiness shows each active campus and its space, class and staff counts.
+Unplaced staff and class counts open filtered lists in Campus Setup for placement.
+Academic Structure supports one reviewed grade-by-section batch of up to 100
+classes, with exact recovery and all-or-none duplicate handling. Campus Setup
+supports reviewed CSV uploads or pasted rows for up to 100 spaces or equipment
+records per batch. Imports use one selected campus, support out-of-order parent
+codes and use existing equipment types. Both imports provide blank CSV
+templates and show qualified locations in review, including proposed ancestors.
+Campus Setup separates campus equipment from institution-wide resource types,
+with distinct counts, search and links to the equipment for each type. It groups
+class and staff assignments separately from campus settings, connections and
+setup activity. Campus Setup and Resources share the catalogue and reviewed CSV
+flow for up to 100 types. The import preserves the manual draft, opens saved
+types from the receipt and links duplicate codes to existing types without
+a partial save. The redesigned screens have local web evidence. Native visual
+and hosted acceptance remain open.
+Equipment holdings now record serial,
+manufacturer, model, inspection, expiry, warranty and maintenance-contract
+dates in the existing catalogue editor. The fields are optional. Campus Setup
+and Resources Catalogue show the recorded campus and room path and search by
+location, tag or serial number. Campus places also store optional
+exam seating and AV notes. Assessment planning and Exam day show these details. Exam room choices,
+Exam day and schedule revision review include the canonical place path and
+room code.
+Scheduling and schedule revisions use the exam seating limit and fall back to
+general capacity when it is unset. Accommodation room setup searches available
+residential rooms with their campus paths and applies room types in place.
+The Rooms view filters active and inactive use and searches by campus,
+hostel, room or code. Saved stays and their authorized search use the
+same qualified location. The Resident picker starts with learners and current residents. New shared rooms
+can generate up to 26 named beds in the same save. Individual named places
+still get suggested labels. Room detail shows current occupancy, holds and unsettled
+access items for each named bed, plus actual move-ins without a bed assignment.
+[Bed status verification](../VERIFICATION.md#accommodation-named-bed-status) covers
+the authorized projection and move-out. Bulk CSV for Accommodation room and bed
+registration remains open. Campus Setup records optional hostel age, gender and
+house criteria. A new arrangement requires a recorded review of the applicable
+hostel rules and exact revisions. Repairs and Resources filter
+their main lists, totals and place/item pickers by branch. Repairs and Work
+prioritize the reported place when a linked item moves. Item-only reports follow
+the item. Opening a repair or issue form
+from a filtered list carries that branch into its picker. Timetable planning
+also supports branch filtering by linked room or dated academic class
+placement. Institution Insights can compare two active campuses for the same
+reporting period and filters its overview and review topics through current class
+and staff placements. The published activity agenda carries the
+selected branch from planning and filters authorized dated occurrences. Today
+and Work now filter location-backed schedule and operational entries in the
+workspace and retain work without a confirmed campus. Today carries its
+selection through All work. The workspace shares a selected branch across Today,
+Work, Repairs, managed Resources, institution Insights, and activity Timetable
+planning and agenda in the same account, institution and environment. Recurring
+class planning, teaching targets and Daily Plan also filter class choices using
+dated primary placements. Assigned teachers, learners and guardians can filter
+their own published periods by campus, and teacher month and year totals follow
+that selection. Exact links keep their class or period. Courses can select a
+programme with an award and a linked Organization department. The existing
+course code, term, credits and standalone programme keys stay readable. The
+Courses catalogue searches authorized academic offerings by course code,
+programme, department or term before pagination. Its setup entry opens
+academic fields directly while retaining the reviewed instructor and
+learner selection. Course details can also record reviewed weekly lecture,
+tutorial and practical hours for reference in session planning. Class and coaching batch records can link an
+optional same-year semester in Academic structure. Course lab sessions can
+target a reusable People group with a dated roster and reviewed publication.
+Branch-scoped Work also includes arranged visit questions, activity attendance
+reviews, event attendance registers, exact sitting invigilation offers and
+individual assignment tasks with a current primary class placement. Daily
+register Work uses the class’s dated primary campus. Subject register Work
+uses the effective lesson’s saved room with the class placement as fallback
+when the lesson has no linked room. Event register tasks use the linked session
+or inherited event place, with campus-qualified room labels. Register tasks
+without a linked campus and walk-in approvals without a linked location
+remain in each eligible branch view.
+A dated campus appointment can open aggregate Insights. Finance, institution
+review queues and named-record access keep their existing permissions. Additional
+Work sources with reliable locations and broader per-campus authority remain open. See the [local
+preview checks](../VERIFICATION.md#local-preview-checks-for-campus-setup-and-feedback).
+
+The current scope prioritizes ordinary campus use. Development of the Assistant and Simulation is paused. The Virtual Campus
+audit follow-up is active. The Expo app now opens the existing
+campus picker before an unscoped signed-in destination, preserves previously
+confirmed workspace and notification lists during transient failures, and exposes
+only authorized next steps. Enrollment shows missing placement prerequisites
+before collecting a new learner's details.
+
+The owning services and screens now support exact visitor-approval handoffs,
+campus-scoped searchable safeguarding queues, assessment overlap and cancellation
+in Calendar, safer Attendance storage recovery, child-specific family decisions,
+older Finance exception discovery and receipt-backed repair closure in Today and
+Work. See the [current verification](../VERIFICATION.md#everyday-live-workflow-verification).
+The provider gate and current domain permissions still apply. Signed-in browser
+and device acceptance, rollout, and exact receipts for legacy uncertain Finance
+settings or single-invoice submissions remain open.
+
+Virtual Campus draws and saves boundary-only drafts without map tiles or a
+feature provider. Both chooser entries use the searchable campus list. Place
+review can close without leaving the editor. Indoor mapping selects existing
+rooms on the exact floor and preserves their canonical IDs in the reviewed
+save. The indoor editor also exposes resource linking in the individual placed
+item disclosure, using the same campus-scoped holding picker as the map. Published search qualifies nested names and room inventory shows both
+pooled and individual holdings to its authorized readers. Floor-plan intake
+previews a PDF page or bounded ASCII DXF and uses the existing private tracing
+and review workflow. Native acceptance and broader CAD formats remain open.
+See [Virtual Campus audit verification](../VERIFICATION.md#virtual-campus-audit-verification).
+
+The Campus Layout editor provides a full-width app bar, a single tucked asset
+library, properties on selection, cursor-centred web zoom, multi-point path
+drawing, editable rotation and a contrast-checked outdoor Plan. Guided setup
+opens the drawing tools directly and supports drawing rooms by hand on both
+existing and new floors. Both keep the existing campus scene draft and review
+commands. See [Campus Layout editor verification](../VERIFICATION.md#campus-layout-editor-verification)
+for browser, build and isolated-world evidence and the remaining device checks.
+
+The current screen-polish pass groups related controls, surfaces status next to
+the next action, and shortens repetitive instructions across the everyday
+Expo screens. Calendar also distinguishes an empty Dining result from a source
+failure. The [Live screen verification](../VERIFICATION.md#live-screen-design-verification)
+records the rendered and mounted checks along with the role, device and
+retirement gaps. Assistant and Simulation development remains paused.
+
+The two-client follow-up fixes Governance self-appointment identity, published
+Insights aggregation, draft assessment time recovery, Organization sheet
+cleanup and manual Virtual Campus entry. Users can clear informational updates,
+enroll another learner after the exact record is confirmed, open a currently
+assigned attendance register from Today, and see observed room occupancy.
+Urgent repairs carry their saved title in authorized Work. Approval and custody
+rules remain with their owning services. The [verification record](../VERIFICATION.md#two-client-follow-up-verification)
+lists the browser, backend and build evidence and the remaining scope.
+
+Dining issue handoffs and saved borrowing changes now add exact, neutral bell
+updates. Bulk read uses the total unread updates rather than the current page.
+Repair settings support optional timed acceptance follow-up for new urgent
+reports. The existing school worker reminds the handler and alerts a distinct
+coordinator under the versioned rule. See the
+[urgent repair verification](../VERIFICATION.md#urgent-repair-acceptance-follow-up).
+Teaching Feedback can select an active teacher without app access while
+retaining respondent eligibility and aggregate release gates. See
+[operational notification and feedback verification](../VERIFICATION.md#operational-notifications-and-teaching-without-app-access).
+
+The desktop sidebar now scrolls independently when vertical space is limited.
+The current shell passed the tested route and viewport combinations and
+browser clicks into the Resources issue and Accommodation room editors. See
+[shared workspace navigation verification](../VERIFICATION.md#shared-workspace-navigation-at-desktop-heights)
+for the reproduced failure and exact interaction coverage.
+
+The bell has saved preferences for routine equipment and accommodation
+updates. The list, badge and bulk-read use the same display rule, and current
+source access remains required. See
+[notification preference verification](../VERIFICATION.md#notification-preferences).
+
+Personally addressed policy acknowledgements appear once in Today and Work,
+including for administrators. The task links to its exact revision and clears
+after that recipient acknowledges it. See
+[policy acknowledgement verification](../VERIFICATION.md#policy-acknowledgements-in-today-and-work).
+
+Today now includes authorized retained timetable periods when their Model Core
+occurrence is missing. Dining availability uses actual overlap with the
+institution day and retains the exact venue-local date. See
+[Today schedule and dining verification](../VERIFICATION.md#active-class-and-dining-time-windows-on-today).
+
+The protected-care owner now sees a neutral action in Today and Work. It follows
+a handover, clears on closure and opens the current case inside Student care.
+Requests uses the same owner check. See
+[protected-care Work verification](../VERIFICATION.md#protected-care-work-ownership).
+
+Published report releases support individual and packet printing and PDF
+export through the existing report read. See
+[report packet verification](../VERIFICATION.md#published-report-packet-export).
+
+The staff directory supports reviewed CSV intake with one atomic commit,
+exact recovery and a primary campus placement for each selected person. See
+[staff CSV verification](../VERIFICATION.md#reviewed-staff-csv-intake).
+
+Onboarding Work Profiles support one reviewed activation and first-role
+command. It reuses the existing employment and role owners under one commit.
+See [staff activation verification](../VERIFICATION.md#reviewed-staff-activation-and-first-role).
+
+The ordinary role editor has editable starters for hostel, maintenance,
+checkpoint and dining work. Role creation and appointment remain separately
+reviewed. See [operational role verification](../VERIFICATION.md#operational-role-starters).
+
+An accepted stay can open Resources issue for its exact resident when temporary
+access is required and the actor holds both responsibilities. The saved loan
+returns to that stay for a separate, recoverable link. See
+[temporary access verification](../VERIFICATION.md#temporary-access-issue-from-a-stay).
+
+An authorized In & Out administrator can withdraw the latest erroneous
+student entry or staff movement. A reviewed residential return correction also
+restores the linked outing to Away and retains the original movement. Checkpoint
+visitor check-in and checkout also support exact revision corrections. A linked
+pickup exit can be corrected while its handover is still current. Staff can
+correct the latest arranged-visit headcount with its original observation time
+and direction retained. See
+[gate correction verification](../VERIFICATION.md#gate-movement-corrections).
+
+An approved guardian can open a one-time pickup QR from the learner’s ready
+same-day Departure plan. Gate still verifies identity and records the handover.
+See [guardian pickup verification](../VERIFICATION.md#guardian-pickup-pass).
+
+Current published reports can be exported as unsigned academic transcripts by
+authorized learners and guardians and by institution administrators. Staff
+can print one learner or the visible page of learners from a published release.
+Overdue equipment loans now notify their current borrower and authorized
+custodian in the bell. Upcoming priorities from the reports include escalation
+beyond urgent repair acceptance and overdue borrowing, broader Today and Work contributions, signed transcript issuance,
+and remaining offline staffing integrations where the
+owning duties allow them. Residential outings support family request, warden
+decision, linked Gate exit and return, and in-app overdue alerts for the current
+coordinator and requesting guardian. Departure staff prepare or link the dated
+collection plan directly from the exact approval, with the existing readiness
+and Gate checks.
+[Residential outing verification](../VERIFICATION.md#residential-outings).
+Routine academic catalogue saves now submit directly from the form. Changes to
+linked records keep the reason and impact confirmation, and reviewed enrollment
+keeps its existing identity and placement checks.
 
 ## Core functionality closure
 
@@ -231,7 +605,7 @@ Read the owning contract before extending a workflow and inspect its exact recei
 | Resources | Exact copies, quantity1–100 creation, loans, partial/claimed returns, custody correction and questions | Issue/return records are reported handovers, not independent physical proof; broad asset-accounting/procurement remains outside this slice. |
 | Repairs and external work | Assisted report, accountable handling, claimed completion, independent verification/reopening; exact dated technician grants | Invitation/acceptance/job progress are not gate entry, broad contractor authority or procurement. |
 | Accommodation | Canonical room types/places/capacity, stays, moves, responsibility continuity and linked resource custody | Assignment, planned dates and observed moves stay distinct. Do not require per-person confirmations without a real decision need. |
-| Dining and coexistence | Native/reference service modes, weekly menus/hours, dated exceptions, counts and shortage handling | General provider connectors, payments/entitlements/billing, verified serving evidence and replacement cutover remain scoped targets. |
+| Dining and coexistence | Native/reference service modes, one-time, daily and weekly menus/hours, dated exceptions, counts and shortage handling | General provider connectors, payments/entitlements/billing, verified serving evidence and replacement cutover remain scoped targets. |
 | Visits, gate and transport | Campus-created guest/group plans, optional boundary observations, neutral joining and scoped gate/departure/transport owners | A visit arrangement grants neither general campus work authority nor proof of arrival. Public discovery and every international/regulatory variant are not complete. |
 | Restricted Care | Exact case/handler authority, privacy-minimized discovery and continuity/recovery evidence | No general staff case feed; real safeguarding/institutional outcomes require their own acceptance. |
 | Campus visualization | Reviewed map/floor-plan drafts, canonical place links, publications and authored interiors; native Skia v2 retained scenery, UI-thread camera/people atlases and exact resource-condition overlays. Installed iPad rendering and an isolated resource report→map change with unchanged Live are verified. Physical iPhone checks show campus/floor/room/resource exploration, recorded availability and improved floor sizing/local focus. The final installed Release shows building/floor actions above the dock. | Image inference is a proposal, not surveyed topology. Planned motion/sparse observations never establish continuous actual location. Fullscreen destination/report handoff, low-end frame pacing, sustained heat/battery and all-platform interaction remain open. See [rendering verification](../VERIFICATION.md#campus-rendering). |
@@ -248,8 +622,12 @@ An administrator of a confirmed empty campus can outline it on a real map,
 review an editable campus draft, and use an A2UI 1.0 interaction to name and
 classify the mapped places before the existing place and publication reviews.
 An isolated Simulation uses a labeled offline practice campus with the same
-review flow. Initial mobile coverage checks map coordinates and boundary
-validation, A2UI edit-to-action binding, journal scope and place handoff.
+review flow. The marked-area draft shows the map provider, imported name and
+floor-count coverage, the public-research outcome, and an aerial attachment
+action. Floor counts stay unknown unless supported by an explicit tag or entered
+during review. Public plan details remain cited suggestions. Initial mobile
+coverage checks map coordinates and boundary validation, A2UI edit-to-action
+binding, journal scope and place handoff.
 See the [campus scene contract](CAMPUS_VISUAL_SCENES.md#sources-and-inference)
 for provider configuration and limits.
 
@@ -541,11 +919,12 @@ Assignment guidance covers published work, private drafts and reviewed
 submissions through the existing Learning capabilities.
 
 The [Assistant API coverage inventory](../VERIFICATION.md#assistant-api-coverage)
-records 270 registrations in the app2 release snapshot and 281 in the current
-workspace, with the exact Expo-to-owner route comparison.
-The app2 web and API release is serving `0d0693c467c4` after CI, migration and
-public smoke. Native build 30 compiled for this origin. It still needs a renewed
-development profile before in-place iPhone installation. [Release verification](../VERIFICATION.md#isolated-app2-deployment)
+records 281 registrations in app2 release `d1385ff` and the current workspace,
+with the exact Expo-to-owner route comparison.
+The app2 web and API release is serving `d1385fff4d89` after CI, migration and
+public smoke. Xcode signed native build 30 for this origin on 4 December. The
+physical iPhone 15 verified the in-place update and launch.
+[Release verification](../VERIFICATION.md#isolated-app2-deployment) · [Device receipt](../../artifacts/assistant-chat-cutover/iphone-build-30-installed.json)
 Staff can use class and course Assignment drafts, publication, submitted-work
 review and eligible reviewer handovers. The Assistant also supports passive
 register discovery with reviewed Attendance transitions, canonical Learner
@@ -555,12 +934,12 @@ corrections, published Updates, dated Dining menus and borrowing questions.
 All effects use the Assistant's one-effect review flow and the owning service.
 New bindings verify the owner's exact result before reporting success. The
 earlier learner-creation tool is historical and pending versions require fresh
-review through People. The next local increment saves first observed marks for
+review through People. The current release saves first observed marks for
 an already published generic activity or course, creates a one-time Dining
 draft, lists or opens authorized visit plans, and records a handler's acceptance
 of an assigned repair. Writes use one reviewed owning command. A lost repair
 response can reconcile against the original owning receipt without sending the
-write twice. The four additions are separate from the release snapshot.
+write twice.
 
 Coverage remains partial. Prioritize event and examination Attendance,
 legacy academic register initialization, Assessment and Reports staff setup

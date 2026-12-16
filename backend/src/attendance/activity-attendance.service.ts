@@ -39,7 +39,7 @@ interface RegisterRow {
   policy_snapshot: { finalization_mode: "automatic" | "principal_review"; auto_finalize_minutes: number;
     configuration_state: "configured" | "manual_fallback"; approved_by: string | null; approved_at: string | null };
   submitted_by: string | null; submitted_at: Date | null; locked_by: string | null; locked_at: Date | null;
-  auto_finalize_at: Date | null; title: string; purpose: string; starts_at: Date; ends_at: Date; timezone: string;
+  auto_finalize_at: Date | null; title: string; presentation_title: string; purpose: string; starts_at: Date; ends_at: Date; timezone: string;
   local_date: string; occurrence_state: "expected" | "cancelled"; occurrence_revision: number;
   source: "activity" | "academic" | "event" | "examination"; source_ref: string; source_revision: number; context_ref: string | null;
   term_id: string | null; scheduled_teacher_id: string | null; plan_version_id: string | null;
@@ -252,7 +252,12 @@ export class ActivityAttendanceService {
   }
 
   private async register(db: Db, schoolId: string, id: string, lock = false): Promise<RegisterRow> {
-    const row = (await sql<RegisterRow>`SELECT register.*,occurrence.title,occurrence.purpose,occurrence.starts_at,occurrence.ends_at,
+    const row = (await sql<RegisterRow>`SELECT register.*,occurrence.title,
+        CASE WHEN section.id IS NOT NULL
+          AND occurrence.title=concat('Class ',section.grade,section.section,' daily attendance')
+          THEN concat(academic_class_label(section.cohort_kind,section.grade,section.section),' daily attendance')
+          ELSE occurrence.title END AS presentation_title,
+        occurrence.purpose,occurrence.starts_at,occurrence.ends_at,
         occurrence.timezone,occurrence.local_date::text,occurrence.state AS occurrence_state,
         occurrence.revision AS occurrence_revision,occurrence.source,occurrence.source_ref,occurrence.source_revision,
         occurrence.context_ref,occurrence.term_id,occurrence.scheduled_teacher_id,occurrence.plan_version_id,space.name AS space_label,
@@ -261,6 +266,9 @@ export class ActivityAttendanceService {
       FROM activity_attendance_registers register
       JOIN schedule_activity_occurrences occurrence ON occurrence.id=register.occurrence_id AND occurrence.school_id=register.school_id
       LEFT JOIN campus_spaces space ON space.id=occurrence.space_id AND space.school_id=occurrence.school_id
+      LEFT JOIN class_sections section ON section.id=occurrence.context_ref AND section.school_id=occurrence.school_id
+        AND occurrence.source='academic' AND occurrence.context_kind='academic_class'
+        AND occurrence.source_ref=concat('daily:',section.id,':',occurrence.term_id)
       WHERE register.id=${id}::uuid AND register.school_id=${schoolId}::uuid
       ${lock ? sql`FOR UPDATE OF register` : sql``}`.execute(db)).rows[0];
     if (!row) throw new NotFoundException("Attendance register not found.");
@@ -450,7 +458,7 @@ export class ActivityAttendanceService {
     const canRecord = availabilityReason === null;
     const finalization = (await this.finalizationStates(register.school_id, [register.id], tx)).get(register.id);
     return {
-      register: { id: register.id, occurrence_id: register.occurrence_id, title: register.title, kind: register.purpose,
+      register: { id: register.id, occurrence_id: register.occurrence_id, title: register.presentation_title, kind: register.purpose,
         starts_at: iso(register.starts_at)!, ends_at: iso(register.ends_at)!, time_zone: register.timezone,
         place_label: register.space_label ?? "", state: register.state, revision: register.revision,
         submitted_at: iso(register.submitted_at), finalized_at: iso(register.locked_at), auto_finalize_at: iso(register.auto_finalize_at),

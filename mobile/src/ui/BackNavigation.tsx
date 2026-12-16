@@ -16,7 +16,7 @@ import { createCampusBrowserTraversal, waitForBrowserRollback } from '../lib/bac
 import { createCampusBrowserMetadata, type CampusBrowserPresentation } from '../lib/back-presentation';
 
 type Entry = { key: string; scope: string; href: string; title?: string; origin?: CampusRouteOrigin; originTitle?: string };
-type BackDeclaration = { id: string; key: string; scope: string; fallbackHref?: string; preferFallback?: boolean; title?: string; disabled?: boolean; onPress?: () => void; preservesDraft?: true; priority?: number };
+type BackDeclaration = { id: string; key: string; scope: string; fallbackHref?: string; preferFallback?: boolean; title?: string; titleWhenReturningToFallback?: boolean; disabled?: boolean; onPress?: () => void; preservesDraft?: true; priority?: number };
 export interface ScreenExitGuard { blocked?: boolean; dirty?: boolean; title?: string; message?: string; onLeave?: () => void; draftSignature?: string }
 type Guard = ScreenExitGuard & { id: string; key: string; scope: string; assistant?: boolean };
 type Boundary = { id: string; key: string; scope: string; allow: (action: () => void) => void; releasing: () => boolean };
@@ -268,7 +268,8 @@ export function BackNavigationProvider({ children }: React.PropsWithChildren) {
     const fallback = campusBackFallback(entry?.href ?? m.href);
     const visible = !!declaration?.onPress || !!actual || !!declaration?.fallbackHref && !sameCampusHref(declaration.fallbackHref,entry?.href ?? m.href) || !!fallback;
     const custom = !!declaration?.onPress || !!declaration?.preferFallback || !actual || !!origin && origin.key !== previous?.key;
-    return { hasOrigin: !!actual, visible, label: declaration?.onPress || declaration?.preferFallback ? declaration.title || 'Back' : actual ? entry?.originTitle || actual.title || campusOwnerTitle(actual.href) : declaration?.title || fallback?.title || 'Back', disabled: !!m.tabChange || !!declaration?.disabled || matchingGuards(key).some(item => item.blocked) || Platform.OS === 'web' && browser.pending && !browserEntry(), custom, onPress: () => requestBack(key) };
+    const useDeclaredTitle = declaration?.onPress || declaration?.preferFallback || declaration?.titleWhenReturningToFallback && !!declaration.fallbackHref && !!actual && sameCampusHref(actual.href, declaration.fallbackHref);
+    return { hasOrigin: !!actual, visible, label: useDeclaredTitle ? declaration?.title || 'Back' : actual ? entry?.originTitle || actual.title || campusOwnerTitle(actual.href) : declaration?.title || fallback?.title || 'Back', disabled: !!m.tabChange || !!declaration?.disabled || matchingGuards(key).some(item => item.blocked) || Platform.OS === 'web' && browser.pending && !browserEntry(), custom, onPress: () => requestBack(key) };
   };
   const configurationSnapshot = (caller: string, scope: string): TabConfigurationSnapshot | null => {
     const m = model.current, key = focusedCampusRoute(m.state)?.key;
@@ -513,14 +514,14 @@ export function useCampusNavigation(currentHref?: string) {
 export function useHeaderBack(routeKey?: string): HeaderBack { return useContext(Context)?.header(routeKey) ?? hidden; }
 /** Reviewed local returns only. The callback retains the parent draft and owns
  * any nested-loss confirmation; actual route removal remains SDK-guarded. */
-type ScreenBackProps = { fallbackHref?: string; preferFallback?: boolean; title?: string; disabled?: boolean; priority?: number } &
+type ScreenBackProps = { fallbackHref?: string; preferFallback?: boolean; title?: string; titleWhenReturningToFallback?: boolean; disabled?: boolean; priority?: number } &
   ({ onPress: () => void; preservesDraft?: true } | { onPress?: () => void; preservesDraft?: undefined });
-export function ScreenBack({ fallbackHref, preferFallback, title, disabled, onPress, preservesDraft, priority = 0 }: ScreenBackProps) {
+export function ScreenBack({ fallbackHref, preferFallback, title, titleWhenReturningToFallback, disabled, onPress, preservesDraft, priority = 0 }: ScreenBackProps) {
   const context = useContext(Context), route = useRoute(), { scopeKey } = useSession(), focused = useIsFocused(), id = useId(), callback = useRef(onPress); callback.current = onPress;
   useLayoutEffect(() => {
     if (!context || !focused || focusedCampusRoute(context.model.current.state)?.key !== route.key) return;
-    return context.registerBack({ id,key: route.key,scope: scopeKey,...(fallbackHref ? { fallbackHref: canonicalNativeHref(fallbackHref) } : {}),preferFallback,title,disabled,priority,...(onPress ? { onPress: () => callback.current?.(),...(preservesDraft === true ? { preservesDraft: true as const } : {}) } : {}) });
-  }, [context?.model,focused,route.key,scopeKey,fallbackHref,preferFallback,title,disabled,priority,!!onPress,preservesDraft]);
+    return context.registerBack({ id,key: route.key,scope: scopeKey,...(fallbackHref ? { fallbackHref: canonicalNativeHref(fallbackHref) } : {}),preferFallback,title,titleWhenReturningToFallback,disabled,priority,...(onPress ? { onPress: () => callback.current?.(),...(preservesDraft === true ? { preservesDraft: true as const } : {}) } : {}) });
+  }, [context?.model,focused,route.key,scopeKey,fallbackHref,preferFallback,title,titleWhenReturningToFallback,disabled,priority,!!onPress,preservesDraft]);
   return null;
 }
 export function useScreenExitGuard(options: ScreenExitGuard) {

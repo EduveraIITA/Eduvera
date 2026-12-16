@@ -1,6 +1,17 @@
 import type { OrganizationNode, StaffPerson } from '../../../packages/contracts/src/wire/features/organization/api';
+import { organizationAncestors } from '../lib/organization-path';
 import { setupUuid } from './SetupCommandPolicy';
 export function organizationDescendants(nodes: readonly OrganizationNode[], id: string) { const found = new Set([id]); let changed = true; while (changed) { changed = false; for (const node of nodes) if (node.parent_id && found.has(node.parent_id) && !found.has(node.id)) { found.add(node.id); changed = true; } } return found; }
+export function organizationParentOptions(nodes: readonly OrganizationNode[], selectedId: string) {
+  const excluded = organizationDescendants(nodes, selectedId), byId = new Map(nodes.map(node => [node.id, node]));
+  const choices = nodes.filter(node => !excluded.has(node.id)).map(node => {
+    const ancestors = organizationAncestors(node, byId);
+    return { value: node.id, label: ancestors ? [...ancestors.map(parent => parent.name), node.name].join(' › ') : `${node.name} · path unavailable` };
+  });
+  const counts = new Map<string, number>();
+  for (const choice of choices) counts.set(choice.label, (counts.get(choice.label) ?? 0) + 1);
+  return [{ value: '', label: 'Top level' }, ...choices.map(choice => counts.get(choice.label)! > 1 || choice.label === 'Top level' ? { ...choice, label: `${choice.label} · ${choice.value}` } : choice)];
+}
 export function organizationProblems(nodes: readonly OrganizationNode[], staff?: readonly StaffPerson[], source: readonly OrganizationNode[] = []) {
   if (nodes.length > 250) return 'Use at most 250 organization nodes.';
   const byId = new Map(nodes.map(node => [node.id, node])); if (byId.size !== nodes.length) return 'Every organization node needs a unique identity.';

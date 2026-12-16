@@ -2,12 +2,19 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { AnalyticsOverview } from '../../packages/contracts/src/wire/features/analytics/api';
 import type { WorkspaceAreaSurface, WorkspaceManifest } from '../../packages/contracts/src/workspace';
-import { campusComparisonHref, campusComparisonOptions, campusComparisonSelection, campusComparisonSharesPeriod, changeCampusComparisonSelection, nativeInsightsAnalyticsPath, nativeInsightsContextHref, nativeInsightsFilters, nativeInsightsHref, nativeInsightsOptions, nativeInsightsResponseMatches, nativeInsightsRoute, resolveNativeInsightsAccess } from '../src/lib/native-insights';
+import { campusComparisonHref, campusComparisonOptions, campusComparisonSelection, campusComparisonSharesPeriod, changeCampusComparisonSelection, insightsAttendanceDetail, nativeInsightsAnalyticsPath, nativeInsightsContextHref, nativeInsightsFilters, nativeInsightsHref, nativeInsightsOptions, nativeInsightsResponseMatches, nativeInsightsRoute, resolveNativeInsightsAccess } from '../src/lib/native-insights';
 
 const staff = (kind: 'institution' | 'assigned'): WorkspaceAreaSurface => ({ key: kind, label: kind, href: `/areas/insights?scope=${kind}`, capabilities: [], scopes: [] });
 const learner = (kind: 'self' | 'dependent', studentId: string): WorkspaceAreaSurface => ({ key: `overview:${kind}:${studentId}`, label: studentId, href: `/areas/insights?scope=${kind}&student_id=${studentId}`, capabilities: [], scopes: [{ kind, id: studentId, label: `Learner ${studentId}` }] });
 const manifest = (surfaces: WorkspaceAreaSurface[] = [staff('institution'), staff('assigned'), learner('self', 'me'), learner('dependent', 'child-a'), learner('dependent', 'child-b')]): WorkspaceManifest => ({ context: { actor_user_id: 'actor', institution_id: 'school', environment: { kind: 'live' } }, areas: [{ key: 'insights', label: 'Insights', href: '/areas/insights', capabilities: [], scopes: [], surfaces }] }) as unknown as WorkspaceManifest;
 const source = manifest();
+test('attendance summary distinguishes no records, excused-only records, missing data and zero attendance', () => {
+  assert.equal(insightsAttendanceDetail({ attended: 0, denominator: 0, recorded: 0, excused: 0 }, false), 'No attendance recorded in this period');
+  assert.equal(insightsAttendanceDetail({ attended: 0, denominator: 0, recorded: 3, excused: 3 }, false), 'Only excused attendance recorded');
+  assert.equal(insightsAttendanceDetail({ attended: 0, denominator: 3, recorded: 3, excused: 0 }, false), '0 of 3 student-days attended');
+  assert.equal(insightsAttendanceDetail({ attended: 1.5, denominator: 3, recorded: 3, excused: 0 }, true), '1.5 of 3 days attended');
+  assert.equal(insightsAttendanceDetail({ attended: NaN, denominator: 0, recorded: 0, excused: 0 }, false), 'Attendance details unavailable');
+});
 const access = (scope: string, studentId?: string) => {
   const result = resolveNativeInsightsAccess(source, `/areas/insights?${new URLSearchParams({ scope, ...(studentId ? { student_id: studentId } : {}) })}`);
   assert.ok(result); return result;

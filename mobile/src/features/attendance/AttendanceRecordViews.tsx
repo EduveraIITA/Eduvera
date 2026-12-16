@@ -38,7 +38,7 @@ export function AttendanceAggregate({ summary, term, relationship }: { summary: 
   const color = state === 'Below minimum' ? colors.danger : state === 'Near minimum' ? colors.warning : state === 'Above minimum' ? colors.positive : colors.muted;
   return <View style={[styles.aggregate, { backgroundColor: colors.row }]}>
     <Text style={[styles.caption, { color: colors.muted }]}>{term.name} · {term.academic_year}</Text>
-    <View style={styles.summaryRow}><Text style={[styles.percent, { color: colors.ink }]}>{recorded ? attendancePercent(summary.percentage) : 'Not recorded'}</Text><View style={{ gap: 4 }}><Text style={[styles.status, { color }]}>{state}</Text><Text style={[styles.caption, { color: colors.muted }]}>{attendancePercent(term.threshold)} required</Text></View></View>
+    <View style={styles.summaryRow}><Text style={[styles.percent, { color: colors.ink }]}>{recorded ? attendancePercent(summary.percentage) : 'Not recorded'}</Text><View style={{ gap: 4 }}>{recorded ? <Text style={[styles.status, { color }]}>{state}</Text> : null}<Text style={[styles.caption, { color: colors.muted }]}>{attendancePercent(term.threshold)} required</Text></View></View>
     <Progress value={summary.percentage} minimum={minimum} recorded={recorded} />
     <Text style={[styles.caption, { color: colors.muted }]}>{summary.total > 0 ? `${summary.present} present · ${summary.late} late · ${summary.half_day} half days` : 'Attendance appears after the campus publishes a register.'}</Text>
     <Disclosure title="Breakdown"><Facts items={[{ label: 'Saved records', value: summary.total }, { label: 'Absent', value: summary.absent }, { label: 'Excused', value: summary.excused }, { label: 'Half days', value: summary.half_day }]} /></Disclosure>

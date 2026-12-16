@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { FacilitiesSettings, RepairDetail } from '../../packages/contracts/src/wire/features/facilities/facilitiesApi';
-import { createInitialRepairPhotoAttempt, facilitiesAcceptanceMinutes, facilitiesAcceptedReadPath, facilitiesActionObsolete, facilitiesCanAddPhoto, facilitiesConfirmationPath, facilitiesCurrentReadMatches, facilitiesPhotoFingerprint, facilitiesPhotoMetadata, facilitiesPhotoPath, facilitiesReceiptMatches, facilitiesSettingsBody, facilitiesSettingsFingerprint, FACILITIES_PHOTO_MAX_BYTES } from '../src/lib/facilities-native';
+import { createInitialRepairPhotoAttempt, facilitiesAcceptanceMinutes, facilitiesAcceptedReadPath, facilitiesActionObsolete, facilitiesCanAddPhoto, facilitiesConfirmationPath, facilitiesCurrentReadMatches, facilitiesPhotoFingerprint, facilitiesPhotoMetadata, facilitiesPhotoPath, facilitiesReceiptMatches, facilitiesRepairHistoryLabel, facilitiesSettingsBody, facilitiesSettingsFingerprint, FACILITIES_PHOTO_MAX_BYTES } from '../src/lib/facilities-native';
 import { NativePendingActionJournal, type NativePendingAction, type NativePendingScope } from '../src/lib/native-pending-action';
 
 const school = '10000000-0000-4000-8000-000000000001', repairId = '20000000-0000-4000-8000-000000000001', key = '30000000-0000-4000-8000-000000000001', person = '40000000-0000-4000-8000-000000000001';
@@ -75,6 +75,16 @@ test('urgent follow-up keeps disabled and unsupported settings distinct and vali
     ...values, urgent_acceptance_reminder_minutes: 10, urgent_acceptance_escalation_minutes: 10,
   }), /later/);
   assert.notEqual(facilitiesSettingsFingerprint(settings), facilitiesSettingsFingerprint({ ...settings, urgent_acceptance_reminder_minutes: 5 }));
+});
+test('repair history distinguishes reported work, its verification and later amendments', () => {
+  assert.equal(facilitiesRepairHistoryLabel({ action: 'reported' }), 'Repair reported');
+  assert.equal(facilitiesRepairHistoryLabel({ action: 'completed' }), 'Marked ready for checking');
+  assert.equal(facilitiesRepairHistoryLabel({ action: 'verified' }), 'Repair confirmed');
+  assert.equal(facilitiesRepairHistoryLabel({ action: 'reopened', reopen_kind: 'record_amendment' }), 'Repair record amended');
+  assert.equal(facilitiesRepairHistoryLabel({ action: 'reopened', reopen_kind: 'further_work' }), 'Repair reopened');
+  assert.equal(facilitiesRepairHistoryLabel({ action: 'external_ready' }), 'Technician opened the repair');
+  assert.equal(facilitiesRepairHistoryLabel({ action: 'new_server_event' }), 'New server event');
+  assert.equal(facilitiesRepairHistoryLabel({ action: 'constructor' }), 'Constructor');
 });
 test('photo 2xx validates exact immutable upload and current detail, then exact receipt validates original revision', () => {
   assert.equal(facilitiesAcceptedReadPath({ ...savedDetail, revision: 8 }, action), path);

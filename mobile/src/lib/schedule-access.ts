@@ -1,5 +1,6 @@
 import type { WorkspaceArea, WorkspaceAreaSurface, WorkspaceManifest } from '../../../packages/contracts/src/workspace';
 import type { CampusCalendarScope } from '../../../packages/contracts/src/wire/features/calendar/campusCalendarSources';
+import { attendanceOperationalSurface } from './attendance-access';
 
 export type NativeScheduleKind = 'self' | 'dependent' | 'assigned' | 'manage' | 'availability' | 'scope-area';
 export interface NativeScheduleAccess {
@@ -8,6 +9,40 @@ export interface NativeScheduleAccess {
 
 export function nativeScheduleReadDenied(error: unknown) {
   return error instanceof Error && 'status' in error && (error.status === 401 || error.status === 403);
+}
+
+/** An academic occurrence is not an activity register: let the attendance
+ * owner resolve the institution's daily or session-based register for its date. */
+export function nativeScheduleAttendanceDestination(manifest: WorkspaceManifest, occurrence: {
+  source: string; id: string; local_date: string; attendance_mode?: string; can_open_register?: boolean;
+}): { href: string; label: string; summary: string } | null {
+  const date = occurrence.local_date;
+  if (occurrence.can_open_register !== true || occurrence.attendance_mode !== 'roll_call' ||
+      !attendanceOperationalSurface(manifest, '/areas/attendance/registers') ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(`${date}T00:00:00Z`)) ||
+      new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) return null;
+  if (occurrence.source === 'academic') {
+    return { href: `/areas/attendance/registers?${new URLSearchParams({ date })}`,
+      label: 'Open registers for this date', summary: 'Registers for this date' };
+  }
+  // These source owners already expose their linked register through the
+  // occurrence route. Do not guess a route for unknown future source kinds.
+  if (!['activity', 'event', 'examination'].includes(occurrence.source) || !occurrence.id) return null;
+  return { href: `/areas/attendance/registers?${new URLSearchParams({ date, occurrence_id: occurrence.id })}`,
+    label: 'Open participant register', summary: 'Participant register' };
+}
+
+/** A published occurrence does not itself grant access to its planning source. */
+export function nativeScheduleSourceAccess(manifest: WorkspaceManifest, href: string): 'available' | 'planning_restricted' | 'invalid' {
+  try {
+    const target = new URL(href, 'https://thatcampus.invalid');
+    if (target.origin !== 'https://thatcampus.invalid' || target.hash || !href.startsWith('/') || href.startsWith('//')) return 'invalid';
+    if (!target.pathname.startsWith('/areas/timetable/planning')) return 'available';
+    const schools = target.searchParams.getAll('school');
+    if (schools.length > 1 || schools.length === 1 && schools[0] !== manifest.context.institution_id) return 'invalid';
+    return manifest.areas.find(area => area.key === 'timetable')?.surfaces.some(surface => surface.key === 'planning')
+      ? 'available' : 'planning_restricted';
+  } catch { return 'invalid'; }
 }
 function relationship(surface: WorkspaceAreaSurface, prefix: 'calendar' | 'schedule') {
   const match = surface.key.match(new RegExp(`^${prefix}:(self|dependent):(.+)$`));

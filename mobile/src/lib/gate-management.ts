@@ -1,5 +1,6 @@
 import { create } from 'qrcode/lib/core/qrcode';
 import type { GateActivity } from '../../../packages/contracts/src/wire/features/gate/api';
+import type { WorkspaceManifest } from '../../../packages/contracts/src/workspace';
 
 export type GatePassKind = 'student' | 'pickup' | 'visitor';
 export interface GateManagementStudent { id: string; name: string; admission_number: string; class_label: string; plan_state: string | null; direction: 'in' | 'out' | null; plan_id?: string | null; plan_revision?: number | null; mode?: string | null; authority_id?: string | null; collector_name?: string | null }
@@ -23,6 +24,11 @@ export async function gatePassStorageKey(scope: string, schoolId: string, digest
   return `thatcampus.pending.v1.gate.${hash}`;
 }
 export const gateVisitorFilters = ['all', 'active', 'pending', 'approved', 'inside', 'closed'] as const;
+/** Gate authority alone does not grant access to staff role setup. */
+export function gateRoleSetupHref(manifest: WorkspaceManifest, permitted: boolean): string | null {
+  return permitted && manifest.more.setup.some(item => item.key === 'responsibilities' && item.href === '/more/setup/responsibilities')
+    ? '/more/setup/responsibilities?section=roles' : null;
+}
 export function gateManagementFilter(value: string | null) { return gateVisitorFilters.find(item => item === value) ?? 'all'; }
 export function gateManagementPage(value: string | null) { return value && /^[1-9]\d*$/.test(value) && Number(value) <= 2_147_483_647 ? Number(value) : 1; }
 export function gatePassEndpoint(schoolId: string, subjectId: string, kind: GatePassKind) {

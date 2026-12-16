@@ -35,6 +35,13 @@ name in the former and an empty latter; this is compatibility storage, not a new
 claim about a person's given or family name. Existing long names must remain
 visible without truncation, with any current editing limit explained.
 
+When an administrator adds a Work Profile, an explicit campus choice takes
+precedence. Without a choice, a single active campus supplies the first primary
+placement on that campus’s current date. With zero or multiple active campuses,
+the profile remains unplaced until a campus is selected. Automatic placement
+commits with the profile and carries no app access or responsibility. Exact
+retries of reviewed intake return the original result, including any placement.
+
 ## Adding several people
 
 Owner direction, 21 October: attendance setup and the People directory should
@@ -81,6 +88,36 @@ report partial success and retry unconfirmed rows with the same keys; it must no
 claim the enrollment importer's atomic batch semantics. Accepted rows retain their
 normal owning person/DT identity and audit evidence. Closing or returning must not
 hide accepted records, and selected-world imports cannot fall back to Live.
+
+## Reviewed staff CSV intake
+
+The staff directory offers **Import staff from CSV** for authorized campus
+administrators. Choose a UTF-8 CSV or paste the template into the screen.
+A batch takes up to 40 rows and 64 KiB, with one active primary campus and
+placement date. The template records first name, optional last name, unique staff
+code, designation, teaching or non-teaching kind and optional employment type.
+Blank employment type records it as unspecified.
+
+Review matching and repeated names before saving. Each matching row requires an
+explicit current campus person, a distinct person with the same name, or a skip.
+A staff code already used in the institution is refused. The owning staff
+command rechecks current administration and person revision. It saves the
+selected rows together in one transaction using the same People, Work Profile
+and campus placement path as single intake. Each profile starts in onboarding.
+Employment attestations, activation, role assignments and invitations retain
+their existing controls.
+
+An exact retry confirms the original batch receipt in the same account,
+institution and environment. A failed row rolls back the batch. Files are
+parsed on the device and removed after reading. The protected command journal
+retains only the selected request while its outcome is pending. The server
+retains its ordinary per-row evidence and a compact batch receipt.
+
+The template follows the existing quoting parser and the review follows the
+existing People pattern. A server-staged draft was unnecessary for this
+bounded file because local review and the atomic owning command cover the
+workflow. [CSV format](https://www.rfc-editor.org/rfc/rfc4180) ·
+[Review before submission](https://www.gov.uk/service-manual/design/check-answers).
 
 ## Research and adopted patterns
 
@@ -147,8 +184,43 @@ explicit teaching appointment. A passive learner needs no app account. Instructo
 delivery or private academic actions still require the current account endpoint and
 the owning scoped responsibility; group membership alone grants neither.
 
+In Academic structure, a class or coaching batch can optionally link to a term
+or semester in its academic year. The class list shows the assigned term, and
+the same catalogue write sets or clears it. An operator can save a new term,
+class or subject, or edit an unlinked record, directly from the form. Edits to
+linked records still require a reason and explicit confirmation of the impact.
+A new term choice must be an
+active term owned by that institution. Inactivation preserves the existing
+reference. Older catalogue clients preserve it by omitting the field. The
+term is class catalogue metadata. Enrollment and timetable keep their existing
+explicit term selections, and academic year rollover leaves the destination
+class link empty until explicitly set. [PostgreSQL foreign-key constraints](https://www.postgresql.org/docs/17/ddl-constraints.html#DDL-CONSTRAINTS-FK).
+
 Optional Course details bind that same offering to an existing campus term and
 subject, a stable course code, positive credits and an optional programme key.
+The same review can record weekly lecture, tutorial and practical hours. They
+are separate from credits and serve as a reference when planning sessions.
+Leaving all three blank keeps the hours unspecified. Entering any value treats
+the other blank fields as zero. The server accepts up to two decimal places and
+at most 168 hours combined. An older editor omitting the field preserves saved
+hours. Current editors can clear them explicitly before the course context is
+used. [UGC undergraduate credit and contact-hour framework](https://www.ugc.gov.in/pdfnews/7193743_FYUGP.pdf#page=12).
+
+**Courses & learning groups → Programmes** lets an institution administrator
+maintain a programme code, display name, optional degree or award, and a link to
+an Organization department. In Course details, selecting that programme binds
+its stable ID and reporting code. Programmes and departments stay descriptive.
+Course enrollment and teaching appointments still own participation and access.
+Earlier courses with a standalone programme key remain readable. An older client that omits the programme ID can keep an existing
+link when its code agrees. A used course still retains its original context.
+
+The administrator can update a programme name, award or department without
+changing its code. Move or unlink programmes before removing or reclassifying
+their department. The same reviewed Organization transaction can rename the
+department without breaking its existing links. Repeated catalogue saves return
+the exact recorded outcome by request ID and reviewed revision.
+[PostgreSQL deferred foreign keys](https://www.postgresql.org/docs/17/sql-createtable.html#SQL-CREATETABLE-PARMS-DEFERRABLE).
+
 Basic coaching or learning groups remain usable without those fields. Do not create
 a compatibility class, student, staff profile or duplicate person to operate a
 college course. A person may hold several parallel or elective enrollments with

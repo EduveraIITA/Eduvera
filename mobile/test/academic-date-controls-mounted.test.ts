@@ -28,6 +28,7 @@ function mountedComponents() {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
     'react-native': { Platform: { OS: 'web' }, Pressable: Button, View: Box, StyleSheet: { create: (styles: unknown) => styles } },
     '@react-native-community/datetimepicker': {},
+    'phosphor-react-native/src/icons/Check': { CheckIcon: () => null },
     '../ui/components': { LinkButton: Button }, '../ui/DomainControls': { ChoiceMenu: Choice, ControlButton: Button },
     '../ui/theme': { useTheme: () => ({ colors: { border: '#cad1d8', ink: '#181818', surface: '#fff' } }) }, '../ui/Icon': { Icon: () => null },
     '../lib/native-calendar': { nativeCalendarShiftDay, nativeCalendarValidDate }, '../lib/schedule-access': { nativeScheduleDestination },

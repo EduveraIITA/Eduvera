@@ -51,6 +51,7 @@ function DateEditor({ href, date, schoolId, onNavigate, action, id }: Props & { 
   const customLabel = category && category !== campusDateCategory && !categoryPresets.includes(category);
   const [source, setSource] = useState<PublishedCampusDate | undefined>(), [reason, setReason] = useState('');
   const [editingCustomCategory, setEditingCustomCategory] = useState(false), [review, setReview] = useState(false), [error, setError] = useState(''), [saved, setSaved] = useState<PublishedCampusDate | null>(null);
+  const [reviewError, setReviewError] = useState('');
   const restored = useRef(false), scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const captureOperation = useOperationContext(JSON.stringify([href, scopeKey, schoolId, id ?? schoolId]));
   const accept = async (item: PublishedCampusDate, assertCurrent: () => void) => {
@@ -74,9 +75,10 @@ function DateEditor({ href, date, schoolId, onNavigate, action, id }: Props & { 
   const stale = !!source && !!current && current.revision !== source.revision, busy = write.busy;
   const disabled = write.locked || !canManage || action !== 'publish' && !source || stale || !!environment.unavailable;
   useScreenExitGuard({ dirty: dirty && !write.action && !saved, blocked: busy, title: 'Leave this important date?', message: 'Only accepted publications and corrections remain saved.' });
-  const prepare = () => { try { if (disabled) return; if (action !== 'cancel') calendarDateFields(draft, source); if (action !== 'publish') calendarDateReason(reason); setError(''); setReview(true); } catch (cause) { setError(errorText(cause)); } };
+  const updateDraft = (change: Partial<CalendarPublicationDraft>) => { setDraft(current => ({ ...current, ...change })); setReviewError(''); };
+  const prepare = () => { try { if (disabled) return; if (action !== 'cancel') calendarDateFields(draft, source); if (action !== 'publish') calendarDateReason(reason); setReviewError(''); setError(''); setReview(true); } catch (cause) { setReviewError(errorText(cause)); } };
   const send = () => { try { if (disabled || action !== 'publish' && !source) return; const fields = action === 'cancel' ? {} : calendarDateFields(draft, source); const body = { ...fields, ...(action === 'publish' ? {} : { expected_revision: source!.revision, reason: calendarDateReason(reason) }) }; setError(''); void write.run({ endpoint: action === 'publish' ? root : `${root}/${source!.id}/${action}`, body, serverKey: 'idempotency_key', source: { kind: 'campus_date', sourceId: source?.id ?? schoolId, revision: source?.revision ?? 0 } }); } catch (cause) { setError(errorText(cause)); } };
-  const reload = async () => { try { const context = captureApiContext(), result = await detail.refetch({ throwOnError: true }); context.assertCurrent(); if (!validCalendarDateRecord(result.data?.item, schoolId, id)) throw new Error('The current date is unavailable.'); setSource(result.data.item); setDraft(fromDate(result.data.item)); setReason(''); setReview(false); } catch (cause) { setError(errorText(cause)); } };
+  const reload = async () => { try { const context = captureApiContext(), result = await detail.refetch({ throwOnError: true }); context.assertCurrent(); if (!validCalendarDateRecord(result.data?.item, schoolId, id)) throw new Error('The current date is unavailable.'); setSource(result.data.item); setDraft(fromDate(result.data.item)); setReason(''); setReviewError(''); setReview(false); } catch (cause) { setError(errorText(cause)); } };
   const page = <Page scrollRef={scroll} title={action === 'publish' ? 'Add important date' : action === 'correct' ? 'Correct important date' : 'Cancel important date'}><ScreenBack title="Back to Calendar" preferFallback disabled={busy} fallbackHref={returnHref(href)} /><Notice message="Published campus information only. Sessions, enrollment, attendance, individual deadlines and payments keep their own records." />
     {write.resumeHref ? <Button title="Return to retained Calendar action" kind="secondary" onPress={() => onNavigate(write.resumeHref!)} /> : null}{write.error || error ? <Notice tone="danger" message={write.error || error} /> : null}{write.action && !write.resumeHref ? <Button title={write.action.phase === 'accepted' ? 'Refresh saved date' : 'Retry identical date action'} busy={write.busy} onPress={() => void write.recover()} /> : null}
     {action === 'publish' ? authority.isPending ? <Loading /> : authority.isError ? <Empty title="Publishing access could not load" message={authority.error.message} onRetry={() => void authority.refetch()} /> : null : detail.isPending ? <Loading /> : detail.isError || !current ? <Empty title="This exact date is unavailable" message={detail.error?.message} onRetry={() => void detail.refetch()} /> : null}
@@ -84,22 +86,24 @@ function DateEditor({ href, date, schoolId, onNavigate, action, id }: Props & { 
     {stale && !write.action ? <><Notice tone="warning" message="This publication changed. Your local details remain until you review the current saved date." /><Button title="Load current date" kind="secondary" onPress={() => void reload()} /></> : null}
     {write.action ? <Notice message="The exact original request and key are securely retained. An accepted action refreshes its source without publishing again." /> : review ? <><CalendarDateReview title={action === 'cancel' ? source?.title ?? title : title} starts_on={start} ends_on={end} category_label={category} description={description} />{reason ? <Section title={action === 'cancel' ? 'Cancellation reason' : 'Correction reason'}><Notice message={reason} /></Section> : null}{action === 'cancel' ? <Notice tone="warning" message="The date remains visible as Cancelled with this reason." /> : null}<Button title={action === 'publish' ? 'Publish important date' : action === 'correct' ? 'Save correction' : 'Confirm cancellation'} kind={action === 'cancel' ? 'danger' : 'primary'} disabled={disabled} busy={write.busy} onPress={send} /><ControlButton title="Keep editing" disabled={write.locked} onPress={() => setReview(false)} /></> : <>
       {action !== 'cancel' ? <>
-        <Field label="Title" value={title} onChangeText={value => setDraft(current => ({ ...current, title: value }))} maxLength={160} editable={!disabled} />
-        <TemporalField label="Starts on" mode="date" value={start} onChange={value => setDraft(current => ({ ...current, start: value }))} disabled={disabled} />
-        <TemporalField label="Ends on · optional" mode="date" value={end} onChange={value => setDraft(current => ({ ...current, end: value }))} disabled={disabled} minimumDate={new Date(start + 'T00:00:00')} />
-        {end ? <ControlButton title="Use one day" disabled={disabled} onPress={() => setDraft(current => ({ ...current, end: '' }))} /> : null}
-        <Field label="Description · optional" value={description} onChangeText={value => setDraft(current => ({ ...current, description: value }))} maxLength={4000} multiline editable={!disabled} />
+        <Field label="Title" value={title} placeholder="e.g. Library closed for maintenance" onChangeText={value => updateDraft({ title: value })} maxLength={160} editable={!disabled} />
+        <TemporalField label="Starts on" mode="date" value={start} onChange={value => updateDraft({ start: value })} disabled={disabled} />
+        <TemporalField label="Ends on · optional" mode="date" value={end} onChange={value => updateDraft({ end: value })} disabled={disabled} minimumDate={new Date(start + 'T00:00:00')} />
+        {end ? <ControlButton title="Use one day" disabled={disabled} onPress={() => updateDraft({ end: '' })} /> : null}
+        <Field label="Description · optional" value={description} placeholder="e.g. Normal hours resume the following day" onChangeText={value => updateDraft({ description: value })} maxLength={4000} multiline editable={!disabled} />
         <ChoiceMenu label="Category" showLabel value={editingCustomCategory || customLabel ? customCategory : category === campusDateCategory ? '' : category}
           options={[{ value: '', label: campusDateCategory }, ...categoryPresets.map(value => ({ value, label: value })), { value: customCategory, label: 'Custom category' }]}
           disabled={disabled} onChange={value => {
             setEditingCustomCategory(value === customCategory);
-            if (value !== customCategory) setDraft(current => ({ ...current, category: value }));
-            else if (category === campusDateCategory || categoryPresets.includes(category)) setDraft(current => ({ ...current, category: '' }));
+            if (value !== customCategory) updateDraft({ category: value });
+            else if (category === campusDateCategory || categoryPresets.includes(category)) updateDraft({ category: '' });
           }} />
-        {editingCustomCategory || customLabel ? <Field label="Category label" value={category}
-          onChangeText={value => setDraft(current => ({ ...current, category: value }))} maxLength={80} editable={!disabled} /> : null}
+        {editingCustomCategory || customLabel ? <Field label="Category label" value={category} placeholder="e.g. Registration"
+          onChangeText={value => updateDraft({ category: value })} maxLength={80} editable={!disabled} /> : null}
       </> : source ? <Facts items={[{ label: 'Title', value: source.title }, { label: 'Dates', value: `${workspaceDateLabel(source.starts_on)} – ${workspaceDateLabel(source.ends_on)}` }]} /> : null}
-      {action !== 'publish' ? <Field label={action === 'cancel' ? 'Cancellation reason' : 'Correction reason'} value={reason} onChangeText={setReason} maxLength={1000} multiline editable={!disabled} /> : null}<Button title="Review important date" disabled={disabled} onPress={prepare} />
+      {action !== 'publish' ? <Field label={action === 'cancel' ? 'Cancellation reason' : 'Correction reason'} value={reason} onChangeText={value => { setReason(value); setReviewError(''); }} maxLength={1000} multiline editable={!disabled} /> : null}
+      {reviewError ? <Notice tone="danger" message={reviewError} /> : null}
+      <Button title="Review important date" disabled={disabled} onPress={prepare} />
     </>}
     <InfoDisclosure title="Publication history"><Notice message="Corrections retain the original academic-period reference and provenance. Earlier accepted revisions remain in the owning history." /></InfoDisclosure>
   </Page>;

@@ -17,8 +17,12 @@ passive borrower, Finance setup or full inventory configuration is required.
 
 - **Resources:** compact Loans / Items views, with My borrowing where the acting
   account explicitly links to a canonical borrower. Short finite pages and scoped
-  search; Out, Overdue, Returned and All are useful filters, not separate engines.
-  Opening a card goes to the ordinary exact loan; no swipe or extra overflow button.
+  search. Operators can filter by the current catalogue campus of the exact
+  item. The same filter applies to all matching pages and displayed totals.
+  Items and the issue picker can find copies by tag, serial number, campus or
+  room. The item and its issue choices show the recorded campus path and room
+  code when available.
+  Out, Overdue, Returned and All use the same loan records. Opening a card goes to the ordinary exact loan; no swipe or extra overflow button.
 - **Issue an item:** select/reuse one exact item, a canonical person and due time.
   Existing People quick-add/import retains the unfinished issue. Explain and confirm
   that the concrete signer takes the custodian responsibility for this loan.
@@ -42,6 +46,12 @@ passive borrower, Finance setup or full inventory configuration is required.
   compact summary. Record return selects quantities and usable/damaged/held condition.
   A partial return names what remains outstanding and keeps the loan open. Full
   return settles custody, but does not override a damage/hold or retired item.
+- **Overdue return:** the existing notification worker records one in-app
+  reminder per due-date revision for the current borrower and authorized
+  custodian. The bell opens the exact loan. Partial returns do not repeat the
+  same reminder. A full return, reschedule, or loss of access hides it while
+  preserving the notification record. An overdue reminder does not record a
+  return or grant custody permission.
 - **Question this record:** the borrower reports the issue/claimed return and its
   observed date. This creates custodian Needs me and borrower Waiting, not a return.
   Native private replies and explicit resolution remain attached to the same loan.
@@ -76,6 +86,12 @@ unknown write and accepted-but-refresh-failed states need truthful recovery. A t
 out write retains its exact command and blocks blind duplicate submission.
 
 ## Ownership and bounded first adapter
+
+Accommodation can hand an authorized coordinator or move recorder into the
+ordinary issue form for an exact accepted stay. The issued record retains the
+stay and reviewed revision. The operator still confirms custody, and the
+separate link and settlement rules belong to Accommodation.
+[Accommodation custody contract](ACCOMMODATION_AND_MOVES.md#dt-custody-and-minimal-private-projections).
 
 Topology owns `campus_resource_types` and `campus_resource_holdings`; Resource Loans
 does not create another catalogue. The first adapter lends exact individually tracked

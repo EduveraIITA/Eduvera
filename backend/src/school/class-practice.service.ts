@@ -6,6 +6,7 @@ import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from "../campu
 import { DOMAIN_COMMAND_RECEIPT_READ_PORT, type DomainCommandReceiptReadPort } from "../campus-model-core/domain-command-receipt-read.port.js";
 import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
 import type { AuthUser } from "../common/request.js";
+import { classLabel } from "../common/class-label.js";
 import { DatabaseService } from "../database/database.service.js";
 import type { Database } from "../database/types.js";
 import { SchoolEventService } from "./school-event.service.js";
@@ -61,7 +62,7 @@ export class ClassPracticeService {
         AND (${subjectId === undefined} OR binding.subject_id IS NULL OR binding.subject_id=${subjectId ?? null}::uuid)
       ORDER BY binding.source_id`.execute(db)).rows;
     if (!bindings.length) throw new ForbiddenException("Your class practice assignment is unavailable. Ask your campus administrator to review it.");
-    const section = await db.selectFrom("class_sections").select(["id", "grade", "section", "academic_year"])
+    const section = await db.selectFrom("class_sections").select(["id", "grade", "section", "cohort_kind", "academic_year"])
       .where("id", "=", classId).where("school_id", "=", school.id).executeTakeFirst();
     if (!section) throw new NotFoundException("Class unavailable.");
     return { school, section, bindings };
@@ -217,7 +218,7 @@ export class ClassPracticeService {
       .where("school_id", "=", access.school.id).where("class_section_id", "=", classId).where("author_id", "=", user.id)
       .where("item_type", "=", "homework").where("published_at", "<=", executionNow()).orderBy("published_at", "desc").orderBy("id").limit(11).offset((page - 1) * 10).execute();
     return { school_id: access.school.id, timezone: access.school.timezone, today: access.school.today,
-      class_section: { id: classId, label: `Class ${access.section.grade}${access.section.section}` },
+      class_section: { id: classId, label: classLabel(access.section) },
       terms, subjects: subjects.filter(subject => access.bindings.some(binding => !binding.subject_id || binding.subject_id === subject.id)),
       can_publish: true,can_publish_general:access.bindings.some(binding=>binding.subject_id===null), items: items.slice(0, 10).map(item => ({ ...item, revision: 1 })), page, has_more: items.length > 10 };
     });

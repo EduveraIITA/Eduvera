@@ -2,19 +2,55 @@ import type { ActivityCatalogue, ActivityPlan, ActivityPlanInput } from '../../.
 import type { NativePendingAction, NativePendingScope } from './native-pending-action';
 import { nativeCalendarValidDate } from './native-calendar';
 import { academicCoverageActionAllowed } from './academic-schedule-policy';
+import { countLabel, workspaceDateLabel } from './workspace-labels';
 
 const uuid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 const object = (value: unknown): Record<string, unknown> | null => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 export const scheduleActivityRoot = (school: string) => `/api/v1/schools/${encodeURIComponent(school)}/activities`;
 const fields = ['title', 'purpose', 'description', 'timezone', 'starts_on', 'ends_on', 'recurrence', 'weekdays', 'starts_at', 'ends_at', 'end_day_offset', 'space_id', 'person_ids', 'group_ids', 'lead_person_id', 'recorder_person_id', 'reviewer_person_id', 'attendance_mode', 'class_section_id', 'term_id', 'subject_id', 'offering_id', 'lab_batch_id', 'location_kind', 'location_label', 'location_url'] as const;
 export function scheduleActivityFields(plan: ActivityPlanInput): ActivityPlanInput { return Object.fromEntries(fields.map(key => [key, plan[key]])) as unknown as ActivityPlanInput; }
+/** Present the saved civil dates without implying an open-ended series ends on its first day. */
+export function scheduleActivityDateRange(plan: Pick<ActivityPlanInput, 'starts_on' | 'ends_on' | 'recurrence'>): string {
+  const first = workspaceDateLabel(plan.starts_on);
+  if (plan.recurrence === 'weekly' && !plan.ends_on) return `From ${first}`;
+  return plan.ends_on && plan.ends_on !== plan.starts_on ? `${first} – ${workspaceDateLabel(plan.ends_on)}` : first;
+}
+
+export function scheduleActivityRecurrence(plan: Pick<ActivityPlanInput, 'recurrence' | 'weekdays'>): string {
+  if (plan.recurrence === 'once') return 'Once';
+  if (plan.recurrence !== 'weekly') return 'Repeat details unavailable';
+  const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  if (!plan.weekdays.length || plan.weekdays.some(day => !Number.isInteger(day) || day < 1 || day > 7)) return 'Weekly · days unavailable';
+  return `Weekly · ${plan.weekdays.map(day => names[day - 1]).join(', ')}`;
+}
+
+/** Describe the selected location without revealing a joining link in a summary. */
+export function scheduleActivityLocation(plan: Pick<ActivityPlanInput, 'location_kind' | 'space_id' | 'location_label' | 'location_url'>, spaces: ActivityCatalogue['spaces']): string {
+  const label = plan.location_label?.trim(), hasLink = !!plan.location_url?.trim();
+  if (plan.location_kind === 'online') return ['Online', label, hasLink ? 'link provided' : !label ? 'details unavailable' : ''].filter(Boolean).join(' · ');
+  if (plan.location_kind === 'off_site') return label ? `Off site · ${label}` : 'Off site · details unavailable';
+  if (plan.space_id) return spaces.find(space => space.id === plan.space_id)?.label || 'Campus place unavailable';
+  if (plan.location_kind === 'on_campus') return 'Campus place not selected';
+  return label || 'Not specified';
+}
+export function scheduleActivityParticipants(plan: Pick<ActivityPlan, 'offering_id' | 'lab_batch_id' | 'lab_batch_name' | 'class_section_id' | 'person_ids' | 'group_ids'>, classes: ActivityCatalogue['classes']): string {
+  if (plan.offering_id) return plan.lab_batch_id ? `Enrolled learners in ${plan.lab_batch_name ?? 'the selected lab batch'}` : 'Enrolled learners';
+  return [
+    plan.class_section_id ? classes.find(item => item.id === plan.class_section_id)?.label ?? 'Selected class or batch unavailable' : '',
+    plan.person_ids.length ? countLabel(plan.person_ids.length, 'person', 'people') : '',
+    plan.group_ids.length ? countLabel(plan.group_ids.length, 'group') : '',
+  ].filter(Boolean).join(' · ') || 'None selected';
+}
 /** A scoped course instructor stays selectable even beyond the bounded People catalogue. */
 export function scheduleActivityLeadChoices(catalogue: ActivityCatalogue, offeringId?: string | null) {
   const instructor = catalogue.offerings?.find(item => item.id === offeringId)?.current_instructor;
   return [...new Map([...catalogue.people.map(person => ({id:person.id,label:person.label})), ...(instructor ? [{id:instructor.person_id,label:instructor.name}] : [])].map(person => [person.id,person])).values()];
 }
 export function scheduleActivityInput(plan: ActivityPlanInput, catalogue: ActivityCatalogue): ActivityPlanInput {
-  if (!catalogue.can_manage || !plan.title.trim() || plan.title.trim().length > 160 || plan.description.length > 1000 || !catalogue.purposes.includes(plan.purpose)) throw new Error('Choose a supported purpose and a title from 1 to 160 characters.');
+  if (!catalogue.can_manage) throw new Error('You no longer have permission to plan activities.');
+  if (!plan.title.trim() || plan.title.trim().length > 160) throw new Error('Enter an activity title of up to 160 characters.');
+  if (plan.description.length > 1000) throw new Error('Keep the description within 1,000 characters.');
+  if (!catalogue.purposes.includes(plan.purpose)) throw new Error('Choose an available activity type.');
   try { new Intl.DateTimeFormat('en', { timeZone: plan.timezone }); } catch { throw new Error('Choose a valid IANA time zone.'); }
   if (!nativeCalendarValidDate(plan.starts_on) || plan.ends_on !== null && (!nativeCalendarValidDate(plan.ends_on) || plan.ends_on < plan.starts_on)) throw new Error('Choose a valid activity date range.');
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(plan.starts_at) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(plan.ends_at) || plan.end_day_offset === 0 && plan.ends_at <= plan.starts_at || plan.end_day_offset === 1 && plan.ends_at > plan.starts_at) throw new Error('Choose a valid interval of up to 24 hours. Use Ends next day for overnight work.');

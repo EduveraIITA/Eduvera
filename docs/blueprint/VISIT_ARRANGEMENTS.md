@@ -133,7 +133,9 @@ an invented identity or map route.
 
 The shared React Native editor offers categorized, immediately searchable current
 places and **Choose on campus**. Categories cover the complete paged authorized
-catalogue; published building/floor ancestry distinguishes repeated room names.
+catalogue. The canonical campus, parent path and short code distinguish
+repeated room names even when the campus has no published map. Search matches
+these labels, and manager views retain the caption after exact selection.
 A visual chooser uses the same published campus renderer and canonical IDs as
 Virtual campus. A manager's destination chevron opens a floating preview of its
 actual containing building; display names never guess a location. Unmapped places
@@ -152,8 +154,9 @@ campus context; old place-based plans and historical snapshots stay readable.
 For a valid visit interval of up to 35 inclusive campus dates, the chooser reads
 all authorized published timetable pages through the selected-world activity
 owner. Half-open intervals permit an activity ending when the visit starts.
-Building/floor checks include mapped descendants; campus checks explicitly cover
-mapped places. Yellow geometry and a textual count indicate scheduled conflicts;
+The list checks recorded descendants for a building or floor and recorded
+places for a whole campus. The visual chooser still covers mapped places.
+Yellow geometry and a textual count indicate scheduled conflicts;
 absence of a conflict is **No scheduled conflict**, never a booking guarantee.
 Missing/partial authority, an unsupported interval or an unavailable read remains
 **Availability not confirmed**. Unknown is not free. Other bookings, closures,

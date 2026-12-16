@@ -22,6 +22,13 @@ types.setTypeParser(1082, value => value);
 const db = new Kysely<Database>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: url, max: 3 }) }) }) as DatabaseService;
 afterAll(() => db.destroy());
 describe.skipIf(!enabled)("class practice native publication and reported completion", () => {
+  it("labels the authorized class or coaching batch using the academic group formatter", async () => {
+    const f = await createClassPracticeFixture(db);
+    expect((await f.practice.list(f.teacher, f.classId)).class_section).toEqual({ id: f.classId, label: 'Class 7 A' });
+    await db.updateTable('class_sections').set({ cohort_kind: 'coaching_batch', grade: 'JEE Dropper', section: 'Batch A' }).where('id', '=', f.classId).execute();
+    expect((await f.practice.list(f.teacher, f.classId)).class_section).toEqual({ id: f.classId, label: 'JEE Dropper Batch A' });
+    await expect(f.practice.list(f.otherTeacher, f.classId)).rejects.toThrow('assignment');
+  });
   it("publishes immutable text once, opens an older exact source and completes/reopens without acknowledgement", async () => {
     const f = await createClassPracticeFixture(db), input = f.input({ date: new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10) });
     const accepted = await f.practice.publish(f.teacher, input);

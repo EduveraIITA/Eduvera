@@ -195,7 +195,7 @@ export function setupCsvActionAllowed(action: NativePendingAction, scope: Native
   } catch { return false; }
 }
 
-export function setupCsvAccepted(value: unknown, action: NativePendingAction) {
+export function setupCsvReceipt(value: unknown, action: NativePendingAction) {
   const { campusId, kind, rows } = importIntent(action), result = object(value);
   if (!result || result.command_id !== action.clientId || result.school_id !== action.scope.schoolId ||
       (kind === 'resource_types' ? Object.hasOwn(result, 'campus_id') : result.campus_id !== campusId) ||
@@ -217,7 +217,12 @@ export function setupCsvAccepted(value: unknown, action: NativePendingAction) {
     }
     ids.add(row.id);
   }
-  return { count: ids.size, kind, campusId };
+  return { count: ids.size, kind, campusId, ids };
+}
+
+export function setupCsvAccepted(value: unknown, action: NativePendingAction) {
+  const { count, kind, campusId } = setupCsvReceipt(value, action);
+  return { count, kind, campusId };
 }
 
 export function setupCsvRefreshPath(value: unknown, action: NativePendingAction) {

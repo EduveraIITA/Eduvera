@@ -8,7 +8,11 @@ export type CalendarDateAction = 'publish' | 'correct' | 'cancel';
 export function calendarDateRoot(school: string) { return `/api/v1/schools/${encodeURIComponent(school)}/campus-dates`; }
 export function calendarDateFields(values: { title: string; description: string; start: string; end: string; category: string }, record?: PublishedCampusDate): CampusDateFields {
   const { title, description, start, end, category } = values, until = end || start;
-  if (title.trim().length < 2 || title.trim().length > 160 || description.trim().length > 4000 || (category.trim() && category.trim().length < 2) || category.trim().length > 80) throw new Error('Use a title from 2 to 160 characters and a category from 2 to 80 characters.');
+  const errors: string[] = [];
+  if (title.trim().length < 2 || title.trim().length > 160) errors.push('Use a title from 2 to 160 characters.');
+  if (description.trim().length > 4000) errors.push('Keep the description to 4000 characters or less.');
+  if ((category.trim() && category.trim().length < 2) || category.trim().length > 80) errors.push('Use a category from 2 to 80 characters.');
+  if (errors.length) throw new Error(errors.join(' '));
   if (![start, until].every(day => nativeCalendarValidDate(day) && day >= '1900-01-01' && day <= '2200-12-31') || until < start || Date.parse(until) - Date.parse(start) > 366 * 86_400_000) throw new Error('Choose an inclusive date range of up to 367 days between 1900 and 2200.');
   if ([title, description, category].some(value => value.includes('\0'))) throw new Error('Remove unsupported characters.');
   return { title: title.trim(), description: description.trim(), starts_on: start, ends_on: until, category_label: category.trim() || 'Campus date', academic_term_id: record?.academic_term_id ?? null, provenance: record?.provenance ? { ...record.provenance } : null };

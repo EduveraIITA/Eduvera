@@ -200,6 +200,13 @@ never a second calendar editor. See `CAMPUS_CALENDAR.md` for source completeness
 neutral campus semantics and remaining feed gaps. Published plans are not evidence
 of presence, and neither weekends nor a teaching-day override imply campus closure.
 
+Use day–short month–year for record and calendar labels. Add the weekday when
+the day itself is the heading. Show readable times to the minute and use the
+owning record's time zone where supplied. Keep civil dates unchanged across
+zones. An editor may show planned times at minute precision while retaining
+the exact saved instant until the user changes it. Evidence timestamps retain
+their source precision. [HTML datetime-local control](https://html.spec.whatwg.org/multipage/input.html#local-date-and-time-state-(type=datetime-local)).
+
 Use finite results with search, filters and pagination or an explicit Load
 earlier/more action. Pages may scroll naturally; do not put a second long scroll
 region inside a page or grow an automatic infinite feed. Preserve position and

@@ -1,6 +1,5 @@
-import { staffCodeLabel } from '../lib/workspace-labels';
+import { staffCodeLabel, workspaceStatusLabel } from '../lib/workspace-labels';
 import { peopleEmploymentLabel } from '../lib/people-policy';
-import { workspaceStatusLabel } from '../lib/workspace-labels';
 import { useEffect, useRef, useState } from 'react';
 import { runFromScopedRead } from '../lib/scoped-read-policy';
 import type { AdminStaffWorkspace, LeaveReviewRouting, LeaveReviewReadiness, CoveragePolicy, CoverageTask, LeavePolicy, OnboardingItem, StaffProfile } from '../../../packages/contracts/src/wire/features/staff-operations/api';
@@ -41,16 +40,17 @@ export function StaffAdminWorkspace({ href, onNavigate, schoolId, data, refreshi
     <ScreenBack preferFallback title={profile ? 'Back to staff directory' : coverage ? 'Back to responsibilities' : 'Back to institution setup'} disabled={commands.busy} fallbackHref={profile ? '/more/setup/responsibilities' : coverage ? '/areas/responsibilities' : '/more/setup/institution'} /><CommandStatus commands={commands} /><StaffReadNotice error={readError} retry={refresh} />{params.get('attention_notification_id') && params.get('coverage') && !exactCover ? <Notice tone="warning" message="This cover attention item no longer matches its exact current response and revision. It was not marked as opened." /> : null}
     {data.leave_review_readiness && !profileId && section !== 'roles' ? <StaffLeaveRouting readiness={data.leave_review_readiness} base={base} commands={commands} /> : null}
     <ChoiceMenu label="Staff management" value={section} options={[{ value: 'directory', label: 'Staff directory' }, { value: 'roles', label: 'Roles and permissions' }, { value: 'policies', label: 'Leave settings' }, { value: 'coverage', label: 'Leave coverage' }]} disabled={commands.busy} onChange={value => onNavigate(value === 'coverage' ? '/areas/responsibilities/coverage' : `/more/setup/responsibilities?section=${value}`)} />
-    {profileId && !profile ? <Empty title="This staff profile is unavailable in the current campus" /> : profile ? <StaffProfileDetail profile={profile} data={data} base={base} commands={commands} onNavigate={onNavigate} /> : section === 'coverage' ? <StaffCoverageBoard data={data} base={base} commands={commands} focusId={params.get('coverage')} /> : section === 'roles' ? <StaffRoles data={data} base={base} commands={commands} onNavigate={onNavigate} /> : section === 'policies' ? <>
+    {profileId && !profile ? <Empty title="This staff profile is unavailable in the current campus" /> : profile ? <StaffProfileDetail profile={profile} data={data} base={base} commands={commands} onNavigate={onNavigate} balancesCurrent={!refreshing && !readPaused && !readError} /> : section === 'coverage' ? <StaffCoverageBoard data={data} base={base} commands={commands} focusId={params.get('coverage')} /> : section === 'roles' ? <StaffRoles data={data} base={base} commands={commands} onNavigate={onNavigate} /> : section === 'policies' ? <>
       <Section title={`Leave policies · ${data.academic_year}`}><ControlButton title="Add leave policy" disabled={commands.blocked || editingPolicy !== null} onPress={() => setEditingPolicy('new')} /><ListGroup inset>{data.policies.map((policy, index) => <Row key={policy.id} variant="plain" separator={index > 0} title={policy.name} detail={`${policy.code} · ${policy.annual_allowance} days · ${policy.academic_year}`} status={policy.is_active ? policy.is_statutory ? 'Active · statutory' : 'Active' : 'Inactive'} onPress={() => { if (!commands.blocked && editingPolicy === null) setEditingPolicy(policy.id); }} />)}</ListGroup>{editingPolicy !== null ? <StaffPolicyForm key={editingPolicy} source={data.policies.find(item => item.id === editingPolicy)} year={data.academic_year} base={base} commands={commands} onClose={() => setEditingPolicy(null)} /> : null}</Section>
       {data.coverage_policy ? <StaffCoveragePolicy source={data.coverage_policy} data={data} base={base} commands={commands} /> : null}
     </> : <Section title="Staff directory"><SearchField label="Find a staff member" placeholder="Name, staff code or designation" value={search} onChangeText={value => { setSearch(value); setPage(1); }} /><ListGroup inset>{shown.slice((current - 1) * 15, current * 15).map((person, index) => <Row key={person.id} variant="plain" separator={index > 0} title={name(person)} detail={`${staffCodeLabel(person.staff_code)} · ${person.designation}${person.department ? ` · ${person.department}` : ''}`} status={label(person.status)} statusTone={person.status === 'active' ? 'positive' : 'muted'} onPress={() => onNavigate(`/more/setup/responsibilities/${encodeURIComponent(person.id)}`)} />)}</ListGroup>{!shown.length ? <Empty title="No matching staff profiles" /> : null}{shown.length > 15 ? <DomainPages page={current} hasMore={current * 15 < shown.length} onChange={setPage} /> : null}<ControlButton title="Add or attach a campus person" onPress={() => onNavigate(staffOnboardingHref)} /><ControlButton title="Import staff from CSV" onPress={() => onNavigate(staffCsvHref)} /><ControlButton title="Review staff invitations" onPress={() => onNavigate(`/more/setup/people/invitations?from=staff&role=staff&school=${encodeURIComponent(schoolId)}`)} /></Section>}
   </Page>;
 }
-function StaffProfileDetail({ profile, data, base, commands, onNavigate }: { profile: StaffProfile; data: AdminStaffWorkspace; base: string; commands: Commands; onNavigate(href: string): void }) {
+function StaffProfileDetail({ profile, data, base, commands, onNavigate, balancesCurrent }: { profile: StaffProfile; data: AdminStaffWorkspace; base: string; commands: Commands; onNavigate(href: string): void; balancesCurrent: boolean }) {
   const [checksDirty, setChecksDirty] = useState(false), [activating, setActivating] = useState(false);
   useEffect(() => { if (profile.status !== 'onboarding') setActivating(false); }, [profile.status]);
   const employmentChecks = data.onboarding_items.filter(item => item.staff_profile_id === profile.id);
+  const balances = data.balances.filter(item => item.staff_profile_id === profile.id);
   const roles = <StaffRoles profile={profile} data={data} base={base} commands={commands}
     employmentChecks={employmentChecks} checksDirty={checksDirty} onActivationChange={setActivating} />;
   return <>
@@ -70,13 +70,14 @@ function StaffProfileDetail({ profile, data, base, commands, onNavigate }: { pro
       <OnboardingChecks key={profile.id} items={employmentChecks} profile={profile} base={base}
         commands={{ ...commands, blocked: commands.blocked || activating }} onDirtyChange={setChecksDirty} />
     </Section>
-    <Section title="Leave balances">
-      <ListGroup>{data.balances.filter(item => item.staff_profile_id === profile.id).map(balance =>
+    {balances.length || balancesCurrent ? <Section title="Leave balances">
+      {balances.length ? <ListGroup>{balances.map(balance =>
         <Row key={balance.policy_id} title={balance.name} detail={`${Number(balance.annual_allowance) + Number(balance.adjustments) - Number(balance.used)} days before pending requests\n${balance.used} used · ${balance.pending} pending · ${balance.adjustments} adjustments`} />)}</ListGroup>
-    </Section>
+        : <Empty title="No leave balances for this academic year" />}
+    </Section> : null}
     <BalanceAdjustment profile={profile} data={data} base={base} commands={commands} />
     {profile.status !== 'onboarding' ? roles : null}
-    <ControlButton title="Review canonical person and participation" onPress={() => onNavigate(`/more/setup/responsibilities/${profile.id}?context=work`)} />
+    <ControlButton title="Open person profile" onPress={() => onNavigate(`/more/setup/responsibilities/${profile.id}?context=work`)} />
   </>;
 }
 
@@ -106,9 +107,9 @@ function OnboardingChecks({ items, profile, base, commands, onDirtyChange }: { i
   {items.map(item => {
     const current = edits[item.id] ?? { completed: !!item.completed_at, note: item.note };
     const update = (patch: Partial<typeof current>) => setEdits(previous => ({ ...previous, [item.id]: { ...current, ...patch } }));
-    return <Disclosure key={item.id} defaultOpen title={`${current.completed ? 'Completed' : 'Pending'} · ${item.label}${item.required ? ' · Required' : ''}`}>
+    return <Disclosure key={item.id} defaultOpen={!item.completed_at} title={`${current.completed ? 'Completed' : 'Pending'} · ${item.label}${item.required ? ' · Required' : ''}`}>
       <EventToggle label={`Complete ${item.label}`} value={current.completed} disabled={commands.blocked} onChange={completed => update({ completed })} />
-      <Field label={`Verification note · ${item.label}`} value={current.note} maxLength={500} multiline editable={!commands.blocked} onChangeText={note => update({ note })} />
+      <Field label={`Verification note · ${item.label}`} value={current.note} placeholder="e.g. Verified the current record with the office" maxLength={500} multiline editable={!commands.blocked} onChangeText={note => update({ note })} />
     </Disclosure>;
   })}{items.length ? <Button title="Review employment checks" disabled={commands.blocked || stale || !updates.length} onPress={save} /> : <Empty title="No employment checks are required" />}</>;
 }
@@ -118,11 +119,46 @@ function BalanceAdjustment({ profile, data, base, commands }: { profile: StaffPr
   return <Disclosure title="Adjust leave balance"><ChoiceMenu label="Leave policy" value={policyId} options={data.policies.filter(policy => policy.is_active).map(policy => ({ value: policy.id, label: policy.name }))} disabled={commands.blocked} onChange={setPolicyId} /><Field label="Days to add or subtract" value={days} maxLength={8} editable={!commands.blocked} keyboardType="numbers-and-punctuation" onChangeText={setDays} /><Field label="Approved opening balance or correction reason" value={reason} maxLength={500} multiline editable={!commands.blocked} onChangeText={setReason} />{balance && valid ? <Notice message={`Available before pending requests: ${Number(balance.annual_allowance) + Number(balance.adjustments) - Number(balance.used)} → ${Number(balance.annual_allowance) + Number(balance.adjustments) - Number(balance.used) + amount} days.`} /> : null}<Button title="Review balance adjustment" disabled={commands.blocked || !policyId || !valid || reason.trim().length < 8} onPress={() => Alert.alert('Record this leave balance adjustment?', `${name(profile)} · ${data.policies.find(item => item.id === policyId)?.name}\n${amount > 0 ? '+' : ''}${amount} days\n${reason.trim()}`, [{ text: 'Keep reviewing', style: 'cancel' }, { text: 'Record adjustment', onPress: () => { void commands.run({ operation: 'balance', path: `${base}/balance-adjustments/`, label: 'Leave balance adjustment', body: { staff_profile_id: profile.id, policy_id: policyId, days: amount, reason: reason.trim() } }).then(saved => { if (saved) { setDays(''); setReason(''); } }); } }])} /></Disclosure>;
 }
 function StaffPolicyForm({ source, year, base, commands, onClose }: { source?: LeavePolicy; year: string; base: string; commands: Commands; onClose(): void }) {
-  const [basis] = useState(source), [code, setCode] = useState(source?.code ?? ''), [nameValue, setName] = useState(source?.name ?? ''), [allowance, setAllowance] = useState(source?.annual_allowance ?? ''), [carry, setCarry] = useState(source?.carry_forward_limit ?? '0'), [documentDays, setDocumentDays] = useState(source?.requires_document_after_days ?? ''), [paid, setPaid] = useState(source?.is_paid ?? true), [statutory, setStatutory] = useState(source?.is_statutory ?? false), [enabled, setEnabled] = useState(source?.is_active ?? true), [error, setError] = useState('');
+  const [basis] = useState(source);
+  const [code, setCode] = useState(source?.code ?? ''), [nameValue, setName] = useState(source?.name ?? '');
+  const [allowance, setAllowance] = useState(source?.annual_allowance ?? ''), [carry, setCarry] = useState(source?.carry_forward_limit ?? '0');
+  const [documentDays, setDocumentDays] = useState(source?.requires_document_after_days ?? '');
+  const [paid, setPaid] = useState(source?.is_paid ?? true), [statutory, setStatutory] = useState(source?.is_statutory ?? false), [enabled, setEnabled] = useState(source?.is_active ?? true);
   const stale = basis && source?.revision !== basis.revision, locked = commands.blocked || stale;
+  const dayValues = [allowance, carry, ...(documentDays ? [documentDays] : [])];
+  const valid = code.trim().length >= 2 && nameValue.trim().length >= 2 &&
+    dayValues.every(value => /^\d+(?:\.\d{1,2})?$/.test(value) && Number(value) <= 366) &&
+    (!documentDays || Number(documentDays) > 0);
+  const showValidation = !valid && !locked && !!(code.trim() && nameValue.trim() && allowance);
   useScreenExitGuard({ dirty: !commands.pending, blocked: commands.busy, title: 'Leave policy changes?', message: 'Unsaved policy details will be lost.' });
-  function review() { setError(''); const values = [allowance, carry, ...(documentDays ? [documentDays] : [])]; if (values.some(value => !/^\d+(?:\.\d{1,2})?$/.test(value) || Number(value) > 366) || documentDays && Number(documentDays) <= 0 || code.trim().length < 2 || nameValue.trim().length < 2) { setError('Use a code and name of at least 2 characters, allowances from 0 to 366, and a positive document threshold when required.'); return; } Alert.alert(source ? 'Save this leave policy revision?' : 'Create this leave policy?', `${nameValue.trim()} · ${year}\nAllowance ${allowance} · Carry forward ${carry}\n${paid ? 'Paid' : 'Unpaid'} · ${statutory ? 'Statutory' : 'Campus policy'} · ${enabled ? 'Active' : 'Inactive'}`, [{ text: 'Keep reviewing', style: 'cancel' }, { text: 'Save policy', onPress: () => { void commands.run({ operation: 'policy', method: source ? 'PATCH' : 'POST', path: `${base}/leave-policies/${source ? `${encodeURIComponent(source.id)}/` : ''}`, label: 'Leave policy', body: { academic_year: source?.academic_year ?? year, code: code.trim().toUpperCase(), name: nameValue.trim(), annual_allowance: Number(allowance), carry_forward_limit: Number(carry), requires_document_after_days: documentDays ? Number(documentDays) : null, is_paid: paid, is_statutory: statutory, is_active: enabled, ...(basis ? { expected_revision: basis.revision } : {}) } }).then(saved => { if (saved) onClose(); }); } }]); }
-  return <Section title={source ? 'Edit leave policy' : 'New leave policy'}>{error ? <Notice tone="danger" message={error} /> : null}{stale ? <Notice tone="warning" message="This policy changed. Close this form and review the current source." /> : null}<Field label="Policy code" value={code} maxLength={24} editable={!locked && !source} autoCapitalize="characters" onChangeText={setCode} /><Field label="Policy name" value={nameValue} maxLength={100} editable={!locked} onChangeText={setName} /><Field label="Annual allowance (days)" value={allowance} keyboardType="decimal-pad" editable={!locked} onChangeText={setAllowance} /><Field label="Carry-forward limit (days)" value={carry} keyboardType="decimal-pad" editable={!locked} onChangeText={setCarry} /><Field label="Document required after days (optional)" value={documentDays} keyboardType="decimal-pad" editable={!locked} onChangeText={setDocumentDays} /><EventToggle label="Paid leave" value={paid} disabled={locked} onChange={setPaid} /><EventToggle label="Statutory policy" value={statutory} disabled={locked} onChange={setStatutory} /><EventToggle label="Policy is active" value={enabled} disabled={locked} onChange={setEnabled} /><Button title="Review leave policy" disabled={locked} onPress={review} /><ControlButton title="Close policy form" disabled={commands.busy} onPress={() => Alert.alert('Close this policy form?', 'Unsaved policy entries will be cleared.', [{ text: 'Keep editing', style: 'cancel' }, { text: 'Close form', onPress: onClose }])} /></Section>;
+
+  function review() {
+    if (!valid || locked) return;
+    Alert.alert(source ? 'Save this leave policy revision?' : 'Create this leave policy?',
+      `${nameValue.trim()} · ${year}\nAllowance ${allowance} · Carry forward ${carry}\n${paid ? 'Paid' : 'Unpaid'} · ${statutory ? 'Statutory' : 'Campus policy'} · ${enabled ? 'Active' : 'Inactive'}`, [
+        { text: 'Keep reviewing', style: 'cancel' },
+        { text: 'Save policy', onPress: () => {
+          void commands.run({ operation: 'policy', method: source ? 'PATCH' : 'POST', path: `${base}/leave-policies/${source ? `${source.id}/` : ''}`, label: 'Leave policy',
+            body: { academic_year: source?.academic_year ?? year, code: code.trim().toUpperCase(), name: nameValue.trim(), annual_allowance: Number(allowance), carry_forward_limit: Number(carry), requires_document_after_days: documentDays ? Number(documentDays) : null, is_paid: paid, is_statutory: statutory, is_active: enabled, ...(basis ? { expected_revision: basis.revision } : {}) },
+          }).then(saved => { if (saved) onClose(); });
+        } },
+      ]);
+  }
+
+  return <Section title={source ? 'Edit leave policy' : 'New leave policy'}>
+    {stale ? <Notice tone="warning" message="This policy changed. Close this form and review the current source." /> : null}
+    <Field label="Policy code" value={code} placeholder="e.g. ANNUAL" maxLength={24} editable={!locked && !source} autoCapitalize="characters" onChangeText={setCode} />
+    <Field label="Policy name" value={nameValue} placeholder="e.g. Annual leave" maxLength={100} editable={!locked} onChangeText={setName} />
+    <Field label="Annual allowance (days)" value={allowance} placeholder="e.g. 12" keyboardType="decimal-pad" editable={!locked} onChangeText={setAllowance} />
+    <Field label="Carry-forward limit (days)" value={carry} placeholder="e.g. 0" keyboardType="decimal-pad" editable={!locked} onChangeText={setCarry} />
+    <Field label="Document required after days (optional)" value={documentDays} placeholder="e.g. 3" keyboardType="decimal-pad" editable={!locked} onChangeText={setDocumentDays} />
+    <EventToggle label="Paid leave" value={paid} disabled={locked} onChange={setPaid} />
+    <EventToggle label="Statutory policy" value={statutory} disabled={locked} onChange={setStatutory} />
+    <EventToggle label="Policy is active" value={enabled} disabled={locked} onChange={setEnabled} />
+    {showValidation ? <Notice variant="plain" message="Use a code and name of at least 2 characters, allowances from 0 to 366, and a positive document threshold when required." /> : null}
+    <Button title="Review leave policy" disabled={locked || !valid} onPress={review} />
+    <ControlButton title="Close policy form" disabled={commands.busy} onPress={() => Alert.alert('Close this policy form?', 'Unsaved policy entries will be cleared.', [{ text: 'Keep editing', style: 'cancel' }, { text: 'Close form', onPress: onClose }])} />
+  </Section>;
 }
 export function StaffCoverageBoard({ data, base, commands, focusId }: { data: AdminStaffWorkspace; base: string; commands: Commands; focusId?: string | null }) {
   const [history, setHistory] = useState(false), [search, setSearch] = useState(''), [page, setPage] = useState(1), tasks = data.coverage_tasks.filter(task => (!focusId || task.id === focusId) && (focusId || (history ? !['open', 'offered', 'declined'].includes(task.status) : ['open', 'offered', 'declined'].includes(task.status))) && `${task.title} ${task.class_name} ${task.absent_first_name} ${task.absent_last_name}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())), current = Math.min(page, Math.max(1, Math.ceil(tasks.length / 10)));

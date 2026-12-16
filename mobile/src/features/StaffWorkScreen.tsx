@@ -1,4 +1,5 @@
 import { canRetainScopedRead } from '../lib/scoped-read-policy';
+import { staffLeaveSetup } from '../lib/staff-leave-presentation';
 import { clearStaffResponseDraft, editStaffResponseDraft, hasStaffResponseDrafts, type StaffResponseDraft, type StaffResponseDrafts } from '../lib/staff-response-drafts';
 import { CommandStatus, useStaffAttention, staffStatusLabel as statusLabel } from './StaffCommands';
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
@@ -12,7 +13,7 @@ import type { CoverageTask, ResponsibilityAssignment, StaffLeaveImpact, StaffLea
 import { useSession } from '../auth/SessionProvider';
 import { apiFetch } from '../lib/api';
 import { useApi } from '../lib/query';
-import { Button, Empty, Field, Loading, Notice, Page, Row, Section } from '../ui/components';
+import { Button, Empty, Field, ListGroup, Loading, Notice, Page, Row, Section } from '../ui/components';
 import { ChoiceMenu, ControlButton, Disclosure, Facts, SegmentedControl } from '../ui/DomainControls';
 import { useTheme } from '../ui/theme';
 import { DomainText } from './ResourcesScreen';
@@ -108,6 +109,7 @@ function PersonalStaffWork({ href, onNavigate, schoolId, data, refreshing, refre
     const result = await apiFetch<StaffLeaveImpact>(`${base}/leave-impact/`, { method: 'POST', body: JSON.stringify(material) }); setImpact(result); setImpactBasis(materialKey);
   } catch (cause) { setError(cause instanceof Error ? cause.message : 'Affected work could not be loaded.'); } finally { setPreviewing(false); } }
   const blocked = commands.blocked;
+  const leaveSetup = staffLeaveSetup(data.leave_review_readiness?.state === 'ready' ? null : data.leave_review_readiness?.reason, data.balances.length > 0);
   return <Page title={coverView ? 'Cover work' : formOpen ? 'Apply for leave' : 'My leave'} subtitle={data.academic_year || undefined} refreshing={refreshing} onRefresh={() => void refresh()}>
     {formOpen && !coverView ? <ScreenBack title="Back to my leave" disabled={busy} fallbackHref={formHref(false)} />
       : <WorkLinks href={href} onNavigate={onNavigate} review={data.can_review_staff_leave === true} />}
@@ -115,8 +117,8 @@ function PersonalStaffWork({ href, onNavigate, schoolId, data, refreshing, refre
     {params.get('attention_notification_id') && !exactAttention ? <Notice tone="warning" message="The alert’s exact record or revision is no longer current. It was not marked as opened." /> : null}
     {coverView ? <Section title={selectedCover ? 'Selected cover offer' : 'Your cover work'}>{!ownCover.length ? <Empty title="No cover work assigned" message="Cover offers and accepted duties will appear when assigned to your current profile." /> : visibleCover.map(task => <CoverReply key={task.id} {...notes.bind(`coverage:${task.id}`, task.revision)} task={task} blocked={blocked} busy={busy} onAnswer={(decision, note) => run({ path: `${base}/coverage-tasks/${encodeURIComponent(task.id)}/response/`, operation: 'cover', label: `${decision === 'accepted' ? 'Accept' : 'Decline'} cover offer`, body: { decision, note, expected_revision: task.revision, command_id: Crypto.randomUUID() } })} />)}{selectedCover ? <Button title="All cover work" kind="secondary" onPress={() => onNavigate('/areas/responsibilities/coverage')} /> : <Pages page={currentCoverPage} total={coverPages} onPage={setCoverPage} />}</Section> : <>
       {formOpen ? <Section title="Leave details">
-        {data.leave_review_readiness?.state !== 'ready' ? <Notice tone="warning" message={data.leave_review_readiness?.reason || 'A leave reviewer must be assigned before you can submit.'} /> : data.leave_review_readiness.reviewer ? <DomainText>Reviewer · {data.leave_review_readiness.reviewer.name}</DomainText> : null}
-        {!data.balances.length ? <Empty title="No active leave policy" message="Ask the campus office to configure the policy for this academic year." /> : <>
+        {data.leave_review_readiness?.state !== 'ready' ? leaveSetup.warning ? <Notice tone="warning" message={leaveSetup.warning} /> : null : data.leave_review_readiness.reviewer ? <DomainText>Reviewer · {data.leave_review_readiness.reviewer.name}</DomainText> : null}
+        {!data.balances.length ? <Empty title={leaveSetup.emptyTitle} message={leaveSetup.emptyMessage} /> : <>
           <ChoiceMenu label="Leave type" value={selectedPolicy} options={data.balances.map(balance => { const available = Number(balance.annual_allowance) + Number(balance.adjustments) - Number(balance.used) - Number(balance.pending); return { value: balance.policy_id, label: `${balance.name}${Number.isFinite(available) ? ` · ${available} days available` : ''}` }; })} disabled={blocked} onChange={policy_id => update({ policy_id })} />
           <DateField label="From" value={draft.starts_on} disabled={blocked} onChange={value => update({ starts_on: value, ends_on: draft.ends_on < value ? value : draft.ends_on })} /><DateField label="To" value={draft.ends_on} disabled={blocked} onChange={value => update({ ends_on: value })} />
           <SegmentedControl label="Leave day portion" value={draft.portion} options={[{ value: 'full_day', label: 'Full day' }, { value: 'first_half', label: 'First half' }, { value: 'second_half', label: 'Second half' }]} disabled={blocked} onChange={portion => update({ portion: portion as Draft['portion'] })} />
@@ -163,7 +165,7 @@ function MyAssignments({ href, onNavigate, schoolId, data, refreshing, refresh, 
     <Section title={focused ? 'Selected assignment' : 'Work assignments'}>{visible.length ? visible.map(item => <AssignmentReply key={item.id} {...notes.bind(`assignment:${item.id}`, item.revision)} item={item} busy={commands.busy} blocked={commands.blocked || !ownProfiles.some(profile => profile.id === item.staff_profile_id && profile.status === 'active')} onAnswer={(decision, note) => commands.run({ path: `${base}/responsibilities/${encodeURIComponent(item.id)}/response/`, operation: 'assignment', label: `${decision === 'accepted' ? 'Accept' : 'Decline'} assignment`, body: { decision, note, expected_revision: item.revision } })} />) : <Empty title="No work offers or assignments" />}</Section>
     <Pages page={current} total={pages} onPage={setPage} />
     {focused ? <Button title="All assignments" kind="secondary" onPress={() => onNavigate('/areas/responsibilities/mine')} /> : null}
-    {roles.length ? <Section title="Assigned access and scope">{roles.slice(0, 30).map(item => <Row key={`${item.source_kind}:${item.source_id}`} title={item.role_name} detail={[item.scope_label, item.subject_name, `${dateLabel(item.starts_on)}${item.ends_on ? ` – ${dateLabel(item.ends_on)}` : ''}`].filter(Boolean).join('\n')} status={statusLabel(item.display_status)} />)}{roles.length > 30 ? <Notice message="The first 30 access assignments are shown. Open the owning area for its current work." /> : null}</Section> : null}
+    {roles.length ? <Section title="Assigned access and scope"><ListGroup inset borderless>{roles.slice(0, 30).map((item, index) => <Row key={`${item.source_kind}:${item.source_id}`} variant="plain" separator={index > 0} title={item.role_name} detail={[item.scope_label, item.subject_name, `${dateLabel(item.starts_on)}${item.ends_on ? ` – ${dateLabel(item.ends_on)}` : ''}`].filter(Boolean).join('\n')} status={statusLabel(item.display_status)} />)}</ListGroup>{roles.length > 30 ? <Notice message="The first 30 access assignments are shown. Open the owning area for its current work." /> : null}</Section> : null}
   </Page>;
 }
 function AssignmentReply({ item, blocked, busy, onAnswer, draft, onNote, onDiscard, onSaved }: StaffResponseNoteProps & { item: ResponsibilityAssignment; blocked: boolean; busy?: boolean; onAnswer: (decision: 'accepted' | 'declined', note: string) => Promise<boolean> }) {

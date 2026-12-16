@@ -1,6 +1,6 @@
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { useIsFocused } from 'expo-router';
 import * as Crypto from 'expo-crypto';
@@ -25,6 +25,8 @@ import { AttendanceSheet } from './attendance/AttendanceSheet';
 import { CreateAttendanceQuestion,useAttendanceQuestionRecovery } from './AttendanceInsightsScreen';
 import { ChoiceMenu } from '../ui/DomainControls';
 import { AttendancePhotoScreen } from './AttendancePhotoScreen';
+import { syntheticAttendancePreviewAllowed, syntheticAttendancePortraits } from '../lib/academic-attendance-synthetic-preview';
+import { AcademicAttendanceRoster } from './AcademicAttendanceRoster';
 
 export interface AcademicAttendanceScreenProps {
   href: string;
@@ -74,6 +76,21 @@ function AcademicRegisterReview({ data, source, surface, onDateChange, onRefresh
   useEffect(() => () => { active.current = false; },[]);
   const devicePending = source.kind === 'daily_class' && offline.hasPending(source.classSectionId,source.date);
   const offlineSnapshot = source.kind === 'daily_class' && raw.offline_snapshot === true;
+  const fixtureScope = JSON.stringify({ schoolId: data.schoolId, classId: data.classId, date: data.date, learnerIds: data.roster.map(row => row.id) });
+  const previewEnabled = syntheticAttendancePreviewAllowed(typeof __DEV__ !== 'undefined' && __DEV__, Platform.OS, typeof window === 'undefined' ? null : window.location)
+    && data.schoolId === 'e206b59e-65f7-427d-a24a-dc45e0eaf8f0' && data.classId === 'bfc9288d-b4e2-4084-97e8-e75d2fbcb758' && !offlineSnapshot;
+  const [preview, setPreview] = useState<{ scope: string; portraits: Record<string, string> } | null>(null);
+  useEffect(() => {
+    if (!previewEnabled) return;
+    const controller = new AbortController();
+    void fetch('/test-fixtures/attendance-50/manifest.json', { signal: controller.signal, credentials: 'omit', redirect: 'error', cache: 'no-store' })
+      .then(response => { if (!response.ok) throw new Error('Fixture unavailable'); return response.json(); })
+      .then(value => { const portraits = syntheticAttendancePortraits(value, JSON.parse(fixtureScope)); if (portraits && !controller.signal.aborted) setPreview({ scope: fixtureScope, portraits }); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [previewEnabled, fixtureScope]);
+  const syntheticPortraits = previewEnabled && preview?.scope === fixtureScope ? preview.portraits : null;
+
   const toMarks = (detail: AcademicAttendanceDetail): AcademicSessionMark[] => detail.roster.map(row => ({ student_id: row.id, status: row.status, remarks: row.remarks }));
   const [basis, setBasis] = useState(data), [marks, setMarks] = useState(() => toMarks(data)), [reason, setReason] = useState(''), [notice, setNotice] = useState(''), [noticeTone,setNoticeTone] = useState<'success' | 'warning'>('success');
   const [search, setSearch] = useState(''), [onlyUnrecorded, setOnlyUnrecorded] = useState(false), [filtersOpen, setFiltersOpen] = useState(false);
@@ -199,7 +216,10 @@ function AcademicRegisterReview({ data, source, surface, onDateChange, onRefresh
       {pendingMarks.slice((currentOriginalPage - 1) * 8, currentOriginalPage * 8).map(mark => <AttendanceParticipantRow key={mark.student_id} participant={{ id: mark.student_id, name: basis.roster.find(row => row.id === mark.student_id)?.name ?? `Learner ${mark.student_id}` }} status={mark.status} remarks={mark.remarks} disabled readOnly statusOptions={sessionOptions} />)}
       {originalPages > 1 ? <View style={styles.toolbar}><LinkButton title="Previous original marks" disabled={currentOriginalPage <= 1} onPress={() => setOriginalPage(currentOriginalPage - 1)} /><Text style={[styles.caption, { color: colors.muted }]}>{currentOriginalPage} of {originalPages}</Text><LinkButton title="Next original marks" disabled={currentOriginalPage >= originalPages} onPress={() => setOriginalPage(currentOriginalPage + 1)} /></View> : null}
     </> : null}</View> : null}
-    {roster.rows.length ? <View style={styles.roster}>{roster.rows.map(row => <AttendanceParticipantRow key={row.id} participant={{ id: row.id, name: row.name, identifier: row.admissionNumber, rollNumber: row.rollNumber || null }} status={row.status} remarks={row.remarks} disabled={!editable} readOnly={!basis.availability.canMark || !!pending} context={source.studentId?.toLowerCase() === row.id.toLowerCase() ? 'Selected learner' : undefined} statusOptions={sessionOptions} noteMaxLength={500} onChange={value => update(row.id, value)} />)}</View> : <Empty title={basis.roster.length ? 'No matching learners' : 'No learners in this register'} message={basis.roster.length ? 'Clear the search or show all learners.' : 'No learners are currently listed for this class and date.'} />}
+    {syntheticPortraits ? <Notice message="Synthetic photo preview · Local development fixture" /> : null}
+    <AcademicAttendanceRoster syntheticPortraits={syntheticPortraits} rows={roster.rows} options={sessionOptions} editable={editable} readOnly={!basis.availability.canMark || !!pending}
+      focusedStudentId={source.studentId} paged={roster.pages > 1} onChange={update} />
+    {!roster.rows.length ? <Empty title={basis.roster.length ? 'No matching learners' : 'No learners in this register'} message={basis.roster.length ? 'Clear the search or show all learners.' : 'No learners are currently listed for this class and date.'} /> : null}
     {roster.pages > 1 ? <View style={styles.toolbar}><LinkButton title="Previous" disabled={roster.page <= 1} onPress={() => changePage(roster.page - 1)} /><Text style={[styles.caption, { color: colors.muted }]}>Page {roster.page} of {roster.pages}</Text><LinkButton title="Next" disabled={roster.page >= roster.pages} onPress={() => changePage(roster.page + 1)} /></View> : null}
     {basis.availability.canMark && !pending ? <>
       {basis.register.state === 'submitted' && changed ? <Field label="Correction reason" value={reason} onChangeText={value => { setReason(value); }} maxLength={500} editable={editable} placeholder="Explain the observed correction" /> : null}

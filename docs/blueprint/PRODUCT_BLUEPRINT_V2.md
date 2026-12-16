@@ -556,7 +556,7 @@ Owns narrowly scoped cases, responsible handlers and outcomes. Public/cross-doma
 
 ### 10.10 Assistant and channels
 
-ThatCampus AI is one authorized interface to domain APIs, not the model core or system authority. Web, Telegram and future providers share the same conversation/tool contracts and recheck current scope for every turn.
+ThatCampus Assistant answers and completes supported work through authorized domain APIs. In-app conversation uses A2UI for structured input, results and exact human approvals. The Campus Model Core and owning services retain authority. Web, Telegram and future providers share the same capability contracts and recheck current scope for every turn.
 
 ### 10.11 Full campus lifecycle and service workflows
 

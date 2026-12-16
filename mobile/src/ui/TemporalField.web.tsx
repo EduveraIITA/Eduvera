@@ -4,8 +4,9 @@ import { browserCalendarDay, browserLocalDateTime, browserLocalDateTimeIso, brow
 import { ChoiceMenu, type ControlOption } from './DomainControls';
 import { useTheme } from './theme';
 import type { TemporalFieldProps } from './TemporalField.types';
-export function TemporalField({ label, mode, value, onChange, disabled, minimumDate, maximumDate, rowLabel, timeZone, precision, resolveRepeatedTimes, onEditingChange }: TemporalFieldProps) {
+export function TemporalField({ label, mode, value, onChange, disabled, minimumDate, maximumDate, rowLabel, timeZone, precision, allowClear, resolveRepeatedTimes, onEditingChange, variant }: TemporalFieldProps) {
   const { colors, dark } = useTheme(), [invalid, setInvalid] = useState(false), [invalidValue, setInvalidValue] = useState('');
+  const [focused, setFocused] = useState(false);
   const [repeated, setRepeated] = useState<{ zone: string; wallTime: string; options: ControlOption[] } | null>(null);
   const zone = mode === 'datetime' ? timeZone : undefined;
   const minute = mode === 'datetime' && precision === 'minute';
@@ -19,10 +20,16 @@ export function TemporalField({ label, mode, value, onChange, disabled, minimumD
     : minute ? browserLocalMinute(maximumDate, zone) : browserLocalDateTime(maximumDate, zone));
   return <View style={{ gap: 6 }}><Text style={{ color: colors.muted, fontSize: 14, lineHeight: 20 }}>{rowLabel ?? label}</Text>{createElement('input', {
     type: mode === 'date' ? 'date' : 'datetime-local', 'aria-label': label, value: inputValue, disabled,
-    onFocus: onEditingChange ? () => onEditingChange(true) : undefined, onBlur: onEditingChange ? () => onEditingChange(false) : undefined,
+    onFocus: () => { if (variant === 'surface') setFocused(true); onEditingChange?.(true); },
+    onBlur: () => { if (variant === 'surface') setFocused(false); onEditingChange?.(false); },
     step: mode === 'date' ? undefined : minute ? 60 : '.001', min, max,
-    onChange: (event: { target: { value: string } }) => {
+    onChange: (event: { target: { value: string; validity?: Pick<ValidityState, 'badInput'> } }) => {
       const selected = event.target.value;
+      if (mode === 'date' && allowClear && !selected && !event.target.validity?.badInput) {
+        setInvalid(false);
+        onChange('');
+        return;
+      }
       if (minute && value && selected === inputValue) return;
       const local = minute ? selected.slice(0, 16) : selected;
       const resolved = zone && resolveRepeatedTimes ? campusTimeResolution(local, zone, minimumDate, maximumDate) : null;
@@ -39,7 +46,7 @@ export function TemporalField({ label, mode, value, onChange, disabled, minimumD
       if (zone) { setInvalidValue(next ? '' : selected); if (!next) onChange(''); }
       setInvalid(!next); if (next) onChange(next);
     },
-    style: { width: '100%', boxSizing: 'border-box', minWidth: 0, minHeight: 44, fontSize: 16, padding: 10, border: `1px solid ${colors.border}`, borderRadius: 16, color: colors.ink, backgroundColor: colors.surface, colorScheme: dark ? 'dark' : 'light' },
+    style: { width: '100%', boxSizing: 'border-box', minWidth: 0, minHeight: 44, fontSize: 16, padding: 10, border: variant === 'surface' ? '1px solid transparent' : `1px solid ${colors.border}`, borderRadius: 16, color: colors.ink, backgroundColor: variant === 'surface' ? colors.row : colors.surface, colorScheme: dark ? 'dark' : 'light', ...(variant === 'surface' ? { outline: focused ? `2px solid ${colors.link}` : 'none', outlineOffset: 2 } : {}) },
   })}{choices.length ? <ChoiceMenu label="Which occurrence?" value={value} options={choices} disabled={disabled}
     onChange={next => {
       if (!disabled && choices.some(option => option.value === next)) onChange(next);

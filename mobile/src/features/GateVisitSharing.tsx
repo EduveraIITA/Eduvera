@@ -17,6 +17,7 @@ import { Empty, Field, Loading, Notice, Row, Section, usePageScroll } from '../u
 import { DiningCampusTimeField } from './DiningTimeFields';
 import { VisitChoicePicker } from './GateVisitEditor';
 import { OperationsWorkInvitation } from './OperationsWorkInvitation';
+import { gateSharingExpiryTime } from './GateSharedVisitPolicy';
 
 const states = { active: 'Shared', expired: 'Sharing expired', revoked: 'Sharing stopped', party_changed: 'Guest details changed' };
 type Write = ReturnType<typeof useGateCommand>;
@@ -72,7 +73,7 @@ export function GateVisitSharing({ href, root, schoolId, visit, timezone, write,
   if (editing) return <VisitShareEditor href={href} root={root} visit={visit} timezone={campusTimezone} initial={data} write={write} onClose={() => setEditing(false)} />;
   const questionDetail = !shared.error && shared.data?.visit.id === visit.id && shared.data.share.id === current?.id && shared.data.share.root_id === current.root_id ? shared.data : null;
   return <Section title={current ? `${states[current.state]} with ${current.organiser.label}` : 'Share with the organiser'}>
-    {current ? <Facts items={[{ label: 'Available until', value: new Date(current.ends_at).toLocaleString() }, { label: 'Questions go to', value: `${current.owner.label}${current.owner.available ? '' : ' · Unavailable'}` }]} /> : <Notice message="Share the visit’s time, place, directions and a private question thread. Sharing grants no entry or room access." />}
+    {current ? <Facts items={[{ label: 'Available until', value: gateSharingExpiryTime(current.ends_at, campusTimezone) }, { label: 'Questions go to', value: `${current.owner.label}${current.owner.available ? '' : ' · Unavailable'}` }]} /> : <Notice message="Share the visit’s time, place, directions and a private question thread. Sharing grants no entry or room access." />}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
     {data.can_share && (!current || current.can_renew) ? <ControlButton title={current ? 'Update sharing' : 'Share visit'} disabled={locked||!campusTimezone} onPress={() => openChild('editor')} /> : null}
     {current?.can_takeover ? <ControlButton title="Take over questions" disabled={locked} onPress={() => Alert.alert('Take over visit questions?', 'New and pending questions will come to you. Earlier conversation stays with this visit.' + (note.trim() ? ' Your unsent note will be discarded if this change is confirmed.' : ''), [{ text: 'Cancel', style: 'cancel' }, { text: 'Take over', onPress: () => void manage('takeover') }])} /> : null}

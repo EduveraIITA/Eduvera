@@ -27,9 +27,19 @@ validate local/state/board procedures and name the responsible people before ope
 - Administrators configure dated `primary` and `alternate` care-team assignments for an active
   staff member. Role labels are designated lead, deputy lead, institution head, counsellor and
   external liaison. These labels route intake; they do not confer unrestricted case access.
+- The existing first-administrator primary assignment starts on the institution's local date.
+  When no recipient is configured, the case queue directs administrators to Care team and
+  keeps the external reporting guidance available. Route counts count each eligible account
+  once, even if it holds multiple roles. Intake checks the selected route again
+  before submitting, and the server decides eligibility at dispatch. The alternate route
+  continues to exclude the reporter when the ordinary handler may be involved.
 - Opening a case creates an intake-only reporter assignment and a full owner assignment. Only
   explicit active assignments can read case content. A principal or administrator cannot browse
   an unassigned case merely because of job title.
+- Today, Work and the compatibility Requests queue use the same current-owner check
+  for open cases. The entry carries a generic label and an exact case/revision link.
+  It follows an accepted handover and clears on closure. The case screen rechecks
+  access on open. Intake-only reporters can still consult their own intake receipt.
 - When the ordinary handler may be involved, the request must use the separately configured
   alternate route. The reporter cannot be selected as alternate owner for that intake.
 

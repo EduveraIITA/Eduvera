@@ -1,4 +1,4 @@
-import type { FacilitiesSettings, RepairDetail, RepairPhoto } from '../../../packages/contracts/src/wire/features/facilities/facilitiesApi';
+import type { FacilitiesSettings, RepairDetail, RepairHistory, RepairPhoto } from '../../../packages/contracts/src/wire/features/facilities/facilitiesApi';
 import type { NativePendingAction } from './native-pending-action';
 
 export const FACILITIES_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
@@ -14,6 +14,28 @@ export function facilitiesRepairPath(schoolId: string, repairId: string) {
   if (!uuid(repairId)) throw new Error('This repair identifier could not be verified.');
   return `${facilitiesRoot(schoolId)}/repairs/${repairId}`;
 }
+
+const repairHistoryLabels: Record<string, string> = {
+  reported: 'Repair reported',
+  accepted: 'Responsibility accepted',
+  assigned: 'Responsibility changed',
+  updated: 'Progress updated',
+  completed: 'Marked ready for checking',
+  verified: 'Repair confirmed',
+  reopened: 'Repair reopened',
+  photo_added: 'Photo added',
+  external_shared: 'Technician access shared',
+  external_ready: 'Technician opened the repair',
+  external_ended: 'Technician access ended',
+};
+
+export function facilitiesRepairHistoryLabel(item: Pick<RepairHistory, 'action' | 'reopen_kind'>) {
+  if (item.action === 'reopened' && item.reopen_kind === 'record_amendment') return 'Repair record amended';
+  if (Object.hasOwn(repairHistoryLabels, item.action)) return repairHistoryLabels[item.action];
+  const label = item.action.replaceAll('_', ' ');
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 /** Match the owner's filename normalization before persisting upload metadata. */
 export function facilitiesPhotoName(name: string) { return name.split(/[\\/]/u).pop()?.replace(/\p{Cc}/gu, '_').slice(0, 180) || 'repair-photo'; }
 export function facilitiesPhotoMetadata(name: string, declaredType: string, size: number, bytes: Uint8Array) {

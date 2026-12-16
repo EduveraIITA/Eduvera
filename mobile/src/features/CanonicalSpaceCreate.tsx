@@ -16,9 +16,18 @@ import { canonicalSpaceCurrent, canonicalSpaceKinds, canonicalSpaceResult } from
 import { useOperationContext } from '../lib/use-operation-context';
 import { Alert } from '../ui/Alert';
 import { ScreenBack, useScreenExitGuard } from '../ui/BackNavigation';
-import { ChoiceMenu, ControlButton, InfoDisclosure, LabeledSwitch } from '../ui/DomainControls';
-import { Empty, Field, Loading, Notice, Section } from '../ui/components';
+import { ChoiceMenu, ControlButton, Disclosure, LabeledSwitch } from '../ui/DomainControls';
+import { Empty, Field, Loading, Notice, Section, usePageScroll } from '../ui/components';
+import { Text, View } from 'react-native';
+import { useTheme } from '../ui/theme';
+import { Icon } from '../ui/Icon';
+
+const parentKinds = new Set(['hostel', 'building', 'wing', 'floor']);
+
 export function NativePlaceCreate({href,kind,initialCampusId,initialParentId,allowRepeat,onCreated,onRepeatSaved,onClose,disabled,returnTitle}:{href:string;kind?:CampusSpace['kind'];initialCampusId?:string;initialParentId?:string;allowRepeat?:boolean;onCreated(space:CampusSpace):void;onRepeatSaved?(space:CampusSpace):void;onClose():void;disabled?:boolean;returnTitle:string}){
+ const { colors } = useTheme();
+ const scrollToTop = usePageScroll();
+ useEffect(() => { if (allowRepeat) scrollToTop(); }, [allowRepeat, scrollToTop]);
  const session=useSession(),client=useQueryClient(),root=`/api/v1/schools/${session.schoolId}/institution-setup/`,query=useApi<InstitutionSetup>(root),capture=useOperationContext(`${root}spaces/`);
  const [name,setName]=useState(''),[campus,setCampus]=useState(initialCampusId??''),[parent,setParent]=useState(initialParentId??''),[error,setError]=useState('');
  const [message,setMessage]=useState('');
@@ -46,25 +55,125 @@ export function NativePlaceCreate({href,kind,initialCampusId,initialParentId,all
      capture()();
      if(repeat.current){
        repeat.current=false;code.current='';setName('');setEnteredCode('');setCapacity('');setExamSeats('');setAvNotes('');setEligibility(hostelEligibilityDraft());setAccessible(false);setBookable(false);
-       setError('');setMessage(`${created.name} was saved. Add another place below.`);
+       setError('');setMessage(`${created.name} saved.`);
+       scrollToTop();
        callbacks.current.onRepeatSaved?.(created);
      }else callbacks.current.onCreated(created);
    }catch{}
  },[created,write.busy,write.action]);
  useScreenExitGuard({blocked:write.busy||preparing,dirty:!!(name.trim()||enteredCode.trim()||capacity||examSeats||avNotes||rulesChanged||accessible||bookable)&&!write.action&&!created,onLeave:()=>setName('')});
- const save=async(again=false)=>{if(write.locked||disabled||preparingRef.current||!query.data||!selectedKind)return;preparingRef.current=true;setPreparing(true);setError('');setMessage('');repeat.current=again;try{const assertCurrent=capture(),result=await query.refetch({throwOnError:true});assertCurrent();if(!result.data||result.data.school.id!==session.schoolId)throw new Error('Refresh this campus setup before creating a place.');const active=result.data.campuses.filter(c=>c.status==='active'),selected=campus||active.find(c=>c.is_primary)?.id||(active.length===1?active[0]!.id:'');if(active.length>1&&!selected||selected&&!active.some(c=>c.id===selected))throw new Error('Choose a current active campus.');if(parent&&!result.data.spaces.some(s=>s.id===parent&&s.campus_id===selected&&s.status==='active'))throw new Error('Choose a current parent place in the same campus.');code.current||=`PLACE_${Crypto.randomUUID().replaceAll('-','').toUpperCase()}`;await write.run({endpoint:`${root}spaces/`,serverKey:'idempotency_key',body:{name:name.trim(),code:enteredCode.trim().toUpperCase()||code.current,kind:selectedKind,parent_space_id:parent||null,...(selected?{campus_id:selected}:{}),create_campus_if_missing:true,capacity:capacity?Number(capacity):null,...roomExamSetupBody(result.data.supports_room_exam_setup,{}, {examSeats,avNotes},capacity),...hostelEligibilityBody(result.data.supports_hostel_eligibility,selectedKind,eligibility),is_accessible:accessible,is_bookable:bookable,status:'active'},source:{kind:'canonical_space_creation',sourceId:session.schoolId!,revision:0}});}catch(cause){setError(cause instanceof Error?cause.message:'The place could not be prepared.');}finally{preparingRef.current=false;setPreparing(false);}};
+ const save = async (again = false) => {
+   if (!canSave || preparingRef.current || !query.data || !selectedKind) return;
+   preparingRef.current = true;
+   setPreparing(true);
+   setError('');
+   setMessage('');
+   repeat.current = again;
+   try {
+     const assertCurrent = capture();
+     const { data: fresh } = await query.refetch({ throwOnError: true });
+     assertCurrent();
+     if (!fresh || fresh.school.id !== session.schoolId) throw new Error('Refresh this campus setup before creating a place.');
+     // Keep the campus shown to the person, even if the default changes during preflight.
+     const campuses = fresh.campuses.filter(item => item.status === 'active');
+     if (selected ? !campuses.some(item => item.id === selected) : campuses.length > 0) {
+       throw new Error('Choose a current active campus.');
+     }
+     if (parent && !fresh.spaces.some(item => item.id === parent && item.campus_id === selected
+       && item.status === 'active' && parentKinds.has(item.kind))) throw new Error('Choose a current parent place in the same campus.');
+     code.current ||= `PLACE_${Crypto.randomUUID().replaceAll('-', '').toUpperCase()}`;
+     await write.run({
+       endpoint: `${root}spaces/`, serverKey: 'idempotency_key',
+       body: {
+         name: name.trim(), code: enteredCode.trim().toUpperCase() || code.current, kind: selectedKind,
+         parent_space_id: parent || null, ...(selected ? { campus_id: selected } : {}), create_campus_if_missing: true,
+         capacity: capacity ? Number(capacity) : null,
+         ...roomExamSetupBody(fresh.supports_room_exam_setup, {}, { examSeats, avNotes }, capacity),
+         ...hostelEligibilityBody(fresh.supports_hostel_eligibility, selectedKind, eligibility),
+         is_accessible: accessible, is_bookable: bookable, status: 'active',
+       },
+       source: { kind: 'canonical_space_creation', sourceId: session.schoolId!, revision: 0 },
+     });
+   } catch (cause) {
+     setError(cause instanceof Error ? cause.message : 'The place could not be prepared.');
+   } finally {
+     preparingRef.current = false;
+     setPreparing(false);
+   }
+ };
  const active=query.data?.campuses.filter(c=>c.status==='active')??[],selected=campus||active.find(c=>c.is_primary)?.id||(active.length===1?active[0]!.id:''),locked=write.locked||!!disabled||preparing;
  const invalid = enteredCode.trim()&&!/^[A-Z0-9][A-Z0-9_-]{0,39}$/.test(enteredCode.trim().toUpperCase())
    ? 'Use letters, numbers, dashes or underscores in the place code.'
    : capacity&&(!/^\d+$/.test(capacity)||Number(capacity)<1||Number(capacity)>100000)
      ? 'Enter a whole capacity between 1 and 100,000.' : roomExamSetupError(capacity,examSeats);
- const close=()=>{if(write.busy||preparing)return;try{const assertCurrent=capture();if(!(name.trim()||enteredCode.trim()||capacity||examSeats||avNotes||rulesChanged||accessible||bookable)||write.action){assertCurrent();onClose();return;}Alert.alert('Discard this unfinished location?', 'Your unsaved place details will be discarded. Saved or retained place commands remain separate.',[{text:'Keep editing',style:'cancel'},{text:'Discard',style:'destructive',onPress:()=>{try{assertCurrent();onClose();}catch{}}}]);}catch{}};
- return <Section title={kind==='hostel'?'Add hostel':'Add campus location'}><ScreenBack title={returnTitle} priority={30} onPress={close} preservesDraft/>{query.isPending?<Loading/>:query.error||!query.data?<Empty title="Campus setup unavailable" message={query.error?.message} onRetry={()=>void query.refetch()}/>:<><Field label="Place name" value={name} onChangeText={setName} maxLength={160} editable={!locked}/>{!kind?<ChoiceMenu label="Place type" value={selectedKind} options={[{value:'',label:'Choose place type'},...canonicalSpaceKinds.map(value=>({value,label:campusPlaceTypeLabel(value)}))]} disabled={locked} onChange={value=>setSelectedKind(value as CampusSpace['kind'])}/>:null}{active.length>1?<ChoiceMenu label="Campus" value={selected} options={[{value:'',label:'Choose campus'},...active.map(c=>({value:c.id,label:c.name}))]} disabled={locked} onChange={value=>{setCampus(value);setParent('');}}/>:null}<ChoiceMenu label="Inside (optional)" value={parent} options={[{value:'',label:'Directly in campus'},...query.data.spaces.filter(s=>s.status==='active'&&s.campus_id===selected&&['hostel','building','wing','floor'].includes(s.kind)).map(s=>({value:s.id,label:campusPlaceLabel(s,query.data!.spaces)}))]} disabled={locked} onChange={setParent}/>{!active.length?<Notice message="Saving also creates the first campus under this institution."/>:selectedKind==='hostel'||selectedKind==='residential_room'?<Notice message="Sleeping capacity and resources are set separately in Accommodation."/>:null}<InfoDisclosure title="Place details (optional)">
- <Field label="Place code" value={enteredCode} onChangeText={setEnteredCode} placeholder="Generated if left blank" maxLength={40} autoCapitalize="characters" editable={!locked}/>
- <Field label="Capacity" value={capacity} onChangeText={setCapacity} maxLength={6} keyboardType="number-pad" editable={!locked}/>
- <LabeledSwitch label="Accessible" value={accessible} onChange={setAccessible} disabled={locked}/>
- <LabeledSwitch label="Bookable" value={bookable} onChange={setBookable} disabled={locked}/>
- </InfoDisclosure>{query.data.supports_room_exam_setup || examSeats || avNotes ? <RoomExamSetupFields {...{examSeats,avNotes}} disabled={locked} onExamSeats={setExamSeats} onAvNotes={setAvNotes} /> : null}{selectedKind==='hostel'&&query.data.supports_hostel_eligibility?<HostelEligibilityFields value={eligibility} onChange={setEligibility} disabled={locked}/>:null}{invalid?<Notice tone="warning" message={invalid}/>:null}{message?<Notice tone="success" message={message}/>:null}
- <ControlButton title="Create location" kind="primary" disabled={locked||!!invalid||name.trim().length<2||!selectedKind} busy={write.busy} onPress={()=>void save()}/>
- {allowRepeat?<ControlButton title="Save and add another" disabled={locked||!!invalid||name.trim().length<2||!selectedKind} busy={write.busy} onPress={()=>void save(true)}/>:null}</>}{error||write.error?<Notice tone="warning" message={error||write.error}/>:null}{write.action?<><Notice message="The exact place request is retained. Its original campus, name and key are preserved; an accepted result is only refreshed."/><ControlButton title={write.resumeHref?'Open original resource action':write.action.phase==='accepted'?'Refresh saved location':'Recover same location request'} busy={write.busy} onPress={()=>{if(write.resumeHref)setError('Return to the original resource editor to recover that action.');else void write.recover();}}/></>:null}<DiscardRetainedSetupWrite writer={write}/><ControlButton title="Cancel location creation" disabled={write.busy||preparing} onPress={close}/></Section>;
+ const close=()=>{if(write.busy||preparing)return;try{const assertCurrent=capture();if(!(name.trim()||enteredCode.trim()||capacity||examSeats||avNotes||rulesChanged||accessible||bookable)||write.action){assertCurrent();onClose();return;}Alert.alert('Discard this place?', 'You’ll lose the details you entered. Places already saved will stay in the list.',[{text:'Keep editing',style:'cancel'},{text:'Discard',style:'destructive',onPress:()=>{try{assertCurrent();onClose();}catch{}}}]);}catch{}};
+ const currentCampus = active.find(item => item.id === selected);
+ const parents = (query.data?.spaces ?? []).filter(item =>
+   item.campus_id === selected && item.status === 'active' && parentKinds.has(item.kind));
+ const invalidParent = !!parent && !parents.some(item => item.id === parent);
+ const invalidCampus = !!selected && !currentCampus;
+ const canSave = !locked && !invalid && !invalidParent && !invalidCampus && (!active.length || !!selected)
+   && name.trim().length >= 2 && !!selectedKind;
+ const otherSave = write.resumeHref || (write.action && write.action.source?.kind !== 'canonical_space_creation');
+ const heading = kind ? `Add ${campusPlaceTypeLabel(kind).toLowerCase()}` : 'Add place';
+ return <Section title={heading} pageTitle={allowRepeat}>
+   <ScreenBack title={returnTitle} priority={30} onPress={close} preservesDraft />
+   {query.isPending ? <Loading /> : query.error || !query.data
+     ? <Empty title="Campus setup unavailable" message={query.error?.message} onRetry={() => void query.refetch()} />
+     : <>
+       {message ? <Notice tone="success" message={message} /> : null}
+       {active.length > 1 || invalidCampus ? <ChoiceMenu label="Campus" showLabel variant="surface" wrapSelectedLabel
+         value={selected} options={[{ value: '', label: 'Choose campus' }, ...active.map(c => ({ value: c.id, label: c.name }))]}
+         disabled={locked} onChange={value => { setCampus(value); setParent(''); }} />
+       : currentCampus ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+         <Icon name="building" size={20} area="campus" />
+         <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 20, flex: 1 }}>{currentCampus.name}</Text>
+       </View> : <Notice variant="plain" message="Saving this place also creates your first campus." />}
+       {invalidCampus ? <Notice tone="warning" message="This campus is no longer active. Choose another campus." /> : null}
+       <Field label="Place name" placeholder={kind === 'hostel' ? 'e.g. Maple House' : kind === 'building' ? 'e.g. West Block' : 'e.g. Library or Room 101'}
+         value={name} autoCapitalize="words" onChangeText={value => { setMessage(''); setName(value); }}
+         maxLength={160} editable={!locked} style={{ borderWidth: 0 }} />
+       {name.trim().length === 1 ? <Notice variant="plain" message="Use at least two characters for the name." /> : null}
+       {!kind ? <ChoiceMenu label="Place type" showLabel variant="surface" wrapSelectedLabel
+         value={selectedKind} options={[{ value: '', label: 'Choose place type' },
+           ...canonicalSpaceKinds.map(value => ({ value, label: campusPlaceTypeLabel(value) }))]}
+         disabled={locked} onChange={value => setSelectedKind(value as CampusSpace['kind'] | '')} /> : null}
+       {parents.length || parent ? <ChoiceMenu label="Inside (optional)" showLabel variant="surface" wrapSelectedLabel
+         value={parent} options={[{ value: '', label: 'Directly on campus' },
+           ...parents.map(item => ({ value: item.id, label: campusPlaceLabel(item, query.data!.spaces) }))]}
+         disabled={locked} onChange={setParent} /> : null}
+       {invalidParent ? <Notice tone="warning" message="The previous location is unavailable. Choose where this place belongs." /> : null}
+       {selectedKind === 'hostel' || selectedKind === 'residential_room'
+         ? <Notice variant="plain" message="Set beds and room equipment in Accommodation." /> : null}
+       <View>
+         <Disclosure title="Code, capacity & access">
+           <Field label="Place code" value={enteredCode} onChangeText={setEnteredCode} placeholder="e.g. B-101 or leave blank"
+             maxLength={40} autoCapitalize="characters" editable={!locked} style={{ borderWidth: 0 }} />
+           <Field label="Capacity" placeholder="e.g. 30" value={capacity} onChangeText={setCapacity}
+             maxLength={6} keyboardType="number-pad" editable={!locked} style={{ borderWidth: 0 }} />
+           <LabeledSwitch label="Accessible" value={accessible} onChange={setAccessible} disabled={locked} />
+           <LabeledSwitch label="Bookable" value={bookable} onChange={setBookable} disabled={locked} />
+         </Disclosure>
+         {query.data.supports_room_exam_setup || examSeats || avNotes
+           ? <RoomExamSetupFields {...{ examSeats, avNotes }} disabled={locked} onExamSeats={setExamSeats} onAvNotes={setAvNotes} /> : null}
+         {selectedKind === 'hostel' && query.data.supports_hostel_eligibility
+           ? <HostelEligibilityFields value={eligibility} onChange={setEligibility} disabled={locked} /> : null}
+       </View>
+       {invalid ? <Notice tone="warning" message={invalid} /> : null}
+       <ControlButton title="Save place" kind="primary" disabled={!canSave} busy={write.busy && !repeat.current} onPress={() => void save()} />
+       {allowRepeat ? <ControlButton title="Save and add another" disabled={!canSave} busy={write.busy && repeat.current}
+         onPress={() => void save(true)} /> : null}
+     </>}
+   {error || write.error ? <Notice tone="warning" message={error || write.error} /> : null}
+   {otherSave ? <Notice message="Return to the original resource editor to check your previous save." />
+     : write.action ? <>
+       <Notice message={write.action.phase === 'accepted'
+         ? 'This place was saved. Refresh to see it here.'
+         : 'The last save is unconfirmed. Retry the same request to avoid adding the place twice.'} />
+       <ControlButton title={write.action.phase === 'accepted' ? 'Refresh saved place' : 'Retry the same save'}
+         busy={write.busy} onPress={() => void write.recover()} />
+     </> : null}
+   {!otherSave ? <DiscardRetainedSetupWrite writer={write} /> : null}
+   <ControlButton title="Cancel" disabled={write.busy || preparing} onPress={close} />
+ </Section>;
 }

@@ -34,7 +34,16 @@ The user requested charts after one submission for the demo account, keeping fiv
 
 ## Boundaries
 
-Uses the existing principal-administrator authorization, tenant selection and confidential response API. Student, parent and teacher accounts do not gain results access. The API returns no respondent identity or individual answer. No schema migration, new dependency, production data seeding, free-text collection or change to the response slider.
+The principal administrator may select an active teacher without an app account
+from the institution's linked teaching profiles. The request retains the exact
+campus person. Existing account-based requests retain their subject, and
+verified identity links carry comparable rounds forward. Each read and response
+rechecks enrollment or guardian eligibility and excludes feedback about oneself,
+including when a person later gains an app account.
+
+Results require the current principal-administrator authority in the selected
+institution. Results show only released aggregates. They exclude respondent
+identities and individual answers.
 
 ## Validation
 

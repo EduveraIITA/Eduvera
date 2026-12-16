@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { CampusResourceHolding, CampusSpace } from '../../packages/contracts/src/institution';
-import { confirmsEquipmentDetails, equipmentCatalogueRows, equipmentDetailsBody, equipmentMaintenanceSummary } from '../src/lib/equipment-details';
+import type { CampusResourceHolding, CampusResourceType, CampusSpace } from '../../packages/contracts/src/institution';
+import { confirmsEquipmentDetails, equipmentCatalogueRows, equipmentDetailsBody, equipmentMaintenanceSummary, resourceTypeRows } from '../src/lib/equipment-details';
 
 test('equipment edits submit only changes, preserving date-only values and explicit clears', () => {
   const previous = { manufacturer: 'Maker', serial_number: 'A-12', expires_on: '2028-08-24' };
@@ -51,4 +51,47 @@ test('equipment catalogue distinguishes identical items by their recorded campus
   assert.equal(equipmentCatalogueRows(catalogue, [north], 'south').length, 0);
   assert.match(equipmentCatalogueRows(catalogue, [{ ...north, space_id: 'room-s' }], '')[0].detail, /North Campus › Room unavailable$/);
   assert.match(equipmentCatalogueRows(catalogue, [{ ...north, space_id: null }], '')[0].detail, /North Campus › Campus inventory$/);
+});
+
+const piano: CampusResourceType = {
+  id: 'piano', school_id: 'school', code: 'ART-KEYBOARD', name: 'Digital Piano', category: 'other',
+  tracking_mode: 'individual', unit_label: 'units', is_active: true, revision: 1,
+};
+
+test('resource type search includes types without equipment and intersects a receipt with the current catalogue', () => {
+  const stand: CampusResourceType = {
+    ...piano, id: 'stand', name: 'Music Stand', code: 'ART-MUSIC-STAND', tracking_mode: 'pooled', is_active: false,
+  };
+  const kit: CampusResourceType = {
+    ...piano, id: 'kit', name: 'Optics kit', code: 'OPT-1', category: 'lab_equipment', unit_label: 'sets',
+  };
+  const types = [piano, stand, kit];
+  assert.deepEqual(resourceTypeRows(types, '  '), types);
+  assert.deepEqual(resourceTypeRows(types, '  art-KEYboard   piano individual '), [piano]);
+  assert.deepEqual(resourceTypeRows(types, 'equipment OPT-1 sets lab'), [kit]);
+  assert.deepEqual(resourceTypeRows(types, 'art pooled'), [stand]);
+  const imported = new Set(['stand', 'piano', 'no-longer-visible']);
+  assert.deepEqual(resourceTypeRows(types, '', imported), [piano, stand]);
+  assert.deepEqual(resourceTypeRows(types, 'Music', imported), [stand]);
+  assert.deepEqual(resourceTypeRows(types, 'OPT-1', imported), []);
+  assert.deepEqual(resourceTypeRows(types, '', new Set()), []);
+});
+
+test('equipment search resolves type codes by ID within the supplied inventory', () => {
+  const catalogue = {
+    campuses: [{ id: 'north', name: 'North Campus' }], spaces: [],
+    resource_types: [piano, { ...piano, id: 'different', code: 'DIGITAL-KEYS' }],
+  };
+  const first: CampusResourceHolding = {
+    id: 'first', school_id: 'school', campus_id: 'north', space_id: null, resource_type_id: piano.id,
+    name: 'Stage instrument', quantity: 1, asset_tag: 'KEY-01', state: 'available', notes: '', revision: 1,
+    resource_type_name: piano.name, category: 'other', tracking_mode: 'individual', unit_label: 'units',
+  };
+  const second = { ...first, id: 'second', resource_type_id: 'different', asset_tag: 'KEY-02' };
+  const rows = equipmentCatalogueRows(catalogue, [first, second], ' art-keyboard North STAGE  ');
+  assert.deepEqual(rows.map(row => row.item.id), ['first']);
+  assert.equal(rows[0].location, 'North Campus › Campus inventory');
+  assert.deepEqual(equipmentCatalogueRows(catalogue, [second], 'ART-KEYBOARD'), []);
+  assert.deepEqual(equipmentCatalogueRows(catalogue, [first, second], 'digital-keys key-01'), []);
+  assert.deepEqual(equipmentCatalogueRows(catalogue, [], 'ART-KEYBOARD'), []);
 });

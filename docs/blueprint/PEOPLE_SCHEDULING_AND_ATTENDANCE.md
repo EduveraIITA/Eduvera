@@ -33,6 +33,15 @@ adapters make each task understandable; one foundation does not mean one enormou
 generic form or weakened domain rules. A lesson may need a subject and enrollment;
 a duty must not require an artificial class, academic term, student or subject.
 
+Daily and scheduled Attendance registers, Work, student lookup, new
+reminders, leave details and learner and guardian Today use the academic
+catalogue’s cohort label. Family Today displays a shared label only when
+its eligible relationships resolve to one cohort ID. A catalogue rename
+refreshes the workspace revision even when the enrollment stays the same. A school class displays its grade and
+section with a space. A coaching batch displays its course and batch name.
+Older class search text remains usable. Cohort IDs and recorded attendance
+continue to identify the same class or batch.
+
 This is a transformation of the existing Digital Twin system, not a second ERP or
 an attendance application attached to it afterward. Real Live workflows and their
 usability lead acceptance. Simulation parity is mandatory in the same delivery but
@@ -163,6 +172,13 @@ domain action. Timetable shows its scheduling footprint and opens that action; i
 does not create a second event, exam or transport editor.
 
 ### Course rosters and reviewed elective changes
+
+Academic Structure opens the Courses view of the learning catalogue. It
+lists authorized academic offerings, with code, term and programme on
+each row. Search also matches subject, academic year and the linked
+department before pagination. All groups retains the basic learning
+groups and class work. Set up course uses the existing reviewed People
+selection and offering creation with academic details visible by default.
 
 A teaching activity can select one existing learning offering as its roster source.
 The planner reviews its dated eligible people and current teaching lead through the

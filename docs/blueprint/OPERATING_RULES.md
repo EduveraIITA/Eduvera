@@ -8,11 +8,11 @@ The admin entry point is Institute settings → Operating rules.
 
 | Category | Controls | Existing enforcement |
 | --- | --- | --- |
-| Event attendance | Observation hours before/after a session | School-scoped database rule, active-admin authorization, revision conflict check, audit; used by register validation |
+| Event attendance | Institution observation hours before/after a session and optional campus override | Active-admin authorization, revision checks and audit; the event register and participation capture use the same effective rule |
 | Leave cover | Automatic resolution enabled, deadline, fallback kind/label, responsible staff | Staff operations coverage rule and resolution engine; existing revision and authorization checks |
 | Departure & transport | Enabled arrangements, same-day change cutoff, location retention and stale-location threshold | Departure coordination policy API and journey/location workflows |
 | Messaging | Student/parent direct messaging and group replies, attachments, communication hours | One institution-scoped Operating Rules writer and current relationship-based access checks; automatic retention is unavailable |
-| Daily attendance | Submission deadline in institution timezone | Existing school deadline drives overdue requests/notifications; central editor now available |
+| Daily attendance | Institution submission deadline and optional campus override | Daily class register Work, escalation and legacy reminder scan use the same deadline |
 | Event operating windows | Entry opens 0–168 hours before; staff entry/locking closes 0–720 hours after | Event detail, register capabilities, write gates and Requests projection use the same stored rules |
 | Journey window | Boarding lead time 0–240 minutes; duty changes close at that boundary | Server journey controls/duty-swap gates and UI availability use the same calculation |
 | Messaging limits | Edit window 0–60 minutes (zero disables); attachment size 1–10 MB | Message API publishes editable-until; server enforces edit and upload limits |
@@ -23,6 +23,128 @@ transport setup and messaging privacy help link to the central editors.
 Messaging policy reads use the signed-in selected institution; reads never create
 configuration. The category editor is the only writer and requires both workflow
 and domain revisions. There is no separate writable chat-policy endpoint/editor.
+
+In **Campus setup**, **Campus rules** opens the selected active campus. The
+term and attendance editors keep that campus in view throughout review and
+saving. Staff appointments list only their authorized rule types and campuses.
+Event observation settings still require institution administrator access.
+
+## Campus QR check-in windows
+
+Institution administrators open **Operating rules → Campus QR check-in** to set
+the minutes before and after a scheduled class that a student may check in.
+Staff with **Manage campus QR check-in windows** open **Areas → Timetable →
+Campus rules** and can save windows for their assigned campuses. Every campus
+follows the institution default until an authorized person saves a local
+window. Selecting **Use institution default** restores inheritance without
+deleting the prior revisions. Existing check-in evidence retains its original
+admitted window and campus rule revision.
+
+The server resolves the campus from the authorized effective period's canonical
+room or its dated primary class placement. Missing or inactive campus context
+uses the institution default. Scheduled wall times keep the institution schedule
+time zone. Enrollment, retained roster, QR authorization, challenge expiry and
+evidence review still use the existing attendance owner. This setting covers
+student QR for scheduled classes. Reminder timing, reports, finalization,
+other attendance paths and campus term dates retain their current owners.
+
+Migration 313 uses a typed, append-only campus rule history rather than a copy of
+the institution settings. A composite foreign key binds each revision to its
+institution. The writer serializes the revision check with institution rule saves,
+audits the exact change, and returns the same receipt for the same actor, request
+and reviewed values. This keeps the change and its recovery atomic.
+[PostgreSQL 17 row locking](https://www.postgresql.org/docs/17/explicit-locking.html).
+
+## Campus event attendance windows
+
+Institution administrators can open **Operating rules → Campus event
+attendance**. Staff with **Manage campus event attendance windows** can open the
+same controls in **Areas → Timetable → Campus rules** for each appointed campus.
+The setting changes when assigned staff can enter event attendance and how long
+they have after a session to finish or lock its register. **Use institution
+default** restores inheritance. Editing the rule grants no access to the event
+or its register.
+
+The server uses the session's saved place or the event's saved place when the
+session inherits it. Without a linked active campus, the institution default
+applies. Event details, register permissions, entry and lock commands, and Work
+use the same revision lookup. Work also uses that location to filter event
+register tasks and label their saved campus and room. Registers without an
+active linked campus remain visible in each eligible branch view. The filter
+does not change event or register access, or scope event-wide duties.
+Event assignments become effective on the
+institution’s local date, including when the database server has already
+rolled into another day. The allowed time of the underlying observation,
+existing event assignments, consent, checkout and administrator correction
+remain governed by their current rules. Changes do not rewrite recorded
+attendance. Clients recheck current rules on refresh and before a new command.
+
+The writer checks both reviewed revisions under the institution lock, stores
+an exact retry receipt and appends an audit event. The resolver uses the latest
+revision even when that revision restored inheritance. [PostgreSQL row
+locking](https://www.postgresql.org/docs/17/explicit-locking.html) · [Lateral
+table expressions](https://www.postgresql.org/docs/17/queries-table-expressions.html).
+
+Institution administrators open **Operating rules → Campus event observations**
+to set when the observation itself can have occurred. Staff explicitly appointed
+to **Manage campus event observation windows** find it under **Areas → Timetable →
+Campus rules** for the named campus. The appointment is checked before reads,
+writes and receipt replays. It cannot edit institution defaults or record
+attendance. The saved session or
+inherited event location selects the branch. With no active campus override,
+the register uses the institution hours. This independent setting neither opens
+the register early nor changes the deadline for staff to finish entry. Delegated
+register-window permission does not include management of observation evidence
+rules. The register shows the effective hours and the server records the applied
+institution and campus revisions with accepted observations.
+
+Migration 326 adds separately revisioned campus observation overrides. Migration
+327 permits the distinct action in campus-scoped roles. The
+same school lock serializes resets and saves with changes to the institution
+default and attendance admission. A reset keeps the earlier rule and accepted
+attendance evidence.
+
+The register uses the linked session campus’s current time zone for observation
+entry and history, with the institution time zone when a campus cannot be
+resolved. History distinguishes the time of a changed check-in or check-out
+from the time the record was saved. The visible UTC offset and the source's fractional
+precision keep the instants unambiguous. If a local clock time occurs twice,
+the recorder chooses the earlier or later occurrence using the displayed UTC
+offsets. A skipped local time must be corrected. The owning service still
+checks the submitted exact instant against the observation window. Older
+history responses display in UTC.
+[ECMAScript date and time formatting](https://tc39.es/ecma402/#datetimeformat-objects) ·
+[Clock time and ambiguity](https://tc39.es/proposal-temporal/docs/timezone.html#ambiguity-due-to-dst-or-other-time-zone-offset-changes).
+
+## Campus daily register deadline
+
+Administrators can open **Operating rules → Campus daily register deadline**.
+Staff with **Manage campus daily register deadlines** can set or restore the
+deadline in **Areas → Timetable → Campus rules** for their appointed campuses.
+
+For **Once per class day** attendance, the class’s dated primary campus decides
+which override applies. The institution calendar still determines the register’s
+date. An override is a local time at the appointed campus. With no active
+primary campus or override, the institution time and deadline apply. Teacher
+Work uses the submission time. The institution’s existing reminder and
+escalation delays run from that same instant. The change governs future
+attention and scan decisions. Staff can still submit after the deadline.
+Scheduled subject registers and automatic finalization retain their current
+rules. Existing canonical register sources keep their existing reminder owner.
+
+Work uses that class’s dated primary campus for the daily register task.
+A subject register uses the effective lesson’s linked room and falls back to
+the class’s dated primary campus when the lesson has no room. Completion
+messages use the same register source. Unknown locations stay visible in
+each eligible campus view. Daily Work displays the class time in the
+institution time zone. A campus cutoff continues to determine when that
+register becomes due. Filtering leaves register authority and the ownership
+of reminder delivery intact.
+
+The setting records both reviewed revisions and time zones. The database
+compares timestamps rather than local clock strings and the outbox retains the
+deadline and campus revision used at admission. [PostgreSQL date and time
+operators](https://www.postgresql.org/docs/17/functions-datetime.html#FUNCTIONS-DATETIME-ZONECONVERT).
 
 ## Platform-owned configuration and protected invariants
 

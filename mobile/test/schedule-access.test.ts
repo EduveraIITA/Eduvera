@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { WorkspaceArea, WorkspaceAreaSurface, WorkspaceManifest } from '../../packages/contracts/src/workspace';
-import { nativeCalendarContributedDestination, nativeCalendarSourceScope, nativeCalendarTimetableDestination, nativeRelationshipTimetableMatches, nativeRelationshipTimetablePath, nativeScheduleDestination, nativeScheduleOptions, resolveNativeScheduleAccess } from '../src/lib/schedule-access';
+import { nativeCalendarContributedDestination, nativeCalendarSourceScope, nativeCalendarTimetableDestination, nativeRelationshipTimetableMatches, nativeRelationshipTimetablePath, nativeScheduleAttendanceDestination, nativeScheduleDestination, nativeScheduleOptions, nativeScheduleSourceAccess, resolveNativeScheduleAccess } from '../src/lib/schedule-access';
 
 const relationship = (prefix: 'calendar' | 'schedule', kind: 'self' | 'dependent', id: string): WorkspaceAreaSurface => ({
   key: `${prefix}:${kind}:${id}`, label: `${id} schedule`, href: `/areas/${prefix === 'calendar' ? 'calendar' : 'timetable/schedule'}?scope=${kind}&student_id=${id}`,
@@ -12,6 +12,37 @@ function manifest(calendar: WorkspaceAreaSurface[], timetable = calendar.filter(
   const area = (key: string, surfaces: WorkspaceAreaSurface[]): WorkspaceArea => ({ key, label: key, href: `/areas/${key}`, capabilities: [], scopes: [], surfaces });
   return { context: { actor_user_id: 'actor', institution_id: 'campus', environment: { kind: 'live' } }, areas: [area('calendar', calendar), area('timetable', timetable)] } as unknown as WorkspaceManifest;
 }
+
+test('academic attendance opens the authorized date queue without guessing a class or session', () => {
+  const base = manifest([], [surface('schedule')]);
+  const registers = { ...surface('registers'), href: '/areas/attendance/registers' };
+  const source = { ...base, areas: [...base.areas, { key: 'attendance', label: 'Attendance', href: '/areas/attendance', capabilities: [], scopes: [], surfaces: [registers] }] };
+  const academic = { source: 'academic', id: 'occurrence-a', local_date: '2026-12-14', attendance_mode: 'roll_call', can_open_register: true };
+  assert.deepEqual(nativeScheduleAttendanceDestination(source, academic), { href: '/areas/attendance/registers?date=2026-12-14', label: 'Open registers for this date', summary: 'Registers for this date' });
+  assert.deepEqual(nativeScheduleAttendanceDestination(source, { ...academic, source: 'activity' }), { href: '/areas/attendance/registers?date=2026-12-14&occurrence_id=occurrence-a', label: 'Open participant register', summary: 'Participant register' });
+  for (const owner of ['event', 'examination']) assert.equal(nativeScheduleAttendanceDestination(source, { ...academic, source: owner })?.href, '/areas/attendance/registers?date=2026-12-14&occurrence_id=occurrence-a');
+  assert.equal(nativeScheduleAttendanceDestination(base, academic), null);
+  const coordinatorOnly = { ...source, areas: source.areas.map(area => area.key === 'attendance' ? { ...area, surfaces: [{ ...registers, key: 'coordination' }] } : area) };
+  assert.equal(nativeScheduleAttendanceDestination(coordinatorOnly, academic), null);
+  assert.equal(nativeScheduleAttendanceDestination(source, { ...academic, can_open_register: false }), null);
+  assert.equal(nativeScheduleAttendanceDestination(source, { ...academic, can_open_register: undefined }), null);
+  assert.equal(nativeScheduleAttendanceDestination(source, { ...academic, attendance_mode: 'none' }), null);
+  assert.equal(nativeScheduleAttendanceDestination(source, { ...academic, source: 'unrecognized' }), null);
+  assert.equal(nativeScheduleAttendanceDestination(source, { ...academic, source: 'activity', id: '' }), null);
+  for (const date of ['', '2026-02-30', '2026-13-01', '14-12-2026']) assert.equal(nativeScheduleAttendanceDestination(source, { ...academic, local_date: date }), null, date);
+});
+
+test('an academic occurrence only offers planning when the current manifest grants that surface', () => {
+  const teacher = manifest([], [surface('schedule')]);
+  const manager = manifest([], [surface('schedule'), surface('planning')]);
+  const target = '/areas/timetable/planning?class=class-a&date=2026-12-14';
+  assert.equal(nativeScheduleSourceAccess(teacher, target), 'planning_restricted');
+  assert.equal(nativeScheduleSourceAccess(manager, target), 'available');
+  assert.equal(nativeScheduleSourceAccess(manager, `${target}&school=other`), 'invalid');
+  assert.equal(nativeScheduleSourceAccess(manager, `${target}&school=campus&school=other`), 'invalid');
+  assert.equal(nativeScheduleSourceAccess(teacher, '/areas/events/assigned?event=event-a'), 'available');
+  assert.equal(nativeScheduleSourceAccess(teacher, '//other.example/path'), 'invalid');
+});
 
 test('explicit child context selects only its own parent timetable adapter even when actor has campus management', () => {
   const source = manifest([surface('manage'), relationship('calendar', 'dependent', 'child-a'), relationship('calendar', 'dependent', 'child-b')]);

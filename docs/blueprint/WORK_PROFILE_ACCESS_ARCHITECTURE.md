@@ -25,8 +25,25 @@ There is no separate work-type catalogue and no duty-to-role eligibility matrix.
 
 One entry: **Staff setup & leave**, with **People / Roles / Leave / Settings**.
 
-- People opens a separate staff profile. Assign a ready-made role, choose the class (and optional
-  subject) or institution scope, then dates. No permission selection is required for normal staffing.
+- People opens a separate staff profile. Filter assignable roles by scope, then
+  choose the role, exact target and dates. Review shows the selected subject for
+  a class appointment, or All subjects when applicable. The save verifies the
+  reviewed role revision under the existing authorization and role lock. If
+  the allowed actions changed, the administrator reviews the current role
+  before trying again. Campus and building roles use a named Campus Setup
+  record. Department roles use a saved Organization department with an explicit staff review.
+  Institution roles apply across the workspace. No permission selection is required for normal staffing.
+- An onboarding Work Profile can complete the remaining required employment
+  checks and assign its first role in one review. The administrator attests to
+  the displayed checks and reviews the role, target and dates. The default
+  start is the institution's current calendar day. The server rechecks the
+  work and role revisions, exact pending checks, current authority and scope.
+  Both changes commit together. An exact retry returns the same receipt.
+  App access keeps its existing checks, and an offline staff role does not
+  send an invitation or create an account. Individual employment checks and
+  separate assignments remain available for other workflows. A department
+  role whose reviewed membership changes when the person activates must be
+  reviewed again using the current member list.
 - The profile groups assignments by role, not one full card per exam or journey. Assigned,
   Not assigned and History views show which roles are held or missing; search finds exact scoped
   work. Scheduled/offered states remain explicit and history is read-only. Role totals count
@@ -35,6 +52,14 @@ One entry: **Staff setup & leave**, with **People / Roles / Leave / Settings**.
   name the role, choose its resource context and select supported actions in plain language.
   Required read permissions are selected automatically. This is a real permission bundle, not a
   renamed template with hidden immutable permissions.
+- **Create role → Start from** offers Hostel warden, Maintenance lead, Gate
+  security and Mess manager as editable drafts. Each starts with the existing
+  institution-wide setup or operation permission for just that area.
+  Administrators review and save the role, then separately choose the
+  person and effective dates on their work profile. Named work on a stay,
+  repair or dining service follows the owning module's appointment.
+  Counsellor intake appointments and case access remain in **Student care →
+  Care team**. [NIST's role assignment model](https://csrc.nist.gov/projects/role-based-access-control/faqs).
 - Exam, event and journey staffing stays in those planning screens. Those same records appear on
   the staff profile automatically. An administrator can change their access role there without
   creating another assignment or eligibility record. Replacing the assignee remains a domain action.
@@ -47,8 +72,11 @@ One entry: **Staff setup & leave**, with **People / Roles / Leave / Settings**.
 
 | Context | Supported action families | Assignment owner |
 | --- | --- | --- |
-| Institution | Gate entry/exit, ordinary member invitations, student records, fees, departure planning, communication, AI | Staff profile |
+| Institution | Gate entry/exit, ordinary member invitations, student records, fees, borrowing, repair intake, accommodation, dining setup, departure planning, communication, AI | Staff profile |
 | Class | Attendance, photo attendance, timetable, follow-up, communication, report remarks, class activities/tests, AI | Staff profile / existing class staffing |
+| Campus | Published teaching timetable, campus term windows, or campus QR check-in windows for the exact campus | Staff profile |
+| Building | Published teaching timetable for rooms within the exact building | Staff profile |
+| Department | Published lessons led by staff reviewed at appointment who are still part of the department | Staff profile |
 | Event | Event read, bounded management, session attendance | Event plan |
 | Assessment | Read, marking OR independent moderation | Assessment plan |
 | Journey | Operating the assigned trip | Journey roster |
@@ -97,6 +125,28 @@ A UI route or visible button is not authority. Position and old eligibility rows
 
 - Class actions use the class permission resolver; reports and class-test planning additionally
   check their native subject/date/workflow conditions.
+- Campus, building and department timetable appointments enter the same read-only role-binding projection.
+  Timetable rechecks the active actor, linked Work Profile and appointment dates. Campus scope
+  matches the lesson's explicit room or the class's dated campus when a room is absent. Building
+  scope requires an explicit room within that building's current place hierarchy. The scoped
+  result includes published lesson times and places. Participant records, draft plans, and links
+  to register or source actions require separate authority.
+- Campus term windows, QR check-in windows, event register timing, event
+  observation timing and daily register deadlines are separately assignable
+  actions. Staff find their available settings under **Areas → Timetable → Campus rules**.
+  Each editor lists only campuses for which the staff member holds that exact action.
+  The owners recheck the active account, staff profile, campus and dated role in
+  the selected world. Writes hold shared locks on the authority rows through
+  admission and save. Revocation blocks further reads, writes and receipt replays
+  for the former appointee. Institution administrators retain access to the saved
+  settings and history. These actions do not confer attendance recording, role
+  administration or timetable publication authority.
+  [PostgreSQL row-level locks](https://www.postgresql.org/docs/17/explicit-locking.html#LOCKING-ROWS).
+- Department coverage uses saved links for active staff and heads within the department and its
+  reporting subtree. Timetable intersects those links with the staff approved at appointment.
+  Editing a title, department label, or chart membership cannot add someone outside the original
+  approval. End the prior appointment and review a new one to expand coverage. End current
+  appointments before removing the department. The history retains ended appointments.
 - Teaching a class no longer automatically grants marking access to every assessment.
 - Actual examiner/moderator assignments determine assessment scope; role overrides can reduce
   actions but cannot swap their procedural meaning.

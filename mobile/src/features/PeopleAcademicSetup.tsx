@@ -17,7 +17,7 @@ import { apiFetch, getApiOrigin } from '../lib/api';
 import { useApi } from '../lib/query';
 import { useNativePendingAction } from '../lib/native-pending-action';
 import { useOperationContext } from '../lib/use-operation-context';
-import { acceptedAcademicCatalogue, academicFieldLabels, academicCatalogueEndpoint, academicCatalogueFields, academicCatalogueInput, academicCatalogueKinds, academicCatalogueMatches, academicCatalogueName, academicCatalogueRead, academicCatalogueRefreshPath, academicCatalogueUsage, academicCatalogueUuid, type AcademicCatalogue, type AcademicCatalogueKind, type AcademicCatalogueRow, type AcademicCatalogueValues } from '../lib/people-academic-catalogue';
+import { acceptedAcademicCatalogue, academicFieldLabels, academicCatalogueEndpoint, academicCatalogueFields, academicCatalogueInput, academicCatalogueKinds, academicCatalogueMatches, academicCatalogueName, academicCatalogueRead, academicCatalogueRefreshPath, academicCatalogueUsage, academicCatalogueUsageScope, academicCatalogueUuid, type AcademicCatalogue, type AcademicCatalogueKind, type AcademicCatalogueRow, type AcademicCatalogueValues } from '../lib/people-academic-catalogue';
 import { peopleAcademicHref } from '../lib/people-academic-classes';
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
 import { TemporalField } from '../ui/TemporalField';
@@ -132,7 +132,7 @@ function AcademicCatalogueWorkspace({ href, onNavigate, schoolId, manifestCurren
       {kind === 'classes' && data.supports_class_matrix ? <ControlButton title="Add classes in bulk" disabled={writer.locked || !authority}
         onPress={() => { setMatrixResult(null); onNavigate(peopleAcademicHref(href, { academic_edit: 'matrix' })); }} /> : null}
 
-      <Section title={countLabel(visible.length, singular[kind], caption[kind].toLocaleLowerCase())}>{visible.length ? <ListGroup inset>{visible.slice((currentPage - 1) * 20, currentPage * 20).map((item, index) => <Row key={item.id} separator={index > 0} variant="plain" title={academicCatalogueName(kind, item)} detail={metadata(kind, item, campusSetup, data?.terms as Term[] | undefined)} status={academicCatalogueUsage(kind, item).total ? `${academicCatalogueUsage(kind, item).total} linked` : undefined} statusTone="muted" onPress={() => { setSaved(null); onNavigate(peopleAcademicHref(href, { academic_edit: item.id })); }} />)}</ListGroup> : <Empty title={search ? 'No matching records' : `No ${caption[kind].toLocaleLowerCase()} yet`} />}</Section>
+      <Section title={countLabel(visible.length, singular[kind], caption[kind].toLocaleLowerCase())}>{visible.length ? <ListGroup inset>{visible.slice((currentPage - 1) * 20, currentPage * 20).map((item, index) => <Row key={item.id} separator={index > 0} variant="plain" title={academicCatalogueName(kind, item)} detail={metadata(kind, item, campusSetup, data?.terms as Term[] | undefined)} status={academicCatalogueUsage(kind, item).total ? `Counted records · ${academicCatalogueUsage(kind, item).total}` : undefined} statusTone="muted" onPress={() => { setSaved(null); onNavigate(peopleAcademicHref(href, { academic_edit: item.id })); }} />)}</ListGroup> : <Empty title={search ? 'No matching records' : `No ${caption[kind].toLocaleLowerCase()} yet`} />}</Section>
       {pages > 1 ? <View style={{ flexDirection: 'row', gap: 8 }}><ControlButton title="Previous records" disabled={currentPage <= 1} onPress={() => setPage(currentPage - 1)} /><ControlButton title={`More records · ${currentPage} of ${pages}`} disabled={currentPage >= pages} onPress={() => setPage(currentPage + 1)} /></View> : null}
     </>}
     <ControlButton title="Courses & learning groups" disabled={writer.busy || !authority} onPress={() => onNavigate('/areas/messages/assignments?view=courses')} />
@@ -232,7 +232,7 @@ function AcademicCatalogueEditor({ href, onNavigate, kind, initial, latest, writ
       {termSelectionStale ? <Notice tone="warning" message="The reviewed term is unavailable. Edit details to choose a current term." /> : null}
       {usageChanged ? <Notice tone="warning" message="The linked records changed. Edit details and review the current impact before saving." /> : null}
       <Facts items={linked.details.map(item=>({label:item.label,value:String(item.count)}))} />
-      <Notice tone="warning" message={`Changes appear immediately in ${countLabel(linked.total,'linked record','linked records')}.`} />
+      <Notice tone="warning" message={`Changes appear immediately in these counted records. ${academicCatalogueUsageScope(kind)}`} />
       <Facts items={[{label:'Reason',value:String(proposal.change_reason)}]} />
       <Button title="Confirm linked changes" disabled={blocked || usageChanged || termSelectionStale}
         busy={writer.busy} onPress={() => { if (!blocked && !usageChanged && !termSelectionStale) void onSave(proposal, currentBasis); }} />
@@ -255,7 +255,7 @@ function AcademicCatalogueEditor({ href, onNavigate, kind, initial, latest, writ
           <ClockField label="Shift ends" rowLabel="Ends" value={String(values.shift_ends_at)} disabled={blocked} onChange={value => set('shift_ends_at', value)} />
           {values.shift_starts_at || values.shift_ends_at ? <ControlButton title="Clear shift" disabled={blocked}
             onPress={() => { set('shift_starts_at', ''); set('shift_ends_at', ''); }} /> : null}
-        </Section> : <Field label="Board · optional" value={String(values.board)} maxLength={100} editable={!blocked} onChangeText={value => set('board', value)} />}
+        </Section> : <Field label="Board · optional" placeholder="e.g. CBSE, IB or a state board" value={String(values.board)} maxLength={100} editable={!blocked} onChangeText={value => set('board', value)} />}
         {basis ? <>
         {campusSetup ? <Section title="Campus location"><Facts items={[
           { label: 'Campus', value: matchingCampus?.name ?? 'Unplaced' },
@@ -275,8 +275,8 @@ function AcademicCatalogueEditor({ href, onNavigate, kind, initial, latest, writ
           onChange={id => { setRoomChoice(id); setReview(null); setError(''); }} /> : null}
       </> : null}</> : null}
       {kind === 'subjects' ? <><Field label="Subject code" value={String(values.code)} maxLength={16} editable={!blocked} autoCapitalize="characters" onChangeText={value => set('code', value)} /><Field label="Subject name" value={String(values.name)} maxLength={100} editable={!blocked} onChangeText={value => set('name', value)} /><Field label="Short name" value={String(values.short_name)} maxLength={40} editable={!blocked} onChangeText={value => set('short_name', value)} /><AcademicSubjectAppearance icon={String(values.icon)} color={String(values.color)} disabled={blocked} onIcon={value => set('icon', value)} onColor={value => set('color', value)} /></> : null}
-      {basis ? <Disclosure title={`${linked.total} linked records`}><Facts items={linked.details.map(item => ({ label: item.label, value: String(item.count) }))} /><Notice message="This record keeps its identity. Connected schedules and histories use updated details immediately." /></Disclosure> : null}
-      {requiresReview ? <Field label="Reason for change" value={reason} onChangeText={value => { setReason(value); setReview(null); }} multiline maxLength={240} editable={!blocked} /> : null}
+      {basis ? <Disclosure title={`Counted records · ${linked.total}`}><Facts items={linked.details.map(item => ({ label: item.label, value: String(item.count) }))} /><Notice message={`${academicCatalogueUsageScope(kind)} This record keeps its identity. Connected schedules and histories use updated details immediately.`} /></Disclosure> : null}
+      {requiresReview ? <Field label="Reason for change" placeholder="e.g. Correcting an entry" value={reason} onChangeText={value => { setReason(value); setReview(null); }} multiline maxLength={240} editable={!blocked} /> : null}
       <Button title={requiresReview ? 'Review linked changes' : basis ? 'Save changes' : `Save ${recordLabel}`} disabled={blocked} busy={writer.busy} onPress={prepare} />
     </>}
   </Page>;

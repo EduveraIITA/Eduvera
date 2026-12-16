@@ -84,6 +84,25 @@ test('mounted web header groups both utility links and destination Back while re
   const router=h.doc.querySelector('[data-router]');await h.configure({unread:120,disabled:true});assert.equal(h.doc.querySelector('[aria-label="Notifications, 120 unread"]').textContent,'99+');const disabledBack=h.doc.querySelector('[aria-label="Back to Work"]') as HTMLButtonElement;assert.equal(disabledBack.disabled,true);await act(async()=>disabledBack.click());assert.equal(h.backCount(),1);assert.equal(h.doc.querySelector('[data-router]'),router);assert.equal(h.doc.querySelectorAll('[data-assistant-host]').length,1);
 }));
 
+test('narrow web chrome shortens visible Back while retaining the exact destination action and name', async () => chrome(async h => {
+  const findBack = () => h.doc.querySelector('[aria-label="Back to Work"]') as HTMLButtonElement;
+  const narrow = findBack();
+  const router = h.doc.querySelector('[data-router]');
+  assert.equal(narrow.textContent, 'Back');
+  await act(async () => narrow.click());
+  assert.equal(h.backCount(), 1);
+  assert.deepEqual(h.navigated, [], 'the shell must use the registered back handler');
+
+  await h.configure({ disabled: true });
+  assert.equal(findBack().disabled, true);
+  await act(async () => findBack().click());
+  assert.equal(h.backCount(), 1);
+
+  await h.configure({ width: 393, disabled: false });
+  assert.equal(findBack().textContent, 'Work');
+  assert.equal(h.doc.querySelector('[data-router]'), router);
+}, { width: 320 }));
+
 test('responsive root chrome has one brand, keeps the desktop sidebar, and clears absent/invalid unread counts',async()=>chrome(async h=>{
   await h.configure({detail:false,unread:0});assert.equal(h.doc.querySelectorAll('[aria-label="Aaranya Campus"]').length,1);assert.equal(h.doc.querySelector('[aria-label="Back to Work"]'),null);assert.equal(h.doc.querySelector('[aria-label="Notifications"]').textContent,'');
   await h.configure({width:1280,unread:-3});assert.equal(h.doc.querySelectorAll('[aria-label="Aaranya Campus"]').length,1);assert.ok(h.doc.body.textContent.includes('Your workspace'));assert.equal(h.doc.querySelectorAll('[aria-label="Workspace"]').length,1);assert.ok(h.doc.querySelector('[data-sidebar-scroll] [aria-label="Workspace"]'));assert.equal(h.doc.querySelector('[aria-label="Notifications"]').textContent,'');assert.equal(h.doc.querySelectorAll('[data-router]').length,1);

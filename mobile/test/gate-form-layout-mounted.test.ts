@@ -152,6 +152,13 @@ test('sharing organiser choices replace Save sharing, and return to the same pri
   assert.ok([...h.guards.values()].some((guard: any) => guard.dirty), 'The sharing draft still owns its exit guard');
 }));
 
+test('sharing shows the current expiry in its campus zone without dispatching a command', async () => harness('sharing', async h => {
+  assert.match(h.text(), /Available until/);
+  assert.match(h.text(), /12:00:00/);
+  assert.match(h.text(), /GMT/);
+  assert.deepEqual(h.commands, []);
+}, undefined, true));
+
 test('nested person and import Back confirms only the child and retains the sharing draft', async () => {
   for (const [action, label] of [['Add person', 'New person name'], ['Add or import people', 'Imported names']]) await harness('sharing', async h => {
     await h.click('Share visit'); await h.field('Directions · optional', 'Retained visit directions'); await h.click('Organiser');

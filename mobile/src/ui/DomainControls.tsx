@@ -30,17 +30,20 @@ export function LabeledSwitch({ label, value, onChange, disabled }: { label: str
   </Pressable>;
 }
 
-export interface ControlOption { value: string; label: string; count?: number }
-export function SegmentedControl({ label, value, options, onChange, disabled, currentLabel, minimumOptionWidth, selectedBackground }: { label: string; value: string; options: readonly ControlOption[]; onChange: (value: string) => void; disabled?: boolean; currentLabel?: string; minimumOptionWidth?: number; selectedBackground?: string }) {
-  const { colors } = useTheme();
-  return <View accessibilityLabel={label} style={[styles.segments, { backgroundColor: colors.row }]}>{options.map(option => <Pressable key={option.value} accessibilityRole="button" accessibilityLabel={currentLabel && option.value === value ? `${option.label}, ${currentLabel}` : option.label} accessibilityState={{ selected: option.value === value, disabled }} disabled={disabled} onPress={() => onChange(option.value)} style={({ pressed }) => [styles.segment, minimumOptionWidth === undefined ? null : { minWidth: minimumOptionWidth }, { backgroundColor: value === option.value ? selectedBackground ?? colors.surface : 'transparent', opacity: disabled ? .45 : pressed ? .65 : 1 }]}><Text style={[styles.controlText, { color: value === option.value ? colors.link : colors.muted, textAlign: 'center' }]}>{option.label}</Text>{option.count !== undefined ? <Text style={[styles.count, { backgroundColor: colors.surfaceSoft, color: colors.muted }]}>{option.count}</Text> : null}</Pressable>)}</View>;
+export interface ControlOption { value: string; label: string; count?: number; accessibilityLabel?: string }
+export function SegmentedControl({ label, value, options, onChange, disabled, currentLabel, minimumOptionWidth, selectedBackground, selectedTextColor }: { label: string; value: string; options: readonly ControlOption[]; onChange: (value: string) => void; disabled?: boolean; currentLabel?: string; minimumOptionWidth?: number | `${number}%`; selectedBackground?: string; selectedTextColor?: string }) {
+  const { colors, dark } = useTheme();
+  return <View accessibilityLabel={label} style={[styles.segments, { backgroundColor: colors.row }]}>{options.map(option => {
+    const name = option.accessibilityLabel ?? option.label;
+    return <Pressable key={option.value} accessibilityRole="button" accessibilityLabel={currentLabel && option.value === value ? `${name}, ${currentLabel}` : name} accessibilityState={{ selected: option.value === value, disabled }} disabled={disabled} onPress={() => onChange(option.value)} style={({ pressed }) => [styles.segment, minimumOptionWidth === undefined ? null : { minWidth: minimumOptionWidth }, { backgroundColor: value === option.value ? selectedBackground ?? (dark ? colors.border : colors.surface) : 'transparent', opacity: disabled ? .45 : pressed ? .65 : 1 }]}><Text style={[styles.controlText, { color: value === option.value ? selectedTextColor ?? colors.link : colors.muted, textAlign: 'center' }]}>{option.label}</Text>{option.count !== undefined ? <Text style={[styles.count, { backgroundColor: colors.surfaceSoft, color: colors.muted }]}>{option.count}</Text> : null}</Pressable>;
+  })}</View>;
 }
 
 /** Short iOS choices use UIKit's sheet/popover. Long choices stay searchable. */
-export function ChoiceMenu({ label, value, options, onChange, disabled, showLabel = false }: { label: string; value: string; options: readonly ControlOption[]; onChange: (value: string) => void; disabled?: boolean; showLabel?: boolean }) {
+export function ChoiceMenu({ label, value, options, onChange, disabled, showLabel = false, variant = 'outlined', wrapSelectedLabel = false }: { label: string; value: string; options: readonly ControlOption[]; onChange: (value: string) => void; disabled?: boolean; showLabel?: boolean; variant?: 'outlined' | 'surface'; wrapSelectedLabel?: boolean }) {
   const { colors, dark } = useTheme();
   const inputId = useId();
-  const [open, setOpen] = useState(false), [search, setSearch] = useState(''), [page, setPage] = useState(1);
+  const [open, setOpen] = useState(false), [search, setSearch] = useState(''), [page, setPage] = useState(1), [focused, setFocused] = useState(false);
   const anchor = useRef<ComponentRef<typeof View>>(null), mounted = useRef(true), currentOptions = useRef(options), currentChoice = useRef({ disabled, onChange });
   currentOptions.current = options; currentChoice.current = { disabled, onChange };
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -54,15 +57,26 @@ export function ChoiceMenu({ label, value, options, onChange, disabled, showLabe
     } else setOpen(true);
   };
   if (Platform.OS === 'web') {
+    // The browser chooser keeps keyboard and screen-reader behavior. Its closed value can wrap in a separate visual label.
+    const optionLabel = (option: ControlOption) => option.label + (option.count === undefined ? '' : ` · ${option.count}`);
     const select = createElement('select', { id: inputId, 'aria-label': showLabel ? undefined : label, title: label, disabled, value: selected?.value ?? '',
     onChange: (event: { target: { value: string } }) => choose(event.target.value),
-    style: { maxWidth: '100%', minWidth: 72, minHeight: 44, padding: '8px 12px', border: `1px solid ${colors.border}`, borderRadius: 16, backgroundColor: colors.row, color: colors.ink, fontSize: 16, fontFamily: 'inherit', colorScheme: dark ? 'dark' : 'light' } }, [!selected ? createElement('option', { key: 'placeholder', value: '', disabled: true }, label) : null, ...options.map(option => createElement('option', { key: option.value, value: option.value }, option.label + (option.count === undefined ? '' : ` · ${option.count}`)))]);
-    return showLabel ? <View style={{ gap: 6 }}>{createElement('label', { htmlFor: inputId, style: { color: colors.ink, fontSize: 14, fontWeight: 600 } }, label)}{select}</View> : select;
+    onFocus: variant === 'surface' ? () => setFocused(true) : undefined,
+    onBlur: variant === 'surface' ? () => setFocused(false) : undefined,
+    style: { width: showLabel ? '100%' : undefined, maxWidth: '100%', minWidth: 72, minHeight: 44, padding: '8px 44px 8px 16px', appearance: 'none', border: `1px solid ${variant === 'surface' ? 'transparent' : colors.border}`, borderRadius: 16, backgroundColor: colors.row, color: colors.ink, fontSize: 16, fontFamily: 'inherit', colorScheme: dark ? 'dark' : 'light', outline: variant === 'surface' && focused ? `2px solid ${colors.link}` : undefined, outlineOffset: variant === 'surface' && focused ? 2 : undefined,
+      ...(wrapSelectedLabel ? { position: 'absolute', inset: 0, width: '100%', height: '100%', color: 'transparent' } : {}),
+    } }, [!selected ? createElement('option', { key: 'placeholder', value: '', disabled: true, style: wrapSelectedLabel ? { color: colors.ink } : undefined }, label) : null, ...options.map(option => createElement('option', { key: option.value, value: option.value, style: wrapSelectedLabel ? { color: colors.ink } : undefined }, optionLabel(option)))]);
+    const field = <View style={{ position: 'relative', alignSelf: showLabel || wrapSelectedLabel ? 'stretch' : 'flex-start', maxWidth: '100%' }}>
+      {select}
+      {wrapSelectedLabel ? createElement('span', { 'aria-hidden': true, style: { pointerEvents: 'none', position: 'relative', color: colors.ink, opacity: disabled ? .6 : 1, padding: '11px 44px 11px 16px', lineHeight: '22px', fontSize: 16, overflowWrap: 'anywhere' } }, selected ? optionLabel(selected) : label) : null}
+      <View pointerEvents="none" style={{ position: 'absolute', right: 16, top: 0, bottom: 0, justifyContent: 'center' }}><CaretDownIcon color={colors.muted} size={16} /></View>
+    </View>;
+    return showLabel ? <View style={{ gap: 6 }}>{createElement('label', { htmlFor: inputId, style: { color: colors.ink, fontSize: 14, fontWeight: 600 } }, label)}{field}</View> : field;
   }
   const filtered = options.filter(option => option.label.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   return <>
     {showLabel ? <Text style={[styles.controlText, { color: colors.ink }]}>{label}</Text> : null}
-    <Pressable ref={anchor} accessibilityRole="button" accessibilityLabel={label + ': ' + (selected?.label ?? 'Choose')} accessibilityState={{ disabled, expanded: open }} disabled={disabled} onPress={show} style={({ pressed }) => [styles.control, styles.menu, { backgroundColor: colors.row, opacity: disabled ? .45 : pressed ? .65 : 1 }]}><Text style={[styles.controlText, { color: colors.ink }]}>{selected?.label ?? label}</Text><CaretDownIcon color={colors.muted} size={16} /></Pressable>
+    <Pressable ref={anchor} accessibilityRole="button" accessibilityLabel={label + ': ' + (selected?.label ?? 'Choose')} accessibilityState={{ disabled, expanded: open }} disabled={disabled} onPress={show} style={({ pressed }) => [styles.control, styles.menu, wrapSelectedLabel && styles.wrappingMenu, { backgroundColor: colors.row, opacity: disabled ? .45 : pressed ? .65 : 1 }]}><Text style={[styles.controlText, wrapSelectedLabel && styles.wrappingMenuLabel, { color: colors.ink }]}>{selected?.label ?? label}</Text><CaretDownIcon color={colors.muted} size={16} /></Pressable>
     <MotionModal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}><SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }}><View style={styles.sheetHeader}><Text accessibilityRole="header" aria-level={2} style={[styles.sheetTitle, { color: colors.ink }]}>{label}</Text><ControlButton title="Done" onPress={() => setOpen(false)} /></View><ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentContainerStyle={styles.sheetContent}>
       {options.length > 8 ? <SearchField label={'Search ' + label.toLowerCase()} placeholder="Find an option" value={search} onChangeText={text => { setSearch(text); setPage(1); }} /> : null}
       {filtered.slice((page - 1) * 12, page * 12).map(option => <Pressable key={option.value} accessibilityRole="button" accessibilityState={{ selected: value === option.value }} onPress={() => choose(option.value)} style={[styles.option, { backgroundColor: colors.row }]}><Text style={[styles.optionText, { color: colors.ink }]}>{option.label}</Text>{value === option.value ? <CheckIcon size={20} color={colors.link} /> : null}</Pressable>)}
@@ -78,20 +92,21 @@ export function Disclosure({ title, children, defaultOpen = false, informative =
 }>) {
   const { colors } = useTheme(), [ownOpen, setOpen] = useState(defaultOpen), animate = useDisclosureMotion();
   const open = expanded ?? ownOpen;
-  return <View style={{ gap: open ? 8 : 0 }}><Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => { animate(); if (expanded === undefined) setOpen(!open); onExpandedChange?.(!open); }} style={styles.disclosure}><Text style={[styles.controlText, { color: colors.muted, flexShrink: 1 }]}>{title}</Text>{informative ? <InfoIcon size={18} color={colors.muted} /> : <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}><Icon name="chevron" size={16} muted /></View>}</Pressable><DisclosureBody open={open}>{children}</DisclosureBody></View>;
+  return <View style={{ gap: open ? 8 : 0 }}><Pressable accessibilityRole="button" aria-expanded={open} accessibilityState={{ expanded: open }} onPress={() => { animate(); if (expanded === undefined) setOpen(!open); onExpandedChange?.(!open); }} style={styles.disclosure}><Text style={[styles.controlText, { color: colors.muted, flexShrink: 1 }]}>{title}</Text>{informative ? <InfoIcon size={18} color={colors.muted} /> : <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}><Icon name="chevron" size={16} muted /></View>}</Pressable><DisclosureBody open={open}>{children}</DisclosureBody></View>;
 }
 
-export function Facts({ items }: { items: readonly { label: string; value: ReactNode }[] }) {
+export function Facts({ items, variant = 'filled' }: { items: readonly { label: string; value: ReactNode }[]; variant?: 'filled' | 'plain' }) {
   const { colors } = useTheme();
-  return <View style={[styles.facts, { backgroundColor: colors.row }]}>{items.map((item, index) => <View key={item.label + ':' + index} style={[styles.fact, { borderTopWidth: index ? StyleSheet.hairlineWidth : 0, borderColor: colors.border }]}><Text style={[styles.factLabel, { color: colors.muted }]}>{item.label}</Text>{typeof item.value === 'string' || typeof item.value === 'number' ? <Text style={[styles.factValue, { color: colors.ink }]}>{item.value}</Text> : <View style={{ flex: 1 }}>{item.value}</View>}</View>)}</View>;
+  return <View style={[styles.facts, variant === 'plain' ? { paddingHorizontal: 0, borderRadius: 0, backgroundColor: 'transparent' } : { backgroundColor: colors.row }]}>{items.map((item, index) => <View key={item.label + ':' + index} style={[styles.fact, { borderTopWidth: index ? StyleSheet.hairlineWidth : 0, borderColor: colors.border }]}><Text style={[styles.factLabel, { color: colors.muted }]}>{item.label}</Text>{typeof item.value === 'string' || typeof item.value === 'number' ? <Text style={[styles.factValue, { color: colors.ink }]}>{item.value}</Text> : <View style={{ flex: 1 }}>{item.value}</View>}</View>)}</View>;
 }
 
 const styles = StyleSheet.create({
   control: { minHeight: 44, minWidth: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, paddingVertical: 8, gap: 6, borderRadius: 16 },
   startControl: { justifyContent: 'flex-start', paddingHorizontal: 0 },
-  controlText: { fontSize: 14, lineHeight: 20, fontWeight: '600', flexShrink: 1 }, menu: { alignSelf: 'flex-start' },
+  controlText: { fontSize: 14, lineHeight: 20, fontWeight: '600', flexShrink: 1 }, menu: { alignSelf: 'flex-start', paddingHorizontal: 16, gap: 12 },
+  wrappingMenu: { alignSelf: 'stretch', justifyContent: 'space-between' }, wrappingMenuLabel: { flex: 1, minWidth: 0 },
   segments: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, padding: 4, borderRadius: 16 }, segment: { flexDirection: 'row', flexGrow: 1, flexBasis: 0, minWidth: 72, minHeight: 44, alignItems: 'center', justifyContent: 'center', padding: 8, gap: 6, borderRadius: 12 }, count: { minWidth: 24, textAlign: 'center', fontSize: 12, lineHeight: 18, borderRadius: 12, paddingHorizontal: 6 },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 20, paddingVertical: 12 }, sheetTitle: { flex: 1, fontSize: 20, lineHeight: 26, fontWeight: '600' }, sheetContent: { padding: 20, paddingBottom: 40, gap: 8 },
   option: { minHeight: 52, borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }, optionText: { flex: 1, fontSize: 16, lineHeight: 22 }, pagination: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  disclosure: { minHeight: 44, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8 }, facts: { borderRadius: 20, paddingHorizontal: 16 }, fact: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: 8, paddingVertical: 12 }, factLabel: { minWidth: 100, flexBasis: '36%', fontSize: 14, lineHeight: 21 }, factValue: { flex: 1, minWidth: 120, fontSize: 15, lineHeight: 22, fontWeight: '500' },
+  disclosure: { minHeight: 44, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8 }, facts: { borderRadius: 20, paddingHorizontal: 16 }, fact: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 16, rowGap: 4, paddingVertical: 12 }, factLabel: { minWidth: 100, flexBasis: '36%', fontSize: 14, lineHeight: 21 }, factValue: { flex: 1, minWidth: 120, fontSize: 15, lineHeight: 22, fontWeight: '500' },
 });

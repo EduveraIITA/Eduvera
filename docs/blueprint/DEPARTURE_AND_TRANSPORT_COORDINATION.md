@@ -48,6 +48,18 @@ with `change_pending`, `exception` and `cancelled` branches. A change request is
 `submitted -> approved | rejected | withdrawn`. Approval creates a new plan revision; it never
 silently overwrites history. Completion requires a separate execution command and factual outcome.
 
+For a same-day guardian pickup, Family Departure offers **Show pickup QR** only
+when the school has marked the exact plan ready and the signed-in guardian is
+its currently approved collector. The pass is a private, 15-minute credential
+bound to the learner, current plan revision, collection authority and selected
+execution environment. A replacement invalidates the earlier unused pass.
+Staff still confirm identity and record the handover at the gate. The family
+screen keeps the code in memory and removes it on focus/session loss, expiry or
+loss of eligibility. Ordinary same-day pickup is distinct from residential
+leave and its return obligations. See
+[guardian pickup verification](../VERIFICATION.md#guardian-pickup-pass) and the
+[OWASP Transaction Authorization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html).
+
 Trip states:
 
 `planned -> boarding -> in_progress -> completed`

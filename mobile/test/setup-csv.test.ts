@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { InstitutionSetup } from '../../packages/contracts/src/institution';
-import { readSetupCsv, reviewSetupCsv, setupCsvAccepted, setupCsvPath, setupCsvPlaceLabeler, setupCsvRefreshPath, setupCsvTemplate } from '../src/lib/setup-csv';
+import { readSetupCsv, reviewSetupCsv, setupCsvAccepted, setupCsvPath, setupCsvPlaceLabeler, setupCsvReceipt, setupCsvRefreshPath, setupCsvTemplate } from '../src/lib/setup-csv';
 import { validateNativePendingAction, type NativePendingAction, type NativePendingScope } from '../src/lib/native-pending-action';
 
 const school = '10000000-0000-4000-8000-000000000001', campus = '10000000-0000-4000-8000-000000000002';
@@ -101,4 +101,32 @@ test('CSV review qualifies a proposed floor against its saved building in the se
   ] as InstitutionSetup['spaces'];
   const label = setupCsvPlaceLabeler(parsed, { spaces }, campus);
   assert.equal(label('FIRST'), 'North Block › First floor (FIRST)');
+});
+
+test('only exact resource type import receipts expose unique IDs for showing the new batch', () => {
+  const input = readSetupCsv('resource_types', setupCsvTemplate('resource_types').text +
+    'Digital Piano,ART-KEYBOARD,other,individual,units,true\r\nMusic Stand,ART-MUSIC-STAND,other,pooled,units,true');
+  const action: NativePendingAction = {
+    version: 1, domain: 'resources', scope, clientId: key, ownerHref: '/more/setup/institution/campus?section=equipment',
+    endpoint: setupCsvPath(school), refreshPath: setupCsvPath(school).replace('imports/', ''),
+    method: 'POST', phase: 'unknown', replayPolicy: 'same_request', fencedSetupWrite: true,
+    source: { kind: 'setup_csv_import', sourceId: school, revision: 0 }, createdAt: '2026-12-13T10:00:00Z',
+    payload: { kind: 'json', body: JSON.stringify({ ...input, command_id: key }) },
+  };
+  const first = { ...input.rows[0], id: child }, second = { ...input.rows[1], id: parent };
+  const receipt = { command_id: key, school_id: school, kind: 'resource_types', rows: [first, second] };
+  const expected = { kind: 'resource_types', campusId: null, count: 2, ids: new Set([child, parent]) };
+  assert.deepEqual(setupCsvReceipt(receipt, action), expected);
+  const recovered = { ...action, phase: 'accepted' as const, refreshPath: setupCsvRefreshPath(receipt, action) };
+  assert.deepEqual(setupCsvReceipt(receipt, recovered), expected);
+  assert.deepEqual(setupCsvAccepted(receipt, recovered), { kind: 'resource_types', campusId: null, count: 2 });
+  for (const invalid of [
+    { ...receipt, command_id: parent }, { ...receipt, school_id: campus }, { ...receipt, campus_id: campus },
+    { ...receipt, rows: [first, { ...second, id: child }] }, { ...receipt, rows: [first, { ...second, id: '' }] },
+    { ...receipt, rows: [second, first] }, { ...receipt, rows: [first] },
+    { ...receipt, rows: [first, { ...second, tracking_mode: 'individual' }] },
+  ]) {
+    assert.throws(() => setupCsvReceipt(invalid, recovered));
+    assert.throws(() => setupCsvRefreshPath(invalid, action));
+  }
 });

@@ -11,7 +11,7 @@ const compiled = ts.transpileModule(readFileSync(new URL('../src/ui/components.t
 const exports: Record<string, any> = {};
 const dependencies: Record<string, any> = {
   react: { ...React, useState: (value: unknown) => [value, () => {}] }, 'react/jsx-runtime': require('react/jsx-runtime'),
-  'react-native': { View: 'native-view', Text: 'native-text', TextInput: 'native-input', Pressable: 'native-button', StyleSheet: { create: (value: unknown) => value, hairlineWidth: 1 } },
+  'react-native': { Platform: { OS: 'web' }, View: 'native-view', Text: 'native-text', TextInput: 'native-input', Pressable: 'native-button', StyleSheet: { create: (value: unknown) => value, hairlineWidth: 1 } },
   'react-native-screens/experimental': {}, 'expo-router/react-navigation': {}, 'react-native-safe-area-context': {},
   './native-tab-insets-context': {}, './campus-tabs-options': {}, './theme': { useTheme: () => ({ colors: { row: '#eee', surface: '#fff', surfaceSoft: '#eee', border: '#777', ink: '#111', muted: '#555' } }) },
   './Icon': { Icon: () => null }, './ExecutionBanner': {}, './theme-tokens': { themeRadii: { radiusControl: 16 } }, './AssistantMark': { BrandLoadingIcon: () => null },

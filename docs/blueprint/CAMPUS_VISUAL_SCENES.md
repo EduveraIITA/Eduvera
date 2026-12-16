@@ -498,10 +498,20 @@ campus or a representation of IIITA's actual interiors.
 
 Owner approval, 28 October 2026: a mapped building offers Add a floor plan in the
 same editor. The person chooses an existing floor or supplies a new floor name,
-then uploads one rights-confirmed raster plan. Notes, codes and finer adjustments
+then uploads one rights-confirmed raster plan or previews a PDF page or ASCII DXF drawing. Notes, codes and finer adjustments
 remain optional. The image provider returns bounded room/corridor polygons and
 visual openings as needs-review suggestions. New floor and room identities are
 not invented by the model or represented by provisional canonical UUIDs.
+
+PDF intake renders a selected page into a bounded private PNG with Poppler.
+ASCII DXF previews render lines, straight lightweight polylines, circles and
+arcs. The form identifies any omitted entities and suggests a PDF export for
+drawings that rely on blocks or annotations. Native DWG and binary DXF require
+conversion in the issuing CAD application. Previewing does not persist the
+submitted document or mutate the campus. The existing private image upload
+stores the chosen tracing raster after review. Keep the original engineering
+file with its owner. PDF page selection is bounded to pages 1–100 and one floor
+per preview. There is no automatic publication or dimension certification.
 
 The scoped proposal merges into the existing campus draft without replacing its
 source or unrelated geometry. The person may align the whole floor, correct
@@ -526,7 +536,10 @@ services and captured/manual-image substitute apply in Simulation as in other im
 When an authorized administrator opens a campus with no drawing or a saved
 blank manual draft and no publication, show the boundary map. The administrator can explicitly center it on their
 device location, search by full campus name, or enter a coordinate. Send the
-drawn boundary only when the administrator requests a draft. Keep location
+drawn boundary only when the administrator requests a generated draft.
+Drawing uses the coordinate view while tiles load or fail. **Use outline only**
+keeps the boundary as an editable local draft without contacting a feature
+provider. Keep location
 permission optional and retain the existing plan/GeoJSON and manual paths.
 Campuses with a substantive draft or publication use their existing entry points.
 An administrator can deliberately start from the map in the draft editor after
@@ -602,9 +615,14 @@ intake for a campus with public footprints. Aerial or site plan intake remains
 the source option when local map coverage is poor. Simulation uses a labeled
 offline practice map and a run-local proposal with the same review controls.
 
-Image intake requires explicit rights confirmation and a PNG/JPEG/WebP no larger
-than 4 MiB. Source images stay in the selected world's store. The approved provider
-is Vertex, `gemini-3.1-flash-lite`, global region, with server-side application
+Aerial and site-plan image intake requires rights confirmation and accepts
+PNG, JPEG, WebP and single-page TIFF (`.tif` or `.tiff`) up to 4 MiB. The picker
+checks the image bytes, including when the operating system supplies a generic
+file type. TIFF is converted to a bounded PNG for display and tracing. The upload
+receipt identifies the exact original file separately from the rendered image.
+The selected world stores the converted TIFF raster and the original file
+fingerprint. GeoTIFF coordinates and embedded metadata are discarded. Other
+supported formats retain their image bytes. The approved provider is Vertex, `gemini-3.1-flash-lite`, global region, with server-side application
 default credentials. Images and notes are untrusted data. The model can emit only
 bounded geometry proposals; schema validation rejects invalid polygons, unexpected
 properties, arbitrary assets and oversized responses. No model tool execution or
@@ -621,13 +639,52 @@ selection. Bounded Overpass requests retrieve source geometry; unrecognised/miss
 features are not replaced by a fabricated campus. Provider timeouts and partial
 responses fail visibly. Names and geometry may be incomplete or outdated; nearby
 features must be reviewed. Attribution is retained in the published scene.
-GeoJSON import requires source attribution and rights confirmation. Unsupported
-holes/complex geometry are omitted with an explanation instead of filled silently.
+GeoJSON import requires source attribution and rights confirmation. A supported
+courtyard footprint becomes editable solid wings with a shared source identity
+and an open centre. Malformed or unsupported geometry is reported. The editor's
+HTML shapes source accepts bounded rectangles and simple CSS polygons and
+translates them into ordinary editable draft shapes. Markup and styles are never
+rendered by the browser.
 
 Google Maps screenshots are not a supported automated extraction source. The
-institution should provide imagery it has rights to use or use open map data.
-There is no scraping/downloading arbitrary user URLs. A deployment-owned HTTPS
-Overpass endpoint can replace the public development endpoint.
+institution can upload an authorized overhead satellite image, aerial photo or
+campus plan under **Aerial / plan**. A failed or empty map import asks whether
+the operator has an aerial image and opens the attachment flow directly. Enabled
+Gemini visual tracing makes relative-coordinate proposals for visible roofs,
+roads, paths, lawns, courts, water, parking and tree canopies. The OpenFreeMap
+import likewise keeps source-backed landscape, ground and gate geometry where
+the tiles provide it. The image stays as
+a tracing reference. The aerial draft is an alternate import source, so it
+does not align with or automatically merge into an existing geographic map.
+Review outlines, especially under trees and shadows, before saving. Dimensions,
+floors, room locations and building uses require separate authoritative evidence.
+
+The marked-area result shows its sources even when the map import succeeds.
+It reports how many features had source names, how many building groups had
+explicit floor counts, whether public research ran, and whether aerial imagery
+was used. Those counts describe the import and stay with the saved draft. A
+visible aerial attachment opens the existing authorized image intake. Tracing a
+replacement source is undoable before saving.
+
+An explicitly selected public map match inside the outline can prefill the
+public campus name and turn on the visible public research option. The operator
+can turn it off before generating. A manually outlined site requires a public
+name and an explicit selection. Gemini can read an optional public plan link.
+Source-linked suggestions await review and stay separate from map geometry and
+institution records. A lookup with no usable evidence leaves the editable map
+available. The draft stores the research outcome. Keyless search suggestions
+are shown for review during the import session.
+
+Map names follow source tags or an exact shared OpenStreetMap identity. With
+a deployment-owned Overpass endpoint, OpenFreeMap footprints can use explicit
+names and building levels from that exact OSM feature. Tile render heights
+remain illustrative where no level count is available. Unknown floors stay
+unset in the inspector. See the [OpenMapTiles building
+schema](https://openmaptiles.org/docs/schema/#building) and the [OpenStreetMap
+level tag](https://wiki.openstreetmap.org/wiki/Key:building:levels).
+
+Simulation uses captured or fictional geometry and shows that public sources
+were skipped. It does not contact Live imagery, AI or public search.
 
 ## Simulation and resource boundaries
 
@@ -786,13 +843,70 @@ research, source tests or the owner's separate web-retirement device waiver prov
 this sensor-dependent outcome. The [research brief receipt](../../artifacts/indoor-navigation-planning-20261030/research-brief.json)
 records this target and its currently open gates without selecting a supplier.
 
+### Draft layout controls
+
+A deployment can select OpenFreeMap as the source for drawn-area imports.
+Available OpenStreetMap footprints, roads, paths and water are clipped or
+filtered using the existing boundary rules, then enter the same editable
+draft and review flow. The source attribution and possible gaps at tile edges
+remain attached to the draft. Optional AI asks grounded questions about the
+names and uses of imported features. The user checks those details before
+linking places or publishing. Campus-name search uses its configured Overpass
+provider. Simulation continues to use isolated map proposals.
+[OpenFreeMap source and attribution](https://openfreemap.org/)
+
+The guided campus preview exposes **Edit campus drawing** directly. It opens
+the Plan editor with the current draft. In **Map building interiors**, **Draw a
+room** starts the existing two-corner placement on the chosen floor after the
+user names the room. A file or description is optional. **Save floor draft**
+uses the same reviewed room and floor path as guided placement. Cancelling an
+unfinished room leaves earlier floor edits available.
+
+The editor has a full-width app bar and uses the available signed-in workspace.
+Shared Back retains the draft exit guard. The primary workspace destinations
+return when the editor closes. The asset library is tucked against the left
+edge on wider layouts. Add opens the same library in a short tray on phones.
+The default list includes the complete catalogue with common assets first.
+Each row has an icon and name. Search and category selection remain available
+above the scrollable list. Camera and view controls sit on the map. Save draft
+is primary for an edited draft, and Review & publish is primary for a saved draft.
+Existing source and receipt recovery remain available.
+
+Selecting a placed feature opens its properties beside the map. The wide
+editor keeps the asset library on the left and the properties on the right.
+On phones, the properties open in a bounded tray. Closing them keeps the
+selection and unsaved edits available on the canvas.
+
+The outdoor draft Plan uses a theme-aware grid, distinct asset colours and
+bounded labels. A campus boundary has a subdued fill and visible perimeter.
+Choose an asset, then click or tap its location. Drag from the library for a
+footprint preview and exact placement. Holding a drag near the visible canvas
+edge pans the map. Releasing over editor controls or outside the canvas
+cancels placement.
+
+For a walkway, road or wall, mark the start, the turns and the end, then finish
+the path. Dragging a line from the library sets its first point. Undo point
+corrects the latest turn, and Cancel leaves the draft unchanged. Point-by-point
+input supports precise corrections and keeps drag-to-pan available during
+drawing. [QGIS line digitizing reference](https://docs.qgis.org/3.44/en/docs/user_manual/working_with_vector/editing_geometry_attributes.html)
+
+Drag a selected feature to move it and use a corner handle to resize it
+proportionally. A round handle rotates a feature that has a visible orientation.
+The editor also offers a 90° action. Outlines preview each edit and a completed
+gesture creates one undoable draft change. Dragging the background pans and
+pinching zooms. The Pan tool moves the map over a selected illustration. On the
+web, Space with drag pans and the wheel zooms around the pointer. Fit frames
+the drawing in the area left by open controls. Item details retain numeric
+controls and tracing. 2.5D previews the same geometry. Placement and transforms
+use the existing illustration draft, validation and review rules.
+
 ### Smallest understandable operator journey
 
 Navigation-only setup asks for the venue, its physical buildings/floors and useful
 destinations, not students, classes, attendance or a complete organisation model.
 Reuse the existing campus/topology, reviewed-place batch, scene editor and guided
 setup. Do not create another map editor, frontend, place catalogue or public copy
-of the operational graph. Existing raster intake is implemented; batch PDF intake,
+of the operational graph. Single-page raster, PDF and ASCII DXF intake is implemented; batch PDF intake,
 proposed route authoring and provider survey integration remain new work.
 
 1. **Choose the venue.** Reuse its canonical campus, locate its real boundary and

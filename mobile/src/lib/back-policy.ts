@@ -132,7 +132,13 @@ export function campusTransitionKind(fromHref: string, toHref: string): CampusTr
   if (from.pathname !== to.pathname) return from.pathname.startsWith(to.pathname.replace(/\/$/, '') + '/') ? 'return' : 'open';
   const before = identities(from), after = identities(to);
   if (JSON.stringify(before) === JSON.stringify(after)) return 'update';
-  if (before.length && after.length < before.length && after.every(([key, value]) => before.some(([oldKey, oldValue]) => oldKey === key && oldValue === value))) return 'return';
+  if (before.length && after.length < before.length && after.every(([key, value]) => before.some(([oldKey, oldValue]) => oldKey === key && oldValue === value))) {
+    // Leaving a new scheme for the Policies tab is a different destination,
+    // not a request to pop back to its retained Schemes list.
+    if (from.pathname === '/areas/reports/remarks' && from.searchParams.get('create') === 'scheme' &&
+        to.searchParams.get('view') === 'policies' && from.searchParams.get('view') !== 'policies') return 'open';
+    return 'return';
+  }
   return 'open';
 }
 /** Cold links have an explicit owning destination; origin history always wins. */

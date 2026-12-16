@@ -186,11 +186,11 @@ export class NoticesService {
 
   private async authoringReferences(db: Db, user: AuthUser, scope: Pick<ActorScope, "school_id" | "role">) {
     const rows = scope.role === "admin" ? (await sql<{ id: string; name: string }>`
-      SELECT section.id,concat('Class ',section.grade,section.section) AS name
+      SELECT section.id,academic_class_label(section.cohort_kind,section.grade,section.section) AS name
       FROM class_sections section WHERE section.school_id=${scope.school_id}::uuid
       ORDER BY section.academic_year DESC,section.grade,section.section,section.id
     `.execute(db)).rows : (await sql<{ id: string; name: string }>`
-      SELECT section.id,concat('Class ',section.grade,section.section) AS name
+      SELECT section.id,academic_class_label(section.cohort_kind,section.grade,section.section) AS name
       FROM class_sections section WHERE section.school_id=${scope.school_id}::uuid
         AND staff_has_class_permission(section.school_id,${user.id}::uuid,'messages.send',section.id)
       ORDER BY section.academic_year DESC,section.grade,section.section,section.id

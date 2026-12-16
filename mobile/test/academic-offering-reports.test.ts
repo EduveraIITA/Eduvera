@@ -14,6 +14,8 @@ import * as presentation from '../../packages/contracts/src/result-presentation'
 import * as attention from '../src/lib/report-attention';
 import * as marksheet from '../src/lib/published-marksheet';
 import * as temporal from '../src/lib/browser-temporal';
+import * as workspaceLabels from '../src/lib/workspace-labels';
+import * as assessmentPresentation from '../src/lib/assessment-presentation';
 import { createChunkedNativePendingStorage } from '../src/lib/native-pending-action';
 
 const require=createRequire(import.meta.url),id=(value:number)=>`00000000-0000-4000-8000-${String(value).padStart(12,'0')}`;
@@ -26,7 +28,7 @@ const workspace:Extract<AcademicReportWorkspace,{mode:'admin'}>={mode:'admin',sc
 const detail:GradingSchemeDetail={scheme:summary,bands:[],subjects:[],components:[]};
 const batch:ReportBatchDetail={batch:{id:batchId,scheme_id:schemeId,scheme_name:summary.name,class_name:summary.class_name,term_name:'Semester I',review_mode:'independent',sequence:1,status:'draft',revision:1,correction_reason:'',generated_at:'2026-11-01T10:00:00Z',published_at:null,learner_count:1,incomplete_count:0,result_policy:snapshot,programme_key:'MTECH',term_index:1,class_section_id:null,context_kind:'learning_offering',offering_ids:[courseA,courseB],academic_year:'2026-27',review_note:'',publication_note:''},students:[{id:rowId,student_id:null,learner_id:personId,person_id:personId,first_name:'Anaya',last_name:'Rao',admission_number:null,roll_number:null,outcome:'complete',overall_percentage:'80',overall_grade:'P',gpa:'10',class_teacher_comment:'',principal_comment:'',comment_revision:1}],subjects:[],components:[]};
 
-type Input={value:string;disabled?:boolean;editable?:boolean;onChange?(value:string):void;onChangeText?(value:string):void;options?:Array<{value:string;label:string}>};
+type Input={value:string;disabled?:boolean;editable?:boolean;showLabel?:boolean;placeholder?:string;onChange?(value:string):void;onChangeText?(value:string):void;options?:Array<{value:string;label:string}>};
 type Button={title:string;disabled?:boolean;busy?:boolean;onPress():unknown};
 function load(file:string,dependencies:Record<string,unknown>,internal?:string){
   const source=readFileSync(new URL(`../${file}`,import.meta.url),'utf8'),code=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
@@ -36,7 +38,7 @@ async function mounted(file:string,name:string,initial:Record<string,unknown>,de
   const {JSDOM}=require('jsdom'),dom=new JSDOM('<div id="root"></div>');const previous={window:globalThis.window,document:globalThis.document,IS_REACT_ACT_ENVIRONMENT:(globalThis as {IS_REACT_ACT_ENVIRONMENT?:boolean}).IS_REACT_ACT_ENVIRONMENT};Object.assign(globalThis,{window:dom.window,document:dom.window.document,IS_REACT_ACT_ENVIRONMENT:true});
   const inputs=new Map<string,Input>(),choices=new Map<string,Input>(),buttons=new Map<string,Button>();
   const Box=({children,title}:React.PropsWithChildren<{title?:string}>)=>React.createElement('div',null,title?React.createElement('h3',null,title):null,children);
-  const Field=({label,...props}:Input&{label:string})=>{inputs.set(label,props);return React.createElement('input',{'data-field':label,'aria-label':label,value:props.value,readOnly:true,disabled:props.editable===false});};
+  const Field=({label,...props}:Input&{label:string})=>{inputs.set(label,props);return React.createElement('input',{'data-field':label,'aria-label':label,value:props.value,placeholder:props.placeholder,readOnly:true,disabled:props.editable===false});};
   const Choice=({label,...props}:Input&{label:string})=>{choices.set(label,props);return React.createElement('select',{'data-choice':label,'aria-label':label,value:props.value,disabled:props.disabled,onChange(){ }},props.options?.map(option=>React.createElement('option',{key:option.value,value:option.value},option.label)));};
   const Control=(props:Button)=>{buttons.set(props.title,props);return React.createElement('button',{'data-button':props.title,disabled:props.disabled||props.busy,onClick:props.onPress},props.title);};
   const Row=({title,detail,onPress}: {title:string;detail?:string;onPress?():void})=>onPress?React.createElement(Control,{title,onPress}):React.createElement('p',null,title,' ',detail);
@@ -52,6 +54,17 @@ async function mounted(file:string,name:string,initial:Record<string,unknown>,de
 const writer=(run:(input:unknown)=>Promise<unknown>)=>({locked:false,busy:false,run});
 const forms='src/features/reports/AcademicReportForms.tsx',href='/areas/reports/remarks?create=scheme',root=`/api/v1/schools/${campus}/academic-reports`;
 
+test('scheme prerequisite opens policies only while the current editor is unlocked',async()=>{
+  let opened=0;
+  await mounted(forms,'ReportSchemeForm',{root,href,writer:writer(async()=>{}),data:{...workspace,policies:[]},onDirtyChange(){},onOpenPolicies(){opened++;}},{},async h=>{
+    assert.match(h.text(),/Create and activate a grading policy/);
+    await h.press('Open grading policies');assert.equal(opened,1);
+    await h.render({disabled:true});assert.equal(h.button('Open grading policies')?.disabled,true);
+    await h.render({disabled:false,writer:{...writer(async()=>{}),locked:true}});assert.equal(h.button('Open grading policies')?.disabled,true);
+    await h.render({writer:writer(async()=>{}),data:workspace});assert.equal(h.button('Open grading policies'),undefined);
+  });
+});
+
 test('course report reads retain exact audience and canonical person identity without a student projection',()=>{
   assert.equal(policy.reportWorkspaceMatches(workspace),true);assert.equal(policy.reportSchemeMatches(detail,schemeId,workspace),true);
   const source={...workspace,batches:[batch.batch]};assert.equal(policy.reportBatchMatches(batch,batchId,source),true);
@@ -62,9 +75,35 @@ test('course report reads retain exact audience and canonical person identity wi
   const input={offeringId:courseA,subjectId:subject,credits:4,courseCode:'CS501',components:[{code:'FINAL',name:'Final',weight_percentage:100,assessment_ids:[assessmentA]}]};
   assert.equal(policy.subjectPlanError(input,detail,workspace),null);assert.ok(policy.subjectPlanError({...input,credits:2},detail,workspace));assert.ok(policy.subjectPlanError({...input,components:[{...input.components[0]!,assessment_ids:[assessmentB]}]},detail,workspace));
 });
+test('grading policy labels and validation stay near the action while preserving review and draft payload',async()=>{
+  const sent:any[]=[];await mounted(forms,'ReportPolicyForm',{root,href,writer:writer(async input=>{sent.push(input);}),onDirtyChange(){}},{},async h=>{
+    for(const label of ['Result format','Decimal places','Subject weighting','Absent result'])assert.equal(h.choice(label)?.showLabel,true,label);
+    assert.equal((h.document.querySelector('[data-field="Policy name"]') as HTMLInputElement).placeholder,'e.g. Term grading');
+    assert.equal((h.document.querySelector('[data-field="Policy code"]') as HTMLInputElement).placeholder,'e.g. TERM-GRADE');
+    await h.choose('Policy setup','bands');await h.press('Review policy');
+    const button=h.document.querySelector('[data-button="Review policy"]')!;
+    assert.match(button.previousElementSibling?.textContent??'',/Provide a policy name and code/);
+    assert.equal([...h.document.querySelectorAll('p')].filter(node=>node.textContent?.includes('Provide a policy name and code')).length,1);
+    await h.choose('Policy setup','review');
+    assert.match(h.document.querySelector('[data-choice="Policy setup"]')?.nextElementSibling?.textContent??'',/Provide a policy name and code/);
+    assert.equal([...h.document.querySelectorAll('p')].filter(node=>node.textContent?.includes('Provide a policy name and code')).length,1);
+    await h.fill('Policy name','Term grading');await h.fill('Policy code','term-grade');await h.choose('Result format','gpa');
+    assert.equal(h.choice('Failed courses')?.showLabel,true);assert.equal(h.choice('Subject weighting')?.value,'credit_weighted');
+    await h.press('Review policy');assert.ok(h.button('Create draft policy'));assert.equal(sent.length,0);
+    await h.press('Create draft policy');assert.equal(sent.length,1);assert.equal(sent[0].body.name,'Term grading');assert.equal(sent[0].body.code,'TERM-GRADE');assert.equal(sent[0].body.configuration.result_format,'gpa');
+  });
+  await mounted(forms,'ReportPolicyForm',{root,href,writer:writer(async()=>{}),source:workspace.policies![0],onDirtyChange(){}},{},async h=>{
+    assert.equal((h.document.querySelector('[data-field="Policy name"]') as HTMLInputElement).value,'Institute GPA');
+    assert.equal((h.document.querySelector('[data-field="Policy code"]') as HTMLInputElement).value,'GPA');
+    assert.equal((h.document.querySelector('[data-field="Policy code"]') as HTMLInputElement).disabled,true);
+  });
+});
 test('mounted scheme creation reviews multiple explicit courses and blocks a source change after review',async()=>{
   const sent:any[]=[];await mounted(forms,'ReportSchemeForm',{root,href,writer:writer(async input=>{sent.push(input);}),data:workspace,onDirtyChange(){}},{},async h=>{
-    await h.choose('Report audience','learning_offering');await h.choose('Term',term);await h.choose('Add course offering',courseA);await h.choose('Add course offering',courseB);
+    for(const label of ['Term','Class','Grading policy','Approval'])assert.equal(h.choice(label)?.showLabel,true,label);
+    assert.equal((h.document.querySelector('[data-field="Scheme name"]') as HTMLInputElement).placeholder,'e.g. Term 1 progress');
+    assert.equal((h.document.querySelector('[data-field="Scheme code"]') as HTMLInputElement).placeholder,'e.g. TERM1');
+    await h.choose('Report audience','learning_offering');assert.equal(h.choice('Add course offering')?.showLabel,true);await h.choose('Term',term);await h.choose('Add course offering',courseA);await h.choose('Add course offering',courseB);
     await h.fill('Scheme name','Semester I progress');await h.fill('Scheme code','SEM1');await h.choose('Grading policy',snapshot.policy_id);await h.fill('Programme key','MTECH');await h.fill('Term number','1');await h.press('Review scheme');
     assert.match(h.text(),/2 course offerings/);assert.match(h.text(),/CS501/);assert.match(h.text(),/CS502/);
     await h.render({data:{...workspace,references:{...workspace.references,offerings:[{...offerings[0]!,revision:2},offerings[1]!]}}});assert.equal(h.button('Create draft scheme')?.disabled,true);assert.equal(sent.length,0);
@@ -99,10 +138,43 @@ test('generic report command receipts bind selected offerings and canonical lear
 function screenDependencies(extra:Record<string,unknown>={}) {
   const Empty=()=>null;
   extra = {
-    '../lib/back-policy': {}, ...extra,
+    '../lib/back-policy': {}, '../lib/workspace-labels': workspaceLabels, '../lib/assessment-presentation': assessmentPresentation, ...extra,
   };
   return {'../ui/icon-semantics':{},'../lib/use-operation-context':{useOperationContext:()=>()=>()=>{}},'../ui/BackNavigation':{ScreenBack:Empty,useScreenExitGuard(){},useCampusNavigation:()=>({})},'../ui/Alert':{Alert:{alert(){}}},'../../../packages/contracts/src/workspace-normalizer':{},'../../../packages/contracts/src/result-presentation':presentation,'../auth/SessionProvider':{},'../lib/api':{},'../lib/native-pending-action':{},'../lib/query':{},'../lib/academic-report-policy':policy,'../lib/academic-report-context':context,'../lib/academic-report-command':commands,'../lib/report-attention':attention,'../lib/use-report-attention':{useReportAttention(){}},'../ui/theme':{},'./reports/PrintMarksheetControls':{},'./reports/AcademicReportForms':{PolicyDetails:Empty},'./reports/useAcademicReportCommand':{},'./ResourcesScreen':{DomainPages:Empty,DomainText:({children}:React.PropsWithChildren)=>React.createElement('p',null,children)},'./AssessmentsScreen':{},'./AssessmentScheduleAmendmentScreen':{},'../lib/assessment-schedule-amendments':{},'../lib/assessment-authoring':{},'./AssessmentAuthoringScreen':{},'./AssessmentExamDayScreen':{},'./AssessmentEvidenceScreen':{},'../lib/assessment-operations':{},'./assessments/AssessmentViews':{AssessmentPages:Empty},...extra};
 }
+test('the report prerequisite routes through the existing dirty-change confirmation',async()=>{
+  const destinations:string[]=[], prompts:Array<Array<{text:string;style?:string;onPress?:()=>void}>>=[];
+  const fakeForm=({onDirtyChange,onOpenPolicies}:{onDirtyChange(value:boolean):void;onOpenPolicies():void})=>{
+    const [name,setName]=React.useState('');
+    React.useEffect(()=>{onDirtyChange(!!name);return()=>onDirtyChange(false);},[name,onDirtyChange]);
+    return React.createElement('div',null,React.createElement('input',{'data-test':'draft',value:name,readOnly:true}),
+      React.createElement('button',{'data-test':'dirty',onClick:()=>setName('Synthetic draft')},'Edit'),
+      React.createElement('button',{'data-test':'policies',onClick:onOpenPolicies},'Open grading policies'));
+  };
+  const deps=screenDependencies({
+    '../auth/SessionProvider':{useSession:()=>({user:{id:personId}})},
+    '../lib/query':{useApi:(path:string|null)=>({data:path?{...workspace,policies:[]}:undefined,isPending:false,isRefetching:false,refetch:async()=>{}})},
+    '../ui/Alert':{Alert:{alert:(_title:string,_message:string,buttons:Array<{text:string;style?:string;onPress?:()=>void}>)=>prompts.push(buttons)}},
+    './reports/AcademicReportForms':{ReportSchemeForm:fakeForm},
+    './reports/useAcademicReportCommand':{useAcademicReportCommand:()=>({...writer(async()=>{}),ready:true})},
+  });
+  const current='/areas/reports/remarks?view=schemes&create=scheme';
+  await mounted('src/features/ReportsScreen.tsx','TestComponent',{href:current,schoolId:campus,onNavigate:(target:string)=>destinations.push(target)},deps,async h=>{
+    const button=(name:string)=>h.document.querySelector(`[data-test="${name}"]`) as HTMLButtonElement;
+    assert.ok(button('policies'));await act(async()=>button('policies').click());
+    assert.equal(destinations.length,1);assert.equal(new URL(destinations[0]!,'https://thatcampus.invalid').searchParams.get('view'),'policies');
+    await act(async()=>button('dirty').click());await act(async()=>button('policies').click());
+    assert.equal(destinations.length,1);assert.equal(prompts.length,1);
+    assert.equal(prompts[0]![0]!.style,'cancel');assert.equal(prompts[0]![1]!.style,'destructive');
+    assert.equal((h.document.querySelector('[data-test="draft"]') as HTMLInputElement).value,'Synthetic draft');
+    await act(async()=>button('policies').click());assert.equal(prompts.length,2);
+    await act(async()=>prompts[1]![1]!.onPress?.());assert.equal(destinations.length,2);
+    // The source remains mounted while the destination is open. Confirmed discard
+    // must reset that retained editor rather than return an unguarded stale draft.
+    assert.equal((h.document.querySelector('[data-test="draft"]') as HTMLInputElement).value,'');
+    assert.equal(new URL(destinations[1]!,'https://thatcampus.invalid').searchParams.get('view'),'policies');
+  },'AcademicReports');
+});
 test('mounted release remarks save the canonical learner endpoint and retain entered text while a writer is blocked',async()=>{
   const sent:any[]=[],save=writer(async input=>{sent.push(input);});
   await mounted('src/features/ReportsScreen.tsx','TestComponent',{detail:batch,root,href,writer:save,disabled:false,canCoordinate:true,receipt:null,onDirtyChange(){}},screenDependencies(),async h=>{
@@ -120,9 +192,44 @@ test('mounted multi-course scheme cannot activate while a selected course has no
     await h.render({detail:{...detail,subjects:[first,second]}});assert.match(h.text(),/2 of 2 selected courses/);assert.equal(h.button('Activate grading scheme')?.disabled,false);assert.match(h.text(),/CS501/);assert.match(h.text(),/CS502/);
   },'ReportScheme');
 });
+test('active scheme labels the exact Reports return and keeps correction examples out of the draft', async () => {
+  const active = { ...summary, status: 'active' as const, report_count: 1 };
+  const exactDetail = { ...detail, scheme: active };
+  const exactWorkspace = { ...workspace, schemes: [active] };
+  const parent = `/areas/reports/remarks?view=schemes&status=all&offering_id=${courseA}`;
+  const current = `${parent}&scheme=${schemeId}`;
+  let back: { fallbackHref: string; title: string; titleWhenReturningToFallback?: boolean; onPress?: () => void } | undefined;
+  let dirty = false;
+  const deps = screenDependencies({
+    '../auth/SessionProvider': { useSession: () => ({ user: { id: personId } }) },
+    '../lib/query': { useApi: (path: string | null) => ({ data: path?.includes('/schemes/') ? exactDetail : path ? exactWorkspace : undefined }) },
+    './reports/useAcademicReportCommand': { useAcademicReportCommand: () => writer(async () => assert.fail('Draft inspection must not generate reports')) },
+    '../ui/BackNavigation': {
+      ScreenBack: (props: typeof back) => { back = props; return null; },
+      useCampusNavigation: () => ({}),
+      useScreenExitGuard: (state: { dirty: boolean }) => { dirty = state.dirty; },
+    },
+  });
+  await mounted('src/features/ReportsScreen.tsx', 'TestComponent', { href: current, schoolId: campus, onNavigate() { assert.fail('Editing must not navigate'); } }, deps, async h => {
+    assert.equal(back?.fallbackHref, parent);
+    assert.equal(back?.title, 'Back to reports');
+    assert.equal(back?.titleWhenReturningToFallback, true);
+    assert.equal(back?.onPress, undefined, 'the shared navigation owner remains in control');
+    const correction = h.document.querySelector<HTMLInputElement>('[data-field="Correction reason"]')!;
+    assert.equal(correction.placeholder, 'e.g. A published assessment mark was corrected.');
+    assert.equal(correction.value, '');
+    assert.equal(dirty, false);
+    assert.equal(h.button('Generate draft reports')?.disabled, true);
+    await h.fill('Correction reason', 'Verified source mark correction');
+    assert.equal(dirty, true);
+    assert.equal(h.button('Generate draft reports')?.disabled, false);
+    assert.equal(back?.fallbackHref, parent);
+  }, 'AcademicReports');
+});
+
 test('mounted canonical own cards use both mine readers, open the exact report and print with a person target',async()=>{
   const learner={learner_id:personId,person_id:personId,student_id:null,first_name:'Anaya',last_name:'Rao',admission_number:null};
-  const report:OwnReportCards['reports'][number]={report_student_id:rowId,batch_id:batchId,sequence:1,published_at:'2026-11-02T10:00:00Z',correction_reason:'',scheme_id:schemeId,scheme_name:summary.name,term_name:'Semester I',academic_year:'2026-27',class_name:null,outcome:'complete',overall_percentage:'80',overall_grade:'P',gpa:'10.0000',cgpa:'10.0000',result_policy:snapshot,class_teacher_comment:'Reviewed course progress',principal_comment:'',subjects:[{id:id(20),subject_name:'Computing',color:'#447755',icon:'book',outcome:'complete',percentage:'80',grade:'P',passed:true,grade_points:'10.0000',credits:'4.0000',course_code:'CS501',assessment_ids:[assessmentA]}]};
+  const report:OwnReportCards['reports'][number]={report_student_id:rowId,batch_id:batchId,sequence:1,published_at:'2026-11-02T10:00:00Z',correction_reason:'',scheme_id:schemeId,scheme_name:summary.name,term_name:'Semester I',academic_year:'2026-27',class_section_id:null,class_name:summary.name,outcome:'complete',overall_percentage:'80',overall_grade:'P',gpa:'10.0000',cgpa:'10.0000',result_policy:snapshot,class_teacher_comment:'Reviewed course progress',principal_comment:'',subjects:[{id:id(20),subject_name:'Computing',color:'#447755',icon:'book',outcome:'complete',percentage:'80',grade:'P',passed:true,grade_points:'10.0000',credits:'4.0000',course_code:'CS501',assessment_ids:[assessmentA]}]};
   const ownReports:OwnReportCards={learner,reports:[report]},ownResults={learner,results:[]},paths:string[]=[],navigated:string[]=[];
   let reportResponse=ownReports;
   const initialHref=`/areas/reports/progress?scope=mine&person_id=${personId}`;
@@ -136,6 +243,9 @@ test('mounted canonical own cards use both mine readers, open the exact report a
     const button=[...h.document.querySelectorAll('button')].find(item=>item.textContent===summary.name)!;assert.ok(button);await act(async()=>button.click());
     assert.match(navigated[0]!,new RegExp(`report_batch_id=${batchId}`));await h.render({href:navigated[0]});assert.match(h.text(),/Person-bound print/);assert.equal(h.document.querySelector('[data-print-person]')?.getAttribute('data-print-person'),personId);
     assert.match(h.text(),/CGPA: 10\.00(?:Subjects|$|\s)/);assert.match(h.text(),/10\.00 grade points · 4 credits/);assert.doesNotMatch(h.text(),/10\.0000|4\.0000/);
+    assert.doesNotMatch(h.text(),/Class: Semester I progress/);
+    reportResponse={...ownReports,reports:[{...report,class_section_id:id(13),class_name:'Section A'}]};await h.render({});assert.match(h.text(),/Class: Section A/);
+    reportResponse={...ownReports,reports:[{...report,class_section_id:undefined,class_name:'Legacy class'}]};await h.render({});assert.match(h.text(),/Class: Legacy class/);
     const original=JSON.stringify(report);reportResponse={...ownReports,reports:[{...report,gpa:'0.0000',cgpa:'0.0000',subjects:[{...report.subjects[0]!,grade_points:'0.0000',credits:'4.2500'}]}]};await h.render({});assert.match(h.text(),/Published result 0\.00/);assert.match(h.text(),/CGPA: 0\.00/);assert.match(h.text(),/0\.00 grade points · 4\.25 credits/);
     reportResponse={...ownReports,reports:[{...report,result_policy:{...snapshot,configuration:{...snapshot.configuration,bands:snapshot.configuration.bands.map(band=>({...band,grade_points:band.passed?9.995:0}))}},subjects:[{...report.subjects[0]!,grade_points:'9.9950'}]}]};await h.render({});assert.match(h.text(),/Published result 10\.00/);assert.match(h.text(),/10\.00 grade points/);assert.doesNotMatch(h.text(),/9\.99 grade points/);
     reportResponse={...ownReports,reports:[{...report,gpa:null,cgpa:null,subjects:[{...report.subjects[0]!,grade_points:null,credits:null}]}]};await h.render({});assert.doesNotMatch(h.text(),/CGPA:|0\.00 grade points|0 credits/);assert.equal(JSON.stringify(report),original);
@@ -179,4 +289,30 @@ test('mounted batch preview uses frozen precision for GPA and points with compac
     await h.render({detail:{...selected,students:[{...selected.students[0]!,gpa:'0.0000',cgpa:'0.0000'}],subjects:[{...subjectRow,grade_points:'0.0000'}]}});assert.match(h.text(),/CGPA: 0\.00/);assert.match(h.text(),/Result: 0\.00 grade points/);
     await h.render({detail:{...selected,students:[{...selected.students[0]!,gpa:null,cgpa:null}],subjects:[{...subjectRow,grade_points:null,credits:null}]}});assert.doesNotMatch(h.text(),/CGPA:|0\.00 grade points|Credits: 0/);assert.match(h.text(),/Unknown grade points/);assert.equal(JSON.stringify(selected),original);
   },'ReportBatch');
+});
+
+test('published report disclosures show roll numbers only when recorded', async () => {
+  const learner = batch.students[0]!;
+  const selected: ReportBatchDetail = {
+    ...batch,
+    batch: { ...batch.batch, status: 'published', published_at: '2026-11-02T10:00:00Z', learner_count: 3 },
+    students: [
+      learner,
+      { ...learner, id: id(45), person_id: id(46), learner_id: id(46), first_name: 'Alex', last_name: 'Das', roll_number: 0, admission_number: 'ADM-7', gpa: '0' },
+      { ...learner, id: id(47), person_id: id(48), learner_id: id(48), first_name: 'Asha', last_name: 'Shah', roll_number: 14, admission_number: 'ADM-8', outcome: 'withheld', gpa: null },
+    ],
+  };
+  const deps = screenDependencies({ './reports/PrintMarksheetControls': {
+    PublishedPrintControls: ({ labels }: { labels: string[] }) => React.createElement('button', null, labels[0]),
+  } });
+  await mounted('src/features/ReportsScreen.tsx', 'TestComponent', {
+    detail: selected, root, href, writer: writer(async () => assert.fail('Rendering must not write')), disabled: false,
+    canCoordinate: true, receipt: null, onDirtyChange() {},
+  }, deps, async h => {
+    const headings = Array.from(h.document.querySelectorAll('h3')).filter(item => /Anaya|Alex|Asha/.test(item.textContent ?? ''));
+    assert.deepEqual(headings.map(item => item.textContent), ['Anaya Rao · 10.00 / 10', '0 · Alex Das · 0.00 / 10', '14 · Asha Shah · Withheld']);
+    assert.match(headings[0]?.parentElement?.textContent ?? '', /Admission: Not recorded/);
+    assert.match(headings[1]?.parentElement?.textContent ?? '', /Admission: ADM-7/);
+    for (const heading of headings) assert.match(heading.parentElement?.textContent ?? '', /Print this report/);
+  }, 'ReportBatch');
 });

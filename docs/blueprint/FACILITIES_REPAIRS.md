@@ -4,6 +4,12 @@ Status: owner-approved first-delivery contract, 24 October 2026. Implementation
 and acceptance evidence belong in `IMPLEMENTATION_PLAN.md`; this contract alone
 does not establish delivery or complete story 17.
 
+An intake rule may identify an active staff member for on-site repairs alongside
+a named app coordinator. The coordinator receives incoming work and records what
+happened. An offline assignment does not send an app task to the worker,
+acknowledge a report, or grant access to repair records. Existing reports retain
+their original intake rule and authorized handoffs.
+
 ## Person, outcome and operating experience
 
 A resident reports a leak, a teacher reports a broken classroom light, or a
@@ -23,7 +29,14 @@ Configuration asks only for an accountable handler, a closure verifier policy an
 optional emergency contact. No full hostel, department or asset inventory is a
 prerequisite. Current scope, authority and missing routing remain visible.
 
-Lists are finite, compact and source-backed. A detail explains the current status,
+Lists are finite, compact and source-backed. Selecting a campus narrows the
+list and totals to permitted reports with a linked place or item in that
+campus. When a report links both a place and an item, the reported place
+determines its campus even if the item moves. Item-only reports follow the
+item’s current campus. Work uses the same location rule and retains unlocated
+tasks. Reports without a linked location remain available in All campuses.
+The branch filter never infers or exposes a private location from a redacted
+report. A detail explains the current status,
 owner, expected time and next action together. Reporter and handler see different
 permitted actions on the same record, not separate portals/editors. Work links to
 the exact repair. Optional technical evidence uses the shared circled-i disclosure;
@@ -154,9 +167,34 @@ loading/empty/denied/error states and real UI interaction. Record automated,
 browser, physical-phone, hosted and owner acceptance separately.
 
 Temporary accommodation, reservations, actual moves, key issue/return, procurement,
-vendor billing, preventive maintenance and full service-team/escalation rule
+vendor billing, preventive maintenance and broader service-team escalation rule
 management are separate extensions unless explicitly verified in the delivery
 record. A checked repair alone is not the complete hostel story ending.
+
+### Urgent acceptance follow-up
+
+An authorized repair setup owner can configure a handler reminder and a later
+coordinator alert for new urgent reports in **Repair settings → Urgent repair
+follow-up**. Both settings are optional and off by default. Each enabled threshold
+takes 5 to 1,440 whole minutes. The owning rule revision is retained by the
+report. Existing repairs keep their configured settings.
+
+The existing school worker checks elapsed time against the current native
+routing receipt. It sends a neutral in-app update to the exact eligible
+handler, and a second role-based update only when there is a different eligible
+coordinator and the repair still awaits acceptance. Photos and verifier changes
+keep the existing clock. A reassignment of handler or coordinator, reopening for
+further work or ending external access starts a new period. Granted external
+jobs keep their own workflow. No new access, external message, assignment or
+acceptance is created. In-app monitoring complements the campus emergency
+contact. See [Google SRE on actionable alerts](https://sre.google/sre-book/monitoring-distributed-systems/).
+
+The worker and repair writer serialize on the same repair row. The versioned
+source, one decision per routing revision and notice kind, and exact-recipient
+outbox entry are committed together. The bell and refresh visibility recheck
+the current responsibility, account endpoint and repair state. Simulation
+uses the same worker against the isolated store at the selected virtual time.
+See [PostgreSQL explicit locking](https://www.postgresql.org/docs/17/explicit-locking.html).
 
 ## External technician work
 

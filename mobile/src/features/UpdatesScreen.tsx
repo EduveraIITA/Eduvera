@@ -1,6 +1,6 @@
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { Alert } from '../ui/Alert';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { TemporalField } from '../ui/TemporalField';
@@ -22,6 +22,7 @@ import { DomainPages, DomainText } from './ResourcesScreen';
 import { useTheme } from '../ui/theme';
 import { UpdatesFollowUp, UpdatesCancellation } from './UpdatesFollowUp';
 import { updateCommandAllowed, updateReceiptMatches, type UpdateCommand as ManageCommand, type UpdateCommandResult as ManageResult } from './UpdatesPolicy';
+import { hiddenUpdateAudiences, toggleUpdateAudience, updateAudienceKey as audienceKey } from '../lib/update-audiences';
 
 type Props = { href: string; onNavigate: (href: string) => void };
 type UpdateContext = { key: string; scope: 'responsibility' | 'dependent'; studentId?: string; label: string; capabilities: readonly string[] };
@@ -271,7 +272,19 @@ function NoticeCommandStatus({ command, onRecovered }: { command: ReturnType<typ
   return <>{command.error ? <Notice tone="danger" message={command.error} /> : null}{command.message ? <Notice tone="success" message={command.message} /> : null}{command.pending ? <><Notice tone="warning" message={command.pending.accepted ? 'This update was recorded. Finish local recovery before making another change.' : 'This action has an unconfirmed result. Its exact content, expected revision and action key are retained securely. Editing is paused until the original action is resolved.'} /><Button title={command.pending.accepted ? 'Finish local recovery' : 'Retry original action'} busy={command.busy} onPress={() => void command.run(command.pending!).then(result => { if (result) onRecovered?.(result); })} /></> : null}</>;
 }
 const audienceNames: Record<NoticeAudience['kind'], string> = { school_staff: 'All staff', school_guardians: 'All guardians', class_guardians: 'Guardians in a class' };
-const audienceKey = (audience: NoticeAudience) => `${audience.kind}:${audience.class_section_id ?? ''}`;
+function AudienceChoice({ label, selected, disabled, separator, onPress }: { label: string; selected: boolean; disabled: boolean; separator: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
+  return <Pressable accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{ checked: selected, disabled }} disabled={disabled} onPress={onPress}
+    style={({ pressed }) => ({ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: separator ? 1 : 0, borderColor: colors.border, opacity: disabled ? 0.5 : pressed ? 0.7 : 1 })}>
+    <View accessible={false} style={{ width: 22, height: 22, borderRadius: 6, borderWidth: selected ? 0 : 1, borderColor: colors.muted, backgroundColor: selected ? colors.action : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{selected ? <Text style={{ color: colors.onAction, fontSize: 15, fontWeight: '700' }}>✓</Text> : null}</View>
+    <Text style={{ color: colors.ink, fontSize: 15, lineHeight: 21, flex: 1 }}>{label}</Text>
+  </Pressable>;
+}
+function UpdatePriority({ value, disabled, onChange }: { value: NoticeContent['priority']; disabled: boolean; onChange: (value: NoticeContent['priority']) => void }) {
+  const { colors } = useTheme();
+  const tone = value === 'urgent' ? { fill: colors.dangerSoft, ink: colors.danger } : value === 'high' ? { fill: colors.warningSoft, ink: colors.warning } : { fill: colors.positiveSoft, ink: colors.positive };
+  return <SegmentedControl label="Update priority" value={value} options={[{ value: 'normal', label: 'Normal' }, { value: 'high', label: 'High' }, { value: 'urgent', label: 'Urgent' }]} disabled={disabled} selectedBackground={tone.fill} selectedTextColor={tone.ink} onChange={next => onChange(next as NoticeContent['priority'])} />;
+}
 function detailHref(context: UpdateContext, id: string, href: string) {
   const [path, query] = listHref(context, paramsOf(href)).split('?');
   return `${path}/${encodeURIComponent(id)}${query ? `?${query}` : ''}`;
@@ -305,8 +318,10 @@ function UpdateComposerForm({ href, onNavigate, context, schoolId, id, reference
   const availableKinds = references.audience_kinds ?? [];
   const classes = references.classes.filter(item => item.name.toLowerCase().includes(classSearch.toLowerCase()));
   const pages = Math.max(1, Math.ceil(classes.length / 15)), currentPage = Math.min(classPage, pages);
+  const visibleClasses = availableKinds.includes('class_guardians') ? classes.slice((currentPage - 1) * 15, currentPage * 15) : [];
+  const hiddenSelected = hiddenUpdateAudiences(draft.audiences, availableKinds, visibleClasses.map(item => item.id));
   const contains = (audience: NoticeAudience) => draft.audiences.some(item => audienceKey(item) === audienceKey(audience));
-  function toggle(audience: NoticeAudience) { if (command.blocked) return; update({ audiences: contains(audience) ? draft.audiences.filter(item => audienceKey(item) !== audienceKey(audience)) : draft.audiences.length < 10 ? [...draft.audiences, audience] : draft.audiences }); }
+  function toggle(audience: NoticeAudience) { if (command.blocked) return; update({ audiences: toggleUpdateAudience(draft.audiences, audience) }); }
   function save() {
     if (command.blocked || changed) return;
     setError('');
@@ -324,17 +339,17 @@ function UpdateComposerForm({ href, onNavigate, context, schoolId, id, reference
     <NoticeCommandStatus command={command} onRecovered={saved => complete(detailHref(context, saved.id, href))} />
     {changed && initial ? <><Notice tone="warning" message="This saved draft changed while you were editing. Load its latest version before saving again." /><Button title="Load latest saved draft" kind="secondary" disabled={command.blocked} onPress={() => Alert.alert('Load latest saved draft?', 'This replaces the unsaved text in this form with the current saved version.', [{ text: 'Keep my text', style: 'cancel' }, { text: 'Load saved version', onPress: () => { setDraft({ title: initial.title, body: initial.body, response_mode: initial.response_mode, response_options: initial.response_options, due_at: initial.due_at, priority: initial.priority, audiences: initial.audiences }); setOptionsText(initial.response_options.join('\n')); setRevision(initial.revision); } }])} /></> : null}
     {error ? <Notice tone="danger" message={error} /> : null}
-    <Section title="Message"><Field label="Title" value={draft.title} onChangeText={title => update({ title })} editable={!command.blocked} maxLength={180} autoCapitalize="sentences" /><Field label="Message" value={draft.body} onChangeText={body => update({ body })} editable={!command.blocked} multiline maxLength={4000} autoCapitalize="sentences" /></Section>
+    <Section title="Message"><Field label="Title" placeholder="e.g. Schedule change" value={draft.title} onChangeText={title => update({ title })} editable={!command.blocked} maxLength={180} autoCapitalize="sentences" /><Field label="Message" placeholder="e.g. The session will start at 10 AM tomorrow." value={draft.body} onChangeText={body => update({ body })} editable={!command.blocked} multiline maxLength={4000} autoCapitalize="sentences" /></Section>
     <Section title="Response"><ChoiceMenu label="Response kind" value={draft.response_mode} options={[{ value: 'information', label: 'Information only' }, { value: 'acknowledgement', label: 'Acknowledge' }, { value: 'choice', label: 'Choose an option' }]} disabled={command.blocked} onChange={value => update({ response_mode: value as NoticeContent['response_mode'] })} />
       {draft.response_mode === 'choice' ? <Field label="Choices · one per line" value={optionsText} onChangeText={setOptionsText} editable={!command.blocked} multiline maxLength={730} placeholder={'Yes\nNo'} /> : null}
       {draft.response_mode !== 'information' ? <DeadlineField value={draft.due_at ?? ''} disabled={command.blocked} onChange={due_at => update({ due_at })} /> : null}
     </Section>
-    <Section title="Priority"><SegmentedControl label="Update priority" value={draft.priority} options={[{ value: 'normal', label: 'Normal' }, { value: 'high', label: 'High' }, { value: 'urgent', label: 'Urgent' }]} disabled={command.blocked} onChange={value => update({ priority: value as NoticeContent['priority'] })} /></Section>
+    <Section title="Priority"><UpdatePriority value={draft.priority} disabled={command.blocked} onChange={priority => update({ priority })} /></Section>
     <Section title={`Audience · ${draft.audiences.length} selected`}>
       <DomainText>Choose up to 10 audiences.</DomainText>
-      {draft.audiences.map(audience => <Button key={audienceKey(audience)} title={`Remove · ${audience.kind === 'class_guardians' ? references.classes.find(item => item.id === audience.class_section_id)?.name || 'Class no longer available' : audienceNames[audience.kind]}`} kind="secondary" disabled={command.blocked} onPress={() => toggle(audience)} />)}
-      {availableKinds.filter(kind => kind !== 'class_guardians').map(kind => <Button key={kind} title={`${contains({ kind }) ? 'Selected · ' : 'Include · '}${audienceNames[kind]}`} kind={contains({ kind }) ? 'primary' : 'secondary'} disabled={command.blocked || !contains({ kind }) && draft.audiences.length >= 10} onPress={() => toggle({ kind })} />)}
-      {availableKinds.includes('class_guardians') ? <><SearchField label="Find a class" value={classSearch} onChangeText={value => { setClassSearch(value); setClassPage(1); }} disabled={command.blocked} placeholder="Class name" />{classes.slice((currentPage - 1) * 15, currentPage * 15).map(item => { const audience: NoticeAudience = { kind: 'class_guardians', class_section_id: item.id }, selected = contains(audience); return <Button key={item.id} title={`${selected ? 'Selected · ' : ''}${item.name} guardians`} kind={selected ? 'primary' : 'secondary'} disabled={command.blocked || !selected && draft.audiences.length >= 10} onPress={() => toggle(audience)} />; })}{!classes.length ? <Empty title="No matching classes" /> : null}{pages > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Button title="Previous classes" kind="secondary" disabled={currentPage <= 1} onPress={() => setClassPage(currentPage - 1)} /><Button title={`Classes page ${currentPage} of ${pages}`} disabled kind="secondary" onPress={() => {}} /><Button title="Next classes" kind="secondary" disabled={currentPage >= pages} onPress={() => setClassPage(currentPage + 1)} /></View> : null}</> : null}
+      {hiddenSelected.length ? <React.Fragment key="selected-outside"><DomainText>Selected outside this view</DomainText><ListGroup inset borderless>{hiddenSelected.map((audience, index) => <AudienceChoice key={audienceKey(audience)} label={audience.kind === 'class_guardians' ? `${references.classes.find(item => item.id === audience.class_section_id)?.name || 'Class no longer available'} guardians` : audienceNames[audience.kind]} selected disabled={command.blocked} separator={index > 0} onPress={() => toggle(audience)} />)}</ListGroup></React.Fragment> : null}
+      {availableKinds.some(kind => kind !== 'class_guardians') ? <ListGroup inset borderless>{availableKinds.filter(kind => kind !== 'class_guardians').map((kind, index) => <AudienceChoice key={kind} label={audienceNames[kind]} selected={contains({ kind })} disabled={command.blocked || !contains({ kind }) && draft.audiences.length >= 10} separator={index > 0} onPress={() => toggle({ kind })} />)}</ListGroup> : null}
+      {availableKinds.includes('class_guardians') ? <React.Fragment key="class-audiences"><SearchField key="class-search" label="Find a class" value={classSearch} onChangeText={value => { setClassSearch(value); setClassPage(1); }} disabled={command.blocked} placeholder="Class name" />{visibleClasses.length ? <ListGroup inset borderless>{visibleClasses.map((item, index) => { const audience: NoticeAudience = { kind: 'class_guardians', class_section_id: item.id }, selected = contains(audience); return <AudienceChoice key={item.id} label={`${item.name} guardians`} selected={selected} disabled={command.blocked || !selected && draft.audiences.length >= 10} separator={index > 0} onPress={() => toggle(audience)} />; })}</ListGroup> : <Empty title="No matching classes" />}{pages > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Button title="Previous classes" kind="secondary" disabled={currentPage <= 1} onPress={() => setClassPage(currentPage - 1)} /><Button title={`Classes page ${currentPage} of ${pages}`} disabled kind="secondary" onPress={() => {}} /><Button title="Next classes" kind="secondary" disabled={currentPage >= pages} onPress={() => setClassPage(currentPage + 1)} /></View> : null}</React.Fragment> : null}
     </Section>
     <DomainText>Recipients receive the update when you publish.</DomainText><Button title="Save draft" busy={command.busy} disabled={command.blocked || changed} onPress={save} />
   </Page>;

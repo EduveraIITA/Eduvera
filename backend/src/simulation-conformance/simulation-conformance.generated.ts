@@ -4,17 +4,17 @@
  * in simulation-conformance.registry.ts and reviewing the reported drift.
  */
 export const SIMULATION_CONFORMANCE_BUILD = Object.freeze({
-  revision: 561,
-  fingerprint: "sha256:77f56face5dd4024f0c7831e78017c7ffdc25a8f15cc6f7743508c6a7c4dbf6b",
+  revision: 563,
+  fingerprint: "sha256:97a24716cbb337bacafaa1f232ab085e2b0bd76aa440c89299e58cba9b5c9bf3",
   components: Object.freeze({
     conformance_verifier: "sha256:d8d2b1637cc305beb3580f9e4a52a664607260542411268e567a37b78e2f9203",
     effects: "sha256:691416da87ae2f81cbd22e278c5ca993b76d090947f3a502257469005d0bcc32",
-    evidence_tests: "sha256:42fef89b6669696865bc858dbf86f64df2c6a9a2269180d1251cc38e2a7544f5",
-    frontend_environment: "sha256:35692bd12b1dcbc7d460a5e1c5b5df308988efe495b7028d80aebce3a5319333",
-    module_graph: "sha256:5288b8e921ee1ecdd32832dd2a28235d3d0716ad8c6a8fb58f539fe97baf591d",
-    operational_sources: "sha256:7961d9b87d071a52cff001f833674371907a248518c3de088d0cd58d1e574219",
-    platform_runtime_sources: "sha256:5f99c8b93d1cb8ab4aebd552373b6305f6c2fb57857b888795194e539292500c",
-    schema: "sha256:242d0da08de64a0c8f81116ea65b1462214b70deb67a3e54ab432599d66e87ff",
+    evidence_tests: "sha256:5ee5c60a76861417c670fed5bd22c4d7678b408d145eaa209844bb66de58442e",
+    frontend_environment: "sha256:8539bd5693d6b6159a4a2449b54cb4102af0fc36384f8ef292c05fe432506dbb",
+    module_graph: "sha256:be8afc6f113b8040599b3a1d469d02bd2b4543dea36d4f894c764132e16f0d62",
+    operational_sources: "sha256:f2a89ef38713a2a4ed7391f277dd66416fb07036afc592f28da6236daff08591",
+    platform_runtime_sources: "sha256:6f1ae149d695de24a40aec4078656090fd439b4d27d0584f54296b10e6e4e3bf",
+    schema: "sha256:24ebf598a472fbc7b091762ff2d95f5552123cc69be798102aa4047351281d93",
     shared_contracts: "sha256:001a50773fa78cdbd380944ca8d9a864d04a1089ca88e691e19a1b5ad52120b8",
     shared_material: "sha256:b699c4813fc539c3b89707b6535cfda16da3c51f26e36063833baab9231507f9",
     time: "sha256:8282f680ec6f7d753a70ee3e6eaae46115eb210240f88633497ae08f3b7a8874",

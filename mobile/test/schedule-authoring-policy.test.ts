@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NativePendingActionJournal, validateNativePendingAction, type NativePendingAction, type NativePendingScope } from '../src/lib/native-pending-action';
-import { scheduleActivityInput, scheduleActivityRefreshPath, scheduleActivityRoot } from '../src/lib/schedule-planning-policy';
+import { scheduleActivityDateRange, scheduleActivityInput, scheduleActivityLocation, scheduleActivityParticipants, scheduleActivityRecurrence, scheduleActivityRefreshPath, scheduleActivityRoot } from '../src/lib/schedule-planning-policy';
 import { academicScheduleRead, academicScheduleRefreshPath, cleanSchedulePeriod, validateSchedulePeriods } from '../src/lib/schedule-academic-policy';
 import { dayPlanOptions, dayPlanRead, dayPlanRefreshPath, cleanDayPeriod, validateDayPeriods } from '../src/lib/schedule-day-policy';
 import type { ActivityCatalogue, ActivityPlanInput } from '../../packages/contracts/src/wire/features/activities/api';
@@ -14,6 +14,39 @@ const root = scheduleActivityRoot(school);
 function record(endpoint: string, refreshPath: string, body: Record<string, unknown>, kind: string, sourceId = source, revision = 3, extras: Partial<NativePendingAction> = {}): NativePendingAction { return { version: 1, domain: 'schedule', scope, clientId: key, ownerHref: '/areas/timetable/planning?date=2026-10-29', endpoint, refreshPath, method: 'POST', phase: 'prepared', replayPolicy: 'same_request', createdAt: '2026-10-29T00:00:00Z', source: { kind, sourceId, revision }, payload: { kind: 'json', body: JSON.stringify({ idempotency_key: key, ...body }) }, ...extras }; }
 const catalogue: ActivityCatalogue = { school_id: school, timezone: 'Asia/Kolkata', can_manage: true, people: [{ id: person, label: 'Person', affiliations: [] }], recorders: [{ id: person, label: 'Recorder' }], reviewers: [{ id: person, label: 'Reviewer' }], groups: [], spaces: [{ id: source, label: 'Hall' }], classes: [], terms: [], subjects: [], purposes: ['duty', 'teaching', 'other'] };
 const input: ActivityPlanInput = { title: 'Duty', purpose: 'duty', description: '', timezone: 'Asia/Kolkata', starts_on: '2026-10-29', ends_on: '2026-10-29', recurrence: 'once', weekdays: [], starts_at: '09:00', ends_at: '10:00', end_day_offset: 0, space_id: null, person_ids: [person], group_ids: [], lead_person_id: null, recorder_person_id: null, reviewer_person_id: null, attendance_mode: 'none', class_section_id: null, term_id: null, subject_id: null, location_kind: 'unspecified', location_label: '', location_url: '' };
+test('activity summaries distinguish single, repeating, and open-ended dates', () => {
+  assert.equal(scheduleActivityDateRange(input), '29 Oct 2026');
+  assert.equal(scheduleActivityRecurrence(input), 'Once');
+  const weekly: ActivityPlanInput = { ...input, recurrence: 'weekly', weekdays: [1, 3], ends_on: '2026-12-02' };
+  assert.equal(scheduleActivityDateRange(weekly), '29 Oct 2026 – 2 Dec 2026');
+  assert.equal(scheduleActivityRecurrence(weekly), 'Weekly · Mon, Wed');
+  assert.equal(scheduleActivityDateRange({ ...weekly, ends_on: null }), 'From 29 Oct 2026');
+  assert.equal(scheduleActivityRecurrence({ ...weekly, weekdays: [] }), 'Weekly · days unavailable');
+  assert.equal(scheduleActivityRecurrence({ ...weekly, recurrence: 'unknown' as ActivityPlanInput['recurrence'] }), 'Repeat details unavailable');
+  assert.equal(scheduleActivityRecurrence({ ...weekly, weekdays: [1, 8] }), 'Weekly · days unavailable');
+});
+test('activity location summary reports the actual kind and does not expose a joining URL', () => {
+  const base = { location_kind: 'unspecified' as const, space_id: null, location_label: '', location_url: '' };
+  assert.equal(scheduleActivityLocation(base, catalogue.spaces), 'Not specified');
+  assert.equal(scheduleActivityLocation({ ...base, location_kind: 'online', location_url: 'https://example.com/private-meeting' }, catalogue.spaces), 'Online · link provided');
+  assert.equal(scheduleActivityLocation({ ...base, location_kind: 'online', location_label: 'Video call', location_url: 'https://example.com/private-meeting' }, catalogue.spaces), 'Online · Video call · link provided');
+  assert.equal(scheduleActivityLocation({ ...base, location_kind: 'online' }, catalogue.spaces), 'Online · details unavailable');
+  assert.equal(scheduleActivityLocation({ ...base, location_kind: 'off_site', location_label: 'City library' }, catalogue.spaces), 'Off site · City library');
+  assert.equal(scheduleActivityLocation({ ...base, location_kind: 'off_site' }, catalogue.spaces), 'Off site · details unavailable');
+  assert.equal(scheduleActivityLocation({ ...base, location_kind: 'on_campus', space_id: source }, catalogue.spaces), 'Hall');
+  assert.equal(scheduleActivityLocation({ ...base, space_id: source }, catalogue.spaces), 'Hall');
+  assert.equal(scheduleActivityLocation({ ...base, location_kind: 'on_campus', space_id: term }, catalogue.spaces), 'Campus place unavailable');
+  assert.equal(scheduleActivityLocation({ ...base, location_kind: 'on_campus' }, catalogue.spaces), 'Campus place not selected');
+});
+test('publication review describes each participant source without inventing or omitting a class', () => {
+  const base = { ...input, person_ids: [], group_ids: [], lab_batch_name: null };
+  const classes = [{ id: source, label: 'Grade 9 A' }];
+  assert.equal(scheduleActivityParticipants(base, classes), 'None selected');
+  assert.equal(scheduleActivityParticipants({ ...base, class_section_id: source, person_ids: [person], group_ids: [term] }, classes), 'Grade 9 A · 1 person · 1 group');
+  assert.equal(scheduleActivityParticipants({ ...base, class_section_id: source }, []), 'Selected class or batch unavailable');
+  assert.equal(scheduleActivityParticipants({ ...base, offering_id: source }, classes), 'Enrolled learners');
+  assert.equal(scheduleActivityParticipants({ ...base, offering_id: source, lab_batch_id: term, lab_batch_name: 'Lab A' }, classes), 'Enrolled learners in Lab A');
+});
 test('real shared journal permits strict activity payload and rejects another school, source or endpoint', () => {
   const draft = record(root + '/plans', root + '/catalogue', input as unknown as Record<string, unknown>, 'activity_plan', school, 0);
   assert.equal(validateNativePendingAction(draft, scope, 'schedule'), true);

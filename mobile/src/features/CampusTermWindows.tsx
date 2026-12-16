@@ -26,7 +26,7 @@ export function CampusTermWindows({ schoolId, terms, href, locked }: { schoolId:
   const writer = useSetupCommand(schoolId, href);
   const query = useApi<InstitutionSetup>(`/api/v1/schools/${encodeURIComponent(schoolId)}/institution-setup/`);
   const campuses = query.data?.school.id === schoolId ? query.data.campuses.filter(campus => campus.status === 'active') : null;
-  return <Page title="Campus term windows"><ScreenBack title="Terms" fallbackHref={peopleAcademicHref(href, { academic_edit: '' })} disabled={writer.busy} />
+  return <Page title="Campus term windows"><ScreenBack title="Academics" titleWhenReturningToFallback fallbackHref={peopleAcademicHref(href, { academic_edit: '' })} disabled={writer.busy} />
     <SetupCommandStatus writer={writer} />
     {query.isPending ? <Loading /> : !campuses || !canRetainScopedRead(query.data, query.error) ?
       <Empty title="Campus list could not load" onRetry={() => void query.refetch()} /> :

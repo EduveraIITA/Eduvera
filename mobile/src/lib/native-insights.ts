@@ -1,6 +1,13 @@
-import type { AnalyticsAudience, AnalyticsOverview, AnalyticsPeriod } from '../../../packages/contracts/src/wire/features/analytics/api';
+import type { AnalyticsAudience, AnalyticsOverview, AnalyticsPeriod, AttendanceMetric } from '../../../packages/contracts/src/wire/features/analytics/api';
 import type { WorkspaceArea, WorkspaceAreaSurface, WorkspaceManifest } from '../../../packages/contracts/src/workspace';
 import { isInternalHref } from './api-policy';
+
+export function insightsAttendanceDetail(metric: Pick<AttendanceMetric, 'attended' | 'denominator' | 'recorded' | 'excused'>, family: boolean): string {
+  if (![metric.attended, metric.denominator, metric.recorded, metric.excused].every(value => typeof value === 'number' && Number.isFinite(value))) return 'Attendance details unavailable';
+  if (metric.denominator === 0) return metric.recorded === 0 ? 'No attendance recorded in this period' : metric.excused === metric.recorded ? 'Only excused attendance recorded' : 'No attendance counted in this period';
+  const number = (value: number) => value.toLocaleString('en-IN', { maximumFractionDigits: 1 });
+  return `${number(metric.attended)} of ${number(metric.denominator)}${family ? ' days attended' : ' student-days attended'}`;
+}
 
 export type NativeInsightsScope = 'institution' | 'campus' | 'assigned' | 'self' | 'dependent';
 export type NativeAnalyticsTopic = 'attendance' | 'results' | 'progress' | 'institution' | 'registers';

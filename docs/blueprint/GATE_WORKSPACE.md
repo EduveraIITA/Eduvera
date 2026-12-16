@@ -24,6 +24,22 @@ does not prove that the person is physically inside. Known students continue to 
 their stable People identity; visitors are not silently merged with a student or
 staff record by name or phone.
 
+### Active visitor approval handoff
+
+For a hosted arrival, the selected active host sees a request in Work and
+Needs attention. The desk operator who recorded it sees Waiting while they still
+have Manage In & Out authority. The shared rows carry the exact request link and
+current owner or unavailable routing state. Visitor details stay in Gate.
+
+Work and the existing request notification lead to the same exact visitor approval,
+including requests outside the loaded inbox. The owner checks the current campus,
+the selected host or administrator authority, and the request revision. A decided
+or expired request remains readable for that current authority with no decision
+buttons. The recording operator's existing result link opens the exact Gate record,
+where the host decision and the observed entry or exit are shown separately.
+An identical retry by the original decision-maker can recover the recorded
+decision after movement has advanced the visitor record.
+
 Gate-only staff land at `/gate`; opening `/teacher` also redirects there.
 Staff with additional permissions keep their current home and receive an
 **In & Out** navigation item at `/teacher/gate` in the sidebar and mobile bottom
@@ -51,6 +67,56 @@ in Roles & permissions. No account credentials or role assignments are changed.
   The server still checks current authority, school scope and current movement state
   transactionally. Inside students have a disabled entry action. Exit retains the
   existing detail, identity and pickup QR safeguards.
+
+## Correct an erroneous gate record
+
+In **In & Out management → Recent operating records**, a current campus
+administrator with Manage In & Out can withdraw the latest effective student
+entry or staff movement. The administrator reviews the exact person,
+direction and recorded time, enters a reason, and confirms. If an actual
+movement still needs recording, the checkpoint workflow handles it with
+its usual identity and authority checks. For a residential outing return, the
+review also shows that the correction will restore Away. The server checks
+the exact outing revision, its preceding exit and any other approved outing
+before saving. Checkpoint visitor corrections use the exact current movement
+revision. Correcting checkout restores Inside. Correcting check-in returns the
+visitor to the checkpoint, preserving any host decision. Either correction
+invalidates the old pass.
+
+A campus administrator with Departure management can correct a pickup exit
+when it is the latest effective movement and its exact Gate handover and
+completed Departure revision are still current. The original stays in history.
+The replacement requires fresh readiness and a separate pass, or shows an
+exception if the original date or residential pickup window is closed. A linked
+outing returns to Approved with its original timing. Older handovers without an
+exact event reference require separate school review.
+
+On an arranged visit, staff with Manage In & Out can correct the latest
+recorded arrival or exit count. The review retains the movement's direction
+and time and requires the exact visit revision and a reason. History keeps
+both counts. The original observation is superseded, and the planned party
+size and visit status stay as recorded. The reason is visible in staff history.
+
+The correction records its own actor, reason and time while retaining the
+original movement. Current gate state excludes the original and the Model
+Core observation becomes superseded. The original remains marked as
+corrected in operating history. Day totals evaluate the correction against
+the requested time. A student-entry correction queues a neutral update for
+its existing guardian audience. A residential return correction sends a neutral
+update to the requesting guardian when their access is current. The outing
+retains the original exit and return deadline and a later return requires a
+separate observed entry. If the deadline is already past, the next worker tick
+can notify the currently responsible recipients. The private reason stays with
+the correction receipt. Classroom attendance, pickup approval and consumed
+QR evidence stay intact.
+[Residential return correction verification](../VERIFICATION.md#residential-outing-return-correction).
+[NIST audit information protection](https://csrc.nist.gov/publications/detail/sp/800-53/rev-5/final).
+
+Correction and ordinary student or staff movement take the same transaction
+lock. A newer effective movement makes the earlier action unavailable. The
+original actor can check the retained command receipt after a lost response.
+Simulation writes the same correction and audit trail at its virtual time in
+the selected world. [PostgreSQL explicit locking](https://www.postgresql.org/docs/17/explicit-locking.html).
 
 ## Verification
 
@@ -185,6 +251,11 @@ filters are not operational data. Search uses real institution-scoped students,
 name/admission substrings or exact roll number; class is displayed, never a prerequisite.
 The last gate movement is labelled as a gate record, not continuous campus location.
 Pickup QR, current readiness/authority and physical identity checks remain required.
+An approved guardian can open their own same-day credential in Family Departure.
+The scan locates the current arrangement. Only the separately attested Gate exit
+consumes the pass and records the handover. Details and verification are in
+[Departure](DEPARTURE_AND_TRANSPORT_COORDINATION.md#authority-and-state) and
+[Verification](../VERIFICATION.md#guardian-pickup-pass).
 
 Visitor creation accepts one optional JPEG/PNG photo (2 MB maximum), visitor category
 and an optional host. A selected active host creates a pending request; no host records

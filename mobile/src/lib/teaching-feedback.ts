@@ -2,6 +2,7 @@ import type { Campaign, Rating, Summary, Workspace } from '../../../packages/con
 import type { WorkspaceMoreItem } from '../../../packages/contracts/src/workspace';
 export const feedbackRatings: readonly Rating[] = ['low', 'okay', 'high', 'na'];
 export const feedbackRatingLabels: Record<Rating, string> = { low: 'Low', okay: 'Okay', high: 'High', na: 'Not sure' };
+export const nativeFeedbackParameterLimit = 10;
 export function nativeFeedbackAccess(item: WorkspaceMoreItem) { return { coordinate: item.capabilities?.includes('teacher_feedback.coordinate') === true, respond: item.capabilities?.includes('teacher_feedback.respond') === true, scopes: item.scopes?.filter(scope => scope.kind === 'self' || scope.kind === 'dependent') ?? [] }; }
 export function nativeFeedbackRatingsValid(campaign: Campaign, ratings: unknown): ratings is Record<string, Rating> {
   if (!ratings || typeof ratings !== 'object' || Array.isArray(ratings) || campaign.is_closed || campaign.submitted) return false;
@@ -14,7 +15,7 @@ export function validateNativeFeedbackCreation(body: Record<string, unknown>, wo
     : workspace.teachers.some(teacher => teacher.id === body.teacher_user_id);
   if (typeof body.title !== 'string' || body.title.trim().length < 3 || body.title.trim().length > 120 || !validTeacher || !workspace.classes.some(group => group.id === body.class_section_id) || !['students', 'parents'].includes(String(body.audience))) throw new Error('Choose a title, a current teacher, class and audience.');
   const params = body.parameters;
-  if (!Array.isArray(params) || params.length < 1 || params.length > 10 || params.some(value => typeof value !== 'string' || value.trim().length < 3 || value.trim().length > 80) || new Set(params.map(value => value.trim().toLocaleLowerCase())).size !== params.length) throw new Error('Choose 1–10 distinct parameters, each 3–80 characters.');
+  if (!Array.isArray(params) || params.length < 1 || params.length > nativeFeedbackParameterLimit || params.some(value => typeof value !== 'string' || value.trim().length < 3 || value.trim().length > 80) || new Set(params.map(value => value.trim().toLocaleLowerCase())).size !== params.length) throw new Error(`Choose 1–${nativeFeedbackParameterLimit} distinct parameters, each 3–80 characters.`);
   const deadline = typeof body.closes_at === 'string' ? Date.parse(body.closes_at) : NaN;
   if (!Number.isFinite(now) || !Number.isFinite(deadline) || deadline <= now || deadline > now + 90 * 86_400_000) throw new Error('Choose a future deadline within 90 days of the selected campus clock.');
 }

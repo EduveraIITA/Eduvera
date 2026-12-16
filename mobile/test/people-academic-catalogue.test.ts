@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { acceptedAcademicCatalogue, academicCatalogueEndpoint, academicCatalogueFields, academicCatalogueInput, academicCatalogueRead, academicCatalogueRefreshPath, nativePeopleAcademicCatalogueAllowed, type AcademicCatalogue, type AcademicCatalogueRow } from '../src/lib/people-academic-catalogue';
+import { acceptedAcademicCatalogue, academicCatalogueEndpoint, academicCatalogueFields, academicCatalogueInput, academicCatalogueRead, academicCatalogueRefreshPath, academicCatalogueUsage, academicCatalogueUsageScope, nativePeopleAcademicCatalogueAllowed, type AcademicCatalogue, type AcademicCatalogueRow } from '../src/lib/people-academic-catalogue';
 import { NativePendingActionJournal, validateNativePendingAction, type NativePendingAction, type NativePendingScope } from '../src/lib/native-pending-action';
 
 const school = '10000000-0000-4000-8000-000000000001', id = '10000000-0000-4000-8000-000000000002', key = '10000000-0000-4000-8000-000000000003', actor = '10000000-0000-4000-8000-000000000004';
@@ -8,6 +8,12 @@ const scope: NativePendingScope = { schoolId: school, actorId: actor, mode: 'liv
 const values = { academic_year: '2026-27', grade: '7', section: 'A', board: 'CBSE', room_number: '204' };
 const cls = { ...values, id, school_id: school, revision: 3, enrollment_count: 12, timetable_count: 4, assignment_count: 2, updated_at: '2026-10-29T00:00:00Z', updated_by: actor } as AcademicCatalogueRow;
 const overview = (row: AcademicCatalogueRow) => ({ school: { id: school }, terms: [], classes: [row], subjects: [] }) as unknown as AcademicCatalogue;
+test('catalogue count descriptions identify their actual categories without implying every link is counted', () => {
+  assert.equal(academicCatalogueUsageScope('subjects'), 'Counts include periods, attendance records, diary items and day plans. Other linked records may not be included.');
+  assert.equal(academicCatalogueUsageScope('terms'), 'Counts include enrollments, periods and registers. Other linked records may not be included.');
+  assert.equal(academicCatalogueUsageScope('classes'), 'Counts include enrollments, periods and staff assignments. Other linked records may not be included.');
+  assert.equal(academicCatalogueUsage('classes', cls).total, 18);
+});
 function action(edit = false): NativePendingAction { return { version: 1, domain: 'people', scope, clientId: key, ownerHref: `/more/setup/institution/academics?academic_catalog=classes&academic_edit=${edit ? id : 'new'}`, endpoint: academicCatalogueEndpoint(school, 'classes', edit ? id : undefined), refreshPath: academicCatalogueRead(school), method: edit ? 'PATCH' : 'POST', payload: { kind: 'json', body: JSON.stringify(edit ? { ...values, room_number: '205', expected_revision: 3, confirmed: true, change_reason: 'Reviewed room allocation' } : values) }, source: { kind: 'academic_catalog_classes', sourceId: edit ? id : school, revision: edit ? 3 : 0 }, replayPolicy: 'inspect_only', phase: 'prepared', createdAt: '2026-10-29T00:00:00Z' }; }
 
 test('catalogue fields validate current linked impact and preserve academic identity', () => {
