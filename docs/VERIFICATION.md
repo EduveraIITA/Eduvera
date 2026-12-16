@@ -168,6 +168,28 @@ course room HTTP test still rejects a clock that conflicts with the room campus.
 Rendered Simulation and native-device acceptance remain open.
 [Assessment and Report evidence](../artifacts/beta-polish-local/international-operations/assessment-report-calendars/).
 
+An ordinary staff sign-in could read the approved presentation while the
+administrative Campus Setup endpoint refused access. The HTTP regression
+checks founder draft privacy, approved and reset wording after sign-in,
+country fallback versus an explicit locale, foreign and anonymous requests,
+and membership revocation. A separate authenticated external-repair journey
+confirms assigned-work-only access still refuses the preference read. A selected-world service
+test read the captured UK preference after Live switched to the Australian
+preference. Revoking membership in that run denied its view while the sibling
+retained the UK settings.
+
+The authenticated Expo browser checked Academic Setup and the staff Assessment
+form at 320, 393 and 1024 px. The founder's saved Module label appeared in both
+places. The staff form reviewed the date in the approved US format with the
+same stored UTC timing. It made no request for the topology details. The
+class-teacher fixture initially had planning access from the assessment owner
+and no discovery entry in Areas. The browser proof for personalised wording
+continues with an existing examiner assignment. First-test discovery remains
+open. The 14 isolated backend tests, 2,384 mobile tests, both type checks,
+backend build, Expo web export and conformance revision 587 passed. Native
+devices and rendered Simulation remain unverified for this preference change.
+[Preference evidence](../artifacts/beta-polish-local/international-operations/member-presentation/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

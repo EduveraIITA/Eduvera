@@ -48,7 +48,7 @@ describe.runIf(enabled)('External technician through the compiled ordinary AppMo
     let repair = await technician.json<Repair>(path);
     expect(repair.external_view).toBe(true); expect(JSON.stringify(repair)).not.toContain('PRIVATE');
     for (const route of [`${base}/options`, `${base}/settings`, `/api/v1/schools/${f.schoolId}/people/participants`,
-      `/api/v1/schools/${f.schoolId}/institution-setup/`])
+      `/api/v1/schools/${f.schoolId}/institution-setup/`, `/api/v1/schools/${f.schoolId}/institution-setup/preferences/`])
       expect((await technician.request(route)).status).toBe(403);
     expect((await technician.request(`${path}/external-access/${grant.external_access!.id}/activate`, 'POST', externalCommand(repair.revision), false)).status).toBe(403);
     repair = await technician.json<Repair>(`${path}/external-access/${grant.external_access!.id}/activate`, 'POST', externalCommand(repair.revision));

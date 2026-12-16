@@ -59,12 +59,12 @@ export function browserLocalDateTimeIso(value: string, minimum?: Date, maximum?:
   return date.toISOString();
 }
 
-export function formatCampusDateTime(value: string | Date, timeZone = 'UTC') {
+export function formatCampusDateTime(value: string | Date, timeZone = 'UTC', locale?: string | null) {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return 'Time unavailable';
   try {
-    const zoneName = new Intl.DateTimeFormat('en-IN', { timeZone, timeZoneName: 'short' })
+    const zoneName = new Intl.DateTimeFormat(locale ?? 'en-IN', { timeZone, timeZoneName: 'short' })
       .formatToParts(date).find(part => part.type === 'timeZoneName')?.value ?? timeZone;
-    return `${workspaceDateLabel(date.toISOString(), { timeZone, time: true })} ${zoneName}`;
+    return `${workspaceDateLabel(date.toISOString(), { timeZone, time: true, locale })} ${zoneName}`;
   } catch { return 'Time unavailable'; }
 }

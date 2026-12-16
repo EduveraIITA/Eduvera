@@ -1,4 +1,5 @@
 import type { EducationMode, InstitutionTerminology } from '../../../packages/contracts/src/onboarding';
+import type { InstitutionPresentation } from '../../../packages/contracts/src/institution-first-setup';
 import { terminologyPreview } from './institution-first-setup';
 import type { NativePendingAction } from './native-pending-action';
 
@@ -65,8 +66,8 @@ const modes: readonly { mode: EducationMode; entries: readonly Entry[] }[] = [
     { key: 'formal', title: 'Add a batch for an academic year', detail: 'Set up a named batch in the class timetable.', icon: 'classes', href: catalogue('classes', '&academic_edit=new&cohort=coaching_batch') },
   ] },
   { mode: 'higher_education', entries: [
-    { key: 'programme', title: 'Add a programme', detail: 'Set up a degree or programme of study.', icon: 'learning', href: `${learning}?view=programmes&programme=new&${origin}` },
-    { key: 'intake', title: 'Add a programme intake', detail: 'Group learners who started the same programme together.', icon: 'groups', href: `${people}?view=groups&edit=create_intake&${origin}` },
+    { key: 'programme', title: 'Add a programme', detail: 'Organise courses around a qualification or area of study.', icon: 'learning', href: `${learning}?view=programmes&programme=new&${origin}` },
+    { key: 'intake', title: 'Add an intake', detail: 'Group learners by when they started their studies.', icon: 'groups', href: `${people}?view=groups&edit=create_intake&${origin}` },
     { key: 'course', title: 'Add a course offering', detail: 'Connect a teaching group to a subject and teaching period.', icon: 'learning', href: `${learning}?view=courses&group_setup=1&${origin}` },
   ] },
   { mode: 'vocational', entries: [
@@ -78,11 +79,19 @@ const modes: readonly { mode: EducationMode; entries: readonly Entry[] }[] = [
   ] },
 ];
 
-type AcademicDisplayContext = {
+export type AcademicDisplayContext = {
   education_modes?: readonly EducationMode[] | undefined;
   operating_locale?: string | null | undefined;
   terminology?: InstitutionTerminology | undefined;
 };
+
+export const institutionPresentationPath = (schoolId: string) =>
+  `/api/v1/schools/${encodeURIComponent(schoolId)}/institution-setup/preferences/`;
+
+export function academicDisplayContext(response: InstitutionPresentation | undefined, schoolId: string): AcademicDisplayContext | undefined {
+  if (response?.schema_version !== 1 || response.school_id !== schoolId) return undefined;
+  return { education_modes: response.education_modes, operating_locale: response.locale, terminology: response.terminology };
+}
 
 export function academicSetupTerms(context?: AcademicDisplayContext) {
   if (!context || (!context.education_modes?.length && !Object.keys(context.terminology ?? {}).length)) return undefined;

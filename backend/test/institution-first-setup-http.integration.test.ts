@@ -98,6 +98,55 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Institution first
     expect(legacyDevice.workspace.timezone).toBe("America/Toronto");
   }, 30_000);
 
+  it("lets ordinary staff read approved presentation settings without topology or founder drafts", async () => {
+    const f = await founder(), foreign = await founder();
+    const email = `preferences-staff-${randomUUID()}@example.test`;
+    const staff = app.session();
+    await staff.json("/api/v1/auth/csrf/");
+    const { user } = await staff.json<{ user: { id: string } }>("/api/v1/auth/register/", "POST", { email, password });
+    await db.insertInto("school_memberships").values({ school_id: f.id, user_id: user.id, role: "staff" }).execute();
+    await staff.login(email, password, f.id);
+
+    const topology = `/api/v1/schools/${f.id}/institution-setup/`;
+    const display = topology + "preferences/";
+    const draft = {
+      workspace_id: f.id, request_id: randomUUID(), action: "save_draft", expected_revision: 0,
+      profile: { ...defaults, display_name: "Private founder draft", country_code: "GB",
+        delivery: "physical", confirmed_timezone: "Europe/London",
+        education_modes: ["higher_education"], terminology: { subject: "Private label" } },
+    } satisfies SaveInstitutionFirstSetup;
+    await f.session.json(profilePath, "PATCH", draft);
+    expect((await staff.request(topology)).status).toBe(403);
+    expect(await staff.json(display)).toEqual({
+      schema_version: 1, school_id: f.id, profile_revision: null, locale: null, locale_source: "app_default",
+      education_modes: [], terminology: {},
+    });
+    expect((await foreign.session.request(display)).status).toBe(403);
+    expect((await app.session().request(display)).status).toBe(401);
+
+    const complete = { ...draft, request_id: randomUUID(), expected_revision: 1, action: "complete",
+      profile: { ...draft.profile, display_name: "Example university", terminology: { subject: "Module" } } } as const;
+    await f.session.json(profilePath, "PATCH", complete);
+    expect(await staff.json(display)).toEqual({
+      schema_version: 1, school_id: f.id, profile_revision: 2, locale: "en-GB", locale_source: "country_default",
+      education_modes: ["higher_education"], terminology: { subject: "Module" },
+    });
+    expect((await staff.request(profilePath, "PATCH", complete)).status).toBe(404);
+    await f.session.json(profilePath, "PATCH", {
+      ...complete, request_id: randomUUID(), expected_revision: 2,
+      profile: { ...complete.profile, locale: "en-AU", terminology: {} },
+    });
+    const returning = app.session();
+    await returning.login(email, password, f.id);
+    expect(await returning.json(display)).toEqual({
+      schema_version: 1, school_id: f.id, profile_revision: 3, locale: "en-AU", locale_source: "explicit",
+      education_modes: ["higher_education"], terminology: {},
+    });
+    await db.updateTable("school_memberships").set({ is_active: false })
+      .where("school_id", "=", f.id).where("user_id", "=", user.id).execute();
+    expect((await returning.request(display)).status).toBe(403);
+  }, 30_000);
+
   it("keeps existing campus timezone authority and rejects cross-workspace edits", async () => {
     const first = await founder(), other = await founder();
     await first.session.json(workspacePath, "POST", { timezone: "UTC" });

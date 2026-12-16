@@ -538,6 +538,16 @@ name entry without requiring a given/family split unless the owning workflow leg
 needs those fields. Apply the same contextual terms in navigation, forms, search, imports
 and live reports. Historical documents retain the wording and facts as issued.
 
+Current members read the institution's approved presentation through
+`GET /api/v1/schools/:schoolId/institution-setup/preferences/`. The read requires
+current campus membership and the selected institution. It projects the completed profile
+revision, education modes, vocabulary overrides and format locale. The locale
+uses the explicit setting first, then the approved country default, then the app
+default. Consumers use this for display only. The read excludes private draft
+answers and the administrative topology. The assigned-work-only boundary for
+visitors and external operators still applies.
+Simulation reads the captured preference in the selected world.
+
 Use BCP 47 language tags, Unicode locale conventions and named IANA zones. Keep civil
 date-only records as dates and timed records tied to an actual zone and instant when
 resolved. Calendar display, the first displayed weekday and real teaching days are

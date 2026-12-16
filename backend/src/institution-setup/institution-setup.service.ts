@@ -24,7 +24,7 @@ import { DOMAIN_COMMAND_RECEIPT_READ_PORT, type DomainCommandReceiptReadPort } f
 import { institutionSchoolPermission } from "../roles/authorization.js";
 import { lockCampusSpaceUse } from "../common/campus-space-use.js";
 import { lendingItemInput,lendingItemPayloadHash,lendingCopyIds,lendingCopyTags,type LendingItemInput } from './lending-item.contracts.js';
-import type { InstitutionFirstSetupProfile } from '../../../packages/contracts/src/institution-first-setup.js';
+import { readInstitutionPresentation } from './institution-presentation.js';
 
 type Db = DatabaseService | Transaction<Database>;
 type Request = FastifyRequest & { requestId?: string };
@@ -234,6 +234,16 @@ export class InstitutionSetupService {
     await this.audit.record({ action, request, actorId: user.id, schoolId, targetType, targetId });
   }
 
+  async memberPresentation(user: AuthUser, schoolId: string) {
+    uuid.parse(schoolId);
+    if (!user.is_active || user.active_school_id !== schoolId) {
+      throw new ForbiddenException("Open this institution to read its preferences.");
+    }
+    const result = await readInstitutionPresentation(this.db, schoolId, user.id);
+    if (!result) throw new ForbiddenException("An active membership in this institution is required.");
+    return result.preferences;
+  }
+
   async workspace(user: AuthUser, schoolId: string) {
     await this.requireAdmin(user, schoolId);
     const school = await this.db.selectFrom("schools").select(["id", "name", "code", "timezone", "institution_kind"]).where("id", "=", schoolId).executeTakeFirst();
@@ -274,11 +284,7 @@ export class InstitutionSetupService {
       this.campusModel.recentActivity(schoolId),
       this.campusModel.operationalSignals(schoolId),
       this.observationSources.listObservationSources(schoolId),
-      sql<Pick<InstitutionFirstSetupProfile, 'locale' | 'country_code' | 'education_modes' | 'terminology'>>`SELECT
-          first_setup_config->>'locale' AS locale, first_setup_config->>'country_code' AS country_code,
-          first_setup_config->'education_modes' AS education_modes, first_setup_config->'terminology' AS terminology
-        FROM progressive_onboarding_workspaces WHERE school_id=${schoolId}::uuid AND first_setup_status='complete'`
-        .execute(this.db).then(result => result.rows[0]),
+      readInstitutionPresentation(this.db, schoolId),
     ]);
     const activeCampuses = campuses.filter((item) => item.status === "active");
     const activeCampusIds = new Set(activeCampuses.map(campus => campus.id));
@@ -300,8 +306,8 @@ export class InstitutionSetupService {
       { key: "classes", label: "Class campuses", complete: classes.length === 0 || assignedClasses === classes.length, detail: `${assignedClasses}/${classes.length} assigned` },
       { key: "staff", label: "Staff campuses", complete: locatedStaff === currentStaff.length, detail: `${locatedStaff}/${currentStaff.length} assigned` },
     ];
-    return { school: { ...school, operating_locale: defaults?.locale ?? null, starting_country_code: defaults?.country_code ?? null,
-        education_modes: defaults?.education_modes ?? [], terminology: defaults?.terminology ?? {} },
+    return { school: { ...school, operating_locale: defaults?.preferences.locale ?? null, starting_country_code: defaults?.startingCountry ?? null,
+        education_modes: defaults?.preferences.education_modes ?? [], terminology: defaults?.preferences.terminology ?? {} },
       campuses, spaces, supports_class_creation_placement: true, supports_setup_csv: true, supports_resource_type_csv: true, supports_resource_type_icons: true, supports_source_receipts: true, supports_equipment_details: true, supports_room_exam_setup: true, supports_hostel_eligibility: true, resource_types: resourceTypes,
       holdings: holdings.map(holding => holding.quantity === 1 && holding.unit_label === "items"
         ? { ...holding, unit_label: "item" } : holding), classes: classLocations, staff, history, activity, signals, observation_sources: observationSources, readiness,

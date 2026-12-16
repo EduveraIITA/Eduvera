@@ -4,6 +4,7 @@ import type { AuthUser } from "../common/request.js";
 import type { FirstSetupCampus, InstitutionFirstSetup, InstitutionFirstSetupProfile,
   InstitutionFirstSetupResume } from "../../../packages/contracts/src/institution-first-setup.js";
 import { onboardingTimezone } from "./progressive-onboarding.contracts.js";
+import { institutionEducationMode, institutionTerminology } from "../common/institution-presentation.contracts.js";
 
 type FirstSetupStatus = InstitutionFirstSetup["status"];
 export interface FirstSetupSource {
@@ -14,13 +15,11 @@ export interface FirstSetupSource {
   status: "purpose_required" | "ready" | null;
 }
 
-const label = z.string().trim().min(1).max(48).regex(/^[^\x00-\x1F\x7F]+$/);
 const locale = z.string().trim().min(2).max(48).transform((value, ctx) => {
   try { return new Intl.Locale(value).toString(); }
   catch { ctx.addIssue({ code: "custom", message: "Choose a valid language and regional format." }); return z.NEVER; }
 });
 const namedZone = onboardingTimezone.refine(value => !/^[+-]/.test(value), "Choose a named time zone.");
-const educationModes = z.enum(["school", "higher_education", "tutoring", "vocational", "other"]);
 const educationLevels = z.enum(["early_years", "primary", "lower_secondary", "upper_secondary", "post_secondary",
   "undergraduate", "postgraduate", "continuing_education", "other"]);
 const firstSetupValues = z.strictObject({
@@ -31,12 +30,9 @@ const firstSetupValues = z.strictObject({
   delivery: z.enum(["physical", "online", "hybrid"]).nullable(),
   campus_id: z.uuid().nullable(),
   confirmed_timezone: namedZone.nullable(),
-  education_modes: z.array(educationModes).max(5).refine(values => values.length === new Set(values).size),
+  education_modes: z.array(institutionEducationMode).max(5).refine(values => values.length === new Set(values).size),
   education_levels: z.array(educationLevels).max(9).refine(values => values.length === new Set(values).size),
-  terminology: z.strictObject({
-    learning_group: label.optional(), programme: label.optional(), subject: label.optional(),
-    teaching_group: label.optional(), academic_period: label.optional(), home_room: label.optional(),
-  }),
+  terminology: institutionTerminology,
 }).superRefine((profile, ctx) => {
   if (profile.subdivision_code && !profile.subdivision_code.startsWith(`${profile.country_code}-`)) {
     ctx.addIssue({ code: "custom", path: ["subdivision_code"], message: "Choose a region in the selected country." });

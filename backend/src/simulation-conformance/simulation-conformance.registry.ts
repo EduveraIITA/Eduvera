@@ -5,7 +5,7 @@ import type { EXECUTION_EFFECT_KINDS } from "../campus-model-core/execution-effe
  * rewrite a stale lock unless this number is increased first, so accepting
  * platform drift always leaves a reviewed Simulation change in the diff.
  */
-export const SIMULATION_CONFORMANCE_REVISION = 582 as const;
+export const SIMULATION_CONFORMANCE_REVISION = 587 as const;
 
 export const SIMULATION_DATA_PLANE_CAPABILITIES = Object.freeze([
   "snapshot",
@@ -185,7 +185,7 @@ export const SIMULATION_CONFORMANCE_EVIDENCE = Object.freeze([
   {
     id: "world:campus-asset-operations", kind: "real_postgres", test_file: "backend/test/campus-operations-worlds.integration.test.ts",
     module_classes: ["FacilitiesModule", "CampusScenesModule", "CampusViewModule", "CampusEventsModule", "InstitutionSetupModule"], capabilities: ["snapshot", "queries", "commands", "events"],
-    proves: "Published exact individual holdings expose only explicit aggregate reported asset status to current members while repair text, people, photos and source IDs remain participant-only. The existing Facilities owner distinguishes work claimed complete, verified closure, further-work reopening, record amendments and ambiguous legacy reopening without changing native resource availability. A real COW branch verifies and reopens its own report and changes, publishes and cancels an explicitly located Event through the same owners and typed Core path; Live and a sibling retain their captured status, canonical places and source state. A campus country and zone change stays in the selected branch, rejects a stale edit, and retains the country when omitted by an older client. Native tests retain exact retries, multiple-report dominance, place/campus boundaries, legacy unmapped Event sessions and explicit session inheritance. This is database/service evidence, not independent physical inspection, measured presence or ordinary learner Simulation eligibility.",
+    proves: "Published exact individual holdings expose only explicit aggregate reported asset status to current members while repair text, people, photos and source IDs remain participant-only. The existing Facilities owner distinguishes work claimed complete, verified closure, further-work reopening, record amendments and ambiguous legacy reopening without changing native resource availability. A real COW branch verifies and reopens its own report and changes, publishes and cancels an explicitly located Event through the same owners and typed Core path; Live and a sibling retain their captured status, canonical places and source state. A campus country and zone change stays in the selected branch, rejects a stale edit, and retains the country when omitted by an older client. Native tests retain exact retries, multiple-report dominance, place/campus boundaries, legacy unmapped Event sessions and explicit session inheritance. This is database/service evidence, not independent physical inspection, measured presence or ordinary learner Simulation eligibility. Captured member presentation retains its accepted terminology and regional locale after a later Live edit. Removing membership in one selected world denies its read without changing the sibling.",
   },
   {
     id: "runtime:campus-asset-realtime", kind: "runtime_boundary", test_file: "backend/test/facilities-realtime.test.ts",
@@ -1574,6 +1574,8 @@ export const SIMULATION_FRONTEND_ENVIRONMENT_FILES = Object.freeze([
 export const SIMULATION_SHARED_MATERIAL_FILES = Object.freeze([
   "packages/contracts/src/resource-icons.ts",
   "packages/contracts/src/institution-geography.ts",
+  "packages/contracts/src/institution-first-setup.d.ts",
+  "backend/src/common/institution-presentation.contracts.ts",
   "packages/contracts/src/academic-calendar.ts",
   "packages/contracts/src/assessments.ts",
   "packages/contracts/src/academic-reports.ts",

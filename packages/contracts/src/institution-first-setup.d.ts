@@ -22,6 +22,17 @@ export interface InstitutionFirstSetup extends InstitutionFirstSetupProfile {
   clock_confirmed: boolean;
   draft_display_name: string | null;
 }
+
+/** Institution-level presentation available to current members. */
+export interface InstitutionPresentation {
+  schema_version: 1;
+  school_id: string;
+  profile_revision: number | null;
+  locale: string | null;
+  locale_source: 'explicit' | 'country_default' | 'app_default';
+  education_modes: EducationMode[];
+  terminology: InstitutionTerminology;
+}
 export interface SaveInstitutionFirstSetup {
   request_id: string;
   workspace_id: string;

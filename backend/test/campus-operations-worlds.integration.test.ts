@@ -43,6 +43,10 @@ describe.skipIf(!enabled || !target)('Published asset operations in actual isola
         repairId = repair.id;
         eventId = (await f.events.create(resourceLoanRequest(f.user), f.eventInput())).id;
       });
+      const presentation = { country_code: "GB", education_modes: ["higher_education"], terminology: { subject: "Module" } };
+      await db.updateTable("progressive_onboarding_workspaces").set({
+        first_setup_status: "complete", first_setup_revision: 1, first_setup_config: sql`${JSON.stringify(presentation)}::jsonb`,
+      }).where("school_id", "=", f.schoolId).returning("school_id").executeTakeFirstOrThrow();
       const snapshot = await store.capture(f.schoolId, f.now); await initializeSimulationResources(store.pool);
       expect(snapshot.counts.facilities_repairs).toBe(22);
       const open = async () => {
@@ -61,7 +65,20 @@ describe.skipIf(!enabled || !target)('Published asset operations in actual isola
           run: <T>(operation: () => Promise<T>) => executionEnvironmentStorage.run(environment, operation) };
       };
       const world = await open(), sibling = await open();
+      await db.updateTable("progressive_onboarding_workspaces").set({
+        first_setup_revision: 2,
+        first_setup_config: sql`${JSON.stringify({ ...presentation, locale: "en-AU", terminology: { subject: "Unit" } })}::jsonb`,
+      }).where("school_id", "=", f.schoolId).execute();
+      const capturedPreferences = {
+        school_id: f.schoolId, profile_revision: 1, locale: "en-GB", locale_source: "country_default", terminology: { subject: "Module" },
+      };
+      expect(await f.run(() => f.topology.memberPresentation(f.borrower, f.schoolId))).toMatchObject({
+        profile_revision: 2, locale: "en-AU", locale_source: "explicit", terminology: { subject: "Unit" },
+      });
+      expect(await sibling.run(() => sibling.topology.memberPresentation(f.borrower, f.schoolId))).toMatchObject(capturedPreferences);
+
       await world.run(async () => {
+        expect(await world.topology.memberPresentation(f.borrower, f.schoolId)).toMatchObject(capturedPreferences);
         const region = await world.database.selectFrom('institution_campuses').selectAll().where('id', '=', regionalCampusId).executeTakeFirstOrThrow();
         expect(region).toMatchObject({ country_code: 'GB', state: 'England', timezone: 'Europe/London' });
         const input = { name: region.name, code: region.code, campus_type: region.campus_type,
@@ -116,6 +133,8 @@ describe.skipIf(!enabled || !target)('Published asset operations in actual isola
         expect(JSON.stringify(refresh)).not.toMatch(/Private|repair_id|person_id|technician|inspector|photo/);
         await expect(world.operations.view(f.borrower, f.schoolId, { campus_id: f.campusId, namespace_id: sibling.namespace })).rejects.toThrow('do not accept');
         await world.database.updateTable('school_memberships').set({ is_active: false }).where('school_id', '=', f.schoolId).where('user_id', '=', f.borrower.id).execute();
+        await expect(world.topology.memberPresentation(f.borrower, f.schoolId)).rejects.toThrow(/active membership/i);
+
         await expect(world.operations.view(f.borrower, f.schoolId, { campus_id: f.campusId })).rejects.toThrow();
       });
       const unchanged = async (services: ReturnType<typeof campusOperationsServices>, database: DatabaseService) => {
@@ -130,6 +149,7 @@ describe.skipIf(!enabled || !target)('Published asset operations in actual isola
       };
       await f.run(() => unchanged(f, db));
       await sibling.run(() => unchanged(sibling, sibling.database));
+      expect(await sibling.run(() => sibling.topology.memberPresentation(f.borrower, f.schoolId))).toMatchObject(capturedPreferences);
       expect((await sql<{ count: number }>`SELECT count(*)::int AS count FROM campus_model_commands WHERE school_id=${f.schoolId}::uuid AND command_type='events.event.publish'`.execute(db)).rows[0]?.count).toBe(0);
     } finally {
       for (const namespace of namespaces) unbindSimulationResources(namespace);

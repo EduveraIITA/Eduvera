@@ -33,6 +33,7 @@ test('mounted assessment editor independently reviews and creates physical cours
   const previous = { window: globalThis.window, document: globalThis.document };
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
   let currentWorkspace: unknown = workspace;
+  let currentPreferences: unknown;
   const sent: NativePendingInput[] = [], inputs = new Map<string, (value: string) => void>();
   const inputProps = new Map<string, { showLabel?: boolean; placeholder?: string }>();
   const Box = ({ children }: any) => React.createElement('div', null, children);
@@ -51,10 +52,14 @@ test('mounted assessment editor independently reviews and creates physical cours
     '../../../packages/contracts/src/workspace-normalizer': { normalizeWorkspaceManifest: () => ({ context: { time_zone: 'Asia/Kolkata' }, more: { setup: [] } }), assertWorkspaceManifestContext() {} },
     '../auth/SessionProvider': { useSession: () => ({ user: { id: examiner }, schoolId: school, scopeKey: 'live', environment: { mode: 'live', virtual_clock: { now } } }) },
     '../lib/api': { getApiOrigin: () => 'https://campus.example' },
-    '../lib/query': { useApi: (path: string | null) => ({ data: path?.includes('/assessments/') ? currentWorkspace : path ? {} : undefined, isPending: false }) },
+    '../lib/query': { useApi: (path: string | null) => ({
+      data: path?.endsWith('/preferences/') ? currentPreferences : path?.includes('/assessments/') ? currentWorkspace : path ? {} : undefined,
+      isPending: false, isSuccess: true,
+    }) },
     '../lib/native-pending-action': { useNativePendingAction: () => ({ ready: true, run: async (input: NativePendingInput) => { sent.push(input); } }) },
     '../lib/use-operation-context': { useOperationContext: () => () => () => {} },
     '../lib/assessment-authoring': authoring,
+    '../lib/academic-setup-entry': require('../src/lib/academic-setup-entry'),
     '../lib/academic-calendar-choice': require('../src/lib/academic-calendar-choice'),
     '../lib/browser-temporal': temporal,
     '../ui/BackNavigation': { ScreenBack: () => null, useCampusNavigation: () => ({}), useScreenExitGuard() {} },
@@ -176,6 +181,25 @@ test('mounted assessment editor independently reviews and creates physical cours
     await click('Create assessment');
     assert.equal(sent.at(-1)?.body?.cycle_id, collegeCycle);
     assert.equal(sent.at(-1)?.body?.class_section_id, classSection);
+    currentWorkspace = {
+      ...workspace, mode: 'staff', can_plan_class_test: true, planner_user_id: examiner,
+      references: { ...workspace.references, subjects: [{ ...workspace.references.subjects[0]!, class_section_ids: [classSection] }] },
+    };
+    currentPreferences = {
+      schema_version: 1, school_id: school, profile_revision: 3, locale: 'en-US', locale_source: 'explicit',
+      education_modes: ['higher_education'], terminology: { subject: 'Module' },
+    };
+    inputs.clear();
+    await openPlan('staff-approved-terminology');
+    assert.equal(inputProps.get('Module')?.showLabel, true);
+    assert.equal(inputs.has('Subject'), false);
+    await enter('Title', 'Staff course progress check');
+    await enter('Date and time · Asia/Kolkata', scheduled);
+    await click('Review assessment');
+    assert.match(text(), /Review before saving.*Nov 12, 2026/s);
+    await click('Send class test for scheduling');
+    assert.equal(sent.at(-1)?.body?.subject_id, classSubject);
+    assert.equal(sent.at(-1)?.body?.scheduled_at, scheduled);
   } finally {
     await act(async () => renderer.unmount());
     Object.assign(globalThis, { ...previous, IS_REACT_ACT_ENVIRONMENT: false });

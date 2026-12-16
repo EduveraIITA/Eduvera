@@ -29,8 +29,15 @@ The academic setup review, catalogue and create form now use the same institutio
 vocabulary, including regional higher-education defaults and explicit overrides.
 Campus edits from older clients retain the stored time zone when they omit that
 field. Both changes are covered by the [current verification](../VERIFICATION.md#international-institution-setup).
-Academic setup still reads the administrative setup view. A lightweight, scoped
-settings read for ordinary staff and programme-specific terminology remain open.
+The member-safe institution presentation read supplies approved vocabulary and
+locale. Academic Setup uses it for its display defaults. The restricted staff
+Assessment form uses it for the subject label and reviewed date format while
+keeping the actual assessment time zone. Existing Campus Setup reads are still
+used for authorised campus and room placement. Per-campus and programme-specific
+overrides, versioned starter templates and wider propagation remain open.
+The browser teacher fixture had an existing assessment assignment. An
+otherwise eligible class teacher still needs a discovery path to plan their
+first test when they have no prior assessment assignment.
 A course room now supplies the campus time zone during draft and publication.
 Online and off-site courses accept the reviewed scheduling zone. Publication
 checks for overlapping instants across local dates and retains accepted times

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { learningOfferingCreation, learningOfferingDay, learningOfferingPeople, learningOfferingRefreshPath, learningOfferingSetupOnly, learningOfferingStart } from '../src/lib/learning-offering-policy';
-import { academicSetupEntries, academicSetupRecords, academicSetupTerms, acceptedProgrammeIntake, isAcademicSetupReturn, programmeIntakeEndpoint, programmeIntakeRefreshPath } from '../src/lib/academic-setup-entry';
+import { academicDisplayContext, academicSetupEntries, academicSetupRecords, academicSetupTerms, acceptedProgrammeIntake, isAcademicSetupReturn, programmeIntakeEndpoint, programmeIntakeRefreshPath } from '../src/lib/academic-setup-entry';
 import type { NativePendingAction } from '../src/lib/native-pending-action';
 import { NativePendingActionJournal } from '../src/lib/native-pending-action';
 
@@ -72,6 +72,12 @@ test('academic setup carries accepted regional terminology into catalogue links'
   }
   const profile = { education_modes: ['higher_education'] as const, operating_locale: 'en-GB' };
   assert.equal(academicSetupRecords(academicSetupTerms({ ...profile, terminology: { subject: 'Seminar' } })).find(row => row.key === 'subjects')?.title, 'Seminar catalogue');
+  const approved = { schema_version: 1, school_id: groupId, profile_revision: 2, locale: 'en-AU',
+    locale_source: 'explicit', education_modes: ['higher_education'], terminology: { subject: 'Seminar' } } as const;
+  const response = { ...approved, education_modes: [...approved.education_modes] };
+  assert.equal(academicSetupTerms(academicDisplayContext(response, groupId))?.subject, 'Seminar');
+  assert.equal(academicSetupTerms(academicDisplayContext(response, appointmentId)), undefined);
+
 });
 
 test('accepts the selected scoped programme intake and refuses wrong receipts and follow-up reads', () => {

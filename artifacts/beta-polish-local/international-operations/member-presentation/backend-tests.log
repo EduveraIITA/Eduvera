@@ -1,0 +1,20 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/institution-first-setup-http.integration.test.ts (5 tests) 2473ms
+   ✓ Institution first setup through ordinary HTTP > resumes mixed-institution setup across sessions and replays an accepted request without another effect  374ms
+   ✓ Institution first setup through ordinary HTTP > lets ordinary staff read approved presentation settings without topology or founder drafts  451ms
+ ✓ test/campus-operations-worlds.integration.test.ts (1 test) 9960ms
+   ✓ Published asset operations in actual isolated COW worlds > verifies and reopens a fault, publishes and cancels an exact located event only in one branch, while Live and a sibling remain unchanged  9959ms
+ ✓ test/academic-reports.integration.test.ts (3 tests) 1578ms
+   ✓ configurable grading and immutable report cards > carries the exact teaching calendar from assessment planning to the issued class report  424ms
+   ✓ configurable grading and immutable report cards > derives, independently reviews, publishes and corrects a term report  631ms
+ ✓ test/assessments.integration.test.ts (4 tests) 1018ms
+   ✓ offline assessment and result lifecycle > keeps marking, moderation, publication and correction as separate states  730ms
+ ✓ test/facilities-external-work-http.integration.test.ts (1 test) 2240ms
+   ✓ External technician through the compiled ordinary AppModule > uses real login and scoped DI boundary for exact job acceptance, reported completion and campus verification  1594ms
+
+ Test Files  5 passed (5)
+      Tests  14 passed (14)
+   Start at  02:09:04
+   Duration  20.00s (transform 952ms, setup 0ms, collect 2.17s, tests 17.27s, environment 0ms, prepare 140ms)

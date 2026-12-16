@@ -1,0 +1,55 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "screen": "founder-academic-setup",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "founder-academic-setup",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "founder-academic-setup",
+      "width": 1024,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "staff-class-test",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "staff-class-test",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "staff-class-test",
+      "width": 1024,
+      "horizontalOverflow": 0
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [
+    {
+      "path": "/api/v1/schools/[record]/institution-setup/preferences/",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/schools/[record]/assessments/workspace/",
+      "status": 200,
+      "method": "GET"
+    }
+  ],
+  "openFinding": "A staff user with can_plan_class_test cannot open the assigned assessments surface before their first assessment assignment.",
+  "checks": [
+    "Accepted preferences reach founder Academic Setup and a signed-in teacher",
+    "The teacher is denied topology and the planning screen never requests it",
+    "Teacher browser locale en-GB, reviewed date uses the approved en-US style"
+  ]
+}
