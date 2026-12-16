@@ -25,7 +25,7 @@ import { DOMAIN_COMMAND_RECEIPT_READ_PORT, type DomainCommandReceiptReadPort } f
 import { institutionSchoolPermission } from "../roles/authorization.js";
 import { lockCampusSpaceUse } from "../common/campus-space-use.js";
 import { lendingItemInput,lendingItemPayloadHash,lendingCopyIds,lendingCopyTags,type LendingItemInput } from './lending-item.contracts.js';
-import { readInstitutionPresentation } from './institution-presentation.js';
+import { approvedInstitutionTerminology, readInstitutionPresentation } from './institution-presentation.js';
 
 type Db = DatabaseService | Transaction<Database>;
 type Request = FastifyRequest & { requestId?: string };
@@ -312,7 +312,7 @@ export class InstitutionSetupService {
       { key: "staff", label: "Staff campuses", complete: locatedStaff === currentStaff.length, detail: `${locatedStaff}/${currentStaff.length} assigned` },
     ];
     return { school: { ...school, operating_locale: defaults?.preferences.locale ?? null, starting_country_code: defaults?.startingCountry ?? null,
-        education_modes: defaults?.preferences.education_modes ?? [], terminology: defaults?.preferences.terminology ?? {} },
+        education_modes: defaults?.preferences.education_modes ?? [], terminology: approvedInstitutionTerminology(defaults?.preferences) },
       campuses, spaces, supports_campus_format_locale: true, supports_campus_terminology: true, supports_class_creation_placement: true, supports_setup_csv: true, supports_resource_type_csv: true, supports_resource_type_icons: true, supports_source_receipts: true, supports_equipment_details: true, supports_room_exam_setup: true, supports_hostel_eligibility: true, resource_types: resourceTypes,
       holdings: holdings.map(holding => holding.quantity === 1 && holding.unit_label === "items"
         ? { ...holding, unit_label: "item" } : holding), classes: classLocations, staff, history, activity, signals, observation_sources: observationSources, readiness,

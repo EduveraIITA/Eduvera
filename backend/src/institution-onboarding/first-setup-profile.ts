@@ -5,6 +5,7 @@ import type { FirstSetupCampus, InstitutionFirstSetup, InstitutionFirstSetupProf
   InstitutionFirstSetupResume } from "../../../packages/contracts/src/institution-first-setup.js";
 import { onboardingTimezone } from "./progressive-onboarding.contracts.js";
 import { institutionEducationMode, institutionTerminology } from "../common/institution-presentation.contracts.js";
+import { retainedStarterTemplate, starterReference } from "./institution-starter-catalogue.js";
 
 type FirstSetupStatus = InstitutionFirstSetup["status"];
 export interface FirstSetupSource {
@@ -45,9 +46,10 @@ export const firstSetupWrite = z.strictObject({
   expected_revision: z.int().min(0).max(2_147_483_646),
   action: z.enum(["save_draft", "complete", "skip"]),
   profile: firstSetupValues,
+  starter_template: starterReference.optional(),
 });
 export type FirstSetupWrite = z.infer<typeof firstSetupWrite>;
-type RetainedFirstSetupValues = InstitutionFirstSetupProfile & { display_name?: string | undefined };
+export type RetainedFirstSetupValues = InstitutionFirstSetupProfile & { display_name?: string | undefined; starter_template?: unknown };
 
 export function canOfferFirstSetup(user: AuthUser, row: FirstSetupSource, eligible: boolean) {
   return eligible && user.is_active && user.id === row.provisioned_for_account_id
@@ -70,11 +72,12 @@ const emptyFirstSetup: InstitutionFirstSetupProfile = {
 export function firstSetupView(user: AuthUser, row: FirstSetupSource & {
   first_setup_revision: number | null; first_setup_config: RetainedFirstSetupValues | null; timezone: string;
 }, campuses: FirstSetupCampus[], eligible: boolean): InstitutionFirstSetup {
-  const { display_name, ...profile } = { ...emptyFirstSetup, ...row.first_setup_config };
+  const { display_name, starter_template, ...profile } = { ...emptyFirstSetup, ...row.first_setup_config };
+  const template = retainedStarterTemplate(starter_template);
   const campus = campuses.find(item => item.id === profile.campus_id);
   const currentZone = profile.campus_id ? campus?.timezone
     : profile.delivery === "online" ? profile.confirmed_timezone : row.timezone;
-  return { ...profile, revision: row.first_setup_revision ?? 0,
+  return { ...profile, ...(template ? { starter_template: template } : {}), revision: row.first_setup_revision ?? 0,
     status: row.first_setup_status ?? "skipped",
     draft_display_name: row.first_setup_status === "draft" ? display_name ?? null : null,
     offer_onboarding: canOfferFirstSetup(user, row, eligible),

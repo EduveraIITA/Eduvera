@@ -83,6 +83,7 @@ export type AcademicDisplayContext = {
   education_modes?: readonly EducationMode[] | undefined;
   operating_locale?: string | null | undefined;
   terminology?: InstitutionTerminology | undefined;
+  starter_template?: InstitutionPresentation['starter_template'];
 };
 
 export const institutionPresentationPath = (schoolId: string) =>
@@ -93,13 +94,14 @@ export const campusPresentationPath = (schoolId: string, campusId: string) =>
 
 export function academicDisplayContext(response: InstitutionPresentation | undefined, schoolId: string): AcademicDisplayContext | undefined {
   if (response?.schema_version !== 1 || response.school_id !== schoolId) return undefined;
-  return { education_modes: response.education_modes, operating_locale: response.locale, terminology: response.terminology };
+  return { education_modes: response.education_modes, operating_locale: response.locale, terminology: response.terminology,
+    ...(response.starter_template ? { starter_template: response.starter_template } : {}) };
 }
 
 export function academicSetupTerms(context?: AcademicDisplayContext) {
-  if (!context || (!context.education_modes?.length && !Object.keys(context.terminology ?? {}).length)) return undefined;
+  if (!context || (!context.starter_template && !context.education_modes?.length && !Object.keys(context.terminology ?? {}).length)) return undefined;
   return {
-    ...terminologyPreview(context.education_modes ?? [], context.operating_locale ?? null),
+    ...(context.starter_template?.terminology ?? terminologyPreview(context.education_modes ?? [], context.operating_locale ?? null)),
     ...context.terminology,
   };
 }

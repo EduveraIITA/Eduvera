@@ -12,7 +12,7 @@ export interface StartingGoal {key:GoalKey|'whole_campus'|'explore';label:string
 export type { EducationMode, EducationLevel, InstitutionTerminology, InstitutionDelivery,
   InstitutionFirstSetupProfile, InstitutionFirstSetup, SaveInstitutionFirstSetup, FirstSetupCampus,
   InstitutionFirstSetupResume } from './institution-first-setup.js';
-import type { InstitutionFirstSetup, FirstSetupCampus } from './institution-first-setup.js';
+import type { InstitutionFirstSetup, FirstSetupCampus, InstitutionStarterCatalogue } from './institution-first-setup.js';
 export interface ProgressiveWorkspace {
   status:'workspace_required'|'purpose_required'|'ready';
   workspace:null|{id:string;display_name:string;profile_named:boolean;timezone:string;verification_status:string;onboarding_model:string};
@@ -24,6 +24,7 @@ export interface ProgressiveWorkspace {
   guidance_resume?:null|{kind:'whole_campus';path:'/more/setup/whole-campus';actor_user_id:string;school_id:string;requires_recheck:true};
   first_setup?: InstitutionFirstSetup;
   first_setup_campuses?: FirstSetupCampus[];
+  first_setup_starter_catalogue?: InstitutionStarterCatalogue;
   first_setup_receipt?: { request_id: string; revision: number; replayed: boolean };
 }
 export interface AttendanceOperationReadiness {

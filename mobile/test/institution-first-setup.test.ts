@@ -4,8 +4,9 @@ import { authDestination, type AuthEntryState } from '../../packages/contracts/s
 import type { InstitutionFirstSetup, ProgressiveWorkspace, SaveInstitutionFirstSetup } from '../../packages/contracts/src/onboarding';
 import {
   confirmsInstitutionProfile, firstSetupIsAcademic, institutionProfileInput, institutionProfileStart,
-  institutionStartDestination, previewWorkspaceDate, profileDraft, terminologyPreview,
+  institutionStartDestination, previewWorkspaceDate, profileDraft, suggestedInstitutionStarter, terminologyPreview,
 } from '../src/lib/institution-first-setup';
+import { academicDisplayContext, academicSetupTerms } from '../src/lib/academic-setup-entry';
 import { startingGoalsRequest } from '../src/lib/onboarding-policy';
 
 const schoolId = '10000000-0000-4000-8000-000000000001';
@@ -75,6 +76,27 @@ test('mixed institutions preview neutral terms while academic paths retain their
   assert.equal(institutionStartDestination(data), '/more/setup/capabilities?task=gate');
   assert.equal(firstSetupIsAcademic(data), true);
   assert.equal(firstSetupIsAcademic({ ...data, goals: { selected: ['gate'], primary: 'gate' } }), false);
+});
+
+test('a versioned starter is reviewed against the draft, while current screens use the accepted snapshot', () => {
+  const draft = profileDraft(workspace, { ...setup, locale: null, country_code: 'GB', subdivision_code: null, education_modes: ['higher_education'] });
+  const proposal = suggestedInstitutionStarter(draft, { version: 2, source: 'Test catalogue', neutral: terminologyPreview([], null),
+    education_modes: { higher_education: { subject: 'Course' } }, higher_education_regions: { GB: { subject: 'Module' } } });
+  assert.ok(proposal);
+  assert.equal(proposal.id, 'higher_education-gb');
+  assert.equal(proposal.terminology.subject, 'Module');
+  assert.equal(institutionProfileInput(draft).locale, null);
+  const request: SaveInstitutionFirstSetup = { request_id: requestId, workspace_id: schoolId, expected_revision: 1,
+    action: 'complete', profile: institutionProfileInput(draft), starter_template: { id: proposal.id, version: proposal.version } };
+  const saved = { ...draft, ...setup, ...request.profile, status: 'complete' as const, starter_template: proposal };
+  const result = { ...data, workspace: { ...workspace, display_name: draft.display_name }, first_setup: saved,
+    first_setup_receipt: { request_id: requestId, revision: 2, replayed: false } };
+  assert.equal(confirmsInstitutionProfile(result, request), true);
+  assert.equal(confirmsInstitutionProfile({ ...result, first_setup: { ...saved, starter_template: { ...proposal, version: 1 } } }, request), false);
+  const current = academicDisplayContext({ schema_version: 1, school_id: schoolId, profile_revision: 3, locale: 'en-AU',
+    locale_source: 'explicit', education_modes: ['higher_education'], terminology: { academic_period: 'Block' }, starter_template: proposal }, schoolId);
+  assert.equal(academicSetupTerms(current)?.subject, 'Module');
+  assert.equal(academicSetupTerms(current)?.academic_period, 'Block');
 });
 
 test('root auth resumes only the exact authorized first setup and preserves a vetted timetable draft', () => {

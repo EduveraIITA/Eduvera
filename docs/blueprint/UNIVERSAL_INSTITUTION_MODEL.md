@@ -584,6 +584,14 @@ Starter templates are versioned suggestions with a named source and scope. Show 
 proposed values and keep the confirmed version and local overrides. Template updates
 can propose a reviewed change and cannot silently replace adopted settings, change
 issued history, assert compliance, transfer records across tenants or grant authority.
+First setup serves the current institution terminology catalogue to authorised Live
+administrators. When an administrator accepts a suggestion, the existing setup save
+checks its ID and version and stores the resolved six terms alongside their source.
+Custom terms are separate and take precedence. Changing the regional format or saving
+with an older client retains the accepted vocabulary. The settings editor can preview
+and apply the suggestion for the new context explicitly. Completed profiles with no
+accepted template retain their legacy display defaults until an administrator adopts
+one. Member reads and selected-world copies expose the accepted values and reference.
 Separately governed institutions use separate workspaces. Sharing, cross-registration
 and consolidated reporting across those boundaries require explicit future contracts.
 

@@ -9,7 +9,7 @@ import type { AuthUser, RequestWithContext } from "../common/request.js";
 import { CAMPUS_MODEL_CORE_PORT, type CampusModelCorePort } from "../campus-model-core/campus-model-core.port.js";
 import { DatabaseService } from "../database/database.service.js";
 import type { Database } from "../database/types.js";
-import type { FirstSetupCampus, InstitutionFirstSetup, InstitutionFirstSetupProfile } from "../../../packages/contracts/src/institution-first-setup.js";
+import type { FirstSetupCampus, InstitutionFirstSetup } from "../../../packages/contracts/src/institution-first-setup.js";
 import { ProgressiveWorkspaceProvisioner } from "./progressive-workspace.provisioner.js";
 import { canonicalProgressiveGoalDestination } from "./progressive-goal-destination.js";
 import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from "../campus-model-core/human-agent-identity.port.js";
@@ -24,7 +24,8 @@ import { diningPath, diningSetupPath, parseDiningContinuation, readDiningReadine
 import { goalKey, onboardingTimezone as timezone, provisionWorkspaceSchema, updateStartingGoalsSchema,
   wholeCampusGuidancePath, wholeCampusGuidanceResume, type CampusSetupGuidance, type GoalKey } from "./progressive-onboarding.contracts.js";
 import { canOfferFirstSetup, firstSetupView, firstSetupWrite,
-  type FirstSetupSource, type FirstSetupWrite } from "./first-setup-profile.js";
+  type FirstSetupSource, type FirstSetupWrite, type RetainedFirstSetupValues } from "./first-setup-profile.js";
+import { institutionStarterCatalogue, retainedStarterTemplate, suggestInstitutionStarter } from "./institution-starter-catalogue.js";
 
 type Db = Kysely<Database> | Transaction<Database>;
 const updateResume = z.object({
@@ -50,7 +51,7 @@ interface WorkspaceRow extends FirstSetupSource {
   resume_owner_user_id: string | null;
   guidance: CampusSetupGuidance;
   first_setup_revision: number | null;
-  first_setup_config: (InstitutionFirstSetupProfile & { display_name?: string | undefined }) | null;
+  first_setup_config: RetainedFirstSetupValues | null;
 }
 
 export const createCampusWorkspaceInput = z.object({
@@ -187,7 +188,8 @@ export class InstitutionOnboardingService {
       workspace: workspace ? { id: workspace.school_id, display_name: workspace.profile_named === false ? "Your campus" : workspace.name,
         profile_named: workspace.profile_named ?? true, timezone: workspace.timezone, onboarding_model: workspace.onboarding_model,
         verification_status: workspace.verification_status, created_at: workspace.created_at } : null,
-      ...(workspace && offerSetup ? { first_setup: firstSetupView(user, workspace, camps, offerSetup), first_setup_campuses: camps } : {}),
+      ...(workspace && offerSetup ? { first_setup: firstSetupView(user, workspace, camps, offerSetup), first_setup_campuses: camps,
+        first_setup_starter_catalogue: institutionStarterCatalogue } : {}),
       goals: { selected: chosen, primary: selections[0]?.goal_key ?? null,
         updated_at: selections.reduce<Date | string | null>((latest, item) => !latest || new Date(item.updated_at) > new Date(latest) ? item.updated_at : latest, null) },
       resume: workspace ? Object.assign({ step: workspace.resume_step ?? (chosen.length ? "operating" : "purpose"), workspace_id: workspace.school_id,
@@ -606,6 +608,7 @@ export class InstitutionOnboardingService {
       const workspaceId = await this.ensureProgressiveRecord(db, user, workspace);
       const current = await db.selectFrom("progressive_onboarding_workspaces")
         .select(["first_setup_revision", "first_setup_status", "profile_named", "resume_step", "status", "provisioned_for_account_id"])
+        .select(sql<unknown>`first_setup_config->'starter_template'`.as("starter_template"))
         .where("id", "=", workspaceId).forUpdate().executeTakeFirstOrThrow();
       const prior = (await sql<{ actor_id: string; payload_hash: string; revision: number }>`
         SELECT actor_id,metadata->>'payload_hash' AS payload_hash,(metadata->>'first_setup_revision')::int AS revision
@@ -631,6 +634,14 @@ export class InstitutionOnboardingService {
       const { display_name: displayName, ...profile } = input.profile;
       const status: InstitutionFirstSetup["status"] =
         input.action === "save_draft" ? "draft" : input.action === "complete" ? "complete" : "skipped";
+      const previousTemplate = retainedStarterTemplate(current.starter_template);
+      const template = input.starter_template && status === "complete" ? suggestInstitutionStarter(profile) : previousTemplate;
+      if (input.starter_template && status !== "complete") {
+        throw new BadRequestException("Review the starter terms before applying them to your institution.");
+      }
+      if (input.starter_template && (input.starter_template.id !== template?.id || input.starter_template.version !== template.version)) {
+        throw new ConflictException("The suggested starter terms changed. Reload and review the current choices before saving.");
+      }
       const activeCampuses = status === "skipped" ? [] : await this.firstSetupCampuses(db, workspace.school_id);
       const selectedCampus = activeCampuses.find(item => item.id === profile.campus_id);
       if (status !== "skipped" && profile.campus_id && !selectedCampus) {
@@ -662,7 +673,8 @@ export class InstitutionOnboardingService {
       }
       // A draft restores the form. An explicit skip discards pending answers without applying them.
       const config = status === "skipped" ? {} : {
-        ...profile, ...(status === "draft" && displayName !== undefined ? { display_name: displayName } : {}),
+        ...profile, ...(template ? { starter_template: template } : {}),
+        ...(status === "draft" && displayName !== undefined ? { display_name: displayName } : {}),
       };
       const revision = current.first_setup_revision + 1;
       const saved = (await sql<{ revision: number }>`UPDATE progressive_onboarding_workspaces SET
@@ -671,7 +683,8 @@ export class InstitutionOnboardingService {
           WHERE id=${workspaceId}::uuid RETURNING revision`.execute(db)).rows[0]!;
       await sql`INSERT INTO progressive_onboarding_audits(workspace_id,actor_id,action,revision,metadata)
         VALUES(${workspaceId}::uuid,${user.id}::uuid,'first_setup_saved',${saved.revision},
-          ${JSON.stringify({ request_id: input.request_id, payload_hash: hash, status, first_setup_revision: revision })}::jsonb)`.execute(db);
+          ${JSON.stringify({ request_id: input.request_id, payload_hash: hash, status, first_setup_revision: revision,
+            ...(input.starter_template ? { starter_template: input.starter_template } : {}) })}::jsonb)`.execute(db);
       if (status === "complete") {
         const event = await db.insertInto("event_outbox").values({
           school_id: workspace.school_id, event_type: "institution.profile.updated",

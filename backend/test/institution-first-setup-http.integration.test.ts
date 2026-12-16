@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { InstitutionFirstSetup, InstitutionFirstSetupResume, SaveInstitutionFirstSetup } from "../../packages/contracts/src/institution-first-setup.js";
+import type { InstitutionFirstSetup, InstitutionFirstSetupResume, InstitutionStarterCatalogue, SaveInstitutionFirstSetup } from "../../packages/contracts/src/institution-first-setup.js";
 import { DatabaseService } from "../src/database/database.service.js";
 import { IsolatedAppHttp } from "./isolated-app-http.test-support.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
@@ -9,6 +9,7 @@ interface WorkspaceResponse {
   active_school_id: string;
   workspace: { display_name: string; timezone: string; verification_status: string };
   first_setup: InstitutionFirstSetup;
+  first_setup_starter_catalogue?: InstitutionStarterCatalogue;
   first_setup_receipt?: { request_id: string; revision: number; replayed: boolean };
   goals: { selected: string[] };
 }
@@ -171,6 +172,39 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Institution first
       .where("school_id", "=", f.id).where("user_id", "=", user.id).execute();
     expect((await returning.request(display)).status).toBe(403);
     expect((await returning.request(siteDisplay)).status).toBe(403);
+  }, 30_000);
+
+  it("retains reviewed starter terms while formats or older clients change unrelated preferences", async () => {
+    const f = await founder(["assignments"]);
+    const version = f.data.first_setup_starter_catalogue?.version;
+    expect(version).toBe(1);
+    const reviewed: SaveInstitutionFirstSetup = {
+      workspace_id: f.id, request_id: randomUUID(), expected_revision: 0, action: "complete",
+      profile: { ...defaults, country_code: "GB", education_modes: ["higher_education"], terminology: { teaching_group: "Seminar" } },
+      starter_template: { id: "higher_education-gb", version: version! },
+    };
+    expect((await f.session.request(profilePath, "PATCH", { ...reviewed, action: "save_draft" })).status).toBe(400);
+    expect((await f.session.request(profilePath, "PATCH", { ...reviewed, starter_template: { id: "higher_education-au", version } })).status).toBe(409);
+    expect((await f.session.request(profilePath, "PATCH", { ...reviewed, starter_template: { id: "higher_education-gb", version: 99 } })).status).toBe(409);
+    const saved = await f.session.json<WorkspaceResponse>(profilePath, "PATCH", reviewed);
+    expect(saved.first_setup).toMatchObject({ status: "complete", revision: 1, locale: null, terminology: { teaching_group: "Seminar" },
+      starter_template: { id: "higher_education-gb", version, terminology: { subject: "Module", teaching_group: "Section" } } });
+    const preferences = `/api/v1/schools/${f.id}/institution-setup/preferences/`;
+    expect(await f.session.json(preferences)).toMatchObject({ locale: "en-GB", locale_source: "country_default" });
+    expect((await f.session.json<WorkspaceResponse>(profilePath, "PATCH", reviewed)).first_setup_receipt).toMatchObject({ revision: 1, replayed: true });
+    const { starter_template: _oldTemplate, ...legacy } = reviewed;
+    const update = { ...legacy, request_id: randomUUID(), expected_revision: 1, profile: { ...legacy.profile, locale: "en-AU" } };
+    expect((await f.session.json<WorkspaceResponse>(profilePath, "PATCH", update)).first_setup.starter_template).toEqual(saved.first_setup.starter_template);
+    const returning = app.session();
+    await returning.login(f.email, password, f.id);
+    expect(await returning.json(preferences)).toMatchObject({ locale: "en-AU", locale_source: "explicit",
+      terminology: { teaching_group: "Seminar" }, starter_template: saved.first_setup.starter_template });
+    const apply = { ...update, expected_revision: 2, request_id: randomUUID(), starter_template: { id: "higher_education-au", version } };
+    expect((await returning.json<WorkspaceResponse>(profilePath, "PATCH", apply)).first_setup.starter_template)
+      .toMatchObject({ id: "higher_education-au", terminology: { subject: "Unit" } });
+    expect(await returning.json(preferences)).toMatchObject({ locale: "en-AU", terminology: { teaching_group: "Seminar" },
+      starter_template: { id: "higher_education-au", terminology: { subject: "Unit" } } });
+    expect((await f.session.json<WorkspaceResponse>(profilePath, "PATCH", reviewed)).first_setup_receipt).toMatchObject({ revision: 1, replayed: true });
   }, 30_000);
 
   it("keeps existing campus timezone authority and rejects cross-workspace edits", async () => {

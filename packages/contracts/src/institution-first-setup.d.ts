@@ -3,6 +3,18 @@ export type EducationLevel = 'early_years' | 'primary' | 'lower_secondary' | 'up
   | 'undergraduate' | 'postgraduate' | 'continuing_education' | 'other';
 export type InstitutionTerminology = Partial<Record<'learning_group' | 'programme' | 'subject' | 'teaching_group'
   | 'academic_period' | 'home_room', string>>;
+export interface StarterTemplateReference { id: string; version: number }
+export interface InstitutionStarterTemplate extends StarterTemplateReference {
+  source: string;
+  terminology: Required<InstitutionTerminology>;
+}
+export interface InstitutionStarterCatalogue {
+  version: number;
+  source: string;
+  neutral: Required<InstitutionTerminology>;
+  education_modes: Partial<Record<EducationMode, InstitutionTerminology>>;
+  higher_education_regions: Record<string, InstitutionTerminology>;
+}
 export type InstitutionDelivery = 'physical' | 'online' | 'hybrid';
 export interface InstitutionFirstSetupProfile {
   country_code: string | null;
@@ -16,6 +28,7 @@ export interface InstitutionFirstSetupProfile {
   terminology: InstitutionTerminology;
 }
 export interface InstitutionFirstSetup extends InstitutionFirstSetupProfile {
+  starter_template?: InstitutionStarterTemplate;
   revision: number;
   status: 'not_started' | 'draft' | 'complete' | 'skipped';
   offer_onboarding: boolean;
@@ -32,6 +45,7 @@ export interface InstitutionPresentation {
   locale_source: 'explicit' | 'country_default' | 'app_default';
   education_modes: EducationMode[];
   terminology: InstitutionTerminology;
+  starter_template?: InstitutionStarterTemplate;
   campus_format?: { campus_id: string; revision: number; locale: string | null; source: 'campus' | 'institution' | 'app_default' };
   campus_terminology?: { campus_id: string; revision: number; overrides: InstitutionTerminology };
 }
@@ -41,6 +55,7 @@ export interface SaveInstitutionFirstSetup {
   expected_revision: number;
   action: 'save_draft' | 'complete' | 'skip';
   profile: InstitutionFirstSetupProfile & { display_name?: string };
+  starter_template?: StarterTemplateReference;
 }
 export interface FirstSetupCampus { id: string; name: string; timezone: string; campus_type: string; is_primary: boolean }
 export interface InstitutionFirstSetupResume {

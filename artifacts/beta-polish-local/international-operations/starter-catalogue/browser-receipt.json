@@ -1,0 +1,59 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "screen": "uk-starter-review",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "uk-starter-review",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "uk-starter-review",
+      "width": 1024,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "adopted-label-after-format-change",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "adopted-label-after-format-change",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "adopted-label-after-format-change",
+      "width": 1024,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "adopted-australian-labels",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "adopted-australian-labels",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "adopted-australian-labels",
+      "width": 1024,
+      "horizontalOverflow": 0
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "checks": [
+    "Reviewed British starter terms in actual first setup",
+    "Changed regional format while keeping the earlier vocabulary",
+    "Explicitly reviewed and adopted Australian terms and retained a custom override",
+    "Ordinary staff could read the approved snapshot"
+  ]
+}

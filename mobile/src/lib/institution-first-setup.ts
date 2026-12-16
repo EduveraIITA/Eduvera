@@ -1,4 +1,5 @@
 import type { EducationLevel, EducationMode, InstitutionFirstSetup, InstitutionTerminology, ProgressiveWorkspace, SaveInstitutionFirstSetup } from '../../../packages/contracts/src/onboarding';
+import type { InstitutionStarterCatalogue, InstitutionStarterTemplate } from '../../../packages/contracts/src/institution-first-setup';
 
 export const institutionProfileSource = '/api/v1/onboarding/workspace/';
 export const institutionProfileEndpoint = '/api/v1/onboarding/workspace-profile/';
@@ -69,6 +70,7 @@ export function firstSetupIsAcademic(workspace: ProgressiveWorkspace) {
   return workspace.goals.selected.some(goal => ['attendance', 'timetable', 'assignments', 'examinations', 'performance'].includes(goal));
 }
 
+/** Compatibility defaults for workspaces and servers with no adopted starter snapshot. */
 export function terminologyPreview(modes: readonly EducationMode[], locale: string | null): Required<InstitutionTerminology> {
   const base = { learning_group: 'Learning group', programme: 'Programme', subject: 'Subject', teaching_group: 'Teaching group', academic_period: 'Teaching period', home_room: 'Default room' };
   const region = locale?.split('-').slice(1).find(part => /^[A-Z]{2}$/.test(part));
@@ -82,6 +84,19 @@ export function terminologyPreview(modes: readonly EducationMode[], locale: stri
     academic_period: region === 'GB' || region === 'US' ? 'Term' : 'Teaching period',
   };
   return base;
+}
+
+export function suggestedInstitutionStarter(draft: InstitutionProfileDraft, catalogue: InstitutionStarterCatalogue | undefined): InstitutionStarterTemplate | undefined {
+  if (!catalogue) return undefined;
+  const mode = draft.education_modes.length === 1 ? draft.education_modes[0] : undefined;
+  const region = mode === 'higher_education'
+    ? institutionEffectiveLocale(draft)?.split('-').slice(1).find(part => /^[A-Z]{2}$/.test(part)) : undefined;
+  const regional = region ? catalogue.higher_education_regions[region] : undefined;
+  return {
+    id: mode ? `${mode}${region && regional ? `-${region.toLowerCase()}` : ''}` : 'general',
+    version: catalogue.version, source: catalogue.source,
+    terminology: { ...catalogue.neutral, ...(mode ? catalogue.education_modes[mode] : {}), ...regional },
+  };
 }
 
 export const workspaceLanguages = [
@@ -139,6 +154,8 @@ export function confirmsInstitutionProfile(workspace: ProgressiveWorkspace, requ
   const { profile } = request;
   if (saved.status !== (request.action === 'save_draft' ? 'draft' : 'complete')
     || profile.display_name && (request.action === 'save_draft' ? saved.draft_display_name : workspace.workspace.display_name) !== profile.display_name) return false;
+  if (request.starter_template && (saved.starter_template?.id !== request.starter_template.id
+    || saved.starter_template.version !== request.starter_template.version)) return false;
   const equalSet = (left: readonly string[], right: readonly string[]) => left.length === right.length && left.every(value => right.includes(value));
   return (['country_code', 'subdivision_code', 'locale', 'delivery', 'campus_id', 'confirmed_timezone'] as const)
     .every(key => saved[key] === profile[key])

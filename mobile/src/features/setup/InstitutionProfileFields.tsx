@@ -1,5 +1,6 @@
 import { Text } from 'react-native';
 import type { ProgressiveWorkspace } from '../../../../packages/contracts/src/onboarding';
+import type { InstitutionStarterTemplate } from '../../../../packages/contracts/src/institution-first-setup';
 import {
   displayLanguage, displayRegion, educationLevels, educationModes, institutionDefaultLocale, institutionEffectiveLocale, previewWorkspaceDate, terminologyFields,
   terminologyPreview, workspaceLanguages, type InstitutionProfileDraft,
@@ -52,10 +53,10 @@ export function InstitutionContextFields({
       placeholder={regionExamples[draft.country_code] ?? `${draft.country_code}-…`}
       value={draft.subdivision_code ?? ''} onChangeText={subdivision_code => onChange({ ...draft, subdivision_code })}
       maxLength={6} editable={!disabled} autoCapitalize="characters" /></Disclosure> : null}
-    <ChoiceMenu variant="surface" showLabel label="Workspace language preference" value={optionLocale}
+    <ChoiceMenu variant="surface" showLabel label="Regional format" value={optionLocale}
       options={[{ value: '', label: defaultLocale ? `${displayLanguage(defaultLocale)} · suggested` : 'English · default' }, ...localeOptions]} disabled={disabled}
       onChange={locale => onChange({ ...draft, locale: locale || null })} />
-    {draft.locale && !draft.locale.startsWith('en') ? <Hint>The app interface is currently in English. This choice saves your workspace preference and previews regional dates.</Hint> : null}
+    {draft.locale && !draft.locale.startsWith('en') ? <Hint>Your date and number formats use this preference. The app interface stays in English.</Hint> : null}
     <ChoiceMenu variant="surface" showLabel label="How do you operate?" value={draft.delivery ?? ''} options={deliveryModes}
       disabled={disabled} onChange={value => onChange({ ...draft, delivery: (value || null) as InstitutionProfileDraft['delivery'],
         ...(value === 'online' ? { campus_id: null, confirmed_timezone: null } : {}) })} />
@@ -77,8 +78,8 @@ export function InstitutionContextFields({
   </>;
 }
 
-export function InstitutionEducationFields({ draft, onChange, disabled }: FieldsProps) {
-  const defaults = terminologyPreview(draft.education_modes, institutionEffectiveLocale(draft));
+export function InstitutionEducationFields({ draft, onChange, disabled, starter }: FieldsProps & { starter?: InstitutionStarterTemplate | undefined }) {
+  const defaults = starter?.terminology ?? terminologyPreview(draft.education_modes, institutionEffectiveLocale(draft));
   const levels = educationLevels.filter(level => draft.education_levels.includes(level.value)
     || level.modes.some(mode => draft.education_modes.includes(mode)));
   return <>
@@ -104,12 +105,23 @@ export function InstitutionEducationFields({ draft, onChange, disabled }: Fields
   </>;
 }
 
-export function InstitutionProfileReview({ draft, academic, campuses }: Pick<FieldsProps, 'draft'> & {
+export function InstitutionTermsReview({ draft, starter, defaultOpen }: Pick<FieldsProps, 'draft'> & {
+  starter?: InstitutionStarterTemplate | undefined; defaultOpen?: boolean | undefined;
+}) {
+  const defaults = starter?.terminology ?? terminologyPreview(draft.education_modes, institutionEffectiveLocale(draft));
+  return <Disclosure title="Your academic terms" defaultOpen={defaultOpen ?? false}>
+    {starter ? <Hint>{`${starter.source} · Version ${starter.version}`}</Hint> : null}
+    <Facts items={terminologyFields.map(field => ({ label: field.label,
+      value: draft.terminology[field.key]?.trim() || defaults[field.key] }))} />
+  </Disclosure>;
+}
+
+export function InstitutionProfileReview({ draft, academic, campuses, starter }: Pick<FieldsProps, 'draft'> & {
   academic: boolean;
   campuses: NonNullable<ProgressiveWorkspace['first_setup_campuses']>;
+  starter?: InstitutionStarterTemplate | undefined;
 }) {
   const locale = institutionEffectiveLocale(draft);
-  const defaults = terminologyPreview(draft.education_modes, locale);
   const campus = campuses.find(site => site.id === draft.campus_id);
   return <>
     <Facts items={[
@@ -120,9 +132,6 @@ export function InstitutionProfileReview({ draft, academic, campuses }: Pick<Fie
       { label: 'Time zone', value: draft.confirmed_timezone ?? 'Choose before dated work' },
       { label: 'Date style', value: previewWorkspaceDate(locale) },
     ]} />
-    {academic || draft.education_modes.length ? <Disclosure title="Your academic terms">
-      <Facts items={terminologyFields.map(field => ({ label: field.label,
-        value: draft.terminology[field.key]?.trim() || defaults[field.key] }))} />
-    </Disclosure> : null}
+    {academic || draft.education_modes.length || starter ? <InstitutionTermsReview draft={draft} starter={starter} /> : null}
   </>;
 }

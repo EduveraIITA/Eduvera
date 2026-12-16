@@ -16,6 +16,7 @@ import { requireIsolatedTestDatabaseUrl } from './test-database.js';
 import { campusOperationsServices, createCampusOperationsFixture } from './campus-operations.test-support.js';
 import { resourceLoanRequest } from './resource-loans.test-support.js';
 import type { CampusEventDto } from '../src/campus-events/contracts.js';
+import { suggestInstitutionStarter } from '../src/institution-onboarding/institution-starter-catalogue.js';
 
 const enabled = process.env.TEST_DATABASE_ISOLATED === 'true';
 const source = enabled ? requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL) : 'postgresql://invalid.invalid/map_world_unused_test';
@@ -44,8 +45,9 @@ describe.skipIf(!enabled || !target)('Published asset operations in actual isola
         eventId = (await f.events.create(resourceLoanRequest(f.user), f.eventInput())).id;
       });
       const presentation = { country_code: "GB", education_modes: ["higher_education"], terminology: { subject: "Module" } };
+      const capturedStarter = suggestInstitutionStarter({ country_code: "GB", locale: null, education_modes: ["higher_education"] });
       await db.updateTable("progressive_onboarding_workspaces").set({
-        first_setup_status: "complete", first_setup_revision: 1, first_setup_config: sql`${JSON.stringify(presentation)}::jsonb`,
+        first_setup_status: "complete", first_setup_revision: 1, first_setup_config: sql`${JSON.stringify({ ...presentation, starter_template: capturedStarter })}::jsonb`,
       }).where("school_id", "=", f.schoolId).returning("school_id").executeTakeFirstOrThrow();
       const snapshot = await store.capture(f.schoolId, f.now); await initializeSimulationResources(store.pool);
       expect(snapshot.counts.facilities_repairs).toBe(22);
@@ -67,13 +69,15 @@ describe.skipIf(!enabled || !target)('Published asset operations in actual isola
       const world = await open(), sibling = await open();
       await db.updateTable("progressive_onboarding_workspaces").set({
         first_setup_revision: 2,
-        first_setup_config: sql`${JSON.stringify({ ...presentation, locale: "en-AU", terminology: { subject: "Unit" } })}::jsonb`,
+        first_setup_config: sql`${JSON.stringify({ ...presentation, locale: "en-AU", terminology: { subject: "Unit" },
+          starter_template: suggestInstitutionStarter({ country_code: "GB", locale: "en-AU", education_modes: ["higher_education"] }) })}::jsonb`,
       }).where("school_id", "=", f.schoolId).execute();
       const capturedPreferences = {
-        school_id: f.schoolId, profile_revision: 1, locale: "en-GB", locale_source: "country_default", terminology: { subject: "Module" },
+        school_id: f.schoolId, profile_revision: 1, locale: "en-GB", locale_source: "country_default", terminology: { subject: "Module" }, starter_template: capturedStarter,
       };
       expect(await f.run(() => f.topology.memberPresentation(f.borrower, f.schoolId))).toMatchObject({
         profile_revision: 2, locale: "en-AU", locale_source: "explicit", terminology: { subject: "Unit" },
+        starter_template: { id: "higher_education-au", terminology: { subject: "Unit" } },
       });
       expect(await sibling.run(() => sibling.topology.memberPresentation(f.borrower, f.schoolId))).toMatchObject(capturedPreferences);
 

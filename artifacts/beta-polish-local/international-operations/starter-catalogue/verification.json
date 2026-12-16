@@ -1,0 +1,16 @@
+{
+  "base_revision": "5e261de",
+  "template_catalogue_version": 1,
+  "simulation_conformance_revision": 592,
+  "simulation_conformance_digest": "sha256:0108c0e20e451848793d02758153faafadbdf8041948d23d2d9b99658d7b54c8",
+  "passed": {
+    "targeted_backend": 15,
+    "copy_on_write_simulation": 1,
+    "mobile": 2386,
+    "backend_typecheck": true,
+    "mobile_typecheck": true,
+    "backend_build": true,
+    "expo_web_export": true
+  },
+  "unrun": ["rendered Simulation", "native checks", "production deployment"]
+}

@@ -239,6 +239,21 @@ placement label at 320, 393 and 1,024 px. Rendered Simulation, native screens
 and combined campus/programme conflict review are still open.
 [Scoped vocabulary evidence](../artifacts/beta-polish-local/international-operations/scoped-vocabulary/).
 
+The institution starter catalogue was exercised through compiled HTTP and the
+existing first-setup screen. A founder reviewed British higher-education terms,
+kept the saved vocabulary after switching their regional format, and explicitly
+adopted the Australian suggestion later. A custom teaching-group term survived
+both changes and an ordinary signed-in member read the approved snapshot.
+The HTTP check rejected a mismatched ID and version and adoption in a draft.
+It checked older-client writes and exact replay after a later adoption. The
+copy-on-write check kept the accepted template in the captured world after a
+different Live selection. Fifteen backend cases, the COW case, 2,386 mobile
+tests, both type checks, backend and web builds and conformance revision 592
+passed. The browser reviewed 320, 393 and 1,024 px layouts. This delivery uses
+the existing setup JSON record and requires no schema migration. Native and
+rendered Simulation reviews stay open.
+[Starter catalogue evidence](../artifacts/beta-polish-local/international-operations/starter-catalogue/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

@@ -38,9 +38,11 @@ a campus regional format using the existing campus revision. Teaching Schedule
 month and year summaries apply the selected campus format or its inherited
 institution default. The existing campus and programme editors now save and
 reset academic vocabulary. Campus placement and course screens consume their
-own scope. Combined campus and programme conflict review, versioned starter
-templates, programme format/academic calendar bindings and wider propagation
-remain open.
+own scope. First setup now retains the reviewed institution starter terminology
+version and its six values independently of regional formats and custom labels.
+Institution Settings previews a changed suggestion before an administrator adopts
+it. Combined campus and programme conflict review, scoped starter presets, programme
+format and academic calendar bindings, and wider propagation remain open.
 An eligible class teacher can now open Assessments from Areas and plan their
 first class test before receiving an examiner assignment. Workspace discovery
 and the assessment owner use the same dated teaching and reviewer scope.

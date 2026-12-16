@@ -9,14 +9,14 @@ import { ApiError } from '../../lib/api-client';
 import { useApi } from '../../lib/query';
 import {
   confirmsInstitutionProfile, firstSetupIsAcademic, institutionProfileEndpoint,
-  institutionProfileInput, institutionProfileSource, institutionStartDestination, profileDraft,
+  institutionProfileInput, institutionProfileSource, institutionStartDestination, profileDraft, suggestedInstitutionStarter,
   type InstitutionProfileDraft,
 } from '../../lib/institution-first-setup';
 import { useOperationContext } from '../../lib/use-operation-context';
 import { ScreenBack, useCampusNavigation, useHeaderBack, useScreenExitGuard } from '../../ui/BackNavigation';
-import { ControlButton, Disclosure } from '../../ui/DomainControls';
+import { ControlButton, Disclosure, LabeledSwitch } from '../../ui/DomainControls';
 import { Button, Empty, Loading, Notice, Page } from '../../ui/components';
-import { InstitutionContextFields, InstitutionEducationFields, InstitutionProfileReview } from './InstitutionProfileFields';
+import { InstitutionContextFields, InstitutionEducationFields, InstitutionProfileReview, InstitutionTermsReview } from './InstitutionProfileFields';
 
 type ActiveProfile = ProgressiveWorkspace & {
   workspace: NonNullable<ProgressiveWorkspace['workspace']>;
@@ -31,6 +31,7 @@ export function InstitutionProfileEditor({ source, href, first }: { source: Acti
   const headerBack = useHeaderBack();
   const [current, setCurrent] = useState(source);
   const [draft, setDraft] = useState(() => profileDraft(source.workspace, source.first_setup));
+  const [applyStarter, setApplyStarter] = useState(false);
   const [phase, setPhase] = useState<Phase>('about');
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [recovery, setRecovery] = useState<'retry' | 'reload' | null>(null);
@@ -41,12 +42,17 @@ export function InstitutionProfileEditor({ source, href, first }: { source: Acti
   const academic = firstSetupIsAcademic(current);
   const campuses = current.first_setup_campuses ?? [];
   const startDestination = institutionStartDestination(current);
+  const proposedStarter = suggestedInstitutionStarter(draft, current.first_setup_starter_catalogue);
+  const adoptedStarter = current.first_setup.starter_template;
+  const mayApplyStarter = !!proposedStarter && (proposedStarter.id !== adoptedStarter?.id || proposedStarter.version !== adoptedStarter?.version);
+  const chosenStarter = (first || applyStarter) && mayApplyStarter ? proposedStarter : undefined;
+  const reviewedStarter = chosenStarter ?? adoptedStarter;
   const settingsBack = new URL(href, 'https://thatcampus.invalid').searchParams.get('from') === 'gate'
     ? gateSetup : '/more/setup/institution';
   const blocked = busy || !!recovery;
   const live = session.environment.mode === 'live' && !session.environment.unavailable
     && !session.publicDemo && source.workspace.id === session.schoolId;
-  const dirty = JSON.stringify(draft) !== JSON.stringify(profileDraft(current.workspace, current.first_setup));
+  const dirty = !!chosenStarter && !first || JSON.stringify(draft) !== JSON.stringify(profileDraft(current.workspace, current.first_setup));
   useScreenExitGuard({ blocked: busy, dirty, message: 'Save this setup to resume it on another device.' });
   useEffect(() => {
     if (returnToGate && !busy && headerBack.visible && !headerBack.disabled) {
@@ -66,6 +72,7 @@ export function InstitutionProfileEditor({ source, href, first }: { source: Acti
     query.setQueryData(key, value);
     setCurrent({ ...value, workspace: value.workspace, first_setup: value.first_setup });
     setDraft(profileDraft(value.workspace, value.first_setup));
+    setApplyStarter(false);
   }
   function finish(destination: AfterSave) {
     if (destination === 'about' || destination === 'education' || destination === 'review') { setPhase(destination); return; }
@@ -87,7 +94,9 @@ export function InstitutionProfileEditor({ source, href, first }: { source: Acti
       request = next?.request ?? {
         request_id: Crypto.randomUUID(), workspace_id: source.workspace.id,
         expected_revision: current.first_setup.revision, action,
-        profile: institutionProfileInput(action === 'skip' ? profileDraft(current.workspace, current.first_setup) : draft, action === 'complete'),
+        profile: institutionProfileInput(action === 'skip' ? profileDraft(current.workspace, current.first_setup) : draft,
+          action === 'complete' && !current.first_setup_starter_catalogue),
+        ...(action === 'complete' && chosenStarter ? { starter_template: { id: chosenStarter.id, version: chosenStarter.version } } : {}),
       };
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Check your institution settings.');
@@ -157,10 +166,15 @@ export function InstitutionProfileEditor({ source, href, first }: { source: Acti
           fallbackHref={first ? '/onboarding/start' : settingsBack} />
       : <ScreenBack title={back === 'about' ? 'Institution details' : 'Learning setup'} disabled={busy} preservesDraft onPress={() => setPhase(back)} />}
     {phase === 'about' ? <InstitutionContextFields {...fields} campuses={campuses} suggestedZone={suggestedZone} /> : null}
-    {phase === 'education' ? <InstitutionEducationFields {...fields} /> : null}
-    {phase === 'review' ? <InstitutionProfileReview draft={draft} academic={academic} campuses={campuses} /> : null}
-    {!first ? <Disclosure title="Learning setup and terminology"><InstitutionEducationFields {...fields} /></Disclosure> : null}
-    {first && phase === 'review' && !academic ? <Disclosure title="Personalise academic terms"><InstitutionEducationFields {...fields} /></Disclosure> : null}
+    {phase === 'education' ? <InstitutionEducationFields {...fields} starter={reviewedStarter} /> : null}
+    {phase === 'review' ? <InstitutionProfileReview draft={draft} academic={academic} campuses={campuses} starter={reviewedStarter} /> : null}
+    {!first ? <Disclosure title="Learning setup and terminology">
+      <InstitutionEducationFields {...fields} starter={reviewedStarter} />
+      {mayApplyStarter ? <LabeledSwitch label="Use suggested starter terms" value={applyStarter} onChange={setApplyStarter} disabled={blocked} /> : null}
+      {reviewedStarter ? <InstitutionTermsReview key={`${reviewedStarter.id}:${reviewedStarter.version}:${applyStarter}`} draft={draft}
+        starter={reviewedStarter} defaultOpen={!!chosenStarter} /> : null}
+    </Disclosure> : null}
+    {first && phase === 'review' && !academic ? <Disclosure title="Personalise academic terms"><InstitutionEducationFields {...fields} starter={reviewedStarter} /></Disclosure> : null}
     {error ? <Notice tone="warning" message={error} /> : null}
     {recovery === 'retry' ? <Button title="Retry the same save" busy={busy} onPress={() => {
       const value = pending.current;
