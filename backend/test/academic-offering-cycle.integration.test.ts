@@ -28,7 +28,9 @@ describe.runIf(enabled)("canonical-person college learning cycle through actual 
       const planInput = { idempotency_key:randomUUID(), title:"Distributed Data Systems studio", purpose:"teaching",
         timezone:"UTC", starts_on:f.date(2), ends_on:f.date(2), recurrence:"once", starts_at:"08:00", ends_at:"09:00", offering_id:f.source.id,
         lead_person_id:f.instructor.id, recorder_person_id:f.coordinator_person_id, reviewer_person_id:f.coordinator_person_id, attendance_mode:"roll_call", location_kind:"online", location_label:"Course video studio" };
-      await expect(f.planning.create(academicRequest(f.owner),f.schoolId,{...planInput,idempotency_key:randomUUID(),timezone:"Asia/Kolkata"})).rejects.toThrow("campus timezone");
+      const remoteDraft = await f.planning.create(academicRequest(f.owner), f.schoolId,
+        { ...planInput, idempotency_key: randomUUID(), timezone: "Asia/Kolkata" });
+      expect(remoteDraft).toMatchObject({ timezone: "Asia/Kolkata", location_kind: "online", state: "draft", starts_at: "08:00" });
       const plan = await f.planning.create(academicRequest(f.owner), f.schoolId, planInput);
       await f.planning.publish(academicRequest(f.owner),f.schoolId,plan.id,{idempotency_key:randomUUID(),expected_revision:plan.revision});
       const expected = await f.planning.listOccurrences(f.learner.actor,f.schoolId,{from:f.date(2),until:f.date(2)});

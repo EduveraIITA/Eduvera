@@ -48,8 +48,12 @@ describe.runIf(enabled)("assessment score truth in Live and isolated copy-on-wri
     const day = (offset: number) => new Date(Date.parse(now) + offset * 86_400_000).toISOString().slice(0, 10);
     const environment = createLiveExecutionEnvironment({ institution_id: schoolId, clock: { now: () => new Date(now), nowIso: () => now } });
     const liveRun = <T>(work: () => Promise<T>) => executionEnvironmentStorage.run(environment, work);
-    const term = await database.insertInto("academic_terms").values({ school_id: schoolId, academic_year: "QA marks", name: "Test term", starts_on: day(-1), ends_on: day(30), attendance_threshold: "75" }).returning("id").executeTakeFirstOrThrow();
-    const section = await database.insertInto("class_sections").values({ school_id: schoolId, academic_year: "QA marks", grade: "BCA", section: "QA" }).returning("id").executeTakeFirstOrThrow();
+    const calendar = await database.insertInto("academic_calendars").values({ school_id: schoolId, name: "Parallel teaching calendar" })
+      .returning("id").executeTakeFirstOrThrow();
+    const defaultTerm = await database.insertInto("academic_terms").values({ school_id: schoolId, academic_year: "QA marks", name: "Test term",
+      starts_on: day(-1), ends_on: day(30), attendance_threshold: "75" }).returning("id").executeTakeFirstOrThrow();
+    const term = await database.insertInto("academic_terms").values({ school_id: schoolId, calendar_id: calendar.id, academic_year: "QA marks", name: "Test term", starts_on: day(-1), ends_on: day(30), attendance_threshold: "75" }).returning("id").executeTakeFirstOrThrow();
+    const section = await database.insertInto("class_sections").values({ school_id: schoolId, calendar_id: calendar.id, academic_year: "QA marks", grade: "BCA", section: "QA" }).returning("id").executeTakeFirstOrThrow();
     const subject = await database.insertInto("subjects").values({ school_id: schoolId, code: "QA-MARKS", name: "Score truth", short_name: "Score truth" }).returning("id").executeTakeFirstOrThrow();
     for (let index = 0; index < 4; index += 1) {
       const person = await database.insertInto("school_people").values({ school_id: schoolId, first_name: `Learner ${index + 1}`, last_name: "Synthetic" }).returning("id").executeTakeFirstOrThrow();
@@ -102,7 +106,27 @@ describe.runIf(enabled)("assessment score truth in Live and isolated copy-on-wri
         return { db, service: services(db), run: <T>(work: () => Promise<T>) => executionEnvironmentStorage.run(selected, work) };
       };
       const branch = await open(), sibling = await open();
+      const scopedTitle = "New scoped assignment in selected world";
+      const readScopedAssignment = (db: Kysely<Database>) => db.selectFrom("assessments").select(["id", "status"])
+        .where("school_id", "=", schoolId).where("title", "=", scopedTitle).execute();
       await branch.run(async () => {
+        const cycleInput = { name: "Selected calendar test", starts_on: day(-1), ends_on: day(30) };
+        const namedCycle = await branch.service.createCycle(owner, schoolId, { ...cycleInput, term_id: term.id, code: "QA-NAMED" });
+        const defaultCycle = await branch.service.createCycle(owner, schoolId, { ...cycleInput, term_id: defaultTerm.id, code: "QA-DEFAULT" });
+        const workspace = await branch.service.workspace(owner, schoolId);
+        expect(workspace.cycles).toContainEqual(expect.objectContaining({ id: namedCycle.id, calendar_id: calendar.id, calendar_name: "Parallel teaching calendar" }));
+        expect(workspace.cycles).toContainEqual(expect.objectContaining({ id: defaultCycle.id, calendar_id: null }));
+        const draftInput = { class_section_id: section.id, subject_id: subject.id, title: scopedTitle,
+          assessment_kind: "assignment", maximum_marks: 20, scheduled_at: `${day(1)}T09:00:00.000Z`,
+          evidence_requirement: "none", examiner_user_id: owner.id, moderator_user_id: moderator.id };
+        await expect(branch.service.createAssessment(owner, schoolId, { ...draftInput, cycle_id: defaultCycle.id })).rejects.toThrow(/academic year/);
+        expect(await readScopedAssignment(branch.db)).toEqual([]);
+        const scopedDraft = await branch.service.createAssessment(owner, schoolId, { ...draftInput, cycle_id: namedCycle.id });
+        const scheduled = await branch.service.action(owner, schoolId, scopedDraft.id, "schedule", { expected_revision: scopedDraft.revision });
+        await branch.service.action(owner, schoolId, scopedDraft.id, "open-marking", { expected_revision: scheduled.revision });
+        expect(await readScopedAssignment(branch.db)).toEqual([{ id: scopedDraft.id, status: "marking" }]);
+        const frozen = await branch.db.selectFrom("assessment_results").select("id").where("assessment_id", "=", scopedDraft.id).execute();
+        expect(frozen).toHaveLength(4);
         expect(await read(branch.db)).toEqual(captured);
         let revision = (await branch.db.selectFrom("assessments").select("revision").where("id", "=", assessmentId).executeTakeFirstOrThrow()).revision;
         await expect(write(branch.service, revision, captured[2]!, "scored", "")).rejects.toThrow();
@@ -125,6 +149,8 @@ describe.runIf(enabled)("assessment score truth in Live and isolated copy-on-wri
       });
       expect(await liveRun(() => read(database))).toEqual(captured);
       expect(await sibling.run(() => read(sibling.db))).toEqual(captured);
+      expect(await liveRun(() => readScopedAssignment(database))).toEqual([]);
+      expect(await sibling.run(() => readScopedAssignment(sibling.db))).toEqual([]);
     } finally {
       await Promise.all(opened.map(db => db.destroy()));
       await store.pool.end();

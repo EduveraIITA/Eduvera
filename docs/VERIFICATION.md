@@ -142,6 +142,32 @@ learners. The rendered dark and light views had no horizontal overflow at the
 checked control. Native-device and rendered Simulation checks remain open.
 [Browser and database evidence](../artifacts/beta-polish-local/international-operations/assignment-calendar/).
 
+Assessment and Report checks carried identically named terms through distinct
+calendars. A wrong-calendar class and a grading period were refused for new
+work. A class calendar change blocked a pending physical exam from freezing
+candidates. Restoring the reviewed calendar let the exam schedule and open
+marking with the exact candidate. The class report test published the expected
+learner, replayed the original scheme receipt and corrected the report after the
+class changed calendar. A different payload on the original key and a fresh
+scheme using the old calendar were refused.
+A selected copy-on-write run refused the competing period, froze four results
+under the exact named calendar and left the source and sibling without the new
+assessment.
+
+The real Expo browser checked both forms at 320, 393 and 1024 px with a signed-in
+synthetic administrator. The current calendar was readable in the control and
+review, the scrolled actions cleared the dock, and the actual two draft writes
+retained the selected class and period. The browser exercise covered draft
+creation. Publication and correction used the isolated PostgreSQL suites.
+All 29 backend tests across ten suites, 2,384 mobile tests, both type checks,
+backend compilation, Expo web export and Simulation conformance revision 582
+passed. A pre-existing course test also failed on the earlier checkpoint because
+it expected an explicitly online activity to reject a valid alternate zone. The
+updated test verifies that the online draft retains its supplied clock. The
+course room HTTP test still rejects a clock that conflicts with the room campus.
+Rendered Simulation and native-device acceptance remain open.
+[Assessment and Report evidence](../artifacts/beta-polish-local/international-operations/assessment-report-calendars/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

@@ -79,6 +79,13 @@ suite("physical examination-day operations",()=>{
   it("freezes the roster, records factual attendance and opens marking without deriving outcomes",async()=>{
     const savedPolicy=await operations.savePolicy(admin,schoolId,{readiness_minutes_before:60,attendance_close_after_minutes:60,minimum_invigilators:1,require_all_candidate_attendance:true,post_completion_marking_mode:"automatic",expected_revision:1});
     expect(savedPolicy).toMatchObject({revision:2,post_completion_marking_mode:"automatic"});
+    const calendar = await database.insertInto("academic_calendars").values({ school_id: schoolId, name: "Exam teaching calendar" })
+      .returning("id").executeTakeFirstOrThrow();
+    const sharedPeriod = await database.selectFrom("academic_terms")
+      .select(["academic_year", "name", "starts_on", "ends_on", "attendance_threshold"]).where("id", "=", termId).executeTakeFirstOrThrow();
+    await database.updateTable("academic_terms").set({ calendar_id: calendar.id }).where("id", "=", termId).execute();
+    await database.updateTable("class_sections").set({ calendar_id: calendar.id }).where("id", "=", classId).execute();
+    await database.insertInto("academic_terms").values({ ...sharedPeriod, school_id: schoolId }).execute();
     const cycle=await assessments.createCycle(admin,schoolId,{term_id:termId,name:"Term examination",code:"TERM-EXAM",starts_on:date(new Date()),ends_on:date(new Date(Date.now()+7*86400000)),result_label:"Result"});
     const spaceId=(await pool.query("INSERT INTO campus_spaces(school_id,campus_id,name,code,kind,capacity,created_by,updated_by) VALUES($1,$2,'Examination hall','EXAM-HALL','auditorium',50,$3,$3) RETURNING id",[schoolId,campusId,admin.id])).rows[0].id;
     const startsAt=new Date(Date.now()+20*60_000).toISOString();
@@ -100,6 +107,14 @@ suite("physical examination-day operations",()=>{
     expect(await duties(sibling)).toEqual([]);
     await operations.respondInvigilator(invigilator,schoolId,created.id,offer.id,{command_id:randomUUID(),expected_revision:offer.revision,decision:"accepted",note:"Duty accepted"});
     expect((await requests.inbox(invigilator,{portal:"teacher"})).items.some(item=>item.kind==="assessment_invigilation"&&item.source_id===offer.id)).toBe(false);
+    await database.updateTable("class_sections").set({ calendar_id: null }).where("id", "=", classId).execute();
+    try {
+      await expect(assessments.action(admin, schoolId, created.id, "schedule",
+        { expected_revision: created.revision, note: "Review changed class calendar" })).rejects.toThrow(/calendar and academic year/);
+      expect((await assessments.detail(admin, schoolId, created.id)).exam_operation?.candidates).toEqual([]);
+    } finally {
+      await database.updateTable("class_sections").set({ calendar_id: calendar.id }).where("id", "=", classId).execute();
+    }
     const scheduled=await assessments.action(admin,schoolId,created.id,"schedule",{expected_revision:created.revision,note:"Ready"});
     expect(scheduled.status).toBe("scheduled");
     const operation=await operations.detail(invigilator,schoolId,created.id);

@@ -1,3 +1,4 @@
+import { matchesAcademicCalendar } from './academic-calendar-choice';
 import { placeCodeLabel } from './workspace-labels';
 import { examScheduleActionAllowed } from './assessment-schedule-amendments';
 import type { AssessmentDetail, AssessmentSpace, AssessmentWorkspace } from '../../../packages/contracts/src/assessments';
@@ -18,10 +19,14 @@ export type AssessmentAuthoringMode = 'assessment' | 'cycle' | 'arrangements';
 export type AssessmentPlanDraft = { cycle: string; classId: string; subject: string; offering?: string; kind: string; title: string; maximum: string; policy: string; weight: string; scheduled: string; duration: string; venue: string; instructions: string; evidence: string; examiner: string; moderator: string; pilot?: boolean; space: string; invigilators: string[] };
 export type AssessmentCycleDraft = { term: string; name: string; code: string; label: string; start: string; end: string };
 export type AssessmentArrangementsDraft = Pick<AssessmentPlanDraft,'scheduled'|'duration'|'space'|'invigilators'>;
+export function assessmentPlanningCycles(workspace: AssessmentWorkspace) {
+  return workspace.cycles.filter(cycle => cycle.period_kind === undefined || cycle.period_kind === 'teaching');
+}
+
 export function assessmentAuthoringChoices(workspace: AssessmentWorkspace, cycleId: string, classId: string) {
   const references = workspace.references;
-  const cycle = workspace.cycles.find(value => value.id === cycleId);
-  const classes = references?.classes.filter(value => value.academic_year === cycle?.academic_year) ?? [];
+  const cycle = assessmentPlanningCycles(workspace).find(value => value.id === cycleId);
+  const classes = references?.classes.filter(value => matchesAcademicCalendar(value, cycle)) ?? [];
   const subjects = references?.subjects.filter(value => workspace.mode === 'admin' || ('class_section_ids' in value && Array.isArray(value.class_section_ids) && value.class_section_ids.includes(classId))) ?? [];
   const offerings = references?.offerings?.filter(value => value.academic_context?.term_id === cycle?.term_id) ?? [];
   return { cycle, classes, subjects, offerings, staff: references?.staff ?? [], spaces: references?.spaces ?? [], policies: references?.grading_policies?.filter(value => value.status === 'active') ?? [] };

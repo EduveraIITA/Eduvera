@@ -1,0 +1,18 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/campus-catalogue-release.TjrERu/backend
+
+ ❯ test/academic-offering-cycle.integration.test.ts (5 tests | 1 failed | 4 skipped) 875ms
+   × canonical-person college learning cycle through actual domain owners > carries nonzero parallel/elective enrollments through teaching, attendance, moderated results and all configured report formats 874ms
+     → promise resolved "{ …(44) }" instead of rejecting
+   ↓ canonical-person college learning cycle through actual domain owners > retains exact accepted assessment intent, dated frozen membership and current authority after a lost response
+   ↓ canonical-person college learning cycle through actual domain owners > projects exact campus-day overlap and only previously visible cancellations for class and course assessments
+   ↓ canonical-person college learning cycle through actual domain owners > freezes current term enrollment eligibility, makes a late elective's missing whole publication incomplete and excludes an early withdrawn course without marks
+   ↓ canonical-person college learning cycle through actual domain owners > keeps two selected offerings of one subject distinct and calculates GPA using their actual different credits
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/academic-offering-cycle.integration.test.ts > canonical-person college learning cycle through actual domain owners > carries nonzero parallel/elective enrollments through teaching, attendance, moderated results and all configured report formats
+AssertionError: promise resolved "{ …(44) }" instead of rejecting
+
+- Expected
++ Received

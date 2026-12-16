@@ -32,6 +32,7 @@ test('mounted assessment editor independently reviews and creates physical cours
   const dom = new JSDOM('<div id="root"></div>');
   const previous = { window: globalThis.window, document: globalThis.document };
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
+  let currentWorkspace: unknown = workspace;
   const sent: NativePendingInput[] = [], inputs = new Map<string, (value: string) => void>();
   const inputProps = new Map<string, { showLabel?: boolean; placeholder?: string }>();
   const Box = ({ children }: any) => React.createElement('div', null, children);
@@ -50,10 +51,11 @@ test('mounted assessment editor independently reviews and creates physical cours
     '../../../packages/contracts/src/workspace-normalizer': { normalizeWorkspaceManifest: () => ({ context: { time_zone: 'Asia/Kolkata' }, more: { setup: [] } }), assertWorkspaceManifestContext() {} },
     '../auth/SessionProvider': { useSession: () => ({ user: { id: examiner }, schoolId: school, scopeKey: 'live', environment: { mode: 'live', virtual_clock: { now } } }) },
     '../lib/api': { getApiOrigin: () => 'https://campus.example' },
-    '../lib/query': { useApi: (path: string | null) => ({ data: path?.includes('/assessments/') ? workspace : path ? {} : undefined, isPending: false }) },
+    '../lib/query': { useApi: (path: string | null) => ({ data: path?.includes('/assessments/') ? currentWorkspace : path ? {} : undefined, isPending: false }) },
     '../lib/native-pending-action': { useNativePendingAction: () => ({ ready: true, run: async (input: NativePendingInput) => { sent.push(input); } }) },
     '../lib/use-operation-context': { useOperationContext: () => () => () => {} },
     '../lib/assessment-authoring': authoring,
+    '../lib/academic-calendar-choice': require('../src/lib/academic-calendar-choice'),
     '../lib/browser-temporal': temporal,
     '../ui/BackNavigation': { ScreenBack: () => null, useCampusNavigation: () => ({}), useScreenExitGuard() {} },
     '../ui/components': { Button, Page: TitledBox, Section: TitledBox, Field: Input, Notice: ({ message }: any) => React.createElement('p', null, message), Row: TitledBox },
@@ -144,6 +146,36 @@ test('mounted assessment editor independently reviews and creates physical cours
         }
       }
     }
+    const collegeCalendar = id(41), collegeCycle = id(42), collegeTerm = id(43), defaultOnly = id(44);
+    currentWorkspace = {
+      ...workspace,
+      cycles: [
+        { ...workspace.cycles[0]!, calendar_id: null },
+        { ...workspace.cycles[0]!, id: collegeCycle, term_id: collegeTerm, calendar_id: collegeCalendar, calendar_name: 'College calendar' },
+      ],
+      references: {
+        ...workspace.references,
+        classes: [
+          { id: defaultOnly, name: 'Institution group', academic_year: '2026', calendar_id: null },
+          { ...workspace.references.classes[0]!, calendar_id: collegeCalendar },
+        ],
+      },
+    };
+    await openPlan('parallel-calendars');
+    assert.match(text(), /Semester examinations · 2026 · Institution calendar/);
+    assert.match(text(), /Semester examinations · 2026 · College calendar/);
+    assert.doesNotMatch(text(), /Institution group|Year 2 A/);
+    await enter('Cycle', collegeCycle);
+    assert.match(text(), /Year 2 A/);
+    assert.doesNotMatch(text(), /Institution group/);
+    await enter('Assessment type', 'assignment');
+    await enter('Title', 'Work in the college calendar');
+    await enter('Date and time · Asia/Kolkata', scheduled);
+    await click('Review assessment');
+    assert.match(text(), /Review before saving.*College calendar/s);
+    await click('Create assessment');
+    assert.equal(sent.at(-1)?.body?.cycle_id, collegeCycle);
+    assert.equal(sent.at(-1)?.body?.class_section_id, classSection);
   } finally {
     await act(async () => renderer.unmount());
     Object.assign(globalThis, { ...previous, IS_REACT_ACT_ENVIRONMENT: false });

@@ -46,9 +46,15 @@ The first Attendance setup API keeps an existing class on its own calendar,
 uses the institution calendar for new classes and opens the first scheduled day.
 The class Assignment composer and publication owner now use exact teaching
 periods from that class’s calendar. Published audiences and submitted work
-retain their original references. Named calendar setup, period selection in
-Assessments, Reports and other downstream workflows, operating-clock confirmation
-for first Attendance, class-timetable clocks and site closures remain open.
+retain their original references. Assessment creation, scheduling and a new
+roster freeze validate the class's exact teaching calendar. The Assessment
+and Report forms identify the calendar and filter the class choices. New class
+schemes use that same teaching calendar. Issued reports and freezes retain their
+original references after a class move. The verification section links the
+focused scope and historical correction checks. Named calendar authoring,
+separate grading-window bindings, downstream calendar coverage including
+Insights, operating-clock confirmation for first Attendance, class-timetable
+clocks and site closures remain open.
 
 The two [phone-sized reviews and regression evidence](../VERIFICATION.md#international-institution-setup)
 are synthetic. Remaining acceptance covers school, coaching, university and vocational

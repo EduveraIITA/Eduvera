@@ -44,7 +44,7 @@ async function mounted(file:string,name:string,initial:Record<string,unknown>,de
   const Row=({title,detail,onPress}: {title:string;detail?:string;onPress?():void})=>onPress?React.createElement(Control,{title,onPress}):React.createElement('p',null,title,' ',detail);
   const ui={Field,Notice:({message}:{message:string})=>React.createElement('p',null,message),Row,ListGroup:Box,LinkButton:Control,Section:Box,Page:Box,Empty:({title,message}:{title:string;message?:string})=>React.createElement('p',null,title,' ',message),Loading:()=>React.createElement('p',null,'Loading'),SearchField:Field};
   const controls={ChoiceMenu:Choice,SegmentedControl:Choice,ControlButton:Control,Disclosure:Box,InfoDisclosure:Box,Facts:({items}:{items:Array<{label:string;value:unknown}>})=>React.createElement('div',null,items.map((item,index)=>React.createElement('p',{key:index},`${item.label}: ${String(item.value)}`)))};
-  const deps={'../lib/published-marksheet':marksheet,'./reports/PrintMarksheetControls':{PublishedPrintControls:()=>null},'../lib/use-operation-context':{useOperationContext:()=>()=>()=>{}},react:React,'react/jsx-runtime':require('react/jsx-runtime'),'react-native':{View:Box,Text:Box,Switch:()=>null},'../../lib/academic-report-policy':policy,'../../lib/academic-report-context':context,'../../ui/components':ui,'../../ui/DomainControls':controls,'../ui/components':ui,'../ui/DomainControls':controls,'../lib/browser-temporal':temporal,'../ui/TemporalField':{TemporalField:Box},...dependencies};
+  const deps={'../lib/published-marksheet':marksheet,'./reports/PrintMarksheetControls':{PublishedPrintControls:()=>null},'../lib/use-operation-context':{useOperationContext:()=>()=>()=>{}},react:React,'react/jsx-runtime':require('react/jsx-runtime'),'react-native':{View:Box,Text:Box,Switch:()=>null},'../../lib/academic-report-policy':policy,'../../lib/academic-report-context':context,'../../lib/academic-calendar-choice':require('../src/lib/academic-calendar-choice'),'../../ui/components':ui,'../../ui/DomainControls':controls,'../ui/components':ui,'../ui/DomainControls':controls,'../lib/browser-temporal':temporal,'../ui/TemporalField':{TemporalField:Box},...dependencies};
   const Component=override??load(file,deps,internal)[name] as React.ComponentType<Record<string,unknown>>,{createRoot}=require('react-dom/client'),root=createRoot(dom.window.document.getElementById('root'));let props=initial;
   const render=async(patch:Record<string,unknown>)=>{props={...props,...patch};await act(async()=>root.render(React.createElement(Component,props)));};
   const present=(attribute:string,label:string)=>[...dom.window.document.querySelectorAll(`[${attribute}]`)].some((node:any)=>node.getAttribute(attribute)===label);
@@ -100,10 +100,10 @@ test('grading policy labels and validation stay near the action while preserving
 });
 test('mounted scheme creation reviews multiple explicit courses and blocks a source change after review',async()=>{
   const sent:any[]=[];await mounted(forms,'ReportSchemeForm',{root,href,writer:writer(async input=>{sent.push(input);}),data:workspace,onDirtyChange(){}},{},async h=>{
-    for(const label of ['Term','Class','Grading policy','Approval'])assert.equal(h.choice(label)?.showLabel,true,label);
+    for(const label of ['Teaching period','Class','Grading policy','Approval'])assert.equal(h.choice(label)?.showLabel,true,label);
     assert.equal((h.document.querySelector('[data-field="Scheme name"]') as HTMLInputElement).placeholder,'e.g. Term 1 progress');
     assert.equal((h.document.querySelector('[data-field="Scheme code"]') as HTMLInputElement).placeholder,'e.g. TERM1');
-    await h.choose('Report audience','learning_offering');assert.equal(h.choice('Add course offering')?.showLabel,true);await h.choose('Term',term);await h.choose('Add course offering',courseA);await h.choose('Add course offering',courseB);
+    await h.choose('Report audience','learning_offering');assert.equal(h.choice('Add course offering')?.showLabel,true);await h.choose('Teaching period',term);await h.choose('Add course offering',courseA);await h.choose('Add course offering',courseB);
     await h.fill('Scheme name','Semester I progress');await h.fill('Scheme code','SEM1');await h.choose('Grading policy',snapshot.policy_id);await h.fill('Programme key','MTECH');await h.fill('Term number','1');await h.press('Review scheme');
     assert.match(h.text(),/2 course offerings/);assert.match(h.text(),/CS501/);assert.match(h.text(),/CS502/);
     await h.render({data:{...workspace,references:{...workspace.references,offerings:[{...offerings[0]!,revision:2},offerings[1]!]}}});assert.equal(h.button('Create draft scheme')?.disabled,true);assert.equal(sent.length,0);
@@ -111,6 +111,49 @@ test('mounted scheme creation reviews multiple explicit courses and blocks a sou
     assert.deepEqual(Array.from(sent[0].body.offering_ids),[courseA,courseB]);assert.equal(sent[0].body.class_section_id,null);assert.equal(sent[0].body.context_kind,'learning_offering');assert.equal(sent[0].body.review_mode,'independent');
   });
 });
+test('mounted report creation disambiguates matching period labels and rejects a class moved after review', async () => {
+  const parallel = id(51), collegeCalendar = id(52), collegeClass = id(53);
+  const termReference = workspace.references.terms[0]!;
+  const schoolClass = workspace.references.classes[0]!;
+  const named = { ...schoolClass, id: collegeClass, calendar_id: collegeCalendar };
+  const data = {
+    ...workspace,
+    references: {
+      ...workspace.references,
+      terms: [
+        { ...termReference, calendar_id: null },
+        { ...termReference, id: parallel, calendar_id: collegeCalendar, calendar_name: 'College calendar' },
+      ],
+      classes: [{ ...schoolClass, calendar_id: null }, named],
+    },
+  };
+  const sent: unknown[] = [];
+  await mounted(forms, 'ReportSchemeForm', {
+    root, href, data, writer: writer(async input => { sent.push(input); }), onDirtyChange() {},
+  }, {}, async h => {
+    const periodLabels = Array.from(h.choice('Teaching period')!.options!, item => item.label);
+    assert.deepEqual(periodLabels, ['Semester I · 2026-27 · Institution calendar', 'Semester I · 2026-27 · College calendar']);
+    await h.choose('Teaching period', parallel);
+    assert.deepEqual(Array.from(h.choice('Class')!.options!, item => item.value), ['', collegeClass]);
+    await h.choose('Class', collegeClass);
+    await h.fill('Scheme name', 'College results');
+    await h.fill('Scheme code', 'COLLEGE');
+    await h.choose('Grading policy', snapshot.policy_id);
+    await h.fill('Programme key', 'MTECH');
+    await h.fill('Term number', '1');
+    await h.press('Review scheme');
+    assert.match(h.text(), /Teaching period: Semester I · 2026-27 · College calendar/);
+    await h.render({ data: { ...data, references: { ...data.references, classes: [{ ...named, calendar_id: null }] } } });
+    assert.equal(h.button('Create draft scheme')?.disabled, true);
+    assert.equal(sent.length, 0);
+    await h.render({ data });
+    await h.press('Create draft scheme');
+    const request = sent[0] as { body: { term_id: string; class_section_id: string } } | undefined;
+    assert.equal(request?.body.term_id, parallel);
+    assert.equal(request?.body.class_section_id, collegeClass);
+  });
+});
+
 test('mounted course plan derives immutable course metadata and never offers another course publication',async()=>{
   const sent:any[]=[];await mounted(forms,'ReportSubjectForm',{root,href,writer:writer(async input=>{sent.push(input);}),data:workspace,detail,onDirtyChange(){}},{},async h=>{
     await h.choose('Course offering',courseA);assert.match(h.text(),/Credits: 4/);assert.equal(h.choice('Subject'),undefined);

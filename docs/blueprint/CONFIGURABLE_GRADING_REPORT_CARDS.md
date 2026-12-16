@@ -25,6 +25,14 @@ review, publication and corrected releases. It does not implement online testing
 public rankings, signed transcript issuance, certificates, board-specific rules, promotion decisions
 or institution-wide analytics.
 
+New class schemes select the exact teaching period from the class's calendar
+and academic year. A course scheme uses the selected offerings' exact teaching
+period. The scheme form shows the calendar of each period and limits the class
+choices accordingly. The server validates the source even when the client
+cannot display calendar metadata. The published assessments identify the
+audience. Corrections retain the original report context and learners if the
+class later moves.
+
 ## Roles and authority
 
 - An institution administrator creates and activates schemes, generates immutable

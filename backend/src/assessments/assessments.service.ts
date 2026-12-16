@@ -1,7 +1,7 @@
 import { assessmentRooms } from './assessment-rooms.js';
 import { assessmentGrading } from "./assessment-grading.js";
 import { gradingPolicyConfigurationSchema, policySemanticFingerprint } from "../academic-reports/grading-policy.js";
-import { captureAcademicContext, datedAcademicRoster, retainedAcademicContext, datedOfferingRoster, captureOfferingAcademicContext, currentFamilyCourseAccess } from "../academic-reports/academic-record-context.js";
+import { captureAcademicContext, datedAcademicRoster, retainedAcademicContext, datedOfferingRoster, captureOfferingAcademicContext, currentFamilyCourseAccess, requireClassTeachingPeriod } from "../academic-reports/academic-record-context.js";
 import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
@@ -471,12 +471,13 @@ export class AssessmentsService {
       try { await schoolPermission(this.db, user, schoolId, "assessments.mark"); } catch (cause) { if (!(cause instanceof ForbiddenException)) throw cause; offerings = []; }
     }
     const gradingPolicies = await this.db.selectFrom("academic_grading_policies").selectAll().where("school_id", "=", schoolId).where("status", "=", "active").orderBy("code").orderBy("version", "desc").execute();
-    const cycles = await sql`SELECT cycle.*,term.name AS term_name,term.academic_year,
+    const cycles = await sql`SELECT cycle.*,term.name AS term_name,term.academic_year,term.calendar_id,calendar.name AS calendar_name,term.period_kind,
       count(assessment.id)::int AS assessment_count,
       count(assessment.id) FILTER(WHERE assessment.status='published')::int AS published_count
-      FROM assessment_cycles cycle JOIN academic_terms term ON term.id=cycle.term_id
+      FROM assessment_cycles cycle JOIN academic_terms term ON term.school_id=cycle.school_id AND term.id=cycle.term_id
+      LEFT JOIN academic_calendars calendar ON calendar.school_id=term.school_id AND calendar.id=term.calendar_id
       LEFT JOIN assessments assessment ON assessment.cycle_id=cycle.id AND (${includeOfferings} OR assessment.context_kind='class_term')
-      WHERE cycle.school_id=${schoolId}::uuid GROUP BY cycle.id,term.name,term.academic_year ORDER BY cycle.starts_on DESC`.execute(this.db);
+      WHERE cycle.school_id=${schoolId}::uuid GROUP BY cycle.id,term.id,calendar.school_id,calendar.id ORDER BY cycle.starts_on DESC,cycle.id`.execute(this.db);
     const assessments = await sql`SELECT assessment.*,COALESCE(space.name,assessment.venue) AS venue,cycle.name AS cycle_name,subject.name AS subject_name,subject.color,subject.icon,
       COALESCE(offering.name,'Class '||section.grade||section.section) AS class_name,
       examiner.user_id AS examiner_user_id,COALESCE(NULLIF(BTRIM(examiner_user.first_name||' '||examiner_user.last_name),''),'Examiner') AS examiner_name,
@@ -503,8 +504,8 @@ export class AssessmentsService {
       GROUP BY assessment.id,sitting.id,space.name,cycle.name,subject.name,subject.color,subject.icon,section.grade,section.section,offering.name,examiner.user_id,examiner_user.first_name,examiner_user.last_name,moderator.user_id,moderator_user.first_name,moderator_user.last_name
       ORDER BY assessment.scheduled_at NULLS LAST,assessment.created_at DESC`.execute(this.db);
     if (!admin) {
-      const classes = (await sql<{ id:string; name:string; academic_year:string }>`
-        SELECT DISTINCT section.id,'Class '||section.grade||section.section AS name,section.academic_year
+      const classes = (await sql<{ id:string; name:string; academic_year:string; calendar_id:string|null }>`
+        SELECT DISTINCT section.id,academic_class_label(section.cohort_kind,section.grade,section.section) AS name,section.academic_year,section.calendar_id
         FROM class_sections section
         JOIN staff_role_bindings binding ON binding.school_id=section.school_id
           AND binding.context_kind='class' AND binding.scope_id=section.id
@@ -553,8 +554,11 @@ export class AssessmentsService {
         references: { classes, subjects, ...(includeOfferings ? { offerings } : {}), staff: reviewers, grading_policies: gradingPolicies },
       };
     }
-    const terms = await sql`SELECT id,name,academic_year,starts_on,ends_on FROM academic_terms WHERE school_id=${schoolId}::uuid AND is_active ORDER BY starts_on DESC`.execute(this.db);
-    const classes = await sql`SELECT id,'Class '||grade||section AS name,academic_year FROM class_sections WHERE school_id=${schoolId}::uuid ORDER BY academic_year DESC,grade,section`.execute(this.db);
+    const terms = await sql`SELECT term.id,term.name,term.academic_year,term.starts_on,term.ends_on,term.calendar_id,calendar.name AS calendar_name
+      FROM academic_terms term LEFT JOIN academic_calendars calendar ON calendar.school_id=term.school_id AND calendar.id=term.calendar_id
+      WHERE term.school_id=${schoolId}::uuid AND term.is_active AND term.period_kind='teaching' ORDER BY term.starts_on DESC,term.id`.execute(this.db);
+    const classes = await sql`SELECT id,academic_class_label(cohort_kind,grade,section) AS name,academic_year,calendar_id FROM class_sections
+      WHERE school_id=${schoolId}::uuid ORDER BY academic_year DESC,grade,section,id`.execute(this.db);
     const subjects = await sql`SELECT id,name,color,icon FROM subjects WHERE school_id=${schoolId}::uuid ORDER BY name`.execute(this.db);
     const staff = await sql`SELECT DISTINCT u.id,CASE WHEN profile.id IS NOT NULL THEN person.first_name ELSE u.first_name END AS first_name,
       CASE WHEN profile.id IS NOT NULL THEN person.last_name ELSE u.last_name END AS last_name,profile.designation
@@ -709,10 +713,16 @@ export class AssessmentsService {
     await this.principal(user,schoolId);
     const data=cycleInput.parse(body);
     if(data.ends_on<data.starts_on) throw new BadRequestException("End date cannot be before start date.");
-    const term=await this.db.selectFrom("academic_terms").selectAll().where("id","=",data.term_id).where("school_id","=",schoolId).executeTakeFirst();
-    if(!term) throw new BadRequestException("Choose a term in this institution.");
-    if(data.starts_on<term.starts_on || data.ends_on>term.ends_on) throw new BadRequestException("Assessment cycle dates must be inside the selected term.");
-    try { const cycle=await this.db.insertInto("assessment_cycles").values({school_id:schoolId,term_id:data.term_id,name:data.name,code:data.code,starts_on:data.starts_on,ends_on:data.ends_on,status:"active",result_label:data.result_label,created_by:user.id,updated_by:user.id}).returningAll().executeTakeFirstOrThrow(); await this.audit(this.db,user,schoolId,null,"assessment.cycle.created",null,"active",{cycle_id:cycle.id}); return cycle; }
+    try { return await this.db.transaction().execute(async db => {
+      await this.principal(user,schoolId,db);
+      const term=await db.selectFrom("academic_terms").select(["starts_on","ends_on"]).where("id","=",data.term_id)
+        .where("school_id","=",schoolId).where("period_kind","=","teaching").forShare().executeTakeFirst();
+      if(!term) throw new BadRequestException("Choose a teaching period in this institution.");
+      if(data.starts_on<term.starts_on || data.ends_on>term.ends_on) throw new BadRequestException("Assessment cycle dates must be inside the selected term.");
+      const cycle=await db.insertInto("assessment_cycles").values({school_id:schoolId,term_id:data.term_id,name:data.name,code:data.code,starts_on:data.starts_on,ends_on:data.ends_on,status:"active",result_label:data.result_label,created_by:user.id,updated_by:user.id}).returningAll().executeTakeFirstOrThrow();
+      await this.audit(db,user,schoolId,null,"assessment.cycle.created",null,"active",{cycle_id:cycle.id});
+      return cycle;
+    }); }
     catch(error){ if((error as {code?:string}).code==="23505") throw new ConflictException("This cycle code is already used in the term."); throw error; }
   }
 
@@ -859,11 +869,9 @@ export class AssessmentsService {
         const scheduledDate=(await sql<{date:string}>`SELECT (${data.scheduled_at}::timestamptz AT TIME ZONE school.timezone)::date::text AS date FROM schools school WHERE school.id=${schoolId}::uuid`.execute(db)).rows[0]?.date;
         if(!scheduledDate||scheduledDate<cycle.starts_on||scheduledDate>cycle.ends_on) throw new BadRequestException("Choose a date inside the selected assessment cycle.");
       }
-      const classRow=await db.selectFrom("class_sections").select(["id","academic_year"]).where("id","=",data.class_section_id).where("school_id","=",schoolId).executeTakeFirst();
       const subject=await db.selectFrom("subjects").select("id").where("id","=",data.subject_id).where("school_id","=",schoolId).executeTakeFirst();
-      if(!classRow||!subject) throw new BadRequestException("Choose a class and subject in this institution.");
-      const cycleTerm=await db.selectFrom("academic_terms").select("academic_year").where("id","=",cycle.term_id).where("school_id","=",schoolId).executeTakeFirst();
-      if(!cycleTerm||classRow.academic_year!==cycleTerm.academic_year) throw new BadRequestException("Choose a class in the assessment cycle’s academic year.");
+      if(!subject) throw new BadRequestException("Choose a subject in this institution.");
+      await requireClassTeachingPeriod(db, schoolId, data.class_section_id, cycle.term_id);
       let resultPolicy: unknown = null;
       if (data.grading_policy_id) {
         const policy = await db.selectFrom("academic_grading_policies").selectAll()
@@ -951,6 +959,13 @@ export class AssessmentsService {
       try {
       const allowed:Record<string,string[]>={"revise-draft-time":["draft"],schedule:["draft"],"open-marking":["scheduled"],submit:["marking"],approve:["submitted"],return:["submitted"],publish:["moderated"],cancel:["draft","scheduled","marking"],"assign-moderator":["draft","scheduled","marking","submitted"]};
       if(!allowed[action]!.includes(current.status)) throw new ConflictException(`This action is not available while the assessment is ${current.status}.`);
+      const needsCurrentClass = action === "schedule" || action === "revise-draft-time" ||
+        action === "open-marking" && !isPhysicalAssessment(current.assessment_kind);
+      if (needsCurrentClass && current.class_section_id) {
+        const cycle = await db.selectFrom("assessment_cycles").select("term_id")
+          .where("school_id", "=", schoolId).where("id", "=", current.cycle_id).executeTakeFirstOrThrow();
+        await requireClassTeachingPeriod(db, schoolId, current.class_section_id, cycle.term_id);
+      }
       if (reviewing && current.pilot_single_reviewer) {
         if (current.submitted_by !== user.id) throw new ForbiddenException("Only the pilot examiner who submitted this register can review it.");
         if (!await this.soleStaff(db,schoolId,user.id)) {

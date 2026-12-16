@@ -32,6 +32,22 @@ Configured term aggregation belongs to the
 on an assessment. Board-specific rules and transcript/certificate generation remain
 separate capabilities.
 
+### Teaching period and calendar
+
+An assessment cycle selects an exact teaching period. Class assessment drafts
+must use that class's calendar and academic year. The owner rechecks the pair
+before rescheduling a draft or freezing a new candidate or results register.
+The form identifies the calendar when periods or cycles share a label. An
+older response without calendar metadata can keep its original year-based
+display, while the server checks the submitted class and period IDs against the
+current source. A grading or intake window cannot substitute for the teaching
+period that identifies the roster. A separately configured grading window is
+still a follow-up.
+
+After freezing, marking, publication and correction retain the original
+candidate or result evidence. Moving the class to another calendar does not
+move those records or invalidate an earlier accepted receipt.
+
 ### Canonical course assessments
 
 The same assessment lifecycle supports an explicit learning-offering context with

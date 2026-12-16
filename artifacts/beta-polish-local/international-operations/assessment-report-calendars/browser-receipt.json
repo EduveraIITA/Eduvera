@@ -1,0 +1,120 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "screen": "assessment-plan",
+      "width": 320,
+      "control": {
+        "x": 20,
+        "y": 262,
+        "width": 280,
+        "height": 66
+      },
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "assessment-plan",
+      "width": 393,
+      "control": {
+        "x": 20,
+        "y": 223,
+        "width": 353,
+        "height": 66
+      },
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "assessment-plan",
+      "width": 1024,
+      "control": {
+        "x": 264,
+        "y": 223,
+        "width": 740,
+        "height": 44
+      },
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "report-scheme",
+      "width": 320,
+      "control": {
+        "x": 20,
+        "y": 234,
+        "width": 280,
+        "height": 66
+      },
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "report-scheme",
+      "width": 393,
+      "control": {
+        "x": 20,
+        "y": 234,
+        "width": 353,
+        "height": 66
+      },
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "report-scheme",
+      "width": 1024,
+      "control": {
+        "x": 264,
+        "y": 234,
+        "width": 740,
+        "height": 44
+      },
+      "horizontalOverflow": 0
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [
+    {
+      "path": "/api/v1/schools/[record]/assessments/workspace/",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/schools/[record]/assessments/",
+      "status": 201,
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/schools/[record]/assessments/[record]/",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/schools/[record]/academic-reports/workspace/",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/schools/[record]/academic-reports/schemes/",
+      "status": 201,
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/schools/[record]/academic-reports/workspace/",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/schools/[record]/academic-reports/schemes/[record]/",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/schools/[record]/academic-reports/workspace/",
+      "status": 200,
+      "method": "GET"
+    }
+  ],
+  "checks": [
+    "Explicit calendar choice with identically named cycles",
+    "Exact class options on Assessment and Reports, intake absent",
+    "Rendered review and real authenticated draft saves match selected calendar and class"
+  ]
+}

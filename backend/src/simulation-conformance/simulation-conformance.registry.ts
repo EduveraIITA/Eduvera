@@ -5,7 +5,7 @@ import type { EXECUTION_EFFECT_KINDS } from "../campus-model-core/execution-effe
  * rewrite a stale lock unless this number is increased first, so accepting
  * platform drift always leaves a reviewed Simulation change in the diff.
  */
-export const SIMULATION_CONFORMANCE_REVISION = 579 as const;
+export const SIMULATION_CONFORMANCE_REVISION = 582 as const;
 
 export const SIMULATION_DATA_PLANE_CAPABILITIES = Object.freeze([
   "snapshot",
@@ -767,7 +767,7 @@ export const SIMULATION_SAFETY_EVIDENCE = Object.freeze([
   { id: "safety:source-backed-work-waiting", kind: "real_postgres", test_file: "backend/test/staff-leave-work.integration.test.ts",
     proves: "Native Staff Leave submission/approve/reject/withdraw and replay close deduplicated reviewer work and submitted-own Waiting; a changed office does not inherit old requests until explicit, authorized Staff-owned reroute. Actual 101 submissions remain visible in full authorized mailbox projections. A COW successor confirmation, reroute, withdrawal and exact retries change only the selected run with unchanged Live/sibling requests. Waiting covers Staff Leave only; this is not generic team transfer, server-side paging or worker/realtime acceptance." },
   { id: "safety:truthful-assessment-results", kind: "real_postgres", test_file: "backend/test/assessment-result-worlds.integration.test.ts",
-    proves: "Real non-physical Assignment result writes distinguish blank/unrecorded, explicit zero and absence; invalid/stale writes leave results unchanged. A captured COW world changes results/history/outbox without changing Live or a sibling. No reset or physical-exam, full coordination, HTTP or realtime parity claim." },
+    proves: "Real non-physical Assignment result writes distinguish blank/unrecorded, explicit zero and absence; invalid/stale writes leave results unchanged. A captured COW world refuses a class assessment from an identically named teaching period in another calendar, creates the in-scope assessment and freezes its four candidates, and changes results, history and outbox without changing Live or a sibling. No reset or physical-exam, full coordination, HTTP or realtime parity claim." },
   { id: "safety:independent-homework-completion", kind: "real_postgres", test_file: "backend/test/homework-completion.integration.test.ts",
     proves: "Learner/guardian completion and reopen preserve independent acknowledgement, refuse unrelated/revoked actors, roll back failed event publication and retain each real transition at a paused virtual instant. Captured COW changes leave Live and a sibling unchanged; this is owning-service evidence, not a complete teacher/student messaging or HTTP journey." },
   { id: "safety:appointed-attendance-review-work", kind: "real_postgres", test_file: "backend/test/activity-attendance-roles.integration.test.ts",
@@ -1109,6 +1109,7 @@ export const SIMULATION_FRONTEND_ENVIRONMENT_FILES = Object.freeze([
   "mobile/src/lib/native-authoring-policy.ts",
   "mobile/src/lib/schedule-planning-policy.ts",
   "mobile/src/lib/assessment-authoring.ts",
+  "mobile/src/lib/academic-calendar-choice.ts",
   "mobile/src/lib/assessment-operations.ts",
   "mobile/src/lib/browser-temporal.ts",
   "mobile/src/lib/workspace-labels.ts",
@@ -1573,6 +1574,9 @@ export const SIMULATION_FRONTEND_ENVIRONMENT_FILES = Object.freeze([
 export const SIMULATION_SHARED_MATERIAL_FILES = Object.freeze([
   "packages/contracts/src/resource-icons.ts",
   "packages/contracts/src/institution-geography.ts",
+  "packages/contracts/src/academic-calendar.ts",
+  "packages/contracts/src/assessments.ts",
+  "packages/contracts/src/academic-reports.ts",
   "backend/src/common/academic-year.ts",
   "mobile/src/lib/academic-year.ts",
   "mobile/src/lib/academic-setup-entry.ts",

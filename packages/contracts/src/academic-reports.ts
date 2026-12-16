@@ -1,3 +1,4 @@
+import type { AcademicClassReference, AcademicTeachingPeriodReference } from "./academic-calendar";
 import type { AcademicLearnerIdentity } from "./assessments";
 import type { LearningOfferingReference } from "./wire/features/learning/offeringApi";
 
@@ -90,8 +91,8 @@ export interface ReportBatchSummary {
 
 export interface AcademicReportReferences {
   offerings?: LearningOfferingReference[];
-  terms: Array<{ id: string; name: string; academic_year: string; starts_on: string; ends_on: string }>;
-  classes: Array<{ id: string; name: string; academic_year: string }>;
+  terms: AcademicTeachingPeriodReference[];
+  classes: AcademicClassReference[];
   subjects: Array<{ id: string; name: string; color: string; icon: string }>;
   assessments: Array<{ id: string; title: string; subject_id: string; class_section_id: string | null; context_kind?: "class_term" | "learning_offering"; offering_id?: string | null; term_id: string; maximum_marks: string; publication_sequence: number }>;
 }

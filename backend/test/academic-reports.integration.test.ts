@@ -88,6 +88,99 @@ suite("configurable grading and immutable report cards", () => {
     await pool.end();
   });
 
+  it("carries the exact teaching calendar from assessment planning to the issued class report", async () => {
+    const calendar = await database.insertInto("academic_calendars").values({ school_id: schoolId, name: "College calendar" })
+      .returning("id").executeTakeFirstOrThrow();
+    const term = await database.selectFrom("academic_terms").select(["academic_year", "name", "starts_on", "ends_on", "attendance_threshold"])
+      .where("id", "=", termId).executeTakeFirstOrThrow();
+    const scoped = await database.insertInto("academic_terms").values({ ...term, school_id: schoolId, calendar_id: calendar.id })
+      .returning("id").executeTakeFirstOrThrow();
+    const grading = await database.insertInto("academic_terms").values({ ...term, school_id: schoolId, calendar_id: calendar.id, period_kind: "grading" })
+      .returning("id").executeTakeFirstOrThrow();
+    const section = await database.insertInto("class_sections").values({ school_id: schoolId, academic_year: term.academic_year,
+      calendar_id: calendar.id, grade: "8", section: "A" }).returning("id").executeTakeFirstOrThrow();
+    const person = await database.insertInto("school_people").values({ school_id: schoolId, first_name: "Scoped", last_name: "Learner" })
+      .returning("id").executeTakeFirstOrThrow();
+    const learner = await database.insertInto("students").values({ school_id: schoolId, person_id: person.id, admission_number: "SCOPED-1" })
+      .returning("id").executeTakeFirstOrThrow();
+    await database.insertInto("enrollments").values({ student_id: learner.id, class_section_id: section.id,
+      term_id: scoped.id, roll_number: 1, enrolled_on: "2032-04-01" }).execute();
+
+    const cycleInput = { term_id: scoped.id, name: "Parallel teaching cycle", code: "PARALLEL", starts_on: "2032-08-01", ends_on: "2032-09-15", result_label: "Term result" };
+    await expect(assessments.createCycle(admin, schoolId, { ...cycleInput, term_id: grading.id }))
+      .rejects.toThrow(/teaching period/i);
+    const cycle = await assessments.createCycle(admin, schoolId, cycleInput);
+    const assessmentWorkspace = await assessments.workspace(admin, schoolId, "offering_v1");
+    expect(assessmentWorkspace.cycles).toContainEqual(expect.objectContaining({
+      id: cycle.id, term_id: scoped.id, calendar_id: calendar.id, calendar_name: "College calendar", period_kind: "teaching",
+    }));
+    const reportWorkspace = await reports.workspace(admin, schoolId, "offering_v1");
+    expect(reportWorkspace.mode).toBe("admin");
+    expect(reportWorkspace.references?.terms).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: termId, name: term.name, calendar_id: null }),
+      expect.objectContaining({ id: scoped.id, name: term.name, calendar_id: calendar.id, calendar_name: "College calendar" }),
+    ]));
+    expect(reportWorkspace.references?.terms).not.toContainEqual(expect.objectContaining({ id: grading.id }));
+    expect(reportWorkspace.references?.classes).toContainEqual(expect.objectContaining({ id: section.id, calendar_id: calendar.id }));
+    const assessmentInput = { cycle_id: cycle.id, class_section_id: section.id, subject_id: subjectId, title: "Scoped writing assessment",
+      assessment_kind: "assignment", maximum_marks: 80, scheduled_at: "2032-08-10T03:30:00.000Z", duration_minutes: 90,
+      venue: "", instructions: "", evidence_requirement: "none", examiner_user_id: examiner.id, moderator_user_id: moderator.id };
+    await expect(assessments.createAssessment(admin, schoolId, { ...assessmentInput, class_section_id: classId }))
+      .rejects.toThrow(/calendar/i);
+    const bands = [{ code: "F", label: "Needs support", minimum_percentage: 0, maximum_percentage: 59.99 },
+      { code: "P", label: "Pass", minimum_percentage: 60, maximum_percentage: 100 }];
+    const schemeInput = { term_id: scoped.id, class_section_id: section.id, name: "Scoped term report", code: "SCOPED",
+      absence_treatment: "incomplete", review_mode: "independent", bands };
+    await expect(reports.createScheme(admin, schoolId, { ...schemeInput, term_id: termId })).rejects.toThrow(/calendar/i);
+    await expect(reports.createScheme(admin, schoolId, { ...schemeInput, term_id: grading.id })).rejects.toThrow(/teaching period/i);
+
+    const assessment = await assessments.createAssessment(admin, schoolId, assessmentInput);
+    let revision: unknown = assessment.revision;
+    const transition = async (actor: AuthUser, action: string) => {
+      const next = await assessments.action(actor, schoolId, assessment.id, action,
+        { expected_revision: revision, note: "Reviewed scoped record" });
+      revision = next.revision;
+    };
+    await database.updateTable("class_sections").set({ calendar_id: null, section: "B" }).where("id", "=", section.id).execute();
+    await expect(transition(admin, "schedule")).rejects.toThrow(/calendar/i);
+    await database.updateTable("class_sections").set({ calendar_id: calendar.id, section: "A" }).where("id", "=", section.id).execute();
+    await transition(admin, "schedule");
+    await transition(admin, "open-marking");
+    const roster = (await assessments.detail(examiner, schoolId, assessment.id)).results as Array<{ id: string; student_id: string; revision: number }>;
+    expect(roster.map(row => row.student_id)).toEqual([learner.id]);
+    const marked = await assessments.recordResults(examiner, schoolId, assessment.id, {
+      expected_assessment_revision: revision,
+      results: [{ result_id: roster[0]!.id, expected_revision: roster[0]!.revision, outcome: "scored", marks: 64, grade: "", feedback: "", reason: "Scoped mark" }],
+    });
+    revision = marked.revision;
+    await transition(examiner, "submit");
+    await transition(moderator, "approve");
+    await transition(admin, "publish");
+    const createSchemeInput = { ...schemeInput, idempotency_key: randomUUID() };
+    let scheme = await reports.createScheme(admin, schoolId, createSchemeInput);
+    scheme = await reports.saveSubjectPlan(admin, schoolId, scheme.id, { subject_id: subjectId, pass_percentage: 40,
+      expected_revision: scheme.revision, components: [{ code: "TERM", name: "Scoped assessment", weight_percentage: 100, assessment_ids: [assessment.id] }] });
+    scheme = await reports.activateScheme(admin, schoolId, scheme.id, { expected_revision: scheme.revision, note: "Scoped policy checked" });
+    let batch = await reports.generateReport(admin, schoolId, scheme.id, { expected_revision: scheme.revision, correction_reason: "" });
+    batch = await reports.batchAction(reviewer, schoolId, batch.id, "review", { expected_revision: batch.revision, note: "Reviewed one learner" });
+    batch = await reports.batchAction(admin, schoolId, batch.id, "publish", { expected_revision: batch.revision, note: "Issued scoped report" });
+    await database.updateTable("class_sections").set({ calendar_id: null, section: "B" }).where("id", "=", section.id).execute();
+    await expect(reports.createScheme(admin, schoolId, createSchemeInput))
+      .resolves.toMatchObject({ id: scheme.id, term_id: scoped.id, revision: 1, status: "draft" });
+    await expect(reports.createScheme(admin, schoolId, { ...createSchemeInput, name: "Different scheme" }))
+      .rejects.toThrow(/already used for different work/i);
+    await expect(reports.createScheme(admin, schoolId, { ...createSchemeInput, idempotency_key: randomUUID(), code: "FRESH" }))
+      .rejects.toThrow(/calendar and academic year/);
+    const issued = await reports.reportDetail(admin, schoolId, batch.id);
+    expect(issued.batch).toMatchObject({ status: "published", term_id: scoped.id, class_section_id: section.id });
+    expect(issued.students).toEqual([expect.objectContaining({ student_id: learner.id, overall_percentage: "80.00" })]);
+    const corrected = await reports.generateReport(admin, schoolId, scheme.id, {
+      expected_revision: scheme.revision, correction_reason: "Reissue after calendar change",
+    });
+    expect((await reports.reportDetail(admin, schoolId, corrected.id)).students)
+      .toEqual([expect.objectContaining({ student_id: learner.id, overall_percentage: "80.00" })]);
+  });
+
   it("derives, independently reviews, publishes and corrects a term report", async () => {
     const cycle = await assessments.createCycle(admin, schoolId, { term_id: termId, name: "Term 1", code: "T1", starts_on: "2032-08-01", ends_on: "2032-09-15", result_label: "Term result" });
     const assessment = await assessments.createAssessment(admin, schoolId, { cycle_id: cycle.id, class_section_id: classId, subject_id: subjectId, title: "English assignment", assessment_kind: "assignment", maximum_marks: 80, weight_percent: 100, scheduled_at: "2032-08-10T03:30:00.000Z", duration_minutes: 90, venue: "", instructions: "Written assignment", evidence_requirement: "none", examiner_user_id: examiner.id, moderator_user_id: moderator.id });

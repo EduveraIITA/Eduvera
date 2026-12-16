@@ -12,7 +12,7 @@ import { assessmentResultsHref } from "../workspace/canonical-application-links.
 import { DOMAIN_COMMAND_GATEWAY_PORT, type DomainCommandGatewayPort } from "../campus-model-core/domain-command-gateway.port.js";
 import { DOMAIN_COMMAND_RECEIPT_READ_PORT, type DomainCommandReceiptReadPort } from "../campus-model-core/domain-command-receipt-read.port.js";
 import { activityOccurrenceId } from "../schedule-planning/activity-occurrence.engine.js";
-import { captureAcademicContext, publishedAcademicRoster, captureOfferingAcademicContext, publishedOfferingRoster, currentFamilyCourseAccess } from "./academic-record-context.js";
+import { captureAcademicContext, publishedAcademicRoster, captureOfferingAcademicContext, publishedOfferingRoster, currentFamilyCourseAccess, requireClassTeachingPeriod } from "./academic-record-context.js";
 import { offeringAcademicContext, offeringAcademicReferences } from "../learning/learning-offering-academic.js";
 import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from "../campus-model-core/human-agent-identity.port.js";
 import { calculateCreditGpa, evaluatePolicyPercentage, gradingPolicyConfigurationSchema, gradingPolicySnapshotSchema, latestCourseAttempts, policySemanticFingerprint, roundGradeValue,
@@ -430,8 +430,11 @@ export class AcademicReportsService {
     const { policies } = await this.listPolicies(user, schoolId);
     if (!admin) return { mode: "staff", schemes: schemes.rows, batches: batches.rows, policies };
     const [terms, classes, subjects, assessments] = await Promise.all([
-      sql`SELECT id,name,academic_year,starts_on,ends_on FROM academic_terms WHERE school_id=${schoolId}::uuid AND is_active ORDER BY starts_on DESC`.execute(this.db),
-      sql`SELECT id,'Class '||grade||section AS name,academic_year FROM class_sections WHERE school_id=${schoolId}::uuid ORDER BY academic_year DESC,grade,section`.execute(this.db),
+      sql`SELECT term.id,term.name,term.academic_year,term.starts_on,term.ends_on,term.calendar_id,calendar.name AS calendar_name
+        FROM academic_terms term LEFT JOIN academic_calendars calendar ON calendar.school_id=term.school_id AND calendar.id=term.calendar_id
+        WHERE term.school_id=${schoolId}::uuid AND term.is_active AND term.period_kind='teaching' ORDER BY term.starts_on DESC,term.id`.execute(this.db),
+      sql`SELECT id,academic_class_label(cohort_kind,grade,section) AS name,academic_year,calendar_id FROM class_sections
+        WHERE school_id=${schoolId}::uuid ORDER BY academic_year DESC,grade,section,id`.execute(this.db),
       sql`SELECT id,name,color,icon FROM subjects WHERE school_id=${schoolId}::uuid ORDER BY name`.execute(this.db),
       sql`SELECT assessment.id,assessment.title,assessment.subject_id,assessment.class_section_id,assessment.context_kind,assessment.offering_id,cycle.term_id,assessment.maximum_marks,
         COALESCE((SELECT max(sequence) FROM assessment_publications publication WHERE publication.assessment_id=assessment.id),0)::int AS publication_sequence
@@ -465,17 +468,7 @@ export class AcademicReportsService {
     const data = schemeInput.parse(body);
     const result = await this.db.transaction().execute(async db => {
       await this.principal(user, schoolId, db);
-      const term = await db.selectFrom("academic_terms").selectAll().where("id", "=", data.term_id).where("school_id", "=", schoolId).executeTakeFirst();
       const courseContext = data.context_kind === "learning_offering";
-      const section = data.class_section_id ? await db.selectFrom("class_sections").selectAll().where("id", "=", data.class_section_id).where("school_id", "=", schoolId).executeTakeFirst() : null;
-      if (!term || !courseContext && (!section || term.academic_year !== section.academic_year)) throw new BadRequestException("Choose a class and term from the same academic year, or select configured course offerings.");
-      if (courseContext) {
-        const selected = await db.selectFrom("learning_offering_academic_contexts").select(["offering_id", "term_id", "subject_id", "programme_key"])
-          .where("school_id", "=", schoolId).where("offering_id", "in", data.offering_ids!).orderBy("offering_id").forShare().execute();
-        if (selected.length !== data.offering_ids!.length || selected.some(row => row.term_id !== term.id || row.programme_key && data.programme_key && row.programme_key !== data.programme_key))
-          throw new BadRequestException("Every selected course must belong to this term and compatible programme cohort.");
-        
-      }
       let snapshot: GradingPolicySnapshot | null = null;
       if (data.grading_policy_id) {
         const policy = await db.selectFrom("academic_grading_policies").selectAll().where("school_id", "=", schoolId).where("id", "=", data.grading_policy_id).where("status", "=", "active").executeTakeFirst();
@@ -488,6 +481,17 @@ export class AcademicReportsService {
       const bands = snapshot?.configuration.bands ?? this.validateBands(data.bands!);
       const courseSchemeId = courseContext ? activityOccurrenceId(schoolId, "course_report_scheme", user.id, data.idempotency_key!) : null;
       const effects = async () => {
+        if (courseContext) {
+          const term = await db.selectFrom("academic_terms").select("id").where("id", "=", data.term_id).where("school_id", "=", schoolId)
+            .where("period_kind", "=", "teaching").forShare().executeTakeFirst();
+          if (!term) throw new BadRequestException("Choose a teaching period for the selected courses.");
+          const selected = await db.selectFrom("learning_offering_academic_contexts").select(["offering_id", "term_id", "subject_id", "programme_key"])
+            .where("school_id", "=", schoolId).where("offering_id", "in", data.offering_ids!).orderBy("offering_id").forShare().execute();
+          if (selected.length !== data.offering_ids!.length || selected.some(row => row.term_id !== term.id || row.programme_key && data.programme_key && row.programme_key !== data.programme_key))
+            throw new BadRequestException("Every selected course must belong to this term and compatible programme cohort.");
+        } else {
+          await requireClassTeachingPeriod(db, schoolId, data.class_section_id!, data.term_id);
+        }
         let scheme;
         try {
           scheme = await db.insertInto("grading_schemes").values({ ...(courseSchemeId ? { id: courseSchemeId } : {}), school_id: schoolId, term_id: data.term_id, class_section_id: data.class_section_id ?? null,

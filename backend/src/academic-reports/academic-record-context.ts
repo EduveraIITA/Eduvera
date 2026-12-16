@@ -1,4 +1,4 @@
-import { ConflictException } from "@nestjs/common";
+import { BadRequestException, ConflictException } from "@nestjs/common";
 import { sql, type Kysely, type Transaction } from "kysely";
 import type { Database } from "../database/types.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
@@ -32,6 +32,18 @@ export interface DatedAcademicLearner {
   academic_roster_source: AcademicEnrollmentSource;
 }
 
+/** Check current planning scope before creating work or freezing a new audience.
+ * Existing publications use their retained class, period and roster references. */
+export async function requireClassTeachingPeriod(db: Db, schoolId: string, classId: string, termId: string) {
+  const match = (await sql`SELECT term.id
+    FROM class_sections section JOIN academic_terms term ON term.school_id=section.school_id
+      AND term.academic_year=section.academic_year AND term.calendar_id IS NOT DISTINCT FROM section.calendar_id
+      AND term.period_kind='teaching'
+    WHERE section.school_id=${schoolId}::uuid AND section.id=${classId}::uuid AND term.id=${termId}::uuid
+    FOR SHARE OF section,term`.execute(db)).rows[0];
+  if (!match) throw new BadRequestException("Choose a teaching period from the class’s calendar and academic year.");
+}
+
 /** Same People interval as the canonical academic occurrence adapter: the end
  * date is exclusive. Today's active flag is not a historical eligibility test. */
 export async function datedAcademicRoster(db: Db, schoolId: string, classId: string, termId: string, asOf: string): Promise<DatedAcademicLearner[]> {
@@ -41,6 +53,8 @@ export async function datedAcademicRoster(db: Db, schoolId: string, classId: str
     JOIN academic_terms term ON term.id=enrollment.term_id AND term.school_id=student.school_id
     JOIN class_sections section ON section.id=enrollment.class_section_id AND section.school_id=student.school_id
     WHERE enrollment.class_section_id=${classId}::uuid AND enrollment.term_id=${termId}::uuid
+      AND term.academic_year=section.academic_year AND term.calendar_id IS NOT DISTINCT FROM section.calendar_id
+      AND term.period_kind='teaching'
       AND ${asOf}::date BETWEEN term.starts_on AND term.ends_on
       AND enrollment.enrolled_on<=${asOf}::date AND (enrollment.inactive_from IS NULL OR enrollment.inactive_from>${asOf}::date)
     ORDER BY enrollment.roll_number NULLS LAST,enrollment.student_id,enrollment.id
