@@ -1,0 +1,6 @@
+
+> thatcampus-node-backend@1.0.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+test/institution-first-setup-http.integration.test.ts(280,7): error TS2322: Type 'RawBuilder<unknown>' is not assignable to type 'ValueExpression<Database, "progressive_onboarding_workspaces", Json> | undefined'.
+  Property 'isSelectQueryBuilder' is missing in type 'RawBuilder<unknown>' but required in type 'SelectQueryBuilderExpression<Record<string, Json>>'.

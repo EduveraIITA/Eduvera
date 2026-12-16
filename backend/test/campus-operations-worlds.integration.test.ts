@@ -90,6 +90,8 @@ describe.skipIf(!enabled || !target)('Published asset operations in actual isola
         expect(region).toMatchObject({ country_code: 'GB', state: 'England', timezone: 'Europe/London' });
         const input = { name: region.name, code: region.code, campus_type: region.campus_type,
           expected_revision: region.revision, timezone: 'Europe/Dublin', state: 'Leinster', country_code: 'IE', format_locale: 'en-IE', terminology: { learning_group: 'Tutorial group' } };
+        await expect(world.topology.updateCampus(f.user, f.schoolId, regionalCampusId,
+          { ...input, country_code: 'ZZ' }, resourceLoanRequest(f.user))).rejects.toThrow('Choose a country or territory');
         const regional = await world.topology.updateCampus(f.user, f.schoolId, regionalCampusId, input, resourceLoanRequest(f.user));
         expect(regional).toMatchObject({ country_code: 'IE', state: 'Leinster', timezone: 'Europe/Dublin' });
         await expect(world.topology.updateCampus(f.user, f.schoolId, regionalCampusId, input, resourceLoanRequest(f.user))).rejects.toThrow('Campus details changed');

@@ -1,0 +1,43 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "screen": "retained-country",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "retained-country",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "retained-country",
+      "width": 1024,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "corrected-country",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "corrected-country",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "corrected-country",
+      "width": 1024,
+      "horizontalOverflow": 0
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "checks": [
+    "A retained unknown code displayed without introducing a locale default",
+    "An unrelated save preserved the old code and persisted the new institution name",
+    "Selecting New Zealand replaced the code and switched to the approved country format"
+  ]
+}

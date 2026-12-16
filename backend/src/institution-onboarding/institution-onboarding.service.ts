@@ -1,3 +1,4 @@
+import { assertCountryChange } from "../common/institution-country.js";
 import { sameTimezone } from "../common/time-zone.js";
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { createHash } from "node:crypto";
@@ -608,7 +609,10 @@ export class InstitutionOnboardingService {
       const workspaceId = await this.ensureProgressiveRecord(db, user, workspace);
       const current = await db.selectFrom("progressive_onboarding_workspaces")
         .select(["first_setup_revision", "first_setup_status", "profile_named", "resume_step", "status", "provisioned_for_account_id"])
-        .select(sql<unknown>`first_setup_config->'starter_template'`.as("starter_template"))
+        .select([
+          sql<unknown>`first_setup_config->'starter_template'`.as("starter_template"),
+          sql<string | null>`first_setup_config->>'country_code'`.as("country_code"),
+        ])
         .where("id", "=", workspaceId).forUpdate().executeTakeFirstOrThrow();
       const prior = (await sql<{ actor_id: string; payload_hash: string; revision: number }>`
         SELECT actor_id,metadata->>'payload_hash' AS payload_hash,(metadata->>'first_setup_revision')::int AS revision
@@ -634,6 +638,7 @@ export class InstitutionOnboardingService {
       const { display_name: displayName, ...profile } = input.profile;
       const status: InstitutionFirstSetup["status"] =
         input.action === "save_draft" ? "draft" : input.action === "complete" ? "complete" : "skipped";
+      if (status !== "skipped") assertCountryChange(profile.country_code, current.country_code);
       const previousTemplate = retainedStarterTemplate(current.starter_template);
       const template = input.starter_template && status === "complete" ? suggestInstitutionStarter(profile) : previousTemplate;
       if (input.starter_template && status !== "complete") {

@@ -1,3 +1,4 @@
+import { countryCodeForDefaults } from "../common/institution-country.js";
 import { sql, type Kysely } from "kysely";
 import { z } from "zod";
 import type { AcademicPresentation, InstitutionPresentation, InstitutionTerminology } from "../../../packages/contracts/src/institution-first-setup.js";
@@ -49,7 +50,7 @@ export async function readInstitutionPresentation(db: Kysely<Database>, schoolId
     )` : sql``}`.execute(db);
   if (!row) return undefined;
 
-  const country = row.country_code && /^[A-Z]{2}$/.test(row.country_code) ? row.country_code : null;
+  const country = countryCodeForDefaults(row.country_code);
   const explicitLocale = canonicalPresentationLocale(row.locale);
   const locale = explicitLocale ?? (country ? `en-${country}` : null);
   const campusLocale = canonicalPresentationLocale(row.campus_format_locale);

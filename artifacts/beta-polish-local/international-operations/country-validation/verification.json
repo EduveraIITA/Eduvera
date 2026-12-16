@@ -1,0 +1,29 @@
+{
+  "base_revision": "039fb03",
+  "simulation_conformance_revision": 597,
+  "simulation_conformance_digest": "sha256:bc007783e02ce29e2caa4781dc8be010532e6940911e65d1262febac163f0f0b",
+  "passed": {
+    "compiled_setup_http": 7,
+    "geography_unit": 2,
+    "selected_world": 1,
+    "mobile": 2390,
+    "backend_typecheck": true,
+    "mobile_typecheck": true,
+    "backend_build": true,
+    "expo_web_export": true,
+    "authenticated_browser": true
+  },
+  "evidence": {
+    "http": "http-final.log",
+    "world": "world.log",
+    "browser": "browser/browser-receipt.json",
+    "mobile": "mobile-tests-summary.tap",
+    "build": "build.log"
+  },
+  "unrun": [
+    "native devices",
+    "rendered Simulation",
+    "full international acceptance",
+    "deployment"
+  ]
+}

@@ -1,3 +1,4 @@
+import { countryCodeForDefaults } from "../common/institution-country.js";
 import { z } from "zod";
 import type { InstitutionFirstSetupProfile, InstitutionStarterCatalogue, InstitutionStarterTemplate } from "../../../packages/contracts/src/institution-first-setup.js";
 import { institutionTerminology } from "../common/institution-presentation.contracts.js";
@@ -30,9 +31,10 @@ export function retainedStarterTemplate(value: unknown): InstitutionStarterTempl
 
 export function suggestInstitutionStarter(profile: Pick<InstitutionFirstSetupProfile, "locale" | "country_code" | "education_modes">): InstitutionStarterTemplate {
   const catalogue = institutionStarterCatalogue;
+  const country = countryCodeForDefaults(profile.country_code);
   const mode = profile.education_modes.length === 1 ? profile.education_modes[0] : undefined;
   const region = mode === "higher_education"
-    ? new Intl.Locale(profile.locale ?? (profile.country_code ? `en-${profile.country_code}` : "en")).region : undefined;
+    ? new Intl.Locale(profile.locale ?? (country ? `en-${country}` : "en")).region : undefined;
   const regional = region ? catalogue.higher_education_regions[region] : undefined;
   return {
     id: mode ? `${mode}${region && regional ? `-${region.toLowerCase()}` : ""}` : "general",

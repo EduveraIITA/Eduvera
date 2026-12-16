@@ -304,6 +304,19 @@ type checks, the backend build, Expo web export and conformance revision 596 pas
 Native devices, rendered Simulation and deployment remain open.
 [Programme formatting evidence](../artifacts/beta-polish-local/international-operations/programme-format/verification.json).
 
+Country validation passed against the full picker catalogue. Authenticated
+compiled HTTP exercised rejected new country codes, retained legacy codes
+through unrelated edits and an exact retry, and then corrected the country.
+Gate setup left the generated campus country unset with its confirmed operating
+zone intact. The selected copy-on-write branch refused an unknown campus
+country before applying the valid update. Live and a sibling retained their
+original records. The institution editor browser tour retained an unknown
+code through a name edit and then selected New Zealand, with screenshots at
+320, 393 and 1,024 px. Ten backend cases, 2,390 mobile tests, both type checks,
+both builds and conformance revision 597 passed. Native and rendered
+Simulation checks remain open.
+[Country validation evidence](../artifacts/beta-polish-local/international-operations/country-validation/verification.json).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

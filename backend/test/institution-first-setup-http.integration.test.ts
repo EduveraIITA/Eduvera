@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { InstitutionFirstSetup, InstitutionFirstSetupResume, InstitutionStarterCatalogue, SaveInstitutionFirstSetup } from "../../packages/contracts/src/institution-first-setup.js";
 import { DatabaseService } from "../src/database/database.service.js";
@@ -258,6 +259,58 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Institution first
     const periods = await db.selectFrom("academic_terms").select(["academic_year", "name"])
       .where("school_id", "=", f.id).execute();
     expect(periods).toEqual([{ academic_year: String(year), name: "Semester 1" }]);
+  }, 30_000);
+
+  it("rejects new unknown countries, keeps existing codes on unrelated edits and does not copy them to a new site", async () => {
+    const f = await founder(["gate"]);
+    const save = (country_code: string, expected_revision: number, request_id = randomUUID()) => ({
+      request_id, workspace_id: f.id, action: "complete",
+      expected_revision, profile: { ...defaults, country_code, delivery: "physical", confirmed_timezone: "Pacific/Auckland",
+        display_name: "Legacy geography example" },
+    });
+    const prefs = `/api/v1/schools/${f.id}/institution-setup/preferences/`;
+    const campuses = `/api/v1/schools/${f.id}/institution-setup/campuses/`;
+    const gate = `/api/v1/schools/${f.id}/get-started/gate/`;
+    expect((await f.session.request(profilePath, "PATCH", save("ZZ", 0))).status).toBe(400);
+    expect(await f.session.json(workspacePath)).toMatchObject({ first_setup: { revision: 0 } });
+
+    const valid = save("NZ", 0);
+    expect(await f.session.json(profilePath, "PATCH", valid)).toMatchObject({ first_setup: { revision: 1, country_code: "NZ" } });
+    await db.updateTable("progressive_onboarding_workspaces").set({
+      first_setup_config: sql<unknown>`jsonb_set(first_setup_config, '{country_code}', '"ZZ"'::jsonb)`,
+    }).where("school_id", "=", f.id).execute();
+    expect(await f.session.json(prefs)).toMatchObject({ locale: null, locale_source: "app_default" });
+    expect((await f.session.request(profilePath, "PATCH", save("QQ", 1))).status).toBe(400);
+    const retained = save("ZZ", 1);
+    expect(await f.session.json(profilePath, "PATCH", retained)).toMatchObject({ first_setup: { revision: 2, country_code: "ZZ" } });
+    expect(await f.session.json(profilePath, "PATCH", retained)).toMatchObject({
+      first_setup_receipt: { request_id: retained.request_id, revision: 2, replayed: true },
+    });
+    const site = { name: "Northern workshop", code: "NORTH", campus_type: "branch", timezone: "Pacific/Auckland" };
+    expect((await f.session.request(campuses, "POST", { ...site, country_code: "ZZ" })).status).toBe(400);
+    const created = await f.session.json<{ resources: { campus_id: string } }>(gate, "POST", {
+      gate_name: "Reception", operator: { kind: "current_user", confirm: true },
+    });
+    expect(await db.selectFrom("institution_campuses").select(["country_code", "timezone"])
+      .where("id", "=", created.resources.campus_id).executeTakeFirstOrThrow()).toEqual({ country_code: null, timezone: "Pacific/Auckland" });
+
+    const branch = await f.session.json<{ id: string; revision: number }>(campuses, "POST", { ...site, country_code: "AU" });
+    const legacy = await db.updateTable("institution_campuses").set({ country_code: "ZZ" })
+      .where("id", "=", branch.id).returning("revision").executeTakeFirstOrThrow();
+    const branchPath = campuses + branch.id + "/";
+    expect((await f.session.request(branchPath, "PATCH", { ...site, country_code: "QQ", expected_revision: legacy.revision })).status).toBe(400);
+    const edited = await f.session.json<{ revision: number }>(branchPath, "PATCH", {
+      ...site, name: "Northern workshop annex", expected_revision: legacy.revision,
+    });
+    expect(edited).toMatchObject({ country_code: "ZZ", name: "Northern workshop annex" });
+    const retainedSite = await f.session.json<{ revision: number }>(branchPath, "PATCH", {
+      ...site, country_code: "ZZ", expected_revision: edited.revision,
+    });
+    expect(retainedSite).toMatchObject({ country_code: "ZZ" });
+    expect(await f.session.json(branchPath, "PATCH", { ...site, country_code: "NZ", expected_revision: retainedSite.revision }))
+      .toMatchObject({ country_code: "NZ", timezone: "Pacific/Auckland" });
+    expect(await f.session.json(profilePath, "PATCH", save("NZ", 2))).toMatchObject({ first_setup: { country_code: "NZ" } });
+    expect(await f.session.json(prefs)).toMatchObject({ locale: "en-NZ", locale_source: "country_default" });
   }, 30_000);
 
   it("lets Gate continue after an explicit skip once the first physical clock is confirmed", async () => {

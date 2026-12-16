@@ -548,6 +548,16 @@ answers and the administrative topology. The assigned-work-only boundary for
 visitors and external operators still applies.
 Simulation reads the captured preference in the selected world.
 
+Institution and Campus Setup validate a new country or territory against the
+same IANA-derived list used by the pickers. An older code outside that list
+can stay on its existing record while the administrator edits other fields.
+Omitting the campus country in an older request preserves it. Without an
+explicit locale, an unknown code uses the app default. First Gate copies an
+approved country to a newly generated site and leaves the country unset when
+the saved institution code is unknown. The reviewed clock still supplies the
+site time zone. These geographic choices leave authority and jurisdiction
+decisions with their owners.
+
 Campus Setup owns the optional campus regional format. A blank override uses the
 institution format and then the app default. A campus format edit uses the current
 campus revision. An omitted field preserves the previous value for older clients.

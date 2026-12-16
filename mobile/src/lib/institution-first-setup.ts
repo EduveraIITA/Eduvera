@@ -1,3 +1,4 @@
+import { isInstitutionCountryCode } from '../../../packages/contracts/src/institution-geography';
 import type { EducationLevel, EducationMode, InstitutionFirstSetup, InstitutionTerminology, ProgressiveWorkspace, SaveInstitutionFirstSetup } from '../../../packages/contracts/src/onboarding';
 import type { InstitutionStarterCatalogue, InstitutionStarterTemplate } from '../../../packages/contracts/src/institution-first-setup';
 
@@ -116,7 +117,7 @@ export function displayRegion(country: string) {
 }
 
 export function institutionDefaultLocale(country: string | null) {
-  return country ? `en-${country}` : null;
+  return country && isInstitutionCountryCode(country) ? `en-${country}` : null;
 }
 
 export function institutionEffectiveLocale(profile: Pick<InstitutionProfileDraft, 'country_code' | 'locale'>) {

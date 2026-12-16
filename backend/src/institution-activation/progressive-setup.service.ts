@@ -1,3 +1,4 @@
+import { countryCodeForDefaults } from "../common/institution-country.js";
 import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { retainOperatingDestination } from "../institution-onboarding/operating-resume.js";
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
@@ -580,7 +581,7 @@ export class ProgressiveSetupService {
       }
       const campus = before ?? await db.insertInto("institution_campuses").values({
         school_id: schoolId, parent_campus_id: null, name: `${Array.from(school.name).slice(0, 153).join("")} campus`, code: "MAIN", campus_type: "main",
-        status: "active", is_primary: true, timezone: school.timezone, country_code: location?.country_code ?? null,
+        status: "active", is_primary: true, timezone: school.timezone, country_code: countryCodeForDefaults(location?.country_code),
         created_by: user.id, updated_by: user.id,
       }).returningAll().executeTakeFirstOrThrow();
       const today = institutionLocalDate(campus.timezone);

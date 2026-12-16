@@ -1,3 +1,4 @@
+import { assertCountryChange } from "../common/institution-country.js";
 import { classLabel } from '../common/class-label.js';
 import { setupCsvSchema, type SetupCsv } from './topology-csv.contracts.js';
 import { resourceTypeCreate, resourceTypeUpdate, type ResourceTypeCreate } from './resource-type.contracts.js';
@@ -439,6 +440,7 @@ export class InstitutionSetupService {
     const row = await this.db.transaction().execute(async (db) => { await this.requireAdmin(user, schoolId, db);
       await this.admitSetupWrite(db, user, schoolId, request);
       await lockCampusSpaceUse(db, schoolId);
+      assertCountryChange(data.country_code);
       const institution = await db.selectFrom("schools").select(["id", "name"]).where("id", "=", schoolId).forUpdate().executeTakeFirstOrThrow();
       const parent = data.parent_campus_id ? await this.campus(schoolId, data.parent_campus_id, db) : null;
       if (data.is_primary) await db.updateTable("institution_campuses").set({ is_primary: false, updated_by: user.id }).where("school_id", "=", schoolId).where("is_primary", "=", true).execute();
@@ -456,6 +458,7 @@ export class InstitutionSetupService {
     const row = await this.db.transaction().execute(async (db) => { await this.requireAdmin(user, schoolId, db); await this.admitSetupWrite(db, user, schoolId, request); await lockCampusSpaceUse(db,schoolId); const current = await this.campus(schoolId, campusId, db);
       const institution = await db.selectFrom("schools").select(["id", "name"]).where("id", "=", schoolId).forUpdate().executeTakeFirstOrThrow();
       const parent = data.parent_campus_id ? await this.campus(schoolId, data.parent_campus_id, db) : null;
+      assertCountryChange(data.country_code, current.country_code);
       if (current.is_primary && (!data.is_primary || data.status === "inactive")) throw new ConflictException("Choose another primary campus before changing this one.");
       if (data.status === "inactive") { const usage = (await sql<{ used: boolean }>`SELECT EXISTS(SELECT 1 FROM class_campus_placements WHERE campus_id=${campusId}::uuid AND (effective_until IS NULL OR effective_until>=(${executionNow()}::timestamptz AT TIME ZONE ${current.timezone})::date) UNION ALL SELECT 1 FROM staff_campus_assignments WHERE campus_id=${campusId}::uuid AND (effective_until IS NULL OR effective_until>=(${executionNow()}::timestamptz AT TIME ZONE ${current.timezone})::date) UNION ALL SELECT 1 FROM campus_resource_holdings WHERE campus_id=${campusId}::uuid AND state<>'retired') AS used`.execute(db)).rows[0]?.used; if (usage) throw new ConflictException("Move current classes, staff and resources before inactivating this campus."); }
       if (data.campus_type === "virtual" && current.campus_type !== "virtual"

@@ -16,7 +16,10 @@ preview. Founders pick a purpose, optionally save shared preferences, and contin
 ordinary domain action. Fresh sign-in restores an unfinished draft, and current-domain
 continuations keep precedence. Institution settings edits the same saved profile.
 First Gate setup asks for a confirmed operating zone before generating a site. Existing
-physical sites keep their own configured operating clocks.
+physical sites keep their own configured operating clocks. Institution and
+Campus Setup validate new country choices against the picker catalogue. Existing
+unknown values survive unrelated edits without driving a locale default or a new
+Gate site's country.
 
 Academic Setup leads to the existing class, programme, subject, period and People import
 owners. It supports rolling batches and workshops before roster assignment, and dated

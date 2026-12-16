@@ -1,3 +1,4 @@
+import { isInstitutionCountryCode } from '../../../../packages/contracts/src/institution-geography';
 import { Text } from 'react-native';
 import type { ProgressiveWorkspace } from '../../../../packages/contracts/src/onboarding';
 import type { InstitutionStarterTemplate } from '../../../../packages/contracts/src/institution-first-setup';
@@ -37,7 +38,8 @@ export function InstitutionContextFields({
   const campus = campuses.find(site => site.id === draft.campus_id);
   const optionLocale = draft.locale ?? '';
   const defaultLocale = institutionDefaultLocale(draft.country_code);
-  const locales = new Set(workspaceLanguages.map(language => draft.country_code ? `${language}-${draft.country_code}` : language));
+  const knownCountry = !!draft.country_code && isInstitutionCountryCode(draft.country_code);
+  const locales = new Set(workspaceLanguages.map(language => knownCountry ? `${language}-${draft.country_code}` : language));
   if (defaultLocale && optionLocale !== defaultLocale) locales.delete(defaultLocale);
   if (optionLocale) locales.add(optionLocale);
   const localeOptions = [...locales].map(value => ({ value, label: value === defaultLocale ? displayLanguage(value)
@@ -49,8 +51,9 @@ export function InstitutionContextFields({
     <CountryChoice value={draft.country_code ?? ''} onChange={country => {
       onChange({ ...draft, country_code: country || null, subdivision_code: null });
     }} disabled={disabled} label="Country or territory" />
-    {draft.country_code ? <Disclosure title="Add a state or region"><Field label="State or region code"
-      placeholder={regionExamples[draft.country_code] ?? `${draft.country_code}-…`}
+    {draft.country_code && !knownCountry ? <Hint>This saved country code is outside the current list. You can keep it or choose a country or territory.</Hint> : null}
+    {knownCountry ? <Disclosure title="Add a state or region"><Field label="State or region code"
+      placeholder={regionExamples[draft.country_code ?? ''] ?? `${draft.country_code}-…`}
       value={draft.subdivision_code ?? ''} onChangeText={subdivision_code => onChange({ ...draft, subdivision_code })}
       maxLength={6} editable={!disabled} autoCapitalize="characters" /></Disclosure> : null}
     <ChoiceMenu variant="surface" showLabel label="Regional format" value={optionLocale}

@@ -52,6 +52,14 @@ test('first setup submits only explicit preferences and excludes technical displ
   assert.equal('timezone' in startingGoalsRequest(['gate'], 'gate', { ...data, workspace: null }).body, false);
 });
 
+test('an unknown saved country remains editable and adds no assumed regional format', () => {
+  const draft = profileDraft(workspace, { ...setup, country_code: 'ZZ', subdivision_code: 'ZZ-AA', locale: null });
+  assert.deepEqual(institutionProfileInput(draft, true), {
+    ...institutionProfileInput(draft), country_code: 'ZZ', subdivision_code: 'ZZ-AA', locale: null,
+  });
+  assert.equal(institutionProfileInput({ ...draft, locale: 'en-GB' }, true).locale, 'en-GB');
+});
+
 test('profile acknowledgement binds the exact request, revision, institution and accepted values', () => {
   const request: SaveInstitutionFirstSetup = {
     request_id: requestId, workspace_id: schoolId, expected_revision: 1, action: 'save_draft',
