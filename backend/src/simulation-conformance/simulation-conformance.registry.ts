@@ -5,7 +5,7 @@ import type { EXECUTION_EFFECT_KINDS } from "../campus-model-core/execution-effe
  * rewrite a stale lock unless this number is increased first, so accepting
  * platform drift always leaves a reviewed Simulation change in the diff.
  */
-export const SIMULATION_CONFORMANCE_REVISION = 577 as const;
+export const SIMULATION_CONFORMANCE_REVISION = 579 as const;
 
 export const SIMULATION_DATA_PLANE_CAPABILITIES = Object.freeze([
   "snapshot",
@@ -475,7 +475,7 @@ export const SIMULATION_CONFORMANCE_EVIDENCE = Object.freeze([
     test_file: "backend/test/learning-assignment-files-worlds.integration.test.ts",
     module_classes: ["LearningAssignmentsModule"],
     capabilities: ["snapshot", "queries", "commands", "events"],
-    proves: "Captured assignment metadata and immutable attempts use the same native/Core services in a real COW world. A branch-only changes request, run-local replacement file, exact submission replay and final review close native work with selected-world outcomes, while Live and a sibling retain their original submission and files. Omitted Live bytes cannot be resubmitted as evidence. This is individual class/term work, not group grading, HTTP or worker delivery.",
+    proves: "Captured assignment metadata and immutable attempts use the same native/Core services in a real COW world. The class picker returns only the captured class calendar's teaching period, refuses the parallel period and publishes a new assignment and its exact audience only in that branch. A branch-only changes request, run-local replacement file, exact submission replay and final review close native work while Live and a sibling retain their original submission and files. Omitted Live bytes cannot be resubmitted as evidence. This is individual class/term work, with group grading, HTTP and worker delivery verified separately.",
   },
   {
     id: "world:fee-instalment-agreements",

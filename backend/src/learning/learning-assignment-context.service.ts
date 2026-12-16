@@ -43,6 +43,14 @@ export class LearningAssignmentContextService {
     return { school, section, grants };
   }
 
+  classTeachingPeriods(tx: Transaction<Database>, schoolId: string, classId: string | null, date: string) {
+    return tx.selectFrom("academic_terms as term").innerJoin("class_sections as section", join => join
+      .onRef("section.school_id", "=", "term.school_id").onRef("section.academic_year", "=", "term.academic_year")
+      .on(sql`section.calendar_id IS NOT DISTINCT FROM term.calendar_id`))
+      .where("section.school_id", "=", schoolId).where("section.id", "=", classId)
+      .where("term.period_kind", "=", "teaching").where("term.starts_on", "<=", date).where("term.ends_on", ">=", date);
+  }
+
   async family(tx: Transaction<Database>, user: AuthUser, studentId: string, source?: AssignmentSource, writing = false) {
     if (source?.context_kind === "learning_offering") return this.offeringLearner(tx, user, studentId, source, writing);
     const school = await this.account(tx, user);

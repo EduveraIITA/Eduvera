@@ -11,7 +11,7 @@ export interface AssignmentList {
   context: "class" | "offering" | "learner"; can_create: boolean; can_general?: boolean; timezone: string;
   class_section?: { id: string; label: string }; student?: { id: string; name: string } | null;
   offering?: { id: string; name: string; revision: number }; learner?: { id: string; person_id: string; name: string };
-  terms?: Array<{ id: string; name: string }>; subjects?: Array<{ id: string; name: string }>;
+  terms?: Array<{ id: string; name: string; starts_on?: string; ends_on?: string }>; subjects?: Array<{ id: string; name: string }>;
   reviewers?: Array<{ id: string; name: string; subject_id: string | null }>;
   items: AssignmentItem[]; page: number; has_more: boolean;
 }

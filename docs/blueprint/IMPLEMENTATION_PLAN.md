@@ -44,9 +44,11 @@ Attendance scopes register selection to the class’s calendar. It retains the e
 teaching period on opened registers, capture batches and authorised queue links.
 The first Attendance setup API keeps an existing class on its own calendar,
 uses the institution calendar for new classes and opens the first scheduled day.
-Named calendar setup, broader period selection in Assignments, Assessments and
-Reports, operating-clock confirmation for first Attendance, class-timetable clocks
-and site closures remain open.
+The class Assignment composer and publication owner now use exact teaching
+periods from that class’s calendar. Published audiences and submitted work
+retain their original references. Named calendar setup, period selection in
+Assessments, Reports and other downstream workflows, operating-clock confirmation
+for first Attendance, class-timetable clocks and site closures remain open.
 
 The two [phone-sized reviews and regression evidence](../VERIFICATION.md#international-institution-setup)
 are synthetic. Remaining acceptance covers school, coaching, university and vocational

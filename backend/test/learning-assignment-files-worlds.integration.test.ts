@@ -56,7 +56,15 @@ describe.skipIf(!enabled)("individual assignment files and selected-world attemp
   });
 
   it.runIf(Boolean(target))("captures file metadata without Live bytes, replaces omitted files and completes only the isolated world", async () => {
-    const f = await createLearningAssignmentFixture(db), source = await f.publish(), id = source.assignment_id;
+    const f = await createLearningAssignmentFixture(db);
+    const calendar = await db.insertInto("academic_calendars").values({ school_id: f.schoolId, name: "Programme calendar" })
+      .returning("id").executeTakeFirstOrThrow();
+    const dates = await db.selectFrom("academic_terms").select(["name", "academic_year", "starts_on", "ends_on", "attendance_threshold"])
+      .where("id", "=", f.termId).executeTakeFirstOrThrow();
+    await db.updateTable("academic_terms").set({ calendar_id: calendar.id }).where("id", "=", f.termId).execute();
+    await db.updateTable("class_sections").set({ calendar_id: calendar.id }).where("id", "=", f.classId).execute();
+    const parallel = await db.insertInto("academic_terms").values({ ...dates, school_id: f.schoolId }).returning("id").executeTakeFirstOrThrow();
+    const branchInput = f.input(), source = await f.publish(), id = source.assignment_id;
     await f.assignments.saveWork(f.learner.actor, id, f.learner.id, { command_id: randomUUID(), expected_revision: 0, body: "Live draft retained" });
     const liveFile = { command_id: randomUUID(), expected_revision: 1, file_id: randomUUID() };
     await f.assignments.upload(f.learner.actor, id, f.learner.id, liveFile, { filename: "live-program.txt", mimetype: "text/plain", data: Buffer.from("LIVE ORIGINAL MUST NOT BE FETCHED") });
@@ -80,6 +88,17 @@ describe.skipIf(!enabled)("individual assignment files and selected-world attemp
       };
       const world = await open(), sibling = await open();
       await world.run(async () => {
+        expect(await world.assignments.list(f.teacher, { class_section_id: f.classId }))
+          .toMatchObject({ terms: [{ id: f.termId }] });
+        await expect(world.assignments.save(f.teacher, f.input({ term_id: parallel.id })))
+          .rejects.toThrow("Choose a current teaching period for this class");
+        const saved = await world.assignments.save(f.teacher, branchInput);
+        const preview = await world.assignments.detail(f.teacher, branchInput.assignment_id);
+        expect(preview).toMatchObject({ publication_preview: { count: 2 } });
+        if (preview.context !== "class" || !preview.publication_preview) throw new Error("Expected a scoped publication preview");
+        expect(await world.assignments.publish(f.teacher, branchInput.assignment_id, { command_id: randomUUID(),
+          expected_revision: saved.revision, audience_hash: preview.publication_preview.audience_hash }))
+          .toMatchObject({ audience_count: 2 });
         const omitted = await world.assignments.file(f.teacher, id, f.learner.id, liveFile.file_id);
         expect(omitted.source_content_omitted).toBe(true);
         expect(await content(omitted.stream)).not.toContain("LIVE ORIGINAL MUST NOT BE FETCHED");
@@ -102,6 +121,10 @@ describe.skipIf(!enabled)("individual assignment files and selected-world attemp
         expect(outcomes).toEqual([{ state: "accepted", environment_namespace_id: world.namespace }]);
         expect((await world.resources.list(1, 10)).counts.artifacts).toBe(1);
       });
+      for (const connection of [db, sibling.database]) {
+        expect(await connection.selectFrom("learning_assignments").select("id")
+          .where("id", "=", branchInput.assignment_id).execute()).toEqual([]);
+      }
       const unchanged = async (assignments: typeof f.assignments) => {
         expect(await assignments.detail(f.learner.actor, id, f.learner.id)).toMatchObject({ state: "submitted", files: [{ id: liveFile.file_id }], attempts: [{ attempt_number: 1, review: null }] });
         expect(await assignments.projectWork(f.teacher)).toContainEqual(expect.objectContaining({ attempt_id: first.attempt_id, action: "review" }));

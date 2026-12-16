@@ -1,0 +1,66 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/learning-assignments.integration.test.ts (8 tests | 1 failed | 7 skipped) 270ms
+   × individual assignment owning-domain lifecycle > keeps class assignments in their teaching calendar from authoring through frozen learner history 270ms
+     → expected { context: 'class', …(10) } to match object { context: 'class', …(1) }
+(11 matching properties omitted from actual)
+   ↓ individual assignment owning-domain lifecycle > saves a durable private draft, submits exactly once, returns changes and closes a second immutable attempt
+   ↓ individual assignment owning-domain lifecycle > keeps due separate from cutoff and enforces mode, attempt limit, frozen audience and stale/changed commands
+   ↓ individual assignment owning-domain lifecycle > denies unrelated/admin/guardian writers, revoked reviewers and ended current endpoints without erasing history
+   ↓ individual assignment owning-domain lifecycle > rolls back source and handoff when outcome fails and rejects audience changes after publication review
+   ↓ individual assignment owning-domain lifecycle > returns exact obsolete proof only after receipt lookup and prevents a delayed old draft from applying after changes
+   ↓ individual assignment owning-domain lifecycle > retains unavailable protocol work as Waiting and never offers actionable closed review/revision
+   ↓ individual assignment owning-domain lifecycle > rechecks source-aware refresh/replay access after reviewer or guardian authority changes and rejects forged events
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/learning-assignments.integration.test.ts > individual assignment owning-domain lifecycle > keeps class assignments in their teaching calendar from authoring through frozen learner history
+AssertionError: expected { context: 'class', …(10) } to match object { context: 'class', …(1) }
+(11 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "context": "class",
+-   "terms": ArrayContaining [
+-     ObjectContaining {
+-       "ends_on": "2027-03-16",
+-       "id": "57f53030-5f35-42e6-ba92-ff0fdbb3b43c",
+-       "starts_on": "2026-09-17",
++   "terms": [
++     {
++       "id": "02bc077c-6f9b-49f8-af61-14f201e6c898",
++       "name": "Practice term",
+      },
+-     ObjectContaining {
++     {
++       "id": "109d49e3-6131-4085-9e3c-70cb58570e31",
++       "name": "Practice term",
++     },
++     {
+        "id": "4fa85316-00d1-4d47-9faa-4f94ec5fb387",
++       "name": "Another block",
++     },
++     {
++       "id": "57f53030-5f35-42e6-ba92-ff0fdbb3b43c",
++       "name": "Practice term",
+      },
+    ],
+  }
+
+ ❯ test/learning-assignments.integration.test.ts:35:21
+     33|       term_id: alternate.id, roll_number: 1, enrolled_on: f.date }).ex…
+     34|     const options = await f.assignments.list(f.teacher, { class_sectio…
+     35|     expect(options).toMatchObject({ context: "class", terms: expect.ar…
+       |                     ^
+     36|       expect.objectContaining({ id: f.termId, starts_on: term.starts_o…
+     37|       expect.objectContaining({ id: alternate.id }),
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 skipped (8)
+   Start at  01:25:25
+   Duration  800ms (transform 245ms, setup 0ms, collect 433ms, tests 270ms, environment 0ms, prepare 21ms)

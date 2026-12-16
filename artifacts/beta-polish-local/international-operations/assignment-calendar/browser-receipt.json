@@ -1,0 +1,95 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "width": 320,
+      "bounds": {
+        "x": 20,
+        "y": 516,
+        "width": 280,
+        "height": 44
+      },
+      "horizontalOverflow": 0
+    },
+    {
+      "width": 393,
+      "bounds": {
+        "x": 20,
+        "y": 516,
+        "width": 353,
+        "height": 44
+      },
+      "horizontalOverflow": 0
+    },
+    {
+      "width": 768,
+      "bounds": {
+        "x": 20,
+        "y": 516,
+        "width": 728,
+        "height": 44
+      },
+      "horizontalOverflow": 0
+    },
+    {
+      "width": 1024,
+      "bounds": {
+        "x": 264,
+        "y": 516,
+        "width": 740,
+        "height": 44
+      },
+      "horizontalOverflow": 0
+    },
+    {
+      "width": 1440,
+      "bounds": {
+        "x": 382,
+        "y": 516,
+        "width": 920,
+        "height": 44
+      },
+      "horizontalOverflow": 0
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [
+    {
+      "path": "/api/v1/learning/assignments/",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/learning/assignments/",
+      "status": 200,
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/learning/assignments/[record]/",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/learning/assignments/[record]/",
+      "status": 200,
+      "method": "GET"
+    },
+    {
+      "path": "/api/v1/learning/assignments/[record]/publish/",
+      "status": 200,
+      "method": "POST"
+    },
+    {
+      "path": "/api/v1/learning/assignments/[record]/",
+      "status": 200,
+      "method": "GET"
+    }
+  ],
+  "checks": [
+    "Calendar and intake options excluded",
+    "Selection required before review; Tab reaches the native period and reviewer controls",
+    "Draft saved to exact teaching period and narrow navigation clears the scrolled review action",
+    "Two eligible learners shown and frozen at authenticated publication"
+  ]
+}

@@ -122,6 +122,26 @@ starting roll call. These results verify the class-based setup API and its
 readiness projection. Rendered and native-device acceptance remain open.
 [First Attendance evidence](../artifacts/beta-polish-local/international-operations/first-attendance-calendar/).
 
+Class Assignment verification reproduced a picker that admitted a parallel
+calendar and an intake period. The owning service now scopes the options,
+draft save and fresh publication to the exact class teaching period. The
+PostgreSQL checks select an alternate in-calendar period, verify its audience,
+refuse publication after a calendar change and recover the accepted publication
+and submission receipts after a later change. Ending the original enrolment
+blocks new learner writes while preserving the submitted history. A selected
+Simulation publishes its own in-scope assignment and keeps it absent from Live
+and its sibling. The 24 backend tests, 2,383 mobile tests, both type checks,
+backend compilation, Expo web export and conformance revision 579 passed.
+
+An authenticated browser exercise used the actual Expo web export and compiled
+API against isolated synthetic data. It checked widths of 320, 393, 768, 1024
+and 1440 px, keyboard focus order, visible field labels, the required period
+selection, and the scrolled review control above the narrow navigation. It
+saved the draft, reviewed the selected period and published to two exact
+learners. The rendered dark and light views had no horizontal overflow at the
+checked control. Native-device and rendered Simulation checks remain open.
+[Browser and database evidence](../artifacts/beta-polish-local/international-operations/assignment-calendar/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

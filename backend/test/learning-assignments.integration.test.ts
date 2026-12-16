@@ -15,6 +15,61 @@ types.setTypeParser(1082, value => value);
 const db = new Kysely<Database>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: url, max: 3 }) }) }) as DatabaseService;
 afterAll(() => db.destroy());
 describe.skipIf(!enabled)("individual assignment owning-domain lifecycle", () => {
+  it("keeps class assignments in their teaching calendar from authoring through frozen learner history", async () => {
+    const f = await createLearningAssignmentFixture(db);
+    const term = await db.selectFrom("academic_terms").select(["academic_year", "name", "starts_on", "ends_on", "attendance_threshold"])
+      .where("id", "=", f.termId).executeTakeFirstOrThrow();
+    const calendar = await db.insertInto("academic_calendars").values({ school_id: f.schoolId, name: "Degree calendar" })
+      .returning("id").executeTakeFirstOrThrow();
+    await db.updateTable("academic_terms").set({ calendar_id: calendar.id }).where("id", "=", f.termId).execute();
+    await db.updateTable("class_sections").set({ calendar_id: calendar.id }).where("id", "=", f.classId).execute();
+    const insert = (calendarId: string | null, kind: "teaching" | "intake", name = term.name) =>
+      db.insertInto("academic_terms").values({ ...term, name, school_id: f.schoolId, calendar_id: calendarId, period_kind: kind })
+        .returning("id").executeTakeFirstOrThrow();
+    const parallel = await insert(null, "teaching");
+    const intake = await insert(calendar.id, "intake");
+    const alternate = await insert(calendar.id, "teaching", "Another block");
+    await db.insertInto("enrollments").values({ student_id: f.secondLearner.id, class_section_id: f.classId,
+      term_id: alternate.id, roll_number: 1, enrolled_on: f.date }).execute();
+    const options = await f.assignments.list(f.teacher, { class_section_id: f.classId });
+    expect(options).toMatchObject({ context: "class", terms: expect.arrayContaining([
+      expect.objectContaining({ id: f.termId, starts_on: term.starts_on, ends_on: term.ends_on }),
+      expect.objectContaining({ id: alternate.id }),
+    ]) });
+    expect(options.context === "class" && options.terms.map(option => option.id).sort()).toEqual([f.termId, alternate.id].sort());
+    for (const termId of [parallel.id, intake.id]) {
+      const input = f.input({ term_id: termId });
+      await expect(f.assignments.save(f.teacher, input)).rejects.toThrow("Choose a current teaching period for this class");
+      expect(await db.selectFrom("learning_assignments").select("id").where("id", "=", input.assignment_id).execute()).toEqual([]);
+    }
+    const input = f.input({ term_id: alternate.id });
+    const saved = await f.assignments.save(f.teacher, input);
+    const preview = await f.assignments.detail(f.teacher, input.assignment_id);
+    expect(preview).toMatchObject({ publication_preview: { count: 1 } });
+    if (preview.context !== "class" || !preview.publication_preview) throw new Error("Expected a scoped publication preview");
+    const request = { command_id: randomUUID(), expected_revision: saved.revision, audience_hash: preview.publication_preview.audience_hash };
+    await db.updateTable("class_sections").set({ calendar_id: null }).where("id", "=", f.classId).execute();
+    await expect(f.assignments.publish(f.teacher, input.assignment_id, request)).rejects.toThrow("Choose a current teaching period for this class");
+    await db.updateTable("class_sections").set({ calendar_id: calendar.id }).where("id", "=", f.classId).execute();
+    expect(await f.assignments.publish(f.teacher, input.assignment_id, request)).toMatchObject({ audience_count: 1 });
+    const work = { command_id: randomUUID(), expected_revision: 0, body: "Exact scoped submission." };
+    await f.assignments.saveWork(f.secondLearner.actor, input.assignment_id, f.secondLearner.id, work);
+    const submission = { command_id: randomUUID(), expected_revision: 1, attempt_id: randomUUID() };
+    await f.assignments.submit(f.secondLearner.actor, input.assignment_id, f.secondLearner.id, submission);
+    await db.updateTable("class_sections").set({ calendar_id: null }).where("id", "=", f.classId).execute();
+    expect(await f.assignments.publish(f.teacher, input.assignment_id, request)).toMatchObject({ audience_count: 1, replayed: true });
+    expect(await f.assignments.submit(f.secondLearner.actor, input.assignment_id, f.secondLearner.id, submission))
+      .toMatchObject({ attempt_id: submission.attempt_id, replayed: true });
+    await db.updateTable("enrollments").set({ is_active: false, inactive_from: f.date, exit_kind: "withdrawn",
+      exit_reason: "Synthetic calendar transfer", ended_at: new Date(), ended_by: f.owner.id })
+      .where("student_id", "=", f.secondLearner.id).where("term_id", "=", alternate.id).execute();
+    expect(await f.assignments.detail(f.secondLearner.actor, input.assignment_id, f.secondLearner.id))
+      .toMatchObject({ can_write: false, attempts: [{ body: work.body }] });
+    await expect(f.assignments.detail(f.learner.actor, input.assignment_id, f.learner.id)).rejects.toThrow("published work");
+    await expect(f.assignments.saveWork(f.secondLearner.actor, input.assignment_id, f.secondLearner.id,
+      { ...work, command_id: randomUUID(), expected_revision: 1 })).rejects.toThrow("current class enrollment no longer allows changes");
+  });
+
   it("saves a durable private draft, submits exactly once, returns changes and closes a second immutable attempt", async () => {
     const f = await createLearningAssignmentFixture(db), source = await f.publish(), id = source.assignment_id;
     expect(await f.assignments.projectWork(f.learner.actor)).toContainEqual(expect.objectContaining({ assignment_id: id, action: "submit", stream: "needs_me", due_at: null }));
