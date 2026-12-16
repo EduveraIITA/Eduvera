@@ -254,6 +254,20 @@ the existing setup JSON record and requires no schema migration. Native and
 rendered Simulation reviews stay open.
 [Starter catalogue evidence](../artifacts/beta-polish-local/international-operations/starter-catalogue/).
 
+Activity Planning and Course Setup were checked against two calendars with
+identically labelled teaching periods and a matching intake period. The class
+draft review and receipt preserve the selected period ID. The course catalogue
+shows both calendars and omits the intake period. The owning API refuses intake
+periods for course binding. A PostgreSQL regression exercises the draft roster,
+published roster, replay, and a class selected as a participant group. The
+selected-world regression publishes an exact class roster while Live and a
+sibling retain no corresponding plan. Thirty backend cases across four suites,
+2,387 mobile tests, both type checks, backend and web builds and Simulation
+conformance revision 594 passed. The local browser reviewed the activity and
+course choosers and the saved draft at 320, 393 and 1,024 px. No schema migration
+is required. Native-device and rendered Simulation checks remain open.
+[Activity and course calendar evidence](../artifacts/beta-polish-local/international-operations/activity-teaching-periods/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

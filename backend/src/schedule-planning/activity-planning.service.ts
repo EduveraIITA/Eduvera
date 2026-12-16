@@ -28,6 +28,8 @@ import { assertSpacesNotResidential } from '../common/campus-space-use.js';
 import { offeringAcademicContext, offeringAcademicReferences } from '../learning/learning-offering-academic.js';
 import type { ElectiveRosterPreview, ElectiveRosterApplyReceipt } from '../learning/learning-offering-elective-roster.js';
 import { ElectiveRuleRefusal } from '../learning/learning-elective-change.contracts.js';
+import { teachingPeriodReferences } from '../common/academic-teaching-periods.js';
+import { activityClassEnrollmentSources } from './activity-class-roster.js';
 
 /** Explicit native rule refusals; authority, Core and persistence failures are not classified here. */
 export class ActivityPlanRuleConflict extends ConflictException {}
@@ -229,9 +231,14 @@ export class ActivityPlanningService {
       WHERE membership.school_id=${schoolId}::uuid AND membership.user_id=${user.id}::uuid AND membership.role='admin' AND membership.is_active) AS allowed`.execute(this.db)).rows[0]?.allowed ?? false;
     const campuses = canCreatePlaces ? (await sql<{ id: string; label: string; is_primary: boolean }>`SELECT id,name AS label,is_primary
       FROM institution_campuses WHERE school_id=${schoolId}::uuid AND status='active' ORDER BY is_primary DESC,name,id`.execute(this.db)).rows : [];
-    const classes = (await sql<{ id: string; label: string }>`SELECT id,academic_class_label(cohort_kind,grade,section) AS label FROM class_sections WHERE school_id=${schoolId}::uuid ORDER BY grade,section,id`.execute(this.db)).rows;
+    const classes = (await sql<{ id: string; label: string; academic_year: string; calendar_id: string | null; calendar_name: string | null }>`
+      SELECT section.id,academic_class_label(section.cohort_kind,section.grade,section.section) AS label,
+        section.academic_year,section.calendar_id,calendar.name AS calendar_name
+      FROM class_sections section LEFT JOIN academic_calendars calendar
+        ON calendar.school_id=section.school_id AND calendar.id=section.calendar_id
+      WHERE section.school_id=${schoolId}::uuid ORDER BY section.grade,section.section,section.id`.execute(this.db)).rows;
     const subjects = (await sql<{ id: string; label: string }>`SELECT id,name AS label FROM subjects WHERE school_id=${schoolId}::uuid ORDER BY name,id`.execute(this.db)).rows;
-    const terms = (await sql<{ id: string; label: string; starts_on: string; ends_on: string }>`SELECT id,name AS label,starts_on::text,ends_on::text FROM academic_terms WHERE school_id=${schoolId}::uuid ORDER BY starts_on DESC,id`.execute(this.db)).rows;
+    const terms = (await teachingPeriodReferences(this.db, schoolId, false)).map(period => ({ ...period, label: period.name }));
     const offerings = await offeringAcademicReferences(this.db, schoolId);
     return { school_id: schoolId, timezone: school.timezone, offerings, can_manage: true, supports_course_lab_batches: true as const, supports_scoped_course_clocks: true as const, can_create_places: canCreatePlaces, campuses, people, recorders, reviewers, groups, spaces, classes, subjects, terms,
       purposes: ['teaching', 'duty', 'training', 'meeting', 'other'], people_limit: 2000, people_truncated: people.length === 2000 };
@@ -391,7 +398,7 @@ export class ActivityPlanningService {
           AND term.calendar_id IS NOT DISTINCT FROM class.calendar_id AND term.period_kind='teaching'
         WHERE class.id=${input.class_section_id}::uuid AND class.school_id=${schoolId}::uuid AND term.id=${input.term_id}::uuid
           AND ${input.starts_on}::date>=term.starts_on AND ${input.ends_on}::date<=term.ends_on FOR SHARE`.execute(db)).rows.length)
-        throw new BadRequestException('Choose the class, term and a bounded date range within the same academic year.');
+        throw new BadRequestException('Choose a teaching period from this class’s academic calendar and keep the dates within it.');
       if (!input.lead_person_id && publishing) throw new BadRequestException('Choose the responsible teaching person before publishing.');
       if (input.lead_person_id) {
         const teacher = await this.identities.resolvePersonAgent(db as Transaction<Database>, { school_id: schoolId, person_id: input.lead_person_id, at: executionNow().toISOString() });
@@ -475,22 +482,16 @@ export class ActivityPlanningService {
       WITH plan AS (SELECT *,starts_on::timestamp AT TIME ZONE activity_timezone AS begins,
         CASE WHEN ends_on IS NULL THEN NULL ELSE (ends_on+1)::timestamp AT TIME ZONE activity_timezone END AS ends
         FROM schedule_versions WHERE id=${row.id}::uuid AND school_id=${row.school_id}::uuid),
-      selected_classes AS (
-        SELECT selected.group_id AS class_id,NULL::uuid AS term_id FROM schedule_plan_groups selected WHERE selected.version_id=${row.id}::uuid AND selected.group_kind='class'
-        UNION SELECT class_section_id,term_id FROM plan WHERE class_section_id IS NOT NULL
-      ), expected AS (
+      class_enrollments AS (${activityClassEnrollmentSources(row.school_id, row.id)}), expected AS (
         SELECT person.id AS person_id,CASE WHEN person.id=plan.lead_person_id THEN 'lead' ELSE 'participant' END AS participation_role,
           'person'::text AS source_kind,person.id::text AS source_ref,person.revision AS source_revision,plan.begins AS effective_from,plan.ends AS effective_until
         FROM plan JOIN school_people person ON person.school_id=plan.school_id AND person.retired_at IS NULL
         WHERE person.id=plan.lead_person_id OR EXISTS(SELECT 1 FROM schedule_plan_people selected WHERE selected.version_id=plan.id AND selected.person_id=person.id)
         UNION ALL
-        SELECT learner.person_id,'participant','class',enrollment.id::text,enrollment.revision,
-          GREATEST(plan.begins,GREATEST(enrollment.enrolled_on,term.starts_on)::timestamp AT TIME ZONE plan.activity_timezone),
-          LEAST(plan.ends,LEAST(enrollment.inactive_from,term.ends_on+1)::timestamp AT TIME ZONE plan.activity_timezone)
-        FROM plan CROSS JOIN selected_classes selected
-        JOIN enrollments enrollment ON enrollment.class_section_id=selected.class_id AND (selected.term_id IS NULL OR enrollment.term_id=selected.term_id)
-        JOIN academic_terms term ON term.id=enrollment.term_id AND term.school_id=plan.school_id
-        JOIN students learner ON learner.id=enrollment.student_id AND learner.school_id=plan.school_id
+        SELECT enrollment.person_id,'participant','class',enrollment.enrollment_id::text,enrollment.revision,
+          GREATEST(plan.begins,GREATEST(enrollment.enrolled_on,enrollment.starts_on)::timestamp AT TIME ZONE plan.activity_timezone),
+          LEAST(plan.ends,LEAST(enrollment.inactive_from,enrollment.ends_on+1)::timestamp AT TIME ZONE plan.activity_timezone)
+        FROM plan CROSS JOIN class_enrollments enrollment
         UNION ALL
         SELECT enrollment.person_id,'participant',basis.kind,basis.id,basis.revision,
           GREATEST(plan.begins,GREATEST(enrollment.starts_on,term.starts_on,member.starts_on)::timestamp AT TIME ZONE plan.activity_timezone),

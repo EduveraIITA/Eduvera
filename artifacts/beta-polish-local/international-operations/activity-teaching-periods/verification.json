@@ -1,0 +1,17 @@
+{
+  "base_revision": "843991e",
+  "simulation_conformance_revision": 594,
+  "simulation_conformance_digest": "sha256:bab6e6034b984b7d30ba3b79387496c776a675f5e06edd2741e1a889b123ec49",
+  "passed": {
+    "postgres_activity_planning": 23,
+    "selected_world": 1,
+    "compiled_course_http": 5,
+    "existing_calendar_migration_regression": 1,
+    "mobile": 2387,
+    "backend_typecheck": true,
+    "mobile_typecheck": true,
+    "backend_build": true,
+    "expo_web_export": true
+  },
+  "unrun": ["native checks", "rendered Simulation", "deployment"]
+}

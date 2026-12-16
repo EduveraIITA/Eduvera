@@ -2,6 +2,7 @@
  * Keep domain authority and HTTP execution with the owning services. */
 import type { ActivityRegisterCategory, ActivityRegisterSummary } from '../../../activity-register';
 import type { LearningOfferingAcademicContext, LearningOfferingReference } from '../learning/offeringApi';
+import type { AcademicCalendarScope } from '../../../academic-calendar';
 
 export type ActivityPurpose = "teaching" | "duty" | "training" | "meeting" | "other";
 
@@ -17,8 +18,10 @@ export interface ActivityCatalogue {
   campuses?: Array<ActivityChoice & { is_primary: boolean }>;
   people: ActivityPerson[]; recorders: ActivityChoice[]; reviewers: ActivityChoice[];
   groups: Array<ActivityChoice & { kind: "class" | "team" | "group" }>;
-  spaces: Array<ActivityChoice & { timezone?: string }>; classes: ActivityChoice[]; subjects: ActivityChoice[];
-  terms: Array<ActivityChoice & { starts_on: string; ends_on: string }>;
+  spaces: Array<ActivityChoice & { timezone?: string }>;
+  classes: Array<ActivityChoice & Partial<AcademicCalendarScope> & { calendar_name?: string | null }>;
+  subjects: ActivityChoice[];
+  terms: Array<ActivityChoice & Partial<AcademicCalendarScope> & { calendar_name?: string | null; starts_on: string; ends_on: string }>;
   offerings?: LearningOfferingReference[];
   purposes: ActivityPurpose[];
   people_truncated?: boolean;

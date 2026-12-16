@@ -60,6 +60,10 @@ Attendance scopes register selection to the class’s calendar. It retains the e
 teaching period on opened registers, capture batches and authorised queue links.
 The first Attendance setup API keeps an existing class on its own calendar,
 uses the institution calendar for new classes and opens the first scheduled day.
+Activity Planning now shows the exact class calendar and teaching period in
+the draft review. Adding the same class as a participant group leaves its roster
+bound to the selected period. Course Setup distinguishes identically named terms
+by calendar and keeps intake and grading windows out of teaching choices.
 The class Assignment composer and publication owner now use exact teaching
 periods from that class’s calendar. Published audiences and submitted work
 retain their original references. Assessment creation, scheduling and a new

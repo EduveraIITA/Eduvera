@@ -21,6 +21,8 @@ import { ActivityWorkspaceProjection } from '../src/workspace/activity-workspace
 import type { ActivityAttendanceService } from '../src/attendance/activity-attendance.service.js';
 import type { WorkspaceRepositorySnapshot } from '../src/workspace/workspace.contracts.js';
 import { institutionLocalDate } from '../src/institution-activation/progressive-setup.contracts.js';
+import { createClassPracticeFixture } from './class-practice.test-support.js';
+import { ActivityOccurrenceEngine } from '../src/schedule-planning/activity-occurrence.engine.js';
 
 const enabled = process.env.TEST_DATABASE_ISOLATED === 'true';
 types.setTypeParser(1082, value => value);
@@ -53,6 +55,48 @@ async function fixture() {
 }
 
 describe.skipIf(!enabled)('unified planning real PostgreSQL and Digital Twin coordination', () => {
+  it('keeps a class’s exact teaching roster when the same class is also selected as a group', async () => {
+    const f = await createClassPracticeFixture(applicationDb);
+    const base = await db.selectFrom('academic_terms').select(['name', 'academic_year', 'starts_on', 'ends_on', 'attendance_threshold'])
+      .where('id', '=', f.termId).executeTakeFirstOrThrow();
+    const calendar = await db.insertInto('academic_calendars').values({school_id: f.schoolId, name: 'Faculty calendar'})
+      .returning('id').executeTakeFirstOrThrow();
+    const { id: term } = await db.insertInto('academic_terms').values({school_id: f.schoolId, ...base, calendar_id: calendar.id, is_active: true})
+      .returning('id').executeTakeFirstOrThrow();
+    const { id: intake } = await db.insertInto('academic_terms').values({school_id: f.schoolId, ...base, calendar_id: calendar.id, period_kind: 'intake', is_active: true})
+      .returning('id').executeTakeFirstOrThrow();
+    await db.updateTable('class_sections').set({calendar_id: calendar.id}).where('id', '=', f.classId).execute();
+    await db.insertInto('enrollments').values({student_id: f.learner.id, class_section_id: f.classId, term_id: term, roll_number: 1, enrolled_on: f.date}).execute();
+    const day = addDays(f.date, 1);
+    const catalogue = await service.catalogue(f.owner, f.schoolId);
+    expect(catalogue.terms).toEqual(expect.arrayContaining([
+      expect.objectContaining({id: f.termId, calendar_id: null}), expect.objectContaining({id: term, calendar_id: calendar.id, calendar_name: 'Faculty calendar'}),
+    ]));
+    expect(catalogue.terms.some(item => item.id === intake)).toBe(false);
+    const input = {idempotency_key: randomUUID(), title: 'Class practice', purpose: 'teaching', timezone: 'UTC',
+      starts_on: day, ends_on: day, recurrence: 'once', starts_at: '12:00', ends_at: '13:00',
+      group_ids: [`class:${f.classId}`], class_section_id: f.classId, term_id: term, lead_person_id: f.teacherEndpoint.person_id};
+    await expect(service.create(request(f.owner), f.schoolId, {...input, idempotency_key: randomUUID(), term_id: f.termId})).rejects.toThrow('class’s academic calendar');
+    await expect(service.create(request(f.owner), f.schoolId, {...input, idempotency_key: randomUUID(), term_id: intake})).rejects.toThrow('class’s academic calendar');
+    const draft = await service.create(request(f.owner), f.schoolId, input);
+    const engine = new ActivityOccurrenceEngine(core, new ResponsibilityProjectionService(core));
+    const participants = async () => (await engine.activityPeople(applicationDb, f.schoolId, draft.id, day, `${day}T12:00:00Z`))
+      .filter(item => item.attendance_expected).map(item => item.person_id);
+    expect(await participants()).toEqual([f.learner.personId]);
+    const publish = {expected_revision: draft.revision, idempotency_key: randomUUID()};
+    const saved = await service.publish(request(f.owner), f.schoolId, draft.id, publish);
+    expect(await service.publish(request(f.owner), f.schoolId, draft.id, publish)).toEqual(saved);
+    expect(await participants()).toEqual([f.learner.personId]);
+    expect((await sql`SELECT source_kind,person_id FROM schedule_plan_roster_sources
+      WHERE version_id=${draft.id}::uuid AND source_kind='class'`.execute(db)).rows)
+      .toEqual([{source_kind: 'class', person_id: f.learner.personId}]);
+    const workshop = await service.create(request(f.owner), f.schoolId, { ...input, idempotency_key: randomUUID(),
+      class_section_id: null, term_id: null, lead_person_id: null, purpose: 'training', starts_at: '14:00', ends_at: '15:00' });
+    await service.publish(request(f.owner), f.schoolId, workshop.id, {expected_revision: workshop.revision, idempotency_key: randomUUID()});
+    const roster = await engine.activityPeople(applicationDb, f.schoolId, workshop.id, day, `${day}T14:00:00Z`);
+    expect(roster.map(item => item.person_id)).toEqual([f.learner.personId]);
+  });
+
   it('publishes no-account overnight activity, replays commands, rejects person conflicts and preserves cancelled history', async () => {
     const { schoolId, user, person, participant, tomorrow } = await fixture();
     const payload = { idempotency_key: randomUUID(), title: 'Night gate coverage', purpose: 'duty', timezone: 'Asia/Kolkata',

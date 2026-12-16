@@ -8,6 +8,7 @@ import type { ActivityOccurrence, ActivityParticipant } from './activity.contrac
 import type { HumanAgentIdentityPort } from '../campus-model-core/human-agent-identity.port.js';
 import type { ResponsibilityProjectionPort } from '../campus-model-core/responsibility-projection.port.js';
 import { recurrenceDays, isAmbiguousLocalInstant } from './shared-recurrence.js';
+import { activityClassEnrollmentSources } from './activity-class-roster.js';
 
 export type PlanningDb = DatabaseService | Transaction<Database>;
 /** Internal projection scope; omitted means every canonical source family. */
@@ -232,17 +233,14 @@ export class ActivityOccurrenceEngine {
         AND source.effective_from<=${at}::timestamptz AND (source.effective_until IS NULL OR source.effective_until>${at}::timestamptz)
       ORDER BY source.person_id,(source.participation_role='lead') DESC,source.source_kind,source.source_ref`.execute(db)).rows;
     const people = (await sql<ActivityParticipant>`
-      WITH expected AS (
+      WITH class_enrollments AS (${activityClassEnrollmentSources(schoolId, versionId)}), expected AS (
         SELECT selected.person_id,'person'::text AS source_kind,selected.person_id::text AS source_ref,person.revision AS source_revision,true AS attendance_expected
         FROM schedule_plan_people selected JOIN school_people person ON person.id=selected.person_id AND person.school_id=selected.school_id
         WHERE selected.version_id=${versionId}::uuid AND selected.school_id=${schoolId}::uuid
         UNION ALL
-        SELECT student.person_id,'class',enrollment.id::text,1,true FROM schedule_plan_groups selected
-        JOIN enrollments enrollment ON enrollment.class_section_id=selected.group_id
-        JOIN academic_terms term ON term.id=enrollment.term_id AND ${date}::date BETWEEN term.starts_on AND term.ends_on
-        JOIN students student ON student.id=enrollment.student_id AND student.school_id=selected.school_id
-        WHERE selected.version_id=${versionId}::uuid AND selected.school_id=${schoolId}::uuid AND selected.group_kind='class'
-          AND enrollment.enrolled_on<=${date}::date AND (enrollment.inactive_from IS NULL OR enrollment.inactive_from>${date}::date)
+        SELECT enrollment.person_id,'class',enrollment.enrollment_id::text,enrollment.revision,true FROM class_enrollments enrollment
+        WHERE ${date}::date BETWEEN enrollment.starts_on AND enrollment.ends_on AND enrollment.enrolled_on<=${date}::date
+          AND (enrollment.inactive_from IS NULL OR enrollment.inactive_from>${date}::date)
         UNION ALL
         SELECT membership.person_id,'group',membership.id::text,membership.revision,true
         FROM schedule_plan_groups selected JOIN participation_group_members membership
@@ -267,12 +265,6 @@ export class ActivityOccurrenceEngine {
         SELECT lead_person_id,'person',lead_person_id::text,person.revision,false FROM schedule_versions version
         JOIN school_people person ON person.id=version.lead_person_id AND person.school_id=version.school_id
         WHERE version.id=${versionId}::uuid AND version.school_id=${schoolId}::uuid
-        UNION ALL
-        SELECT student.person_id,'class',enrollment.id::text,1,true FROM schedule_versions version
-        JOIN enrollments enrollment ON enrollment.class_section_id=version.class_section_id AND enrollment.term_id=version.term_id
-        JOIN students student ON student.id=enrollment.student_id AND student.school_id=version.school_id
-        WHERE version.id=${versionId}::uuid AND version.school_id=${schoolId}::uuid AND enrollment.enrolled_on<=${date}::date
-          AND (enrollment.inactive_from IS NULL OR enrollment.inactive_from>${date}::date)
       )
       SELECT DISTINCT ON(person.id) person.id AS person_id,concat_ws(' ',person.first_name,NULLIF(person.last_name,'')) AS label,
         CASE WHEN person.id=version.lead_person_id THEN 'lead' ELSE 'participant' END AS participation_role,

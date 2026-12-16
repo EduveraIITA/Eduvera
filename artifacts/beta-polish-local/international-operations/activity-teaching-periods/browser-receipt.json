@@ -1,0 +1,58 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "screen": "activity-faculty-period",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "activity-faculty-period",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "activity-faculty-period",
+      "width": 1024,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "activity-period-review",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "activity-period-review",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "activity-period-review",
+      "width": 1024,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "course-period-choice",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "course-period-choice",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "screen": "course-period-choice",
+      "width": 1024,
+      "horizontalOverflow": 0
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "checks": [
+    "The class selector filters identically named terms by exact calendar and clears the previous choice when switching classes",
+    "The reviewed calendar is saved by the ordinary draft endpoint against isolated data",
+    "The course form distinguishes the two teaching periods and excludes the identically named intake period"
+  ]
+}

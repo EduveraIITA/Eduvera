@@ -17,6 +17,7 @@ import { electiveSelection, ElectiveRuleRefusal, type ElectiveSelection } from "
 import { previewOfferingElectiveRoster, type ElectiveRosterPreview, type ElectiveRosterApplyReceipt, type ElectiveRosterSourceProof } from "./learning-offering-elective-roster.js";
 import { PREPARED_DOMAIN_COMMAND_VERIFICATION_PORT, type PreparedDomainCommandVerificationPort } from "../campus-model-core/domain-command-gateway.port.js";
 import { approvedInstitutionTerminology, readInstitutionPresentation } from "../institution-setup/institution-presentation.js";
+import { teachingPeriodReferences } from "../common/academic-teaching-periods.js";
 import type { InstitutionTerminology } from "../../../packages/contracts/src/institution-first-setup.js";
 
 export interface LearningOfferingSummary {
@@ -95,7 +96,7 @@ export class LearningOfferingsService {
             AND a.starts_on<=${school.today}::date AND(a.ends_on IS NULL OR a.ends_on>${school.today}::date))
             OR EXISTS(SELECT 1 FROM learning_offering_enrollments e WHERE e.school_id=offering.school_id AND e.offering_id=offering.id AND e.person_id=${person.id}::uuid
               AND e.starts_on<=${school.today}::date AND(e.ends_on IS NULL OR e.ends_on>${school.today}::date))) ORDER BY offering.name,offering.id LIMIT 11 OFFSET ${(page - 1) * 10}`.execute(tx)).rows;
-      const academicReferences = manager ? { supports_contact_hours: true as const, terms: await tx.selectFrom("academic_terms").select(["id", "name", "academic_year", "starts_on", "ends_on"]).where("school_id", "=", school.id).where("is_active", "=", true).orderBy("starts_on", "desc").execute(),
+      const academicReferences = manager ? { supports_contact_hours: true as const, terms: await teachingPeriodReferences(tx, school.id, true),
         programmes: await academicProgrammeOptions(tx, school.id),
         institution_terminology: approvedInstitutionTerminology((await readInstitutionPresentation(tx, school.id))?.preferences),
         subjects: await tx.selectFrom("subjects").select(["id", "name", "code", "color", "icon"]).where("school_id", "=", school.id).orderBy("name").execute() } : undefined;

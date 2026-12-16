@@ -1,5 +1,6 @@
 import type { AcademicProgrammeOption } from './programmeApi';
 import type { InstitutionTerminology } from '../../../institution-first-setup';
+import type { AcademicTeachingPeriodReference } from '../../../academic-calendar';
 
 /** Shared declaration-only contracts used by the universal frontend.
  * Keep domain authority and HTTP execution with the owning services. */
@@ -26,7 +27,7 @@ export interface LearningOfferingAcademicReferences {
   supports_contact_hours?: true;
   institution_terminology?: InstitutionTerminology;
   programmes?: AcademicProgrammeOption[];
-  terms: Array<{ id: string; name: string; academic_year: string; starts_on: string; ends_on: string }>;
+  terms: AcademicTeachingPeriodReference[];
   subjects: Array<{ id: string; name: string; code?: string; color: string; icon: string }>;
 }
 export interface LearningOfferingAcademicCommand {

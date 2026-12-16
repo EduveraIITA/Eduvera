@@ -93,6 +93,15 @@ The shortest journey connects:
    effective dates, recorder responsibility and actionable conflicts. Saving a
    draft neither publishes it nor activates authority, attendance or notifications.
 
+Academic activity planning displays the teaching periods of the chosen class’s
+calendar and academic year. The review names the selected calendar and the
+owning API rechecks the period and activity dates when saving and publishing.
+Adding the same class as a participant group does not extend its exact teaching
+roster. A class selected only as a group uses dated enrolments from its own
+teaching calendar. Existing captured rosters continue to supply published
+occurrences and history. The course setup catalogue shows the calendar alongside
+each teaching period and excludes intake and grading windows from teaching choices.
+
 Keep this in a focused sheet or short Details / Time / Review sequence when the
 task needs it. Do not impose three pages on a simple one-off entry, require a
 student/staff choice or expose all context fields simultaneously.

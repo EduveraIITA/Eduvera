@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NativePendingActionJournal, validateNativePendingAction, type NativePendingAction, type NativePendingScope } from '../src/lib/native-pending-action';
-import { scheduleActivityDateRange, scheduleActivityInput, scheduleActivityLocation, scheduleActivityParticipants, scheduleActivityRecurrence, scheduleActivityRefreshPath, scheduleActivityRoot } from '../src/lib/schedule-planning-policy';
+import { activityTeachingPeriodLabel, activityTeachingPeriods, scheduleActivityDateRange, scheduleActivityInput, scheduleActivityLocation, scheduleActivityParticipants, scheduleActivityRecurrence, scheduleActivityRefreshPath, scheduleActivityRoot } from '../src/lib/schedule-planning-policy';
 import { academicScheduleRead, academicScheduleRefreshPath, cleanSchedulePeriod, validateSchedulePeriods } from '../src/lib/schedule-academic-policy';
 import { dayPlanOptions, dayPlanRead, dayPlanRefreshPath, cleanDayPeriod, validateDayPeriods } from '../src/lib/schedule-day-policy';
 import type { ActivityCatalogue, ActivityPlanInput } from '../../packages/contracts/src/wire/features/activities/api';
@@ -14,6 +14,17 @@ const root = scheduleActivityRoot(school);
 function record(endpoint: string, refreshPath: string, body: Record<string, unknown>, kind: string, sourceId = source, revision = 3, extras: Partial<NativePendingAction> = {}): NativePendingAction { return { version: 1, domain: 'schedule', scope, clientId: key, ownerHref: '/areas/timetable/planning?date=2026-10-29', endpoint, refreshPath, method: 'POST', phase: 'prepared', replayPolicy: 'same_request', createdAt: '2026-10-29T00:00:00Z', source: { kind, sourceId, revision }, payload: { kind: 'json', body: JSON.stringify({ idempotency_key: key, ...body }) }, ...extras }; }
 const catalogue: ActivityCatalogue = { school_id: school, timezone: 'Asia/Kolkata', can_manage: true, people: [{ id: person, label: 'Person', affiliations: [] }], recorders: [{ id: person, label: 'Recorder' }], reviewers: [{ id: person, label: 'Reviewer' }], groups: [], spaces: [{ id: source, label: 'Hall' }], classes: [], terms: [], subjects: [], purposes: ['duty', 'teaching', 'other'] };
 const input: ActivityPlanInput = { title: 'Duty', purpose: 'duty', description: '', timezone: 'Asia/Kolkata', starts_on: '2026-10-29', ends_on: '2026-10-29', recurrence: 'once', weekdays: [], starts_at: '09:00', ends_at: '10:00', end_day_offset: 0, space_id: null, person_ids: [person], group_ids: [], lead_person_id: null, recorder_person_id: null, reviewer_person_id: null, attendance_mode: 'none', class_section_id: null, term_id: null, subject_id: null, location_kind: 'unspecified', location_label: '', location_url: '' };
+test('class activity terms stay in the selected academic calendar and year', () => {
+  const period = { label: 'Semester I', academic_year: '2026-27', starts_on: '2026-07-01', ends_on: '2026-12-31' };
+  const data = { ...catalogue, classes: [{id: source, label: 'Class 9 A', academic_year: '2026-27', calendar_id: key}],
+    terms: [{...period, id: person, calendar_id: null}, {...period, id: term, calendar_id: key, calendar_name: 'Faculty calendar'}] };
+  assert.deepEqual(activityTeachingPeriods(data, source).map(item => item.id), [term]);
+  assert.equal(activityTeachingPeriodLabel(data.terms[1]!), 'Semester I · 2026-27 · Faculty calendar');
+  const draft = {...input, purpose: 'teaching' as const, class_section_id: source, term_id: term};
+  assert.equal(scheduleActivityInput(draft, data).term_id, term);
+  assert.throws(() => scheduleActivityInput({...draft, term_id: person}, data), /class’s calendar/);
+  assert.throws(() => scheduleActivityInput({...draft, starts_on: '2027-02-04', ends_on: '2027-02-04'}, data), /class’s calendar/);
+});
 test('activity summaries distinguish single, repeating, and open-ended dates', () => {
   assert.equal(scheduleActivityDateRange(input), '29 Oct 2026');
   assert.equal(scheduleActivityRecurrence(input), 'Once');

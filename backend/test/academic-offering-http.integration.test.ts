@@ -91,12 +91,25 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
     expect(await owner.json(catalogue('AAA Basic Group'))).toMatchObject({items:[],has_more:false});
     expect((await owner.request(root+'?kind=unrecognized')).status).toBe(400);
     const original = f.courses.find(row => row.id === f.source.id)!;
+    const originalPeriod = await db.selectFrom('academic_terms').select(['name','academic_year','starts_on','ends_on','attendance_threshold'])
+      .where('school_id','=',f.schoolId).where('id','=',original.term_id).executeTakeFirstOrThrow();
+    const calendar = await db.insertInto('academic_calendars').values({school_id:f.schoolId,name:'Faculty calendar'}).returning('id').executeTakeFirstOrThrow();
+    const parallel = await db.insertInto('academic_terms').values({ ...originalPeriod, school_id:f.schoolId, calendar_id:calendar.id, is_active:true }).returning('id').executeTakeFirstOrThrow();
+    const intake = await db.insertInto('academic_terms').values({ ...originalPeriod, school_id:f.schoolId, calendar_id:calendar.id, period_kind:'intake', is_active:true }).returning('id').executeTakeFirstOrThrow();
+    const exactReferences = await owner.json<{academic_references:{terms:Array<{id:string}>}}>(catalogue(''));
+    expect(exactReferences.academic_references.terms).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id:original.term_id, name:originalPeriod.name, calendar_id:null }),
+      expect.objectContaining({ id:parallel.id, name:originalPeriod.name, calendar_id:calendar.id, calendar_name:'Faculty calendar' }),
+    ]));
+    expect(exactReferences.academic_references.terms.some(item=>item.id===intake.id)).toBe(false);
     const course = root + f.source.id + '/academic-context/';
     const legacyInput = { term_id: original.term_id, subject_id: original.subject_id, course_code: original.course_code,
       credits: Number(original.credits), programme_key: input.code };
     const academic_context = { ...legacyInput, programme_id: id,
       contact_hours: { lecture: 2.25, tutorial: 0, practical: 3.5 } };
     const reviewed = { expected_revision: 1, command_id: randomUUID(), academic_context };
+    expect((await owner.request(course, 'POST', { ...reviewed, command_id: randomUUID(),
+      academic_context: { ...academic_context, term_id: intake.id } })).status).toBe(400);
     expect((await owner.request(course, 'POST', { ...reviewed, academic_context: { ...academic_context, programme_id: foreign.source.id } })).status).toBe(400);
     expect((await owner.request(course, 'POST', { ...reviewed, command_id: randomUUID(),
       academic_context: { ...academic_context, programme_key: 'DIFFERENT-KEY' } })).status).toBe(400);

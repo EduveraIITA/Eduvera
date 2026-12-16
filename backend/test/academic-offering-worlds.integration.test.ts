@@ -50,6 +50,13 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
     const scopedClass = await db.insertInto('class_sections').values({
       school_id: f.schoolId, calendar_id: calendar.id, academic_year: baseTerm.academic_year, grade: 'Year 1', section: 'B',
     }).returning('id').executeTakeFirstOrThrow();
+    const scopedActivityId = randomUUID();
+    for (const [learner, term, roll] of [[f.learner.id, parallelPeriod.id, 1], [f.secondLearner.id, baseTerm.id, 2]] as const) {
+      const student = await db.insertInto('students').values({school_id:f.schoolId,person_id:learner,user_id:null,
+        admission_number:`ACT-${roll}`,date_of_birth:null,blood_group:null,emergency_contact:null}).returning('id').executeTakeFirstOrThrow();
+      await db.insertInto('enrollments').values({student_id:student.id,class_section_id:scopedClass.id,term_id:term,
+        enrolled_on:f.date(0),roll_number:roll}).execute();
+    }
     const calendarCandidates = async (connection: DatabaseService) => (await sql<{ term_id: string }>`
       SELECT term_id FROM academic_class_teaching_period_candidates(
         ${f.schoolId}::uuid,${scopedClass.id}::uuid,${f.date(4)}::date)`.execute(connection)).rows;
@@ -78,6 +85,14 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
       const branch=await open(),sibling=await open();
       await branch.run(async()=>{
         expect(await calendarCandidates(branch.connection)).toEqual([{ term_id: parallelPeriod.id }]);
+        const classActivity = await branch.planning.create(academicRequest(f.owner), f.schoolId, {
+          idempotency_key:scopedActivityId,title:'Faculty class activity',purpose:'teaching',timezone:'Asia/Kolkata',
+          starts_on:f.date(4),ends_on:f.date(4),recurrence:'once',starts_at:'17:00',ends_at:'18:00',
+          class_section_id:scopedClass.id,term_id:parallelPeriod.id,group_ids:[`class:${scopedClass.id}`],lead_person_id:f.instructor.id,
+        });
+        await branch.planning.publish(academicRequest(f.owner), f.schoolId, classActivity.id, {idempotency_key:randomUUID(),expected_revision:classActivity.revision});
+        expect((await sql`SELECT person_id FROM schedule_plan_roster_sources
+          WHERE version_id=${scopedActivityId}::uuid AND source_kind='class'`.execute(branch.connection)).rows).toEqual([{person_id:f.learner.id}]);
         await branch.connection.updateTable('academic_terms').set({ starts_on: f.date(5) })
           .where('id', '=', parallelPeriod.id).where('school_id', '=', f.schoolId).execute();
         expect(await calendarCandidates(branch.connection)).toEqual([]);
@@ -195,6 +210,7 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
       for (const connection of [db, sibling.connection]) {
         expect(await calendarCandidates(connection)).toEqual([{ term_id: parallelPeriod.id }]);
         expect((await sql`SELECT id FROM schedule_versions WHERE id=${labPlanId}::uuid`.execute(connection)).rows).toEqual([]);
+        expect((await sql`SELECT id FROM schedule_versions WHERE id=${scopedActivityId}::uuid`.execute(connection)).rows).toEqual([]);
         expect(await connection.selectFrom('institution_campuses').select('timezone')
           .where('school_id', '=', f.schoolId).where('id', '=', labCampus).executeTakeFirstOrThrow()).toEqual({ timezone: originalLabZone });
       }

@@ -3,12 +3,30 @@ import type { NativePendingAction, NativePendingScope } from './native-pending-a
 import { nativeCalendarValidDate } from './native-calendar';
 import { academicCoverageActionAllowed } from './academic-schedule-policy';
 import { countLabel, workspaceDateLabel } from './workspace-labels';
+import { academicCalendarChoiceLabel } from './academic-calendar-choice';
 
 const uuid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 const object = (value: unknown): Record<string, unknown> | null => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 export const scheduleActivityRoot = (school: string) => `/api/v1/schools/${encodeURIComponent(school)}/activities`;
 const fields = ['title', 'purpose', 'description', 'timezone', 'starts_on', 'ends_on', 'recurrence', 'weekdays', 'starts_at', 'ends_at', 'end_day_offset', 'space_id', 'person_ids', 'group_ids', 'lead_person_id', 'recorder_person_id', 'reviewer_person_id', 'attendance_mode', 'class_section_id', 'term_id', 'subject_id', 'offering_id', 'lab_batch_id', 'location_kind', 'location_label', 'location_url'] as const;
 export function scheduleActivityFields(plan: ActivityPlanInput): ActivityPlanInput { return Object.fromEntries(fields.map(key => [key, plan[key]])) as unknown as ActivityPlanInput; }
+
+export function activityTeachingPeriods(catalogue: ActivityCatalogue, classId: string | null) {
+  const selected = catalogue.classes.find(item => item.id === classId);
+  if (!selected) return [];
+  return selected.academic_year === undefined ? catalogue.terms : catalogue.terms.filter(term =>
+    term.academic_year === selected.academic_year && term.calendar_id === selected.calendar_id);
+}
+
+export function activityTeachingPeriodLabel(period: ActivityCatalogue['terms'][number]) {
+  return period.academic_year === undefined ? period.label
+    : academicCalendarChoiceLabel({ ...period, name: period.label, academic_year: period.academic_year });
+}
+
+export function activityClassChoiceLabel(candidate: ActivityCatalogue['classes'][number]) {
+  return candidate.academic_year === undefined ? candidate.label
+    : academicCalendarChoiceLabel({ ...candidate, name: candidate.label, academic_year: candidate.academic_year });
+}
 /** Present the saved civil dates without implying an open-ended series ends on its first day. */
 export function scheduleActivityDateRange(plan: Pick<ActivityPlanInput, 'starts_on' | 'ends_on' | 'recurrence'>): string {
   const first = workspaceDateLabel(plan.starts_on);
@@ -35,10 +53,11 @@ export function scheduleActivityLocation(plan: Pick<ActivityPlanInput, 'location
 }
 export function scheduleActivityParticipants(plan: Pick<ActivityPlan, 'offering_id' | 'lab_batch_id' | 'lab_batch_name' | 'class_section_id' | 'person_ids' | 'group_ids'>, classes: ActivityCatalogue['classes']): string {
   if (plan.offering_id) return plan.lab_batch_id ? `Enrolled learners in ${plan.lab_batch_name ?? 'the selected lab batch'}` : 'Enrolled learners';
+  const groupCount = plan.group_ids.filter(id => id !== 'class:' + plan.class_section_id).length;
   return [
     plan.class_section_id ? classes.find(item => item.id === plan.class_section_id)?.label ?? 'Selected class or batch unavailable' : '',
     plan.person_ids.length ? countLabel(plan.person_ids.length, 'person', 'people') : '',
-    plan.group_ids.length ? countLabel(plan.group_ids.length, 'group') : '',
+    groupCount ? countLabel(groupCount, 'group') : '',
   ].filter(Boolean).join(' · ') || 'None selected';
 }
 /** A scoped course instructor stays selectable even beyond the bounded People catalogue. */
@@ -94,6 +113,12 @@ export function scheduleActivityInput(plan: ActivityPlanInput, catalogue: Activi
   if (!plan.person_ids.length && !plan.group_ids.length && !plan.class_section_id && !plan.offering_id && !(plan.attendance_mode === 'none' && plan.space_id)) throw new Error('Choose a course, people, a group or a place reservation without attendance.');
   for (const [id, choices] of [[plan.space_id, catalogue.spaces], [plan.lead_person_id, scheduleActivityLeadChoices(catalogue,plan.offering_id)], [plan.recorder_person_id, catalogue.recorders], [plan.reviewer_person_id, catalogue.reviewers], [plan.class_section_id, catalogue.classes], [plan.term_id, catalogue.terms], [plan.subject_id, catalogue.subjects]] as const) if (id && !choices.some(choice => choice.id === id)) throw new Error('A selected person, place or academic context is no longer available.');
   if (Boolean(plan.class_section_id) !== Boolean(plan.term_id) || plan.subject_id && !plan.class_section_id || plan.class_section_id && plan.purpose !== 'teaching') throw new Error('Academic teaching needs the exact class and term. Other purposes may select a class as a participant group.');
+  if (plan.class_section_id) {
+    const term = activityTeachingPeriods(catalogue, plan.class_section_id).find(item => item.id === plan.term_id);
+    if (!term || plan.starts_on < term.starts_on || (plan.ends_on ?? plan.starts_on) > term.ends_on || (plan.recurrence === 'weekly' && !plan.ends_on)) {
+      throw new Error('Choose a teaching period from this class’s calendar and keep the dates within it.');
+    }
+  }
   if (!['none', 'roll_call'].includes(plan.attendance_mode) || plan.attendance_mode === 'roll_call' && (!plan.recorder_person_id || !plan.reviewer_person_id)) throw new Error('Choose the authorized attendance recorder and reviewer.');
   if (plan.location_kind === 'on_campus' && !plan.space_id || plan.location_kind === 'off_site' && !plan.location_label?.trim() || plan.location_kind === 'online' && !plan.location_label?.trim() && !plan.location_url?.trim()) throw new Error('Choose a place or describe the online or off-site location.');
   if (plan.location_url) { try { const url = new URL(plan.location_url); if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error(); } catch { throw new Error('Use an HTTP or HTTPS joining link without embedded credentials.'); } }
@@ -108,6 +133,9 @@ export function scheduleActivityRefreshPath(value: unknown, action: NativePendin
   if (!id || !body || !validScheduleActivity(value, action.scope.schoolId, id) || value.source !== 'activity' || value.state !== (match?.[2] === 'publish' ? 'published' : match?.[2] === 'cancel' ? 'cancelled' : 'draft') || value.revision !== (creating || revise ? 1 : Number(body.expected_revision) + 1) || revise && value.replaces_version_id !== match?.[1]) throw new Error('The activity receipt did not match this retained action.');
   if ((!match?.[2] && Object.hasOwn(body, 'lab_batch_id') && value.lab_batch_id !== body.lab_batch_id)) {
     throw new Error('The saved lab batch did not match the reviewed selection.');
+  }
+  if (!match?.[2] && ['class_section_id', 'term_id'].some(key => Object.hasOwn(body, key) && value[key as 'class_section_id' | 'term_id'] !== body[key])) {
+    throw new Error('The saved teaching context did not match the reviewed class and period.');
   }
   if (creating && value.revision !== 1 || revise && value.revision !== 1) throw new Error('The new activity draft receipt has an unexpected revision.');
   return `${root}/${id}`;
