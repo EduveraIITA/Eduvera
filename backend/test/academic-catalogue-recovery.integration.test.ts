@@ -258,6 +258,12 @@ describe.skipIf(!enabled || !target)('academic catalogue real selected-world rec
         // may also undo first materialization within the native savepoint.
         const proof = await refused(world.operations.saveCatalog(f.owner, f.schoolId, 'classes', duplicate));
         expect(proof).toMatchObject({ environment_namespace_id: world.namespace, terminal_state: 'conflicted' });
+        const duplicateTerm = input({ academic_year: classValues.academic_year, name: 'Synthetic term',
+          starts_on: date, ends_on: date, attendance_threshold: 85, is_active: true });
+        const termProof = await refused(world.operations.saveCatalog(f.owner, f.schoolId, 'terms', duplicateTerm));
+        expect(termProof).toMatchObject({ environment_namespace_id: world.namespace, terminal_state: 'conflicted',
+          reason_code: 'academic_catalogue_duplicate' });
+        expect(await refused(world.operations.saveCatalog(f.owner, f.schoolId, 'terms', duplicateTerm))).toEqual(termProof);
         expect(await world.database.selectFrom('class_sections').select('id').where('id', '=', duplicate.catalog_id).execute()).toEqual([]);
         expect(await world.database.selectFrom('campus_model_entities').select('lifecycle_state').where('school_id', '=', f.schoolId)
           .where('domain', '=', 'academic_catalogue').where('domain_id', '=', duplicate.catalog_id).execute()).toEqual([{ lifecycle_state: 'planned' }]);

@@ -109,6 +109,7 @@ export class PeopleService {
       t.name AS term_name,t.starts_on::text,t.ends_on::text,(now() AT TIME ZONE sc.timezone)::date::text AS today,
       COALESCE((SELECT max(e.roll_number)+1 FROM enrollments e WHERE e.class_section_id=c.id AND e.term_id=t.id),1)::int AS next_roll
       FROM class_sections c JOIN academic_terms t ON t.school_id=c.school_id AND t.academic_year=c.academic_year
+        AND t.calendar_id IS NOT DISTINCT FROM c.calendar_id AND t.period_kind='teaching'
       JOIN schools sc ON sc.id=c.school_id WHERE c.school_id=${schoolId}::uuid AND t.is_active
       ORDER BY c.grade,c.section,t.starts_on`.execute(this.db)).rows;
     return { results };
@@ -205,6 +206,7 @@ export class PeopleService {
       target=(await sql<{class_section_id:string;term_id:string;class_name:string;term_name:string}>`SELECT c.id AS class_section_id,t.id AS term_id,
         academic_class_label(c.cohort_kind,c.grade,c.section) AS class_name,t.name AS term_name FROM class_sections c
         JOIN academic_terms t ON t.school_id=c.school_id AND t.academic_year=c.academic_year
+        AND t.calendar_id IS NOT DISTINCT FROM c.calendar_id AND t.period_kind='teaching'
         WHERE c.id=${input.target_class_section_id}::uuid AND t.id=${input.target_term_id}::uuid
           AND c.school_id=${input.school_id}::uuid AND ${input.effective_on}::date BETWEEN t.starts_on AND t.ends_on
         ${lock?sql`FOR SHARE OF c,t`:sql``}`.execute(db)).rows[0]??null;
@@ -408,6 +410,7 @@ export class PeopleService {
       SELECT academic_class_label(c.cohort_kind,c.grade,c.section) AS class_name,t.name AS term_name,t.starts_on::text,t.ends_on::text,
         (now() AT TIME ZONE s.timezone)::date::text AS today
       FROM class_sections c JOIN academic_terms t ON t.school_id=c.school_id AND t.academic_year=c.academic_year
+        AND t.calendar_id IS NOT DISTINCT FROM c.calendar_id AND t.period_kind='teaching'
       JOIN schools s ON s.id=c.school_id WHERE c.id=${input.class_section_id}::uuid AND t.id=${input.term_id}::uuid
         AND c.school_id=${input.school_id}::uuid AND t.is_active ${lock?sql`FOR UPDATE OF c FOR SHARE OF t`:sql``}`.execute(db)).rows[0];
     if (!section) throw new BadRequestException("Choose a class and active term belonging to this school.");

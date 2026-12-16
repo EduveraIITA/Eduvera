@@ -242,25 +242,39 @@ export class SimulationBranchMaterializer {
   }
 
   /** LIKE copies key invariants but chooses new names for their constraints and
-   * backing indexes. Keep the captured logical identity before executing domain
+   * indexes, including standalone partial unique indexes. Keep the captured logical identity before executing domain
    * writes, so an owning service sees the same exact constraint in either world.
    * Definitions use column names rather than attnums, which can differ after a
    * dropped column. Nothing is inferred from a physical cow_* name. */
-  private async preserveKeyConstraintNames(client:PoolClient,temporary:string,template:string):Promise<void>{
-    const rows=(await client.query<{source:boolean;name:string;kind:string;definition:string}>(`
-      SELECT conrelid=$1::regclass AS source,conname AS name,contype AS kind,pg_get_constraintdef(oid) AS definition
+  private async preserveUniqueKeyNames(client:PoolClient,temporary:string,template:string):Promise<void>{
+    const rows=(await client.query<{source:boolean;schema:string | null;name:string;kind:string;definition:string | null}>(`
+      SELECT conrelid=$1::regclass AS source,NULL::text AS schema,conname AS name,contype::text AS kind,
+        pg_get_constraintdef(oid) AS definition
       FROM pg_constraint WHERE conrelid IN($1::regclass,$2::regclass) AND contype IN('p','u')
-      ORDER BY conrelid,conname`,[template,temporary])).rows;
+      UNION ALL
+      SELECT key.indrelid=$1::regclass,namespace.nspname,relation.relname,'index',
+        substring(pg_get_indexdef(key.indexrelid) FROM ' USING .*$')
+      FROM pg_index key JOIN pg_class relation ON relation.oid=key.indexrelid
+      JOIN pg_namespace namespace ON namespace.oid=relation.relnamespace
+      WHERE key.indrelid IN($1::regclass,$2::regclass) AND key.indisunique AND key.indisvalid
+        AND NOT EXISTS(SELECT 1 FROM pg_constraint guard
+          WHERE guard.conrelid=key.indrelid AND guard.conindid=key.indexrelid)
+      ORDER BY source,name`,[template,temporary])).rows;
     const source=rows.filter(row=>row.source),copied=rows.filter(row=>!row.source);
     const key=(row:typeof rows[number])=>JSON.stringify([row.kind,row.definition]);
     const unique=(items:typeof rows)=>new Map(items.map(row=>[key(row),row]));
     const originals=unique(source),copies=unique(copied);
-    if(originals.size!==source.length||copies.size!==copied.length||source.length!==copied.length
+    if(rows.some(row=>!row.definition)||originals.size!==source.length||copies.size!==copied.length||source.length!==copied.length
       ||source.some(row=>!copies.has(key(row))))
-      throw new Error('Simulation cannot identify the exact captured primary/unique constraints.');
+      throw new Error('Simulation cannot identify the exact captured primary and unique keys.');
     for(const row of source){
       const copy=copies.get(key(row))!;
-      if(copy.name!==row.name)await client.query(`ALTER TABLE ${temporary} RENAME CONSTRAINT ${identifier(copy.name)} TO ${identifier(row.name)}`);
+      if(copy.name===row.name)continue;
+      if(copy.schema){
+        await client.query(`ALTER INDEX ${identifier(copy.schema)}.${identifier(copy.name)} RENAME TO ${identifier(row.name)}`);
+      }else{
+        await client.query(`ALTER TABLE ${temporary} RENAME CONSTRAINT ${identifier(copy.name)} TO ${identifier(row.name)}`);
+      }
     }
   }
 
@@ -355,7 +369,7 @@ export class SimulationBranchMaterializer {
       const qualified = `${schema}.${identifier(name)}`;
       const temporary = `${schema}.${identifier(`cow_${name}`.slice(0, 63))}`;
       await client.query(`CREATE TABLE ${temporary} (LIKE ${identifier(this.snapshot.template_schema)}.${identifier(name)} INCLUDING ALL)`);
-      await this.preserveKeyConstraintNames(client,temporary,`${identifier(this.snapshot.template_schema)}.${identifier(name)}`);
+      await this.preserveUniqueKeyNames(client,temporary,`${identifier(this.snapshot.template_schema)}.${identifier(name)}`);
       const insertColumns = table.columns.filter((column) => !table.defaults.some((value) => value.column === column && /GENERATED/iu.test(value.expression)));
       await client.query(`INSERT INTO ${temporary} (${insertColumns.map(identifier).join(",")}) OVERRIDING SYSTEM VALUE SELECT ${insertColumns.map(identifier).join(",")} FROM ${qualified}`);
       await client.query(`DROP VIEW ${qualified}`);

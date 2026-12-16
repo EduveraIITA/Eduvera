@@ -1,0 +1,51 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/activity-attendance.integration.test.ts (22 tests | 1 failed | 21 skipped) 597ms
+   × one person-based participation lifecycle with real PostgreSQL and DT evidence > keeps daily attendance on the class calendar when a newer parallel period has the same name 596ms
+     → expected '1f94779f-526f-47c1-9594-a79e838bda6d' to be '73c63607-8332-4e68-b89b-f2f42922e2a2' // Object.is equality
+   ↓ one person-based participation lifecycle with real PostgreSQL and DT evidence > projects a published schedule and retries scoped Read-only attendance queue reads without materializing or refreshing registers
+   ↓ one person-based participation lifecycle with real PostgreSQL and DT evidence > keeps scheduled academic session and participation register initialization out of the Assistant queue read
+   ↓ one person-based participation lifecycle with real PostgreSQL and DT evidence > reads recorded attendance without initializing an empty register or inferring attendance from the roster
+   ↓ one person-based participation lifecycle with real PostgreSQL and DT evidence > resolves accepted observation state at the recorded cutoff after a later attendance correction
+   ↓ one person-based participation lifecycle with real PostgreSQL and DT evidence > keeps observation transitions and current identity isolated in two captured worlds
+   ↓ one person-based participation lifecycle with real PostgreSQL and DT evidence > connects unified scheduled attendance to an exact lesson after a retained student gate exit
+   ↓ one person-based participation lifecycle with real PostgreSQL and DT evidence > uses the institution day for an attendance mandate even when the occurrence has another local date
+   ↓ one person-based participation lifecycle with real PostgreSQL and DT evidence > keeps complete ten-register facets and search isolated while materializing only visible pages
+   ↓ one person-based participation lifecycle with real PostgreSQL and DT evidence > filters and counts the full authorized dated queue before materializing a short page
+   ↓ one person-based participation lifecycle with real PostgreSQL and DT evidence > retains an original pending QR report and reviews it without inventing its missing signer
+   ↓ one person-based participation lifecycle with real PostgreSQL and DT evidence > imports historical identity, unknown observation time and receipts without manufacturing observations
+   ↓ one person-based participation lifecycle with real PostgreSQL and DT evidence > presents only exact legacy daily labels using the current scoped class formatter
+   ↓ one person-based participation lifecycle with real PostgreSQL and DT evidence > submits a fresh academic class through the same accepted writer and legacy UI contract
+   ↓ one person-based participation lifecycle with real PostgreSQL and DT evidence > converges scheduled lesson submission, corrections and final review onto the same kernel
+   ↓ one person-based participation lifecycle with real PostgreSQL and DT evidence > supersedes every earlier correction and withdraws a draft observation without inventing absence
+   ↓ one person-based participation lifecycle with real PostgreSQL and DT evidence > keeps reviewed capture acceptance inside the caller transaction and rejects a fabricated camera absence
+   ↓ one person-based participation lifecycle with real PostgreSQL and DT evidence > records no-account mixed people, requires complete submission, corrects with history and retains exact idempotency
+   ↓ one person-based participation lifecycle with real PostgreSQL and DT evidence > keeps one overnight register across midnight and does not infer authority from administrator membership
+   ↓ one person-based participation lifecycle with real PostgreSQL and DT evidence > retains pending paper evidence, requires an explicit review and rejects tenant/roster/future claims
+   ↓ one person-based participation lifecycle with real PostgreSQL and DT evidence > atomically submits a reviewed roster and never finalizes unresolved evidence
+   ↓ one person-based participation lifecycle with real PostgreSQL and DT evidence > runs only explicit automatic policy as a software actor without inventing a human review
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/activity-attendance.integration.test.ts > one person-based participation lifecycle with real PostgreSQL and DT evidence > keeps daily attendance on the class calendar when a newer parallel period has the same name
+AssertionError: expected '1f94779f-526f-47c1-9594-a79e838bda6d' to be '73c63607-8332-4e68-b89b-f2f42922e2a2' // Object.is equality
+
+Expected: "73c63607-8332-4e68-b89b-f2f42922e2a2"
+Received: "1f94779f-526f-47c1-9594-a79e838bda6d"
+
+ ❯ test/activity-attendance.integration.test.ts:188:36
+    186|       `.execute(db)).rows[0]!;
+    187|       const screen = await school.teacherAttendanceScreen(user, classI…
+    188|       expect(screen.class.term_id).toBe(termId);
+       |                                    ^
+    189|       expect(screen.roster.map(person => person.id)).toEqual(configure…
+    190|       const prepared = await academic.prepareDaily(user, schoolId, cla…
+ ❯ test/activity-attendance.integration.test.ts:170:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 21 skipped (22)
+   Start at  00:59:15
+   Duration  2.30s (transform 910ms, setup 0ms, collect 1.58s, tests 597ms, environment 0ms, prepare 43ms)

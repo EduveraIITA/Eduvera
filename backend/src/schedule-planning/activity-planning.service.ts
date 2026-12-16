@@ -388,6 +388,7 @@ export class ActivityPlanningService {
     }
     if (input.class_section_id) {
       if (!input.ends_on || !(await sql`SELECT class.id FROM class_sections class JOIN academic_terms term ON term.school_id=class.school_id AND term.academic_year=class.academic_year
+          AND term.calendar_id IS NOT DISTINCT FROM class.calendar_id AND term.period_kind='teaching'
         WHERE class.id=${input.class_section_id}::uuid AND class.school_id=${schoolId}::uuid AND term.id=${input.term_id}::uuid
           AND ${input.starts_on}::date>=term.starts_on AND ${input.ends_on}::date<=term.ends_on FOR SHARE`.execute(db)).rows.length)
         throw new BadRequestException('Choose the class, term and a bounded date range within the same academic year.');

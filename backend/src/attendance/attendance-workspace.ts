@@ -164,7 +164,7 @@ export async function attendanceWorkspace(
         +make_interval(mins => COALESCE(deadline_institution.attendance_overdue_escalation_minutes,60)) AS submission_escalates_at` : sql``}
     FROM class_sections cs JOIN schools school ON school.id=cs.school_id
     JOIN academic_terms t ON t.school_id=cs.school_id AND t.academic_year=cs.academic_year
-      AND ${date}::date BETWEEN t.starts_on AND t.ends_on
+      AND t.calendar_id IS NOT DISTINCT FROM cs.calendar_id AND t.period_kind='teaching'
     LEFT JOIN lessons l ON l.class_section_id=cs.id AND l.term_id=t.id
     LEFT JOIN records r ON r.class_section_id=cs.id AND r.term_id=t.id
     LEFT JOIN attendance_registers reg ON reg.class_section_id=cs.id AND reg.term_id=t.id AND reg.date=${date}::date
@@ -172,7 +172,7 @@ export async function attendanceWorkspace(
     ${includeDailyDeadline ? sql`${dailyRegisterDeadline(sql`${date}::date`, sql`cs.id`)}
       LEFT JOIN institution_operating_rules deadline_institution ON deadline_institution.school_id=school.id` : sql``}
     WHERE cs.school_id=${schoolId}::uuid
-      AND (COALESCE(l.instructional_slots,0)>0 OR reg.id IS NOT NULL)
+      AND ((COALESCE(l.instructional_slots,0)>0 AND ${date}::date BETWEEN t.starts_on AND t.ends_on) OR reg.id IS NOT NULL)
       AND (${role}='admin' OR COALESCE(l.substitute,false) OR staff_has_class_permission(${schoolId}::uuid,${userId}::uuid,'attendance.view',cs.id,${date}::date))
     ORDER BY l.starts_at NULLS LAST, cs.grade, cs.section
   `.execute(db);

@@ -317,24 +317,20 @@ export class DayPlanService {
           school_id: input.school_id,
           date: input.date,
         });
-        const section = (
-          await sql<{
-            term_id: string;
-          }>`SELECT t.id AS term_id FROM class_sections c JOIN academic_terms t ON t.school_id=c.school_id AND t.academic_year=c.academic_year WHERE c.id=${input.class_section_id}::uuid AND c.school_id=${input.school_id}::uuid AND ${input.date}::date BETWEEN t.starts_on AND t.ends_on ORDER BY t.starts_on DESC LIMIT 1 FOR SHARE OF c,t`.execute(
-            db,
-          )
-        ).rows[0];
-        if (!section)
-          throw new BadRequestException(
-            "Choose a class with a term covering this date.",
-          );
         const previous = (
-          await sql<Plan>`SELECT * FROM day_plans WHERE school_id=${input.school_id}::uuid AND class_section_id=${input.class_section_id}::uuid AND date=${input.date}::date FOR UPDATE`.execute(
-            db,
-          )
+          await sql<Plan>`SELECT * FROM day_plans WHERE school_id=${input.school_id}::uuid AND class_section_id=${input.class_section_id}::uuid AND date=${input.date}::date FOR UPDATE`.execute(db)
         ).rows[0];
         if (previous?.draft_version)
           return { id: previous.id, revision: previous.revision };
+        const candidates = previous ? [{ term_id: previous.term_id }] : (
+          await sql<{ term_id: string }>`SELECT term_id FROM academic_class_teaching_period_candidates(
+            ${input.school_id}::uuid,${input.class_section_id}::uuid,${input.date}::date) LIMIT 2`.execute(db)
+        ).rows;
+        if (candidates.length > 1)
+          throw new ConflictException("More than one teaching period covers this date. Choose the class’s planning term in Academic structure.");
+        const section = candidates[0];
+        if (!section)
+          throw new BadRequestException("Choose a class with a teaching period covering this date.");
         const baseline = (
           await effectiveSchedule(db, input.school_id, input.date)
         ).filter((p) => p.class_section_id === input.class_section_id);

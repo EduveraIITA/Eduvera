@@ -42,7 +42,7 @@ export async function offeringAcademicContext(db: Db, schoolId: string, offering
 
 export async function validateOfferingAcademicContext(db: Db, schoolId: string, raw: unknown) {
   const input = offeringAcademicInput.parse(raw);
-  const term = await db.selectFrom("academic_terms").select("id").where("school_id", "=", schoolId).where("id", "=", input.term_id).forShare().executeTakeFirst();
+  const term = await db.selectFrom("academic_terms").select("id").where("school_id", "=", schoolId).where("id", "=", input.term_id).where("period_kind", "=", "teaching").forShare().executeTakeFirst();
   const subject = await db.selectFrom("subjects").select("id").where("school_id", "=", schoolId).where("id", "=", input.subject_id).forShare().executeTakeFirst();
   if (input.programme_id) {
     const programme = await db.selectFrom("academic_programmes").select("code").where("school_id", "=", schoolId)

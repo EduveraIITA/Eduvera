@@ -165,6 +165,113 @@ async function attendanceReadState(schoolId: string, date: string) {
 }
 
 describe.skipIf(!enabled)("one person-based participation lifecycle with real PostgreSQL and DT evidence", () => {
+  it("keeps daily attendance on the class calendar when a newer parallel period has the same name", async () => {
+    const { schoolId, user, run, today } = await fixture();
+    await run(async () => {
+      const configured = await new ProgressiveSetupService(applicationDb, core, core, core).setupAttendance(user, schoolId, {
+        group_name: "Scoped class",
+        participant_names: ["Calendar Learner"],
+        responsible: { kind: "current_user", self_teaches: true, display_name: "Calendar Owner" },
+        session: { starts_at: "09:00", ends_at: "10:00", weekdays: [1, 2, 3, 4, 5, 6, 7] },
+      }, request(user));
+      const classId = configured.resources.class_section_id;
+      const termId = configured.resources.term_id;
+      await sql`UPDATE academic_terms SET starts_on=${today}::date-1 WHERE id=${termId}::uuid`.execute(db);
+      const calendar = await db.insertInto("academic_calendars").values({ school_id: schoolId, name: "Parallel teaching" })
+        .returning("id").executeTakeFirstOrThrow();
+      const parallel = (await sql<{ id: string }>`
+        INSERT INTO academic_terms(school_id,calendar_id,name,academic_year,starts_on,ends_on,is_active)
+        SELECT school_id,${calendar.id}::uuid,name,academic_year,${today}::date,ends_on,true
+        FROM academic_terms WHERE school_id=${schoolId}::uuid AND id=${termId}::uuid RETURNING id
+      `.execute(db)).rows[0]!;
+      const sameCalendar = await db.selectFrom("academic_terms").select(["academic_year", "starts_on", "ends_on", "attendance_threshold"])
+        .where("id", "=", termId).executeTakeFirstOrThrow();
+      const otherTerm = await db.insertInto("academic_terms").values({
+        school_id: schoolId, ...sameCalendar, name: "Overlapping teaching", is_active: true,
+      }).returning("id").executeTakeFirstOrThrow();
+      await db.updateTable("class_sections").set({ planning_term_id: otherTerm.id })
+        .where("school_id", "=", schoolId).where("id", "=", classId).execute();
+      const screen = await school.teacherAttendanceScreen(user, classId, today);
+      expect(screen.class.term_id).toBe(termId);
+      expect(screen.roster.map(person => person.id)).toEqual(configured.resources.student_ids);
+      const prepared = await academic.prepareDaily(user, schoolId, classId, today, true);
+      expect(prepared.context.term_id).toBe(termId);
+      expect(await db.selectFrom("attendance_registers").select("id").where("school_id", "=", schoolId)
+        .where("class_section_id", "=", classId).where("term_id", "=", parallel.id).execute()).toEqual([]);
+
+      await db.updateTable("class_sections").set({ planning_term_id: termId })
+        .where("school_id", "=", schoolId).where("id", "=", classId).execute();
+      const unscheduled = await db.insertInto("class_sections").values({
+        school_id: schoolId, academic_year: sameCalendar.academic_year, grade: "Unscheduled", section: "A",
+      }).returning("id").executeTakeFirstOrThrow();
+      await expect(academic.prepareDaily(user, schoolId, unscheduled.id, today, true))
+        .rejects.toThrow("More than one teaching period");
+      expect(await db.selectFrom("attendance_registers").select("id").where("class_section_id", "=", unscheduled.id).execute()).toEqual([]);
+      await db.updateTable("class_sections").set({ planning_term_id: otherTerm.id })
+        .where("school_id", "=", schoolId).where("id", "=", unscheduled.id).execute();
+      expect((await academic.prepareDaily(user, schoolId, unscheduled.id, today, true)).context.term_id).toBe(otherTerm.id);
+
+      const worldUrl = process.env.SIMULATION_ATTENDANCE_QUEUE_TEST_TARGET_URL;
+      if (worldUrl) {
+        const store = new SimulationSnapshotStore(requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL),
+          requireIsolatedTestDatabaseUrl(worldUrl), 4);
+        const connections: Kysely<Database>[] = [];
+        try {
+          const virtualNow = `${today}T04:00:00.000Z`;
+          const snapshot = await store.capture(schoolId, virtualNow);
+          const openWorld = async () => {
+            const scenarioId = randomUUID(), runId = randomUUID();
+            const branch = await createSimulationBranch(store.pool, snapshot, {
+              run_id: runId, school_id: schoolId, scenario_id: scenarioId, namespace_id: `scenario:${scenarioId}:run:${runId}`,
+            });
+            const driver = new SimulationBranchDriver(store.pool, branch, snapshot);
+            const dialect = new PostgresDialect({ pool: store.pool });
+            const connection = new Kysely<Database>({ dialect: {
+              createDriver: () => driver, createAdapter: () => dialect.createAdapter(),
+              createQueryCompiler: () => dialect.createQueryCompiler(), createIntrospector: value => dialect.createIntrospector(value),
+            } });
+            connections.push(connection);
+            return { connection, environment: simulationRequestEnvironment({
+              institution_id: schoolId, scenario_id: scenarioId, run_id: runId, virtual_now: virtualNow,
+              source_snapshot_ref: `sha256:${snapshot.content_hash}`, manifest_ref: "class-calendar-attendance", checked_at: virtualNow,
+            }) };
+          };
+          const selected = await openWorld();
+          const sibling = await openWorld();
+          const branchDb = selected.connection as DatabaseService;
+          const branchCore = new CampusModelCoreService(branchDb, new ExecutionDataPlaneScope());
+          const branchEvents = new SchoolEventService(branchDb, branchCore);
+          const branchAttendance = new ActivityAttendanceService(branchDb, branchCore, branchCore, branchCore, branchCore, branchCore);
+          const branchBridge = new AcademicParticipationBridge(branchDb, branchAttendance);
+          const branchSchool = new SchoolService(branchDb, branchEvents, {} as StaffCoverageReconciliationPort, branchCore,
+            undefined, undefined, undefined, branchBridge);
+          const branchSessions = new AttendanceModelService(branchDb, branchEvents, branchAttendance, branchBridge, branchCore, branchCore);
+          new AcademicParticipationEffects(branchAttendance, branchSchool, branchSessions, branchEvents);
+          const saved = await executionEnvironmentStorage.run(selected.environment, async () => {
+            await branchDb.updateTable("class_sections").set({ planning_term_id: otherTerm.id })
+              .where("school_id", "=", schoolId).where("id", "=", classId).execute();
+            return branchSchool.saveTeacherAttendance(user, { class_section_id: classId, date: today, expected_revision: 0,
+              records: [{ student_id: configured.resources.student_ids[0], status: "present" }] }, request(user));
+          });
+          expect(saved.class.term_id).toBe(termId);
+          expect(saved.register.state).toBe("submitted");
+          const register = async (connection: Kysely<Database>) => (await sql<{ state: string; source_id: string }>`
+            SELECT register.state,link.source_id FROM activity_attendance_registers register
+            JOIN activity_attendance_source_contexts link ON link.school_id=register.school_id AND link.register_id=register.id
+            WHERE register.school_id=${schoolId}::uuid AND register.id=${prepared.register_id}::uuid
+          `.execute(connection)).rows[0];
+          const sourceId = `${classId}:${termId}:${today}`;
+          expect(await register(selected.connection)).toEqual({ source_id: sourceId, state: "submitted" });
+          expect(await register(db)).toEqual({ source_id: sourceId, state: "draft" });
+          expect(await register(sibling.connection)).toEqual({ source_id: sourceId, state: "draft" });
+        } finally {
+          await Promise.all(connections.map(connection => connection.destroy()));
+          await store.pool.end();
+        }
+      }
+    });
+  }, 120_000);
+
   it("projects a published schedule and retries scoped Read-only attendance queue reads without materializing or refreshing registers", async () => {
     const f = await fixture();
     await f.run(async () => {

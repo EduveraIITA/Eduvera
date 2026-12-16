@@ -1,0 +1,68 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/activity-attendance.integration.test.ts (22 tests) 20263ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > keeps daily attendance on the class calendar when a newer parallel period has the same name  4395ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > projects a published schedule and retries scoped Read-only attendance queue reads without materializing or refreshing registers  534ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > keeps scheduled academic session and participation register initialization out of the Assistant queue read  905ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > keeps observation transitions and current identity isolated in two captured worlds  2004ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > connects unified scheduled attendance to an exact lesson after a retained student gate exit  951ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > keeps complete ten-register facets and search isolated while materializing only visible pages  4234ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > retains an original pending QR report and reviews it without inventing its missing signer  834ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > imports historical identity, unknown observation time and receipts without manufacturing observations  489ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > presents only exact legacy daily labels using the current scoped class formatter  1887ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > submits a fresh academic class through the same accepted writer and legacy UI contract  923ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > converges scheduled lesson submission, corrections and final review onto the same kernel  1031ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > records no-account mixed people, requires complete submission, corrects with history and retains exact idempotency  330ms
+ ✓ test/activity-attendance-history.integration.test.ts (7 tests) 7656ms
+   ✓ attendance history distinguishes recorded human, software and unknown attribution > pages whole command batches before their evidence and never groups two same-time requests or unproven imports together  400ms
+   ✓ attendance history distinguishes recorded human, software and unknown attribution > enforces a campus QR window without changing configured human and software attribution  746ms
+   ✓ attendance history distinguishes recorded human, software and unknown attribution > uses the same history projection for inherited and corrected human records in a COW world without changing Live or a sibling  2740ms
+   ✓ attendance history distinguishes recorded human, software and unknown attribution > extends only neutral activity horizons during the worker checkpoint while academic adapters remain available and finalization stays isolated  3145ms
+ ✓ test/approved-leave-participation.integration.test.ts (4 tests) 5540ms
+   ✓ school-approved leave uses one source-qualified participation writer > atomically excuses absent/unknown and future dates without inventing observations or replacing presence  1422ms
+   ✓ school-approved leave uses one source-qualified participation writer > rejects unapproved/wrong participant/stale source and rolls the school decision back for a locked register  937ms
+   ✓ school-approved leave uses one source-qualified participation writer > rolls back a post-write journal failure with the school decision and safely retries  582ms
+   ✓ school-approved leave uses one source-qualified participation writer > applies the same actual school decision in one captured world without changing Live or its sibling  2599ms
+ ✓ test/activity-attendance-roles.integration.test.ts (12 tests) 5087ms
+   ✓ scheduled operators and explicit attendance participation remain distinct > keeps submitted work with its exact current reviewer beyond the recent-day horizon, until finalization  480ms
+   ✓ scheduled operators and explicit attendance participation remain distinct > uses the same roster and command path in an isolated Simulation without changing Live or a sibling  3458ms
+ ✓ test/enrollment-roster-world.integration.test.ts (1 test) 5517ms
+   ✓ reviewed enrollment roster parity in captured worlds > runs intake and import through the actual prepared-command verifier and one kernel, retaining Live and sibling truth  5517ms
+ ✓ test/academic-offering-worlds.integration.test.ts (1 test) 6431ms
+   ✓ canonical academic offerings in captured COW worlds > completes a course viva and publishes multi-course reports only in the selected world, preserving Live and sibling authority/history  6430ms
+ ✓ test/academic-catalogue-recovery.integration.test.ts (5 tests) 4248ms
+   ✓ exact academic catalogue action recovery > creates and edits each catalogue with exact receipts, concurrent replay and unchanged first acceptance after later edits  318ms
+   ✓ academic catalogue real selected-world recovery > changes one COW catalogue, preserves actor-qualified receipts and leaves Live and sibling unchanged  3444ms
+ ✓ test/day-plans.integration.test.ts (20 tests) 6701ms
+   ✓ Daily school plans > preserves publication on draft edits and discard  311ms
+   ✓ Daily school plans > records unavailable and assisted responses separately from attendance  327ms
+   ✓ Daily school plans > supersedes old assignments and requests fresh confirmation for changed arrangements  425ms
+   ✓ Daily school plans > keeps unchanged teacher confirmations when only the family notice changes  418ms
+   ✓ Daily school plans > detects weekly edits which would invalidate a published allocation  497ms
+   ✓ Daily school plans > revalidates event audiences for new substitutes and keeps draft/coverage data private  376ms
+   ✓ Daily school plans > grants register access only after acceptance and only for the assignment date  372ms
+   ✓ Daily school plans > rejects publication from a stale weekly baseline even without a resource conflict  707ms
+   ✓ Daily school plans > calculates subject attendance from dated published periods and excludes cancellations  392ms
+ ✓ test/enrollment-roster-session.integration.test.ts (4 tests) 3850ms
+   ✓ reviewed roster changes preserve both academic modes > reopens daily_class, retains old evidence, and makes the new learner recordable through its owning adapter  824ms
+   ✓ reviewed roster changes preserve both academic modes > reopens scheduled_session, retains old evidence, and makes the new learner recordable through its owning adapter  1058ms
+   ✓ reviewed roster changes preserve both academic modes > preflights a submitted session import, reconciles it once, and refuses a later locked session without partial people  1037ms
+   ✓ reviewed roster changes preserve both academic modes > waits for the schedule before taking the QR session lock, then issues against the newly accepted revision  929ms
+ ✓ test/participation-continuity-workflow.integration.test.ts (5 tests) 2607ms
+   ✓ captured academic attendance through the real shared acceptance workflow > accepts an offline snapshot once, retains its observation time and immutable neutral receipt  693ms
+   ✓ captured academic attendance through the real shared acceptance workflow > quarantines paper observations until explicit review then commits review, evidence and decisions together  520ms
+   ✓ captured academic attendance through the real shared acceptance workflow > does not reuse an inactive administrator membership when a current staff membership remains  383ms
+   ✓ captured academic attendance through the real shared acceptance workflow > rolls back accepted decisions and receipts if the final capture transition fails, then safely retries  561ms
+   ✓ captured academic attendance through the real shared acceptance workflow > labels only human-confirmed matched presence as camera-assisted and binds the photo to the same command  448ms
+ ✓ test/enrollment-roster-participation.integration.test.ts (4 tests) 2401ms
+   ✓ reviewed enrollment converges canonical attendance expectations > captures the old expectation, preserves accepted marks, adds an unrecorded learner and replays once  691ms
+   ✓ reviewed enrollment converges canonical attendance expectations > blocks a newly finalized context before any reviewed intake or expectation effect commits  515ms
+   ✓ reviewed enrollment converges canonical attendance expectations > rolls enrollment, old/new expectations and the exact command chain back if journalling fails  583ms
+   ✓ reviewed enrollment converges canonical attendance expectations > serializes direct canonical marks and enrollment before either projection lock can invert  610ms
+ ✓ test/academic-calendar-identity.migration.test.ts (1 test) 18ms
+ ✓ test/responsibility-attendance-workspace.test.ts (6 tests) 5ms
+
+ Test Files  13 passed (13)
+      Tests  92 passed (92)
+   Start at  01:11:37
+   Duration  74.93s (transform 1.02s, setup 0ms, collect 3.28s, tests 70.32s, environment 1ms, prepare 246ms)

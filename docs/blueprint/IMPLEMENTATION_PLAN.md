@@ -36,8 +36,14 @@ Online and off-site courses accept the reviewed scheduling zone. Publication
 checks for overlapping instants across local dates and retains accepted times
 after a campus clock change. Activity register authority continues to follow the
 institution day while session dates follow the occurrence. The shared year
-planner still rejects overlapping institution years. Class-timetable clock
-migration, scoped calendars and site closures remain open.
+planner still rejects overlapping years within the institution calendar.
+Migration 353 establishes calendar identity and teaching, grading and intake
+purposes without rewriting existing terms. Daily Plan distinguishes compatible
+periods from ambiguous overlaps and preserves issued plan references. Daily class
+Attendance scopes register selection to the class’s calendar. It retains the exact
+teaching period on opened registers, capture batches and authorised queue links.
+Named calendar setup, broader period selection in Assignments, Assessments and
+Reports, class-timetable clocks and site closures remain open.
 
 The two [phone-sized reviews and regression evidence](../VERIFICATION.md#international-institution-setup)
 are synthetic. Remaining acceptance covers school, coaching, university and vocational

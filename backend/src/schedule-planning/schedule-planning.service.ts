@@ -182,7 +182,7 @@ export class SchedulePlanningService {
     const context=await dayContext(db,school,from);
     // Published recurring changes begin on a future day, never midway through today's attendance.
     if(from<=context.today) throw new BadRequestException('Choose a start date after today. Use Daily Plan for changes today.');
-    const valid=(await sql`SELECT 1 FROM academic_terms t JOIN class_sections c ON c.school_id=t.school_id AND c.academic_year=t.academic_year WHERE t.school_id=${school}::uuid AND t.id=${term}::uuid AND c.id=${classId}::uuid AND ${from}::date>=t.starts_on AND ${to}::date<=t.ends_on AND ${to}::date>=${from}::date FOR SHARE OF t`.execute(db)).rows.length;
+    const valid=(await sql`SELECT 1 FROM academic_terms t JOIN class_sections c ON c.school_id=t.school_id AND c.academic_year=t.academic_year AND c.calendar_id IS NOT DISTINCT FROM t.calendar_id WHERE t.period_kind='teaching' AND t.school_id=${school}::uuid AND t.id=${term}::uuid AND c.id=${classId}::uuid AND ${from}::date>=t.starts_on AND ${to}::date<=t.ends_on AND ${to}::date>=${from}::date FOR SHARE OF t`.execute(db)).rows.length;
     if(!valid) throw new BadRequestException('Choose a class and dates within this term.');
     if((Date.parse(to)-Date.parse(from))/86400000>370) throw new BadRequestException('A timetable can cover up to 371 days.');
     await assertClassCampusTermWindow(db, school, term, classId, from, to);
@@ -422,7 +422,7 @@ export class SchedulePlanningService {
       if(terms.some((t,i)=>t.starts_on<=today || t.ends_on<t.starts_on || Date.parse(t.ends_on)-Date.parse(t.starts_on)>370*86400000 || (i>0&&terms[i-1]!.ends_on>=t.starts_on)))throw new BadRequestException('Use future, non-overlapping term dates, each no longer than 371 days.');
       if(new Set(terms.map(t=>t.name)).size!==terms.length)throw new BadRequestException('Term names must be distinct.');
       if(await existingAcademicYearKey(db,input.school_id,input.academic_year))throw new ConflictException('This academic year already exists. Select it in settings.');
-      const existing=(await sql`SELECT 1 FROM academic_terms WHERE school_id=${input.school_id}::uuid AND starts_on<=${terms.at(-1)!.ends_on}::date AND ends_on>=${terms[0]!.starts_on}::date`.execute(db)).rows;
+      const existing=(await sql`SELECT 1 FROM academic_terms WHERE school_id=${input.school_id}::uuid AND calendar_id IS NULL AND starts_on<=${terms.at(-1)!.ends_on}::date AND ends_on>=${terms[0]!.starts_on}::date`.execute(db)).rows;
       if(existing.length)throw new ConflictException('These dates overlap an existing academic year.');
       const ids:string[]=[];
       for(const t of terms) {
@@ -430,15 +430,15 @@ export class SchedulePlanningService {
       }
       if(input.source_year) {
         const cohorts = await db.selectFrom('class_sections').select('academic_year').distinct()
-          .where('school_id', '=', input.school_id)
+          .where('school_id', '=', input.school_id).where('calendar_id', 'is', null)
           .where(sql<string>`translate(btrim(academic_year), '‐‑‒–—―−', '-------')`, '=', normalizeAcademicYear(input.source_year))
           .execute();
         const exact = cohorts.find(cohort => cohort.academic_year === input.source_year);
         if (!exact && cohorts.length > 1) throw new ConflictException('The source year has several saved class structures. Review Academic structure before copying it.');
         const sourceKey = exact?.academic_year ?? cohorts[0]?.academic_year;
         if (!sourceKey) throw new BadRequestException('The source year has no classes to reuse.');
-        const source = await db.selectFrom('class_sections').selectAll().where('school_id', '=', input.school_id).where('academic_year', '=', sourceKey).execute();
-        const sourceTerms = await db.selectFrom('academic_terms').select(['id', 'ends_on']).where('school_id', '=', input.school_id).where('academic_year', '=', sourceKey).orderBy('starts_on').execute();
+        const source = await db.selectFrom('class_sections').selectAll().where('school_id', '=', input.school_id).where('calendar_id', 'is', null).where('academic_year', '=', sourceKey).execute();
+        const sourceTerms = await db.selectFrom('academic_terms').select(['id', 'ends_on']).where('school_id', '=', input.school_id).where('calendar_id', 'is', null).where('academic_year', '=', sourceKey).orderBy('starts_on').execute();
         for(const c of source) {
           const copied = await db.insertInto('class_sections').values({
             school_id: input.school_id, academic_year: input.academic_year, grade: c.grade, section: c.section,

@@ -238,6 +238,37 @@ afterAll(async () => {
   await pool.end();
 });
 describe("Daily school plans", () => {
+  it("keeps parallel periods out of default class days and makes ambiguous teaching periods reviewable", async () => {
+    const date = future(), calendar = randomUUID(), parallel = randomUUID(), parallelClass = randomUUID(), competing = randomUUID();
+    await pool.query("INSERT INTO academic_calendars(school_id,id,name) VALUES($1,$2,'Faculty calendar')", [schoolId, calendar]);
+    await pool.query(`INSERT INTO academic_terms(id,school_id,academic_year,name,starts_on,ends_on,calendar_id)
+      VALUES($1,$2,'2026-27','Day plan term',$3::date-1,$3::date+1,$4)`, [parallel, schoolId, date, calendar]);
+    await pool.query(`INSERT INTO class_sections(id,school_id,academic_year,grade,section,calendar_id)
+      VALUES($1,$2,'2026-27','7','A',$3)`, [parallelClass, schoolId, calendar]);
+    const initial = await service.options(admin.authUser, schoolId, date);
+    expect(initial.classes.find(item => item.id === classA)).toMatchObject({ term_id: termId, term_ambiguous: false });
+    expect(initial.classes.find(item => item.id === parallelClass)).toMatchObject({ term_id: parallel, term_ambiguous: false });
+
+    await pool.query(`INSERT INTO academic_terms(id,school_id,academic_year,name,starts_on,ends_on)
+      VALUES($1,$2,'2026-27','Overlapping legacy period',$3,$3)`, [competing, schoolId, date]);
+    try {
+      const ambiguous = await service.options(admin.authUser, schoolId, date);
+      expect(ambiguous.classes.find(item => item.id === classA)).toMatchObject({ term_id: null, term_ambiguous: true });
+      await expect(start(date)).rejects.toThrow("More than one teaching period covers this date");
+      await pool.query("UPDATE class_sections SET planning_term_id=$1 WHERE id=$2", [termId, classA]);
+      const draft = await start(date);
+      expect(draft.term_id).toBe(termId);
+      expect((await start(date)).id).toBe(draft.id);
+    } finally {
+      await pool.query("UPDATE class_sections SET planning_term_id=NULL WHERE id=$1", [classA]);
+      await pool.query("DELETE FROM academic_terms WHERE id=$1", [competing]);
+      await pool.query("DELETE FROM chat_conversations WHERE school_id=$1 AND class_section_id=$2", [schoolId, parallelClass]);
+      await pool.query("DELETE FROM class_sections WHERE id=$1", [parallelClass]);
+      await pool.query("DELETE FROM academic_terms WHERE id=$1", [parallel]);
+      await pool.query("DELETE FROM academic_calendars WHERE school_id=$1 AND id=$2", [schoolId, calendar]);
+    }
+  });
+
   it("prepares a resumable draft without changing the public weekly schedule", async () => {
     const p = await start();
     await save(p.id, { room: "Lab 2" });

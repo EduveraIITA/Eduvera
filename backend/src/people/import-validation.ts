@@ -12,12 +12,12 @@ const guardianSchema=z.object({guardian_first_name:z.string().min(1).max(150),gu
 const classKey=(value:string)=>value.replace(/^class\s+/i,"").replace(/\s/g,"").toUpperCase();
 const fieldErrors:Record<string,string>={admission_number:"Admission number must have 2–64 letters, numbers, slashes or hyphens.",first_name:"Enter the student's first name (up to 150 characters).",last_name:"Student last name must be 150 characters or fewer.",date_of_birth:"Enter a valid date of birth as YYYY-MM-DD.",enrolled_on:"Enter a valid enrollment date as YYYY-MM-DD.",roll_number:"Roll number must be a whole number from 1 to 32767.",relationship:"Choose mother, father or guardian.",guardian_first_name:"Enter the guardian's first name (up to 150 characters).",guardian_last_name:"Guardian last name must be 150 characters or fewer.",guardian_phone:"Enter a valid guardian contact phone number.",guardian_email:"Enter a valid guardian email address, or leave it blank."};
 export async function validateImport(db:ImportDb,job:ImportJob,rows:ImportRow[]):Promise<ImportValidation>{
-  const term=(await sql<ImportTerm>`SELECT t.id,t.name,t.starts_on::text,t.ends_on::text,t.is_active,t.academic_year,
+  const term=(await sql<ImportTerm>`SELECT t.id,t.name,t.starts_on::text,t.ends_on::text,t.is_active,t.academic_year,t.calendar_id,
     (${executionNow().toISOString()}::timestamptz AT TIME ZONE s.timezone)::date::text AS today FROM academic_terms t JOIN schools s ON s.id=t.school_id
-    WHERE t.id=${job.term_id}::uuid AND t.school_id=${job.school_id}::uuid`.execute(db)).rows[0];
+    WHERE t.id=${job.term_id}::uuid AND t.school_id=${job.school_id}::uuid AND t.period_kind='teaching'`.execute(db)).rows[0];
   if(!term)throw new BadRequestException("The selected school term is unavailable.");
   const classes=(await sql<ClassOption>`SELECT id,concat(grade,section) AS label,room_number AS room FROM class_sections
-    WHERE school_id=${job.school_id}::uuid AND academic_year=${term.academic_year} ORDER BY grade,section,id`.execute(db)).rows;
+    WHERE school_id=${job.school_id}::uuid AND academic_year=${term.academic_year} AND calendar_id IS NOT DISTINCT FROM ${term.calendar_id}::uuid ORDER BY grade,section,id`.execute(db)).rows;
   const refIds = [...new Set(rows.flatMap(row => [row.values.person_id, row.values.guardian_person_id,
     row.guardian_choice.mode === 'person' ? row.guardian_choice.person_id : undefined]).filter((id):id is string => z.string().uuid().safeParse(id).success))];
   const sourcePeople = (await sql<{id:string;revision:number;first_name:string;last_name:string;contact_phone:string;contact_email:string;student_id:string|null}>`

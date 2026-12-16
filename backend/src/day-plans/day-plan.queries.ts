@@ -67,16 +67,23 @@ export async function planOptions(
       id: string;
       name: string;
       room_number: string;
-      term_id: string;
+      term_id: string | null;
+      term_ambiguous: boolean;
       plan_id: string | null;
       revision: number | null;
       draft_version: number | null;
       published_version: number | null;
       unresolved: number;
-    }>`SELECT cs.id,academic_class_label(cs.cohort_kind,cs.grade,cs.section) AS name,cs.room_number,t.id AS term_id,d.id AS plan_id,d.revision,d.draft_version,d.published_version,
+    }>`SELECT cs.id,academic_class_label(cs.cohort_kind,cs.grade,cs.section) AS name,cs.room_number,COALESCE(d.term_id,period.term_id) AS term_id,COALESCE(period.ambiguous,false) AS term_ambiguous,d.id AS plan_id,d.revision,d.draft_version,d.published_version,
     (SELECT count(*)::int FROM day_plan_periods p WHERE p.plan_id=d.id AND p.version=d.published_version AND NOT p.cancelled AND p.coverage_status IN ('unassigned','pending','declined')) AS unresolved
-    FROM class_sections cs JOIN academic_terms t ON t.school_id=cs.school_id AND t.academic_year=cs.academic_year AND ${date}::date BETWEEN t.starts_on AND t.ends_on
-    LEFT JOIN day_plans d ON d.class_section_id=cs.id AND d.date=${date}::date WHERE cs.school_id=${schoolId}::uuid ORDER BY cs.grade,cs.section`.execute(
+    FROM class_sections cs
+    LEFT JOIN day_plans d ON d.school_id=cs.school_id AND d.class_section_id=cs.id AND d.date=${date}::date
+    LEFT JOIN LATERAL (
+      SELECT CASE WHEN count(*)=1 THEN (array_agg(term_id))[1] END AS term_id, count(*)>1 AS ambiguous
+      FROM academic_class_teaching_period_candidates(cs.school_id,cs.id,${date}::date)
+    ) period ON d.id IS NULL
+    WHERE cs.school_id=${schoolId}::uuid AND (COALESCE(d.term_id,period.term_id) IS NOT NULL OR period.ambiguous)
+    ORDER BY cs.grade,cs.section`.execute(
       db,
     )
   ).rows;

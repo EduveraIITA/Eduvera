@@ -238,6 +238,13 @@ both in a training session. Relevant identifiers/statuses come from the context;
 admission number, academic term and subject are not universal required fields.
 Attendance not required creates no overdue register.
 
+Daily class attendance follows an existing register’s exact teaching period.
+Before a register exists, the dated schedule and the class’s calendar determine
+the period. A date-only link requires review when more than one period applies
+and the schedule or saved planning term cannot resolve it. The same name or
+academic year in a different calendar cannot select a roster. Capture and
+reconciliation keep the original period identity and recheck it before posting.
+
 Untouched rows remain **Not recorded**. Explicit bulk actions preview and affect
 only the intended eligible rows; missing evidence never becomes absence. Capture
 and review retain source, observation time and received time. Check-in/out or

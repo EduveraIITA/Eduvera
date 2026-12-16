@@ -231,12 +231,12 @@ export class OperationsService {
         (SELECT count(*)::int FROM enrollments enrollment WHERE enrollment.term_id=term.id) AS enrollment_count,
         (SELECT count(*)::int FROM timetable_slots slot WHERE slot.term_id=term.id) AS timetable_count,
         (SELECT count(*)::int FROM attendance_registers register WHERE register.term_id=term.id) AS register_count
-        FROM academic_terms term WHERE term.school_id=${schoolId}::uuid ORDER BY term.starts_on DESC`.execute(this.db),
+        FROM academic_terms term WHERE term.school_id=${schoolId}::uuid AND term.calendar_id IS NULL ORDER BY term.starts_on DESC`.execute(this.db),
       sql`SELECT section.*,
         (SELECT count(*)::int FROM enrollments enrollment WHERE enrollment.class_section_id=section.id) AS enrollment_count,
         (SELECT count(*)::int FROM timetable_slots slot WHERE slot.class_section_id=section.id) AS timetable_count,
         (SELECT count(*)::int FROM class_section_staff_assignments assignment WHERE assignment.class_section_id=section.id) AS assignment_count
-        FROM class_sections section WHERE section.school_id=${schoolId}::uuid ORDER BY section.grade,section.section`.execute(this.db),
+        FROM class_sections section WHERE section.school_id=${schoolId}::uuid AND section.calendar_id IS NULL ORDER BY section.grade,section.section`.execute(this.db),
       sql`SELECT subject.*,
         (SELECT count(*)::int FROM timetable_slots slot WHERE slot.subject_id=subject.id) AS timetable_count,
         (SELECT count(*)::int FROM subject_attendance attendance WHERE attendance.subject_id=subject.id) AS attendance_count,
@@ -357,7 +357,7 @@ export class OperationsService {
       if (kind === "terms") {
         const data = termSchema.parse(body);
         if (id) {
-          const current = await db.selectFrom("academic_terms").selectAll().where("id", "=", id).where("school_id", "=", schoolId).executeTakeFirst();
+          const current = await db.selectFrom("academic_terms").selectAll().where("id", "=", id).where("school_id", "=", schoolId).where("calendar_id", "is", null).executeTakeFirst();
           if (!current) throw new NotFoundException();
           if (current.revision !== controls.expected_revision) throw new ConflictException("This term changed after you opened it. Refresh and review the latest values.");
           if (normalizeAcademicYear(current.academic_year) !== data.academic_year) throw new CatalogueRuleRefusal("Create a new term to change the academic year.");
@@ -389,13 +389,13 @@ export class OperationsService {
           const termId = data.planning_term_id;
           if (!termId || termId === currentTermId) return;
           const term = await db.selectFrom("academic_terms").select(["academic_year", "is_active"])
-            .where("id", "=", termId).where("school_id", "=", schoolId).forShare().executeTakeFirst();
+            .where("id", "=", termId).where("school_id", "=", schoolId).where("calendar_id", "is", null).forShare().executeTakeFirst();
           if (!term?.is_active || normalizeAcademicYear(term.academic_year) !== data.academic_year) {
             throw new CatalogueRuleRefusal("Choose an active term from this institution and academic year.");
           }
         };
         if (id) {
-          const current = await db.selectFrom("class_sections").selectAll().where("id", "=", id).where("school_id", "=", schoolId).executeTakeFirst();
+          const current = await db.selectFrom("class_sections").selectAll().where("id", "=", id).where("school_id", "=", schoolId).where("calendar_id", "is", null).executeTakeFirst();
           if (!current) throw new NotFoundException();
           if (current.revision !== controls.expected_revision) throw new ConflictException("This class changed after you opened it. Refresh and review the latest values.");
           if (normalizeAcademicYear(current.academic_year) !== data.academic_year) throw new CatalogueRuleRefusal("Create a new class for the next academic year.");

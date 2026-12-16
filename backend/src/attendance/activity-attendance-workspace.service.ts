@@ -135,8 +135,10 @@ export class ActivityAttendanceWorkspaceService {
       }
       const ready = this.academic && (await sql<{ready:boolean}>`SELECT to_regclass(format('%I.%I',current_schema(),'activity_attendance_context_receipts')) IS NOT NULL AS ready`.execute(this.db)).rows[0]?.ready;
       if (ready) for (const item of page) if (item.source_kind==='daily_class' || item.source_kind==='scheduled_session') {
+        const [classId, termId] = item.source_kind === "daily_class"
+          ? item.id.slice("legacy:daily_class:".length).split(":") : [];
         const prepared = item.source_kind==='daily_class'
-          ? await this.academic.prepareDaily(user,schoolId,item.id.slice('legacy:daily_class:'.length).split(':')[0]!,date,true)
+          ? await this.academic.prepareDaily(user,schoolId,classId!,date,true,termId)
           : await this.db.transaction().execute((tx) => this.academic!.prepareSessionInTransaction(tx,user,schoolId,item.id.slice('legacy:scheduled_session:'.length),true));
         this.setAcademicSummary(item, await this.attendance.detail(user,schoolId,prepared.register_id));
       }
@@ -152,9 +154,7 @@ export class ActivityAttendanceWorkspaceService {
       .map(item => [item.id, item]));
     if (academic.size === 0) return;
     const linked = (await sql<{ id: string; queue_key: string }>`WITH retained AS (
-      SELECT link.register_id AS id, CASE WHEN link.source_kind='daily_class'
-        THEN 'legacy:daily_class:'||occurrence.context_ref::text||':'||occurrence.local_date::text
-        ELSE 'legacy:scheduled_session:'||link.source_id END AS queue_key
+      SELECT link.register_id AS id, 'legacy:'||link.source_kind||':'||link.source_id AS queue_key
       FROM activity_attendance_source_contexts link
       JOIN activity_attendance_registers register ON register.school_id=link.school_id AND register.id=link.register_id
       JOIN schedule_activity_occurrences occurrence ON occurrence.school_id=register.school_id AND occurrence.id=register.occurrence_id
@@ -217,7 +217,7 @@ export class ActivityAttendanceWorkspaceService {
       const times = timesByIndex.get(index)!;
       const sessionId = "session_id" in row ? String(row.session_id) : null;
       const sourceKind = sessionId ? "scheduled_session" : "daily_class";
-      const sourceId = sessionId ?? `${row.class_section_id}:${date}`;
+      const sourceId = sessionId ?? `${row.class_section_id}:${row.term_id}:${date}`;
       const href = `/areas/attendance/registers?date=${date}&${sessionId ? `session_id=${sessionId}` : `class_section_id=${row.class_section_id}`}`;
       results.push({ id: `legacy:${sourceKind}:${sourceId}`, occurrence_id: `legacy:${sourceId}`,
         title: sessionId ? "subject_name" in row ? `${String(row.subject_name)} · ${row.class_name}` : row.class_name : `${row.class_name} daily attendance`,

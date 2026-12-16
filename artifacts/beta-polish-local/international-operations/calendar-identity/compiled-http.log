@@ -1,0 +1,20 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/visit-onboarding-http.integration.test.ts (1 test) 2528ms
+   ✓ Current compiled visitor registration through ordinary application guards > authenticates a new neutral visitor, admits only exact registered views and denies management/private organiser access  2517ms
+ ✓ test/institution-first-setup-http.integration.test.ts (4 tests) 1374ms
+ ✓ test/academic-offering-http.integration.test.ts (5 tests) 9806ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > creates a department-linked programme and binds a course while preserving its reporting key  1777ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > uses the exact course room campus for term admission and rechecks the rule at publication  1061ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > publishes lab batches using the dated intersection and retains the captured roster after group edits  1370ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > plans, amends and completes a course practical through the ordinary exam API using frozen canonical learners  2826ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > publishes nonempty course rosters and a multi-course GPA report with current authority, legacy opt-in compatibility and own-person privacy  2082ms
+ ✓ test/academic-catalogue-recovery-http.integration.test.ts (5 tests) 2558ms
+   ✓ academic catalogue recovery through the current compiled ordinary HTTP application > lets a fresh founder prepare a year, activate a legacy term, review attendance and enroll learners  583ms
+   ✓ academic catalogue recovery through the current compiled ordinary HTTP application > preserves exact accepted receipts across later edits, proves stale refusal and rechecks permissions and session revocation  305ms
+   ✓ academic catalogue recovery through the current compiled ordinary HTTP application > atomically saves a room with the class and replays both without duplicating placement  534ms
+
+ Test Files  4 passed (4)
+      Tests  15 passed (15)
+   Start at  01:11:05
+   Duration  18.56s (transform 969ms, setup 0ms, collect 1.88s, tests 16.26s, environment 0ms, prepare 90ms)

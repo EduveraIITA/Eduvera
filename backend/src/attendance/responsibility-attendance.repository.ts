@@ -108,14 +108,15 @@ export class ResponsibilityAttendanceRepository {
         END AS availability_reason
       FROM class_sections section
       JOIN academic_terms term ON term.school_id=section.school_id AND term.academic_year=section.academic_year
-        AND ${input.date}::date BETWEEN term.starts_on AND term.ends_on
+        AND term.calendar_id IS NOT DISTINCT FROM section.calendar_id AND term.period_kind='teaching'
       LEFT JOIN lessons lesson ON lesson.class_section_id=section.id AND lesson.term_id=term.id
       LEFT JOIN records record ON record.class_section_id=section.id AND record.term_id=term.id
       LEFT JOIN attendance_registers register ON register.class_section_id=section.id
         AND register.term_id=term.id AND register.date=${input.date}::date
       LEFT JOIN users submitter ON submitter.id=register.submitted_by
       WHERE section.school_id=${input.school_id}::uuid
-        AND (COALESCE(lesson.instructional_slots,0)>0 OR register.id IS NOT NULL)
+        AND ((COALESCE(lesson.instructional_slots,0)>0 AND ${input.date}::date BETWEEN term.starts_on AND term.ends_on)
+          OR register.id IS NOT NULL)
         AND (${input.access.view_all} OR section.id=ANY(${sql.val([...input.access.view_class_ids])}::uuid[]))
       ORDER BY lesson.starts_at NULLS LAST,section.grade,section.section
     `.execute(this.db);

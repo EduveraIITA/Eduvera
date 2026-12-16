@@ -38,7 +38,21 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
       .innerJoin('institution_campuses as campus', join => join.onRef('campus.id', '=', 'space.campus_id').onRef('campus.school_id', '=', 'space.school_id'))
       .select(['space.campus_id', 'campus.timezone']).where('space.id', '=', exam.replacement.id).executeTakeFirstOrThrow();
     const course = f.courses.find(item => item.id === f.source.id)!;
-    const { revision: termRevision } = await db.selectFrom('academic_terms').select('revision').where('id', '=', course.term_id).executeTakeFirstOrThrow();
+    const baseTerm = await db.selectFrom('academic_terms').selectAll()
+      .where('id', '=', course.term_id).executeTakeFirstOrThrow();
+    const termRevision = baseTerm.revision;
+    const calendar = await db.insertInto('academic_calendars')
+      .values({ school_id: f.schoolId, name: 'Faculty calendar' }).returning('id').executeTakeFirstOrThrow();
+    const parallelPeriod = await db.insertInto('academic_terms').values({
+      school_id: f.schoolId, calendar_id: calendar.id, academic_year: baseTerm.academic_year,
+      name: baseTerm.name, starts_on: baseTerm.starts_on, ends_on: baseTerm.ends_on, attendance_threshold: baseTerm.attendance_threshold,
+    }).returning('id').executeTakeFirstOrThrow();
+    const scopedClass = await db.insertInto('class_sections').values({
+      school_id: f.schoolId, calendar_id: calendar.id, academic_year: baseTerm.academic_year, grade: 'Year 1', section: 'B',
+    }).returning('id').executeTakeFirstOrThrow();
+    const calendarCandidates = async (connection: DatabaseService) => (await sql<{ term_id: string }>`
+      SELECT term_id FROM academic_class_teaching_period_candidates(
+        ${f.schoolId}::uuid,${scopedClass.id}::uuid,${f.date(4)}::date)`.execute(connection)).rows;
 
     const counts=async(connection:DatabaseService)=>(await sql<{assessments:number;candidates:number;attendance:number;results:number;publications:number;reports:number;events:number;commands:number}>`SELECT
       (SELECT count(*)::int FROM assessments WHERE school_id=${f.schoolId}::uuid) AS assessments,
@@ -63,6 +77,10 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
       };
       const branch=await open(),sibling=await open();
       await branch.run(async()=>{
+        expect(await calendarCandidates(branch.connection)).toEqual([{ term_id: parallelPeriod.id }]);
+        await branch.connection.updateTable('academic_terms').set({ starts_on: f.date(5) })
+          .where('id', '=', parallelPeriod.id).where('school_id', '=', f.schoolId).execute();
+        expect(await calendarCandidates(branch.connection)).toEqual([]);
         const edit = { ...programme, request_id: randomUUID(), expected_revision: 1, name: "Branch Data Engineering" };
         expect(await branch.offerings.saveProgramme(f.owner, programmeId, edit)).toMatchObject({ id: programmeId, revision: 2 });
         expect(await branch.offerings.saveProgramme(f.owner, programmeId, edit)).toMatchObject({ id: programmeId, revision: 2 });
@@ -175,6 +193,7 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
           .toMatchObject({ academic_context: { programme_id: null, programme_key: programme.code, contact_hours: null } });
       }
       for (const connection of [db, sibling.connection]) {
+        expect(await calendarCandidates(connection)).toEqual([{ term_id: parallelPeriod.id }]);
         expect((await sql`SELECT id FROM schedule_versions WHERE id=${labPlanId}::uuid`.execute(connection)).rows).toEqual([]);
         expect(await connection.selectFrom('institution_campuses').select('timezone')
           .where('school_id', '=', f.schoolId).where('id', '=', labCampus).executeTakeFirstOrThrow()).toEqual({ timezone: originalLabZone });

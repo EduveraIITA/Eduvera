@@ -50,7 +50,7 @@ export interface PlanOptions {
     name: string;
     room_number: string;
     campus_id?: string | null;
-    term_id: string;
+    term_id: string | null; term_ambiguous?: boolean;
     plan_id: string | null;
     revision: number | null;
     draft_version: number | null;

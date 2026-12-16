@@ -35,6 +35,7 @@ import { ClassPracticeService } from "./class-practice.service.js";
 import {lockSchedule,protectPublishedPlans} from '../day-plans/schedule.js';
 import { assertSpacesNotResidential } from '../common/campus-space-use.js';
 import { attendanceDayPolicy, attendanceWorkspace } from '../attendance/attendance-workspace.js';
+import { resolveAcademicAttendancePeriod } from '../attendance/academic-attendance-period.js';
 import { principalHomeSummaryContract, type PrincipalHomeSummary } from './principal-home-summary.js';
 import { findAttendanceStudents, studentAttendanceInput, studentAttendanceSearch } from '../attendance/student-attendance.js';
 import { OperatingDayService } from "../operating-day/operating-day.service.js";
@@ -2515,24 +2516,22 @@ export class SchoolService {
     };
   }
 
-  async teacherAttendanceScreen(user: AuthUser, classSectionId: string | undefined, selectedDateValue?: string,database:Db=this.db) {
+  async teacherAttendanceScreen(user: AuthUser, classSectionId: string | undefined, selectedDateValue?: string,database:Db=this.db, retainedTermId?: string) {
     if (!classSectionId) throw new BadRequestException("class_section_id is required.");
     const target = await database.selectFrom("class_sections").select("school_id").where("id", "=", classSectionId).executeTakeFirst();
     if (!target) throw new NotFoundException("Class section not found.");
     const selectedDate = selectedDateValue ?? await this.schoolLocalDate(target.school_id,database);
     if (!datePattern.test(selectedDate)) throw new BadRequestException("Use ISO date format YYYY-MM-DD.");
+    const membership = await this.requireSchoolRole(user, ["staff", "admin"], target.school_id,database);
+    const termId = await resolveAcademicAttendancePeriod(database, target.school_id, classSectionId, selectedDate, retainedTermId);
     const section = await database.selectFrom("class_sections as cs")
       .innerJoin("academic_terms as t", (join) => join
         .onRef("t.school_id", "=", "cs.school_id")
-        .onRef("t.academic_year", "=", "cs.academic_year"))
+        .on("t.id", "=", termId))
       .select(["cs.id", "cs.school_id", "cs.grade", "cs.section", "cs.cohort_kind", "cs.room_number", "cs.board", "t.id as term_id", "t.name as term_name", "t.academic_year", "t.starts_on", "t.ends_on"])
       .where("cs.id", "=", classSectionId)
-      .where("t.starts_on", "<=", selectedDate)
-      .where("t.ends_on", ">=", selectedDate)
-      .orderBy("t.starts_on", "desc")
       .executeTakeFirst();
     if (!section) throw new NotFoundException("Class section not found.");
-    const membership = await this.requireSchoolRole(user, ["staff", "admin"], section.school_id,database);
     if (membership.role !== "admin") {
       const substitute=(await sql`SELECT id FROM effective_school_schedule(${section.school_id}::uuid,${selectedDate}::date) WHERE class_section_id=${classSectionId}::uuid AND term_id=${section.term_id}::uuid AND teacher_user_id=${user.id}::uuid AND NOT cancelled AND coverage_status='accepted' LIMIT 1`.execute(database)).rows[0];
       const scoped=(await sql<{allowed:boolean}>`SELECT staff_has_class_permission(${section.school_id}::uuid,${user.id}::uuid,'attendance.view',${classSectionId}::uuid,${selectedDate}::date) AS allowed`.execute(database)).rows[0]?.allowed;
@@ -2543,7 +2542,7 @@ export class SchoolService {
         u.first_name, u.last_name, ar.id AS attendance_id, ar.status, ar.remarks,
         ar.revision AS attendance_revision, ar.updated_at
       FROM enrollments e JOIN students st ON st.id=e.student_id JOIN school_people u ON u.id=st.person_id
-      LEFT JOIN attendance_records ar ON ar.student_id=st.id AND ar.date=${selectedDate}::date
+      LEFT JOIN attendance_records ar ON ar.student_id=st.id AND ar.class_section_id=e.class_section_id AND ar.date=${selectedDate}::date
       WHERE e.class_section_id=${classSectionId}::uuid AND e.term_id=${section.term_id}::uuid AND e.is_active
         AND e.enrolled_on<=${selectedDate}::date
       ORDER BY e.roll_number
@@ -2736,14 +2735,19 @@ export class SchoolService {
 
   /** Shared accepted writer + caller's durable capture receipt commit together. */
   async saveTeacherAttendanceInTransaction(tx: Transaction<Database>, user: AuthUser, body: unknown,
-    request: AuthenticatedRequest, capture?: AcademicParticipationCapture, single = false) {
+    request: AuthenticatedRequest, capture?: AcademicParticipationCapture, single = false, expectedTermId?: string) {
     if (!this.participation) throw new ConflictException("The shared attendance adapter is unavailable.");
     const input = single ? attendanceBulkSchema.extend({records: z.array(z.object({student_id: z.string().uuid(),
       status: z.enum(["present","absent","late","excused","half_day"]),remarks: z.string().trim().max(500).optional()})).min(1).max(2000)}).parse(body)
       : attendanceBulkSchema.parse(body);
+    const target = await tx.selectFrom("class_sections").select("school_id").where("id", "=", input.class_section_id).executeTakeFirst();
+    if (!target) throw new NotFoundException("Class section not found.");
+    await lockSchedule(tx, target.school_id);
     const screen = await this.teacherAttendanceScreen(user, input.class_section_id, input.date,tx);
+    if (expectedTermId && screen.class.term_id !== expectedTermId)
+      throw new ConflictException("The register teaching period changed. Review the retained attendance capture.");
     const accepted = await this.participation.saveDailyRecordsInTransaction(tx, user, screen.class.school_id,
-      input.class_section_id, input.date, input, request, single, capture);
+      input.class_section_id, input.date, input, request, single, capture, screen.class.term_id);
     if ("legacy_result" in accepted) return accepted.legacy_result as typeof screen;
     const register = (await sql<{ id: string; state: "draft" | "submitted" | "locked"; revision: number; submitted_by: string | null;
       submitted_at: Date | null; locked_by: string | null; locked_at: Date | null; reopened_by: string | null; reopened_at: Date | null;
@@ -2873,16 +2877,8 @@ export class SchoolService {
     if (!idempotencyKey || !/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
       throw new BadRequestException("A valid Idempotency-Key header (8–128 safe characters) is required.");
     }
-    const section = await this.db.selectFrom("class_sections as section")
-      .innerJoin("academic_terms as term", (join) => join
-        .onRef("term.school_id", "=", "section.school_id")
-        .onRef("term.academic_year", "=", "section.academic_year"))
-      .select(["section.school_id", "section.id as class_section_id", "term.id as term_id"])
-      .where("section.id", "=", data.class_section_id)
-      .where("term.starts_on", "<=", data.date)
-      .where("term.ends_on", ">=", data.date)
-      .orderBy("term.starts_on", "desc")
-      .executeTakeFirst();
+    const section = await this.db.selectFrom("class_sections").select("school_id")
+      .where("id", "=", data.class_section_id).executeTakeFirst();
     if (!section) throw new NotFoundException("Class section and term were not found for this attendance date.");
     const membership = await this.db.selectFrom("school_memberships")
       .select(["role", "is_active"])
@@ -2933,10 +2929,12 @@ export class SchoolService {
       if (new Set(data.records.map((record) => record.student_id)).size !== data.records.length) {
         throw new BadRequestException("A student may only appear once in an attendance capture.");
       }
+      await lockSchedule(tx, section.school_id);
+      const termId = await resolveAcademicAttendancePeriod(tx, section.school_id, data.class_section_id, data.date);
       const created = await tx.insertInto("attendance_capture_batches").values({
         school_id: section.school_id,
         class_section_id: data.class_section_id,
-        term_id: section.term_id,
+        term_id: termId,
         date: data.date,
         source: data.source,
         source_reference: data.source_reference,
@@ -2965,7 +2963,7 @@ export class SchoolService {
         school_id: section.school_id,
         student_id: record.student_id,
         class_section_id: data.class_section_id,
-        term_id: section.term_id,
+        term_id: termId,
         date: data.date,
         observed_status: record.status,
         remarks: record.remarks,
@@ -3039,7 +3037,7 @@ export class SchoolService {
     if (batch.status !== "pending") {
       // A retained receipt is not a lasting access grant after responsibility
       // or institution membership changes.
-      if (batch.status === "accepted") await this.teacherAttendanceScreen(user, data.class_section_id, data.date);
+      if (batch.status === "accepted") await this.teacherAttendanceScreen(user, data.class_section_id, data.date, this.db, batch.term_id);
       return this.attendanceCaptureResult(batch.id);
     }
 
@@ -3055,7 +3053,7 @@ export class SchoolService {
       userId: user.id,
       schoolId: section.school_id,
       classSectionId: data.class_section_id,
-      termId: section.term_id,
+      termId: batch.term_id,
       date: data.date,
       rosterFingerprint: data.roster_fingerprint,
       rosterCount: data.records.length,
@@ -3081,7 +3079,7 @@ export class SchoolService {
       const assignment = await sql<{ assigned: boolean }>`SELECT EXISTS(
         SELECT 1 FROM effective_school_schedule(${section.school_id}::uuid,${data.date}::date) slot
         WHERE slot.class_section_id=${data.class_section_id}::uuid
-          AND slot.term_id=${section.term_id}::uuid
+          AND slot.term_id=${batch.term_id}::uuid
           AND slot.teacher_user_id=${user.id}::uuid
           AND NOT slot.cancelled AND slot.coverage_status IN ('not_required','accepted')
       ) AS assigned`.execute(this.db);
@@ -3094,7 +3092,7 @@ export class SchoolService {
       .select("enrollment.student_id")
       .where("student.school_id", "=", section.school_id)
       .where("enrollment.class_section_id", "=", data.class_section_id)
-      .where("enrollment.term_id", "=", section.term_id)
+      .where("enrollment.term_id", "=", batch.term_id)
       .where("enrollment.is_active", "=", true)
       .where("enrollment.enrolled_on", "<=", data.date)
       .orderBy("enrollment.student_id")
@@ -3102,7 +3100,7 @@ export class SchoolService {
     const currentFingerprint = attendanceRosterFingerprint({
       schoolId: section.school_id,
       classSectionId: data.class_section_id,
-      termId: section.term_id,
+      termId: batch.term_id,
       date: data.date,
       studentIds: currentRoster.map((row) => row.student_id),
     });
@@ -3111,7 +3109,7 @@ export class SchoolService {
     }
     const register = await this.db.selectFrom("attendance_registers").select("revision")
       .where("class_section_id", "=", data.class_section_id)
-      .where("term_id", "=", section.term_id)
+      .where("term_id", "=", batch.term_id)
       .where("date", "=", data.date)
       .executeTakeFirst();
     const currentRevision = Number(register?.revision ?? 0);
@@ -3127,7 +3125,7 @@ export class SchoolService {
         const currentBatch = await tx.selectFrom("attendance_capture_batches").select(["id", "status"])
           .where("id", "=", batch.id).forUpdate().executeTakeFirstOrThrow();
         if (currentBatch.status === "accepted") {
-          await this.teacherAttendanceScreen(user, data.class_section_id, data.date);
+          await this.teacherAttendanceScreen(user, data.class_section_id, data.date, tx, batch.term_id);
           return this.attendanceCaptureResult(batch.id, tx);
         }
         if (currentBatch.status === "rejected") throw new ConflictException("This capture was rejected. Review its latest decision.");
@@ -3135,7 +3133,7 @@ export class SchoolService {
           class_section_id: data.class_section_id, date: data.date, expected_revision: data.expected_revision,
           photo_session_id: data.photo_session_id, reason: data.reason, records: data.records,
         }, request, { capture_channel: data.source === "live_app" ? "human_roll_call" : "offline_paper",
-          observed_at: new Date(batch.observed_at), evidence_refs: [`attendance_capture_batch:${batch.id}`] });
+          observed_at: new Date(batch.observed_at), evidence_refs: [`attendance_capture_batch:${batch.id}`] }, false, batch.term_id);
         const participation = await findParticipationAcceptance(tx, section.school_id, user.id, idempotencyKey);
         if (!participation) throw new ConflictException("The capture's accepted attendance command could not be resolved. No decision was committed.");
         const acceptedResult = { ...result, latest_capture: { id: batch.id, source: data.source,
@@ -3253,6 +3251,8 @@ export class SchoolService {
     }
 
     const screen = await this.teacherAttendanceScreen(user, review.class_section_id, review.date);
+    if (screen.class.term_id !== review.term_id)
+      throw new ConflictException("The register teaching period changed. Review the retained attendance capture.");
     if (screen.register.revision !== data.expected_revision) {
       throw new ConflictException({ message: "The register changed after this review opened. Reload the queue before applying the observation.", code: "revision_conflict", current_revision: screen.register.revision });
     }
@@ -3284,7 +3284,7 @@ export class SchoolService {
           reason: `Reconciled ${review.source.replace("_", " ")} observation: ${data.reason}`,
           records: observations.map((item) => ({ student_id: item.student_id, status: item.observed_status, remarks: item.remarks })),
         }, request, { capture_channel: review.source === "live_app" ? "human_roll_call" : "offline_paper",
-          observed_at: new Date(review.observed_at), evidence_refs: [`attendance_capture_batch:${review.batch_id}`] });
+          observed_at: new Date(review.observed_at), evidence_refs: [`attendance_capture_batch:${review.batch_id}`] }, false, review.term_id);
         const participation = await findParticipationAcceptance(tx, review.school_id, user.id, reconciliationKey);
         if (!participation) throw new ConflictException("The reviewed attendance command could not be resolved. No decision was committed.");
         const accepted = { ...result, latest_capture: { id: review.batch_id, source: review.source,
@@ -3534,7 +3534,7 @@ export class SchoolService {
     const membership = await this.requireSchoolRole(user, ["admin"]);
     const terms = await this.db.selectFrom("academic_terms")
       .select(["id", "academic_year", "name", "starts_on", "ends_on", "is_active"])
-      .where("school_id", "=", membership.school_id)
+      .where("school_id", "=", membership.school_id).where("calendar_id", "is", null)
       .orderBy("starts_on", "desc")
       .execute();
     const selectedTerm = requestedTermId
@@ -3548,7 +3548,7 @@ export class SchoolService {
       };
     }
     const [classes, subjects, teachers, slots, calendarExceptions, coverage, schoolDate] = await Promise.all([
-      this.db.selectFrom("class_sections").selectAll().where("school_id", "=", membership.school_id).where("academic_year", "=", selectedTerm.academic_year).orderBy("grade").orderBy("section").execute(),
+      this.db.selectFrom("class_sections").selectAll().where("school_id", "=", membership.school_id).where("academic_year", "=", selectedTerm.academic_year).where("calendar_id", "is", null).orderBy("grade").orderBy("section").execute(),
       this.db.selectFrom("subjects").select(["id", "code", "name", "short_name", "color"]).where("school_id", "=", membership.school_id).orderBy("name").execute(),
       this.db.selectFrom("school_memberships as m").innerJoin("users as u", "u.id", "m.user_id").select(["u.id", "u.first_name", "u.last_name"]).where("m.school_id", "=", membership.school_id).where("m.role", "=", "staff").where("m.is_active", "=", true).execute(),
       sql<any>`SELECT ts.*, cs.grade, cs.section, cs.cohort_kind, s.name AS subject_name, u.first_name, u.last_name FROM timetable_slots ts JOIN class_sections cs ON cs.id=ts.class_section_id LEFT JOIN subjects s ON s.id=ts.subject_id LEFT JOIN users u ON u.id=ts.teacher_user_id WHERE cs.school_id=${membership.school_id}::uuid AND ts.term_id=${selectedTerm.id}::uuid ORDER BY ts.weekday,ts.period_number,cs.grade,cs.section`.execute(this.db),
@@ -4126,11 +4126,17 @@ export class SchoolService {
     const section = await this.db.selectFrom("class_sections").selectAll().where("id", "=", data.class_section_id).executeTakeFirst();
     if (!section) throw new NotFoundException("Class section not found.");
     const membership = await this.requireSchoolRole(user, ["admin"], section.school_id);
-    const term = await this.db.selectFrom("academic_terms").select(["id", "academic_year"]).where("school_id", "=", membership.school_id)
-      .$if(Boolean(data.term_id), (query) => query.where("id", "=", data.term_id!))
-      .$if(!data.term_id, (query) => query.where("academic_year", "=", section.academic_year).where("is_active", "=", true))
-      .executeTakeFirst();
-    if (!term || term.academic_year !== section.academic_year) throw new NotFoundException("The selected term is not available for this class.");
+    const candidates = await this.db.selectFrom("academic_terms").select(["id"])
+      .where("school_id", "=", membership.school_id)
+      .where("calendar_id", section.calendar_id === null ? "is" : "=", section.calendar_id)
+      .where("academic_year", "=", section.academic_year).where("period_kind", "=", "teaching")
+      .$if(Boolean(data.term_id), query => query.where("id", "=", data.term_id!))
+      .$if(!data.term_id, query => query.where("is_active", "=", true))
+      .$if(!data.term_id && !!section.planning_term_id, query => query.where("id", "=", section.planning_term_id!))
+      .limit(2).execute();
+    if (candidates.length > 1) throw new ConflictException("Choose the teaching period for this timetable slot.");
+    const term = candidates[0];
+    if (!term) throw new NotFoundException("The selected term is not available for this class.");
     if (data.subject_id) {
       const subject = await this.db.selectFrom("subjects").select("id")
         .where("id", "=", data.subject_id).where("school_id", "=", membership.school_id)
@@ -4184,8 +4190,12 @@ export class SchoolService {
     if (!current) throw new NotFoundException("Timetable slot not found.");
     const membership = await this.requireSchoolRole(user, ["admin"], current.school_id);
     if (data.term_id && data.term_id !== current.term_id) throw new BadRequestException("Move periods between terms by copying the timetable into the selected term.");
-    const section = await this.db.selectFrom("class_sections").select("id").where("id", "=", data.class_section_id).where("school_id", "=", membership.school_id).executeTakeFirst();
-    if (!section) throw new BadRequestException("Selected class does not belong to this school.");
+    const section = await this.db.selectFrom("class_sections as section").innerJoin("academic_terms as period", join => join
+      .onRef("period.school_id", "=", "section.school_id").onRef("period.academic_year", "=", "section.academic_year")
+      .on(sql<boolean>`period.calendar_id IS NOT DISTINCT FROM section.calendar_id`))
+      .select("section.id").where("section.id", "=", data.class_section_id).where("section.school_id", "=", membership.school_id)
+      .where("period.id", "=", current.term_id).where("period.period_kind", "=", "teaching").executeTakeFirst();
+    if (!section) throw new BadRequestException("Choose a class in the same academic calendar and year as this teaching period.");
     if (data.subject_id) {
       const subject = await this.db.selectFrom("subjects").select("id")
         .where("id", "=", data.subject_id).where("school_id", "=", membership.school_id)
@@ -4270,10 +4280,11 @@ export class SchoolService {
     const data = timetableCopyDaySchema.parse(body);
     const membership = await this.requireSchoolRole(user, ["admin"]);
     const [term, section] = await Promise.all([
-      this.db.selectFrom("academic_terms").select(["id", "academic_year"]).where("id", "=", data.term_id).where("school_id", "=", membership.school_id).executeTakeFirst(),
-      this.db.selectFrom("class_sections").select(["id", "academic_year"]).where("id", "=", data.class_section_id).where("school_id", "=", membership.school_id).executeTakeFirst(),
+      this.db.selectFrom("academic_terms").select(["id", "academic_year", "calendar_id", "period_kind"]).where("id", "=", data.term_id).where("school_id", "=", membership.school_id).executeTakeFirst(),
+      this.db.selectFrom("class_sections").select(["id", "academic_year", "calendar_id"]).where("id", "=", data.class_section_id).where("school_id", "=", membership.school_id).executeTakeFirst(),
     ]);
-    if (!term || !section || term.academic_year !== section.academic_year) throw new BadRequestException("The selected class and term do not match.");
+    if (!term || !section || term.academic_year !== section.academic_year
+      || term.calendar_id !== section.calendar_id || term.period_kind !== "teaching") throw new BadRequestException("The selected class and term do not match.");
     return this.db.transaction().execute(async (tx) => {
       await lockSchedule(tx, membership.school_id);
       await requireLegacyTimetable(tx,section.id,term.id);

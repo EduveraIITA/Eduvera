@@ -78,6 +78,27 @@ without a confirmed location. Teacher month and year totals use the selected
 campus. Exact period and assignment links remain readable in their owning
 scope, including when the period falls outside the filter.
 
+## Calendar identity migration
+
+Academic terms remain the authoritative period records. A legacy null calendar
+reference denotes the institution calendar, whose stable identity is the
+institution ID. A named calendar is owned by the same institution. Teaching,
+grading and intake periods can share names and dates across their declared
+scope. The additive migration preserves existing IDs, year spellings,
+revisions, published references and command hashes. Default calendar uniqueness
+keeps its original duplicate responses. Simulation preserves the logical names
+of the copied uniqueness guards, including standalone partial indexes, so the
+ordinary catalogue owner keeps the same durable duplicate refusal after capture.
+
+Daily Plan resolves a class against teaching periods from its own calendar and
+year. An applicable planning term selected on the class resolves an overlapping
+legacy period. When no such choice resolves the overlap, the class stays visible
+with an action to review it in Academic structure. Existing plans keep the
+exact period stored on the plan. The default year planner does not treat other
+calendars as conflicts. The ordinary editor still prepares the institution
+calendar. Creation and activation of named calendars through product workflows,
+and rollout to the other period consumers, remain open.
+
 ## Campus term windows
 
 Institution administrators can choose a term and active campus under

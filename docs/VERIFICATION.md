@@ -81,6 +81,33 @@ checks, the backend build and Simulation conformance revision 571 verified this
 slice. Native-device and complete multi-calendar acceptance remain separate.
 [Course clock evidence](../artifacts/beta-polish-local/international-operations/course-clocks/).
 
+Migration 353 applied to populated isolated PostgreSQL 17 data. A repeat run
+applied no additional migration. The migration test verifies original term IDs,
+revisions, year spelling and published references, scoped duplicate names and
+cross-tenant refusal. Daily Plan now presents unresolved overlaps for review and
+keeps its existing exact period once a plan exists.
+
+The new real-database attendance case reproduced a wrong-period selection when a
+parallel calendar had a newer period with the same name and year. It now verifies
+the exact class roster, follows the dated lesson when a planning default differs,
+and refuses an unresolved date-only choice before register creation. A selected
+world changes the class’s planning term and submits the
+existing register under its original term. The Live and sibling registers stay
+draft. The catalogue regression also exercised duplicate class and term refusals
+in a captured world after migration 353 changed those keys to partial indexes.
+Simulation now preserves their logical names, so duplicate commands retain the
+same typed refusal on retry.
+
+The calendar checkpoint passed 92 tests in 13 focused backend suites, 15 tests
+through the isolated compiled HTTP application and 2,383 mobile tests. Both type
+checks, the backend build and Simulation conformance revision 575 passed. An
+additional Progressive Attendance suite still has the same two failures on this
+checkpoint and on baseline `067cc27`. They cover the founder’s teaching-staff
+count and the fixture’s expected pre-repair permissions. The delivery record
+covers named calendar authoring and the downstream consumers. This checkpoint
+has no fresh rendered-device or deployment acceptance.
+[Calendar and attendance evidence](../artifacts/beta-polish-local/international-operations/calendar-identity/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

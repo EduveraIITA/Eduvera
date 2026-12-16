@@ -7,6 +7,7 @@ import type { Database } from "../database/types.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { lockSchedule } from "../day-plans/schedule.js";
 import { attendanceDayPolicy } from "./attendance-workspace.js";
+import { resolveAcademicAttendancePeriod } from "./academic-attendance-period.js";
 import { activityOccurrenceId } from "../schedule-planning/activity-occurrence.engine.js";
 import { participationRosterFingerprint, type ParticipationStatus, type ParticipationCaptureSources } from "./activity-attendance.contracts.js";
 import { ActivityAttendanceService } from "./activity-attendance.service.js";
@@ -63,13 +64,13 @@ export class AcademicParticipationBridge {
   }
 
   private async affectedEnrollmentRegisters(tx: Tx,schoolId: string,targets: EnrollmentRosterTarget[]) {
-    type Row = { id: string; class_id: string; date: string; state: string; source_kind: AcademicKind };
-    const daily = (await sql<Row>`SELECT register.id,register.class_section_id AS class_id,
+    type Row = { id: string; class_id: string; term_id: string; date: string; state: string; source_kind: AcademicKind };
+    const daily = (await sql<Row>`SELECT register.id,register.class_section_id AS class_id,register.term_id,
         register.date::text,register.state,'daily_class'::text AS source_kind FROM attendance_registers register
       JOIN jsonb_to_recordset(${JSON.stringify(targets)}::jsonb) scope(class_id uuid,term_id uuid,effective_on date)
         ON scope.class_id=register.class_section_id AND scope.term_id=register.term_id AND register.date>=scope.effective_on
       WHERE register.school_id=${schoolId}::uuid ORDER BY register.class_section_id,register.date,register.id FOR UPDATE OF register`.execute(tx)).rows;
-    const sessions = (await sql<Row>`SELECT register.id,register.class_section_id AS class_id,register.session_date::text AS date,
+    const sessions = (await sql<Row>`SELECT register.id,register.class_section_id AS class_id,register.term_id,register.session_date::text AS date,
         register.state,'scheduled_session'::text AS source_kind FROM attendance_session_registers register
       JOIN jsonb_to_recordset(${JSON.stringify(targets)}::jsonb) scope(class_id uuid,term_id uuid,effective_on date)
         ON scope.class_id=register.class_section_id AND scope.term_id=register.term_id AND register.session_date>=scope.effective_on
@@ -86,7 +87,7 @@ export class AcademicParticipationBridge {
     if (registers.some(register => register.state === "locked")) throw new ConflictException("An affected attendance register is locked. Reopen it before changing enrollment.");
     for (const register of registers) {
       await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${register.class_id}:${register.date}`},0))`.execute(tx);
-      const context = register.source_kind === "daily_class" ? await this.dailyContext(tx,schoolId,register.class_id,register.date)
+      const context = register.source_kind === "daily_class" ? await this.dailyContext(tx,schoolId,register.class_id,register.date,register.term_id)
         : await this.sessionContext(tx,schoolId,register.id);
       const imported = await this.import(tx,user,context);
       await sql`UPDATE activity_attendance_registers SET context_state='active',context_activated_at=COALESCE(context_activated_at,${executionNow()})
@@ -141,8 +142,7 @@ export class AcademicParticipationBridge {
     const changed: string[] = [];
     for (const day of days) {
       await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${leave.class_id}:${day.date}`},0))`.execute(tx);
-      const context = await this.dailyContext(tx,schoolId,leave.class_id,day.date);
-      if (context.term_id !== leave.term_id) throw new ConflictException("The leave term and daily academic context changed.");
+      const context = await this.dailyContext(tx,schoolId,leave.class_id,day.date,leave.term_id);
       const imported = await this.import(tx,user,context);
       await sql`UPDATE activity_attendance_registers SET context_state='active',context_activated_at=COALESCE(context_activated_at,${executionNow()})
         WHERE school_id=${schoolId}::uuid AND id=${imported.register_id}::uuid`.execute(tx);
@@ -166,10 +166,11 @@ export class AcademicParticipationBridge {
 
   /** Server adapter only: the caller retains capture/receipt locks in this transaction. */
   async saveDailyRecordsInTransaction(tx: Tx, user: AuthUser, schoolId: string, classId: string, date: string,
-    input: AcademicParticipationRecords, request: AuthenticatedRequest, single = false, capture?: AcademicParticipationCapture) {
+    input: AcademicParticipationRecords, request: AuthenticatedRequest, single = false, capture?: AcademicParticipationCapture,
+    termId?: string) {
     await lockSchedule(tx, schoolId);
     await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${classId}:${date}`},0))`.execute(tx);
-    const context = await this.dailyContext(tx, schoolId, classId, date);
+    const context = await this.dailyContext(tx, schoolId, classId, date, termId);
     await this.authorize(tx, user, context, "record");
     return this.saveRecords(tx, user, context, input, request, single, capture);
   }
@@ -269,7 +270,8 @@ export class AcademicParticipationBridge {
     }
   }
 
-  private async dailyContext(tx: Tx, schoolId: string, classId: string, date: string): Promise<SourceContext> {
+  private async dailyContext(tx: Tx, schoolId: string, classId: string, date: string, exactTermId?: string): Promise<SourceContext> {
+    const termId = await resolveAcademicAttendancePeriod(tx, schoolId, classId, date, exactTermId);
     const row = (await sql<{ term_id: string; title: string; timezone: string; starts_at: Date; ends_at: Date; instructional: boolean }>`
       SELECT term.id AS term_id,concat(academic_class_label(section.cohort_kind,section.grade,section.section),' daily attendance') AS title,school.timezone,
         (${date}::date::timestamp AT TIME ZONE school.timezone) AS starts_at,
@@ -277,9 +279,8 @@ export class AcademicParticipationBridge {
         EXISTS(SELECT 1 FROM effective_school_schedule_v4(school.id,${date}::date) slot WHERE slot.class_section_id=section.id
           AND slot.term_id=term.id AND NOT slot.cancelled AND slot.slot_type IN ('class','activity')) AS instructional
       FROM class_sections section JOIN schools school ON school.id=section.school_id
-      JOIN academic_terms term ON term.school_id=section.school_id AND term.academic_year=section.academic_year
-      WHERE section.school_id=${schoolId}::uuid AND section.id=${classId}::uuid
-        AND ${date}::date BETWEEN term.starts_on AND term.ends_on ORDER BY term.starts_on DESC LIMIT 1`.execute(tx)).rows[0];
+      JOIN academic_terms term ON term.school_id=section.school_id AND term.id=${termId}::uuid
+      WHERE section.school_id=${schoolId}::uuid AND section.id=${classId}::uuid`.execute(tx)).rows[0];
     if (!row) throw new NotFoundException("The class and date do not belong to an academic term in this institution.");
     const active = (await sql`SELECT 1 FROM activity_attendance_source_contexts WHERE school_id=${schoolId}::uuid
       AND source_kind='daily_class' AND source_id=${`${classId}:${row.term_id}:${date}`} AND state='active'`.execute(tx)).rows.length>0;
@@ -312,14 +313,14 @@ export class AcademicParticipationBridge {
       legacy_register_id: sessionId, instructional: true };
   }
 
-  async prepareDaily(user: AuthUser, schoolId: string, classId: string, date: string, activate = false) {
-    return this.db.transaction().execute((tx) => this.prepareDailyInTransaction(tx,user,schoolId,classId,date,activate));
+  async prepareDaily(user: AuthUser, schoolId: string, classId: string, date: string, activate = false, termId?: string) {
+    return this.db.transaction().execute((tx) => this.prepareDailyInTransaction(tx,user,schoolId,classId,date,activate,termId));
   }
 
-  async prepareDailyInTransaction(tx: Tx, user: AuthUser, schoolId: string, classId: string, date: string, activate = false) {
+  async prepareDailyInTransaction(tx: Tx, user: AuthUser, schoolId: string, classId: string, date: string, activate = false, termId?: string) {
     await lockSchedule(tx, schoolId);
     await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${classId}:${date}`},0))`.execute(tx);
-    const context = await this.dailyContext(tx, schoolId, classId, date);
+    const context = await this.dailyContext(tx, schoolId, classId, date, termId);
     await this.authorize(tx, user, context, "view");
     const imported = await this.import(tx,user,context);
     if (activate) {

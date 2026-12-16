@@ -1,3 +1,4 @@
+import { nativeCalendarValidDate } from '../lib/native-calendar';
 import { campusPlacementReturn } from '../lib/campus-placement-route';
 import { CampusTermWindows } from './CampusTermWindows';
 import { AcademicClassMatrix } from './AcademicClassMatrix';
@@ -30,6 +31,15 @@ import { ChoiceMenu, ControlButton, Disclosure, Facts, SegmentedControl } from '
 type Props = { href: string; onNavigate: (href: string) => void };
 const singular: Record<AcademicCatalogueKind, string> = { terms: 'term', classes: 'class', subjects: 'subject' };
 const defaultCaption: Record<AcademicCatalogueKind, string> = { terms: 'Terms', classes: 'Classes', subjects: 'Subjects' };
+function dailyPlanReturn(href: string) {
+  const params = new URLSearchParams(href.split('?')[1] ?? '');
+  const date = params.get('from_daily_plan_date'), classId = params.get('academic_edit');
+  if (params.getAll('academic_catalog').length !== 1 || params.get('academic_catalog') !== 'classes'
+    || params.getAll('academic_edit').length !== 1 || !academicCatalogueUuid(classId)
+    || params.getAll('from_daily_plan_date').length !== 1 || !date || !nativeCalendarValidDate(date)) return null;
+  return '/areas/timetable/planning/day?' + new URLSearchParams({ date, class: classId });
+}
+
 function metadata(kind: AcademicCatalogueKind, row: AcademicCatalogueRow, campusSetup?: InstitutionSetup, terms: readonly Term[] = []) {
   if (kind === 'terms') { const term = row as Term; return `${term.academic_year} · ${workspaceDateLabel(term.starts_on)} – ${workspaceDateLabel(term.ends_on)}\nAttendance minimum ${Number(term.attendance_threshold)}% · ${term.is_active ? 'Active' : 'Inactive'}`; }
   if (kind === 'classes') {
@@ -95,9 +105,10 @@ function AcademicCatalogueWorkspace({ href, onNavigate, schoolId, manifestCurren
     },
   });
   const placement = campusPlacementReturn(href, 'classes');
+  const dailyReturn = dailyPlanReturn(href);
   useEffect(() => {
-    if (saved && !writer.action && !writer.busy) navigation.complete(placement?.href ?? peopleAcademicHref(href, { academic_catalog: saved.kind, academic_edit: '' }));
-  }, [saved, writer.action, writer.busy, placement?.href, navigation.complete, href]);
+    if (saved && !writer.action && !writer.busy) navigation.complete(dailyReturn ?? placement?.href ?? peopleAcademicHref(href, { academic_catalog: saved.kind, academic_edit: '' }));
+  }, [saved, writer.action, writer.busy, placement?.href, dailyReturn, navigation.complete, href]);
   const valid = academicCatalogueKinds.includes(kind) && params.getAll('academic_catalog').length <= 1 && params.getAll('academic_edit').length <= 1 && (!edit || edit === 'new' || kind === 'terms' && edit === 'campus-windows' || kind === 'classes' && edit === 'matrix' || academicCatalogueUuid(edit));
   if (!valid) return <Page title="Academic structure"><Empty title="This academic catalogue link is incomplete" /><Button title="Open academic structure" onPress={() => onNavigate(peopleAcademicHref(href, { academic_catalog: 'terms', academic_edit: '' }))} /></Page>;
   const data = academicCatalogueMatches(query.data, schoolId) ? query.data : null, authority = manifestCurrent && query.isSuccess && !query.isError;
@@ -183,6 +194,7 @@ function AcademicCatalogueEditor({ href, onNavigate, kind, initial, latest, writ
   };
   const [basis, setBasis] = useState(initial), [values, setValues] = useState(initialFields), [reason, setReason] = useState(''), [review, setReview] = useState<{body:AcademicCatalogueValues;usageKey:string} | null>(null), [error, setError] = useState(''), restored = useRef(false);
   const placement = campusPlacementReturn(href, 'classes');
+  const dailyReturn = dailyPlanReturn(href);
   const [campusChoice, setCampusChoice] = useState<string | null>(null), [roomChoice, setRoomChoice] = useState('');
   const coaching = kind === 'classes' && values.cohort_kind === 'coaching_batch';
   const displayTerms = academicSetupTerms(campusSetup?.school);
@@ -206,7 +218,7 @@ function AcademicCatalogueEditor({ href, onNavigate, kind, initial, latest, writ
   const selectedRoom = rooms.find(room => room.id === roomChoice);
   const existingPlacement = campusSetup?.classes.find(item => item.id === basis?.id);
   const existingRoom = campusSetup?.spaces.find(space => space.id === existingPlacement?.home_space_id);
-  const back = placement?.href ?? peopleAcademicHref(href, { academic_edit: '' }), stale = !!basis && (!latest || latest.id !== basis.id || latest.revision !== basis.revision), blocked = writer.locked || stale || !authority;
+  const back = dailyReturn ?? placement?.href ?? peopleAcademicHref(href, { academic_edit: '' }), stale = !!basis && (!latest || latest.id !== basis.id || latest.revision !== basis.revision), blocked = writer.locked || stale || !authority;
   const currentBasis = basis && !stale ? latest : basis;
   const linked = academicCatalogueUsage(kind, currentBasis), requiresReview = !!basis && linked.total > 0;
   const usageKey = JSON.stringify(linked.details);
@@ -272,7 +284,7 @@ function AcademicCatalogueEditor({ href, onNavigate, kind, initial, latest, writ
     reviewFacts.push({ label: 'Shift', value: 'Clear saved shift' });
   }
   return <Page avoidDockOverlap title={`${basis ? 'Edit' : 'Add'} ${recordLabel}`} onRefresh={onRefresh} refreshing={refreshing}>
-    <ScreenBack preferFallback title={placement?.title ?? "Academics"} disabled={writer.busy} fallbackHref={back} />{pending}{error ? <Notice tone="danger" message={error} /> : null}{!authority ? <Notice tone="warning" message="Current setup access could not be confirmed. Your unsaved details are kept while the catalogue refreshes." /> : null}
+    <ScreenBack preferFallback title={dailyReturn ? "Daily Plan" : placement?.title ?? "Academics"} disabled={writer.busy} fallbackHref={back} />{pending}{error ? <Notice tone="danger" message={error} /> : null}{!authority ? <Notice tone="warning" message="Current setup access could not be confirmed. Your unsaved details are kept while the catalogue refreshes." /> : null}
     {stale ? <><Notice tone="warning" message="The saved record changed while you were editing. Your choices are kept until you review the current revision." />{latest ? <><Button title="Use current saved details" disabled={writer.locked} onPress={() => { setBasis(latest); setValues(academicCatalogueFields(kind, latest)); setReview(null); }} /><Button title="Keep my details and review current impact" kind="secondary" disabled={writer.locked} onPress={() => { setBasis(latest); setReview(null); }} /></> : null}</> : null}
     {proposal ? <Section title="Review linked changes">
       <Facts items={reviewFacts} />

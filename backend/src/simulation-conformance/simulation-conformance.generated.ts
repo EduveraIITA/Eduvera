@@ -4,20 +4,20 @@
  * in simulation-conformance.registry.ts and reviewing the reported drift.
  */
 export const SIMULATION_CONFORMANCE_BUILD = Object.freeze({
-  revision: 571,
-  fingerprint: "sha256:cc873caf333a41773c33ab62963f14ec4ac8457d5eaea7d676b6eba1312cf453",
+  revision: 575,
+  fingerprint: "sha256:6498691fcc415f7bf1c206aeae161bc9b46468a87792f2c5030563bd217bd1bb",
   components: Object.freeze({
     conformance_verifier: "sha256:d8d2b1637cc305beb3580f9e4a52a664607260542411268e567a37b78e2f9203",
     effects: "sha256:691416da87ae2f81cbd22e278c5ca993b76d090947f3a502257469005d0bcc32",
-    evidence_tests: "sha256:30a74abbccd6a3c385988e65cf5120b06db972b89b2ac8c1a49e99f1c81c7077",
-    frontend_environment: "sha256:86b3138181658726a82fe9e13a1ce10f0e0b3bf45e7786fdcc78893b0f10eb9a",
-    module_graph: "sha256:218d0174995d5f6d70217ffe7cd19ee146be221d80391e990defd3bd851fc9e4",
-    operational_sources: "sha256:d225cac42a23a98e2c77015b38a0d5af2d1cbbcc91536a9d34860ad30ba7961a",
-    platform_runtime_sources: "sha256:c935b501eb6c3ec5bbc458ee5de5b5b383690962f6b3d795ff4c723a285bfbcc",
-    schema: "sha256:d896707bfc47d5a5241960985ad2607f905d13f70c9f5d9148804ad71a6c0920",
-    shared_contracts: "sha256:63b4754b91212b43b1921e0f4e392c31ee427fc9e756014eaa6f0a3f02116843",
-    shared_material: "sha256:8d536d76f3d45c4204670514b59e821d7d421a0aef3e0cd6ea2d16fb49ac9689",
+    evidence_tests: "sha256:e7dc2aa95628758d610bc40f9cbb248ae501d248c067216d245ccf86804aeeb6",
+    frontend_environment: "sha256:aca0a8532dd40cd5fdc89928fb760832ae10d52b3e9866a9f55067e0a338ed5a",
+    module_graph: "sha256:eda3a9609da434657aba7bf731ca75d93b68a347add3b92feedeab85739bff66",
+    operational_sources: "sha256:a5f418b6627e491e61002fd5627b604a50268f697e261635dc047356b68066d0",
+    platform_runtime_sources: "sha256:22702b1d1a190cc3053cdc993081c99bab6fbe1eb5ab3097de4e44235c7b87d9",
+    schema: "sha256:65f58803aa9e1ef2839ae55f0a06e2a2e2d12f8dc0e6e72350c2f5ef3d677660",
+    shared_contracts: "sha256:850c2d08f6f477bc4f56a4840ad56aa3ed06f4643430df9db2040e1bc651d650",
+    shared_material: "sha256:bd00cc140396112664f71a15b11768160f9378db4b510b679ebdfc1b50c2dc3d",
     time: "sha256:8282f680ec6f7d753a70ee3e6eaae46115eb210240f88633497ae08f3b7a8874",
-    workers: "sha256:2794d34d1bdb99d97884d027f3636644fbd2337fa5f1e30f6214de76f8cf9afc",
+    workers: "sha256:23485a53a19acd5f8c8a34fb2e58ca1d57aeea9f9cb04da7d08a78f95fdc704c",
   }),
 } as const);

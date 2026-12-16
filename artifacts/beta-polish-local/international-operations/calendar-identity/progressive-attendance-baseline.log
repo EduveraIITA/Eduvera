@@ -1,0 +1,276 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/campus-catalogue-release.TjrERu/backend
+
+ ❯ test/progressive-attendance-identity.integration.test.ts (4 tests | 2 failed) 1419ms
+   × progressive Attendance canonical identity bridge > gives a new founder one person-backed operational profile and exact canonical class work 615ms
+     → expected +0 to be 1 // Object.is equality
+   × progressive Attendance canonical identity bridge > reuses the exact retained person through the current work-profile bridge, and replay does nothing 98ms
+     → expected [ { …(16) }, { …(16) }, …(8) ] to deeply equal []
+   ✓ progressive Attendance canonical identity bridge > rediscovers the class register without a class/date deep link and preserves exact responsibility scope  685ms
+   ✓ progressive Attendance canonical identity bridge > does not replace an explicit subject-session or disabled policy, or infer a grain without accepted setup 20ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/progressive-attendance-identity.integration.test.ts > progressive Attendance canonical identity bridge > gives a new founder one person-backed operational profile and exact canonical class work
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ test/progressive-attendance-identity.integration.test.ts:110:36
+    108|       from: "2000-01-01", to: new Date().toISOString().slice(0, 10), c…
+    109|     });
+    110|     expect(metrics.teaching_staff).toBe(1);
+       |                                    ^
+    111|     await db.updateTable("staff_profiles").set({ status: "inactive" })…
+    112|     const inactive = await repository.load({ school_id: schoolId, user…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/progressive-attendance-identity.integration.test.ts > progressive Attendance canonical identity bridge > reuses the exact retained person through the current work-profile bridge, and replay does nothing
+AssertionError: expected [ { …(16) }, { …(16) }, …(8) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "action_key": "photo.use",
++     "authority_source_kind": "permission_assignment",
++     "authority_source_ref": "class_assignment:091fb332-62f6-4309-9027-a717b21f7dd3:310b5cc6-d39a-43d5-b57b-60bf51f06595",
++     "capability_key": "photo",
++     "effective_from": "2025-12-31T18:30:00.000Z",
++     "effective_schedule": null,
++     "effective_until": "2099-12-31T18:30:00.000Z",
++     "fallback_agent_id": null,
++     "id": "0a26b35e-24c7-4962-9e17-64c1d2dd2b36",
++     "owner_agent_id": "3512602e-9029-4c97-bdf9-0d945724da41",
++     "projection_source": "canonical",
++     "revision": 1,
++     "scope": {
++       "id": "0acd96d1-8e83-4b99-abe8-05ac49c2b1da",
++       "kind": "class",
++       "label": "Class Repair",
++     },
++     "source_domain": "access_assignments",
++     "source_record_id": "binding:class_assignment:091fb332-62f6-4309-9027-a717b21f7dd3:5614b3239066b1a8a95b671d292894cb58a7d90bd4bdfb07acf54f448af0d982",
++     "source_revision": 1,
++   },
++   {
++     "action_key": "messages.send",
++     "authority_source_kind": "permission_assignment",
++     "authority_source_ref": "class_assignment:091fb332-62f6-4309-9027-a717b21f7dd3:310b5cc6-d39a-43d5-b57b-60bf51f06595",
++     "capability_key": "messages",
++     "effective_from": "2025-12-31T18:30:00.000Z",
++     "effective_schedule": null,
++     "effective_until": "2099-12-31T18:30:00.000Z",
++     "fallback_agent_id": null,
++     "id": "441dfb70-75a7-42b0-bfc2-157e59784721",
++     "owner_agent_id": "3512602e-9029-4c97-bdf9-0d945724da41",
++     "projection_source": "canonical",
++     "revision": 1,
++     "scope": {
++       "id": "0acd96d1-8e83-4b99-abe8-05ac49c2b1da",
++       "kind": "class",
++       "label": "Class Repair",
++     },
++     "source_domain": "access_assignments",
++     "source_record_id": "binding:class_assignment:091fb332-62f6-4309-9027-a717b21f7dd3:97713606b59ab38c3be6a6ad751338b64191fdced8647a6e207de17a577a96a9",
++     "source_revision": 1,
++   },
++   {
++     "action_key": "attendance.record",
++     "authority_source_kind": "permission_assignment",
++     "authority_source_ref": "class_assignment:091fb332-62f6-4309-9027-a717b21f7dd3:310b5cc6-d39a-43d5-b57b-60bf51f06595",
++     "capability_key": "attendance",
++     "effective_from": "2025-12-31T18:30:00.000Z",
++     "effective_schedule": null,
++     "effective_until": "2099-12-31T18:30:00.000Z",
++     "fallback_agent_id": null,
++     "id": "476f3cae-bd1b-4ba7-9cac-54dd8cb8b508",
++     "owner_agent_id": "3512602e-9029-4c97-bdf9-0d945724da41",
++     "projection_source": "canonical",
++     "revision": 1,
++     "scope": {
++       "id": "0acd96d1-8e83-4b99-abe8-05ac49c2b1da",
++       "kind": "class",
++       "label": "Class Repair",
++     },
++     "source_domain": "access_assignments",
++     "source_record_id": "binding:class_assignment:091fb332-62f6-4309-9027-a717b21f7dd3:d978ba7a95378b41d0098b85e8a740cbbe8d0f70acaec61801a159581d67c77f",
++     "source_revision": 1,
++   },
++   {
++     "action_key": "events.view",
++     "authority_source_kind": "permission_assignment",
++     "authority_source_ref": "class_assignment:091fb332-62f6-4309-9027-a717b21f7dd3:310b5cc6-d39a-43d5-b57b-60bf51f06595",
++     "capability_key": "events",
++     "effective_from": "2025-12-31T18:30:00.000Z",
++     "effective_schedule": null,
++     "effective_until": "2099-12-31T18:30:00.000Z",
++     "fallback_agent_id": null,
++     "id": "4b0b4c6b-70b3-40d1-aa99-7305795f3421",
++     "owner_agent_id": "3512602e-9029-4c97-bdf9-0d945724da41",
++     "projection_source": "canonical",
++     "revision": 1,
++     "scope": {
++       "id": "0acd96d1-8e83-4b99-abe8-05ac49c2b1da",
++       "kind": "class",
++       "label": "Class Repair",
++     },
++     "source_domain": "access_assignments",
++     "source_record_id": "binding:class_assignment:091fb332-62f6-4309-9027-a717b21f7dd3:c4c347687dc146ecedca3b14838783e801669955ed2c42f6a5973c4e2d342109",
++     "source_revision": 1,
++   },
++   {
++     "action_key": "messages.view",
++     "authority_source_kind": "permission_assignment",
++     "authority_source_ref": "class_assignment:091fb332-62f6-4309-9027-a717b21f7dd3:310b5cc6-d39a-43d5-b57b-60bf51f06595",
++     "capability_key": "messages",
++     "effective_from": "2025-12-31T18:30:00.000Z",
++     "effective_schedule": null,
++     "effective_until": "2099-12-31T18:30:00.000Z",
++     "fallback_agent_id": null,
++     "id": "5a8314c2-e40e-40c6-a329-3062000edf04",
++     "owner_agent_id": "3512602e-9029-4c97-bdf9-0d945724da41",
++     "projection_source": "canonical",
++     "revision": 1,
++     "scope": {
++       "id": "0acd96d1-8e83-4b99-abe8-05ac49c2b1da",
++       "kind": "class",
++       "label": "Class Repair",
++     },
++     "source_domain": "access_assignments",
++     "source_record_id": "binding:class_assignment:091fb332-62f6-4309-9027-a717b21f7dd3:3cc752314a186f606a42c2e2c7b54a26df77489ea00d7c82d7e8f03571cbcd9a",
++     "source_revision": 1,
++   },
++   {
++     "action_key": "attendance.view",
++     "authority_source_kind": "permission_assignment",
++     "authority_source_ref": "class_assignment:091fb332-62f6-4309-9027-a717b21f7dd3:310b5cc6-d39a-43d5-b57b-60bf51f06595",
++     "capability_key": "attendance",
++     "effective_from": "2025-12-31T18:30:00.000Z",
++     "effective_schedule": null,
++     "effective_until": "2099-12-31T18:30:00.000Z",
++     "fallback_agent_id": null,
++     "id": "6fe38029-d40e-4a52-b3e5-9f87f0305c98",
++     "owner_agent_id": "3512602e-9029-4c97-bdf9-0d945724da41",
++     "projection_source": "canonical",
++     "revision": 1,
++     "scope": {
++       "id": "0acd96d1-8e83-4b99-abe8-05ac49c2b1da",
++       "kind": "class",
++       "label": "Class Repair",
++     },
++     "source_domain": "access_assignments",
++     "source_record_id": "binding:class_assignment:091fb332-62f6-4309-9027-a717b21f7dd3:4c2be5570e2243ec4c30944c08d22fe44400591c53154b67f2a6c5ba97e01cfb",
++     "source_revision": 1,
++   },
++   {
++     "action_key": "timetable.view",
++     "authority_source_kind": "permission_assignment",
++     "authority_source_ref": "class_assignment:091fb332-62f6-4309-9027-a717b21f7dd3:310b5cc6-d39a-43d5-b57b-60bf51f06595",
++     "capability_key": "timetable",
++     "effective_from": "2025-12-31T18:30:00.000Z",
++     "effective_schedule": null,
++     "effective_until": "2099-12-31T18:30:00.000Z",
++     "fallback_agent_id": null,
++     "id": "8eeef190-fac0-452b-beea-5eda2411c959",
++     "owner_agent_id": "3512602e-9029-4c97-bdf9-0d945724da41",
++     "projection_source": "canonical",
++     "revision": 1,
++     "scope": {
++       "id": "0acd96d1-8e83-4b99-abe8-05ac49c2b1da",
++       "kind": "class",
++       "label": "Class Repair",
++     },
++     "source_domain": "access_assignments",
++     "source_record_id": "binding:class_assignment:091fb332-62f6-4309-9027-a717b21f7dd3:6acdf8fed204cc9fb9fe45db91de3e68248e7e9171b8e401a9a4a4ba918b53d6",
++     "source_revision": 1,
++   },
++   {
++     "action_key": "reports.comment",
++     "authority_source_kind": "permission_assignment",
++     "authority_source_ref": "class_assignment:091fb332-62f6-4309-9027-a717b21f7dd3:310b5cc6-d39a-43d5-b57b-60bf51f06595",
++     "capability_key": "reports",
++     "effective_from": "2025-12-31T18:30:00.000Z",
++     "effective_schedule": null,
++     "effective_until": "2099-12-31T18:30:00.000Z",
++     "fallback_agent_id": null,
++     "id": "9729c2e6-440e-43f3-a842-c2d53d2e82c0",
++     "owner_agent_id": "3512602e-9029-4c97-bdf9-0d945724da41",
++     "projection_source": "canonical",
++     "revision": 1,
++     "scope": {
++       "id": "0acd96d1-8e83-4b99-abe8-05ac49c2b1da",
++       "kind": "class",
++       "label": "Class Repair",
++     },
++     "source_domain": "access_assignments",
++     "source_record_id": "binding:class_assignment:091fb332-62f6-4309-9027-a717b21f7dd3:99fdf71b0121a4ccef64a862510d3bd4918651e7019c4f8e84d076efac9116e2",
++     "source_revision": 1,
++   },
++   {
++     "action_key": "events.manage",
++     "authority_source_kind": "permission_assignment",
++     "authority_source_ref": "class_assignment:091fb332-62f6-4309-9027-a717b21f7dd3:310b5cc6-d39a-43d5-b57b-60bf51f06595",
++     "capability_key": "events",
++     "effective_from": "2025-12-31T18:30:00.000Z",
++     "effective_schedule": null,
++     "effective_until": "2099-12-31T18:30:00.000Z",
++     "fallback_agent_id": null,
++     "id": "d58a99cd-f27e-4127-9313-b6bf11eb1443",
++     "owner_agent_id": "3512602e-9029-4c97-bdf9-0d945724da41",
++     "projection_source": "canonical",
++     "revision": 1,
++     "scope": {
++       "id": "0acd96d1-8e83-4b99-abe8-05ac49c2b1da",
++       "kind": "class",
++       "label": "Class Repair",
++     },
++     "source_domain": "access_assignments",
++     "source_record_id": "binding:class_assignment:091fb332-62f6-4309-9027-a717b21f7dd3:ef858b11d88da0c1b2a98deafd97bd9a9fc14e703c63af7b166a100330814d20",
++     "source_revision": 1,
++   },
++   {
++     "action_key": "followups.manage",
++     "authority_source_kind": "permission_assignment",
++     "authority_source_ref": "class_assignment:091fb332-62f6-4309-9027-a717b21f7dd3:310b5cc6-d39a-43d5-b57b-60bf51f06595",
++     "capability_key": "followups",
++     "effective_from": "2025-12-31T18:30:00.000Z",
++     "effective_schedule": null,
++     "effective_until": "2099-12-31T18:30:00.000Z",
++     "fallback_agent_id": null,
++     "id": "f702a876-479a-40f8-9ac3-4bb0653c1220",
++     "owner_agent_id": "3512602e-9029-4c97-bdf9-0d945724da41",
++     "projection_source": "canonical",
++     "revision": 1,
++     "scope": {
++       "id": "0acd96d1-8e83-4b99-abe8-05ac49c2b1da",
++       "kind": "class",
++       "label": "Class Repair",
++     },
++     "source_domain": "access_assignments",
++     "source_record_id": "binding:class_assignment:091fb332-62f6-4309-9027-a717b21f7dd3:930376b8d76a5769660540b5d638deb14c35ffe1c295482ffe2af4305ce18ee8",
++     "source_revision": 1,
++   },
++ ]
+
+ ❯ test/progressive-attendance-identity.integration.test.ts:129:32
+    127|     }).returning(['id','access_revision']).executeTakeFirstOrThrow();
+    128|     const before = await repository.load({ school_id: schoolId, user_i…
+    129|     expect(before.assignments).toEqual([]);
+       |                                ^
+    130|     await db.insertInto("audit_events").values({
+    131|       actor_id: user.id, school_id: schoolId, action: "progressive.att…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 2 passed (4)
+   Start at  01:02:59
+   Duration  2.04s (transform 327ms, setup 0ms, collect 524ms, tests 1.42s, environment 0ms, prepare 23ms)
