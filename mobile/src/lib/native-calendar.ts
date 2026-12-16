@@ -64,10 +64,38 @@ export function nativeCalendarShiftMonth(date: string, months: number): string {
   moved.setUTCDate(Math.min(day, Number(until.slice(8, 10))));
   return moved.toISOString().slice(0, 10);
 }
-/** Complete Monday-first weeks covering this month; no working-week assumption. */
-export function nativeCalendarMonthCells(date: string): NativeCalendarMonthCell[] {
+// Territory exceptions from Unicode CLDR 49 supplemental weekData. An
+// institution without a confirmed regional format retains the Monday default.
+const sundayFirstRegions = new Set('AG AS BD BR BS BT BW BZ CA CO DM DO ET GT GU HK HN ID IL IN IS JM JP KE KH KR LA MH MM MO MT MX MZ NI NP PA PE PH PK PR PT PY SA SG SV TH TT TW UM US VE VI WS YE ZA ZW'.split(' '));
+const saturdayFirstRegions = new Set('AF BH DJ DZ EG IQ IR JO KW LY OM QA SD SY'.split(' '));
+
+export function nativeCalendarWeekStart(locale: string | null | undefined) {
+  if (!locale) return 1;
+  try {
+    const region = new Intl.Locale(locale).region;
+    if (region === 'MV') return 5;
+    if (region && saturdayFirstRegions.has(region)) return 6;
+    if (region && sundayFirstRegions.has(region)) return 0;
+  } catch { /* An unsupported preference leaves the app default in place. */ }
+  return 1;
+}
+
+const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+export function nativeCalendarWeekdays(firstDay: number) {
+  return Array.from({ length: 7 }, (_, i) => weekdays[(firstDay + i) % 7]!);
+}
+
+export function nativeCalendarCivilFormatter(locale: string | null | undefined, options: Intl.DateTimeFormatOptions) {
+  const settings = { ...options, timeZone: 'UTC', calendar: 'gregory' };
+  try { return new Intl.DateTimeFormat(locale ?? 'en-IN', settings); }
+  catch { return new Intl.DateTimeFormat('en-IN', settings); }
+}
+
+/** Complete display weeks covering this month; no working-week assumption. */
+export function nativeCalendarMonthCells(date: string, firstDay = 1): NativeCalendarMonthCell[] {
   const { from, until } = nativeCalendarMonthRange(date);
-  const offset = (new Date(`${from}T12:00:00Z`).getUTCDay() + 6) % 7;
+  const offset = (new Date(`${from}T12:00:00Z`).getUTCDay() - firstDay + 7) % 7;
   const start = Date.parse(`${from}T12:00:00Z`) - offset * dayMs;
   const count = Math.ceil((offset + Number(until.slice(8, 10))) / 7) * 7;
   return Array.from({ length: count }, (_, index) => { const day = new Date(start + index * dayMs).toISOString().split('T')[0]!; return { date: day, inMonth: day.slice(0, 7) === from.slice(0, 7) }; });

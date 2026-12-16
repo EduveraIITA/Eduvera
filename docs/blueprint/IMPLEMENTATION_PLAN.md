@@ -110,6 +110,9 @@ combines campus and programme defaults, asks for an explicit calendar if they
 disagree and saves a reviewed intake-window revision with the existing People
 group. Further combined-scope consumers, grading workflows, downstream calendar coverage, and operating
 clocks for first Attendance and class timetables remain open, along with site closures.
+Calendar and saved Attendance now use the member-safe institution regional format
+for month display. Grid order follows the format territory and keeps the same
+civil dates. A separately adjustable week-start preference remains open.
 
 The two [phone-sized reviews and regression evidence](../VERIFICATION.md#international-institution-setup)
 are synthetic. Remaining acceptance covers school, coaching, university and vocational

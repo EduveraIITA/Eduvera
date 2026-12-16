@@ -1,4 +1,4 @@
-import { workspaceClockLabel, workspaceDateLabel } from '../lib/workspace-labels';
+import { workspaceClockLabel } from '../lib/workspace-labels';
 import { createElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MotionModal as Modal } from '../ui/Motion';
@@ -13,8 +13,9 @@ import { useApi } from '../lib/query';
 import { calendarDateRoot } from '../lib/calendar-date-policy';
 import { nativeCalendarAttention } from '../lib/calendar-attention';
 import { nativeCalendarChangeHref, nativeCalendarExactContextHref, nativeCalendarLocation, nativeCalendarPublicationHref } from '../lib/calendar-route';
+import { useInstitutionCalendarLocale } from '../lib/use-institution-calendar-locale';
 import { useCalendarAttention } from '../lib/use-calendar-attention';
-import { nativeCalendarDay, nativeCalendarMonthRange, nativeCalendarShiftMonth, nativeCalendarSourceLabels, nativeCalendarValidDate } from '../lib/native-calendar';
+import { nativeCalendarCivilFormatter, nativeCalendarDay, nativeCalendarMonthRange, nativeCalendarShiftMonth, nativeCalendarSourceLabels, nativeCalendarValidDate } from '../lib/native-calendar';
 import { nativeCalendarSourceScope, nativeCalendarTimetableDestination, nativeScheduleDestination, type NativeScheduleAccess } from '../lib/schedule-access';
 import { isInternalHref } from '../lib/api-policy';
 import { CalendarMonthGrid } from '../ui/CalendarMonthGrid';
@@ -29,8 +30,10 @@ interface Props {
   href: string; onNavigate: (href: string) => void; manifest: WorkspaceManifest;
   selected: NativeScheduleAccess; options: NativeScheduleAccess[]; onRefreshAccess: () => void;
 }
-const dateLabel = (value: string, long = false) => workspaceDateLabel(value, { weekday: long });
-const monthLabel = (value: string) => new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(`${value}T12:00:00Z`));
+const dateLabel = (value: string, locale: string | null, long = false) =>
+  nativeCalendarValidDate(value)
+    ? nativeCalendarCivilFormatter(locale, { day: 'numeric', month: 'short', year: 'numeric', ...(long ? { weekday: 'long' } : {}) }).format(new Date(`${value}T12:00:00Z`))
+    : value;
 
 /** Calendar composes published important dates. Routine activities remain Timetable. */
 export function CalendarScreen(props: Props) {
@@ -50,8 +53,10 @@ function CalendarBody({ href, onNavigate, manifest, selected, options, onRefresh
   const { colors } = useTheme();
   const focused = useIsFocused();
   const scope = nativeCalendarSourceScope(manifest, selected);
+  const locale = useInstitutionCalendarLocale(scope.schoolId);
   const params = nativeCalendarLocation(href).params;
   const date = nativeCalendarValidDate(params.get('date')) ? params.get('date')! : today;
+  const monthLabel = nativeCalendarCivilFormatter(locale, { month: 'long', year: 'numeric' }).format(new Date(`${date}T12:00:00Z`));
   const view = params.get('view') === 'list' || params.get('view') === 'day' ? 'list' : 'month';
   const search = params.get('q')?.slice(0, 120) ?? '';
   const [searchOpen, setSearchOpen] = useState(Boolean(search));
@@ -109,7 +114,7 @@ function CalendarBody({ href, onNavigate, manifest, selected, options, onRefresh
       {opened.error ? <View style={{ gap: 8 }}><Notice tone="warning" message={opened.error} /><ControlButton title="Retry opening acknowledgement" onPress={opened.retry} /></View> : null}
       <View style={styles.monthNavigation}>
         <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => change({ date: shiftMonth(-1) }, true)} style={styles.iconButton}><Icon name="back" size={20} muted /></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Choose date, ${monthLabel(date)}`} onPress={() => setPickerOpen(true)} style={styles.monthButton}><Text style={[styles.monthTitle, { color: colors.ink }]}>{monthLabel(date)}</Text><View style={{ transform: [{ rotate: '90deg' }] }}><Icon name="chevron" size={15} muted /></View></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Choose date, ${monthLabel}`} onPress={() => setPickerOpen(true)} style={styles.monthButton}><Text style={[styles.monthTitle, { color: colors.ink }]}>{monthLabel}</Text><View style={{ transform: [{ rotate: '90deg' }] }}><Icon name="chevron" size={15} muted /></View></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => change({ date: shiftMonth(1) }, true)} style={styles.iconButton}><Icon name="arrow" size={20} muted /></Pressable>
         {date !== today ? <LinkButton title="Today" onPress={() => change({ date: today }, true)} /> : null}
       </View>
@@ -126,7 +131,7 @@ function CalendarBody({ href, onNavigate, manifest, selected, options, onRefresh
       </View>
       {filtersOpen ? <ChoiceMenu label="Date type" value={category} options={[{ value: 'all', label: 'All important dates' }, ...data.sources.map(source => ({ value: source.key, label: nativeCalendarSourceLabels[source.key] }))]} onChange={value => change({ type: value === 'all' ? '' : value })} /> : null}
       {searchOpen ? <SearchField variant="outlined" label="Search this month's important dates" placeholder="Find an important date" value={search} onChangeText={value => change({ q: value.slice(0, 120) })} /> : null}
-      {view === 'month' ? <CalendarMonthGrid date={date} today={today} onDateChange={value => change({ date: value }, true)} getDayInfo={day => { const entries = filtered.filter(entry => entry.startsOn <= day && entry.endsOn >= day); const types = [...new Set(entries.map(entry => entry.category))]; return { label: day < from || day > until ? 'Outside selected month; select to load dates' : entries.length ? `${entries.length} ${incomplete ? 'loaded ' : ''}important ${entries.length === 1 ? 'date' : 'dates'}: ${types.map(type => nativeCalendarSourceLabels[type]).join(', ')}` : incomplete ? 'Dates are still loading or unavailable' : 'No published important dates', markers: types.map(type => ({ key: type, color: categoryColor[type] })) }; }} /> : null}
+      {view === 'month' ? <CalendarMonthGrid date={date} locale={locale} today={today} onDateChange={value => change({ date: value }, true)} getDayInfo={day => { const entries = filtered.filter(entry => entry.startsOn <= day && entry.endsOn >= day); const types = [...new Set(entries.map(entry => entry.category))]; return { label: day < from || day > until ? 'Outside selected month; select to load dates' : entries.length ? `${entries.length} ${incomplete ? 'loaded ' : ''}important ${entries.length === 1 ? 'date' : 'dates'}: ${types.map(type => nativeCalendarSourceLabels[type]).join(', ')}` : incomplete ? 'Dates are still loading or unavailable' : 'No published important dates', markers: types.map(type => ({ key: type, color: categoryColor[type] })) }; }} /> : null}
       {problemSources.length ? <View style={styles.sourceNotices}>
         {problemSources.map(source => <View key={source.key} style={[styles.sourceNotice, { backgroundColor: colors.surfaceSoft }]}>
           <Text accessibilityRole={source.state === 'error' ? 'alert' : 'text'} style={[styles.body, { color: source.state === 'error' ? colors.danger : colors.muted }]}>{source.message}</Text>
@@ -136,17 +141,17 @@ function CalendarBody({ href, onNavigate, manifest, selected, options, onRefresh
       <View style={styles.results}>
         <View style={styles.resultsHeader}>
           <Text accessibilityRole="header" style={[styles.resultsTitle, { color: colors.ink }]}>
-            {search ? 'Search results' : wholeMonth ? 'Dates' : dateLabel(date, true)}
+            {search ? 'Search results' : wholeMonth ? 'Dates' : dateLabel(date, locale, true)}
           </Text>
           {canManageDates ? <LinkButton title="Add important date" onPress={() => onNavigate(publicationHref)} /> : null}
         </View>
         {loadingSources && groups.size ? <Text accessibilityLiveRegion="polite" style={[styles.body, { color: colors.muted }]}>More dates are loading…</Text> : null}
-        {groups.size ? [...groups].map(([day, entries]) => <View key={day}>{wholeMonth ? <Text accessibilityRole="header" style={[styles.groupDate, { color: colors.muted }]}>{dateLabel(day, true)}</Text> : null}{entries.map((entry, entryIndex) => <CalendarRow key={entry.id} entry={entry} timezone={scope.timeZone} resultFrom={resultFrom} categoryColor={categoryColor[entry.category]} separator={entryIndex > 0} onPress={() => change({ entry: entry.id, calendar_page: String(page) })} />)}</View>) : <Text style={[styles.empty, { color: colors.muted }]}>{loadingSources ? 'Loading dates…' : incomplete ? 'Some dates are unavailable.' : search || category !== 'all' ? 'No dates match these filters.' : `No published dates ${wholeMonth ? 'this month' : 'for this day'}.`}</Text>}
+        {groups.size ? [...groups].map(([day, entries]) => <View key={day}>{wholeMonth ? <Text accessibilityRole="header" style={[styles.groupDate, { color: colors.muted }]}>{dateLabel(day, locale, true)}</Text> : null}{entries.map((entry, entryIndex) => <CalendarRow key={entry.id} entry={entry} locale={locale} timezone={scope.timeZone} resultFrom={resultFrom} categoryColor={categoryColor[entry.category]} separator={entryIndex > 0} onPress={() => change({ entry: entry.id, calendar_page: String(page) })} />)}</View>) : <Text style={[styles.empty, { color: colors.muted }]}>{loadingSources ? 'Loading dates…' : incomplete ? 'Some dates are unavailable.' : search || category !== 'all' ? 'No dates match these filters.' : `No published dates ${wholeMonth ? 'this month' : 'for this day'}.`}</Text>}
         {pages > 1 ? <CalendarPagination page={page} pages={pages} total={shown.length} onChange={next => change({ calendar_page: String(next) })} /> : null}
       </View>
       <InfoDisclosure title="Calendar sources and time"><Text style={[styles.body, { color: colors.muted }]}>Times use {scope.timeZone}. See Timetable for routine sessions and duties.</Text></InfoDisclosure>
     </View>
-    {currentEntry && focused ? <CalendarDetail entry={currentEntry} timezone={scope.timeZone} onClose={() => change({ entry: '', calendar_page: String(page) })} onNavigate={onNavigate} canManage={canManageDates} onEdit={action => change({ calendar_action: action, calendar_date_id: currentEntry.sourceId, entry: '' })} /> : null}
+    {currentEntry && focused ? <CalendarDetail entry={currentEntry} locale={locale} timezone={scope.timeZone} onClose={() => change({ entry: '', calendar_page: String(page) })} onNavigate={onNavigate} canManage={canManageDates} onEdit={action => change({ calendar_action: action, calendar_date_id: currentEntry.sourceId, entry: '' })} /> : null}
   </Page>;
 }
 
@@ -156,11 +161,11 @@ function CalendarPagination({ page, pages, total, onChange }: { page: number; pa
   return <View style={styles.pagination}><ControlButton title="Previous" disabled={page === 1} onPress={() => change(page - 1)} /><Text style={[styles.caption, { color: colors.muted }]}>Page {page} of {pages} · {total} dates</Text><ControlButton title="Next" disabled={page === pages} onPress={() => change(page + 1)} /></View>;
 }
 
-const clock = (instant: string, timezone: string) => workspaceClockLabel(instant, timezone) ?? 'Time unavailable';
-function CalendarRow({ entry, timezone, resultFrom, categoryColor, separator, onPress }: { entry: CalendarEntry; timezone: string; resultFrom: string; categoryColor: string; separator?: boolean; onPress: () => void }) {
+const clock = (instant: string, timezone: string, locale: string | null) => workspaceClockLabel(instant, timezone, locale) ?? 'Time unavailable';
+function CalendarRow({ entry, timezone, locale, resultFrom, categoryColor, separator, onPress }: { entry: CalendarEntry; timezone: string; locale: string | null; resultFrom: string; categoryColor: string; separator?: boolean; onPress: () => void }) {
   const { colors } = useTheme();
-  const timing = entry.startsOn < resultFrom ? 'Ongoing' : entry.allDay ? 'All day' : entry.startsAt ? clock(entry.startsAt, timezone) : 'Date';
-  return <Pressable accessibilityRole="button" accessibilityLabel={[entry.title, timing, entry.categoryLabel ?? nativeCalendarSourceLabels[entry.category], entry.location, entry.status].filter(Boolean).join(', ')} onPress={onPress} style={({ pressed }) => [styles.entry, { borderTopWidth: separator ? StyleSheet.hairlineWidth : 0, borderColor: colors.border, opacity: pressed ? .7 : 1 }]}><View style={styles.entryTime}><Text style={[styles.time, { color: colors.ink }]}>{timing}</Text>{entry.endsOn !== entry.startsOn ? <Text style={[styles.caption, { color: colors.muted }]}>Through {dateLabel(entry.endsOn)}</Text> : null}</View><View style={styles.entryBody}><Text style={[styles.entryTitle, { color: colors.ink }]}>{entry.title}</Text><Text style={[styles.entryMetadata, { color: colors.muted }]}><Text style={{ color: categoryColor }}>{entry.categoryLabel || nativeCalendarSourceLabels[entry.category]}</Text>{entry.location ? ` · ${entry.location}` : ''}</Text>{entry.status ? <Text style={[styles.entryMetadata, { color: entry.status.toLowerCase().includes('cancel') ? colors.danger : colors.muted }]}>{entry.status}</Text> : null}</View><Icon name="chevron" size={16} muted /></Pressable>;
+  const timing = entry.startsOn < resultFrom ? 'Ongoing' : entry.allDay ? 'All day' : entry.startsAt ? clock(entry.startsAt, timezone, locale) : 'Date';
+  return <Pressable accessibilityRole="button" accessibilityLabel={[entry.title, timing, entry.categoryLabel ?? nativeCalendarSourceLabels[entry.category], entry.location, entry.status].filter(Boolean).join(', ')} onPress={onPress} style={({ pressed }) => [styles.entry, { borderTopWidth: separator ? StyleSheet.hairlineWidth : 0, borderColor: colors.border, opacity: pressed ? .7 : 1 }]}><View style={styles.entryTime}><Text style={[styles.time, { color: colors.ink }]}>{timing}</Text>{entry.endsOn !== entry.startsOn ? <Text style={[styles.caption, { color: colors.muted }]}>Through {dateLabel(entry.endsOn, locale)}</Text> : null}</View><View style={styles.entryBody}><Text style={[styles.entryTitle, { color: colors.ink }]}>{entry.title}</Text><Text style={[styles.entryMetadata, { color: colors.muted }]}><Text style={{ color: categoryColor }}>{entry.categoryLabel || nativeCalendarSourceLabels[entry.category]}</Text>{entry.location ? ` · ${entry.location}` : ''}</Text>{entry.status ? <Text style={[styles.entryMetadata, { color: entry.status.toLowerCase().includes('cancel') ? colors.danger : colors.muted }]}>{entry.status}</Text> : null}</View><Icon name="chevron" size={16} muted /></Pressable>;
 }
 
 function CalendarDatePicker({ date, open, onClose, onChange }: { date: string; open: boolean; onClose: () => void; onChange: (date: string) => void }) {
@@ -171,10 +176,10 @@ function CalendarDatePicker({ date, open, onClose, onChange }: { date: string; o
   return <Modal visible={open} presentationStyle="pageSheet" animationType="slide" onRequestClose={onClose}><SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }}><ScrollView contentContainerStyle={styles.sheet}><View style={styles.sheetHeader}><Text accessibilityRole="header" style={[styles.monthTitle, { color: colors.ink }]}>Choose date</Text><ControlButton title="Done" onPress={onClose} /></View>{picker}</ScrollView></SafeAreaView></SafeAreaProvider></Modal>;
 }
 
-function CalendarDetail({ entry, timezone, onClose, onNavigate, canManage, onEdit }: { entry: CalendarEntry; timezone: string; onClose: () => void; onNavigate: (href: string) => void; canManage: boolean; onEdit: (action: 'correct' | 'cancel') => void }) {
+function CalendarDetail({ entry, timezone, locale, onClose, onNavigate, canManage, onEdit }: { entry: CalendarEntry; timezone: string; locale: string | null; onClose: () => void; onNavigate: (href: string) => void; canManage: boolean; onEdit: (action: 'correct' | 'cancel') => void }) {
   const { colors } = useTheme();
   const publication = entry.category === 'milestones' ? entry.publication : undefined;
-  const timing = `${dateLabel(entry.startsOn)}${entry.endsOn !== entry.startsOn ? ` – ${dateLabel(entry.endsOn)}` : ''}${entry.allDay ? ' · All day' : entry.startsAt ? `\n${clock(entry.startsAt, timezone)}${entry.endsAt ? ` – ${clock(entry.endsAt, timezone)}` : ''} · ${timezone}` : ''}`;
+  const timing = `${dateLabel(entry.startsOn, locale)}${entry.endsOn !== entry.startsOn ? ` – ${dateLabel(entry.endsOn, locale)}` : ''}${entry.allDay ? ' · All day' : entry.startsAt ? `\n${clock(entry.startsAt, timezone, locale)}${entry.endsAt ? ` – ${clock(entry.endsAt, timezone, locale)}` : ''} · ${timezone}` : ''}`;
   const sourceHref = entry.href && isInternalHref(entry.href) ? entry.href : null;
   const content = <>
     <View style={styles.sheetHeader}><Text accessibilityRole="header" style={[styles.detailTitle, { color: colors.ink }]}>{entry.title}</Text><ControlButton title="Done" onPress={onClose} /></View><Text style={[styles.body, { color: colors.muted }]}>{entry.categoryLabel || nativeCalendarSourceLabels[entry.category]}</Text>

@@ -1,0 +1,49 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "region": "GB",
+      "width": 393,
+      "overflow": 0,
+      "first": "Monday, 30 November 2026, Outside selected month; select to load dates",
+      "selected": "Monday, 14 December 2026, No published important dates"
+    },
+    {
+      "region": "US",
+      "width": 393,
+      "overflow": 0,
+      "first": "Sunday, November 29, 2026, Outside selected month; select to load dates",
+      "selected": "Monday, December 14, 2026, No published important dates"
+    },
+    {
+      "region": "US",
+      "width": 320,
+      "overflow": 0,
+      "first": "Sunday, November 29, 2026, Outside selected month; select to load dates",
+      "selected": "Monday, December 14, 2026, No published important dates"
+    },
+    {
+      "region": "US",
+      "width": 1024,
+      "overflow": 0,
+      "first": "Sunday, November 29, 2026, Outside selected month; select to load dates",
+      "selected": "Monday, December 14, 2026, No published important dates"
+    },
+    {
+      "region": "US-light",
+      "width": 393,
+      "overflow": 0,
+      "first": "Sunday, November 29, 2026, Outside selected month; select to load dates",
+      "selected": "Monday, December 14, 2026, No published important dates"
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "guardianAttendance": {
+    "date": "2026-12-20",
+    "selectedRegion": "US",
+    "unknownRecordRemainsUnknown": true
+  },
+  "clickedDate": "2026-12-20"
+}

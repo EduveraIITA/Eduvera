@@ -621,7 +621,13 @@ requires the relevant owning context.
 Use BCP 47 language tags, Unicode locale conventions and named IANA zones. Keep civil
 date-only records as dates and timed records tied to an actual zone and instant when
 resolved. Calendar display, the first displayed weekday and real teaching days are
-independent. Prefer an explicit calendar and confirmed zone over device assumptions
+independent. Calendar and saved Attendance span sites and use the member-safe
+institution format for their month grid. A known format territory sets the first
+displayed weekday using [Unicode CLDR 49 week data](https://raw.githubusercontent.com/unicode-org/cldr-json/main/cldr-json/cldr-core/supplemental/weekData.json).
+Where the territory is unavailable, these grids start on Monday. Grid coordinates
+and civil date labels use Gregorian dates so a format preference cannot move a
+scheduled date. Working days and closures continue to come from their domain owners.
+Prefer an explicit calendar and confirmed zone over device assumptions
 when creating dated operations. An unresolved operating scope remains visible and
 blocks only the action that depends on it. [W3C locale identifiers](https://www.w3.org/TR/ltli/) ·
 [Unicode CLDR](https://unicode.org/reports/tr35/tr35-dates.html#Week_Data) ·

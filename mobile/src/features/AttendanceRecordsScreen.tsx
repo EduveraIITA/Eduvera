@@ -4,6 +4,8 @@ import type { ApiAttendanceRanking, ApiAttendanceRecord as AttendanceRecord, Api
 import { normalizeWorkspaceManifest, assertWorkspaceManifestContext } from '../../../packages/contracts/src/workspace-normalizer';
 import { useSession } from '../auth/SessionProvider';
 import { attendanceRelationshipHref, attendanceRelationshipOptions, nativeAttendanceRecordsMatches, nativeAttendanceRecordsPath, resolveAttendanceRelationship, type NativeAttendanceRelationship } from '../lib/attendance-access';
+import { nativeCalendarCivilFormatter } from '../lib/native-calendar';
+import { useInstitutionCalendarLocale } from '../lib/use-institution-calendar-locale';
 import { useApi } from '../lib/query';
 import { attendanceAttentionProof } from '../lib/attendance-attention';
 import { useAttendanceAttention } from '../lib/use-attendance-attention';
@@ -25,10 +27,11 @@ export function AttendanceRecordsScreen(props: Props) {
   if (manifest.isError || !resolved) return <Page title="Attendance"><Empty title="Attendance access could not be confirmed" message={manifest.error?.message} onRetry={() => void manifest.refetch()} /></Page>;
   const selection = resolveAttendanceRelationship(resolved, props.href), options = attendanceRelationshipOptions(resolved);
   if (selection.state !== 'selected') return <Page title="Attendance"><Empty title={selection.state === 'choose' ? 'Whose attendance would you like to see?' : 'This learner context is unavailable'} message={selection.state === 'invalid' ? 'The selected relationship was not confirmed. Choose a current authorized record.' : 'Choose the exact learner before opening their records.'} /><Section title="Your attendance records">{options.map(option => <Row key={option.surface.key} title={option.label} detail={option.surface.description} onPress={() => props.onNavigate(attendanceRelationshipHref(props.href, option))} />)}</Section></Page>;
-  return <RecordView key={`${scopeKey}:${selection.option.surface.key}`} {...props} selected={selection.option} options={options} />;
+  return <RecordView key={`${scopeKey}:${selection.option.surface.key}`} {...props} selected={selection.option} options={options} schoolId={schoolId} />;
 }
-function RecordView({ href, onNavigate, selected, options }: Props & { selected: NativeAttendanceRelationship; options: NativeAttendanceRelationship[] }) {
+function RecordView({ href, onNavigate, selected, options, schoolId }: Props & { schoolId: string; selected: NativeAttendanceRelationship; options: NativeAttendanceRelationship[] }) {
   const { colors } = useTheme();
+  const locale = useInstitutionCalendarLocale(schoolId);
   const query = useApi<Report>(nativeAttendanceRecordsPath(selected));
   const pro = useApi<{enabled: boolean}>(selected.relationship === 'self' ? '/api/v1/auth/pro-features/' : null);
   const subjectsQuery = useApi<{ results: Subject[] }>(selected.relationship === 'dependent' ? `/api/v1/students/attendance/subjects/?${new URLSearchParams({ student_id: selected.studentId })}` : null);
@@ -45,7 +48,7 @@ function RecordView({ href, onNavigate, selected, options }: Props & { selected:
   const pages = Math.max(1, Math.ceil(records.length / 15)), actualPage = Math.min(page, pages);
   const subjects = selected.relationship === 'self' ? data?.subjects : subjectsQuery.data?.results;
   const leaveParams = new URLSearchParams({ scope: selected.relationship, student_id: selected.studentId, ...(selected.relationship === 'dependent' ? { tab: 'apply' } : { view: 'apply' }) });
-  const monthLabel = (value: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? new Date(`${value}-01T00:00:00Z`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : value;
+  const monthLabel = (value: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? nativeCalendarCivilFormatter(locale, { month: 'long', year: 'numeric' }).format(new Date(`${value}-01T12:00:00Z`)) : value;
   const visibleMonthOptions = [...new Set([...(selectedMonth ? [selectedMonth] : []), ...months])].map(value => ({ value, label: monthLabel(value) }));
   const day = selectedDate || (exactFocus?.date.startsWith(selectedMonth ?? '') ? exactFocus.date : records[0]?.date) || '';
   return <Page title="Attendance" subtitle={selected.label} refreshing={query.isRefetching || subjectsQuery.isRefetching} onRefresh={() => { void query.refetch(); if (selected.relationship === 'dependent') void subjectsQuery.refetch(); }}>
@@ -56,7 +59,7 @@ function RecordView({ href, onNavigate, selected, options }: Props & { selected:
       {exactFocus ? <Section title="Selected attendance update"><Row title={`${exactFocus.date} · ${label(exactFocus.status)}`} detail={exactFocus.remarks} status={`Saved revision ${exactFocus.revision}`} /></Section> : null}
       {selected.relationship === 'dependent' ? <Section title="Attendance calendar">
         {visibleMonthOptions.length ? <ChoiceMenu label="Attendance month" value={selectedMonth ?? ''} options={visibleMonthOptions} onChange={value => { setMonth(value); setPage(1); setSelectedDate(''); }} /> : null}
-        {selectedMonth ? <SavedRecordCalendar month={selectedMonth} records={records} selectedDate={day} onSelect={setSelectedDate} /> : <Empty title="No saved attendance calendar" message="Missing records are not counted as absence." />}
+        {selectedMonth ? <SavedRecordCalendar locale={locale} month={selectedMonth} records={records} selectedDate={day} onSelect={setSelectedDate} /> : <Empty title="No saved attendance calendar" message="Missing records are not counted as absence." />}
       </Section> : null}
       <Section title="Subject attendance">{selected.relationship === 'dependent' && subjectsQuery.isPending ? <Loading /> : selected.relationship === 'dependent' && subjectsQuery.isError ? <Empty title="Subject attendance could not load" message={subjectsQuery.error.message} onRetry={() => void subjectsQuery.refetch()} /> : subjects ? <AttendanceSubjects subjects={subjects} threshold={data.term.threshold} /> : <Empty title="No published subject attendance" />}</Section>
       <Section title="Attendance options">

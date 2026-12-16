@@ -5,7 +5,7 @@ import type { PublishedCampusDate, PublishedCampusDatesPage } from '../../packag
 import type { CampusEventDto } from '../../packages/contracts/src/wire/features/campus-events/types';
 import type { DiningAvailabilityItem, DiningAvailabilityPage } from '../../packages/contracts/src/wire/features/calendar/diningAvailability';
 import { loadNativeCalendarSource, nativeCalendarAssessmentEntries, nativeCalendarDateEntries, nativeCalendarDay, nativeCalendarEventEntries,
-  nativeCalendarInstantRange, nativeCalendarMonthCells, nativeCalendarMonthRange, nativeCalendarServiceEntries, nativeCalendarShiftDay,
+  nativeCalendarCivilFormatter, nativeCalendarWeekdays, nativeCalendarWeekStart, nativeCalendarInstantRange, nativeCalendarMonthCells, nativeCalendarMonthRange, nativeCalendarServiceEntries, nativeCalendarShiftDay,
   nativeCalendarShiftMonth, nativeCalendarSourceHref, nativeCalendarValidDate, type NativeCalendarFetcher } from '../src/lib/native-calendar';
 
 const from = '2026-10-01', until = '2026-10-31';
@@ -56,6 +56,24 @@ test('month cells cover whole Monday-first weeks, including four-, five- and six
   assert.deepEqual(oct.at(-1), { date: '2026-11-01', inMonth: false });
   const aug = nativeCalendarMonthCells('2026-08-15'); assert.equal(aug.length, 42);
   assert.equal(aug.filter(cell => cell.inMonth).length, 31);
+});
+
+test('regional display orders complete weeks without changing the dates of the selected month', () => {
+  const target = '2026-12-14';
+  const baseline = nativeCalendarMonthCells(target).filter(cell => cell.inMonth);
+  for (const [locale, expected, heading] of [
+    ['en-US', 0, 'Sun'], ['en-GB', 1, 'Mon'], ['en-AU', 1, 'Mon'],
+    ['ar-EG', 6, 'Sat'], ['dv-MV', 5, 'Fri'], [undefined, 1, 'Mon'],
+  ] as const) {
+    const firstDay = nativeCalendarWeekStart(locale);
+    const cells = nativeCalendarMonthCells(target, firstDay);
+    assert.equal(firstDay, expected);
+    assert.equal(nativeCalendarWeekdays(firstDay)[0], heading);
+    assert.equal(new Date(`${cells[0]!.date}T12:00:00Z`).getUTCDay(), firstDay);
+    assert.deepEqual(cells.filter(cell => cell.inMonth), baseline);
+  }
+  assert.equal(nativeCalendarWeekStart('bad_locale'), 1);
+  assert.equal(nativeCalendarCivilFormatter('th-TH', { year: 'numeric' }).format(new Date(`${target}T12:00:00Z`)), '2026');
 });
 
 test('campus dates and inclusive instant ranges respect extreme zones and DST', () => {

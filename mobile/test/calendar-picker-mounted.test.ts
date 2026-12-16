@@ -13,9 +13,18 @@ const require = createRequire(import.meta.url);
 const Box = ({ children }: React.PropsWithChildren) => React.createElement('div', null, children);
 const Button = ({ children, title, accessibilityLabel, onPress }: React.PropsWithChildren<{ title?: string; accessibilityLabel?: string; onPress?: () => void }>) => React.createElement('button', { 'aria-label': accessibilityLabel ?? title, onClick: onPress }, title, children);
 
-function mountedCalendar() {
+function mountedCalendar(getLocale = () => 'en-US') {
   const source = readFileSync(new URL('../src/features/CalendarScreen.tsx', import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  const grid = {} as typeof import('../src/ui/CalendarMonthGrid');
+  const gridSource = readFileSync(new URL('../src/ui/CalendarMonthGrid.tsx', import.meta.url), 'utf8');
+  const gridCompiled = ts.transpileModule(gridSource, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  const gridDeps: Record<string, unknown> = {
+    react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
+    'react-native': { Pressable: Button, ScrollView: Box, Text: Box, View: Box, StyleSheet: { create: (x: unknown) => x } },
+    '../lib/native-calendar': calendar, './theme': { useTheme: () => ({ colors: {} }) },
+  };
+  runInNewContext(gridCompiled, { exports: grid, Date, Intl, require: (name: string) => { assert.ok(name in gridDeps, name); return gridDeps[name]; } });
   const deps: Record<string, unknown> = {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
     'react-native': { Platform: { OS: 'web' }, Pressable: Button, ScrollView: Box, Text: Box, View: Box, StyleSheet: { create: (x: unknown) => x, hairlineWidth: 1 } },
@@ -24,11 +33,12 @@ function mountedCalendar() {
     '../auth/SessionProvider': { useSession: () => ({ environment: { mode: 'simulation', virtual_clock: { now: '2026-12-14T12:00:00Z' } } }) },
     '../lib/query': { useApi: () => ({ isSuccess: false }) }, '../lib/calendar-date-policy': { calendarDateRoot: () => '/dates' },
     '../lib/calendar-attention': { nativeCalendarAttention: () => ({}) }, '../lib/use-calendar-attention': { useCalendarAttention: () => ({}) },
+    '../lib/use-institution-calendar-locale': { useInstitutionCalendarLocale: getLocale },
     '../lib/native-calendar': calendar, '../lib/calendar-route': { ...routes, nativeCalendarExactContextHref: (_manifest: unknown, _selected: unknown, href: string) => href },
     '../lib/workspace-labels': { workspaceDateLabel, workspaceClockLabel: () => '' },
     '../lib/schedule-access': { nativeCalendarSourceScope: () => ({ schoolId: 'fixture', timeZone: 'UTC' }), nativeCalendarTimetableDestination: () => null, nativeScheduleDestination: () => '' },
     '../lib/api-policy': { isInternalHref: () => true },
-    '../ui/CalendarMonthGrid': { CalendarMonthGrid: () => React.createElement('div', { 'data-calendar-grid': true }, 'Calendar grid') },
+    '../ui/CalendarMonthGrid': { CalendarMonthGrid: (props: React.ComponentProps<typeof grid.CalendarMonthGrid>) => React.createElement('div', { 'data-calendar-grid': true }, React.createElement(grid.CalendarMonthGrid, props)) },
     '../ui/DomainControls': { ChoiceMenu: Box, ControlButton: Button, Facts: Box, InfoDisclosure: Box, SegmentedControl: Box },
     '../ui/components': { Page: Box, Empty: Box, LinkButton: Button, Loading: Box, Notice: Box, SearchField: Box, usePageScroll: () => () => {} },
     '../ui/Icon': { Icon: () => null }, '../ui/theme': { useTheme: () => ({ colors: { ink: '#222', muted: '#555', border: '#aaa', surface: '#fff', positive: '#070', link: '#06c', warning: '#a60', danger: '#a00' }, dark: false }) },
@@ -45,10 +55,22 @@ test('calendar month picker opens beside navigation, dismisses and selects a dat
   const prior = { window: globalThis.window, document: globalThis.document, IS_REACT_ACT_ENVIRONMENT: (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT };
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
   const { createRoot } = require('react-dom/client'), root = createRoot(dom.window.document.getElementById('root'));
-  const Screen = mountedCalendar(), href = '/areas/calendar?date=2026-12-14', destinations: string[] = [];
+  let locale = 'en-US';
+  const Screen = mountedCalendar(() => locale), href = '/areas/calendar?date=2026-12-14', destinations: string[] = [];
   try {
     const selected = { kind: 'assigned', surface: { key: 'assigned', href: '/areas/calendar' } };
-    await act(async () => root.render(React.createElement(Screen, { href, manifest: {} as never, selected: selected as never, options: [selected] as never, onNavigate: value => destinations.push(value), onRefreshAccess: () => {} })));
+    const render = () => act(async () => root.render(React.createElement(Screen, { href, manifest: {} as never, selected: selected as never, options: [selected] as never, onNavigate: value => destinations.push(value), onRefreshAccess: () => {} })));
+    await render();
+    const calendar = () => dom.window.document.querySelector('[data-calendar-grid]')!;
+    assert.match(calendar().textContent, /^SunMonTueWedThuFriSat/);
+    assert.match(calendar().querySelector('button')!.getAttribute('aria-label'), /^Sunday, November 29, 2026/);
+    locale = 'en-GB';
+    await render();
+    assert.match(calendar().textContent, /^MonTueWedThuFriSatSun/);
+    assert.match(calendar().querySelector('button')!.getAttribute('aria-label'), /^Monday, 30 November 2026/);
+    const chosenDay = calendar().querySelector('button[aria-label^="Monday, 14 December 2026"]') as HTMLButtonElement;
+    await act(async () => chosenDay.click());
+    assert.equal(new URL(destinations.pop()!, 'http://localhost:8082').searchParams.get('date'), '2026-12-14');
     const month = dom.window.document.querySelector('button[aria-label="Choose date, December 2026"]') as HTMLButtonElement;
     assert.ok(month);
     await act(async () => month.click());

@@ -442,6 +442,23 @@ conformance revision 605 passed. Native runtime and rendered Simulation
 walkthroughs remain open.
 [Programme intake calendar evidence](../artifacts/beta-polish-local/international-operations/programme-intake-calendar/verification.json).
 
+### Calendar regional week display
+
+An isolated synthetic owner saved the United Kingdom format, opened Calendar on
+14 December 2026, saved the United States format, and reloaded the same route.
+The first column and accessible dates moved from Monday-first to Sunday-first.
+The selected date retained its exact value and exposed a pressed state on web.
+Selecting 20 December navigated to that civil date. The signed-in guardian opened
+the learner’s saved Attendance calendar in the same workspace, chose the same
+date, and saw that a missing record stayed unrecorded. Calendar screenshots cover
+320, 393 and 1,024 px, with light and dark at 393 px. All seven dates fit in a row
+at 320 px. Month tests also cover territories that start on Friday or Saturday and
+verify the Gregorian date is stable even under a locale with a different default
+calendar. All 2,399 mobile tests, the mobile type check, the backend build, the
+web, iOS and Android Expo exports, and conformance revision 606 passed. Native
+runtime and rendered Simulation remain open. The calendar format is institution-wide on these cross-site screens.
+[Receipt and captures](../artifacts/beta-polish-local/international-operations/regional-calendar-display/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile
