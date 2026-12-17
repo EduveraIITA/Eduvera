@@ -62,6 +62,7 @@
     "reportPercentage": "80.00",
     "guardianSeesOwnReport": true,
     "guardianOpenedExactPublishedRelease": true,
+    "guardianDeniedStaffRegister": true,
     "guardianDeniedAdministratorRelease": true,
     "reportVisibleAfterGuardianReload": true
   }

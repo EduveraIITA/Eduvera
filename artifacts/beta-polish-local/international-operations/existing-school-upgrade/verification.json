@@ -19,8 +19,8 @@
   "currentVerification": {
     "backend": "38 tests passed across calendar identity migration, annual scheduling, People imports and academic reports. One product Simulation case was outside scope.",
     "mobile": "2,408 tests passed, including exact daily view authority, recording denial and foreign-class and scheduled-session rejection.",
-    "compiledBackend": "Current shared b32bf5b application build. This patch changes the shared Expo client only.",
-    "checks": ["Mobile type check", "Expo web export", "Expo iOS export", "Expo Android export"],
+    "compiledBackend": "Current application rebuilt with required compile-time compatibility revision 629. Product Simulation behavior and runtime were outside this check.",
+    "checks": ["Backend build and type check", "Mobile type check", "Expo web export", "Expo iOS export", "Expo Android export"],
     "browser": "Current loopback-only Expo web with compiled API and the isolated migrated school. Includes exact receipt replay, historical attendance and report views, and the guardian's own report after reload.",
     "browserReceipt": "browser-receipt.json",
     "screenshots": "Year preparation inspected at 320, 393 and 1,024 pixels. The read-only attendance and both report views were inspected at 393 pixels."
