@@ -38,6 +38,7 @@ export interface WorkspaceRecord {
   readonly starts_at?: string;
   readonly ends_at?: string;
   readonly local_date?: string;
+  readonly time_zone?: string;
   readonly href?: string;
   readonly action_label?: string;
   readonly source_label?: string;
@@ -189,6 +190,7 @@ export interface LegacyAcademicOccurrence {
   ends_at: Date;
   source_domain: "timetable";
   source_revision: number;
+  time_zone?: string;
   legacy_period_id: string;
   viewer_teaches: boolean;
 }

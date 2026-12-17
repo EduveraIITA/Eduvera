@@ -179,6 +179,8 @@ export interface CampusOperatingDayOccurrence {
   space_label: string | null;
   /** Exact owning-domain identity; absent on retained legacy projections. */
   space_domain_id?: string | null;
+  campus_id?: string | null;
+  time_zone?: string | null;
   responsible_agent_id: string | null;
   responsible_agent_label: string | null;
   title: string;
@@ -206,6 +208,8 @@ export interface CampusOperatingDayQuery {
   date: string;
   recorded_as_of: string;
   responsible_agent_id?: string;
+  /** For workspace views whose civil day can overlap several source dates. */
+  overlap?: { starts_at: string; ends_at: string };
   /** Optional application-authorized class scope, applied before the result bound. */
   class_section_ids?: string[];
 }

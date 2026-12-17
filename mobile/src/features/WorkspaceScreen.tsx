@@ -94,7 +94,7 @@ function WorkspaceBody({ view, manifest, onNavigate: navigate, selectedWorkId, r
   const { colors } = useTheme();
   const onNavigate = (href: string) => navigate(attendanceWorkDestination(manifest, href));
   const [wideContext, setWideContext] = useState(false);
-  const timeZone = manifest.context.time_zone ?? undefined;
+  const timeZone = manifest.context.operating_time_zone ?? manifest.context.time_zone ?? undefined;
   const date = workspaceDateLabel(manifest.generated_at, { timeZone, weekday: true });
   const todayLabel = manifest.context.date_label ?? (date !== manifest.generated_at ? date : 'Campus day');
   const freshness = manifest.freshness.state === 'unknown' ? 'Freshness is not available'
@@ -118,15 +118,16 @@ function WorkspaceSection({ title, action, count, directory = false, compact = f
   return <View style={styles.section}><View style={[styles.sectionHeader, !directory && !compact && styles.todaySectionHeader]}><Text accessibilityRole="header" aria-level={2} style={[styles.sectionTitle, { color: colors.ink }]}>{title}</Text>{count ? <Text accessibilityLiveRegion="polite" style={[styles.sectionCount, directory && styles.directoryTotal, { color: colors.muted }]}>{count}</Text> : null}{action ? <LinkButton title={action.title} onPress={action.onPress} /> : null}</View>{children}</View>;
 }
 
-function entryTiming(entry: WorkspaceEntry, timeZone: string) {
+function entryTiming(entry: WorkspaceEntry, workspaceZone: string) {
   if (!entry.starts_at) return null;
+  const timeZone = entry.time_zone ?? workspaceZone;
   const start = workspaceClockLabel(entry.starts_at, timeZone);
   if (!start) return null;
   const date = workspaceDateLabel(entry.starts_at, { timeZone });
   const end = entry.ends_at ? workspaceClockLabel(entry.ends_at, timeZone) : null;
   const endDate = end && entry.ends_at ? workspaceDateLabel(entry.ends_at, { timeZone }) : date;
   const startsAt = end && date === endDate && start.slice(-2) === end.slice(-2) ? start.slice(0, -3) : start;
-  const label = `${startsAt}${end ? `–${end}` : ''}${endDate !== date ? ` · ends ${endDate}` : ''}`;
+  const label = `${startsAt}${end ? `–${end}` : ''}${endDate !== date ? ` · ends ${endDate}` : ''}${timeZone !== workspaceZone ? ` · ${timeZone.replaceAll('_', ' ')}` : ''}`;
   return { date, time: label, label: `${date} · ${label}` };
 }
 
@@ -158,7 +159,7 @@ function Today({ manifest, onNavigate, followsSharedCampus }: { manifest: Worksp
   const current = today.now[0];
   const calendar = manifest.areas.find(area => area.key === 'calendar');
   const timetable = manifest.areas.find(area => area.key === 'timetable');
-  const timezone = manifest.context.time_zone ?? 'UTC';
+  const timezone = manifest.context.operating_time_zone ?? manifest.context.time_zone ?? 'UTC';
   const completed = today.completed_automatically ?? [];
   const needsCount = manifest.work.counts?.needs_me ?? needsMe.length;
   const currentTime = current ? entryTiming(current, timezone)?.time ?? current.time_label : null;

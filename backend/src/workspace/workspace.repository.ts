@@ -66,16 +66,36 @@ export class WorkspaceRepository {
   }
 
   async campusSchedule<T>(schoolId: string, campusId: string, rows: readonly T[],
-    identity: (row: T) => Parameters<typeof resolveActivityCampuses>[2][number]) {
+    identity: (row: T) => Parameters<typeof resolveActivityCampuses>[2][number] & { retained_campus_id?: string | null }) {
     const sources = rows.map(identity);
-    const campuses = await resolveActivityCampuses(this.db, schoolId, sources);
+    const campuses = await resolveActivityCampuses(this.db, schoolId,
+      sources.filter(source => source.retained_campus_id === undefined));
     return rows.filter((_row, index) => {
-      const located = campuses.get(sources[index]!.id);
+      const source = sources[index]!;
+      const located = source.retained_campus_id === undefined ? campuses.get(source.id) : source.retained_campus_id;
       return !located || located === campusId;
     });
   }
 
-  async legacyAcademicDay(snapshot: WorkspaceRepositorySnapshot, userId: string, date: string, at: Date) {
+  async campusTimeZone(schoolId: string, campusId: string) {
+    const campus = await this.db.selectFrom("institution_campuses").select("timezone")
+      .where("school_id", "=", schoolId).where("id", "=", campusId).where("status", "=", "active").executeTakeFirst();
+    return campus?.timezone;
+  }
+
+  async operatingDayWindow(date: string, timeZone: string, institutionZone: string) {
+    return (await sql<{ starts_at: Date; ends_at: Date; legacy_dates: string[] }>`
+      SELECT bounds.*,
+        ARRAY(SELECT day::date::text FROM generate_series(
+          (bounds.starts_at AT TIME ZONE ${institutionZone})::date::timestamp,
+          ((bounds.ends_at - interval '1 microsecond') AT TIME ZONE ${institutionZone})::date::timestamp,
+          interval '1 day') day) AS legacy_dates
+      FROM (SELECT (${date}::date::timestamp AT TIME ZONE ${timeZone}) AS starts_at,
+         ((${date}::date + 1)::timestamp AT TIME ZONE ${timeZone}) AS ends_at) bounds
+    `.execute(this.db)).rows[0]!;
+  }
+
+  async legacyAcademicDay(snapshot: WorkspaceRepositorySnapshot, userId: string, date: string, at: Date, endsBefore?: Date) {
     const schoolId = snapshot.institution.id;
     const classes = [...new Set(snapshot.relationships.flatMap(item => item.class_section_id ? [item.class_section_id] : []))];
     const teacherId = snapshot.acting_agent_id && snapshot.membership_roles.includes("staff") ? userId : null;
@@ -88,7 +108,7 @@ export class WorkspaceRepository {
         COALESCE(space.name,NULLIF(trim(period.room),'')) AS space_label,
         NULL::uuid AS responsible_agent_id,
         CASE WHEN teacher.id IS NOT NULL THEN concat_ws(' ',teacher.first_name,NULLIF(teacher.last_name,'')) END AS responsible_agent_label,
-        period.title,period.slot_type,dates.starts_at,dates.ends_at,'timetable' AS source_domain,period.source_revision,
+        period.title,period.slot_type,dates.starts_at,dates.ends_at,${snapshot.institution.timezone} AS time_zone,'timetable' AS source_domain,period.source_revision,
         period.id AS legacy_period_id,COALESCE(period.teacher_user_id=${teacherId}::uuid,false) AS viewer_teaches
       FROM effective_school_schedule_v4(${schoolId}::uuid,${date}::date) period
       JOIN class_sections section ON section.id=period.class_section_id AND section.school_id=${schoolId}::uuid
@@ -100,7 +120,9 @@ export class WorkspaceRepository {
         ((${date}::date+period.ends_at) AT TIME ZONE ${snapshot.institution.timezone}) AS ends_at
       ) dates
       WHERE period.source_kind='legacy_timetable' AND NOT period.cancelled AND period.slot_type<>'break'
-        AND dates.ends_at>${at}::timestamptz AND (period.teacher_user_id=${teacherId}::uuid OR period.class_section_id=ANY(${classes}::uuid[]))
+        AND dates.ends_at>${at}::timestamptz
+        ${endsBefore ? sql`AND dates.starts_at<${endsBefore}::timestamptz` : sql``}
+        AND (period.teacher_user_id=${teacherId}::uuid OR period.class_section_id=ANY(${classes}::uuid[]))
       ORDER BY dates.starts_at,period.period_number,period.id LIMIT 100
     `.execute(this.db)).rows;
     if (!rows.some(row => row.viewer_teaches)) return rows;

@@ -191,7 +191,7 @@ describe("workspace projection read admission", () => {
       ownedAvailability: () => Promise.resolve({ items: [], warnings: [] }),
     };
     const service = new WorkspaceService(
-      { legacyAcademicDay: () => Promise.resolve([]), load: () => Promise.resolve(snapshot) } as never, clock as never,
+      { operatingDayWindow: () => Promise.resolve({ legacy_dates: [] }), legacyAcademicDay: () => Promise.resolve([]), load: () => Promise.resolve(snapshot) } as never, clock as never,
       undefined, undefined, undefined, undefined, learning as never, finance as never, undefined,
       feeReviews as never, resources as never, facilities as never, accommodation as never, dining as never,
     );

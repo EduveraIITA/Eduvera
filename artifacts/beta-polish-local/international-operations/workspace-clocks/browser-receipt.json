@@ -1,0 +1,33 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "width": 320,
+      "horizontalOverflow": false,
+      "operatingDate": "2026-12-18",
+      "publishedClock": "Europe/Helsinki"
+    },
+    {
+      "width": 393,
+      "horizontalOverflow": false,
+      "operatingDate": "2026-12-18",
+      "publishedClock": "Europe/Helsinki"
+    },
+    {
+      "width": 1024,
+      "horizontalOverflow": false,
+      "operatingDate": "2026-12-18",
+      "publishedClock": "Europe/Helsinki"
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "result": {
+    "easternDate": "2026-12-18",
+    "westernDate": "2026-12-17",
+    "institutionTimeZone": "UTC",
+    "selectedCampusFiltersOriginatingSession": true,
+    "exactSessionClockRetained": true
+  }
+}

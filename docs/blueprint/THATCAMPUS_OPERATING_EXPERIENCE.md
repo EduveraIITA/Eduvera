@@ -377,8 +377,14 @@ Each visible automatic result provides **Why this happened** and, where permitte
 **Correct** or **Request correction**.
 
 Today and Work accept a campus filter within the selected institution.
-Today filters scheduled activities, located class periods and dining availability
-before choosing what to display. Work and the attention summary narrow
+Today uses the selected campus’s operating day and freshness clock. All campuses
+uses the institution day. The workspace projects published timetable periods
+overlapping that civil-day window and narrows located periods, activities and
+dining to the selected campus. Each agenda item uses its published zone and
+original source date. Exact timetable and attendance links carry that source date
+even when the workspace heading is already on a different day. The manifest keeps
+the institution clock for existing domain consumers and adds the view’s operating
+zone and civil date. Work and the attention summary narrow
 location-backed Repairs, Resources, Accommodation, Dining, visit questions and
 activity attendance reviews already available to the viewer. Visit questions
 use the current destination campus or the campus of the selected place.

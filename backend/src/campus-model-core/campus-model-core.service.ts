@@ -4614,7 +4614,13 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
       recorded_as_of: z.string().datetime({ offset: true }),
       responsible_agent_id: z.string().uuid().optional(),
       class_section_ids: z.array(z.string().uuid()).max(100).optional(),
+      overlap: z.object({ starts_at: z.iso.datetime({ offset: true }), ends_at: z.iso.datetime({ offset: true }) }).strict()
+        .refine(window => {
+          const duration = Date.parse(window.ends_at) - Date.parse(window.starts_at);
+          return duration > 0 && duration <= 27 * 3_600_000;
+        }, "Choose a single operating day.").optional(),
     }).strict().parse(rawInput);
+    const clock = sql`COALESCE(period_entity.metadata->'operating_clock', period_entity.metadata->'operating_clocks'->occurrence.occurrence_date::text)`;
     const environmentNamespaceId = executionNamespaceForSchool(input.school_id, this.executionScope?.current());
     return (await sql<CampusOperatingDayOccurrence>`
       SELECT occurrence.id::text,occurrence.logical_occurrence_key::text AS occurrence_id,
@@ -4623,6 +4629,8 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
         class_entity.label AS class_label,subject_entity.id::text AS subject_entity_id,
         subject_entity.label AS subject_label,space_entity.id::text AS space_entity_id,
         space_entity.label AS space_label,space_entity.domain_id AS space_domain_id,occurrence.responsible_agent_id::text,
+        COALESCE((${clock})->>'timezone',basis.payload->>'timezone',schedule_entity.metadata->>'timezone') AS time_zone,
+        ${teachingCampusAt(sql`occurrence.school_id`, sql`occurrence.occurrence_date`, sql`class_entity.domain_id`, sql`space_entity.domain_id`, clock)} AS campus_id,
         responsible.label AS responsible_agent_label,occurrence.title,occurrence.slot_type,
         occurrence.starts_at,occurrence.ends_at,basis.source_domain,basis.source_record_id,
         basis.source_revision,occurrence.change_kind
@@ -4637,6 +4645,9 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
       JOIN campus_model_entities period_entity ON period_entity.id=occurrence.period_entity_id
         AND period_entity.realm_id=occurrence.realm_id
         AND period_entity.environment_namespace_id=occurrence.environment_namespace_id
+      LEFT JOIN campus_model_entities schedule_entity ON schedule_entity.id=occurrence.schedule_entity_id
+        AND schedule_entity.realm_id=occurrence.realm_id
+        AND schedule_entity.environment_namespace_id=occurrence.environment_namespace_id
       LEFT JOIN campus_model_entities subject_entity ON subject_entity.id=occurrence.subject_entity_id
         AND subject_entity.realm_id=occurrence.realm_id
         AND subject_entity.environment_namespace_id=occurrence.environment_namespace_id
@@ -4647,7 +4658,10 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
         AND responsible.school_id=occurrence.school_id AND responsible.status='active'
       WHERE occurrence.school_id=${input.school_id}::uuid
         AND occurrence.environment_namespace_id=${environmentNamespaceId}
-        AND occurrence.occurrence_date=${input.date}::date
+        AND ${input.overlap
+          ? sql`tstzrange(occurrence.starts_at, occurrence.ends_at, '[)') &&
+            tstzrange(${input.overlap.starts_at}::timestamptz, ${input.overlap.ends_at}::timestamptz, '[)')`
+          : sql`occurrence.occurrence_date=${input.date}::date`}
         AND occurrence.state='expected'
         AND occurrence.claim_kind='exclusive'
         AND occurrence.recorded_from<=${input.recorded_as_of}::timestamptz

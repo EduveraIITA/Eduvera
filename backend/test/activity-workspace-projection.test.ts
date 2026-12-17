@@ -44,7 +44,7 @@ describe("activity schedule facts in the shared Today projection", () => {
     const at = new Date("2026-12-31T17:00:00Z");
     try {
       const result = await instance.load({ id: "user" } as AuthUser, snapshot, at, "2026-12-31");
-      expect(planning.ensureOccurrences).toHaveBeenCalledWith("school", "2026-12-30", "2027-01-07", undefined, { source: "activity" });
+      expect(planning.ensureOccurrences).toHaveBeenCalledWith("school", "2026-12-29", "2027-01-07", undefined, { source: "activity" });
       expect(result.now).toEqual([expect.objectContaining({ id: "activity-occurrence:current", status_label: "Now",
         starts_at: "2026-12-31T16:30:00Z", ends_at: "2027-01-01T00:30:00Z", local_date: "2026-12-31",
         time_label: "Thu, Dec 31, 2026, 10:00 PM", href: "/areas/timetable/schedule?date=2026-12-31",
@@ -68,7 +68,7 @@ describe("activity schedule facts in the shared Today projection", () => {
     };
     try {
       const result = await instance.load({ id: "user" } as AuthUser, snapshot, new Date("2026-12-31T17:00:00Z"), "2026-12-31", true);
-      expect(planning.projectOccurrences).toHaveBeenCalledWith("school", "2026-12-30", "2027-01-07", { source: "activity" });
+      expect(planning.projectOccurrences).toHaveBeenCalledWith("school", "2026-12-29", "2027-01-07", { source: "activity" });
       expect(planning.ensureOccurrences).not.toHaveBeenCalled();
       expect(attendance.ensureRegister).not.toHaveBeenCalled();
       expect(result.now[0]?.href).toBe("/areas/attendance/registers?date=2026-12-31&register_id=retained-register");

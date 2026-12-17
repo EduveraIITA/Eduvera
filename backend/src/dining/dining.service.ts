@@ -95,8 +95,8 @@ export class DiningService {
   availability(user: AuthUser, school: string, query: unknown) {
     return this.weekly.availability(this, user, school, query);
   }
-  ownedAvailability(user: AuthUser, school: string, query: unknown) {
-    return this.weekly.ownedAvailability(this, user, school, query);
+  ownedAvailability(user: AuthUser, school: string, query: unknown, operatingTimeZone?: string) {
+    return this.weekly.ownedAvailability(this, user, school, query, operatingTimeZone);
   }
   private readonly endpointCache = new WeakMap<
     Tx,

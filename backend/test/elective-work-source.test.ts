@@ -90,7 +90,7 @@ describe('elective Finance source in the existing Work and Today composition', (
     const namespace = mode === 'live' ? `live:${school}` : 'scenario:source:run:one';
     const snapshot: WorkspaceRepositorySnapshot = { institution: { id: school, name: 'Riverview Institute', timezone: 'UTC' }, membership_roles: ['staff'],
       realm_id: foreign, environment_namespace_id: namespace, acting_agent_id: person, owner_agent_ids: [person], assignments: [], messages: [message], relationships: [] };
-    const repository = { legacyAcademicDay: () => Promise.resolve([]), load: vi.fn().mockResolvedValue(snapshot) }, elective = { financeWorkSources: vi.fn().mockResolvedValue([source]) };
+    const repository = { operatingDayWindow: () => Promise.resolve({ legacy_dates: [] }), legacyAcademicDay: () => Promise.resolve([]), load: vi.fn().mockResolvedValue(snapshot) }, elective = { financeWorkSources: vi.fn().mockResolvedValue([source]) };
     const clock = { now: () => at, read: () => ({ instant: at, iso_instant: at.toISOString(), local_date: '2026-11-08', local_time: '12:00:00', time_zone: 'UTC' }) };
     const service = new WorkspaceService(repository as never, clock as never, undefined, undefined, undefined, undefined, undefined, undefined,
       undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, elective as never);

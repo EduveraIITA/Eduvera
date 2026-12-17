@@ -29,6 +29,7 @@ export function diningTodayRecords(source: Availability, at: Date) {
       starts_at: item.starts_at,
       ends_at: item.ends_at,
       local_date: item.local_date,
+      time_zone: item.timezone,
       href: item.href,
       action_label: "Open dining",
       source_label: "Published dining availability · not a venue booking or proof of service",

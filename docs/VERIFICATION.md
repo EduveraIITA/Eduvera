@@ -745,6 +745,27 @@ backend build and web export passed. Native and Simulation runtime acceptance
 were outside this check.
 [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/regional-governance/).
 
+### Selected campus operating day in Today and Work
+
+The previous compiled app lacked a campus operating date and displayed the
+institution day for the selected campus. The current browser test switches
+between Kiritimati and Honolulu on the same signed-in workspace. Their dates
+differ, the selected campus excludes its sibling’s activity, and the Helsinki
+seminar keeps its published date, wall time and zone. Captures at 320, 393 and
+1,024 pixels showed no horizontal overflow. A fixed-clock projection check
+also covers London and Perth.
+
+Compiled HTTP covers the accepted academic period after the institution clock
+changes and preserves its source link date. The dining owner test keeps hours
+on their original plan date while using the selected campus’s civil-day
+boundary. Migration 367 adds the timetable overlap index and a second migration
+run applies no SQL. The Day Plan authoring audit separately reproduced an
+institution-day refusal when a western campus was still on its current day
+without an existing pending period. Existing past and started-period protections
+remain in place. Device runtime and Simulation acceptance were outside this
+check.
+[Verification receipt and captures](../artifacts/beta-polish-local/international-operations/workspace-clocks/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

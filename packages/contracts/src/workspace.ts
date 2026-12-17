@@ -19,6 +19,8 @@ export interface WorkspaceContext {
   readonly institution_id: string;
   readonly institution_label?: string | null;
   readonly time_zone?: string | null;
+  readonly operating_time_zone?: string | null;
+  readonly local_date?: string | null;
   readonly scope_label?: string | null;
   readonly date_label?: string | null;
   readonly campus_id?: string | null;
@@ -42,6 +44,7 @@ export interface WorkspaceEntry {
   readonly starts_at?: string | null;
   readonly ends_at?: string | null;
   readonly local_date?: string | null;
+  readonly time_zone?: string | null;
   readonly href?: string | null;
   readonly action_label?: string | null;
   readonly source_label?: string | null;

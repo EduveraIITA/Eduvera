@@ -1,0 +1,27 @@
+{
+  "checkpoint": "International institution setup · campus operating day in Today",
+  "environment": "Synthetic accounts, isolated PostgreSQL, compiled backend and loopback Expo web",
+  "preChange": {
+    "build": "4333f1b",
+    "reproduced": "Workspace response used the institution clock and exposed no selected-campus operating date."
+  },
+  "tests": {
+    "backend": { "passed": 104, "files": 11, "skippedSimulationRuntime": 1 },
+    "mobile": { "passed": 2406, "failed": 0 },
+    "authenticatedBrowser": { "passed": 1, "receipt": "browser-receipt.json", "viewportWidths": [320, 393, 1024], "colorScheme": "dark" }
+  },
+  "checksPassed": ["backend typecheck", "mobile typecheck", "backend build", "Expo web export", "migration 367 and no-op repeat", "build conformance revision 623"],
+  "verified": [
+    "The selected campus changes the operating date and freshness clock while the institution clock remains available to existing domain consumers.",
+    "Kiritimati and Honolulu show different dates at the same instant. A fixed-clock test covers London and Perth.",
+    "The Helsinki seminar preserves its published zone, date and source link and does not appear at the sibling campus.",
+    "The published academic interval remains visible in its selected campus and all-campus day windows after the institution zone changes.",
+    "Dining availability uses the selected window while retaining the serving plan's own date and zone.",
+    "Campus scope and exact access checks still pass for assignment, repair and attendance Work."
+  ],
+  "remaining": [
+    "The Day Plan editor reproduced an institution-date refusal when a western campus was still on its current day, with no pending period. This checkpoint preserves the author's existing safeguards.",
+    "Native runtime, broader cross-site operational coverage and Simulation runtime acceptance were outside this checkpoint."
+  ],
+  "preview": "The existing tester preview on port 8082 remained running without a release or restart."
+}

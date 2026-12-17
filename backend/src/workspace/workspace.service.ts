@@ -1,6 +1,5 @@
 import { CAMPUS_INSIGHTS_VIEW, isCampusRulePermission } from "../roles/campus-policy-access.js";
 import { DepartureCoordinationService } from "../departure-coordination/departure-coordination.service.js";
-import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { BadRequestException, ForbiddenException, Inject, Injectable, Optional, UnprocessableEntityException } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import type { ExecutionEnvironment } from "../campus-model-core/execution-environment.contracts.js";
@@ -55,6 +54,7 @@ import { WorkspaceProjectionReads } from "./workspace-projection-reads.js";
 import { VisitSharingService } from "../gate/visit-sharing.service.js";
 import { RestrictedCareService, type RestrictedCareDiscovery } from "../restricted-care/restricted-care.service.js";
 import { LearningElectiveChangeService, type ElectiveFinanceWorkCandidate, type ElectiveFinanceWorkSource } from "../learning/learning-elective-change.service.js";
+import { institutionLocalDate } from "../institution-activation/progressive-setup.contracts.js";
 import { AssessmentsService } from "../assessments/assessments.service.js";
 import { electiveFinanceHref } from "../learning/learning-elective-model.service.js";
 
@@ -415,7 +415,6 @@ function operatingDayRecords(
   snapshot: WorkspaceRepositorySnapshot,
   occurrences: readonly (CampusOperatingDayOccurrence | LegacyAcademicOccurrence)[],
   at: Date,
-  localDate: string,
 ) {
   const representedAssignments = new Set<string>();
   const candidates: { record: WorkspaceRecord; starts: number; ends: number }[] = [];
@@ -424,7 +423,9 @@ function operatingDayRecords(
     const starts = new Date(occurrence.starts_at).getTime();
     const ends = new Date(occurrence.ends_at).getTime();
     if (!Number.isFinite(starts) || !Number.isFinite(ends) || ends <= starts) continue;
-    const timeLabel = `${occurrenceTime(occurrence.starts_at, snapshot.institution.timezone)}–${occurrenceTime(occurrence.ends_at, snapshot.institution.timezone)}`;
+    const timeZone = occurrence.time_zone ?? snapshot.institution.timezone;
+    const timeLabel = `${occurrenceTime(occurrence.starts_at, timeZone)}–${occurrenceTime(occurrence.ends_at, timeZone)}`;
+    const localDate = occurrence.occurrence_date;
     const legacy = "legacy_period_id" in occurrence ? occurrence : null;
     const owned = legacy ? legacy.viewer_teaches : Boolean(snapshot.acting_agent_id
       && occurrence.responsible_agent_id === snapshot.acting_agent_id);
@@ -454,7 +455,8 @@ function operatingDayRecords(
           time_label: timeLabel,
           starts_at: new Date(occurrence.starts_at).toISOString(),
           ends_at: new Date(occurrence.ends_at).toISOString(),
-          local_date: occurrence.occurrence_date,
+          local_date: localDate,
+          time_zone: timeZone,
           href: teachingAssignment
             ? query("/areas/timetable/session", { date: localDate, class_section_id: occurrence.class_domain_id, period_number: String(occurrence.period_number) })
             : recordAssignment
@@ -482,7 +484,8 @@ function operatingDayRecords(
           time_label: timeLabel,
           starts_at: new Date(occurrence.starts_at).toISOString(),
           ends_at: new Date(occurrence.ends_at).toISOString(),
-          local_date: occurrence.occurrence_date,
+          local_date: localDate,
+          time_zone: timeZone,
           href: query("/areas/timetable/schedule", {
             scope: relationship.relationship,
             student_id: relationship.student_id,
@@ -1247,9 +1250,12 @@ export class WorkspaceService {
     if (campusId && !campusView?.some(campus => campus.id === campusId)) {
       throw new UnprocessableEntityException("Choose a current campus from this workspace.");
     }
+    const operatingTimeZone = campusId ? await this.repository.campusTimeZone(schoolId, campusId) : sourceSnapshot.institution.timezone;
+    if (!operatingTimeZone) throw new UnprocessableEntityException("This campus clock is no longer available. Refresh the workspace.");
+    const localDate = institutionLocalDate(operatingTimeZone, at);
     const campusScope = campusId ? { campus_id: campusId } : undefined;
     const activity = !limited && this.activities
-      ? await this.activities.load(user, sourceSnapshot, at, reading.local_date, options.navigationOnly, campusId)
+      ? await this.activities.load(user, sourceSnapshot, at, localDate, options.navigationOnly, campusId)
       : { assignments: [], now: [], next: [], work: [] };
     const snapshot = { ...sourceSnapshot, assignments: [...sourceSnapshot.assignments, ...activity.assignments] };
     const discoveryRead = this.workspaceDiscovery(user, sourceSnapshot, at);
@@ -1283,7 +1289,7 @@ export class WorkspaceService {
     });
     const [{ discovery, nativeSources }, assignments, arrangements, nativeReviews, resourcesWork, repairWork, staysWork, diningItems, visitQuestions, gateApprovals, recentRepairs] = await Promise.all([
       discoveryRead,
-      this.projectionReads.run(() => !limited && this.learning ? this.learning.projectWork(user, campusId ? { campusId, localDate: reading.local_date } : undefined) : []),
+      this.projectionReads.run(() => !limited && this.learning ? this.learning.projectWork(user, campusId ? { campusId, localDate } : undefined) : []),
       this.projectionReads.run(() => !limited && this.financeArrangements ? this.financeArrangements.work(user, schoolId) : { needs_me: [], waiting: [] }),
       this.projectionReads.run(() => !limited && this.nativeFeeReviews ? this.nativeFeeReviews.work(user, schoolId) : { needs_me: [], waiting: [] }),
       this.projectionReads.run(() => !limited && this.resources ? this.resources.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
@@ -1295,17 +1301,23 @@ export class WorkspaceService {
       this.projectionReads.run(() => this.facilities?.recentVerifiedWork ? this.facilities.recentVerifiedWork(user, schoolId, campusScope) : []),
     ]);
     const diningAvailability = !limited && this.dining
-      ? await this.dining.ownedAvailability(user, schoolId, { from: reading.local_date, until: reading.local_date })
+      ? await this.dining.ownedAvailability(user, schoolId, { from: localDate, until: localDate }, operatingTimeZone)
       : { items: [], warnings: [] };
     nativeSources.push(`dining-availability:${JSON.stringify({ items: diningAvailability.items.map(item => ({
       id: item.id, source_id: item.source_id, source_revision: item.source_revision,
       state: item.state, starts_at: item.starts_at, ends_at: item.ends_at, updated_at: item.updated_at,
     })), warnings: diningAvailability.warnings ?? [] })}`);
-    const visibleDining = campusId
-      ? await this.repository.campusSchedule(schoolId, campusId, diningAvailability.items, item => ({
-        id: item.id, space_id: item.space_id, context_kind: "activity", context_ref: null, local_date: item.local_date,
-      })) : diningAvailability.items;
-    const diningSchedule = diningTodayRecords({ ...diningAvailability, items: visibleDining }, at);
+    const [visibleDining, visibleDiningWarnings] = campusId
+      ? await Promise.all([
+        this.repository.campusSchedule(schoolId, campusId, diningAvailability.items, item => ({
+          id: item.id, space_id: item.space_id, context_kind: "activity", context_ref: null, local_date: item.local_date,
+        })),
+        this.repository.campusSchedule(schoolId, campusId, diningAvailability.warnings, warning => ({
+          id: `${warning.plan_version_id}:${warning.local_date}`,
+          space_id: warning.space_id ?? null, context_kind: "activity", context_ref: null, local_date: warning.local_date,
+        })),
+      ]) : [diningAvailability.items, diningAvailability.warnings];
+    const diningSchedule = diningTodayRecords({ items: visibleDining, warnings: visibleDiningWarnings }, at);
     const domainRequests = !limited && this.requests
       ? await this.requests.workspaceItems(user, {
         school_id: schoolId,
@@ -1353,12 +1365,16 @@ export class WorkspaceService {
       snapshot.environment_namespace_id,
     );
     const needsMe = workItems.filter(item => item.direction !== "waiting");
-    const [retainedDay, legacyDay] = await Promise.all([
-      !limited && this.temporal
-        ? this.temporal.listOperatingDay({ school_id: schoolId, date: reading.local_date, recorded_as_of: reading.iso_instant })
+    const viewWindow = !limited ? await this.repository.operatingDayWindow(localDate, operatingTimeZone, snapshot.institution.timezone) : null;
+    const [retainedDay, legacyDays] = await Promise.all([
+      viewWindow && this.temporal
+        ? this.temporal.listOperatingDay({ school_id: schoolId, date: localDate, recorded_as_of: reading.iso_instant,
+          overlap: { starts_at: viewWindow.starts_at.toISOString(), ends_at: viewWindow.ends_at.toISOString() } })
         : [],
-      !limited ? this.projectionReads.run(() => this.repository.legacyAcademicDay(snapshot,user.id,reading.local_date,at)) : [],
+      viewWindow ? Promise.all(viewWindow.legacy_dates.map(date => this.projectionReads.run(() =>
+        this.repository.legacyAcademicDay(snapshot, user.id, date, at, viewWindow.ends_at)))) : [],
     ]);
+    const legacyDay = legacyDays.flat();
     const academicPeriod = (row: CampusOperatingDayOccurrence | LegacyAcademicOccurrence) =>
       `${row.occurrence_date}:${row.class_domain_id}:${row.period_number}`;
     const retainedAcademic = new Set(retainedDay.filter(row => row.source_domain === "timetable" || row.source_domain === "day_plan").map(academicPeriod));
@@ -1366,12 +1382,13 @@ export class WorkspaceService {
     nativeSources.push(JSON.stringify(compatibilityPeriods.map(row => [row.id,row.source_revision,row.starts_at,row.ends_at])));
     const operatingDay = [...retainedDay, ...compatibilityPeriods];
     const visibleOperatingDay = campusId
-      ? await this.repository.campusSchedule(schoolId, campusId, operatingDay, occurrence => ({
+      ? (await this.repository.campusSchedule(schoolId, campusId, operatingDay, occurrence => ({
         id: occurrence.id, space_id: occurrence.space_domain_id ?? null, context_kind: "academic_class",
         context_ref: occurrence.class_domain_id, local_date: occurrence.occurrence_date,
-      })) : operatingDay;
-    const domainSchedule = operatingDayRecords(snapshot, visibleOperatingDay, at, reading.local_date);
-    const represented = campusId ? operatingDayRecords(snapshot, operatingDay, at, reading.local_date).representedAssignments
+        ...("campus_id" in occurrence ? { retained_campus_id: occurrence.campus_id } : {}),
+      }))) : operatingDay;
+    const domainSchedule = operatingDayRecords(snapshot, visibleOperatingDay, at);
+    const represented = campusId ? operatingDayRecords(snapshot, operatingDay, at).representedAssignments
       : domainSchedule.representedAssignments;
     const scheduled = scheduledResponsibilities(
       snapshot.assignments.filter(assignment => !represented.has(assignment.id)
@@ -1382,12 +1399,12 @@ export class WorkspaceService {
     const dueSoon = needsMe.filter((item) => item.urgency === "due_soon").length;
     const newestSource = snapshot.messages.reduce<string | null>((latest, item) => !latest || item.updated_at > latest ? item.updated_at : latest, null);
     const asOf = new Intl.DateTimeFormat("en", {
-      timeZone: snapshot.institution.timezone,
+      timeZone: operatingTimeZone,
       hour: "numeric",
       minute: "2-digit",
     }).format(at);
     const dateLabel = new Intl.DateTimeFormat("en-IN", {
-      timeZone: snapshot.institution.timezone,
+      timeZone: operatingTimeZone,
       weekday: "long",
       day: "numeric",
       month: "short",
@@ -1396,7 +1413,7 @@ export class WorkspaceService {
     const relatedClasses = new Map(snapshot.relationships.flatMap(item => item.class_section_id && item.class_label
       ? [[item.class_section_id, item.class_label] as const] : []));
     const completed = recentRepairs.map(facilitiesVerifiedWork);
-    const revision = manifestRevision(snapshot, workItems, [...nativeSources, JSON.stringify(completed), ...(campusView ? [JSON.stringify([campusId, campusView])] : [])]);
+    const revision = manifestRevision(snapshot, workItems, [...nativeSources, JSON.stringify(completed), ...(campusView ? [JSON.stringify([campusId, campusView, operatingTimeZone, localDate])] : [])]);
 
     const more = moreGroups(snapshot, environmentView).filter(group => !limited || group.key === 'account');
     // Older clients still consume the detailed setup catalogue. The grouped
@@ -1407,12 +1424,14 @@ export class WorkspaceService {
 
     return {
       revision,
-      generated_at: executionNow().toISOString(),
+      generated_at: reading.iso_instant,
       context: {
         actor_user_id: user.id,
         institution_id: schoolId,
         institution_label: snapshot.institution.name,
         time_zone: snapshot.institution.timezone,
+        operating_time_zone: operatingTimeZone,
+        local_date: localDate,
         access_scope: limited ? 'assigned_work' : 'campus',
         scope_label: relatedClasses.size === 1 ? relatedClasses.values().next().value ?? null : null,
         date_label: dateLabel,

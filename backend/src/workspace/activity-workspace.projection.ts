@@ -5,6 +5,7 @@ import { DatabaseService } from "../database/database.service.js";
 import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from "../campus-model-core/human-agent-identity.port.js";
 import { ActivityPlanningService } from "../schedule-planning/activity-planning.service.js";
 import { ActivityAttendanceService } from "../attendance/activity-attendance.service.js";
+import { institutionLocalDate } from "../institution-activation/progressive-setup.contracts.js";
 import type { AuthUser } from "../common/request.js";
 import type { ResponsibilityAssignmentProjection, WorkspaceRecord, WorkspaceWorkRecord, WorkspaceRepositorySnapshot } from "./workspace.contracts.js";
 import { upcomingWorkspaceRecords } from "./upcoming-workspace.projection.js";
@@ -25,19 +26,20 @@ export class ActivityWorkspaceProjection {
     const actor = await this.db.transaction().execute((tx) => this.identities.resolveAccountEndpoint(tx, { school_id: schoolId, user_id: user.id, at: at.toISOString() }));
     if (!actor.acting) return { assignments: [], now: [], next: [], work: [] };
     const reviews = await this.attendance.pendingActivityReviews(user, schoolId);
+    const authorityDate = institutionLocalDate(snapshot.institution.timezone, at);
     const authority = (await sql<{ record: boolean; review: boolean; teach: boolean }>`SELECT
       bool_or(member.role='admin' OR staff_has_resource_permission(${schoolId}::uuid,${user.id}::uuid,
-        'attendance.record','institution',${schoolId}::uuid,${date}::date)) AS record,
+        'attendance.record','institution',${schoolId}::uuid,${authorityDate}::date)) AS record,
       bool_or(member.role='admin' OR staff_has_resource_permission(${schoolId}::uuid,${user.id}::uuid,
-        'attendance.review','institution',${schoolId}::uuid,${date}::date)) AS review,
+        'attendance.review','institution',${schoolId}::uuid,${authorityDate}::date)) AS review,
       bool_or(staff_has_resource_permission(${schoolId}::uuid,${user.id}::uuid,
-        'learning.sessions.manage','institution',${schoolId}::uuid,${date}::date)) AS teach
+        'learning.sessions.manage','institution',${schoolId}::uuid,${authorityDate}::date)) AS teach
       FROM school_memberships member JOIN users account ON account.id=member.user_id AND account.is_active
       WHERE member.school_id=${schoolId}::uuid AND member.user_id=${user.id}::uuid AND member.is_active`.execute(this.db)).rows[0];
     // Academic/event/exam Today facts already come from their owning temporal
     // projection. Do not expand and retain campus-wide rosters that this
     // activity contribution immediately discards, especially on a cold fork.
-    const from = shifted(date, -1), until = shifted(date, 7);
+    const from = shifted(date, -2), until = shifted(date, 7);
     const occurrences = navigationOnly
       ? await this.planning.projectOccurrences(schoolId, from, until, { source: "activity" })
       : await this.planning.ensureOccurrences(schoolId, from, until, undefined, { source: "activity" });
@@ -135,7 +137,7 @@ export class ActivityWorkspaceProjection {
         id: `activity-occurrence:${occurrence.id}`, title: occurrence.title,
         detail: `${occurrence.space_label ? `Scheduled at ${occurrence.space_label}` : "Scheduled activity"} · ${peopleLabel}`,
         status_label: current ? "Now" : "Next", time_label: time,
-        starts_at: occurrence.starts_at, ends_at: occurrence.ends_at, local_date: occurrence.local_date,
+        starts_at: occurrence.starts_at, ends_at: occurrence.ends_at, local_date: occurrence.local_date, time_zone: occurrence.timezone,
         href: canTeach ? `/areas/timetable/session?${new URLSearchParams({ date: occurrence.local_date, occurrence_id: occurrence.id }).toString()}`
           : registerHref ?? `/areas/timetable/schedule?${new URLSearchParams({ date: occurrence.local_date, ...(campusId ? { campus_id: campusId } : {}) }).toString()}`,
         action_label: canTeach ? "Open session" : registerHref ? (current && canRecord && !registerId ? "Take attendance" : "Open register") : "Open timetable", source_label: "Published activity plan", tone: current ? "info" : "neutral",

@@ -111,6 +111,25 @@ describe.skipIf(!enabled)("Weekly Dining source and date ownership", () => {
     });
   });
 
+  it("uses the selected operating day without changing a serving window's local date", async () => {
+    const f = await fixture();
+    await f.run(async () => {
+      const serviceDate = addDiningDays(f.date, 1);
+      const plan = await publish(f, {
+        label: "East campus breakfast", timezone: "Pacific/Kiritimati", starts_on: serviceDate,
+        days: input(f).days.map(day => ({ ...day, starts_at: "04:00", ends_at: "05:00" })),
+      });
+      const at = new Date(`${f.date}T20:00:00+05:30`);
+      const day = { from: serviceDate, until: serviceDate };
+      expect(diningTodayRecords(await f.dining.ownedAvailability(f.borrower, f.schoolId, day), at).now).toEqual([]);
+      const selected = await f.dining.ownedAvailability(f.borrower, f.schoolId, day, "Pacific/Kiritimati");
+      expect(diningTodayRecords(selected, at).now).toEqual([expect.objectContaining({
+        title: "East campus breakfast", local_date: serviceDate, time_zone: "Pacific/Kiritimati",
+        href: expect.stringContaining(plan.series_id),
+      })]);
+    });
+  });
+
   it("expands open-ended plans without read writes, pages fully and retains one-date exceptions through future revision/stop", async () => {
     const f = await fixture();
     await f.run(async () => {

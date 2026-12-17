@@ -31,6 +31,6 @@ describe('Assigned work common workspace composition', () => {
     expect(result.work.counts).toEqual({ needs_me: 1, waiting: 0 });
     expect(result.work.items[0]).toMatchObject({ href: '/areas/facilities?repair_id=repair-one', source: { kind: 'facility_repair', id: 'repair-one' } });
     expect(result.today.now).toEqual([]); expect(result.today.next).toEqual([]); expect(result.today.attention.total).toBe(1);
-    expect(facilities.work).toHaveBeenCalledWith(user, school); expect(facilities.discovery).toHaveBeenCalledWith(user, school);
+    expect(facilities.work).toHaveBeenCalledWith(user, school, undefined); expect(facilities.discovery).toHaveBeenCalledWith(user, school);
   });
 });

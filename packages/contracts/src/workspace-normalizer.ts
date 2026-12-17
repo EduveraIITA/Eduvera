@@ -91,6 +91,7 @@ function entry(value: unknown, name: string): WorkspaceEntry {
     starts_at: optionalString(item.starts_at),
     ends_at: optionalString(item.ends_at),
     local_date: optionalString(item.local_date),
+    ...(item.time_zone === undefined ? {} : { time_zone: optionalTimeZone(item.time_zone) }),
     href,
     action_label: optionalString(item.action_label),
     source_label: optionalString(item.source_label),
@@ -247,6 +248,8 @@ export function normalizeWorkspaceManifest(value: unknown): WorkspaceManifest {
       institution_id: string(context.institution_id, "context.institution_id"),
       institution_label: optionalString(context.institution_label),
       time_zone: optionalTimeZone(context.time_zone),
+      ...(context.operating_time_zone === undefined ? {} : { operating_time_zone: optionalTimeZone(context.operating_time_zone) }),
+      ...(context.local_date === undefined ? {} : { local_date: optionalString(context.local_date) }),
       scope_label: optionalString(context.scope_label),
       date_label: optionalString(context.date_label),
       ...(context.campuses === undefined ? {} : {

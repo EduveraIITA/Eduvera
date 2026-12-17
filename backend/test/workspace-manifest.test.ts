@@ -60,6 +60,10 @@ function service(snapshot: WorkspaceRepositorySnapshot, dependencies?: {
 }) {
   const repository = {
     legacyAcademicDay: vi.fn().mockResolvedValue([]),
+    campusTimeZone: vi.fn().mockResolvedValue(snapshot.institution.timezone),
+    operatingDayWindow: vi.fn().mockResolvedValue({
+      starts_at: new Date("2026-10-18T18:30:00.000Z"), ends_at: new Date("2026-10-19T18:30:00.000Z"), legacy_dates: ["2026-10-19"],
+    }),
     load: vi.fn().mockResolvedValue(snapshot),
     attendanceTaskPlaces: vi.fn().mockResolvedValue([]),
     campusSchedule: vi.fn().mockImplementation((_school, _campus, rows) => Promise.resolve(rows)),
@@ -226,7 +230,7 @@ describe("responsibility-composed workspace manifest", () => {
     const current = service({ ...base, membership_roles: ["member"] }, { dining });
     const view = { mode: "live", institution_id: ids.school, namespace_id: `live:${ids.school}` } as const;
     const first = await current.instance.manifest(user, null, view);
-    expect(ownedAvailability).toHaveBeenCalledWith(user, ids.school, { from: "2026-10-19", until: "2026-10-19" });
+    expect(ownedAvailability).toHaveBeenCalledWith(user, ids.school, { from: "2026-10-19", until: "2026-10-19" }, "Asia/Kolkata");
     expect(first.today.now).toEqual([expect.objectContaining({ title: "Breakfast", status_label: "Planned hours",
       href: "/areas/dining?series_id=series-1&date=2026-10-19" })]);
     expect(first.today.attention.total).toBe(0);
@@ -307,6 +311,24 @@ describe("responsibility-composed workspace manifest", () => {
     expect(result.today.attention.total).toBe(0);
     expect(result.work.items[0]).toMatchObject({ href: "/areas/facilities?repair_id=repair-1", core_trace: { message_ids: ["exact-repair-message"] } });
   });
+  it("uses the selected London or Perth day at the same instant without changing the institution clock", async () => {
+    const school = { ...base.institution, timezone: "Europe/London" };
+    const campuses = [{ id: "london", name: "London" }, { id: "perth", name: "Perth" }];
+    const harness = service({ ...base, institution: school, campuses });
+    const moment = new Date("2026-12-18T17:15:00.000Z");
+    harness.clock.read.mockReturnValue({ instant: moment, iso_instant: moment.toISOString() });
+    harness.repository.campusTimeZone.mockImplementation((_id: string, campus: string) =>
+      Promise.resolve(campus === "london" ? "Europe/London" : "Australia/Perth"));
+    const live = { mode: "live", institution_id: ids.school, namespace_id: `live:${ids.school}` } as const;
+    const london = await harness.instance.manifest(user, null, live, { campusId: "london" });
+    const perth = await harness.instance.manifest(user, null, live, { campusId: "perth" });
+    expect(london.context).toMatchObject({ local_date: "2026-12-18", date_label: expect.stringContaining("18 Dec"),
+      time_zone: "Europe/London", operating_time_zone: "Europe/London" });
+    expect(perth.context).toMatchObject({ local_date: "2026-12-19", date_label: expect.stringContaining("19 Dec"),
+      time_zone: "Europe/London", operating_time_zone: "Australia/Perth" });
+    expect(harness.repository.operatingDayWindow).toHaveBeenCalledWith("2026-12-19", "Australia/Perth", "Europe/London");
+  });
+
   it("discovers session teaching and public dates without granting planning or private learning work", async () => {
     const snapshot: WorkspaceRepositorySnapshot = { ...base, membership_roles: ["staff"], assignments: [{
       id: ids.responsibility, owner_agent_id: ids.agent, capability_key: "learning.sessions.manage", action_key: "learning.sessions.manage",
@@ -1435,6 +1457,7 @@ describe("responsibility-composed workspace manifest", () => {
       school_id: ids.school,
       date: "2026-10-19",
       recorded_as_of: instant.toISOString(),
+      overlap: { starts_at: "2026-10-18T18:30:00.000Z", ends_at: "2026-10-19T18:30:00.000Z" },
     });
     expect(result.today.now).toEqual([expect.objectContaining({
       title: "Mathematics · Class 6A",

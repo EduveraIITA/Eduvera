@@ -165,7 +165,15 @@ Governance asks an administrator to confirm the regulatory jurisdiction and
 recalculates carried policy packs. The same eligibility check protects the
 register and policy authoring, submission and publication. A scope change
 preserves published versions and acknowledgements and allows returning a
-pending review to draft. Wider multi-site operational coverage remains open.
+pending review to draft.
+
+Today follows the selected campus’s civil date and retains each item’s published
+zone and source link date. Exact academic periods are read by accepted interval
+overlap, and dining uses the same view-day boundary. Work preserves existing
+operational scope and class placement uses the selected campus date. The Daily
+Plan editor still uses an institution-date guard when no existing period is
+pending. Cross-midnight authoring for a westward campus remains open, along with
+the wider multi-site operations review.
 
 The two [phone-sized reviews and regression evidence](../VERIFICATION.md#international-institution-setup)
 are synthetic. Remaining acceptance covers school, coaching, university and vocational

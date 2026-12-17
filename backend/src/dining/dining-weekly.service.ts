@@ -1557,16 +1557,13 @@ export class DiningWeeklyService {
     from: string,
     until: string,
     owned = false,
+    operatingTimeZone?: string,
   ) {
-    const actor = await d.access.campus(tx, user, school),
-      schoolRow = await tx
-        .selectFrom("schools")
-        .select("timezone")
-        .where("id", "=", school)
-        .executeTakeFirstOrThrow();
-    const zone = schoolRow.timezone;
+    const actor = await d.access.campus(tx, user, school);
+    const zone = operatingTimeZone ?? (await tx.selectFrom("schools").select("timezone")
+      .where("id", "=", school).executeTakeFirstOrThrow()).timezone;
     // Weekly dates belong to each plan's time zone. First resolve the requested
-    // institution-day window, then find the civil dates that can overlap it.
+    // view's civil-day window, then find the plan dates that can overlap it.
     const bounds = (await sql<{ start: Date; end: Date; scan_from: string; scan_until: string }>`
       WITH requested AS (
         SELECT (${from}::date::timestamp AT TIME ZONE ${zone}) AS start,
@@ -1715,10 +1712,11 @@ export class DiningWeeklyService {
                 weekday: row.day.weekday,
                 reason: "cancelled_for_date" as const,
                 href: diningDateHref(row.plan.series_id, row.date),
+                ...(owned ? { space_id: row.day.space_id } : {}),
               },
             ]
           : row.warning
-            ? [row.warning]
+            ? [{ ...row.warning, ...(owned ? { space_id: row.day.space_id } : {}) }]
             : [],
       ),
       timezone: zone,
@@ -1751,6 +1749,7 @@ export class DiningWeeklyService {
     user: AuthUser,
     school: string,
     raw: unknown,
+    operatingTimeZone?: string,
   ) {
     const q = diningRangeInput.parse(raw);
     validateDiningRange(q.from, q.until);
@@ -1764,6 +1763,7 @@ export class DiningWeeklyService {
           q.from,
           q.until,
           true,
+          operatingTimeZone,
         );
         return { items: result.items, warnings: result.warnings };
       });
