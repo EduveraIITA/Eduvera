@@ -355,6 +355,37 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
     expect(crossDateConflict.status).toBe(409);
     expect(await crossDateConflict.text()).toContain(body.title);
     expect(await owner.json(`${path}/${crossDate.id}`)).toMatchObject({ state: 'draft', revision: crossDate.revision });
+
+    const workshopDate = f.date(3);
+    const joiningLink = 'https://meet.example.test/portfolio-workshop';
+    const workshop = {
+      idempotency_key: randomUUID(), title: 'Portfolio workshop', purpose: 'other',
+      starts_on: workshopDate, ends_on: workshopDate, recurrence: 'once',
+      starts_at: '10:00', ends_at: '11:00', timezone: 'Asia/Kolkata', person_ids: [f.learner.id],
+      space_id: north.room.id, location_kind: 'on_campus', location_url: joiningLink,
+    };
+    const hybrid = await owner.json<State>(path, 'POST', workshop);
+    const publishWorkshop = (plan: State) => owner.json(path + '/' + plan.id + '/publish', 'POST', {
+      idempotency_key: randomUUID(), expected_revision: plan.revision,
+    });
+    expect(await publishWorkshop(hybrid)).toMatchObject({ state: 'published', timezone: 'Asia/Kolkata',
+      space_id: north.room.id, location_url: joiningLink, offering_id: null, term_id: null });
+    expect(await owner.json(path, 'POST', workshop)).toEqual(hybrid);
+    const remote = await owner.json<State>(path, 'POST', { ...workshop, idempotency_key: randomUUID(), title: 'Online portfolio workshop',
+      space_id: null, location_kind: 'online', timezone: 'Australia/Perth', starts_at: '15:00', ends_at: '16:00' });
+    expect(await publishWorkshop(remote)).toMatchObject({ state: 'published', timezone: 'Australia/Perth', space_id: null });
+    const learner = app.session(), unrelated = app.session();
+    await learner.login(f.learner.actor.username, password, f.schoolId);
+    await unrelated.login(f.secondLearner.actor.username, password, f.schoolId);
+    const onDate = `${root}/activities/occurrences?from=${workshopDate}&until=${workshopDate}`;
+    expect((await learner.json<{ items: unknown[] }>(onDate)).items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ plan_version_id: hybrid.id, space_id: north.room.id, location_url: joiningLink,
+        timezone: 'Asia/Kolkata', starts_at: `${workshopDate}T04:30:00.000Z` }),
+      expect.objectContaining({ plan_version_id: remote.id, space_id: null,
+        timezone: 'Australia/Perth', starts_at: `${workshopDate}T07:00:00.000Z` }),
+    ]));
+    expect((await unrelated.json<{ items: unknown[] }>(onDate)).items).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ location_url: joiningLink })]));
   }, 60_000);
 
   it('publishes lab batches using the dated intersection and retains the captured roster after group edits', async () => {
@@ -411,6 +442,131 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
     const roster = await sql<{ person_id: string; source_kind: string }>`SELECT person_id,source_kind FROM schedule_plan_roster_sources
       WHERE version_id=${draft.id}::uuid AND participation_role='participant' ORDER BY source_kind`.execute(db);
     expect(roster.rows).toEqual([{ person_id: f.learner.id, source_kind: 'group' }, { person_id: f.learner.id, source_kind: 'learning_offering' }]);
+  }, 60000);
+
+  it('keeps programme intakes, parallel course sections and shared lab rosters distinct through a reviewed elective transfer', async () => {
+    const password = `Mixed-university-${randomUUID()}!`;
+    const f = await createAcademicOfferingFixture(db as DatabaseService, { passwordHash: await hashPassword(password) });
+    const observer = await f.member('Intake member without course enrolment');
+    const owner = app.session(), first = app.session(), second = app.session();
+    await owner.login(f.owner.username, password, f.schoolId);
+    await first.login(f.learner.actor.username, password, f.schoolId);
+    await second.login(f.secondLearner.actor.username, password, f.schoolId);
+
+    const learning = '/api/v1/learning/offerings/';
+    const calendar = await db.insertInto('academic_calendars')
+      .values({ school_id: f.schoolId, name: 'Robotics teaching calendar' }).returning('id').executeTakeFirstOrThrow();
+    const sameDates = await db.selectFrom('academic_terms')
+      .select(['name', 'academic_year', 'starts_on', 'ends_on', 'attendance_threshold'])
+      .where('school_id', '=', f.schoolId).where('id', '=', f.termId).executeTakeFirstOrThrow();
+    const parallelPeriod = await db.insertInto('academic_terms')
+      .values({ ...sameDates, school_id: f.schoolId, calendar_id: calendar.id, is_active: true })
+      .returning('id').executeTakeFirstOrThrow();
+    const sourceProgrammeId = randomUUID(), parallelProgrammeId = randomUUID();
+    const sourceCode = 'MTECH-DATA-ENGINEERING', parallelCode = 'MTECH-ROBOTICS';
+    const makeProgramme = (id: string, code: string, name: string, default_calendar_id: string | null) =>
+      owner.json(learning + 'programmes/' + id + '/', 'PUT', {
+        request_id: randomUUID(), expected_revision: 0, code, name, award: 'MTech', department_id: null, default_calendar_id,
+      });
+    await makeProgramme(sourceProgrammeId, sourceCode, 'Data Engineering', null);
+    await makeProgramme(parallelProgrammeId, parallelCode, 'Robotics', calendar.id);
+    const subject = f.courses.find(course => course.id === f.source.id)!;
+    const parallel = f.courses.find(course => course.id === f.parallel.id)!;
+    const bindCourse = (id: string, term_id: string, course_code: string, credits: number, programme_id: string, programme_key: string) =>
+      owner.json<{ revision: number }>(learning + id + '/academic-context/', 'POST', {
+        command_id: randomUUID(), expected_revision: 1,
+        academic_context: { term_id, subject_id: subject.subject_id, course_code, credits, programme_id, programme_key },
+      });
+    const source = await bindCourse(f.source.id, f.termId, subject.course_code, Number(subject.credits), sourceProgrammeId, sourceCode);
+    await bindCourse(f.parallel.id, parallelPeriod.id, parallel.course_code, 2, parallelProgrammeId, parallelCode);
+    expect(await owner.json(learning + f.parallel.id + '/')).toMatchObject({
+      academic_context: { programme_id: parallelProgrammeId, term_id: parallelPeriod.id,
+        term_name: sameDates.name, subject_id: subject.subject_id, credits: 2 },
+    });
+
+    const people = `/api/v1/schools/${f.schoolId}/people/participation-groups`;
+    const createIntake = async (name: string, programme_id: string, person_ids: string[]) => {
+      const group = await owner.json<{ id: string }>(people, 'POST', {
+        name, programme_intake: { programme_id, intake_label: name }, idempotency_key: randomUUID(),
+      });
+      await owner.json(people + '/' + group.id + '/members', 'PATCH', {
+        person_ids, expected_revision: 1, effective_on: f.date(0), idempotency_key: randomUUID(),
+      });
+      return group.id;
+    };
+    const firstIntake = await createIntake('Data Engineering intake', sourceProgrammeId, [f.learner.id]);
+    const secondIntake = await createIntake('Robotics intake', parallelProgrammeId, [f.secondLearner.id, observer.id]);
+    const batch = await owner.json<{ id: string }>(people, 'POST', {
+      name: 'Shared Data Systems laboratory', person_ids: [f.learner.id, f.secondLearner.id, observer.id],
+      starts_on: f.date(0), idempotency_key: randomUUID(),
+    });
+    const groupsBefore = await Promise.all([firstIntake, secondIntake, batch.id].map(id => owner.json(people + '/' + id)));
+
+    const activities = `/api/v1/schools/${f.schoolId}/activities`, plans = activities + '/plans';
+    const early = f.date(2), late = f.date(9);
+    const dayOfWeek = new Date(early + 'T12:00:00Z').getUTCDay() || 7;
+    const basePlan = {
+      title: 'Data Systems shared lab', purpose: 'teaching', timezone: 'UTC', location_kind: 'online', location_label: 'Lab',
+      starts_on: early, ends_on: late, recurrence: 'weekly', weekdays: [dayOfWeek],
+      starts_at: '14:00', ends_at: '15:00', offering_id: f.source.id, lab_batch_id: batch.id,
+      lead_person_id: f.instructor.id, attendance_mode: 'none',
+    };
+    const createPlan = (input: typeof basePlan) =>
+      owner.json<State>(plans, 'POST', { ...input, idempotency_key: randomUUID() });
+    const publish = (plan: State) => owner.request(plans + '/' + plan.id + '/publish', 'POST', {
+      expected_revision: plan.revision, idempotency_key: randomUUID(),
+    });
+    const lab = await createPlan(basePlan);
+    expect((await publish(lab)).ok).toBe(true);
+    const parallelPlan = { ...basePlan, title: 'Data Systems parallel section lab', offering_id: f.parallel.id };
+    const conflicting = await createPlan(parallelPlan);
+    const refused = await publish(conflicting);
+    expect(refused.status).toBe(409);
+    expect(await refused.text()).toContain(basePlan.title);
+    const independent = await createPlan({ ...parallelPlan, starts_at: '16:00', ends_at: '17:00' });
+    expect((await publish(independent)).ok).toBe(true);
+
+    const participantIds = async (versionId: string) => (await sql<{ person_id: string }>`
+      SELECT DISTINCT person_id FROM schedule_plan_roster_sources WHERE school_id=${f.schoolId}::uuid
+        AND version_id=${versionId}::uuid AND participation_role='participant' ORDER BY person_id`.execute(db)).rows
+      .map(row => row.person_id);
+    expect(await participantIds(lab.id)).toEqual([f.learner.id, f.secondLearner.id].sort());
+
+    const electives = '/api/v1/learning/elective-changes';
+    const selection = { ...f.selection, source_offering: { id: f.source.id, expected_revision: source.revision },
+      effective_on: f.date(8) };
+    const review = await owner.json<{ fingerprint: string; schedule: { impacts: Array<{ plan_id: string }> } }>(
+      electives + '/preview', 'POST', { selection });
+    expect(review.schedule.impacts.map(impact => impact.plan_id)).toEqual([lab.id]);
+    const proposal = { ...f.input(), selection, preview_fingerprint: review.fingerprint };
+    await owner.json(electives, 'POST', proposal);
+    const finance = `/api/v1/schools/${f.schoolId}/fees/elective-reviews/${proposal.change_id}`;
+    const ledger = await owner.json<{ revision: number; ledger_basis_hash: string }>(finance);
+    const decision = await owner.json<{ revision: number }>(finance + '/decision', 'POST', {
+      command_id: randomUUID(), expected_revision: ledger.revision, expected_ledger_basis_hash: ledger.ledger_basis_hash,
+      outcome: 'no_financial_change', reason: 'Reviewed the ledger and confirmed this course change needs no financial adjustment.',
+    });
+    const applyPath = electives + '/' + proposal.change_id + '/apply';
+    const command = { command_id: randomUUID(), expected_revision: decision.revision };
+    const applied = await owner.json<{ state: string; schedule_revisions: Array<{ previous_plan_id: string; plan_id: string }> }>(
+      applyPath, 'POST', command);
+    expect(applied).toMatchObject({ state: 'applied', schedule_revisions: [{ previous_plan_id: lab.id }] });
+    expect(await owner.json(applyPath, 'POST', command)).toEqual({ ...applied, replayed: true });
+    const successor = applied.schedule_revisions[0]!.plan_id;
+    expect(await participantIds(successor)).toEqual([f.secondLearner.id]);
+    expect(await participantIds(lab.id)).toEqual([f.learner.id, f.secondLearner.id].sort());
+    expect(await participantIds(independent.id)).toEqual([f.learner.id, f.secondLearner.id].sort());
+    expect(await Promise.all([firstIntake, secondIntake, batch.id].map(id => owner.json(people + '/' + id)))).toEqual(groupsBefore);
+    const visible = async (session: typeof first, day: string) =>
+      (await session.json<{ items: Array<{ plan_version_id: string; state: string }> }>(
+        activities + '/occurrences?from=' + day + '&until=' + day)).items;
+    const firstFuture = await visible(first, late);
+    expect(await visible(first, early)).toContainEqual(expect.objectContaining({ plan_version_id: lab.id, state: 'expected' }));
+    expect(firstFuture).toContainEqual(expect.objectContaining({ plan_version_id: lab.id, state: 'cancelled' }));
+    expect(firstFuture).not.toContainEqual(expect.objectContaining({ plan_version_id: lab.id, state: 'expected' }));
+    expect(firstFuture.map(item => item.plan_version_id)).not.toContain(successor);
+    expect(firstFuture).toContainEqual(expect.objectContaining({ plan_version_id: independent.id, state: 'expected' }));
+    expect(await visible(second, late)).toContainEqual(expect.objectContaining({ plan_version_id: successor, state: 'expected' }));
   }, 60000);
 
   it('plans, amends and completes a course practical through the ordinary exam API using frozen canonical learners',async()=>{

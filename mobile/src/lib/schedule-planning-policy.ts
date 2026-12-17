@@ -47,7 +47,10 @@ export function scheduleActivityLocation(plan: Pick<ActivityPlanInput, 'location
   const label = plan.location_label?.trim(), hasLink = !!plan.location_url?.trim();
   if (plan.location_kind === 'online') return ['Online', label, hasLink ? 'link provided' : !label ? 'details unavailable' : ''].filter(Boolean).join(' · ');
   if (plan.location_kind === 'off_site') return label ? `Off site · ${label}` : 'Off site · details unavailable';
-  if (plan.space_id) return spaces.find(space => space.id === plan.space_id)?.label || 'Campus place unavailable';
+  if (plan.space_id) {
+    const room = spaces.find(space => space.id === plan.space_id)?.label || 'Campus place unavailable';
+    return plan.location_kind === 'on_campus' && hasLink ? `Hybrid · ${room} · link provided` : room;
+  }
   if (plan.location_kind === 'on_campus') return 'Campus place not selected';
   return label || 'Not specified';
 }

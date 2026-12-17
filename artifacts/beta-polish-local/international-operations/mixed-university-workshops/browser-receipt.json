@@ -1,0 +1,31 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "width": 320,
+      "horizontalOverflow": false,
+      "joiningLinkVisible": true
+    },
+    {
+      "width": 393,
+      "horizontalOverflow": false,
+      "joiningLinkVisible": true
+    },
+    {
+      "width": 1024,
+      "horizontalOverflow": false,
+      "joiningLinkVisible": true
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "result": {
+    "draft": "draft",
+    "room": "Design Studio",
+    "zone": "Australia/Perth",
+    "joinedLinkRetained": true,
+    "course": null,
+    "term": null
+  }
+}

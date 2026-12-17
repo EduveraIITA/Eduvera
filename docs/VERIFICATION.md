@@ -651,6 +651,23 @@ This checkpoint covers backend eligibility. Mixed-intake browser and native
 acceptance are still open. Simulation acceptance is deferred by the owner.
 [Verification receipt](../artifacts/beta-polish-local/international-operations/elective-programme-eligibility/).
 
+### Mixed university scheduling and hybrid workshop planning
+
+The compiled standard app creates programme intakes and runs the same subject
+in two offerings on separate teaching calendars with overlapping dates. An
+unenrolled intake member stays out of the shared lab. A conflicting parallel
+session is refused. Applying a reviewed elective transfer creates one future
+replacement, retains the earlier roster and the visible cancellation, and
+leaves the other section and all group memberships intact. The same suite
+covers grade and report separation in its separate course fixtures.
+
+Plan an activity accepts a campus room and optional online link. Published
+non-credit hybrid and online workshops retain their reviewed clocks. A joining
+link is visible to the scheduled learner and absent from an unrelated learner's
+result. Rendered evidence covers the existing planner's editor and save review.
+Native runtime and a founder-to-operation vocational walkthrough remain open.
+[Verification receipt and captures](../artifacts/beta-polish-local/international-operations/mixed-university-workshops/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

@@ -237,8 +237,13 @@ same Activity owner. A course in a saved room uses that room's campus time zone.
 Online and off-site courses use the scheduling time zone reviewed in the draft.
 An unspecified location inherits institution time. The course stays within its
 term and any applicable campus term window. Basic learning groups retain their
-supported open recurring plans. Publication checks the current room clock and
-compares conflicts across local dates using actual instants. A later campus clock
+supported open recurring plans. A workshop can reserve a room and include a
+joining link in the same activity. Choosing a new room proposes its campus
+time zone, and the review shows the scheduled clock before saving. The
+published occurrence retains the room and joining link through the existing
+audience checks. The planning summary shows that a link is present and keeps
+the address in the authorized occurrence detail. Course publication checks the
+current room clock. Conflict checks compare actual instants across local dates. A later campus clock
 change keeps already-published occurrence times. Attendance uses the occurrence's
 own times for the register and the institution's day for current institution-wide
 authority. Publication captures exact enrollment references. The teaching

@@ -1,0 +1,36 @@
+{
+  "recorded_at_utc": "2026-12-17T18:10:28+00:00",
+  "scope": "Mixed-programme scheduling and non-credit workshop planning in the ordinary application with synthetic data",
+  "verified": [
+    "Same-named overlapping teaching periods, shared subject and distinct course sections",
+    "Independent intake and lab memberships, dated course intersection and a real schedule conflict",
+    "Finance-approved elective change preserves prior roster and shows the superseded future session as cancelled",
+    "Reviewed hybrid and online workshop clocks, retained room and link, and no link disclosed to an unrelated learner",
+    "Hybrid draft saved in the browser without a class, course or term"
+  ],
+  "tests": {
+    "compiled_http_passed": 7,
+    "mobile_policy_passed": 16,
+    "backend_typecheck": "passed",
+    "mobile_typecheck": "passed",
+    "backend_build": "passed",
+    "web_export": "passed",
+    "backend_compatibility_lock": "sha256:b591193ebce2b9ba5bc02666e4432ec6d955eb45fb201e9aa31a21be605f7d5a"
+  },
+  "browser": "browser-receipt.json",
+  "test_conditions": "The first runs exceeded the host startup or test deadlines. The final HTTP run used a temporary copy with longer setup and test deadlines. The earlier journey assertion exposed a legitimate visible cancellation and was corrected to assert its exact state. The tracked deadlines are unchanged.",
+  "local_evidence_logs": [
+    "http-final.log",
+    "late-integration.log",
+    "mobile-policy.log",
+    "typecheck-final.log",
+    "mobile-typecheck-final.log",
+    "build-final.log",
+    "web-final.log"
+  ],
+  "not_run": [
+    "Full founder-to-operation and cross-role walkthroughs",
+    "Native runtime",
+    "Simulation acceptance is out of scope"
+  ]
+}

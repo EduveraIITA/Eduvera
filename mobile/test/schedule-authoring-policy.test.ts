@@ -49,6 +49,18 @@ test('activity location summary reports the actual kind and does not expose a jo
   assert.equal(scheduleActivityLocation({ ...base, location_kind: 'on_campus', space_id: term }, catalogue.spaces), 'Campus place unavailable');
   assert.equal(scheduleActivityLocation({ ...base, location_kind: 'on_campus' }, catalogue.spaces), 'Campus place not selected');
 });
+test('a hybrid workshop retains its room, joining link and reviewed clock in the existing draft', () => {
+  const location_url = 'https://meet.example.test/workshop';
+  const draft = { ...input, title: 'Portfolio workshop', purpose: 'other' as const,
+    location_kind: 'on_campus' as const, space_id: source, location_url, timezone: 'Australia/Perth' };
+  const body = scheduleActivityInput(draft, catalogue);
+  assert.equal(body.space_id, source);
+  assert.equal(body.location_url, location_url);
+  assert.equal(body.timezone, 'Australia/Perth');
+  assert.equal(scheduleActivityLocation(body, catalogue.spaces), 'Hybrid · Hall · link provided');
+  assert.throws(() => scheduleActivityInput({ ...draft, space_id: null }, catalogue), /Choose a place/);
+  assert.throws(() => scheduleActivityInput({ ...draft, location_url: 'https://user:secret@meet.example.test' }, catalogue), /embedded credentials/);
+});
 test('publication review describes each participant source without inventing or omitting a class', () => {
   const base = { ...input, person_ids: [], group_ids: [], lab_batch_name: null };
   const classes = [{ id: source, label: 'Grade 9 A' }];

@@ -138,9 +138,13 @@ for month display. An institution can choose the first weekday independently or
 use the regional order. Both grids retain the same civil dates. Teaching patterns
 and closures remain with their operational owners.
 
-Elective selection and review now agree on programme eligibility for courses
-sharing a teaching period. Existing code-based programme links remain
-compatible. Mixed-intake operational acceptance is still open.
+Elective selection and review agree on programme eligibility for courses
+sharing a teaching period. The combined authenticated university journey
+verified linked intakes, same-subject sections on separate calendars, a
+shared lab with independently enrolled participants, a timetable collision
+and a reviewed elective transfer. Plan an activity supports hybrid and
+online workshops through its existing room and joining-link fields.
+Full cross-role and native acceptance remains open.
 
 The two [phone-sized reviews and regression evidence](../VERIFICATION.md#international-institution-setup)
 are synthetic. Remaining acceptance covers school, coaching, university and vocational
