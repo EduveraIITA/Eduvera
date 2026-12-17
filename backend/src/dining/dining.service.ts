@@ -6,6 +6,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import { sql, type Selectable, type Transaction } from "kysely";
@@ -46,7 +47,7 @@ type Tx = Transaction<Database>;
 type Service = Selectable<DiningServiceTable>;
 type Session = Selectable<DiningSessionTable>;
 type Issue = Selectable<DiningIssueTable>;
-type Ref = { id: string; label: string };
+type Ref = { id: string; label: string; timezone?: string };
 const placeCaption = campusPlaceCaption(sql`space.school_id`, sql`space.campus_id`, sql`space.id`, sql`campus.name`, sql`space.code`);
 @Injectable()
 export class DiningService {
@@ -227,7 +228,7 @@ export class DiningService {
             : ["00000000-0000-0000-0000-000000000000"],
         )
         .execute(),
-      spaceIds.length ? sql<Ref>`SELECT space.id,${placeCaption} AS label
+      spaceIds.length ? sql<Ref>`SELECT space.id,${placeCaption} AS label,campus.timezone
         FROM campus_spaces space
         JOIN institution_campuses campus ON campus.school_id=space.school_id AND campus.id=space.campus_id
         WHERE space.school_id=${school}::uuid AND space.id=ANY(${spaceIds}::uuid[])`
@@ -336,6 +337,7 @@ export class DiningService {
       coordinator: refs.person(row.coordinator_person_id),
       place: refs.space(row.space_id),
       location_path: locationPath,
+      supports_venue_timezone: true,
       source: this.source(row),
       has_sessions: hasSessions,
       modes_locked: hasSessions || hasPlans,
@@ -406,6 +408,10 @@ export class DiningService {
     const service = await this.serviceRow(tx, row.school_id, row.service_id),
       participant = this.isParticipant(row, person);
     const actions = await this.sessionActions(tx, row, person, manager);
+    const retainedPlan = !row.serving_timezone && row.weekly_plan_id
+      ? await tx.selectFrom("dining_weekly_plans").select("timezone")
+        .where("school_id", "=", row.school_id).where("id", "=", row.weekly_plan_id).executeTakeFirst()
+      : undefined;
     return {
       id: row.id,
       revision: row.revision,
@@ -420,6 +426,7 @@ export class DiningService {
       space_id: row.space_id,
       starts_at: row.starts_at.toISOString(),
       ends_at: row.ends_at.toISOString(),
+      timezone: row.serving_timezone ?? retainedPlan?.timezone ?? null,
       menu_text: row.menu_text,
       menu_mode: row.menu_mode,
       operations_mode: row.operations_mode,
@@ -510,6 +517,19 @@ export class DiningService {
     // Shared UI time resolution requires an explicit first/second fold choice.
     new Intl.DateTimeFormat("en", { timeZone: schoolRow.timezone });
     return { starts_at: start, ends_at: end };
+  }
+  private async confirmVenueTimezone(tx: Tx, school: string, space: string | null, reviewed?: string) {
+    if (!reviewed) return null;
+    const source = space
+      ? await tx.selectFrom("campus_spaces as space")
+        .innerJoin("institution_campuses as campus", join => join.onRef("campus.school_id", "=", "space.school_id").onRef("campus.id", "=", "space.campus_id"))
+        .select("campus.timezone").where("space.school_id", "=", school).where("space.id", "=", space)
+        .where("space.status", "=", "active").where("campus.status", "=", "active").forShare().executeTakeFirst()
+      : await tx.selectFrom("schools").select("timezone").where("id", "=", school).forShare().executeTakeFirst();
+    if (source?.timezone !== reviewed) {
+      throw new UnprocessableEntityException("The serving place time zone changed. Reselect the place and review the serving hours again.");
+    }
+    return reviewed;
   }
   async saveService(user: AuthUser, school: string, raw: unknown) {
     const body = diningServiceInput.parse(raw),
@@ -774,6 +794,7 @@ export class DiningService {
         throw new BadRequestException(
           "Keep the external menu at its source instead of creating an editable local copy.",
         );
+      const servingTimezone = await this.confirmVenueTimezone(tx, school, body.space_id, body.expected_venue_timezone);
       const at = executionNow(),
         window = await this.window(tx, school, body.starts_at, body.ends_at);
       if (body.expected_draft_basis) {
@@ -806,6 +827,7 @@ export class DiningService {
           source_observed_at: service.source_observed_at,
           menu_text: body.menu_text,
           ...window,
+          serving_timezone: servingTimezone,
           state: "draft",
           revision: 1,
           published_at: null,
@@ -1875,7 +1897,7 @@ export class DiningService {
       const placeSearch = '%' + input.search.replace(/[!%_]/g, character => '!' + character) + '%';
       let spaces = canChoose
         ? (
-            await sql<Ref>`SELECT space.id,${placeCaption} AS label
+            await sql<Ref>`SELECT space.id,${placeCaption} AS label,campus.timezone
               FROM campus_spaces space
               JOIN institution_campuses campus ON campus.school_id=space.school_id AND campus.id=space.campus_id
               WHERE space.school_id=${school}::uuid AND space.status='active' AND campus.status='active' AND space.kind<>'virtual'

@@ -44,6 +44,17 @@ export const diningServiceInput = z
     reason: text(1000),
   })
   .strict();
+const zone = z
+  .string()
+  .max(80)
+  .refine((value) => {
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: value });
+      return true;
+    } catch {
+      return false;
+    }
+  }, "Choose an IANA timezone.");
 export const diningSessionInput = z
   .object({
     ...command,
@@ -56,6 +67,7 @@ export const diningSessionInput = z
     starts_at: z.iso.datetime({ offset: true }),
     ends_at: z.iso.datetime({ offset: true }),
     menu_text: text(4000),
+    expected_venue_timezone: zone.optional(),
     expected_draft_basis: z.string().regex(/^[a-f0-9]{64}$/u).optional(),
   })
   .strict();
@@ -160,17 +172,6 @@ export interface DiningWorkRecord {
   action: "publish" | "run" | "resolve" | "recover";
 }
 
-const zone = z
-  .string()
-  .max(80)
-  .refine((value) => {
-    try {
-      new Intl.DateTimeFormat("en", { timeZone: value });
-      return true;
-    } catch {
-      return false;
-    }
-  }, "Choose an IANA timezone.");
 const wallTime = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
 export const diningPlanDayInput = z
   .object({

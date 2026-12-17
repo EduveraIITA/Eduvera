@@ -20,9 +20,9 @@ import { acceptedRecordedResult, useRecordedCommand, type RecordedCommand } from
 import { DiningDateWorkspace } from './DiningDate';
 import { DiningChoices } from './DiningChoices';
 import { DiningWeeklyEditor, DiningWeeklyView, type DiningWeeklyDraft } from './DiningWeekly';
-import { DiningCampusTimeField, diningTimezoneLabel, useDiningTime, useDiningTimezone } from './DiningTimeFields';
+import { DiningCampusTimeField, DiningRecordedTimeField, diningTimezoneLabel, useDiningTime, useDiningTimezone } from './DiningTimeFields';
 import { DiningDateNavigation } from './DiningDateNavigation';
-import { diningFold, diningInput, diningInstant } from '../../../packages/contracts/src/dining-time';
+import { diningInput, diningInstant } from '../../../packages/contracts/src/dining-time';
 import { Button, Empty, Field, ListGroup, Loading, Notice, Page, Row, SearchField, Section } from '../ui/components';
 import { LabeledSwitch, ChoiceMenu, ControlButton, Disclosure, Facts, SegmentedControl } from '../ui/DomainControls';
 import { CommandFeedback, DomainPages, DomainText, domainDate, domainHref, domainParams, type DomainScreenProps, type RecordedWrite } from './ResourcesScreen';
@@ -177,18 +177,81 @@ function ServiceForm({ root, initial, write }: { root: string; initial?: DiningS
     <Button title="Save service" busy={write.busy} disabled={write.locked || options.isPending || Boolean(options.error) || !responsible || name.trim().length < 2 || reference && !sourceLabel.trim() || Boolean(initial && reason.trim().length < 3)} onPress={save} />
   </Section>;
 }
-function SessionForm({root,service,write,accepted}:{root:string;service:DiningService;write:RecordedWrite;accepted:RecordedCommand|null}){
- const time=useDiningTime(`${root}/services/${service.id}/menu`),[label,setLabel]=useState(''),[menu,setMenu]=useState(''),[start,setStart]=useState(''),[end,setEnd]=useState(''),[startFold,setStartFold]=useState(''),[endFold,setEndFold]=useState(''),[operator,setOperator]=useState(service.coordinator),[place,setPlace]=useState(service.place),[picking,setPicking]=useState<'people'|'spaces'|null>(null),[weekly,setWeekly]=useState<false|'weekly'|'daily'>(false),[error,setError]=useState('');
- useEffect(()=>{if(time.now&&time.timezone){setStart(v=>v||diningInput(time.now,time.timezone));setEnd(v=>v||diningInput(new Date(Date.parse(time.now)+3600000),time.timezone));}},[time.now,time.timezone]);
- useScreenExitGuard({blocked:write.busy,dirty:!weekly&&!picking&&(!!label||!!menu||operator.id!==service.coordinator.id||place?.id!==service.place?.id),onLeave:()=>{setLabel('');setMenu('');}});
- let startsAt='',endsAt='';try{startsAt=diningInstant(start,time.timezone,startFold);endsAt=diningInstant(end,time.timezone,endFold);}catch{}
- const valid=label.trim().length>=2&&!!operator&&Date.parse(endsAt)>Date.parse(startsAt)&&Date.parse(endsAt)-Date.parse(startsAt)<=86400000;
- if(weekly)return <DiningWeeklyEditor {...{root,service,write,accepted}} timezone={time.timezone} preset={weekly} draft={{label,start,end,menu,operator,place}} onClose={()=>setWeekly(false)} onOnce={draft=>{setLabel(draft.label);setStart(draft.start);setEnd(draft.end);setMenu(draft.menu);setOperator(draft.operator);setPlace(draft.place);setWeekly(false);}}/>;
- return <Section title={service.name}><ChoiceMenu showLabel label="Repeat" value="once" options={[{value:'once',label:'Once'},{value:'daily',label:'Daily'},{value:'weekly',label:'Weekly'}]} disabled={write.locked||!start||!end||!time.timezone||!service.allowed_actions.includes('create_plan')} onChange={value=>{if(value==='weekly'||value==='daily')setWeekly(value);}}/><Field label="Date label" value={label} onChangeText={setLabel} maxLength={100} editable={!write.locked}/><DiningCampusTimeField label="Serving starts" value={start} onChange={setStart} timezone={time.timezone} fold={startFold} onFold={setStartFold} disabled={write.locked}/><DiningCampusTimeField label="Serving ends" value={end} onChange={setEnd} timezone={time.timezone} fold={endFold} onFold={setEndFold} disabled={write.locked}/><ControlButton title={`Responsible operator · ${operator.label}`} disabled={write.locked} onPress={()=>setPicking('people')}/><ControlButton title={`Serving place · ${place?.label??'Optional'}`} disabled={write.locked} onPress={()=>setPicking('spaces')}/>{place?<ControlButton title="No serving place" disabled={write.locked} onPress={()=>setPlace(null)}/>:null}{picking?<DiningChoices root={root} kind={picking} context={{service_id:service.id}} write={write} onClose={()=>setPicking(null)} onSelected={value=>{if(picking==='people')setOperator(value);else setPlace(value);setPicking(null);}}/>:null}{service.menu_mode==='native'?<Field label="Menu" value={menu} onChangeText={setMenu} maxLength={4000} multiline editable={!write.locked}/>:<DomainText>Menus stay in the existing system. This date records serving availability only.</DomainText>}<Notice message="This saves a draft for review. Publication does not open serving or reserve a venue."/>{error||time.error?<Notice tone="warning" message={error||time.error}/>:null}<ControlButton title="Save draft" kind="primary" busy={write.busy} disabled={write.locked||!valid||!service.allowed_actions.includes('create_session')} onPress={()=>{setError('');void write.run({kind:'session',path:`${root}/sessions`,body:{expected_revision:0,service_id:service.id,service_expected_revision:service.revision,label:label.trim(),operator_person_id:operator.id,space_id:place?.id??null,starts_at:startsAt,ends_at:endsAt,menu_text:service.menu_mode==='native'?menu.trim():''}});}}/></Section>;
+function SessionForm({ root, service, write, accepted }: { root: string; service: DiningService; write: RecordedWrite; accepted: RecordedCommand | null }) {
+  const time = useDiningTime(`${root}/services/${service.id}/menu`);
+  const [label, setLabel] = useState(''), [menu, setMenu] = useState('');
+  const [start, setStart] = useState(''), [end, setEnd] = useState('');
+  const [startFold, setStartFold] = useState(''), [endFold, setEndFold] = useState('');
+  const [operator, setOperator] = useState(service.coordinator), [place, setPlace] = useState(service.place);
+  const [picking, setPicking] = useState<'people' | 'spaces' | null>(null);
+  const [weekly, setWeekly] = useState<false | 'weekly' | 'daily'>(false);
+  const editedTimes = useRef(false), seededTimezone = useRef('');
+  const timezone = place && service.supports_venue_timezone ? place.timezone ?? '' : time.timezone;
+  useEffect(() => {
+    if (!time.now || !timezone || seededTimezone.current === timezone) return;
+    seededTimezone.current = timezone;
+    if (!editedTimes.current) {
+      setStart(diningInput(time.now, timezone));
+      setEnd(diningInput(new Date(Date.parse(time.now) + 3600000), timezone));
+    }
+    setStartFold('');
+    setEndFold('');
+  }, [time.now, timezone]);
+  useScreenExitGuard({
+    blocked: write.busy,
+    dirty: !weekly && !picking && (editedTimes.current || !!label || !!menu || operator.id !== service.coordinator.id || place?.id !== service.place?.id),
+    onLeave: () => { setLabel(''); setMenu(''); editedTimes.current = false; },
+  });
+  let startsAt = '', endsAt = '';
+  try { startsAt = diningInstant(start, timezone, startFold); endsAt = diningInstant(end, timezone, endFold); } catch {}
+  const duration = Date.parse(endsAt) - Date.parse(startsAt);
+  const valid = label.trim().length >= 2 && duration > 0 && duration <= 86400000;
+  if (weekly) return <DiningWeeklyEditor {...{ root, service, write, accepted, timezone }} preset={weekly}
+    draft={{ label, start, end, menu, operator, place }} onClose={() => setWeekly(false)}
+    onOnce={draft => {
+      editedTimes.current = true;
+      setLabel(draft.label); setStart(draft.start); setEnd(draft.end); setMenu(draft.menu);
+      setOperator(draft.operator); setPlace(draft.place); setWeekly(false);
+    }} />;
+  return <Section title={service.name}>
+    <ChoiceMenu showLabel label="Repeat" value="once"
+      options={[{ value: 'once', label: 'Once' }, { value: 'daily', label: 'Daily' }, { value: 'weekly', label: 'Weekly' }]}
+      disabled={write.locked || !start || !end || !timezone || !service.allowed_actions.includes('create_plan')}
+      onChange={value => { if (value === 'weekly' || value === 'daily') setWeekly(value); }} />
+    <Field label="Date label" value={label} onChangeText={setLabel} maxLength={100} editable={!write.locked} />
+    <ControlButton title={`Serving place · ${place?.label ?? 'Optional'}`} disabled={write.locked} onPress={() => setPicking('spaces')} />
+    {place ? <ControlButton title="No serving place" disabled={write.locked} onPress={() => setPlace(null)} /> : null}
+    {picking ? <DiningChoices root={root} kind={picking} context={{ service_id: service.id }} write={write}
+      onClose={() => setPicking(null)} onSelected={value => {
+        if (picking === 'people') setOperator(value); else setPlace(value);
+        setPicking(null);
+      }} /> : null}
+    <DiningCampusTimeField label="Serving starts" value={start}
+      onChange={value => { editedTimes.current = true; setStart(value); setStartFold(''); }}
+      timezone={timezone} fold={startFold} onFold={setStartFold} disabled={write.locked} />
+    <DiningCampusTimeField label="Serving ends" value={end}
+      onChange={value => { editedTimes.current = true; setEnd(value); setEndFold(''); }}
+      timezone={timezone} fold={endFold} onFold={setEndFold} disabled={write.locked} />
+    <ControlButton title={`Responsible operator · ${operator.label}`} disabled={write.locked} onPress={() => setPicking('people')} />
+    {service.menu_mode === 'native' ? <Field label="Menu" value={menu} onChangeText={setMenu} maxLength={4000} multiline editable={!write.locked} />
+      : <DomainText>Menus stay in the existing system. This date records serving availability only.</DomainText>}
+    <Notice message="This saves a draft for review. Publication does not open serving or reserve a venue." />
+    {time.error || (!timezone && place) ? <Notice tone="warning" message={time.error || 'Select a current serving place to confirm its time zone.'} /> : null}
+    <ControlButton title="Save draft" kind="primary" busy={write.busy}
+      disabled={write.locked || !valid || !service.allowed_actions.includes('create_session')}
+      onPress={() => void write.run({
+        kind: 'session', path: `${root}/sessions`, body: {
+          expected_revision: 0, service_id: service.id, service_expected_revision: service.revision,
+          label: label.trim(), operator_person_id: operator.id, space_id: place?.id ?? null,
+          starts_at: startsAt, ends_at: endsAt, menu_text: service.menu_mode === 'native' ? menu.trim() : '',
+          ...(service.supports_venue_timezone ? { expected_venue_timezone: timezone } : {}),
+        },
+      })} />
+  </Section>;
 }
 function SessionView({ root, session, write, accepted, readError, onRetry, historyPage, change }: { root: string; session: DiningSession; write: RecordedWrite; accepted: RecordedCommand | null; readError?: string; onRetry?(): void; historyPage: number; change(values: Record<string, string | undefined>): void }) {
   const { timezone } = useDiningTimezone();
-  const displayZone = timezone || 'UTC';
+  const displayZone = session.timezone || timezone || 'UTC';
   const clock = useOperationClock(`${root}/sessions/${session.id}`), capture = useOperationContext(`${root}/sessions/${session.id}:${readError ?? ''}`);
   const [basis, setBasis] = useState(session), [action, setAction] = useState<DiningAction | 'report_issue' | null>(null), [note, setNote] = useState(''), [confirmed, setConfirmed] = useState(false), [count, setCount] = useState(String(session.count_total ?? 0)), [observed, setObserved] = useState('');
   const [menu, setMenu] = useState(session.menu_text), [start, setStart] = useState(session.starts_at), [end, setEnd] = useState(session.ends_at), [person, setPerson] = useState<DiningRef>(session.coordinator), [picking, setPicking] = useState(false), [title, setTitle] = useState(''), [preparing, setPreparing] = useState(false), [error, setError] = useState('');
@@ -236,7 +299,21 @@ function SessionView({ root, session, write, accepted, readError, onRetry, histo
     </Section> : null : action === 'reassign' ? <DiningResponsibility root={root} source={session} kind="session" write={write} readError={readError} onClose={() => setAction(null)} /> : <Section title={action === 'report_issue' ? 'Report a shortage' : labels[action] ?? state(action)}>
       {stale ? <><Notice tone="warning" message="The saved record changed. Your entries are retained; review its current menu, count and responsibility before continuing." /><ControlButton title="Use current source and keep my entries" disabled={locked} onPress={() => { setBasis(session); setConfirmed(false); }} /></> : null}
       {action === 'report_issue' ? <Field label="What is short or unavailable?" value={title} onChangeText={value => { setTitle(value); setConfirmed(false); }} editable={!locked} maxLength={160} /> : null}
-      {editing ? <><OperationsTimeField now={clock.now} label="Serving starts" value={start} onChange={value => { setStart(value); setConfirmed(false); }} disabled={locked} /><OperationsTimeField now={clock.now} label="Serving ends" value={end} onChange={value => { setEnd(value); setConfirmed(false); }} disabled={locked} />{basis.menu_mode === 'native' ? <Field label="Menu" value={menu} onChangeText={value => { setMenu(value); setConfirmed(false); }} multiline editable={!locked} maxLength={4000} /> : null}</> : null}
+      {editing ? <>
+        {basis.timezone ? <>
+          <DiningRecordedTimeField label="Serving starts" initial={basis.starts_at} timezone={basis.timezone}
+            onChange={value => { setStart(value); setConfirmed(false); }} disabled={locked} />
+          <DiningRecordedTimeField label="Serving ends" initial={basis.ends_at} timezone={basis.timezone}
+            onChange={value => { setEnd(value); setConfirmed(false); }} disabled={locked} />
+        </> : <>
+          <OperationsTimeField now={clock.now} label="Serving starts" value={start}
+            onChange={value => { setStart(value); setConfirmed(false); }} disabled={locked} />
+          <OperationsTimeField now={clock.now} label="Serving ends" value={end}
+            onChange={value => { setEnd(value); setConfirmed(false); }} disabled={locked} />
+        </>}
+        {basis.menu_mode === 'native' ? <Field label="Menu" value={menu}
+          onChangeText={value => { setMenu(value); setConfirmed(false); }} multiline editable={!locked} maxLength={4000} /> : null}
+      </> : null}
       {counting ? <><Field label="Cumulative meals served" value={count} onChangeText={value => { setCount(value); setConfirmed(false); }} editable={!locked} keyboardType="number-pad" /><OperationsTimeField now={clock.now} label="Observed at" value={observed} maximumDate={clock.now ? new Date(clock.now) : undefined} onChange={value => { setObserved(value); setConfirmed(false); }} disabled={locked || !clock.now} /><Notice message="Record the total for this date, rather than additional meals. A correction retains the earlier count receipt." /></> : null}
       {action === 'report_issue' ? <><Button title={`Shortage handler · ${person.label}`} kind="secondary" disabled={locked} onPress={() => setPicking(true)} />{picking ? <DiningChoices root={root} kind="people" context={{ session_id: session.id }} write={write} onClose={() => setPicking(false)} onSelected={next => { setPerson(next); setConfirmed(false); setPicking(false); }} /> : null}</> : null}
       {outsideHours ? <Notice tone="warning" message="This is outside published serving hours. Explain why serving is opening now." /> : null}

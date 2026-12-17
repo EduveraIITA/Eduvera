@@ -1,0 +1,24 @@
+{
+  "scope": "Synthetic UTC institution and Honolulu serving venue",
+  "reproduced": "Missing venue clock in HTTP choices and UTC on the selected Honolulu draft in the actual browser",
+  "verified": "Local rendering, venue switching, exact instants and date across midnight, stale venue refusal, retention after campus update, exact replay and legacy input",
+  "migration": 371,
+  "migrationRepeatApplied": 0,
+  "mobileTestsPassed": 2410,
+  "backendTestsPassed": 26,
+  "typechecksPassed": [
+    "backend",
+    "mobile"
+  ],
+  "backendBuild": "passed",
+  "buildCompatibilityRevision": 634,
+  "platformExports": [
+    "web",
+    "iOS",
+    "Android"
+  ],
+  "webExportVerifier": "passed on an export copy with the normal packaged font license and without the localhost-only fixture link",
+  "nativeRuntime": "not run in this slice",
+  "simulationRuntime": "excluded",
+  "preview8082": "HTTP 200, unchanged"
+}

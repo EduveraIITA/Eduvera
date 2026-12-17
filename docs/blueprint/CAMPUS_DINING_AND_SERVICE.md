@@ -98,6 +98,13 @@ each. Opening a saved draft with seven identical weekday rules shows Daily.
 Switching a varied Weekly draft to Daily uses the currently selected day's
 details for every day. This updates the existing draft and follows the same
 publication review.
+
+For a new one-time serving date, the chosen venue supplies the clock used to
+enter local hours. With no venue, the institution clock applies. The server
+rechecks that reviewed clock before creating the draft. The draft and its
+serving projections retain the accepted zone and instants even if the campus
+clock later changes. Weekly plans keep their own configured zone. Older
+standalone records keep their original instants and historical display fallback.
 Opening one date shows that date's current menu, hours and source. **Change this
 date** changes only that occurrence through the native dated-session owner;
 the weekly plan and other dates remain unchanged. Cancellation retains a dated
@@ -119,7 +126,8 @@ named meal entitlement or evidence that service opened. Public projections omit
 private counts, issues and correction notes. A cancelled unpublished draft remains
 private. Dining-only entry must not require or grant Timetable management.
 
-The day window is interpreted in the institution time zone. Weekly service
+The day window is interpreted in the selected operating time zone, which
+defaults to the institution. Weekly service
 dates are resolved in each venue's configured plan time zone, then filtered
 by actual overlap with that window. Today retains the venue-local date in the
 owning link even when it differs from the institution day.

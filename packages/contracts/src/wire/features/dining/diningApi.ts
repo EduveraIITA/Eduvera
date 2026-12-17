@@ -1,6 +1,6 @@
 /** Shared declaration-only contracts used by the universal frontend.
  * Keep domain authority and HTTP execution with the owning services. */
-export interface DiningRef { id: string; label: string }
+export interface DiningRef { id: string; label: string; timezone?: string }
 
 export type DiningMode = "native" | "reference";
 
@@ -23,12 +23,14 @@ export interface DiningService {
   operations_mode: DiningMode; source: DiningSource | null; active: boolean; allowed_actions: string[];
   sessions?: DiningSession[]; history?: DiningHistory[]; history_pagination?: DiningPagination;
   sessions_pagination?: DiningPagination; has_sessions?: boolean; modes_locked?: boolean;
+  supports_venue_timezone?: boolean;
 }
 
 export interface DiningSession {
   recovery_only?: false;
   id: string; revision: number; label: string; state: string; service: DiningRef; coordinator: DiningRef; operator: DiningRef;
   place: DiningRef | null; starts_at: string; ends_at: string; menu_text: string; menu_mode: DiningMode; operations_mode: DiningMode;
+  timezone?: string | null;
   source: DiningSource | null; count_total: number | null; count_receipt_id: string | null; published_at: string | null;
   allowed_actions: string[]; issues?: DiningIssue[]; history?: DiningHistory[]; history_pagination?: DiningPagination;
   access_transferred?: boolean;

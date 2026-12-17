@@ -1,0 +1,55 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "name": "01-honolulu-draft",
+      "width": 320,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "01-honolulu-draft",
+      "width": 393,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "01-honolulu-draft",
+      "width": 1024,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "02-retained-after-campus-edit",
+      "width": 320,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "02-retained-after-campus-edit",
+      "width": 393,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "02-retained-after-campus-edit",
+      "width": 1024,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "03-edit-retains-serving-clock",
+      "width": 393,
+      "horizontalOverflow": false
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "venue": {
+    "workspaceZone": "UTC",
+    "selectedVenue": "Pacific/Honolulu",
+    "replacementCampusZone": "Pacific/Auckland",
+    "localStart": "2030-03-02T17:30",
+    "utcStart": "2030-03-03T03:30:00.000Z",
+    "utcEnd": "2030-03-03T04:30:00.000Z",
+    "exactStoredClock": true,
+    "placeSwitchResolvesClock": true,
+    "retainedAfterCampusChange": true,
+    "editUsesRetainedClock": true
+  }
+}

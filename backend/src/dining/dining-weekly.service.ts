@@ -1502,6 +1502,7 @@ export class DiningWeeklyService {
             source_observed_at: plan.source_observed_at,
             menu_text: body.menu_text ?? day.menu_text,
             ...window,
+            serving_timezone: plan.timezone,
             state:
               body.action === "open"
                 ? "open"
@@ -1581,9 +1582,11 @@ export class DiningWeeklyService {
     const expanded = await expandDiningDates(tx, school, bounds.scan_from, bounds.scan_until,
       owned ? { ownedPerson: actor.person_id } : {});
     const sessions = (
-      await sql<Session>`SELECT * FROM dining_sessions WHERE school_id=${school}::uuid AND published_at IS NOT NULL
-        AND starts_at<${bounds.end}::timestamptz AND ends_at>${bounds.start}::timestamptz
-        ${owned ? sql`AND(operator_person_id=${actor.person_id}::uuid OR coordinator_person_id=${actor.person_id}::uuid)` : sql``}`.execute(tx)
+      await sql<Session & { retained_timezone: string | null }>`SELECT session.*,COALESCE(session.serving_timezone,plan.timezone) AS retained_timezone
+        FROM dining_sessions session LEFT JOIN dining_weekly_plans plan ON plan.school_id=session.school_id AND plan.id=session.weekly_plan_id
+        WHERE session.school_id=${school}::uuid AND session.published_at IS NOT NULL
+        AND session.starts_at<${bounds.end}::timestamptz AND session.ends_at>${bounds.start}::timestamptz
+        ${owned ? sql`AND(session.operator_person_id=${actor.person_id}::uuid OR session.coordinator_person_id=${actor.person_id}::uuid)` : sql``}`.execute(tx)
     ).rows;
     // Suppress base dates even if the session was reassigned away from this owner.
     const overrides = await tx
@@ -1664,10 +1667,11 @@ export class DiningWeeklyService {
         venue_reserved: false,
       }));
     for (const session of sessions) {
+      const servingTimezone = session.retained_timezone ?? zone;
       const local = (
         await sql<{
           date: string;
-        }>`SELECT (${session.starts_at}::timestamptz AT TIME ZONE ${zone})::date::text AS date`.execute(
+        }>`SELECT (${session.starts_at}::timestamptz AT TIME ZONE ${servingTimezone})::date::text AS date`.execute(
           tx,
         )
       ).rows[0]!.date;
@@ -1685,7 +1689,7 @@ export class DiningWeeklyService {
         menu_text: session.menu_text,
         starts_at: session.starts_at.toISOString(),
         ends_at: session.ends_at.toISOString(),
-        timezone: zone,
+        timezone: servingTimezone,
         space_id: session.space_id,
         space_label: refs.space(session.space_id)?.label ?? null,
         state: session.state as DiningAvailabilityItem["state"],

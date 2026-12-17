@@ -693,6 +693,25 @@ Android debug client ran the current app bundle against an isolated API.
 Fully offline authentication and iOS runtime were outside the passing run.
 [Android receipt and captures](../artifacts/beta-polish-local/international-operations/android-attendance-recovery/).
 
+### Dining serving hours across sites
+
+An isolated UTC institution and a Honolulu dining hall reproduced the
+draft editor showing UTC for a venue-local serving plan. The editor now
+loads the selected serving clock. A reviewed 17:30 Honolulu draft retained
+17:30 after the campus clock changed to Auckland and after the draft was
+reopened for editing. The compiled HTTP case checked that 17:30 on March 2
+is 03:30 UTC on March 3, that availability retains March 2 as the service
+date, and that a mismatched reviewed clock cannot create a draft. The exact
+replay returned the original receipt. Migration 371 added a nullable clock
+without rewriting historic sessions. Existing weekly materializations can
+resolve the zone from their retained plan. The legacy request still accepts
+the original explicit UTC instants. [Receipt and captures](../artifacts/beta-polish-local/international-operations/dining-venue-clock/).
+
+The focused Accommodation HTTP suite passed alongside Dining. Accommodation
+still labels planned stay times using the device clock. The suite does not
+verify how a room's campus clock should govern entry and readback when an
+operator is in another zone.
+
 ### Programme eligibility in elective selection
 
 The current checkpoint reran five university and report cases. They retained

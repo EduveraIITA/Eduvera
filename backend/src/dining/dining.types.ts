@@ -52,6 +52,7 @@ export interface DiningSessionTable {
   menu_text: string;
   starts_at: Date;
   ends_at: Date;
+  serving_timezone: Generated<string | null>;
   state: DiningState;
   revision: number;
   published_at: Date | null;

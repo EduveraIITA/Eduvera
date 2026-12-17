@@ -423,8 +423,10 @@ recorded descendants of a building. Accommodation choices survive room-editor
 changes and show the campus path and code when selecting rooms and exact bed
 items. Planned stay fields show hours and minutes in the browser, and
 Governance effective dates use the same date labels as Calendar and history.
-Dining presents the confirmed campus date and time zone and uses
-campus-qualified serving places in its choices and saved menus. The remaining beta fixes are
+Dining presents venue-local serving hours and uses campus-qualified places.
+A reviewed one-time serving date retains its venue clock after site changes.
+Older one-time records keep their accepted instants. A weekly date uses its
+plan's retained zone. The remaining beta fixes are
 tracked in [Beta acceptance](../VERIFICATION.md#beta-acceptance). The assessment
 editor and existing results lifecycle now support an explicit
 [sole-staff pilot](OFFLINE_ASSESSMENTS_RESULTS.md#roles-and-authority) with an
