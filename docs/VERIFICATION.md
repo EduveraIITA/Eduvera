@@ -678,6 +678,21 @@ shows that sync is paused; the user's retry sent the original bytes and key
 and produced one accepted capture and one mark.
 [Access-change receipts and captures](../artifacts/beta-polish-local/international-operations/attendance-revoked-reconnect/).
 
+The Android QA walkthrough reproduced an already-open register disappearing
+when its workspace refresh failed, even after a mark had been saved on device.
+That exact recorder view now keeps using its unexpired signed roster during a
+transport failure. Photo-assisted review, online submission and history still
+require access to the service. The live walkthrough saved a corrected mark in airplane
+mode without changing the accepted register on the server.
+
+The original native capture survived two app restarts with authentication
+reachable and syncing initially blocked. Dropping the first accepted response
+left one server-side capture and mark. The retry sent the same bytes and key,
+recovered the same batch and left one submission in history. The existing
+Android debug client ran the current app bundle against an isolated API.
+Fully offline authentication and iOS runtime were outside the passing run.
+[Android receipt and captures](../artifacts/beta-polish-local/international-operations/android-attendance-recovery/).
+
 ### Programme eligibility in elective selection
 
 The current checkpoint reran five university and report cases. They retained

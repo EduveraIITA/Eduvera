@@ -44,6 +44,12 @@ export function useAttendanceOfflineContinuity() {
     catch (cause) { current.assertCurrent(); setError(`The roster loaded, but its offline copy could not be secured: ${cause instanceof Error ? cause.message : 'Storage unavailable.'}`); }
     return current.queue?.view(classId, date, fresh) ?? fresh;
   }, [context]);
+  const downloadedRegister = useCallback((classId: string, date: string): AttendanceOfflineScreen | null => {
+    const current = context();
+    if (!current.queue) return null;
+    const store = current.queue.snapshot();
+    return store.ready && !store.blocked ? current.queue.fallback(classId, date, current.now()) : null;
+  }, [context]);
   const prepareOfflineCapture = useCallback(async (screen: TeacherAttendanceResponse, input: TeacherAttendanceSaveInput): Promise<AttendanceOfflineScreen> => {
     const current = context(); if (!current.queue) throw new Error('Secure offline storage is not ready.'); setError(''); const result = await current.queue.prepare(screen, input, current.now()); current.assertCurrent(); return result;
   }, [context]);
@@ -75,7 +81,7 @@ export function useAttendanceOfflineContinuity() {
     }
   }, [context]);
   return { ...state, error: error || state.error, mode: session.environment.mode, namespaceId: session.environment.namespace_id ?? null,
-    cacheSnapshot, load, prepareOfflineCapture, flush, recoverStorage, assertOnlineAvailable,
+    cacheSnapshot, load, downloadedRegister, prepareOfflineCapture, flush, recoverStorage, assertOnlineAvailable,
     hasPending: (classId: string, date: string) => state.pending.some(item => item.classSectionId === classId && item.date === date),
   };
 }
@@ -107,7 +113,7 @@ export function AttendanceOfflineStatus({ offline, classSectionId, date, onReloa
       <Button title="Retry device storage check" kind="secondary" busy={offline.busy} onPress={() => {
         void offline.recoverStorage().then(onReload).catch(() => {});
       }} />
-    </> : offline.error ? <Notice tone="warning" message={offline.error} /> : null}
+    </> : offline.error && offline.error !== capture?.error ? <Notice tone="warning" message={offline.error} /> : null}
     {capture ? <>
       <Notice tone={capture.receipt?.status === 'accepted' ? 'success' : 'warning'} message={capture.phase === 'received'
         ? capture.receipt?.status === 'accepted' ? 'The school accepted these observations. Confirm the current register before recording another capture.'

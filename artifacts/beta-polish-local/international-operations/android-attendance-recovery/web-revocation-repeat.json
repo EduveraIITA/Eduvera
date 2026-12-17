@@ -1,0 +1,74 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "name": "01-access-refused",
+      "width": 320,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "01-access-refused",
+      "width": 393,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "01-access-refused",
+      "width": 1024,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "02-access-unconfirmed",
+      "width": 393,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "03-access-restored",
+      "width": 320,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "03-access-restored",
+      "width": 393,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "03-access-restored",
+      "width": 1024,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "04-synced-after-restoration",
+      "width": 393,
+      "horizontalOverflow": false
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "founder": {
+    "newAccount": true,
+    "country": "AU",
+    "clock": "Australia/Perth",
+    "academicYear": "2026",
+    "termReused": true,
+    "exactEnrolment": true,
+    "setupRetryPreservedResources": true,
+    "mechanism": "ordinary authenticated HTTP through account, setup, catalogue and first Attendance owners"
+  },
+  "recovery": {
+    "offlineDeviceSave": true,
+    "exactMembershipRevokedInSyntheticFixture": true,
+    "serverWriteAndReadDenied": true,
+    "delayedManifestDuringDenial": true,
+    "rosterHiddenDuringSubsequent503": true,
+    "noDeniedEffect": true,
+    "activeRoleRestoredBeforeExpiry": true,
+    "manualRetryRequiredAfterRestart": true,
+    "exactBytesAndKeyRetried": true,
+    "oneAcceptedCaptureAndMark": true,
+    "httpStatuses": [
+      403,
+      200
+    ]
+  }
+}

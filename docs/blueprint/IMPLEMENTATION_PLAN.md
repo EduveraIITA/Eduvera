@@ -181,6 +181,11 @@ confirm submission through sync. With staff access revoked, the submitted
 request and roster read were refused and the queued observations stayed on
 the device. Once access returned, a manual retry recovered the original
 capture. Native restarts remain part of acceptance.
+The Android QA register now stays on its authorized signed roster when its
+workspace refresh loses connectivity. The emulator verified offline save,
+restart, exact recovery after a dropped response and a correction kept on
+device without changing the accepted server revision. iOS runtime remains
+open.
 Native institution setup can find countries by common name or code and time
 zones by their IANA identifier. Runtimes without region display names use
 English labels for supported format choices.

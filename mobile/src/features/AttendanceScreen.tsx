@@ -16,6 +16,7 @@ import { requiresOwningAttendanceSource } from '../lib/attendance-evidence';
 import { participationRegisterPresentation } from '../lib/participation-register-presentation';
 import { useSession } from '../auth/SessionProvider';
 import { apiFetch, captureApiContext, getApiOrigin } from '../lib/api';
+import { ApiConnectionError, ApiError } from '../lib/api-client';
 import { attendanceCommandRefused, attendanceResultMatches, prepareGuardedAttendanceCommand, type AttendanceTransportGuard, type RetainedAttendanceCommand } from '../lib/attendance-command-policy';
 import { useApi } from '../lib/query';
 import { attendanceDraftKey, newAttendanceCommand, readAttendanceDraft, removeAttendanceDraft, writeAttendanceDraft, type AttendanceCommand, type AttendanceDraftScope, type AttendanceMark, type AttendanceStatus } from '../lib/attendance-draft';
@@ -45,8 +46,9 @@ function interval(item: Pick<Summary, 'starts_at' | 'ends_at' | 'time_zone'>) {
 const err = (cause: unknown) => cause instanceof Error ? cause.message : 'This action could not be confirmed.';
 
 export function AttendanceScreen(props: Props) {
-  const { schoolId, scopeKey, user, environment } = useSession();
+  const { schoolId, scopeKey, user, environment, status } = useSession();
   const manifest = useApi<unknown>(schoolId ? '/api/v1/workspace' : null);
+  const openedRegister = useRef<string | null>(null);
   const verified = useMemo(() => {
     if (!schoolId || !user || !manifest.data) return { manifest: null, surface: null, source: null, error: null };
     try {
@@ -60,10 +62,19 @@ export function AttendanceScreen(props: Props) {
       return { manifest: null, surface: null, source: null, error };
     }
   }, [schoolId, user?.id, environment, manifest.data, props.href]);
+  const routeKey = `${scopeKey}:${props.href}`;
+  const temporarilyUnavailable = manifest.error instanceof ApiConnectionError
+    ? manifest.error.status === undefined || manifest.error.status >= 500
+    : manifest.error instanceof ApiError && manifest.error.status >= 500;
+  const canRetainRegister = status === 'authenticated' && environment.mode === 'live' && !environment.unavailable
+    && verified.source?.kind === 'daily_class' && verified.surface?.capabilities.includes('attendance.record');
+  if (!canRetainRegister || manifest.isError && !temporarilyUnavailable) openedRegister.current = null;
+  else if (manifest.isSuccess) openedRegister.current = routeKey;
+  const downloadedOnly = manifest.isError && temporarilyUnavailable && openedRegister.current === routeKey;
   if (!schoolId) return <Page title="Attendance"><Empty title="Choose a campus" message="Attendance follows your active campus and responsibilities." /></Page>;
   if (manifest.isPending) return <Page title="Attendance"><Loading /></Page>;
-  if (manifest.isError || !verified.surface || !verified.manifest) return <Page title="Attendance"><Empty title="Attendance access could not be confirmed" message={manifest.error?.message ?? verified.error ?? 'Refresh to confirm your current attendance workspace.'} onRetry={() => void manifest.refetch()} /><Button title="Open Attendance" kind="secondary" onPress={() => props.onNavigate('/areas/attendance/registers')} /></Page>;
-  if (verified.source) return <AcademicAttendanceScreen key={`${scopeKey}:${props.href}`} {...props} manifest={verified.manifest} source={verified.source} />;
+  if ((manifest.isError && !downloadedOnly) || !verified.surface || !verified.manifest) return <Page title="Attendance"><Empty title="Attendance access could not be confirmed" message={manifest.error?.message ?? verified.error ?? 'Refresh to confirm your current attendance workspace.'} onRetry={() => void manifest.refetch()} /><Button title="Open Attendance" kind="secondary" onPress={() => props.onNavigate('/areas/attendance/registers')} /></Page>;
+  if (verified.source) return <AcademicAttendanceScreen key={routeKey} {...props} manifest={verified.manifest} source={verified.source} downloadedOnly={downloadedOnly} onRefreshAccess={() => void manifest.refetch()} />;
   const query = paramsOf(props.href);
   const selected = query.get('register_id'), occurrence = query.get('occurrence_id');
   if (props.href.split('?')[0] === '/areas/attendance/coordination' && query.has('case_id')) return <AttendanceContinuityScreen {...props} surface={verified.surface} />;

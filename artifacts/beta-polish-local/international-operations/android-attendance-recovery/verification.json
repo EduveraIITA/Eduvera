@@ -1,0 +1,52 @@
+{
+  "fixture": "Synthetic Perth school, online authentication to isolated PostgreSQL, Android QA emulator in a disposable user",
+  "androidSdk": 37,
+  "androidAbi": "arm64-v8a",
+  "debugClientSha256": "6b01807abcbd6259958eb823d731539f3f27b0d82c0cc61e092a9dd63725b7ee",
+  "appBundle": "Current local Metro Android bundle on the existing debug APK",
+  "offlineBeforeDelivery": {
+    "markCount": 0,
+    "captureCount": 0,
+    "registerRevision": null
+  },
+  "restartWithSubmissionBlocked": {
+    "markCount": 0,
+    "captureCount": 0,
+    "registerRevision": null
+  },
+  "firstDeliveryWithResponseLost": {
+    "markCount": 1,
+    "captureCount": 1,
+    "registerRevision": 1
+  },
+  "exactRetryAfterSecondRestart": {
+    "markCount": 1,
+    "captureCount": 1,
+    "registerRevision": 1
+  },
+  "secondCorrectionKeptOnDevice": {
+    "markCount": 1,
+    "captureCount": 1,
+    "registerRevision": 1
+  },
+  "afterFinalAppRestartWithCorrectionStillQueued": {
+    "markCount": 1,
+    "captureCount": 1,
+    "registerRevision": 1
+  },
+  "sameBytesIdempotencyKeyAndBatch": true,
+  "oneHistoryRevision": true,
+  "soleConnectionErrorNoticeOnFinalBundle": true,
+  "fullMobileTestsPassed": 2410,
+  "mobileTypeCheck": "passed",
+  "exportsPassed": [
+    "web",
+    "iOS",
+    "Android"
+  ],
+  "buildCompatibilityRevision": 633,
+  "iosNativeRuntime": "unverified because simctl is unavailable",
+  "fullyOfflineAuthentication": "outside the passing run",
+  "simulationRuntime": "excluded",
+  "preview8082": "HTTP 200, unchanged"
+}

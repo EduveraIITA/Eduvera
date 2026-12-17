@@ -33,6 +33,8 @@ export interface AcademicAttendanceScreenProps {
   onNavigate: (href: string) => void;
   manifest: WorkspaceManifest;
   source: AcademicAttendanceSource;
+  downloadedOnly?: boolean;
+  onRefreshAccess?(): void;
 }
 const message = (cause: unknown) => cause instanceof Error ? cause.message : 'This academic register could not be verified.';
 const statusOptions = (Object.entries(academicStatusLabels) as Array<[AcademicAttendanceStatus, string]>).map(([value, label]) => ({ value, label }));
@@ -40,7 +42,7 @@ function moment(value: string) { if (!value) return ''; try { return new Date(va
 function day(value: string) { try { return new Date(`${value}T12:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }); } catch { return value; } }
 
 /** Academic source adapter; session writes recover only through exact keyed receipts. */
-export function AcademicAttendanceScreen({ href, onNavigate, manifest, source }: AcademicAttendanceScreenProps) {
+export function AcademicAttendanceScreen({ href, onNavigate, manifest, source, downloadedOnly = false, onRefreshAccess }: AcademicAttendanceScreenProps) {
   const { schoolId, user, environment, scopeKey, status: sessionStatus } = useSession();
   const focused = useIsFocused(), offline = useAttendanceOfflineContinuity();
   const { complete } = useCampusNavigation(href);
@@ -51,23 +53,33 @@ export function AcademicAttendanceScreen({ href, onNavigate, manifest, source }:
   const path = academicAttendancePath(source);
   const projection = !!access.surface && isDailyAttendanceProjection(access.surface);
   const query = useQuery<unknown,Error>({queryKey: ['campus',scopeKey,path,...(projection ? ['projection'] : [])],queryFn: ({signal}) => source.kind === 'daily_class' && !projection && !offline.blocked ? offline.load(source.classSectionId,source.date,() => apiFetch<TeacherAttendanceResponse>(path,{signal})) : apiFetch<unknown>(path,{signal}),enabled: focused && !!access.surface && sessionStatus === 'authenticated' && !environment.unavailable && (source.kind !== 'daily_class' || projection || offline.ready),staleTime: 15_000,retry: false,refetchInterval: 60_000});
+  const { downloadedRegister, pending: captures } = offline;
+  const raw = useMemo(() => {
+    if (!downloadedOnly) return query.data;
+    if (source.kind !== 'daily_class' || projection || sessionStatus !== 'authenticated') return null;
+    try { return downloadedRegister(source.classSectionId, source.date); } catch { return null; }
+  }, [downloadedOnly, query.data, source, projection, sessionStatus, downloadedRegister, captures, offline.ready, offline.blocked]);
+  const refresh = () => {
+    if (downloadedOnly) onRefreshAccess?.();
+    void query.refetch();
+  };
   const resolved = useMemo(() => {
-    try { return { data: query.data && access.surface && schoolId ? normalizeAcademicAttendanceDetail(query.data, source, schoolId, access.surface) : null, error: '' }; }
+    try { return { data: raw && access.surface && schoolId ? normalizeAcademicAttendanceDetail(raw, source, schoolId, access.surface) : null, error: '' }; }
     catch (cause) { return { data: null, error: message(cause) }; }
-  }, [query.data, source, schoolId, access.surface]);
+  }, [raw, source, schoolId, access.surface]);
   if (access.error) return <Page title="Attendance"><Empty title="This register is unavailable" message={access.error} /><ScreenBack title="Back to registers" fallbackHref="/areas/attendance/registers" /></Page>;
-  if (query.isPending) return <Page title="Attendance"><Loading label="Opening academic register…" /></Page>;
+  if (query.isPending && !resolved.data && !downloadedOnly) return <Page title="Attendance"><Loading label="Opening academic register…" /></Page>;
   const accessLost = query.isError && [401,403,404].includes(Number((query.error as {status?: number})?.status));
   if (accessLost || resolved.error || !resolved.data) return <Page title="Attendance">
-    <Empty title="The academic register could not be opened" message={resolved.error || query.error?.message || 'Refresh to confirm the exact source register.'} onRetry={() => void query.refetch()} />
+    <Empty title="The academic register could not be opened" message={resolved.error || query.error?.message || 'Refresh to confirm the exact source register.'} onRetry={refresh} />
     {source.kind === 'daily_class' && !projection && !accessLost && offline.blocked
       ? <AttendanceOfflineStatus offline={offline} classSectionId={source.classSectionId} date={source.date} onReload={() => void query.refetch()} /> : null}
     <ScreenBack title="Back to registers" fallbackHref="/areas/attendance/registers" />
   </Page>;
   return <Page title={resolved.data.session?.subjectName || resolved.data.className}
     subtitle={resolved.data.session ? `${resolved.data.className} · Attendance` : 'Daily attendance'}
-    refreshing={query.isRefetching} onRefresh={() => void query.refetch()}>
-    <AcademicRegisterReview key={`${scopeKey}:${academicAttendancePath(source)}:${projection}`} href={href} onNavigate={onNavigate} raw={query.data as AttendanceOfflineScreen} readFailure={query.isError ? query.error.message : ''} canAskQuestion={!projection && manifest.areas.find(area => area.key === 'attendance')?.capabilities.includes('followups.manage') === true} data={resolved.data} source={source} surface={access.surface!} offline={offline} onDateChange={(date, discarded) => (discarded ? complete : onNavigate)(source.kind === 'daily_class' ? academicAttendanceHref({ ...source, date }).replace('/areas/attendance/registers',href.split('?')[0]!) : `/areas/attendance/registers?${new URLSearchParams({ date })}`)} onRefresh={() => void query.refetch()} refreshing={query.isRefetching} />
+    refreshing={query.isRefetching} onRefresh={refresh}>
+    <AcademicRegisterReview key={`${scopeKey}:${academicAttendancePath(source)}:${projection}`} href={href} onNavigate={onNavigate} raw={raw as AttendanceOfflineScreen} readFailure={query.isError && !downloadedOnly ? query.error.message : ''} canAskQuestion={!downloadedOnly && !projection && manifest.areas.find(area => area.key === 'attendance')?.capabilities.includes('followups.manage') === true} data={resolved.data} source={source} surface={access.surface!} offline={offline} onDateChange={(date, discarded) => (discarded ? complete : onNavigate)(source.kind === 'daily_class' ? academicAttendanceHref({ ...source, date }).replace('/areas/attendance/registers',href.split('?')[0]!) : `/areas/attendance/registers?${new URLSearchParams({ date })}`)} onRefresh={refresh} refreshing={query.isRefetching} />
   </Page>;
 }
 
@@ -116,7 +128,8 @@ function AcademicRegisterReview({ data, source, surface, onDateChange, onRefresh
   useEffect(() => { if (!dirty && !pending && !busy && !questionStudent && data.register.revision >= basis.register.revision) { setBasis(data); setMarks(toMarks(data)); } }, [data, dirty, pending, busy,questionStudent]);
   const discard = (after?: () => void) => Alert.alert('Load saved attendance?', 'Your unsent marks and notes will be replaced with the current saved register.', [{ text: 'Keep editing', style: 'cancel' }, { text: 'Load saved', style: 'destructive', onPress: () => { const current = data.register.revision >= basis.register.revision ? data : basis; setBasis(current); setMarks(toMarks(current)); setReason(''); setUnlockReason(''); setEvidenceNotes({}); setSourceReference(''); setPhotoSessionId(''); setNotice(''); if (after) { after(); } } }]);
   useScreenExitGuard({ dirty: dirty && !pending, blocked: busy, title: 'Leave unsaved attendance?', message: 'Your unsent marks and notes will be lost. A retained submitted action remains recoverable.' });
-  const history = useApi<unknown>(historyOpen ? academicAttendanceHistoryPath(source) : null);
+  const canShowHistory = historyOpen && !offlineSnapshot;
+  const history = useApi<unknown>(canShowHistory ? academicAttendanceHistoryPath(source) : null);
   const historyProof = useMemo(() => { try { return { rows: history.data ? normalizeAcademicAttendanceHistory(history.data, source, basis) : [], error: '' }; } catch (cause) { return { rows: [], error: message(cause) }; } }, [history.data, source, basis]);
   const displayed = basis.roster.map(row => { const mark = marks.find(item => item.student_id === row.id); return pending ? row : { ...row, status: mark?.status ?? null, remarks: mark?.remarks ?? row.remarks }; });
   const roster = academicRosterPage(displayed, search, onlyUnrecorded, page), recorded = displayed.filter(row => row.status !== null).length;
@@ -182,7 +195,7 @@ function AcademicRegisterReview({ data, source, surface, onDateChange, onRefresh
         {[status, basis.session ? day(basis.date) : basis.term, basis.session?.periodNumber ? `Period ${basis.session.periodNumber}` : '',
           basis.session ? `${basis.session.startsAt.slice(0, 5)}–${basis.session.endsAt.slice(0, 5)}` : '', basis.room].filter(Boolean).join(' · ')}
       </Text>
-      <LinkButton title="History" onPress={() => { setHistoryPage(1); setHistoryOpen(true); }} />
+      {!offlineSnapshot ? <LinkButton title="History" onPress={() => { setHistoryPage(1); setHistoryOpen(true); }} /> : null}
     </View>
     {source.kind === 'daily_class'
       ? <AttendanceDateBar date={basis.date} onChange={selectDate} disabled={busy || !!pending || !!questionStudent} />
@@ -246,7 +259,7 @@ function AcademicRegisterReview({ data, source, surface, onDateChange, onRefresh
       {basis.register.lockedAt ? <Text style={[styles.caption, { color: colors.muted }]}>Finalized · {moment(basis.register.lockedAt)}</Text> : null}
       <LinkButton title={refreshing ? 'Refreshing…' : 'Reload saved register'} disabled={refreshing || busy} onPress={onRefresh} />
     </InfoDisclosure>
-    <AttendanceSheet visible={historyOpen} title="Attendance change history" onClose={() => setHistoryOpen(false)}>{historyOpen ? history.isPending ? <Loading label="Loading register history…" /> : history.error || historyProof.error ? <Empty title="History could not be opened" message={historyProof.error || history.error?.message} onRetry={() => void history.refetch()} /> : !historyProof.rows.length ? <Text style={[styles.body, { color: colors.muted }]}>No submissions or corrections have been recorded.</Text> : <>
+    <AttendanceSheet visible={canShowHistory} title="Attendance change history" onClose={() => setHistoryOpen(false)}>{canShowHistory ? history.isPending ? <Loading label="Loading register history…" /> : history.error || historyProof.error ? <Empty title="History could not be opened" message={historyProof.error || history.error?.message} onRetry={() => void history.refetch()} /> : !historyProof.rows.length ? <Text style={[styles.body, { color: colors.muted }]}>No submissions or corrections have been recorded.</Text> : <>
       {historyProof.rows.slice((currentHistoryPage - 1) * 8, currentHistoryPage * 8).map(item => <View key={item.id} style={[styles.history, { borderColor: colors.border }]}><Text style={[styles.name, { color: colors.ink }]}>{academicAttendanceHistoryLabels[item.kind]} · revision {item.revision}</Text><Text style={[styles.body, { color: colors.muted }]}>{item.detail}</Text><Text style={[styles.caption, { color: colors.muted }]}>{[item.actor, moment(item.at)].filter(Boolean).join(' · ')}</Text></View>)}
       {historyPages > 1 ? <View style={styles.toolbar}><LinkButton title="Previous history" disabled={currentHistoryPage <= 1} onPress={() => setHistoryPage(currentHistoryPage - 1)} /><Text style={[styles.caption, { color: colors.muted }]}>{currentHistoryPage} of {historyPages}</Text><LinkButton title="Next history" disabled={currentHistoryPage >= historyPages} onPress={() => setHistoryPage(currentHistoryPage + 1)} /></View> : null}
     </> : null}</AttendanceSheet>
