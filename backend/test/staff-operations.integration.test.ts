@@ -1074,6 +1074,37 @@ suite("staff onboarding and leave against disposable PostgreSQL", () => {
       [schoolId,leave,profileId,replacementProfileId,nextDate])).rows[0].id;
     expect((await request(adminCookies, assignPath, assign)).status).toBe(409);
     await pool.query("UPDATE staff_coverage_tasks SET status='cancelled' WHERE id=$1", [competingCover]);
+    const replacementPerson = (await pool.query("SELECT person_id FROM staff_profiles WHERE id=$1", [replacementProfileId])).rows[0].person_id;
+    const activityPath = `schools/${schoolId}/activities/plans`;
+    const createActivity = async (day: string, recurrence: "once" | "weekly", startsAt = "14:00", endsAt = "14:30") => {
+      const draft = await request(adminCookies, activityPath, {
+        idempotency_key: randomUUID(), title: "Kathmandu operations briefing", purpose: "meeting",
+        timezone: "Asia/Kathmandu", starts_on: day, ends_on: recurrence === "once" ? day : null,
+        recurrence, weekdays: [1], starts_at: startsAt, ends_at: endsAt,
+        person_ids: [replacementPerson], lead_person_id: replacementPerson,
+        location_kind: "online", location_url: "https://meeting.example.test/operations",
+      });
+      expect(draft.status, JSON.stringify(draft.data)).toBe(201);
+      return draft.data;
+    };
+    const publishActivity = (draft: { id: string; revision: number }) => request(adminCookies, `${activityPath}/${draft.id}/publish`, {
+      idempotency_key: randomUUID(), expected_revision: draft.revision,
+    });
+    const cancelActivity = async (published: { id: string; revision: number }) => {
+      const cancelled = await request(adminCookies, `${activityPath}/${published.id}/cancel`, {
+        idempotency_key: randomUUID(), expected_revision: published.revision, reason: "The briefing was cancelled.",
+      });
+      expect(cancelled.status, JSON.stringify(cancelled.data)).toBe(200);
+    };
+    const weekly = await publishActivity(await createActivity("2027-01-04", "weekly"));
+    expect(weekly.status, JSON.stringify(weekly.data)).toBe(200);
+    const retained = await pool.query("SELECT count(*)::int AS n FROM schedule_activity_occurrences WHERE plan_version_id=$1 AND local_date=$2",
+      [weekly.data.id,nextDate]);
+    expect(retained.rows[0].n).toBe(0);
+    const activityBusy = await request(adminCookies, assignPath, assign);
+    expect(activityBusy.status, JSON.stringify(activityBusy.data)).toBe(409);
+    expect(JSON.stringify(activityBusy.data)).toMatch(/activity/);
+    await cancelActivity(weekly.data);
     const offered = await request(adminCookies, assignPath, assign);
     expect(offered.status, JSON.stringify(offered.data)).toBe(201);
     const replacementWork = await request(replacementCookies, staffPath("workspace"));
@@ -1086,12 +1117,35 @@ suite("staff onboarding and leave against disposable PostgreSQL", () => {
     expect((await request(replacementCookies, respondPath, response)).status).toBe(409);
     expect((await pool.query("SELECT count(*)::int AS n FROM staff_timetable_substitutions WHERE coverage_task_id=$1", [task.id])).rows[0].n).toBe(0);
     await publishDaily(4, "14:45", "15:30", "09:00", "09:45");
+    const scheduledAfterOffer = await publishActivity(await createActivity(nextDate, "once"));
+    expect(scheduledAfterOffer.status, JSON.stringify(scheduledAfterOffer.data)).toBe(200);
+    expect((await request(replacementCookies, respondPath, response)).status).toBe(409);
+    await cancelActivity(scheduledAfterOffer.data);
     const accepted = await request(replacementCookies, respondPath, response);
     expect(accepted.status, JSON.stringify(accepted.data)).toBe(201);
     expect(accepted.data.effective_substitution).toMatchObject({ source_record_id:version,source_schedule_id:source });
     expect(await staffing()).toEqual({ teacher_user_id:replacement,coverage_status:"accepted" });
     expect((await request(replacementCookies, respondPath, response)).data).toEqual(accepted.data);
     expect((await pool.query("SELECT count(*)::int AS n FROM staff_timetable_substitutions WHERE coverage_task_id=$1", [task.id])).rows[0].n).toBe(1);
+    expect((await publishActivity(await createActivity(nextDate, "once"))).status).toBe(409);
+    const operational = (await pool.query(`INSERT INTO staff_coverage_tasks
+      (school_id,leave_request_id,absent_staff_profile_id,duty_date,starts_at,ends_at,title)
+      VALUES($1,$2,$3,$4,'10:00','10:30','Front desk cover') RETURNING id,revision`,
+      [schoolId,leave,profileId,nextDate])).rows[0];
+    const operationalOffer = await request(adminCookies, staffPath(`coverage-tasks/${operational.id}/assign`),
+      { ...assign, expected_revision:operational.revision });
+    expect(operationalOffer.status, JSON.stringify(operationalOffer.data)).toBe(201);
+    const operationalAcceptance = await request(replacementCookies, staffPath(`coverage-tasks/${operational.id}/response`),
+      { ...response, expected_revision:operationalOffer.data.revision, command_id:randomUUID() });
+    expect(operationalAcceptance.status, JSON.stringify(operationalAcceptance.data)).toBe(201);
+    expect(operationalAcceptance.data.effective_substitution).toBeNull();
+    const conflictsWithOperational = await publishActivity(await createActivity(nextDate, "once", "16:00", "16:30"));
+    expect(conflictsWithOperational.status).toBe(409);
+    expect(JSON.stringify(conflictsWithOperational.data)).toMatch(/accepted cover/);
+    const weeklyConflict = await publishActivity(await createActivity("2027-01-04", "weekly", "16:00", "16:30"));
+    expect(weeklyConflict.status).toBe(409);
+    expect(JSON.stringify(weeklyConflict.data)).toMatch(/accepted cover/);
+    expect((await publishActivity(await createActivity(nextDate, "once", "16:15", "16:45"))).status).toBe(200);
   });
 
   it("publishes onboarding and balance changes only to affected staff projections", async () => {

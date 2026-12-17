@@ -1,0 +1,70 @@
+{
+  "feature": "Standalone activity and staff cover conflict checks in either booking order",
+  "baseline": "4f7cece3e5a8f7481c77aedb4913d8a7402f56c8e",
+  "baselineObservation": "The compiled cover assignment returned HTTP 201 for a published weekly activity whose conflicting occurrence had not been materialized.",
+  "environment": "Ordinary authenticated compiled API, isolated PostgreSQL and current browser client",
+  "scenario": {
+    "cover": {
+      "date": "2030-10-06",
+      "zone": "Pacific/Honolulu",
+      "utcStart": "2030-10-07T08:00:00Z",
+      "utcEnd": "2030-10-07T09:00:00Z"
+    },
+    "weeklyActivity": {
+      "startsOn": "2027-01-04",
+      "zone": "Asia/Kathmandu",
+      "localStart": "14:00",
+      "localEnd": "14:30",
+      "retainedRowsOnConflictDate": 0
+    },
+    "checks": {
+      "publishedActivityBlocksOffer": 409,
+      "cancelledActivityPermitsOffer": 201,
+      "activityAddedAfterOfferBlocksAcceptance": 409,
+      "sameResponseAfterCancellation": 201,
+      "exactReplaySubstitutions": 1,
+      "acceptedTeachingCoverBlocksPublication": 409,
+      "acceptedTimedOperationalCoverBlocksPublication": 409,
+      "futureOperationalCoverBlocksUnboundedWeeklyPublication": 409,
+      "adjacentOperationalCoverAndActivity": 200
+    }
+  },
+  "backend": {
+    "passed": 115,
+    "skippedOutOfScope": 4,
+    "suites": 10,
+    "typecheck": "passed",
+    "build": "passed",
+    "standardBuildLockRevision": 642,
+    "schemaMigration": "none"
+  },
+  "neighboringFixtures": {
+    "baselineFailed": 2,
+    "correctedWithExistingFounderProfile": 2,
+    "runtimePeopleChanges": false
+  },
+  "browser": {
+    "passed": 1,
+    "receipt": "cover-browser-receipt.json",
+    "captures": [
+      "accepted-cover-1024.png",
+      "accepted-cover-320.png",
+      "accepted-cover-393.png"
+    ],
+    "client": "Reused last verified Expo web export because this checkpoint changes no mobile source."
+  },
+  "remaining": [
+    "Full configured Offer delivery",
+    "Independent Event and Examination authoring",
+    "Broader role matrix",
+    "Native runtime"
+  ],
+  "scope": {
+    "simulation": "out of scope",
+    "testerPreview8082": "HTTP 200 and kept separate",
+    "productionDeployment": "not performed"
+  },
+  "references": [
+    "https://www.postgresql.org/docs/17/functions-datetime.html#FUNCTIONS-DATETIME-ZONECONVERT"
+  ]
+}

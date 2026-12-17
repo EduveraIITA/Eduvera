@@ -1,3 +1,4 @@
+import { ResponsibilityProjectionService } from "../src/campus-model-core/responsibility-projection.service.js";
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Kysely, PostgresDialect, sql } from "kysely";
@@ -39,8 +40,8 @@ function services(db: DatabaseService) {
   const authority = new GovernanceService(db, new SchoolEventService(db, core), core), bridge = new StaffLeaveModelBridgeService(authority, core);
   const configuration = new CoordinationConfigurationService(core);
   return { core, routes: new StaffLeaveReviewRoutingService(db, bridge, core, core, core, configuration, configuration),
-    staff: new StaffOperationsService(db, bridge, new StaffCoverageOfferBridgeService(core),
-    new StaffCoverageReconciliationService(core, new StaffCoverageOfferBridgeService(core)), core, core, core, core) };
+    staff: new StaffOperationsService(db, bridge, new StaffCoverageOfferBridgeService(core, core, new ResponsibilityProjectionService(core)),
+    new StaffCoverageReconciliationService(core, new StaffCoverageOfferBridgeService(core, core, new ResponsibilityProjectionService(core))), core, core, core, core) };
 }
 
 async function fixture(db: DatabaseService) {
@@ -179,7 +180,7 @@ describe.skipIf(!enabled)("read-only own staff leave impact", () => {
         expect(await counts()).toEqual(before);
         const request = await db.insertInto("staff_leave_requests").values({ school_id: f.schoolId, staff_profile_id: f.profile.id, policy_id: f.policy.id,
           starts_on: f.input.starts_on, ends_on: f.input.ends_on, portion: "full_day", requested_days: "1", reason: "Approved source selection fixture", status: "approved" }).returningAll().executeTakeFirstOrThrow();
-        const coverage = new StaffCoverageReconciliationService(f.core, new StaffCoverageOfferBridgeService(f.core));
+        const coverage = new StaffCoverageReconciliationService(f.core, new StaffCoverageOfferBridgeService(f.core, f.core, new ResponsibilityProjectionService(f.core)));
         await db.transaction().execute(tx => coverage.createTasksForApprovedLeave(tx, { school_id: f.schoolId, actor_user_id: f.admin.id,
           request, absent_teacher_user_id: f.user.id }));
         const tasks = await db.selectFrom("staff_coverage_tasks").select(["title", "duty_date", "starts_at", "ends_at", "location"]).where("school_id", "=", f.schoolId)

@@ -32,6 +32,7 @@ import type { ElectiveRosterPreview, ElectiveRosterApplyReceipt } from '../learn
 import { ElectiveRuleRefusal } from '../learning/learning-elective-change.contracts.js';
 import { teachingPeriodReferences } from '../common/academic-teaching-periods.js';
 import { approvedStaffLeaveWindows } from '../staff-operations/staff-leave-impact.query.js';
+import { acceptedOperationalCoverWindows } from '../staff-operations/staff-coverage-availability.query.js';
 import { activityClassEnrollmentSources } from './activity-class-roster.js';
 
 /** Explicit native rule refusals; authority, Core and persistence failures are not classified here. */
@@ -780,6 +781,8 @@ export class ActivityPlanningService {
         UNION SELECT date FROM day_plans WHERE school_id=${schoolId}::uuid AND published_version IS NOT NULL
         UNION SELECT starts_on FROM staff_leave_requests WHERE school_id=${schoolId}::uuid AND status='approved'
         UNION SELECT ends_on+1 FROM staff_leave_requests WHERE school_id=${schoolId}::uuid AND status='approved'
+        UNION SELECT duty_date FROM staff_coverage_tasks WHERE school_id=${schoolId}::uuid AND status='accepted'
+          AND starts_at IS NOT NULL AND ends_at IS NOT NULL
         UNION SELECT (source.effective_from AT TIME ZONE ${row.activity_timezone})::date FROM schedule_plan_roster_sources source
           JOIN schedule_versions version ON version.id=source.version_id WHERE source.school_id=${schoolId}::uuid AND (version.state='published' OR version.id=${id}::uuid)
         UNION SELECT (source.effective_until AT TIME ZONE ${row.activity_timezone})::date FROM schedule_plan_roster_sources source
@@ -889,12 +892,19 @@ export class ActivityPlanningService {
     const until = expected.reduce((latest, row) => row.ends_at > latest ? row.ends_at : latest, expected[0]!.ends_at);
     const leave = (await approvedStaffLeaveWindows(schoolId, personIds, from, until).execute(db)).rows
       .map(row => ({ ...row, starts_at: row.starts_at.toISOString(), ends_at: row.ends_at.toISOString() }));
+    const cover = (await acceptedOperationalCoverWindows(schoolId, personIds, from, until).execute(db)).rows
+      .map(row => ({ ...row, starts_at: row.starts_at.toISOString(), ends_at: row.ends_at.toISOString() }));
     for (const occurrence of expected) {
       const people = new Set(required(occurrence).map(person => person.person_id));
       const unavailable = leave.find(row => people.has(row.person_id)
         && row.starts_at < occurrence.ends_at && row.ends_at > occurrence.starts_at);
       if (unavailable) throw new ActivityPlanRuleConflict(
         `${unavailable.label} has approved leave during “${occurrence.title}” on ${occurrence.local_date}. Choose another person or change the time.`,
+      );
+      const assigned = cover.find(row => people.has(row.person_id)
+        && row.starts_at < occurrence.ends_at && row.ends_at > occurrence.starts_at);
+      if (assigned) throw new ActivityPlanRuleConflict(
+        `A required participant has accepted cover during “${occurrence.title}” on ${occurrence.local_date}. Choose another person or change the time.`,
       );
     }
   }

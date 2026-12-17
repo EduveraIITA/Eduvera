@@ -857,12 +857,42 @@ substitution. The effective timetable identifies that replacement on the
 original Honolulu date. The replacement's cover view shows that date and the
 Pacific/Honolulu time zone. A different staff account cannot respond to the offer.
 Configured candidate selection shares the predicate, and its configuration and
-evidence tests pass. A full configured-delivery walkthrough, standalone
-operational activity availability and native runtime remain open.
+evidence tests pass. A full configured-delivery walkthrough and native
+runtime remain open.
 The focused run passed 82 backend cases and 2,412 mobile cases. Both type
 checks, the backend build, the three exports, the web-export verifier and
 browser checks at 320, 393 and 1,024 px passed.
 [Verification receipt](../artifacts/beta-polish-local/international-operations/cross-campus-cover/verification.json).
+
+### Standalone activities and cover
+
+The compiled baseline offered Honolulu cover while the selected replacement
+was required to attend a recurring Kathmandu briefing. The conflicting date
+was outside the briefing's materialized window. Cover now checks the
+Activity owner's published recurrence and reviewed roster before manual or
+configured assignment and before acceptance. The HTTP regression refuses the
+original offer, makes the replacement available when the briefing is cancelled,
+and refuses acceptance after a new activity is published. Cancelling that
+activity permits the same response to succeed and replay exactly once.
+
+From the other direction, Activity Planning refuses publication against
+accepted teaching and operational cover. The test covers a dated activity,
+an unbounded weekly activity whose conflict lies beyond its materialized
+window, and a permitted adjacent activity. No migration was required.
+The forward check also reads Event and Examination footprints through the
+existing occurrence owner. The new HTTP fixture exercises operational
+Activity Planning. Independent Event and Examination authoring and full
+configured Offer delivery remain open.
+The neighboring People regressions also reproduced two obsolete fixture
+assumptions on the baseline. Group membership now compares every linked
+staff account before and after the operation. The Assessment picker case
+uses the provisioned founder profile and still checks duplicate refusal,
+canonical name correction and an unchanged account name.
+The final isolated run passed 115 cases across ten suites, with four
+out-of-scope cases skipped. The backend type check and standard build passed.
+The recipient's browser reopened the exact cover at 320, 393 and 1,024 px with
+the existing verified Expo export and the rebuilt API.
+[Verification receipt](../artifacts/beta-polish-local/international-operations/standalone-activity-cover/verification.json).
 
 ### Programme eligibility in elective selection
 

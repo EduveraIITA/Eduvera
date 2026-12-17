@@ -11,7 +11,10 @@ import {
 } from "../campus-model-core/coordination-runtime.port.js";
 import type { CampusModelEntitySnapshot } from "../campus-model-core/contracts.js";
 import type { Database } from "../database/types.js";
-import { coverageConflictChecks, coverageTaskClockJoins } from "./staff-coverage-availability.query.js";
+import { coverageActivityWindow, coverageConflictChecks, coverageTaskClockJoins } from "./staff-coverage-availability.query.js";
+import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from "../campus-model-core/human-agent-identity.port.js";
+import { RESPONSIBILITY_PROJECTION_PORT, type ResponsibilityProjectionPort } from "../campus-model-core/responsibility-projection.port.js";
+import { ActivityOccurrenceEngine } from "../schedule-planning/activity-occurrence.engine.js";
 
 export const STAFF_COVERAGE_OFFER_SELECTOR_KEY = "staff_coverage_offer_recipient";
 
@@ -122,10 +125,27 @@ type RetainedRoute = {
 
 @Injectable()
 export class StaffCoverageOfferBridgeService {
+  private readonly occurrences: ActivityOccurrenceEngine;
+
   constructor(
     @Inject(COORDINATION_RUNTIME_PORT)
     private readonly coordination: CoordinationRuntimePort,
-  ) {}
+    @Inject(HUMAN_AGENT_IDENTITY_PORT) identities: HumanAgentIdentityPort,
+    @Inject(RESPONSIBILITY_PROJECTION_PORT) responsibilities: ResponsibilityProjectionPort,
+  ) {
+    this.occurrences = new ActivityOccurrenceEngine(identities, responsibilities);
+  }
+
+  async requiredActivityPeople(transaction: Transaction<Database>, schoolId: string, taskId: string) {
+    const { rows: [window] } = await coverageActivityWindow(schoolId, taskId).execute(transaction);
+    if (!window) return [];
+    const occurrences = await this.occurrences.expand(transaction, schoolId, window.from, window.until, undefined, {
+      source: "non_academic",
+      expectedOverlap: { starts_at: window.starts_at.toISOString(), ends_at: window.ends_at.toISOString() },
+    });
+    return [...new Set(occurrences.flatMap(occurrence =>
+      occurrence.participants.filter(person => person.requirement === "required").map(person => person.person_id)))];
+  }
 
   private receipt(route: RetainedRoute, replayed: boolean): StaffCoverageOfferRoutingReceipt {
     return {
@@ -201,6 +221,7 @@ export class StaffCoverageOfferBridgeService {
     config: z.infer<typeof staffCoverageOfferBehaviourSchema>,
   ) {
     const conflicts = coverageConflictChecks(true);
+    const busyPeople = await this.requiredActivityPeople(transaction, task.school_id, task.id);
     const candidates = (await sql<EligibleCandidate>`SELECT
         profile.id AS profile_id,profile.user_id,profile.staff_code,profile.department,
         COALESCE(history.accepted_count,0)::int AS accepted_count,
@@ -228,6 +249,7 @@ export class StaffCoverageOfferBridgeService {
         AND NOT (${conflicts.leave})
         AND NOT (${conflicts.schedule})
         AND NOT (${conflicts.cover})
+        AND NOT (profile.person_id=ANY(${busyPeople}::uuid[]))
       ORDER BY lower(profile.staff_code),profile.id
       FOR SHARE OF profile,account,membership`.execute(transaction)).rows;
     return this.sortCandidates(candidates, config.candidate_strategy);

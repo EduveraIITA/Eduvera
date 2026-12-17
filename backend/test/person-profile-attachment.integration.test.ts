@@ -49,7 +49,7 @@ function services(database:Kysely<Database>){
   const governance = new GovernanceService(connection,events);
   return {core,setup,governance,organization:new OrganizationService(connection,core,core),participants:new ParticipationPeopleService(connection,events,core,core,core,core),people:new PeopleService(connection,events,core,core,core,academic),
     imports:new PeopleImportService(connection,events,core,core,core,academic),
-    staff:new StaffOperationsService(connection,new StaffLeaveModelBridgeService(governance,core),new StaffCoverageOfferBridgeService(core),
+    staff:new StaffOperationsService(connection,new StaffLeaveModelBridgeService(governance,core),new StaffCoverageOfferBridgeService(core, core, new ResponsibilityProjectionService(core)),
       createStaffCoverageReconciliationTestDouble(),core,core,core,core,setup),
     planning:new ActivityPlanningService(connection,events,core,core,core,new ResponsibilityProjectionService(core,scope)),
     attendance};
@@ -231,7 +231,7 @@ describe.runIf(enabled)('existing-person typed profile attachments through the o
         return staff.updateOnboarding(f.user,f.schoolId,profileId,{item_id:item.id,completed:true,note:'Verify actual app access',expected_revision:profile.revision});};
       const before=await snapshot();await expect(complete()).rejects.toThrow('does not have active app access');expect(await snapshot()).toEqual(before);
       const noIdentity=new StaffOperationsService(db as DatabaseService,new StaffLeaveModelBridgeService(new GovernanceService(db as DatabaseService,new SchoolEventService(db as DatabaseService)),f.core),
-        new StaffCoverageOfferBridgeService(f.core),createStaffCoverageReconciliationTestDouble(),f.core,f.core);
+        new StaffCoverageOfferBridgeService(f.core, f.core, new ResponsibilityProjectionService(f.core)),createStaffCoverageReconciliationTestDouble(),f.core,f.core);
       await expect(complete(noIdentity)).rejects.toThrow('could not be verified');expect(await snapshot()).toEqual(before);
       await f.staff.updateOnboarding(f.user,f.schoolId,profileId,{item_id:item.id,completed:false,note:'App access is optional for this worker',expected_revision:before.profile.revision});
       const account=await db.insertInto('users').values({username:`later-member-${randomUUID()}`,email:`later-member-${randomUUID()}@example.test`,password_hash:'isolated-only',

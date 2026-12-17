@@ -50,7 +50,7 @@ function services(db: DatabaseService) {
   return { core, bridge, waiting, projection, workspace: new WorkspaceService(new WorkspaceRepository(db, projection), new ScopedExecutionClock(scope, new SystemWallClock()),
     new RequestsService(db, authority, scope), undefined, undefined, waiting),
     routes: new StaffLeaveReviewRoutingService(db, bridge, core, core, core, configuration, configuration),
-  staff: new StaffOperationsService(db, bridge, new StaffCoverageOfferBridgeService(core),
+  staff: new StaffOperationsService(db, bridge, new StaffCoverageOfferBridgeService(core, core, new ResponsibilityProjectionService(core)),
     createStaffCoverageReconciliationTestDouble(), core, core, core, core) };
 }
 

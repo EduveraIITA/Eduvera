@@ -2056,6 +2056,8 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
       if (!availability) throw new ConflictException("The cover task or replacement changed. Refresh before assigning it.");
       if (availability.leave) throw new ConflictException("This staff member has approved leave at that time.");
       if (availability.schedule || availability.cover) throw new ConflictException("This staff member already has a class or cover duty at that time.");
+      const busyPeople = await this.coverageOffers.requiredActivityPeople(db, schoolId, task.id);
+      if (busyPeople.includes(replacement.person_id)) throw new ConflictException("This staff member is required at another scheduled activity.");
       const action = task.replacement_staff_profile_id ? "reassigned" : "offered";
       const updated = await db.updateTable("staff_coverage_tasks").set({ replacement_staff_profile_id: replacement.id, status: "offered", assigned_by: user.id, offered_at: executionNow(), responded_at: null, response_note: data.note, updated_at: executionNow() }).where("id", "=", task.id).returningAll().executeTakeFirstOrThrow();
       await db.insertInto("staff_coverage_task_audits").values({ school_id: schoolId, task_id: task.id, actor_id: user.id, action, from_status: task.status, to_status: "offered", note: data.note }).execute();
@@ -2092,7 +2094,7 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
         db, schoolId, user.id, commandId, taskId, requestHash,
       );
       if (prior) return prior;
-      const result = await sql<any>`SELECT task.*,profile.user_id,person.first_name AS first_name,
+      const result = await sql<any>`SELECT task.*,profile.user_id,profile.person_id AS replacement_person_id,person.first_name AS first_name,
           person.last_name AS last_name,
           absent.user_id AS absent_user_id
         FROM staff_coverage_tasks task
@@ -2179,6 +2181,10 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
         const availability = (await staffCoverageConflicts(schoolId,task.id,task.replacement_staff_profile_id,false).execute(db)).rows[0];
         if (!availability || availability.leave || availability.schedule || availability.cover) {
           throw new ConflictException("This cover can no longer be accepted because the replacement is unavailable at that time.");
+        }
+        const busyPeople = await this.coverageOffers.requiredActivityPeople(db, schoolId, task.id);
+        if (busyPeople.includes(task.replacement_person_id)) {
+          throw new ConflictException("This cover can no longer be accepted because the replacement is required at another scheduled activity.");
         }
       }
 

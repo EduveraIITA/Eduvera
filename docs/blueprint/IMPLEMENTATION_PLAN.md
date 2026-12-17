@@ -245,8 +245,13 @@ cover fallback and expiry. The [verification receipt](../VERIFICATION.md#staff-l
 covers staff preview, authorized approval and exact retry. The subsequent
 [cover availability check](../VERIFICATION.md#cross-campus-replacement-availability)
 verified the cross-date conflict at offer and again at acceptance, exact retry
-and effective staffing on the original lesson date. Broader operational
-availability and final cross-role acceptance remain under review.
+and effective staffing on the original lesson date. Cover now checks standalone
+activity commitments through their published recurrence and reviewed roster.
+Activity publication reciprocally checks accepted operational cover, including
+future dates outside the initial occurrence window. The [standalone activity
+receipt](../VERIFICATION.md#standalone-activities-and-cover) covers both booking
+orders and cancellation. Full configured delivery, separate Event and
+Examination authoring checks and final cross-role acceptance remain under review.
 
 Arrange visit uses the selected room or campus clock. The server rechecks
 that destination at confirmation. It records the reviewed clock and exact

@@ -13,8 +13,16 @@ import { activityClassEnrollmentSources } from './activity-class-roster.js';
 export type PlanningDb = DatabaseService | Transaction<Database>;
 /** Internal projection scope; omitted means every canonical source family. */
 export interface ActivityOccurrenceQuery {
-  source?: 'activity' | 'academic';
+  source?: 'activity' | 'academic' | 'non_academic';
   draftDates?: { from: string; until: string };
+  expectedOverlap?: { starts_at: string; ends_at: string };
+}
+
+function expectedOverlapFilter(window: ActivityOccurrenceQuery['expectedOverlap'], alias: 'combined' | 'occurrence') {
+  if (!window) return sql``;
+  const row = sql.table(alias);
+  return sql`AND ${row}.state='expected'
+    AND ${row}.ends_at>${window.starts_at}::timestamptz AND ${row}.starts_at<${window.ends_at}::timestamptz`;
 }
 
 /** Stable domain identity, not a writable Live/Core identity or random projection ID. */
@@ -85,7 +93,7 @@ type RawOccurrence = Omit<ActivityOccurrence, 'participants' | 'id' | 'starts_at
  * people or retaining any occurrence. Normal expansion keeps its prior defaults. */
 function scheduledOccurrenceSource(schoolId:string,from:string,until:string,includeDraftId:string|undefined,
   query:ActivityOccurrenceQuery & {offering_id?:string},ordered=true){
-  const activityOnly=query.source==='activity';
+  const skipAcademic=query.source==='activity'||query.source==='non_academic';
   return sql<RawOccurrence>`
       WITH activity AS (
         SELECT version.id AS activity_id,version.id AS plan_version_id,version.offering_id,period.id AS period_id,
@@ -144,20 +152,21 @@ function scheduledOccurrenceSource(schoolId:string,from:string,until:string,incl
         CROSS JOIN LATERAL (${effectiveTeacherSchedule(sql`school.id`,sql`day::date`)}) schedule
         LEFT JOIN campus_spaces space ON space.id=schedule.space_id AND space.school_id=school.id
         LEFT JOIN schedule_versions version ON version.id=schedule.source_record_id AND schedule.source_kind='published_timetable'
-        WHERE ${activityOnly ? sql`false` : sql`true`} AND school.id=${schoolId}::uuid AND COALESCE(version.planning_origin,'academic')='academic'
+        WHERE ${skipAcademic ? sql`false` : sql`true`} AND school.id=${schoolId}::uuid AND COALESCE(version.planning_origin,'academic')='academic'
           AND schedule.slot_type<>'break'
       )
       SELECT ${schoolId}::uuid AS school_id,combined.* FROM (
         SELECT activity_id,plan_version_id,offering_id,period_id,source,source_ref,source_revision,title,purpose,local_date,starts_at,ends_at,timezone,
           space_id,space_label,attendance_mode,context_kind,context_ref,term_id,subject_id,scheduled_teacher_id,teacher_person_id,period_number,state,revision,
           recorder_person_id,reviewer_person_id,location_kind,location_label,location_url,gap FROM activity
-        ${activityOnly ? sql`` : sql`UNION ALL
+        ${skipAcademic ? sql`` : sql`UNION ALL
         SELECT activity_id,plan_version_id,offering_id,period_id,source,source_ref,source_revision,title,purpose,local_date,starts_at,ends_at,timezone,
           space_id,space_label,attendance_mode,context_kind,context_ref,term_id,subject_id,scheduled_teacher_id,teacher_person_id,period_number,state,revision,
           recorder_person_id,reviewer_person_id,location_kind,location_label,location_url,gap FROM academic`}
       ) combined
       WHERE ends_at>(${from}::date::timestamp AT TIME ZONE timezone)
         AND starts_at<((${until}::date+1)::timestamp AT TIME ZONE timezone)
+        ${expectedOverlapFilter(query.expectedOverlap, 'combined')}
         AND (source<>'activity' OR state<>'cancelled' OR EXISTS(
           SELECT 1 FROM schedule_activity_occurrences retained WHERE retained.school_id=${schoolId}::uuid
             AND retained.source=combined.source AND retained.source_ref=combined.source_ref AND retained.local_date=combined.local_date::date))
@@ -205,12 +214,13 @@ export class ActivityOccurrenceEngine {
     // Other domains publish their authoritative, already-expanded footprint into
     // this same occurrence store. No second event/examination editor or repeat
     // rule is inferred here; their adapters retain eligibility and lifecycle.
-    const owned=query.source ? [] : (await sql<Omit<ActivityOccurrence,'participants'> & {starts_at:Date|string;ends_at:Date|string}>`SELECT occurrence.*,
+    const owned=query.source==='academic'||query.source==='activity' ? [] : (await sql<Omit<ActivityOccurrence,'participants'> & {starts_at:Date|string;ends_at:Date|string}>`SELECT occurrence.*,
       occurrence.local_date::text,space.name AS space_label,NULL::uuid AS recorder_person_id,NULL::uuid AS reviewer_person_id
       FROM schedule_activity_occurrences occurrence LEFT JOIN campus_spaces space ON space.id=occurrence.space_id AND space.school_id=occurrence.school_id
       WHERE occurrence.school_id=${schoolId}::uuid AND occurrence.source IN ('event','examination')
         AND occurrence.ends_at>(${from}::date::timestamp AT TIME ZONE occurrence.timezone)
         AND occurrence.starts_at<((${until}::date+1)::timestamp AT TIME ZONE occurrence.timezone)
+        ${expectedOverlapFilter(query.expectedOverlap, 'occurrence')}
       ORDER BY occurrence.starts_at,occurrence.id`.execute(db)).rows;
     for(const row of owned){
       const participants=(await sql<ActivityParticipant>`SELECT person_id,label,participation_role,source_kind,source_ref,source_revision,person_revision,requirement,attendance_expected

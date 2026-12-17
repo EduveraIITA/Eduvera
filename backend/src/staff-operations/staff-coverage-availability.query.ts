@@ -69,3 +69,32 @@ export function staffCoverageConflicts(schoolId: string, taskId: string, profile
     ${coverageTaskClockJoins("task")}
     WHERE task.school_id=${schoolId}::uuid AND task.id=${taskId}::uuid`;
 }
+
+export function coverageActivityWindow(schoolId: string, taskId: string) {
+  return sql<{ from: string; until: string; starts_at: Date; ends_at: Date }>`SELECT
+    ((task_clock.starts_at AT TIME ZONE 'UTC')::date-1)::text AS "from",
+    ((task_clock.ends_at AT TIME ZONE 'UTC')::date+1)::text AS until,
+    task_clock.starts_at,task_clock.ends_at
+    FROM staff_coverage_tasks task
+    JOIN schools school ON school.id=task.school_id
+    ${coverageTaskClockJoins("task")}
+    WHERE task.school_id=${schoolId}::uuid AND task.id=${taskId}::uuid
+      AND task.starts_at IS NOT NULL AND task.ends_at IS NOT NULL`;
+}
+
+/** Class substitutions already feed the effective timetable. Operational
+ * cover has its own accepted task and no corresponding lesson. */
+export function acceptedOperationalCoverWindows(schoolId: string, personIds: string[], from: string, until: string) {
+  return sql<{ person_id: string; starts_at: Date; ends_at: Date }>`SELECT
+    profile.person_id,task_clock.starts_at,task_clock.ends_at
+    FROM staff_coverage_tasks task
+    JOIN schools school ON school.id=task.school_id
+    JOIN staff_profiles profile ON profile.school_id=task.school_id AND profile.id=task.replacement_staff_profile_id
+    ${coverageTaskClockJoins("task")}
+    WHERE task.school_id=${schoolId}::uuid AND profile.person_id=ANY(${personIds}::uuid[])
+      AND task.status='accepted' AND task.source_schedule_id IS NULL
+      AND task.starts_at IS NOT NULL AND task.ends_at IS NOT NULL
+      AND task.duty_date BETWEEN (${from}::timestamptz AT TIME ZONE school.timezone)::date
+        AND (${until}::timestamptz AT TIME ZONE school.timezone)::date
+      AND task_clock.starts_at<${until}::timestamptz AND task_clock.ends_at>${from}::timestamptz`;
+}

@@ -1,3 +1,4 @@
+import { ResponsibilityProjectionService } from "../src/campus-model-core/responsibility-projection.service.js";
 import { randomUUID } from 'node:crypto';
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import { Pool } from 'pg';
@@ -39,7 +40,7 @@ function services(database: Kysely<Database>) {
   const events = new SchoolEventService(connection,core), governance = new GovernanceService(connection,events);
   return { core, people:new ParticipationPeopleService(connection,events,core,core,core,core),
     operations:new OperationsService(connection,createStaffCoverageReconciliationTestDouble(),new PersonAccountInvitationsService(connection,core,core,core)),
-    staff:new StaffOperationsService(connection,new StaffLeaveModelBridgeService(governance,core),new StaffCoverageOfferBridgeService(core),
+    staff:new StaffOperationsService(connection,new StaffLeaveModelBridgeService(governance,core),new StaffCoverageOfferBridgeService(core, core, new ResponsibilityProjectionService(core)),
       createStaffCoverageReconciliationTestDouble(),core,core,core,core),
     setup:new InstitutionSetupService(connection,new AuditService(connection),core,core,core,core), requests:new RequestsService(connection,undefined,scope),
     assessments:new AssessmentsService(connection,events,undefined,core,core) };
@@ -112,12 +113,18 @@ describe.skipIf(!enabled)('canonical staff person ownership after migration 216'
       const identity=await db.transaction().execute(tx=>f.core.resolveAccountEndpoint(tx,{school_id:f.schoolId,user_id:f.user.id,at:f.now}));
       if(!identity.acting)throw new Error('Fixture founder needs current canonical app identity.');
       const owner=await db.selectFrom('school_people').select(['id','revision']).where('school_id','=',f.schoolId).where('id','=',identity.person_id).executeTakeFirstOrThrow();
-      await f.staff.createProfile(f.user,f.schoolId,{...work(owner.id),person:{id:owner.id,expected_revision:owner.revision}});
-      await f.people.correctName(req(f.user),f.schoolId,owner.id,{first_name:'Canonical exam reviewer',expected_revision:owner.revision+1,
+      const profile = () => db.selectFrom('staff_profiles').select(['id','user_id'])
+        .where('school_id','=',f.schoolId).where('person_id','=',owner.id).executeTakeFirstOrThrow();
+      const originalProfile = await profile();
+      expect(originalProfile.user_id).toBe(f.user.id);
+      await expect(f.staff.createProfile(f.user,f.schoolId,{...work(owner.id),person:{id:owner.id,expected_revision:owner.revision}}))
+        .rejects.toThrow('This person already has a work record.');
+      await f.people.correctName(req(f.user),f.schoolId,owner.id,{first_name:'Canonical exam reviewer',expected_revision:owner.revision,
         reason:'Verified current campus name',idempotency_key:randomUUID()});
       const workspace=await f.assessments.workspace(f.user,f.schoolId);
       expect(workspace.references?.staff).toEqual(expect.arrayContaining([expect.objectContaining({id:f.user.id,first_name:'Canonical exam reviewer'})]));
       expect(await db.selectFrom('users').select('first_name').where('id','=',f.user.id).executeTakeFirstOrThrow()).toEqual({first_name:'Account label'});
+      expect(await profile()).toEqual(originalProfile);
     });
   });
   it('requires an explicit unlinked staff person before issuing a usable current staff invitation',async()=>{

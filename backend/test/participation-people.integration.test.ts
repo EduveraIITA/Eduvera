@@ -110,7 +110,7 @@ describe.skipIf(!enabled)("canonical participation people with real PostgreSQL a
         source_record_id: profile.id, source_revision: 1, metadata: { fixture: true } }));
       const staffEvents = new SchoolEventService(applicationDb, core);
       const staffOperations = new StaffOperationsService(applicationDb,
-        new StaffLeaveModelBridgeService(new GovernanceService(applicationDb, staffEvents), core), new StaffCoverageOfferBridgeService(core),
+        new StaffLeaveModelBridgeService(new GovernanceService(applicationDb, staffEvents), core), new StaffCoverageOfferBridgeService(core, core, new ResponsibilityProjectionService(core)),
         createStaffCoverageReconciliationTestDouble(), core, core);
       const adminWorkspace = await staffOperations.workspace(user, schoolId);
       if (!("profiles" in adminWorkspace)) throw new Error("The fixture owner should read the administrator staff directory.");
@@ -174,18 +174,22 @@ describe.skipIf(!enabled)("canonical participation people with real PostgreSQL a
       const learner = await person("Existing learner", "learner"), worker = await person("No-account guard", "worker");
       await sql`INSERT INTO students(school_id,person_id,admission_number) VALUES(${schoolId}::uuid,${learner.id}::uuid,${`P-${randomUUID().slice(0, 8)}`})`.execute(db);
       const profile = (await sql<{ id: string }>`WITH staff_fixture_input(school_id,person_id,staff_code,first_name,last_name,email,staff_kind,designation,employment_type,status,created_by,updated_by) AS (VALUES (${schoolId}::uuid,${worker.id}::uuid,${`G-${randomUUID().slice(0, 8)}`},'No-account','Guard','','non_teaching','Guard','contract','active',${user.id}::uuid,${user.id}::uuid)) INSERT INTO staff_profiles(school_id,person_id,staff_code,staff_kind,designation,employment_type,status,created_by,updated_by) SELECT input.school_id::uuid,input.person_id::uuid,input.staff_code,input.staff_kind,input.designation,input.employment_type,input.status,input.created_by::uuid,input.updated_by::uuid FROM staff_fixture_input input RETURNING id`.execute(db)).rows[0]!;
+      const staffing = () => db.selectFrom("staff_profiles").select(["id", "user_id"])
+        .where("school_id", "=", schoolId).orderBy("id").execute();
+      const originalStaffing = await staffing();
+      expect(originalStaffing).toContainEqual({ id: profile.id, user_id: null });
       const input = { idempotency_key: randomUUID(), name: "Safety training", person_ids: [learner.id, worker.id], starts_on: "2037-06-16", ends_on: null };
       const group = await service.createGroup(request(user), schoolId, input);
       expect(await service.createGroup(request(user), schoolId, input)).toEqual(group);
       const listed = await service.groups(user, schoolId, {});
       expect(listed.total).toBe(1);
       expect(listed.results[0]?.members).toEqual(expect.arrayContaining([expect.objectContaining({ person_id: learner.id }), expect.objectContaining({ person_id: worker.id })]));
-      const facts = (await sql<{ students: number; enrollments: number; accounts: number; profile: string }>`SELECT
+      const facts = (await sql<{ students: number; enrollments: number; profile: string }>`SELECT
         (SELECT count(*)::int FROM students WHERE school_id=${schoolId}::uuid) AS students,
         (SELECT count(*)::int FROM enrollments enrollment JOIN students learner ON learner.id=enrollment.student_id WHERE learner.school_id=${schoolId}::uuid) AS enrollments,
-        (SELECT count(*)::int FROM staff_profiles WHERE school_id=${schoolId}::uuid AND user_id IS NOT NULL) AS accounts,
         (SELECT id FROM staff_profiles WHERE person_id=${worker.id}::uuid) AS profile`.execute(db)).rows[0]!;
-      expect(facts).toEqual({ students: 1, enrollments: 0, accounts: 0, profile: profile.id });
+      expect(facts).toEqual({ students: 1, enrollments: 0, profile: profile.id });
+      expect(await staffing()).toEqual(originalStaffing);
       await expect(service.createGroup(request(user), schoolId, { ...input, name: "Changed payload" })).rejects.toThrow("different people data");
     });
   }, 30000);

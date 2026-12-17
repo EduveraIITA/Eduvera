@@ -175,6 +175,13 @@ uses the same institution leave interval for its regular teacher and displays
 the exact accepted replacement on the affected lesson's published date.
 When the retained lesson clock is available, the offer and its review identify
 the lesson's local time and zone.
+Cover also checks required participation in published standalone activities and
+the published commitments retained by Events and Examinations. Activity
+recurrences are evaluated through their owning schedule and reviewed roster,
+including dates beyond the materialized occurrence window. Accepting cover
+rechecks newly published commitments. Activity Planning checks already accepted
+operational cover when publishing, including a known future cover date beyond
+the new activity's materialized window.
 Acceptance rechecks the current schedule and only competing accepted cover.
 An unanswered offer remains provisional until accepted or otherwise resolved.
 
