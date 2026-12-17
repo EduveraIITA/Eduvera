@@ -321,6 +321,7 @@ export const campusTemporalContextBatchQuerySchema = campusTemporalContextQueryS
 
 export const calendarClosureProjectionSchema = z.object({
   school_id: z.string().uuid(),
+  campus_id: z.string().uuid().optional(),
   actor_user_id: z.string().uuid(),
   institution: campusModelEntitySchema,
   action: z.enum(["created", "removed"]),

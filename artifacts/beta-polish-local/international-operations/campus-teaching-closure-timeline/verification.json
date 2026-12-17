@@ -1,0 +1,26 @@
+{
+  "recorded_at_utc": "2026-12-17T17:19:03+00:00",
+  "scope": "Isolated scheduling and Core projections, compiled HTTP calendar baselines, captured worlds",
+  "verified": [
+    "Campus-only period selection, including a class visiting a room at the closed campus",
+    "Both removal orders for overlapping campus and institution closures",
+    "Remaining condition lineage and cancellation at publication",
+    "Source and sibling journal isolation, wrong-scope refusal and exact delayed replay",
+    "Legacy accepted-cover outcomes on institution closure removal"
+  ],
+  "tests": {
+    "combined": 66,
+    "isolated_existing_cover_suite": 1,
+    "compiled_http_calendar": 2,
+    "backend_typecheck": "passed",
+    "backend_build": "passed",
+    "simulation_revision": 615,
+    "simulation_lock": "sha256:bc525436d5caa338c971f4e9dc17e0c76815329684de583dd05faf038f835e6e"
+  },
+  "remaining_acceptance": [
+    "Campus closure commands and editor",
+    "Attendance evidence and accepted cover checks in the campus command",
+    "Scoped notification targeting",
+    "Rendered acceptance"
+  ]
+}

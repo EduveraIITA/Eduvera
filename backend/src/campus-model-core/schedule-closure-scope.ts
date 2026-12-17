@@ -1,0 +1,35 @@
+import { sql, type RawBuilder } from "kysely";
+
+type Expression = RawBuilder<unknown>;
+
+/** Published clocks own the site, including an explicit institution fallback. */
+export function teachingCampusAt(school: Expression, date: Expression, classId: Expression, spaceId: Expression, clock: Expression) {
+  return sql`CASE WHEN (${clock}) IS NOT NULL THEN ((${clock})->>'campus_id')::uuid ELSE COALESCE(
+    (SELECT space.campus_id FROM campus_spaces space
+      WHERE space.school_id=${school}::uuid AND space.id::text=${spaceId}::text),
+    (SELECT placement.campus_id FROM class_campus_placements placement
+      WHERE placement.school_id=${school}::uuid AND placement.class_section_id::text=${classId}::text
+        AND placement.is_primary AND placement.effective_from<=${date}::date
+        AND (placement.effective_until IS NULL OR placement.effective_until>=${date}::date)
+      ORDER BY placement.effective_from DESC LIMIT 1)
+  ) END`;
+}
+
+export function scheduleClosureAt(school: Expression, date: Expression, campus: Expression, slotType: Expression) {
+  return sql`SELECT scope.institution_closed OR scope.campus_closed AS closed,
+    (SELECT event.id FROM campus_model_events event
+      WHERE event.school_id=${school}::uuid AND event.event_type='calendar.closure_created'
+        AND event.payload->'dates' ? (${date}::date)::text
+        AND ((scope.institution_closed AND event.payload->>'campus_id' IS NULL)
+          OR (scope.campus_closed AND event.payload->>'campus_id'=scope.campus_id::text))
+      ORDER BY event.journal_sequence DESC LIMIT 1) AS event_id
+    FROM LATERAL (SELECT (${campus}) AS id) site
+    CROSS JOIN LATERAL (
+      SELECT site.id AS campus_id,
+        EXISTS (SELECT 1 FROM school_calendar_days day
+          WHERE day.school_id=${school}::uuid AND day.date=${date}::date AND NOT day.is_instructional) AS institution_closed,
+        ${slotType}::text='class' AND EXISTS (SELECT 1 FROM campus_teaching_closures day
+          WHERE day.school_id=${school}::uuid AND day.date=${date}::date AND day.campus_id=site.id
+            AND day.state='published') AS campus_closed
+    ) scope`;
+}

@@ -762,6 +762,15 @@ It supports:
 - contradiction evidence;
 - rebuildable projections and deterministic replay.
 
+The teaching closure projection retains the campus and civil date on the
+closure event. A scoped closure revises only teaching periods at the accepted
+campus. The older institution-wide event shape is still valid. When closures
+overlap, removing one transfers the cancellation to the remaining condition
+or restores teaching if all conditions have cleared. The occurrence keys,
+accepted times, responsible agents and prior revisions stay traceable. A
+recurrence published during an active closure starts with that closure as its
+condition.
+
 A plan establishes expectation and may trigger configured work. It does not establish
 physical presence or execution.
 

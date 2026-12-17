@@ -1,0 +1,36 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/day-plans.integration.test.ts (21 tests) 12643ms
+   ✓ Daily school plans > retains a room's clock and catches a teacher conflict on the next civil date  944ms
+   ✓ Daily school plans > publishes shared Home/Timetable data, materials and scoped notifications atomically  308ms
+   ✓ Daily school plans > preserves publication on draft edits and discard  619ms
+   ✓ Daily school plans > deduplicates concurrent publish retries and rejects changed command payloads  336ms
+   ✓ Daily school plans > blocks teacher, room and within-class conflicts without publishing anything  377ms
+   ✓ Daily school plans > serializes competing allocations across two classes  528ms
+   ✓ Daily school plans > requires current teacher identity and rejects response by another teacher  470ms
+   ✓ Daily school plans > records unavailable and assisted responses separately from attendance  477ms
+   ✓ Daily school plans > supersedes old assignments and requests fresh confirmation for changed arrangements  795ms
+   ✓ Daily school plans > keeps unchanged teacher confirmations when only the family notice changes  782ms
+   ✓ Daily school plans > rechecks revoked administrator and teacher memberships  314ms
+   ✓ Daily school plans > detects weekly edits which would invalidate a published allocation  750ms
+   ✓ Daily school plans > revalidates event audiences for new substitutes and keeps draft/coverage data private  592ms
+   ✓ Daily school plans > grants register access only after acceptance and only for the assignment date  567ms
+   ✓ Daily school plans > rejects publication from a stale weekly baseline even without a resource conflict  893ms
+   ✓ Daily school plans > calculates subject attendance from dated published periods and excludes cancellations  677ms
+ ✓ test/schedule-planning.integration.test.ts (18 tests) 11470ms
+   ✓ annual scheduling > keeps recurring timetable reads and targets inside the selected teaching calendar  732ms
+   ✓ annual scheduling > keeps a teaching appointment without app access through recurring and daily publication  632ms
+   ✓ annual scheduling > publishes recurring and daily teaching appointments only in the selected world  7208ms
+   ✓ annual scheduling > isolates a campus teaching closure and retains non-teaching work on the same date  429ms
+   ✓ annual scheduling > retains each recurring occurrence clock and checks teachers across civil dates  906ms
+ ✓ test/day-plan-publication-revision.integration.test.ts (1 test) 7954ms
+   ✓ published day-plan identity under accepted teaching cover > preserves exact accepted cover and baseline through acknowledgement, draft/save/discard in Live and a captured world  7953ms
+ ✓ test/legacy-timetable-temporal-convergence.test.ts (10 tests) 15ms
+ ✓ test/campus-model-temporal-substitution-cancellation.test.ts (10 tests) 5ms
+ ✓ test/campus-model-temporal-lineage.test.ts (6 tests) 2ms
+
+ Test Files  6 passed (6)
+      Tests  66 passed (66)
+   Start at  22:47:37
+   Duration  35.18s (transform 898ms, setup 0ms, collect 2.31s, tests 32.09s, environment 0ms, prepare 157ms)

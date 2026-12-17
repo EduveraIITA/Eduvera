@@ -1,4 +1,5 @@
 import { executionEnvironmentStorage, executionNow } from "./execution-time.runtime.js";
+import { scheduleClosureAt, teachingCampusAt } from "./schedule-closure-scope.js";
 import { acceptedChangeProjectionHash, acceptedChangeScopeHash } from "./accepted-change-command.binding.js";
 import type { DomainCommandReceiptRead, DomainCommandReceiptReadInput, DomainCommandReceiptReadPort } from "./domain-command-receipt-read.port.js";
 import { planOccurrenceProjectionSchema, planOccurrenceExtensionSchema, type PlanOccurrencePort, type PlanOccurrenceProjection, type PlanOccurrenceExtension, type PlanOccurrenceProjectionReceipt } from "./plan-occurrence.port.js";
@@ -2909,20 +2910,15 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
         : null;
       const result = await sql<{ id: string }>`WITH candidates AS MATERIALIZED (
           SELECT day::date AS occurrence_date,
-            (${JSON.stringify(period.operating_clocks ?? {})}::jsonb->day::date::text) AS clock,
+            accepted.clock,
             encode(digest(concat_ws(':',${input.school_id}::text,${input.class_section.domain_id}::text,
               day::date::text,${period.period_number}::text),'sha256'),'hex') AS occurrence_key,
-            EXISTS(SELECT 1 FROM school_calendar_days closure
-              WHERE closure.school_id=${input.school_id}::uuid AND closure.date=day::date
-                AND NOT closure.is_instructional) AS closed,
-            (SELECT closure_event.id
-              FROM campus_model_events closure_event
-              WHERE closure_event.school_id=${input.school_id}::uuid
-                AND closure_event.event_type='calendar.closure_created'
-                AND closure_event.payload->'dates' ? day::date::text
-              ORDER BY closure_event.recorded_at DESC,closure_event.journal_sequence DESC
-              LIMIT 1) AS closure_event_id
+            closure.closed,closure.event_id AS closure_event_id
           FROM generate_series(${input.starts_on}::date,${input.ends_on}::date,'1 day') day
+          CROSS JOIN LATERAL (SELECT ${JSON.stringify(period.operating_clocks ?? {})}::jsonb->day::date::text AS clock) accepted
+          CROSS JOIN LATERAL (${scheduleClosureAt(sql`${input.school_id}`, sql`day::date`,
+            teachingCampusAt(sql`${input.school_id}`, sql`day::date`, sql`${input.class_section.domain_id}`,
+              sql`${period.space?.domain_id ?? null}`, sql`accepted.clock`), sql`${period.slot_type}`)}) closure
           WHERE extract(isodow FROM day)=${period.weekday}
             AND NOT EXISTS(
               SELECT 1 FROM day_plans plan
@@ -3170,21 +3166,11 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
             encode(digest(concat_ws(':',${input.school_id}::text,
               ${input.class_section.domain_id}::text,day::date::text,
               ${input.slot.period_number}::int::text),'sha256'),'hex') AS occurrence_key,
-            EXISTS(
-              SELECT 1 FROM school_calendar_days closure
-              WHERE closure.school_id=${input.school_id}::uuid
-                AND closure.date=day::date AND NOT closure.is_instructional
-            ) AS closed,
-            (
-              SELECT closure_event.id
-              FROM campus_model_events closure_event
-              WHERE closure_event.school_id=${input.school_id}::uuid
-                AND closure_event.event_type='calendar.closure_created'
-                AND closure_event.payload->'dates' ? day::date::text
-              ORDER BY closure_event.recorded_at DESC,closure_event.journal_sequence DESC
-              LIMIT 1
-            ) AS closure_event_id
+            closure.closed,closure.event_id AS closure_event_id
           FROM generate_series(${input.starts_on}::date,${input.ends_on}::date,'1 day') day
+          CROSS JOIN LATERAL (${scheduleClosureAt(sql`${input.school_id}`, sql`day::date`,
+            teachingCampusAt(sql`${input.school_id}`, sql`day::date`, sql`${input.class_section.domain_id}`,
+              sql`${input.slot.space?.domain_id ?? null}`, sql`NULL::jsonb`), sql`${input.slot.slot_type}`)}) closure
           WHERE extract(isodow FROM day)=${input.slot.weekday}::int
             AND NOT EXISTS(
               SELECT 1 FROM day_plans plan
@@ -3255,11 +3241,25 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
     rawInput: CalendarClosureProjection,
   ): Promise<PlanReconciliationReceipt> {
     const input = calendarClosureProjectionSchema.parse(rawInput);
-    const actor = await this.ensureHumanAgent(transaction, input.school_id, input.actor_user_id);
-    const institution = await this.upsertEntity(transaction, input.school_id, input.institution);
+    const campusId = input.campus_id ?? null;
     const eventType = input.action === "created" ? "calendar.closure_created" : "calendar.closure_removed";
     const idempotencyKey = `${eventType}:${input.source_record_id}:${input.source_revision}`;
     const requestHash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
+    if (campusId && !(await sql<{ id: string }>`SELECT id FROM campus_model_events
+      WHERE school_id=${input.school_id}::uuid AND idempotency_key=${idempotencyKey} LIMIT 1`.execute(transaction)).rows[0]) {
+      const sources = await transaction.selectFrom("campus_teaching_closures").select(["id", "date"])
+        .where("school_id", "=", input.school_id).where("campus_id", "=", campusId)
+        .where("revision", "=", input.source_revision)
+        .where("state", "=", input.action === "created" ? "published" : "removed")
+        .where("date", "in", input.dates).execute();
+      if (!sources.some(source => source.id === input.source_record_id)
+        || new Set(sources.map(source => source.date)).size !== new Set(input.dates).size) {
+        throw new ConflictException("The campus closure source changed before projection.");
+      }
+    }
+
+    const actor = await this.ensureHumanAgent(transaction, input.school_id, input.actor_user_id);
+    const institution = await this.upsertEntity(transaction, input.school_id, input.institution);
     const firstDate = [...input.dates].sort()[0]!;
     const lastDate = [...input.dates].sort().at(-1)!;
     const inserted = (await sql<TemporalPlanEventRow>`INSERT INTO campus_model_events(
@@ -3271,8 +3271,8 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
         ${input.source_record_id},${input.source_revision},${input.occurred_at}::timestamptz,
         (${firstDate}::date::timestamp AT TIME ZONE ${input.timezone}),
         ((${lastDate}::date+1)::timestamp AT TIME ZONE ${input.timezone}),
-        ${input.correlation_id}::uuid,${JSON.stringify({ source: "school_calendar_days", captured_by: "school-calendar" })}::jsonb,
-        ${JSON.stringify({ action: input.action, dates: input.dates, label: input.label, closure_kind: input.closure_kind })}::jsonb,
+        ${input.correlation_id}::uuid,${JSON.stringify({ source: campusId ? "campus_teaching_closures" : "school_calendar_days", captured_by: "school-calendar" })}::jsonb,
+        ${JSON.stringify({ action: input.action, dates: input.dates, label: input.label, closure_kind: input.closure_kind, ...(campusId ? { campus_id: campusId } : {}) })}::jsonb,
         1,${idempotencyKey},${requestHash}
       ) ON CONFLICT(realm_id,environment_namespace_id,idempotency_key) DO NOTHING
       RETURNING id,request_hash,recorded_at,journal_sequence`.execute(transaction)).rows[0];
@@ -3289,25 +3289,33 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
       return { event_id: event.id, affected_occurrence_count: existing, replacement_occurrence_count: existing, replayed: true };
     }
 
-    const nextState = input.action === "created" ? "cancelled" : "expected";
-    const nextChange = input.action === "created" ? "closure_cancelled" : "closure_restored";
     const priorState = input.action === "created" ? "expected" : "cancelled";
-    const update = await sql<{ id: string }>`WITH closed AS (
+    const occurrenceCampus = teachingCampusAt(sql`occurrence.school_id`, sql`occurrence.occurrence_date`,
+      sql`class_entity.domain_id`, sql`space_entity.domain_id`,
+      sql`COALESCE(period_entity.metadata->'operating_clock',period_entity.metadata->'operating_clocks'->occurrence.occurrence_date::text)`);
+    const update = await sql<{ id: string }>`WITH affected AS MATERIALIZED (
+        SELECT occurrence.id,closure.closed AS remains_closed,closure.event_id AS remaining_event_id
+        FROM campus_model_schedule_occurrences occurrence
+        JOIN campus_model_entities period_entity ON period_entity.id=occurrence.period_entity_id
+        JOIN campus_model_entities class_entity ON class_entity.id=occurrence.class_entity_id
+        LEFT JOIN campus_model_entities space_entity ON space_entity.id=occurrence.space_entity_id
+        CROSS JOIN LATERAL (SELECT ${occurrenceCampus} AS campus_id) location
+        CROSS JOIN LATERAL (${scheduleClosureAt(sql`occurrence.school_id`, sql`occurrence.occurrence_date`,
+          sql`location.campus_id`, sql`occurrence.slot_type`)}) closure
+        WHERE occurrence.school_id=${input.school_id}::uuid
+          AND occurrence.occurrence_date=ANY(${input.dates}::date[])
+          AND occurrence.recorded_until IS NULL AND occurrence.state=${priorState}
+          AND (${campusId}::uuid IS NULL OR (occurrence.slot_type='class' AND location.campus_id=${campusId}::uuid))
+          AND (${input.action}='created' OR (occurrence.change_kind='closure_cancelled'
+            AND (NOT closure.closed OR (closure.event_id IS NOT NULL AND closure.event_id IS DISTINCT FROM occurrence.condition_event_id))))
+      ), closed AS (
         UPDATE campus_model_schedule_occurrences occurrence SET
           recorded_until=GREATEST(${event.recorded_at}::timestamptz,
             occurrence.recorded_from+interval '1 microsecond'),
           projected_at=GREATEST(${event.recorded_at}::timestamptz,
             occurrence.recorded_from+interval '1 microsecond')
-        WHERE occurrence.school_id=${input.school_id}::uuid
-          AND occurrence.occurrence_date=ANY(${input.dates}::date[])
-          AND occurrence.recorded_until IS NULL AND occurrence.state=${priorState}
-          AND (${input.action}='created' OR occurrence.change_kind='closure_cancelled')
-          AND (${input.action}='created' OR NOT EXISTS(
-            SELECT 1 FROM school_calendar_days closure
-            WHERE closure.school_id=occurrence.school_id
-              AND closure.date=occurrence.occurrence_date AND NOT closure.is_instructional
-          ))
-        RETURNING occurrence.*
+        FROM affected WHERE affected.id=occurrence.id AND occurrence.recorded_until IS NULL
+        RETURNING occurrence.*,affected.remains_closed,affected.remaining_event_id
       )
       INSERT INTO campus_model_schedule_occurrences(
         school_id,source_event_id,schedule_entity_id,period_entity_id,class_entity_id,
@@ -3319,6 +3327,7 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
       SELECT closed.school_id,closed.source_event_id,closed.schedule_entity_id,closed.period_entity_id,
         closed.class_entity_id,closed.subject_entity_id,
         CASE
+          WHEN closed.remains_closed THEN closed.responsible_agent_id
           WHEN ${input.action}='removed'
             AND cancellation.id IS NOT NULL
             AND cancellation.payload->>'successor_assignment'='original_teacher'
@@ -3331,11 +3340,11 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
         END,
         closed.space_entity_id,
         closed.occurrence_date,closed.starts_at,closed.ends_at,closed.title,closed.slot_type,
-        closed.room_snapshot,${nextState},closed.source_revision,closed.logical_occurrence_key,
-        closed.period_number,closed.basis_event_id,${event.id}::uuid,
-        CASE WHEN ${input.action}='created' THEN ${event.id}::uuid ELSE NULL::uuid END,
-        closed.recorded_until,
-        closed.id,${nextChange}
+        closed.room_snapshot,CASE WHEN ${input.action}='created' OR closed.remains_closed THEN 'cancelled' ELSE 'expected' END,
+        closed.source_revision,closed.logical_occurrence_key,closed.period_number,closed.basis_event_id,${event.id}::uuid,
+        CASE WHEN ${input.action}='created' THEN ${event.id}::uuid ELSE closed.remaining_event_id END,
+        closed.recorded_until,closed.id,
+        CASE WHEN ${input.action}='created' OR closed.remains_closed THEN 'closure_cancelled' ELSE 'closure_restored' END
       FROM closed
       LEFT JOIN campus_model_events basis_change
         ON basis_change.school_id=closed.school_id
@@ -3437,18 +3446,6 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
         AND occurrence_date=${input.date}::date AND recorded_until IS NULL
       RETURNING id,logical_occurrence_key,recorded_until`.execute(transaction);
     const supersededByKey = new Map(superseded.rows.map((row) => [row.logical_occurrence_key, row]));
-    const closure = (await sql<{ closed:boolean; event_id:string|null }>`SELECT
-        EXISTS(SELECT 1 FROM school_calendar_days closure
-          WHERE closure.school_id=${input.school_id}::uuid AND closure.date=${input.date}::date
-            AND NOT closure.is_instructional) AS closed,
-        (SELECT closure_event.id::text
-          FROM campus_model_events closure_event
-          WHERE closure_event.school_id=${input.school_id}::uuid
-            AND closure_event.event_type='calendar.closure_created'
-            AND closure_event.payload->'dates' ? ${input.date}
-          ORDER BY closure_event.recorded_at DESC,closure_event.journal_sequence DESC
-          LIMIT 1) AS event_id`.execute(transaction)).rows[0] ?? { closed:false, event_id:null };
-    const closureExists = closure.closed;
     let replacements = 0;
     for (const period of input.periods) {
       const periodEntity = await this.upsertEntity(transaction, input.school_id, {
@@ -3470,19 +3467,13 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
         String(period.period_number),
       ].join(":")).digest("hex");
       const previous = supersededByKey.get(logicalOccurrenceKey);
-      const state = period.cancelled || closureExists ? "cancelled" : "expected";
-      const changeKind = period.cancelled
-        ? "day_plan_cancelled"
-        : closureExists
-          ? "closure_cancelled"
-          : "overridden";
       const result = await sql<{ id: string }>`INSERT INTO campus_model_schedule_occurrences(
           school_id,source_event_id,schedule_entity_id,period_entity_id,class_entity_id,
           subject_entity_id,responsible_agent_id,space_entity_id,occurrence_date,starts_at,ends_at,
           title,slot_type,room_snapshot,state,source_revision,logical_occurrence_key,period_number,
           basis_event_id,change_event_id,condition_event_id,recorded_from,
           supersedes_occurrence_id,change_kind
-        ) VALUES (
+        ) SELECT
           ${input.school_id}::uuid,${event.id}::uuid,${planEntity.id}::uuid,${periodEntity.id}::uuid,
           ${classEntity.id}::uuid,${subjectEntity?.id ?? null}::uuid,${responsibleAgent?.id ?? null}::uuid,
           ${spaceEntity?.id ?? null}::uuid,${input.date}::date,
@@ -3490,12 +3481,16 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
             ((${input.date}::date+${period.starts_at}::time) AT TIME ZONE ${input.timezone})),
           COALESCE(${period.operating_clock?.ends_at ?? null}::timestamptz,
             ((${input.date}::date+${period.ends_at}::time) AT TIME ZONE ${input.timezone})),
-          ${period.title},${period.slot_type},${period.room_snapshot},${state},${input.plan_revision},
+          ${period.title},${period.slot_type},${period.room_snapshot},
+          CASE WHEN ${period.cancelled} OR closure.closed THEN 'cancelled' ELSE 'expected' END,${input.plan_revision},
           ${logicalOccurrenceKey},${period.period_number},${event.id}::uuid,${event.id}::uuid,
-          ${closureExists ? closure.event_id : null}::uuid,
+          CASE WHEN closure.closed THEN closure.event_id ELSE NULL::uuid END,
           ${previous?.recorded_until ?? event.recorded_at}::timestamptz,${previous?.id ?? null}::uuid,
-          ${changeKind}
-        ) ON CONFLICT(school_id,change_event_id,logical_occurrence_key) DO NOTHING RETURNING id`.execute(transaction);
+          CASE WHEN ${period.cancelled} THEN 'day_plan_cancelled' WHEN closure.closed THEN 'closure_cancelled' ELSE 'overridden' END
+        FROM (${scheduleClosureAt(sql`${input.school_id}`, sql`${input.date}`,
+          teachingCampusAt(sql`${input.school_id}`, sql`${input.date}`, sql`${input.class_section.domain_id}`,
+            sql`${period.space?.domain_id ?? null}`, sql`${period.operating_clock ? JSON.stringify(period.operating_clock) : null}::jsonb`), sql`${period.slot_type}`)}) closure
+        ON CONFLICT(school_id,change_event_id,logical_occurrence_key) DO NOTHING RETURNING id`.execute(transaction);
       replacements += result.rows.length;
     }
     return {

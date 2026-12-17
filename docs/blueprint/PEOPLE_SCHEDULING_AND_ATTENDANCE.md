@@ -212,10 +212,10 @@ have one active closure per date. Removing it retains the original record and
 allows a new closure with its own identity.
 [PostgreSQL partial unique index documentation](https://www.postgresql.org/docs/17/indexes-partial.html).
 
-The scoped data and timetable checks are implemented. The owner workflow must
-carry the same campus and date through publication, removal, attendance
-safeguards, accepted cover, the Core timeline and notification eligibility
-before Working days and holidays can offer the scope.
+The scoped data, timetable checks and Core projection use the same campus
+and date. Working days and holidays still needs the reviewed campus command,
+attendance safeguards, accepted-cover reconciliation and notification eligibility
+before the editor can offer the scope.
 
 ### Course rosters and reviewed elective changes
 

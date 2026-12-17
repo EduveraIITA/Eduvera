@@ -1,0 +1,9 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/campus-model-closure-substitution.integration.test.ts (1 test) 223ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  22:48:28
+   Duration  815ms (transform 133ms, setup 0ms, collect 481ms, tests 223ms, environment 0ms, prepare 26ms)

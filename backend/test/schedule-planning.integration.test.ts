@@ -1,4 +1,4 @@
-import { Kysely, PostgresDialect } from 'kysely';
+import { Kysely, PostgresDialect, sql } from 'kysely';
 import type { Database } from '../src/database/types.js';
 import { createSimulationBranch, SimulationBranchDriver } from '../src/database/simulation-branch.driver.js';
 import { SimulationSnapshotStore } from '../src/database/simulation-snapshot-store.js';
@@ -263,10 +263,55 @@ describe('annual scheduling',()=>{
           expect((await effectiveSchedule(world,school,starts)).find(row=>row.class_section_id===classId))
             .toMatchObject({source_kind:'daily_plan',teacher_person_id:person.id,teacher_user_id:null,materials:['Practice pages']});
 
-          const closure = await world.insertInto('campus_teaching_closures').values({
-            school_id: school, campus_id: campus.id, date: starts, kind: 'local_holiday',
-            label: 'Scenario-only holiday', reason: 'Exercise independent campus teaching', created_by: req.authUser.id, updated_by: req.authUser.id,
+          const institution = await world.selectFrom('schools').select('name').where('id', '=', school).executeTakeFirstOrThrow();
+          const eventInput = {
+            school_id: school, actor_user_id: req.authUser.id,
+            institution: { kind: 'institution' as const, domain: 'institutions', domain_id: school, label: institution.name,
+              lifecycle_state: 'active' as const, source_revision: 1, metadata: {} },
+            dates: [starts], closure_kind: 'local_holiday' as const, label: 'Scenario-only holiday', occurred_at: now,
+          };
+          const transitions = async () => (await sql<{ title: string; state: string; condition_event_id: string | null }>`
+            SELECT occurrence.title,occurrence.state,occurrence.condition_event_id
+            FROM campus_model_schedule_occurrences occurrence
+            WHERE occurrence.school_id=${school}::uuid AND occurrence.occurrence_date=${starts}::date
+              AND occurrence.recorded_until IS NULL AND occurrence.title IN ('Named calendar appointment','Scenario appointment')
+            ORDER BY occurrence.title`.execute(world)).rows;
+          const campusClosure = await world.transaction().execute(async tx => {
+            const closure = await tx.insertInto('campus_teaching_closures').values({
+              school_id: school, campus_id: campus.id, date: starts, kind: 'local_holiday',
+              label: eventInput.label, reason: 'Exercise independent campus teaching', created_by: req.authUser.id, updated_by: req.authUser.id,
+            }).returning('id').executeTakeFirstOrThrow();
+            const input = { ...eventInput, action: 'created' as const, source_record_id: closure.id, source_revision: 1,
+              campus_id: campus.id, timezone: 'Australia/Perth', correlation_id: randomUUID() };
+            const receipt = await core.recordCalendarClosure(tx, input);
+            expect(receipt.affected_occurrence_count).toBe(1);
+            return { input, receipt, id: closure.id };
+          });
+          await expect(world.transaction().execute(tx => core.recordCalendarClosure(tx, {
+            ...campusClosure.input, source_revision: 2, campus_id: randomUUID(),
+          }))).rejects.toThrow('campus closure source');
+          expect(await world.selectFrom('campus_model_events').select('id').where('school_id', '=', school)
+            .where('source_record_id', '=', campusClosure.id).where('source_revision', '=', 2).execute()).toEqual([]);
+          expect(await transitions()).toEqual([
+            { title: 'Named calendar appointment', state: 'cancelled', condition_event_id: campusClosure.receipt.event_id },
+            { title: 'Scenario appointment', state: 'expected', condition_event_id: null },
+          ]);
+          const additionalClass = await world.insertInto('class_sections').values({
+            school_id: school, academic_year: base.academic_year, calendar_id: calendar.id, grade: 'SP', section: 'B',
           }).returning('id').executeTakeFirstOrThrow();
+          await world.insertInto('class_campus_placements').values({
+            school_id: school, class_section_id: additionalClass.id, campus_id: campus.id, effective_from: starts,
+          }).execute();
+          const additional = await branchService.start(req, { ...cmd(), term_id: namedTerm.id, class_section_id: additionalClass.id,
+            starts_on: starts, ends_on: namedEnds });
+          const changed = await branchService.save(req, additional.id, { ...cmd(), expected_revision: additional.revision,
+            starts_on: starts, ends_on: namedEnds, periods: [{ ...namedPeriod, id: randomUUID(),
+              title: 'Published during closure', starts_at: '16:45', ends_at: '17:15' }] });
+          await branchService.publish(req, additional.id, { ...cmd(), expected_revision: changed.revision });
+          const additionalOccurrence = async () => (await sql<{ state: string; condition_event_id: string | null }>`
+            SELECT state,condition_event_id FROM campus_model_schedule_occurrences WHERE school_id=${school}::uuid
+              AND occurrence_date=${starts}::date AND title='Published during closure' AND recorded_until IS NULL`.execute(world)).rows[0];
+          expect(await additionalOccurrence()).toEqual({ state: 'cancelled', condition_event_id: campusClosure.receipt.event_id });
           const scoped = await effectiveSchedule(world, school, starts);
           expect(scoped.some(row => row.class_section_id === namedClass.id)).toBe(false);
           expect(scoped.some(row => row.class_section_id === classId)).toBe(true);
@@ -280,13 +325,46 @@ describe('annual scheduling',()=>{
           await expect(daily.publish(req, blocked.id, { ...cmd(), expected_revision: proposed.revision }))
             .rejects.toThrow('teaching closure at Scenario Perth');
           await daily.discard(req, blocked.id, { ...cmd(), expected_revision: proposed.revision });
-          await world.updateTable('campus_teaching_closures').set({ state: 'removed', revision: 2 }).where('id', '=', closure.id).execute();
+          const closeInstitution = () => world.transaction().execute(async tx => {
+            const source = await tx.insertInto('school_calendar_days').values({
+              school_id: school, date: starts, is_instructional: false, kind: 'local_holiday',
+              label: 'Institution holiday', reason: 'Exercise overlap precedence', created_by: req.authUser.id, updated_by: req.authUser.id,
+            }).returning('id').executeTakeFirstOrThrow();
+            const input = { ...eventInput, label: 'Institution holiday', action: 'created' as const, source_record_id: source.id,
+              source_revision: 1, timezone: 'UTC', correlation_id: randomUUID() };
+            return { input, receipt: await core.recordCalendarClosure(tx, input) };
+          });
+          const reopenInstitution = (input: Awaited<ReturnType<typeof closeInstitution>>['input']) => world.transaction().execute(async tx => {
+            await tx.deleteFrom('school_calendar_days').where('id', '=', input.source_record_id).execute();
+            return core.recordCalendarClosure(tx, { ...input, action: 'removed', correlation_id: randomUUID() });
+          });
+          const initial = await closeInstitution();
+          expect((await transitions()).map(row => row.state)).toEqual(['cancelled','cancelled']);
+          await reopenInstitution(initial.input);
+          expect((await transitions()).map(row => row.state)).toEqual(['cancelled','expected']);
+          const overlapping = await closeInstitution();
+          await world.transaction().execute(async tx => {
+            await tx.updateTable('campus_teaching_closures').set({ state: 'removed', revision: 2 }).where('id', '=', campusClosure.id).execute();
+            await core.recordCalendarClosure(tx, { ...campusClosure.input, action: 'removed', source_revision: 2, correlation_id: randomUUID() });
+            expect(await core.recordCalendarClosure(tx, campusClosure.input)).toMatchObject({
+              event_id: campusClosure.receipt.event_id, replayed: true,
+            });
+          });
+          expect(await transitions()).toEqual([
+            { title: 'Named calendar appointment', state: 'cancelled', condition_event_id: overlapping.receipt.event_id },
+            { title: 'Scenario appointment', state: 'cancelled', condition_event_id: overlapping.receipt.event_id },
+          ]);
+          await reopenInstitution(overlapping.input);
+          expect((await transitions()).map(row => row.state)).toEqual(['expected','expected']);
+          expect(await additionalOccurrence()).toEqual({ state: 'expected', condition_event_id: null });
           expect((await effectiveSchedule(world, school, starts)).some(row => row.class_section_id === namedClass.id)).toBe(true);
         });
         expect((await service.screen(req.authUser,term)).versions.some(row=>row.id===versionId)).toBe(false);
         expect((await service.screen(req.authUser,namedTerm.id)).versions.some(row=>row.id===namedVersionId)).toBe(false);
         expect((await pool.query('SELECT id FROM day_plans WHERE id=$1',[dayPlanId])).rows).toEqual([]);
         expect(await db.selectFrom('campus_teaching_closures').select('id').where('school_id', '=', school).execute()).toEqual([]);
+        expect(await db.selectFrom('campus_model_events').select('id').where('school_id', '=', school)
+          .where('event_type', 'in', ['calendar.closure_created','calendar.closure_removed']).execute()).toEqual([]);
         expect((await pool.query('SELECT id FROM academic_terms WHERE id=$1',[preparedTermId])).rows).toEqual([]);
         const siblingId=randomUUID(), siblingRun=randomUUID();
         const sibling=await createSimulationBranch(store.pool,snapshot,{run_id:siblingRun,school_id:school,scenario_id:siblingId,namespace_id:`scenario:${siblingId}:run:${siblingRun}`});
@@ -298,6 +376,8 @@ describe('annual scheduling',()=>{
           expect(await siblingDb.selectFrom('academic_terms').select('id').where('id','=',preparedTermId).executeTakeFirst()).toBeUndefined();
           expect(await siblingDb.selectFrom('class_campus_placements').select('id').where('class_section_id','=',namedClass.id).execute()).toEqual([]);
           expect(await siblingDb.selectFrom('campus_teaching_closures').select('id').where('school_id', '=', school).execute()).toEqual([]);
+          expect(await siblingDb.selectFrom('campus_model_events').select('id').where('school_id', '=', school)
+            .where('event_type', 'in', ['calendar.closure_created','calendar.closure_removed']).execute()).toEqual([]);
 
         } finally { await siblingDb.destroy(); }
       } finally { await world.destroy(); }
@@ -351,8 +431,36 @@ describe('annual scheduling',()=>{
       school_id: school, campus_id: closed!.id, date, kind: 'local_holiday' as const,
       label: 'Campus holiday', reason: 'Synthetic campus closure', created_by: req.authUser.id, updated_by: req.authUser.id,
     };
-    const closure = await db.insertInto('campus_teaching_closures').values(input).returning('id').executeTakeFirstOrThrow();
+    const corePeriods = async () => (await sql<{ title: string; state: string; change_kind: string }>`
+      SELECT title,state,change_kind FROM campus_model_schedule_occurrences
+      WHERE school_id=${school}::uuid AND occurrence_date=${date}::date AND recorded_until IS NULL
+        AND title IN ('Open home site','Visiting the closed site') ORDER BY title`.execute(db)).rows;
+    const initialCore = await corePeriods();
+    expect(initialCore).toEqual([
+      { title: 'Open home site', state: 'expected', change_kind: 'overridden' },
+      { title: 'Visiting the closed site', state: 'expected', change_kind: 'overridden' },
+    ]);
+    const schoolName = await db.selectFrom('schools').select('name').where('id', '=', school).executeTakeFirstOrThrow();
+    const projection = {
+      school_id: school, campus_id: closed!.id, actor_user_id: req.authUser.id, dates: [date], timezone: 'Pacific/Honolulu',
+      institution: { kind: 'institution' as const, domain: 'institutions', domain_id: school, label: schoolName.name,
+        lifecycle_state: 'active' as const, source_revision: 1, metadata: {} },
+      label: input.label, closure_kind: input.kind, occurred_at: new Date().toISOString(),
+    };
+    const closure = await db.transaction().execute(async tx => {
+      const row = await tx.insertInto('campus_teaching_closures').values(input).returning('id').executeTakeFirstOrThrow();
+      await core.recordCalendarClosure(tx, { ...projection, source_record_id: row.id, source_revision: 1,
+        action: 'created', correlation_id: randomUUID() });
+      return row;
+    });
     expect(await schedule()).toEqual(['Non-teaching activity', 'Open home site']);
+    expect(await corePeriods()).toEqual([initialCore[0], {
+      title: 'Visiting the closed site', state: 'cancelled', change_kind: 'closure_cancelled',
+    }]);
+    await expect(db.transaction().execute(tx => core.recordCalendarClosure(tx, {
+      ...projection, source_record_id: closure.id, source_revision: 1, action: 'created',
+      correlation_id: randomUUID(), dates: [date, add(date, 1)],
+    }))).rejects.toThrow('different plan evidence');
     const candidate = await daily.start(req, { ...cmd(), class_section_id: east!.id, date });
     const edit = await daily.detail(req.authUser, candidate.id, school);
     const change = await daily.save(req, candidate.id, { ...cmd(), expected_revision: edit.revision, notice: '', reason: 'Retain a campus visit',
@@ -361,8 +469,15 @@ describe('annual scheduling',()=>{
     await expect(daily.publish(req, candidate.id, { ...cmd(), expected_revision: change.revision })).rejects.toThrow('teaching closure at Pacific site');
     await daily.discard(req, candidate.id, { ...cmd(), expected_revision: change.revision });
     await expect(db.insertInto('campus_teaching_closures').values(input).execute()).rejects.toThrow('campus_teaching_closures_published_date_idx');
-    await db.updateTable('campus_teaching_closures').set({ state: 'removed', revision: 2 }).where('id', '=', closure.id).execute();
+    await db.transaction().execute(async tx => {
+      await tx.updateTable('campus_teaching_closures').set({ state: 'removed', revision: 2 }).where('id', '=', closure.id).execute();
+      await core.recordCalendarClosure(tx, { ...projection, source_record_id: closure.id, source_revision: 2,
+        action: 'removed', correlation_id: randomUUID() });
+    });
     expect(await schedule()).toEqual(before);
+    expect(await corePeriods()).toEqual([initialCore[0], {
+      title: 'Visiting the closed site', state: 'expected', change_kind: 'closure_restored',
+    }]);
     const replacement = await db.insertInto('campus_teaching_closures').values(input).returning('id').executeTakeFirstOrThrow();
     expect(replacement.id).not.toBe(closure.id);
     await db.insertInto('campus_teaching_closures').values({ ...input, campus_id: open!.id }).execute();

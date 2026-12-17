@@ -598,10 +598,30 @@ with the closed campus named. In a captured world, closure and restoration
 changed only the selected timetable. The source and sibling had no branch
 closure record.
 
-The checks seeded the closure through the database. No user-facing closure
-command or editor was exercised. Attendance evidence safeguards, the Core
-closure timeline, notification targeting and rendered acceptance remain open.
+The checks seeded the closure through the database and exercised the
+timetable. The separate timeline checks below cover Core. The user-facing
+closure command, attendance safeguards, notification targeting and rendered
+acceptance remain open.
 [Verification receipt](../artifacts/beta-polish-local/international-operations/campus-teaching-closure-scheduling/).
+
+### Campus teaching closure timeline
+
+The recorded closure uses the published period’s campus, including a room visit.
+A class at an unaffected site kept its plan. Two independent sequences in a
+captured world removed institution and campus closures in opposite orders.
+Teaching stayed cancelled while either applied. The remaining closure stayed
+linked to the cancellation, and the last removal restored the expected period.
+A recurrence published under an active closure inherited that condition.
+The captured world kept its own closure rows and journal events. The source
+and sibling had neither. Exact replay preserved the original event after
+removal, and a wrong-scope source attempt produced no event. The existing
+institution closure test retained original, removed and replacement cover
+outcomes.
+
+These are schedule and Core checks using isolated fixtures. The app’s campus
+closure editor, attendance guard, scoped audience and rendered acceptance
+remain open.
+[Verification receipt](../artifacts/beta-polish-local/international-operations/campus-teaching-closure-timeline/).
 
 ## Profile details placeholder · 16 December 2026
 
