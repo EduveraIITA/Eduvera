@@ -1,0 +1,15 @@
+{
+  "backendBaseline": "ffed06d",
+  "scope": "Ordinary application on isolated PostgreSQL with fictional Perth institutions",
+  "browserJourneysPassed": [
+    "Revoked attendance authority with a current workspace manifest",
+    "Revoked attendance authority with a delayed workspace manifest and subsequent 503",
+    "Offline save followed by accepted response loss and exact restart recovery"
+  ],
+  "focusedMobileTestsPassed": 112,
+  "mobileTypeCheck": "passed",
+  "exportsPassed": ["web", "iOS", "Android"],
+  "buildCompatibilityLock": "verified at revision 632",
+  "preview8082": "HTTP 200, unchanged",
+  "notRun": ["Native restart and offline recovery", "Simulation runtime or acceptance"]
+}

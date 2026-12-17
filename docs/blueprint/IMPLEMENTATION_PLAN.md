@@ -149,6 +149,9 @@ and an issued report through migrations 353–370 and year rollover. Reusing
 the class structure created inactive terms and timetable drafts. The
 read-only campus register view now opens exact daily records and history
 using existing authority. The wider restricted-role repeat remains open.
+An interruption inside migration 353 rolled back its schema and ledger
+entry. The standard retry applied all 18 outstanding migrations through
+370 and retained all 12 original record groups in the synthetic upgrade.
 The standalone setup header now keeps the review's Back action available
 after a fresh sign-in. A mixed founder resumed a private draft, returned
 to edit learning choices, recovered a save whose response was lost, and
@@ -170,8 +173,10 @@ the prior save message when a new review opens.
 An authenticated Perth register retained an offline observation through a
 browser restart and recovered its exact receipt after the response was lost.
 Sync produced one submission revision. The notice now asks the user to
-confirm submission through sync. Recovery after a role change and native
-restarts remain part of acceptance.
+confirm submission through sync. With staff access revoked, the submitted
+request and roster read were refused and the queued observations stayed on
+the device. Once access returned, a manual retry recovered the original
+capture. Native restarts remain part of acceptance.
 Native institution setup can find countries by common name or code and time
 zones by their IANA identifier. Runtimes without region display names use
 English labels for supported format choices.

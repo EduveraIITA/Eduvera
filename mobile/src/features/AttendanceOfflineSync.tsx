@@ -112,10 +112,11 @@ export function AttendanceOfflineStatus({ offline, classSectionId, date, onReloa
       <Notice tone={capture.receipt?.status === 'accepted' ? 'success' : 'warning'} message={capture.phase === 'received'
         ? capture.receipt?.status === 'accepted' ? 'The school accepted these observations. Confirm the current register before recording another capture.'
           : 'The school retained these observations for its recorded review or rejection. Confirm the current register before continuing.'
-        : 'Saved securely on this device. Sync to confirm submission before making more changes.'} />
-      {capture.error ? <Notice tone="warning" message={capture.error} /> : null}
-      <Notice message={offline.mode === 'simulation' ? 'This capture belongs only to the selected Simulation. Sync it explicitly in this world.'
-        : 'Live sync retries while the app is active and connected.'} />
+        : capture.paused ? 'Automatic sync is paused. Your observations are still saved on this device.'
+          : 'Saved securely on this device. Sync to confirm submission before making more changes.'} />
+      {capture.error ? <Notice tone="warning" message={capture.paused ? `Last sync attempt: ${capture.error}` : capture.error} /> : null}
+      {!capture.paused ? <Notice message={offline.mode === 'simulation' ? 'This capture belongs only to the selected Simulation. Sync it explicitly in this world.'
+        : 'Live sync retries while the app is active and connected.'} /> : null}
       <Button title={capture.phase === 'received' ? 'Confirm current register' : 'Sync retained observations'}
         busy={offline.busy} disabled={!offline.ready || offline.blocked} onPress={() => void offline.flush().catch(() => {})} />
     </> : null}

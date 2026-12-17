@@ -666,8 +666,17 @@ The database held one capture batch and one mark. History showed only
 revision 1. The device notice now describes submission as awaiting
 confirmation, including when the connection drops after acceptance.
 This run covers authenticated web restart and retry. A fully offline app
-launch, a role change while a capture is queued, and native recovery remain
-open. [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/attendance-reconnect/).
+launch and native recovery remain open. [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/attendance-reconnect/).
+
+Two isolated browser journeys withdrew a staff recorder's exact membership
+authority before an offline capture could sync. The server refused both
+submission and roster reads, and the roster stayed hidden even when the
+workspace refresh lagged and the following roster request returned 503.
+After authority was restored and the page reloaded, the original capture
+was still saved. No submission ran automatically. The clarified notice
+shows that sync is paused; the user's retry sent the original bytes and key
+and produced one accepted capture and one mark.
+[Access-change receipts and captures](../artifacts/beta-polish-local/international-operations/attendance-revoked-reconnect/).
 
 ### Programme eligibility in elective selection
 
@@ -718,6 +727,9 @@ from the selected day. Historic attendance remains submitted against the
 original occurrence. The browser exercises batch creation and both date
 controls through Academic setup and Manage group.
 [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/rolling-coaching/).
+The current browser build repeated batch creation and both date controls.
+The dated attendance regression also passed against the current isolated
+backend. [Browser repeat](../artifacts/beta-polish-local/international-operations/rolling-coaching/current-browser-receipt.json).
 
 ### Vocational workshop from setup to publication
 
@@ -731,6 +743,9 @@ class, course credits or campus room. The browser verifies the scheduling
 control at 320, 393 and 1,024 pixels. The preceding hybrid-workshop receipt
 separately covers a reviewed room and online link on the same plan.
 [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/vocational-workshop/).
+The current browser build repeated the online workshop and both learner
+visibility outcomes. The compiled hybrid publication regression passed.
+[Browser repeat](../artifacts/beta-polish-local/international-operations/vocational-workshop/current-browser-receipt.json).
 
 ### Student Care emergency guidance and external authority
 
@@ -937,6 +952,15 @@ Four backend suites passed 38 focused cases, and the mobile suite passed
 2,408 tests. Migration interruption, native runtime and the remaining role
 matrix are outside this receipt. Simulation remains deferred.
 [Verification receipt, fingerprints and captures](../artifacts/beta-polish-local/international-operations/existing-school-upgrade/).
+
+A second synthetic school tested a process interruption. A held database
+lock paused migration 353 within its DDL transaction. After terminating
+that migrator, PostgreSQL exposed neither the new calendar table and term
+columns nor a ledger entry for 353. The normal runner then applied all
+18 remaining migrations through 370, and the repeat applied zero.
+Twelve original record groups matched before the interruption, after it
+and after retry, including the issued report and submitted attendance.
+[Interruption receipt and fingerprints](../artifacts/beta-polish-local/international-operations/interrupted-calendar-upgrade/).
 
 ### Founder setup after a fresh sign-in
 

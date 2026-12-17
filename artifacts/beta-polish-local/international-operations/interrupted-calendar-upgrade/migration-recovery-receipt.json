@@ -1,0 +1,27 @@
+{
+  "fixture": "Synthetic legacy school with original term, classes, attendance and issued report",
+  "migration": "353_academic_calendar_identity.sql",
+  "blockedInsideDdl": true,
+  "interruptedProcessSignal": "SIGKILL",
+  "before": {
+    "table_present": false,
+    "column_present": false,
+    "ledger_present": false,
+    "applied_count": 351
+  },
+  "afterInterruption": {
+    "table_present": false,
+    "column_present": false,
+    "ledger_present": false,
+    "applied_count": 351
+  },
+  "resumed": {
+    "table_present": true,
+    "column_present": true,
+    "ledger_present": true,
+    "applied_count": 369
+  },
+  "appliedOnResume": 18,
+  "appliedOnRepeat": 0,
+  "exactRecordGroupsUnchanged": 12
+}
