@@ -655,6 +655,20 @@ publication. Captures at 320, 393 and 1,024 px record the review. This
 walkthrough used synthetic records on the isolated ordinary application.
 [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/london-perth-closures/).
 
+### Attendance reconnect and restart
+
+The ordinary register for a synthetic Perth school retained a mark across a
+browser reload after an offline save. The test reconnected for sign-in and
+kept submission blocked until the first delivery. The backend accepted it,
+then the browser lost the response. After a second reload, sync reused the
+same request bytes and idempotency key and recovered the original receipt.
+The database held one capture batch and one mark. History showed only
+revision 1. The device notice now describes submission as awaiting
+confirmation, including when the connection drops after acceptance.
+This run covers authenticated web restart and retry. A fully offline app
+launch, a role change while a capture is queued, and native recovery remain
+open. [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/attendance-reconnect/).
+
 ### Programme eligibility in elective selection
 
 The current checkpoint reran five university and report cases. They retained

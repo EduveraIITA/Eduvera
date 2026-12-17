@@ -1,0 +1,17 @@
+{
+  "baselineBackend": "ffed06d",
+  "fixture": "Ordinary application, synthetic Perth founder and register, isolated PostgreSQL and local HTTPS",
+  "browser": "Passed offline save, authenticated reload with writes blocked, response loss after acceptance, reload and exact recovery",
+  "mobileAttendanceTestsPassed": 31,
+  "backendAttendanceMigrationContractTestsPassed": 2,
+  "mobileTypeCheck": "passed",
+  "exports": ["web", "iOS", "Android"],
+  "buildCompatibilityLock": "verified at revision 632",
+  "preview8082": "HTTP 200, unchanged",
+  "notRun": [
+    "Fully offline authenticated shell startup",
+    "Queued capture recovery after changed role or campus access",
+    "Native runtime recovery",
+    "Simulation runtime and acceptance, excluded by scope"
+  ]
+}

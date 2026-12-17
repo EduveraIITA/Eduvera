@@ -167,6 +167,11 @@ active. Removing overlapping campus and institution closures in either
 order restored teaching only when no applicable closure remained.
 The closure review now states the impact of the selected scope and clears
 the prior save message when a new review opens.
+An authenticated Perth register retained an offline observation through a
+browser restart and recovered its exact receipt after the response was lost.
+Sync produced one submission revision. The notice now asks the user to
+confirm submission through sync. Recovery after a role change and native
+restarts remain part of acceptance.
 Native institution setup can find countries by common name or code and time
 zones by their IANA identifier. Runtimes without region display names use
 English labels for supported format choices.
