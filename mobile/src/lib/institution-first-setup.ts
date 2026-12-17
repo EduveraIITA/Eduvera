@@ -1,4 +1,4 @@
-import { isInstitutionCountryCode } from '../../../packages/contracts/src/institution-geography';
+import { institutionCountryName, isInstitutionCountryCode } from '../../../packages/contracts/src/institution-geography';
 import type { EducationLevel, EducationMode, InstitutionFirstSetup, InstitutionTerminology, ProgressiveWorkspace, SaveInstitutionFirstSetup } from '../../../packages/contracts/src/onboarding';
 import type { InstitutionStarterCatalogue, InstitutionStarterTemplate } from '../../../packages/contracts/src/institution-first-setup';
 
@@ -101,20 +101,38 @@ export function suggestedInstitutionStarter(draft: InstitutionProfileDraft, cata
   };
 }
 
-export const workspaceLanguages = [
-  'ar', 'bn', 'bs', 'ca', 'cs', 'da', 'de', 'el', 'en', 'es', 'fa', 'fi', 'fil', 'fr', 'gu', 'he', 'hi', 'hr', 'hu',
-  'id', 'it', 'ja', 'kn', 'ko', 'lt', 'ml', 'mr', 'ms', 'ne', 'nl', 'no', 'pa', 'pl', 'pt', 'ro', 'ru', 'si', 'sk',
-  'sr', 'sv', 'sw', 'ta', 'te', 'th', 'tr', 'uk', 'ur', 'vi', 'zh', 'zh-Hant',
-];
+const workspaceLanguageNames: Readonly<Record<string, string>> = {
+  ar: 'Arabic', bn: 'Bangla', bs: 'Bosnian', ca: 'Catalan', cs: 'Czech', da: 'Danish',
+  de: 'German', el: 'Greek', en: 'English', es: 'Spanish', fa: 'Persian', fi: 'Finnish',
+  fil: 'Filipino', fr: 'French', gu: 'Gujarati', he: 'Hebrew', hi: 'Hindi', hr: 'Croatian',
+  hu: 'Hungarian', id: 'Indonesian', it: 'Italian', ja: 'Japanese', kn: 'Kannada', ko: 'Korean',
+  lt: 'Lithuanian', ml: 'Malayalam', mr: 'Marathi', ms: 'Malay', ne: 'Nepali', nl: 'Dutch',
+  no: 'Norwegian', pa: 'Punjabi', pl: 'Polish', pt: 'Portuguese', ro: 'Romanian', ru: 'Russian',
+  si: 'Sinhala', sk: 'Slovak', sr: 'Serbian', sv: 'Swedish', sw: 'Swahili', ta: 'Tamil',
+  te: 'Telugu', th: 'Thai', tr: 'Turkish', uk: 'Ukrainian', ur: 'Urdu', vi: 'Vietnamese',
+  zh: 'Chinese', 'zh-Hant': 'Traditional Chinese',
+};
+
+export const workspaceLanguages = Object.keys(workspaceLanguageNames);
 
 export function displayLanguage(locale: string) {
-  try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(locale) ?? locale; }
-  catch { return locale; }
+  try {
+    const label = new Intl.DisplayNames('en', { type: 'language', fallback: 'none' }).of(locale);
+    if (label) return label;
+  } catch { /* Some native runtimes have date formatting but no display names. */ }
+  const parts = locale.toLowerCase().split('-');
+  const [base, ...qualifiers] = parts;
+  if (!base) return locale;
+  const script = qualifiers.find(part => /^[a-z]{4}$/.test(part));
+  const region = qualifiers.find(part => /^[a-z]{2}$/.test(part))?.toUpperCase();
+  const language = script ? `${base}-${script.charAt(0).toUpperCase()}${script.slice(1)}` : base;
+  const label = workspaceLanguageNames[language] ?? workspaceLanguageNames[base];
+  if (!label) return locale;
+  return region ? `${label} (${institutionCountryName(region)})` : label;
 }
 
 export function displayRegion(country: string) {
-  try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(country) ?? country; }
-  catch { return country; }
+  return institutionCountryName(country);
 }
 
 export function institutionDefaultLocale(country: string | null) {

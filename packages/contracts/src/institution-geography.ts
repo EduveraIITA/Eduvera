@@ -77,7 +77,7 @@ const geographicReference: Readonly<Record<string, readonly [string, readonly st
   FO: ["Faroe Islands", ["Atlantic/Faroe"]],
   FR: ["France", ["Europe/Paris"]],
   GA: ["Gabon", ["Africa/Libreville"]],
-  GB: ["Britain (UK)", ["Europe/London"]],
+  GB: ["United Kingdom", ["Europe/London"]],
   GD: ["Grenada", ["America/Grenada"]],
   GE: ["Georgia", ["Asia/Tbilisi"]],
   GF: ["French Guiana", ["America/Cayenne"]],

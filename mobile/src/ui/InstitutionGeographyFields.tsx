@@ -14,11 +14,18 @@ interface GeographyChoiceProps {
   label?: string;
 }
 
+const countrySearchAliases: Readonly<Record<string, readonly string[]>> = {
+  GB: ['UK', 'Britain'],
+};
+
 export function CountryChoice({ value, onChange, disabled, label = 'Country or territory', locale = 'en' }:
   GeographyChoiceProps & { locale?: string }) {
   const options = useMemo(() => {
-    const countries = institutionCountryCodes.map(code => ({ value: code, label: institutionCountryName(code, locale) }));
-    if (value && !institutionCountryCodes.includes(value)) countries.push({ value, label: institutionCountryName(value, locale) });
+    const countryOption = (code: string) => ({
+      value: code, label: institutionCountryName(code, locale), searchTerms: [code, ...(countrySearchAliases[code] ?? [])],
+    });
+    const countries = institutionCountryCodes.map(countryOption);
+    if (value && !institutionCountryCodes.includes(value)) countries.push(countryOption(value));
     let compare: Intl.Collator;
     try { compare = new Intl.Collator(locale); } catch { compare = new Intl.Collator('en'); }
     return [{ value: '', label: 'Choose later' }, ...countries.sort((left, right) => compare.compare(left.label, right.label))];
@@ -47,6 +54,7 @@ export function TimeZoneChoice({ value, onChange, disabled, label = 'Time zone',
         value: zone,
         label: zoneLabel(zone),
         accessibilityLabel: zone,
+        searchTerms: [zone],
       })),
     ];
   }, [countryCode, value]);

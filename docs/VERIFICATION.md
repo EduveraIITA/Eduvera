@@ -936,6 +936,32 @@ transitions all leave ambiguous or nonexistent periods in draft. Repeating
 the same command leaves the revision and published occurrences unchanged.
 [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/returning-workspace-access/).
 
+### Android geography and campus appointments
+
+In a clean user on the Android QA emulator, a founder created an account
+against the isolated backend and entered a mixed school and university draft.
+The original country search found “Britain (UK)” but returned no match for
+“United Kingdom.” The updated native picker found the country by its name and
+by `GB`, and found the London time zone by `Europe/London`. The editor uses
+English language and region labels where the runtime lacks display names.
+An app restart restored the private draft, including the selected country,
+time zone and both education modes. The founder used Back from review,
+completed setup and saved the first class through Academic Setup. PostgreSQL
+confirmed one Year 8 A class in the 2026–27 academic year and the retained
+London clock. This walkthrough used the current Metro bundle and the
+emulator's existing debug client. A fresh arm64 debug build then installed in
+the same QA user. The signed-in workspace reopened, and the founder found the
+same class through More, Campus setup and Academic structure. The first
+launch of the older client showed a slow-start warning, which cleared on a
+warm relaunch.
+
+Five authenticated campus checks cover the campus, department and building
+appointment boundaries, role revocation, and the selected-campus Today and
+Work projections. They used a running compiled API with isolated data after
+the cold test startup exceeded its timeout. The combined multi-site acceptance
+and iOS runtime remain open.
+[Android and campus scope evidence](../artifacts/beta-polish-local/international-operations/android-geography/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

@@ -1,0 +1,10 @@
+{
+  "status": "draft",
+  "revision": 2,
+  "country": "GB",
+  "zone": "Europe/London",
+  "educationModes": [
+    "school",
+    "higher_education"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "status": "complete",
+  "country": "GB",
+  "zone": "Europe/London",
+  "educationModes": [
+    "school",
+    "higher_education"
+  ],
+  "classes": [
+    {
+      "grade": "Year 8",
+      "section": "A",
+      "academic_year": "2026-27",
+      "cohort_kind": "class"
+    }
+  ]
+}

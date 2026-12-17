@@ -1,0 +1,51 @@
+{
+  "baseline_revision": "c51cf2d",
+  "platform": {
+    "emulator": "ThatCampus_Native_QA",
+    "android_api": 37,
+    "architecture": "arm64-v8a",
+    "synthetic_user": true
+  },
+  "storage": "Private isolated PostgreSQL 17 and a QA user in a read-only emulator session.",
+  "results": {
+    "baseline_country_search": "United Kingdom returned no result. Britain found Britain (UK).",
+    "country_search": [
+      "United Kingdom",
+      "GB"
+    ],
+    "time_zone_search": "Europe/London",
+    "format_label": "English (United Kingdom)",
+    "draft_after_process_restart": true,
+    "back_from_review_after_restart": true,
+    "completed_onboarding_and_created_class": true,
+    "current_native_build": {
+      "assembled": true,
+      "emulator_install": "Success",
+      "sha256": "6b01807abcbd6259958eb823d731539f3f27b0d82c0cc61e092a9dd63725b7ee",
+      "authenticated_readback": "Year 8 A, 2026-27, through More > Campus setup > Academic structure"
+    },
+    "campus_scope": {
+      "passed": 5,
+      "checks": [
+        "campus policy assignment and revocation",
+        "department teaching scope",
+        "campus and building teaching scope",
+        "Today and Work scope with retained unlocated reports",
+        "selected campus operating date and retained published activity clock"
+      ]
+    },
+    "mobile_focused_tests": 37,
+    "mobile_typecheck": "passed",
+    "backend_typecheck": "passed",
+    "backend_build": "passed",
+    "web_export": "passed",
+    "required_build_compatibility_revision": 631
+  },
+  "limits": [
+    "Native setup actions ran with the current Metro JavaScript through the previously installed client. The fresh client then verified the same saved record.",
+    "The initial launch of the older client showed an Android slow-start warning. The warm retry and the fresh installation opened the app.",
+    "The five role and scope checks used an already-running isolated compiled API via the ordinary HTTP endpoints.",
+    "This receipt covers Android founder setup plus bounded role and campus checks. iOS runtime and broader role and multi-site acceptance remain open.",
+    "No production, personal device, 8082 deployment, or Simulation acceptance."
+  ]
+}

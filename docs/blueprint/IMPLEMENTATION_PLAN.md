@@ -161,6 +161,9 @@ explains confirmed permission loss while retaining retry for a temporary
 failure. The cross-role matrix and native runtime acceptance remain open.
 Recurring timetable tests cover both gaps and repeated times for New York
 and Lord Howe. Wider combined site and closure acceptance remains open.
+Native institution setup can find countries by common name or code and time
+zones by their IANA identifier. Runtimes without region display names use
+English labels for supported format choices.
 
 Elective selection and review agree on programme eligibility for courses
 sharing a teaching period. The combined authenticated university journey

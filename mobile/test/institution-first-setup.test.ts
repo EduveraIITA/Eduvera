@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { authDestination, type AuthEntryState } from '../../packages/contracts/src/auth-entry';
+import { institutionCountryName } from '../../packages/contracts/src/institution-geography';
 import type { InstitutionFirstSetup, ProgressiveWorkspace, SaveInstitutionFirstSetup } from '../../packages/contracts/src/onboarding';
 import {
-  confirmsInstitutionProfile, firstSetupIsAcademic, institutionProfileInput, institutionProfileStart,
+  confirmsInstitutionProfile, displayLanguage, displayRegion, firstSetupIsAcademic, institutionProfileInput, institutionProfileStart,
   institutionStartDestination, previewWorkspaceDate, profileDraft, suggestedInstitutionStarter, terminologyPreview,
 } from '../src/lib/institution-first-setup';
 import { academicDisplayContext, academicSetupTerms } from '../src/lib/academic-setup-entry';
@@ -50,6 +51,20 @@ test('first setup submits only explicit preferences and excludes technical displ
   assert.equal(institutionProfileInput({ ...draft, country_code: 'GB', subdivision_code: null }, true).locale, 'en-GB');
   assert.equal(institutionProfileInput({ ...draft, country_code: 'GB', subdivision_code: null, locale: 'cy-GB' }, true).locale, 'cy-GB');
   assert.equal('timezone' in startingGoalsRequest(['gate'], 'gate', { ...data, workspace: null }).body, false);
+});
+
+test('country labels remain familiar when region display names fall back to the built-in reference', () => {
+  assert.equal(institutionCountryName('GB', 'invalid_locale'), 'United Kingdom');
+  assert.equal(institutionCountryName('AU', 'invalid_locale'), 'Australia');
+  assert.equal(institutionCountryName('ZZ', 'invalid_locale'), 'ZZ');
+});
+
+test('format choices retain readable language and region names without Intl display names', context => {
+  context.mock.method(Intl, 'DisplayNames', function unavailable(): never { throw new Error('Display names unavailable'); });
+  assert.equal(displayLanguage('en-GB'), 'English (United Kingdom)');
+  assert.equal(displayLanguage('hi-IN'), 'Hindi (India)');
+  assert.equal(displayLanguage('zh-Hant-TW'), 'Traditional Chinese (Taiwan)');
+  assert.equal(displayRegion('GB'), 'United Kingdom');
 });
 
 test('an unknown saved country remains editable and adds no assumed regional format', () => {

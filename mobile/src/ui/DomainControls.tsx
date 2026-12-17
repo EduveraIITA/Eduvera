@@ -30,7 +30,7 @@ export function LabeledSwitch({ label, value, onChange, disabled }: { label: str
   </Pressable>;
 }
 
-export interface ControlOption { value: string; label: string; count?: number; accessibilityLabel?: string }
+export interface ControlOption { value: string; label: string; count?: number; accessibilityLabel?: string; searchTerms?: readonly string[] }
 export function SegmentedControl({ label, value, options, onChange, disabled, currentLabel, minimumOptionWidth, selectedBackground, selectedTextColor }: { label: string; value: string; options: readonly ControlOption[]; onChange: (value: string) => void; disabled?: boolean; currentLabel?: string; minimumOptionWidth?: number | `${number}%`; selectedBackground?: string; selectedTextColor?: string }) {
   const { colors, dark } = useTheme();
   return <View accessibilityLabel={label} style={[styles.segments, { backgroundColor: colors.row }]}>{options.map(option => {
@@ -73,7 +73,9 @@ export function ChoiceMenu({ label, placeholder = label, value, options, onChang
     </View>;
     return showLabel ? <View style={{ gap: 6 }}>{createElement('label', { htmlFor: inputId, style: { color: colors.ink, fontSize: 14, fontWeight: 600 } }, label)}{field}</View> : field;
   }
-  const filtered = options.filter(option => option.label.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+  const searchText = search.trim().toLocaleLowerCase();
+  const filtered = options.filter(option => [option.label, ...(option.searchTerms ?? [])]
+    .some(term => term.toLocaleLowerCase().includes(searchText)));
   return <>
     {showLabel ? <Text style={[styles.controlText, { color: colors.ink }]}>{label}</Text> : null}
     <Pressable ref={anchor} accessibilityRole="button" accessibilityLabel={label + ': ' + (selected?.label ?? 'Choose')} accessibilityState={{ disabled, expanded: open }} disabled={disabled} onPress={show} style={({ pressed }) => [styles.control, styles.menu, wrapSelectedLabel && styles.wrappingMenu, { backgroundColor: colors.row, opacity: disabled ? .45 : pressed ? .65 : 1 }]}><Text style={[styles.controlText, wrapSelectedLabel && styles.wrappingMenuLabel, { color: colors.ink }]}>{selected?.label ?? placeholder}</Text><CaretDownIcon color={colors.muted} size={16} /></Pressable>
