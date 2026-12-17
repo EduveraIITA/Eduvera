@@ -180,3 +180,43 @@ test('secure event-journal preparation failure prevents any campus command dispa
   let sends = 0; const journal = new NativePendingActionJournal({ scope, domain: 'events', storage: { read: async () => null, write: async () => { throw new Error('Keychain locked'); }, clear: async () => {} }, randomId: () => key, send: async () => { sends++; return source(); }, read: async () => source() });
   await journal.hydrate(); assert.equal(await journal.run(creation(), context), false); assert.equal(sends, 0); assert.equal(journal.snapshot().blocked, true);
 });
+
+
+test('a retained Event publication refusal releases only the exact matching command', async () => {
+  const selected: NativePendingScope = { ...scope, mode: 'live', namespaceId: null };
+  const owner = { ownerHref: `/areas/events/manage/${eventId}`, refreshPath: eventDetailRead(school, eventId), assertActive() {} };
+  const publish: NativePendingInput = { endpoint: `/api/v1/campus-events/${eventId}/publish`,
+    serverKey: 'idempotency_key', body: { school_id: school, expected_revision: 3 },
+    source: { kind: 'event', sourceId: eventId, revision: 3 } };
+  const exact = { school_id: school, actor_user_id: actor, event_id: eventId, command_id: key, expected_revision: 3, operation: 'publish' };
+  const refusal = (fields: Record<string, unknown>, code = 'event_lifecycle_refused') =>
+    Object.assign(new Error('Choose another staff member.'), { status: 409, details: { error: { status: 409, code, fields } } });
+  for (const [error, released] of [
+    [refusal(exact), true],
+    [refusal({ ...exact, actor_user_id: staff }), false],
+    [refusal({ ...exact, school_id: id(18) }), false],
+    [refusal({ ...exact, event_id: id(19) }), false],
+    [refusal({ ...exact, command_id: id(20) }), false],
+    [refusal({ ...exact, expected_revision: 4 }), false],
+    [refusal({ ...exact, operation: 'cancel' }), false],
+    [refusal(exact, 'request_error'), false],
+  ] as const) {
+    const slot = memory();
+    let sends = 0;
+    const journal = new NativePendingActionJournal({ scope: selected, domain: 'events', storage: slot.storage,
+      randomId: () => key, send: async () => { sends++; throw new Error('The response was interrupted.'); }, read: async () => { throw Error('Unexpected read'); } });
+    await journal.hydrate();
+    assert.equal(await journal.run(publish, owner), false);
+    assert.equal(journal.snapshot().action?.phase, 'unknown');
+    const retained = slot.raw;
+    const reopened = new NativePendingActionJournal({ scope: selected, domain: 'events', storage: slot.storage,
+      randomId: () => { throw Error('Must retain key'); }, send: async action => {
+        sends++; assert.equal(action.clientId, key); throw error;
+      }, read: async () => { throw Error('Unexpected read'); } });
+    await reopened.hydrate(); assert.equal(await reopened.recover(owner), false);
+    assert.equal(sends, 2);
+    assert.equal(slot.raw, released ? null : retained);
+    assert.equal(reopened.snapshot().obsolete, false);
+    assert.match(reopened.snapshot().error, /Choose another staff member/);
+  }
+});

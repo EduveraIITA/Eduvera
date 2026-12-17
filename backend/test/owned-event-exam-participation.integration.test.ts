@@ -194,8 +194,9 @@ describe.skipIf(!enabled)('event and examination owning contexts use one accepte
       await db.insertInto('assessment_sitting_invigilators').values({school_id:f.schoolId,sitting_id:sitting.id,assessment_id:assessment.id,user_id:f.user.id,
         assigned_by:f.user.id,status:'accepted',responded_at:new Date(`${f.day}T02:00:00Z`),revision:2}).execute();
       const operator=(await db.selectFrom('staff_profiles').select('person_id').where('school_id','=',f.schoolId).where('user_id','=',f.user.id).executeTakeFirstOrThrow()).person_id;
-      const duty={idempotency_key:randomUUID(),title:'Existing operator duty',purpose:'duty',timezone:'Asia/Kolkata',starts_on:f.day,recurrence:'once',
-        starts_at:'09:30',ends_at:'10:30',person_ids:[operator],attendance_mode:'none'};
+      const priorDay = new Date(Date.parse(f.day) - 86_400_000).toISOString().slice(0, 10);
+      const duty={idempotency_key:randomUUID(),title:'Existing Honolulu operator duty',purpose:'duty',timezone:'Pacific/Honolulu',starts_on:priorDay,recurrence:'once',
+        starts_at:'18:00',ends_at:'19:00',person_ids:[operator],attendance_mode:'none'};
       const dutyDraft=await f.shared.planning.create(request(f.user),f.schoolId,duty);
       await f.shared.planning.publish(request(f.user),f.schoolId,dutyDraft.id,{idempotency_key:randomUUID(),expected_revision:1});
       const service=new AssessmentsService(applicationDb,new SchoolEventService(applicationDb,f.shared.core),f.exam,f.shared.core,f.shared.core);

@@ -25,7 +25,7 @@ import { OwnedParticipationBridge, type OwnedParticipationContext, type OwnedPar
 import { ParticipationContextAuthorityRegistry } from "../attendance/participation-context-authority.js";
 import type { ParticipationCaptureSources, ParticipationStatus } from "../attendance/activity-attendance.contracts.js";
 import { DOMAIN_COMMAND_GATEWAY_PORT, type DomainCommandGatewayPort } from '../campus-model-core/domain-command-gateway.port.js';
-import { OwnedPlanFootprintBridge, type OwnedPlanOccurrence } from '../schedule-planning/owned-plan-footprint.bridge.js';
+import { OwnedPlanFootprintBridge, type OwnedPlanOccurrence, type OwnedPlanPerson } from '../schedule-planning/owned-plan-footprint.bridge.js';
 import { ActivityPlanningService } from '../schedule-planning/activity-planning.service.js';
 import { lockSchedule } from '../day-plans/schedule.js';
 import { assertInrChargeAvailable } from "../operations/fee-region.js";
@@ -114,8 +114,12 @@ export class CampusEventsService {
 
   private async participationContext(tx: Transaction<Database>, user: AuthUser, schoolId: string, eventId: string, sessionId: string) {
     const {event,session}=await this.sessionContext(tx,user,schoolId,eventId,sessionId,true);
-    const local=(await sql<{date:string;timezone:string}>`SELECT (${session.starts_at}::timestamptz AT TIME ZONE timezone)::date::text AS date,
-      timezone FROM schools WHERE id=${schoolId}::uuid`.execute(tx)).rows[0]!;
+    const retained = (await sql<{ date: string; timezone: string }>`SELECT local_date::text AS date,timezone
+      FROM schedule_activity_occurrences WHERE school_id=${schoolId}::uuid AND source='event'
+        AND source_ref=${sessionId} AND context_ref=${eventId}::uuid`.execute(tx)).rows[0];
+    const timezone = retained?.timezone ?? (await eventSessionWindow(tx, schoolId, eventId, sessionId)).time_zone;
+    const date = retained?.date ?? (await sql<{ date: string }>`SELECT
+      (${session.starts_at}::timestamptz AT TIME ZONE ${timezone})::date::text AS date`.execute(tx)).rows[0]!.date;
     const people=(await sql<OwnedParticipationPerson>`SELECT student.id AS student_id,person.id AS person_id,
         concat_ws(' ',person.first_name,person.last_name) AS label,person.revision AS person_revision,
         concat('event_invitation:',participant.event_id,':',participant.student_id) AS source_ref,
@@ -127,7 +131,7 @@ export class CampusEventsService {
           OR EXISTS(SELECT 1 FROM campus_event_session_selected_students selection WHERE selection.session_id=${sessionId}::uuid
             AND selection.student_id=participant.student_id)) ORDER BY student.id`.execute(tx)).rows;
     const context:OwnedParticipationContext={school_id:schoolId,source:'event',source_id:session.id,context_ref:event.id,
-      title:`${event.title} · ${session.title}`.slice(0,160),...local,starts_at:session.starts_at,ends_at:session.ends_at,space_id:session.use_event_space?event.space_id:session.space_id,
+      title:`${event.title} · ${session.title}`.slice(0,160),date,timezone,starts_at:session.starts_at,ends_at:session.ends_at,space_id:session.use_event_space?event.space_id:session.space_id,
       revision:session.revision,locked:session.state==='locked',locked_by:session.locked_by,locked_at:session.locked_at};
     return {context,people};
   }
@@ -1295,26 +1299,53 @@ export class CampusEventsService {
     return this.eventAction(req, eventValue, body, "discard");
   }
 
+  private async scheduledEventStaff(db: Transaction<Database>, event: EventRow, startsAt: string): Promise<OwnedPlanPerson[]> {
+    // Organizer grants include the draft creator. The on-site roles declare
+    // attendance taking or duty and therefore reserve the person for the session.
+    const rows = (await sql<{ user_id: string; person_id: string | null; label: string; person_revision: number; source_revision: number }>`
+      SELECT DISTINCT staff.user_id,person.id AS person_id,
+        concat_ws(' ',person.first_name,person.last_name) AS label,person.revision AS person_revision,
+        staff.access_revision AS source_revision
+      FROM campus_event_staff staff
+      LEFT JOIN LATERAL campus_model_current_account_endpoints(staff.school_id,staff.user_id,${startsAt}::timestamptz) endpoint ON true
+      LEFT JOIN school_people person ON person.school_id=staff.school_id AND person.id=endpoint.person_id AND person.retired_at IS NULL
+      WHERE staff.school_id=${event.school_id}::uuid AND staff.event_id=${event.id}::uuid
+        AND staff.role IN ('duty_staff','attendance_taker') ORDER BY staff.user_id,person_id`.execute(db)).rows;
+    const seen = new Set<string>();
+    return rows.map(row => {
+      if (!row.person_id || seen.has(row.user_id))
+        throw new ConflictException("Choose an active, linked campus person for each event duty before publishing.");
+      seen.add(row.user_id);
+      return { person_id: row.person_id, label: row.label, person_revision: row.person_revision, role: 'lead',
+        source_ref: `event_staff:${event.id}:${row.user_id}`, source_revision: row.source_revision,
+        required: true, attendance_expected: false };
+    });
+  }
+
   private async projectPlan(db:Transaction<Database>,req:AuthenticatedRequest,event:EventRow,state:'expected'|'cancelled') {
     const sessions=(await sql<{id:string;attendance_mode:string}>`SELECT id,attendance_mode FROM campus_event_sessions
       WHERE school_id=${event.school_id}::uuid AND event_id=${event.id}::uuid ORDER BY starts_at,id`.execute(db)).rows;
     const occurrences:OwnedPlanOccurrence[]=[];
     for(const session of sessions){
       const {context,people}=await this.participationContext(db,req.authUser,event.school_id,event.id,session.id);
+      const staff = state === 'expected' ? await this.scheduledEventStaff(db, event, new Date(context.starts_at).toISOString()) : [];
+      const attendeeIds = new Set(people.map(person => person.person_id));
+      const staffIds = new Set(staff.map(person => person.person_id));
       occurrences.push({source_id:session.id,source_revision:context.revision,title:context.title,local_date:context.date,
         starts_at:new Date(context.starts_at).toISOString(),ends_at:new Date(context.ends_at).toISOString(),timezone:context.timezone,
         attendance_mode:session.attendance_mode==='none'?'none':'roll_call',space_id:context.space_id,
-        people:people.map(person=>({...person,role:'participant' as const,attendance_expected:session.attendance_mode!=='none'}))});
+        people: [...people.map(person => ({ ...person, required: person.required || staffIds.has(person.person_id),
+          role: 'participant' as const, attendance_expected: session.attendance_mode !== 'none' })),
+          ...staff.filter(person => !attendeeIds.has(person.person_id))]});
     }
     const projection=await this.footprints.record(db,{school_id:event.school_id,actor_user_id:req.authUser.id,source:'event',plan_id:event.id,
       context_id:event.id,title:event.title,revision:event.revision,state,occurred_at:executionNow().toISOString(),correlation_id:req.requestId,occurrences});
     if(state==='expected'){
-      const timezone=occurrences[0]?.timezone??'UTC';
-      const dates=(await sql<{from:string;until:string}>`SELECT (${event.starts_at}::timestamptz AT TIME ZONE ${timezone})::date::text AS "from",
-        (${event.ends_at}::timestamptz AT TIME ZONE ${timezone})::date::text AS until`.execute(db)).rows[0]!;
+      const from = new Date(event.starts_at).toISOString().slice(0, 10);
+      const until = new Date(event.ends_at).toISOString().slice(0, 10);
       const overlay=event.event_type==='class_test'&&event.subject_id?{subject_id:event.subject_id,
         class_ids:(await sql<{id:string}>`SELECT class_section_id AS id FROM campus_event_class_sections WHERE event_id=${event.id}::uuid`.execute(db)).rows.map(row=>row.id)}:undefined;
-      await this.planning.validateOwnedPublication(db,event.school_id,'event',event.id,dates.from,dates.until,overlay);
+      await this.planning.validateOwnedPublication(db,event.school_id,'event',event.id,from,until,overlay);
       for(const session of sessions.filter(item=>item.attendance_mode!=='none')){
         const participation=await this.participationContext(db,req.authUser,event.school_id,event.id,session.id);
         await this.participation.prepare(db,req.authUser,participation.context,participation.people);
@@ -1510,9 +1541,16 @@ export class CampusEventsService {
           terminal_state:error.getStatus()===409?'conflicted':'rejected',code:'campus_event_invariant_refused',
           explanation:'The owning event rules refused this lifecycle action. No event changes were committed.',resulting_revision:event.revision,
           domain_event_id:null,metadata:{event_id:event.id,status_code:error.getStatus()},completed_at:executionNow().toISOString()});
+        const original = error.getResponse();
+        const response = {
+          ...(typeof original === "string" ? { message: original } : original),
+          code: "event_lifecycle_refused",
+          fields: { school_id: event.school_id, actor_user_id: req.authUser.id, event_id: event.id,
+            command_id: input.idempotency_key, expected_revision: input.expected_revision, operation },
+        };
         await this.saveCommand(db,input.school_id,req.authUser.id,input.idempotency_key,operation,requestHash,
-          {event_command_refusal:{status_code:error.getStatus(),response:error.getResponse()}});
-        refused.error=error;return undefined;
+          {event_command_refusal:{status_code:error.getStatus(),response}});
+        refused.error = new HttpException(response, error.getStatus()); return undefined;
       }
     });
     if(refused.error)throw refused.error;

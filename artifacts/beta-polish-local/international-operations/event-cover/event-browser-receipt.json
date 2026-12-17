@@ -1,0 +1,28 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "width": 320,
+      "horizontalOverflow": false,
+      "publicationStatus": 409
+    },
+    {
+      "width": 393,
+      "horizontalOverflow": false,
+      "publicationStatus": 409
+    },
+    {
+      "width": 1024,
+      "horizontalOverflow": false,
+      "publicationStatus": 409
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "event": {
+    "status": "draft",
+    "retainedRevision": 1,
+    "publishedCoverPreserved": true
+  }
+}

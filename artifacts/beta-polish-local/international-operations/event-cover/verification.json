@@ -1,0 +1,65 @@
+{
+  "feature": "Event staff availability, venue-local occurrence retention and neighboring-date Examination conflict checks",
+  "baseline": "435aad37eb355e30426fe1f2c6698bf7a5422df8",
+  "reproduced": [
+    "The earlier API accepted cover during a published Event duty.",
+    "The earlier examination scheduler accepted an examination despite a conflicting Honolulu duty on the previous local date.",
+    "The administrator's browser entry through Event management was unavailable."
+  ],
+  "event": {
+    "cover_acceptance_during_duty": 409,
+    "old_occurrence": {
+      "zone": "Pacific/Honolulu",
+      "date": "2030-10-06"
+    },
+    "campus_change": "Asia/Kathmandu",
+    "cancellation_preserved_occurrence": true,
+    "accepted_cover_blocks_event_publication": 409,
+    "adjacent_event_published": 200,
+    "exact_refusal_retained_and_replayed": true,
+    "mobile_command_released_after_verified_refusal": true
+  },
+  "examination": {
+    "test": "Actual service scheduling command, with an independent accepted invigilator fixture",
+    "prior_date_duty_zone": "Pacific/Honolulu",
+    "conflict_before_candidate_freeze": true,
+    "cancel_then_schedule": true,
+    "exact_replay": true
+  },
+  "backend": {
+    "passed": 101,
+    "suites": 7,
+    "skipped_by_scope_filter": 6,
+    "typecheck": "passed",
+    "build": "passed",
+    "standard_build_lock_revision": 644,
+    "migration": "none"
+  },
+  "mobile": {
+    "passed": 2413,
+    "typecheck": "passed",
+    "exports": [
+      "web",
+      "ios",
+      "android"
+    ],
+    "web_export_verification": "passed"
+  },
+  "browser": {
+    "passed": 1,
+    "receipt": "event-browser-receipt.json",
+    "captures": [
+      "event-conflict-320.png",
+      "event-conflict-393.png",
+      "event-conflict-1024.png"
+    ]
+  },
+  "open": [
+    "Venue-local Event authoring and presentation, including venue labels",
+    "Backfill or validated availability for earlier Event staff footprints",
+    "Full physical Examination authoring and invigilation invitation",
+    "The older seed-dependent campus-events suite had no required fixture",
+    "Native runtime"
+  ],
+  "preview_8082": "HTTP 200, existing preview unchanged"
+}

@@ -915,6 +915,36 @@ No schema migration was required. Native runtime, institution-facing activation
 of the replacement rule and expiry/escalation acceptance were outside the check.
 [Verification receipt](../artifacts/beta-polish-local/international-operations/configured-cover/verification.json).
 
+### Event staffing and examination availability
+
+The baseline accepted cover during a published Event duty and scheduled a
+physical Examination over an accepted invigilator's Honolulu activity on the
+previous civil date. A separate browser run found that the administrator's
+manifest omitted Event coordination despite the owning API permitting it.
+
+The compiled Event and Staff routes now refuse both booking orders. Cancelling
+the Event releases the duty while retaining the published Honolulu occurrence
+after a change to Kathmandu. An adjacent Event publishes. The isolated
+Examination test uses an already accepted fixture invigilator and checks that
+conflict refusal precedes candidate freeze, cancellation releases the duty, and
+the review can be repeated without another effect. The updated Expo web client
+reopened the administrator's draft, attempted publication three times and
+displayed the accepted-cover conflict at 320, 393 and 1,024 px. The exact
+recorded refusal releases the pending lock and keeps the draft editable.
+A mobile regression exercises lost-response recovery and mismatched receipts.
+The final run passed 101 backend tests, with six out-of-scope tests skipped,
+2,413 mobile tests, both type checks, regular backend build, three Expo exports
+and web verification.
+
+Previously published Event records and their attendance remain intact. Old
+snapshots without a staff commitment have not been backfilled. Physical Exam
+creation through the full invitation workflow and native runtime require
+separate evidence. The older seed-dependent Event suite could not obtain its
+required existing school fixture. The rendered draft still shows the device
+clock and generic location label, so venue-local authoring and presentation
+need their own correction.
+[Verification receipt](../artifacts/beta-polish-local/international-operations/event-cover/verification.json).
+
 ### Programme eligibility in elective selection
 
 The current checkpoint reran five university and report cases. They retained

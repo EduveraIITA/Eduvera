@@ -1139,7 +1139,8 @@ export class ActivityPlanningService {
   /** Owning event/exam publication, never an alternate authoring endpoint. */
   async validateOwnedPublication(db:Transaction<Database>,schoolId:string,source:'event'|'examination',contextId:string,from:string,until:string,
     overlay?:{class_ids:string[];subject_id:string}){
-    const all=await this.engine.expand(db,schoolId,from,until);
+    // A lesson or standalone activity can overlap on a neighboring civil date.
+    const all = await this.engine.expand(db, schoolId, addDays(from, -conflictDateMargin), addDays(until, conflictDateMargin));
     const proposed=all.filter(occurrence=>occurrence.source===source&&occurrence.context_ref===contextId);
     const existing=all.filter(occurrence=>!(occurrence.source===source&&occurrence.context_ref===contextId))
       .filter(occurrence=>!overlay||occurrence.source!=='academic'||!occurrence.context_ref||!overlay.class_ids.includes(occurrence.context_ref)

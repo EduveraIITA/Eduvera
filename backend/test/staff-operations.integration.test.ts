@@ -1114,9 +1114,65 @@ suite("staff onboarding and leave against disposable PostgreSQL", () => {
     expect(replacementWork.data.coverage_tasks).toContainEqual(expect.objectContaining({
       id: task.id, status: "offered", duty_date: localDate, time_zone: "Pacific/Honolulu",
     }));
+    await pool.query(`WITH person AS (
+      INSERT INTO school_people(school_id,first_name,last_name)
+      VALUES($1,'Event','Learner') RETURNING id
+    ), learner AS (
+      INSERT INTO students(school_id,person_id,admission_number)
+      SELECT $1,id,'EVENT-COVER-1' FROM person RETURNING id
+    )
+    INSERT INTO enrollments(student_id,class_section_id,term_id,roll_number,enrolled_on)
+    SELECT id,$2,$3,1,'2030-04-01' FROM learner`, [schoolId,competing,slot.term_id]);
+    const campus = (await pool.query(`INSERT INTO institution_campuses(school_id,name,code,timezone,created_by,updated_by)
+      VALUES($1,'Honolulu venue','HNL','Pacific/Honolulu',$2,$2) RETURNING id`, [schoolId,adminId])).rows[0].id;
+    const venue = (await pool.query(`INSERT INTO campus_spaces(school_id,campus_id,name,code,kind,created_by,updated_by)
+      VALUES($1,$2,'Workshop room','EVENT','classroom',$3,$3) RETURNING id`, [schoolId,campus,adminId])).rows[0].id;
+    const eventSurface = (manifest: { areas: Array<{ key: string; surfaces: Array<{ key: string; href: string }> }> }) =>
+      manifest.areas.find(area => area.key === "events")?.surfaces.find(surface => surface.key === "manage");
+    expect(eventSurface((await request(adminCookies, "workspace/")).data)?.href).toBe("/areas/events/manage");
+    expect(eventSurface((await request(replacementCookies, "workspace/")).data)).toBeUndefined();
+    const eventRoot = "campus-events";
+    const eventDraft = async (begins: string, ends: string) => {
+      const draft = await request(adminCookies, eventRoot, {
+        school_id: schoolId, idempotency_key: randomUUID(), event_type: "workshop", title: "Branch staff workshop",
+        starts_at: begins, ends_at: ends, space_id: venue, audience: { mode: "school" }, participation_requirement: "mandatory",
+        requires_rsvp: false, requires_guardian_consent: false, payment_required: false,
+        sessions: [{ title: "Workshop", session_type: "activity", starts_at: begins, ends_at: ends, use_event_space: true, attendance_mode: "none" }],
+        staff: [{ user_id: replacement, role: "duty_staff" }],
+      });
+      expect(draft.status, JSON.stringify(draft.data)).toBe(200);
+      return draft.data;
+    };
+    const publishEvent = (draft: { id: string; revision: number }) => request(adminCookies, `${eventRoot}/${draft.id}/publish`, {
+      school_id: schoolId, idempotency_key: randomUUID(), expected_revision: draft.revision,
+    });
+    const overlapEvent = await publishEvent(await eventDraft(`${nextDate}T08:15:00Z`, `${nextDate}T08:45:00Z`));
+    expect(overlapEvent.status, JSON.stringify(overlapEvent.data)).toBe(200);
+    const pendingResponse = { decision: "accepted", note: "Reviewed the cover.", expected_revision: offered.data.revision, command_id: randomUUID() };
+    const eventBlocked = await request(replacementCookies, staffPath(`coverage-tasks/${task.id}/response`), pendingResponse);
+    expect(eventBlocked.status, JSON.stringify(eventBlocked.data)).toBe(409);
+    expect(JSON.stringify(eventBlocked.data)).toMatch(/activity/);
+    const eventFootprint = async () => (await pool.query(`SELECT occurrence.id,occurrence.timezone,occurrence.local_date::text,occurrence.state,
+        duty.requirement,duty.attendance_expected
+      FROM schedule_activity_occurrences occurrence
+      JOIN schedule_activity_occurrence_people duty ON duty.occurrence_id=occurrence.id AND duty.person_id=$2
+      WHERE occurrence.school_id=$1 AND occurrence.source='event' AND occurrence.context_ref=$3`,
+      [schoolId,replacementPerson,overlapEvent.data.id])).rows;
+    expect(await eventFootprint()).toEqual([expect.objectContaining({
+      timezone: "Pacific/Honolulu", local_date: localDate, state: "expected", requirement: "required", attendance_expected: false,
+    })]);
+    await pool.query("UPDATE institution_campuses SET timezone='Asia/Kathmandu' WHERE school_id=$1 AND id=$2", [schoolId,campus]);
+    const cancelledEvent = await request(adminCookies, `${eventRoot}/${overlapEvent.data.id}/cancel`, {
+      school_id: schoolId, idempotency_key: randomUUID(), expected_revision: overlapEvent.data.revision,
+      internal_reason: "The event moved to another date.", audience_notice: "The workshop is cancelled.",
+    });
+    expect(cancelledEvent.status, JSON.stringify(cancelledEvent.data)).toBe(200);
+    expect(await eventFootprint()).toEqual([expect.objectContaining({
+      timezone: "Pacific/Honolulu", local_date: localDate, state: "cancelled",
+    })]);
     await publishDaily(3, "14:00", "14:30", "08:15", "08:45");
     const respondPath = staffPath(`coverage-tasks/${task.id}/response`);
-    const response = { decision:"accepted", note:"Reviewed and available.", expected_revision:offered.data.revision, command_id:randomUUID() };
+    const response = pendingResponse;
     expect((await request(replacementCookies, respondPath, response)).status).toBe(409);
     expect((await pool.query("SELECT count(*)::int AS n FROM staff_timetable_substitutions WHERE coverage_task_id=$1", [task.id])).rows[0].n).toBe(0);
     await publishDaily(4, "14:45", "15:30", "09:00", "09:45");
@@ -1145,6 +1201,22 @@ suite("staff onboarding and leave against disposable PostgreSQL", () => {
     const conflictsWithOperational = await publishActivity(await createActivity(nextDate, "once", "16:00", "16:30"));
     expect(conflictsWithOperational.status).toBe(409);
     expect(JSON.stringify(conflictsWithOperational.data)).toMatch(/accepted cover/);
+    const blockedDraft = await eventDraft(`${nextDate}T10:15:00Z`, `${nextDate}T10:45:00Z`);
+    const blockedCommand = { school_id: schoolId, idempotency_key: randomUUID(), expected_revision: blockedDraft.revision };
+    const blockedPath = `${eventRoot}/${blockedDraft.id}/publish`;
+    const blockedEvent = await request(adminCookies, blockedPath, blockedCommand);
+    expect(blockedEvent.status, JSON.stringify(blockedEvent.data)).toBe(409);
+    expect(blockedEvent.data.error).toMatchObject({
+      code: "event_lifecycle_refused", detail: expect.stringContaining("accepted cover"),
+      fields: { school_id: schoolId, actor_user_id: adminId, event_id: blockedDraft.id,
+        command_id: blockedCommand.idempotency_key, expected_revision: blockedDraft.revision, operation: "publish" },
+    });
+    const replayedRefusal = await request(adminCookies, blockedPath, blockedCommand);
+    expect(replayedRefusal.status).toBe(409);
+    expect(replayedRefusal.data.error.fields).toEqual(blockedEvent.data.error.fields);
+    expect(replayedRefusal.data.error.detail).toBe(blockedEvent.data.error.detail);
+    const adjacentEvent = await publishEvent(await eventDraft(`${nextDate}T09:45:00Z`, `${nextDate}T10:00:00Z`));
+    expect(adjacentEvent.status, JSON.stringify(adjacentEvent.data)).toBe(200);
     const weeklyConflict = await publishActivity(await createActivity("2027-01-04", "weekly", "16:00", "16:30"));
     expect(weeklyConflict.status).toBe(409);
     expect(JSON.stringify(weeklyConflict.data)).toMatch(/accepted cover/);

@@ -236,6 +236,28 @@ instants. Periods that have already started cannot be rewritten. Omitted
 planning-campus fields keep the existing choice and older rows retain their
 previous fallback.
 
+## Event and examination publication
+
+Event coordination is discoverable for the same institution administrators that
+the Event owner already authorizes. Published Event sessions retain their actual
+venue time zone and local start date. An unlocated session uses the institution
+clock. Subsequent campus clock changes preserve the original session occurrence
+and its cancellation history. PostgreSQL converts the retained instant to the
+venue-local date before the occurrence is created.
+[PostgreSQL date and time functions](https://www.postgresql.org/docs/17/functions-datetime.html#FUNCTIONS-DATETIME-ZONECONVERT).
+
+Attendance takers and duty staff on newly published Events reserve their
+canonical person for the session. Organizer access alone conveys management
+authority. On-site staff stay outside the learner attendance register unless
+already included as learners. Publication checks commitments on nearby civil
+dates according to exact time overlap. The same check applies to physical
+examinations using their accepted invigilators. The venue, roster and authority
+continue to belong to the Event or Examination owner. A rejected Event lifecycle
+command that was durably recorded returns the exact account, institution,
+record, operation, request key and revision. The client can release its pending
+lock after receiving that proof, including on an exact retry. Unconfirmed or
+mismatched failures stay retained for recovery.
+
 ## Course lab batches
 
 Open a configured course, then choose **Plan sessions** and select a reusable

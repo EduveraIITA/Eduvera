@@ -139,3 +139,24 @@ export function eventObservationRecords(edits: Record<string, EventObservation>,
     return { student_id, status: draft.status, note: draft.note.trim(), observed_at: physical ? new Date(draft.observed_at!).toISOString() : null, readiness_contradiction_note: physical ? draft.readiness_contradiction_note.trim() || null : null };
   });
 }
+
+
+/** A refusal is terminal only after the owning service retained this exact lifecycle command. */
+export function definitiveEventLifecycleRefusal(error: unknown, action: NativePendingAction): boolean {
+  const object = (value: unknown): Record<string, unknown> | null =>
+    value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+  const outer = object(error), refusal = object(object(outer?.details)?.error), fields = object(refusal?.fields);
+  const status = outer?.status;
+  const path = /^\/api\/v1\/campus-events\/([0-9a-f-]{36})\/(publish|cancel|complete|discard)\/?$/i.exec(action.endpoint);
+  if (!path || action.domain !== 'events' || action.method !== 'POST' || action.replayPolicy !== 'same_request' ||
+      action.payload.kind !== 'json' || action.source?.kind !== 'event' || action.source.sourceId !== path[1] ||
+      typeof status !== 'number' || ![400, 403, 409, 422].includes(status) || refusal?.status !== status ||
+      refusal.code !== 'event_lifecycle_refused' || fields?.school_id !== action.scope.schoolId ||
+      fields?.actor_user_id !== action.scope.actorId || fields?.event_id !== path[1] ||
+      fields?.operation !== path[2] || fields?.command_id !== action.clientId) return false;
+  try {
+    const body = object(JSON.parse(action.payload.body));
+    return !!body && body.school_id === action.scope.schoolId && body.idempotency_key === action.clientId &&
+      body.expected_revision === action.source.revision && fields.expected_revision === action.source.revision;
+  } catch { return false; }
+}

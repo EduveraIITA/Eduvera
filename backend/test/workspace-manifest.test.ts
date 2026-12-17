@@ -545,6 +545,8 @@ describe("responsibility-composed workspace manifest", () => {
       }),
       expect.objectContaining({ key: "assessments", capabilities: ["assessments.moderate"],
         surfaces: [expect.objectContaining({ key: "manage", href: "/areas/assessments/manage" })] }),
+      expect.objectContaining({ key: "events", capabilities: ["events.manage"],
+        surfaces: [expect.objectContaining({ key: "manage", href: "/areas/events/manage" })] }),
       expect.objectContaining({ key: "reports", capabilities: ["reports.comment"],
         surfaces: [expect.objectContaining({ key: "remarks", href: "/areas/reports/remarks" })] }),
       expect.objectContaining({
@@ -861,6 +863,8 @@ describe("responsibility-composed workspace manifest", () => {
         ],
       }),
       expect.objectContaining({ key: "assessments", capabilities: ["assessments.moderate"] }),
+      expect.objectContaining({ key: "events", capabilities: ["events.manage"],
+        surfaces: [expect.objectContaining({ key: "manage", href: "/areas/events/manage" })] }),
       expect.objectContaining({ key: "reports", capabilities: ["reports.comment"] }),
       expect.objectContaining({ key: "insights", capabilities: ["insights.manage"] }),
       expect.objectContaining({key:"people",capabilities:["sis.manage"]}),

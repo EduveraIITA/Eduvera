@@ -1,0 +1,74 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/campus-catalogue-release.TjrERu/backend
+
+ ❯ test/owned-event-exam-cross-date-baseline.integration.test.ts (6 tests | 1 failed | 5 skipped) 530ms
+   ↓ event and examination owning contexts use one accepted participation writer > prepares event authority before audience mutations, retains semantic refusals and rolls back unexpected projection failure
+   ↓ event and examination owning contexts use one accepted participation writer > keeps event consent/readiness, check-in/out and lock/reopen rules while accepting only in the kernel
+   ↓ event and examination owning contexts use one accepted participation writer > keeps one examiner per person despite multiple memberships and requires an independent moderator
+   × event and examination owning contexts use one accepted participation writer > prepares examination scheduling before candidate freeze and shares conflicts without making invigilators candidates 529ms
+     → promise resolved "{ …(33) }" instead of rejecting
+   ↓ event and examination owning contexts use one accepted participation writer > uses frozen examination candidates, preserves left-early and rejects offered-only invigilators and future observations
+   ↓ event and examination owning contexts use one accepted participation writer > imports an existing accepted event source without inventing an observation and retains the old signer/history
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/owned-event-exam-cross-date-baseline.integration.test.ts > event and examination owning contexts use one accepted participation writer > prepares examination scheduling before candidate freeze and shares conflicts without making invigilators candidates
+AssertionError: promise resolved "{ …(33) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "assessment_kind": "exam",
++   "cancellation_reason": "",
++   "cancelled_at": null,
++   "cancelled_by": null,
++   "class_section_id": "44854013-0a3c-41fe-9f75-83c887347944",
++   "context_kind": "class_term",
++   "created_at": 2026-12-17T23:52:40.742Z,
++   "created_by": "d6173f90-70ac-4ef1-8c7e-d5dfbc5e5576",
++   "cycle_id": "899bcba0-ccf1-4bc2-b05d-d3024e76e531",
++   "duration_minutes": 60,
++   "evidence_requirement": "optional",
++   "grading_policy_id": null,
++   "id": "71580bcd-7fa9-4112-9ab9-54216bd96d2d",
++   "instructions": "",
++   "maximum_marks": "100.00",
++   "moderated_at": null,
++   "moderated_by": null,
++   "moderation_note": "",
++   "offering_id": null,
++   "pilot_single_reviewer": false,
++   "result_policy": null,
++   "revision": 2,
++   "scheduled_at": 2026-12-18T04:00:00.000Z,
++   "school_id": "95c7286c-1e95-443a-bfa7-2ed6958a56c1",
++   "status": "scheduled",
++   "subject_id": "e389f6f0-7be9-479f-a037-bfec99759f8f",
++   "submitted_at": null,
++   "submitted_by": null,
++   "title": "Conflict checked examination",
++   "updated_at": 2026-12-18T02:00:00.000Z,
++   "updated_by": "d6173f90-70ac-4ef1-8c7e-d5dfbc5e5576",
++   "venue": "",
++   "weight_percent": null,
+  }
+
+ ❯ test/owned-event-exam-cross-date-baseline.integration.test.ts:210:84
+    208|         return original(tx,command);
+    209|       });
+    210|       await expect(service.action(f.user,f.schoolId,assessment.id,'sch…
+       |                                                                                    ^
+    211|       await expect(service.action(f.user,f.schoolId,assessment.id,'sch…
+    212|       expect((await db.selectFrom('assessment_sitting_candidates').sel…
+ ❯ test/owned-event-exam-cross-date-baseline.integration.test.ts:177:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 skipped (6)
+   Start at  05:22:39
+   Duration  1.74s (transform 887ms, setup 0ms, collect 1.11s, tests 530ms, environment 0ms, prepare 23ms)

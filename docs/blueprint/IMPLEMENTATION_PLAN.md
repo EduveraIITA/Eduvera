@@ -254,8 +254,13 @@ orders and cancellation. [Configured cover delivery](../VERIFICATION.md#configur
 verified the authorized available recipient, one Work item, the rendered
 notification link and exact acceptance and retry. The approved replacement rule
 was seeded in the isolated fixture. Institution-facing rule activation, overdue
-and expiry handoffs, separate Event and Examination authoring and wider cross-role
-acceptance remain open.
+and expiry handoffs remain open. [Event and Examination conflict verification](../VERIFICATION.md#event-staffing-and-examination-availability)
+covers the administrator's Event entry, newly published Event duties, retained
+venue dates, cancellation, exact refusal recovery, and physical Examination
+scheduling against an invigilator's neighboring-date duty. Earlier Event staffing
+backfill, venue-local Event authoring and presentation, complete physical Exam
+authoring with live invigilation invitations, and wider cross-role acceptance
+remain open.
 
 Arrange visit uses the selected room or campus clock. The server rechecks
 that destination at confirmation. It records the reviewed clock and exact

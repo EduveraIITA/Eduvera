@@ -974,6 +974,7 @@ function areas(snapshot: WorkspaceRepositorySnapshot, workItems: readonly Worksp
     // The assessment/report owners already authorize this active administrator
     // relationship; these surfaces reflect it without appointing an examiner.
     add("assessments", "assessments.moderate", [institutionScope]);
+    add("events", "events.manage", [institutionScope]);
     add("reports", "reports.comment", [institutionScope]);
     add("insights", "insights.manage", [institutionScope]);
   }

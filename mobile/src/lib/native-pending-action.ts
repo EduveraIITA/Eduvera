@@ -1,3 +1,4 @@
+import { definitiveEventLifecycleRefusal } from './event-policy';
 import { classMatrixActionAllowed, classMatrixTerminalRefusal } from './class-matrix';
 import { isSourceReceiptAction, observationSourceReceiptPath } from './campus-topology';
 import { setupCsvReceiptPath } from './setup-csv';
@@ -173,6 +174,7 @@ function nativePendingObsoleteProof(error: unknown, action: NativePendingAction)
 export function definitiveNativeRefusal(error: unknown, alreadyUncertain: boolean, action?: Pick<NativePendingAction, 'domain'> & Partial<NativePendingAction>) {
   const status = object(error)?.status;
   if (action?.scope && nativePendingObsoleteProof(error, action as NativePendingAction)) return true;
+  if (action?.domain === 'events' && action.scope && definitiveEventLifecycleRefusal(error, action as NativePendingAction)) return true;
   if (!alreadyUncertain && action?.domain === 'simulation' && status === 429) {
     const refusal = object(object(object(error)?.details)?.error);
     if (refusal?.status === 429 && refusal.code === 'simulation_institution_capacity'
