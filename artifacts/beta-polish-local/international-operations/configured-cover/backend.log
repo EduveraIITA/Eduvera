@@ -1,0 +1,23 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/staff-operations.integration.test.ts (19 tests) 12894ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > onboards an existing account only after exact-person invitation acceptance without creating another account  761ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > submits, exposes timetable impact, approves and updates the balance  325ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > offers scoped responsibilities and closes the leave coverage loop  630ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > withdraws offers when a linked profile leaves active service and preserves an exact revocation outcome  588ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > creates a genuine custom role, grants scoped access and updates/revokes it  336ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > checks replacement conflicts on both sides of campus midnight when offering and accepting cover  2265ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > delivers a configured cover offer to the available staff account and records its exact response  1256ms
+ ✓ test/staff-leave-work.integration.test.ts (9 tests | 1 skipped) 4217ms
+   ✓ source-owned leave tracking and complete Work > discovers Coverage only from already-readable native records, retains history and removes revoked access  542ms
+   ✓ source-owned leave tracking and complete Work > keeps requester waiting separate from exact reviewer attention, and closes both on a real decision or withdrawal  636ms
+   ✓ source-owned leave tracking and complete Work > explicitly transfers pending review without changing its submission, and supports requester withdrawal after reviewer takeover  618ms
+   ✓ source-owned leave tracking and complete Work > keeps all 101 exact obligations discoverable without Core/native duplicate counting  1467ms
+ ✓ test/workspace-manifest.test.ts (53 tests | 6 skipped) 26ms
+ ✓ test/staff-coverage-effective-timetable.test.ts (9 tests) 3ms
+
+ Test Files  4 passed (4)
+      Tests  83 passed | 7 skipped (90)
+   Start at  05:13:35
+   Duration  19.20s (transform 736ms, setup 0ms, collect 1.66s, tests 17.14s, environment 0ms, prepare 98ms)

@@ -2,6 +2,9 @@ import { IsolatedAppHttp } from "./isolated-app-http.test-support.js";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
+import { Kysely, PostgresDialect } from "kysely";
+import type { Database } from "../src/database/types.js";
+import { SchoolEventService } from "../src/school/school-event.service.js";
 import { hashPassword } from "../src/auth/password.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
 
@@ -1146,6 +1149,123 @@ suite("staff onboarding and leave against disposable PostgreSQL", () => {
     expect(weeklyConflict.status).toBe(409);
     expect(JSON.stringify(weeklyConflict.data)).toMatch(/accepted cover/);
     expect((await publishActivity(await createActivity(nextDate, "once", "16:15", "16:45"))).status).toBe(200);
+  });
+
+  it("delivers a configured cover offer to the available staff account and records its exact response", async () => {
+    const eligibleEmail = `automatic-cover.${suffix}@example.test`;
+    const eligibleCookies = new Map<string, string>();
+    const created = await request(adminCookies, staffPath("profiles"), {
+      first_name:"Priya",last_name:"Shah",email:eligibleEmail,phone:"+91 9000000002",staff_code:"T-003",
+      staff_kind:"teaching",designation:"Teacher",department:"Secondary",employment_type:"full_time",joined_on:"2030-04-01",
+    });
+    expect(created.status, JSON.stringify(created.data)).toBe(201);
+    const eligibleProfile = created.data.profile.id;
+    await request(eligibleCookies, "auth/csrf/");
+    expect((await request(eligibleCookies,"invitations/accept/",{token:created.data.invitation.token,email:eligibleEmail,password,first_name:"Priya",last_name:"Shah"})).status).toBe(200);
+    const required = (await pool.query("SELECT id FROM staff_onboarding_items WHERE staff_profile_id=$1 AND required AND completed_at IS NULL ORDER BY item_key",[eligibleProfile])).rows;
+    for (const item of required) {
+      const profile = (await pool.query("SELECT revision FROM staff_profiles WHERE id=$1",[eligibleProfile])).rows[0];
+      expect((await request(adminCookies,staffPath(`profiles/${eligibleProfile}/onboarding`),{ item_id:item.id,completed:true,note:"Verified for this isolated fixture.",expected_revision:profile.revision },"PATCH")).status).toBe(200);
+    }
+    expect((await request(eligibleCookies,"auth/login/",{ identifier:eligibleEmail,password })).status).toBe(200);
+    const candidates = (await pool.query(`SELECT profile.id,profile.person_id,profile.user_id,agent.id AS agent_id
+      FROM staff_profiles profile JOIN campus_model_agents agent ON agent.school_id=profile.school_id AND agent.person_id=profile.person_id
+      WHERE profile.school_id=$1 AND profile.id=ANY($2::uuid[]) AND profile.status='active' AND agent.status='active'`,
+      [schoolId,[replacementProfileId,eligibleProfile]])).rows;
+    expect(candidates).toHaveLength(2);
+    const busy = candidates.find(row=>row.id===replacementProfileId)!;
+    const eligible = candidates.find(row=>row.id===eligibleProfile)!;
+    const selector = { mode:"explicit_authorized_agents",selector_key:"staff_coverage_offer_recipient",
+      required_capability:"staff.coverage.respond",scope_mode:"institution",min_recipients:1,max_recipients:1 };
+    const behaviour = (await pool.query(`INSERT INTO campus_model_behaviour_versions
+      (school_id,behaviour_key,version,status,effective_from,configuration,configuration_schema_version,created_by_agent_id,approved_by_agent_id,approved_at)
+      VALUES($1,'isolated_cover_offer',1,'approved',now()-interval '1 minute',$2::jsonb,1,$3,$3,now()) RETURNING id`,[
+      schoolId,{ workflow:"staff_coverage_offer_routing",candidate_strategy:"staff_code_ascending",
+        candidate_pool:{staff_kind:"teaching",department_scope:"same_as_absent"},
+        outcomes:{no_eligible_candidate:"manual_review",declined:"manual_review",expired:"manual_review"},manual_override:"allowed" },principalAgentId])).rows[0];
+    await pool.query(`INSERT INTO campus_model_event_subscriptions
+      (school_id,behaviour_version_id,subscription_key,source_domain,event_type,reaction_kind,message_kind,message_schema_version,
+        recipient_selector,response_due_after_seconds,expires_after_seconds,max_attempts,priority)
+      VALUES($1,$2,'isolated_cover_offer','staff_coverage','staff.coverage.opened','staff_coverage_offer','offer',1,$3::jsonb,3600,7200,1,3)`,
+      [schoolId,behaviour.id,selector]);
+    await pool.query(`INSERT INTO campus_model_agent_authorities
+      (school_id,agent_id,capability,effective_from,grant_source,grant_reference_id,approved_by)
+      SELECT $1,id,$2,now()-interval '1 minute','manual',$3,$4 FROM unnest($5::uuid[]) id`,
+      [schoolId,selector.required_capability,`isolated-cover-${randomUUID()}`,adminId,candidates.map(row=>row.agent_id)]);
+    const reviewRouting = await request(adminCookies, reviewRoutingPath());
+    expect(reviewRouting.status, JSON.stringify(reviewRouting.data)).toBe(200);
+    if (reviewRouting.data.state === "needs_configuration") await confirmReviewRouting();
+    const day = "2030-11-11";
+    const activity = await request(adminCookies,`schools/${schoolId}/activities/plans`, {
+      idempotency_key:randomUUID(),title:"Automatic selection availability fixture",purpose:"meeting",timezone:"Asia/Kathmandu",
+      starts_on:day,ends_on:day,recurrence:"once",starts_at:"14:45",ends_at:"15:15",person_ids:[busy.person_id],
+      location_kind:"online",location_url:"https://meeting.example.test/briefing",
+    });
+    expect(activity.status,JSON.stringify(activity.data)).toBe(201);
+    expect((await request(adminCookies,`schools/${schoolId}/activities/plans/${activity.data.id}/publish`,{
+      idempotency_key:randomUUID(),expected_revision:activity.data.revision,
+    })).status).toBe(200);
+    const leave = await request(teacherCookies,staffPath("leave-requests"),{
+      policy_id:policyId,starts_on:day,ends_on:day,portion:"full_day",reason:"Approved automatic cover fixture",
+      handover_note:"Please use the prepared class notes.",command_id:randomUUID(),
+    });
+    expect(leave.status,JSON.stringify(leave.data)).toBe(201);
+    const approval = {decision:"approved",note:"Reviewed the exact cover requirement.",expected_revision:leave.data.revision,command_id:randomUUID()};
+    const decided = await request(adminCookies,staffPath(`leave-requests/${leave.data.id}/decision`),approval);
+    expect(decided.status,JSON.stringify(decided.data)).toBe(201);
+    expect(decided.data.affected_periods).toBe(1);
+    const rows = (await pool.query(`SELECT route.*,task.revision,task.status AS task_status
+      FROM staff_coverage_tasks task JOIN staff_coverage_offer_routes route
+      ON route.school_id=task.school_id AND route.coverage_task_id=task.id WHERE task.leave_request_id=$1`,[leave.data.id])).rows;
+    expect(rows).toHaveLength(1);
+    const route = rows[0];
+    expect(route).toMatchObject({route_kind:"automatic",status:"offered",task_status:"offered",selected_user_id:eligible.user_id,offered_task_revision:route.revision});
+    expect(route.eligibility_snapshot.considered_profile_ids).not.toContain(replacementProfileId);
+    const href = `/areas/responsibilities/coverage?coverage=${route.coverage_task_id}&coverage_revision=${route.revision}`;
+    const coverItems = (work: { data: { work: { items: Array<{ id: string; href: string }> } } }) =>
+      work.data.work.items.filter(item => new URL(item.href, "https://fixture.example.test").searchParams.get("coverage") === route.coverage_task_id);
+    const work = await request(eligibleCookies,"workspace/");
+    expect(work.status,JSON.stringify(work.data)).toBe(200);
+    expect(coverItems(work))
+      .toEqual([expect.objectContaining({id:route.message_id,href})]);
+    const busyWork = await request(replacementCookies,"workspace/");
+    expect(busyWork.data.work.items.some((item: {id:string})=>item.id===route.message_id)).toBe(false);
+    const notification = (await pool.query(`SELECT id,notification_payload,notification_user_ids FROM event_outbox
+      WHERE school_id=$1 AND aggregate_id=$2 AND event_type='staff.coverage.offered'`,[schoolId,route.coverage_task_id])).rows[0];
+    expect(notification).toMatchObject({notification_payload:{staff_link:href},notification_user_ids:[eligible.user_id]});
+    const outboxDb = new Kysely<Database>({ dialect: new PostgresDialect({ pool: new Pool({
+      connectionString: requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL), max: 1,
+    }) }) });
+    try {
+      const publisher = new SchoolEventService(outboxDb as ConstructorParameters<typeof SchoolEventService>[0]);
+      const exactPublisher = publisher as unknown as { workerId: string; publishClaimedEvents(ids: string[]): Promise<number> };
+      const claim = await pool.query(`UPDATE event_outbox SET published_by=$2,claim_expires_at=clock_timestamp()+interval '30 seconds'
+        WHERE id=$1 AND published_at IS NULL AND available_at<=now() AND claim_expires_at IS NULL`,[notification.id,exactPublisher.workerId]);
+      expect(claim.rowCount).toBe(1);
+      expect(await exactPublisher.publishClaimedEvents([notification.id])).toBe(1);
+    } finally {
+      await outboxDb.destroy();
+    }
+    const notifications = await request(eligibleCookies, "notifications/");
+    expect(notifications.status, JSON.stringify(notifications.data)).toBe(200);
+    expect(notifications.data.results).toContainEqual(expect.objectContaining({title:"Cover duty offered",link:href}));
+    const busyNotifications = await request(replacementCookies, "notifications/");
+    expect(busyNotifications.status, JSON.stringify(busyNotifications.data)).toBe(200);
+    expect(busyNotifications.data.results.some((item: {link:string})=>item.link===href)).toBe(false);
+    expect(coverItems(await request(eligibleCookies,"workspace/"))).toHaveLength(1);
+    const respond = {decision:"accepted",note:"I can cover this lesson.",expected_revision:route.revision,command_id:randomUUID()};
+    const responsePath = staffPath(`coverage-tasks/${route.coverage_task_id}/response`);
+    expect((await request(replacementCookies,responsePath,respond)).status).toBe(404);
+    expect((await request(eligibleCookies,responsePath,{...respond,expected_revision:route.source_task_revision})).status).toBe(409);
+    const accepted = await request(eligibleCookies,responsePath,respond);
+    expect(accepted.status,JSON.stringify(accepted.data)).toBe(201);
+    expect((await request(eligibleCookies,responsePath,respond)).data).toEqual(accepted.data);
+    const binding = (await pool.query(`SELECT route.status,message.state,(SELECT count(*)::int FROM staff_timetable_substitutions
+      WHERE coverage_task_id=route.coverage_task_id) AS substitute_count
+      FROM staff_coverage_offer_routes route JOIN campus_model_operational_messages message ON message.id=route.message_id
+      WHERE route.id=$1`,[route.id])).rows[0];
+    expect(binding).toEqual({status:"accepted",state:"responded",substitute_count:1});
+    expect(coverItems(await request(eligibleCookies,"workspace/"))).toHaveLength(0);
   });
 
   it("publishes onboarding and balance changes only to affected staff projections", async () => {

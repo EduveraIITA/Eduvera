@@ -1,0 +1,60 @@
+{
+  "feature": "Configured staff cover delivery and exact response",
+  "baseline": "f673165f5213b2f18889a33eb877c3ca07bde1ec",
+  "environment": "Compiled authenticated API, isolated PostgreSQL 17, current Expo web",
+  "baseline_observations": [
+    "Configured Work linked to the opened task revision instead of the actionable offered revision.",
+    "The same cover appeared twice in Work through Core and the native request projection.",
+    "Notifications retained links to My assignments."
+  ],
+  "scenario": {
+    "date": "2030-11-11",
+    "selection": "The first authorized candidate had an overlapping published Kathmandu activity. The available candidate received the sole offer.",
+    "configuration": "Explicitly approved replacement rule, subscription and authorized candidates seeded in the isolated fixture. The reviewer confirmed leave delivery through the normal app endpoint.",
+    "checks": {
+      "work_items_before_response": 1,
+      "work_items_after_response": 0,
+      "materialized_notifications_for_recipient": 1,
+      "notification_for_other_candidate": false,
+      "wrong_account_status": 404,
+      "stale_revision_status": 409,
+      "accepted_status": 201,
+      "exact_retry_substitutions": 1,
+      "core_state": "responded"
+    }
+  },
+  "backend": {
+    "passed": 83,
+    "suites": 4,
+    "skipped_by_scope_filter": 7,
+    "typecheck": "passed",
+    "standard_build": "passed",
+    "standard_build_lock_revision": 643,
+    "migration": "none"
+  },
+  "mobile": {
+    "passed": 2412,
+    "typecheck": "passed",
+    "exports": [
+      "web",
+      "ios",
+      "android"
+    ],
+    "web_export_verification": "passed"
+  },
+  "browser": {
+    "passed": 1,
+    "receipt": "cover-browser-receipt.json",
+    "captures": [
+      "retained-cover-link-320.png",
+      "retained-cover-link-393.png",
+      "retained-cover-link-1024.png"
+    ]
+  },
+  "open": [
+    "Institution-facing activation of replacement rules",
+    "Expiry and escalation acceptance",
+    "Native runtime validation"
+  ],
+  "preview_8082": "HTTP 200, existing tester preview left in place"
+}

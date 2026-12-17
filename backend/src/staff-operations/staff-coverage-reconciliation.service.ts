@@ -1,3 +1,4 @@
+import { staffCoverageHref } from "./staff-coverage-link.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { sql, type Transaction } from "kysely";
@@ -700,7 +701,7 @@ export class StaffCoverageReconciliationService implements StaffCoverageReconcil
           kind: "general",
           title: "Cover duty changed",
           body: note,
-          staff_link: `/areas/responsibilities/mine?coverage=${updated.id}&coverage_revision=${updated.revision}`,
+          staff_link: staffCoverageHref(updated.id, updated.revision),
           attention_eligible: false,
         } : null,
         payload,

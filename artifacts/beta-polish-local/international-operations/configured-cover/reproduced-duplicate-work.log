@@ -1,0 +1,73 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/staff-operations.integration.test.ts (19 tests | 1 failed) 7980ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > onboards an existing account only after exact-person invitation acceptance without creating another account  683ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > configures school leave policy and enforces role boundaries 118ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > enables review delivery only through the current holder and reconfirms changed authority without creating powers 206ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > projects the actual date and pending acceptance for each separately scheduled trip 27ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > rolls back leave submission when the configured coordination route is unavailable 8ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > submits, exposes timetable impact, approves and updates the balance 278ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > records the configured fallback decision without claiming classroom delivery 28ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > offers scoped responsibilities and closes the leave coverage loop  842ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > preserves accepted cover through a temporary closure and after task completion 60ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > retains elapsed accepted cover when the replacement later becomes inactive 135ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > withdraws offers when a linked profile leaves active service and preserves an exact revocation outcome  745ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > writes leave state transitions to audit and the outbox 3ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > creates a genuine custom role, grants scoped access and updates/revokes it 296ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > changes native assignment access without a second eligibility record and prevents stale edits or timetable resurrection 172ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > exposes, saves and assigns gate access to an existing staff member with immediate revocation 208ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > validates the operational role starter permissions and scope using the ordinary role writer 31ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > checks replacement conflicts on both sides of campus midnight when offering and accepting cover  1752ms
+   × staff onboarding and leave against disposable PostgreSQL > delivers a configured cover offer to the available staff account and records its exact response 485ms
+     → expected [ { …(15) }, { …(16) } ] to deeply equal [ ObjectContaining{…} ]
+   ✓ staff onboarding and leave against disposable PostgreSQL > publishes onboarding and balance changes only to affected staff projections 246ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/staff-operations.integration.test.ts > staff onboarding and leave against disposable PostgreSQL > delivers a configured cover offer to the available staff account and records its exact response
+AssertionError: expected [ { …(15) }, { …(16) } ] to deeply equal [ ObjectContaining{…} ]
+
+- Expected
++ Received
+
+  [
+    ObjectContaining {
+      "href": "/areas/responsibilities/coverage?coverage=65ab7f72-d09d-459c-951e-2f9baf3946ec&coverage_revision=2",
+      "id": "cd27dc0b-7a61-4b34-b7bb-f715015e80d4",
+    },
++   {
++     "action_label": "Review cover",
++     "created_at": "2026-12-17T23:42:10.813Z",
++     "detail": "11 Nov",
++     "due_at": "2030-11-11T12:00:00.000Z",
++     "due_label": "Due in 34188 hr",
++     "href": "/areas/responsibilities/coverage?coverage=65ab7f72-d09d-459c-951e-2f9baf3946ec",
++     "id": "domain:coverage_offer:65ab7f72-d09d-459c-951e-2f9baf3946ec",
++     "kind": "offer",
++     "occurs_at": "2026-12-17T23:42:10.813Z",
++     "source_at": "11:42 PM",
++     "source_label": "staffing",
++     "status_label": "Cover response needed",
++     "time_label": "Due in 34188 hr",
++     "title": "Mathematics",
++     "tone": "attention",
++     "urgency": "due_soon",
++   },
+  ]
+
+ ❯ test/staff-operations.integration.test.ts:1230:8
+    1228|     expect(work.status,JSON.stringify(work.data)).toBe(200);
+    1229|     expect(coverItems(work))
+    1230|       .toEqual([expect.objectContaining({id:route.message_id,href})]);
+       |        ^
+    1231|     const busyWork = await request(replacementCookies,"workspace/");
+    1232|     expect(busyWork.data.work.items.some((item: {id:string})=>item.id=…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 18 passed (19)
+   Start at  05:12:02
+   Duration  8.27s (transform 85ms, setup 0ms, collect 192ms, tests 7.98s, environment 0ms, prepare 21ms)

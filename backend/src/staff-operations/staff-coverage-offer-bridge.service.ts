@@ -1,3 +1,4 @@
+import { staffCoverageHref } from "./staff-coverage-link.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
@@ -317,7 +318,7 @@ export class StaffCoverageOfferBridgeService {
       kind: "general",
       title: "Cover duty offered",
       body: `${task.title} on ${task.duty_date} needs your response.`,
-      staff_link: `/areas/responsibilities/mine?coverage=${task.id}&coverage_revision=${revision}`,
+      staff_link: staffCoverageHref(task.id, revision),
       attention_eligible: true,
       attention_portal: "teacher",
       attention_module: "responsibilities",
@@ -562,10 +563,11 @@ export class StaffCoverageOfferBridgeService {
         payload: {
           coverage_task_id: task.id,
           source_revision: task.revision,
+          offered_task_revision: task.revision + 1,
           duty_date: task.duty_date,
           starts_at: task.starts_at,
           ends_at: task.ends_at,
-          action_path: `/areas/responsibilities/mine?coverage=${task.id}&coverage_revision=${task.revision + 1}`,
+          action_path: staffCoverageHref(task.id, task.revision + 1),
         },
       },
       selector_input: {

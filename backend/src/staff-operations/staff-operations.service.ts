@@ -1,3 +1,4 @@
+import { staffCoverageHref } from "./staff-coverage-link.js";
 import type { StaffCsvReceipt, StaffCsvRowLimit } from "../../../packages/contracts/src/wire/features/staff-operations/staffCsv.js";
 import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { issueInvitationCode } from '../common/invitation-code.js';
@@ -2065,7 +2066,7 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
         kind: "general",
         title: "Cover duty offered",
         body: `${task.title} on ${task.duty_date} needs your response.`,
-        staff_link: `/areas/responsibilities/mine?coverage=${task.id}&coverage_revision=${updated.revision}`,
+        staff_link: staffCoverageHref(task.id, updated.revision),
         attention_eligible: true,
         attention_portal: "teacher",
         attention_module: "responsibilities",

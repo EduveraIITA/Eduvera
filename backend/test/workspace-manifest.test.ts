@@ -1610,6 +1610,15 @@ describe("workspace boundary contracts", () => {
     expect(href).not.toContain("teacher");
   });
 
+  it.each([{}, { offered_task_revision: 3 }])("opens configured Staff Offers at the response revision (%j)", (metadata) => {
+    expect(workHref({
+      id: ids.message,
+      source_domain: "staff_coverage",
+      reaction_kind: "staff_coverage_offer",
+      payload: { coverage_task_id: ids.scope, source_revision: 2, ...metadata },
+    })).toBe(`/areas/responsibilities/coverage?coverage=${ids.scope}&coverage_revision=3`);
+  });
+
   it("uses the canonical Staff work and Departure namespaces for coordinated work", () => {
     expect(workHref({
       id: ids.message,

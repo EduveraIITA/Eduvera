@@ -1,0 +1,9 @@
+
+> thatcampus-node-backend@1.0.0 build
+> npm run simulation:conformance && tsc -p tsconfig.build.json --outDir /tmp/thatcampus-visit-onboarding-build-g3lDSo/dist
+
+
+> thatcampus-node-backend@1.0.0 simulation:conformance
+> node --import tsx scripts/verify-simulation-conformance.ts
+
+Simulation conformance lock verified (sha256:f78eac5eff0034956e34c4e872abcb220bc7cf75dd14af3fa224cee1e1804a7a).

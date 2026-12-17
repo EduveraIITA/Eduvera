@@ -1,0 +1,29 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "width": 320,
+      "horizontalOverflow": false
+    },
+    {
+      "width": 393,
+      "horizontalOverflow": false
+    },
+    {
+      "width": 1024,
+      "horizontalOverflow": false
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "cover": {
+    "date": "2030-11-11",
+    "status": "accepted",
+    "substitutions": 1,
+    "exactWorkLinkOpened": true,
+    "retainedNotificationOpened": true,
+    "retainedStaffLinkOpened": true,
+    "ordinaryAssignmentsOpened": true
+  }
+}

@@ -1,3 +1,4 @@
+import { staffCoverageHref } from "../staff-operations/staff-coverage-link.js";
 import { RestrictedCareService, restrictedCareCaseHref } from "../restricted-care/restricted-care.service.js";
 import { eventAttendanceWindowJoin, eventEntryHours, eventStaffHours } from "../operating-rules/campus-event-attendance-window.js";
 import { publishedPolicyVersions } from "../governance/published-policy-versions.js";
@@ -1881,8 +1882,8 @@ export class RequestsService {
           AND assignment.status='offered'
         ORDER BY assignment.starts_on,assignment.id
       `.execute(this.db) : Promise.resolve({ rows: [] as StaffActionRow[] }),
-      profile ? sql<StaffActionRow>`
-        SELECT task.id,task.title,
+      profile ? sql<StaffActionRow & { revision: number }>`
+        SELECT task.id,task.revision,task.title,
           concat_ws(' · ',to_char(task.duty_date,'DD Mon'),NULLIF(task.location,'')) AS detail,
           'Cover response needed'::text AS status_label,task.duty_date AS due_at,
           task.created_at AS occurs_at,task.created_at,
@@ -1892,7 +1893,7 @@ export class RequestsService {
         WHERE task.school_id=${scope.school_id}::uuid AND task.replacement_staff_profile_id=${profile.id}::uuid
           AND task.status='offered'
         ORDER BY task.duty_date,task.id
-      `.execute(this.db) : Promise.resolve({ rows: [] as StaffActionRow[] }),
+      `.execute(this.db) : Promise.resolve({ rows: [] }),
       sql<StaffActionRow>`
         SELECT trip.id,route.name AS title,
           concat_ws(' · ',to_char(trip.service_date,'DD Mon'),to_char(trip.scheduled_departure_time,'HH24:MI'),
@@ -1983,7 +1984,10 @@ export class RequestsService {
     return [
       ...notices.rows.map((row) => this.item(row, { kind: "notice_response", category: "communication", action_label: "Open update", href: `/areas/messages/updates/${encodeURIComponent(row.id)}` }, row.priority ?? (row.urgent ? "urgent" : "normal"))),
       ...assignments.rows.map((row) => this.item(row, { kind: "responsibility_offer", category: "staffing", action_label: "Review assignment", href: `/areas/responsibilities/mine?assignment=${encodeURIComponent(row.id)}` })),
-      ...coverage.rows.map((row) => this.item(row, { kind: "coverage_offer", category: "staffing", action_label: "Review cover", href: `/areas/responsibilities/coverage?coverage=${encodeURIComponent(row.id)}` })),
+      ...coverage.rows.map((row) => ({
+        ...this.item(row, { kind: "coverage_offer", category: "staffing", action_label: "Review cover", href: staffCoverageHref(row.id, row.revision) }),
+        source_revision: row.revision,
+      })),
       ...trips.rows.map((row) => this.item(row, { kind: "transport_assignment", category: "transport", action_label: "Review journey", href: `/areas/departure/operate/${encodeURIComponent(row.id)}` })),
       ...swaps.rows.map((row) => this.item(row, { kind: "transport_swap", category: "transport", action_label: "Respond", href: `/areas/departure/operate?swap=${encodeURIComponent(row.id)}` })),
       ...invigilation.rows.map((row) => this.item(row, { kind: "assessment_invigilation", category: "academics", action_label: "Review duty", href: assessmentWorkHref("assigned", row.entity_id ?? row.id) })),

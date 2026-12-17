@@ -1,3 +1,4 @@
+import { staffCoverageHref } from "../staff-operations/staff-coverage-link.js";
 import { CAMPUS_INSIGHTS_VIEW, isCampusRulePermission } from "../roles/campus-policy-access.js";
 import { DepartureCoordinationService } from "../departure-coordination/departure-coordination.service.js";
 import { BadRequestException, ForbiddenException, Inject, Injectable, Optional, UnprocessableEntityException } from "@nestjs/common";
@@ -112,6 +113,23 @@ function query(path: string, values: Readonly<Record<string, string | number | n
   return suffix ? `${path}?${suffix}` : path;
 }
 
+function isConfiguredCoverageOffer(message: Pick<OwnedMessageProjection, "reaction_kind"> & Partial<Pick<OwnedMessageProjection, "source_domain">>): boolean {
+  return message.reaction_kind === "staff_coverage_offer" && message.source_domain === "staff_coverage";
+}
+
+function coverageResponseRevision(message: Pick<OwnedMessageProjection, "reaction_kind" | "payload"> & Partial<Pick<OwnedMessageProjection, "source_domain">>): number | null {
+  const payload = object(message.payload);
+  const sourceRevision = integer(payload.source_revision);
+  // Older configured offers also advanced the opened task by one revision.
+  return isConfiguredCoverageOffer(message) && sourceRevision !== null
+    ? integer(payload.offered_task_revision) ?? sourceRevision + 1
+    : sourceRevision;
+}
+
+const coverageWorkSource = (id: string, revision: number | null) => ({
+  domain: "staff_coverage", kind: "staff_coverage_task", id, action: "respond", revision,
+});
+
 export function workHref(message: Pick<OwnedMessageProjection, "reaction_kind" | "payload" | "id"> & Partial<Pick<OwnedMessageProjection, "source_domain">>, electiveSource?: ElectiveFinanceWorkSource): string {
   const payload = object(message.payload);
   const kind = message.reaction_kind;
@@ -126,9 +144,8 @@ export function workHref(message: Pick<OwnedMessageProjection, "reaction_kind" |
   }
   if (kind.includes("coverage") && kind.includes("offer")) {
     const coverage = text(payload.coverage_task_id);
-    const revision = integer(payload.source_revision);
     return coverage
-      ? query("/areas/responsibilities/coverage", { coverage, coverage_revision: revision })
+      ? staffCoverageHref(coverage, coverageResponseRevision(message))
       : query("/work", { item: message.id, unavailable: "source" });
   }
   if (kind === "attendance_completion_task") {
@@ -176,6 +193,7 @@ function work(message: OwnedMessageProjection, at: Date, timeZone: string, elect
     ? query("/areas/assessments/assigned", { assessment: invigilation.assessment_id, focus: "invigilation" })
     : workHref(message, electiveSource);
   const routeUnavailable = href.includes("unavailable=");
+  const coverageId = isConfiguredCoverageOffer(message) ? text(object(message.payload).coverage_task_id) : null;
   return {
     id: message.id,
     kind: message.message_kind,
@@ -197,6 +215,10 @@ function work(message: OwnedMessageProjection, at: Date, timeZone: string, elect
     source_label: electiveSource ? "Course change" : message.source_domain.replaceAll("_", " "),
     due_at: deadline,
     created_at: message.queued_at,
+    ...(coverageId ? {
+      source: coverageWorkSource(coverageId, coverageResponseRevision(message)),
+      core_trace: { message_ids: [message.id] },
+    } : {}),
     ...(message.reaction_kind === "staff_leave_decision_review" && text(object(message.payload).request_id) ? {
       source: { domain: "staff_operations", kind: "staff_leave_request", id: text(object(message.payload).request_id)!, action: "decide", revision: integer(object(message.payload).source_revision) },
       core_trace: { message_ids: [message.id] },
@@ -265,6 +287,7 @@ function requestWork(item: RequestInboxItem, at: Date, timeZone: string): Worksp
     due_at: deadline,
     created_at: item.created_at,
     occurs_at: item.occurs_at,
+    ...(item.kind === "coverage_offer" ? { source: coverageWorkSource(item.source_id, item.source_revision ?? null) } : {}),
     ...(item.kind === "staff_leave_review" ? {
       source: { domain: "staff_operations", kind: "staff_leave_request", id: item.source_id, action: "decide", revision: null },
     } : {}),

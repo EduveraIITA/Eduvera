@@ -250,8 +250,12 @@ activity commitments through their published recurrence and reviewed roster.
 Activity publication reciprocally checks accepted operational cover, including
 future dates outside the initial occurrence window. The [standalone activity
 receipt](../VERIFICATION.md#standalone-activities-and-cover) covers both booking
-orders and cancellation. Full configured delivery, separate Event and
-Examination authoring checks and final cross-role acceptance remain under review.
+orders and cancellation. [Configured cover delivery](../VERIFICATION.md#configured-cover-delivery)
+verified the authorized available recipient, one Work item, the rendered
+notification link and exact acceptance and retry. The approved replacement rule
+was seeded in the isolated fixture. Institution-facing rule activation, overdue
+and expiry handoffs, separate Event and Examination authoring and wider cross-role
+acceptance remain open.
 
 Arrange visit uses the selected room or campus clock. The server rechecks
 that destination at confirmation. It records the reviewed clock and exact

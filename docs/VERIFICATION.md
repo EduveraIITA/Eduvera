@@ -881,8 +881,8 @@ an unbounded weekly activity whose conflict lies beyond its materialized
 window, and a permitted adjacent activity. No migration was required.
 The forward check also reads Event and Examination footprints through the
 existing occurrence owner. The new HTTP fixture exercises operational
-Activity Planning. Independent Event and Examination authoring and full
-configured Offer delivery remain open.
+Activity Planning. Independent Event and Examination authoring remain open.
+Configured Offer delivery has a separate receipt below.
 The neighboring People regressions also reproduced two obsolete fixture
 assumptions on the baseline. Group membership now compares every linked
 staff account before and after the operation. The Assessment picker case
@@ -893,6 +893,27 @@ out-of-scope cases skipped. The backend type check and standard build passed.
 The recipient's browser reopened the exact cover at 320, 393 and 1,024 px with
 the existing verified Expo export and the rebuilt API.
 [Verification receipt](../artifacts/beta-polish-local/international-operations/standalone-activity-cover/verification.json).
+
+### Configured cover delivery
+
+A normal leave approval used an explicitly approved replacement rule in
+disposable PostgreSQL. The first authorized candidate had a published Kathmandu
+activity that overlapped the UTC class. The available candidate received one
+Work item and the exact notification. The normal outbox publisher materialized
+only that synthetic event. Work preserves the Core trace and opens the offered
+revision rather than the earlier opened revision. The recipient accepted the
+exact offer. The stale revision and alternate account were refused. Exact retry
+retained one timetable substitution and closed the Work item.
+
+The rendered web check uses an offer and a notification retained from the old
+build. It follows Work to the correct revision, opens the historical
+notification, checks that the ordinary My assignments entry still works, and
+accepts the same cover in the app. The receipt includes captures at 320, 393
+and 1,024 px. Both type checks, the backend build, 83 relevant backend tests,
+2,412 mobile tests, the three Expo exports and the web-export verifier passed.
+No schema migration was required. Native runtime, institution-facing activation
+of the replacement rule and expiry/escalation acceptance were outside the check.
+[Verification receipt](../artifacts/beta-polish-local/international-operations/configured-cover/verification.json).
 
 ### Programme eligibility in elective selection
 

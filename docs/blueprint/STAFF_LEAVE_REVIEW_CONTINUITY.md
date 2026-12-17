@@ -85,6 +85,24 @@ inferred management grant. Standalone cover duties remain available for cross-
 request coordination and replacement recipients; they are not a prerequisite for
 finishing a leave review.
 
+## Configured cover delivery
+
+An explicitly approved replacement rule may route the opened duty to one
+eligible account. The native task and the Core Offer share a response identity in
+Work, so the replacement sees one item with the configured deadline. The Core
+message keeps the opened source revision for audit and records the offered task
+revision separately. The Work link and notification name the latter. Older
+configured messages derive it from the existing one-revision transition.
+Previously delivered links under My assignments still open the specified cover.
+Ordinary My assignments opens the assignment list.
+
+Only the actual recipient may respond. Acceptance records the Core response and
+the owning timetable substitution together. The same command recovers the
+retained receipt, and a stale revision cannot respond. The
+[verification receipt](../VERIFICATION.md#configured-cover-delivery)
+covers an explicitly seeded approved rule. Institution-facing activation of
+replacement rules and overdue or expiry handoffs have their own acceptance work.
+
 ## Task-first simplification — owner accepted 26 October 2026
 
 Personal leave begins with dates, leave type with its own usable balance, reason

@@ -50,7 +50,10 @@ export function StaffWorkScreen(props: Props) {
 }
 function StaffWorkspaceScreen(props: Props & { schoolId: string }) {
   const params = paramsOf(props.href);
-  const path = props.href.split('?')[0];
+  const [rawPath, search] = props.href.split('?');
+  const retainedCoverLink = rawPath === '/areas/responsibilities/mine' && !!params.get('coverage');
+  const path = retainedCoverLink ? '/areas/responsibilities/coverage' : rawPath;
+  const href = retainedCoverLink ? `${path}?${search}` : props.href;
   const projectionOnly = params.getAll('projection_only').length === 1 && params.get('projection_only') === '1';
   const request = new URLSearchParams({ ...(projectionOnly ? { projection_only: '1' } : {}),
     ...(params.get('request') ? { request_id: params.get('request')! } : {}), });
@@ -59,7 +62,7 @@ function StaffWorkspaceScreen(props: Props & { schoolId: string }) {
   const review = path === '/work/staff-leave' || params.get('view') === 'review';
   if (query.isPending) return <Page title="My work"><Loading /></Page>;
   if (!query.data || !loaded) return <Page title="My work"><Empty title="Work profile is unavailable" message={query.error?.message} onRetry={() => void query.refetch()} /></Page>;
-  const currentProps = { ...props, readPaused: query.isError, readError: query.error?.message };
+  const currentProps = { ...props, href, readPaused: query.isError, readError: query.error?.message };
   if (path === '/areas/responsibilities/mine' || params.get('view') === 'assignments') return <MyAssignments {...currentProps} data={query.data} refreshing={query.isRefetching} refresh={query.refetch} />;
   if (review) return query.data.can_review_staff_leave === true
     ? <LeaveReviewer {...currentProps} projectionOnly={projectionOnly} data={query.data} refreshing={query.isRefetching} refresh={query.refetch} />
