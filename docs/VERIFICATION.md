@@ -495,6 +495,27 @@ backend build, the Expo exports and conformance revision 608 passed. Native runt
 and rendered Simulation remain open.
 [Browser receipt and captures](../artifacts/beta-polish-local/international-operations/recurring-operating-clock/).
 
+### Assessment marking windows
+
+Migration 363 applied to the isolated database and its repeat made no changes.
+The Live tests covered early refusal, the first allowed local instant, a separate
+audited late reason, a retained window after catalogue edits, and marking and
+publication against the original teaching roster. Physical exams finalized
+attendance before the window without creating marks, and automatic marking
+opened inside the window. A captured Simulation branch opened a separate
+class quiz at its virtual local midnight. The same cycle remained absent from
+Live and a sibling, whose original assessment, result and report counts held.
+
+The authenticated browser chose between parallel teaching periods, reviewed
+the eligible marking window and saved it against the exact teaching period.
+The ordinary creation endpoint still accepted a cycle without a window.
+The upcoming quiz showed its local opening date and disabled Open marking.
+The editor and confirmation had reachable controls and no horizontal overflow
+at 320, 393 and 1,024 px. Six backend and 2,400 mobile tests passed, along with
+both type checks, the backend build, conformance 609 and the three platform
+exports. Native runtime, rendered Simulation and report scheme windows
+remain open. [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/assessment-marking-windows/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

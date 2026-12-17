@@ -1,0 +1,60 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "width": 320,
+      "label": "01-window-selected",
+      "overflow": 0,
+      "reachable": true
+    },
+    {
+      "width": 393,
+      "label": "01-window-selected",
+      "overflow": 0,
+      "reachable": true
+    },
+    {
+      "width": 1024,
+      "label": "01-window-selected",
+      "overflow": 0,
+      "reachable": true
+    },
+    {
+      "width": 320,
+      "label": "02-cycle-review",
+      "overflow": 0,
+      "reachable": true
+    },
+    {
+      "width": 393,
+      "label": "02-cycle-review",
+      "overflow": 0,
+      "reachable": true
+    },
+    {
+      "width": 1024,
+      "label": "02-cycle-review",
+      "overflow": 0,
+      "reachable": true
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [
+    {
+      "route": "/cycles/with-marking-window/",
+      "status": 201
+    },
+    {
+      "route": "/cycles/",
+      "status": 201
+    }
+  ],
+  "persisted": {
+    "exactTeachingPeriod": true,
+    "exactWindow": true,
+    "parallelWindowExcluded": true,
+    "legacyCreation": true,
+    "upcomingGate": true
+  }
+}

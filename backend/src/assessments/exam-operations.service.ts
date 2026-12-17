@@ -20,6 +20,7 @@ import { OwnedPlanFootprintBridge, type OwnedPlanPerson } from '../schedule-plan
 import { ActivityPlanningService } from '../schedule-planning/activity-planning.service.js';
 import { datedAcademicRoster, datedOfferingRoster } from '../academic-reports/academic-record-context.js';
 import { lockSchedule } from '../day-plans/schedule.js';
+import { gradingWindowState } from "../common/academic-grading-window.js";
 
 type Db = Kysely<Database> | Transaction<Database>;
 type PhysicalKind = "exam" | "practical" | "viva";
@@ -966,15 +967,23 @@ export class ExamOperationsService {
       const next=action==="start"?"in_progress":"completed";
       const updated=await db.updateTable("assessment_sittings").set({state:next,revision:sitting.revision+1,updated_by:user.id,updated_at:now,...(action==="start"?{started_by:user.id,started_at:now}:{completed_by:user.id,completed_at:now})}).where("id","=",sitting.id).returningAll().executeTakeFirstOrThrow();
       let assessmentStatus:AssessmentStatus|undefined;
+      let markingWindowState:ReturnType<typeof gradingWindowState>|undefined;
       if(action==="complete"&&policy.post_completion_marking_mode==="automatic"){
-        const assessment=await db.selectFrom("assessments").select(["status","revision"]).where("school_id","=",schoolId).where("id","=",assessmentId).forUpdate().executeTakeFirstOrThrow();
-        if(assessment.status==="scheduled"){
+        const assessment=await db.selectFrom("assessments as assessment")
+          .innerJoin("assessment_cycles as cycle", join => join
+            .onRef("cycle.school_id", "=", "assessment.school_id")
+            .onRef("cycle.id", "=", "assessment.cycle_id"))
+          .select(["assessment.status", "assessment.revision", "cycle.grading_window"])
+          .where("assessment.school_id", "=", schoolId).where("assessment.id", "=", assessmentId)
+          .forUpdate("assessment").executeTakeFirstOrThrow();
+        if(assessment.grading_window) markingWindowState=gradingWindowState(assessment.grading_window);
+        if(assessment.status==="scheduled"&&(!markingWindowState||markingWindowState==="open")){
           await this.openFrozenResults(db,schoolId,assessmentId);
           await db.updateTable("assessments").set({status:"marking",revision:assessment.revision+1,updated_by:user.id,updated_at:now}).where("id","=",assessmentId).execute();
           assessmentStatus="marking";
         }
       }
-      await this.audit(db,user,schoolId,assessmentId,sitting.id,`assessment.sitting.${action}`,sitting.state,next,{policy_revision:sitting.policy_revision,post_completion_marking_mode:action==="complete"?policy.post_completion_marking_mode:undefined,assessment_status:assessmentStatus});
+      await this.audit(db,user,schoolId,assessmentId,sitting.id,`assessment.sitting.${action}`,sitting.state,next,{policy_revision:sitting.policy_revision,post_completion_marking_mode:action==="complete"?policy.post_completion_marking_mode:undefined,assessment_status:assessmentStatus,grading_window_state:markingWindowState});
       await this.emit(db,schoolId,sitting.id,assessmentId,`sitting.${action}`,updated.revision);
       await this.modelBridge.recordAction(db,await this.modelSnapshot(db,user.id,assessmentId,updated),{
           idempotencyKey:`exam-sitting:${sitting.id}:${action}:${updated.revision}`,

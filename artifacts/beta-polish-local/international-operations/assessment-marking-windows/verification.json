@@ -1,0 +1,37 @@
+{
+  "recorded_at_utc": "2026-12-17T16:02:52+00:00",
+  "scope": "Isolated synthetic PostgreSQL fixtures, captured COW world, compiled web browser, and shared React Native source",
+  "migration": {
+    "number": 363,
+    "applied": true,
+    "repeat_no_changes": true
+  },
+  "backend": {
+    "passed": 6,
+    "log": "backend-results.txt",
+    "typecheck": "passed",
+    "build": "passed"
+  },
+  "mobile": {
+    "passed": 2400,
+    "failed": 0,
+    "typecheck": "passed",
+    "exports": [
+      "web",
+      "ios",
+      "android"
+    ]
+  },
+  "simulation": {
+    "revision": 609,
+    "lock": "sha256:379990024dfb25e4c396baa44d03766dec19bf971fe882f5b46d62edef10264c",
+    "virtual_marking_boundary": "passed",
+    "live_and_sibling_unchanged": true
+  },
+  "browser": "browser.json",
+  "remaining_acceptance": [
+    "Report scheme windows",
+    "Native runtime",
+    "Rendered Simulation"
+  ]
+}

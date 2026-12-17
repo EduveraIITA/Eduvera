@@ -1,3 +1,5 @@
+import { createLiveExecutionEnvironment } from "../src/campus-model-core/execution-environment.runtime.js";
+import { executionEnvironmentStorage } from "../src/campus-model-core/execution-time.runtime.js";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -79,6 +81,125 @@ suite("offline assessment and result lifecycle",()=>{
     const future=(await pool.query("INSERT INTO class_sections(school_id,academic_year,grade,section) VALUES($1,'next','7','A') RETURNING id",[schoolId])).rows[0];
     await expect(service.createAssessment(admin,schoolId,{cycle_id:cycle.id,class_section_id:future.id,subject_id:subjectId,title:"Cohort boundary check",assessment_kind:"assignment",maximum_marks:20,examiner_user_id:examiner.id,moderator_user_id:moderator.id})).rejects.toThrow(/academic year/);
     expect((await pool.query("SELECT count(*)::int AS n FROM assessments WHERE school_id=$1 AND title='Cohort boundary check'",[schoolId])).rows[0].n).toBe(0);
+  });
+
+  it("opens marking against a reviewed grading window and preserves the teaching roster through release", async () => {
+    const dates=(await pool.query(`SELECT school.timezone,term.starts_on::text,term.ends_on::text,
+      ((now() AT TIME ZONE school.timezone)::date+2)::text AS scheduled_on,
+      ((now() AT TIME ZONE school.timezone)::date+3)::text AS opens_on,
+      ((now() AT TIME ZONE school.timezone)::date+4)::text AS closes_on
+      FROM schools school JOIN academic_terms term ON term.school_id=school.id WHERE term.id=$1`,[termId])).rows[0];
+    const named = (await pool.query(`INSERT INTO academic_calendars(school_id,name) VALUES($1,'Reviewed marking')
+      RETURNING id`,[schoolId])).rows[0];
+    const parallel = (await pool.query(`INSERT INTO academic_calendars(school_id,name) VALUES($1,'Parallel marking')
+      RETURNING id`,[schoolId])).rows[0];
+    const teaching = (await pool.query(`INSERT INTO academic_terms(school_id,academic_year,name,starts_on,ends_on,calendar_id,is_active)
+      VALUES($1,'current','Teaching period',$2,$3,$4,true) RETURNING id`,
+    [schoolId,dates.starts_on,dates.ends_on,named.id])).rows[0];
+    const cohort = (await pool.query(`INSERT INTO class_sections(school_id,academic_year,grade,section,calendar_id,planning_term_id)
+      VALUES($1,'current','7','Window',$2,$3) RETURNING id`,[schoolId,named.id,teaching.id])).rows[0];
+    const person = (await pool.query("INSERT INTO school_people(school_id,first_name,last_name) VALUES($1,'Marking','Learner') RETURNING id",[schoolId])).rows[0];
+    const learner = (await pool.query("INSERT INTO students(school_id,person_id,admission_number) VALUES($1,$2,'MARKING-001') RETURNING id",[schoolId,person.id])).rows[0];
+    await pool.query("INSERT INTO enrollments(student_id,class_section_id,term_id,roll_number,enrolled_on) VALUES($1,$2,$3,1,$4)",
+      [learner.id,cohort.id,teaching.id,dates.starts_on]);
+    const makeWindow = async (calendarId: string, kind: string) => (await pool.query(`
+      INSERT INTO academic_terms(school_id,academic_year,name,starts_on,ends_on,period_kind,calendar_id,is_active)
+      VALUES($1,'current','Marking week',$2,$3,$4,$5,true)
+      RETURNING id,revision,name,starts_on::text,ends_on::text`,[schoolId,dates.opens_on,dates.closes_on,kind,calendarId])).rows[0];
+    const window=await makeWindow(named.id,"grading");
+    const wrongCalendar=await makeWindow(parallel.id,"grading");
+    const intake=await makeWindow(named.id,"intake");
+    const reference={period_id:window.id,revision:window.revision,name:window.name,starts_on:window.starts_on,ends_on:window.ends_on,time_zone:dates.timezone};
+    const request={term_id:teaching.id,name:"Grading test",code:"GRADE-WINDOW",starts_on:dates.starts_on,ends_on:dates.ends_on};
+    for (const period_id of [intake.id,wrongCalendar.id,randomUUID()]) {
+      await expect(service.createCycle(admin,schoolId,{...request,grading_window:{...reference,period_id}},true)).rejects.toThrow("same academic calendar and year");
+    }
+    await expect(service.createCycle(admin,schoolId,{...request,grading_window:{...reference,revision:999}},true)).rejects.toThrow("Refresh and review it again");
+    await expect(service.createCycle(admin,schoolId,{...request,grading_window:{...reference,time_zone:"Pacific/Kiritimati"}},true)).rejects.toThrow("Refresh and review it again");
+    const cycle=await service.createCycle(admin,schoolId,{...request,grading_window:reference},true);
+    expect(cycle).toMatchObject({term_id:teaching.id,grading_period_id:window.id,grading_window:reference});
+    const anchor = async (date:string, hour:number) => (await pool.query<{time:Date}>(
+      "SELECT ($1::date+make_interval(hours => $2::int)) AT TIME ZONE $3 AS time",[date,hour,dates.timezone])).rows[0]!.time;
+    const scheduled = await anchor(dates.scheduled_on,9);
+    const create = async (title: string) => {
+      const assessment=await service.createAssessment(admin,schoolId,{cycle_id:cycle.id,class_section_id:cohort.id,subject_id:subjectId,
+        title,assessment_kind:"quiz",maximum_marks:20,scheduled_at:scheduled.toISOString(),duration_minutes:30,
+        examiner_user_id:examiner.id,moderator_user_id:moderator.id});
+      const ready = await service.action(admin,schoolId,assessment.id,"schedule",{expected_revision:assessment.revision});
+      return { id: assessment.id, revision: ready.revision };
+    };
+    const early=await create("Window quiz"), late=await create("Late quiz");
+    const read=await service.detail(admin,schoolId,early.id);
+    expect(read.grading_window).toMatchObject({ ...reference,state:"upcoming" });
+    const stateOf = (instant: Date) => {
+      const environment=createLiveExecutionEnvironment({institution_id:schoolId,clock:{now:()=>instant,nowIso:()=>instant.toISOString()}});
+      return <T>(work:()=>Promise<T>)=>executionEnvironmentStorage.run(environment,work);
+    };
+    const opens=await anchor(dates.opens_on,0), before=stateOf(new Date(opens.getTime()-1)), within=stateOf(opens);
+    await expect(before(()=>service.action(admin,schoolId,early.id,"open-marking",{expected_revision:early.revision}))).rejects.toThrow("Marking opens on");
+    expect((await before(()=>service.detail(admin,schoolId,early.id))).results).toEqual([]);
+    await pool.query("UPDATE academic_terms SET name='Revised marking dates',starts_on=starts_on+1 WHERE id=$1",[window.id]);
+    const marking=await within(()=>service.action(admin,schoolId,early.id,"open-marking",{expected_revision:early.revision}));
+    const detail=await within(()=>service.detail(examiner,schoolId,early.id));
+    expect(detail.grading_window).toMatchObject({...reference,state:"open"});
+    expect(detail.assessment.term_id).toBe(teaching.id);
+    expect(detail.results).toMatchObject([{student_id:learner.id}]);
+    const after=stateOf(new Date((await anchor(dates.closes_on,0)).getTime()+86400000));
+    await expect(after(()=>service.action(admin,schoolId,late.id,"open-marking",{expected_revision:late.revision,note:"Ordinary note"})))
+      .rejects.toThrow("Add a reason");
+    const opened=await after(()=>service.action(admin,schoolId,late.id,"open-marking",{expected_revision:late.revision,late_marking_reason:"Examiner was unavailable"}));
+    expect(opened.status).toBe("marking");
+    const audit=(await pool.query(`SELECT metadata FROM assessment_audits WHERE assessment_id=$1 AND action='assessment.open-marking'`,
+      [late.id])).rows[0];
+    expect(audit.metadata).toMatchObject({grading_window:reference,late_marking_reason:"Examiner was unavailable"});
+    const row=detail.results[0] as {id:string;revision:number};
+    const recorded=await after(()=>service.recordResults(examiner,schoolId,early.id,{expected_assessment_revision:marking.revision,
+      results:[{result_id:row.id,outcome:"scored",marks:17,expected_revision:row.revision,reason:"Written quiz marks"}]}));
+    const submitted=await after(()=>service.action(examiner,schoolId,early.id,"submit",{expected_revision:recorded.revision}));
+    const approved=await after(()=>service.action(moderator,schoolId,early.id,"approve",{expected_revision:submitted.revision,note:"Checked marks"}));
+    expect((await after(()=>service.action(admin,schoolId,early.id,"publish",{expected_revision:approved.revision,note:"Release marks"}))).status).toBe("published");
+
+    const policy=await examOperations.policy(admin,schoolId);
+    const automatic=await examOperations.savePolicy(admin,schoolId,{
+      ...policy,expected_revision:policy.revision,post_completion_marking_mode:"automatic",
+    });
+    try {
+      for (const [title, instant, opensAutomatically] of [
+        ["Exam before marking",scheduled,false],
+        ["Exam during marking",new Date(opens.getTime()+9*3600000),true],
+      ] as const) {
+        const exam=await service.createAssessment(admin,schoolId,{
+          cycle_id:cycle.id,class_section_id:cohort.id,subject_id:subjectId,title,assessment_kind:"exam",
+          maximum_marks:20,scheduled_at:instant.toISOString(),duration_minutes:30,space_id:spaceId,
+          examiner_user_id:examiner.id,moderator_user_id:moderator.id,invigilator_user_ids:[examiner.id],
+        });
+        const offer=(await pool.query("SELECT id,revision FROM assessment_sitting_invigilators WHERE assessment_id=$1",[exam.id])).rows[0];
+        await examOperations.respondInvigilator(examiner,schoolId,exam.id,offer.id,{
+          command_id:randomUUID(),expected_revision:offer.revision,decision:"accepted",
+        });
+        const ready=await service.action(admin,schoolId,exam.id,"schedule",{expected_revision:exam.revision});
+        const beforeExam=stateOf(instant);
+        const operation=await beforeExam(()=>examOperations.detail(examiner,schoolId,exam.id));
+        const started=await beforeExam(()=>examOperations.start(examiner,schoolId,exam.id,{expected_revision:operation.sitting!.revision}));
+        const attendance=await beforeExam(()=>examOperations.recordAttendance(examiner,schoolId,exam.id,{
+          expected_revision:started.sitting.revision,records:[{student_id:learner.id,status:"present",expected_revision:1}],
+        }));
+        const complete=await beforeExam(()=>examOperations.complete(examiner,schoolId,exam.id,{expected_revision:attendance.sitting_revision}));
+        expect(complete.sitting.state).toBe("completed");
+        const completedDetail=await beforeExam(()=>service.detail(admin,schoolId,exam.id));
+        expect(completedDetail.assessment.status).toBe(opensAutomatically?"marking":"scheduled");
+        if (opensAutomatically) {
+          expect(completedDetail.results).toMatchObject([{student_id:learner.id,academic_roster_source:{kind:"physical_candidate"}}]);
+        } else {
+          expect(completedDetail.results).toEqual([]);
+          await within(()=>service.action(admin,schoolId,exam.id,"open-marking",{expected_revision:ready.revision}));
+          const openedDetail=await within(()=>service.detail(admin,schoolId,exam.id));
+          expect(openedDetail.results).toMatchObject([{student_id:learner.id,academic_roster_source:{kind:"physical_candidate"}}]);
+        }
+      }
+    } finally {
+      await examOperations.savePolicy(admin,schoolId,{...policy,expected_revision:automatic.revision});
+    }
   });
 
   it("keeps teacher-planned class tests inside assigned assessment scope and principal review",async()=>{

@@ -58,6 +58,12 @@ export class AssessmentsController {
     return this.assessments.createCycle(req.authUser, schoolId, body);
   }
 
+  @Post("cycles/with-marking-window/")
+  createCycleWithMarkingWindow(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Body() body: unknown) {
+    return this.assessments.createCycle(req.authUser, schoolId, body, true);
+  }
+
+
   @Post()
   createAssessment(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Body() body: unknown) {
     return this.assessments.createAssessment(req.authUser, schoolId, body);

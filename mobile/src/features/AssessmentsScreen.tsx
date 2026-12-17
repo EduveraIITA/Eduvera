@@ -230,6 +230,10 @@ function AssessmentDetail({ href, onNavigate, schoolId, initial, staff, refresh,
   const locked = writer.locked || reading || !!environment.unavailable || remoteChanged || !!readFailure || examState.dirty;
   useEffect(() => { if (busy || dirty || draftTime || note.trim() || pending || initial.assessment.revision < baseline.assessment.revision) return; setBaseline(initial); setDrafts(initial.results.map(result => ({ result_id: result.id, outcome: result.outcome, marks: result.marks ?? '', grade: result.grade, feedback: result.feedback, expected_revision: result.revision, reason: '' }))); }, [initial, busy, dirty, pending, note, draftTime]);
   const canCoordinate = baseline.viewer_role === 'admin';
+  const gradingWindow = baseline.grading_window;
+  const lateMarking = canCoordinate && item.status === 'scheduled' && gradingWindow?.state === 'past'
+    && (!baseline.exam_operation || baseline.exam_operation.sitting.state === 'completed');
+
   const mayEditDraftTime = canCoordinate && item.status === 'draft' && item.context_kind === 'class_term'
     && !['exam', 'practical', 'viva'].includes(item.assessment_kind) && !!timeZone;
   const saveDraftTime = () => {
@@ -258,7 +262,7 @@ function AssessmentDetail({ href, onNavigate, schoolId, initial, staff, refresh,
       : item.status === 'draft' || item.status === 'scheduled'
         ? 'Set when marking opens'
         : countLabel(item.roster_count || baseline.results.length, 'learner');
-  const act = (action: string, message: string) => { if (locked || dirty || draftTime) return; Alert.alert(message, action === 'cancel' ? 'The draft will be cancelled and kept in assessment history.' : 'Review this change before continuing.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Confirm', onPress: () => {try {void writer.run(assessmentLifecycleInput(baseline,schoolId,action,note.trim() || message,moderator));}catch(cause){setError(errorText(cause));}} }]); };
+  const act = (action: string, message: string) => { if (locked || dirty || draftTime) return; Alert.alert(message, action === 'cancel' ? 'The draft will be cancelled and kept in assessment history.' : 'Review this change before continuing.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Confirm', onPress: () => {try {void writer.run(assessmentLifecycleInput(baseline,schoolId,action,note.trim() || message,moderator,action === 'open-marking' && lateMarking ? note : undefined));}catch(cause){setError(errorText(cause));}} }]); };
   const save = () => { try { const records = changes.map(draft => { const original = baseline.results.find(result => result.id === draft.result_id)!; if (draft.outcome === 'unrecorded') throw new Error('Choose an explicit outcome for every changed result.'); if (original.outcome !== 'unrecorded' && draft.reason.trim().length < 3) throw new Error('Add a reason when correcting an existing result.'); return { ...draft,reason: original.outcome === 'unrecorded' ? 'Initial marks entry' : draft.reason.trim(), marks: draft.outcome === 'scored' ? nativeAssessmentMark(draft.marks, item.maximum_marks) : null }; }); if (records.length) void writer.run(assessmentResultsInput(baseline,schoolId,records)); } catch (cause) { setError(errorText(cause)); } };
   const update = (id: string, values: Partial<ResultDraft>) => setDrafts(current => current.map(draft => draft.result_id === id ? { ...draft, ...values } : draft));
   const rows = baseline.results.filter(result => `${result.first_name} ${result.last_name}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())), pages = Math.max(1, Math.ceil(rows.length / 15)), currentPage = Math.min(page, pages);
@@ -268,6 +272,14 @@ function AssessmentDetail({ href, onNavigate, schoolId, initial, staff, refresh,
   return <Page title={item.title} subtitle={assessmentContextLabel(item.class_name, item.subject_name, item.cycle_name)} onRefresh={() => { if (dirty || pending) loadSaved(); else void refresh(); }} refreshing={busy}>
     <ScreenBack title="Back to assessments" disabled={busy} fallbackHref={backDestination} />
     <AssessmentStatus value={item.status} />
+    {canCoordinate && item.status === 'scheduled' && gradingWindow ? <Notice message={
+      gradingWindow.state === 'upcoming'
+        ? `Marking opens ${workspaceDateLabel(gradingWindow.starts_on)} · ${gradingWindow.time_zone}`
+        : gradingWindow.state === 'past'
+          ? `The marking window ended ${workspaceDateLabel(gradingWindow.ends_on)}. A reason is required to open marking late.`
+          : `Marking window open through ${workspaceDateLabel(gradingWindow.ends_on)} · ${gradingWindow.time_zone}`
+    } /> : null}
+
     {operation && queryOf(href).get('projection_only') === '1' ? <ControlButton title="Open full examination details" disabled={busy || dirty || !!note.trim() || examState.dirty} onPress={() => onNavigate(hrefWith(href, { projection_only: '' }))} /> : null}
     {operation?.schedule_state === 'awaiting_confirmation' ? <Notice tone={operation.readiness?.can_schedule ? 'success' : 'warning'} message={operation.readiness?.can_schedule ? 'Ready for officer confirmation. Confirm the revised schedule before starting the sitting.' : 'Revised arrangements are published. The sitting is waiting for invigilation and schedule checks.'} /> : null}
     {readFailure ? <Notice tone="warning" message={`The saved assessment could not refresh. Your unsent entries remain here; new writes are disabled until a fresh read succeeds. ${readFailure}`} /> : null}
@@ -307,7 +319,7 @@ function AssessmentDetail({ href, onNavigate, schoolId, initial, staff, refresh,
       <ControlButton title="Keep draft" disabled={busy || !!pending} onPress={() => { setDiscarding(false); setNote(''); }} />
     </Section> : null}
     {!dirty && !draftTime && !discarding && (canCoordinate && ['draft', 'scheduled', 'moderated'].includes(item.status) || canModerate && item.status === 'submitted' || canMark && baseline.results.length > 0) ? <>
-      {canModerate && item.status === 'submitted' ? <Field label={pilot ? "Pilot review audit note" : "Review or correction note"} value={note} onChangeText={setNote} maxLength={1000} editable={!locked} /> : <Disclosure title="Workflow note (optional)"><Field label="Workflow note" value={note} onChangeText={setNote} maxLength={1000} editable={!locked} /></Disclosure>}
+      {lateMarking ? <Field label="Reason for opening marking late" placeholder="e.g. The assessment was rescheduled" value={note} onChangeText={setNote} maxLength={1000} editable={!locked} /> : canModerate && item.status === 'submitted' ? <Field label={pilot ? "Pilot review audit note" : "Review or correction note"} value={note} onChangeText={setNote} maxLength={1000} editable={!locked} /> : <Disclosure title="Workflow note (optional)"><Field label="Workflow note" value={note} onChangeText={setNote} maxLength={1000} editable={!locked} /></Disclosure>}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {canCoordinate && mayAmendExamSchedule(baseline,environment.virtual_clock?.now ?? new Date().toISOString()) ? <ControlButton title="Change scheduled arrangements" disabled={locked || !!note.trim()} onPress={() => onNavigate(hrefWith(href,{edit:'schedule-amendment'}))} /> : null}
         {canCoordinate && operation?.schedule_state === 'awaiting_confirmation' ? <ControlButton title="Confirm revised schedule" disabled={locked || !!note.trim() || !operation.readiness?.can_schedule} onPress={() => onNavigate(hrefWith(href,{edit:'confirm-schedule'}))} /> : null}
@@ -316,7 +328,7 @@ function AssessmentDetail({ href, onNavigate, schoolId, initial, staff, refresh,
           onPress={() => { setError(''); setDraftTime({ scheduled: item.scheduled_at ?? '', duration: String(item.duration_minutes ?? 40) }); }} /> : null}
         {canCoordinate && item.status === 'draft' ? <ControlButton title="Discard draft" disabled={locked} onPress={() => { setError(''); setDiscarding(true); }} /> : null}
         {canCoordinate && item.status === 'draft' ? <ControlButton title="Schedule assessment" kind="primary" disabled={locked || operation?.readiness?.can_schedule === false} onPress={() => act('schedule', 'Schedule this assessment?')} /> : null}
-        {canCoordinate && item.status === 'scheduled' && (!operation || operation.sitting.state === 'completed') ? <ControlButton title="Open marking" kind="primary" disabled={locked} onPress={() => act('open-marking', 'Open this result register for marking?')} /> : null}
+        {canCoordinate && item.status === 'scheduled' && (!operation || operation.sitting.state === 'completed') ? <ControlButton title={lateMarking ? "Open marking late" : "Open marking"} kind="primary" disabled={locked || gradingWindow?.state === 'upcoming' || lateMarking && note.trim().length < 3} onPress={() => act('open-marking', 'Open this result register for marking?')} /> : null}
         {canMark && baseline.results.length ? <ControlButton title="Submit for moderation" kind="primary" disabled={locked} onPress={() => act('submit', 'Submit this completed register for moderation?')} /> : null}
         {canModerate && item.status === 'submitted' ? <><ControlButton title={pilot ? "Approve pilot review" : "Approve register"} kind="primary" disabled={locked || pilot && note.trim().length < 3} onPress={() => act('approve', 'Approve this reviewed result register?')} /><ControlButton title="Return for correction" kind="secondary" disabled={locked || note.trim().length < 3} onPress={() => act('return', 'Return this register to its examiner?')} /></> : null}
         {canCoordinate && item.status === 'moderated' ? <ControlButton title="Publish results" kind="primary" disabled={locked} onPress={() => act('publish', 'Release these approved results to learners and guardians?')} /> : null}

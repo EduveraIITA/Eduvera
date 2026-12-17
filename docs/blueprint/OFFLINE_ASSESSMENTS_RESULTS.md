@@ -40,9 +40,22 @@ before rescheduling a draft or freezing a new candidate or results register.
 The form identifies the calendar when periods or cycles share a label. An
 older response without calendar metadata can keep its original year-based
 display, while the server checks the submitted class and period IDs against the
-current source. A grading or intake window cannot substitute for the teaching
-period that identifies the roster. A separately configured grading window is
-still a follow-up.
+current source. The teaching period remains the roster and results anchor.
+An administrator can also review an active marking window in the same named
+calendar and academic year. The cycle stores the reviewed window name, dates,
+source revision and institution time zone. Later edits to the catalogue or
+institution clock leave that snapshot intact.
+
+Marking can open from the first through the last local date, inclusive.
+Opening it after the window requires a separate reason on the assessment audit.
+Completing a physical sitting still finalizes attendance. An automatic marking
+policy opens marks at completion only when the reviewed window is open, or
+when the cycle has no configured window. When marking is deferred, an authorized
+administrator opens it through the ordinary assessment action. Moderation,
+publication and correction of an already-open assessment remain available after
+the window. Older clients can continue creating cycles without a window.
+The client uses a dedicated endpoint when it sends a reviewed window so an
+older server cannot silently discard that selection.
 
 After freezing, marking, publication and correction retain the original
 candidate or result evidence. Moving the class to another calendar does not

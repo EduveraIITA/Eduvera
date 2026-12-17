@@ -1,0 +1,12 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/academic-offering-worlds.integration.test.ts (1 test) 27441ms
+   ✓ canonical academic offerings in captured COW worlds > completes a course viva and publishes multi-course reports only in the selected world, preserving Live and sibling authority/history  27440ms
+ ✓ test/assessments.integration.test.ts (5 tests) 3067ms
+   ✓ offline assessment and result lifecycle > opens marking against a reviewed grading window and preserves the teaching roster through release  1894ms
+   ✓ offline assessment and result lifecycle > keeps marking, moderation, publication and correction as separate states  606ms
+
+ Test Files  2 passed (2)
+      Tests  6 passed (6)
+   Start at  21:31:24
+   Duration  32.52s (transform 985ms, setup 0ms, collect 1.67s, tests 30.51s, environment 0ms, prepare 85ms)

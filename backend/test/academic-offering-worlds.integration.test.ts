@@ -50,6 +50,14 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
     const scopedClass = await db.insertInto('class_sections').values({
       school_id: f.schoolId, calendar_id: calendar.id, academic_year: baseTerm.academic_year, grade: 'Year 1', section: 'B',
     }).returning('id').executeTakeFirstOrThrow();
+    const markingPeriod = await db.insertInto('academic_terms').values({
+      school_id: f.schoolId, calendar_id: calendar.id, academic_year: baseTerm.academic_year,
+      period_kind: 'grading', name: 'Faculty marking', starts_on: f.date(7), ends_on: f.date(8),
+      attendance_threshold: baseTerm.attendance_threshold, is_active: true,
+    }).returning(['id', 'revision', 'name', 'starts_on', 'ends_on']).executeTakeFirstOrThrow();
+    const { timezone: markingZone } = await db.selectFrom('schools').select('timezone').where('id', '=', f.schoolId).executeTakeFirstOrThrow();
+    const { id: markingPeriodId, ...markingDates } = markingPeriod;
+    const reviewedWindow = { ...markingDates, period_id: markingPeriodId, time_zone: markingZone };
     const scopedActivityId = randomUUID();
     for (const [learner, term, roll] of [[f.learner.id, parallelPeriod.id, 1], [f.secondLearner.id, baseTerm.id, 2]] as const) {
       const student = await db.insertInto('students').values({school_id:f.schoolId,person_id:learner,user_id:null,
@@ -233,6 +241,35 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
       for (const connection of [db, sibling.connection]) {
         expect(await connection.selectFrom('campus_term_window_revisions').select('revision')
           .where('school_id', '=', f.schoolId).where('campus_id', '=', labCampus).execute()).toEqual([]);
+      }
+      const windowAssessment = await branch.run(async () => {
+        const cycle = await branch.assessments.createCycle(f.owner, f.schoolId, {
+          term_id: parallelPeriod.id, name: 'Reviewed faculty cycle', code: 'FACULTY-WINDOW',
+          starts_on: f.date(6), ends_on: f.date(10), grading_window: reviewedWindow,
+        }, true);
+        const quiz = await branch.assessments.createAssessment(f.owner, f.schoolId, {
+          cycle_id: cycle.id, class_section_id: scopedClass.id, subject_id: course.subject_id,
+          title: 'Selected world marking window', assessment_kind: 'quiz', maximum_marks: 20,
+          scheduled_at: `${f.date(6)}T09:00:00.000Z`, duration_minutes: 30,
+          examiner_user_id: f.instructor.actor.id, moderator_user_id: f.owner.id,
+        });
+        const scheduled = await branch.assessments.action(f.owner, f.schoolId, quiz.id, 'schedule', { expected_revision: quiz.revision });
+        await expect(branch.assessments.action(f.owner, f.schoolId, quiz.id, 'open-marking', { expected_revision: scheduled.revision }))
+          .rejects.toThrow('Marking opens on');
+        expect((await branch.assessments.detail(f.owner, f.schoolId, quiz.id)).results).toEqual([]);
+        return { id: quiz.id, cycleId: cycle.id, revision: scheduled.revision };
+      });
+      const opensAt = (await sql<{ at: Date }>`SELECT ${f.date(7)}::date::timestamp AT TIME ZONE ${markingZone} AS at`.execute(db)).rows[0]!.at;
+      await branch.run(async () => {
+        await branch.assessments.action(f.owner, f.schoolId, windowAssessment.id, 'open-marking', { expected_revision: windowAssessment.revision });
+        const detail = await branch.assessments.detail(f.owner, f.schoolId, windowAssessment.id);
+        expect(detail.assessment.term_id).toBe(parallelPeriod.id);
+        expect(detail.grading_window).toMatchObject({ ...reviewedWindow, state: 'open' });
+        expect(detail.results).toHaveLength(1);
+      }, opensAt.toISOString());
+      for (const connection of [db, sibling.connection]) {
+        expect(await connection.selectFrom('assessment_cycles').select('id')
+          .where('id', '=', windowAssessment.cycleId).execute()).toEqual([]);
       }
       expect(await counts(db)).toEqual(before);expect(await sibling.run(()=>counts(sibling.connection))).toEqual(before);
       expect(await f.run(()=>f.assessments.discovery(f.instructor.actor,f.schoolId))).toEqual({has_assigned:false,can_plan_class_test: false, can_plan_course:true});

@@ -62,6 +62,7 @@ test('mounted assessment editor independently reviews and creates physical cours
     '../lib/academic-setup-entry': require('../src/lib/academic-setup-entry'),
     '../lib/academic-calendar-choice': require('../src/lib/academic-calendar-choice'),
     '../lib/browser-temporal': temporal,
+    '../lib/workspace-labels': require('../src/lib/workspace-labels'),
     '../ui/BackNavigation': { ScreenBack: () => null, useCampusNavigation: () => ({}), useScreenExitGuard() {} },
     '../ui/components': { Button, Page: TitledBox, Section: TitledBox, Field: Input, Notice: ({ message }: any) => React.createElement('p', null, message), Row: TitledBox },
     '../ui/DomainControls': { LabeledSwitch: ({ label, value, onChange, disabled }: any) => React.createElement('button', { onClick: () => onChange(!value), disabled }, label), ControlButton: Button, Disclosure: TitledBox, ChoiceMenu: Input, Facts: ({ items }: any) => React.createElement('dl', null, items.map((item: any) => React.createElement('div', { key: item.label }, item.label, ' ', item.value))) },

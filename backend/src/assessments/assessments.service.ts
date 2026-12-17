@@ -1,3 +1,5 @@
+import { gradingWindowSelection, gradingWindowState, reviewedGradingWindow } from "../common/academic-grading-window.js";
+import type { AcademicGradingWindow } from "../../../packages/contracts/src/academic-calendar.js";
 import { assessmentReviewerAccounts, classTestTeachingPairs } from './class-test-scope.js';
 import { assessmentRooms } from './assessment-rooms.js';
 import { assessmentGrading } from "./assessment-grading.js";
@@ -54,7 +56,7 @@ function calendarAssessmentVisibility(includeCancellation: boolean) {
     )
   ))`;
 }
-const cycleInput = z.object({ term_id: uuid, name: z.string().trim().min(2).max(120), code: z.string().trim().min(2).max(32).transform((v) => v.toUpperCase()), starts_on: date, ends_on: date, result_label: z.string().trim().min(2).max(80).default("Result") });
+const cycleInput = z.object({ term_id: uuid, name: z.string().trim().min(2).max(120), code: z.string().trim().min(2).max(32).transform((v) => v.toUpperCase()), starts_on: date, ends_on: date, result_label: z.string().trim().min(2).max(80).default("Result"), grading_window: gradingWindowSelection.optional() });
 const classAssessmentInput = z.object({ cycle_id: uuid, class_section_id: uuid, subject_id: uuid, title: z.string().trim().min(2).max(160), assessment_kind: z.enum(["exam","class_test","quiz","assignment","practical","viva","project","other"]), maximum_marks: z.coerce.number().positive().max(100000).multipleOf(0.01), grading_policy_id: uuid.nullable().default(null), weight_percent: z.coerce.number().positive().max(100).nullable().default(null), scheduled_at: z.iso.datetime().nullable().default(null), duration_minutes: z.coerce.number().int().positive().max(1440).nullable().default(null), venue: z.string().trim().max(160).default(""), instructions: z.string().trim().max(2000).default(""), evidence_requirement: z.enum(["none","optional","required"]).default("optional"), examiner_user_id: uuid, moderator_user_id: uuid.nullable(), pilot_single_reviewer: z.literal(true).optional(), space_id: uuid.nullable().default(null), invigilator_user_ids: z.array(uuid).max(20).default([]) });
 const offeringAssessmentInput = classAssessmentInput.omit({ class_section_id: true, subject_id: true }).extend({
   context_kind: z.literal("learning_offering"), offering_id: uuid, class_section_id: z.null().optional(), subject_id: uuid.optional(), idempotency_key: uuid,
@@ -67,7 +69,7 @@ const offeringAssessmentReceipt = offeringAssessmentInput.extend({ id: uuid, rev
   action: z.literal("assessment.create"), status: z.literal("draft"), school_id: uuid, class_section_id: z.null(), subject_id: uuid, sitting: offeringSittingReceipt.optional() }).strict();
 const resultInput = z.object({ result_id: uuid, outcome: z.enum(["scored","absent","exempt","withheld","not_evaluated"]), marks: z.number().finite().min(0).multipleOf(0.01).nullable().default(null), grade: z.string().trim().max(24).default(""), feedback: z.string().trim().max(1000).default(""), expected_revision: z.coerce.number().int().positive(), reason: z.string().trim().min(3).max(500) });
 const resultsInput = z.object({ expected_assessment_revision: z.coerce.number().int().positive(), results: z.array(resultInput).min(1).max(500) });
-const actionInput = z.object({ expected_revision: z.coerce.number().int().positive(), note: z.string().trim().max(1000).default(""), idempotency_key:uuid.optional(), moderator_user_id:uuid.optional(), scheduled_at:z.iso.datetime({offset:true}).optional(), duration_minutes:z.number().int().min(1).max(1440).optional() });
+const actionInput = z.object({ late_marking_reason: z.string().trim().min(3).max(1000).optional(), expected_revision: z.coerce.number().int().positive(), note: z.string().trim().max(1000).default(""), idempotency_key:uuid.optional(), moderator_user_id:uuid.optional(), scheduled_at:z.iso.datetime({offset:true}).optional(), duration_minutes:z.number().int().min(1).max(1440).optional() });
 export { cycleInput, assessmentInput, resultsInput, actionInput };
 
 interface AssessmentEventContractInput {
@@ -544,6 +546,11 @@ export class AssessmentsService {
     const terms = await sql`SELECT term.id,term.name,term.academic_year,term.starts_on,term.ends_on,term.calendar_id,calendar.name AS calendar_name
       FROM academic_terms term LEFT JOIN academic_calendars calendar ON calendar.school_id=term.school_id AND calendar.id=term.calendar_id
       WHERE term.school_id=${schoolId}::uuid AND term.is_active AND term.period_kind='teaching' ORDER BY term.starts_on DESC,term.id`.execute(this.db);
+    const gradingWindows = await sql`SELECT period.id,period.revision,period.name,period.academic_year,period.starts_on,period.ends_on,
+      period.calendar_id,calendar.name AS calendar_name
+      FROM academic_terms period LEFT JOIN academic_calendars calendar ON calendar.school_id=period.school_id AND calendar.id=period.calendar_id
+      WHERE period.school_id=${schoolId}::uuid AND period.is_active AND period.period_kind='grading'
+      ORDER BY period.starts_on DESC,period.id`.execute(this.db);
     const classes = await sql`SELECT id,academic_class_label(cohort_kind,grade,section) AS name,academic_year,calendar_id FROM class_sections
       WHERE school_id=${schoolId}::uuid ORDER BY academic_year DESC,grade,section,id`.execute(this.db);
     const subjects = await sql`SELECT id,name,color,icon FROM subjects WHERE school_id=${schoolId}::uuid ORDER BY name`.execute(this.db);
@@ -556,7 +563,7 @@ export class AssessmentsService {
       ORDER BY first_name,last_name`.execute(this.db);
     const spaces = await assessmentRooms(this.db, schoolId).where('space.status', '=', 'active').where('space.is_bookable', '=', true)
       .orderBy('campus.name').orderBy('location_label').orderBy('space.code').orderBy('space.id').execute();
-    return { mode: "admin", time_zone: membership.time_zone, pilot_single_reviewer_available: await this.soleStaff(this.db, schoolId, user.id), cycles: cycles.rows, assessments: assessments.rows, references: { ...(includeOfferings ? { offerings } : {}), terms: terms.rows, classes: classes.rows, subjects: subjects.rows, staff: staff.rows, spaces, grading_policies: gradingPolicies } };
+    return { mode: "admin", time_zone: membership.time_zone, pilot_single_reviewer_available: await this.soleStaff(this.db, schoolId, user.id), cycles: cycles.rows, assessments: assessments.rows, references: { ...(includeOfferings ? { offerings } : {}), terms: terms.rows, grading_windows: gradingWindows.rows, classes: classes.rows, subjects: subjects.rows, staff: staff.rows, spaces, grading_policies: gradingPolicies } };
   }
 
   async calendar(user:AuthUser,schoolId:string,from:string,to:string,studentId?:string,academicContext?:string,personId?:string,calendarStatus?:string):Promise<{items:AssessmentCalendarDate[]}> {
@@ -632,7 +639,7 @@ export class AssessmentsService {
     const access = await this.assigned(user,schoolId,assessmentId);
     const canReadResults = await this.canReadResults(user, schoolId, assessmentId);
     if (!canReadResults && access.role !== "invigilator") throw new ForbiddenException("You cannot view this assessment's private results.");
-    const assessment = (await sql<Record<string, unknown>>`SELECT assessment.*,school.timezone AS time_zone,COALESCE(space.name,assessment.venue) AS venue,cycle.name AS cycle_name,cycle.term_id,subject.name AS subject_name,subject.color,subject.icon,COALESCE(offering.name,'Class '||section.grade||section.section) AS class_name,
+    const assessment = (await sql<Record<string, unknown>>`SELECT assessment.*,school.timezone AS time_zone,COALESCE(space.name,assessment.venue) AS venue,cycle.name AS cycle_name,cycle.term_id,cycle.grading_window,subject.name AS subject_name,subject.color,subject.icon,COALESCE(offering.name,'Class '||section.grade||section.section) AS class_name,
       examiner.user_id AS examiner_user_id,COALESCE(NULLIF(BTRIM(examiner_user.first_name||' '||examiner_user.last_name),''),'Examiner') AS examiner_name,
       moderator.user_id AS moderator_user_id,CASE WHEN assessment.pilot_single_reviewer THEN 'Single-reviewer pilot' ELSE COALESCE(NULLIF(BTRIM(moderator_user.first_name||' '||moderator_user.last_name),''),'Moderator') END AS moderator_name
       FROM assessments assessment JOIN schools school ON school.id=assessment.school_id
@@ -662,7 +669,9 @@ export class AssessmentsService {
     }
     const pilot = assessment.pilot_single_reviewer === true && access.role === "admin";
     const canPilotReview = pilot && assessment.examiner_user_id === user.id && await this.soleStaff(this.db, schoolId, user.id);
-    return { assessment, ...(pilot ? { pilot_review_available: canPilotReview } : {}), results: results.rows, publications: publications.rows, ...(rosterPreview ? { roster_preview: rosterPreview } : {}), exam_operation:examOperation, viewer_role: access.role === "admin" ? "admin" : access.role === "examiner" && canMark ? "examiner" : access.role === "moderator" && canModerate ? "moderator" : access.role === "invigilator" ? "invigilator" : "viewer" };
+    const { grading_window, ...summary } = assessment;
+    const window = canReadResults ? grading_window as AcademicGradingWindow | null : null;
+    return { assessment: summary, ...(window ? { grading_window: { ...window, state: gradingWindowState(window) } } : {}), ...(pilot ? { pilot_review_available: canPilotReview } : {}), results: results.rows, publications: publications.rows, ...(rosterPreview ? { roster_preview: rosterPreview } : {}), exam_operation:examOperation, viewer_role: access.role === "admin" ? "admin" : access.role === "examiner" && canMark ? "examiner" : access.role === "moderator" && canModerate ? "moderator" : access.role === "invigilator" ? "invigilator" : "viewer" };
   }
 
   private async publishedResultsForPerson(db: Db, schoolId: string, personId: string, includeCourse = true) {
@@ -696,18 +705,20 @@ export class AssessmentsService {
     });
   }
 
-  async createCycle(user: AuthUser, schoolId: string, body: unknown) {
+  async createCycle(user: AuthUser, schoolId: string, body: unknown, requireGradingWindow = false) {
     await this.principal(user,schoolId);
     const data=cycleInput.parse(body);
+    if (requireGradingWindow && !data.grading_window) throw new BadRequestException("Review a grading window before saving this cycle.");
     if(data.ends_on<data.starts_on) throw new BadRequestException("End date cannot be before start date.");
     try { return await this.db.transaction().execute(async db => {
       await this.principal(user,schoolId,db);
-      const term=await db.selectFrom("academic_terms").select(["starts_on","ends_on"]).where("id","=",data.term_id)
+      const term=await db.selectFrom("academic_terms").select(["starts_on","ends_on","calendar_id","academic_year"]).where("id","=",data.term_id)
         .where("school_id","=",schoolId).where("period_kind","=","teaching").forShare().executeTakeFirst();
       if(!term) throw new BadRequestException("Choose a teaching period in this institution.");
       if(data.starts_on<term.starts_on || data.ends_on>term.ends_on) throw new BadRequestException("Assessment cycle dates must be inside the selected term.");
-      const cycle=await db.insertInto("assessment_cycles").values({school_id:schoolId,term_id:data.term_id,name:data.name,code:data.code,starts_on:data.starts_on,ends_on:data.ends_on,status:"active",result_label:data.result_label,created_by:user.id,updated_by:user.id}).returningAll().executeTakeFirstOrThrow();
-      await this.audit(db,user,schoolId,null,"assessment.cycle.created",null,"active",{cycle_id:cycle.id});
+      const window = data.grading_window ? await reviewedGradingWindow(db, schoolId, term, data.grading_window) : null;
+      const cycle=await db.insertInto("assessment_cycles").values({school_id:schoolId,term_id:data.term_id,name:data.name,code:data.code,starts_on:data.starts_on,ends_on:data.ends_on,status:"active",result_label:data.result_label,grading_period_id:window?.period_id ?? null,grading_window:window,created_by:user.id,updated_by:user.id}).returningAll().executeTakeFirstOrThrow();
+      await this.audit(db,user,schoolId,null,"assessment.cycle.created",null,"active",{cycle_id:cycle.id,...(window ? { grading_window: window } : {})});
       return cycle;
     }); }
     catch(error){ if((error as {code?:string}).code==="23505") throw new ConflictException("This cycle code is already used in the term."); throw error; }
@@ -876,6 +887,7 @@ export class AssessmentsService {
   async action(user: AuthUser, schoolId: string, assessmentId: string, action: string, body: unknown) {
     uuid.parse(assessmentId); const data=actionInput.parse(body);
     if(!["schedule","open-marking","submit","approve","return","publish","cancel","assign-moderator","revise-draft-time"].includes(action)) throw new NotFoundException();
+    if (action !== "open-marking" && data.late_marking_reason) throw new BadRequestException("Use the marking action for a late opening reason.");
     if (action !== "assign-moderator" && data.moderator_user_id) throw new BadRequestException("Choose the separate moderator assignment action.");
     if (action === "revise-draft-time" ? !data.scheduled_at || !data.duration_minutes : data.scheduled_at !== undefined || data.duration_minutes !== undefined) {
       throw new BadRequestException("Use the draft time action to provide the start time and duration.");
@@ -993,12 +1005,25 @@ export class AssessmentsService {
         }
         next="scheduled";
       }
+      let markingWindow: AcademicGradingWindow | null = null;
       if(action==="open-marking"){
+        const cycle=await db.selectFrom("assessment_cycles").select(["term_id","grading_window"])
+          .where("school_id","=",schoolId).where("id","=",current.cycle_id).executeTakeFirstOrThrow();
+        markingWindow = cycle.grading_window;
+        const state = markingWindow ? gradingWindowState(markingWindow) : null;
+        if (state === "upcoming") {
+          throw new ConflictException(`Marking opens on ${markingWindow!.starts_on} in ${markingWindow!.time_zone}.`);
+        }
+        if (state === "past" && !data.late_marking_reason) {
+          throw new BadRequestException("The marking window ended. Add a reason to open this register late.");
+        }
+        if (data.late_marking_reason && state !== "past") {
+          throw new ConflictException("The marking window has not ended. Refresh before continuing.");
+        }
         if(isPhysicalAssessment(current.assessment_kind)){
           if(!this.examOperations) throw new ConflictException("Physical examination operations are unavailable.");
           await this.examOperations.assertCompletedBeforeMarking(db,current.id);
         }
-        const cycle=await db.selectFrom("assessment_cycles").select("term_id").where("id","=",current.cycle_id).executeTakeFirstOrThrow();
         if(isPhysicalAssessment(current.assessment_kind)){
           await this.examOperations!.openFrozenResults(db,schoolId,assessmentId);
         }else{
@@ -1129,6 +1154,7 @@ export class AssessmentsService {
       const updated=await db.updateTable("assessments").set(update).where("id","=",assessmentId).returningAll().executeTakeFirstOrThrow();
       await this.audit(db,user,schoolId,assessmentId,`assessment.${action}`,current.status,next,{
         note:data.note,
+        ...(markingWindow ? { grading_window: markingWindow, ...(data.late_marking_reason ? { late_marking_reason: data.late_marking_reason } : {}) } : {}),
         ...(action==="revise-draft-time" ? { previous_start:current.scheduled_at, previous_duration:current.duration_minutes,
           scheduled_at:data.scheduled_at, duration_minutes:data.duration_minutes } : {}),
         ...(reviewing && current.pilot_single_reviewer ? { review_policy:"pilot_single_reviewer" } : {}),

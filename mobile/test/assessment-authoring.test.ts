@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assessmentArrangementsPayload, assessmentAuthoringAccepted, assessmentAuthoringActionAllowed, assessmentAuthoringChoices, assessmentAuthoringRefreshPath, assessmentAuthoringRoot, assessmentCyclePayload, assessmentPlanPayload, type AssessmentPlanDraft } from '../src/lib/assessment-authoring';
-import type { AssessmentDetail, AssessmentWorkspace } from '../../packages/contracts/src/assessments';
+import { assessmentArrangementsPayload, assessmentAuthoringAccepted, assessmentAuthoringActionAllowed, assessmentAuthoringChoices, assessmentAuthoringRefreshPath, assessmentAuthoringRoot, assessmentCycleEndpoint, assessmentCyclePayload, assessmentPlanPayload, type AssessmentPlanDraft } from '../src/lib/assessment-authoring';
+import type { AdminAssessmentWorkspace, AssessmentDetail, AssessmentWorkspace } from '../../packages/contracts/src/assessments';
 import { NativePendingActionJournal, validateNativePendingAction, type NativePendingAction, type NativePendingScope } from '../src/lib/native-pending-action';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const [school,actor,moderator,term,cycle,classId,subject,space,invigilator,assessment,sitting,command,otherClass,otherSubject] = Array.from({length:14},(_,n)=>id(n+1)) as string[];
 const scope: NativePendingScope = {actorId:actor!,schoolId:school!,mode:'live',namespaceId:null,origin:'https://campus.example'}, root = assessmentAuthoringRoot(school!);
-const workspace = {mode:'admin',cycles:[{id:cycle,term_id:term,academic_year:'2026',starts_on:'2026-01-01',ends_on:'2026-12-31'}],assessments:[],references:{terms:[{id:term,name:'Term',academic_year:'2026',starts_on:'2026-01-01',ends_on:'2026-12-31'}],classes:[{id:classId,name:'Class',academic_year:'2026'},{id:otherClass,name:'Other year',academic_year:'2025'}],subjects:[{id:subject,name:'Science'},{id:otherSubject,name:'Math'}],staff:[{id:actor,first_name:'Examiner',last_name:'One'},{id:moderator,first_name:'Reviewer',last_name:'Two'},{id:invigilator,first_name:'Invigilator',last_name:'Three'}],spaces:[{id:space,name:'Hall',capacity:40}],grading_policies:[]}} as unknown as AssessmentWorkspace;
+const workspace = {mode:'admin',cycles:[{id:cycle,term_id:term,academic_year:'2026',starts_on:'2026-01-01',ends_on:'2026-12-31'}],assessments:[],references:{terms:[{id:term,name:'Term',academic_year:'2026',starts_on:'2026-01-01',ends_on:'2026-12-31'}],classes:[{id:classId,name:'Class',academic_year:'2026'},{id:otherClass,name:'Other year',academic_year:'2025'}],subjects:[{id:subject,name:'Science'},{id:otherSubject,name:'Math'}],staff:[{id:actor,first_name:'Examiner',last_name:'One'},{id:moderator,first_name:'Reviewer',last_name:'Two'},{id:invigilator,first_name:'Invigilator',last_name:'Three'}],spaces:[{id:space,name:'Hall',capacity:40}],grading_policies:[]}} as unknown as AdminAssessmentWorkspace;
 const plan: AssessmentPlanDraft = {cycle:cycle!,classId:classId!,subject:subject!,kind:'exam',title:' Science paper ',maximum:'100.25',policy:'',weight:'',scheduled:'2026-10-30T04:00:00.000Z',duration:'90',venue:'',instructions:' Bring writing materials. ',evidence:'optional',examiner:actor!,moderator:moderator!,space:space!,invigilators:[invigilator!]};
 const now = '2026-10-29T00:00:00.000Z';
 const details = {assessment:{id:assessment,revision:3,status:'draft',title:'Science paper',scheduled_at:plan.scheduled,duration_minutes:90},viewer_role:'admin',exam_operation:{sitting:{id:sitting,revision:4,state:'planning',space_id:space,starts_at:plan.scheduled},space:{id:space},invigilators:[{user_id:invigilator,status:'accepted'}]}} as unknown as AssessmentDetail;
@@ -35,6 +35,37 @@ const cycleInput={term:term!,name:' Autumn exams ',code:' au-26 ',label:' Result
 test('cycle setup stays inside the actual term and preserves its explicit result label',()=>{
   assert.deepEqual(assessmentCyclePayload(workspace,cycleInput),{term_id:term,name:'Autumn exams',code:'AU-26',result_label:'Result',starts_on:'2026-10-01',ends_on:'2026-10-31'});
   for(const patch of [{term:'foreign'},{start:'2025-12-31'},{end:'2027-01-01'},{start:'2026-02-30'},{end:'2026-09-30'},{code:'x'}])assert.throws(()=>assessmentCyclePayload(workspace,{...cycleInput,...patch}));
+});
+test('a reviewed marking window requires the exact calendar and the window-aware endpoint and receipt', () => {
+  const calendar = id(25);
+  const gradingWindow = {
+    period_id: id(26), revision: 2, name: 'Marking week', starts_on: '2026-10-25', ends_on: '2026-11-02', time_zone: 'Asia/Kolkata',
+  };
+  const source = {
+    ...workspace,
+    time_zone: gradingWindow.time_zone,
+    references: {
+      ...workspace.references!,
+      terms: workspace.references!.terms.map(value => ({ ...value, calendar_id: calendar })),
+      grading_windows: [{ ...gradingWindow, id: gradingWindow.period_id, calendar_id: calendar, academic_year: '2026' }],
+    },
+  } satisfies AdminAssessmentWorkspace;
+  const draft = { ...cycleInput, grading_window: gradingWindow };
+  const values = assessmentCyclePayload(source, draft);
+  assert.deepEqual(values.grading_window, gradingWindow);
+  assert.throws(() => assessmentCyclePayload(source, { ...draft, grading_window: { ...gradingWindow, revision: 1 } }), /choose the window again/i);
+  const foreign = { ...source, references: { ...source.references!, grading_windows: source.references!.grading_windows!.map(value => ({ ...value, calendar_id: id(27) })) } };
+  assert.throws(() => assessmentCyclePayload(foreign, draft), /choose the window again/i);
+  const legacy = assessmentCycleEndpoint(school!, false);
+  const endpoint = assessmentCycleEndpoint(school!, true);
+  assert.equal(legacy, `${root}/cycles/`);
+  assert.equal(endpoint, `${root}/cycles/with-marking-window/`);
+  const value = action('assessment_cycle', endpoint, values);
+  assert.equal(assessmentAuthoringActionAllowed(value, scope), true);
+  assert.equal(assessmentAuthoringActionAllowed({ ...value, endpoint: legacy }, scope), false);
+  const receipt = { id: cycle, school_id: school, revision: 1, ...values };
+  assert.equal(assessmentAuthoringRefreshPath(receipt, value), `${root}/workspace/?cycle_id=${cycle}`);
+  assert.throws(() => assessmentAuthoringRefreshPath({ ...receipt, grading_window: null }, value), /did not match/);
 });
 test('arrangement edits carry both exact revisions and stop when current authority or state ends',()=>{
   const value=assessmentArrangementsPayload(workspace,details,plan,now); assert.equal(value.expected_assessment_revision,3); assert.equal(value.expected_sitting_revision,4);

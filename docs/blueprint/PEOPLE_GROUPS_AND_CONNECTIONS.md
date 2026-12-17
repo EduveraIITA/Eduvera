@@ -289,9 +289,10 @@ Its current detail can show updated window dates, while the accepted receipt
 keeps the dates that were reviewed. The optional link leaves dated membership,
 course enrolment and app access with their existing owners.
 
-Intake and grading periods are editable dates. Separate workflows for applying
-those dates and for effective campus, programme and offering assignments
-remain acceptance gates.
+The assessment owner applies reviewed grading periods through the
+[assessment cycle](OFFLINE_ASSESSMENTS_RESULTS.md#teaching-period-and-calendar).
+Effective campus, programme and offering assignment coverage remains an
+acceptance gate.
 
 ## Digital twin integration
 

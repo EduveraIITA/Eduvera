@@ -110,8 +110,11 @@ combines campus and programme defaults, asks for an explicit calendar if they
 disagree and saves a reviewed intake-window revision with the existing People
 group. First Attendance and the linked daily-class register now take their
 operating clock from the class's primary campus. An already bound register keeps
-its accepted time bounds. Further combined-scope consumers, grading workflows,
-downstream calendar coverage, and site closures remain open. Recurring timetables
+its accepted time bounds. Assessment cycles can retain a separate reviewed marking
+window while the teaching period continues to identify the roster. An automatic
+exam policy respects that window and can still finalize attendance independently.
+Report scheme windows, further combined-scope consumers, downstream calendar
+coverage and site closures remain open. Recurring timetables
 now retain a clock for every published period date. A linked room or the class’s
 dated primary campus supplies the zone. Conflict checks compare accepted instants
 across civil dates, and the published arrangement displays the zones it used.
