@@ -795,9 +795,32 @@ founder and campus-scope receipts.
 
 All 39 backend tests, 2,412 mobile tests, both type checks, backend build,
 three Expo exports and the web-export verifier passed. No schema migration
-was required. Native runtime and the broader role and workload acceptance
-remain open. Simulation is outside the current acceptance scope.
+was required. Native runtime and the broader role review remain open.
+Simulation is outside the current acceptance scope.
 [Receipt and captures](../artifacts/beta-polish-local/international-operations/mixed-presentation/).
+
+### Multi-programme academic workload
+
+The opt-in `backend/test/international-academic-workload.integration.test.ts`
+creates 12 programmes with separate calendars and overlapping, identically
+named periods. It uses authenticated routes for 72 courses, 144 activity plans,
+four sites and a school class. It checks complete pagination, exact programme
+and calendar membership, campus scope, learner access and roster-count
+visibility, and exact course and plan replays after publication.
+
+The owning catalogue reads batch related rows for the already authorised page.
+Database queries fell from 166 to 18 for a 25-plan page and from 53 to 15 for
+a 10-course page. The test caps the counts at 30 and 25 respectively. Baseline
+and updated runs record eight loopback requests per route, starting with a
+fresh API process and a running PostgreSQL instance. The receipt also records
+existing PostgreSQL indexes on the relevant tables. No index or schema change
+was needed. These samples cover one synthetic workload and describe local
+measurements. They establish no production latency target.
+
+The workload, 52 backend regressions, backend type check and standard build,
+18 focused mobile tests and the mixed workspace browser repeat passed.
+The browser used the previous verified web export and the rebuilt API.
+[Workload evidence](../artifacts/beta-polish-local/international-operations/international-workload/verification.json).
 
 ### Programme eligibility in elective selection
 

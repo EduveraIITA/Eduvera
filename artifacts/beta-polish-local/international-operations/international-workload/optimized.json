@@ -1,0 +1,378 @@
+{
+  "workload": {
+    "sites": 4,
+    "programmes": 12,
+    "calendars": 12,
+    "sameNamedPeriods": 12,
+    "schoolClass": 1,
+    "courses": 72,
+    "plans": 144,
+    "published": 1
+  },
+  "paging": {
+    "planPageSize": 25,
+    "planPages": 6,
+    "coursePageSize": 10
+  },
+  "firstSample": "First call on a fresh isolated API after sign-in, with the PostgreSQL instance already running",
+  "samplingOverhead": 0,
+  "indexes": [
+    {
+      "tablename": "learning_offering_academic_contexts",
+      "indexname": "course_programme_idx",
+      "indexdef": "CREATE INDEX course_programme_idx ON public.learning_offering_academic_contexts USING btree (school_id, programme_id) WHERE (programme_id IS NOT NULL)"
+    },
+    {
+      "tablename": "learning_offering_academic_contexts",
+      "indexname": "learning_offering_academic_contexts_pkey",
+      "indexdef": "CREATE UNIQUE INDEX learning_offering_academic_contexts_pkey ON public.learning_offering_academic_contexts USING btree (school_id, offering_id)"
+    },
+    {
+      "tablename": "learning_offering_enrollments",
+      "indexname": "learning_offering_enrollment_person",
+      "indexdef": "CREATE INDEX learning_offering_enrollment_person ON public.learning_offering_enrollments USING btree (school_id, person_id, offering_id, id)"
+    },
+    {
+      "tablename": "learning_offering_enrollments",
+      "indexname": "learning_offering_enrollments_pkey",
+      "indexdef": "CREATE UNIQUE INDEX learning_offering_enrollments_pkey ON public.learning_offering_enrollments USING btree (id)"
+    },
+    {
+      "tablename": "learning_offering_enrollments",
+      "indexname": "learning_offering_enrollments_school_id_offering_id_id_key",
+      "indexdef": "CREATE UNIQUE INDEX learning_offering_enrollments_school_id_offering_id_id_key ON public.learning_offering_enrollments USING btree (school_id, offering_id, id)"
+    },
+    {
+      "tablename": "learning_offering_enrollments",
+      "indexname": "learning_offering_one_open_enrollment",
+      "indexdef": "CREATE UNIQUE INDEX learning_offering_one_open_enrollment ON public.learning_offering_enrollments USING btree (school_id, offering_id, person_id) WHERE (ends_on IS NULL)"
+    },
+    {
+      "tablename": "learning_offering_teaching_assignments",
+      "indexname": "learning_offering_one_open_teacher",
+      "indexdef": "CREATE UNIQUE INDEX learning_offering_one_open_teacher ON public.learning_offering_teaching_assignments USING btree (school_id, offering_id, person_id) WHERE (ends_on IS NULL)"
+    },
+    {
+      "tablename": "learning_offering_teaching_assignments",
+      "indexname": "learning_offering_teacher_person",
+      "indexdef": "CREATE INDEX learning_offering_teacher_person ON public.learning_offering_teaching_assignments USING btree (school_id, person_id, offering_id, id)"
+    },
+    {
+      "tablename": "learning_offering_teaching_assignments",
+      "indexname": "learning_offering_teaching_assignm_school_id_offering_id_id_key",
+      "indexdef": "CREATE UNIQUE INDEX learning_offering_teaching_assignm_school_id_offering_id_id_key ON public.learning_offering_teaching_assignments USING btree (school_id, offering_id, id)"
+    },
+    {
+      "tablename": "learning_offering_teaching_assignments",
+      "indexname": "learning_offering_teaching_assignments_pkey",
+      "indexdef": "CREATE UNIQUE INDEX learning_offering_teaching_assignments_pkey ON public.learning_offering_teaching_assignments USING btree (id)"
+    },
+    {
+      "tablename": "learning_offerings",
+      "indexname": "learning_offerings_list",
+      "indexdef": "CREATE INDEX learning_offerings_list ON public.learning_offerings USING btree (school_id, state, name, id)"
+    },
+    {
+      "tablename": "learning_offerings",
+      "indexname": "learning_offerings_pkey",
+      "indexdef": "CREATE UNIQUE INDEX learning_offerings_pkey ON public.learning_offerings USING btree (id)"
+    },
+    {
+      "tablename": "learning_offerings",
+      "indexname": "learning_offerings_school_id_id_key",
+      "indexdef": "CREATE UNIQUE INDEX learning_offerings_school_id_id_key ON public.learning_offerings USING btree (school_id, id)"
+    },
+    {
+      "tablename": "schedule_periods",
+      "indexname": "schedule_periods_pkey",
+      "indexdef": "CREATE UNIQUE INDEX schedule_periods_pkey ON public.schedule_periods USING btree (version_id, id)"
+    },
+    {
+      "tablename": "schedule_periods",
+      "indexname": "schedule_periods_version_id_weekday_period_number_key",
+      "indexdef": "CREATE UNIQUE INDEX schedule_periods_version_id_weekday_period_number_key ON public.schedule_periods USING btree (version_id, weekday, period_number)"
+    },
+    {
+      "tablename": "schedule_plan_groups",
+      "indexname": "schedule_plan_groups_pkey",
+      "indexdef": "CREATE UNIQUE INDEX schedule_plan_groups_pkey ON public.schedule_plan_groups USING btree (version_id, group_kind, group_id)"
+    },
+    {
+      "tablename": "schedule_plan_people",
+      "indexname": "schedule_plan_people_pkey",
+      "indexdef": "CREATE UNIQUE INDEX schedule_plan_people_pkey ON public.schedule_plan_people USING btree (version_id, person_id)"
+    },
+    {
+      "tablename": "schedule_plan_supersessions",
+      "indexname": "schedule_plan_supersessions_pkey",
+      "indexdef": "CREATE UNIQUE INDEX schedule_plan_supersessions_pkey ON public.schedule_plan_supersessions USING btree (id)"
+    },
+    {
+      "tablename": "schedule_plan_supersessions",
+      "indexname": "schedule_plan_supersessions_replacement_version_id_key",
+      "indexdef": "CREATE UNIQUE INDEX schedule_plan_supersessions_replacement_version_id_key ON public.schedule_plan_supersessions USING btree (replacement_version_id)"
+    },
+    {
+      "tablename": "schedule_plan_supersessions",
+      "indexname": "schedule_plan_supersessions_source_window",
+      "indexdef": "CREATE INDEX schedule_plan_supersessions_source_window ON public.schedule_plan_supersessions USING btree (school_id, previous_version_id, effective_from)"
+    },
+    {
+      "tablename": "schedule_versions",
+      "indexname": "schedule_distinct_start",
+      "indexdef": "CREATE UNIQUE INDEX schedule_distinct_start ON public.schedule_versions USING btree (class_section_id, term_id, starts_on) WHERE ((planning_origin = 'academic'::text) AND (state = 'published'::text) AND (NOT baseline))"
+    },
+    {
+      "tablename": "schedule_versions",
+      "indexname": "schedule_effective",
+      "indexdef": "CREATE INDEX schedule_effective ON public.schedule_versions USING btree (school_id, class_section_id, starts_on DESC) WHERE (state = 'published'::text)"
+    },
+    {
+      "tablename": "schedule_versions",
+      "indexname": "schedule_offering_version_lookup",
+      "indexdef": "CREATE INDEX schedule_offering_version_lookup ON public.schedule_versions USING btree (school_id, offering_id, starts_on) WHERE (offering_id IS NOT NULL)"
+    },
+    {
+      "tablename": "schedule_versions",
+      "indexname": "schedule_one_activity_revision_draft",
+      "indexdef": "CREATE UNIQUE INDEX schedule_one_activity_revision_draft ON public.schedule_versions USING btree (replaces_version_id) WHERE ((state = 'draft'::text) AND (replaces_version_id IS NOT NULL))"
+    },
+    {
+      "tablename": "schedule_versions",
+      "indexname": "schedule_one_baseline",
+      "indexdef": "CREATE UNIQUE INDEX schedule_one_baseline ON public.schedule_versions USING btree (class_section_id, term_id) WHERE baseline"
+    },
+    {
+      "tablename": "schedule_versions",
+      "indexname": "schedule_one_draft",
+      "indexdef": "CREATE UNIQUE INDEX schedule_one_draft ON public.schedule_versions USING btree (class_section_id, term_id) WHERE ((planning_origin = 'academic'::text) AND (state = 'draft'::text) AND (NOT baseline))"
+    },
+    {
+      "tablename": "schedule_versions",
+      "indexname": "schedule_versions_id_school_id_key",
+      "indexdef": "CREATE UNIQUE INDEX schedule_versions_id_school_id_key ON public.schedule_versions USING btree (id, school_id)"
+    },
+    {
+      "tablename": "schedule_versions",
+      "indexname": "schedule_versions_lab_batch_fk_idx",
+      "indexdef": "CREATE INDEX schedule_versions_lab_batch_fk_idx ON public.schedule_versions USING btree (school_id, lab_batch_id) WHERE (lab_batch_id IS NOT NULL)"
+    },
+    {
+      "tablename": "schedule_versions",
+      "indexname": "schedule_versions_pkey",
+      "indexdef": "CREATE UNIQUE INDEX schedule_versions_pkey ON public.schedule_versions USING btree (id)"
+    }
+  ],
+  "measurements": {
+    "firstPlanPage": [
+      {
+        "ms": 18.9,
+        "queries": 18,
+        "bytes": 58331
+      },
+      {
+        "ms": 10.2,
+        "queries": 18,
+        "bytes": 58331
+      },
+      {
+        "ms": 9.9,
+        "queries": 18,
+        "bytes": 58331
+      },
+      {
+        "ms": 10.5,
+        "queries": 18,
+        "bytes": 58331
+      },
+      {
+        "ms": 6.5,
+        "queries": 18,
+        "bytes": 58331
+      },
+      {
+        "ms": 6.4,
+        "queries": 18,
+        "bytes": 58331
+      },
+      {
+        "ms": 6.4,
+        "queries": 18,
+        "bytes": 58331
+      },
+      {
+        "ms": 6.3,
+        "queries": 18,
+        "bytes": 58331
+      }
+    ],
+    "firstCoursePage": [
+      {
+        "ms": 15.6,
+        "queries": 15,
+        "bytes": 18800
+      },
+      {
+        "ms": 9.2,
+        "queries": 15,
+        "bytes": 18800
+      },
+      {
+        "ms": 7,
+        "queries": 15,
+        "bytes": 18800
+      },
+      {
+        "ms": 6.6,
+        "queries": 15,
+        "bytes": 18800
+      },
+      {
+        "ms": 8.4,
+        "queries": 15,
+        "bytes": 18800
+      },
+      {
+        "ms": 6.6,
+        "queries": 15,
+        "bytes": 18800
+      },
+      {
+        "ms": 7.3,
+        "queries": 15,
+        "bytes": 18800
+      },
+      {
+        "ms": 7,
+        "queries": 15,
+        "bytes": 18800
+      }
+    ],
+    "programmeCatalogue": [
+      {
+        "ms": 6.3,
+        "queries": 9,
+        "bytes": 5566
+      },
+      {
+        "ms": 4.8,
+        "queries": 9,
+        "bytes": 5566
+      },
+      {
+        "ms": 4,
+        "queries": 9,
+        "bytes": 5566
+      },
+      {
+        "ms": 4.1,
+        "queries": 9,
+        "bytes": 5566
+      },
+      {
+        "ms": 4.2,
+        "queries": 9,
+        "bytes": 5566
+      },
+      {
+        "ms": 4.6,
+        "queries": 9,
+        "bytes": 5566
+      },
+      {
+        "ms": 5.4,
+        "queries": 9,
+        "bytes": 5566
+      },
+      {
+        "ms": 4.2,
+        "queries": 9,
+        "bytes": 5566
+      }
+    ],
+    "exactCourse": [
+      {
+        "ms": 8.1,
+        "queries": 14,
+        "bytes": 1552
+      },
+      {
+        "ms": 8.1,
+        "queries": 14,
+        "bytes": 1552
+      },
+      {
+        "ms": 6.8,
+        "queries": 14,
+        "bytes": 1552
+      },
+      {
+        "ms": 7.6,
+        "queries": 14,
+        "bytes": 1552
+      },
+      {
+        "ms": 6.5,
+        "queries": 14,
+        "bytes": 1552
+      },
+      {
+        "ms": 6,
+        "queries": 14,
+        "bytes": 1552
+      },
+      {
+        "ms": 6,
+        "queries": 14,
+        "bytes": 1552
+      },
+      {
+        "ms": 6.5,
+        "queries": 14,
+        "bytes": 1552
+      }
+    ],
+    "exactPlan": [
+      {
+        "ms": 5,
+        "queries": 8,
+        "bytes": 2319
+      },
+      {
+        "ms": 3.5,
+        "queries": 8,
+        "bytes": 2319
+      },
+      {
+        "ms": 2.8,
+        "queries": 8,
+        "bytes": 2319
+      },
+      {
+        "ms": 2.6,
+        "queries": 8,
+        "bytes": 2319
+      },
+      {
+        "ms": 2.5,
+        "queries": 8,
+        "bytes": 2319
+      },
+      {
+        "ms": 2.9,
+        "queries": 8,
+        "bytes": 2319
+      },
+      {
+        "ms": 2.3,
+        "queries": 8,
+        "bytes": 2319
+      },
+      {
+        "ms": 2.7,
+        "queries": 8,
+        "bytes": 2319
+      }
+    ]
+  }
+}

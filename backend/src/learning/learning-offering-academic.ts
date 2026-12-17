@@ -46,8 +46,11 @@ export interface OfferingAcademicContext extends z.infer<typeof offeringAcademic
 }
 
 /** Read only after the calling owner has checked its own current authority. */
-export async function offeringAcademicContext(db: Db, schoolId: string, offeringId: string, includeProgrammeTerminology = false): Promise<OfferingAcademicContext | null> {
-  const row = (await sql<Omit<OfferingAcademicContext, "credits" | "programme_terminology"> & { credits: string; programme_terms?: unknown }>`SELECT binding.term_id,binding.subject_id,binding.course_code,binding.credits,binding.programme_key,binding.programme_id,
+export async function offeringAcademicContexts(db: Db, schoolId: string, offeringIds: string[], includeProgrammeTerminology = false) {
+  if (!offeringIds.length) return new Map<string, OfferingAcademicContext>();
+  const rows = (await sql<Omit<OfferingAcademicContext, "credits" | "programme_terminology"> & {
+    offering_id: string; credits: string; programme_terms?: unknown;
+  }>`SELECT binding.offering_id,binding.term_id,binding.subject_id,binding.course_code,binding.credits,binding.programme_key,binding.programme_id,
     ${contactHoursProjection} AS contact_hours,term.name AS term_name,term.academic_year,term.starts_on::text,term.ends_on::text,subject.name AS subject_name,subject.color,subject.icon,
     term.calendar_id,calendar.name AS calendar_name,
     programme.name AS programme_name,programme.award AS programme_award,department.name AS department_name
@@ -57,10 +60,15 @@ export async function offeringAcademicContext(db: Db, schoolId: string, offering
     JOIN subjects subject ON subject.id=binding.subject_id AND subject.school_id=binding.school_id
     LEFT JOIN academic_programmes programme ON programme.school_id=binding.school_id AND programme.id=binding.programme_id
     LEFT JOIN organization_nodes department ON department.school_id=programme.school_id AND department.id=programme.department_id
-    WHERE binding.school_id=${schoolId}::uuid AND binding.offering_id=${offeringId}::uuid`.execute(db)).rows[0];
-  if (!row) return null;
-  const { programme_terms, ...binding } = row;
-  return { ...binding, credits: Number(binding.credits), ...(programme_terms ? { programme_terminology: retainedInstitutionTerminology(programme_terms) } : {}) };
+    WHERE binding.school_id=${schoolId}::uuid AND binding.offering_id=ANY(${offeringIds}::uuid[])`.execute(db)).rows;
+  return new Map(rows.map(({ offering_id, programme_terms, ...binding }) => [offering_id, {
+    ...binding, credits: Number(binding.credits),
+    ...(programme_terms ? { programme_terminology: retainedInstitutionTerminology(programme_terms) } : {}),
+  }]));
+}
+
+export async function offeringAcademicContext(db: Db, schoolId: string, offeringId: string, includeProgrammeTerminology = false): Promise<OfferingAcademicContext | null> {
+  return (await offeringAcademicContexts(db, schoolId, [offeringId], includeProgrammeTerminology)).get(offeringId) ?? null;
 }
 
 export async function validateOfferingAcademicContext(db: Db, schoolId: string, raw: unknown) {

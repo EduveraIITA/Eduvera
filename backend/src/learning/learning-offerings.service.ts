@@ -8,7 +8,7 @@ import type { AuthUser } from "../common/request.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { assignmentId, learningOfferingCreate, learningOfferingEnroll, learningOfferingEnd, learningOfferingEnrollmentEnd, learningOfferingInstructor, learningOfferingReceipts, learningOfferingAcademicCommand } from "./learning-assignment.contracts.js";
 import { academicProgrammeOptions, readAcademicProgrammes, saveAcademicProgramme } from "./academic-programmes.js";
-import { offeringAcademicContext, saveOfferingAcademicContext, type OfferingAcademicContext } from "./learning-offering-academic.js";
+import { offeringAcademicContexts, saveOfferingAcademicContext, type OfferingAcademicContext } from "./learning-offering-academic.js";
 import { LearningAssignmentContextService } from "./learning-assignment-context.service.js";
 import { LearningAssignmentModelService } from "./learning-assignment-model.service.js";
 import { ActivityPlanningService } from "../schedule-planning/activity-planning.service.js";
@@ -59,19 +59,54 @@ export class LearningOfferingsService {
       return saveAcademicProgramme(tx, school.id, id, user.id, school.timezone, body);
     });
   }
-  private async summary(tx: Transaction<Database>, user: AuthUser, school: { id: string; today: string; actor: { person_id: string } }, source: { id: string; name: string; revision: number }, manager: boolean): Promise<LearningOfferingSummary> {
-    const appointments = await tx.selectFrom("learning_offering_teaching_assignments as appointment").innerJoin("school_people as person", "person.id", "appointment.person_id")
-      .select(["appointment.id", "appointment.person_id", "appointment.revision", "appointment.can_publish", "appointment.can_review", "person.first_name", "person.last_name"])
-      .where("appointment.school_id", "=", school.id).where("appointment.offering_id", "=", source.id).where("appointment.starts_on", "<=", school.today)
-      .where(eb => eb.or([eb("appointment.ends_on", "is", null), eb("appointment.ends_on", ">", school.today)])).orderBy("appointment.created_at").orderBy("appointment.id").execute();
-    const own = appointments.filter(item => item.person_id === school.actor.person_id), current = appointments.find(item => item.can_publish) ?? appointments[0];
-    const registration = await tx.selectFrom("learning_offering_enrollments").select(["id", "person_id", "revision"]).where("school_id", "=", school.id).where("offering_id", "=", source.id)
-      .where("person_id", "=", school.actor.person_id).where("starts_on", "<=", school.today).where(eb => eb.or([eb("ends_on", "is", null), eb("ends_on", ">", school.today)])).executeTakeFirst();
-    const count = manager || own.length ? (await sql<{ count: number }>`SELECT count(*)::int AS count FROM learning_offering_enrollments WHERE school_id=${school.id}::uuid AND offering_id=${source.id}::uuid
-      AND starts_on<=${school.today}::date AND(ends_on IS NULL OR ends_on>${school.today}::date)`.execute(tx)).rows[0]?.count : undefined;
-    return { ...source, can_manage: manager, can_publish: own.some(item => item.can_publish), can_review: own.some(item => item.can_review), own_enrollment: registration ?? null,
-      current_instructor: current ? { id: current.id, person_id: current.person_id, name: `${current.first_name} ${current.last_name}`.trim(), revision: current.revision } : null,
-      academic_context: await offeringAcademicContext(tx, school.id, source.id, true), ...(count !== undefined ? { learner_count: count } : {}) };
+  private async summaries(tx: Transaction<Database>, school: { id: string; today: string; actor: { person_id: string } },
+    sources: Array<{ id: string; name: string; revision: number }>, manager: boolean): Promise<LearningOfferingSummary[]> {
+    if (!sources.length) return [];
+    const ids = sources.map(source => source.id);
+    const personId = school.actor.person_id;
+    const details = (await sql<{
+      id: string; enrollment: LearningOfferingSummary['own_enrollment']; learner_count: number | null;
+      appointments: Array<{ id: string; person_id: string; revision: number;
+        can_publish: boolean; can_review: boolean; first_name: string; last_name: string | null }>;
+    }>`SELECT offering.id, own.enrollment, active.appointments,
+      CASE WHEN ${manager} OR active.own THEN (
+        SELECT count(*)::int FROM learning_offering_enrollments roster
+        WHERE roster.school_id=offering.school_id AND roster.offering_id=offering.id
+          AND roster.starts_on<=${school.today}::date AND (roster.ends_on IS NULL OR roster.ends_on>${school.today}::date)
+      ) END AS learner_count
+      FROM learning_offerings offering
+      CROSS JOIN LATERAL (
+        SELECT coalesce(jsonb_agg(jsonb_build_object('id',appointment.id,'person_id',appointment.person_id,
+          'revision',appointment.revision,'can_publish',appointment.can_publish,'can_review',appointment.can_review,
+          'first_name',person.first_name,'last_name',person.last_name) ORDER BY appointment.created_at,appointment.id),'[]') AS appointments,
+          bool_or(appointment.person_id=${personId}::uuid) AS own
+        FROM learning_offering_teaching_assignments appointment
+        JOIN school_people person ON person.id=appointment.person_id AND person.school_id=appointment.school_id
+        WHERE appointment.school_id=offering.school_id AND appointment.offering_id=offering.id
+          AND appointment.starts_on<=${school.today}::date AND (appointment.ends_on IS NULL OR appointment.ends_on>${school.today}::date)
+      ) active
+      LEFT JOIN LATERAL (
+        SELECT jsonb_build_object('id',enrollment.id,'person_id',enrollment.person_id,'revision',enrollment.revision) AS enrollment
+        FROM learning_offering_enrollments enrollment
+        WHERE enrollment.school_id=offering.school_id AND enrollment.offering_id=offering.id AND enrollment.person_id=${personId}::uuid
+          AND enrollment.starts_on<=${school.today}::date AND (enrollment.ends_on IS NULL OR enrollment.ends_on>${school.today}::date)
+        LIMIT 1
+      ) own ON true
+      WHERE offering.school_id=${school.id}::uuid AND offering.id=ANY(${ids}::uuid[])`.execute(tx)).rows;
+    const detailsById = new Map(details.map(detail => [detail.id, detail]));
+    const contexts = await offeringAcademicContexts(tx, school.id, ids, true);
+    return sources.map(source => {
+      const detail = detailsById.get(source.id);
+      if (!detail) throw new NotFoundException('This learning offering is unavailable.');
+      const { appointments, enrollment, learner_count } = detail;
+      const own = appointments.filter(item => item.person_id === personId);
+      const current = appointments.find(item => item.can_publish) ?? appointments[0];
+      return { ...source, can_manage: manager, can_publish: own.some(item => item.can_publish),
+        can_review: own.some(item => item.can_review), own_enrollment: enrollment,
+        current_instructor: current ? { id: current.id, person_id: current.person_id,
+          name: `${current.first_name} ${current.last_name}`.trim(), revision: current.revision } : null,
+        academic_context: contexts.get(source.id) ?? null, ...(learner_count === null ? {} : { learner_count }) };
+    });
   }
   async list(user: AuthUser, query: { page?: string; search?: string; kind?: string } = {}) {
     const page = pageOf(query.page), search = (query.search ?? "").trim();
@@ -106,7 +141,7 @@ export class LearningOfferingsService {
         subjects: await tx.selectFrom("subjects").select(["id", "name", "code", "color", "icon"]).where("school_id", "=", school.id).orderBy("name").execute() } : undefined;
       return { can_create: manager, ...(manager ? { supports_setup_only: true as const } : {}), actor_person: { id: person.id, name: `${person.first_name} ${person.last_name}`.trim(), revision: person.revision }, today: school.today, timezone: school.timezone,
         ...(academicReferences ? { academic_references: academicReferences } : {}),
-        items: await Promise.all(items.slice(0, 10).map(item => this.summary(tx, user, school, item, manager))), page, has_more: items.length > 10 };
+        items: await this.summaries(tx, school, items.slice(0, 10), manager), page, has_more: items.length > 10 };
     });
   }
   async detail(user: AuthUser, id: string): Promise<LearningOfferingDetail> {
@@ -115,7 +150,8 @@ export class LearningOfferingsService {
       const school = await this.context.account(tx, user), manager = await this.canSetup(tx, user, school.id);
       const source = await tx.selectFrom("learning_offerings").select(["id", "name", "revision", "created_at"]).where("school_id", "=", school.id).where("id", "=", id).where("state", "=", "active").executeTakeFirst();
       if (!source) throw new NotFoundException("Learning group unavailable.");
-      const item = await this.summary(tx, user, school, { id: source.id, name: source.name, revision: source.revision }, manager);
+      const [item] = await this.summaries(tx, school, [{ id: source.id, name: source.name, revision: source.revision }], manager);
+      if (!item) throw new NotFoundException("This learning offering is unavailable.");
       const historical = await tx.selectFrom("learning_assignment_audience as audience").innerJoin("learning_assignments as assignment", "assignment.id", "audience.assignment_id")
         .select("audience.person_id").where("audience.school_id", "=", school.id).where("audience.person_id", "=", school.actor.person_id).where("assignment.offering_id", "=", id).executeTakeFirst();
       if (!manager && !item.can_publish && !item.can_review && !item.own_enrollment && !historical) throw new ForbiddenException("This learning group is not available to your current account.");

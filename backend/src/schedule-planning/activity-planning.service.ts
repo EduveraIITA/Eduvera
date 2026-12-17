@@ -27,7 +27,7 @@ import { assessmentWorkHref, eventWorkHref } from '../workspace/canonical-applic
 import { assertSpacesNotResidential } from '../common/campus-space-use.js';
 import { readAcademicPresentation, readInstitutionPresentation } from '../institution-setup/institution-presentation.js';
 import { canonicalPresentationLocale } from '../common/institution-presentation.contracts.js';
-import { offeringAcademicContext, offeringAcademicReferences } from '../learning/learning-offering-academic.js';
+import { offeringAcademicContext, offeringAcademicContexts, offeringAcademicReferences } from '../learning/learning-offering-academic.js';
 import type { ElectiveRosterPreview, ElectiveRosterApplyReceipt } from '../learning/learning-offering-elective-roster.js';
 import { ElectiveRuleRefusal } from '../learning/learning-elective-change.contracts.js';
 import { teachingPeriodReferences } from '../common/academic-teaching-periods.js';
@@ -260,41 +260,67 @@ export class ActivityPlanningService {
   }
 
   private async view(db: PlanningDb, row: PlanRow) {
-    const periods = (await sql<PeriodRow>`SELECT *,starts_at::text,ends_at::text FROM schedule_periods WHERE version_id=${row.id}::uuid ORDER BY weekday,period_number`.execute(db)).rows;
-    const first = periods[0];
-    const personIds = (await sql<{ id: string }>`SELECT person_id AS id FROM schedule_plan_people WHERE version_id=${row.id}::uuid ORDER BY person_id`.execute(db)).rows.map(item => item.id);
-    const groupIds = (await sql<{ id: string }>`SELECT group_kind||':'||group_id::text AS id FROM schedule_plan_groups WHERE version_id=${row.id}::uuid ORDER BY group_kind,group_id`.execute(db)).rows.map(item => item.id);
-    const labBatch = row.lab_batch_id ? (await sql<{ name: string }>`SELECT name FROM participation_groups
-      WHERE school_id=${row.school_id}::uuid AND id=${row.lab_batch_id}::uuid`.execute(db)).rows[0] : null;
-    const supersessions = (await sql<{ replacement_plan_id:string;from:string;until:string|null;effective_from:Date;effective_until:Date|null;permanent:boolean }>`SELECT
-      replacement_version_id AS replacement_plan_id,(effective_from AT TIME ZONE ${row.activity_timezone})::date::text AS "from",
-      (effective_until AT TIME ZONE ${row.activity_timezone})::date::text AS until,effective_from,effective_until,
-      (effective_until IS NULL OR (${row.ends_on}::date IS NOT NULL
-        AND effective_until>=((${row.ends_on}::date+1)::timestamp AT TIME ZONE ${row.activity_timezone}))) AS permanent
-      FROM schedule_plan_supersessions WHERE school_id=${row.school_id}::uuid AND previous_version_id=${row.id}::uuid ORDER BY effective_from`.execute(db)).rows;
-    const permanent=supersessions.find(window=>window.permanent||row.recurrence_kind==='once');
-    const upcoming=supersessions.filter(window=>!window.effective_until||new Date(window.effective_until)>executionNow());
-    const pending=(await sql<{id:string}>`SELECT id FROM schedule_versions WHERE school_id=${row.school_id}::uuid
-      AND replaces_version_id=${row.id}::uuid AND state='draft'`.execute(db)).rows[0];
-    return { id: row.id, school_id: row.school_id, title: row.activity_title, purpose: row.activity_purpose,
-      description: row.activity_description, timezone: row.activity_timezone, state: row.state, revision: row.revision,
-      starts_on: row.starts_on, ends_on: row.ends_on, recurrence: row.recurrence_kind,
-      weekdays: [...new Set(periods.map(period => period.weekday))], starts_at: first?.starts_at.slice(0, 5) ?? '09:00',
-      ends_at: first?.ends_at.slice(0, 5) ?? '10:00', end_day_offset: first?.end_day_offset ?? 0,
-      space_id: first?.space_id ?? null, person_ids: personIds, group_ids: groupIds,
-      lead_person_id: row.lead_person_id, recorder_person_id: row.recorder_person_id, reviewer_person_id: row.reviewer_person_id,
-      attendance_mode: row.attendance_mode, class_section_id: row.class_section_id, term_id: row.term_id, offering_id: row.offering_id,
-      lab_batch_id: row.lab_batch_id, lab_batch_name: labBatch?.name ?? null,
-      academic_context: row.offering_id ? await offeringAcademicContext(db, row.school_id, row.offering_id) : null,
-      subject_id: first?.subject_id ?? null, source: row.planning_origin, source_ref: row.id,
-      source_href: row.planning_origin === 'academic' ? `/areas/timetable/planning?class=${row.class_section_id}&term=${row.term_id}` : null,
-      location_kind: row.location_kind, location_label: row.location_label, location_url: row.location_url,
-      replaces_version_id: row.replaces_version_id, revision_reason: row.revision_reason, superseded_on: permanent?.from ?? null,
-      replacement_windows:upcoming.slice(0,10).map(window=>({replacement_plan_id:window.replacement_plan_id,from:window.from,until:window.until})),
-      replacement_window_count:upcoming.length,pending_revision_id:pending?.id??null,
-      can_plan_change:row.planning_origin==='activity'&&row.state==='published'&&!pending
-        &&(row.recurrence_kind==='once'?supersessions.length===0:!permanent||new Date(permanent.effective_from)>executionNow()),
-      can_edit: row.planning_origin === 'activity' && row.state === 'draft', periods };
+    return (await this.views(db, [row]))[0]!;
+  }
+
+  private async views(db: PlanningDb, rows: PlanRow[]) {
+    const school = rows[0]?.school_id;
+    if (!school) return [];
+    const ids = rows.map(row => row.id);
+    const courseIds = [...new Set(rows.flatMap(row => row.offering_id ? [row.offering_id] : []))];
+    const { rows: details } = await sql<{
+      id: string; periods: PeriodRow[]; person_ids: string[]; group_ids: string[];
+      lab_batch_name: string | null; pending: string | null;
+      supersessions: Array<{ replacement_plan_id: string; from: string; until: string | null;
+        effective_from: string; effective_until: string | null; permanent: boolean }>;
+    }>`SELECT plan.id,
+      coalesce((SELECT jsonb_agg(to_jsonb(period) ORDER BY period.weekday,period.period_number)
+        FROM schedule_periods period WHERE period.version_id=plan.id),'[]') AS periods,
+      ARRAY(SELECT person_id FROM schedule_plan_people WHERE version_id=plan.id ORDER BY person_id) AS person_ids,
+      ARRAY(SELECT group_kind||':'||group_id::text FROM schedule_plan_groups WHERE version_id=plan.id ORDER BY group_kind,group_id) AS group_ids,
+      lab.name AS lab_batch_name,
+      (SELECT pending.id FROM schedule_versions pending
+        WHERE pending.school_id=plan.school_id AND pending.replaces_version_id=plan.id AND pending.state='draft') AS pending,
+      coalesce((SELECT jsonb_agg(jsonb_build_object(
+        'replacement_plan_id',supersession.replacement_version_id,
+        'from',(supersession.effective_from AT TIME ZONE plan.activity_timezone)::date::text,
+        'until',(supersession.effective_until AT TIME ZONE plan.activity_timezone)::date::text,
+        'effective_from',supersession.effective_from,'effective_until',supersession.effective_until,
+        'permanent',(supersession.effective_until IS NULL OR (plan.ends_on IS NOT NULL
+          AND supersession.effective_until>=((plan.ends_on+1)::timestamp AT TIME ZONE plan.activity_timezone)))
+        ) ORDER BY supersession.effective_from)
+        FROM schedule_plan_supersessions supersession WHERE supersession.school_id=plan.school_id AND supersession.previous_version_id=plan.id),'[]') AS supersessions
+      FROM schedule_versions plan
+      LEFT JOIN participation_groups lab ON lab.school_id=plan.school_id AND lab.id=plan.lab_batch_id
+      WHERE plan.school_id=${school}::uuid AND plan.id=ANY(${ids}::uuid[])`.execute(db);
+    const detailsById = new Map(details.map(detail => [detail.id, detail]));
+    const contexts = await offeringAcademicContexts(db, school, courseIds);
+    return rows.map(row => {
+      const detail = detailsById.get(row.id);
+      if (!detail) throw new NotFoundException('This timetable plan is unavailable.');
+      const { periods, person_ids: personIds, group_ids: groupIds, lab_batch_name, pending, supersessions } = detail;
+      const permanent=supersessions.find(window=>window.permanent||row.recurrence_kind==='once');
+      const upcoming=supersessions.filter(window=>!window.effective_until||new Date(window.effective_until)>executionNow());
+      return { id: row.id, school_id: row.school_id, title: row.activity_title, purpose: row.activity_purpose,
+        description: row.activity_description, timezone: row.activity_timezone, state: row.state, revision: row.revision,
+        starts_on: row.starts_on, ends_on: row.ends_on, recurrence: row.recurrence_kind,
+        weekdays: [...new Set(periods.map(period => period.weekday))], starts_at: periods[0]?.starts_at.slice(0, 5) ?? '09:00',
+        ends_at: periods[0]?.ends_at.slice(0, 5) ?? '10:00', end_day_offset: periods[0]?.end_day_offset ?? 0,
+        space_id: periods[0]?.space_id ?? null, person_ids: personIds, group_ids: groupIds,
+        lead_person_id: row.lead_person_id, recorder_person_id: row.recorder_person_id, reviewer_person_id: row.reviewer_person_id,
+        attendance_mode: row.attendance_mode, class_section_id: row.class_section_id, term_id: row.term_id, offering_id: row.offering_id,
+        lab_batch_id: row.lab_batch_id, lab_batch_name,
+        academic_context: row.offering_id ? contexts.get(row.offering_id) ?? null : null,
+        subject_id: periods[0]?.subject_id ?? null, source: row.planning_origin, source_ref: row.id,
+        source_href: row.planning_origin === 'academic' ? `/areas/timetable/planning?class=${row.class_section_id}&term=${row.term_id}` : null,
+        location_kind: row.location_kind, location_label: row.location_label, location_url: row.location_url,
+        replaces_version_id: row.replaces_version_id, revision_reason: row.revision_reason, superseded_on: permanent?.from ?? null,
+        replacement_windows:upcoming.slice(0,10).map(window=>({replacement_plan_id:window.replacement_plan_id,from:window.from,until:window.until})),
+        replacement_window_count:upcoming.length,pending_revision_id:pending,
+        can_plan_change:row.planning_origin==='activity'&&row.state==='published'&&!pending
+          &&(row.recurrence_kind==='once'?supersessions.length===0:!permanent||new Date(permanent.effective_from)>executionNow()),
+        can_edit: row.planning_origin === 'activity' && row.state === 'draft', periods };
+    });
   }
 
   async listPlans(user: AuthUser, schoolId: string, query: unknown) {
@@ -354,7 +380,7 @@ export class ActivityPlanningService {
   private async plansWithPresentation(rows: PlanRow[]) {
     const school = rows[0]?.school_id;
     if (!school) return [];
-    const plans = await Promise.all(rows.map(row => this.view(this.db, row)));
+    const plans = await this.views(this.db, rows);
     // A recurring school timetable can span multiple places. Only a single
     // activity carries a reviewed room across all of its occurrences.
     const spaceIds = [...new Set(plans.flatMap(plan => plan.source === 'activity' && plan.space_id ? [plan.space_id] : []))];

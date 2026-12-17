@@ -168,6 +168,11 @@ use the same approved display precedence. A course may retain its programme
 terms while using its physical campus date and clock format. A new sign-in retained non-Latin setup
 names and terminology. A sibling campus, an unrelated learner and a
 revoked timetable appointment were refused by the owning timetable API.
+The [multi-programme workload](../VERIFICATION.md#multi-programme-academic-workload)
+verified separate calendars, scoped pagination and exact replays across four
+sites, 12 programmes, 72 courses and 144 plans. The same bounded catalogue
+reads batch related records. First-page queries fell from 166 to 18 for plans
+and from 53 to 15 for courses. No migration was needed.
 Recurring timetable tests cover both gaps and repeated times for New York
 and Lord Howe. In the combined London and Perth browser journey, Today
 showed each site's local date and the recurring timetable kept distinct

@@ -1,0 +1,169 @@
+{
+  "baselineCommit": "5c00ff9c2406a3f104385010dd9a8f0a6ef14613",
+  "environment": "Isolated synthetic PostgreSQL, compiled application and local browser",
+  "rawMeasurements": [
+    "baseline.json",
+    "optimized.json"
+  ],
+  "workload": {
+    "sites": 4,
+    "programmes": 12,
+    "calendars": 12,
+    "sameNamedPeriods": 12,
+    "schoolClass": 1,
+    "courses": 72,
+    "plans": 144,
+    "published": 1
+  },
+  "results": {
+    "firstPlanPage": {
+      "baseline": {
+        "queries": [
+          166
+        ],
+        "first_ms": 22.9,
+        "median_ms": 8.85,
+        "bytes": [
+          58331
+        ]
+      },
+      "batched": {
+        "queries": [
+          18
+        ],
+        "first_ms": 18.9,
+        "median_ms": 8.2,
+        "bytes": [
+          58331
+        ]
+      }
+    },
+    "firstCoursePage": {
+      "baseline": {
+        "queries": [
+          53
+        ],
+        "first_ms": 15.8,
+        "median_ms": 10.35,
+        "bytes": [
+          18800
+        ]
+      },
+      "batched": {
+        "queries": [
+          15
+        ],
+        "first_ms": 15.6,
+        "median_ms": 7.15,
+        "bytes": [
+          18800
+        ]
+      }
+    },
+    "programmeCatalogue": {
+      "baseline": {
+        "queries": [
+          9
+        ],
+        "first_ms": 3.6,
+        "median_ms": 3.5,
+        "bytes": [
+          5566
+        ]
+      },
+      "batched": {
+        "queries": [
+          9
+        ],
+        "first_ms": 6.3,
+        "median_ms": 4.4,
+        "bytes": [
+          5566
+        ]
+      }
+    },
+    "exactCourse": {
+      "baseline": {
+        "queries": [
+          16
+        ],
+        "first_ms": 6.2,
+        "median_ms": 4.65,
+        "bytes": [
+          1552
+        ]
+      },
+      "batched": {
+        "queries": [
+          14
+        ],
+        "first_ms": 8.1,
+        "median_ms": 6.65,
+        "bytes": [
+          1552
+        ]
+      }
+    },
+    "exactPlan": {
+      "baseline": {
+        "queries": [
+          12
+        ],
+        "first_ms": 2.3,
+        "median_ms": 2.1,
+        "bytes": [
+          2319
+        ]
+      },
+      "batched": {
+        "queries": [
+          8
+        ],
+        "first_ms": 5,
+        "median_ms": 2.75,
+        "bytes": [
+          2319
+        ]
+      }
+    }
+  },
+  "ciQueryCeilings": {
+    "firstPlanPage": 30,
+    "firstCoursePage": 25
+  },
+  "checks": {
+    "backend": {
+      "workload": 1,
+      "regressions": 52,
+      "typecheck": "passed",
+      "build": "passed",
+      "standardBuildLockRevision": 639,
+      "schemaMigration": "none"
+    },
+    "mobile": {
+      "focusedLearningOfferingTests": 18
+    },
+    "browser": {
+      "mixedPresentationRepeat": 1,
+      "receipt": "browser-receipt.json",
+      "export": "Prior verified web export, with identical client source, against the newly compiled API",
+      "captures": [
+        "02-campus-format-review-1024.png",
+        "02-campus-format-review-320.png",
+        "02-campus-format-review-393.png",
+        "06-institution-format-restored-393.png"
+      ]
+    }
+  },
+  "measurementLimit": "Eight serial loopback requests per endpoint. The API process was restarted while PostgreSQL stayed running. Tenant and endpoint mix are synthetic. Elapsed times are observational.",
+  "releaseScope": {
+    "testerPreview8082": "HTTP 200, kept separate",
+    "productionDeployment": "not performed",
+    "nativeRuntime": "not run for this slice",
+    "simulationRuntime": "out of scope"
+  },
+  "references": [
+    "https://www.postgresql.org/docs/17/queries-table-expressions.html#QUERIES-LATERAL",
+    "https://www.postgresql.org/docs/17/using-explain.html"
+  ]
+}
