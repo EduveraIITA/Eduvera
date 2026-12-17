@@ -1,0 +1,28 @@
+{
+  "recorded_at_utc": "2026-12-17T17:01:50+00:00",
+  "scope": "Synthetic compiled HTTP and selected-world calendar exports",
+  "reproduced_before": "A 23:00 Honolulu period was exported at 23:00 UTC on the schedule date",
+  "accepted_export": "Daily Plan and recurring periods export 09:00–09:45 UTC on the following day",
+  "scope_guards": [
+    "Administrator",
+    "Assigned teacher",
+    "Enrolled learner",
+    "Unauthorized portal rejection",
+    "Legacy institution time fallback"
+  ],
+  "retention": "Campus time-zone edits retain the accepted interval and UID. Branch-only cancellation removes the branch export while Live and the sibling keep the original period.",
+  "verification": {
+    "http_suite_passed": 5,
+    "captured_world_schedule_passed": 1,
+    "ical_unit_passed": 2,
+    "backend_typecheck": "passed",
+    "backend_build": "passed",
+    "simulation_revision": 613,
+    "simulation_lock": "sha256:1215ca015e5efd5b6435018ece5084dcb0eb0cdf973f8b0485ee2aa687248b64"
+  },
+  "remaining_acceptance": [
+    "Production subscription delivery",
+    "Native calendar import",
+    "Campus-specific closures and wider multi-site scheduling"
+  ]
+}

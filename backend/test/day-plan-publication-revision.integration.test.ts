@@ -25,6 +25,11 @@ import { bindSimulationResources, unbindSimulationResources } from "../src/commo
 import { ExecutionEffectRouter } from "../src/campus-model-core/execution-effects.runtime.js";
 import { EXECUTION_EFFECT_KINDS } from "../src/campus-model-core/execution-effects.contracts.js";
 import { localInstantChoices } from "../src/schedule-planning/shared-recurrence.js";
+import { CalendarIntegrationsService } from "../src/calendar-integrations/calendar-integrations.service.js";
+import { AssessmentsService } from "../src/assessments/assessments.service.js";
+import { CampusDatesService } from "../src/campus-dates/campus-dates.service.js";
+import { CampusDatesModel } from "../src/campus-dates/campus-dates.model.js";
+import { campusOperationsServices } from "./campus-operations.test-support.js";
 
 const enabled = process.env.TEST_DATABASE_ISOLATED === "true";
 const source = enabled ? requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL) : "postgresql://invalid.invalid/pub_revision_owner_unused_test";
@@ -38,7 +43,12 @@ describe.skipIf(!enabled)("published day-plan identity under accepted teaching c
   it("preserves exact accepted cover and baseline through acknowledgement, draft/save/discard in Live and a captured world", async () => {
     const f = await createTeachingSessionFixture(db), topology = resourceLoanServices(db).topology;
     const timezone = "America/New_York";
-    const campus = await topology.createCampus(f.owner, f.schoolId, { name: "Teaching campus", code: "TEACH", campus_type: "main", is_primary: true, timezone }, teachingRequest(f.owner));
+    const main = await topology.createCampus(f.owner, f.schoolId, {
+      name: "Institution headquarters", code: "HQ", campus_type: "main", is_primary: true, timezone: "UTC",
+    }, teachingRequest(f.owner));
+    const campus = await topology.createCampus(f.owner, f.schoolId, {
+      name: "Teaching campus", code: "TEACH", campus_type: "branch", parent_campus_id: main.id, timezone,
+    }, teachingRequest(f.owner));
     const place = await topology.createSpace(f.owner, f.schoolId, { campus_id: campus.id, name: "Seminar 101", code: "S101", kind: "classroom" }, teachingRequest(f.owner));
     const now = `${f.date}T07:30:00.000Z`;
     const run = <T>(operation: () => Promise<T>) => executionEnvironmentStorage.run(createLiveExecutionEnvironment({ institution_id: f.schoolId,
@@ -68,6 +78,20 @@ describe.skipIf(!enabled)("published day-plan identity under accepted teaching c
       operating_timezone: timezone, operating_starts_at: new Date(startsAt), operating_ends_at: new Date(endsAt) };
     const effective = async (database: DatabaseService) => (await effectiveSchedule(database, f.schoolId, f.date)).filter(row => row.class_section_id === f.classId);
     expect((await run(() => effective(db)))[0]).toMatchObject(expected);
+    const verifyExport = async (database: DatabaseService, present: boolean) => {
+      const { core, events, school } = classPracticeServices(database);
+      const calendar = new CalendarIntegrationsService(database, school, new AssessmentsService(database, events),
+        campusOperationsServices(database).events, new CampusDatesService(database, new CampusDatesModel(core, core, core), core));
+      const { body } = await calendar.export(teachingRequest(f.otherTeacher), { portal: "teacher", from: f.date, to: f.date });
+      if (!present) {
+        expect(body).not.toContain(`UID:period-${period.id}-${f.date}@edura`);
+        return;
+      }
+      const event = body.split("BEGIN:VEVENT").find(value => value.includes(`UID:period-${period.id}-${f.date}@edura`));
+      const utc = (instant: string) => instant.replace(/[-:]/g, "").replace(".000Z", "Z");
+      expect(event).toContain(`DTSTART:${utc(startsAt)}\r\n`);
+      expect(event).toContain(`DTEND:${utc(endsAt)}\r\n`);
+    };
     const verifyTimetableCampus = async (database: DatabaseService, dayPlans: DayPlanService, name: string) => {
       expect(await dayPlans.options(f.owner, f.schoolId, f.date)).toMatchObject({
         period_places: expect.arrayContaining([expect.objectContaining({ id: place.id, label: `${name} › Seminar 101 (S101)` })]),
@@ -85,6 +109,7 @@ describe.skipIf(!enabled)("published day-plan identity under accepted teaching c
       });
     };
     await run(() => verifyTimetableCampus(db, f.dayPlans, 'Teaching campus'));
+    await run(() => verifyExport(db, true));
     expect((await run(() => live.context.sources(db, f.learner.actor, f.date))).sources[0]).toMatchObject({ is_cover: true, scheduled_teacher_id: f.otherTeacher.id });
     const draftCycle = async (database: DatabaseService, dayPlans: DayPlanService) => {
       const opened = await dayPlans.start(teachingRequest(f.owner), { school_id: f.schoolId, class_section_id: f.classId, date: f.date, idempotency_key: randomUUID() });
@@ -137,6 +162,7 @@ describe.skipIf(!enabled)("published day-plan identity under accepted teaching c
         await world.database.updateTable('institution_campuses').set({ name: 'Branch teaching campus', timezone: 'America/Los_Angeles' })
           .where('school_id', '=', f.schoolId).where('id', '=', campus.id).execute();
         await verifyTimetableCampus(world.database, world.dayPlans, 'Branch teaching campus');
+        await verifyExport(world.database, true);
         expect((await effective(world.database))[0]).toMatchObject(expected);
       });
       await world.run(async () => {
@@ -166,6 +192,7 @@ describe.skipIf(!enabled)("published day-plan identity under accepted teaching c
           periods: original.map(row => ({ ...row, cancelled: true })), reason: "Cancel the existing period", notice: "" });
         await world.dayPlans.publish(req, draft.id, { ...command(), expected_revision: corrected.revision });
         expect((await effective(world.database))[0]).toMatchObject({ cancelled: true });
+        await verifyExport(world.database, false);
         await world.database.updateTable("staff_responsibility_assignments").set({ status: "revoked" })
           .where("id", "=", assigned.id).execute();
         await expect(readCampusTermWindow(world.database, appointee, f.schoolId, f.termId, campus.id)).rejects.toThrow("appointment");
@@ -180,6 +207,8 @@ describe.skipIf(!enabled)("published day-plan identity under accepted teaching c
       }
       await run(() => verifyTimetableCampus(db, f.dayPlans, 'Teaching campus'));
       await sibling.run(() => verifyTimetableCampus(sibling.database, sibling.dayPlans, 'Teaching campus'));
+      await run(() => verifyExport(db, true));
+      await sibling.run(() => verifyExport(sibling.database, true));
       expect((await run(() => effective(db)))[0]).toMatchObject(expected);
       expect((await sibling.run(() => effective(sibling.database)))[0]).toMatchObject(expected);
       expect((await sql<{ revision: number }>`SELECT revision FROM day_plans WHERE id=${started.id}::uuid`.execute(db)).rows[0]?.revision).toBe(liveRevision);

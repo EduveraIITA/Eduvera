@@ -193,6 +193,13 @@ stored clock retain the existing date and time fallback. The plan shows the
 zone beside the affected period. Site-specific working days and closures are
 still a separate scheduling concern.
 
+Calendar exports and eligible subscriptions use the same effective period instants
+for recurring and one-day plans. The requested range selects scheduled civil
+dates. A period can export on the next UTC date. The export retains its period
+identifier and existing visibility checks. Older periods without accepted clocks
+use the institution time conversion. The iCalendar serializer writes absolute
+times as UTC. [RFC 5545 date-time format](https://www.rfc-editor.org/rfc/rfc5545#section-3.3.5).
+
 ### Course rosters and reviewed elective changes
 
 Academic Structure opens the Courses view of the learning catalogue. It

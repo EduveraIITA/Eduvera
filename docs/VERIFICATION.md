@@ -574,6 +574,19 @@ runtime, rendered Simulation and wider multi-site closures and coverage remain
 open.
 [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/daily-plan-operating-clocks/).
 
+### Calendar export uses accepted timetable clocks
+
+A compiled HTTP regression published one-day and recurring periods at 23:00
+Honolulu time for an institution using UTC. Both exported at 09:00 UTC on the
+following day and kept the same UID after editing the campus time zone. The
+one-day period matched across the administrator, assigned teacher and enrolled
+learner. The legacy slot retained the institution conversion, and unauthorized
+role scopes were refused. The captured-world test checked the substitute’s
+export after a branch clock edit and cancellation. Live and the sibling still
+exported the original accepted period. The export used an isolated database.
+Production subscriptions and native calendar import were outside this run.
+[Verification receipt](../artifacts/beta-polish-local/international-operations/calendar-export-operating-clocks/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

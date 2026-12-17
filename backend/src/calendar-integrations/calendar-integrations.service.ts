@@ -10,6 +10,7 @@ import {AssessmentsService} from '../assessments/assessments.service.js';
 import {CampusDatesService} from '../campus-dates/campus-dates.service.js';
 import {CampusEventsService} from '../campus-events/campus-events.service.js';
 import {SchoolService} from '../school/school.service.js';
+import {effectiveTeacherSchedule} from '../day-plans/schedule.js';
 import {serializeCalendar,type ICalendarEvent} from './ical.js';
 import { captureSimulationProviderEffect, selectedSimulationResources } from '../common/simulation-resources.js';
 
@@ -170,13 +171,11 @@ export class CalendarIntegrationsService {
     if(scope.portal==='principal' && !includeInstitutionTimetable)return [];
     const rows=(await sql<{id:string;date:string;starts_at:Date;ends_at:Date;title:string;room:string;class_name:string;period_number:number;plan_version:number|null}>`
       SELECT schedule.id,day::date::text AS date,
-        ((day::date+schedule.starts_at) AT TIME ZONE school.timezone) AS starts_at,
-        ((day::date+schedule.ends_at) AT TIME ZONE school.timezone) AS ends_at,
+        schedule.effective_starts_at AS starts_at,schedule.effective_ends_at AS ends_at,
         COALESCE(subject.name,NULLIF(schedule.title,''),'School period') AS title,schedule.room,
         'Class '||section.grade||section.section AS class_name,schedule.period_number,schedule.plan_version
       FROM generate_series(${from}::date,${to}::date,'1 day') day
-      JOIN schools school ON school.id=${scope.schoolId}::uuid
-      CROSS JOIN LATERAL effective_school_schedule(${scope.schoolId}::uuid,day::date) schedule
+      CROSS JOIN LATERAL (${effectiveTeacherSchedule(scope.schoolId, sql`day::date`)}) schedule
       JOIN class_sections section ON section.id=schedule.class_section_id
       LEFT JOIN subjects subject ON subject.id=schedule.subject_id
       WHERE NOT schedule.cancelled AND schedule.slot_type<>'break'
@@ -184,7 +183,7 @@ export class CalendarIntegrationsService {
           OR (${scope.portal} IN ('parent','student') AND EXISTS(SELECT 1 FROM enrollments enrollment JOIN academic_terms term ON term.id=enrollment.term_id
             WHERE enrollment.student_id=${scope.studentId}::uuid AND enrollment.class_section_id=schedule.class_section_id
               AND enrollment.term_id=schedule.term_id AND enrollment.is_active AND enrollment.enrolled_on<=day::date AND day::date BETWEEN term.starts_on AND term.ends_on)))
-      ORDER BY day,schedule.starts_at,schedule.period_number`.execute(this.db)).rows;
+      ORDER BY day,schedule.effective_starts_at,schedule.period_number`.execute(this.db)).rows;
     return rows.map(row=>({uid:`period-${row.id}-${row.date}@edura`,title:scope.portal==='teacher'||scope.portal==='principal'?`${row.title} · ${row.class_name}`:row.title,
       description:`Period ${row.period_number}. Open ThatCampus for current school details.`,location:row.room,start:row.starts_at,end:row.ends_at,sequence:row.plan_version??0}));
   }

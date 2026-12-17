@@ -13,6 +13,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { hashPassword } from "../src/auth/password.js";
 import { DatabaseService } from "../src/database/database.service.js";
 import { createClassPracticeFixture } from "./class-practice.test-support.js";
+import { resourceLoanServices } from "./resource-loans.test-support.js";
+import { teachingDay, teachingRequest } from "./teaching-sessions.test-support.js";
 import { IsolatedAppHttp } from "./isolated-app-http.test-support.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
 
@@ -52,6 +54,7 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Calendar export a
     const text = await exported.text();
     expect(text).toContain("SUMMARY:Winter Science Showcase\r\n");
     expect(text).toContain("SUMMARY:Science workshop");
+    expect(text).toContain(`DTSTART:${nextDay.replaceAll("-", "")}T120000Z\r\n`);
     expect(text).toContain(`UID:campus-date-${published.id}@thatcampus\r\n`);
     expect(text).toContain(`DTEND;VALUE=DATE:${nextDay.replaceAll("-", "")}\r\n`);
     expect(await (await learner.request(path + `student&student_id=${f.learner.id}`)).text()).toContain("SUMMARY:Science workshop");
@@ -61,6 +64,71 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Calendar export a
     expect((await owner.request(path + "teacher")).status).toBe(403);
     expect((await owner.request(path + `student&student_id=${f.learner.id}`)).status).toBe(403);
     expect(await owner.json("/api/v1/calendar-connections?portal=principal")).toMatchObject({ subscription_available: false });
+  });
+
+  it("exports the accepted room clock across midnight and after a campus clock change", async () => {
+    const f = fixture, owner = app.session(), learner = app.session(), teacher = app.session();
+    await owner.login(f.owner.username, password, f.schoolId);
+    await learner.login(f.learner.actor.username, password, f.schoolId);
+    await teacher.login(f.teacher.username, password, f.schoolId);
+    const topology = resourceLoanServices(db).topology, request = teachingRequest(f.owner);
+    const main = await topology.createCampus(f.owner, f.schoolId, {
+      name: "Institution headquarters", code: "HQ", campus_type: "main", is_primary: true, timezone: "UTC",
+    }, request);
+    const campus = await topology.createCampus(f.owner, f.schoolId, {
+      name: "Pacific teaching site", code: "PAC", campus_type: "branch", parent_campus_id: main.id, timezone: "Pacific/Honolulu",
+    }, request);
+    const room = await topology.createSpace(f.owner, f.schoolId, {
+      campus_id: campus.id, name: "Pacific seminar room", code: "PAC-01", kind: "classroom",
+    }, request);
+    const date = teachingDay(f.date, 3);
+    const command = () => ({ school_id: f.schoolId, idempotency_key: randomUUID() });
+    const draft = await owner.json<{ id: string; revision: number }>("/api/v1/day-plans/", "POST", {
+      ...command(), date, class_section_id: f.classId,
+    });
+    const saved = await owner.json<{ revision: number }>(`/api/v1/day-plans/${draft.id}/save/`, "POST", {
+      ...command(), expected_revision: draft.revision, reason: "Test a cross-date publication", notice: "", periods: [{
+        period_number: 1, starts_at: "23:00", ends_at: "23:45", title: "Pacific seminar", slot_type: "class",
+        room: room.name, space_id: room.id, teacher_user_id: f.teacher.id, cancelled: false, materials: [],
+      }],
+    });
+    await owner.json(`/api/v1/day-plans/${draft.id}/publish/`, "POST", { ...command(), expected_revision: saved.revision });
+    const recurringDate = teachingDay(f.date, 5);
+    const recurrence = { starts_on: recurringDate, ends_on: teachingDay(recurringDate, 6) };
+    const recurring = await owner.json<{ id: string; revision: number }>("/api/v1/schedule-planning/drafts/", "POST", {
+      ...command(), ...recurrence, class_section_id: f.classId, term_id: f.termId,
+    });
+    const recurringSaved = await owner.json<{
+      revision: number;
+    }>(`/api/v1/schedule-planning/${recurring.id}/save/`, "POST", {
+      ...command(), ...recurrence, expected_revision: recurring.revision, periods: [{
+        id: randomUUID(), weekday: new Date(recurringDate + "T12:00:00Z").getUTCDay() || 7, period_number: 1,
+        starts_at: "23:00", ends_at: "23:45", title: "Pacific recurring seminar", slot_type: "class",
+        room: room.name, space_id: room.id, teacher_user_id: f.teacher.id, subject_id: null,
+      }],
+    });
+    await owner.json(`/api/v1/schedule-planning/${recurring.id}/publish/`, "POST",
+      { ...command(), expected_revision: recurringSaved.revision });
+    const calendar = async (session: typeof owner, portal: string, civilDate = date, title = "Pacific seminar") => {
+      const response = await session.request(`/api/v1/calendar-connections/export.ics?from=${civilDate}&to=${civilDate}&portal=` + portal);
+      const text = await response.text();
+      expect(response.status, text).toBe(200);
+      const period = text.split("BEGIN:VEVENT").find(event => event.includes(`SUMMARY:${title}`));
+      const next = teachingDay(civilDate, 1).replaceAll("-", "");
+      expect(period).toContain(`DTSTART:${next}T090000Z\r\n`);
+      expect(period).toContain(`DTEND:${next}T094500Z\r\n`);
+      return period?.match(/UID:[^\r]+/)?.[0];
+    };
+    const uid = await calendar(owner, "principal");
+    expect(uid).toContain("@edura");
+    expect(await calendar(teacher, "teacher")).toBe(uid);
+    expect(await calendar(learner, `student&student_id=${f.learner.id}`)).toBe(uid);
+    const recurringUid = await calendar(owner, "principal", recurringDate, "Pacific recurring seminar");
+    expect(recurringUid).toContain("@edura");
+    await db.updateTable("institution_campuses").set({ timezone: "Pacific/Kiritimati" })
+      .where("school_id", "=", f.schoolId).where("id", "=", campus.id).execute();
+    expect(await calendar(owner, "principal")).toBe(uid);
+    expect(await calendar(owner, "principal", recurringDate, "Pacific recurring seminar")).toBe(recurringUid);
   });
 
   it("keeps the same founder person and operating areas after a self-appointment draft", async () => {

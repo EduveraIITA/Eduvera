@@ -122,8 +122,9 @@ dated primary campus supplies the zone. Conflict checks compare accepted instant
 across civil dates, and the published arrangement displays the zones it used.
 Daily Plan now retains the operating clock for each published period and checks
 room, class and teacher conflicts across civil dates. The draft and published
-plan show the applicable zone per period. Site closures and wider multi-site
-operational coverage remain open.
+plan show the applicable zone per period. Calendar exports use the same retained
+instants and preserve the selected schedule date and audience. Site closures and
+wider multi-site operational coverage remain open.
 Calendar and saved Attendance now use the member-safe institution regional format
 for month display. An institution can choose the first weekday independently or
 use the regional order. Both grids retain the same civil dates. Teaching patterns
