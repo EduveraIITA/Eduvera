@@ -459,6 +459,24 @@ web, iOS and Android Expo exports, and conformance revision 606 passed. Native
 runtime and rendered Simulation remain open. The calendar format is institution-wide on these cross-site screens.
 [Receipt and captures](../artifacts/beta-polish-local/international-operations/regional-calendar-display/).
 
+### First Attendance campus clock
+
+A compiled HTTP and browser run used an institution in UTC−12 and a campus in
+Pacific/Kiritimati. Their dates differed. Attendance setup chose the class's
+campus weekday and exact teaching period, and a repeated request reused the
+same class, roster and slot. The existing Attendance screen opened on the campus
+date, let the owner submit a mark, and showed the submitted register after
+reload. The stored mark used the campus date. Captures cover 320, 393 and 1,024 px.
+A London/Perth service test also checked the projected recurring slot's UTC
+instant, both daily availability readers, and the retained register interval
+after a campus clock edit. The selected-world test exercised a campus midnight
+on virtual time and checked Live and sibling rosters, slots and retained records.
+All 51 focused backend tests passed, including the compiled HTTP suite and the
+isolated world cases. Backend type check, build and conformance 607 passed. The
+browser used the previously verified Expo export because the checkpoint changes
+backend behavior. Native runtime and rendered Simulation remain open.
+[Browser receipt and captures](../artifacts/beta-polish-local/international-operations/first-attendance-campus-clock/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

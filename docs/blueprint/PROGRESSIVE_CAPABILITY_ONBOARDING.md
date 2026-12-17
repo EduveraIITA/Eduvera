@@ -336,8 +336,15 @@ needed and returns to the same outcome after it is supplied.
 In first Attendance setup, a selected class keeps its own teaching calendar and
 exact period. New classes in this flow inherit the institution calendar. The
 setup asks for review when that calendar has several applicable periods and
-retains the same class, period and roster on repeat submissions. The return link
-uses the first selected weekday within the period. The ordinary Timetable
+retains the same class, period and roster on repeat submissions. A selected
+class with a primary placement uses the campus clock for the first civil day,
+weekday, and the initial timetable projection. An unplaced class uses the
+institution clock. The return link uses the first selected weekday within the
+teaching period. If that date would use another campus clock after a dated
+placement change, review a different date or use Timetable. Register readiness,
+recording and the compatibility queues use the dated class clock and keep the
+original bounds when a register already has a retained occurrence. Authority
+checks keep their institution and dated assignment rules. The ordinary Timetable
 activity flow continues to support roll call for groups and people without a
 formal class.
 

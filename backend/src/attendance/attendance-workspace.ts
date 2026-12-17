@@ -1,3 +1,4 @@
+import { dailyRegisterClock } from "./daily-register-clock.js";
 import { dailyRegisterDeadline } from '../operating-rules/campus-daily-register-deadline.js';
 import { sql, type Kysely, type Transaction } from "kysely";
 import type { Database } from "../database/types.js";
@@ -33,6 +34,7 @@ export interface AttendanceClassWorkspace {
   campus_id?: string | null;
   campus_label?: string | null;
   daily_occurs_at?: Date;
+  operating_timezone?: string;
   submission_due_at?: Date;
   submission_escalates_at?: Date;
 }
@@ -48,7 +50,7 @@ export async function attendanceDayPolicy(
     actor_scheduled: boolean;
     submitted_by_name: string | null;
   }>`
-    SELECT ${date}::date <= (${executionNow()}::timestamptz AT TIME ZONE school.timezone)::date AS completed,
+    SELECT ${date}::date <= (${executionNow()}::timestamptz AT TIME ZONE clock.timezone)::date AS completed,
       EXISTS (
         SELECT 1 FROM effective_school_schedule(${schoolId}::uuid,${date}::date) slot
         WHERE slot.class_section_id=${classId}::uuid AND slot.term_id=${termId}::uuid
@@ -69,6 +71,7 @@ export async function attendanceDayPolicy(
       END AS actor_scheduled,
       CASE WHEN actor.id IS NOT NULL THEN trim(concat_ws(' ',actor.first_name,actor.last_name)) END AS submitted_by_name
     FROM schools school
+    CROSS JOIN LATERAL (${dailyRegisterClock(sql`school.id`, sql`${classId}`, sql`${termId}`, sql`${date}`, sql`school.timezone`)}) clock
     LEFT JOIN attendance_registers reg ON reg.school_id=school.id AND reg.class_section_id=${classId}::uuid
       AND reg.term_id=${termId}::uuid AND reg.date=${date}::date
     LEFT JOIN users actor ON actor.id=reg.submitted_by
@@ -146,25 +149,26 @@ export async function attendanceWorkspace(
         )
       END AS submission_authorized,
       COALESCE(l.instructional_slots,0)>0 AS instructional,
-      ${date}::date <= (${executionNow()}::timestamptz AT TIME ZONE school.timezone)::date AS date_open,
-      (${date}::date <= (${executionNow()}::timestamptz AT TIME ZONE school.timezone)::date
+      ${date}::date <= (${executionNow()}::timestamptz AT TIME ZONE clock.timezone)::date AS date_open,
+      (${date}::date <= (${executionNow()}::timestamptz AT TIME ZONE clock.timezone)::date
         AND COALESCE(l.instructional_slots,0)>0
         AND COALESCE(r.student_count,0)>0
         AND (${role}='admin' OR COALESCE(l.substitute,false) OR staff_has_class_permission(${schoolId}::uuid,${userId}::uuid,'attendance.record',cs.id,${date}::date))) AS can_mark,
       CASE
-        WHEN ${date}::date > (${executionNow()}::timestamptz AT TIME ZONE school.timezone)::date THEN 'Attendance opens on the selected date.'
+        WHEN ${date}::date > (${executionNow()}::timestamptz AT TIME ZONE clock.timezone)::date THEN 'Attendance opens on the selected date.'
         WHEN COALESCE(l.instructional_slots,0)=0 THEN 'No attendance is required because this class has no scheduled lesson.'
         WHEN COALESCE(r.student_count,0)=0 THEN 'No enrolled students require attendance for this date.'
         WHEN ${role}<>'admin' AND NOT COALESCE(l.substitute,false) AND NOT staff_has_class_permission(${schoolId}::uuid,${userId}::uuid,'attendance.record',cs.id,${date}::date) THEN 'Your assignment does not allow recording attendance for this class on this date.'
         ELSE NULL
       END AS availability_reason
       ${includeDailyDeadline ? sql`,deadline_campus.id AS campus_id,deadline_campus.name AS campus_label,
-        ((${date}::date + COALESCE(l.starts_at,time '12:00')) AT TIME ZONE school.timezone) AS daily_occurs_at,
+        ((${date}::date + COALESCE(l.starts_at,time '12:00')) AT TIME ZONE clock.timezone) AS daily_occurs_at,
         deadline.due_at AS submission_due_at,deadline.due_at
         +make_interval(mins => COALESCE(deadline_institution.attendance_overdue_escalation_minutes,60)) AS submission_escalates_at` : sql``}
     FROM class_sections cs JOIN schools school ON school.id=cs.school_id
     JOIN academic_terms t ON t.school_id=cs.school_id AND t.academic_year=cs.academic_year
       AND t.calendar_id IS NOT DISTINCT FROM cs.calendar_id AND t.period_kind='teaching'
+    CROSS JOIN LATERAL (${dailyRegisterClock(sql`school.id`, sql`cs.id`, sql`t.id`, sql`${date}`, sql`school.timezone`)}) clock
     LEFT JOIN lessons l ON l.class_section_id=cs.id AND l.term_id=t.id
     LEFT JOIN records r ON r.class_section_id=cs.id AND r.term_id=t.id
     LEFT JOIN attendance_registers reg ON reg.class_section_id=cs.id AND reg.term_id=t.id AND reg.date=${date}::date

@@ -1,3 +1,5 @@
+import { attendanceDayPolicy, attendanceWorkspace as loadAttendanceWorkspace } from "../src/attendance/attendance-workspace.js";
+import { executionEnvironmentStorage } from "../src/campus-model-core/execution-time.runtime.js";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { ensureOperationalStaffProfile } from "../src/staff-operations/operational-staff-profile.js";
@@ -70,6 +72,77 @@ function discoverRegisters(user: AuthUser) {
 }
 
 describe.skipIf(!enabled)("progressive Attendance canonical identity bridge", () => {
+  it("opens the campus day across midnight and preserves the accepted register clock", async () => {
+    const { user, schoolId } = await founder();
+    // Start after the founder account became effective and use a Sunday in UK winter.
+    const year = new Date().getUTCFullYear() + 1;
+    const december = `${year}-12-07`;
+    const sunday = datePlusDays(december, (7 - new Date(`${december}T12:00:00Z`).getUTCDay()) % 7);
+    const monday = datePlusDays(sunday, 1);
+    const instant = new Date(`${sunday}T16:30:00.000Z`);
+    const live = createLiveExecutionEnvironment({ institution_id: schoolId, clock: { now: () => instant, nowIso: () => instant.toISOString() } });
+    const run = <T>(work: () => Promise<T>) => executionEnvironmentStorage.run(live, work);
+    await db.updateTable("schools").set({ timezone: "Europe/London" }).where("id", "=", schoolId).execute();
+    const campus = await db.insertInto("institution_campuses").values({
+      school_id: schoolId, campus_type: "branch", code: "PER", name: "Perth", timezone: "Australia/Perth",
+      parent_campus_id: null, created_by: user.id, updated_by: user.id,
+    }).returning("id").executeTakeFirstOrThrow();
+    const term = await db.insertInto("academic_terms").values({
+      school_id: schoolId, name: "December block", academic_year: String(year),
+      starts_on: datePlusDays(institutionLocalDate("Europe/London"), -7), ends_on: `${year}-12-31`, attendance_threshold: "75", is_active: true,
+    }).returning("id").executeTakeFirstOrThrow();
+    const group = await db.insertInto("class_sections").values({
+      school_id: schoolId, grade: "Digital Design", section: "A", academic_year: String(year),
+    }).returning("id").executeTakeFirstOrThrow();
+    await db.insertInto("class_campus_placements").values({
+      school_id: schoolId, class_section_id: group.id, campus_id: campus.id, home_space_id: null, assigned_by: user.id,
+      effective_from: monday, effective_until: null,
+    }).execute();
+    const input = { existing_class_id: group.id, participant_names: ["Perth Learner"],
+      responsible: { kind: "current_user", self_teaches: true }, session: { starts_at: "09:00", ends_at: "10:00" } };
+    const configured = await run(() => setup.setupAttendance(user, schoolId, input, request(user)));
+    expect(configured).toMatchObject({
+      resources: { term_id: term.id, class_section_id: group.id },
+      destination: `/areas/attendance/registers?class_section_id=${group.id}&date=${monday}`,
+      readiness: { status: "working", operation: { scope: { id: group.id, date: monday } } },
+    });
+    const slot = await db.selectFrom("timetable_slots").select(["id", "weekday"]).where("class_section_id", "=", group.id).executeTakeFirstOrThrow();
+    expect(slot.weekday).toBe(1);
+    expect((await sql<{ starts_at: Date }>`SELECT occurrence.starts_at
+      FROM campus_model_schedule_occurrences occurrence JOIN campus_model_events event ON event.id=occurrence.change_event_id
+      WHERE event.school_id=${schoolId}::uuid AND event.source_record_id=${slot.id}::text AND occurrence.occurrence_date=${monday}::date`.execute(db)).rows
+      .map(row => row.starts_at.toISOString())).toEqual([`${monday}T01:00:00.000Z`]);
+    expect(await run(() => attendanceDayPolicy(db, schoolId, group.id, term.id, monday))).toMatchObject({ completed: true, instructional: true });
+    expect(await run(() => attendanceDayPolicy(db, schoolId, group.id, term.id, sunday))).toMatchObject({ instructional: false });
+    expect(await run(() => loadAttendanceWorkspace(db, schoolId, user.id, "admin", monday))).toMatchObject([{ date_open: true, can_mark: true }]);
+    const registerList = new ResponsibilityAttendanceRepository(applicationDb);
+    expect(await run(() => registerList.dailyRegisters({ school_id: schoolId, date: monday,
+      access: { view_all: true, record_all: true, view_class_ids: [], record_class_ids: [] },
+    }))).toMatchObject([{ date_open: true, can_mark: true, operating_timezone: "Australia/Perth" }]);
+    const bridge = new AcademicParticipationBridge(applicationDb, attendanceKernel);
+    const register = await run(() => bridge.prepareDaily(user, schoolId, group.id, monday, true));
+    expect(register.context).toMatchObject({ timezone: "Australia/Perth", starts_at: new Date(`${sunday}T16:00:00.000Z`), ends_at: new Date(`${monday}T16:00:00.000Z`) });
+    await db.updateTable("institution_campuses").set({ timezone: "Pacific/Auckland" }).where("id", "=", campus.id).execute();
+    const reopened = await run(() => bridge.prepareDaily(user, schoolId, group.id, monday, true));
+    expect(reopened.register_id).toBe(register.register_id);
+    expect(reopened.context).toMatchObject({ timezone: register.context.timezone, starts_at: register.context.starts_at, ends_at: register.context.ends_at });
+    const destination = await db.insertInto("institution_campuses").values({
+      school_id: schoolId, campus_type: "branch", code: "LON", name: "London", timezone: "Europe/London",
+      parent_campus_id: null, created_by: user.id, updated_by: user.id,
+    }).returning("id").executeTakeFirstOrThrow();
+    await db.updateTable("class_campus_placements").set({ effective_until: monday }).where("class_section_id", "=", group.id).execute();
+    await db.insertInto("class_campus_placements").values({
+      school_id: schoolId, class_section_id: group.id, campus_id: destination.id, home_space_id: null, assigned_by: user.id,
+      effective_from: datePlusDays(monday, 1), effective_until: null,
+    }).execute();
+    await expect(run(() => setup.setupAttendance(user, schoolId, { ...input, participant_names: ["Unaccepted Learner"],
+      session: { ...input.session, weekdays: [2] },
+    }, request(user)))).rejects.toThrow("The first register falls under a different campus clock.");
+    expect(await db.selectFrom("timetable_slots").select("id").where("class_section_id", "=", group.id).execute()).toEqual([{ id: slot.id }]);
+    expect(await db.selectFrom("enrollments").select("student_id").where("class_section_id", "=", group.id).execute())
+      .toEqual([{ student_id: configured.resources.student_ids[0]! }]);
+  });
+
   it("uses a selected class’s exact calendar and starts new classes on the inherited calendar", async () => {
     const { user, schoolId } = await founder();
     const date = institutionLocalDate("Asia/Kolkata");

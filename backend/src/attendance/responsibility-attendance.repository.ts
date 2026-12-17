@@ -1,3 +1,5 @@
+import { executionNow } from "../campus-model-core/execution-time.runtime.js";
+import { dailyRegisterClock } from "./daily-register-clock.js";
 import { Injectable } from "@nestjs/common";
 import { sql } from "kysely";
 import { DatabaseService } from "../database/database.service.js";
@@ -33,9 +35,9 @@ export class ResponsibilityAttendanceRepository {
   async dailyRegisters(input: {
     school_id: string;
     date: string;
-    current_local_date: string;
     access: ResponsibilityAttendanceAccess;
   }): Promise<AttendanceClassWorkspace[]> {
+    const now = executionNow();
     const result = await sql<AttendanceClassWorkspace>`
       WITH today AS MATERIALIZED (
         SELECT * FROM effective_school_schedule(${input.school_id}::uuid,${input.date}::date)
@@ -69,7 +71,7 @@ export class ResponsibilityAttendanceRepository {
           AND (enrollment.inactive_from IS NULL OR enrollment.inactive_from>${input.date}::date)
         GROUP BY enrollment.class_section_id,enrollment.term_id
       )
-      SELECT section.id AS class_section_id,academic_class_label(section.cohort_kind,section.grade,section.section) AS class_name,
+      SELECT clock.timezone AS operating_timezone,section.id AS class_section_id,academic_class_label(section.cohort_kind,section.grade,section.section) AS class_name,
         section.grade,section.section,section.room_number,term.id AS term_id,term.name AS term_name,
         term.academic_year,lesson.starts_at,lesson.ends_at,COALESCE(lesson.periods_today,0)::int AS periods_today,
         COALESCE(record.student_count,0)::int AS student_count,COALESCE(record.marked_count,0)::int AS marked_count,
@@ -93,13 +95,13 @@ export class ResponsibilityAttendanceRepository {
               AND submitted_slot.coverage_status IN ('not_required','accepted'))
         END AS submission_authorized,
         COALESCE(lesson.instructional_slots,0)>0 AS instructional,
-        ${input.date}::date<=${input.current_local_date}::date AS date_open,
-        (${input.date}::date<=${input.current_local_date}::date
+        ${input.date}::date<=(${now}::timestamptz AT TIME ZONE clock.timezone)::date AS date_open,
+        (${input.date}::date<=(${now}::timestamptz AT TIME ZONE clock.timezone)::date
           AND COALESCE(lesson.instructional_slots,0)>0
           AND COALESCE(record.student_count,0)>0
           AND (${input.access.record_all} OR section.id=ANY(${sql.val([...input.access.record_class_ids])}::uuid[]))) AS can_mark,
         CASE
-          WHEN ${input.date}::date>${input.current_local_date}::date THEN 'Attendance opens on the selected date.'
+          WHEN ${input.date}::date>(${now}::timestamptz AT TIME ZONE clock.timezone)::date THEN 'Attendance opens on the selected date.'
           WHEN COALESCE(lesson.instructional_slots,0)=0 THEN 'No attendance is required because this class has no scheduled lesson.'
           WHEN COALESCE(record.student_count,0)=0 THEN 'No enrolled students require attendance for this date.'
           WHEN NOT (${input.access.record_all} OR section.id=ANY(${sql.val([...input.access.record_class_ids])}::uuid[]))
@@ -107,8 +109,10 @@ export class ResponsibilityAttendanceRepository {
           ELSE NULL
         END AS availability_reason
       FROM class_sections section
+      JOIN schools school ON school.id=section.school_id
       JOIN academic_terms term ON term.school_id=section.school_id AND term.academic_year=section.academic_year
         AND term.calendar_id IS NOT DISTINCT FROM section.calendar_id AND term.period_kind='teaching'
+      CROSS JOIN LATERAL (${dailyRegisterClock(sql`section.school_id`, sql`section.id`, sql`term.id`, sql`${input.date}`, sql`school.timezone`)}) clock
       LEFT JOIN lessons lesson ON lesson.class_section_id=section.id AND lesson.term_id=term.id
       LEFT JOIN records record ON record.class_section_id=section.id AND record.term_id=term.id
       LEFT JOIN attendance_registers register ON register.class_section_id=section.id

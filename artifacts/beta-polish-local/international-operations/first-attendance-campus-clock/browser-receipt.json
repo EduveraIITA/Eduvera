@@ -1,0 +1,37 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "width": 393,
+      "class": "Pacific workshop A",
+      "date": "2026-12-17"
+    },
+    {
+      "width": 320,
+      "class": "Pacific workshop A",
+      "date": "2026-12-17"
+    },
+    {
+      "width": 1024,
+      "class": "Pacific workshop A",
+      "date": "2026-12-17"
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "dateBoundary": {
+    "schoolZone": "Etc/GMT+12",
+    "campusZone": "Pacific/Kiritimati",
+    "institutionDate": "2026-12-16",
+    "campusDate": "2026-12-17",
+    "repeatedSetupReusedExactResources": true
+  },
+  "persistedAttendance": {
+    "date": "2026-12-17",
+    "status": "present",
+    "count": 1,
+    "afterReload": true
+  },
+  "visibleRegisterConfirmed": true
+}

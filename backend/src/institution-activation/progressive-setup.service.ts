@@ -1,3 +1,4 @@
+import { primaryClassCampus } from "../common/class-campus-view.js";
 import { countryCodeForDefaults } from "../common/institution-country.js";
 import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { retainOperatingDestination } from "../institution-onboarding/operating-resume.js";
@@ -176,14 +177,17 @@ export class ProgressiveSetupService {
       JOIN academic_terms term ON term.school_id=section.school_id AND term.academic_year=section.academic_year
         AND term.calendar_id IS NOT DISTINCT FROM section.calendar_id AND term.period_kind='teaching'
       JOIN timetable_slots slot ON slot.class_section_id=section.id AND slot.term_id=term.id AND slot.slot_type IN ('class','activity')
-      CROSS JOIN LATERAL (SELECT (${at}::timestamptz AT TIME ZONE institution.timezone)::date AS date) today
+      LEFT JOIN LATERAL (${primaryClassCampus(sql`section.school_id`, sql`section.id`, { instant: sql`${at}` })}) campus ON true
+      CROSS JOIN LATERAL (SELECT (${at}::timestamptz AT TIME ZONE institution.timezone)::date AS authority_date,
+        (${at}::timestamptz AT TIME ZONE COALESCE(campus.timezone,institution.timezone))::date AS date) today
       CROSS JOIN LATERAL (SELECT today.date+((slot.weekday-extract(isodow FROM today.date)::int+7)%7) AS date) next
       WHERE assignment.school_id=${schoolId}::uuid AND assignment.user_id=${user.id}::uuid AND assignment.ended_at IS NULL
-        AND assignment.valid_from<=today.date AND (assignment.valid_until IS NULL OR assignment.valid_until>=today.date)
+        AND (campus.status IS NULL OR campus.status='active')
+        AND assignment.valid_from<=today.authority_date AND (assignment.valid_until IS NULL OR assignment.valid_until>=today.authority_date)
         AND assignment.valid_from<=next.date AND (assignment.valid_until IS NULL OR assignment.valid_until>=next.date)
         AND next.date BETWEEN term.starts_on AND term.ends_on
         AND NOT EXISTS(SELECT 1 FROM institution_operating_rules rules WHERE rules.school_id=section.school_id AND rules.attendance_academic_mode='none')
-        AND staff_has_class_permission(section.school_id,${user.id}::uuid,'attendance.record',section.id,today.date)
+        AND staff_has_class_permission(section.school_id,${user.id}::uuid,'attendance.record',section.id,today.authority_date)
         AND staff_has_class_permission(section.school_id,${user.id}::uuid,'attendance.record',section.id,next.date)
         AND EXISTS(SELECT 1 FROM enrollments enrollment WHERE enrollment.class_section_id=section.id AND enrollment.term_id=term.id
           AND enrollment.is_active AND enrollment.enrolled_on<=next.date
@@ -387,10 +391,7 @@ export class ProgressiveSetupService {
       // initial choice instead of inheriting its historical session-mode fallback.
       const school = await db.selectFrom("schools").select("timezone").where("id", "=", schoolId).forUpdate().executeTakeFirstOrThrow();
       const now = executionNow();
-      const today = institutionLocalDate(school.timezone, now), endsOn = datePlusDays(today, 364);
-      const currentWeekday = institutionLocalWeekday(school.timezone, now);
-      const weekdays = [...new Set(input.session.weekdays ?? [currentWeekday])].sort();
-      const firstDate = datePlusDays(today, Math.min(...weekdays.map(day => (day - currentWeekday + 7) % 7)));
+      const institutionDate = institutionLocalDate(school.timezone, now);
       const configuredRules = (await sql<{ attendance_academic_mode: "daily_class" | "scheduled_session" | "none"; revision: number }>`
         SELECT attendance_academic_mode,revision FROM institution_operating_rules
         WHERE school_id=${schoolId}::uuid FOR UPDATE`.execute(db)).rows[0];
@@ -428,7 +429,7 @@ export class ProgressiveSetupService {
       if (!group) {
         const current = await db.selectFrom("academic_terms").selectAll().where("school_id", "=", schoolId)
           .where("calendar_id", "is", null).where("period_kind", "=", "teaching")
-          .where("starts_on", "<=", today).where("ends_on", ">=", today).orderBy("is_active", "desc")
+          .where("starts_on", "<=", institutionDate).where("ends_on", ">=", institutionDate).orderBy("is_active", "desc")
           .orderBy("id").limit(2).forShare().execute();
         if (current.length > 1 && current[0]!.is_active === current[1]!.is_active) {
           throw new ConflictException("More than one teaching period applies. Create or choose an exact class in Academic structure.");
@@ -438,6 +439,19 @@ export class ProgressiveSetupService {
           group = await db.selectFrom("class_sections").selectAll().where("school_id", "=", schoolId)
             .where("calendar_id", "is", null).where("academic_year", "=", inherited.academic_year)
             .where("grade", "=", input.group_name!).where("section", "=", "").executeTakeFirst();
+        }
+      }
+      const campus = group ? (await primaryClassCampus(sql`${schoolId}`, sql`${group.id}`, { instant: sql`${now}` }).execute(db)).rows[0] : undefined;
+      if (campus?.status === "inactive") throw new ConflictException("The class campus is unavailable. Review its placement in Campus setup.");
+      const timezone = campus?.timezone ?? school.timezone;
+      const today = institutionLocalDate(timezone, now), endsOn = datePlusDays(today, 364);
+      const currentWeekday = institutionLocalWeekday(timezone, now);
+      const weekdays = [...new Set(input.session.weekdays ?? [currentWeekday])].sort();
+      const firstDate = datePlusDays(today, Math.min(...weekdays.map(day => (day - currentWeekday + 7) % 7)));
+      if (group) {
+        const firstCampus = (await primaryClassCampus(sql`${schoolId}`, sql`${group.id}`, { date: sql`${firstDate}` }).execute(db)).rows[0];
+        if (firstCampus?.status === "inactive" || !sameTimezone(firstCampus?.timezone ?? school.timezone, timezone)) {
+          throw new ConflictException("The first register falls under a different campus clock. Choose a day before the move or schedule the class from Timetable.");
         }
       }
       const termId = group ? await resolveAcademicAttendancePeriod(db, schoolId, group.id, today).catch(error => {
@@ -530,18 +544,18 @@ export class ProgressiveSetupService {
           const period = Number((await db.selectFrom("timetable_slots").select(sql<number>`coalesce(max(period_number),0)`.as("max")).where("class_section_id", "=", group.id).where("term_id", "=", term.id).where("weekday", "=", weekday).executeTakeFirst())?.max ?? 0) + 1;
           slot = await db.insertInto("timetable_slots").values({ class_section_id: group.id, term_id: term.id, subject_id: null, weekday, period_number: period, starts_at: input.session.starts_at, ends_at: input.session.ends_at, slot_type: "activity", title: "Daily attendance", room: "", space_id: null, teacher_user_id: responsibleId, teacher_designation: "Responsible person", updated_by: user.id }).returningAll().executeTakeFirstOrThrow();
           createdSessions++;
-          await this.temporal.recordLegacyTimetableSlotChange(db, { school_id: schoolId, actor_user_id: user.id, action: "created", source_record_id: slot.id, source_revision: slot.revision, previous_source_revision: null, term_id: term.id, starts_on: term.starts_on, ends_on: term.ends_on, timezone: school.timezone, occurred_at: executionNow().toISOString(), class_section: { kind: "class", domain: "academic_structure", domain_id: group.id, label: group.grade, lifecycle_state: "active", source_revision: group.revision, metadata: {} }, slot: { weekday, period_number: period, starts_at: input.session.starts_at, ends_at: input.session.ends_at, title: "Daily attendance", slot_type: "activity", teacher_user_id: responsibleId, subject: null, space: null, room_snapshot: "" }, correlation_id: request.requestId });
+          await this.temporal.recordLegacyTimetableSlotChange(db, { school_id: schoolId, actor_user_id: user.id, action: "created", source_record_id: slot.id, source_revision: slot.revision, previous_source_revision: null, term_id: term.id, starts_on: term.starts_on, ends_on: term.ends_on, timezone, occurred_at: executionNow().toISOString(), class_section: { kind: "class", domain: "academic_structure", domain_id: group.id, label: group.grade, lifecycle_state: "active", source_revision: group.revision, metadata: {} }, slot: { weekday, period_number: period, starts_at: input.session.starts_at, ends_at: input.session.ends_at, title: "Daily attendance", slot_type: "activity", teacher_user_id: responsibleId, subject: null, space: null, room_snapshot: "" }, correlation_id: request.requestId });
         }
         slots.push(slot.id);
       }
-      const event = await this.audit(db, request, schoolId, "progressive.attendance.configured", "class_section", group.id, { term_id: term.id, participants: studentIds.length, responsible_user_id: responsibleId, slot_ids: slots });
+      const event = await this.audit(db, request, schoolId, "progressive.attendance.configured", "class_section", group.id, { term_id: term.id, participants: studentIds.length, responsible_user_id: responsibleId, slot_ids: slots, first_date: firstDate, campus_id: campus?.id ?? null, timezone });
       await this.commandGateway.completeDomainCommand(db, { school_id: schoolId, command_id: preparedCommand.command_id, terminal_state: "accepted", code: "attendance_ready", explanation: "The Attendance domain accepted the group, roster, responsibility and expected sessions.", resulting_revision: group.revision, domain_event_id: event.id, metadata: { participant_count: [...new Set(studentIds)].length, session_count: slots.length }, completed_at: executionNow().toISOString() });
       const readiness = (await this.readiness(user, schoolId, db)).find((item) => item.capability === "attendance")!;
       const destination = responsibleId === user.id
         ? `/areas/attendance/registers?class_section_id=${group.id}&date=${firstDate}`
         : "/more/setup/responsibilities";
       await retainOperatingDestination(db, user, schoolId, "attendance", destination);
-      return { capability: "attendance" as const, status: "working" as const, readiness, resources: { class_section_id: group.id, term_id: term.id, student_ids: [...new Set(studentIds)], responsible_user_id: responsibleId, timetable_slot_ids: slots }, created: { group: createdGroup, participants: createdParticipants, assignment: !assignment, sessions: createdSessions }, reused: { group: !createdGroup, participants: reusedParticipants, sessions: slots.length - createdSessions }, destination, notes: [...(!configuredRules ? ["Attendance is configured as one class register per day. Review this choice anytime in Operating rules."] : []), ...(createdTerm ? ["ThatCampus created an editable rolling Attendance setup period because this job does not require a full academic-year setup."] : []), ...(!input.session.weekdays ? ["The first register is scheduled for today's institution-local weekday; edit its schedule anytime in Timetable."] : []), ...(input.responsible.kind === "current_user" && member.role === "admin" ? ["You explicitly chose to take this register. Its class responsibility is now available alongside your administrator access."] : []), "New names create new participant identities. Choose an existing participant to reuse a known person safely."] };
+      return { capability: "attendance" as const, status: "working" as const, readiness, resources: { class_section_id: group.id, term_id: term.id, student_ids: [...new Set(studentIds)], responsible_user_id: responsibleId, timetable_slot_ids: slots }, created: { group: createdGroup, participants: createdParticipants, assignment: !assignment, sessions: createdSessions }, reused: { group: !createdGroup, participants: reusedParticipants, sessions: slots.length - createdSessions }, destination, notes: [...(!configuredRules ? ["Attendance is configured as one class register per day. Review this choice anytime in Operating rules."] : []), ...(createdTerm ? ["ThatCampus created an editable rolling Attendance setup period because this job does not require a full academic-year setup."] : []), ...(!input.session.weekdays ? ["The first register is scheduled for today in the class’s operating time zone; edit its schedule anytime in Timetable."] : []), ...(input.responsible.kind === "current_user" && member.role === "admin" ? ["You explicitly chose to take this register. Its class responsibility is now available alongside your administrator access."] : []), "New names create new participant identities. Choose an existing participant to reuse a known person safely."] };
     });
   }
 

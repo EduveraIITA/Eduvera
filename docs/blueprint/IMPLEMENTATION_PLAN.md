@@ -108,8 +108,11 @@ record bindings. Each editor can schedule one replacement or reset and retain
 the reviewed operating midnight across later clock edits. Programme intake
 combines campus and programme defaults, asks for an explicit calendar if they
 disagree and saves a reviewed intake-window revision with the existing People
-group. Further combined-scope consumers, grading workflows, downstream calendar coverage, and operating
-clocks for first Attendance and class timetables remain open, along with site closures.
+group. First Attendance and the linked daily-class register now take their
+operating clock from the class's primary campus. An already bound register keeps
+its accepted time bounds. Further combined-scope consumers, grading workflows,
+downstream calendar coverage, recurring class timetable clocks, and site closures
+remain open.
 Calendar and saved Attendance now use the member-safe institution regional format
 for month display. Grid order follows the format territory and keeps the same
 civil dates. A separately adjustable week-start preference remains open.

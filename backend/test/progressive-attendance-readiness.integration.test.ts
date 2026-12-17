@@ -310,12 +310,18 @@ describe.skipIf(!enabled)("actor and occurrence qualified progressive Attendance
     const f = await fixture(database), saved = await f.run(() => f.publish());
     const calendar = await f.db.insertInto("academic_calendars").values({ school_id: f.schoolId, name: "Workshop timetable" })
       .returning("id").executeTakeFirstOrThrow();
+    const campusDay = addDays(f.day, 1);
     const period = { school_id: f.schoolId, name: "Workshop term", academic_year: f.day.slice(0, 4),
-      starts_on: f.day, ends_on: f.day, attendance_threshold: "75", is_active: true };
+      starts_on: f.day, ends_on: campusDay, attendance_threshold: "75", is_active: true };
     await f.db.insertInto("academic_terms").values(period).execute();
     const term = await f.db.insertInto("academic_terms").values({ ...period, calendar_id: calendar.id }).returning("id").executeTakeFirstOrThrow();
     const section = await f.db.insertInto("class_sections").values({ school_id: f.schoolId, calendar_id: calendar.id,
       academic_year: period.academic_year, grade: "Workshop", section: "A" }).returning("id").executeTakeFirstOrThrow();
+    const campus = await f.db.insertInto("institution_campuses").values({ school_id: f.schoolId, campus_type: "branch",
+      name: "Pacific workshop", code: "PAC", timezone: "Pacific/Kiritimati", parent_campus_id: null, created_by: f.user.id, updated_by: f.user.id,
+    }).returning("id").executeTakeFirstOrThrow();
+    await f.db.insertInto("class_campus_placements").values({ school_id: f.schoolId, class_section_id: section.id,
+      campus_id: campus.id, home_space_id: null, assigned_by: f.user.id, effective_from: campusDay, effective_until: null }).execute();
     const store = new SimulationSnapshotStore(sourceUrl, requireIsolatedTestDatabaseUrl(targetUrl), 4);
     const opened: Kysely<Database>[] = [];
     try {
@@ -327,9 +333,11 @@ describe.skipIf(!enabled)("actor and occurrence qualified progressive Attendance
         const db = new Kysely<Database>({ dialect: { createDriver: () => driver, createAdapter: () => compiler.createAdapter(),
           createQueryCompiler: () => compiler.createQueryCompiler(), createIntrospector: connection => compiler.createIntrospector(connection) } }) as DatabaseService;
         opened.push(db);
-        const environment = simulationRequestEnvironment({ institution_id: f.schoolId, scenario_id: scenarioId, run_id: runId, virtual_now: `${f.day}T09:45:00.000Z`,
-          source_snapshot_ref: `sha256:${snapshot.content_hash}`, manifest_ref: "attendance-readiness-test", checked_at: `${f.day}T09:30:00.000Z` });
-        return { ...f, ...services(db), db, run: <T>(action: () => Promise<T>) => executionEnvironmentStorage.run(environment, action) };
+        const runAt = <T>(virtualNow: string, action: () => Promise<T>) =>
+          executionEnvironmentStorage.run(simulationRequestEnvironment({ institution_id: f.schoolId, scenario_id: scenarioId,
+            run_id: runId, virtual_now: virtualNow, source_snapshot_ref: `sha256:${snapshot.content_hash}`,
+            manifest_ref: "attendance-readiness-test", checked_at: `${f.day}T09:30:00.000Z` }), action);
+        return { ...f, ...services(db), db, runAt, run: <T>(action: () => Promise<T>) => runAt(`${f.day}T09:45:00.000Z`, action) };
       };
       const branch = await open(), sibling = await open();
       await branch.run(async () => {
@@ -349,17 +357,24 @@ describe.skipIf(!enabled)("actor and occurrence qualified progressive Attendance
         });
         expect(await attendanceCard(branch)).toMatchObject({ operation: { action: "review", state: "ready", register_revision: 1 } });
         expect((await branch.attendance.pendingActivityReviews(f.user, f.schoolId)).map(item => item.register_id)).toEqual([saved.registerId]);
+      });
+      // 10:30 UTC is the following day at the workshop.
+      await branch.runAt(`${f.day}T10:30:00.000Z`, async () => {
         const configured = await branch.setup.setupAttendance(f.user, f.schoolId, {
           existing_class_id: section.id, participant_names: ["Workshop Learner"],
           responsible: { kind: "current_user", self_teaches: true },
           session: { starts_at: "15:00", ends_at: "16:00" },
         }, request(f.user));
         expect(configured.resources).toMatchObject({ term_id: term.id, class_section_id: section.id });
-        expect(configured.destination).toContain(`date=${f.day}`);
+        expect(configured.destination).toContain(`date=${campusDay}`);
         expect(await branch.db.selectFrom("enrollments").select("term_id").where("class_section_id", "=", section.id).execute())
           .toEqual([{ term_id: term.id }]);
-        expect(await branch.db.selectFrom("timetable_slots").select("term_id").where("class_section_id", "=", section.id).execute())
-          .toEqual([{ term_id: term.id }]);
+        const expectedWeekday = new Date(`${campusDay}T12:00:00Z`).getUTCDay() || 7;
+        expect(await branch.db.selectFrom("timetable_slots").select(["term_id", "weekday"]).where("class_section_id", "=", section.id).execute())
+          .toEqual([{ term_id: term.id, weekday: expectedWeekday }]);
+        expect((await sql<{ zone: string }>`SELECT metadata->>'timezone' AS zone
+          FROM audit_events WHERE school_id=${f.schoolId}::uuid AND target_id=${section.id}::uuid
+            AND action='progressive.attendance.configured'`.execute(branch.db)).rows).toEqual([{ zone: "Pacific/Kiritimati" }]);
       });
       expect(await f.run(() => attendanceCard(f))).toMatchObject({ operation: { action: "record", register_revision: 0 } });
       expect(await sibling.run(() => attendanceCard(sibling))).toMatchObject({ operation: { action: "record", register_revision: 0 } });

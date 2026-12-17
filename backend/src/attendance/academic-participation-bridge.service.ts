@@ -1,3 +1,4 @@
+import { dailyRegisterClock } from "./daily-register-clock.js";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 import { sql, type Transaction } from "kysely";
@@ -273,13 +274,12 @@ export class AcademicParticipationBridge {
   private async dailyContext(tx: Tx, schoolId: string, classId: string, date: string, exactTermId?: string): Promise<SourceContext> {
     const termId = await resolveAcademicAttendancePeriod(tx, schoolId, classId, date, exactTermId);
     const row = (await sql<{ term_id: string; title: string; timezone: string; starts_at: Date; ends_at: Date; instructional: boolean }>`
-      SELECT term.id AS term_id,concat(academic_class_label(section.cohort_kind,section.grade,section.section),' daily attendance') AS title,school.timezone,
-        (${date}::date::timestamp AT TIME ZONE school.timezone) AS starts_at,
-        ((${date}::date+1)::timestamp AT TIME ZONE school.timezone) AS ends_at,
+      SELECT term.id AS term_id,concat(academic_class_label(section.cohort_kind,section.grade,section.section),' daily attendance') AS title,clock.timezone,clock.starts_at,clock.ends_at,
         EXISTS(SELECT 1 FROM effective_school_schedule_v4(school.id,${date}::date) slot WHERE slot.class_section_id=section.id
           AND slot.term_id=term.id AND NOT slot.cancelled AND slot.slot_type IN ('class','activity')) AS instructional
       FROM class_sections section JOIN schools school ON school.id=section.school_id
       JOIN academic_terms term ON term.school_id=section.school_id AND term.id=${termId}::uuid
+      CROSS JOIN LATERAL (${dailyRegisterClock(sql`section.school_id`, sql`section.id`, sql`term.id`, sql`${date}`, sql`school.timezone`)}) clock
       WHERE section.school_id=${schoolId}::uuid AND section.id=${classId}::uuid`.execute(tx)).rows[0];
     if (!row) throw new NotFoundException("The class and date do not belong to an academic term in this institution.");
     const active = (await sql`SELECT 1 FROM activity_attendance_source_contexts WHERE school_id=${schoolId}::uuid

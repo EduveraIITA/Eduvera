@@ -141,7 +141,6 @@ export class ResponsibilityAttendanceWorkspaceService {
       ? await this.attendance.dailyRegisters({
         school_id: schoolId,
         date,
-        current_local_date: reading.local_date,
         access: allowed.register,
       })
       : model.registers;

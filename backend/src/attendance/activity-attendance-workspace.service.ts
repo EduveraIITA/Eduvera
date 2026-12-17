@@ -197,21 +197,21 @@ export class ActivityAttendanceWorkspaceService {
       FROM class_sections section WHERE section.school_id=${schoolId}::uuid AND (
         ${administrator} OR staff_has_class_permission(${schoolId}::uuid,${user.id}::uuid,'attendance.view',section.id,${date}::date)
         OR staff_has_class_permission(${schoolId}::uuid,${user.id}::uuid,'attendance.record',section.id,${date}::date))`.execute(this.db)).rows;
-    const currentDate = (await sql<{ date: string }>`SELECT (${executionNow()}::timestamptz AT TIME ZONE timezone)::date::text AS date FROM schools WHERE id=${schoolId}::uuid`.execute(this.db)).rows[0]!.date;
     const academicRows = model.mode === "daily_class"
-      ? await this.legacyRegisters.dailyRegisters({ school_id: schoolId, date, current_local_date: currentDate,
+      ? await this.legacyRegisters.dailyRegisters({ school_id: schoolId, date,
         access: { view_all: administrator, record_all: administrator, view_class_ids: visible.map((row) => row.id),
           record_class_ids: visible.filter((row) => row.can_record).map((row) => row.id) } })
       : model.registers;
     const results: ActivityAttendanceSummary[] = [];
     const timesByIndex = new Map((await sql<{index:number;starts_at:Date;ends_at:Date;timezone:string}>`SELECT source.index,
-        ((${date}::date+source.starts_at::time) AT TIME ZONE school.timezone) AS starts_at,
-        (((${date}::date+source.end_day_offset)+source.ends_at::time) AT TIME ZONE school.timezone) AS ends_at,school.timezone
+        ((${date}::date+source.starts_at::time) AT TIME ZONE COALESCE(source.timezone,school.timezone)) AS starts_at,
+        (((${date}::date+source.end_day_offset)+source.ends_at::time) AT TIME ZONE COALESCE(source.timezone,school.timezone)) AS ends_at,COALESCE(source.timezone,school.timezone) AS timezone
       FROM jsonb_to_recordset(${JSON.stringify(academicRows.map((row,index) => ({index,
         starts_at:model.mode==='daily_class'?'00:00':row.starts_at??'00:00',
         ends_at:model.mode==='daily_class'?'00:00':row.ends_at??'23:59:59',
+        timezone: 'operating_timezone' in row ? row.operating_timezone : null,
         end_day_offset:model.mode==='daily_class'?1:0})))}::jsonb)
-        AS source(index int,starts_at text,ends_at text,end_day_offset int) CROSS JOIN schools school WHERE school.id=${schoolId}::uuid`.execute(this.db)).rows.map((row) => [row.index,row]));
+        AS source(index int,starts_at text,ends_at text,end_day_offset int,timezone text) CROSS JOIN schools school WHERE school.id=${schoolId}::uuid`.execute(this.db)).rows.map((row) => [row.index,row]));
     for (const [index,row] of academicRows.entries()) {
       if (model.mode === "daily_class" && !row.instructional) continue;
       const times = timesByIndex.get(index)!;
