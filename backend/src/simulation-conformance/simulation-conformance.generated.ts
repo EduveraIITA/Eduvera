@@ -4,16 +4,16 @@
  * in simulation-conformance.registry.ts and reviewing the reported drift.
  */
 export const SIMULATION_CONFORMANCE_BUILD = Object.freeze({
-  revision: 631,
-  fingerprint: "sha256:09be776f130ae60f03028ac24b6efbf50b64f2023f61f60a25cfa3a58533583d",
+  revision: 632,
+  fingerprint: "sha256:9013cb2740adff7696f46a394f3ccd4b49f449296e34fb33dc23e234609cbd44",
   components: Object.freeze({
     conformance_verifier: "sha256:d8d2b1637cc305beb3580f9e4a52a664607260542411268e567a37b78e2f9203",
     effects: "sha256:691416da87ae2f81cbd22e278c5ca993b76d090947f3a502257469005d0bcc32",
     evidence_tests: "sha256:7768fdde2667f3e925f3aab09eda0d93241d782c080393bb6cd310924e14a577",
-    frontend_environment: "sha256:4d2f4149bce78fc541ed443b185bb678e3f3da8fa9834d10c80018d95a37914b",
-    module_graph: "sha256:e034834892019a769d8c12fcac93c9c991502389fddcc34b07b5fc4c7338ccba",
+    frontend_environment: "sha256:49b76f87d87b7a20853e434d6a5c0c90ff1d3576178e61b8f3ec9d30a43dfef9",
+    module_graph: "sha256:547d21f1b3b8a3694bf5b830cf6ff06184af7036c9e8733327a5ab99d99fe200",
     operational_sources: "sha256:89a094c500851f53b30860331c00293c3167d9ff5ff2784c94aa226d77e3e381",
-    platform_runtime_sources: "sha256:fecd2e60eb939cc0e514bb8529d4f9027c6cb399018ae22b580ba3b6be3036fa",
+    platform_runtime_sources: "sha256:3efab6fa8f37c418655ab3a993f9f4455411bd1e226f78eaf0ea542796758883",
     schema: "sha256:f6148dca5b3f7086aa9531ae5d658b2e94373708b13ebcf44c54d6a4abb1df2c",
     shared_contracts: "sha256:d1872912a60192f8033827750bb245e8ce2f951f3ef14000fb42ce5475066764",
     shared_material: "sha256:a1bf53f5fcfbad1dd7542a5818c60e5e3e99469b1f0999c66b68a576344dbda9",

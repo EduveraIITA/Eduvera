@@ -639,7 +639,32 @@ The run used synthetic data and a local browser. Native runtime, notification
 delivery and Simulation acceptance were outside this round.
 [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/campus-teaching-closure-commands/).
 
+### London and Perth in one institution
+
+An authenticated browser switched Today between London and Perth after
+Perth had crossed midnight. On the same teaching date, both campuses
+published a 09:00 lesson through the normal recurring timetable API. The
+database retained 09:00 UTC for London and 01:00 UTC for Perth.
+
+The Working days and holidays editor applied a Perth-only closure, then
+an institution-wide closure on the same date. Removing either closure
+first left the other effective. Removing the last closure restored the
+original two lessons and their exact instants. The updated review clears
+the preceding save message and explains both campus and institution-wide
+publication. Captures at 320, 393 and 1,024 px record the review. This
+walkthrough used synthetic records on the isolated ordinary application.
+[Verification receipt and captures](../artifacts/beta-polish-local/international-operations/london-perth-closures/).
+
 ### Programme eligibility in elective selection
+
+The current checkpoint reran five university and report cases. They retained
+distinct parallel sections, dated lab intersection membership and course
+enrollments through transfer, moderated results and report release. Two
+offerings of the same subject remained separate on the report, with GPA
+weighted by their respective credits. The compiled HTTP case rechecked
+own-person report access, and the class report regression preserved the
+teaching calendar from assessment through issue.
+[Current test results](../artifacts/beta-polish-local/international-operations/london-perth-closures/verification.json).
 
 The authenticated API regression places two catalogue programmes in the same
 teaching period. On the preceding build the list incorrectly offered the other

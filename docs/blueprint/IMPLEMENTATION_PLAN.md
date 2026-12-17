@@ -160,7 +160,13 @@ The same institution can restore default wording, and Academic Setup
 explains confirmed permission loss while retaining retry for a temporary
 failure. The cross-role matrix and native runtime acceptance remain open.
 Recurring timetable tests cover both gaps and repeated times for New York
-and Lord Howe. Wider combined site and closure acceptance remains open.
+and Lord Howe. In the combined London and Perth browser journey, Today
+showed each site's local date and the recurring timetable kept distinct
+instants for the same wall time. A campus-only closure left the sibling
+active. Removing overlapping campus and institution closures in either
+order restored teaching only when no applicable closure remained.
+The closure review now states the impact of the selected scope and clears
+the prior save message when a new review opens.
 Native institution setup can find countries by common name or code and time
 zones by their IANA identifier. Runtimes without region display names use
 English labels for supported format choices.

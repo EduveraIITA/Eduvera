@@ -1,0 +1,32 @@
+{
+  "baseline_revision": "bb4ae2b",
+  "evidence": "Authenticated current Expo web with compiled backend and isolated PostgreSQL 17. Campus and recurring timetable setup through the owning HTTP API. Closures published and removed through the app.",
+  "coverage": [
+    "London and Perth displayed different local dates at the same instant.",
+    "Both teaching periods used 09:00 at the owning campus and retained distinct UTC instants.",
+    "A Perth closure retained London teaching. A shared closure hid both.",
+    "Both removal orders kept the remaining closure effective and restored the original instants after the last removal.",
+    "A new review cleared the preceding success message and described the selected scope including institution-wide impact."
+  ],
+  "checks": {
+    "isolated_closure_and_timetable_tests": 7,
+    "isolated_university_and_report_tests": 5,
+    "focused_mobile_tests": 24,
+    "typechecks": [
+      "mobile",
+      "backend"
+    ],
+    "backend_build": "passed",
+    "exports": [
+      "web",
+      "ios",
+      "android"
+    ],
+    "required_build_compatibility_revision": 632
+  },
+  "limits": [
+    "The current change was verified in the browser. The mobile exports verify bundling.",
+    "The university checks cover concrete academic and reporting cases, not a complete rendered returning-user round.",
+    "No Simulation acceptance, production deployment, physical device installation or 8082 preview changes."
+  ]
+}
