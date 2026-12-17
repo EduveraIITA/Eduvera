@@ -7,6 +7,19 @@ import type { InstitutionTerminology } from "../../../packages/contracts/src/ins
 import { retainedInstitutionTerminology } from "../common/institution-presentation.contracts.js";
 
 type Db = Kysely<Database> | Transaction<Database>;
+
+/** Use catalogue identities when both courses have them, and retain legacy code matching. */
+export function compatibleElectiveProgrammes(source: string, destination: string) {
+  const sourceId = sql.ref(`${source}.programme_id`);
+  const destinationId = sql.ref(`${destination}.programme_id`);
+  const sourceKey = sql.ref(`${source}.programme_key`);
+  const destinationKey = sql.ref(`${destination}.programme_key`);
+  return sql<boolean>`CASE
+    WHEN ${sourceId} IS NOT NULL AND ${destinationId} IS NOT NULL THEN ${sourceId} = ${destinationId}
+    ELSE ${sourceKey} IS NULL OR ${destinationKey} IS NULL OR ${sourceKey} = ${destinationKey}
+  END`;
+}
+
 const weeklyHour = z.number().finite().min(0).max(168).multipleOf(0.01);
 const weeklyContactHours = z.object({ lecture: weeklyHour, tutorial: weeklyHour, practical: weeklyHour }).strict()
   .refine(hours => Math.round(hours.lecture * 100) + Math.round(hours.tutorial * 100) + Math.round(hours.practical * 100) <= 16800,

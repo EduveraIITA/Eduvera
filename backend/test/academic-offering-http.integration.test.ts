@@ -175,6 +175,28 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
         term_id:original.term_id,calendar_id:null },
     });
     expect(await owner.json(root + f.destination.id + '/')).toMatchObject({ academic_context: { programme_id: null, programme_key: input.code, contact_hours: null } });
+    const otherProgrammeId = randomUUID();
+    const otherProgramme = { ...legacyProgramme, request_id: randomUUID(), expected_revision: 0,
+      code: 'MTECH-ROBOTICS', name: 'Robotics' };
+    await owner.json(root + 'programmes/' + otherProgrammeId + '/', 'PUT', otherProgramme);
+    const otherCourse = f.courses.find(row => row.id === f.parallel.id)!;
+    const boundOther = await owner.json<{ revision: number }>(root + otherCourse.id + '/academic-context/', 'POST', {
+      command_id: randomUUID(), expected_revision: 1,
+      academic_context: { term_id: original.term_id, subject_id: otherCourse.subject_id,
+        course_code: otherCourse.course_code, credits: Number(otherCourse.credits),
+        programme_id: otherProgrammeId, programme_key: otherProgramme.code },
+    });
+    const electives = '/api/v1/learning/elective-changes';
+    const options = await owner.json<{ destinations: Array<{ id: string }> }>(
+      electives + '/options?' + new URLSearchParams({ source_offering_id: f.source.id, person_id: f.learner.id }));
+    expect(options.destinations.map(destination => destination.id)).toEqual([f.destination.id]);
+    const selection = { ...f.selection, source_offering: { id: f.source.id, expected_revision: 3 } };
+    const rejected = await owner.request(electives + '/preview', 'POST', {
+      selection: { ...selection, destination_offering: { id: otherCourse.id, expected_revision: boundOther.revision } },
+    });
+    expect(rejected.status).toBe(409);
+    expect(await rejected.text()).toContain('compatible programme');
+    expect(await owner.json(electives + '/preview', 'POST', { selection })).toMatchObject({ selection });
     const planner = '/api/v1/schools/' + f.schoolId + '/activities/catalogue';
     expect(await owner.json(planner)).toMatchObject({ offerings: expect.arrayContaining([
       expect.objectContaining({ id: f.source.id, academic_context: expect.objectContaining({ contact_hours: academic_context.contact_hours }) }),
@@ -196,7 +218,10 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
     expect((await owner.request(path,'PUT',{...scheduled,calendar_default_change:{...scheduled.calendar_default_change,effective_on:'2020-01-01'}})).status).toBe(400);
     const acceptedChange = await owner.json(path,'PUT',scheduled);
     expect(acceptedChange).toMatchObject({revision:4,default_calendar_id:null,calendar_default_change:scheduled.calendar_default_change});
-    expect(await owner.json(catalogue(''))).toMatchObject({academic_references:{programmes:[expect.objectContaining({id,default_calendar_id:null})]}});
+    expect(await owner.json(catalogue(''))).toMatchObject({academic_references:{programmes:[
+      expect.objectContaining({id,default_calendar_id:null}),
+      expect.objectContaining({id:otherProgrammeId,default_calendar_id:null}),
+    ]}});
     expect(await owner.json(path,'PUT',{...legacyProgramme,request_id:randomUUID(),expected_revision:4,name:'Programme with pending change'}))
       .toMatchObject({revision:5,calendar_default_change:scheduled.calendar_default_change});
     expect(await owner.json(path,'PUT',{...legacyProgramme,request_id:randomUUID(),expected_revision:5,calendar_default_change:null}))

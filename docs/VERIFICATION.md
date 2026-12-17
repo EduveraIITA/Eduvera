@@ -639,6 +639,18 @@ The run used synthetic data and a local browser. Native runtime, notification
 delivery and Simulation acceptance were outside this round.
 [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/campus-teaching-closure-commands/).
 
+### Programme eligibility in elective selection
+
+The authenticated API regression places two catalogue programmes in the same
+teaching period. On the preceding build the list incorrectly offered the other
+programme. The current list excludes it, direct review refuses it, and a
+compatible course with a legacy programme code still reaches review. The change
+uses the existing academic context and needs no data migration. Finance,
+published lab rosters, assessment and report suites cover their existing paths.
+This checkpoint covers backend eligibility. Mixed-intake browser and native
+acceptance are still open. Simulation acceptance is deferred by the owner.
+[Verification receipt](../artifacts/beta-polish-local/international-operations/elective-programme-eligibility/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

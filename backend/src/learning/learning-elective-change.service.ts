@@ -13,6 +13,7 @@ import { LearningElectiveModelService, electiveFinanceHref, type ElectiveDeliver
 import { ElectiveRuleRefusal, electiveAssignment, electiveCommand, electiveDecision, electiveRequest, electiveSelection, electiveWithdrawal,
   type ElectiveActionRow, type ElectiveChangeRow, type ElectiveReceipt } from "./learning-elective-change.contracts.js";
 import type { ElectiveRosterPreview } from "./learning-offering-elective-roster.js";
+import { compatibleElectiveProgrammes } from "./learning-offering-academic.js";
 
 function stateOf(actions: ElectiveActionRow[]) {
   let delivery: ElectiveDelivery | null = null, state: ElectiveReceipt['state'] = "unassigned", decisionId: string | null = null;
@@ -99,7 +100,10 @@ export class LearningElectiveChangeService {
       const destinations = (await sql<{ id: string; name: string; revision: number; academic_context: Record<string, unknown> }>`SELECT o.id,o.name,o.revision,
           jsonb_build_object('term_id',c.term_id,'subject_id',c.subject_id,'course_code',c.course_code,'credits',c.credits,'programme_key',c.programme_key,'revision',c.revision) AS academic_context
         FROM learning_offerings o JOIN learning_offering_academic_contexts c ON c.school_id=o.school_id AND c.offering_id=o.id
+        JOIN learning_offering_academic_contexts source_context
+          ON source_context.school_id=c.school_id AND source_context.offering_id=${sourceOfferingId}::uuid
         WHERE o.school_id=${school.id}::uuid AND o.state='active' AND o.id<>${sourceOfferingId}::uuid AND c.term_id=${current.term_id}::uuid
+          AND ${compatibleElectiveProgrammes("source_context", "c")}
         ORDER BY o.name,o.id LIMIT 101`.execute(tx)).rows;
       if (destinations.length > 100) throw new ConflictException("Narrow the active term's elective catalogue before this bounded change review.");
       // Discovery only: continue the immutable current review through its owning

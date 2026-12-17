@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { sql, type Transaction } from "kysely";
 import type { Database } from "../database/types.js";
 import { countExpectedOfferingSessionsBefore } from "../schedule-planning/activity-occurrence.engine.js";
+import { compatibleElectiveProgrammes } from "./learning-offering-academic.js";
 
 /** Immutable review inputs for the existing Learning and Activity owners. */
 export interface ElectiveRosterPreview {
@@ -36,10 +37,13 @@ export async function previewOfferingElectiveRoster(tx: Transaction<Database>, s
   if (!enrollment || enrollment.revision !== selection.source_enrollment.expected_revision || enrollment.ends_on !== null || enrollment.starts_on > selection.effective_on)
     throw new ElectiveRuleRefusal("Choose the exact open source enrollment and its current revision.");
   const contexts = await tx.selectFrom("learning_offering_academic_contexts as binding").innerJoin("academic_terms as term", "term.id", "binding.term_id")
-    .select(["binding.offering_id", "binding.revision", "binding.term_id", "binding.programme_key", "term.starts_on", "term.ends_on"])
-    .where("binding.school_id", "=", schoolId).where("offering_id", "in", [selection.source_offering.id,selection.destination_offering.id]).orderBy("offering_id").forShare().execute();
+    .innerJoin("learning_offering_academic_contexts as source_context", join => join
+      .onRef("source_context.school_id", "=", "binding.school_id").on("source_context.offering_id", "=", selection.source_offering.id))
+    .select(["binding.offering_id", "binding.revision", "binding.term_id", "term.starts_on", "term.ends_on"])
+    .select(compatibleElectiveProgrammes("source_context", "binding").as("programme_compatible"))
+    .where("binding.school_id", "=", schoolId).where("binding.offering_id", "in", [selection.source_offering.id,selection.destination_offering.id]).orderBy("binding.offering_id").forShare().execute();
   const source = contexts.find(row => row.offering_id === selection.source_offering.id), destination = contexts.find(row => row.offering_id === selection.destination_offering.id);
-  if (!source || !destination || source.term_id !== destination.term_id || source.programme_key && destination.programme_key && source.programme_key !== destination.programme_key
+  if (!source || !destination || source.term_id !== destination.term_id || !destination.programme_compatible
     || selection.effective_on < destination.starts_on || selection.effective_on > destination.ends_on)
     throw new ElectiveRuleRefusal("Choose configured course offerings in the same term and compatible programme, with an effective date inside that term.");
   if (await tx.selectFrom("learning_offering_enrollments").select("id").where("school_id", "=", schoolId).where("offering_id", "=", destination.offering_id)

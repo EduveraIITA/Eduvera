@@ -249,7 +249,11 @@ Recording expected teaching, participation and actual learning work remains dist
 For an operating academic offering, Change elective reviews the exact source and
 destination, their current revisions and a future effective date. Review identifies
 affected published plans and preserves past expectations, actuals, submissions and
-results. The coordinator explicitly records either no catch-up needed with a reason
+results. The destination list and preview require the same teaching-period
+identity and compatible programmes. When both courses have catalogue programme
+IDs, those IDs determine compatibility. Older courses retain matching-code
+behavior, including courses with no programme constraint.
+The coordinator explicitly records either no catch-up needed with a reason
 or a concrete plan summary; scheduled earlier sessions are not evidence of missed
 teaching, learner absence or completed remedial work.
 

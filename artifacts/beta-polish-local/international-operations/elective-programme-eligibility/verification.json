@@ -1,0 +1,34 @@
+{
+  "recorded_at_utc": "2026-12-17T17:52:08+00:00",
+  "scope": "Elective programme eligibility in the isolated standard application with synthetic PostgreSQL data",
+  "baseline": {
+    "sha": "62f2ac9565bd54483c28df2850241c9276f65b71",
+    "outcome": "The authenticated options endpoint returned a destination linked to a different programme in the same teaching period",
+    "log": "before.log"
+  },
+  "verified": [
+    "Options and direct preview agree on the programme boundary",
+    "A compatible legacy code still reaches preview",
+    "Existing reviewed Finance transfer, frozen course rosters, assessment and reporting regressions"
+  ],
+  "tests": {
+    "compiled_http_passed": 6,
+    "source_integration_passed": 20,
+    "backend_typecheck": "passed",
+    "backend_build": "passed",
+    "backend_compatibility_lock": "sha256:11a0918e40bc433b4f1f89ea1a2ef27f07d5788b8a05790a592ac0bfd4cfe7a4"
+  },
+  "test_conditions": "Default HTTP startup exceeded the local host deadline on reruns. The passing run used a temporary copy of the same tests with a 90-second application startup deadline and a 120-second setup hook deadline. The tracked test and runtime deadlines are unchanged.",
+  "not_run": [
+    "Browser walkthrough",
+    "Native runtime",
+    "Simulation acceptance is out of scope"
+  ],
+  "local_evidence_logs": [
+    "before.log",
+    "compiled-http.log",
+    "source-checks.log",
+    "build.log",
+    "typecheck.log"
+  ]
+}
