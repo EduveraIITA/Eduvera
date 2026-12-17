@@ -1,0 +1,35 @@
+{
+  "recorded_at_utc": "2026-12-17T18:31:04+00:00",
+  "scope": "Student Care in two synthetic jurisdictions on the standard browser app and isolated PostgreSQL",
+  "verified": [
+    "US and India intake render immediate emergency guidance without a fixed number or dial action",
+    "The authority field is empty on opening external reporting and submission remains disabled until an authority is selected",
+    "The selected authority reaches the unchanged restricted-case record and the detail remains unavailable to unassigned staff",
+    "The report-time control displays minute precision without changing an untouched saved instant"
+  ],
+  "tests": {
+    "browser_end_to_end_passed": 1,
+    "mobile_passed": 21,
+    "backend_real_postgres_passed": 6,
+    "mobile_typecheck": "passed",
+    "web_export": "passed",
+    "backend_compatibility_lock": "sha256:ed394b0a9a511163fa0fd1335c8efc055907fd2fda2cc568648dff9fa6b86e12"
+  },
+  "browser": "browser-receipt.json",
+  "local_evidence_logs": [
+    "backend.log",
+    "mobile-final.log",
+    "mobile-types-final.log",
+    "web-final.log",
+    "browser-source-final.log",
+    "compatibility-final.log"
+  ],
+  "source_context": [
+    "https://www.911.gov/calling-911/frequently-asked-questions/",
+    "https://www.mha.gov.in/emergency-response-support-system-erss"
+  ],
+  "limitations": [
+    "No real call or external report was made.",
+    "Native device and Simulation acceptance were outside this verification."
+  ]
+}

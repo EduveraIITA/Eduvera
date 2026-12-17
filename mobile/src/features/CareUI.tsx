@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { ControlButton, Disclosure } from '../ui/DomainControls';
 import { Empty, Loading, Notice } from '../ui/components';
 import { useTheme } from '../ui/theme';
@@ -9,7 +8,9 @@ import type { CareReceipt, CareWorkspace } from '../lib/care-native';
 export type CareController = ReturnType<typeof useCareJournal>;
 export interface CarePaneProps { schoolId: string; scopeKey: string; href: string; controller: CareController; workspace: CareWorkspace; available: boolean; refreshWorkspace(): Promise<CareWorkspace>; onNavigate(href: string): void; onSavedNavigate(href: string): void; now(): string; today: string }
 export function CareText({ children }: { children: React.ReactNode }) { const { colors } = useTheme(); return <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 21 }}>{children}</Text>; }
-export function CareSafety() { const [failed, setFailed] = useState(false); return <View style={{ gap: 6 }}><Notice tone="warning" message="Immediate danger? Call 112 now. Do not wait for this form or an in-app response. Follow the institution’s approved police, SJPU, Child Helpline or emergency procedure." /><ControlButton title="Call 112" onPress={() => { setFailed(false); void Linking.openURL('tel:112').catch(() => setFailed(true)); }} />{failed ? <Notice tone="warning" message="This device could not open the phone app. Use an available phone and follow the approved emergency procedure." /> : null}</View>; }
+export function CareSafety() {
+  return <Notice tone="warning" message="Immediate danger? Contact emergency services where help is needed. Do not wait for this form or an in-app response. Follow your institution’s approved emergency procedure." />;
+}
 export function CareUnavailable({ error, retry, pending = false }: { error?: Error | null; retry(): void; pending?: boolean }) { return <Empty title="Protected care is unavailable" message={pending ? 'A protected save is still awaiting confirmation. Its exact receipt remains available to check; current access controls case details.' : error?.message || 'Your current protected assignment and staff access must be confirmed.'} onRetry={retry} />; }
 export function CareRecovery({ controller, reference, accepted, resume }: { controller: CareController; reference: CareReference; accepted(receipt: CareReceipt, reference: CareReference): Promise<void> | void; resume?: () => void }) {
   const retry = controller.retryReady.includes(reference.commandId) && controller.journal.hasPrivate(reference);

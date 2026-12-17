@@ -693,6 +693,17 @@ control at 320, 393 and 1,024 pixels. The preceding hybrid-workshop receipt
 separately covers a reviewed room and online link on the same plan.
 [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/vocational-workshop/).
 
+### Student Care emergency guidance and external authority
+
+Protected intake in synthetic US and Indian institutions directs people to
+emergency services where help is needed. It offers no dial action because
+the concern has no verified incident location. On the assigned case, the
+external-report form requires the authority contacted before saving. The
+compiled application records the selected authority and continues to refuse
+case access to unassigned staff. The scope covers operational evidence
+recording. Live calls and statutory reporting were outside the test.
+[Verification receipt and captures](../artifacts/beta-polish-local/international-operations/regional-care/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

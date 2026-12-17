@@ -102,12 +102,18 @@ test('Use current campus date removes the override and stale pages while retaini
   assert.equal(query.has('date'), false); assert.equal(query.has('recording_page'), false); assert.equal(query.get('scope'), 'institution'); assert.equal(query.get('class_id'), 'class-a');
 }));
 
-function careScreen(capabilities: string[], canManageTeam = false) {
+function careScreen(capabilities: string[], canManageTeam = false, country?: string) {
   const schoolId = '11111111-1111-4111-8111-111111111111';
   const controller = { busy: false, ready: true, blocked: false, references: [], error: null };
-  const query = { isPending: false, isError: false, error: null, data: { context: { institution_label: 'Campus', time_zone: 'Asia/Kolkata', environment: {} }, areas: [{ key: 'care', surfaces: [{ key: 'concerns', href: '/areas/care/concerns', capabilities }] }] }, refetch() {} };
+  const query = { isPending: false, isError: false, error: null, data: { context: { institution_label: 'Campus', time_zone: 'Asia/Kolkata', country_code: country, environment: {} }, areas: [{ key: 'care', surfaces: [{ key: 'concerns', href: '/areas/care/concerns', capabilities }] }] }, refetch() {} };
   const value = { can_manage_team: canManageTeam, cases: [], routes: { primary: 1, alternate: 1 }, legal_notice: 'Protected', team: [], candidates: [], eligible_students: [] };
   const workspace = { value, data: value, isError: false, isPending: false, refresh: async () => value };
+  const careUi = load('src/features/CareUI.tsx', {
+    react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { View: Box, Text },
+    '../ui/DomainControls': { ...controls, Disclosure: Box },
+    '../ui/components': { Empty: Text, Loading: Text, Notice: ({ message }: Props) => React.createElement('div', null, message) },
+    '../ui/theme': theme,
+  });
   const module = load('src/features/CareScreen.tsx', {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { View: Box },
     '@tanstack/react-query': { useQueryClient: () => ({}) }, '../../../packages/contracts/src/workspace-normalizer': { normalizeWorkspaceManifest: (value: unknown) => value, assertWorkspaceManifestContext() {} },
@@ -116,12 +122,23 @@ function careScreen(capabilities: string[], canManageTeam = false) {
     '../ui/BackNavigation': { ScreenBack: () => null, useCampusNavigation: () => ({}), useScreenExitGuard() {} },
     '../ui/DomainControls': { ...controls, InfoDisclosure: ({ title, children }: Props) => React.createElement('details', null, React.createElement('summary', null, title), children) },
     '../ui/components': { Empty: Text, ListGroup: Box, Loading: Text, Notice: Text, Page: Box, Row: Text, Section: Box },
-    './CareUI': { CareRecovery: () => null, CareSafety: () => null, CareText: Text, CareUnavailable: () => null },
+    './CareUI': careUi,
     './CareForms': { CareIntakePane: () => React.createElement('div', null, 'Intake owner'), CareCasePane: () => React.createElement('div', null, 'Case owner') },
     './CareTeam': { CareTeamPane: ({ onDirty }: Props) => React.createElement(Button, { title: 'Edit team draft', onPress: () => onDirty(true) }) },
   });
   return { Component: module.CareScreen as React.ComponentType<Props>, controller, query, workspace };
 }
+test('Care intake directs users to emergency services for the actual location and exposes no guessed number', async () => {
+  for (const country of [undefined, 'IN', 'US']) await mounted(async (container, renderer) => {
+    const { Component } = careScreen(['safeguarding.read'], false, country);
+    await act(async () => renderer.render(React.createElement(Component, { href: '/areas/care/concerns?create=concern', onNavigate() {} })));
+    assert.match(container.textContent ?? '', /Contact emergency services where help is needed/);
+    assert.match(container.textContent ?? '', /Do not wait for this form or an in-app response/);
+    assert.match(container.textContent ?? '', /Intake owner/);
+    assert.doesNotMatch(container.textContent ?? '', /112|911|SJPU/);
+    assert.equal(container.querySelector('a[href^="tel:"]'), null);
+  });
+});
 test('Care exposes Message reports for either exact capability and reaches only the existing queue with context preserved', async () => {
   for (const capability of ['safeguarding.review', 'safeguarding.manage']) await mounted(async (container, renderer) => {
     const { Component } = careScreen([capability]), destinations: string[] = [];

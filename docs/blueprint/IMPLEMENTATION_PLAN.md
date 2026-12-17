@@ -152,6 +152,10 @@ reviewed future roster change and retained submitted attendance without an
 academic calendar.
 Full cross-role and native acceptance remains open.
 
+Student Care directs users to emergency services for the incident location
+and requires an explicit external authority for a reporting record. A reviewed
+emergency-contact directory remains outside the current intake contract.
+
 The two [phone-sized reviews and regression evidence](../VERIFICATION.md#international-institution-setup)
 are synthetic. Remaining acceptance covers school, coaching, university and vocational
 staff using their own task vocabulary and supported data imports. It also covers broader

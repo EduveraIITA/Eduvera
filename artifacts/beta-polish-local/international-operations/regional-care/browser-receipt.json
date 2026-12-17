@@ -1,0 +1,38 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "country": "US",
+      "width": 320,
+      "horizontalOverflow": false,
+      "emergencyGuidanceVisible": true
+    },
+    {
+      "country": "US",
+      "width": 393,
+      "horizontalOverflow": false,
+      "emergencyGuidanceVisible": true
+    },
+    {
+      "country": "US",
+      "width": 1024,
+      "horizontalOverflow": false,
+      "emergencyGuidanceVisible": true
+    },
+    {
+      "country": "IN",
+      "width": 393,
+      "horizontalOverflow": false,
+      "emergencyGuidanceVisible": true
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "result": {
+    "noDialAction": true,
+    "authorityRequiresSelection": true,
+    "recordedAuthority": "other",
+    "restrictedCaseUnavailableToUnassignedStaff": true
+  }
+}

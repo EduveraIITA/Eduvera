@@ -14,10 +14,10 @@ enabled as an adult learner conduct, counselling or grievance system.
 
 The implementation follows the blueprint's restricted-care boundary: assigned referrals,
 explicit ownership, an urgent external-contact path, recorded actions and outcomes, and no broad
-feed of allegations. Product wording also reflects the POCSO reporting duties and penalties for
-failure to report, NCPCR guidance on designated and alternate reporting routes, Ministry of
-Education school-safety guidance and India's ERSS 112 emergency route. Institution leaders must
-validate local/state/board procedures and name the responsible people before operational use.
+feed of allegations. Institution leaders validate their reporting and emergency procedures
+and name the responsible people before operational use. The record can identify an authority
+specific to its jurisdiction, such as an Indian Special Juvenile Police Unit, when that is
+the authority contacted.
 
 ## Roles and access
 
@@ -53,8 +53,11 @@ contact, case note, outcome and handover; handlers can also reassign the owner w
 Every command checks the expected revision. Closure fails if the reporting assessment is still
 open or a required external report has not been recorded. The software never calculates whether
 a report is legally required: an authorised human records that assessment and the external report
-evidence. In immediate danger, the UI directs the user to call 112 and follow the institution's
-approved police, SJPU, Child Helpline or emergency procedure without waiting for the application.
+evidence. The person recording an external report selects the authority actually contacted.
+The protected intake page directs people in immediate danger to the emergency services
+that serve the incident location. This page has no verified incident location or dispatch
+number, so it provides no dial action. People should follow the approved emergency
+procedure without waiting for the application.
 
 ## Data boundary
 

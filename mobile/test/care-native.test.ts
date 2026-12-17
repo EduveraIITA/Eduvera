@@ -67,6 +67,9 @@ test('case actions come from exact access and assignment rather than team member
 test('external-report action preserves actual reported time, enforces future boundary and bounded private reference', () => {
   const detail = parseCareDetail(detailWire(), caseId, campus, actor), draft = { note: 'Private external reference', owner: '', authority: 'local_police', reportedAt: '2026-10-29T11:59:00Z', revision: 3 };
   const body = careActionBody(detail, 'external_report', draft, at, command); assert.equal(body.reported_at, '2026-10-29T11:59:00.000Z'); assert.equal(body.reference, draft.note); assert.equal(body.expected_revision, 3); assert.equal('created_at' in body, false);
+  assert.throws(() => careActionBody(detail, 'external_report', { ...draft, authority: '' }, at, command), /Choose the authority you contacted/);
+  assert.equal(careActionBody(detail, 'external_report', { ...draft, authority: 'sjpu' }, at, command).authority_type, 'sjpu');
+  assert.equal(careActionBody(detail, 'external_report', { ...draft, authority: 'other' }, at, command).authority_type, 'other');
   assert.throws(() => careActionBody(detail, 'external_report', { ...draft, reportedAt: '2026-10-29T12:00:01Z' }, at, command));
   assert.throws(() => careActionBody(detail, 'external_report', { ...draft, note: 'x'.repeat(1001) }, at, command));
 });
