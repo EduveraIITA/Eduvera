@@ -19,7 +19,7 @@ export interface FacilitiesRepairReceiptTable {
  id:string;school_id:string;repair_id:string;revision:number;command_id:string;action:FacilitiesAction;
  actor_person_id:string;actor_user_id:string;note:string;state:FacilitiesState;wait_reason:FacilitiesWaitReason|null;
  reopen_kind:'further_work'|'record_amendment'|null;
- expected_finish_at:Date|null;handler_person_id:string;previous_handler_person_id:string|null;verifier_person_id:string;previous_verifier_person_id:string|null;coordinator_person_id:string;previous_coordinator_person_id:string|null;recorded_at:Date;external_assignment_id:Generated<string|null>;
+ expected_finish_at:Date|null;expected_finish_timezone:Generated<string|null>;handler_person_id:string;previous_handler_person_id:string|null;verifier_person_id:string;previous_verifier_person_id:string|null;coordinator_person_id:string;previous_coordinator_person_id:string|null;recorded_at:Date;external_assignment_id:Generated<string|null>;
 }
 export interface FacilitiesExternalAssignmentTable {
  id:string;school_id:string;repair_id:string;source_revision:number;person_id:string;person_revision:number;

@@ -1,0 +1,49 @@
+{
+  "feature": "Repair expected finish clock",
+  "baseline": "98c1dca",
+  "environment": "Ordinary application against isolated synthetic PostgreSQL 17 and isolated HTTPS browser",
+  "baselineChecks": [
+    {
+      "suite": "facilities-http.integration.test.ts",
+      "failure": "The linked Honolulu repair did not provide an estimate clock."
+    },
+    {
+      "suite": "facilities-external-work.integration.test.ts",
+      "failure": "The fixture had one existing founder staff record. The pending-grant assertion expected zero."
+    }
+  ],
+  "database": {
+    "migration": 374,
+    "firstApplied": 1,
+    "repeatApplied": 0,
+    "olderEstimatesRewritten": false,
+    "clockStorage": "Exact immutable native receipt"
+  },
+  "backend": {
+    "passed": 36,
+    "compiledHttp": 3,
+    "serviceAndPolicy": 33,
+    "typecheck": "passed",
+    "build": "passed",
+    "standardBuildLockRevision": 637,
+    "technician": "A later estimate left the original exact grant end unchanged and access was refused at that instant."
+  },
+  "mobile": {
+    "passed": 2411,
+    "typecheck": "passed",
+    "exports": {
+      "web": "passed",
+      "ios": "passed",
+      "android": "passed"
+    },
+    "productionWebExportVerifier": "passed"
+  },
+  "browser": "browser-receipt.json",
+  "scope": {
+    "simulationRuntime": "out of scope",
+    "nativeRuntime": "not run",
+    "preview8082": "kept separate",
+    "production": "not run"
+  },
+  "implementationReference": "https://www.postgresql.org/docs/17/explicit-locking.html"
+}

@@ -29,6 +29,68 @@ describe.runIf(enabled)("Repairs through the ordinary authenticated app", () => 
   beforeAll(() => app.start(source, process.env.FACILITIES_HTTP_COMPILED_ROOT ? { compiledRoot: process.env.FACILITIES_HTTP_COMPILED_ROOT } : {}), 30_000);
   afterAll(async () => { await app.stop(); await db.destroy(); }, 10_000);
 
+  it("keeps expected finish estimates in their reviewed repair-site clock", async () => {
+    const f = await createLearningOfferingFixture(db), password = `Fictional-Repair-Clock-${randomUUID()}!`;
+    await db.updateTable("users").set({ password_hash: await hashPassword(password) })
+      .where("id", "in", [f.owner.id, f.learner.actor.id]).execute();
+    await db.updateTable("schools").set({ timezone: "UTC" }).where("id", "=", f.schoolId).execute();
+    const owner = app.session(), reporter = app.session();
+    await owner.login(f.owner.email, password, f.schoolId);
+    await reporter.login(f.learner.actor.email, password, f.schoolId);
+    const identity = await db.transaction().execute(tx => f.core.resolveAccountEndpoint(tx, {
+      school_id: f.schoolId, user_id: f.owner.id, at: new Date().toISOString(),
+    }));
+    const root = `/api/v1/schools/${f.schoolId}`;
+    const topology = root + "/institution-setup";
+    const campusFields = { name: "Honolulu repair campus", code: "HNL", campus_type: "main", is_primary: true };
+    const campus = await owner.json<{ id: string; revision: number }>(topology + "/campuses/", "POST", {
+      ...campusFields, timezone: "Pacific/Honolulu",
+    });
+    const place = await owner.json<{ id: string }>(topology + "/spaces/", "POST", {
+      campus_id: campus.id, name: "Workshop 12", code: "W12", kind: "classroom",
+    });
+    const base = root + "/facilities";
+    await owner.json(base + "/settings", "POST", {
+      command_id: randomUUID(), expected_revision: 0, handler_person_id: identity.person_id, verifier_mode: "reporter",
+    });
+    const reported = await reporter.json<Repair>(base + "/repairs", "POST", {
+      command_id: randomUUID(), expected_revision: 0, space_id: place.id, problem: "Repair the workshop light",
+    });
+    const path = base + "/repairs/" + reported.id;
+    expect(await owner.json(path)).toMatchObject({ estimate_clock: { timezone: "Pacific/Honolulu", basis: "site" } });
+    const accepted = await owner.json<Repair>(path + "/actions", "POST", {
+      command_id: randomUUID(), expected_revision: reported.revision, action: "accept",
+    });
+    const planned = {
+      command_id: randomUUID(), expected_revision: accepted.revision, action: "update",
+      status: "in_progress", note: "Replacement checked", expected_finish_at: "2030-03-03T03:30:00.000Z",
+      expected_work_timezone: "Pacific/Honolulu",
+    };
+    expect((await owner.request(path + "/actions", "POST", { ...planned, expected_work_timezone: "UTC" })).status).toBe(422);
+    expect((await reporter.request(path + "/actions", "POST", planned)).status).toBe(403);
+    const saved = await owner.json<Repair>(path + "/actions", "POST", planned);
+    expect(saved).toMatchObject({ expected_finish_at: planned.expected_finish_at, expected_finish_timezone: "Pacific/Honolulu" });
+    await owner.json(topology + "/campuses/" + campus.id + "/", "PATCH", {
+      ...campusFields, expected_revision: campus.revision, timezone: "Pacific/Auckland",
+    });
+    expect(await owner.json(path + "/actions", "POST", planned)).toMatchObject({
+      id: saved.id, revision: saved.revision, expected_finish_at: planned.expected_finish_at, expected_finish_timezone: "Pacific/Honolulu",
+    });
+    expect(await reporter.json(path)).toMatchObject({
+      estimate_clock: { timezone: "Pacific/Auckland", basis: "site" },
+      expected_finish_at: planned.expected_finish_at, expected_finish_timezone: "Pacific/Honolulu",
+    });
+    const next = { ...planned, command_id: randomUUID(), expected_revision: saved.revision, expected_finish_at: "2030-03-04T04:15:00.000Z" };
+    expect((await owner.request(path + "/actions", "POST", next)).status).toBe(422);
+    const revised = await owner.json<Repair>(path + "/actions", "POST", { ...next, expected_work_timezone: "Pacific/Auckland" });
+    expect(revised).toMatchObject({ expected_finish_at: next.expected_finish_at, expected_finish_timezone: "Pacific/Auckland",
+      history: expect.arrayContaining([
+        expect.objectContaining({ revision: saved.revision, expected_finish_at: planned.expected_finish_at, expected_finish_timezone: "Pacific/Honolulu" }),
+        expect.objectContaining({ action: "updated", expected_finish_at: next.expected_finish_at, expected_finish_timezone: "Pacific/Auckland" }),
+      ]),
+    });
+  }, 60_000);
+
   it("starts without academic/catalogue setup, keeps private photos, and checks completion with the real reporter", async () => {
     process.env.INVITATION_EMAIL_ENABLED = "false";
     // This fixture creates ordinary People/account links only; it does not create
@@ -99,7 +161,7 @@ describe.runIf(enabled)("Repairs through the ordinary authenticated app", () => 
     await act(owner, "accept");
     await act(owner, "update", { status: "waiting", wait_reason: "parts", note: "Replacement pipe ordered; inspection still needed",
       expected_finish_at: new Date(Date.now() + 86_400_000).toISOString() });
-    expect(repair.state).toBe("waiting");
+    expect(repair).toMatchObject({ state: "waiting", expected_finish_timezone: null, estimate_clock: { basis: "institution" } });
     expect(await nativeWork(reporter, repair.id)).toMatchObject([{ direction: "waiting", href: destination, detail: "Work delayed", status_label: expect.stringMatching(/^Waiting for /) }]);
     expect((await reporter.json<Repair>(path)).latest_progress).toMatchObject({ action: "updated", note: "Replacement pipe ordered; inspection still needed" });
     await act(owner, "complete", { note: "Plumber reports pipe replaced; please check" });

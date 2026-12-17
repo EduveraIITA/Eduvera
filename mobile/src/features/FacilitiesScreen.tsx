@@ -26,6 +26,7 @@ import { Button, Empty, Field, ListGroup, Loading, Notice, Page, Row, SearchFiel
 import { useWorkspaceCampusView } from '../ui/WorkspaceCampusContext';
 import { CampusFilter } from '../ui/CampusFilter';
 import { LabeledSwitch, ChoiceMenu, ControlButton, Disclosure, Facts, SegmentedControl } from '../ui/DomainControls';
+import { RecordedZonedTimeField } from '../ui/ZonedTimeField';
 import { CommandFeedback, DomainPages, DomainText, NativeTimeField, domainDate, domainHref, domainParams, type DomainScreenProps, type RecordedWrite } from './ResourcesScreen';
 
 const stateLabel: Record<string, string> = { reported: 'Reported', accepted: 'Accepted', in_progress: 'In progress', waiting: 'Waiting', awaiting_verification: 'Ready to check', closed: 'Closed' };
@@ -452,29 +453,75 @@ function FacilitiesChoices({ root, kind, repairId, initialCampusId = '', appAcce
     <ControlButton title={kind === 'places' ? 'Close places' : kind === 'holdings' ? 'Close items' : 'Close choices'} disabled={write.locked} onPress={onClose} />
   </Section>;
 }
+function repairEstimateLabel(value: string, zone?: string | null) {
+  const date = domainDate(value, zone ?? undefined);
+  return zone ? `${date} · ${zone}` : date;
+}
+
 function RepairContent({ root, repair, write, lastAccepted, href, onNavigate, historyPage, onHistoryPage, photos }: { root: string; repair: RepairDetail; write: RecordedWrite; lastAccepted: RecordedCommand | null; href: string; onNavigate: DomainScreenProps['onNavigate']; historyPage: number; onHistoryPage: (page: number) => void; photos: ReactNode }) {
   const { scopeKey } = useSession(), cache = useQueryClient(), source = `${root}/repairs/${repair.id}`, capture = useOperationContext(source), clock = useOperationClock(source);
   const route = useRoute(), back = useHeaderBack(route.key);
   const [action, setAction] = useState<RepairAction | null>(null), [note, setNote] = useState(''), [status, setStatus] = useState<'in_progress' | 'waiting'>('in_progress');
+  const [seenClock, setSeenClock] = useState(repair.estimate_clock), [finishEdited, setFinishEdited] = useState(false);
   const [wait, setWait] = useState<RepairWait>('parts'), [finishAt, setFinishAt] = useState(repair.expected_finish_at ?? ''), [estimate, setEstimate] = useState(Boolean(repair.expected_finish_at));
   const [assignee, setAssignee] = useState<FacilitiesChoice | null>(null), [assigning, setAssigning] = useState(false), [assignTarget, setAssignTarget] = useState<'handler' | 'verifier' | 'coordinator'>('handler');
   const [verified, setVerified] = useState(false), [amendment, setAmendment] = useState(false), [externalEditing, setExternalEditing] = useState(false);
   const [reviewedRevision, setReviewedRevision] = useState(repair.revision), [preparingAction, setPreparingAction] = useState(false), [error, setError] = useState(''), preparingRef = useRef(false), acceptedKey = useRef(lastAccepted?.key);
-  const changed = !!action && reviewedRevision !== repair.revision;
+  const estimateClockChanged = action === 'update' &&
+    (seenClock?.timezone !== repair.estimate_clock?.timezone || seenClock?.basis !== repair.estimate_clock?.basis);
+  const changed = !!action && (reviewedRevision !== repair.revision || estimateClockChanged);
   useEffect(() => { if (lastAccepted?.sourceId === repair.id && acceptedKey.current !== lastAccepted.key) { acceptedKey.current = lastAccepted.key; setAction(null); setVerified(false); setNote(''); setAssignee(null); setReviewedRevision(repair.revision); } }, [lastAccepted?.key, repair.id, repair.revision]);
-  useScreenExitGuard({ blocked: write.busy || preparingAction, dirty: !assigning && !!action && (!!note.trim() || !!assignee || verified || amendment || estimate && finishAt !== (repair.expected_finish_at ?? '')), onLeave: () => { setAction(null); setNote(''); setAssignee(null); setVerified(false); } });
+  useScreenExitGuard({ blocked: write.busy || preparingAction, dirty: !assigning && !!action && (!!note.trim() || !!assignee || verified || amendment || action === 'update' && finishEdited), onLeave: () => { setAction(null); setNote(''); setAssignee(null); setVerified(false); } });
   const titles: Record<RepairAction, string> = { accept: 'Accept responsibility', assign: 'Change responsibility', update: 'Update progress', complete: 'Ready for checking', verify: 'Confirm repair', reopen: 'Reopen repair' };
-  const select = (next: RepairAction, target: typeof assignTarget = 'handler') => { setAction(next); setAssignTarget(target); setNote(''); setVerified(false); setAssignee(null); setReviewedRevision(repair.revision); setError(''); };
+  const select = (next: RepairAction, target: typeof assignTarget = 'handler') => {
+    setAction(next); setAssignTarget(target); setNote(''); setVerified(false); setAssignee(null);
+    setReviewedRevision(repair.revision); setError('');
+    if (next === 'update') {
+      setSeenClock(repair.estimate_clock);
+      setFinishAt(repair.expected_finish_at ?? '');
+      setEstimate(Boolean(repair.expected_finish_at));
+      setFinishEdited(false);
+      setStatus(repair.state === 'waiting' ? 'waiting' : 'in_progress');
+      setWait(repair.wait_reason ?? 'parts');
+    }
+  };
   const permitted = action ? action === 'assign' && assignTarget !== 'handler' ? repair.allowed_actions[assignTarget === 'verifier' ? 'assign_verifier' : 'assign_coordinator'] : repair.allowed_actions[action] : false;
-  const review = async () => { try { const assertCurrent = capture(), latest = await apiFetch<RepairDetail>(`${source}?history_page=${historyPage}`); assertCurrent(); if (latest.id !== repair.id) throw new Error('The current repair identity changed.'); cache.setQueryData(['campus', scopeKey, `${source}?history_page=${historyPage}`], latest); setReviewedRevision(latest.revision); setVerified(false); setError(''); } catch (cause) { setError(repairError(cause)); } };
+  const review = async () => {
+    try {
+      const assertCurrent = capture();
+      const latest = await apiFetch<RepairDetail>(`${source}?history_page=${historyPage}`);
+      assertCurrent();
+      if (latest.id !== repair.id) throw new Error('The current repair identity changed.');
+      cache.setQueryData(['campus', scopeKey, `${source}?history_page=${historyPage}`], latest);
+      setReviewedRevision(latest.revision); setVerified(false);
+      setSeenClock(latest.estimate_clock);
+      if (!finishEdited) {
+        setFinishAt(latest.expected_finish_at ?? '');
+        setEstimate(Boolean(latest.expected_finish_at));
+      }
+      setError('');
+    } catch (cause) {
+      setError(repairError(cause));
+    }
+  };
+  const invalidEstimate = action === 'update' && finishEdited && estimate && (seenClock === null || !Number.isFinite(Date.parse(finishAt)));
   const submit = async () => {
-    if (write.locked || preparingRef.current || changed || !action || !permitted || action === 'verify' && !verified || ['assign', 'update', 'complete', 'reopen'].includes(action) && note.trim().length < 3) return;
+    if (write.locked || preparingRef.current || changed || !action || !permitted || invalidEstimate || action === 'verify' && !verified || ['assign', 'update', 'complete', 'reopen'].includes(action) && note.trim().length < 3) return;
     preparingRef.current = true; setPreparingAction(true); setError('');
     try {
       const assertCurrent = capture(), latest = await apiFetch<RepairDetail>(`${source}?history_page=${historyPage}`); assertCurrent(); if (latest.id !== repair.id) throw new Error('The current repair identity changed.'); cache.setQueryData(['campus', scopeKey, `${source}?history_page=${historyPage}`], latest);
       if (latest.revision !== reviewedRevision || (action === 'assign' && assignTarget !== 'handler' ? latest.allowed_actions[assignTarget === 'verifier' ? 'assign_verifier' : 'assign_coordinator'] : latest.allowed_actions[action]) !== true) throw new Error('The repair or current responsibility changed. Your entries are kept; review the latest source.');
       let body: Record<string, unknown> = { expected_revision: reviewedRevision, action, note: note.trim() };
-      if (action === 'update') { if (estimate && !Number.isFinite(Date.parse(finishAt))) throw new Error('Choose a valid expected finish estimate.'); Object.assign(body, { status, wait_reason: status === 'waiting' ? wait : null, expected_finish_at: estimate ? finishAt : null }); }
+      if (action === 'update') {
+        Object.assign(body, { status, wait_reason: status === 'waiting' ? wait : null });
+        if (finishEdited && estimate) {
+          if (seenClock?.timezone !== latest.estimate_clock?.timezone || seenClock?.basis !== latest.estimate_clock?.basis)
+            throw new Error('The repair time zone changed. Review the expected finish again.');
+          if (seenClock === null || !Number.isFinite(Date.parse(finishAt)))
+            throw new Error('Choose a valid expected finish estimate.');
+          Object.assign(body, { expected_finish_at: finishAt, ...(seenClock ? { expected_work_timezone: seenClock.timezone } : {}) });
+        } else if (finishEdited) body.expected_finish_at = null;
+      }
       if (action === 'assign') { if (!assignee) return; const options = await apiFetch(`${root}/options?${new URLSearchParams({ repair_id: repair.id, person_id: assignee.id })}`); assertCurrent(); body = facilitiesAssignmentBody(latest, assignTarget, assignee, note, reviewedRevision, options); }
       if (action === 'reopen' && latest.asset_impact) body.reopen_kind = amendment ? 'record_amendment' : 'further_work';
       await write.run({ sourceId: repair.id, path: `${source}/actions`, body });
@@ -493,7 +540,7 @@ function RepairContent({ root, repair, write, lastAccepted, href, onNavigate, hi
       ...(!repair.recovery_only && location ? [{ label: 'Place or item', value: location }] : []),
       { label: 'Responsible', value: repair.handler.label }, ...(repair.offline_worker ? [{ label: 'Offline worker at intake', value: repair.offline_worker.label }] : []), { label: 'Checks repair', value: repair.verifier.label },
       ...(repair.coordinator ? [{ label: 'Coordinator', value: repair.coordinator.label }] : []),
-      ...(!repair.recovery_only && repair.expected_finish_at ? [{ label: 'Expected finish', value: domainDate(repair.expected_finish_at) }] : []),
+      ...(!repair.recovery_only && repair.expected_finish_at ? [{ label: 'Expected finish', value: repairEstimateLabel(repair.expected_finish_at,repair.expected_finish_timezone) }] : []),
     ]} />
     {!repair.recovery_only && problem && problem !== repair.title ? <DomainText>{problem}</DomainText> : null}
     {repair.recovery_only ? <Notice tone="warning" message="Only assignment recovery metadata is available. Restoring responsibility does not grant access to the private problem, photos or progress." /> : repair.latest_progress?.note ? <Section title="Latest progress"><DomainText>{repair.latest_progress.note}</DomainText></Section> : null}
@@ -505,24 +552,32 @@ function RepairContent({ root, repair, write, lastAccepted, href, onNavigate, hi
       {action === 'accept' ? <Notice message="You will follow up this repair. Work is not marked as started." /> : null}
       {action === 'complete' ? <Notice message={`Your report goes to ${repair.verifier.label} to check. The repair stays open until confirmed.`} /> : null}
       <ScreenBack title="Back to repair" priority={10} onPress={() => setAction(null)} />
-      {changed ? <><Notice tone="warning" message="This repair changed. Your entries are kept; review the latest record before saving." /><ControlButton title="Review latest repair with these entries" disabled={write.busy || preparingAction} onPress={() => void review()} /></> : null}
+      {changed ? <><Notice tone="warning" message={estimateClockChanged ? "The repair time zone changed. Review the expected finish before saving." : "This repair changed. Your entries are kept. Review the latest record before saving."} /><ControlButton title="Review latest repair with these entries" disabled={write.busy || preparingAction} onPress={() => void review()} /></> : null}
       {action === 'assign' ? <><Button title={assignee?.label ?? `Choose next ${assignTarget}`} kind="secondary" disabled={write.locked || preparingAction} onPress={() => setAssigning(true)} /><DomainText>{assignTarget === 'coordinator' ? 'This transfers oversight of this repair only. Campus-wide permissions are unchanged.' : assignTarget === 'verifier' ? 'The repair still needs an explicit check. Earlier responsibility stays in history.' : 'The next handler must accept. Earlier responsibility stays in history.'}</DomainText>{assigning ? <FacilitiesChoices root={root} kind="people" repairId={repair.id} appAccessOnly write={write} onClose={() => setAssigning(false)} onSelected={item => { setAssignee(item); setAssigning(false); }} /> : null}</> : null}
       {action === 'update' ? <>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Button title="In progress" kind={status === 'in_progress' ? 'primary' : 'secondary'} disabled={write.locked || externalEditing || preparingAction} onPress={() => setStatus('in_progress')} /><Button title="Waiting / delayed" kind={status === 'waiting' ? 'primary' : 'secondary'} disabled={write.locked || externalEditing || preparingAction} onPress={() => setStatus('waiting')} /></View>
         {status === 'waiting' ? <Section title="Waiting for"><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(['parts', 'contractor', 'approval', 'access', 'other'] as RepairWait[]).map(value => <Button key={value} title={value.charAt(0).toUpperCase() + value.slice(1)} kind={wait === value ? 'primary' : 'secondary'} disabled={write.locked || externalEditing || preparingAction} onPress={() => setWait(value)} />)}</View></Section> : null}
-        <LabeledSwitch label="Add an expected finish estimate" value={estimate} onChange={value => { setEstimate(value); if (value && !finishAt) setFinishAt(clock.now); }} disabled={write.locked || preparingAction} />
-        {estimate ? <><NativeTimeField label="Expected finish · estimate only" value={finishAt} onChange={setFinishAt} disabled={write.locked || preparingAction || !Number.isFinite(Date.parse(clock.now))} />{clock.error ? <><Notice tone="warning" message={clock.error} /><ControlButton title="Refresh campus time" onPress={() => void clock.read().then(setFinishAt).catch(cause => setError(repairError(cause)))} /></> : null}</> : null}
+        <LabeledSwitch label="Add an expected finish estimate" value={estimate} onChange={value => {
+          setEstimate(value); setFinishEdited(true);
+          if (value && !finishAt) setFinishAt(clock.now);
+        }} disabled={write.locked || preparingAction} />
+        {estimate ? <>{seenClock ? clock.now ? <RecordedZonedTimeField key={seenClock.timezone} label="Expected finish" initial={finishAt || clock.now}
+          timezone={seenClock.timezone} clockLabel={seenClock.basis === 'site' ? 'Repair site time' : 'Institution time'}
+          onChange={value => { setFinishAt(value); setFinishEdited(true); }} disabled={write.locked || preparingAction} grouped /> : null
+          : seenClock === null ? <Notice tone="warning" message="The repair time zone could not be confirmed." />
+          : <NativeTimeField label="Expected finish · estimate only" value={finishAt} onChange={value => { setFinishAt(value); setFinishEdited(true); }}
+            disabled={write.locked || preparingAction || !Number.isFinite(Date.parse(clock.now))} />}{clock.error ? <><Notice tone="warning" message={clock.error} /><ControlButton title="Refresh campus time" onPress={() => void clock.read().then(value => setFinishAt(original => original || value)).catch(cause => setError(repairError(cause)))} /></> : null}</> : null}
       </> : null}
       {action === 'reopen' && repair.asset_impact ? <LabeledSwitch label="This is a record amendment, rather than further repair work." value={amendment} onChange={setAmendment} disabled={write.locked || externalEditing || preparingAction} /> : null}
       <Field label={action === 'complete' ? 'What was done?' : ['reopen', 'assign'].includes(action) ? 'Reason' : action === 'accept' ? 'Note · optional' : 'Note'} value={note} placeholder={action === 'assign' ? 'For example, maintenance coverage changed' : action === 'accept' ? 'For example, I’ll inspect it after the room is free' : undefined} onChangeText={setNote} editable={!write.locked && !preparingAction} multiline maxLength={2000} />
       {action === 'verify' ? <LabeledSwitch label="I checked the repair and it is satisfactory." value={verified} onChange={setVerified} disabled={write.locked || externalEditing || preparingAction} /> : null}
       {error ? <Notice tone="warning" message={error} /> : null}
-      <Button title={titles[action]} busy={write.busy || preparingAction} disabled={write.locked || preparingAction || changed || !permitted || action === 'verify' && !verified || action === 'assign' && !assignee || ['assign', 'update', 'complete', 'reopen'].includes(action) && note.trim().length < 3} onPress={() => void submit()} />
+      <Button title={titles[action]} busy={write.busy || preparingAction} disabled={write.locked || preparingAction || changed || !permitted || invalidEstimate || action === 'verify' && !verified || action === 'assign' && !assignee || ['assign', 'update', 'complete', 'reopen'].includes(action) && note.trim().length < 3} onPress={() => void submit()} />
       <Button title="Cancel" kind="secondary" disabled={write.locked || preparingAction || assigning || back.disabled} onPress={back.onPress} />
     </Section>}
     <View style={action ? { display: 'none' } : undefined}><FacilitiesExternalAccess root={root} repair={repair} write={write} lastAccepted={lastAccepted} href={href} onNavigate={onNavigate} onEditing={setExternalEditing} /></View>
     {!repair.recovery_only ? <>{photos}
-    <Disclosure title="Repair history" defaultOpen={historyPage > 1}>{repair.history.map(item => <Row key={item.id} variant="plain" title={facilitiesRepairHistoryLabel(item)} detail={`${item.actor_label} · ${domainDate(item.recorded_at)}${item.note ? `\n${item.note}` : ''}`} status={stateLabel[item.state] ?? item.state} />)}
+    <Disclosure title="Repair history" defaultOpen={historyPage > 1}>{repair.history.map(item => <Row key={item.id} variant="plain" title={facilitiesRepairHistoryLabel(item)} detail={`${item.actor_label} · ${domainDate(item.recorded_at)}${item.note ? `\n${item.note}` : ''}${item.action === 'updated' && item.expected_finish_at ? `\nExpected finish · ${repairEstimateLabel(item.expected_finish_at,item.expected_finish_timezone)}` : ''}`} status={stateLabel[item.state] ?? item.state} />)}
       <DomainPages page={historyPage} hasMore={Boolean(repair.history_has_more)} disabled={write.locked} onChange={onHistoryPage} />
     </Disclosure>
     <Disclosure title={repair.external_view ? 'Job details' : 'Report details'}><Facts items={[...(!repair.external_view ? [{ label: 'Reported by', value: repair.reporter.label }, { label: 'Recorded by', value: repair.recorder.label }] : []), { label: 'Responsible', value: repair.handler.label }, { label: 'Checks repair', value: repair.verifier.label }]} /></Disclosure></> : null}

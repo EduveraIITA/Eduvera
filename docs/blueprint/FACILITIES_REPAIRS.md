@@ -103,6 +103,13 @@ with provenance but cannot fabricate that contractor's authenticated acceptance.
 - Reported, assigned, accepted, in progress, waiting, work reported complete and
   verified closed are distinct. Accepting responsibility does not claim work has
   started. An expected finish is an estimate, not a scheduled or completed visit.
+  Enter new estimates in the repair's linked place clock, or the linked item's
+  campus clock when no place was selected. An unlinked report uses the labelled
+  institution clock. Each accepted estimate retains its UTC instant and reviewed
+  zone on its immutable receipt. Later progress or evidence that keeps the same
+  estimate preserves that zone. Older estimates without a zone retain their
+  original instants and device-time display. A later estimate reviews the current
+  clock. Technician authority still follows the exact granted interval.
 - Waiting records a concrete reason (access, parts, contractor, approval or other)
   and any revised expected time. No access or vendor handoff is not completion.
 - A report's urgency is a report, not an independently assessed emergency or

@@ -748,6 +748,31 @@ exports and the web-export verifier passed. Native and Simulation runtime checks
 were outside this slice.
 [Receipt and captures](../artifacts/beta-polish-local/international-operations/resource-return-clock/).
 
+### Repair estimates across sites
+
+The baseline compiled API omitted the repair site's time zone. A browser
+handler in London now enters a Honolulu estimate of March 2 at 17:30 and
+saves March 3 at 03:30 UTC. The reporter sees the same estimate after the
+campus clock changes to Auckland. A new estimate uses Auckland, and the
+history keeps the original Honolulu date and time. A note-only update
+keeps the accepted estimate. The editor was captured at 320, 393 and
+1,024 px.
+
+Migration 374 adds a nullable clock to immutable repair receipts. It ran once
+on isolated PostgreSQL and repeated without changes. Authenticated API tests
+covered the stale-clock refusal, exact replay, the revised estimate,
+institution fallback, and an older client's estimate without a zone.
+A technician whose revised estimate was later than their access deadline
+could neither view nor complete the job at the original expiry instant.
+The pending-grant fixture already had a founder staff record on the baseline.
+The regression compares counts before and after the grant and checks that
+the technician receives neither an account nor a staff record.
+
+The 36 focused backend tests, 2,411 mobile tests, both type checks,
+backend build, all three Expo exports and web-export verifier passed.
+Native and Simulation runtime checks were outside this slice.
+[Receipt and captures](../artifacts/beta-polish-local/international-operations/repair-estimate-clock/).
+
 ### Programme eligibility in elective selection
 
 The current checkpoint reran five university and report cases. They retained

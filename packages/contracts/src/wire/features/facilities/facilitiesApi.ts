@@ -37,6 +37,7 @@ export interface RepairSummary {
 }
 
 export interface RepairHistory {
+  expected_finish_timezone?: string | null;
   id: string; revision: number; action: string; actor_label: string; note: string | null; state: RepairState;
   wait_reason: RepairWait | null; expected_finish_at: string | null; recorded_at: string;
   previous_handler_label?: string | null; handler_label?: string | null;
@@ -48,6 +49,8 @@ export interface RepairHistory {
 export interface RepairPhoto { id: string; file_name: string; content_type: string; size: number; created_at: string; href: string }
 
 export interface RepairDetail extends RepairSummary {
+  estimate_clock?: { timezone: string; basis: "site" | "institution" } | null;
+  expected_finish_timezone?: string | null;
   offline_worker?: FacilitiesPerson | null;
   external_view?: boolean; external_access?: RepairExternalAccess | null; can_invite_external?: boolean;
   asset_impact?: "not_working" | "degraded" | null;

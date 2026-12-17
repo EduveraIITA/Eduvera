@@ -25,7 +25,7 @@ export const sourceBoundFacilitiesReport=z.object({
 export const facilitiesAction=facilitiesCommand.extend({action:z.enum(['accept','assign','update','complete','verify','reopen']),note:z.string().trim().max(2000).default(''),
  reopen_kind:z.enum(['further_work','record_amendment']).optional(),
  handler_person_id:uuid.optional(),verifier_person_id:uuid.optional(),coordinator_person_id:uuid.optional(),status:z.enum(['in_progress','waiting']).optional(),wait_reason:z.enum(['parts','contractor','approval','access','other']).nullable().default(null),
- expected_finish_at:z.iso.datetime({offset:true}).nullable().optional()}).strict()
+ expected_finish_at:z.iso.datetime({offset:true}).nullable().optional(),expected_work_timezone:z.string().min(1).max(80).optional()}).strict()
  .superRefine((value,context)=>{
   if(value.action==='assign'&&[value.handler_person_id,value.verifier_person_id,value.coordinator_person_id].filter(Boolean).length!==1)context.addIssue({code:'custom',message:'Choose exactly one next handler, verifier or coordinator.',path:['handler_person_id']});
   if(value.action!=='assign'&&value.handler_person_id)context.addIssue({code:'custom',message:'Handler changes need an explicit assignment.',path:['handler_person_id']});
@@ -37,6 +37,7 @@ export const facilitiesAction=facilitiesCommand.extend({action:z.enum(['accept',
   if(value.status==='waiting'&&!value.wait_reason)context.addIssue({code:'custom',message:'Choose what is holding up the repair.',path:['wait_reason']});
   if(value.wait_reason&&value.status!=='waiting')context.addIssue({code:'custom',message:'A waiting reason needs waiting progress.',path:['wait_reason']});
   if(['assign','update','complete','reopen'].includes(value.action)&&value.note.length<3)context.addIssue({code:'custom',message:'Add a short explanation.',path:['note']});
+  if(value.expected_work_timezone && (value.action!=='update'||!value.expected_finish_at))context.addIssue({code:'custom',message:'A reviewed time zone needs an expected finish estimate.',path:['expected_work_timezone']});
   if(value.action!=='update'&&value.expected_finish_at!==undefined)context.addIssue({code:'custom',message:'Change the expected date through a progress update.',path:['expected_finish_at']});
  });
 export const facilitiesList=z.object({view:z.enum(['mine','all']).default('mine'),state:z.enum(['open','closed','all']).default('open'),search:z.string().trim().max(80).default(''),page:z.coerce.number().int().min(1).max(100000).default(1),campus_id:uuid.optional()}).strict();

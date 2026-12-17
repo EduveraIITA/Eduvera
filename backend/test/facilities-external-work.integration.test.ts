@@ -12,7 +12,7 @@ import { InvitationEmailWorker } from '../src/common/invitation-queue.js';
 import { acceptWithRecipientProof } from './invitation-recipient-proof.test-support.js';
 import * as configuration from '../src/config.js';
 import * as emailTransport from '../src/common/email-transport.js';
-import { createExternalRepairFixture, externalCommand, externalPhoto, readExternalBytes } from './facilities-external-work.test-support.js';
+import { createExternalRepairFixture, externalCommand, externalPhoto, externalRunAt, readExternalBytes } from './facilities-external-work.test-support.js';
 import { academicScaffoldingCounts } from './learning-offerings.test-support.js';
 import { requireIsolatedTestDatabaseUrl } from './test-database.js';
 
@@ -90,6 +90,7 @@ describe.skipIf(!enabled)('Exact external technician repair authority', () => {
 
   it('retains a pending person grant without changing the handler, creating an account or manufacturing acceptance', async () => {
     const f = await createExternalRepairFixture(db, { pending: true });
+    const academicBefore = await academicScaffoldingCounts(db, f.schoolId);
     await f.run(async () => {
       const input = await f.grantInput(f.repair.revision), granted = await f.facilities.grantExternal(f.user, f.schoolId, f.repair.id, input);
       expect(granted.handler.id).toBe(f.custodianPersonId);
@@ -100,7 +101,9 @@ describe.skipIf(!enabled)('Exact external technician repair authority', () => {
       expect((await f.facilities.work(f.user, f.schoolId)).needs_me.filter(item => item.repair_id === f.repair.id)).toEqual([]);
       const accepted = await db.selectFrom('facilities_repair_receipts').select('action').where('repair_id', '=', f.repair.id).execute();
       expect(accepted.some(row => row.action === 'accepted')).toBe(false);
-      expect(await academicScaffoldingCounts(db, f.schoolId)).toEqual({ students: 0, staff: 0, classes: 0, terms: 0, enrollments: 0, guardians: 0, roles: 0, schedules: 0 });
+      expect(await db.selectFrom('staff_profiles').select('id').where('school_id', '=', f.schoolId)
+        .where('person_id', '=', f.person.id).execute()).toEqual([]);
+      expect(await academicScaffoldingCounts(db, f.schoolId)).toEqual(academicBefore);
     });
   }, 60_000);
 
@@ -221,11 +224,20 @@ describe.skipIf(!enabled)('Exact external technician repair authority', () => {
       expect(current.handler.id).toBe(f.person.id); expect(current.state).toBe('reported');
       expect(await f.facilities.activateExternal(technician, f.schoolId, current.id, granted.external_access!.id, activate)).toMatchObject({ revision: current.revision });
       current = await f.facilities.act(technician, f.schoolId, current.id, { ...externalCommand(current.revision), action: 'accept' });
+      const estimate = new Date(Date.parse(f.endsAt) + 86_400_000).toISOString();
       current = await f.facilities.act(technician, f.schoolId, current.id, { ...externalCommand(current.revision), action: 'update', status: 'waiting',
-        wait_reason: 'parts', note: 'Connector ordered; the camera is not repaired yet.', expected_finish_at: new Date(Date.parse(f.now) + 86_400_000).toISOString() });
-      expect(current.state).toBe('waiting');
+        wait_reason: 'parts', note: 'Connector ordered; the camera is not repaired yet.', expected_finish_at: estimate, expected_work_timezone: 'UTC' });
+      expect(current).toMatchObject({ state: 'waiting', expected_finish_at: estimate, expected_finish_timezone: 'UTC',
+        external_access: { id: granted.external_access!.id, ends_at: f.endsAt } });
+      await externalRunAt(f.schoolId, f.endsAt, async () => {
+        await expect(f.facilities.detail(technician, f.schoolId, current.id)).rejects.toThrow();
+        await expect(f.facilities.act(technician, f.schoolId, current.id, {
+          ...externalCommand(current.revision), action: 'complete', note: 'A later estimate cannot extend the grant.',
+        })).rejects.toThrow();
+      });
       current = await f.facilities.addPhoto(technician, f.schoolId, current.id, externalCommand(current.revision), externalPhoto('technician-connector-evidence'));
       expect(JSON.stringify(current)).not.toContain('PRIVATE');
+      expect(current).toMatchObject({ expected_finish_at: estimate, expected_finish_timezone: 'UTC' });
       current = await f.facilities.act(technician, f.schoolId, current.id, { ...externalCommand(current.revision), action: 'complete', note: 'Connector fitted and tested; campus should check.' });
       expect(current.state).toBe('awaiting_verification'); expect(current.allowed_actions.verify).toBe(false);
       await expect(f.facilities.act(technician, f.schoolId, current.id, { ...externalCommand(current.revision), action: 'verify' })).rejects.toThrow();
