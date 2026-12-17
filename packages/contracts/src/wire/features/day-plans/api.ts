@@ -38,12 +38,14 @@ export interface DayPeriod extends PeriodInput {
 export interface DayContext {
   today: string;
   local_time: string;
+  planning_campus_name?: string | null;
   timezone: string;
   is_instructional: boolean | null;
   label: string | null;
 }
 
 export interface PlanOptions {
+  supports_planning_campus?: boolean;
   period_places?: SchedulePlaceChoice[];
   campuses?: Array<{ id: string; name: string }>;
   class_campus_date?: string;
@@ -78,6 +80,7 @@ export interface PlanVersion {
 }
 
 export interface DayPlan {
+  planning_campus_id?: string | null;
   id: string;
   school_id: string;
   class_section_id: string;

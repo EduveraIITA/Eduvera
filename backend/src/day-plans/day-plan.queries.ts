@@ -37,14 +37,15 @@ export async function planDetail(
     ? await periods(db, id, plan.published_version)
     : [];
   const effective = await effectiveSchedule(db, schoolId, plan.date);
-  const termWindowIssues = plan.draft_version ? await dayPlanTermIssues(db, plan, rows,
-    effective.filter(row => row.class_section_id === plan.class_section_id)) : [];
+  let termWindowIssues: Awaited<ReturnType<typeof dayPlanTermIssues>> = [];
   let clockIssue: string | undefined;
   let presented = rows;
   let conflicts: ScheduleConflict[] = [];
   if (plan.draft_version) {
     try {
-      const clocks = await dailyPlanClocks(db, schoolId, plan.date, plan.class_section_id, rows, effective);
+      const clocks = await dailyPlanClocks(db, schoolId, plan.date, plan.class_section_id, rows, effective, plan.planning_campus_id);
+      termWindowIssues = await dayPlanTermIssues(db, plan, rows,
+        effective.filter(row => row.class_section_id === plan.class_section_id), clocks);
       presented = rows.map(row => ({ ...row, operating_clock: clocks.get(row.period_number) ?? null }));
       clockIssue = await campusTeachingClosureIssue(db, schoolId, plan.date, rows, clocks);
       conflicts = await scheduleConflicts(db, schoolId, plan.date, plan.class_section_id, rows, clocks);
@@ -60,7 +61,7 @@ export async function planDetail(
     periods: presented,
     published_periods: published,
     term_window_issues: termWindowIssues,
-    context: await dayContext(db, schoolId, plan.date, plan.class_section_id),
+    context: await dayContext(db, schoolId, plan.date, plan.class_section_id, plan.planning_campus_id),
     ...(clockIssue ? { clock_issue: clockIssue } : {}),
     conflicts,
   };
@@ -139,6 +140,7 @@ export async function planOptions(
     .execute();
   return {
     ...await classCampusView(db, schoolId, date, classes),
+    supports_planning_campus: true,
     period_places: await planningPlaces(db, schoolId, 'school_period'),
     teachers,
     offline_teachers: await scheduledStaffPeople(db, schoolId, retainedPeople, true),

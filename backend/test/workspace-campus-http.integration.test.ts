@@ -128,7 +128,7 @@ describe.runIf(enabled)('Campus filtering through authenticated Today and Work',
     expect(western.today.next.find(item => item.title === 'Helsinki seminar')).toBeUndefined();
   }, 60_000);
 
-  it('shows the exact accepted timetable period on a different campus day', async () => {
+  it('prepares an unplaced class on the selected campus day and projects the accepted clock', async () => {
     const password = `Fixture-retained-clock-${randomUUID()}!`;
     const f = await createClassPracticeFixture(db, { passwordHash: await hashPassword(password) });
     const owner = app.session(), learner = app.session();
@@ -144,7 +144,7 @@ describe.runIf(enabled)('Campus filtering through authenticated Today and Work',
     expect(pair, 'Choose two different operating days with time left to publish').toBeDefined();
     const [northZone, southZone] = pair!;
     const wallClock = new Intl.DateTimeFormat('en-GB', { timeZone: southZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-    await db.updateTable('schools').set({ timezone: southZone }).where('id', '=', f.schoolId).execute();
+    await db.updateTable('schools').set({ timezone: northZone }).where('id', '=', f.schoolId).execute();
     const setup = `/api/v1/schools/${f.schoolId}/institution-setup`;
     const west = await owner.json<{ id: string }>(`${setup}/campuses/`, 'POST', {
       name: 'Honolulu Campus', code: 'WEST', campus_type: 'branch', timezone: southZone,
@@ -155,16 +155,45 @@ describe.runIf(enabled)('Campus filtering through authenticated Today and Work',
     const date = institutionLocalDate(southZone, now);
     const dayPlan = '/api/v1/day-plans/';
     const command = () => ({ school_id: f.schoolId, idempotency_key: randomUUID() });
-    const draft = await owner.json<{ id: string; revision: number }>(dayPlan, 'POST', {
-      ...command(), date, class_section_id: f.classId,
+    const east = await owner.json<{ id: string }>(`${setup}/campuses/`, 'POST', {
+      name: 'East campus', code: 'EAST', campus_type: 'branch', timezone: northZone,
     });
+    const input = { date, class_section_id: f.classId };
+    const legacy = await owner.request(dayPlan, 'POST', { ...command(), ...input });
+    expect(legacy.status).toBe(400);
+    expect(await legacy.text()).toContain('Past day plans are read-only');
+    expect((await owner.request(dayPlan, 'POST', {
+      ...command(), ...input, planning_campus_id: randomUUID(),
+    })).status).toBe(400);
+    const intended = { ...command(), ...input, planning_campus_id: west.id };
+    const draft = await owner.json<{ id: string; revision: number }>(dayPlan, 'POST', intended);
+    expect(await owner.json(dayPlan, 'POST', intended)).toEqual(draft);
+    expect((await owner.request(dayPlan, 'POST', {
+      ...command(), ...input, planning_campus_id: east.id,
+    })).status).toBe(409);
+    expect((await learner.request(dayPlan, 'POST', { ...intended, ...command() })).status).toBe(403);
+    const read = `${dayPlan}${draft.id}/?school_id=${f.schoolId}`;
+    const expectedClock = {
+      timezone: southZone, campus_id: west.id,
+      starts_at: new Date(Math.floor(+starts / 60000) * 60000).toISOString(),
+      ends_at: new Date(Math.floor(+ends / 60000) * 60000).toISOString(),
+    };
+    expect(await owner.json(read)).toMatchObject({
+      planning_campus_id: west.id, context: { today: date, timezone: southZone, class_campus_id: null },
+    });
+    const period = { period_number: 1, starts_at: wallClock.format(starts), ends_at: wallClock.format(ends), title: 'West studio session',
+      slot_type: 'class', room: '', teacher_user_id: f.teacher.id, cancelled: false, materials: [] };
     const saved = await owner.json<{ revision: number }>(`${dayPlan}${draft.id}/save/`, 'POST', {
       ...command(), expected_revision: draft.revision, reason: 'Location and verified time window', notice: '',
-      periods: [{ period_number: 1, starts_at: wallClock.format(starts), ends_at: wallClock.format(ends), title: 'West studio session', slot_type: 'class',
-        room: 'West learning studio', space_id: room.id, teacher_user_id: f.teacher.id, cancelled: false, materials: [] }],
+      periods: [period],
     });
-    await owner.json(`${dayPlan}${draft.id}/publish/`, 'POST', { ...command(), expected_revision: saved.revision });
-    await db.updateTable('schools').set({ timezone: northZone }).where('id', '=', f.schoolId).execute();
+    expect(await owner.json(read)).toMatchObject({ periods: [{ operating_clock: expectedClock }] });
+    const placed = await owner.json<{ revision: number }>(`${dayPlan}${draft.id}/save/`, 'POST', {
+      ...command(), expected_revision: saved.revision, reason: 'Use the booked studio', notice: '',
+      periods: [{ ...period, space_id: room.id, room: 'West learning studio' }],
+    });
+    await owner.json(`${dayPlan}${draft.id}/publish/`, 'POST', { ...command(), expected_revision: placed.revision });
+    expect(await owner.json(read)).toMatchObject({ published_periods: [{ operating_clock: expectedClock }] });
     const route = '/api/v1/workspace/?projection_only=1';
     const [all, selected] = await Promise.all([
       learner.json<Workspace>(route), learner.json<Workspace>(`${route}&campus_id=${west.id}`),

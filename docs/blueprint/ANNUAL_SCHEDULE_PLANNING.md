@@ -217,6 +217,23 @@ clock evidence retains its original institution fallback. Daily Plan, legacy
 timetable slots, campus closures and staff coverage keep their separate source
 and acceptance rules.
 
+## Daily Plan operating campus
+
+The planner opens on the selected campus’s local date unless the link already
+names a date. A class with a dated primary placement uses that campus as the
+plan’s default. For an unplaced class, an administrator can choose an active
+campus for the one-day plan. Preparing the draft records the campus without
+changing the class placement or assigning authority. A current draft or
+publication cannot be moved to a different planning campus. The institution
+clock remains the fallback for an unplaced class without a one-day selection.
+
+New periods use the linked room’s campus first, then the recorded one-day
+campus or the dated class placement. The same resolved campus governs teaching
+closures and term bounds. Accepted periods keep their recorded time zone and
+instants. Periods that have already started cannot be rewritten. Omitted
+planning-campus fields keep the existing choice and older rows retain their
+previous fallback.
+
 ## Course lab batches
 
 Open a configured course, then choose **Plan sessions** and select a reusable

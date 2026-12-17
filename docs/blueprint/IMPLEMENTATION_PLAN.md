@@ -170,10 +170,14 @@ pending review to draft.
 Today follows the selected campus’s civil date and retains each item’s published
 zone and source link date. Exact academic periods are read by accepted interval
 overlap, and dining uses the same view-day boundary. Work preserves existing
-operational scope and class placement uses the selected campus date. The Daily
-Plan editor still uses an institution-date guard when no existing period is
-pending. Cross-midnight authoring for a westward campus remains open, along with
-the wider multi-site operations review.
+operational scope and class placement uses the selected campus date. Daily Plan
+uses the selected campus date for an unplaced class when the administrator
+chooses a one-day campus. It preserves class placement, term restrictions and
+the published clocks of periods that have started. The wider timetable audit
+found a previously published supplemental activity can hide the repeating
+class schedule in an effective-timetable read. The cross-zone occurrence
+fixture also needs to assert accepted instants. Multi-site operations and
+final cross-role acceptance remain under review.
 
 The two [phone-sized reviews and regression evidence](../VERIFICATION.md#international-institution-setup)
 are synthetic. Remaining acceptance covers school, coaching, university and vocational

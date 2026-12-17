@@ -58,7 +58,7 @@ export async function periods(
     )
   ).rows;
 }
-export async function dayContext(db: PlanDb, schoolId: string, date: string, classId?: string) {
+export async function dayContext(db: PlanDb, schoolId: string, date: string, classId?: string, planningCampusId?: string | null) {
   const row = (
     await sql<{
       today: string;
@@ -66,12 +66,17 @@ export async function dayContext(db: PlanDb, schoolId: string, date: string, cla
       is_instructional: boolean | null;
       label: string | null;
       timezone: string;
+      planning_campus_name: string | null;
+      planning_campus_status: string | null;
+      class_campus_id: string | null;
     }>`SELECT (${executionNow()}::timestamptz AT TIME ZONE clock.timezone)::date::text AS today,
       to_char(${executionNow()}::timestamptz AT TIME ZONE clock.timezone,'HH24:MI') AS local_time,
-      clock.timezone,c.is_instructional,c.label
+      clock.timezone,c.is_instructional,c.label,planned.name AS planning_campus_name,
+      planned.status AS planning_campus_status,home.id AS class_campus_id
       FROM schools s
       LEFT JOIN LATERAL (${primaryClassCampus(sql`s.id`, sql`${classId ?? null}`, { date:sql`${date}::date` })}) home ON true
-      CROSS JOIN LATERAL (SELECT COALESCE(home.timezone,s.timezone) AS timezone) clock
+      LEFT JOIN institution_campuses planned ON planned.school_id=s.id AND planned.id=${planningCampusId ?? null}::uuid
+      CROSS JOIN LATERAL (SELECT COALESCE(planned.timezone,home.timezone,s.timezone) AS timezone) clock
       LEFT JOIN school_calendar_days c ON c.school_id=s.id AND c.date=${date}::date WHERE s.id=${schoolId}::uuid`.execute(
       db,
     )

@@ -1,4 +1,5 @@
 import { sql } from "kysely";
+import type { PublishedSchedulePeriodClock } from "../campus-model-core/contracts.js";
 import type { DayPlanTermIssue } from "../../../packages/contracts/src/wire/features/campusTermWindows.js";
 import { latestCampusTermDates } from "../schedule-planning/campus-term-window-source.js";
 import type { Plan, PlanDb, PlanPeriod } from "./contracts.js";
@@ -15,12 +16,16 @@ function carriesPublishedPeriod(prior: ScheduleRow, next: PlanPeriod, termId: st
 }
 
 export async function dayPlanTermIssues(db: PlanDb, plan: Plan, draft: readonly PlanPeriod[],
-  published: readonly ScheduleRow[], publishing = false): Promise<DayPlanTermIssue[]> {
+  published: readonly ScheduleRow[], clocks: ReadonlyMap<number, PublishedSchedulePeriodClock>, publishing = false): Promise<DayPlanTermIssue[]> {
   const newPeriods = draft.filter(row => !row.cancelled && row.slot_type !== "break" &&
-    !published.some(prior => carriesPublishedPeriod(prior, row, plan.term_id)));
+    !published.some(prior => {
+      const clock = clocks.get(row.period_number);
+      return carriesPublishedPeriod(prior, row, plan.term_id) &&
+        (!plan.planning_campus_id || prior.operating_campus_id === clock?.campus_id);
+    }));
   if (!newPeriods.length) return [];
 
-  const identities = newPeriods.map(({ period_number, space_id }) => ({ period_number, space_id: space_id ?? null }));
+  const identities = newPeriods.map(({ period_number }) => ({ period_number, campus_id: clocks.get(period_number)?.campus_id ?? null }));
   return (await sql<DayPlanTermIssue>`
     WITH plan_term AS MATERIALIZED (
       SELECT term.school_id,term.id,term.starts_on,term.ends_on
@@ -34,14 +39,9 @@ export async function dayPlanTermIssues(db: PlanDb, plan: Plan, draft: readonly 
       CASE WHEN ${plan.date}::date NOT BETWEEN term.starts_on AND term.ends_on THEN term.ends_on
         ELSE LEAST(term.ends_on,window_rule.ends_on) END::text AS ends_on
     FROM plan_term term
-    CROSS JOIN jsonb_to_recordset(${JSON.stringify(identities)}::jsonb) period(period_number integer, space_id uuid)
-    LEFT JOIN campus_spaces room ON room.id=period.space_id AND room.school_id=term.school_id
-    LEFT JOIN class_campus_placements placement ON period.space_id IS NULL AND placement.school_id=term.school_id
-      AND placement.class_section_id=${plan.class_section_id}::uuid AND placement.is_primary
-      AND placement.effective_from<=${plan.date}::date
-      AND (placement.effective_until IS NULL OR placement.effective_until>=${plan.date}::date)
+    CROSS JOIN jsonb_to_recordset(${JSON.stringify(identities)}::jsonb) period(period_number integer, campus_id uuid)
     LEFT JOIN institution_campuses campus ON campus.school_id=term.school_id AND campus.status='active'
-      AND campus.id=COALESCE(room.campus_id,placement.campus_id)
+      AND campus.id=period.campus_id
     LEFT JOIN LATERAL (${latestCampusTermDates(sql`term.school_id`, sql`term.id`, sql`campus.id`)}) window_rule ON true
     WHERE ${plan.date}::date NOT BETWEEN GREATEST(term.starts_on,window_rule.starts_on) AND LEAST(term.ends_on,window_rule.ends_on)
     ORDER BY period.period_number`.execute(db)).rows;

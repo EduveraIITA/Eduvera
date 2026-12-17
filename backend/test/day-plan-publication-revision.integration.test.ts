@@ -12,7 +12,7 @@ import { comparable, type PlanPeriod } from "../src/day-plans/contracts.js";
 import { effectiveSchedule } from "../src/day-plans/schedule.js";
 import { executionEnvironmentStorage } from "../src/campus-model-core/execution-time.runtime.js";
 import { createLiveExecutionEnvironment } from "../src/campus-model-core/execution-environment.runtime.js";
-import { createAcceptedTeachingCover, createTeachingSessionFixture, teachingRequest, teachingSessionServices } from "./teaching-sessions.test-support.js";
+import { createAcceptedTeachingCover, createTeachingSessionFixture, teachingDay, teachingRequest, teachingSessionServices } from "./teaching-sessions.test-support.js";
 import { resourceLoanServices } from "./resource-loans.test-support.js";
 import { classPracticeServices } from "./class-practice.test-support.js";
 import { createStaffCoverageReconciliationTestDouble } from "./staff-coverage-reconciliation.test-support.js";
@@ -40,6 +40,51 @@ afterAll(() => db.destroy());
 const hash = (rows: PlanPeriod[]) => createHash("sha256").update(JSON.stringify([...rows].sort((a, b) => a.period_number - b.period_number).map(comparable))).digest("hex");
 
 describe.skipIf(!enabled)("published day-plan identity under accepted teaching cover", () => {
+  it("retains the chosen one-day clock and protects an already started period", async () => {
+    const f = await createTeachingSessionFixture(db);
+    const date = teachingDay(f.date, 1);
+    await db.updateTable("schools").set({ timezone: "Pacific/Kiritimati" }).where("id", "=", f.schoolId).execute();
+    const topology = resourceLoanServices(db).topology;
+    const campus = await topology.createCampus(f.owner, f.schoolId, {
+      name: "Western teaching site", code: "WEST-PLAN", campus_type: "branch", timezone: "Pacific/Honolulu",
+    }, teachingRequest(f.owner));
+    const at = <T>(time: string, operation: () => Promise<T>) => {
+      const instant = `${date}T${time}:00.000Z`;
+      return executionEnvironmentStorage.run(createLiveExecutionEnvironment({ institution_id: f.schoolId,
+        clock: { now: () => new Date(instant), nowIso: () => instant } }), operation);
+    };
+    const request = () => teachingRequest(f.owner);
+    const command = () => ({ school_id: f.schoolId, idempotency_key: randomUUID() });
+    const start = { class_section_id: f.classId, date, planning_campus_id: campus.id };
+    const draft = await at("17:30", () => f.dayPlans.start(request(), { ...command(), ...start }));
+    const period: PlanPeriod = { subject_id: null, period_number: 1, starts_at: "08:00", ends_at: "09:00", title: "Western class",
+      slot_type: "class", room: "", teacher_user_id: f.teacher.id, cancelled: false, materials: [] };
+    const save = (time: string, expected_revision: number, periods: PlanPeriod[]) => at(time, () => f.dayPlans.save(request(), draft.id, {
+      ...command(), expected_revision, periods, notice: "", reason: "Reviewed change",
+    }));
+    const source = await readCampusTermWindow(db, request(), f.schoolId, f.termId, campus.id);
+    const narrow = await writeCampusTermWindow(db, request(), f.schoolId, f.termId, campus.id, {
+      request_id: randomUUID(), expected_revision: source.revision, expected_term_revision: source.term_revision,
+      override: { starts_on: teachingDay(date, 1), ends_on: source.institution_term.ends_on },
+    });
+    const saved = await save("17:30", draft.revision, [period]);
+    expect((await at("17:30", () => f.dayPlans.detail(f.owner, draft.id, f.schoolId))).term_window_issues)
+      .toContainEqual(expect.objectContaining({ period_number: 1, campus_name: "Western teaching site" }));
+    const publish = () => at("17:30", () => f.dayPlans.publish(request(), draft.id, { ...command(), expected_revision: saved.revision }));
+    await expect(publish()).rejects.toThrow("outside the term dates");
+    await writeCampusTermWindow(db, request(), f.schoolId, f.termId, campus.id, {
+      request_id: randomUUID(), expected_revision: narrow.revision, expected_term_revision: narrow.term_revision, override: null,
+    });
+    await publish();
+    const revision = await at("18:15", () => f.dayPlans.start(request(), { ...command(), class_section_id: f.classId, date }));
+    await expect(save("18:15", revision.revision, [{ ...period, title: "Changed after start" }])).rejects.toThrow("already started");
+    const response = await at("18:15", () => f.dayPlans.detail(f.owner, draft.id, f.schoolId));
+    expect(response.planning_campus_id).toBe(campus.id);
+    const expectedClock = { campus_id: campus.id, timezone: "Pacific/Honolulu", starts_at: `${date}T18:00:00.000Z`, ends_at: `${date}T19:00:00.000Z` };
+    expect(response.periods[0]).toMatchObject({ title: "Western class", operating_clock: expectedClock });
+    expect(response.published_periods[0]).toMatchObject({ title: "Western class", operating_clock: expectedClock });
+  });
+
   it("preserves exact accepted cover and baseline through acknowledgement, draft/save/discard in Live and a captured world", async () => {
     const f = await createTeachingSessionFixture(db), topology = resourceLoanServices(db).topology;
     const timezone = "America/New_York";

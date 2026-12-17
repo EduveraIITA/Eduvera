@@ -1,0 +1,46 @@
+{
+  "checkpoint": "Daily Plan starts on the selected campus date",
+  "environment": "Isolated PostgreSQL, compiled application, authenticated Expo web and synthetic users",
+  "baseline": "The institution-date request without a class placement or pending period was denied while a western campus was still on its current date.",
+  "checksPassed": [
+    "Backend typecheck",
+    "Mobile typecheck",
+    "Backend build",
+    "Expo web export",
+    "Migration 368 applied",
+    "Repeated migration applied no SQL"
+  ],
+  "tests": {
+    "backendFocused": {
+      "passed": 13,
+      "skippedSimulationRuntime": 1,
+      "files": 3
+    },
+    "mobile": {
+      "passed": 2406
+    },
+    "browser": {
+      "passed": 1,
+      "viewportWidths": [
+        320,
+        393,
+        1024
+      ],
+      "receipt": "browser-receipt.json"
+    }
+  },
+  "verified": [
+    "An unplaced class uses a one-day campus without acquiring a class placement.",
+    "An exact retry returns the same draft. Another campus cannot replace an active draft. A learner and unknown campus are refused.",
+    "A roomless period uses its one-day campus. A linked room supplies its own clock. The accepted instants are preserved.",
+    "A narrower campus term prevents a roomless period from being published, and a published period cannot be rewritten after it starts.",
+    "The browser starts on 17 December in Honolulu when the institution is on 18 December. The date and campus persist after reload."
+  ],
+  "remaining": [
+    "Wider timetable audit: two tests fail on both the previous and current compiled backend.",
+    "A supplemental class activity replaces the academic periods returned by effective_school_schedule_v4 on the same date, contradicting the retained timetable expectation.",
+    "The occurrence test assumed local wall time order. Its noon academic period in Asia/Kolkata starts at 06:30 UTC, before the 09:00 UTC workshop. The fixture needs an explicit zone or an assertion about accepted instants.",
+    "Device runtime and the full multi-site and cross-role acceptance are pending. Simulation is excluded by the owner."
+  ],
+  "preview": "Port 8082 returned HTTP 200. The captured app ran on an isolated loopback port."
+}

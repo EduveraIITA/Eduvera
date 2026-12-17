@@ -1,3 +1,4 @@
+import type { WorkspaceContext } from '../../../packages/contracts/src/workspace';
 import { useWorkspaceCampusView } from '../ui/WorkspaceCampusContext';
 import { CampusFilter } from '../ui/CampusFilter';
 import { timetableCampusParams, timetableCampusRoute, timetableClassChoices } from '../lib/timetable-class-campus';
@@ -23,41 +24,69 @@ import { ScheduleTeacherField, ScheduleTimeField, scheduleHref } from './Schedul
 
 type Props = { href: string; schoolId: string; onNavigate: (href: string) => void; timeZone?: string };
 export function ScheduleDailyPlan(props: Props) {
-  const { environment } = useSession(), q = new URLSearchParams(props.href.split('#')[0]!.split('?')[1] ?? ''); let today = '';
+  const { environment } = useSession();
+  const q = new URLSearchParams(props.href.split('#')[0]!.split('?')[1] ?? '');
+  const classId = q.get('class') ?? '';
+  const campus = useWorkspaceCampusView(timetableCampusParams(q, Boolean(classId)));
+  const requestedDate = q.get('date');
+  const campusClockPath = !requestedDate && campus.campusId
+    ? `/api/v1/workspace?${new URLSearchParams({ campus_id: campus.campusId, projection_only: '1' })}` : null;
+  const clock = useApi<{ context: WorkspaceContext }>(campusClockPath);
+  if (campusClockPath && !clock.data && clock.isPending) return <Page title="Daily Plan"><Loading /></Page>;
+  const campusDay = clock.data?.context.institution_id === props.schoolId && clock.data.context.campus_id === campus.campusId
+    ? clock.data.context.local_date : null;
+  if (campusClockPath && (clock.isError || !campusDay)) return <Page title="Daily Plan">
+    <ScreenBack title="Back to timetable planning" fallbackHref="/areas/timetable/planning" />
+    <Empty title="The campus date is unavailable" onRetry={() => void clock.refetch()} />
+  </Page>;
+  let today = '';
   try { today = nativeCalendarDay(environment.mode === 'simulation' ? environment.virtual_clock?.now ?? '' : Date.now(), props.timeZone ?? environment.virtual_clock?.time_zone ?? 'UTC'); } catch { /* No hidden wall-clock fallback in Simulation. */ }
-  const date = q.get('date') ?? today;
+  const date = requestedDate ?? campusDay ?? today;
   if (!nativeCalendarValidDate(date)) return <Page title="Daily Plan"><Empty title="Choose a valid current campus date" /></Page>;
-  return <DailyPlanContext key={date} {...props} date={date} classId={q.get('class') ?? ''} />;
+  return <DailyPlanContext key={date} {...props} campus={campus} date={date} classId={classId} />;
 }
-function DailyPlanContext({ href, schoolId, onNavigate, date, classId }: Props & { date: string; classId: string }) {
+function DailyPlanContext({ href, schoolId, onNavigate, campus, date, classId }: Props & {
+  campus: ReturnType<typeof useWorkspaceCampusView>; date: string; classId: string;
+}) {
   const returnHref=academicPlannerReturn(new URLSearchParams(href.split('#')[0]!.split('?')[1]??'').get('return_to'),classId,date,schoolId);
   const optionsPath = dayPlanOptions(schoolId, date), options = useApi<PlanOptions>(optionsPath), selected = !options.isError ? options.data?.classes.find(item => item.id === classId) : undefined, q = new URLSearchParams(href.split('#')[0]!.split('?')[1] ?? ''), id = q.get('plan') ?? selected?.plan_id ?? undefined;
   const detail = useApi<DayPlan>(id ? dayPlanRead(schoolId, id) : null), plan = id && !detail.isError && validDayPlan(detail.data, schoolId, id) && detail.data.class_section_id === classId && detail.data.date === date ? detail.data : undefined;
   const { user, environment, scopeKey } = useSession(), cache = useQueryClient(), [accepted, setAccepted] = useState<DayPlan | null>(null), [message, setMessage] = useState(''), [generation, setGeneration] = useState(0);
   const captureOperation = useOperationContext(JSON.stringify([href, 'day_plan', schoolId, classId, date, id ?? schoolId]));
   const write = useNativePendingAction<DayPlan>({ scope: { actorId: user!.id, schoolId, mode: environment.mode, namespaceId: environment.namespace_id ?? null, origin: getApiOrigin() }, domain: 'schedule', ownerHref: href, refreshPath: id ? dayPlanRead(schoolId, id) : optionsPath, resolveRefreshPath: dayPlanRefreshPath, captureOperation,
-    accepted: async (value, assertCurrent, action) => { const expectedId = new URL(action.refreshPath, 'https://thatcampus.invalid').pathname.split('/').at(-1)!; if (!validDayPlan(value, schoolId, expectedId) || value.class_section_id !== classId || value.date !== date) throw new Error('The saved Daily Plan did not match its exact class and date.'); await cache.invalidateQueries({ queryKey: ['campus', scopeKey], refetchType: 'none' }); assertCurrent(); setAccepted(value); } });
-  useEffect(() => { if (!accepted || write.action || write.busy) return; cache.setQueryData(['campus', scopeKey, dayPlanRead(schoolId, accepted.id)], accepted); setMessage('Daily Plan change saved.'); setGeneration(value => value + 1); setAccepted(null); onNavigate(scheduleHref(href, { plan: accepted.id })); }, [accepted, write.action, write.busy, href, onNavigate, schoolId, scopeKey, cache]);
-  const campus = useWorkspaceCampusView(timetableCampusParams(q, Boolean(classId)));
+    accepted: async (value, assertCurrent, action) => { const expectedId = new URL(action.refreshPath, 'https://thatcampus.invalid').pathname.split('/').at(-1)!; const sentCampus = action.payload.kind === 'json' ? JSON.parse(action.payload.body).planning_campus_id : undefined;
+      if (!validDayPlan(value, schoolId, expectedId) || value.class_section_id !== classId || value.date !== date ||
+        (sentCampus !== undefined && value.planning_campus_id !== sentCampus)) {
+        throw new Error('The saved Daily Plan did not match the class, date and campus in this request.');
+      } await cache.invalidateQueries({ queryKey: ['campus', scopeKey], refetchType: 'none' }); assertCurrent(); setAccepted(value); } });
+  useEffect(() => { if (!accepted || write.action || write.busy) return; cache.setQueryData(['campus', scopeKey, dayPlanRead(schoolId, accepted.id)], accepted); setMessage('Daily Plan change saved.'); setGeneration(value => value + 1); setAccepted(null); onNavigate(scheduleHref(href, { date, plan: accepted.id })); }, [accepted, write.action, write.busy, href, date, onNavigate, schoolId, scopeKey, cache]);
   const campusId = campus.campusId ?? '';
   const campusRoute = timetableCampusRoute(campusId, campus.followsShared);
   const choices = options.data?.class_campus_date === date ? options.data.campuses : undefined;
-  const classes = timetableClassChoices(options.data?.classes ?? [], choices, campusId, selected?.id);
+  const allClasses = options.data?.classes ?? [];
+  const classes = timetableClassChoices(allClasses, choices, campusId, selected?.id);
+  const selectedCampus = choices?.find(choice => choice.id === campusId);
+  const canChoosePlanningCampus = Boolean(selectedCampus && options.data?.supports_planning_campus);
+  if (canChoosePlanningCampus) {
+    classes.push(...allClasses.filter(row => !row.campus_id && row.id !== selected?.id)
+      .map(row => ({ value: row.id, label: `${row.name} · No assigned campus` })));
+  }
+  const planningCampus = canChoosePlanningCampus && selected && !selected.campus_id && !id ? selectedCampus : undefined;
   const changeCampus = (id: string) => {
     const next = campus.selectCampus(id);
     onNavigate(scheduleHref(href, { campus_id: next.campus_id ?? '', campus_context: next.campus_context ?? 'exact', class: '', plan: '', return_to: '' }));
   };
-  const run = (action: 'start' | 'save' | 'publish' | 'discard', body: Record<string, unknown> = {}) => { if (write.locked || !selected || action === 'start' && selected.term_ambiguous) return; void write.run({ endpoint: action === 'start' ? '/api/v1/day-plans' : `/api/v1/day-plans/${plan!.id}/${action}`, body: { school_id: schoolId, ...(action === 'start' ? { class_section_id: classId, date } : { expected_revision: plan!.revision }), ...body }, serverKey: 'idempotency_key', source: { kind: 'day_plan', sourceId: action === 'start' ? schoolId : plan!.id, revision: action === 'start' ? 0 : plan!.revision } }); };
+  const run = (action: 'start' | 'save' | 'publish' | 'discard', body: Record<string, unknown> = {}) => { if (write.locked || !selected || action === 'start' && selected.term_ambiguous) return; void write.run({ endpoint: action === 'start' ? '/api/v1/day-plans' : `/api/v1/day-plans/${plan!.id}/${action}`, body: { school_id: schoolId, ...(action === 'start' ? { class_section_id: classId, date, ...(planningCampus ? { planning_campus_id: planningCampus.id } : {}) } : { expected_revision: plan!.revision }), ...body }, serverKey: 'idempotency_key', source: { kind: 'day_plan', sourceId: action === 'start' ? schoolId : plan!.id, revision: action === 'start' ? 0 : plan!.revision } }); };
   return <Page title="Daily Plan" subtitle="One-day timetable changes" refreshing={options.isRefetching || detail.isRefetching} onRefresh={() => { void options.refetch(); if (id) void detail.refetch(); }}><ScreenBack title={returnHref?'Back to dated lesson':'Back to timetable planning'} disabled={write.busy} fallbackHref={scheduleHref(returnHref ?? '/areas/timetable/planning', campusRoute)} /><TemporalField variant="surface" label="Plan date" mode="date" value={date} disabled={write.locked} onChange={value => onNavigate(scheduleHref(href, { ...campusRoute, date: value, class: '', plan: '', return_to: '' }))} />
     {write.error ? <Notice tone="danger" message={write.error} /> : null}{write.resumeHref ? <Button title="Return to retained schedule action" kind="secondary" onPress={() => onNavigate(write.resumeHref!)} /> : write.action ? <Button title={write.action.phase === 'accepted' ? 'Refresh saved Daily Plan' : 'Retry identical Daily Plan action'} busy={write.busy} onPress={() => void write.recover()} /> : null}{message ? <Notice tone="success" message={message} /> : null}
     {options.isPending ? <Loading /> : options.isError || !options.data ? <Empty title="Daily Plan options are unavailable" message={options.error?.message} onRetry={() => void options.refetch()} /> : <>{choices || campusId ? <CampusFilter variant="surface" campuses={choices} value={campusId} disabled={write.locked} onChange={changeCampus} /> : null}
-      {selected && campusId && selected.campus_id !== campusId ? <Notice message="The linked class is outside the selected campus filter." /> : null}
-      <ChoiceMenu label="Class or batch" showLabel variant="surface" value={selected?.id ?? ''} options={[{ value: '', label: 'Choose a class or batch' }, ...classes]} disabled={write.locked} onChange={value => onNavigate(scheduleHref(href, { ...campusRoute, class: value, plan: '', return_to: '' }))} />{options.data.context.label ? <Notice tone={options.data.context.is_instructional === false ? "warning" : "info"} message={options.data.context.label} /> : null}
+      {selected && campusId && selected.campus_id && selected.campus_id !== campusId ? <Notice message="The linked class is outside the selected campus filter." /> : null}
+      <ChoiceMenu label="Class or batch" showLabel variant="surface" value={selected?.id ?? ''} options={[{ value: '', label: 'Choose a class or batch' }, ...classes]} disabled={write.locked} onChange={value => onNavigate(scheduleHref(href, { ...timetableCampusRoute(campusId, false), date, class: value, plan: '', return_to: '' }))} />{options.data.context.label ? <Notice tone={options.data.context.is_instructional === false ? "warning" : "info"} message={options.data.context.label} /> : null}
       {!classId ? classes.length ? null : <Empty title={campusId ? "No classes match the selected campus" : "No classes on this date"} /> : !selected ? <Empty title="This class is unavailable on the selected date" /> : id && detail.isPending ? <Loading /> : id && !plan ? <Empty title="This exact Daily Plan is unavailable" message={detail.error?.message} onRetry={() => void detail.refetch()} /> : plan ? <DailyPlanWork key={`${plan.id}:${generation}`} plan={plan} options={options.data} disabled={write.locked} busy={write.busy} run={run} /> : selected.term_ambiguous ? <><Notice tone="warning" message="More than one teaching period covers this date. Choose the planning term for this class." />
         <ControlButton title="Open class settings" disabled={write.locked}
           onPress={() => onNavigate('/more/setup/institution/academics?' + new URLSearchParams({
             academic_catalog: 'classes', academic_edit: selected.id, from_daily_plan_date: date,
-          }))} /></> : <><PublishedDay places={options.data.period_places} periods={options.data.schedule.filter(period => period.class_section_id === classId)} /><Button title="Prepare one-day draft" disabled={write.locked || options.data.context.is_instructional === false} busy={write.busy} onPress={() => run('start')} /></>}
+          }))} /></> : <>{planningCampus ? <Notice message={`Campus for this day only: ${planningCampus.name}.`} /> : null}<PublishedDay places={options.data.period_places} periods={options.data.schedule.filter(period => period.class_section_id === classId)} /><Button title="Prepare one-day draft" disabled={write.locked || options.data.context.is_instructional === false} busy={write.busy} onPress={() => run('start')} /></>}
     </>}
   </Page>;
 }
@@ -79,7 +108,7 @@ function DailyPlanWork({ plan: latest, options, disabled: globalDisabled, busy, 
 
   const dirty = JSON.stringify(periods) !== JSON.stringify(plan.periods.map(cleanDayPeriod)) || notice !== (version?.notice ?? '') || reason !== (version?.reason ?? '');
   useScreenExitGuard({ dirty: (dirty || editing !== null) && !globalDisabled, blocked: busy, title: 'Leave this one-day draft?', message: 'Only saved periods and explanations remain in the Daily Plan.' });
-  return <>{stale ? <><Notice tone="warning" message="The saved Daily Plan changed. Review the current periods before creating a new action." /><Button title="Use current Daily Plan" disabled={globalDisabled} onPress={() => { setPlan(latest); setPeriods(latest.periods.map(cleanDayPeriod)); setNotice(latest.versions.find(version => version.version === latest.draft_version)?.notice ?? ''); setReason(latest.versions.find(version => version.version === latest.draft_version)?.reason ?? ''); setEditing(null); setReview(false); }} /></> : null}<Facts items={[{ label: 'Date', value: workspaceDateLabel(plan.date) }, { label: 'Current schedule', value: plan.published_version ? 'One-day plan published' : 'Repeating timetable applies' }, { label: 'Draft', value: plan.draft_version ? 'Ready to edit' : 'None' }]} />{!plan.draft_version ? <><PublishedDay places={options.period_places} periods={plan.published_version ? plan.published_periods : options.schedule.filter(period => period.class_section_id === plan.class_section_id)} />
+  return <>{stale ? <><Notice tone="warning" message="The saved Daily Plan changed. Review the current periods before creating a new action." /><Button title="Use current Daily Plan" disabled={globalDisabled} onPress={() => { setPlan(latest); setPeriods(latest.periods.map(cleanDayPeriod)); setNotice(latest.versions.find(version => version.version === latest.draft_version)?.notice ?? ''); setReason(latest.versions.find(version => version.version === latest.draft_version)?.reason ?? ''); setEditing(null); setReview(false); }} /></> : null}<Facts items={[{ label: 'Date', value: workspaceDateLabel(plan.date) }, ...(plan.context.planning_campus_name ? [{ label: 'Planning campus', value: plan.context.planning_campus_name }] : []), { label: 'Current schedule', value: plan.published_version ? 'One-day plan published' : 'Repeating timetable applies' }, { label: 'Draft', value: plan.draft_version ? 'Ready to edit' : 'None' }]} />{!plan.draft_version ? <><PublishedDay places={options.period_places} periods={plan.published_version ? plan.published_periods : options.schedule.filter(period => period.class_section_id === plan.class_section_id)} />
     <Button title="Prepare another one-day draft" disabled={disabled || options.context.is_instructional === false} onPress={() => run('start')} /></> : <>
     <Section title="Draft periods"><ListGroup inset borderless>{periods.map((period, index) => <Row key={`${period.period_number}:${index}`} variant="plain" separator={index > 0} title={`P${period.period_number} · ${period.title}`} detail={[`${period.starts_at} – ${period.ends_at}`, zoneLabel(period), teacherLabel(period), roomLabel(period)].filter(Boolean).join(' · ')} status={period.cancelled ? 'Cancelled in draft' : 'Planned'} statusTone={period.cancelled ? 'danger' : undefined} onPress={disabled ? undefined : () => { setNewPeriod(false); setEditing(index); }} />)}</ListGroup><Button title="Add period" kind="secondary" disabled={disabled || periods.length >= 24 || editing !== null} onPress={() => { const next = { subject_id: null, period_number: Math.max(0, ...periods.map(period => period.period_number)) + 1, starts_at: '09:00', ends_at: '09:45', title: '', slot_type: 'class' as const, room: '', space_id: null, teacher_user_id: null, cancelled: false, materials: [] }; setPeriods(old => [...old, next]); setNewPeriod(true); setEditing(periods.length); }} /></Section>
     {editing !== null && periods[editing] ? <DayPeriodEditor key={editing} initial={periods[editing]} options={options} disabled={disabled} onSave={period => { setPeriods(old => old.map((item, index) => index === editing ? period : item)); setNewPeriod(false); setEditing(null); setReview(false); }} onRemove={() => { setPeriods(old => old.filter((_, index) => index !== editing)); setNewPeriod(false); setEditing(null); setReview(false); }} onClose={() => { if (newPeriod) setPeriods(old => old.filter((_, index) => index !== editing)); setNewPeriod(false); setEditing(null); }} /> : null}

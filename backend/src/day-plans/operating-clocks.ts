@@ -6,18 +6,21 @@ import { localInstantChoices } from "../schedule-planning/shared-recurrence.js";
 import type { PlanDb, PlanPeriod } from "./contracts.js";
 
 export async function dayPlanPeriodClocks(db: PlanDb, schoolId: string, date: string, classId: string, periods: readonly PlanPeriod[],
-  retained: ReadonlyMap<number, PublishedSchedulePeriodClock> = new Map()) {
+  retained: ReadonlyMap<number, PublishedSchedulePeriodClock> = new Map(), planningCampusId?: string | null) {
   const pending = periods.filter(period => !period.cancelled && !retained.has(period.period_number));
   const locations = [...new Set(pending.map(period => period.space_id ?? null))];
   const { rows } = await sql<{
     space_id: string | null; timezone: string; campus_id: string | null; campus_status: string | null;
   }>`
-    SELECT requested.space_id,COALESCE(room_campus.timezone,home.timezone,school.timezone) AS timezone,
-      COALESCE(room_campus.id,home.id) AS campus_id,COALESCE(room_campus.status,home.status) AS campus_status
+    SELECT requested.space_id,COALESCE(room_campus.timezone,planned.timezone,home.timezone,school.timezone) AS timezone,
+      COALESCE(room_campus.id,planned.id,home.id) AS campus_id,
+      COALESCE(room_campus.status,planned.status,home.status) AS campus_status
     FROM schools school
     CROSS JOIN unnest(${locations}::uuid[]) AS requested(space_id)
     LEFT JOIN campus_spaces room ON room.school_id=school.id AND room.id=requested.space_id
     LEFT JOIN institution_campuses room_campus ON room_campus.school_id=school.id AND room_campus.id=room.campus_id
+    LEFT JOIN institution_campuses planned ON planned.school_id=school.id
+      AND planned.id=${planningCampusId ?? null}::uuid AND requested.space_id IS NULL
     LEFT JOIN LATERAL (${primaryClassCampus(sql`school.id`, sql`${classId}`, { date: sql`${date}::date` })}) home
       ON requested.space_id IS NULL
     WHERE school.id=${schoolId}::uuid

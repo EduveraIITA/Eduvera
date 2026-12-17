@@ -223,7 +223,7 @@ export class DayPlanService {
     revision: number,
   ) {
     if (!this.temporal) return;
-    const clock = await dayContext(db, plan.school_id, plan.date, plan.class_section_id);
+    const clock = await dayContext(db, plan.school_id, plan.date, plan.class_section_id, plan.planning_campus_id);
     const context = (await sql<{
       class_label:string; published_at:Date|string;
     }>`SELECT academic_class_label(section.cohort_kind,section.grade,section.section) AS class_label,
@@ -281,9 +281,14 @@ export class DayPlanService {
   }
   private async editableDay(
     db: PlanDb,
-    plan: Pick<Plan, "school_id" | "date" | "class_section_id">,
+    plan: Pick<Plan, "school_id" | "date" | "class_section_id" | "planning_campus_id">,
+    choosingCampus = false,
   ) {
-    const context = await dayContext(db, plan.school_id, plan.date, plan.class_section_id);
+    const context = await dayContext(db, plan.school_id, plan.date, plan.class_section_id, plan.planning_campus_id);
+    if (plan.planning_campus_id && context.planning_campus_status !== "active")
+      throw new BadRequestException("Choose an active campus in this institution for the one-day plan.");
+    if (choosingCampus && context.class_campus_id && context.class_campus_id !== plan.planning_campus_id)
+      throw new BadRequestException("This class has a different campus on the selected date.");
     if (plan.date < context.today) {
       const now = executionNow();
       const pending = (await effectiveSchedule(db, plan.school_id, plan.date))
@@ -293,12 +298,12 @@ export class DayPlanService {
     return context;
   }
   private async guardStarted(db: PlanDb, plan: Plan, rows: PlanPeriod[]) {
-    await this.editableDay(db, plan);
+    const context = await this.editableDay(db, plan);
     const now = executionNow();
     const current = (
       await effectiveSchedule(db, plan.school_id, plan.date)
     ).filter((p) => p.class_section_id === plan.class_section_id);
-    const clocks = await dailyPlanClocks(db, plan.school_id, plan.date, plan.class_section_id, rows, current);
+    const clocks = await dailyPlanClocks(db, plan.school_id, plan.date, plan.class_section_id, rows, current, plan.planning_campus_id);
     for (const old of current) {
       if (old.effective_starts_at > now) continue;
       const next = rows.find((p) => p.period_number === old.period_number);
@@ -315,7 +320,7 @@ export class DayPlanService {
         throw new BadRequestException(
           "New or changed periods must start in the future.",
         );
-    return { clocks, current };
+    return { clocks, current, context };
   }
   async start(req: AuthenticatedRequest, body: unknown) {
     const input = startSchema.strict().parse(body);
@@ -325,14 +330,19 @@ export class DayPlanService {
       { action: "start", ...input },
       "admin",
       async (db) => {
+        const previous = (
+          await sql<Plan>`SELECT * FROM day_plans WHERE school_id=${input.school_id}::uuid AND class_section_id=${input.class_section_id}::uuid AND date=${input.date}::date FOR UPDATE`.execute(db)
+        ).rows[0];
+        const campusLocked = Boolean(previous?.draft_version || previous?.published_version);
+        const planningCampusId = input.planning_campus_id ?? previous?.planning_campus_id ?? null;
+        if (campusLocked && planningCampusId !== previous?.planning_campus_id)
+          throw new ConflictException("This one-day plan already has an operating context for this date.");
         await this.editableDay(db, {
           school_id: input.school_id,
           date: input.date,
           class_section_id: input.class_section_id,
-        });
-        const previous = (
-          await sql<Plan>`SELECT * FROM day_plans WHERE school_id=${input.school_id}::uuid AND class_section_id=${input.class_section_id}::uuid AND date=${input.date}::date FOR UPDATE`.execute(db)
-        ).rows[0];
+          planning_campus_id: planningCampusId,
+        }, !campusLocked && input.planning_campus_id !== undefined);
         if (previous?.draft_version)
           return { id: previous.id, revision: previous.revision };
         const candidates = previous ? [{ term_id: previous.term_id }] : (
@@ -350,7 +360,7 @@ export class DayPlanService {
         const plan =
           previous ??
           (
-            await sql<Plan>`INSERT INTO day_plans(school_id,class_section_id,term_id,date,owner_id) VALUES(${input.school_id}::uuid,${input.class_section_id}::uuid,${section.term_id}::uuid,${input.date}::date,${req.authUser.id}::uuid) RETURNING *`.execute(
+            await sql<Plan>`INSERT INTO day_plans(school_id,class_section_id,term_id,date,owner_id,planning_campus_id) VALUES(${input.school_id}::uuid,${input.class_section_id}::uuid,${section.term_id}::uuid,${input.date}::date,${req.authUser.id}::uuid,${planningCampusId}::uuid) RETURNING *`.execute(
               db,
             )
           ).rows[0]!;
@@ -375,10 +385,10 @@ export class DayPlanService {
         );
         await insertPeriods(db, plan, version, baseline);
         const revision = previous ? plan.revision + 1 : plan.revision;
-        await sql`UPDATE day_plans SET draft_version=${version},revision=${revision},updated_at=now() WHERE id=${plan.id}::uuid`.execute(
+        await sql`UPDATE day_plans SET draft_version=${version},revision=${revision},planning_campus_id=${planningCampusId}::uuid,updated_at=now() WHERE id=${plan.id}::uuid`.execute(
           db,
         );
-        await audit(db, req, plan, "draft_created", { version });
+        await audit(db, req, plan, "draft_created", { version, ...(planningCampusId ? { planning_campus_id: planningCampusId } : {}) });
         await planEvent(db, this.events, plan, revision, "draft");
         return { id: plan.id, revision };
       },
@@ -446,8 +456,7 @@ export class DayPlanService {
           WHERE school_id=${plan.school_id}::uuid AND plan_id=${id}::uuid AND version=${plan.draft_version}
             AND NOT cancelled AND slot_type<>'break' AND space_id IS NOT NULL`.execute(db)).rows;
         await assertSpacesNotResidential(db,plan.school_id,places.map(place=>place.space_id));
-        const context = await this.editableDay(db, plan);
-        const { clocks, current: old } = await this.guardStarted(db, plan, rows);
+        const { clocks, current: old, context } = await this.guardStarted(db, plan, rows);
         if (
           context.is_instructional === false &&
           rows.some((p) => !p.cancelled)
@@ -493,7 +502,7 @@ export class DayPlanService {
           throw new ConflictException(
             "The underlying timetable changed after this draft was prepared. Discard the draft and prepare a fresh revision.",
           );
-        const termIssues = await dayPlanTermIssues(db, plan, rows, old, true);
+        const termIssues = await dayPlanTermIssues(db, plan, rows, old, clocks, true);
         if (termIssues.length) {
           const first = termIssues[0]!;
           const scope = first.campus_name ?? "the institution";

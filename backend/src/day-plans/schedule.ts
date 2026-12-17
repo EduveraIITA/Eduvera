@@ -82,7 +82,7 @@ function retainedPeriodClock(row: ScheduleRow): PublishedSchedulePeriodClock {
   };
 }
 
-export function dailyPlanClocks(db: PlanDb, schoolId: string, date: string, classId: string, periods: PlanPeriod[], prior: ScheduleRow[]) {
+export function dailyPlanClocks(db: PlanDb, schoolId: string, date: string, classId: string, periods: PlanPeriod[], prior: ScheduleRow[], planningCampusId?: string | null) {
   const existing = new Map(prior.filter(row => row.class_section_id === classId && !row.cancelled).map(row => [row.period_number, row]));
   const retained = new Map<number, PublishedSchedulePeriodClock>();
   const now = executionNow();
@@ -93,7 +93,7 @@ export function dailyPlanClocks(db: PlanDb, schoolId: string, date: string, clas
       retained.set(period.period_number, retainedPeriodClock(row));
     }
   }
-  return dayPlanPeriodClocks(db, schoolId, date, classId, periods, retained);
+  return dayPlanPeriodClocks(db, schoolId, date, classId, periods, retained, planningCampusId);
 }
 
 export interface ScheduleConflict {

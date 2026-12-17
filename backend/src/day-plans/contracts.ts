@@ -62,6 +62,7 @@ export interface Plan {
   revision: number;
   draft_version: number | null;
   published_version: number | null;
+  planning_campus_id: string | null;
   owner_id: string;
   updated_at: Date;
 }
@@ -72,6 +73,7 @@ export const commandSchema = z.object({
 export const startSchema = commandSchema.extend({
   class_section_id: uuid,
   date,
+  planning_campus_id: uuid.optional(),
 });
 export const saveSchema = commandSchema
   .extend({

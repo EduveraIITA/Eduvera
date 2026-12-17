@@ -766,6 +766,27 @@ remain in place. Device runtime and Simulation acceptance were outside this
 check.
 [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/workspace-clocks/).
 
+### Daily Plan authoring across campus midnight
+
+Migration 368 adds an optional one-day campus with an institution-scoped
+foreign key. The authenticated web review prepared the draft on 17 December
+in Honolulu when the institution was on 18 December in Kiritimati. The
+draft date and campus survived reload at widths of 320, 393 and 1,024 pixels.
+Compiled HTTP covered the former refusal, the exact retry, campus replacement
+conflict, invalid campus and learner denial, and the accepted period’s operating
+clock. The focused owner test also blocked publication outside the campus
+term and rejected a rewrite after the roomless period began.
+
+Both type checks, the backend build, web export, migration and migration
+repeat passed. The focused run passed 13 backend and 2,406 mobile tests.
+A wider compiled timetable run found two failures reproduced on the previous
+build. Publishing a supplemental class activity displaces repeating academic
+periods in the effective timetable. The occurrence fixture also expected a
+09:00 UTC workshop before a noon academic period whose accepted campus clock
+puts it at 06:30 UTC. The timetable selection and fixture correction remain open.
+Native runtime and Simulation were outside this check.
+[Verification receipt and captures](../artifacts/beta-polish-local/international-operations/day-plan-campus/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile
