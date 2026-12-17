@@ -201,6 +201,7 @@ describe('annual scheduling',()=>{
     const scenarioId=randomUUID(),runId=randomUUID(),namespace=`scenario:${scenarioId}:run:${runId}` as const;
     try {
       const snapshot=await store.capture(school,now);
+      expect(snapshot.catalogue.tables.find(table => table.name === 'campus_teaching_closures')?.columns).toContain('campus_id');
       const branch=await createSimulationBranch(store.pool,snapshot,{run_id:runId,school_id:school,scenario_id:scenarioId,namespace_id:namespace});
       const driver=new SimulationBranchDriver(store.pool,branch,snapshot), compiler=new PostgresDialect({pool:store.pool});
       const world=new Kysely<Database>({dialect:{createDriver:()=>driver,createAdapter:()=>compiler.createAdapter(),
@@ -262,10 +263,30 @@ describe('annual scheduling',()=>{
           expect((await effectiveSchedule(world,school,starts)).find(row=>row.class_section_id===classId))
             .toMatchObject({source_kind:'daily_plan',teacher_person_id:person.id,teacher_user_id:null,materials:['Practice pages']});
 
+          const closure = await world.insertInto('campus_teaching_closures').values({
+            school_id: school, campus_id: campus.id, date: starts, kind: 'local_holiday',
+            label: 'Scenario-only holiday', reason: 'Exercise independent campus teaching', created_by: req.authUser.id, updated_by: req.authUser.id,
+          }).returning('id').executeTakeFirstOrThrow();
+          const scoped = await effectiveSchedule(world, school, starts);
+          expect(scoped.some(row => row.class_section_id === namedClass.id)).toBe(false);
+          expect(scoped.some(row => row.class_section_id === classId)).toBe(true);
+          const blocked = await daily.start(req, { ...cmd(), date: starts, class_section_id: namedClass.id });
+          const proposed = await daily.save(req, blocked.id, {
+            ...cmd(), expected_revision: blocked.revision, notice: '', reason: 'Propose a teaching change',
+            periods: [{ period_number: 1, starts_at: '16:00', ends_at: '16:30', room: '', title: 'Proposed class',
+              slot_type: 'class', teacher_user_id: null, teacher_person_id: person.id, cancelled: false, materials: [] }],
+          });
+          expect((await daily.detail(req.authUser, blocked.id, school)).clock_issue).toContain('Scenario Perth');
+          await expect(daily.publish(req, blocked.id, { ...cmd(), expected_revision: proposed.revision }))
+            .rejects.toThrow('teaching closure at Scenario Perth');
+          await daily.discard(req, blocked.id, { ...cmd(), expected_revision: proposed.revision });
+          await world.updateTable('campus_teaching_closures').set({ state: 'removed', revision: 2 }).where('id', '=', closure.id).execute();
+          expect((await effectiveSchedule(world, school, starts)).some(row => row.class_section_id === namedClass.id)).toBe(true);
         });
         expect((await service.screen(req.authUser,term)).versions.some(row=>row.id===versionId)).toBe(false);
         expect((await service.screen(req.authUser,namedTerm.id)).versions.some(row=>row.id===namedVersionId)).toBe(false);
         expect((await pool.query('SELECT id FROM day_plans WHERE id=$1',[dayPlanId])).rows).toEqual([]);
+        expect(await db.selectFrom('campus_teaching_closures').select('id').where('school_id', '=', school).execute()).toEqual([]);
         expect((await pool.query('SELECT id FROM academic_terms WHERE id=$1',[preparedTermId])).rows).toEqual([]);
         const siblingId=randomUUID(), siblingRun=randomUUID();
         const sibling=await createSimulationBranch(store.pool,snapshot,{run_id:siblingRun,school_id:school,scenario_id:siblingId,namespace_id:`scenario:${siblingId}:run:${siblingRun}`});
@@ -276,11 +297,77 @@ describe('annual scheduling',()=>{
           expect(await siblingDb.selectFrom('academic_terms').select('id').where('id','=',namedTerm.id).executeTakeFirst()).toEqual(namedTerm);
           expect(await siblingDb.selectFrom('academic_terms').select('id').where('id','=',preparedTermId).executeTakeFirst()).toBeUndefined();
           expect(await siblingDb.selectFrom('class_campus_placements').select('id').where('class_section_id','=',namedClass.id).execute()).toEqual([]);
+          expect(await siblingDb.selectFrom('campus_teaching_closures').select('id').where('school_id', '=', school).execute()).toEqual([]);
 
         } finally { await siblingDb.destroy(); }
       } finally { await world.destroy(); }
     } finally { await store.pool.end(); }
   },120_000);
+  it('isolates a campus teaching closure and retains non-teaching work on the same date', async () => {
+    const date = add(from, 49);
+    const source = await db.selectFrom('academic_terms').select(['academic_year', 'starts_on', 'ends_on', 'attendance_threshold'])
+      .where('id', '=', term).executeTakeFirstOrThrow();
+    const calendar = await db.insertInto('academic_calendars').values({ school_id: school, name: 'Closure calendar' })
+      .returning('id').executeTakeFirstOrThrow();
+    const teaching = await db.insertInto('academic_terms').values({
+      ...source, school_id: school, calendar_id: calendar.id, name: 'Closure term', is_active: true,
+    }).returning('id').executeTakeFirstOrThrow();
+    const [west, east] = await db.insertInto('class_sections').values(['A', 'B'].map(section => ({
+      school_id: school, calendar_id: calendar.id, academic_year: source.academic_year, grade: 'CL', section,
+    }))).returning('id').execute();
+    const [closed, open] = await db.insertInto('institution_campuses').values([
+      { school_id: school, name: 'Pacific site', code: 'CLOS-PAC', campus_type: 'branch', timezone: 'Pacific/Honolulu' },
+      { school_id: school, name: 'Open site', code: 'CLOS-OPEN', campus_type: 'branch', timezone: 'Asia/Kolkata' },
+    ]).returning('id').execute();
+    const room = await db.insertInto('campus_spaces').values({
+      school_id: school, campus_id: closed!.id, name: 'Pacific room', code: 'CLOS-ROOM', kind: 'classroom',
+    }).returning('id').executeTakeFirstOrThrow();
+    await db.insertInto('class_campus_placements').values([
+      { school_id: school, class_section_id: west!.id, campus_id: closed!.id, effective_from: date },
+      { school_id: school, class_section_id: east!.id, campus_id: open!.id, effective_from: date },
+    ]).execute();
+    await db.insertInto('timetable_slots').values([
+      { class_section_id: west!.id, period_number: 1, starts_at: '10:00', ends_at: '10:45', title: 'Closed home site', slot_type: 'class' as const },
+      { class_section_id: west!.id, period_number: 2, starts_at: '11:00', ends_at: '11:45', title: 'Non-teaching activity', slot_type: 'activity' as const },
+      { class_section_id: east!.id, period_number: 1, starts_at: '10:00', ends_at: '10:45', title: 'Open home site', slot_type: 'class' as const },
+      { class_section_id: east!.id, period_number: 2, starts_at: '11:00', ends_at: '11:45', title: 'Visiting the closed site', slot_type: 'class' as const, space_id: room.id },
+    ].map(slot => ({ ...slot, term_id: teaching.id, weekday: 1 }))).execute();
+    const schedule = async () => (await effectiveSchedule(db, school, date))
+      .filter(item => item.class_section_id === west!.id || item.class_section_id === east!.id)
+      .map(item => item.title).sort();
+    const before = await schedule();
+    expect(before).toEqual(['Closed home site', 'Non-teaching activity', 'Open home site', 'Visiting the closed site']);
+    const core = new CampusModelCoreService(db), events = new SchoolEventService(db, core);
+    const daily = new DayPlanService(db, events, new SchoolService(db, events, coverage), coverage, core);
+    const draft = await daily.start(req, { ...cmd(), class_section_id: east!.id, date });
+    const detail = await daily.detail(req.authUser, draft.id, school);
+    const saved = await daily.save(req, draft.id, { ...cmd(), expected_revision: detail.revision, notice: '', reason: 'Campus visit',
+      periods: detail.periods.map(comparable) });
+    await daily.publish(req, draft.id, { ...cmd(), expected_revision: saved.revision });
+    expect((await effectiveSchedule(db, school, date)).find(row => row.title === 'Visiting the closed site')).toMatchObject({
+      source_kind: 'daily_plan', operating_campus_id: closed!.id,
+    });
+    const input = {
+      school_id: school, campus_id: closed!.id, date, kind: 'local_holiday' as const,
+      label: 'Campus holiday', reason: 'Synthetic campus closure', created_by: req.authUser.id, updated_by: req.authUser.id,
+    };
+    const closure = await db.insertInto('campus_teaching_closures').values(input).returning('id').executeTakeFirstOrThrow();
+    expect(await schedule()).toEqual(['Non-teaching activity', 'Open home site']);
+    const candidate = await daily.start(req, { ...cmd(), class_section_id: east!.id, date });
+    const edit = await daily.detail(req.authUser, candidate.id, school);
+    const change = await daily.save(req, candidate.id, { ...cmd(), expected_revision: edit.revision, notice: '', reason: 'Retain a campus visit',
+      periods: detail.periods.map(comparable) });
+    expect((await daily.detail(req.authUser, candidate.id, school)).clock_issue).toBe('Period 2 falls on a teaching closure at Pacific site.');
+    await expect(daily.publish(req, candidate.id, { ...cmd(), expected_revision: change.revision })).rejects.toThrow('teaching closure at Pacific site');
+    await daily.discard(req, candidate.id, { ...cmd(), expected_revision: change.revision });
+    await expect(db.insertInto('campus_teaching_closures').values(input).execute()).rejects.toThrow('campus_teaching_closures_published_date_idx');
+    await db.updateTable('campus_teaching_closures').set({ state: 'removed', revision: 2 }).where('id', '=', closure.id).execute();
+    expect(await schedule()).toEqual(before);
+    const replacement = await db.insertInto('campus_teaching_closures').values(input).returning('id').executeTakeFirstOrThrow();
+    expect(replacement.id).not.toBe(closure.id);
+    await db.insertInto('campus_teaching_closures').values({ ...input, campus_id: open!.id }).execute();
+    expect(await schedule()).toEqual(['Non-teaching activity']);
+  });
   it('honours closures over the new published timetable',async()=>{
     await pool.query("INSERT INTO school_calendar_days(school_id,date,is_instructional,label) VALUES($1,$2,false,'Test closure')",[school,from]);
     expect((await effectiveSchedule(db,school,from)).filter(r=>r.class_section_id===classId)).toHaveLength(0);

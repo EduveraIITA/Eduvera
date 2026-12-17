@@ -38,3 +38,21 @@ export async function dayPlanPeriodClocks(db: PlanDb, schoolId: string, date: st
   }
   return clocks;
 }
+
+export async function campusTeachingClosureIssue(db: PlanDb, schoolId: string, date: string, periods: readonly PlanPeriod[],
+  clocks: ReadonlyMap<number, PublishedSchedulePeriodClock>) {
+  const sites = periods.filter(period => period.slot_type === "class" && !period.cancelled).flatMap(period => {
+    const campusId = clocks.get(period.period_number)?.campus_id;
+    return campusId ? [{ campusId, number: period.period_number }] : [];
+  });
+  if (!sites.length) return undefined;
+  const closures = await db.selectFrom("campus_teaching_closures as closure")
+    .innerJoin("institution_campuses as campus", join => join.onRef("campus.id", "=", "closure.campus_id")
+      .onRef("campus.school_id", "=", "closure.school_id"))
+    .select(["closure.campus_id", "campus.name"]).where("closure.school_id", "=", schoolId)
+    .where("closure.date", "=", date).where("closure.state", "=", "published")
+    .where("closure.campus_id", "in", [...new Set(sites.map(site => site.campusId))]).execute();
+  const names = new Map(closures.map(closure => [closure.campus_id, closure.name]));
+  const first = sites.find(site => names.has(site.campusId));
+  return first && `Period ${first.number} falls on a teaching closure at ${names.get(first.campusId)}.`;
+}

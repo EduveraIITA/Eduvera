@@ -1,0 +1,2 @@
+Applied 366_campus_teaching_closures.sql
+Second migration run completed with no pending migrations.

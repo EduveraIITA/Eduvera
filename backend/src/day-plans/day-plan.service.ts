@@ -58,6 +58,7 @@ import {
   adminSummary,
 } from "./day-plan.queries.js";
 import { dayPlanTermIssues } from "./campus-term-impact.js";
+import { campusTeachingClosureIssue } from "./operating-clocks.js";
 import { planEvent } from "./events.js";
 import { assertSpacesNotResidential } from "../common/campus-space-use.js";
 
@@ -454,6 +455,8 @@ export class DayPlanService {
           throw new BadRequestException(
             "The school calendar marks this as a non-instructional day. Active periods cannot be published.",
           );
+        const closureIssue = await campusTeachingClosureIssue(db, plan.school_id, plan.date, rows, clocks);
+        if (closureIssue) throw new BadRequestException(closureIssue);
         const version = (
           await sql<{
             reason: string;

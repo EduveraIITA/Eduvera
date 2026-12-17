@@ -5,6 +5,7 @@ import type { AuthUser } from "../common/request.js";
 import type { PlanDb } from "./contracts.js";
 import { authorize, dayContext, getPlan, periods, scheduledStaffPeople } from "./repository.js";
 import { dailyPlanClocks, effectiveSchedule, effectiveTeacherSchedule, scheduleConflicts, type ScheduleConflict } from "./schedule.js";
+import { campusTeachingClosureIssue } from "./operating-clocks.js";
 import { dayPlanTermIssues } from "./campus-term-impact.js";
 import { classCampusView } from '../common/class-campus-view.js';
 import { planningPlaces } from '../common/campus-place-trail.js';
@@ -45,6 +46,7 @@ export async function planDetail(
     try {
       const clocks = await dailyPlanClocks(db, schoolId, plan.date, plan.class_section_id, rows, effective);
       presented = rows.map(row => ({ ...row, operating_clock: clocks.get(row.period_number) ?? null }));
+      clockIssue = await campusTeachingClosureIssue(db, schoolId, plan.date, rows, clocks);
       conflicts = await scheduleConflicts(db, schoolId, plan.date, plan.class_section_id, rows, clocks);
     } catch (error) {
       if (!(error instanceof BadRequestException)) throw error;

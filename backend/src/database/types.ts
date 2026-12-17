@@ -98,6 +98,22 @@ export interface AttendanceReconciliationCaseTable {
   opened_at: Timestamp; decided_by: string | null; decided_at: NullableTimestamp;
   decision_note: string | null; updated_at: Timestamp;
 }
+export interface CampusTeachingClosureTable {
+  id: Generated<string>;
+  school_id: string;
+  campus_id: string;
+  date: DateOnly;
+  label: string;
+  reason: string;
+  kind: "public_holiday" | "local_holiday" | "emergency_closure";
+  state: Generated<"published" | "removed">;
+  revision: Generated<number>;
+  created_by: string;
+  updated_by: string;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
 export interface SchoolCalendarDayTable {
   id: Generated<string>; school_id: string; date: DateOnly; is_instructional: boolean;
   label: Generated<string>; kind: Generated<"public_holiday" | "local_holiday" | "emergency_closure" | "instructional_override">;
@@ -1142,6 +1158,7 @@ export interface Database extends LearningAssignmentTables, TeachingSessionTable
   attendance_observations: AttendanceObservationTable;
   attendance_reconciliation_cases: AttendanceReconciliationCaseTable;
   school_calendar_days: SchoolCalendarDayTable;
+  campus_teaching_closures: CampusTeachingClosureTable;
   campus_dates: CampusDateTable;
   campus_date_revisions: CampusDateRevisionTable;
   curriculum_subject_targets: CurriculumSubjectTargetTable;

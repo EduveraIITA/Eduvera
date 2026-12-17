@@ -587,6 +587,22 @@ exported the original accepted period. The export used an isolated database.
 Production subscriptions and native calendar import were outside this run.
 [Verification receipt](../artifacts/beta-polish-local/international-operations/calendar-export-operating-clocks/).
 
+### Campus teaching closure scheduling
+
+Migration 366 applied to the isolated source database and a repeat migration
+found no pending work. Real schedule fixtures covered two campuses on the same
+date, a class visiting the closed campus, retention of non-teaching activities,
+independent closure rows, duplicate refusal, restoration and a replacement
+with a new identity. Daily Plan retained the draft and refused publication
+with the closed campus named. In a captured world, closure and restoration
+changed only the selected timetable. The source and sibling had no branch
+closure record.
+
+The checks seeded the closure through the database. No user-facing closure
+command or editor was exercised. Attendance evidence safeguards, the Core
+closure timeline, notification targeting and rendered acceptance remain open.
+[Verification receipt](../artifacts/beta-polish-local/international-operations/campus-teaching-closure-scheduling/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

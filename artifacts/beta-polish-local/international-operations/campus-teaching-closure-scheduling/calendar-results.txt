@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/calendar-governance-http.integration.test.ts (5 tests | 3 skipped) 2789ms
+   ✓ Calendar export and Governance over compiled HTTP > exports published campus dates and visible timetable slots while denying unsupported scopes  403ms
+   ✓ Calendar export and Governance over compiled HTTP > exports the accepted room clock across midnight and after a campus clock change  843ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed | 3 skipped (5)
+   Start at  22:39:40
+   Duration  3.80s (transform 549ms, setup 0ms, collect 908ms, tests 2.79s, environment 0ms, prepare 23ms)

@@ -200,6 +200,23 @@ identifier and existing visibility checks. Older periods without accepted clocks
 use the institution time conversion. The iCalendar serializer writes absolute
 times as UTC. [RFC 5545 date-time format](https://www.rfc-editor.org/rfc/rfc5545#section-3.3.5).
 
+### Campus teaching closures
+
+A campus closure applies to teaching periods on that site’s civil date. Use
+the period’s accepted campus when available. Legacy periods use their linked
+room or the class’s dated primary campus. One site’s closure leaves other
+sites and non-teaching activities in place. An institution-wide calendar day
+keeps its existing precedence. Daily Plan retains the draft and names the
+closed campus when it refuses to publish affected teaching. Each campus can
+have one active closure per date. Removing it retains the original record and
+allows a new closure with its own identity.
+[PostgreSQL partial unique index documentation](https://www.postgresql.org/docs/17/indexes-partial.html).
+
+The scoped data and timetable checks are implemented. The owner workflow must
+carry the same campus and date through publication, removal, attendance
+safeguards, accepted cover, the Core timeline and notification eligibility
+before Working days and holidays can offer the scope.
+
 ### Course rosters and reviewed elective changes
 
 Academic Structure opens the Courses view of the learning catalogue. It

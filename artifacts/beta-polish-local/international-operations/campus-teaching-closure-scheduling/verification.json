@@ -1,0 +1,30 @@
+{
+  "recorded_at_utc": "2026-12-17T17:10:06+00:00",
+  "scope": "Seeded campus closure, effective timetable, Daily Plan draft and publication, and captured-world isolation",
+  "migration": {
+    "number": 366,
+    "repeat": "no pending migrations"
+  },
+  "fixtures": [
+    "Two campuses on the same civil date",
+    "Class visiting the closed campus",
+    "Recurring and Daily Plan teaching",
+    "Non-teaching timetable activity",
+    "Removed and replacement closure"
+  ],
+  "verification": {
+    "scheduling_passed": 39,
+    "captured_world_in_scheduling_suite": "passed",
+    "compiled_calendar_http_passed": 2,
+    "backend_typecheck": "passed",
+    "backend_build": "passed",
+    "simulation_revision": 614,
+    "simulation_lock": "sha256:8bba677c0177fd6c69eaee84a68829946df3b4ff59dc84eec3f00b5fee9838fc"
+  },
+  "remaining_acceptance": [
+    "Closure review, publish and removal through owning commands",
+    "Attendance evidence and accepted cover safeguards",
+    "Scoped Core closure evidence and notifications",
+    "Rendered editor and native acceptance"
+  ]
+}
