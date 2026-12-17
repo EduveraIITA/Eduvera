@@ -167,6 +167,17 @@ coverage. The institution/schedule lock, current staff eligibility and prospecti
 reconciliation must agree before committing a replacement; timing or role changes
 cannot leave stale offers actionable.
 
+Manual assignment, configured candidate selection and acceptance compare the
+replacement's published teaching, eligible cover and approved leave by instant.
+A class and its replacement can be on different civil dates. A lesson that
+starts at the end of another commitment can be offered. The effective timetable
+uses the same institution leave interval for its regular teacher and displays
+the exact accepted replacement on the affected lesson's published date.
+When the retained lesson clock is available, the offer and its review identify
+the lesson's local time and zone.
+Acceptance rechecks the current schedule and only competing accepted cover.
+An unanswered offer remains provisional until accepted or otherwise resolved.
+
 Reserved completion/cancellation states in a schema are not proof of working UI,
 day-completion automation or a leave-reversal policy. Verify each exposed transition
 against the current service and delivery record; never invent physical coverage

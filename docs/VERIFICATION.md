@@ -837,9 +837,32 @@ The current Expo web export and compiled API were checked at 320, 393 and
 1,024 px. A signed-in teacher saw the two lesson zones in the ordinary
 preview. A learner's direct preview request returned 403. The backend ran 68
 in-scope tests and the mobile suite ran 2,412. Both type checks, the backend
-build, all three Expo exports and the web-export verifier passed. Native
-runtime and cross-campus availability for replacement offers remain open.
+build, all three Expo exports and the web-export verifier passed.
 [Coverage evidence and screenshots](../artifacts/beta-polish-local/international-operations/staff-leave-operating-clock/verification.json).
+
+### Cross-campus replacement availability
+
+The baseline accepted an offer for a Honolulu lesson while the replacement
+teacher had a Kathmandu lesson that overlapped on the next civil date.
+On isolated PostgreSQL, migration 375 makes the effective timetable use the
+same leave interval as the Staff owner. The migration applied once and the
+second standard run applied nothing. Existing timetable and coverage records
+were retained.
+
+The compiled HTTP case refuses the overlapping class, institution morning
+leave and already-offered cover. It permits an adjacent class and afternoon
+leave. A new clash after the offer is refused at acceptance. Once the clash
+is removed, the same response succeeds and a retry returns the original
+substitution. The effective timetable identifies that replacement on the
+original Honolulu date. The replacement's cover view shows that date and the
+Pacific/Honolulu time zone. A different staff account cannot respond to the offer.
+Configured candidate selection shares the predicate, and its configuration and
+evidence tests pass. A full configured-delivery walkthrough, standalone
+operational activity availability and native runtime remain open.
+The focused run passed 82 backend cases and 2,412 mobile cases. Both type
+checks, the backend build, the three exports, the web-export verifier and
+browser checks at 320, 393 and 1,024 px passed.
+[Verification receipt](../artifacts/beta-polish-local/international-operations/cross-campus-cover/verification.json).
 
 ### Programme eligibility in elective selection
 

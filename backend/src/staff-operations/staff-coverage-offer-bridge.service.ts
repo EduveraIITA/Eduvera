@@ -11,6 +11,7 @@ import {
 } from "../campus-model-core/coordination-runtime.port.js";
 import type { CampusModelEntitySnapshot } from "../campus-model-core/contracts.js";
 import type { Database } from "../database/types.js";
+import { coverageConflictChecks, coverageTaskClockJoins } from "./staff-coverage-availability.query.js";
 
 export const STAFF_COVERAGE_OFFER_SELECTOR_KEY = "staff_coverage_offer_recipient";
 
@@ -199,11 +200,15 @@ export class StaffCoverageOfferBridgeService {
     task: CoverageTaskForRouting,
     config: z.infer<typeof staffCoverageOfferBehaviourSchema>,
   ) {
+    const conflicts = coverageConflictChecks(true);
     const candidates = (await sql<EligibleCandidate>`SELECT
         profile.id AS profile_id,profile.user_id,profile.staff_code,profile.department,
         COALESCE(history.accepted_count,0)::int AS accepted_count,
         history.last_accepted_at
       FROM staff_profiles profile
+      JOIN staff_coverage_tasks task ON task.id=${task.id}::uuid AND task.school_id=profile.school_id
+      JOIN schools school ON school.id=task.school_id
+      ${coverageTaskClockJoins("task")}
       JOIN users account ON account.id=profile.user_id AND account.is_active
       JOIN school_memberships membership ON membership.school_id=profile.school_id
         AND membership.user_id=profile.user_id AND membership.role='staff' AND membership.is_active
@@ -220,36 +225,9 @@ export class StaffCoverageOfferBridgeService {
         AND (${config.candidate_pool.staff_kind}='any' OR profile.staff_kind='teaching')
         AND (${config.candidate_pool.department_scope}='institution'
           OR profile.department=${task.absent_department})
-        AND NOT EXISTS(
-          SELECT 1 FROM staff_leave_requests leave_request
-          WHERE leave_request.school_id=profile.school_id
-            AND leave_request.staff_profile_id=profile.id
-            AND leave_request.status='approved'
-            AND ${task.duty_date}::date BETWEEN leave_request.starts_on AND leave_request.ends_on
-        )
-        AND (
-          ${task.starts_at}::time IS NULL OR ${task.ends_at}::time IS NULL
-          OR NOT EXISTS(
-            SELECT 1 FROM effective_school_schedule(${task.school_id}::uuid,${task.duty_date}::date) schedule
-            WHERE schedule.teacher_user_id=profile.user_id
-              AND schedule.starts_at<${task.ends_at}::time
-              AND schedule.ends_at>${task.starts_at}::time
-              AND NOT schedule.cancelled
-          )
-        )
-        AND (
-          ${task.starts_at}::time IS NULL OR ${task.ends_at}::time IS NULL
-          OR NOT EXISTS(
-            SELECT 1 FROM staff_coverage_tasks cover
-            WHERE cover.school_id=profile.school_id
-              AND cover.replacement_staff_profile_id=profile.id
-              AND cover.id<>${task.id}::uuid
-              AND cover.duty_date=${task.duty_date}::date
-              AND cover.status IN ('offered','accepted')
-              AND cover.starts_at<${task.ends_at}::time
-              AND cover.ends_at>${task.starts_at}::time
-          )
-        )
+        AND NOT (${conflicts.leave})
+        AND NOT (${conflicts.schedule})
+        AND NOT (${conflicts.cover})
       ORDER BY lower(profile.staff_code),profile.id
       FOR SHARE OF profile,account,membership`.execute(transaction)).rows;
     return this.sortCandidates(candidates, config.candidate_strategy);

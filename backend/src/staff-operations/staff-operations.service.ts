@@ -27,7 +27,7 @@ import { DOMAIN_EVENT_JOURNAL_PORT, type DomainEventJournalPort } from "../campu
 import { existingPersonReferenceSchema, lockAttachmentPerson, preparePersonAttachment, completePersonAttachment, prepareAttachmentBatch, registerCreatedPerson } from "../people/person-attachment.js";
 import { linkAcceptedStaffAccount } from '../people/accepted-staff-account.js';
 import { staffLeaveAffectedCount, staffLeaveAffectedWork } from "./staff-leave-impact.query.js";
-import { publishedPeriodClockJoins } from "../day-plans/schedule.js";
+import { coverageTaskClockJoins, staffCoverageConflicts } from "./staff-coverage-availability.query.js";
 import { InstitutionSetupService } from "../institution-setup/institution-setup.service.js";
 import { readParticipantNameMatches } from "../people/participant-name-check.js";
 import { recordOperationalNotification } from "../school/operational-notification.js";
@@ -661,7 +661,7 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
         policy_actor_id: string;
       }>`
         SELECT task.id,task.school_id,task.title,task.duty_date::text,task.status,
-          ${reconciledAt}::timestamptz >= duty_clock.ends_at AS period_ended,
+          ${reconciledAt}::timestamptz >= task_clock.ends_at AS period_ended,
           COALESCE(policy.enabled,false) AS policy_enabled,
           COALESCE(policy.deadline_minutes_before,30)::int AS deadline_minutes_before,
           COALESCE(policy.fallback_kind,'independent_study') AS fallback_kind,
@@ -677,29 +677,16 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
           ORDER BY membership.created_at,membership.id LIMIT 1
         ) administrator ON true
         LEFT JOIN staff_coverage_policies policy ON policy.school_id=task.school_id
-        LEFT JOIN LATERAL (
-          SELECT accepted.clock
-          FROM planned_school_schedule_v2(task.school_id,task.duty_date) schedule
-          ${publishedPeriodClockJoins(sql.ref("task.school_id"), sql.ref("task.duty_date"))}
-          WHERE task.source_schedule_id IS NOT NULL AND schedule.id=task.source_schedule_id
-            AND schedule.class_section_id=task.class_section_id AND schedule.period_number=task.period_number
-            AND schedule.starts_at=task.starts_at AND schedule.ends_at=task.ends_at AND NOT schedule.cancelled
-        ) source ON true
-        CROSS JOIN LATERAL (SELECT
-          COALESCE((source.clock->>'starts_at')::timestamptz,
-            (task.duty_date + COALESCE(task.starts_at,time '00:00')) AT TIME ZONE school.timezone) AS starts_at,
-          COALESCE((source.clock->>'ends_at')::timestamptz,
-            (task.duty_date + COALESCE(task.ends_at,task.starts_at,time '23:59')) AT TIME ZONE school.timezone) AS ends_at
-        ) duty_clock
+        ${coverageTaskClockJoins("task")}
         WHERE task.status IN ('open','offered','declined')
           AND (${schoolId ?? null}::uuid IS NULL OR task.school_id=${schoolId ?? null}::uuid)
           -- A fallback can lead by at most 24 hours, and a site can be a
           -- civil day ahead of UTC when that lead interval ends.
           AND task.duty_date<=(${reconciledAt}::timestamptz AT TIME ZONE 'UTC')::date+2
           AND (
-            ${reconciledAt}::timestamptz >= duty_clock.ends_at
+            ${reconciledAt}::timestamptz >= task_clock.ends_at
             OR (COALESCE(policy.enabled,false) AND ${reconciledAt}::timestamptz >=
-              duty_clock.starts_at - make_interval(mins=>policy.deadline_minutes_before))
+              task_clock.starts_at - make_interval(mins=>policy.deadline_minutes_before))
           )
         ORDER BY task.duty_date,task.starts_at NULLS LAST,task.id
         FOR UPDATE OF task SKIP LOCKED
@@ -936,6 +923,7 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
         task.replacement_staff_profile_id,task.responsibility_assignment_id,
         task.source_schedule_id,task.class_section_id,task.subject_id,task.duty_date,
         task.period_number,task.starts_at,task.ends_at,task.title,task.location,task.status,
+        task_source.clock->>'timezone' AS time_zone,
         CASE WHEN ${canReviewStaffLeave} OR absent.user_id=${user.id}::uuid
             OR replacement.user_id=${user.id}::uuid
           THEN task.handover_note ELSE '' END AS handover_note,
@@ -955,6 +943,8 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
         CASE WHEN ${canReviewStaffLeave} OR absent.user_id=${user.id}::uuid
           THEN leave_request.reason ELSE NULL END AS leave_reason
       FROM staff_coverage_tasks task
+      JOIN schools school ON school.id=task.school_id
+      ${coverageTaskClockJoins("task")}
       JOIN staff_profiles absent ON absent.id=task.absent_staff_profile_id
       LEFT JOIN staff_profiles replacement ON replacement.id=task.replacement_staff_profile_id
       LEFT JOIN staff_profiles fallback_supervisor ON fallback_supervisor.id=task.fallback_supervisor_staff_profile_id
@@ -1879,6 +1869,7 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
     const requestHash = staffLeaveCommandHash("decide", requestId, commandInput);
     return this.db.transaction().execute(async (db) => {
       await this.membership(user, schoolId, ["admin", "staff"], db);
+      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`schedule:${schoolId}`},0))`.execute(db);
       const prior = await this.priorLeaveCommand<Record<string, unknown>>(db, schoolId, user.id, commandId, "decide", requestHash);
       if (prior) return prior.result;
       const occurredAt = executionNow();
@@ -2054,22 +2045,17 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
     const data = z.object({ replacement_staff_profile_id: uuid, note: z.string().trim().max(500).default(""), expected_revision: z.number().int().positive() }).parse(body);
     return this.db.transaction().execute(async (db) => {
       await this.principal(user, schoolId, db);
+      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`schedule:${schoolId}`},0))`.execute(db);
       const task = await db.selectFrom("staff_coverage_tasks").selectAll().where("id", "=", taskId).where("school_id", "=", schoolId).forUpdate().executeTakeFirst();
       if (!task) throw new NotFoundException();
       if (!["open", "declined", "offered"].includes(task.status) || task.revision !== data.expected_revision) throw new ConflictException("This cover task changed. Refresh before assigning it.");
       const replacement = await db.selectFrom("staff_profiles").selectAll().where("id", "=", data.replacement_staff_profile_id).where("school_id", "=", schoolId).where("status", "=", "active").executeTakeFirst();
       if (!replacement?.user_id) throw new BadRequestException("Choose an active staff member with account access.");
       if (replacement.id === task.absent_staff_profile_id) throw new BadRequestException("The absent staff member cannot cover their own duty.");
-      const leaveConflict = await sql`SELECT 1 FROM staff_leave_requests WHERE staff_profile_id=${replacement.id}::uuid AND status='approved'
-        AND ${task.duty_date}::date BETWEEN starts_on AND ends_on LIMIT 1`.execute(db);
-      if (leaveConflict.rows.length) throw new ConflictException("This staff member has approved leave on that date.");
-      if (task.starts_at && task.ends_at) {
-        const scheduleConflict = await sql`SELECT 1 FROM effective_school_schedule(${schoolId}::uuid,${task.duty_date}::date) schedule
-          WHERE schedule.teacher_user_id=${replacement.user_id}::uuid AND schedule.starts_at < ${task.ends_at}::time AND schedule.ends_at > ${task.starts_at}::time AND NOT schedule.cancelled LIMIT 1`.execute(db);
-        const coverConflict = await sql`SELECT 1 FROM staff_coverage_tasks WHERE replacement_staff_profile_id=${replacement.id}::uuid AND duty_date=${task.duty_date}::date
-          AND status IN ('offered','accepted') AND id<>${task.id}::uuid AND starts_at < ${task.ends_at}::time AND ends_at > ${task.starts_at}::time LIMIT 1`.execute(db);
-        if (scheduleConflict.rows.length || coverConflict.rows.length) throw new ConflictException("This staff member already has a class or cover duty at that time.");
-      }
+      const availability = (await staffCoverageConflicts(schoolId,task.id,replacement.id,true).execute(db)).rows[0];
+      if (!availability) throw new ConflictException("The cover task or replacement changed. Refresh before assigning it.");
+      if (availability.leave) throw new ConflictException("This staff member has approved leave at that time.");
+      if (availability.schedule || availability.cover) throw new ConflictException("This staff member already has a class or cover duty at that time.");
       const action = task.replacement_staff_profile_id ? "reassigned" : "offered";
       const updated = await db.updateTable("staff_coverage_tasks").set({ replacement_staff_profile_id: replacement.id, status: "offered", assigned_by: user.id, offered_at: executionNow(), responded_at: null, response_note: data.note, updated_at: executionNow() }).where("id", "=", task.id).returningAll().executeTakeFirstOrThrow();
       await db.insertInto("staff_coverage_task_audits").values({ school_id: schoolId, task_id: task.id, actor_id: user.id, action, from_status: task.status, to_status: "offered", note: data.note }).execute();
@@ -2154,8 +2140,10 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
           LEFT JOIN subjects subject ON subject.id=schedule.subject_id
           LEFT JOIN schedule_periods recurring_period
             ON schedule.source_kind='published_timetable' AND recurring_period.id=schedule.id
+            AND recurring_period.version_id=schedule.source_record_id
           LEFT JOIN day_plan_periods dated_period
             ON schedule.source_kind='daily_plan' AND dated_period.id=schedule.id
+              AND dated_period.school_id=${schoolId}::uuid AND dated_period.plan_id=schedule.source_record_id
               AND dated_period.version=schedule.source_version
           LEFT JOIN timetable_slots legacy_period
             ON schedule.source_kind='legacy_timetable' AND legacy_period.id=schedule.id
@@ -2173,30 +2161,6 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
           throw new ConflictException("The timetable occurrence changed after this cover was offered. Ask the coordinator to review it again.");
         }
 
-        const leaveConflict = await sql`SELECT 1 FROM staff_leave_requests
-          WHERE staff_profile_id=${task.replacement_staff_profile_id}::uuid
-            AND status='approved'
-            AND ${task.duty_date}::date BETWEEN starts_on AND ends_on
-          LIMIT 1`.execute(db);
-        const scheduleConflict = await sql`SELECT 1
-          FROM effective_school_schedule(${schoolId}::uuid,${task.duty_date}::date) schedule
-          WHERE schedule.teacher_user_id=${task.user_id}::uuid
-            AND schedule.id<>${task.source_schedule_id}::uuid
-            AND schedule.starts_at<${task.ends_at}::time
-            AND schedule.ends_at>${task.starts_at}::time
-            AND NOT schedule.cancelled
-          LIMIT 1`.execute(db);
-        const coverConflict = await sql`SELECT 1 FROM staff_coverage_tasks
-          WHERE replacement_staff_profile_id=${task.replacement_staff_profile_id}::uuid
-            AND duty_date=${task.duty_date}::date
-            AND status='accepted'
-            AND id<>${task.id}::uuid
-            AND starts_at<${task.ends_at}::time
-            AND ends_at>${task.starts_at}::time
-          LIMIT 1`.execute(db);
-        if (leaveConflict.rows.length || scheduleConflict.rows.length || coverConflict.rows.length) {
-          throw new ConflictException("This cover can no longer be accepted because the replacement is unavailable at that time.");
-        }
         substitutionId = randomUUID();
         scheduleProvenance = {
           effective_timetable: true,
@@ -2209,6 +2173,13 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
           original_teacher_user_id: sourceSchedule.teacher_user_id,
           replacement_teacher_user_id: task.user_id,
         };
+      }
+
+      if (data.decision === "accepted") {
+        const availability = (await staffCoverageConflicts(schoolId,task.id,task.replacement_staff_profile_id,false).execute(db)).rows[0];
+        if (!availability || availability.leave || availability.schedule || availability.cover) {
+          throw new ConflictException("This cover can no longer be accepted because the replacement is unavailable at that time.");
+        }
       }
 
       const updated = await db.updateTable("staff_coverage_tasks").set({ status: data.decision, responded_at: executionNow(), response_note: data.note, updated_at: executionNow() }).where("id", "=", task.id).returningAll().executeTakeFirstOrThrow();

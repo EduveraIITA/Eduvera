@@ -98,7 +98,7 @@ export interface CoverageTask {
   absent_first_name: string; absent_last_name: string; absent_designation: string;
   replacement_first_name: string | null; replacement_last_name: string | null; replacement_user_id: string | null;
   class_name: string; subject_name: string | null; duty_date: string; period_number: number | null;
-  starts_at: string | null; ends_at: string | null; title: string; location: string;
+  starts_at: string | null; ends_at: string | null; time_zone?: string | null; title: string; location: string;
   status: "open" | "offered" | "accepted" | "declined" | "completed" | "cancelled" | "fallback_applied" | "expired_unconfirmed";
   handover_note: string; response_note: string; revision: number;
   fallback_kind?: "independent_study" | "physical_activity" | "library_period" | "merge_class" | "cancelled_period" | "unconfirmed" | null;

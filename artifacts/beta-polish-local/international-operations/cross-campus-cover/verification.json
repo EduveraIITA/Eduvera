@@ -1,0 +1,66 @@
+{
+  "feature": "Cross-campus substitute availability and effective timetable projection",
+  "baseline": "23935d7",
+  "environment": "Ordinary compiled API, isolated synthetic PostgreSQL and browser",
+  "baselineObservation": "The initial offer incorrectly returned HTTP 201 for overlapping Honolulu and next-date Kathmandu classes.",
+  "httpChecks": {
+    "overlappingClass": 409,
+    "overlappingApprovedLeave": 409,
+    "overlappingOfferedCover": 409,
+    "adjacentClassAndNonOverlappingLeave": 201,
+    "clashAfterOffer": 409,
+    "substitutionsAfterRejectedAcceptance": 0,
+    "sameResponseAfterConflictClears": 201,
+    "substitutionsAfterExactReplay": 1,
+    "effectiveTimetableShowsReplacementOnOriginalLessonDate": true,
+    "recipientOfferIncludesPublishedZone": true,
+    "nonRecipientResponse": 404
+  },
+  "migration": {
+    "name": "375_staff_leave_effective_lesson_clocks.sql",
+    "isolatedApplied": 1,
+    "isolatedRepeatApplied": 0,
+    "checksumRetained": true,
+    "dataRewrite": false
+  },
+  "backend": {
+    "passed": 82,
+    "outOfScopeSkipped": 1,
+    "suites": 6,
+    "typecheck": "passed",
+    "build": "passed",
+    "standardBuildLockRevision": 641
+  },
+  "mobile": {
+    "passed": 2412,
+    "typecheck": "passed",
+    "exports": [
+      "web",
+      "ios",
+      "android"
+    ],
+    "webExportVerifier": "passed with release font licence and local preview fixture symlink excluded"
+  },
+  "browser": {
+    "passed": 2,
+    "preview": "browser-receipt.json",
+    "cover": "cover-browser-receipt.json",
+    "coverScreenshots": [
+      "accepted-cover-1024.png",
+      "accepted-cover-320.png",
+      "accepted-cover-393.png"
+    ]
+  },
+  "remaining": {
+    "configuredRouting": "Shared availability query and configuration coverage. No new complete configured-delivery walkthrough.",
+    "standaloneOperationalActivityAvailability": "Open",
+    "nativeRuntime": "not run",
+    "simulationRuntime": "out of scope",
+    "testerPreview8082": "Responded HTTP 200 and kept separate",
+    "productionDeploy": "not performed"
+  },
+  "references": [
+    "https://www.postgresql.org/docs/17/functions-datetime.html#FUNCTIONS-DATETIME-ZONECONVERT",
+    "https://www.postgresql.org/docs/17/explicit-locking.html#ADVISORY-LOCKS"
+  ]
+}

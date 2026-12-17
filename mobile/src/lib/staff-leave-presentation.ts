@@ -1,3 +1,10 @@
+import type { CoverageTask } from '../../../packages/contracts/src/wire/features/staff-operations/api';
+
+export function coverTimeLabel({ starts_at, ends_at, time_zone }: Pick<CoverageTask, 'starts_at' | 'ends_at' | 'time_zone'>) {
+  if (!starts_at || !ends_at) return '';
+  return [`${starts_at.slice(0, 5)}–${ends_at.slice(0, 5)}`, time_zone].filter(Boolean).join(' · ');
+}
+
 /** Presentation only. The server's readiness and policy checks remain authoritative. */
 export function staffLeaveSetup(reason: string | null | undefined, hasBalances: boolean) {
   const missingRoute = reason === 'No confirmed decision route is effective for staff leave.';

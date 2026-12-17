@@ -1,5 +1,5 @@
 import { canRetainScopedRead } from '../lib/scoped-read-policy';
-import { staffLeaveSetup } from '../lib/staff-leave-presentation';
+import { coverTimeLabel, staffLeaveSetup } from '../lib/staff-leave-presentation';
 import { clearStaffResponseDraft, editStaffResponseDraft, hasStaffResponseDrafts, type StaffResponseDraft, type StaffResponseDrafts } from '../lib/staff-response-drafts';
 import { CommandStatus, useStaffAttention, staffStatusLabel as statusLabel } from './StaffCommands';
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
@@ -238,7 +238,7 @@ function Pages({ page, total, onPage }: { page: number; total: number; onPage: (
 function CoverReply({ task, blocked, busy, onAnswer, draft, onNote, onDiscard, onSaved }: StaffResponseNoteProps & { task: CoverageTask; blocked: boolean; busy?: boolean; onAnswer: (decision: 'accepted' | 'declined', note: string) => Promise<boolean> }) {
   const note = draft.note, stale = !!note && draft.revision !== task.revision;
   const respond = async (decision: 'accepted' | 'declined') => { if (!blocked && !stale && await onAnswer(decision, note.trim())) onSaved(); };
-  return <View style={{ gap: 8 }}><Row title={task.title || task.subject_name || 'Cover duty'} detail={[`${dateLabel(task.duty_date)}${task.starts_at && task.ends_at ? ` · ${task.starts_at}–${task.ends_at}` : ''}`, task.class_name, task.location, task.handover_note].filter(Boolean).join('\n')} status={statusLabel(task.status)} />
+  return <View style={{ gap: 8 }}><Row title={task.title || task.subject_name || 'Cover duty'} detail={[[dateLabel(task.duty_date), coverTimeLabel(task)].filter(Boolean).join(' · '), task.class_name, task.location, task.handover_note].filter(Boolean).join('\n')} status={statusLabel(task.status)} />
     {stale ? <><Notice tone="warning" message={`This work response changed. Your unsent note is kept: ${note}`} /><ControlButton title="Discard note and review current response" disabled={!!busy} onPress={onDiscard} /></> : null}
     {task.status === 'offered' ? <><Field label={`Response note for ${task.title || 'cover duty'}`} value={note} onChangeText={onNote} editable={!blocked && !stale} multiline maxLength={500} placeholder="Optional for acceptance; at least 4 characters to decline" /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Button title="Accept cover" disabled={blocked || stale} onPress={() => void respond('accepted')} /><Button title="Decline" kind="danger" disabled={blocked || stale || note.trim().length < 4} onPress={() => void respond('declined')} /></View></> : task.response_note ? <Notice message={task.response_note} /> : null}
   </View>;

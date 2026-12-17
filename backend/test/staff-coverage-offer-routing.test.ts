@@ -11,6 +11,10 @@ const bridge = readFileSync(
   resolve(process.cwd(), "src/staff-operations/staff-coverage-offer-bridge.service.ts"),
   "utf8",
 );
+const availability = readFileSync(
+  resolve(process.cwd(), "src/staff-operations/staff-coverage-availability.query.ts"),
+  "utf8",
+);
 const reconciliation = readFileSync(
   resolve(process.cwd(), "src/staff-operations/staff-coverage-reconciliation.service.ts"),
   "utf8",
@@ -67,9 +71,11 @@ describe("configured first staff-coverage Offer routing", () => {
   it("selects only active available staff in a stable explainable order through the Core port", () => {
     expect(bridge).toContain("profile.status='active'");
     expect(bridge).toContain("membership.role='staff' AND membership.is_active");
-    expect(bridge).toContain("leave_request.status='approved'");
-    expect(bridge).toContain("effective_school_schedule(");
-    expect(bridge).toContain("cover.status IN ('offered','accepted')");
+    expect(bridge).toContain("coverageConflictChecks(true)");
+    expect(availability).toContain("leave.status='approved'");
+    expect(availability).toContain("effectiveTeacherSchedule(");
+    expect(availability).toContain("cover.status='accepted'");
+    expect(availability).toContain("cover.status='offered'");
     expect(bridge).toContain("left.staff_code.localeCompare(right.staff_code");
     expect(bridge).toContain("left.profile_id.localeCompare(right.profile_id)");
     expect(bridge).toContain("this.coordination.resolveEventRoute");

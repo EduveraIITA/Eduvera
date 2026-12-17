@@ -242,7 +242,10 @@ activities in another time zone. Staff leave preview and approval compare that
 interval with the retained instants of published class periods, including a
 period on the previous campus date. The selected lesson also governs automated
 cover fallback and expiry. The [verification receipt](../VERIFICATION.md#staff-leave-cover-across-campus-clocks)
-covers staff preview, authorized approval and exact retry. Cross-campus replacement
+covers staff preview, authorized approval and exact retry. The subsequent
+[cover availability check](../VERIFICATION.md#cross-campus-replacement-availability)
+verified the cross-date conflict at offer and again at acceptance, exact retry
+and effective staffing on the original lesson date. Broader operational
 availability and final cross-role acceptance remain under review.
 
 Arrange visit uses the selected room or campus clock. The server rechecks

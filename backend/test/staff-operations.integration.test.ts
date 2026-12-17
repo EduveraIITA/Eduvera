@@ -1022,6 +1022,78 @@ suite("staff onboarding and leave against disposable PostgreSQL", () => {
     })).status).toBe(400);
   });
 
+  it("checks replacement conflicts on both sides of campus midnight when offering and accepting cover", async () => {
+    const replacement = (await pool.query("SELECT user_id FROM staff_profiles WHERE id=$1", [replacementProfileId])).rows[0].user_id;
+    const slot = (await pool.query("SELECT term_id,subject_id FROM timetable_slots WHERE class_section_id=$1 LIMIT 1", [sectionId])).rows[0];
+    const competing = (await pool.query(`INSERT INTO class_sections(school_id,academic_year,grade,section)
+      VALUES($1,'2030-31','7','Cover QA') RETURNING id`, [schoolId])).rows[0].id;
+    const membership = (await pool.query("SELECT id FROM school_memberships WHERE school_id=$1 AND user_id=$2 AND role='staff'", [schoolId,replacement])).rows[0].id;
+    const localDate = "2030-10-06", nextDate = "2030-10-07";
+    const version = (await pool.query(`INSERT INTO schedule_versions(school_id,term_id,class_section_id,starts_on,ends_on,created_by)
+      VALUES($1,$2,$3,$4,$4,$5) RETURNING id`, [schoolId,slot.term_id,sectionId,localDate,adminId])).rows[0].id;
+    const source = (await pool.query(`INSERT INTO schedule_periods(version_id,weekday,period_number,starts_at,ends_at,subject_id,teacher_user_id,title,slot_type,operating_clocks)
+      VALUES($1,7,1,'22:00','23:00',$2,$3,'Honolulu lesson','class',$4) RETURNING id`, [version,slot.subject_id,teacherId,
+      { [localDate]: { timezone:"Pacific/Honolulu",campus_id:null,starts_at:`${nextDate}T08:00:00Z`,ends_at:`${nextDate}T09:00:00Z` } }])).rows[0].id;
+    await pool.query("UPDATE schedule_versions SET state='published',published_at=now() WHERE id=$1", [version]);
+    const plan = (await pool.query(`INSERT INTO day_plans(school_id,class_section_id,term_id,date,owner_id)
+      VALUES($1,$2,$3,$4,$5) RETURNING id`, [schoolId,competing,slot.term_id,nextDate,adminId])).rows[0].id;
+    const publishDaily = async (revision: number, from: string, until: string, startUtc: string, endUtc: string) => {
+      await pool.query("UPDATE day_plan_versions SET state='superseded' WHERE plan_id=$1 AND state='published'", [plan]);
+      await pool.query(`INSERT INTO day_plan_versions(school_id,plan_id,version,state,created_by,published_at,published_revision)
+        VALUES($1,$2,$3,'published',$4,now(),$3)`, [schoolId,plan,revision,adminId]);
+      await pool.query(`INSERT INTO day_plan_periods(school_id,plan_id,version,period_number,starts_at,ends_at,title,slot_type,subject_id,teacher_membership_id,operating_clock)
+        VALUES($1,$2,$3,1,$4,$5,'Kathmandu lesson','class',$6,$7,$8)`, [schoolId,plan,revision,from,until,slot.subject_id,membership,
+        { timezone:"Asia/Kathmandu",campus_id:null,starts_at:`${nextDate}T${startUtc}:00Z`,ends_at:`${nextDate}T${endUtc}:00Z` }]);
+      await pool.query("UPDATE day_plans SET published_version=$2,revision=$2 WHERE id=$1", [plan,revision]);
+    };
+    await publishDaily(1, "14:15", "15:00", "08:30", "09:15");
+    const leave = (await pool.query(`INSERT INTO staff_leave_requests(school_id,staff_profile_id,policy_id,starts_on,ends_on,portion,requested_days,reason,status)
+      VALUES($1,$2,$3,$4,$4,'full_day',1,'Cross-campus cover fixture','approved') RETURNING id`, [schoolId,profileId,policyId,nextDate])).rows[0].id;
+    const staffing = async () => (await pool.query(`SELECT teacher_user_id,coverage_status
+      FROM effective_school_schedule_v4($1,$2) WHERE id=$3`, [schoolId,localDate,source])).rows[0];
+    expect(await staffing()).toEqual({ teacher_user_id:null,coverage_status:"unassigned" });
+    const task = (await pool.query(`INSERT INTO staff_coverage_tasks(school_id,leave_request_id,absent_staff_profile_id,source_schedule_id,
+      class_section_id,subject_id,duty_date,period_number,starts_at,ends_at,title)
+      VALUES($1,$2,$3,$4,$5,$6,$7,1,'22:00','23:00','Honolulu lesson') RETURNING id,revision`,
+      [schoolId,leave,profileId,source,sectionId,slot.subject_id,localDate])).rows[0];
+    const assignPath = staffPath(`coverage-tasks/${task.id}/assign`);
+    const assign = { replacement_staff_profile_id: replacementProfileId, expected_revision: task.revision, note:"Reviewed the published lesson." };
+    expect((await request(adminCookies, assignPath, assign)).status).toBe(409);
+    await publishDaily(2, "14:45", "15:30", "09:00", "09:45");
+    const replacementLeave = (await pool.query(`INSERT INTO staff_leave_requests
+      (school_id,staff_profile_id,policy_id,starts_on,ends_on,portion,requested_days,reason,status)
+      VALUES($1,$2,$3,$4,$4,'first_half',0.5,'Replacement leave fixture','approved') RETURNING id`,
+      [schoolId,replacementProfileId,policyId,nextDate])).rows[0].id;
+    const onLeave = await request(adminCookies, assignPath, assign);
+    expect(onLeave.status).toBe(409);
+    expect(JSON.stringify(onLeave.data)).toMatch(/approved leave/);
+    await pool.query("UPDATE staff_leave_requests SET portion='second_half' WHERE id=$1", [replacementLeave]);
+    const competingCover = (await pool.query(`INSERT INTO staff_coverage_tasks
+      (school_id,leave_request_id,absent_staff_profile_id,replacement_staff_profile_id,duty_date,starts_at,ends_at,title,status)
+      VALUES($1,$2,$3,$4,$5,'08:00','08:30','Existing cover duty','offered') RETURNING id`,
+      [schoolId,leave,profileId,replacementProfileId,nextDate])).rows[0].id;
+    expect((await request(adminCookies, assignPath, assign)).status).toBe(409);
+    await pool.query("UPDATE staff_coverage_tasks SET status='cancelled' WHERE id=$1", [competingCover]);
+    const offered = await request(adminCookies, assignPath, assign);
+    expect(offered.status, JSON.stringify(offered.data)).toBe(201);
+    const replacementWork = await request(replacementCookies, staffPath("workspace"));
+    expect(replacementWork.data.coverage_tasks).toContainEqual(expect.objectContaining({
+      id: task.id, status: "offered", duty_date: localDate, time_zone: "Pacific/Honolulu",
+    }));
+    await publishDaily(3, "14:00", "14:30", "08:15", "08:45");
+    const respondPath = staffPath(`coverage-tasks/${task.id}/response`);
+    const response = { decision:"accepted", note:"Reviewed and available.", expected_revision:offered.data.revision, command_id:randomUUID() };
+    expect((await request(replacementCookies, respondPath, response)).status).toBe(409);
+    expect((await pool.query("SELECT count(*)::int AS n FROM staff_timetable_substitutions WHERE coverage_task_id=$1", [task.id])).rows[0].n).toBe(0);
+    await publishDaily(4, "14:45", "15:30", "09:00", "09:45");
+    const accepted = await request(replacementCookies, respondPath, response);
+    expect(accepted.status, JSON.stringify(accepted.data)).toBe(201);
+    expect(accepted.data.effective_substitution).toMatchObject({ source_record_id:version,source_schedule_id:source });
+    expect(await staffing()).toEqual({ teacher_user_id:replacement,coverage_status:"accepted" });
+    expect((await request(replacementCookies, respondPath, response)).data).toEqual(accepted.data);
+    expect((await pool.query("SELECT count(*)::int AS n FROM staff_timetable_substitutions WHERE coverage_task_id=$1", [task.id])).rows[0].n).toBe(1);
+  });
+
   it("publishes onboarding and balance changes only to affected staff projections", async () => {
     const workspace = await request(adminCookies, staffPath("workspace"));
     const profile = workspace.data.profiles.find((item: { id: string }) => item.id === profileId);

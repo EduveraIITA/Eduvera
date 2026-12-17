@@ -12,12 +12,8 @@ export interface StaffLeaveCoverageWindow {
   portion: string | RawBuilder<unknown>;
 }
 
-function leaveWindowStart(date: StaffLeaveCoverageWindow["starts_on"], portion: StaffLeaveCoverageWindow["portion"]) {
-  return sql`(${date}::date + CASE WHEN ${portion}='second_half' THEN time '12:00' ELSE time '00:00' END) AT TIME ZONE school.timezone`;
-}
-
-function leaveWindowEnd(date: StaffLeaveCoverageWindow["ends_on"], portion: StaffLeaveCoverageWindow["portion"]) {
-  return sql`(CASE WHEN ${portion}='first_half' THEN ${date}::date + time '12:00' ELSE (${date}::date+1)::timestamp END) AT TIME ZONE school.timezone`;
+export function staffLeaveInterval(start: StaffLeaveCoverageWindow["starts_on"], end: StaffLeaveCoverageWindow["ends_on"], portion: StaffLeaveCoverageWindow["portion"]) {
+  return sql`public.staff_leave_interval(${start}::date,${end}::date,${portion},school.timezone)`;
 }
 
 export function staffLeaveScheduleSources(input: StaffLeaveCoverageWindow) {
@@ -30,15 +26,13 @@ export function staffLeaveScheduleSources(input: StaffLeaveCoverageWindow) {
     CROSS JOIN LATERAL (SELECT ${input.starts_on}::date+offsets.days AS date) lesson_day
     CROSS JOIN LATERAL planned_school_schedule_v2(school.id,lesson_day.date) schedule
     ${publishedPeriodClockJoins(sql.ref("school.id"),day)}
-    CROSS JOIN LATERAL (SELECT
-      ${leaveWindowStart(input.starts_on,input.portion)} AS starts_at,
-      ${leaveWindowEnd(input.ends_on,input.portion)} AS ends_at) leave_window
+    CROSS JOIN LATERAL (SELECT ${staffLeaveInterval(input.starts_on,input.ends_on,input.portion)} AS interval) leave_window
     WHERE school.id=${input.school_id}::uuid AND schedule.teacher_user_id=${input.teacher_user_id}::uuid
       AND schedule.slot_type='class' AND NOT schedule.cancelled
       AND COALESCE((accepted.clock->>'starts_at')::timestamptz,
-        (lesson_day.date+schedule.starts_at) AT TIME ZONE school.timezone)<leave_window.ends_at
+        (lesson_day.date+schedule.starts_at) AT TIME ZONE school.timezone)<upper(leave_window.interval)
       AND COALESCE((accepted.clock->>'ends_at')::timestamptz,
-        (lesson_day.date+schedule.ends_at) AT TIME ZONE school.timezone)>leave_window.starts_at`;
+        (lesson_day.date+schedule.ends_at) AT TIME ZONE school.timezone)>lower(leave_window.interval)`;
 }
 
 export function staffLeaveResponsibilitySources(input: StaffLeaveCoverageWindow) {
@@ -85,13 +79,14 @@ export function staffLeaveAffectedWork(input: StaffLeaveCoverageWindow) {
 export function approvedStaffLeaveWindows(schoolId: string, personIds: string[], from: string, until: string) {
   return sql<{ person_id: string; label: string; starts_at: Date; ends_at: Date }>`
     SELECT profile.person_id,concat_ws(' ',person.first_name,NULLIF(person.last_name,'')) AS label,
-      ${leaveWindowStart(sql.ref("leave.starts_on"),sql.ref("leave.portion"))} AS starts_at,
-      ${leaveWindowEnd(sql.ref("leave.ends_on"),sql.ref("leave.portion"))} AS ends_at
+      lower(leave_window.interval) AS starts_at,upper(leave_window.interval) AS ends_at
     FROM staff_leave_requests leave
     JOIN staff_profiles profile ON profile.id=leave.staff_profile_id AND profile.school_id=leave.school_id
     JOIN school_people person ON person.id=profile.person_id AND person.school_id=profile.school_id
     JOIN schools school ON school.id=leave.school_id
-    WHERE leave.school_id=${schoolId}::uuid AND leave.status='approved' AND profile.person_id=ANY(${personIds}::uuid[])
+    CROSS JOIN LATERAL (SELECT ${staffLeaveInterval(sql.ref("leave.starts_on"),sql.ref("leave.ends_on"),sql.ref("leave.portion"))} AS interval) leave_window
+    WHERE NOT isempty(leave_window.interval)
+      AND leave.school_id=${schoolId}::uuid AND leave.status='approved' AND profile.person_id=ANY(${personIds}::uuid[])
       AND leave.starts_on<=(${until}::timestamptz AT TIME ZONE school.timezone)::date
       AND leave.ends_on>=(${from}::timestamptz AT TIME ZONE school.timezone)::date
     ORDER BY starts_at,profile.person_id,leave.id`;
