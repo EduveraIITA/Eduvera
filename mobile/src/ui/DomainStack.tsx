@@ -8,6 +8,7 @@ import { useReducedMotion } from './Motion';
 import { useAssistantPresentationState } from './assistant-presentation-context';
 import { useTheme } from './theme';
 import { Icon } from './Icon';
+import { StackBackControl } from './StackBackControl';
 
 export function DomainStack({ brandLabel, campusUtilities = true }: { brandLabel?: string; campusUtilities?: boolean } = {}) {
   const { mode } = useAssistantPresentationState();
@@ -17,14 +18,13 @@ export function DomainStack({ brandLabel, campusUtilities = true }: { brandLabel
   const { onNavigate } = useCampusNavigation(), back = useHeaderBack();
   const focusedKey = focusedCampusRoute(useRootNavigationState() as CampusNavigationState | undefined)?.key;
   const destination = back.label.replace(/^Back to\s+/i, '').replace(/^./, letter => letter.toLocaleUpperCase());
-  const backLabel = destination === 'Back' ? 'Go back' : `Back to ${destination}`;
   const name = brandLabel ?? session.memberships.find(item => item.school_id === session.schoolId)?.school_name ?? 'Your campus';
   const crest = name.split(/\s+/).filter(Boolean).map(word => word[0]).join('').slice(0, 3).toUpperCase();
   const notifications = useApi<{ unread_count: number }>(session.schoolId ? '/api/v1/notifications/?limit=1' : null);
   const unread = notifications.data?.unread_count;
   return <Stack screenOptions={({ route }) => {
     const active = route.key === focusedKey, customBack = active && back.visible && (Platform.OS !== 'ios' || back.custom || back.disabled);
-    const backControl = <Pressable accessibilityRole="button" accessibilityLabel={backLabel} accessibilityState={{ disabled: back.disabled }} disabled={back.disabled} onPress={back.onPress} style={{ minHeight: 44, minWidth: 44, maxWidth: 200, paddingHorizontal: Platform.OS === 'ios' ? 8 : 0, paddingRight: 8, flexDirection: 'row', alignItems: 'center', gap: 4, opacity: back.disabled ? .45 : 1 }}><Icon name="back" size={22} /><Text numberOfLines={1} style={{ color: colors.link, fontSize: 17 * fontScale, flexShrink: 1 }}>{destination}</Text></Pressable>;
+    const backControl = <StackBackControl back={back} />;
     return {
       headerShown: mode !== 'fullscreen',
       animation: reducedMotion ? 'none' : 'default',

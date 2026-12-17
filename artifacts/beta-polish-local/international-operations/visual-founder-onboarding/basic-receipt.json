@@ -1,0 +1,80 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "name": "us-coaching-01-reviewed-setup",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "us-coaching-02-review-first-group",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "us-coaching-02-review-first-group",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "us-coaching-02-review-first-group",
+      "width": 1024,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "us-coaching-03-first-group",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "au-vocational-01-reviewed-setup",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "au-vocational-02-review-first-group",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "au-vocational-02-review-first-group",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "au-vocational-02-review-first-group",
+      "width": 1024,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "au-vocational-03-first-group",
+      "width": 393,
+      "horizontalOverflow": 0
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "basic": [
+    {
+      "country": "US",
+      "locale": "en-US",
+      "browserClock": "America/Chicago",
+      "confirmedOperatingClock": "America/New_York",
+      "educationMode": "tutoring",
+      "firstGroup": "Weekend maths",
+      "noFormalScaffolding": true,
+      "groupRetainedAfterReload": true
+    },
+    {
+      "country": "AU",
+      "locale": "en-AU",
+      "browserClock": "Pacific/Honolulu",
+      "confirmedOperatingClock": "Asia/Kathmandu",
+      "educationMode": "vocational",
+      "firstGroup": "Portfolio workshop",
+      "noFormalScaffolding": true,
+      "groupRetainedAfterReload": true
+    }
+  ]
+}

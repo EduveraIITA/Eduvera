@@ -149,6 +149,13 @@ and an issued report through migrations 353–370 and year rollover. Reusing
 the class structure created inactive terms and timetable drafts. The
 read-only campus register view now opens exact daily records and history
 using existing authority. The wider restricted-role repeat remains open.
+The standalone setup header now keeps the review's Back action available
+after a fresh sign-in. A mixed founder resumed a private draft, returned
+to edit learning choices, recovered a save whose response was lost, and
+created a school class and a university programme in the same workspace.
+Fresh coaching and vocational founders used the first-group path with
+their confirmed scheduling zones. Returning-role and native-runtime
+acceptance remain open.
 
 Elective selection and review agree on programme eligibility for courses
 sharing a teaching period. The combined authenticated university journey

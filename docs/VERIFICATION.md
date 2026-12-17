@@ -899,6 +899,22 @@ Four backend suites passed 38 focused cases, and the mobile suite passed
 matrix are outside this receipt. Simulation remains deferred.
 [Verification receipt, fingerprints and captures](../artifacts/beta-polish-local/international-operations/existing-school-upgrade/).
 
+### Founder setup after a fresh sign-in
+
+The preceding web build reproduced a missing Back control when a mixed
+founder resumed directly at review. The current setup connects that control
+to the existing managed Back action. At 320, 393 and 1,024 px, the revised
+browser flow retained the private draft, entered learning setup from review
+and kept both education modes, the approved term and the Unicode name.
+A retry sent the exact accepted save after its first response was dropped.
+The browser then created a school class and a university programme in the
+same institution. The saved class was also checked in PostgreSQL.
+A separate earlier browser build verified first-group creation and retained
+regional defaults for US coaching and Australian vocational founders.
+Fourteen isolated backend tests passed. Native runtime, terminology reset
+as a returning staff member and the broader authority pass remain open.
+[Mixed founder receipt and captures](../artifacts/beta-polish-local/international-operations/visual-founder-onboarding/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile
