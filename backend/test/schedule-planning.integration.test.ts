@@ -584,27 +584,34 @@ describe('annual scheduling',()=>{
       {timezone:'UTC',starts_at:new Date(`${nextMonday}T11:00:00.000Z`)},
     ]);
   });
-  it('refuses a recurring period that falls into a daylight-saving gap without publishing', async () => {
+  it.each([
+    { label:'New York spring gap', code:'NYD', timezone:'America/New_York', month:'03', week:2, start:'02:15', end:'02:45' },
+    { label:'New York autumn repeat', code:'NYR', timezone:'America/New_York', month:'11', week:1, start:'01:15', end:'01:45' },
+    { label:'Lord Howe spring half-hour gap', code:'LHD', timezone:'Australia/Lord_Howe', month:'10', week:1, start:'02:05', end:'02:25' },
+    { label:'Lord Howe autumn half-hour repeat', code:'LHR', timezone:'Australia/Lord_Howe', month:'04', week:1, start:'01:35', end:'01:55' },
+  ])('keeps the recurring timetable in draft for a $label', async ({ label, code, timezone, month, week, start, end }) => {
     const year = new Date().getUTCFullYear()+1;
-    const march = `${year}-03-01`;
-    const transition = add(march,(7-new Date(`${march}T12:00:00Z`).getUTCDay())%7+7);
-    const calendar = await db.insertInto('academic_calendars').values({school_id:school,name:'DST test calendar'}).returning('id').executeTakeFirstOrThrow();
+    const firstOfMonth = `${year}-${month}-01`;
+    const firstSunday = (7-new Date(`${firstOfMonth}T12:00:00Z`).getUTCDay())%7;
+    const transition = add(firstOfMonth, firstSunday + (week - 1) * 7);
+    const calendar = await db.insertInto('academic_calendars').values({school_id:school,name:label}).returning('id').executeTakeFirstOrThrow();
     const term = await db.insertInto('academic_terms').values({school_id:school,calendar_id:calendar.id,academic_year:String(year),
-      starts_on:march,ends_on:add(transition,10),name:'Spring workshop',attendance_threshold:'75',is_active:true}).returning('id').executeTakeFirstOrThrow();
+      starts_on:firstOfMonth,ends_on:add(transition,10),name:label,attendance_threshold:'75',is_active:true}).returning('id').executeTakeFirstOrThrow();
     const group = await db.insertInto('class_sections').values({school_id:school,calendar_id:calendar.id,academic_year:String(year),
-      grade:'Spring workshop',section:'A'}).returning('id').executeTakeFirstOrThrow();
-    const site = await db.insertInto('institution_campuses').values({school_id:school,name:'New York campus',code:'NYD',campus_type:'branch',
-      parent_campus_id:null,timezone:'America/New_York',created_by:req.authUser.id,updated_by:req.authUser.id}).returning('id').executeTakeFirstOrThrow();
+      grade:code,section:'A'}).returning('id').executeTakeFirstOrThrow();
+    const site = await db.insertInto('institution_campuses').values({school_id:school,name:label,code,campus_type:'branch',
+      parent_campus_id:null,timezone,created_by:req.authUser.id,updated_by:req.authUser.id}).returning('id').executeTakeFirstOrThrow();
     await db.insertInto('class_campus_placements').values({school_id:school,class_section_id:group.id,campus_id:site.id,home_space_id:null,
-      effective_from:march,effective_until:null,assigned_by:req.authUser.id}).execute();
+      effective_from:firstOfMonth,effective_until:null,assigned_by:req.authUser.id}).execute();
     const dates={starts_on:transition,ends_on:transition};
     const draft=await service.start(req,{...cmd(),term_id:term.id,class_section_id:group.id,...dates});
     await service.save(req,draft.id,{...cmd(),expected_revision:1,...dates,
-      periods:[{...rows('Gap')[0]!,weekday:7,starts_at:'02:15',ends_at:'02:45'}]});
+      periods:[{...rows(label)[0]!,weekday:7,starts_at:start,ends_at:end}]});
     const publish={...cmd(),expected_revision:2};
     await expect(service.publish(req,draft.id,publish)).rejects.toThrow('one unambiguous time');
     await expect(service.publish(req,draft.id,publish)).rejects.toThrow('one unambiguous time');
     expect((await pool.query('SELECT state,revision FROM schedule_versions WHERE id=$1',[draft.id])).rows).toEqual([{state:'draft',revision:2}]);
+    expect((await pool.query('SELECT id FROM schedule_activity_occurrences WHERE plan_version_id=$1',[draft.id])).rows).toEqual([]);
   });
   it('ties teaching access to validity dates and protects published data',async()=>{
     const username=`schedule-${randomUUID()}`;

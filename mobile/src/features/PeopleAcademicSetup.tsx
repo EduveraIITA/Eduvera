@@ -19,6 +19,7 @@ import { isCampusHomeRoomKind, type ClassSection, type InstitutionSetup, type Su
 import { useSession } from '../auth/SessionProvider';
 import { apiFetch, getApiOrigin } from '../lib/api';
 import { useApi } from '../lib/query';
+import { canRetainScopedRead } from '../lib/scoped-read-policy';
 import { useNativePendingAction } from '../lib/native-pending-action';
 import { useOperationContext } from '../lib/use-operation-context';
 import { acceptedAcademicCatalogue, academicFieldLabels, academicCatalogueEndpoint, academicCatalogueFields, academicCatalogueInput, academicCatalogueKinds, academicCatalogueMatches, academicCatalogueName, academicCatalogueRead, academicCatalogueRefreshPath, academicCatalogueRows, academicPeriodKinds, catalogueCalendarId, academicCatalogueUsage, academicCatalogueUsageScope, academicCatalogueUuid, type AcademicCatalogue, type AcademicCatalogueKind, type AcademicCatalogueRow, type AcademicCatalogueValues } from '../lib/people-academic-catalogue';
@@ -64,16 +65,30 @@ function metadata(kind: AcademicCatalogueKind, row: AcademicCatalogueRow, campus
 }
 
 export function PeopleAcademicSetup(props: Props) {
-  const session = useSession(), manifest = useApi<unknown>(session.schoolId ? '/api/v1/workspace' : null), lastAuthorizedScope = useRef<string | null>(null);
-  const access = useMemo(() => { try { if (!manifest.data || !session.user || !session.schoolId) return null; const value = normalizeWorkspaceManifest(manifest.data); assertWorkspaceManifestContext(value, { actorUserId: session.user.id, institutionId: session.schoolId, environment: session.environment }); return value.more.setup.some(item => item.key === 'institution') ? value : null; } catch { return null; } }, [manifest.data, session.user?.id, session.schoolId, session.environment]);
+  const session = useSession(), manifest = useApi<unknown>(session.schoolId ? '/api/v1/workspace' : null);
+  const currentScope = useMemo(() => {
+    if (!manifest.data || !session.user || !session.schoolId) return null;
+    try {
+      return assertWorkspaceManifestContext(normalizeWorkspaceManifest(manifest.data),
+        { actorUserId: session.user.id, institutionId: session.schoolId, environment: session.environment });
+    } catch { return null; }
+  }, [manifest.data, session.user?.id, session.schoolId, session.environment]);
+  const canOpenSetup = currentScope?.more.setup.some(item => item.key === 'institution') ?? false;
   const params = new URLSearchParams(props.href.split('?')[1] ?? ''), school = params.get('school');
   if (!session.schoolId || !session.user) return <Page title="Academic structure"><Empty title="Choose a campus" /></Page>;
   if (params.getAll('school').length > 1 || school && school !== session.schoolId) return <Page title="Academic structure"><Empty title="This setup link belongs to another campus" message="Select its campus explicitly before opening setup." /></Page>;
   if (session.environment.unavailable) return <Page title="Academic structure"><Empty title="Simulation is unavailable" /></Page>;
   if (manifest.isPending) return <Page title="Academic structure"><Loading /></Page>;
-  if (access && manifest.isSuccess) lastAuthorizedScope.current = session.scopeKey;
-  if (!access && lastAuthorizedScope.current !== session.scopeKey) return <Page title="Academic structure"><Empty title="Academic setup access could not be confirmed" message={manifest.error?.message} onRetry={() => void manifest.refetch()} /></Page>;
-  return <AcademicCatalogueWorkspace key={session.scopeKey} {...props} schoolId={session.schoolId} manifestCurrent={!!access && manifest.isSuccess && !manifest.isError} onRefreshAccess={() => void manifest.refetch()} />;
+  if (manifest.isSuccess && currentScope && !canOpenSetup) {
+    return <Page title="Academic structure"><Empty title="Academic setup is unavailable with your current access"
+      message="Ask an institution administrator if you need to manage academic records." /></Page>;
+  }
+  if (!canOpenSetup || !canRetainScopedRead(currentScope, manifest.error)) {
+    return <Page title="Academic structure"><Empty title="Academic setup access could not be confirmed"
+      message={manifest.error?.message} onRetry={() => void manifest.refetch()} /></Page>;
+  }
+  return <AcademicCatalogueWorkspace key={session.scopeKey} {...props} schoolId={session.schoolId} manifestCurrent={manifest.isSuccess}
+    onRefreshAccess={() => void manifest.refetch()} />;
 }
 
 function AcademicCatalogueWorkspace({ href, onNavigate, schoolId, manifestCurrent, onRefreshAccess }: Props & { schoolId: string; manifestCurrent: boolean; onRefreshAccess: () => void }) {

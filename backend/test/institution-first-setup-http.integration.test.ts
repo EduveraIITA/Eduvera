@@ -30,8 +30,8 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Institution first
   beforeAll(async () => {
     const url = requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL);
     db = new DatabaseService();
-    await app.start(url);
-  }, 30_000);
+    await app.start(url, { startupTimeoutMs: 90_000 });
+  }, 100_000);
   afterAll(async () => { await app.stop(); await db?.destroy(); });
 
   async function founder(goals = ["attendance", "timetable"]) {
@@ -186,6 +186,73 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Institution first
       .where("school_id", "=", f.id).where("user_id", "=", user.id).execute();
     expect((await returning.request(display)).status).toBe(403);
     expect((await returning.request(siteDisplay)).status).toBe(403);
+  }, 30_000);
+
+  it("rechecks returning access and exact setup receipts after an institution switch and role downgrade", async () => {
+    const first = await founder(), second = await founder();
+    const complete = (workspaceId: string, displayName: string, country: string, zone: string, subject: string) => ({
+      workspace_id: workspaceId, request_id: randomUUID(), action: "complete", expected_revision: 0,
+      profile: { ...defaults, display_name: displayName, country_code: country, delivery: "physical",
+        confirmed_timezone: zone, education_modes: ["school", "higher_education"], terminology: { subject } },
+    } satisfies SaveInstitutionFirstSetup);
+    const firstProfile = complete(first.id, "Méridien 学習", "GB", "Europe/London", "Seminar unit");
+    const secondProfile = complete(second.id, "Horizon College", "AU", "Australia/Perth", "Study unit");
+    await first.session.json(profilePath, "PATCH", firstProfile);
+    await second.session.json(profilePath, "PATCH", secondProfile);
+    await db.insertInto("school_memberships").values({ school_id: second.id, user_id: first.actor, role: "staff" }).execute();
+
+    const campusInput = { name: "Perth centre", code: "PERTH", campus_type: "learning_centre",
+      country_code: "AU", timezone: "Australia/Perth", terminology: { subject: "Practicum" } };
+    const firstRoot = `/api/v1/schools/${first.id}/institution-setup/`;
+    const secondRoot = `/api/v1/schools/${second.id}/institution-setup/`;
+    const campus = await first.session.json<{ id: string; revision: number }>(firstRoot + "campuses/", "POST", campusInput);
+    const firstPreferences = firstRoot + "preferences/";
+    const secondPreferences = secondRoot + "preferences/";
+    const campusPreferences = `${firstPreferences}campuses/${campus.id}/`;
+    const campusWrite = `${firstRoot}campuses/${campus.id}/`;
+    const returning = app.session();
+    await returning.login(first.email, password, first.id);
+    expect(await returning.json(firstPreferences)).toMatchObject({
+      school_id: first.id, locale: "en-GB", terminology: { subject: "Seminar unit" },
+    });
+    expect(await returning.json(campusPreferences)).toMatchObject({
+      campus_terminology: { campus_id: campus.id, overrides: { subject: "Practicum" } },
+    });
+    expect((await returning.request(secondPreferences)).status).toBe(403);
+
+    await returning.json("/api/v1/auth/active-school/", "POST", { school_id: second.id });
+    expect(await returning.json(secondPreferences)).toMatchObject({
+      school_id: second.id, locale: "en-AU", terminology: { subject: "Study unit" },
+    });
+    expect((await returning.request(firstPreferences)).status).toBe(403);
+    expect((await returning.request(campusPreferences)).status).toBe(403);
+    expect((await returning.request(`${secondPreferences}campuses/${campus.id}/`)).status).toBe(404);
+    expect((await returning.request(profilePath, "PATCH", firstProfile)).status).toBe(403);
+
+    await returning.json("/api/v1/auth/active-school/", "POST", { school_id: first.id });
+    const reset = { ...firstProfile, request_id: randomUUID(), expected_revision: 1,
+      profile: { ...firstProfile.profile, terminology: {} } };
+    const latest = await first.session.json<WorkspaceResponse>(profilePath, "PATCH", reset);
+    expect(latest.first_setup).toMatchObject({ revision: 2, terminology: {} });
+    expect(await returning.json(firstPreferences)).toMatchObject({ profile_revision: 2, terminology: {} });
+    expect((await returning.request(profilePath, "PATCH", { ...reset, request_id: randomUUID() })).status).toBe(409);
+    expect((await returning.json<WorkspaceResponse>(profilePath, "PATCH", reset)).first_setup_receipt)
+      .toMatchObject({ revision: 2, replayed: true });
+
+    await db.updateTable("school_memberships").set({ role: "staff" })
+      .where("school_id", "=", first.id).where("user_id", "=", first.actor).execute();
+    expect(await returning.json(firstPreferences)).toMatchObject({ profile_revision: 2, terminology: {} });
+    expect((await returning.request(firstRoot)).status).toBe(403);
+    expect((await returning.request(campusWrite, "PATCH", { ...campusInput, expected_revision: campus.revision })).status).toBe(403);
+    expect((await returning.request(profilePath, "PATCH", reset)).status).toBe(404);
+    expect((await returning.request(profilePath, "PATCH", { ...reset, expected_revision: 2, request_id: randomUUID() })).status).toBe(404);
+
+    await db.updateTable("school_memberships").set({ is_active: false })
+      .where("school_id", "=", first.id).where("user_id", "=", first.actor).execute();
+    expect((await returning.request(firstPreferences)).status).toBe(403);
+    expect((await returning.request(campusPreferences)).status).toBe(403);
+    await returning.json("/api/v1/auth/active-school/", "POST", { school_id: second.id });
+    expect(await returning.json(secondPreferences)).toMatchObject({ school_id: second.id, locale: "en-AU" });
   }, 30_000);
 
   it("distinguishes an upcoming teaching day from a published closure on the same date", async () => {

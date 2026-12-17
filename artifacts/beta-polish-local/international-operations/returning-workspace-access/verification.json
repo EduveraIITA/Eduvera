@@ -1,0 +1,50 @@
+{
+  "baseline_revision": "af6633e",
+  "browser": "Latest Expo web export on a private loopback HTTPS origin and compiled application using isolated PostgreSQL 17.",
+  "proven": [
+    "The returning account switched between two workspaces through the existing picker. A preferences request for the other workspace was refused.",
+    "The mixed institution reset a custom term through Institution settings and the academic setup screen used the default wording.",
+    "The same signed-in browser reopened Academic Setup after a synthetic administrator downgrade. The editor was absent and the screen explained the confirmed access decision.",
+    "A single injected temporary manifest failure showed Retry. Restoring the real endpoint returned the confirmed permission state.",
+    "New York and Lord Howe forward and backward transitions retained the recurring draft, the exact draft revision and zero published occurrences after retry."
+  ],
+  "checks": {
+    "isolated_compiled_http": {
+      "passed": 10,
+      "suites": [
+        "institution-first-setup-http.integration.test.ts",
+        "visit-onboarding-http.integration.test.ts"
+      ]
+    },
+    "live_schedule_suite": {
+      "passed": 20,
+      "suite": "schedule-planning.integration.test.ts",
+      "world_case": "skipped as out of scope"
+    },
+    "daylight_transition_final_retry": {
+      "passed": 4,
+      "already_counted_in_schedule_suite": true
+    },
+    "mobile_focused": {
+      "passed": 39,
+      "suites": [
+        "institution-first-setup.test.ts",
+        "scoped-read-policy.test.ts",
+        "people-academic-catalogue.test.ts",
+        "setup-overview.test.ts"
+      ]
+    },
+    "backend_typecheck": "passed",
+    "mobile_typecheck": "passed",
+    "backend_build": "passed",
+    "web_export": "passed",
+    "build_compatibility_revision": 630
+  },
+  "limits": [
+    "Role transitions used isolated test fixture updates to exercise an already signed-in account.",
+    "The visual returning-role states were captured at 393 px. Initial setup and the academic hub were also exercised at 320 and 1024 px.",
+    "The combined multi-site and full cross-role acceptance matrices remain open.",
+    "Android AVD boot verified. App runtime on Android and iOS remains open.",
+    "No Simulation acceptance, deployment, physical device installation or 8082 tester changes."
+  ]
+}

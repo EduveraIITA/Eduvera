@@ -22,7 +22,7 @@ const app = new IsolatedAppHttp(); afterAll(async () => { await app.stop(); awai
 describe.runIf(enabled)('Current compiled visitor registration through ordinary application guards', () => {
   it('authenticates a new neutral visitor, admits only exact registered views and denies management/private organiser access', async () => {
     const password = 'Synthetic-Registration-Owner-2026!', f = await createVisitGuestFixture(db, { passwordHash: await hashPassword(password) });
-    await app.start(source, { compiledRoot: process.env.VISIT_ONBOARDING_HTTP_COMPILED_ROOT!, publicUrl: 'https://visit-onboarding.example.test' });
+    await app.start(source, { compiledRoot: process.env.VISIT_ONBOARDING_HTTP_COMPILED_ROOT!, publicUrl: 'https://visit-onboarding.example.test', startupTimeoutMs: 90_000 });
     const manager = app.session(); await manager.login(f.user.email, password, f.schoolId);
     const root = `/api/v1/gate/schools/${f.schoolId}/visit-arrangements`;
     const campus = await manager.json<{ id: string }>(`/api/v1/schools/${f.schoolId}/institution-setup/campuses/`, 'POST', {
@@ -66,6 +66,11 @@ describe.runIf(enabled)('Current compiled visitor registration through ordinary 
     const workspace = await visitor.json<{ areas: Array<{ capabilities: string[]; surfaces: Array<{ href: string }> }> }>('/api/v1/workspace/');
     expect(workspace.areas.flatMap(area => area.capabilities)).toContain('gate.visits.registered');
     expect(workspace.areas.flatMap(area => area.capabilities)).not.toContain('gate.manage');
+    const preferences = `/api/v1/schools/${f.schoolId}/institution-setup/preferences/`;
+    expect(await manager.json(preferences)).toMatchObject({ school_id: f.schoolId });
+    expect(await manager.json(`${preferences}campuses/${campus.id}/`)).toMatchObject({ campus_format: { campus_id: campus.id } });
+    expect((await visitor.request(preferences)).status).toBe(403);
+    expect((await visitor.request(`${preferences}campuses/${campus.id}/`)).status).toBe(403);
     for (const path of [`${root}/options/`, `${root}/${f.visit.id}/`, `${root}/${f.visit.id}/sharing/`, `${root}/${f.visit.id}/onboarding-link/`,
       `/api/v1/schools/${f.schoolId}/people/participants/`, `/api/v1/schools/${f.schoolId}/campus-scenes/`]) expect((await visitor.request(path)).status).toBe(403);
     expect([403, 404]).toContain((await visitor.request(`${root}/${f.visit.id}/shared/`)).status);
@@ -73,5 +78,5 @@ describe.runIf(enabled)('Current compiled visitor registration through ordinary 
     await manager.json(`${root}/${f.visit.id}/onboarding-link/`, 'POST', { command_id: randomUUID(), expected_revision: 1, expected_visit_revision: visitRevision, action: 'revoke' });
     expect((await visitor.json<{ visits: unknown[] }>(`${root}/registered/`)).visits).toEqual([]);
     expect((await visitor.request(`${root}/${f.visit.id}/participant/`)).status).toBe(404);
-  }, 120_000);
+  }, 150_000);
 });

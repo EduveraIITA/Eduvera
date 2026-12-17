@@ -1,0 +1,137 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "name": "01-purpose",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "01-purpose",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "01-purpose",
+      "width": 1024,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "02-institution",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "02-institution",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "02-institution",
+      "width": 1024,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "03-mixed-learning",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "04-review-resumed",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "04-review-resumed",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "04-review-resumed",
+      "width": 1024,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "05-unknown-outcome",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "06-mixed-academic-start",
+      "width": 320,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "06-mixed-academic-start",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "06-mixed-academic-start",
+      "width": 1024,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "07-school-class",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "08-university-programme",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "09-switched-workspace",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "10-returned-mixed-workspace",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "11-neutral-vocabulary-restored",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "12-former-admin",
+      "width": 393,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "13-temporary-error",
+      "width": 393,
+      "horizontalOverflow": 0
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "mixed": {
+    "country": "GB",
+    "locale": "en-GB",
+    "explicitZone": "Europe/London",
+    "deviceZoneAfterResume": "America/Los_Angeles",
+    "firstSetupRevision": 3,
+    "reviewBackPreservedDraft": true,
+    "draftPrivate": true,
+    "nonLatinNameRetained": true,
+    "customTermsRetained": true,
+    "exactRetry": true,
+    "routesAfterRetry": "/more/setup/institution/academics",
+    "elapsedSeconds": 18,
+    "firstSchoolClass": true,
+    "firstUniversityProgramme": true
+  },
+  "returning": {
+    "switchUsedWorkspaceChooser": true,
+    "otherInstitutionReadDenied": true,
+    "terminologyResetInSettings": true,
+    "approvedPreferencesRemainAvailableAsStaff": true,
+    "administrativeControlsRemovedAfterReload": true,
+    "explicitDenialAndTemporaryRecovery": true
+  }
+}

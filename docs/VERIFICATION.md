@@ -915,6 +915,27 @@ Fourteen isolated backend tests passed. Native runtime, terminology reset
 as a returning staff member and the broader authority pass remain open.
 [Mixed founder receipt and captures](../artifacts/beta-polish-local/international-operations/visual-founder-onboarding/).
 
+### Returning workspace access and recurring timetable clocks
+
+An authenticated browser used the Workspaces chooser to switch from a
+fictional UK mixed institution to an Australian staff workspace and back.
+The staff scope did not show the first institution's controls or read its
+preferences. The founder cleared a custom term in Institution settings
+and Academic Setup returned to the default vocabulary. The fixture then
+downgraded the administrator while the browser session remained signed in.
+The reopened screen removed the editor and identified the access decision.
+A temporary manifest failure offered Retry and a successful retry restored
+the current access message.
+
+Isolated HTTP checks cover the same account's two memberships, exact replay,
+stale writes, a demotion and eventual membership revocation. The existing
+registered-visitor flow also checks that both academic preference routes
+remain unavailable while the visitor retains their own visit. In recurring
+scheduling, New York's hour-long transitions and Lord Howe's half-hour
+transitions all leave ambiguous or nonexistent periods in draft. Repeating
+the same command leaves the revision and published occurrences unchanged.
+[Verification receipt and captures](../artifacts/beta-polish-local/international-operations/returning-workspace-access/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

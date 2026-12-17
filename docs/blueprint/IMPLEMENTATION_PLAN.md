@@ -154,8 +154,13 @@ after a fresh sign-in. A mixed founder resumed a private draft, returned
 to edit learning choices, recovered a save whose response was lost, and
 created a school class and a university programme in the same workspace.
 Fresh coaching and vocational founders used the first-group path with
-their confirmed scheduling zones. Returning-role and native-runtime
-acceptance remain open.
+their confirmed scheduling zones. A returning founder can switch between
+institutions without carrying the previous scope or terminology across.
+The same institution can restore default wording, and Academic Setup
+explains confirmed permission loss while retaining retry for a temporary
+failure. The cross-role matrix and native runtime acceptance remain open.
+Recurring timetable tests cover both gaps and repeated times for New York
+and Lord Howe. Wider combined site and closure acceptance remains open.
 
 Elective selection and review agree on programme eligibility for courses
 sharing a teaching period. The combined authenticated university journey
