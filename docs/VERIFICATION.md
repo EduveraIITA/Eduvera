@@ -822,6 +822,25 @@ The workload, 52 backend regressions, backend type check and standard build,
 The browser used the previous verified web export and the rebuilt API.
 [Workload evidence](../artifacts/beta-polish-local/international-operations/international-workload/verification.json).
 
+### Staff leave cover across campus clocks
+
+A synthetic UTC institution reproduced a morning leave preview that missed
+two published lessons. The recurring Honolulu class ran on the previous
+local date. The Kathmandu daily-plan class ended exactly at noon UTC.
+The preview and the authorized approval now use the published intervals.
+The new regression verifies two cover tasks, exact replay, exclusion from the
+afternoon preview, expiry at the Honolulu lesson's end and a configured
+fallback at the Kathmandu lesson's deadline. Dated duties and old timetable
+entries continue through their existing owners.
+
+The current Expo web export and compiled API were checked at 320, 393 and
+1,024 px. A signed-in teacher saw the two lesson zones in the ordinary
+preview. A learner's direct preview request returned 403. The backend ran 68
+in-scope tests and the mobile suite ran 2,412. Both type checks, the backend
+build, all three Expo exports and the web-export verifier passed. Native
+runtime and cross-campus availability for replacement offers remain open.
+[Coverage evidence and screenshots](../artifacts/beta-polish-local/international-operations/staff-leave-operating-clock/verification.json).
+
 ### Programme eligibility in elective selection
 
 The current checkpoint reran five university and report cases. They retained

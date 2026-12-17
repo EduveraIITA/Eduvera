@@ -35,6 +35,15 @@ export interface ScheduleRow extends PlanPeriod {
   effective_ends_at: Date;
   effective_timezone: string;
 }
+/** Resolve the operating clock from the selected published schedule source. */
+export function publishedPeriodClockJoins(schoolId: string | RawBuilder<unknown>, date: string | RawBuilder<unknown>) {
+  return sql`LEFT JOIN day_plan_periods daily ON schedule.source_kind='daily_plan'
+      AND daily.school_id=${schoolId}::uuid AND daily.plan_id=schedule.source_record_id AND daily.id=schedule.id
+    LEFT JOIN schedule_periods recurring ON schedule.source_kind='published_timetable'
+      AND recurring.version_id=schedule.source_record_id AND recurring.id=schedule.id
+    LEFT JOIN LATERAL (SELECT COALESCE(daily.operating_clock,recurring.operating_clocks->to_char(${date}::date,'YYYY-MM-DD')) AS clock) accepted ON true`;
+}
+
 /** Resolve the teaching appointment from the exact version picked by the effective schedule. */
 export function effectiveTeacherSchedule(schoolId: string | RawBuilder<unknown>, date: string | RawBuilder<unknown>) {
   const institutionZone = sql`(SELECT clock_school.timezone FROM schools clock_school WHERE clock_school.id=${schoolId}::uuid)`;
@@ -49,11 +58,7 @@ export function effectiveTeacherSchedule(schoolId: string | RawBuilder<unknown>,
       COALESCE((accepted.clock->>'ends_at')::timestamptz,(${date}::date+schedule.ends_at) AT TIME ZONE ${institutionZone}) AS effective_ends_at,
       COALESCE(accepted.clock->>'timezone',${institutionZone}) AS effective_timezone
     FROM effective_school_schedule_v4(${schoolId}::uuid,${date}::date) schedule
-    LEFT JOIN day_plan_periods daily ON schedule.source_kind='daily_plan'
-      AND daily.school_id=${schoolId}::uuid AND daily.plan_id=schedule.source_record_id AND daily.id=schedule.id
-    LEFT JOIN schedule_periods recurring ON schedule.source_kind='published_timetable'
-      AND recurring.version_id=schedule.source_record_id AND recurring.id=schedule.id
-    LEFT JOIN LATERAL (SELECT COALESCE(daily.operating_clock,recurring.operating_clocks->to_char(${date}::date,'YYYY-MM-DD')) AS clock) accepted ON true
+    ${publishedPeriodClockJoins(schoolId,date)}
   `;
 }
 

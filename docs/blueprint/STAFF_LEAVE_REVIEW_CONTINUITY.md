@@ -149,6 +149,15 @@ reconciliation. Coverage is not a second timetable or a grant of unrelated acces
 Use the existing staff profile and native class/event/assessment/journey staffing;
 an account title or a descriptive work designation does not appoint a replacement.
 
+Class preview and approval use the published lesson's accepted interval.
+The leave interval uses the institution's clock. A lesson can need cover even
+when its campus date differs from the leave date. An interval that only touches
+the leave boundary does not need cover. Preview rows retain the lesson's local
+date and times and show its time zone when it differs from the institution.
+The exact published lesson's start and end also govern automated fallback and
+expiry. Records without a retained lesson clock continue to use the institution's
+clock. Dated operational duties retain their existing selector.
+
 The retained native task lifecycle is `open → offered → accepted → completed`,
 `offered → declined → offered`, and `open|offered|accepted → cancelled`. An
 authorized coordinator offers concrete scoped work; the exact replacement accepts

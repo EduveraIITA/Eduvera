@@ -238,8 +238,12 @@ Only academic versions can replace the recurring timetable, and changed
 Daily Plan periods recheck published activity clashes. Cross-zone occurrence
 ordering is verified on accepted instants. Activity publication applies the
 approved full-day or half-day leave interval in the institution’s clock, including
-activities in another time zone. Multi-site operations and final cross-role
-acceptance remain under review.
+activities in another time zone. Staff leave preview and approval compare that
+interval with the retained instants of published class periods, including a
+period on the previous campus date. The selected lesson also governs automated
+cover fallback and expiry. The [verification receipt](../VERIFICATION.md#staff-leave-cover-across-campus-clocks)
+covers staff preview, authorized approval and exact retry. Cross-campus replacement
+availability and final cross-role acceptance remain under review.
 
 Arrange visit uses the selected room or campus clock. The server rechecks
 that destination at confirmation. It records the reviewed clock and exact

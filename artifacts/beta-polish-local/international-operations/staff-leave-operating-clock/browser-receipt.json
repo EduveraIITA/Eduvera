@@ -1,0 +1,40 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "width": 320,
+      "horizontalOverflow": false
+    },
+    {
+      "width": 393,
+      "horizontalOverflow": false
+    },
+    {
+      "width": 1024,
+      "horizontalOverflow": false
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "outcomes": {
+    "staffPreviewStatus": 201,
+    "otherRoleStatus": 403,
+    "institutionZone": "UTC",
+    "lessonClocks": [
+      {
+        "date": "2026-12-27",
+        "time_zone": "Pacific/Honolulu",
+        "starts_at": "22:00:00",
+        "ends_at": "23:00:00"
+      },
+      {
+        "date": "2026-12-28",
+        "time_zone": "Asia/Kathmandu",
+        "starts_at": "17:15:00",
+        "ends_at": "17:45:00"
+      }
+    ],
+    "secondHalfExcludesLessons": true
+  }
+}

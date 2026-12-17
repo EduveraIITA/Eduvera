@@ -23,7 +23,6 @@ import { CoordinationConfigurationService } from "../src/campus-model-core/coord
 import { GovernanceService } from "../src/governance/governance.service.js";
 import { SchoolEventService } from "../src/school/school-event.service.js";
 import { linkFixtureStaffIdentity } from "./fixture-human-identity.test-support.js";
-import { createStaffCoverageReconciliationTestDouble } from "./staff-coverage-reconciliation.test-support.js";
 import { rollbackAcademicFixture } from "./academic-participation.test-support.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
 
@@ -41,7 +40,7 @@ function services(db: DatabaseService) {
   const configuration = new CoordinationConfigurationService(core);
   return { core, routes: new StaffLeaveReviewRoutingService(db, bridge, core, core, core, configuration, configuration),
     staff: new StaffOperationsService(db, bridge, new StaffCoverageOfferBridgeService(core),
-    createStaffCoverageReconciliationTestDouble(), core, core, core, core) };
+    new StaffCoverageReconciliationService(core, new StaffCoverageOfferBridgeService(core)), core, core, core, core) };
 }
 
 async function fixture(db: DatabaseService) {
@@ -77,7 +76,94 @@ async function fixture(db: DatabaseService) {
   return { ...context, db, schoolId, admin, user, profile, policy, section, subject, term, slots, duty, environment, run, input, impact };
 }
 
+async function configureLeaveReview(f: Awaited<ReturnType<typeof fixture>>) {
+  const { db } = f;
+  const identity = await db.transaction().execute(tx => f.core.resolveAccountEndpoint(tx, { school_id: f.schoolId, user_id: f.admin.id, at: now }));
+  if (!identity.acting) throw new Error("Current founder fixture identity required.");
+  await sql`WITH source AS (
+    INSERT INTO institution_authority_sources(school_id,code,title,source_kind,reference,provision,evidence_reference,verification_state,effective_from,verified_by,verified_at,created_by)
+    VALUES(${f.schoolId}::uuid,'impact_leave_test','Impact leave fixture','appointment_order','TEST','Leave review','test:impact','verified','2030-01-01',${f.admin.id}::uuid,now(),${f.admin.id}::uuid) RETURNING id
+  ), office AS (
+    INSERT INTO institution_governance_offices(school_id,code,title,purpose,authority_source_id,status,created_by)
+    SELECT ${f.schoolId}::uuid,'impact_reviewer','Impact reviewer','Review test leave',id,'active',${f.admin.id}::uuid FROM source RETURNING id
+  ), appointment AS (
+    INSERT INTO institution_governance_appointments(school_id,office_id,person_id,linked_user_id,appointment_kind,starts_on,status,authority_source_id,evidence_reference,created_by)
+    SELECT ${f.schoolId}::uuid,office.id,${identity.person_id}::uuid,${f.admin.id}::uuid,'appointed','2030-01-01','active',source.id,'test:impact',${f.admin.id}::uuid FROM source,office RETURNING id
+  ) INSERT INTO institution_decision_matter_rules(school_id,code,title,category,decision_summary,execution_summary,decision_mode,decision_office_id,authority_source_ids,conditions_summary,material_fields,status,effective_from,created_by)
+    SELECT ${f.schoolId}::uuid,'staff_leave_decision','Impact leave review','people','Current holder reviews','Staff records','individual',office.id,ARRAY[source.id]::uuid[],
+      'Test fixture',ARRAY['staff_profile','starts_on','ends_on']::text[],'confirmed','2030-01-01',${f.admin.id}::uuid FROM source,office`.execute(db);
+  const setup = await f.routes.workspace(f.admin, f.schoolId);
+  await f.routes.confirm(f.admin, f.schoolId, { command_id: randomUUID(), confirmed: true, expected: setup.expected });
+}
+
 describe.skipIf(!enabled)("read-only own staff leave impact", () => {
+  it("selects published classes by overlap with the institution leave interval and creates exactly that cover", async () => {
+    await rollbackAcademicFixture(database, async db => {
+      const f = await fixture(db);
+      await f.run(async () => {
+        const version = (await sql<{ id: string }>`INSERT INTO schedule_versions
+          (school_id,term_id,class_section_id,starts_on,ends_on,created_by)
+          VALUES(${f.schoolId},${f.term.id},${f.section.id},'2030-10-06','2030-10-06',${f.admin.id}) RETURNING id`.execute(db)).rows[0]!;
+        await sql`INSERT INTO schedule_periods
+          (version_id,weekday,period_number,starts_at,ends_at,subject_id,teacher_user_id,title,slot_type,operating_clocks)
+          VALUES(${version.id},7,1,'22:00','23:00',${f.subject.id},${f.user.id},'Island class','class',
+            '{"2030-10-06":{"timezone":"Pacific/Honolulu","campus_id":null,"starts_at":"2030-10-07T08:00:00Z","ends_at":"2030-10-07T09:00:00Z"}}')`.execute(db);
+        await sql`UPDATE schedule_versions SET state='published',published_at=now() WHERE id=${version.id}`.execute(db);
+        const membership = await db.selectFrom("school_memberships").select("id")
+          .where("school_id","=",f.schoolId).where("user_id","=",f.user.id).executeTakeFirstOrThrow();
+        const daily = (await sql<{ id: string }>`INSERT INTO day_plans (school_id,class_section_id,term_id,date,owner_id)
+          VALUES(${f.schoolId},${f.section.id},${f.term.id},'2030-10-07',${f.admin.id}) RETURNING id`.execute(db)).rows[0]!;
+        await sql`INSERT INTO day_plan_versions (school_id,plan_id,version,state,created_by,published_at,published_revision)
+          VALUES(${f.schoolId},${daily.id},1,'published',${f.admin.id},now(),1)`.execute(db);
+        await sql`INSERT INTO day_plan_periods
+          (school_id,plan_id,version,period_number,starts_at,ends_at,title,slot_type,subject_id,teacher_membership_id,operating_clock)
+          VALUES(${f.schoolId},${daily.id},1,1,'17:15','17:45','Kathmandu class','class',${f.subject.id},${membership.id},
+            '{"timezone":"Asia/Kathmandu","campus_id":null,"starts_at":"2030-10-07T11:30:00Z","ends_at":"2030-10-07T12:00:00Z"}')`.execute(db);
+        await sql`UPDATE day_plans SET published_version=1 WHERE id=${daily.id}`.execute(db);
+
+        const morning = { ...f.input, portion: "first_half" as const };
+        const preview = await f.impact(morning);
+        expect(preview.items.map(item => [item.title, item.date])).toEqual([
+          ["Island class", "2030-10-06"], ["Kathmandu class", "2030-10-07"],
+        ]);
+        const afternoon = await f.impact({ ...f.input, portion: "second_half" });
+        expect(afternoon.items.map(item => item.title)).toEqual(["School duty · Gate support"]);
+
+        expect(preview.items.map(item => item.time_zone)).toEqual(["Pacific/Honolulu", "Asia/Kathmandu"]);
+        await configureLeaveReview(f);
+        const request = await f.staff.requestLeave(f.user, f.schoolId, { ...morning, command_id: randomUUID(),
+          reason: "Cross-site morning leave fixture", handover_note: "" });
+        if (typeof request.id !== "string" || typeof request.revision !== "number") throw new Error("Expected the saved leave identity and revision.");
+        const requestId = request.id;
+        const decision = { command_id: randomUUID(), expected_revision: request.revision,
+          decision: "approved", note: "Reviewed both campuses" };
+        const approved = await f.staff.decideLeave(f.admin, f.schoolId, requestId, decision);
+        expect(approved).toMatchObject({ status: "approved", affected_periods: 2 });
+        const replay = await f.staff.decideLeave(f.admin, f.schoolId, requestId, decision);
+        expect(replay).toEqual(JSON.parse(JSON.stringify(approved)));
+        const tasks = () => db.selectFrom("staff_coverage_tasks").select(["title", "duty_date", "status"])
+          .where("leave_request_id", "=", requestId).orderBy("duty_date").execute();
+        expect(await tasks()).toEqual(preview.items.map(item => ({ title: item.title, duty_date: item.date, status: "open" })));
+
+        const reconcileAt = (at: string) => executionEnvironmentStorage.run(
+          createLiveExecutionEnvironment({ institution_id: f.schoolId, clock: { now: () => new Date(at), nowIso: () => at } }),
+          () => f.staff.reconcileCoverageDeadlines(f.schoolId),
+        );
+        expect(await reconcileAt("2030-10-07T08:59:59Z")).toEqual({ resolved: 0 });
+        expect(await reconcileAt("2030-10-07T09:00:00Z")).toEqual({ resolved: 1 });
+        expect((await tasks()).map(task => task.status)).toEqual(["expired_unconfirmed", "open"]);
+
+        await f.staff.saveCoveragePolicy(f.admin, f.schoolId, { enabled: true, deadline_minutes_before: 15,
+          fallback_kind: "independent_study", fallback_label: "Independent study",
+          supervisor_staff_profile_id: null, expected_revision: 0 });
+        expect(await reconcileAt("2030-10-07T11:14:59Z")).toEqual({ resolved: 0 });
+        expect(await reconcileAt("2030-10-07T11:15:00Z")).toEqual({ resolved: 1 });
+        expect(await reconcileAt("2030-10-07T11:15:00Z")).toEqual({ resolved: 0 });
+        expect((await tasks()).map(task => task.status)).toEqual(["expired_unconfirmed", "fallback_applied"]);
+      });
+    });
+  });
+
   it("selects the same classes and dated duties as approval without writing leave, coverage or model evidence", async () => {
     await rollbackAcademicFixture(database, async db => {
       const f = await fixture(db);
@@ -129,22 +215,7 @@ describe.skipIf(!enabled)("read-only own staff leave impact", () => {
     await rollbackAcademicFixture(database, async db => {
       const f = await fixture(db);
       await f.run(async () => {
-        const identity = await db.transaction().execute(tx => f.core.resolveAccountEndpoint(tx, { school_id: f.schoolId, user_id: f.admin.id, at: now }));
-        if (!identity.acting) throw new Error("Current founder fixture identity required.");
-        await sql`WITH source AS (
-          INSERT INTO institution_authority_sources(school_id,code,title,source_kind,reference,provision,evidence_reference,verification_state,effective_from,verified_by,verified_at,created_by)
-          VALUES(${f.schoolId}::uuid,'impact_leave_test','Impact leave fixture','appointment_order','TEST','Leave review','test:impact','verified','2030-01-01',${f.admin.id}::uuid,now(),${f.admin.id}::uuid) RETURNING id
-        ), office AS (
-          INSERT INTO institution_governance_offices(school_id,code,title,purpose,authority_source_id,status,created_by)
-          SELECT ${f.schoolId}::uuid,'impact_reviewer','Impact reviewer','Review test leave',id,'active',${f.admin.id}::uuid FROM source RETURNING id
-        ), appointment AS (
-          INSERT INTO institution_governance_appointments(school_id,office_id,person_id,linked_user_id,appointment_kind,starts_on,status,authority_source_id,evidence_reference,created_by)
-          SELECT ${f.schoolId}::uuid,office.id,${identity.person_id}::uuid,${f.admin.id}::uuid,'appointed','2030-01-01','active',source.id,'test:impact',${f.admin.id}::uuid FROM source,office RETURNING id
-        ) INSERT INTO institution_decision_matter_rules(school_id,code,title,category,decision_summary,execution_summary,decision_mode,decision_office_id,authority_source_ids,conditions_summary,material_fields,status,effective_from,created_by)
-          SELECT ${f.schoolId}::uuid,'staff_leave_decision','Impact leave review','people','Current holder reviews','Staff records','individual',office.id,ARRAY[source.id]::uuid[],
-            'Test fixture',ARRAY['staff_profile','starts_on','ends_on']::text[],'confirmed','2030-01-01',${f.admin.id}::uuid FROM source,office`.execute(db);
-        const setup = await f.routes.workspace(f.admin, f.schoolId);
-        await f.routes.confirm(f.admin, f.schoolId, { command_id: randomUUID(), confirmed: true, expected: setup.expected });
+        await configureLeaveReview(f);
         const membership = await db.selectFrom("school_memberships").select("id").where("school_id", "=", f.schoolId)
           .where("user_id", "=", f.user.id).where("role", "=", "staff").executeTakeFirstOrThrow();
         const plan = (await sql<{ id: string }>`INSERT INTO day_plans(school_id,class_section_id,term_id,date,owner_id)

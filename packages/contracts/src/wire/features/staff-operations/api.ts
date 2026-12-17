@@ -62,6 +62,7 @@ export interface StaffLeaveImpact {
     date: string;
     starts_at: string | null;
     ends_at: string | null;
+    time_zone?: string;
     title: string;
     location: string;
     source: { kind: string; id: string; revision: number | null; version: number | null };

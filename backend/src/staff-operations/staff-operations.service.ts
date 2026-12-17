@@ -27,6 +27,7 @@ import { DOMAIN_EVENT_JOURNAL_PORT, type DomainEventJournalPort } from "../campu
 import { existingPersonReferenceSchema, lockAttachmentPerson, preparePersonAttachment, completePersonAttachment, prepareAttachmentBatch, registerCreatedPerson } from "../people/person-attachment.js";
 import { linkAcceptedStaffAccount } from '../people/accepted-staff-account.js';
 import { staffLeaveAffectedCount, staffLeaveAffectedWork } from "./staff-leave-impact.query.js";
+import { publishedPeriodClockJoins } from "../day-plans/schedule.js";
 import { InstitutionSetupService } from "../institution-setup/institution-setup.service.js";
 import { readParticipantNameMatches } from "../people/participant-name-check.js";
 import { recordOperationalNotification } from "../school/operational-notification.js";
@@ -642,6 +643,7 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
 
   async reconcileCoverageDeadlines(schoolId?: string) {
     if (schoolId) uuid.parse(schoolId);
+    const reconciledAt = executionNow();
     return this.db.transaction().execute(async (db) => {
       const candidates = await sql<{
         id: string;
@@ -659,7 +661,7 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
         policy_actor_id: string;
       }>`
         SELECT task.id,task.school_id,task.title,task.duty_date::text,task.status,
-          now() >= ((task.duty_date + COALESCE(task.ends_at,task.starts_at,time '23:59')) AT TIME ZONE school.timezone) AS period_ended,
+          ${reconciledAt}::timestamptz >= duty_clock.ends_at AS period_ended,
           COALESCE(policy.enabled,false) AS policy_enabled,
           COALESCE(policy.deadline_minutes_before,30)::int AS deadline_minutes_before,
           COALESCE(policy.fallback_kind,'independent_study') AS fallback_kind,
@@ -675,13 +677,29 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
           ORDER BY membership.created_at,membership.id LIMIT 1
         ) administrator ON true
         LEFT JOIN staff_coverage_policies policy ON policy.school_id=task.school_id
+        LEFT JOIN LATERAL (
+          SELECT accepted.clock
+          FROM planned_school_schedule_v2(task.school_id,task.duty_date) schedule
+          ${publishedPeriodClockJoins(sql.ref("task.school_id"), sql.ref("task.duty_date"))}
+          WHERE task.source_schedule_id IS NOT NULL AND schedule.id=task.source_schedule_id
+            AND schedule.class_section_id=task.class_section_id AND schedule.period_number=task.period_number
+            AND schedule.starts_at=task.starts_at AND schedule.ends_at=task.ends_at AND NOT schedule.cancelled
+        ) source ON true
+        CROSS JOIN LATERAL (SELECT
+          COALESCE((source.clock->>'starts_at')::timestamptz,
+            (task.duty_date + COALESCE(task.starts_at,time '00:00')) AT TIME ZONE school.timezone) AS starts_at,
+          COALESCE((source.clock->>'ends_at')::timestamptz,
+            (task.duty_date + COALESCE(task.ends_at,task.starts_at,time '23:59')) AT TIME ZONE school.timezone) AS ends_at
+        ) duty_clock
         WHERE task.status IN ('open','offered','declined')
           AND (${schoolId ?? null}::uuid IS NULL OR task.school_id=${schoolId ?? null}::uuid)
+          -- A fallback can lead by at most 24 hours, and a site can be a
+          -- civil day ahead of UTC when that lead interval ends.
+          AND task.duty_date<=(${reconciledAt}::timestamptz AT TIME ZONE 'UTC')::date+2
           AND (
-            now() >= ((task.duty_date + COALESCE(task.ends_at,task.starts_at,time '23:59')) AT TIME ZONE school.timezone)
-            OR (COALESCE(policy.enabled,false) AND now() >=
-              ((task.duty_date + COALESCE(task.starts_at,time '00:00')) AT TIME ZONE school.timezone)
-              - make_interval(mins=>policy.deadline_minutes_before))
+            ${reconciledAt}::timestamptz >= duty_clock.ends_at
+            OR (COALESCE(policy.enabled,false) AND ${reconciledAt}::timestamptz >=
+              duty_clock.starts_at - make_interval(mins=>policy.deadline_minutes_before))
           )
         ORDER BY task.duty_date,task.starts_at NULLS LAST,task.id
         FOR UPDATE OF task SKIP LOCKED
@@ -1660,6 +1678,7 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
       scope: "published_timetable_and_dated_responsibilities" as const,
       items: result.rows.map(row => ({ id: row.id, kind: row.kind, date: row.date, starts_at: row.starts_at, ends_at: row.ends_at,
         title: row.title, location: row.location, class_label: row.class_label,
+        ...(row.time_zone ? { time_zone: row.time_zone } : {}),
         source: { kind: row.source_kind, id: row.source_id, revision: row.source_revision, version: row.source_version } })),
       total, truncated: total > result.rows.length,
       limitations: ["Only published timetable classes and active dated duties used by leave cover are included.",
