@@ -611,13 +611,15 @@ Vocabulary edits leave academic bindings and issued evidence intact.
 The programme editor also owns an optional regional date and number format
 under the existing save revision. An omitted field preserves the saved format.
 An explicit reset restores inheritance. Ordinary course reads resolve it
-through the member's authorised offering. Scheduled course plan details derive
-the campus from the saved physical place. The programme owns academic wording
+through the member's authorised offering. Scheduled activity plans derive the
+campus from the saved physical place. The programme owns academic wording
 when the two scopes differ. Campus wording fills gaps before institution wording.
-For display dates and numbers, an explicit physical-campus format takes
-precedence, then programme format, then institution format. Online plans
-without a physical location use the programme or institution format. The
-plan displays the policy when the overrides conflict.
+Activity lists, saved plans and the draft review use explicit physical-campus
+format, then programme format, then institution format. This governs date and
+clock labels. Online activities without a physical location use the programme or
+institution format. The plan displays the policy when the overrides conflict.
+An exact participant can read the approved location label for the published
+activity under existing authority.
 
 These preferences are read with the current course or plan. The selected
 scheduling zone, timetable instants, academic period identity, roster and issued

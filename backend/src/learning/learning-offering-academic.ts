@@ -42,6 +42,7 @@ export interface OfferingAcademicContext extends z.infer<typeof offeringAcademic
   subject_name: string; color: string; icon: string;
   programme_name?: string | null; programme_award?: string | null; department_name?: string | null;
   programme_terminology?: InstitutionTerminology;
+  programme_format_locale?: string | null;
 }
 
 /** Read only after the calling owner has checked its own current authority. */
@@ -115,7 +116,8 @@ export async function offeringAcademicReferences(db: Db, schoolId: string, acade
     CASE WHEN binding.offering_id IS NULL THEN NULL ELSE jsonb_build_object('term_id',binding.term_id,'subject_id',binding.subject_id,'course_code',binding.course_code,
       'credits',binding.credits,'contact_hours',${contactHoursProjection},'programme_key',binding.programme_key,'programme_id',binding.programme_id,'term_name',term.name,'academic_year',term.academic_year,'starts_on',term.starts_on::text,'ends_on',term.ends_on::text,
       'subject_name',subject.name,'color',subject.color,'icon',subject.icon,'calendar_id',term.calendar_id,'calendar_name',calendar.name,
-      'programme_name',programme.name,'programme_award',programme.award,'department_name',department.name) END AS academic_context
+      'programme_name',programme.name,'programme_award',programme.award,'department_name',department.name,
+      'programme_format_locale',programme.format_locale) END AS academic_context
     FROM learning_offerings offering JOIN schools school ON school.id=offering.school_id
     LEFT JOIN learning_offering_academic_contexts binding ON binding.school_id=offering.school_id AND binding.offering_id=offering.id
     LEFT JOIN academic_terms term ON term.school_id=binding.school_id AND term.id=binding.term_id

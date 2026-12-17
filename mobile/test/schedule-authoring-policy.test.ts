@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NativePendingActionJournal, validateNativePendingAction, type NativePendingAction, type NativePendingScope } from '../src/lib/native-pending-action';
-import { activityTeachingPeriodLabel, activityTeachingPeriods, scheduleActivityDateRange, scheduleActivityInput, scheduleActivityLocation, scheduleActivityParticipants, scheduleActivityRecurrence, scheduleActivityRefreshPath, scheduleActivityRoot } from '../src/lib/schedule-planning-policy';
+import { activityTeachingPeriodLabel, activityTeachingPeriods, scheduleActivityDateRange, scheduleActivityTimeRange, scheduleActivityReviewLocale, scheduleActivityInput, scheduleActivityLocation, scheduleActivityParticipants, scheduleActivityRecurrence, scheduleActivityRefreshPath, scheduleActivityRoot } from '../src/lib/schedule-planning-policy';
 import { academicScheduleRead, academicScheduleRefreshPath, cleanSchedulePeriod, validateSchedulePeriods, verifyPreparedAcademicYear } from '../src/lib/schedule-academic-policy';
 import { dayPlanOptions, dayPlanRead, dayPlanRefreshPath, cleanDayPeriod, validateDayPeriods } from '../src/lib/schedule-day-policy';
 import type { ActivityCatalogue, ActivityPlanInput } from '../../packages/contracts/src/wire/features/activities/api';
@@ -196,4 +196,22 @@ test('legacy closure receipt validates exactly returned native rows without inve
   const response = { created: true, results: [{ id: source, date: '2026-11-01', revision: 1, kind: body.kind, label: body.label, reason: body.reason }, { id: person, date: '2026-11-02', revision: 1, kind: body.kind, label: body.label, reason: body.reason }] };
   assert.equal(academicScheduleRefreshPath(response, action), academicScheduleRead(term));
   assert.throws(() => academicScheduleRefreshPath({ ...response, results: response.results.slice(0, 1) }, action));
+});
+
+
+test('activity review uses place, programme and institution formats without changing the wall clock', () => {
+  const input = {
+    starts_at: '23:30', ends_at: '00:15', end_day_offset: 1 as const, timezone: 'Asia/Kathmandu',
+    space_id: 'room', offering_id: 'course',
+  };
+  const catalogue = {
+    institution_locale: 'en-GB',
+    spaces: [{ id: 'room', label: 'Study room', format_locale: 'en-US' }],
+    offerings: [{ id: 'course', academic_context: { programme_format_locale: 'en-AU' } }],
+  } as ActivityCatalogue;
+  assert.equal(scheduleActivityReviewLocale(input, catalogue), 'en-US');
+  assert.equal(scheduleActivityReviewLocale({ ...input, space_id: null }, catalogue), 'en-AU');
+  assert.equal(scheduleActivityReviewLocale({ space_id: null, offering_id: null }, catalogue), 'en-GB');
+  assert.match(scheduleActivityTimeRange(input, 'en-US'), /^11:30\s*PM – 12:15\s*AM next day · Asia\/Kathmandu$/);
+  assert.match(scheduleActivityTimeRange(input, 'en-GB'), /^23:30 – 0{1,2}:15 next day · Asia\/Kathmandu$/);
 });

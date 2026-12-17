@@ -1,0 +1,39 @@
+{
+  "feature": "Consistent scoped activity dates, clocks and course terms",
+  "baseline": "ed94a3c",
+  "environment": "Ordinary application against isolated synthetic PostgreSQL 17 and isolated HTTPS browser",
+  "baselineCheck": "The authorized activity catalogue omitted the campus and programme regional formats needed by the draft review.",
+  "backend": {
+    "passed": 39,
+    "suites": [
+      "academic-offering-http.integration.test.ts",
+      "institution-first-setup-http.integration.test.ts",
+      "unified-activity-planning.integration.test.ts"
+    ],
+    "typecheck": "passed",
+    "build": "passed",
+    "standardBuildLockRevision": 638,
+    "schemaMigration": "none"
+  },
+  "mobile": {
+    "passed": 2412,
+    "typecheck": "passed",
+    "exports": {
+      "web": "passed",
+      "ios": "passed",
+      "android": "passed"
+    },
+    "productionWebExportVerifier": "passed"
+  },
+  "browser": "browser-receipt.json",
+  "scope": {
+    "nativeRuntime": "not run",
+    "simulationRuntime": "out of scope",
+    "preview8082": "kept separate",
+    "production": "not run"
+  },
+  "implementationReferences": [
+    "https://tc39.es/ecma402/#sec-intl.datetimeformat",
+    "https://unicode.org/reports/tr35/tr35-dates.html#Time_Data"
+  ]
+}

@@ -35,7 +35,7 @@ export async function planningPlaces(db: Kysely<Database> | Transaction<Database
   const eligible = use === 'school_period' ? sql`AND space.kind<>'virtual'
     AND NOT EXISTS (SELECT 1 FROM accommodation_rooms room
       WHERE room.school_id=space.school_id AND room.space_id=space.id AND room.active)` : sql``;
-  return (await sql<{ id: string; name: string; label: string; timezone: string }>`SELECT space.id,space.name,campus.timezone,
+  return (await sql<{ id: string; name: string; label: string; timezone: string; format_locale: string | null }>`SELECT space.id,space.name,campus.timezone,campus.format_locale,
     ${caption} AS label
     FROM campus_spaces space
     JOIN institution_campuses campus ON campus.school_id=space.school_id AND campus.id=space.campus_id

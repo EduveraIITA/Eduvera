@@ -773,6 +773,32 @@ backend build, all three Expo exports and web-export verifier passed.
 Native and Simulation runtime checks were outside this slice.
 [Receipt and captures](../artifacts/beta-polish-local/international-operations/repair-estimate-clock/).
 
+### Mixed workspace presentation and reset
+
+The baseline plan catalogue omitted the campus and programme formats needed
+for an authorized draft review. A synthetic UK school and university shared one
+workspace with a US campus and an Australian programme format. The founder
+created a school class with its original-script title. The same course plan
+in review, on the board and after saving showed the US site's date and clock.
+Its academic label came from the programme. The enrolled learner could not
+read the draft through the API. The published exact response retained the
+site label without exposing authoring controls. The learner and a freshly
+signed-in instructor saw the approved terms in the ordinary course view.
+
+Resetting the site restored the programme format. Resetting the programme
+restored the institution format and terminology for both the plan and the
+returning instructor. The class and course identities, published plan revision,
+exact site, occurrence date, UTC interval and participants matched across
+the resets. The draft review was checked at 320, 393 and 1,024 px. The
+verification adds one combined mixed-workspace case to the separate earlier
+founder and campus-scope receipts.
+
+All 39 backend tests, 2,412 mobile tests, both type checks, backend build,
+three Expo exports and the web-export verifier passed. No schema migration
+was required. Native runtime and the broader role and workload acceptance
+remain open. Simulation is outside the current acceptance scope.
+[Receipt and captures](../artifacts/beta-polish-local/international-operations/mixed-presentation/).
+
 ### Programme eligibility in elective selection
 
 The current checkpoint reran five university and report cases. They retained

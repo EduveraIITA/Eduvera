@@ -163,7 +163,9 @@ The same institution can restore default wording, and Academic Setup
 explains confirmed permission loss while retaining retry for a temporary
 failure. The cross-role matrix and native runtime acceptance remain open.
 The scoped timetable uses the approved institution or selected campus
-format for lesson dates and times. A new sign-in retained non-Latin setup
+format for lesson dates and times. Activity review, saved plans and plan lists
+use the same approved display precedence. A course may retain its programme
+terms while using its physical campus date and clock format. A new sign-in retained non-Latin setup
 names and terminology. A sibling campus, an unrelated learner and a
 revoked timetable appointment were refused by the owning timetable API.
 Recurring timetable tests cover both gaps and repeated times for New York

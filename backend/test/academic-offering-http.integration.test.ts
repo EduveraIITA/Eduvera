@@ -258,15 +258,25 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
       campus_id: campus.id, name: 'Practice room', code: 'PR-1', kind: 'classroom',
     });
     const plans = school + '/activities/plans', day = f.date(3);
+    expect(await owner.json(school + '/activities/catalogue')).toMatchObject({
+      spaces: expect.arrayContaining([expect.objectContaining({ id: room.id, format_locale: 'en-AU' })]),
+      offerings: expect.arrayContaining([expect.objectContaining({ id: course.id, academic_context: expect.objectContaining({ programme_format_locale: 'en-US' }) })]),
+    });
     const plan = { title: 'Course practice', purpose: 'teaching', timezone: 'Australia/Perth', starts_on: day, ends_on: day,
       recurrence: 'once', starts_at: '14:00', ends_at: '15:00', offering_id: course.id, lead_person_id: f.instructor.id };
     const physicalInput = { ...plan, idempotency_key: randomUUID(), space_id: room.id, location_kind: 'on_campus' };
     const physical = await owner.json<State>(plans, 'POST', physicalInput);
     const online = await owner.json<State>(plans, 'POST', { ...plan, idempotency_key: randomUUID(), space_id: null,
       timezone: 'Asia/Kathmandu', location_kind: 'online', location_label: 'Online practice' });
-    expect(await owner.json(plans + '/' + physical.id)).toMatchObject({ timezone: 'Australia/Perth', starts_on: day,
+    expect(await owner.json(plans + '/' + physical.id)).toMatchObject({ timezone: 'Australia/Perth', starts_on: day, space_label: expect.stringContaining('Practice room'),
       academic_presentation: { locale: 'en-AU', locale_source: 'campus', format_conflict: true,
         terminology: { subject: 'Module', academic_period: 'Trimester' }, vocabulary_conflicts: ['subject'] } });
+    expect(await owner.json(plans + '?from=' + day + '&until=' + day)).toMatchObject({
+      items: expect.arrayContaining([
+        expect.objectContaining({ id: physical.id, academic_presentation: expect.objectContaining({ locale: 'en-AU' }) }),
+        expect.objectContaining({ id: online.id, academic_presentation: expect.objectContaining({ locale: 'en-US' }) }),
+      ]),
+    });
     expect(await owner.json(plans + '/' + online.id)).toMatchObject({ timezone: 'Asia/Kathmandu', starts_on: day,
       academic_presentation: { locale: 'en-US', locale_source: 'programme', format_conflict: false,
         terminology: { subject: 'Module' }, vocabulary_conflicts: [] } });

@@ -1,0 +1,56 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "name": "01-mixed-school-class",
+      "width": 393,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "02-campus-format-review",
+      "width": 320,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "02-campus-format-review",
+      "width": 393,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "02-campus-format-review",
+      "width": 1024,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "03-saved-campus-format",
+      "width": 393,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "06-institution-format-restored",
+      "width": 393,
+      "horizontalOverflow": false
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "presentation": {
+    "institution": "en-GB",
+    "campus": "en-US",
+    "programme": "en-AU",
+    "distinctSchoolClass": true,
+    "learnerDraftDenied": true,
+    "learnerPublishedReadThroughOwnerApi": true,
+    "learnerCourseRetainsApprovedTerms": true,
+    "approvedTermsAfterFreshStaffSignIn": true,
+    "campusAndProgrammeReset": true,
+    "schoolAndCourseIdentitiesPreserved": true,
+    "schedulingZone": "America/New_York",
+    "wallStart": "14:15",
+    "wallEnd": "15:05",
+    "acceptedStartUtc": "2026-12-20T19:15:00.000Z",
+    "acceptedEndUtc": "2026-12-20T20:05:00.000Z",
+    "acceptedParticipantCount": 3
+  }
+}

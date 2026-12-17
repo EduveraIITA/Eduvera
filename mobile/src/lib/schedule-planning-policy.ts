@@ -2,7 +2,7 @@ import type { ActivityCatalogue, ActivityPlan, ActivityPlanInput } from '../../.
 import type { NativePendingAction, NativePendingScope } from './native-pending-action';
 import { nativeCalendarValidDate } from './native-calendar';
 import { academicCoverageActionAllowed } from './academic-schedule-policy';
-import { countLabel, workspaceDateLabel } from './workspace-labels';
+import { countLabel, workspaceClockLabel, workspaceDateLabel } from './workspace-labels';
 import { academicCalendarChoiceLabel } from './academic-calendar-choice';
 
 const uuid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
@@ -34,6 +34,18 @@ export function scheduleActivityDateRange(plan: Pick<ActivityPlanInput, 'starts_
   return plan.ends_on && plan.ends_on !== plan.starts_on ? `${first} – ${workspaceDateLabel(plan.ends_on, { locale })}` : first;
 }
 
+/** Format the reviewed wall clock without moving it to the operator's zone. */
+export function scheduleActivityTimeRange(plan: Pick<ActivityPlanInput, 'starts_at' | 'ends_at' | 'end_day_offset' | 'timezone'>, locale?: string | null) {
+  const time = (value: string) => locale ? workspaceClockLabel(`2000-01-01T${value}:00Z`, 'UTC', locale) ?? value : value;
+  return `${time(plan.starts_at)} – ${time(plan.ends_at)}${plan.end_day_offset ? ' next day' : ''} · ${plan.timezone}`;
+}
+
+export function scheduleActivityReviewLocale(plan: Pick<ActivityPlanInput, 'space_id' | 'offering_id'>, catalogue: ActivityCatalogue) {
+  return catalogue.spaces.find(space => space.id === plan.space_id)?.format_locale
+    ?? catalogue.offerings?.find(offering => offering.id === plan.offering_id)?.academic_context?.programme_format_locale
+    ?? catalogue.institution_locale;
+}
+
 export function scheduleActivityRecurrence(plan: Pick<ActivityPlanInput, 'recurrence' | 'weekdays'>): string {
   if (plan.recurrence === 'once') return 'Once';
   if (plan.recurrence !== 'weekly') return 'Repeat details unavailable';
@@ -43,12 +55,12 @@ export function scheduleActivityRecurrence(plan: Pick<ActivityPlanInput, 'recurr
 }
 
 /** Describe the selected location without revealing a joining link in a summary. */
-export function scheduleActivityLocation(plan: Pick<ActivityPlanInput, 'location_kind' | 'space_id' | 'location_label' | 'location_url'>, spaces: ActivityCatalogue['spaces']): string {
+export function scheduleActivityLocation(plan: Pick<ActivityPlan, 'location_kind' | 'space_id' | 'space_label' | 'location_label' | 'location_url'>, spaces: ActivityCatalogue['spaces']): string {
   const label = plan.location_label?.trim(), hasLink = !!plan.location_url?.trim();
   if (plan.location_kind === 'online') return ['Online', label, hasLink ? 'link provided' : !label ? 'details unavailable' : ''].filter(Boolean).join(' · ');
   if (plan.location_kind === 'off_site') return label ? `Off site · ${label}` : 'Off site · details unavailable';
   if (plan.space_id) {
-    const room = spaces.find(space => space.id === plan.space_id)?.label || 'Campus place unavailable';
+    const room = plan.space_label || spaces.find(space => space.id === plan.space_id)?.label || 'Campus place unavailable';
     return plan.location_kind === 'on_campus' && hasLink ? `Hybrid · ${room} · link provided` : room;
   }
   if (plan.location_kind === 'on_campus') return 'Campus place not selected';

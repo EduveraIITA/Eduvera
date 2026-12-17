@@ -13,13 +13,14 @@ export interface ActivityPerson extends ActivityChoice { affiliations: string[] 
 
 export interface ActivityCatalogue {
   school_id: string; timezone: string; can_manage: boolean;
+  institution_locale?: string | null;
   can_create_places?: boolean;
   supports_course_lab_batches?: true;
   supports_scoped_course_clocks?: true;
   campuses?: Array<ActivityChoice & { is_primary: boolean }>;
   people: ActivityPerson[]; recorders: ActivityChoice[]; reviewers: ActivityChoice[];
   groups: Array<ActivityChoice & { kind: "class" | "team" | "group" }>;
-  spaces: Array<ActivityChoice & { timezone?: string }>;
+  spaces: Array<ActivityChoice & { timezone?: string; format_locale?: string | null }>;
   classes: Array<ActivityChoice & Partial<AcademicCalendarScope> & { calendar_name?: string | null }>;
   subjects: ActivityChoice[];
   terms: Array<ActivityChoice & Partial<AcademicCalendarScope> & { calendar_name?: string | null; starts_on: string; ends_on: string }>;
@@ -47,6 +48,7 @@ export interface ActivityPlan extends ActivityPlanInput {
   can_edit: boolean; source: "activity" | "academic"; source_ref: string;
   academic_context?: LearningOfferingAcademicContext | null;
   academic_presentation?: AcademicPresentation;
+  space_label?: string;
   lab_batch_name?: string | null;
   source_href?: string;
   replaces_version_id?: string | null; revision_reason?: string | null; superseded_on?: string | null;

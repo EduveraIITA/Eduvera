@@ -20,12 +20,13 @@ import { RESPONSIBILITY_PROJECTION_PORT, type ResponsibilityProjectionPort } fro
 import { SchoolEventService } from '../school/school-event.service.js';
 import { activityActionInput, activityPlanInput, activityPlanRangeInput, activityOccurrenceRangeInput, activityRevisionInput, type ActivityOccurrence, type ActivityPlanInput } from './activity.contracts.js';
 import { ActivityOccurrenceEngine, activityOccurrenceId, firstOccurrenceConflict, timezoneTransitionDates, type ActivityOccurrenceQuery, type PlanningDb } from './activity-occurrence.engine.js';
-import { planningPlaces } from '../common/campus-place-trail.js';
+import { campusPlaceCaption, planningPlaces } from '../common/campus-place-trail.js';
 import { assertClassCampusTermWindow, campusTermConflict, campusTermConflictMessage } from './campus-term-windows.js';
 import { lockSchedule } from '../day-plans/schedule.js';
 import { assessmentWorkHref, eventWorkHref } from '../workspace/canonical-application-links.js';
 import { assertSpacesNotResidential } from '../common/campus-space-use.js';
-import { readAcademicPresentation } from '../institution-setup/institution-presentation.js';
+import { readAcademicPresentation, readInstitutionPresentation } from '../institution-setup/institution-presentation.js';
+import { canonicalPresentationLocale } from '../common/institution-presentation.contracts.js';
 import { offeringAcademicContext, offeringAcademicReferences } from '../learning/learning-offering-academic.js';
 import type { ElectiveRosterPreview, ElectiveRosterApplyReceipt } from '../learning/learning-offering-elective-roster.js';
 import { ElectiveRuleRefusal } from '../learning/learning-elective-change.contracts.js';
@@ -227,7 +228,10 @@ export class ActivityPlanningService {
       ORDER BY kind,label,id`.execute(this.db)).rows;
     groups.push(...(await this.db.transaction().execute(tx => this.responsibilities.listPlanningTeams(tx, { school_id: schoolId, at: executionNow().toISOString() })))
       .map(team => ({ id: `team:${team.id}`, label: team.label, kind: 'team' })));
-    const spaces = (await planningPlaces(this.db, schoolId)).map(({ id, label, timezone }) => ({ id, label, timezone }));
+    const spaces = (await planningPlaces(this.db, schoolId)).map(({ id, label, timezone, format_locale }) => {
+      const locale = canonicalPresentationLocale(format_locale);
+      return { id, label, timezone, ...(locale ? { format_locale: locale } : {}) };
+    });
     const canCreatePlaces = (await sql<{ allowed: boolean }>`SELECT EXISTS(SELECT 1 FROM school_memberships membership
       JOIN users account ON account.id=membership.user_id AND account.is_active
       WHERE membership.school_id=${schoolId}::uuid AND membership.user_id=${user.id}::uuid AND membership.role='admin' AND membership.is_active) AS allowed`.execute(this.db)).rows[0]?.allowed ?? false;
@@ -242,7 +246,8 @@ export class ActivityPlanningService {
     const subjects = (await sql<{ id: string; label: string }>`SELECT id,name AS label FROM subjects WHERE school_id=${schoolId}::uuid ORDER BY name,id`.execute(this.db)).rows;
     const terms = (await teachingPeriodReferences(this.db, schoolId, false)).map(period => ({ ...period, label: period.name }));
     const offerings = await offeringAcademicReferences(this.db, schoolId);
-    return { school_id: schoolId, timezone: school.timezone, offerings, can_manage: true, supports_course_lab_batches: true as const, supports_scoped_course_clocks: true as const, can_create_places: canCreatePlaces, campuses, people, recorders, reviewers, groups, spaces, classes, subjects, terms,
+    const institutionLocale = (await readInstitutionPresentation(this.db, schoolId))?.preferences.locale ?? null;
+    return { school_id: schoolId, timezone: school.timezone, institution_locale: institutionLocale, offerings, can_manage: true, supports_course_lab_batches: true as const, supports_scoped_course_clocks: true as const, can_create_places: canCreatePlaces, campuses, people, recorders, reviewers, groups, spaces, classes, subjects, terms,
       purposes: ['teaching', 'duty', 'training', 'meeting', 'other'], people_limit: 2000, people_truncated: people.length === 2000 };
   }
 
@@ -322,7 +327,7 @@ export class ActivityPlanningService {
     const rows = (await sql<PlanRow>`SELECT plan.*,plan.starts_on::text,plan.ends_on::text ${matching}
       ORDER BY (plan.state='draft') DESC,plan.starts_on DESC,plan.created_at DESC,plan.id LIMIT ${PAGE_SIZE} OFFSET ${(range.page - 1) * PAGE_SIZE}`.execute(this.db)).rows;
     const count = (await sql<{ total: number }>`SELECT count(*)::int AS total ${matching}`.execute(this.db)).rows[0]!.total;
-    return { items: await Promise.all(rows.map(row => this.view(this.db, row))), ...range, campuses, page_size: PAGE_SIZE, total: count, total_pages: Math.ceil(count / PAGE_SIZE) };
+    return { items: await this.plansWithPresentation(rows), ...range, campuses, page_size: PAGE_SIZE, total: count, total_pages: Math.ceil(count / PAGE_SIZE) };
   }
 
   async getPlan(user: AuthUser, schoolId: string, id: string) {
@@ -343,14 +348,38 @@ export class ActivityPlanningService {
   }
 
   private async planWithPresentation(row: PlanRow) {
-    const plan = await this.view(this.db, row);
-    if (!plan.academic_context) return plan;
-    const location = plan.space_id ? await this.db.selectFrom('campus_spaces').select('campus_id')
-      .where('id', '=', plan.space_id).where('school_id', '=', plan.school_id).executeTakeFirst() : undefined;
-    const academic = await readAcademicPresentation(this.db, plan.school_id, {
-      programmeId: plan.academic_context.programme_id ?? null, campusId: location?.campus_id ?? null,
-    });
-    return academic ? { ...plan, academic_presentation: academic.presentation } : plan;
+    return (await this.plansWithPresentation([row]))[0]!;
+  }
+
+  private async plansWithPresentation(rows: PlanRow[]) {
+    const school = rows[0]?.school_id;
+    if (!school) return [];
+    const plans = await Promise.all(rows.map(row => this.view(this.db, row)));
+    // A recurring school timetable can span multiple places. Only a single
+    // activity carries a reviewed room across all of its occurrences.
+    const spaceIds = [...new Set(plans.flatMap(plan => plan.source === 'activity' && plan.space_id ? [plan.space_id] : []))];
+    const caption = campusPlaceCaption(sql`space.school_id`, sql`space.campus_id`, sql`space.id`, sql`campus.name`, sql`space.code`);
+    const places = spaceIds.length ? await this.db.selectFrom('campus_spaces as space')
+      .innerJoin('institution_campuses as campus', join => join
+        .onRef('campus.school_id', '=', 'space.school_id').onRef('campus.id', '=', 'space.campus_id'))
+      .select(['space.id', 'space.campus_id', caption.as('label')])
+      .where('space.school_id', '=', school).where('space.id', 'in', spaceIds).execute() : [];
+    const placesById = new Map(places.map(place => [place.id, place]));
+    const preferences = new Map<string, ReturnType<typeof readAcademicPresentation>>();
+    return Promise.all(plans.map(async plan => {
+      const place = plan.source === 'activity' && plan.space_id ? placesById.get(plan.space_id) : undefined;
+      const campusId = place?.campus_id ?? null;
+      const programmeId = plan.academic_context?.programme_id ?? null;
+      const key = JSON.stringify([campusId, programmeId]);
+      let request = preferences.get(key);
+      if (!request) {
+        request = readAcademicPresentation(this.db, school, { campusId, programmeId });
+        preferences.set(key, request);
+      }
+      const academic = await request;
+      return { ...plan, ...(place ? { space_label: place.label } : {}),
+        ...(academic ? { academic_presentation: academic.presentation } : {}) };
+    }));
   }
 
   private async validate(db: PlanningDb, schoolId: string, input: ActivityPlanInput, publishing = false) {

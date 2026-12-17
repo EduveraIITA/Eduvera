@@ -23,6 +23,7 @@ export interface LearningOfferingAcademicContext extends LearningOfferingAcademi
   subject_name: string; color: string; icon: string;
   programme_name?: string | null; programme_award?: string | null; department_name?: string | null;
   programme_terminology?: InstitutionTerminology;
+  programme_format_locale?: string | null;
 }
 export interface LearningOfferingAcademicReferences {
   institution_locale?: string | null;
