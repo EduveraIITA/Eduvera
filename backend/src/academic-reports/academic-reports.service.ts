@@ -4,6 +4,7 @@ import { BadRequestException, ConflictException, ForbiddenException, HttpExcepti
 import { sql, type Kysely, type Transaction } from "kysely";
 import { z } from "zod";
 import type { AuthUser } from "../common/request.js";
+import { academicGradingWindows, gradingWindowSelection, gradingWindowState, reviewedGradingWindow } from "../common/academic-grading-window.js";
 import { DatabaseService } from "../database/database.service.js";
 import type { Database } from "../database/types.js";
 import { hasScopedSchoolPermission, schoolPermission } from "../roles/authorization.js";
@@ -41,6 +42,7 @@ const schemeInput = z.object({
   programme_key: z.string().trim().min(2).max(80).transform(value => value.toUpperCase()).nullable().default(null),
   term_index: z.number().int().positive().max(100).nullable().default(null),
   idempotency_key: uuid.optional(),
+  grading_window: gradingWindowSelection.optional(),
 }).superRefine((value, context) => {
   if (!value.grading_policy_id && !value.bands) context.addIssue({ code: "custom", path: ["bands"], message: "Choose a grading policy or configure legacy bands." });
   if ((value.programme_key === null) !== (value.term_index === null)) context.addIssue({ code: "custom", path: ["programme_key"], message: "Programme and term number must be provided together." });
@@ -412,7 +414,11 @@ export class AcademicReportsService {
   async workspace(user: AuthUser, schoolId: string, academicContext?: string) {
     const includeOfferings = z.literal("offering_v1").optional().parse(academicContext) === "offering_v1";
     uuid.parse(schoolId);
-    const membership = await this.db.selectFrom("school_memberships").select("role").where("school_id", "=", schoolId).where("user_id", "=", user.id).where("is_active", "=", true).orderBy(sql<number>`CASE WHEN role='admin' THEN 0 ELSE 1 END`).executeTakeFirst();
+    const membership = await this.db.selectFrom("school_memberships as membership")
+      .innerJoin("schools as school", "school.id", "membership.school_id")
+      .select(["membership.role", "school.timezone as time_zone"]).where("membership.school_id", "=", schoolId)
+      .where("membership.user_id", "=", user.id).where("membership.is_active", "=", true)
+      .orderBy(sql<number>`CASE WHEN membership.role='admin' THEN 0 ELSE 1 END`).executeTakeFirst();
     if (!membership || !["admin", "staff"].includes(membership.role)) throw new ForbiddenException("Staff access is required.");
     const admin = membership.role === "admin";
     if (!admin) await schoolPermission(this.db, user, schoolId, "reports.comment");
@@ -429,7 +435,7 @@ export class AcademicReportsService {
       GROUP BY batch.id,scheme.name,scheme.review_mode,scheme.context_kind,section.grade,section.section,term.name ORDER BY batch.generated_at DESC`.execute(this.db);
     const { policies } = await this.listPolicies(user, schoolId);
     if (!admin) return { mode: "staff", schemes: schemes.rows, batches: batches.rows, policies };
-    const [terms, classes, subjects, assessments] = await Promise.all([
+    const [terms, classes, subjects, assessments, gradingWindows] = await Promise.all([
       sql`SELECT term.id,term.name,term.academic_year,term.starts_on,term.ends_on,term.calendar_id,calendar.name AS calendar_name
         FROM academic_terms term LEFT JOIN academic_calendars calendar ON calendar.school_id=term.school_id AND calendar.id=term.calendar_id
         WHERE term.school_id=${schoolId}::uuid AND term.is_active AND term.period_kind='teaching' ORDER BY term.starts_on DESC,term.id`.execute(this.db),
@@ -440,15 +446,16 @@ export class AcademicReportsService {
         COALESCE((SELECT max(sequence) FROM assessment_publications publication WHERE publication.assessment_id=assessment.id),0)::int AS publication_sequence
         FROM assessments assessment JOIN assessment_cycles cycle ON cycle.id=assessment.cycle_id
         WHERE assessment.school_id=${schoolId}::uuid AND (${includeOfferings} OR assessment.context_kind='class_term') AND assessment.status='published' ORDER BY assessment.scheduled_at,assessment.title`.execute(this.db),
+      academicGradingWindows(this.db, schoolId),
     ]);
     const offerings = includeOfferings ? await offeringAcademicReferences(this.db, schoolId, true) : [];
-    return { mode: "admin", schemes: schemes.rows, batches: batches.rows, policies, references: { ...(includeOfferings ? { offerings } : {}), terms: terms.rows, classes: classes.rows, subjects: subjects.rows, assessments: assessments.rows } };
+    return { mode: "admin", time_zone: membership.time_zone, schemes: schemes.rows, batches: batches.rows, policies, references: { ...(includeOfferings ? { offerings } : {}), terms: terms.rows, grading_windows: gradingWindows, classes: classes.rows, subjects: subjects.rows, assessments: assessments.rows } };
   }
 
   async schemeDetail(user: AuthUser, schoolId: string, schemeId: string) {
     await this.principal(user, schoolId);
     uuid.parse(schemeId);
-    const scheme = (await sql`SELECT scheme.*,ARRAY(SELECT selected.offering_id FROM grading_scheme_offerings selected WHERE selected.school_id=scheme.school_id AND selected.scheme_id=scheme.id ORDER BY selected.offering_id) AS offering_ids,term.name AS term_name,term.academic_year,CASE WHEN scheme.context_kind='learning_offering' THEN scheme.name ELSE 'Class '||section.grade||section.section END AS class_name
+    const scheme = (await sql<{ grading_window: import("../../../packages/contracts/src/academic-calendar.js").AcademicGradingWindow | null } & Record<string, unknown>>`SELECT scheme.*,ARRAY(SELECT selected.offering_id FROM grading_scheme_offerings selected WHERE selected.school_id=scheme.school_id AND selected.scheme_id=scheme.id ORDER BY selected.offering_id) AS offering_ids,term.name AS term_name,term.academic_year,CASE WHEN scheme.context_kind='learning_offering' THEN scheme.name ELSE 'Class '||section.grade||section.section END AS class_name
       FROM grading_schemes scheme JOIN academic_terms term ON term.id=scheme.term_id LEFT JOIN class_sections section ON section.id=scheme.class_section_id AND section.school_id=scheme.school_id
       WHERE scheme.school_id=${schoolId}::uuid AND scheme.id=${schemeId}::uuid`.execute(this.db)).rows[0];
     if (!scheme) throw new NotFoundException("Grading scheme not found.");
@@ -460,12 +467,13 @@ export class AcademicReportsService {
       FROM grading_components component JOIN grading_component_assessments mapping ON mapping.component_id=component.id JOIN assessments assessment ON assessment.id=mapping.assessment_id
       WHERE component.school_id=${schoolId}::uuid AND component.scheme_subject_id IN(SELECT id FROM grading_scheme_subjects WHERE scheme_id=${schemeId}::uuid)
       GROUP BY component.id ORDER BY component.scheme_subject_id,component.display_order`.execute(this.db);
-    return { scheme, bands, subjects: subjects.rows, components: components.rows };
+    return { scheme, ...(scheme.grading_window ? { grading_window_state: gradingWindowState(scheme.grading_window) } : {}), bands, subjects: subjects.rows, components: components.rows };
   }
 
-  async createScheme(user: AuthUser, schoolId: string, body: unknown) {
+  async createScheme(user: AuthUser, schoolId: string, body: unknown, requireGradingWindow = false) {
     await this.principal(user, schoolId);
     const data = schemeInput.parse(body);
+    if (requireGradingWindow && !data.grading_window) throw new BadRequestException("Review a grading window before saving this scheme.");
     const result = await this.db.transaction().execute(async db => {
       await this.principal(user, schoolId, db);
       const courseContext = data.context_kind === "learning_offering";
@@ -481,23 +489,27 @@ export class AcademicReportsService {
       const bands = snapshot?.configuration.bands ?? this.validateBands(data.bands!);
       const courseSchemeId = courseContext ? activityOccurrenceId(schoolId, "course_report_scheme", user.id, data.idempotency_key!) : null;
       const effects = async () => {
+        let term: { id: string; calendar_id: string | null; academic_year: string };
         if (courseContext) {
-          const term = await db.selectFrom("academic_terms").select("id").where("id", "=", data.term_id).where("school_id", "=", schoolId)
+          const teaching = await db.selectFrom("academic_terms").select(["id", "calendar_id", "academic_year"]).where("id", "=", data.term_id).where("school_id", "=", schoolId)
             .where("period_kind", "=", "teaching").forShare().executeTakeFirst();
-          if (!term) throw new BadRequestException("Choose a teaching period for the selected courses.");
+          if (!teaching) throw new BadRequestException("Choose a teaching period for the selected courses.");
+          term = teaching;
           const selected = await db.selectFrom("learning_offering_academic_contexts").select(["offering_id", "term_id", "subject_id", "programme_key"])
             .where("school_id", "=", schoolId).where("offering_id", "in", data.offering_ids!).orderBy("offering_id").forShare().execute();
-          if (selected.length !== data.offering_ids!.length || selected.some(row => row.term_id !== term.id || row.programme_key && data.programme_key && row.programme_key !== data.programme_key))
+          if (selected.length !== data.offering_ids!.length || selected.some(row => row.term_id !== teaching.id || row.programme_key && data.programme_key && row.programme_key !== data.programme_key))
             throw new BadRequestException("Every selected course must belong to this term and compatible programme cohort.");
         } else {
-          await requireClassTeachingPeriod(db, schoolId, data.class_section_id!, data.term_id);
+          term = await requireClassTeachingPeriod(db, schoolId, data.class_section_id!, data.term_id);
         }
+        const window = data.grading_window ? await reviewedGradingWindow(db, schoolId, term, data.grading_window) : null;
         let scheme;
         try {
           scheme = await db.insertInto("grading_schemes").values({ ...(courseSchemeId ? { id: courseSchemeId } : {}), school_id: schoolId, term_id: data.term_id, class_section_id: data.class_section_id ?? null,
             context_kind: courseContext ? "learning_offering" : "class_term", name: data.name, code: data.code,
             absence_treatment: snapshot?.configuration.absence_treatment ?? data.absence_treatment, review_mode: data.review_mode,
             grading_policy_id: data.grading_policy_id, result_policy: snapshot, programme_key: data.programme_key, term_index: data.term_index,
+            grading_period_id: window?.period_id ?? null, grading_window: window,
             created_by: user.id, updated_by: user.id }).returningAll().executeTakeFirstOrThrow();
         } catch (error) {
           if ((error as { code?: string }).code === "23505") throw new ConflictException("This grading scheme code is already used for the class and term.");
@@ -505,7 +517,9 @@ export class AcademicReportsService {
         }
         if (courseContext) await db.insertInto("grading_scheme_offerings").values(data.offering_ids!.map(offeringId => ({ school_id: schoolId, scheme_id: scheme.id, offering_id: offeringId }))).execute();
         await db.insertInto("grading_scheme_bands").values(bands.map((band, index) => ({ school_id: schoolId, scheme_id: scheme.id, code: band.code, label: band.label, minimum_percentage: String(band.minimum_percentage), maximum_percentage: String(band.maximum_percentage), display_order: index + 1 }))).execute();
-        await this.audit(db, user, schoolId, scheme.id, null, "grading.scheme.created", null, "draft", { bands: bands.length, policy_id: data.grading_policy_id });
+        await this.audit(db, user, schoolId, scheme.id, null, "grading.scheme.created", null, "draft", {
+          bands: bands.length, policy_id: data.grading_policy_id, ...(window ? { grading_window: window } : {}),
+        });
         return courseContext ? { ...scheme, offering_ids: data.offering_ids! } : scheme;
       };
       return this.reportCommand(db, user, schoolId, { id: courseSchemeId ?? `${data.term_id}:${data.class_section_id}:${data.code}`, kind: "grading_scheme", name: data.name, revision: 0, currentRevision: 0,
@@ -671,6 +685,10 @@ export class AcademicReportsService {
         if (scheme.status !== "active") throw new ConflictException("Activate the grading scheme before generating reports.");
         if (scheme.revision !== data.expected_revision) throw new ConflictException("This grading scheme changed. Refresh before generating reports.");
         const sequence = Number((await sql<{ next: number }>`SELECT COALESCE(max(sequence),0)+1 AS next FROM grading_report_batches WHERE scheme_id=${schemeId}::uuid`.execute(db)).rows[0]!.next);
+        const window = scheme.grading_window;
+        if (sequence === 1 && window && gradingWindowState(window) === "upcoming") {
+          throw new ConflictException(`Report generation opens on ${window.starts_on} in ${window.time_zone}.`);
+        }
         if (sequence > 1 && data.correction_reason.length < 3) throw new BadRequestException("Add a reason for the corrected report release.");
         const bands = await db.selectFrom("grading_scheme_bands").selectAll().where("scheme_id", "=", schemeId).orderBy("display_order").execute();
         const plans = await db.selectFrom("grading_scheme_subjects").selectAll().where("scheme_id", "=", schemeId).orderBy("display_order").execute();
@@ -690,7 +708,8 @@ export class AcademicReportsService {
             offerings: await Promise.all(selectedOfferings.map(row => captureOfferingAcademicContext(db,schoolId,row.offering_id))) }
           : await captureAcademicContext(db,schoolId,scheme.class_section_id!,scheme.term_id));
         const fingerprint = createHash("sha256").update(JSON.stringify({ scheme_revision: scheme.revision, policy,
-          publications: [...sources.values()].map(source => [source.assessment_id, source.publication_id]).sort(),academic_context:academicContext,roster })).digest("hex");
+          publications: [...sources.values()].map(source => [source.assessment_id, source.publication_id]).sort(),academic_context:academicContext,roster,
+          ...(window ? { grading_window: window } : {}) })).digest("hex");
         const batch = await db.insertInto("grading_report_batches").values({ school_id: schoolId, scheme_id: schemeId, sequence, source_scheme_revision: scheme.revision, source_fingerprint: fingerprint, correction_reason: data.correction_reason, generated_by: user.id, result_policy: policy,
           academic_context:sql`${JSON.stringify(academicContext)}::jsonb` }).returningAll().executeTakeFirstOrThrow();
         const cumulativeEvidence: unknown[] = [];
@@ -792,7 +811,9 @@ export class AcademicReportsService {
         }
         const completeFingerprint = createHash("sha256").update(JSON.stringify({ assessment_fingerprint: fingerprint, cumulative_evidence: cumulativeEvidence })).digest("hex");
         const completedBatch = await db.updateTable("grading_report_batches").set({ source_fingerprint: completeFingerprint }).where("id", "=", batch.id).returningAll().executeTakeFirstOrThrow();
-        await this.audit(db, user, schoolId, schemeId, batch.id, sequence === 1 ? "report.generated" : "report.correction.generated", null, "draft", { sequence, learners: roster.length, source_fingerprint: completeFingerprint });
+        await this.audit(db, user, schoolId, schemeId, batch.id, sequence === 1 ? "report.generated" : "report.correction.generated", null, "draft", {
+          sequence, learners: roster.length, source_fingerprint: completeFingerprint, ...(window ? { grading_window: window } : {}),
+        });
         await this.emitUpdated(db, completedBatch, scheme.class_section_id, "generated");
         return completedBatch;
       };

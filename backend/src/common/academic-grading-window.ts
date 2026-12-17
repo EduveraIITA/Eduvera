@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import { z } from "zod";
-import type { Transaction } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 import type { AcademicGradingWindow } from "../../../packages/contracts/src/academic-calendar.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import type { Database } from "../database/types.js";
@@ -14,6 +14,16 @@ export const gradingWindowSelection = z.object({
   starts_on: z.iso.date(),
   ends_on: z.iso.date(),
 }).strict().refine(window => window.starts_on <= window.ends_on);
+
+export function academicGradingWindows(db: Kysely<Database>, schoolId: string) {
+  return db.selectFrom("academic_terms as period").leftJoin("academic_calendars as calendar", join => join
+    .onRef("calendar.school_id", "=", "period.school_id")
+    .onRef("calendar.id", "=", "period.calendar_id"))
+    .select(["period.id", "period.revision", "period.name", "period.academic_year", "period.starts_on", "period.ends_on",
+      "period.calendar_id", "calendar.name as calendar_name"])
+    .where("period.school_id", "=", schoolId).where("period.is_active", "=", true).where("period.period_kind", "=", "grading")
+    .orderBy("period.starts_on", "desc").orderBy("period.id").execute();
+}
 
 export async function reviewedGradingWindow(
   db: Transaction<Database>, schoolId: string,

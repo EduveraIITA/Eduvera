@@ -35,13 +35,14 @@ export interface DatedAcademicLearner {
 /** Check current planning scope before creating work or freezing a new audience.
  * Existing publications use their retained class, period and roster references. */
 export async function requireClassTeachingPeriod(db: Db, schoolId: string, classId: string, termId: string) {
-  const match = (await sql`SELECT term.id
+  const match = (await sql<{ id: string; calendar_id: string | null; academic_year: string }>`SELECT term.id,term.calendar_id,term.academic_year
     FROM class_sections section JOIN academic_terms term ON term.school_id=section.school_id
       AND term.academic_year=section.academic_year AND term.calendar_id IS NOT DISTINCT FROM section.calendar_id
       AND term.period_kind='teaching'
     WHERE section.school_id=${schoolId}::uuid AND section.id=${classId}::uuid AND term.id=${termId}::uuid
     FOR SHARE OF section,term`.execute(db)).rows[0];
   if (!match) throw new BadRequestException("Choose a teaching period from the class’s calendar and academic year.");
+  return match;
 }
 
 /** Same People interval as the canonical academic occurrence adapter: the end

@@ -98,6 +98,13 @@ test('scheme creation checks draft status, reviewed approval and exact programme
   const unnumbered = { ...command, body: JSON.stringify({ ...body, programme_key: null, term_index: null }) };
   assert.equal(reportCommandResultMatches(unnumbered, { ...receipt, programme_key: null, term_index: null }), true);
   assert.equal(reportCommandResultMatches(unnumbered, receipt), false);
+  const window = { period_id: batchId, revision: 3, name: 'September grading', starts_on: '2026-09-02', ends_on: '2026-09-05', time_zone: 'Europe/London' };
+  const withWindow = { ...command, endpoint: command.endpoint + 'with-grading-window/', body: JSON.stringify({ ...body, grading_window: window }) };
+  assert.equal(validateReportCommand(withWindow, scope), true);
+  assert.equal(validateReportCommand({ ...withWindow, endpoint: command.endpoint }, scope), false);
+  assert.equal(reportCommandResultMatches(withWindow, receipt), false);
+  assert.equal(reportCommandResultMatches(withWindow, { ...receipt, grading_window: { ...window, revision: 4 } }), false);
+  assert.equal(reportCommandResultMatches(withWindow, { ...receipt, grading_window: window }), true);
 });
 test('hydration rejects actor, campus, world, origin, endpoint, owner and key drift', async () => {
   const store = memory(); const journal = create(store.storage, { send: async () => { throw new Error('Lost'); } }); await journal.hydrate(); await journal.run(input); const command = JSON.parse(store.raw!) as ReportCommand;

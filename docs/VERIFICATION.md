@@ -513,8 +513,29 @@ The upcoming quiz showed its local opening date and disabled Open marking.
 The editor and confirmation had reachable controls and no horizontal overflow
 at 320, 393 and 1,024 px. Six backend and 2,400 mobile tests passed, along with
 both type checks, the backend build, conformance 609 and the three platform
-exports. Native runtime, rendered Simulation and report scheme windows
-remain open. [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/assessment-marking-windows/).
+exports. Native runtime and rendered Simulation remain open.
+[Verification receipt and captures](../artifacts/beta-polish-local/international-operations/assessment-marking-windows/).
+
+### Report scheme grading windows
+
+Migration 364 added an optional reviewed grading window to a report scheme.
+The first report generation refused before the opening date without creating a
+batch. The Live tests exercised the retained refusal key, a first release after
+the window closed, exact accepted replay, independent review, publication and a
+later correction. The class's original teaching period and learner survived a
+calendar change. In a captured world, the same report owner generated at the
+exact virtual opening time and replayed the accepted draft. Live and the sibling
+retained their original records.
+
+The authenticated browser selected a grading window from the exact teaching
+calendar, reviewed and saved the draft on the window-aware endpoint and
+verified that the ordinary endpoint still creates a scheme without a window.
+With published results and an active scheme, the upcoming date disabled draft
+generation on screen. The controls remained reachable at 320, 393 and 1,024 px.
+Nine isolated backend cases, 2,400 mobile tests, both type checks, the backend
+build, conformance 610 and three platform exports passed. Native runtime and
+rendered Simulation remain open.
+[Verification receipt and captures](../artifacts/beta-polish-local/international-operations/report-scheme-windows/).
 
 ## Profile details placeholder · 16 December 2026
 

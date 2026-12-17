@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Switch, View } from 'react-native';
 import type { AcademicReportWorkspace, GradingPolicy, GradingPolicyConfiguration, GradingSchemeDetail } from '../../../../packages/contracts/src/academic-reports';
-import { academicCalendarChoiceLabel, matchesAcademicCalendar } from '../../lib/academic-calendar-choice';
+import { academicCalendarChoiceLabel, gradingWindowSnapshot, matchesAcademicCalendar } from '../../lib/academic-calendar-choice';
+import { workspaceDateLabel } from '../../lib/workspace-labels';
 import { gradingConfigurationError, initialReportComponent, initialReportReviewMode, reportSchemeDraftDirty, reportSubjectDraftDirty, subjectPlanError } from '../../lib/academic-report-policy';
 import { eligibleReportAssessments, reportContextKind, reportPlanOffering, reportTermOfferings } from '../../lib/academic-report-context';
 import { Field, Notice, Row, Section } from '../../ui/components';
@@ -77,29 +78,34 @@ export function ReportSchemeForm({ root, href, writer, data, disabled, onDirtyCh
   const [contextKind, setContextKind] = useState<'class_term' | 'learning_offering'>(query.has('offering_id') ? 'learning_offering' : 'class_term');
   const [offeringIds, setOfferingIds] = useState<string[]>(hint ? [hint.id] : []), [termId, setTermId] = useState(hint?.academic_context?.term_id ?? '');
   const [classId, setClassId] = useState(''), [policyId, setPolicyId] = useState(''), [name, setName] = useState(''), [code, setCode] = useState('');
+  const [gradingWindowId, setGradingWindowId] = useState('');
   const [reviewMode, setReviewMode] = useState<string>(initialReportReviewMode), [programme, setProgramme] = useState(hint?.academic_context?.programme_key ?? ''), [termIndex, setTermIndex] = useState(''), [reviewed, setReviewed] = useState<string | null>(null), [error, setError] = useState('');
   const term = data.references.terms.find(item => item.id === termId), policy = policies.find(item => item.id === policyId), classes = data.references.classes.filter(item => matchesAcademicCalendar(item, term)), selectedClass = classes.find(item => item.id === classId);
   const offerings = reportTermOfferings(data.references, termId), selected = offeringIds.map(id => offerings.find(item => item.id === id));
+  const gradingWindows = data.time_zone ? (data.references.grading_windows ?? []).filter(window => matchesAcademicCalendar(window, term)) : [];
+  const gradingPeriod = gradingWindows.find(window => window.id === gradingWindowId);
+  const gradingWindow = gradingPeriod && data.time_zone ? gradingWindowSnapshot(gradingPeriod, data.time_zone) : undefined;
   const dirty = reportSchemeDraftDirty({ contextKind, offeringIds, termId, classId, policyId, name, code, programme, termIndex, reviewMode });
   useEffect(() => { onDirtyChange(dirty); return () => onDirtyChange(false); }, [dirty, onDirtyChange]);
   const locked = disabled || writer.locked, course = contextKind === 'learning_offering';
-  const signature = JSON.stringify({ contextKind, term, class: course ? null : selectedClass, offerings: course ? selected : [], policy, name, code, programme, termIndex, reviewMode });
+  const signature = JSON.stringify({ contextKind, term, class: course ? null : selectedClass, offerings: course ? selected : [], policy, name, code, programme, termIndex, reviewMode, gradingWindow });
   const change = (work: () => void) => { setReviewed(null); setError(''); work(); };
   const valid = () => {
     const contextValid = course ? offeringIds.length > 0 && offeringIds.length <= 100 && new Set(offeringIds).size === offeringIds.length && selected.every(Boolean) : !!selectedClass;
     const problem = !term || !contextValid || !policy ? 'Choose the exact term, report audience and active grading policy.' : name.trim().length < 2 || code.trim().length < 2 ? 'Provide a scheme name and code with at least two characters.' : policy.configuration.result_format === 'gpa' && (programme.trim().length < 2 || !Number.isSafeInteger(Number(termIndex)) || Number(termIndex) < 1 || Number(termIndex) > 100) ? 'GPA needs a stable programme key and a positive term number.' : policy.configuration.result_format === 'gpa' && selected.some(item => item?.academic_context?.programme_key && item.academic_context.programme_key !== programme.trim().toUpperCase()) ? 'The programme key must match every selected course that has a programme binding.' : '';
-    setError(problem); return !problem;
+    const error = gradingWindowId && !gradingWindow ? 'The selected grading window changed. Choose it again.' : problem;
+    setError(error); return !error;
   };
   function save() {
     if (locked || reviewed !== signature || !valid() || !term || !policy) return;
-    void writer.run({ ownerHref: href, endpoint: `${root}/schemes/`, body: { context_kind: contextKind, term_id: term.id, class_section_id: course ? null : classId, ...(course ? { offering_ids: [...offeringIds].sort() } : {}), name: name.trim(), code: code.trim().toUpperCase(), grading_policy_id: policy.id, review_mode: reviewMode, absence_treatment: policy.configuration.absence_treatment, programme_key: policy.configuration.result_format === 'gpa' ? programme.trim().toUpperCase() : null, term_index: policy.configuration.result_format === 'gpa' ? Number(termIndex) : null } });
+    void writer.run({ ownerHref: href, endpoint: `${root}/schemes/${gradingWindow ? 'with-grading-window/' : ''}`, body: { context_kind: contextKind, term_id: term.id, class_section_id: course ? null : classId, ...(course ? { offering_ids: [...offeringIds].sort() } : {}), name: name.trim(), code: code.trim().toUpperCase(), grading_policy_id: policy.id, review_mode: reviewMode, absence_treatment: policy.configuration.absence_treatment, programme_key: policy.configuration.result_format === 'gpa' ? programme.trim().toUpperCase() : null, term_index: policy.configuration.result_format === 'gpa' ? Number(termIndex) : null, ...(gradingWindow ? { grading_window: gradingWindow } : {}) } });
   }
   return <>
     {!policies.length ? <><Notice tone="warning" message="Create and activate a grading policy before creating a scheme." /><ControlButton title="Open grading policies" disabled={locked} onPress={onOpenPolicies} /></> : null}
     {query.has('offering_id') && !hint ? <Notice tone="warning" message="The requested course is not available in these report references. Choose the current term and courses explicitly." /> : null}
     {!reviewed ? <View style={{ gap: 16 }}>
       <SegmentedControl label="Report audience" value={contextKind} disabled={locked} options={[{ value: 'class_term', label: 'Class' }, { value: 'learning_offering', label: 'Course offerings' }]} onChange={value => change(() => { setContextKind(value as typeof contextKind); setClassId(''); setOfferingIds([]); })} />
-      <ChoiceMenu showLabel label="Teaching period" placeholder="Choose a teaching period" wrapSelectedLabel value={termId} disabled={locked} options={data.references.terms.map(item => ({ value: item.id, label: academicCalendarChoiceLabel(item) }))} onChange={value => change(() => { setTermId(value); setClassId(''); setOfferingIds([]); })} />
+      <ChoiceMenu showLabel label="Teaching period" placeholder="Choose a teaching period" wrapSelectedLabel value={termId} disabled={locked} options={data.references.terms.map(item => ({ value: item.id, label: academicCalendarChoiceLabel(item) }))} onChange={value => change(() => { setTermId(value); setClassId(''); setOfferingIds([]); setGradingWindowId(''); })} />
       {course ? <Section title="Courses in this report"><Notice message="Choose the courses for one term. Published enrollment determines each learner’s courses; other electives are not added to their report." />
         <ChoiceMenu showLabel label="Add course offering" value="" disabled={locked || !term || offeringIds.length >= 100} options={[{ value: '', label: 'Choose a course' }, ...offerings.filter(item => !offeringIds.includes(item.id)).map(item => ({ value: item.id, label: `${item.academic_context!.course_code} · ${item.name} · ${item.academic_context!.credits} credits` }))]} onChange={value => change(() => { const item = offerings.find(offering => offering.id === value); if (item && !offeringIds.includes(value)) { setOfferingIds(current => [...current, value]); if (!programme && item.academic_context?.programme_key) setProgramme(item.academic_context.programme_key); } })} />
         {selected.map((item, index) => <View key={offeringIds[index]}><Row title={item?.name ?? 'Course no longer available'} detail={item?.academic_context ? `${item.academic_context.course_code} · ${item.academic_context.subject_name} · ${item.academic_context.credits} credits` : 'Refresh and choose this course again.'} /><ControlButton title={`Remove ${item?.name ?? 'course'}`} kind="secondary" disabled={locked} onPress={() => change(() => setOfferingIds(current => current.filter(id => id !== offeringIds[index])))} /></View>)}
@@ -107,13 +113,19 @@ export function ReportSchemeForm({ root, href, writer, data, disabled, onDirtyCh
       </Section> : <ChoiceMenu showLabel label="Class" value={classId} disabled={locked || !term} options={[{ value: '', label: 'Choose class' }, ...classes.map(item => ({ value: item.id, label: item.name }))]} onChange={value => change(() => setClassId(value))} />}
       <Field label="Scheme name" placeholder="e.g. Term 1 progress" value={name} maxLength={120} editable={!locked} onChangeText={value => change(() => setName(value))} /><Field label="Scheme code" placeholder="e.g. TERM1" value={code} maxLength={32} autoCapitalize="characters" editable={!locked} onChangeText={value => change(() => setCode(value.toUpperCase()))} />
       <ChoiceMenu showLabel label="Grading policy" value={policyId} disabled={locked} options={[{ value: '', label: 'Choose active policy' }, ...policies.map(item => ({ value: item.id, label: `${item.name} · v${item.version}` }))]} onChange={value => change(() => setPolicyId(value))} />
+      {gradingWindows.length || gradingWindowId ? <ChoiceMenu showLabel label="Grading window" wrapSelectedLabel value={gradingWindowId} disabled={locked}
+        options={[{ value: '', label: 'No grading window' }, ...gradingWindows.map(window => ({ value: window.id, label: `${window.name} · ${workspaceDateLabel(window.starts_on)} – ${workspaceDateLabel(window.ends_on)}` }))]}
+        onChange={value => change(() => setGradingWindowId(value))} /> : null}
       <ChoiceMenu showLabel label="Approval" value={reviewMode} disabled={locked} options={[{ value: 'independent', label: 'Independent reviewer' }, { value: 'owner_review', label: 'Owner review' }]} onChange={value => change(() => setReviewMode(value))} />
       {policy?.configuration.result_format === 'gpa' ? <><Field label="Programme key" value={programme} maxLength={80} autoCapitalize="characters" editable={!locked} onChangeText={value => change(() => setProgramme(value))} /><Field label="Term number" value={termIndex} keyboardType="number-pad" editable={!locked} onChangeText={value => change(() => setTermIndex(value))} /></> : null}
-      <ControlButton title="Review scheme" disabled={locked || !policies.length} onPress={() => { if (valid()) setReviewed(signature); }} />
+      <ControlButton title="Review scheme" kind="primary" disabled={locked || !policies.length} onPress={() => { if (valid()) setReviewed(signature); }} />
     </View> : policy ? <Section title="Review scheme"><Facts items={[{ label: 'Scheme', value: `${name} · ${code}` }, { label: 'Audience', value: course ? `${offeringIds.length} course offerings` : selectedClass?.name ?? 'Unavailable' }, { label: 'Teaching period', value: term ? academicCalendarChoiceLabel(term) : 'Unavailable' }, { label: 'Policy', value: `${policy.name} · v${policy.version}` }, { label: 'Approval', value: reviewMode === 'independent' ? 'Independent reviewer' : 'Owner review' }, ...(policy.configuration.result_format === 'gpa' ? [{ label: 'Programme', value: `${programme.trim().toUpperCase()} · term ${termIndex}` }] : [])]} />
+      {gradingWindow ? <Notice message={`${gradingWindow.name}. Generate reports from ${workspaceDateLabel(gradingWindow.starts_on)} in ${gradingWindow.time_zone}, once the required results are published.`} /> : null}
       {course ? selected.map((item, index) => <Row key={offeringIds[index]} title={item?.name ?? 'Course unavailable'} detail={item?.academic_context ? `${item.academic_context.course_code} · ${item.academic_context.credits} credits` : 'Review current course details again.'} variant="plain" />) : null}
       {reviewed !== signature ? <Notice tone="warning" message="The selected source changed after review. Review the latest course and policy details before saving." /> : null}
-      <PolicyDetails configuration={policy.configuration} /><ControlButton title="Edit details" kind="secondary" disabled={locked} onPress={() => setReviewed(null)} /><ControlButton title="Create draft scheme" disabled={locked || reviewed !== signature} busy={writer.busy} onPress={save} /></Section> : <Notice tone="warning" message="The reviewed grading policy is unavailable. Refresh and review the scheme again." />}
+      <Disclosure title="Grading policy details"><PolicyDetails configuration={policy.configuration} /></Disclosure>
+      <ControlButton title="Create draft scheme" kind="primary" disabled={locked || reviewed !== signature} busy={writer.busy} onPress={save} />
+      <ControlButton title="Edit details" kind="secondary" disabled={locked} onPress={() => setReviewed(null)} /></Section> : <Notice tone="warning" message="The reviewed grading policy is unavailable. Refresh and review the scheme again." />}
     {error ? <Notice tone="warning" message={error} /> : null}
   </>;
 }

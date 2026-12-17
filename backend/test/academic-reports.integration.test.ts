@@ -12,6 +12,8 @@ import { SchoolEventService } from "../src/school/school-event.service.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
 import { CampusModelCoreService } from "../src/campus-model-core/campus-model-core.service.js";
 import { linkFixtureStaffIdentity } from "./fixture-human-identity.test-support.js";
+import { createLiveExecutionEnvironment } from "../src/campus-model-core/execution-environment.runtime.js";
+import { executionEnvironmentStorage } from "../src/campus-model-core/execution-time.runtime.js";
 
 const isolated = process.env.TEST_DATABASE_ISOLATED === "true";
 const databaseUrl = isolated ? requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL) : "postgresql://invalid.invalid/unused";
@@ -89,14 +91,24 @@ suite("configurable grading and immutable report cards", () => {
   });
 
   it("carries the exact teaching calendar from assessment planning to the issued class report", async () => {
+    const timezone = "Asia/Kolkata";
+    await database.updateTable("schools").set({ timezone }).where("id", "=", schoolId).execute();
+    const at = <T>(instant: string, work: () => Promise<T>) =>
+      executionEnvironmentStorage.run(createLiveExecutionEnvironment({
+        institution_id: schoolId, clock: { now: () => new Date(instant), nowIso: () => instant },
+      }), work);
     const calendar = await database.insertInto("academic_calendars").values({ school_id: schoolId, name: "College calendar" })
       .returning("id").executeTakeFirstOrThrow();
     const term = await database.selectFrom("academic_terms").select(["academic_year", "name", "starts_on", "ends_on", "attendance_threshold"])
       .where("id", "=", termId).executeTakeFirstOrThrow();
     const scoped = await database.insertInto("academic_terms").values({ ...term, school_id: schoolId, calendar_id: calendar.id })
       .returning("id").executeTakeFirstOrThrow();
-    const grading = await database.insertInto("academic_terms").values({ ...term, school_id: schoolId, calendar_id: calendar.id, period_kind: "grading" })
-      .returning("id").executeTakeFirstOrThrow();
+    const grading = await database.insertInto("academic_terms").values({
+      ...term, school_id: schoolId, calendar_id: calendar.id, period_kind: "grading", name: "September grading",
+      starts_on: "2032-09-20", ends_on: "2032-09-22", is_active: true,
+    }).returning(["id", "revision", "name", "starts_on", "ends_on"]).executeTakeFirstOrThrow();
+    const { id: gradingId, ...gradingDates } = grading;
+    const window = { period_id: gradingId, ...gradingDates, time_zone: timezone };
     const section = await database.insertInto("class_sections").values({ school_id: schoolId, academic_year: term.academic_year,
       calendar_id: calendar.id, grade: "8", section: "A" }).returning("id").executeTakeFirstOrThrow();
     const person = await database.insertInto("school_people").values({ school_id: schoolId, first_name: "Scoped", last_name: "Learner" })
@@ -121,6 +133,7 @@ suite("configurable grading and immutable report cards", () => {
       expect.objectContaining({ id: scoped.id, name: term.name, calendar_id: calendar.id, calendar_name: "College calendar" }),
     ]));
     expect(reportWorkspace.references?.terms).not.toContainEqual(expect.objectContaining({ id: grading.id }));
+    expect(reportWorkspace.references?.grading_windows).toContainEqual(expect.objectContaining({ id: grading.id, revision: grading.revision }));
     expect(reportWorkspace.references?.classes).toContainEqual(expect.objectContaining({ id: section.id, calendar_id: calendar.id }));
     const assessmentInput = { cycle_id: cycle.id, class_section_id: section.id, subject_id: subjectId, title: "Scoped writing assessment",
       assessment_kind: "assignment", maximum_marks: 80, scheduled_at: "2032-08-10T03:30:00.000Z", duration_minutes: 90,
@@ -133,6 +146,11 @@ suite("configurable grading and immutable report cards", () => {
       absence_treatment: "incomplete", review_mode: "independent", bands };
     await expect(reports.createScheme(admin, schoolId, { ...schemeInput, term_id: termId })).rejects.toThrow(/calendar/i);
     await expect(reports.createScheme(admin, schoolId, { ...schemeInput, term_id: grading.id })).rejects.toThrow(/teaching period/i);
+    await expect(reports.createScheme(admin, schoolId, schemeInput, true)).rejects.toThrow(/review a grading window/i);
+    await expect(reports.createScheme(admin, schoolId, { ...schemeInput, grading_window: { ...window, period_id: scoped.id } }, true))
+      .rejects.toThrow(/active grading window/i);
+    await expect(reports.createScheme(admin, schoolId, { ...schemeInput, grading_window: { ...window, revision: grading.revision + 1 } }, true))
+      .rejects.toThrow(/refresh and review/i);
 
     const assessment = await assessments.createAssessment(admin, schoolId, assessmentInput);
     let revision: unknown = assessment.revision;
@@ -156,12 +174,24 @@ suite("configurable grading and immutable report cards", () => {
     await transition(examiner, "submit");
     await transition(moderator, "approve");
     await transition(admin, "publish");
-    const createSchemeInput = { ...schemeInput, idempotency_key: randomUUID() };
-    let scheme = await reports.createScheme(admin, schoolId, createSchemeInput);
+    const createSchemeInput = { ...schemeInput, grading_window: window, idempotency_key: randomUUID() };
+    let scheme = await reports.createScheme(admin, schoolId, createSchemeInput, true);
+    expect(scheme.grading_window).toEqual(window);
     scheme = await reports.saveSubjectPlan(admin, schoolId, scheme.id, { subject_id: subjectId, pass_percentage: 40,
       expected_revision: scheme.revision, components: [{ code: "TERM", name: "Scoped assessment", weight_percentage: 100, assessment_ids: [assessment.id] }] });
     scheme = await reports.activateScheme(admin, schoolId, scheme.id, { expected_revision: scheme.revision, note: "Scoped policy checked" });
-    let batch = await reports.generateReport(admin, schoolId, scheme.id, { expected_revision: scheme.revision, correction_reason: "" });
+    const early = "2032-09-19T18:29:59.999Z", opens = "2032-09-19T18:30:00.000Z", after = "2032-09-23T04:30:00.000Z";
+    const generate = { expected_revision: scheme.revision, correction_reason: "", idempotency_key: randomUUID() };
+    const earlyRequest = { ...generate, idempotency_key: randomUUID() };
+    await expect(at(early, () => reports.generateReport(admin, schoolId, scheme.id, earlyRequest))).rejects.toThrow(/generation opens on/i);
+    expect(await database.selectFrom("grading_report_batches").select("id").where("scheme_id", "=", scheme.id).execute()).toEqual([]);
+    await database.updateTable("academic_terms").set({ starts_on: "2032-09-21" }).where("id", "=", grading.id).execute();
+    expect(await at(opens, () => reports.schemeDetail(admin, schoolId, scheme.id))).toMatchObject({
+      grading_window_state: "open", scheme: { grading_window: window, term_id: scoped.id },
+    });
+    await expect(at(opens, () => reports.generateReport(admin, schoolId, scheme.id, earlyRequest))).rejects.toThrow(/generation opens on/i);
+    let batch = await at(after, () => reports.generateReport(admin, schoolId, scheme.id, generate));
+    expect(await at(after, () => reports.generateReport(admin, schoolId, scheme.id, generate))).toMatchObject({ id: batch.id, sequence: 1 });
     batch = await reports.batchAction(reviewer, schoolId, batch.id, "review", { expected_revision: batch.revision, note: "Reviewed one learner" });
     batch = await reports.batchAction(admin, schoolId, batch.id, "publish", { expected_revision: batch.revision, note: "Issued scoped report" });
     await database.updateTable("class_sections").set({ calendar_id: null, section: "B" }).where("id", "=", section.id).execute();
@@ -174,9 +204,9 @@ suite("configurable grading and immutable report cards", () => {
     const issued = await reports.reportDetail(admin, schoolId, batch.id);
     expect(issued.batch).toMatchObject({ status: "published", term_id: scoped.id, class_section_id: section.id });
     expect(issued.students).toEqual([expect.objectContaining({ student_id: learner.id, overall_percentage: "80.00" })]);
-    const corrected = await reports.generateReport(admin, schoolId, scheme.id, {
+    const corrected = await at(after, () => reports.generateReport(admin, schoolId, scheme.id, {
       expected_revision: scheme.revision, correction_reason: "Reissue after calendar change",
-    });
+    }));
     expect((await reports.reportDetail(admin, schoolId, corrected.id)).students)
       .toEqual([expect.objectContaining({ student_id: learner.id, overall_percentage: "80.00" })]);
   });

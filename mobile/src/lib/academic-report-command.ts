@@ -1,3 +1,5 @@
+import { isGradingWindow, matchesGradingWindow } from './academic-calendar-choice';
+
 export interface ReportCommandScope { actorId: string; schoolId: string; mode: 'live' | 'simulation'; namespaceId: string | null; origin: string }
 export interface ReportCommandStorage { read(): Promise<string | null>; write(value: string): Promise<void>; clear(): Promise<void> }
 export interface ReportCommand {
@@ -22,7 +24,7 @@ export function reportCommandKind(command: Pick<ReportCommand, 'endpoint' | 'met
   if (!command.endpoint.startsWith(root)) return null;
   const path = command.endpoint.slice(root.length);
   if (command.method === 'POST' && path === 'policies/') return { kind: 'policy', action: 'create' };
-  if (command.method === 'POST' && path === 'schemes/') return { kind: 'scheme', action: 'create' };
+  if (command.method === 'POST' && (path === 'schemes/' || path === 'schemes/with-grading-window/')) return { kind: 'scheme', action: 'create' };
   let match = /^(policies|schemes)\/([^/]+)\/(activate|generate)\/$/.exec(path);
   if (match && command.method === 'POST' && uuid(match[2]) && !(match[1] === 'policies' && match[3] === 'generate')) return { kind: match[3] === 'generate' ? 'batch' : match[1] === 'policies' ? 'policy' : 'scheme', target: match[2], action: match[3]! };
   match = /^schemes\/([^/]+)\/subjects\/$/.exec(path);
@@ -52,7 +54,7 @@ export function reportCommandResultMatches(command: ReportCommand, value: unknow
   if (kind.action === 'create') {
     if (result.status !== 'draft' || result.revision !== 1 || typeof body.name !== 'string' || typeof body.code !== 'string' || result.name !== body.name.trim() || result.code !== body.code.trim().toUpperCase()) return false;
     if (kind.kind === 'policy') return revision(result.version) && !!object(body.configuration) && sameJson(result.configuration, body.configuration);
-    if (kind.kind === 'scheme') return result.term_id === body.term_id && reportSchemeRequestContextMatches(body, result) && result.grading_policy_id === body.grading_policy_id && result.review_mode === body.review_mode && result.absence_treatment === body.absence_treatment && result.programme_key === (typeof body.programme_key === 'string' ? body.programme_key.trim().toUpperCase() : null) && result.term_index === (body.term_index ?? null);
+    if (kind.kind === 'scheme') return result.term_id === body.term_id && reportSchemeRequestContextMatches(body, result) && matchesGradingWindow(result.grading_window, body.grading_window) && result.grading_policy_id === body.grading_policy_id && result.review_mode === body.review_mode && result.absence_treatment === body.absence_treatment && result.programme_key === (typeof body.programme_key === 'string' ? body.programme_key.trim().toUpperCase() : null) && result.term_index === (body.term_index ?? null);
     return false;
   }
   if (kind.kind === 'policy') return ['draft', 'active'].includes(String(result.status)) && (kind.action !== 'activate' || result.status === 'active');
@@ -64,6 +66,8 @@ export function validateReportCommand(value: unknown, scope: ReportCommandScope)
   try {
     const command = value as ReportCommand;
     if (!command || command.version !== 1 || reportCommandScopeKey(command.scope) !== reportCommandScopeKey(scope) || !uuid(command.key) || !/^\/areas\/reports\/remarks(?:\?|$)/.test(command.ownerHref) || command.ownerHref.includes('#') || !['prepared', 'unknown', 'accepted'].includes(command.phase) || !reportCommandKind(command) || typeof command.body !== 'string' || command.body.length > 100000 || object(JSON.parse(command.body))?.idempotency_key !== command.key) return false;
+    const window = object(JSON.parse(command.body))?.grading_window;
+    if (command.endpoint.endsWith('/schemes/with-grading-window/') ? !isGradingWindow(window) : window !== undefined) return false;
     return command.phase !== 'accepted' || reportCommandResultMatches(command, command.result);
   } catch { return false; }
 }

@@ -1,4 +1,4 @@
-import { gradingWindowSelection, gradingWindowState, reviewedGradingWindow } from "../common/academic-grading-window.js";
+import { academicGradingWindows, gradingWindowSelection, gradingWindowState, reviewedGradingWindow } from "../common/academic-grading-window.js";
 import type { AcademicGradingWindow } from "../../../packages/contracts/src/academic-calendar.js";
 import { assessmentReviewerAccounts, classTestTeachingPairs } from './class-test-scope.js';
 import { assessmentRooms } from './assessment-rooms.js';
@@ -546,11 +546,7 @@ export class AssessmentsService {
     const terms = await sql`SELECT term.id,term.name,term.academic_year,term.starts_on,term.ends_on,term.calendar_id,calendar.name AS calendar_name
       FROM academic_terms term LEFT JOIN academic_calendars calendar ON calendar.school_id=term.school_id AND calendar.id=term.calendar_id
       WHERE term.school_id=${schoolId}::uuid AND term.is_active AND term.period_kind='teaching' ORDER BY term.starts_on DESC,term.id`.execute(this.db);
-    const gradingWindows = await sql`SELECT period.id,period.revision,period.name,period.academic_year,period.starts_on,period.ends_on,
-      period.calendar_id,calendar.name AS calendar_name
-      FROM academic_terms period LEFT JOIN academic_calendars calendar ON calendar.school_id=period.school_id AND calendar.id=period.calendar_id
-      WHERE period.school_id=${schoolId}::uuid AND period.is_active AND period.period_kind='grading'
-      ORDER BY period.starts_on DESC,period.id`.execute(this.db);
+    const gradingWindows = await academicGradingWindows(this.db, schoolId);
     const classes = await sql`SELECT id,academic_class_label(cohort_kind,grade,section) AS name,academic_year,calendar_id FROM class_sections
       WHERE school_id=${schoolId}::uuid ORDER BY academic_year DESC,grade,section,id`.execute(this.db);
     const subjects = await sql`SELECT id,name,color,icon FROM subjects WHERE school_id=${schoolId}::uuid ORDER BY name`.execute(this.db);
@@ -563,7 +559,7 @@ export class AssessmentsService {
       ORDER BY first_name,last_name`.execute(this.db);
     const spaces = await assessmentRooms(this.db, schoolId).where('space.status', '=', 'active').where('space.is_bookable', '=', true)
       .orderBy('campus.name').orderBy('location_label').orderBy('space.code').orderBy('space.id').execute();
-    return { mode: "admin", time_zone: membership.time_zone, pilot_single_reviewer_available: await this.soleStaff(this.db, schoolId, user.id), cycles: cycles.rows, assessments: assessments.rows, references: { ...(includeOfferings ? { offerings } : {}), terms: terms.rows, grading_windows: gradingWindows.rows, classes: classes.rows, subjects: subjects.rows, staff: staff.rows, spaces, grading_policies: gradingPolicies } };
+    return { mode: "admin", time_zone: membership.time_zone, pilot_single_reviewer_available: await this.soleStaff(this.db, schoolId, user.id), cycles: cycles.rows, assessments: assessments.rows, references: { ...(includeOfferings ? { offerings } : {}), terms: terms.rows, grading_windows: gradingWindows, classes: classes.rows, subjects: subjects.rows, staff: staff.rows, spaces, grading_policies: gradingPolicies } };
   }
 
   async calendar(user:AuthUser,schoolId:string,from:string,to:string,studentId?:string,academicContext?:string,personId?:string,calendarStatus?:string):Promise<{items:AssessmentCalendarDate[]}> {

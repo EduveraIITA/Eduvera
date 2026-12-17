@@ -113,8 +113,10 @@ operating clock from the class's primary campus. An already bound register keeps
 its accepted time bounds. Assessment cycles can retain a separate reviewed marking
 window while the teaching period continues to identify the roster. An automatic
 exam policy respects that window and can still finalize attendance independently.
-Report scheme windows, further combined-scope consumers, downstream calendar
-coverage and site closures remain open. Recurring timetables
+Report schemes can separately review a window that sets the first day for
+generating from published marks. Review, issuance and corrections retain their
+existing authority and evidence. Further combined-scope consumers, downstream
+calendar coverage and site closures remain open. Recurring timetables
 now retain a clock for every published period date. A linked room or the class’s
 dated primary campus supplies the zone. Conflict checks compare accepted instants
 across civil dates, and the published arrangement displays the zones it used.

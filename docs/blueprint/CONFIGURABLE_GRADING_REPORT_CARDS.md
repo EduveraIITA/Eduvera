@@ -33,6 +33,17 @@ cannot display calendar metadata. The published assessments identify the
 audience. Corrections retain the original report context and learners if the
 class later moves.
 
+An administrator may attach a reviewed grading window from the same named
+calendar and academic year. The scheme retains the window ID, revision, name,
+dates and institution time zone. The first report can be generated from the
+opening local date once its required assessment results are published.
+Generation stays available after the window closes so a late result can still
+be included. Review and publication keep their existing permissions and may
+finish after the window. A correction retains the original report audience and
+still requires its own reason. Accepted request replay keeps the exact original
+result. Older clients can continue creating schemes without a window. The
+window-aware creation endpoint requires the reviewed snapshot on every request.
+
 ## Roles and authority
 
 - An institution administrator creates and activates schemes, generates immutable

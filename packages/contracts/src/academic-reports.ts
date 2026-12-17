@@ -1,4 +1,4 @@
-import type { AcademicClassReference, AcademicTeachingPeriodReference } from "./academic-calendar";
+import type { AcademicClassReference, AcademicGradingWindow, AcademicGradingWindowReference, AcademicTeachingPeriodReference } from "./academic-calendar";
 import type { AcademicLearnerIdentity } from "./assessments";
 import type { LearningOfferingReference } from "./wire/features/learning/offeringApi";
 
@@ -67,6 +67,7 @@ export interface GradingSchemeSummary {
   result_policy?: ResultPolicySnapshot | null;
   programme_key?: string | null;
   term_index?: number | null;
+  grading_window?: AcademicGradingWindow | null;
 }
 
 export interface ReportBatchSummary {
@@ -92,17 +93,19 @@ export interface ReportBatchSummary {
 export interface AcademicReportReferences {
   offerings?: LearningOfferingReference[];
   terms: AcademicTeachingPeriodReference[];
+  grading_windows?: AcademicGradingWindowReference[];
   classes: AcademicClassReference[];
   subjects: Array<{ id: string; name: string; color: string; icon: string }>;
   assessments: Array<{ id: string; title: string; subject_id: string; class_section_id: string | null; context_kind?: "class_term" | "learning_offering"; offering_id?: string | null; term_id: string; maximum_marks: string; publication_sequence: number }>;
 }
 
 export type AcademicReportWorkspace =
-  | { mode: "admin"; schemes: GradingSchemeSummary[]; batches: ReportBatchSummary[]; references: AcademicReportReferences; policies?: GradingPolicy[] }
+  | { mode: "admin"; time_zone?: string; schemes: GradingSchemeSummary[]; batches: ReportBatchSummary[]; references: AcademicReportReferences; policies?: GradingPolicy[] }
   | { mode: "staff"; schemes: GradingSchemeSummary[]; batches: ReportBatchSummary[]; policies?: GradingPolicy[] };
 
 export interface GradingSchemeDetail {
   scheme: GradingSchemeSummary;
+  grading_window_state?: "upcoming" | "open" | "past";
   bands: Array<{ id: string; code: string; label: string; minimum_percentage: string; maximum_percentage: string; display_order: number }>;
   subjects: Array<{ id: string; subject_id: string; offering_id?: string | null; subject_name: string; color: string; icon: string; pass_percentage: string | null; display_order: number; credits?: string | null; course_code?: string | null }>;
   components: Array<{ id: string; scheme_subject_id: string; code: string; name: string; weight_percentage: string; display_order: number; assessment_ids: string[]; assessment_titles: string[] }>;

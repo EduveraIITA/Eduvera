@@ -44,6 +44,11 @@ export class AcademicReportsController {
     return this.reports.createScheme(req.authUser, schoolId, body);
   }
 
+  @Post("schemes/with-grading-window/")
+  createSchemeWithGradingWindow(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Body() body: unknown) {
+    return this.reports.createScheme(req.authUser, schoolId, body, true);
+  }
+
   @Get("schemes/:schemeId/")
   schemeDetail(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("schemeId") schemeId: string) {
     return this.reports.schemeDetail(req.authUser, schoolId, schemeId);

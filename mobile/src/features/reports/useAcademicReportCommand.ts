@@ -6,6 +6,7 @@ import { createChunkedNativePendingStorage } from '../../lib/native-pending-acti
 import { useOperationContext } from '../../lib/use-operation-context';
 import { reportBatchMatches, reportSchemeMatches, reportWorkspaceMatches } from '../../lib/academic-report-policy';
 import { academicReportWorkspacePath } from '../../lib/academic-report-context';
+import { matchesGradingWindow } from '../../lib/academic-calendar-choice';
 import type { AcademicReportWorkspace, GradingSchemeDetail, ReportBatchDetail } from '../../../../packages/contracts/src/academic-reports';
 
 type Record = { journal: AcademicReportJournal };
@@ -36,7 +37,15 @@ export function useAcademicReportCommand(href: string, onAccepted: (command: Rep
         if (!reportWorkspaceMatches(workspace, scope.schoolId)) throw new Error('The saved report workspace could not be verified.');
         const kind = reportCommandKind(command)!; const result = command.result as { id: string };
         if (kind.kind === 'batch' || kind.kind === 'comments') { const id = kind.kind === 'comments' ? kind.target! : result.id; assertCurrent(); const detail = await apiFetch<ReportBatchDetail>(`${root}/batches/${encodeURIComponent(id)}/`); assertCurrent(); if (!reportBatchMatches(detail, id, workspace, scope.schoolId)) throw new Error('The accepted release does not match the current workspace.'); }
-        if (kind.kind === 'scheme') { assertCurrent(); const detail = await apiFetch<GradingSchemeDetail>(`${root}/schemes/${encodeURIComponent(result.id)}/`); assertCurrent(); if (!reportSchemeMatches(detail, result.id, workspace, scope.schoolId)) throw new Error('The accepted grading structure does not match the current workspace.'); }
+        if (kind.kind === 'scheme') {
+          assertCurrent();
+          const detail = await apiFetch<GradingSchemeDetail>(`${root}/schemes/${encodeURIComponent(result.id)}/`);
+          assertCurrent();
+          const windowMatches = kind.action !== 'create' || matchesGradingWindow(detail.scheme?.grading_window, JSON.parse(command.body).grading_window);
+          if (!reportSchemeMatches(detail, result.id, workspace, scope.schoolId) || !windowMatches) {
+            throw new Error('The accepted grading structure does not match the current workspace.');
+          }
+        }
         assertCurrent(); if (selectedScope !== key) throw new Error('The selected world changed before refresh.');
       },
     }) }; registry.set(key, next); return next;

@@ -257,7 +257,13 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
         await expect(branch.assessments.action(f.owner, f.schoolId, quiz.id, 'open-marking', { expected_revision: scheduled.revision }))
           .rejects.toThrow('Marking opens on');
         expect((await branch.assessments.detail(f.owner, f.schoolId, quiz.id)).results).toEqual([]);
-        return { id: quiz.id, cycleId: cycle.id, revision: scheduled.revision };
+        const scheme = await branch.reports.createScheme(f.owner, f.schoolId, {
+          term_id:parallelPeriod.id, class_section_id:scopedClass.id, name:"Scoped calendar release", code:"SCOPED-WINDOW",
+          grading_window:reviewedWindow, review_mode:"owner_review", idempotency_key:randomUUID(),
+          bands:[{code:"F",label:"Needs support",minimum_percentage:0,maximum_percentage:49.99},
+            {code:"P",label:"Pass",minimum_percentage:50,maximum_percentage:100}],
+        }, true);
+        return { id: quiz.id, cycleId: cycle.id, revision: scheduled.revision, scheme };
       });
       const opensAt = (await sql<{ at: Date }>`SELECT ${f.date(7)}::date::timestamp AT TIME ZONE ${markingZone} AS at`.execute(db)).rows[0]!.at;
       await branch.run(async () => {
@@ -266,10 +272,43 @@ describe.runIf(enabled)("canonical academic offerings in captured COW worlds",()
         expect(detail.assessment.term_id).toBe(parallelPeriod.id);
         expect(detail.grading_window).toMatchObject({ ...reviewedWindow, state: 'open' });
         expect(detail.results).toHaveLength(1);
+        const result = detail.results[0] as { id: string; revision: number };
+        const marks = await branch.assessments.recordResults(f.instructor.actor, f.schoolId, windowAssessment.id, {
+          expected_assessment_revision:detail.assessment.revision,
+          results:[{result_id:result.id,expected_revision:result.revision,outcome:"scored",marks:18,reason:"Reviewed branch quiz"}],
+        });
+        const submission = await branch.assessments.action(f.instructor.actor,f.schoolId,windowAssessment.id,"submit",{expected_revision:marks.revision});
+        const approval = await branch.assessments.action(f.owner,f.schoolId,windowAssessment.id,"approve",{expected_revision:submission.revision,note:"Reviewed branch quiz"});
+        await branch.assessments.action(f.owner,f.schoolId,windowAssessment.id,"publish",{expected_revision:approval.revision,note:"Issued branch quiz marks"});
+      }, opensAt.toISOString());
+      const releaseScheme = await branch.run(async () => {
+        const configured = await branch.reports.saveSubjectPlan(f.owner,f.schoolId,windowAssessment.scheme.id,{
+          expected_revision:windowAssessment.scheme.revision,subject_id:course.subject_id,
+          components:[{code:"QUIZ",name:"Branch quiz",weight_percentage:100,assessment_ids:[windowAssessment.id]}],
+          idempotency_key:randomUUID(),
+        });
+        return branch.reports.activateScheme(f.owner,f.schoolId,configured.id,{
+          expected_revision:configured.revision,idempotency_key:randomUUID(),
+        });
+      }, opensAt.toISOString());
+      const reportInput = {expected_revision:releaseScheme.revision,idempotency_key:randomUUID()};
+      await branch.run(async () => {
+        await expect(branch.reports.generateReport(f.owner,f.schoolId,releaseScheme.id,{
+          ...reportInput,idempotency_key:randomUUID(),
+        })).rejects.toThrow("Report generation opens on");
+      }, new Date(opensAt.getTime()-1).toISOString());
+      const gatedReport = await branch.run(async () => {
+        const batch = await branch.reports.generateReport(f.owner,f.schoolId,releaseScheme.id,reportInput);
+        expect(await branch.reports.generateReport(f.owner,f.schoolId,releaseScheme.id,reportInput)).toMatchObject({id:batch.id,sequence:1});
+        expect((await branch.reports.reportDetail(f.owner,f.schoolId,batch.id)).students)
+          .toMatchObject([{person_id:f.learner.id,overall_percentage:"90.00"}]);
+        return batch;
       }, opensAt.toISOString());
       for (const connection of [db, sibling.connection]) {
         expect(await connection.selectFrom('assessment_cycles').select('id')
           .where('id', '=', windowAssessment.cycleId).execute()).toEqual([]);
+        expect(await connection.selectFrom('grading_report_batches').select('id')
+          .where('id', '=', gatedReport.id).execute()).toEqual([]);
       }
       expect(await counts(db)).toEqual(before);expect(await sibling.run(()=>counts(sibling.connection))).toEqual(before);
       expect(await f.run(()=>f.assessments.discovery(f.instructor.actor,f.schoolId))).toEqual({has_assigned:false,can_plan_class_test: false, can_plan_course:true});

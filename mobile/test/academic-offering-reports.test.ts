@@ -44,7 +44,7 @@ async function mounted(file:string,name:string,initial:Record<string,unknown>,de
   const Row=({title,detail,onPress}: {title:string;detail?:string;onPress?():void})=>onPress?React.createElement(Control,{title,onPress}):React.createElement('p',null,title,' ',detail);
   const ui={Field,Notice:({message}:{message:string})=>React.createElement('p',null,message),Row,ListGroup:Box,LinkButton:Control,Section:Box,Page:Box,Empty:({title,message}:{title:string;message?:string})=>React.createElement('p',null,title,' ',message),Loading:()=>React.createElement('p',null,'Loading'),SearchField:Field};
   const controls={ChoiceMenu:Choice,SegmentedControl:Choice,ControlButton:Control,Disclosure:Box,InfoDisclosure:Box,Facts:({items}:{items:Array<{label:string;value:unknown}>})=>React.createElement('div',null,items.map((item,index)=>React.createElement('p',{key:index},`${item.label}: ${String(item.value)}`)))};
-  const deps={'../lib/published-marksheet':marksheet,'./reports/PrintMarksheetControls':{PublishedPrintControls:()=>null},'../lib/use-operation-context':{useOperationContext:()=>()=>()=>{}},react:React,'react/jsx-runtime':require('react/jsx-runtime'),'react-native':{View:Box,Text:Box,Switch:()=>null},'../../lib/academic-report-policy':policy,'../../lib/academic-report-context':context,'../../lib/academic-calendar-choice':require('../src/lib/academic-calendar-choice'),'../../ui/components':ui,'../../ui/DomainControls':controls,'../ui/components':ui,'../ui/DomainControls':controls,'../lib/browser-temporal':temporal,'../ui/TemporalField':{TemporalField:Box},...dependencies};
+  const deps={'../lib/published-marksheet':marksheet,'./reports/PrintMarksheetControls':{PublishedPrintControls:()=>null},'../lib/use-operation-context':{useOperationContext:()=>()=>()=>{}},react:React,'react/jsx-runtime':require('react/jsx-runtime'),'react-native':{View:Box,Text:Box,Switch:()=>null},'../../lib/academic-report-policy':policy,'../../lib/academic-report-context':context,'../../lib/academic-calendar-choice':require('../src/lib/academic-calendar-choice'),'../../lib/workspace-labels':workspaceLabels,'../../ui/components':ui,'../../ui/DomainControls':controls,'../ui/components':ui,'../ui/DomainControls':controls,'../lib/browser-temporal':temporal,'../ui/TemporalField':{TemporalField:Box},...dependencies};
   const Component=override??load(file,deps,internal)[name] as React.ComponentType<Record<string,unknown>>,{createRoot}=require('react-dom/client'),root=createRoot(dom.window.document.getElementById('root'));let props=initial;
   const render=async(patch:Record<string,unknown>)=>{props={...props,...patch};await act(async()=>root.render(React.createElement(Component,props)));};
   const present=(attribute:string,label:string)=>[...dom.window.document.querySelectorAll(`[${attribute}]`)].some((node:any)=>node.getAttribute(attribute)===label);
@@ -116,8 +116,10 @@ test('mounted report creation disambiguates matching period labels and rejects a
   const termReference = workspace.references.terms[0]!;
   const schoolClass = workspace.references.classes[0]!;
   const named = { ...schoolClass, id: collegeClass, calendar_id: collegeCalendar };
+  const gradingWindow = { ...termReference, id: id(54), name: 'Faculty grading', revision: 2, calendar_id: collegeCalendar };
   const data = {
     ...workspace,
+    time_zone: 'Europe/London',
     references: {
       ...workspace.references,
       terms: [
@@ -125,6 +127,7 @@ test('mounted report creation disambiguates matching period labels and rejects a
         { ...termReference, id: parallel, calendar_id: collegeCalendar, calendar_name: 'College calendar' },
       ],
       classes: [{ ...schoolClass, calendar_id: null }, named],
+      grading_windows: [gradingWindow, { ...gradingWindow, id: id(55), calendar_id: id(56) }],
     },
   };
   const sent: unknown[] = [];
@@ -139,18 +142,28 @@ test('mounted report creation disambiguates matching period labels and rejects a
     await h.fill('Scheme name', 'College results');
     await h.fill('Scheme code', 'COLLEGE');
     await h.choose('Grading policy', snapshot.policy_id);
+    assert.deepEqual(Array.from(h.choice('Grading window')!.options!, item => item.value), ['', gradingWindow.id]);
+    await h.choose('Grading window', gradingWindow.id);
     await h.fill('Programme key', 'MTECH');
     await h.fill('Term number', '1');
     await h.press('Review scheme');
     assert.match(h.text(), /Teaching period: Semester I · 2026-27 · College calendar/);
+    assert.match(h.text(), /Faculty grading.*Generate reports from.*Europe\/London/);
+    await h.render({ data: { ...data, references: { ...data.references, grading_windows: [{ ...gradingWindow, revision: 3 }] } } });
+    assert.equal(h.button('Create draft scheme')?.disabled, true);
     await h.render({ data: { ...data, references: { ...data.references, classes: [{ ...named, calendar_id: null }] } } });
     assert.equal(h.button('Create draft scheme')?.disabled, true);
     assert.equal(sent.length, 0);
     await h.render({ data });
     await h.press('Create draft scheme');
-    const request = sent[0] as { body: { term_id: string; class_section_id: string } } | undefined;
+    const request = sent[0] as { endpoint: string; body: { term_id: string; class_section_id: string; grading_window: object } } | undefined;
+    assert.equal(request?.endpoint, `${root}/schemes/with-grading-window/`);
     assert.equal(request?.body.term_id, parallel);
     assert.equal(request?.body.class_section_id, collegeClass);
+    assert.deepEqual(request?.body.grading_window, {
+      period_id: gradingWindow.id, revision: gradingWindow.revision, name: gradingWindow.name,
+      starts_on: gradingWindow.starts_on, ends_on: gradingWindow.ends_on, time_zone: data.time_zone,
+    });
   });
 });
 
@@ -313,6 +326,7 @@ test('actual report writer opts into canonical workspace readback before clearin
       if(path===`${root}/workspace/`)return {...workspace,schemes:[],references:{...workspace.references,offerings:undefined}};
       if(path===`${root}/schemes/${schemeId}/`)return detail;throw new Error('Unexpected report readback');
     }},'../../lib/academic-report-command':commands,'../../lib/native-pending-action':{createChunkedNativePendingStorage},'../../lib/use-operation-context':{useOperationContext:()=>()=>()=>{}},'../../lib/academic-report-policy':policy,'../../lib/academic-report-context':context,
+    '../../lib/academic-calendar-choice':require('../src/lib/academic-calendar-choice'),
     '../../lib/device-storage':{WHEN_UNLOCKED_THIS_DEVICE_ONLY:1,getItemAsync:async(name:string)=>values.get(name)??null,setItemAsync:async(name:string,value:string,options:{keychainAccessible:number})=>{assert.equal(options.keychainAccessible,1);values.set(name,value);},deleteItemAsync:async(name:string)=>{values.delete(name);}},
     'expo-crypto':{randomUUID,CryptoDigestAlgorithm:{SHA256:'SHA256'},digestStringAsync:async(_algorithm:string,value:string)=>createHash('sha256').update(value).digest('hex')},
   }).useAcademicReportCommand as (href:string,onAccepted:()=>Promise<void>)=>{locked:boolean;pending:unknown;run(input:unknown):Promise<boolean>};

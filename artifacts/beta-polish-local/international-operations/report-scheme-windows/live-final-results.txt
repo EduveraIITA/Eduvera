@@ -1,0 +1,11 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/academic-reports.integration.test.ts (3 tests) 3111ms
+   ✓ configurable grading and immutable report cards > carries the exact teaching calendar from assessment planning to the issued class report  733ms
+   ✓ configurable grading and immutable report cards > derives, independently reviews, publishes and corrects a term report  1312ms
+   ✓ configurable grading and immutable report cards > averages two published assessments in one component without doubling its weight  670ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  21:46:50
+   Duration  5.02s (transform 636ms, setup 0ms, collect 1.75s, tests 3.11s, environment 0ms, prepare 32ms)

@@ -1,5 +1,5 @@
 import type { AcademicGradingWindow } from "../../../packages/contracts/src/academic-calendar";
-import { matchesAcademicCalendar } from './academic-calendar-choice';
+import { gradingWindowSnapshot, isGradingWindow, matchesAcademicCalendar, matchesGradingWindow } from './academic-calendar-choice';
 import { placeCodeLabel } from './workspace-labels';
 import { examScheduleActionAllowed } from './assessment-schedule-amendments';
 import type { AssessmentDetail, AssessmentSpace, AssessmentWorkspace } from '../../../packages/contracts/src/assessments';
@@ -70,21 +70,6 @@ export function assessmentPlanPayload(workspace: AssessmentWorkspace, input: Ass
   if (!/^\d+$/.test(input.duration) || Number(input.duration) < 1 || Number(input.duration) > 1440) throw new Error('Choose an assessment duration from 1 to 1440 minutes.');
   return { cycle_id: input.cycle, class_section_id: input.offering ? null : input.classId, subject_id: input.subject, ...(input.offering ? { context_kind: 'learning_offering', offering_id: input.offering } : {}), title: input.title.trim(), assessment_kind: input.kind, maximum_marks: decimal(input.maximum,100000,'maximum marks'), grading_policy_id: input.policy || null, weight_percent: input.weight ? decimal(input.weight,100,'the weight percentage') : null, scheduled_at: new Date(input.scheduled).toISOString(), duration_minutes: Number(input.duration), venue: physical ? options.spaces.find(value => value.id === input.space)!.name : input.venue.trim(), space_id: arrangements?.space_id ?? null, invigilator_user_ids: arrangements?.invigilator_user_ids ?? [], instructions: input.instructions.trim(), evidence_requirement: input.evidence, examiner_user_id: input.examiner, moderator_user_id: input.pilot ? null : input.moderator, ...(input.pilot ? { pilot_single_reviewer: true } : {}) };
 }
-const gradingWindowKeys = ['period_id', 'revision', 'name', 'starts_on', 'ends_on', 'time_zone'] as const;
-function isGradingWindow(value: unknown): value is AcademicGradingWindow {
-  const item = object(value);
-  return !!item && Object.keys(item).length === gradingWindowKeys.length
-    && uuid(item.period_id) && Number.isSafeInteger(item.revision) && Number(item.revision) > 0
-    && typeof item.name === 'string' && item.name.trim().length > 0 && item.name.length <= 120
-    && typeof item.time_zone === 'string' && item.time_zone.length > 0 && item.time_zone.length <= 80
-    && typeof item.starts_on === 'string' && day(item.starts_on) && typeof item.ends_on === 'string'
-    && day(item.ends_on) && item.starts_on <= item.ends_on;
-}
-function matchesGradingWindow(received: unknown, requested: unknown) {
-  if (requested === undefined) return received == null;
-  return isGradingWindow(received) && isGradingWindow(requested) && gradingWindowKeys.every(key => received[key] === requested[key]);
-}
-
 export function assessmentCyclePayload(workspace: AssessmentWorkspace, input: AssessmentCycleDraft) {
   if (workspace.mode !== 'admin') throw new Error('Your current assessment workspace cannot create cycles.');
   const term = workspace.references.terms.find(value => value.id === input.term);
@@ -92,10 +77,7 @@ export function assessmentCyclePayload(workspace: AssessmentWorkspace, input: As
   if (input.name.trim().length < 2 || input.name.length > 120 || input.code.trim().length < 2 || input.code.length > 32 || input.label.trim().length < 2 || input.label.length > 80) throw new Error('Review the cycle name, short code and result label.');
   if (input.grading_window) {
     const selected = workspace.references.grading_windows?.find(window => window.id === input.grading_window?.period_id);
-    const current = selected && workspace.time_zone ? {
-      period_id: selected.id, revision: selected.revision, time_zone: workspace.time_zone,
-      name: selected.name, starts_on: selected.starts_on, ends_on: selected.ends_on,
-    } : undefined;
+    const current = selected && workspace.time_zone ? gradingWindowSnapshot(selected, workspace.time_zone) : undefined;
     if (!selected || !matchesAcademicCalendar(selected, term) || !matchesGradingWindow(current, input.grading_window)) {
       throw new Error('The grading window or institution clock changed. Choose the window again.');
     }
