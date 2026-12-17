@@ -1,0 +1,53 @@
+{
+  "feature": "Accommodation planned stay clock",
+  "baseline": "2f541bf",
+  "environment": "Ordinary application, isolated synthetic PostgreSQL 17 and isolated HTTPS browser origin",
+  "baselineCheck": {
+    "suite": "accommodation-http.integration.test.ts",
+    "passed": 1,
+    "failed": 1,
+    "failure": "Honolulu and UTC room choices omitted timezone"
+  },
+  "database": {
+    "migration": 372,
+    "firstApplied": 1,
+    "repeatApplied": 0,
+    "legacyCompatibility": "Omission preserves the original command hash and exact instants. No historical clock inferred."
+  },
+  "backend": {
+    "passed": 28,
+    "suites": [
+      "accommodation-http.integration.test.ts",
+      "accommodation.integration.test.ts",
+      "accommodation-allocation.integration.test.ts",
+      "accommodation-space-use.integration.test.ts",
+      "dining.integration.test.ts"
+    ],
+    "legacySuiteRepeatedAfterAssertionUpdate": 2,
+    "typecheck": "passed",
+    "build": "passed",
+    "standardBuildLockRevision": 635
+  },
+  "mobile": {
+    "passed": 2410,
+    "typecheck": "passed",
+    "exports": {
+      "web": "passed",
+      "ios": "passed",
+      "android": "passed"
+    },
+    "productionWebExportVerifier": "passed",
+    "iosRuntime": "not run",
+    "androidRuntime": "not run"
+  },
+  "browser": "browser-receipt.json",
+  "scope": {
+    "simulationRuntime": "out of scope",
+    "preview8082": "HTTP 200 and kept separate",
+    "production": "not run"
+  },
+  "implementationReferences": [
+    "https://tc39.es/ecma402/#sec-intl-datetimeformat-constructor",
+    "https://www.postgresql.org/docs/17/explicit-locking.html"
+  ]
+}

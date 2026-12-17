@@ -18,5 +18,6 @@ export function reviewedAccommodationStay(basis: StayDetail, current: StayDetail
 }
 export function reviewedAccommodationRoom(basis: AccommodationRoom, current: AccommodationRoom | undefined, canOffer: boolean) {
   if (!canOffer || !current || current.id !== basis.id || current.revision !== basis.revision || !current.active) throw new Error('The selected room or arrangement access changed. Keep your entries and review its current residential use.');
+  if (current.timezone !== basis.timezone) throw new Error('The room time zone changed. Review the planned dates and times again.');
   return current;
 }

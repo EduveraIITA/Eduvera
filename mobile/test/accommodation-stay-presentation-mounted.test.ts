@@ -83,9 +83,12 @@ test('Accommodation keeps populated stay, history and review timestamps consiste
       { reported: 'Asia/Kolkata', zone: 'Asia/Kolkata', day: '1 Jan 2027', width: 393 },
       { reported: 'Unknown/Zone', zone: 'UTC', day: '1 Jan 2027', width: 320 },
       { reported: undefined, zone: 'UTC', day: '1 Jan 2027', width: 393 },
+      { reported: 'Asia/Kolkata', zone: 'Pacific/Honolulu', day: '31 Dec 2026', width: 393, roomClock: true },
     ]) {
-      const { reported, zone, day, width } = scenario;
-      const label = zone === 'UTC' ? 'Times shown in UTC.' : `Times shown in your device’s time zone (${zone}).`;
+      const { reported, zone, day, width, roomClock } = scenario;
+      const label = roomClock ? `Room time · ${zone}` : zone === 'UTC' ? 'Time zone · UTC' : `Device time · ${zone}`;
+      const presentedStay = roomClock ? { ...stay, room_timezone: zone } : stay;
+      const presentedProps = { ...props, stay: presentedStay };
       const formatted = workspaceDateLabel(instant, { time: true, timeZone: zone });
       assert.ok(formatted.startsWith(day), formatted);
       const views = loadComponents<{
@@ -95,7 +98,7 @@ test('Accommodation keeps populated stay, history and review timestamps consiste
       }>('../src/features/AccommodationScreen.tsx', {
         ...react, 'react-native': native,
         'expo-router': { useRouter: () => ({ setParams: () => assert.fail('Unexpected filter change') }) },
-        '../lib/query': { useApi: () => ({ data: page }) },
+        '../lib/query': { useApi: () => ({ data: { ...page, stays: [presentedStay] } }) },
         '../lib/use-operation-clock': { useOperationClock: () => ({ now: instant }) },
         '../lib/use-operation-context': { useOperationContext: () => () => {} },
         '../ui/BackNavigation': { useScreenExitGuard: () => {} },
@@ -105,13 +108,13 @@ test('Accommodation keeps populated stay, history and review timestamps consiste
         './ResourcesScreen': {
           DomainPages: () => null, DomainText: styled('p'),
           domainDate(value: string, timezone: string) {
-            assert.equal(timezone, zone);
+            assert.ok(timezone === zone || (roomClock && timezone === reported));
             return workspaceDateLabel(value, { time: true, timeZone: timezone });
           },
         },
       }, '\nObject.assign(exports, { StayView, AccommodationList, StayActionForm });', reported);
 
-      await act(async () => renderer.render(React.createElement('div', { style: { width: width - 40 } }, React.createElement(views.StayView, props))));
+      await act(async () => renderer.render(React.createElement('div', { style: { width: width - 40 } }, React.createElement(views.StayView, presentedProps))));
       assert.ok(container.textContent?.includes(label));
       const factLabel = Array.from(container.querySelectorAll('span')).find(node => node.textContent === 'Move-in recorded');
       const factRow = factLabel?.parentElement;
@@ -129,12 +132,14 @@ test('Accommodation keeps populated stay, history and review timestamps consiste
       assert.ok(container.textContent?.includes('Collect the key from reception.'));
 
       await act(async () => renderer.render(React.createElement(views.AccommodationList, { ...props, params: new URLSearchParams() })));
-      assert.ok(container.textContent?.includes(label.replace('Times', 'Stay times')));
+      assert.ok(container.textContent?.includes(label));
       assert.ok(container.querySelector('[data-row="Anaya Das"]')?.textContent?.includes(formatted));
 
-      await act(async () => renderer.render(React.createElement(views.StayActionForm, { ...props, action: 'correct_move', onClose: () => {} })));
-      assert.ok(container.textContent?.includes(label));
-      assert.ok(button(`Move in · ${formatted}`));
+      await act(async () => renderer.render(React.createElement(views.StayActionForm, { ...presentedProps, action: 'correct_move', onClose: () => {} })));
+      const correctionZone = roomClock ? reported : zone;
+      const correctionLabel = correctionZone === 'UTC' ? 'Time zone · UTC' : `Device time · ${correctionZone}`;
+      assert.ok(container.textContent?.includes(correctionLabel));
+      assert.ok(button(`Move in · ${workspaceDateLabel(instant, { time: true, timeZone: correctionZone })}`));
     }
   } finally {
     await act(async () => renderer.unmount());

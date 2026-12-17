@@ -106,12 +106,13 @@ describe.runIf(enabled)(
       await owner.json("/api/v1/onboarding/goals/", "PUT", {
         goals: ["accommodation"],
       });
+      const campusCode = `QA-${randomUUID().slice(0, 8)}`;
       const campus = await owner.json<Ref>(`${topology}/campuses/`, "POST", {
         name: "Fictional Riverview campus",
-        code: `QA-${randomUUID().slice(0, 8)}`,
+        code: campusCode,
         campus_type: "main",
         is_primary: true,
-        timezone: "UTC",
+        timezone: "Pacific/Honolulu",
       });
       const rules = { minimum_age: 14, maximum_age: 18, gender_rule: 'Review the approved residence list', house_rule: 'Maple House' };
       const hostelFields = {
@@ -201,8 +202,8 @@ describe.runIf(enabled)(
         resource_type_id: bedType.id, campus_id: branch.id, space_id: branchSpace.id, name: "Fictional twin bed", asset_tag: "RIDGE-BED-01",
       });
       expect(await owner.json(picker + "search=Fictional%20Room%20102")).toMatchObject({ rooms: [
-        { id: branchRoom.id, location_label: branchLabel },
-        { id: room.id, location_label: "Fictional Riverview campus › Fictional Maple hostel › Fictional Room 102 (MAPLE-102)" },
+        { id: branchRoom.id, location_label: branchLabel, timezone: "UTC" },
+        { id: room.id, timezone: "Pacific/Honolulu", location_label: "Fictional Riverview campus › Fictional Maple hostel › Fictional Room 102 (MAPLE-102)" },
       ] });
       const roomList = `${base}/workspace?view=rooms`;
       const nameQuery = '&search=Fictional%20Room%20102';
@@ -296,10 +297,12 @@ describe.runIf(enabled)(
         recorder_person_id: identity.person_id,
         starts_at: new Date(Date.now() - 1000).toISOString(),
         ends_at: new Date(Date.now() + 86_400_000).toISOString(),
+        expected_room_timezone: "Pacific/Honolulu",
         access_mode: "tracked_required",
         instructions: "PRIVATE fictional desk instructions",
         hostel_eligibility_review: reviewed,
       };
+      expect((await owner.request(`${base}/stays`, "POST", { ...offer, expected_room_timezone: "UTC" })).status).toBe(422);
       expect((await owner.request(`${base}/stays`, "POST", { ...offer, hostel_eligibility_review: undefined })).status).toBe(422);
       expect((await owner.request(`${base}/stays`, "POST", { ...offer, hostel_eligibility_review: [{ hostel_id: hostel.id, revision: hostel.revision }] })).status).toBe(422);
       expect((await owner.request(`${base}/stays`, "POST", { ...offer, hostel_eligibility_review: [{ hostel_id: floor.id, revision: currentHostel.revision }] })).status).toBe(422);
@@ -308,6 +311,9 @@ describe.runIf(enabled)(
       expect(stay).toMatchObject({
         id: offer.command_id,
         state: "offered",
+        room_timezone: "Pacific/Honolulu",
+        planned_starts_at: offer.starts_at,
+        planned_ends_at: offer.ends_at,
         revision: 1,
         actual_move_in_at: null,
         history: [{ action: 'offered', note: 'The arranging user confirmed the resident meets the current hostel eligibility rules.' }],
@@ -317,6 +323,12 @@ describe.runIf(enabled)(
         revision: 1,
       });
       await owner.json(`${topology}/spaces/${hostel.id}/`, "PATCH", { ...hostelFields, hostel_eligibility: null, expected_revision: currentHostel.revision });
+      await owner.json(`${topology}/campuses/${campus.id}/`, "PATCH", {
+        expected_revision: campus.revision, timezone: "Pacific/Auckland",
+        name: "Fictional Riverview campus", campus_type: "main", is_primary: true,
+        code: campusCode,
+      });
+      expect(await owner.json(`${base}/rooms/${room.id}`)).toMatchObject({ timezone: "Pacific/Auckland" });
       expect(await owner.json(`${base}/stays`, "POST", offer)).toMatchObject({ id: stay.id, revision: 1 });
       expect(
         (
@@ -328,7 +340,7 @@ describe.runIf(enabled)(
       ).toBe(409);
       const path = `${base}/stays/${stay.id}`;
       const stayLocation = "Fictional Riverview campus › Fictional Maple hostel › East Wing › Floor 1 › Fictional Room 102 (MAPLE-102)";
-      expect(await resident.json(path)).toMatchObject({room:{id:room.id,label:"Fictional Room 102"},room_location_label:stayLocation});
+      expect(await resident.json(path)).toMatchObject({room:{id:room.id,label:"Fictional Room 102"},room_location_label:stayLocation,room_timezone:"Pacific/Honolulu",planned_starts_at:offer.starts_at,planned_ends_at:offer.ends_at});
       const stayList = `${base}/workspace?view=stays&state=active&search=`;
       expect(await resident.json(stayList + 'East%20Wing')).toMatchObject({
         stays: [{id:stay.id,room_location_label:stayLocation}],pagination:{total:1},

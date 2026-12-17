@@ -18,11 +18,13 @@ export type RoomPlaceStatus = "occupied" | "reserved" | "offer_pending" | "vacan
 export interface RoomPlace { id: string; revision: number; label: string; holding: AccommodationRef | null; active: boolean; status?: RoomPlaceStatus }
 
 export interface AccommodationRoom {
+  timezone?: string | null;
   id: string; revision: number; space: AccommodationRef; room_type: AccommodationRef; sleeping_capacity: number; occupied_places?: number; occupied_without_named_place?: number;
   allocation_mode: AllocationMode; active: boolean; places: RoomPlace[]; furnishings: Array<AccommodationRef & { asset_tag?: string | null; quantity?: number; state?: string }>; furnishings_has_more?: boolean; location_path?: AccommodationRef[]; location_label?: string;
 }
 
 export interface StaySummary {
+  room_timezone?: string | null;
   id: string; revision: number; state: string; arrangement_basis: ArrangementBasis; resident: AccommodationRef; coordinator: AccommodationRef; recorder: AccommodationRef;
   room: AccommodationRef; room_location_label?: string; place: AccommodationRef | null; planned_starts_at: string; planned_ends_at: string; proposed_ends_at: string | null;
   actual_move_in_at: string | null; actual_move_out_at: string | null; overstayed: boolean; updated_at: string;

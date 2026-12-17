@@ -78,6 +78,7 @@ export interface AccommodationStayTable {
   access_mode: AccessMode;
   arrangement_basis: Generated<ArrangementBasis>;
   state: StayState;
+  room_timezone: Generated<string | null>;
   planned_starts_at: Date;
   planned_ends_at: Date;
   proposed_ends_at: Date | null;

@@ -421,7 +421,8 @@ missing meeting place in the form. That picker uses canonical campus paths
 and room codes even without a published map. Its schedule check includes
 recorded descendants of a building. Accommodation choices survive room-editor
 changes and show the campus path and code when selecting rooms and exact bed
-items. Planned stay fields show hours and minutes in the browser, and
+items. New Accommodation stays use the selected room's campus clock for
+planning and retain that clock for saved dates and later end changes.
 Governance effective dates use the same date labels as Calendar and history.
 Dining presents venue-local serving hours and uses campus-qualified places.
 A reviewed one-time serving date retains its venue clock after site changes.

@@ -55,6 +55,7 @@ export const accommodationOffer = z
     resident_person_id: id,
     hostel_eligibility_review: hostelEligibilityReview.optional(),
     room_id: id,
+    expected_room_timezone: z.string().min(1).max(80).optional(),
     place_id: id.nullable().default(null),
     coordinator_person_id: id,
     recorder_person_id: id,

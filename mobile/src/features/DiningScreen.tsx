@@ -20,7 +20,8 @@ import { acceptedRecordedResult, useRecordedCommand, type RecordedCommand } from
 import { DiningDateWorkspace } from './DiningDate';
 import { DiningChoices } from './DiningChoices';
 import { DiningWeeklyEditor, DiningWeeklyView, type DiningWeeklyDraft } from './DiningWeekly';
-import { DiningCampusTimeField, DiningRecordedTimeField, diningTimezoneLabel, useDiningTime, useDiningTimezone } from './DiningTimeFields';
+import { diningTimezoneLabel, useDiningTime, useDiningTimezone } from './DiningTimeFields';
+import { ZonedTimeField, RecordedZonedTimeField } from '../ui/ZonedTimeField';
 import { DiningDateNavigation } from './DiningDateNavigation';
 import { diningInput, diningInstant } from '../../../packages/contracts/src/dining-time';
 import { Button, Empty, Field, ListGroup, Loading, Notice, Page, Row, SearchField, Section } from '../ui/components';
@@ -226,10 +227,10 @@ function SessionForm({ root, service, write, accepted }: { root: string; service
         if (picking === 'people') setOperator(value); else setPlace(value);
         setPicking(null);
       }} /> : null}
-    <DiningCampusTimeField label="Serving starts" value={start}
+    <ZonedTimeField label="Serving starts" value={start}
       onChange={value => { editedTimes.current = true; setStart(value); setStartFold(''); }}
       timezone={timezone} fold={startFold} onFold={setStartFold} disabled={write.locked} />
-    <DiningCampusTimeField label="Serving ends" value={end}
+    <ZonedTimeField label="Serving ends" value={end}
       onChange={value => { editedTimes.current = true; setEnd(value); setEndFold(''); }}
       timezone={timezone} fold={endFold} onFold={setEndFold} disabled={write.locked} />
     <ControlButton title={`Responsible operator · ${operator.label}`} disabled={write.locked} onPress={() => setPicking('people')} />
@@ -301,9 +302,9 @@ function SessionView({ root, session, write, accepted, readError, onRetry, histo
       {action === 'report_issue' ? <Field label="What is short or unavailable?" value={title} onChangeText={value => { setTitle(value); setConfirmed(false); }} editable={!locked} maxLength={160} /> : null}
       {editing ? <>
         {basis.timezone ? <>
-          <DiningRecordedTimeField label="Serving starts" initial={basis.starts_at} timezone={basis.timezone}
+          <RecordedZonedTimeField label="Serving starts" initial={basis.starts_at} timezone={basis.timezone}
             onChange={value => { setStart(value); setConfirmed(false); }} disabled={locked} />
-          <DiningRecordedTimeField label="Serving ends" initial={basis.ends_at} timezone={basis.timezone}
+          <RecordedZonedTimeField label="Serving ends" initial={basis.ends_at} timezone={basis.timezone}
             onChange={value => { setEnd(value); setConfirmed(false); }} disabled={locked} />
         </> : <>
           <OperationsTimeField now={clock.now} label="Serving starts" value={start}

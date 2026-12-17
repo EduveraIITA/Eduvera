@@ -44,6 +44,7 @@ test('Accommodation source and room preflight reject revision/identity/authority
   const source={id,revision:7,recovery_only:false,allowed_actions:{move_in:true}} as StayRecord;assert.equal(reviewedAccommodationStay(source,source,'move_in').id,id);
   for(const changed of [{...source,id:person},{...source,revision:8},{...source,allowed_actions:{move_in:false}},{id,revision:7,recovery_only:true,allowed_actions:{reassign:true}}])assert.throws(()=>reviewedAccommodationStay(source,changed as StayRecord|StayRecovery,'move_in'));
   const room={id,revision:4,active:true} as AccommodationRoom;assert.equal(reviewedAccommodationRoom(room,room,true).id,id);for(const changed of [undefined,{...room,revision:5},{...room,active:false},{...room,id:person}])assert.throws(()=>reviewedAccommodationRoom(room,changed,true));assert.throws(()=>reviewedAccommodationRoom(room,room,false));
+  assert.throws(() => reviewedAccommodationRoom({ ...room, timezone: 'Pacific/Honolulu' }, { ...room, timezone: 'Pacific/Auckland' }, true), /time zone changed/);
 });
 test('missing selected-world clock never invokes the Live/device clock supplier',async()=>{
   let hostCalls=0;const context={actorId:person,schoolId:id,mode:'simulation' as const,namespaceId:receipt};

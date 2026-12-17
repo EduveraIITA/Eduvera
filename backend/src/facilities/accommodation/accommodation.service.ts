@@ -368,10 +368,13 @@ export class AccommodationService {
       spaceIds = rooms.map((room) => room.space_id);
     const [spaces, types, places, furnishings, path, occupancy] = await Promise.all([
       tx
-        .selectFrom("campus_spaces")
-        .select(["id", "name", "code"])
-        .where("school_id", "=", school)
-        .where("id", "in", spaceIds)
+        .selectFrom("campus_spaces as space")
+        .leftJoin("institution_campuses as campus", join => join
+          .onRef("campus.school_id", "=", "space.school_id")
+          .onRef("campus.id", "=", "space.campus_id"))
+        .select(["space.id", "space.name", "space.code", "campus.timezone"])
+        .where("space.school_id", "=", school)
+        .where("space.id", "in", spaceIds)
         .execute(),
       tx
         .selectFrom("accommodation_room_types")
@@ -438,6 +441,7 @@ export class AccommodationService {
         created_at: iso(room.created_at)!,
         updated_at: iso(room.updated_at)!,
         space: { id: space.id, label: space.name },
+        timezone: space.timezone,
         room_type: { id: type.id, label: type.name },
         location_path: locationPath,
         location_label: locationLabel,
@@ -512,6 +516,7 @@ export class AccommodationService {
         place: stay.place_id
           ? { id: stay.place_id, label: row.place_label ?? "Named place" }
           : null,
+        room_timezone: stay.room_timezone,
         planned_starts_at: iso(stay.planned_starts_at)!,
         planned_ends_at: iso(stay.planned_ends_at)!,
         proposed_ends_at: iso(stay.proposed_ends_at),
@@ -1615,6 +1620,19 @@ export class AccommodationService {
           fail("Name a current app-enabled coordinator and physical recorder.");
         const room = await this.roomIn(tx, school, input.room_id, true);
         if (!room.active) fail("Choose an active residential room.");
+        if (input.expected_room_timezone) {
+          const source = await tx.selectFrom("campus_spaces as space")
+            .innerJoin("institution_campuses as campus", join => join
+              .onRef("campus.school_id", "=", "space.school_id")
+              .onRef("campus.id", "=", "space.campus_id"))
+            .select("campus.timezone")
+            .where("space.school_id", "=", school)
+            .where("space.id", "=", room.space_id)
+            .forShare()
+            .executeTakeFirst();
+          if (source?.timezone !== input.expected_room_timezone)
+            fail("The room time zone changed. Review the planned dates and times again.");
+        }
         const hostelRules = await this.hostelRules(tx, school, room.space_id);
         const reviewed = input.hostel_eligibility_review ?? [];
         if (reviewed.length !== hostelRules.length || !hostelRules.every(rule => reviewed.some(entry =>
@@ -1667,6 +1685,7 @@ export class AccommodationService {
             access_mode: input.access_mode,
             arrangement_basis: input.arrangement_basis ?? "resident_offer",
             state: allocated ? "accepted" : "offered",
+            room_timezone: input.expected_room_timezone ?? null,
             planned_starts_at: starts,
             planned_ends_at: ends,
             proposed_ends_at: null,

@@ -707,10 +707,25 @@ without rewriting historic sessions. Existing weekly materializations can
 resolve the zone from their retained plan. The legacy request still accepts
 the original explicit UTC instants. [Receipt and captures](../artifacts/beta-polish-local/international-operations/dining-venue-clock/).
 
-The focused Accommodation HTTP suite passed alongside Dining. Accommodation
-still labels planned stay times using the device clock. The suite does not
-verify how a room's campus clock should govern entry and readback when an
-operator is in another zone.
+### Accommodation room clocks
+
+The baseline compiled HTTP check reproduced missing time zones in room
+choices. The corrected application refuses stale reviewed clocks before
+creating a stay and keeps the reviewed zone and original instants on exact
+replay. In the browser, an operator in London used a Honolulu room in a UTC
+institution. March 2 at 17:30 and 18:30 saved as March 3 at 03:30 and 04:30 UTC.
+After the campus changed to Auckland, the stay and its end-date editor still
+used Honolulu. Revising the end to 19:15 saved 05:15 UTC and left the start
+unchanged. The captured editor and review were checked at 320, 393 and 1,024 px.
+
+Migration 372 adds a nullable clock. It applied once to isolated PostgreSQL
+and did nothing on repeat. Legacy requests still accept exact instants without
+the new field. Historical stays without a reviewed zone keep their labelled
+device-time display. The authenticated browser flow, 28 focused backend
+tests, 2,410 mobile tests, both type checks, the backend build, all three Expo
+exports and the web-export verifier passed. Native runtime and Simulation
+acceptance were outside this verification run.
+[Receipt and captures](../artifacts/beta-polish-local/international-operations/accommodation-room-clock/).
 
 ### Programme eligibility in elective selection
 

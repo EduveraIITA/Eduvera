@@ -171,6 +171,15 @@ without recording a fictional resident response. For a resident offer, acceptanc
 and extension responses remain explicit. The steps below describe that offer path;
 they are not mandatory ceremony for every allocation.
 
+For new assignments and offers, use the selected room’s campus clock to enter
+and review planned dates. The command checks the reviewed clock against the
+canonical room before accepting the UTC instants. The stay keeps that clock for
+its planned dates and later end changes, even after campus settings change.
+Legacy requests can omit the reviewed clock and retain their exact instants.
+Prior stays without a reviewed clock retain the labelled device-time display.
+Physical observations continue to use the recorded instant and existing source
+and correction rules.
+
 1. Register/reuse a canonical room, choose/reuse its type, explicit capacity and
    whole-room/shared-place mode. Create only missing records in context. Optional
    named places/resources may be added without making them prerequisites.

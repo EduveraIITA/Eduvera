@@ -85,7 +85,7 @@ async function harness(kind: 'visit' | 'sharing', run: (h: any) => Promise<void>
     './CanonicalSpaceCreate': { NativePlaceCreate: child('New meeting place') },
     './GateSharedVisitPolicy': visitTime,
     './ResourcesScreen': { DomainPages: () => null, DomainText: ({ children }: any) => React.createElement('p', null, children) },
-    './DiningTimeFields': { DiningCampusTimeField: ({ label, value, onChange }: any) => React.createElement(Field, { label, value, onChangeText: onChange }) },
+    '../ui/ZonedTimeField': { ZonedTimeField: ({ label, value, onChange }: any) => React.createElement(Field, { label, value, onChangeText: onChange }) },
     './PeopleScreen': { NativePeopleCreate: child('New person name'), NativePeopleBulkCreate: child('Imported names') },
   };
   const placePicker = load('src/features/gate/GatePlacePicker.tsx', {

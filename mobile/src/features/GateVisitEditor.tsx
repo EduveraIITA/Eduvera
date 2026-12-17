@@ -19,7 +19,7 @@ import { Alert } from '../ui/Alert';
 import { ChoiceMenu, ControlButton, Facts } from '../ui/DomainControls';
 import { Button, Empty, Field, ListGroup, Loading, Notice, Row, SearchField, Section, usePageScroll } from '../ui/components';
 import { DomainPages, DomainText } from './ResourcesScreen';
-import { DiningCampusTimeField } from './DiningTimeFields';
+import { ZonedTimeField } from '../ui/ZonedTimeField';
 import { NativePeopleCreate, NativePeopleBulkCreate } from './PeopleScreen';
 import { GatePlacePicker } from './gate/GatePlacePicker';
 import type { VisitTimeWindow } from '../lib/visit-place-presentation';
@@ -147,8 +147,8 @@ export function GateVisitEditor({href,root,initial:incoming,write,onClose}:{href
   </Section>
   {place ? <Section title="Schedule">
     {timingReady ? <>{clockNotice ? <Notice message={clockNotice} /> : null}
-      <DiningCampusTimeField grouped label="Starts" value={start} onChange={setStart} timezone={zone} fold={startFold} onFold={setStartFold} disabled={locked}/>
-      <DiningCampusTimeField grouped label="Ends" value={end} onChange={setEnd} timezone={zone} fold={endFold} onFold={setEndFold} disabled={locked}/>
+      <ZonedTimeField grouped label="Starts" value={start} onChange={setStart} timezone={zone} fold={startFold} onFold={setStartFold} disabled={locked}/>
+      <ZonedTimeField grouped label="Ends" value={end} onChange={setEnd} timezone={zone} fold={endFold} onFold={setEndFold} disabled={locked}/>
     </> : <Loading label="Checking the destination time zone…" />}
   </Section> : null}
   <Notice message="This is a planned visit. It does not grant entry, reserve a room, record attendance or create a visitor account."/>

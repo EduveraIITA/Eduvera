@@ -127,8 +127,10 @@ describe.skipIf(!enabled)("Explicit coordinator room allocation", () => {
     await f.run(async () => {
       const registered = await room(f), offer = input(f, registered.id), parsed = accommodationOffer.parse(offer);
       expect(parsed).not.toHaveProperty("arrangement_basis");
+      expect(parsed).not.toHaveProperty("expected_room_timezone");
       const stay = await f.accommodation.offer(f.user, f.schoolId, offer);
-      expect(stay).toMatchObject({ state: "offered", arrangement_basis: "resident_offer", accepted_at: null, actual_move_in_at: null });
+      expect(stay).toMatchObject({ state: "offered", arrangement_basis: "resident_offer", accepted_at: null, actual_move_in_at: null,
+        room_timezone: null, planned_starts_at: offer.starts_at, planned_ends_at: offer.ends_at });
       const retained = await db.selectFrom("campus_model_commands").select("safe_context").where("school_id", "=", f.schoolId).where("command_type", "=", "accommodation.offered").where("safe_context", "@>", JSON.stringify({ source_id: stay.id })).executeTakeFirstOrThrow();
       expect(retained.safe_context).toMatchObject({ payload_hash: createHash("sha256").update(JSON.stringify({ source_id: stay.id, action: "offered", ...parsed })).digest("hex") });
       expect(await f.accommodation.offer(f.user, f.schoolId, offer)).toMatchObject({ id: stay.id, revision: 1 });
