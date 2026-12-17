@@ -140,7 +140,8 @@ describe('annual scheduling',()=>{
     await expect(service.publish(req,conflicting.id,{...cmd(),expected_revision:2})).rejects.toThrow(/Rohan|conflict/i);
     await service.discard(req,conflicting.id,{...cmd(),expected_revision:2});
     const core = new CampusModelCoreService(db), events = new SchoolEventService(db,core);
-    const daily = new DayPlanService(db,events,new SchoolService(db,events,coverage),coverage,core);
+    const daily = new DayPlanService(db,events,new SchoolService(db,events,coverage),coverage,
+      new ActivityPlanningService(db,events,core,core,core,new ResponsibilityProjectionService(core)),core);
     const draft = await daily.start(req,{...cmd(),class_section_id:classId,date:starts});
     const detail = await daily.detail(req.authUser,draft.id,school);
     expect(detail.periods[0]).toMatchObject({teacher_person_id:person.id,teacher_user_id:null,teacher_name:'Rohan Mehta'});
@@ -212,8 +213,8 @@ describe('annual scheduling',()=>{
       try {
         await executionEnvironmentStorage.run(environment,async()=>{
           const core=new CampusModelCoreService(world),events=new SchoolEventService(world,core),branchCoverage=createStaffCoverageReconciliationTestDouble();
-          const branchService=new SchedulePlanningService(world,events,new SchoolService(world,events,branchCoverage),branchCoverage,core,core,
-            new ActivityPlanningService(world,events,core,core,core,new ResponsibilityProjectionService(core)));
+          const activities = new ActivityPlanningService(world,events,core,core,core,new ResponsibilityProjectionService(core));
+          const branchService=new SchedulePlanningService(world,events,new SchoolService(world,events,branchCoverage),branchCoverage,core,core,activities);
           const starts=add(from,35),ends=add(starts,6);
           const version=await branchService.start(req,{...cmd(),term_id:term,class_section_id:classId,starts_on:starts,ends_on:ends});
           versionId=version.id;
@@ -253,7 +254,7 @@ describe('annual scheduling',()=>{
               title:'Named calendar appointment',teacher_person_id:person.id,
             })]}),
           ]);
-          const daily = new DayPlanService(world,events,new SchoolService(world,events,branchCoverage),branchCoverage,core);
+          const daily = new DayPlanService(world,events,new SchoolService(world,events,branchCoverage),branchCoverage,activities,core);
           const day = await daily.start(req,{...cmd(),date:starts,class_section_id:classId});
           dayPlanId=day.id;
           const draft = await daily.detail(req.authUser,day.id,school);
@@ -418,7 +419,8 @@ describe('annual scheduling',()=>{
     const before = await schedule();
     expect(before).toEqual(['Closed home site', 'Non-teaching activity', 'Open home site', 'Visiting the closed site']);
     const core = new CampusModelCoreService(db), events = new SchoolEventService(db, core);
-    const daily = new DayPlanService(db, events, new SchoolService(db, events, coverage), coverage, core);
+    const daily = new DayPlanService(db, events, new SchoolService(db, events, coverage), coverage,
+      new ActivityPlanningService(db, events, core, core, core, new ResponsibilityProjectionService(core)), core);
     const draft = await daily.start(req, { ...cmd(), class_section_id: east!.id, date });
     const detail = await daily.detail(req.authUser, draft.id, school);
     const saved = await daily.save(req, draft.id, { ...cmd(), expected_revision: detail.revision, notice: '', reason: 'Campus visit',

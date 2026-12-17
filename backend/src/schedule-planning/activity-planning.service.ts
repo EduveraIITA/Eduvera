@@ -812,11 +812,19 @@ export class ActivityPlanningService {
       { draftDates: { from, until } });
   }
 
+  private assertOccurrenceConflicts(proposed: ActivityOccurrence[], existing: ActivityOccurrence[]) {
+    const found = firstOccurrenceConflict(proposed, existing);
+    if (!found) return;
+    const { conflict, other } = found;
+    throw new ActivityPlanRuleConflict({
+      message: `${conflict.label} conflicts with “${other.title}” on ${other.local_date}. Change the people, place or time before publishing.`,
+      conflicts: [{ ...conflict, occurrence_id: other.id, activity_id: other.activity_id, local_date: other.local_date }],
+    });
+  }
+
   private async checkConflicts(db: PlanningDb, schoolId: string, proposed: ActivityOccurrence[], existing: ActivityOccurrence[]) {
     await assertSpacesNotResidential(db,schoolId,proposed.filter(item=>item.state==='expected').flatMap(item=>item.space_id?[item.space_id]:[]));
-    const found=firstOccurrenceConflict(proposed,existing);
-    if(found){const {conflict,other}=found;throw new ActivityPlanRuleConflict({message:`${conflict.label} conflicts with “${other.title}” on ${other.local_date}. Change the people, place or time before publishing.`,
-      conflicts:[{...conflict,occurrence_id:other.id,activity_id:other.activity_id,local_date:other.local_date}]});}
+    this.assertOccurrenceConflicts(proposed, existing);
     const personIds=[...new Set(proposed.flatMap(occurrence=>occurrence.participants.filter(person=>person.requirement==='required').map(person=>person.person_id)))];
     const leave=personIds.length?(await sql<{person_id:string;label:string;starts_at:Date;ends_at:Date}>`SELECT profile.person_id,
       concat_ws(' ',person.first_name,NULLIF(person.last_name,'')) AS label,
@@ -1047,6 +1055,15 @@ export class ActivityPlanningService {
     const proposedIds = new Set(proposed.map(occurrence => occurrence.id));
     await this.checkConflicts(db, schoolId, proposed, all.filter(occurrence => !proposedIds.has(occurrence.id)));
     await this.engine.retain(db, proposed);
+  }
+
+  /** Validate changed periods after the dated plan is selected inside its publication transaction. */
+  async validateDailyPlanPublication(db: Transaction<Database>, schoolId: string, date: string, planId: string, periodIds: ReadonlySet<string>) {
+    if (!periodIds.size) return;
+    const all = await this.engine.expand(db, schoolId, addDays(date, -conflictDateMargin), addDays(date, conflictDateMargin));
+    const proposed = all.filter(occurrence => occurrence.source === 'academic' && occurrence.activity_id === planId
+      && occurrence.local_date === date && periodIds.has(occurrence.period_id));
+    this.assertOccurrenceConflicts(proposed, all.filter(occurrence => occurrence.source === 'activity'));
   }
 
   /** Owning event/exam publication, never an alternate authoring endpoint. */

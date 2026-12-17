@@ -21,8 +21,10 @@ person selection preserve it on the existing period where compatible.
 - A later starting published version wins within its date range. Equal starting
   dates are rejected rather than resolved by creation order. One open draft per
   class/term applies to the recurring timetable. Supplemental class activities
-  have their own drafts. Their publication checks real timetable conflicts and
-  does not replace the effective recurring pattern. Simultaneous admin edits use revisions.
+  have their own drafts and scheduled occurrences. Only academic versions can
+  replace a recurring timetable. Academic and activity publication check for
+  clashes in both directions. A Daily Plan also checks its changed periods
+  against published activities before committing. Simultaneous admin edits use revisions.
 - Existing baselines are frozen before the first publication for that class/term.
   Past dates cannot be changed through the new publication flow.
 - Effective schedule precedence: closure, published dated daily plan, applicable

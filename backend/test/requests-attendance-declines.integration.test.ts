@@ -10,6 +10,7 @@ import { createLiveExecutionEnvironment } from '../src/campus-model-core/executi
 import { executionEnvironmentStorage } from '../src/campus-model-core/execution-time.runtime.js';
 import { CoordinationService } from '../src/coordination/coordination.service.js';
 import { FollowupModelBridgeService } from '../src/coordination/followup-model-bridge.service.js';
+import { teachingSessionServices } from "./teaching-sessions.test-support.js";
 import { DayPlanService } from '../src/day-plans/day-plan.service.js';
 import { attendanceDeclineWorkQuery } from '../src/requests/requests.service.js';
 import { createSimulationBranch, SimulationBranchDriver } from '../src/database/simulation-branch.driver.js';
@@ -151,7 +152,8 @@ describe.skipIf(!enabled)('Native Requests attendance decline projection', () =>
     const cancelled = day(schedule.today, 1), holiday = day(schedule.today, 2), ordinary = day(schedule.today, 3);
     await db.insertInto('school_memberships').values({ school_id: schedule.schoolId, user_id: schedule.admin.id, role: 'staff' }).execute();
     await db.insertInto('school_calendar_days').values({ school_id: schedule.schoolId, date: holiday, is_instructional: false, label: 'Fictional review holiday' }).execute();
-    const plans = new DayPlanService(db, schedule.shared.events, schedule.shared.school, createStaffCoverageReconciliationTestDouble(), schedule.shared.core);
+    const { planning } = teachingSessionServices(db, schedule.shared.core);
+    const plans = new DayPlanService(db, schedule.shared.events, schedule.shared.school, createStaffCoverageReconciliationTestDouble(), planning, schedule.shared.core);
     const draft = await plans.start(request(schedule.admin), { school_id: schedule.schoolId, class_section_id: schedule.classId, date: cancelled, idempotency_key: randomUUID() });
     const saved = await plans.save(request(schedule.admin), draft.id, { school_id: schedule.schoolId, expected_revision: draft.revision,
       idempotency_key: randomUUID(), notice: 'Fictional cancellation', reason: 'Both fictional sessions cancelled', periods: [1, 2].map(period => ({

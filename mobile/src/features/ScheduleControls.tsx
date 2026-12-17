@@ -137,7 +137,9 @@ export function ScheduleDateNavigation({ date, today, disabled = false, onChange
       accessibilityState={{ disabled }} onPress={() => onChange(nativeCalendarShiftDay(date, 1))} style={scheduleStyles.dateArrow}>
       <Icon name="arrow" size={20} muted />
     </Pressable>
-    {today && date !== today ? <LinkButton title="Today" disabled={disabled} onPress={() => onChange(today)} /> : null}
+    {today && date !== today ? <View style={scheduleStyles.dateJump}>
+      <LinkButton title="Today" disabled={disabled} onPress={() => onChange(today)} />
+    </View> : null}
   </View>;
 }
 
@@ -157,6 +159,7 @@ export function ScheduleChoices({ href, onNavigate, options, selected, disabled 
 
 const scheduleStyles = StyleSheet.create({
   dateBar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
-  dateField: { flex: 1, minWidth: 108 },
+  dateField: { flex: 1, minWidth: 144 },
+  dateJump: { marginLeft: 'auto' },
   dateArrow: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
 });

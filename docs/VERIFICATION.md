@@ -783,9 +783,31 @@ A wider compiled timetable run found two failures reproduced on the previous
 build. Publishing a supplemental class activity displaces repeating academic
 periods in the effective timetable. The occurrence fixture also expected a
 09:00 UTC workshop before a noon academic period whose accepted campus clock
-puts it at 06:30 UTC. The timetable selection and fixture correction remain open.
+puts it at 06:30 UTC. The following checkpoint verifies the timetable correction and test fixture.
 Native runtime and Simulation were outside this check.
 [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/day-plan-campus/).
+
+### Recurring timetable and supplemental activities
+
+Migration 369 restores the academic-only selection lost when the campus
+teaching closure migration replaced the timetable function. Supplemental
+activities remain in their own occurrence feed. Compiled HTTP verifies the
+legacy periods remain visible in the learner’s timetable and the scoped
+agenda retains each source once. The cross-zone fixture now checks the
+accepted UTC instants. An overlapping change in Daily Plan returns HTTP 409
+and leaves the existing publication intact. Saving the period at a free
+time allows publication.
+
+Eight backend suites passed 58 tests, with three Simulation cases outside
+scope. All 2,406 mobile tests, both type checks, backend build, web export and
+the repeatable migration passed. The authenticated browser checked the owner
+agenda and learner timetable. At 320 pixels the date control now has room
+for all digits, and both arrows still work. Learner captures at 393 and
+1,024 pixels were also reviewed. The subsequent staff leave audit reproduced a
+409 on an afternoon activity with morning-only leave. Publishing a control
+activity before that leave returned 200. The leave fix, native runtime and
+final acceptance remain open.
+[Verification receipt and captures](../artifacts/beta-polish-local/international-operations/timetable-source-precedence/).
 
 ## Profile details placeholder · 16 December 2026
 

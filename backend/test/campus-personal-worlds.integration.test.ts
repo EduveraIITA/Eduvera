@@ -45,7 +45,7 @@ function services(database: DatabaseService) {
     teaching.planning, facilitiesServices(database).facilities, new ScopedExecutionClock(new ExecutionDataPlaneScope(), new SystemWallClock()), core,
     new CampusScenesService(database, new CampusScenesModel(core, core, core), core));
   const school = classPracticeServices(database).school;
-  const dayPlans = new DayPlanService(database, teaching.events, school, createStaffCoverageReconciliationTestDouble(), core);
+  const dayPlans = new DayPlanService(database, teaching.events, school, createStaffCoverageReconciliationTestDouble(), teaching.planning, core);
   const view = new CampusViewService(new CampusViewRepository(database), core, core);
   return { ...teaching, personal, view, dayPlans, database };
 }

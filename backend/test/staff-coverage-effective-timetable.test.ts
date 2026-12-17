@@ -7,6 +7,10 @@ const migration = readFileSync(
   resolve(process.cwd(), "migrations/113_staff_coverage_effective_timetable.sql"),
   "utf8",
 );
+const canonicalSpaceMigration = readFileSync(
+  resolve(process.cwd(), "migrations/118_effective_schedule_canonical_spaces.sql"),
+  "utf8",
+);
 const service = readFileSync(
   resolve(process.cwd(), "src/staff-operations/staff-operations.service.ts"),
   "utf8",
@@ -71,7 +75,9 @@ describe("accepted staff cover becomes effective timetable truth", () => {
     expect(migration).toContain("ELSE 'unassigned'::text");
     expect(migration).toContain("CREATE FUNCTION public.effective_school_schedule_v3");
     expect(migration).toContain("substitution.source_revision=schedule.source_revision");
-    expect(schedule).toContain("effective_school_schedule_v3");
+    expect(canonicalSpaceMigration).toContain("CREATE FUNCTION public.effective_school_schedule_v4");
+    expect(canonicalSpaceMigration).toContain("FROM public.effective_school_schedule_v3(p_school,p_date) schedule");
+    expect(schedule).toContain("effective_school_schedule_v4");
   });
 
   it("does not turn an unaccepted dated assignment into class authority", () => {

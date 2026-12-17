@@ -1,0 +1,38 @@
+{
+  "checkpoint": "Academic timetable precedence and supplemental class activities",
+  "environment": "Current compiled backend and Expo web, isolated PostgreSQL and synthetic users",
+  "baseline": "The previously compiled app let a supplemental activity replace a recurring class schedule in the effective timetable. The learner date field clipped at 320 px.",
+  "tests": {
+    "backend": {
+      "passed": 58,
+      "files": 8,
+      "skippedSimulationRuntime": 3
+    },
+    "mobile": {
+      "passed": 2406
+    },
+    "browser": {
+      "passed": true,
+      "receipt": "browser-receipt.json"
+    }
+  },
+  "checksPassed": [
+    "Backend typecheck",
+    "Mobile typecheck",
+    "Backend build",
+    "Web export",
+    "Migration 369 with no-op repeat"
+  ],
+  "verified": [
+    "Publishing a supplemental class activity leaves the two original academic periods in effective timetable and learner-scoped reads.",
+    "The combined owner agenda shows the relevant academic period and supplemental period once each.",
+    "Publishing a conflicting Daily Plan returns HTTP 409 and leaves the draft and accepted activity in place. Retiming the changed period succeeds.",
+    "Campus agenda ordering uses accepted instants. Noon in Kolkata starts at 06:30 UTC, before the 09:00 UTC workshop.",
+    "The full date is visible and previous/next controls work at 320 px. The learner flow also passed at 393 and 1,024 px."
+  ],
+  "remaining": [
+    "A fresh authenticated fixture reproduced that approved morning-only leave blocks an afternoon activity. See half-day-audit.json.",
+    "Native runtime, wider multi-site operations and final cross-role acceptance remain open.",
+    "Simulation is out of scope."
+  ]
+}

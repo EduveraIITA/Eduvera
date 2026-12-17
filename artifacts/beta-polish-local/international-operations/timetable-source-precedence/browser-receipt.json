@@ -1,0 +1,32 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "width": 320,
+      "horizontalOverflow": false,
+      "academicPeriodVisible": true,
+      "dateControlWidth": 184
+    },
+    {
+      "width": 393,
+      "horizontalOverflow": false,
+      "academicPeriodVisible": true,
+      "dateControlWidth": 186.5
+    },
+    {
+      "width": 1024,
+      "horizontalOverflow": false,
+      "academicPeriodVisible": true,
+      "dateControlWidth": 573.5
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "result": {
+    "date": "2026-12-24",
+    "narrowDateNavigationWorked": true,
+    "ownerAgendaContainsBothSourcesOnce": true,
+    "learnerAcademicTimetableKeepsOriginalPeriods": true
+  }
+}

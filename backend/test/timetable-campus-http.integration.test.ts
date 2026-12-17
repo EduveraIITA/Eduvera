@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../src/auth/password.js';
 import type { DatabaseService } from '../src/database/database.service.js';
 import type { Database } from '../src/database/types.js';
+import { comparable, type PlanPeriod } from '../src/day-plans/contracts.js';
 import { IsolatedAppHttp } from './isolated-app-http.test-support.js';
 import { createLearningOfferingFixture } from './learning-offerings.test-support.js';
 import { requireIsolatedTestDatabaseUrl } from './test-database.js';
@@ -375,10 +376,15 @@ describe.runIf(enabled)('Campus filtering through authenticated timetable planni
     });
     expect(conflict.status).toBe(409);
     expect(await conflict.text()).toContain(input.title);
-    const occurrences = async (campus: string) => (await owner.json<{ items: Array<{ plan_version_id?: string }> }>(
-      root + '/activities/occurrences' + range + '&projection_only=1&campus_id=' + campus)).items.map(row => row.plan_version_id);
-    expect(await occurrences(f.south.id)).toContain(draft.id);
-    expect(await occurrences(f.north.id)).not.toContain(draft.id);
+    const occurrences = async (campus: string) => (await owner.json<{ items: Array<{ plan_version_id?: string; period_id: string; source: string }> }>(
+      root + '/activities/occurrences' + range + '&projection_only=1&campus_id=' + campus)).items;
+    const south = await occurrences(f.south.id), north = await occurrences(f.north.id);
+    expect(south.filter(row => row.plan_version_id === draft.id)).toEqual([
+      expect.objectContaining({ source: 'activity' }),
+    ]);
+    expect(south).toContainEqual(expect.objectContaining({ period_id: f.second, source: 'academic' }));
+    expect(north.map(row => row.plan_version_id)).not.toContain(draft.id);
+    expect(north).toContainEqual(expect.objectContaining({ period_id: f.first, source: 'academic' }));
     const effective = await sql<{ id: string; title: string }>`SELECT id,title FROM effective_school_schedule_v4(${f.schoolId}::uuid,${day}::date)
       WHERE class_section_id=${f.classId}::uuid`.execute(db);
     expect(effective.rows.map(row => row.id)).toEqual(expect.arrayContaining([f.first, f.second]));
@@ -389,11 +395,36 @@ describe.runIf(enabled)('Campus filtering through authenticated timetable planni
     expect(JSON.stringify(personal)).toContain('Room-linked workshop');
     expect(JSON.stringify(personal)).not.toContain(input.title);
 
+    const dayPlans = '/api/v1/day-plans';
+    const command = () => ({ school_id: f.schoolId, idempotency_key: randomUUID() });
+    const daily = await owner.json<{ id: string; revision: number }>(dayPlans, 'POST', {
+      ...command(), class_section_id: f.classId, date: day,
+    });
+    const dailyPath = `${dayPlans}/${daily.id}`;
+    const readDaily = () => owner.json<{ revision: number; draft_version: number | null; published_version: number | null;
+      periods: PlanPeriod[] }>(`${dailyPath}?school_id=${f.schoolId}`);
+    const initial = await readDaily();
+    expect(initial.periods.map(row => row.title)).toEqual(['Room-linked workshop', 'Class-campus workshop']);
+    const selected = { ...initial.periods[1]!, period_number: 3, title: 'Extra class workshop', starts_at: '14:15', ends_at: '14:45' };
+    const saveDaily = (revision: number, starts_at: string, ends_at: string) => owner.json<{ revision: number }>(`${dailyPath}/save`, 'POST', {
+      ...command(), expected_revision: revision, notice: '', reason: 'Add a workshop slot',
+      periods: [...initial.periods.map(comparable), comparable({ ...selected, starts_at, ends_at })],
+    });
+    const publishDaily = (revision: number) => owner.request(`${dailyPath}/publish`, 'POST', { ...command(), expected_revision: revision });
+    const clashing = await saveDaily(initial.revision, '14:15', '14:45');
+    const denied = await publishDaily(clashing.revision);
+    expect(denied.status).toBe(409);
+    expect(await denied.text()).toContain(input.title);
+    expect(await readDaily()).toMatchObject({ revision: clashing.revision, draft_version: 1, published_version: null });
+    const clear = await saveDaily(clashing.revision, '15:15', '15:45');
+    expect((await publishDaily(clear.revision)).status).toBe(200);
+    expect(await readDaily()).toMatchObject({ draft_version: null, published_version: 1 });
+
     await restrict(f.south.id);
     const unlocated = await owner.request(plans, 'POST', { ...input, idempotency_key: randomUUID() });
     expect(unlocated.status).toBe(400);
     expect(await unlocated.text()).toContain('Dates at South Campus');
-    expect(await occurrences(f.south.id)).toContain(draft.id);
+    expect((await occurrences(f.south.id)).map(row => row.plan_version_id)).toContain(draft.id);
     expect(await owner.json(plans + '/' + draft.id)).toMatchObject({ revision: published.revision, state: 'published' });
     expect(await owner.json(plans, 'POST', { ...input, idempotency_key: randomUUID(),
       space_id: f.privateCampus.room, location_kind: 'on_campus' })).toMatchObject({ state: 'draft', space_id: f.privateCampus.room });
@@ -629,7 +660,7 @@ describe.runIf(enabled)('Campus filtering through authenticated timetable planni
     const base = `/api/v1/schools/${f.schoolId}`, setup = `${base}/institution-setup`, plans = `${base}/activities/plans`;
 
     async function branch(name: string, code: string) {
-      const campus = await owner.json<{ id: string }>(`${setup}/campuses/`, 'POST', { name, code, campus_type: 'branch' });
+      const campus = await owner.json<{ id: string }>(`${setup}/campuses/`, 'POST', { name, code, campus_type: 'branch', timezone: 'Asia/Kolkata' });
       const room = await owner.json<{ id: string }>(`${setup}/spaces/`, 'POST', { campus_id: campus.id, name: 'Room 101', code: 'ROOM', kind: 'classroom' });
       return { campus, room };
     }
@@ -728,8 +759,10 @@ describe.runIf(enabled)('Campus filtering through authenticated timetable planni
     expect(await owner.json(occurrences(starts))).toMatchObject({ total: 4, campus_id: null });
     expect(await owner.json(occurrences(starts, north.campus.id))).toMatchObject({
       total: 2, items: [
-        { title: 'North workshop', campus_name: 'North Campus', space_label: 'Room 101' },
-        { title: 'Class activity without an explicit room', campus_name: 'North Campus' },
+        { title: 'Class activity without an explicit room', campus_name: 'North Campus', timezone: 'Asia/Kolkata',
+          starts_at: `${starts}T06:30:00.000Z` },
+        { title: 'North workshop', campus_name: 'North Campus', space_label: 'Room 101', timezone: 'UTC',
+          starts_at: `${starts}T09:00:00.000Z` },
       ],
     });
     expect(await owner.json(occurrences(starts, north.campus.id, 2))).toMatchObject({ total: 2, items: [] });

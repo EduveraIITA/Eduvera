@@ -1,0 +1,9 @@
+{
+  "scope": "Authenticated isolated compiled HTTP",
+  "institutionTimeZone": "UTC",
+  "approvedPortion": "first_half",
+  "controlWithoutLeave": 200,
+  "morningWithMorningLeave": 409,
+  "afternoonWithMorningLeave": 409,
+  "afternoonExpected": 200
+}

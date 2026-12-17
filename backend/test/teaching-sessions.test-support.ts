@@ -43,7 +43,7 @@ export async function createTeachingSessionFixture(db: DatabaseService, options:
     title: "Fictional programming class", room: "Practice room", teacher_user_id: f.teacher.id, space_id: null,
     updated_by: f.owner.id }).returning("id").executeTakeFirstOrThrow();
   const planning = new ActivityPlanningService(db, f.events, f.core, f.core, f.core, new ResponsibilityProjectionService(f.core));
-  const dayPlans = new DayPlanService(db, f.events, f.school, createStaffCoverageReconciliationTestDouble(), f.core);
+  const dayPlans = new DayPlanService(db, f.events, f.school, createStaffCoverageReconciliationTestDouble(), planning, f.core);
   const allowClass = () => db.updateTable("staff_responsibility_types")
     .set({ capability_permissions: ["learning.sessions.manage"] }).where("id", "=", f.roleId).execute();
   const allowCampus = async (actor = f.teacher) => {

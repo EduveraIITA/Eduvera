@@ -199,7 +199,7 @@ describe.skipIf(!enabled)("published day-plan identity under accepted teaching c
         effects.bindSimulationSinks({ environment, sinks: EXECUTION_EFFECT_KINDS.map(kind => resources.sink(kind)) });
         bindSimulationResources({ environment, artifacts: resources, effects, effectReplay: resources });
         const teaching = teachingSessionServices(database);
-        return { database, dayPlans: new DayPlanService(database, teaching.events, classPracticeServices(database).school, createStaffCoverageReconciliationTestDouble(), teaching.core),
+        return { database, dayPlans: new DayPlanService(database, teaching.events, classPracticeServices(database).school, createStaffCoverageReconciliationTestDouble(), teaching.planning, teaching.core),
           run: <T>(operation: () => Promise<T>) => executionEnvironmentStorage.run(environment, operation) };
       };
       const world = await open(), sibling = await open(); await world.run(() => draftCycle(world.database, world.dayPlans));

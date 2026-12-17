@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DatabaseService } from "../src/database/database.service.js";
 import { SchoolEventService } from "../src/school/school-event.service.js";
 import { SchoolService } from "../src/school/school.service.js";
+import { teachingSessionServices } from "./teaching-sessions.test-support.js";
 import { DayPlanService } from "../src/day-plans/day-plan.service.js";
 import { comparable, type PlanPeriod } from "../src/day-plans/contracts.js";
 import {
@@ -98,7 +99,7 @@ beforeAll(async () => {
   const events = new SchoolEventService(db);
   coverage = createStaffCoverageReconciliationTestDouble();
   school = new SchoolService(db, events, coverage);
-  service = new DayPlanService(db, events, school, coverage);
+  service = new DayPlanService(db, events, school, coverage, teachingSessionServices(db).planning);
   const actor = async (role: AuthUser["role"], firstName: string) => {
     const key = `day-${randomUUID()}`;
     const result = await pool.query<AuthUser>(

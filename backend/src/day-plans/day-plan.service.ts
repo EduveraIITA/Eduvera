@@ -58,6 +58,7 @@ import {
   adminSummary,
 } from "./day-plan.queries.js";
 import { dayPlanTermIssues } from "./campus-term-impact.js";
+import { ActivityPlanningService } from "../schedule-planning/activity-planning.service.js";
 import { campusTeachingClosureIssue } from "./operating-clocks.js";
 import { planEvent } from "./events.js";
 import { assertSpacesNotResidential } from "../common/campus-space-use.js";
@@ -87,6 +88,7 @@ export class DayPlanService {
     private readonly events: SchoolEventService,
     private readonly school: SchoolService,
     @Inject(STAFF_COVERAGE_RECONCILIATION_PORT) private readonly coverage: StaffCoverageReconciliationPort,
+    private readonly activities: ActivityPlanningService,
     @Optional() @Inject(TEMPORAL_CONTEXT_PORT) private readonly temporal?: TemporalContextPort,
   ) {}
   options(user: AuthUser, schoolId: string, date: string) {
@@ -533,6 +535,7 @@ export class DayPlanService {
         const oldStored = plan.published_version
           ? await periods(db, id, plan.published_version)
           : [];
+        const changedPeriodIds = new Set<string>();
         for (const row of rows) {
           const previous = old.find(
               (p) => p.period_number === row.period_number,
@@ -541,6 +544,12 @@ export class DayPlanService {
               (p) => p.period_number === row.period_number,
             );
           const unchanged = previous && samePeriod(previous, row);
+          const binding = clocks.get(row.period_number);
+          if (binding && row.slot_type !== "break" && (!unchanged ||
+            previous.effective_starts_at.toISOString() !== binding.starts_at ||
+            previous.effective_ends_at.toISOString() !== binding.ends_at)) {
+            changedPeriodIds.add(row.id);
+          }
           const status =
             row.cancelled || row.slot_type === "break" || row.teacher_person_id
               ? "not_required"
@@ -552,7 +561,6 @@ export class DayPlanService {
           await sql`UPDATE day_plan_periods SET coverage_status=${status},response_note=${unchanged ? (stored?.response_note ?? "") : ""},response_source=${unchanged ? (stored?.response_source ?? null) : null},responded_by=${unchanged ? (stored?.responded_by ?? null) : null}::uuid,responded_at=${unchanged ? (stored?.responded_at ?? null) : null},received_at=${unchanged ? (stored?.received_at ?? null) : null},response_revision=${unchanged ? (stored?.response_revision ?? 0) : 0} WHERE id=${row.id}::uuid`.execute(
             db,
           );
-          const binding = clocks.get(row.period_number);
           if (binding) await sql`UPDATE day_plan_periods SET operating_clock=${JSON.stringify(binding)}::jsonb WHERE id=${row.id}::uuid`.execute(db);
         }
         await sql`UPDATE day_plan_versions SET state='superseded' WHERE plan_id=${id}::uuid AND state='published'`.execute(
@@ -564,6 +572,7 @@ export class DayPlanService {
         await sql`UPDATE day_plans SET published_version=draft_version,draft_version=NULL,revision=revision+1,owner_id=${req.authUser.id}::uuid,updated_at=now() WHERE id=${id}::uuid`.execute(
           db,
         );
+        await this.activities.validateDailyPlanPublication(db, plan.school_id, plan.date, plan.id, changedPeriodIds);
         const updated = {
           ...plan,
           published_version: plan.draft_version,

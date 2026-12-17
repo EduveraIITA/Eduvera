@@ -173,11 +173,12 @@ overlap, and dining uses the same view-day boundary. Work preserves existing
 operational scope and class placement uses the selected campus date. Daily Plan
 uses the selected campus date for an unplaced class when the administrator
 chooses a one-day campus. It preserves class placement, term restrictions and
-the published clocks of periods that have started. The wider timetable audit
-found a previously published supplemental activity can hide the repeating
-class schedule in an effective-timetable read. The cross-zone occurrence
-fixture also needs to assert accepted instants. Multi-site operations and
-final cross-role acceptance remain under review.
+the published clocks of periods that have started. Supplemental class
+activities coexist with the repeating schedule in the combined agenda.
+Only academic versions can replace the recurring timetable, and changed
+Daily Plan periods recheck published activity clashes. Cross-zone occurrence
+ordering is verified on accepted instants. Multi-site operations and final
+cross-role acceptance remain under review.
 
 The two [phone-sized reviews and regression evidence](../VERIFICATION.md#international-institution-setup)
 are synthetic. Remaining acceptance covers school, coaching, university and vocational
