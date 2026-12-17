@@ -1,0 +1,29 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "width": 320,
+      "horizontalOverflow": false,
+      "unsupportedTemplatesHidden": true
+    },
+    {
+      "width": 393,
+      "horizontalOverflow": false,
+      "unsupportedTemplatesHidden": true
+    },
+    {
+      "width": 1024,
+      "horizontalOverflow": false,
+      "unsupportedTemplatesHidden": true
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "result": {
+    "operatingCountryOfferedForReview": "GB",
+    "savedRegulatoryCountryThroughUI": true,
+    "unsupportedDeepLinkHeld": true,
+    "indiaTemplatesAvailableAfterExplicitJurisdictionReview": 13
+  }
+}

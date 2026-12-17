@@ -1,0 +1,28 @@
+{
+  "checkpoint": "International institution setup · regulatory policy jurisdiction",
+  "environment": "Synthetic institutions, isolated PostgreSQL, compiled backend and loopback Expo web",
+  "preChange": {
+    "build": "987b985",
+    "passingExistingTests": 7,
+    "reproducedRegressions": ["New India pack accepted for a UK profile", "Unreviewed legacy India defaults shown after Australian Institution Setup"]
+  },
+  "tests": {
+    "backend": {
+      "passed": 46,
+      "skippedSimulationRuntime": 1,
+      "files": ["governance.integration.test.ts", "governance-decision-authority.integration.test.ts", "calendar-governance-http.integration.test.ts", "governance-decision-authority.test.ts", "requests.test.ts"]
+    },
+    "mobile": { "passed": 2406, "failed": 0 },
+    "authenticatedBrowser": { "passed": 1, "receipt": "browser-receipt.json", "viewportWidths": [320, 393, 1024], "colorScheme": "dark" }
+  },
+  "checksPassed": ["backend typecheck", "mobile typecheck", "backend build", "Expo web export", "build conformance revision 622"],
+  "verified": [
+    "Completed setup suggests a country for review without activating its regulatory policies.",
+    "Legacy profile clients can echo their previous packs when saving a different country. Newly requested incompatible packs are refused.",
+    "An exact pending review becomes ineligible to publish after a jurisdiction change and can return to draft. Direct draft and submission commands use the same scope check.",
+    "Published policy content, audiences and acknowledgements survive the profile change.",
+    "After selecting India in the reviewed school profile, the 13 existing policy families apply again."
+  ],
+  "notVerified": ["Device runtime and Simulation acceptance", "Any legal determination or new country pack"],
+  "preview": "The existing tester preview on port 8082 remained running without a release or restart."
+}

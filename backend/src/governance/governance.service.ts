@@ -8,7 +8,9 @@ import type { Database } from "../database/types.js";
 import { SchoolEventService } from "../school/school-event.service.js";
 import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from "../campus-model-core/human-agent-identity.port.js";
 import { publishedPolicyVersions } from "./published-policy-versions.js";
-import { policyFamilyApplicability } from "./policy-applicability.js";
+import { policyFamilyApplicability, regulatoryJurisdictionUnconfirmed, resolvePolicyPacks } from "./policy-applicability.js";
+import { assertCountryChange } from "../common/institution-country.js";
+import { readInstitutionPresentation } from "../institution-setup/institution-presentation.js";
 import { requireAdoptedFeeAuthority } from "./fee-authority-basis.js";
 import type {
   GovernanceAuthoritySourceReceipt,
@@ -349,11 +351,14 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
 
   async workspace(user: AuthUser, schoolId: string) {
     await this.admin(user, schoolId);
-    const [profile, school] = await Promise.all([
-      this.db.selectFrom("institution_regulatory_profiles").selectAll().where("school_id", "=", schoolId).executeTakeFirst(),
+    const [source, school] = await Promise.all([
+      this.db.selectFrom("institution_regulatory_profiles as profile").selectAll("profile")
+        .select(regulatoryJurisdictionUnconfirmed.as("jurisdiction_unconfirmed"))
+        .where("school_id", "=", schoolId).executeTakeFirst(),
       this.db.selectFrom("schools").select("timezone").where("id", "=", schoolId).executeTakeFirst(),
     ]);
-    if (!profile || !school) throw new NotFoundException("Institution regulatory profile is not initialised.");
+    if (!source || !school) throw new NotFoundException("Institution regulatory profile is not initialised.");
+    const { jurisdiction_unconfirmed, ...profile } = source;
     const familiesResult = await sql<Record<string, unknown>>`SELECT family.*,
         current.id AS current_version_id,current.version AS current_version,current.status AS current_status,
         current.summary AS current_summary,current.effective_on AS current_effective_on,current.review_due_on::text AS current_review_due_on,
@@ -374,7 +379,11 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
     const families = familiesResult.rows;
     const applicable = families.filter((item) => item.applicable === true);
     return {
-      profile, families, audits: audits.rows, timezone: school.timezone,
+      profile: jurisdiction_unconfirmed ? { ...profile, country_code: "" } : profile,
+      suggested_country_code: jurisdiction_unconfirmed
+        ? (await readInstitutionPresentation(this.db, schoolId))?.startingCountry ?? null
+        : null,
+      families, audits: audits.rows, timezone: school.timezone,
       authority: await this.authorityData(this.db, schoolId),
       metrics: {
         applicable: applicable.length,
@@ -458,7 +467,8 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
     const input = authorityDraftInput.parse(body);
     return this.db.transaction().execute(async (trx) => {
       await this.admin(user, schoolId, trx);
-      const profile = await trx.selectFrom("institution_regulatory_profiles").selectAll()
+      const profile = await trx.selectFrom("institution_regulatory_profiles as profile").selectAll("profile")
+        .select(regulatoryJurisdictionUnconfirmed.as("jurisdiction_unconfirmed"))
         .where("school_id", "=", schoolId).forUpdate().executeTakeFirst();
       if (!profile) throw new NotFoundException("Institution regulatory profile is not initialised.");
       const school = await trx.selectFrom("schools").select(["onboarding_model", "verification_status"])
@@ -477,7 +487,7 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
       const source = await trx.insertInto("institution_authority_sources").values({
         school_id: schoolId, code: "institution_foundation", title: input.authority_basis_title,
         source_kind: profile.institution_kind === "coaching" ? "owner_declaration" : "governing_instrument",
-        issuer: input.legal_operator_name, jurisdiction: [profile.district, profile.state_code, profile.country_code].filter(Boolean).join(", "),
+        issuer: input.legal_operator_name, jurisdiction: profile.jurisdiction_unconfirmed ? "" : [profile.district, profile.state_code, profile.country_code].filter(Boolean).join(", "),
         reference: input.authority_reference, provision: "", evidence_reference: input.authority_reference,
         verification_state: school.onboarding_model === "self_service_coaching" ? "self_attested" : "recorded",
         effective_from: executionNow().toISOString().slice(0, 10), effective_until: null,
@@ -600,9 +610,11 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
     return this.db.transaction().execute(async (trx) => {
       await this.admin(user, schoolId, trx);
       const input = profileInput.parse(body);
-      const kind = input.institution_kind === "hybrid" ? "school" : input.institution_kind;
-      const regionalPack = input.country_code === "IN" && kind !== "coaching" ? `india_${kind}_core` : `${kind}_core`;
-      const packs = input.capability_packs.length ? input.capability_packs : [regionalPack];
+      const current = await trx.selectFrom("institution_regulatory_profiles")
+        .select(["country_code", "institution_kind", "capability_packs", "revision"]).where("school_id", "=", schoolId).forUpdate().executeTakeFirst();
+      if (!current || current.revision !== input.expected_revision) throw new ConflictException("The institution profile changed. Reload and review it again.");
+      assertCountryChange(input.country_code, current.institution_kind === "unspecified" ? null : current.country_code);
+      const packs = resolvePolicyPacks(current, input);
       const updated = await trx.updateTable("institution_regulatory_profiles").set({
         institution_kind: input.institution_kind, country_code: input.country_code, state_code: input.state_code,
         district: input.district, management_kind: input.management_kind, delivery_mode: input.delivery_mode,
@@ -612,9 +624,26 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
         staff_count_band: input.staff_count_band, reviewed_on: input.reviewed_on, review_note: input.review_note, updated_by: user.id,
       }).where("school_id", "=", schoolId).where("revision", "=", input.expected_revision).returningAll().executeTakeFirst();
       if (!updated) throw new ConflictException("The institution profile changed. Reload and review it again.");
-      await this.audit(trx, user, schoolId, "governance.profile.updated", "regulatory_profile", null, { revision: updated.revision, institution_kind: updated.institution_kind, capability_packs: updated.capability_packs });
+      await this.audit(trx, user, schoolId, "governance.profile.updated", "regulatory_profile", null, { revision: updated.revision, institution_kind: updated.institution_kind,
+        country_code: updated.country_code, capability_packs: updated.capability_packs });
       return updated;
     });
+  }
+
+  private async lockPolicyProfile(db: Transaction<Database>, schoolId: string) {
+    const profile = await db.selectFrom("institution_regulatory_profiles").select("school_id")
+      .where("school_id", "=", schoolId).forShare().executeTakeFirst();
+    if (!profile) throw new NotFoundException("Institution regulatory profile is not initialised.");
+  }
+
+  private async assertApplicablePolicyFamily(db: Transaction<Database>, schoolId: string, familyId: string) {
+    const { rows: [family] } = await sql<{ applicable: boolean }>`
+      SELECT ${policyFamilyApplicability} AS applicable
+      FROM institution_policy_families family
+      JOIN institution_regulatory_profiles profile ON profile.school_id=family.school_id
+      WHERE family.school_id=${schoolId}::uuid AND family.id=${familyId}::uuid`.execute(db);
+    if (!family?.applicable) throw new ConflictException({ code: "governance.policy_family_unavailable",
+      message: "This policy template is unavailable for the current regulatory profile." });
   }
 
   async saveDraft(user: AuthUser, schoolId: string, code: string, body: unknown) {
@@ -622,8 +651,10 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
       await this.admin(user, schoolId, trx);
       const input = draftInput.parse(body);
       if (!/^[a-z][a-z0-9_]{2,63}$/.test(code)) throw new BadRequestException("Invalid policy code.");
+      await this.lockPolicyProfile(trx, schoolId);
       const family = await trx.selectFrom("institution_policy_families").selectAll().where("school_id", "=", schoolId).where("code", "=", code).forUpdate().executeTakeFirst();
       if (!family) throw new NotFoundException("Policy family was not found.");
+      await this.assertApplicablePolicyFamily(trx, schoolId, family.id);
       const active = await trx.selectFrom("institution_policy_versions").selectAll().where("family_id", "=", family.id).where("status", "in", ["draft", "in_review"]).orderBy("version", "desc").executeTakeFirst();
       if (active?.status === "in_review") throw new ConflictException("This policy is already in review. It must be published or rejected before editing.");
       let version;
@@ -645,10 +676,12 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
     return this.db.transaction().execute(async (trx) => {
       await this.admin(user, schoolId, trx);
       const input = revisionInput.parse(body); uuid.parse(versionId);
+      await this.lockPolicyProfile(trx, schoolId);
       const current = await trx.selectFrom("institution_policy_versions").selectAll().where("school_id", "=", schoolId).where("id", "=", versionId).forUpdate().executeTakeFirst();
       if (!current) throw new NotFoundException("Policy version was not found.");
       if (current.status !== "draft") throw new ConflictException("Only a draft can be submitted for review.");
       if (current.revision !== input.expected_revision) throw new ConflictException("The policy draft changed. Reload and review it again.");
+      await this.assertApplicablePolicyFamily(trx, schoolId, current.family_id);
       if (current.body_markdown.trim().length < 40 || current.summary.trim().length < 12) throw new BadRequestException("Add a meaningful summary and policy content before review.");
       const updated = await trx.updateTable("institution_policy_versions").set({ status: "in_review", submitted_by: user.id, submitted_at: executionNow(), review_note: "", review_override_reason: "", reviewed_by: null, reviewed_at: null, review_separation_met: null })
         .where("id", "=", versionId).where("revision", "=", input.expected_revision).returningAll().executeTakeFirst();
@@ -668,12 +701,14 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
     return this.db.transaction().execute(async (trx) => {
       await this.admin(user, schoolId, trx);
       const input = reviewInput.parse(body); uuid.parse(versionId);
+      await this.lockPolicyProfile(trx, schoolId);
       const current = await trx.selectFrom("institution_policy_versions").innerJoin("institution_policy_families", "institution_policy_families.id", "institution_policy_versions.family_id")
         .select(["institution_policy_versions.id", "institution_policy_versions.family_id", "institution_policy_versions.title", "institution_policy_versions.version", "institution_policy_versions.revision", "institution_policy_versions.status", "institution_policy_versions.submitted_by", "institution_policy_versions.audience_roles", "institution_policy_versions.effective_on", "institution_policy_families.risk_level", "institution_policy_families.code"])
         .where("institution_policy_versions.school_id", "=", schoolId).where("institution_policy_versions.id", "=", versionId).forUpdate().executeTakeFirst();
       if (!current) throw new NotFoundException("Policy version was not found.");
       if (current.status !== "in_review") throw new ConflictException("Only a policy in review can be decided.");
       if (current.revision !== input.expected_revision) throw new ConflictException("The review changed. Reload and review it again.");
+      if (input.decision === "publish") await this.assertApplicablePolicyFamily(trx, schoolId, current.family_id);
       const adminCount = await trx.selectFrom("school_memberships").select(({ fn }) => fn.countAll<number>().as("count")).where("school_id", "=", schoolId).where("role", "=", "admin").where("is_active", "=", true).executeTakeFirstOrThrow();
       const separated = current.submitted_by !== user.id;
       if (input.decision === "publish" && current.risk_level === "high" && !separated && Number(adminCount.count) > 1) throw new ForbiddenException("A different active administrator must review this high-risk policy.");

@@ -725,6 +725,26 @@ on this isolated database. Regional Events assertions use their own fixtures.
 Native UI, real payment providers and Simulation acceptance were outside
 the check. [Verification receipt](../artifacts/beta-polish-local/international-operations/regional-fees/verification.json).
 
+### Governance policy jurisdiction
+
+The preceding compiled build failed two tests. Its profile endpoint accepted
+an explicitly submitted India pack for a UK profile, and its workspace
+presented the seeded India default despite completed Australian Institution Setup.
+The current build passes both cases. It recalculates the pack carried by older
+editors, returns a pending out-of-scope review to draft, and retains the published
+policy and acknowledgement verbatim. Direct draft, submit and publish attempts
+outside the current profile are refused. A source drafted before confirming
+the regulatory jurisdiction leaves the jurisdiction blank.
+
+The authenticated Expo web test saved the suggested UK country through the
+existing regulatory profile editor. The register explained unavailable templates
+at 320, 393 and 1,024 pixels. A direct link offered no draft action. Confirming
+India activated the existing 13 school templates. Screenshots cover the country
+picker, empty register, held template and supported register. Both type checks,
+backend build and web export passed. Native and Simulation runtime acceptance
+were outside this check.
+[Verification receipt and captures](../artifacts/beta-polish-local/international-operations/regional-governance/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

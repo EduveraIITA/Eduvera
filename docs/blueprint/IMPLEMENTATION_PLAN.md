@@ -161,7 +161,11 @@ charges, paid events or optional RSVP invoices. Older institutions without
 a verified setup choice retain their INR ledger workflow. Sandbox checkout
 requires confirmed India for a new order. Existing INR records and exact
 command recovery retain their access checks. Fees remains paused in beta.
-Governance pack admission and wider multi-site operational coverage remain open.
+Governance asks an administrator to confirm the regulatory jurisdiction and
+recalculates carried policy packs. The same eligibility check protects the
+register and policy authoring, submission and publication. A scope change
+preserves published versions and acknowledgements and allows returning a
+pending review to draft. Wider multi-site operational coverage remains open.
 
 The two [phone-sized reviews and regression evidence](../VERIFICATION.md#international-institution-setup)
 are synthetic. Remaining acceptance covers school, coaching, university and vocational

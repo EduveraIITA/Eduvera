@@ -9,6 +9,7 @@ import { Alert } from '../ui/Alert';
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
 import { ChoiceMenu, ControlButton, Disclosure, Facts } from '../ui/DomainControls';
 import { TemporalField } from '../ui/TemporalField';
+import { CountryChoice } from '../ui/InstitutionGeographyFields';
 import { Button, Empty, Field, Loading, Notice, Page, Row, Section } from '../ui/components';
 import { useTheme } from '../ui/theme';
 import { SetupCommandStatus, useSetupCommand, type SetupWriter } from './SetupCommand';
@@ -25,9 +26,8 @@ const staffBands = [
   { value: '100_249', label: '100–249' }, { value: '250_plus', label: '250+' },
 ];
 const profileFieldExamples = {
-  country_code: 'e.g. IN',
-  state_code: 'e.g. MH',
-  district: 'e.g. Nagpur',
+  state_code: 'e.g. CA or MH',
+  district: 'e.g. Central district',
   recognition_reference: 'e.g. Recognition order 24/2026',
   affiliation_reference: 'e.g. Affiliation letter 08/2026',
 } as const;
@@ -59,7 +59,7 @@ function GovernanceWorkspaceScreen({ schoolId, href, onNavigate }: Props & { sch
     <SetupCommandStatus writer={writer} />{query.isError && data ? <Notice tone="warning" message="Latest governance records could not refresh. Your edits are kept; refresh successfully before saving." /> : null}
     {!data && query.isPending ? <Loading /> : !data && query.isError ? <Empty title="Governance could not load" message={query.error.message} onRetry={() => void query.refetch()} /> : data?.profile.school_id !== schoolId ? <Empty title="Institution source could not be verified" /> : selected ? family ? <PolicyEditor key={`${family.id}:${family.work_version_id ?? 'new'}`} family={family} writer={writer} onSaved={() => navigation.complete(`${base}?section=register`)} /> : <Empty title="Policy family is unavailable" /> : ruleId ? rule ? <Section title="Institution decision rule"><Facts items={[{ label: 'Status', value: label(rule.status) }, { label: 'Category', value: label(rule.category) }, { label: 'Initiation', value: rule.initiation_summary }, { label: 'Review', value: rule.review_summary }, { label: 'Decision', value: rule.decision_summary }, { label: 'Execution', value: rule.execution_summary }, { label: 'Decision mode', value: label(rule.decision_mode) }, { label: 'Conditions', value: rule.conditions_summary }, { label: 'Material fields', value: rule.material_fields.map(label).join(', ') }, { label: 'Decision office', value: rule.decision_office_title ?? 'None recorded' }, { label: 'Decision body', value: rule.decision_body_title ?? 'None recorded' }, { label: 'Mandate', value: `${rule.mandate_title ?? 'None recorded'}${rule.mandate_status ? ` · ${rule.mandate_status}` : ''}` }, { label: 'Effective', value: effectiveWindow(rule.effective_from, rule.effective_until, data.timezone) }]} /><Notice message="A suggested rule does not grant decision authority. The owning workflow must verify current mandates." /></Section> : <Empty title="Decision rule is unavailable" /> : <>
       <ChoiceMenu showLabel label="Governance section" value={section} options={options(['authority', 'register', 'profile', 'history'])} onChange={value => go(value)} disabled={writer.busy} />
-      {section === 'profile' ? <RegulatoryProfileEditor key={data.profile.school_id} profile={data.profile} writer={writer} onSaved={() => navigation.complete(`${base}?section=register`)} /> : section === 'history' ? <Section title="Governance history">{data.audits.length ? data.audits.map(audit => <Disclosure key={audit.id} title={`${auditLabel(audit.action)} · ${workspaceDateLabel(audit.created_at, { time: true, timeZone: data.timezone })}`}><Facts items={[{ label: 'Recorded by', value: `${audit.first_name} ${audit.last_name}`.trim() }, { label: 'Record', value: label(audit.target_type) }, ...Object.entries(audit.metadata).filter(([key, value]) => ['version', 'revision', 'reason', 'institution_kind', 'source_state', 'legal_operator_name'].includes(key) && ['string', 'number'].includes(typeof value)).map(([key, value]) => ({ label: label(key), value: String(value) }))]} /></Disclosure>) : <Empty title="No governance history recorded" />}</Section> : section === 'register' ?
+      {section === 'profile' ? <RegulatoryProfileEditor key={data.profile.school_id} profile={data.profile} suggestedCountry={data.suggested_country_code} writer={writer} onSaved={() => navigation.complete(`${base}?section=register`)} /> : section === 'history' ? <Section title="Governance history">{data.audits.length ? data.audits.map(audit => <Disclosure key={audit.id} title={`${auditLabel(audit.action)} · ${workspaceDateLabel(audit.created_at, { time: true, timeZone: data.timezone })}`}><Facts items={[{ label: 'Recorded by', value: `${audit.first_name} ${audit.last_name}`.trim() }, { label: 'Record', value: label(audit.target_type) }, ...Object.entries(audit.metadata).filter(([key, value]) => ['version', 'revision', 'reason', 'institution_kind', 'source_state', 'legal_operator_name'].includes(key) && ['string', 'number'].includes(typeof value)).map(([key, value]) => ({ label: label(key), value: String(value) }))]} /></Disclosure>) : <Empty title="No governance history recorded" />}</Section> : section === 'register' ?
         <PolicyRegister families={data.families} metrics={data.metrics} busy={writer.busy} onPolicy={id => go('register', 'policy', id)} onReviewProfile={() => go('profile')} />
       : <>
         <Notice message="App access and the descriptive organization chart do not create institutional decision authority." />
@@ -75,18 +75,20 @@ function GovernanceWorkspaceScreen({ schoolId, href, onNavigate }: Props & { sch
 }
 function PolicyRegister({ families, metrics, busy, onPolicy, onReviewProfile }: { families: GovernanceWorkspace['families']; metrics: GovernanceWorkspace['metrics']; busy: boolean; onPolicy(id: string): void; onReviewProfile(): void }) {
   const matchingFamilies = families.filter(item => item.applicable);
-  const otherFamilies = families.filter(item => !item.applicable);
+  const retainedFamilies = families.filter(item => !item.applicable && (item.work_version_id || item.current_version_id));
   return <>
-    <Facts items={[{ label: 'Applicable', value: String(metrics.applicable) }, { label: 'Published', value: String(metrics.published) }, { label: 'In review', value: String(metrics.in_review) }, { label: 'Review due', value: String(metrics.review_due) }]} />
-    <Section title="Applicable policy register">
+    {matchingFamilies.length ? <>
+      <Facts items={[{ label: 'Applicable', value: String(metrics.applicable) }, { label: 'Published', value: String(metrics.published) }, { label: 'In review', value: String(metrics.in_review) }, { label: 'Review due', value: String(metrics.review_due) }]} />
+      <Section title="Applicable policy register">
       {matchingFamilies.map(item => <Row key={item.id} title={item.title} detail={`${label(item.category)} · ${item.risk_level === 'high' ? 'Independent review may be required' : 'Standard review'}`} status={item.work_status ? `${label(item.work_status)} · version ${item.work_version}` : item.current_version ? `Published · version ${item.current_version}` : 'No approved version'} onPress={() => onPolicy(item.id)} />)}
-      {families.length === 0 ? <Empty title="No policy families are available" /> : null}
-      {otherFamilies.length > 0 && matchingFamilies.length === 0 ? <>
-        <Empty title="No policy families match this institution profile" />
-        <Button title="Review institution profile" kind="secondary" disabled={busy} onPress={onReviewProfile} />
-      </> : null}
-    </Section>
-    {otherFamilies.length > 0 ? <Disclosure title="Other policy families">{otherFamilies.map(item => <Row key={item.id} title={item.title} detail="Not applicable to the current institution profile" onPress={() => onPolicy(item.id)} />)}</Disclosure> : null}
+      </Section>
+    </> : <>
+      <Empty title={families.length ? 'No policy templates match this regulatory profile' : 'No policy families are available'} />
+      {families.length ? <Button title="Review institution profile" kind="secondary" disabled={busy} onPress={onReviewProfile} /> : null}
+    </>}
+    {retainedFamilies.length ? <Disclosure title="Existing policies outside the current profile">{retainedFamilies.map(item =>
+      <Row key={item.id} title={item.title} detail={item.work_status ? `Saved ${label(item.work_status).toLowerCase()}` : `Published · version ${item.current_version}`} onPress={() => onPolicy(item.id)} />
+    )}</Disclosure> : null}
   </>;
 }
 function AuthorityDraft({ writer, onSaved }: { writer: SetupWriter; onSaved(): void }) {
@@ -104,11 +106,18 @@ function PolicyEditor({ family, writer, onSaved }: { family: PolicyFamily; write
   const edited = title !== (source.work_title ?? source.title) || summary !== (source.work_summary ?? source.current_summary ?? '') || body !== (source.work_body_markdown ?? '') || JSON.stringify(roles) !== JSON.stringify(source.work_audience_roles ?? source.default_audiences) || ack !== (source.work_requires_acknowledgement ?? source.default_requires_acknowledgement) || effective !== (source.work_effective_on ?? '') || reviewDue !== (source.work_review_due_on ?? '') || note !== (source.work_source_note ?? '') || !!reviewNote || !!override;
   useScreenExitGuard({ dirty: !saved && !writer.pending && edited, message: 'Discard unsaved policy changes?' });
   const run = (operation: 'policyDraft' | 'policySubmit' | 'policyReview', values: Record<string, unknown>) => { void writer.run({ operation, resource: operation === 'policyDraft' ? source.code : source.work_version_id!, method: 'POST', body: values, proof: { familyId: source.id, ...(source.work_version_id ? { versionId: source.work_version_id } : {}) } }).then(result => { if (result) { setSaved(true); onSaved(); } }); };
+  if (!family.applicable && !reviewing) return <>
+    <Notice message="This policy template is unavailable for the current regulatory profile." />
+    {source.current_version ? <Facts items={[{ label: 'Published version', value: String(source.current_version) }]} /> : null}
+    {source.work_version ? <Section title={source.work_title ?? 'Saved draft'}>
+      <Text selectable style={{ color: colors.ink }}>{source.work_summary}{'\n\n'}{source.work_body_markdown}</Text>
+    </Section> : null}
+  </>;
   return <>
     {stale ? <Notice tone="warning" message="This policy source changed. Return to the register and reopen its current version. Your local draft is kept until you leave." /> : null}
-    <Notice message={family.guidance} /><Facts items={[{ label: 'Work version', value: source.work_version ? `${source.work_version} · ${label(source.work_status ?? '')} · revision ${source.work_revision}` : 'New draft' }, { label: 'Published version', value: source.current_version ? String(source.current_version) : 'None' }, { label: 'Review', value: source.risk_level === 'high' ? 'High risk; independent review rules apply' : 'Standard review' }]} />
-    <Disclosure title="Sources and institution guidance">{family.source_references.map(reference => <Text selectable key={reference.url} style={{ color: colors.ink }}>{reference.label}{'\n'}{reference.url}</Text>)}</Disclosure>
-    {reviewing ? <><Text style={{ color: colors.ink, fontSize: 16, lineHeight: 25 }} selectable>{source.work_summary}{'\n\n'}{source.work_body_markdown}</Text><Facts items={[{ label: 'Audience', value: (source.work_audience_roles ?? []).map(label).join(', ') }, { label: 'Acknowledgement', value: source.work_requires_acknowledgement ? 'Required' : 'Not required' }, { label: 'Effective', value: source.work_effective_on ? workspaceDateLabel(source.work_effective_on) : 'Publication day' }, { label: 'Review due', value: source.work_review_due_on ? workspaceDateLabel(source.work_review_due_on) : 'Not set' }, { label: 'Institution source note', value: source.work_source_note ?? '' }]} />{source.work_submitted_by === user?.id ? <Notice tone="warning" message="You submitted this version. Publication requires an explicit exception reason; high-risk policies may require another administrator. The service rechecks review authority." /> : null}<Field label="Review decision note" value={reviewNote} onChangeText={setReviewNote} multiline maxLength={1000} editable={!locked} /><Field label="Same-author exception reason, if applicable" value={override} onChangeText={setOverride} multiline maxLength={1000} editable={!locked} />{(['publish', 'reject'] as const).map(decision => <Button key={decision} title={decision === 'publish' ? 'Review and publish this version' : 'Return for changes'} kind={decision === 'reject' ? 'secondary' : 'primary'} disabled={locked || reviewNote.trim().length < 5 || decision === 'publish' && source.work_submitted_by === user?.id && override.trim().length < 20} onPress={() => Alert.alert(decision === 'publish' ? 'Publish this exact version?' : 'Return this version to draft?', `${source.work_title}\nVersion ${source.work_version} · revision ${source.work_revision}\n${reviewNote.trim()}`, [{ text: 'Cancel', style: 'cancel' }, { text: decision === 'publish' ? 'Publish' : 'Return to draft', onPress: () => run('policyReview', { decision, expected_revision: source.work_revision, note: reviewNote.trim(), override_reason: override.trim() }) }])} />)}</> : <Section title="Policy draft">
+    <Notice message={family.applicable ? family.guidance : 'This policy template is unavailable for the current regulatory profile.'} /><Facts items={[{ label: 'Work version', value: source.work_version ? `${source.work_version} · ${label(source.work_status ?? '')} · revision ${source.work_revision}` : 'New draft' }, { label: 'Published version', value: source.current_version ? String(source.current_version) : 'None' }, { label: 'Review', value: source.risk_level === 'high' ? 'High risk; independent review rules apply' : 'Standard review' }]} />
+    {family.applicable ? <Disclosure title="Sources and institution guidance">{family.source_references.map(reference => <Text selectable key={reference.url} style={{ color: colors.ink }}>{reference.label}{'\n'}{reference.url}</Text>)}</Disclosure> : null}
+    {reviewing ? <><Text style={{ color: colors.ink, fontSize: 16, lineHeight: 25 }} selectable>{source.work_summary}{'\n\n'}{source.work_body_markdown}</Text><Facts items={[{ label: 'Audience', value: (source.work_audience_roles ?? []).map(label).join(', ') }, { label: 'Acknowledgement', value: source.work_requires_acknowledgement ? 'Required' : 'Not required' }, { label: 'Effective', value: source.work_effective_on ? workspaceDateLabel(source.work_effective_on) : 'Publication day' }, { label: 'Review due', value: source.work_review_due_on ? workspaceDateLabel(source.work_review_due_on) : 'Not set' }, { label: 'Institution source note', value: source.work_source_note ?? '' }]} />{family.applicable && source.work_submitted_by === user?.id ? <Notice tone="warning" message="You submitted this version. Publication requires an explicit exception reason; high-risk policies may require another administrator. The service rechecks review authority." /> : null}<Field label="Review decision note" value={reviewNote} onChangeText={setReviewNote} multiline maxLength={1000} editable={!locked} />{family.applicable ? <Field label="Same-author exception reason, if applicable" value={override} onChangeText={setOverride} multiline maxLength={1000} editable={!locked} /> : null}{(['publish', 'reject'] as const).filter(decision => decision === 'reject' || family.applicable).map(decision => <Button key={decision} title={decision === 'publish' ? 'Review and publish this version' : 'Return for changes'} kind={decision === 'reject' ? 'secondary' : 'primary'} disabled={locked || reviewNote.trim().length < 5 || decision === 'publish' && source.work_submitted_by === user?.id && override.trim().length < 20} onPress={() => Alert.alert(decision === 'publish' ? 'Publish this exact version?' : 'Return this version to draft?', `${source.work_title}\nVersion ${source.work_version} · revision ${source.work_revision}\n${reviewNote.trim()}`, [{ text: 'Cancel', style: 'cancel' }, { text: decision === 'publish' ? 'Publish' : 'Return to draft', onPress: () => run('policyReview', { decision, expected_revision: source.work_revision, note: reviewNote.trim(), override_reason: override.trim() }) }])} />)}</> : <Section title="Policy draft">
       <Field label="Policy title" value={title} onChangeText={setTitle} maxLength={180} editable={!locked} />
       <Field label="Summary" placeholder="e.g. Who this policy covers and when it applies" value={summary} onChangeText={setSummary} multiline maxLength={600} editable={!locked} />
       <Field label="Policy text" placeholder="e.g. Report concerns to the designated office for review." value={body} onChangeText={setBody} multiline maxLength={50000} editable={!locked} />
@@ -120,23 +129,25 @@ function PolicyEditor({ family, writer, onSaved }: { family: PolicyFamily; write
     </Section>}
   </>;
 }
-function RegulatoryProfileEditor({ profile, writer, onSaved }: { profile: RegulatoryProfile; writer: SetupWriter; onSaved(): void }) {
+function RegulatoryProfileEditor({ profile, suggestedCountry, writer, onSaved }: { profile: RegulatoryProfile; suggestedCountry?: string | null; writer: SetupWriter; onSaved(): void }) {
   const { colors } = useTheme();
-  const [source] = useState(profile), [draft, setDraft] = useState(profile), [education, setEducation] = useState(profile.education_levels.join(', ')), [regulators, setRegulators] = useState(profile.regulator_codes.join(', ')), [saved, setSaved] = useState(false);
+  const [source] = useState(() => ({ ...profile, country_code: profile.country_code || suggestedCountry || '' }));
+  const [draft, setDraft] = useState(source), [education, setEducation] = useState(profile.education_levels.join(', ')), [regulators, setRegulators] = useState(profile.regulator_codes.join(', ')), [saved, setSaved] = useState(false);
   const stale = profile.revision !== source.revision, locked = writer.locked || stale, changed = JSON.stringify(draft) !== JSON.stringify(source) || education !== source.education_levels.join(', ') || regulators !== source.regulator_codes.join(', ');
   useScreenExitGuard({ dirty: !saved && !writer.pending && changed, message: 'Discard this unsaved regulatory profile?' });
   const set = <K extends keyof RegulatoryProfile>(key: K, value: RegulatoryProfile[K]) => setDraft(current => ({ ...current, [key]: value }));
   const levels = list(education), codes = list(regulators, true);
   const missing = draft.institution_kind === 'unspecified' ? 'Choose an institution type.'
-    : !/^[A-Z]{2}$/.test(draft.country_code) ? 'Enter a two-letter country code, such as IN.'
+    : !/^[A-Z]{2}$/.test(draft.country_code) ? 'Choose the regulatory country or territory.'
     : !levels.length ? 'Add at least one education level.'
     : levels.length > 12 || levels.some(value => !/^[a-z][a-z0-9_]{1,39}$/.test(value)) ? 'Use up to 12 education level codes, such as primary or secondary, separated by commas.'
     : codes.length > 12 || codes.some(value => value.length > 48) ? 'Use up to 12 board or regulator codes, each no more than 48 characters.'
     : draft.reviewed_on && !setupDay(draft.reviewed_on) ? 'Choose a valid review date.' : '';
-  return <Section title="Institution regulatory profile"><Notice message="This profile determines policy applicability. It is not a recognition or affiliation certificate. Enabled capability packs are retained from current institution setup." />{stale ? <Notice tone="warning" message="The profile changed elsewhere. Reopen the current profile before saving." /> : null}
+  return <Section title="Institution regulatory profile"><Notice message="Confirm the country or territory that governs your institution’s policies." />{stale ? <Notice tone="warning" message="The profile changed elsewhere. Reopen the current profile before saving." /> : null}
+    <CountryChoice label="Regulatory country or territory" value={draft.country_code} onChange={value => set('country_code', value)} disabled={locked} />
     <ChoiceMenu showLabel label="Institution type" value={draft.institution_kind} options={options(['school', 'college', 'coaching', 'hybrid'])} onChange={value => set('institution_kind', value as RegulatoryProfile['institution_kind'])} disabled={locked} />
     <ChoiceMenu showLabel label="Management" value={draft.management_kind} options={options(['government', 'government_aided', 'private_unaided', 'trust_society', 'corporate', 'other'])} onChange={value => set('management_kind', value as RegulatoryProfile['management_kind'])} disabled={locked} />
-    {(['country_code', 'state_code', 'district', 'recognition_reference', 'affiliation_reference'] as const).map(key => <Field key={key} label={label(key)} placeholder={profileFieldExamples[key]} value={draft[key]} onChangeText={value => set(key, key.endsWith('_code') ? value.toUpperCase() : value)} maxLength={key === 'country_code' ? 2 : key === 'state_code' ? 12 : key === 'district' ? 120 : 180} editable={!locked} />)}
+    {(['state_code', 'district', 'recognition_reference', 'affiliation_reference'] as const).map(key => <Field key={key} label={label(key)} placeholder={profileFieldExamples[key]} value={draft[key]} onChangeText={value => set(key, key.endsWith('_code') ? value.toUpperCase() : value)} maxLength={key === 'state_code' ? 12 : key === 'district' ? 120 : 180} editable={!locked} />)}
     <ChoiceMenu showLabel label="Delivery mode" value={draft.delivery_mode} options={options(['in_person', 'online', 'hybrid'])} onChange={value => set('delivery_mode', value as RegulatoryProfile['delivery_mode'])} disabled={locked} />
     <Field label="Education levels, separated by commas" placeholder="e.g. primary, secondary" value={education} onChangeText={setEducation} editable={!locked} />
     <Field label="Board, regulator or university codes, separated by commas" placeholder="e.g. CBSE" value={regulators} onChangeText={setRegulators} editable={!locked} />

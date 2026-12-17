@@ -53,8 +53,26 @@ decision-matter records establish the source-backed route; technical access rema
 - Staff-count band and enabled capability packs.
 - Optimistic revision, actor history and institution-scoped audit.
 
-An empty or incomplete profile is shown as **review required**. The application never infers
-recognition, affiliation or legal compliance from timetable/enrolment data.
+An empty or incomplete profile is shown as **review required**. The country selected
+in Institution Setup can prefill an unconfirmed regulatory profile for review. It
+does not itself choose an active pack or establish authority. A neutral progressive
+profile and an unreviewed legacy India default contradicted by completed Institution
+Setup require a regulatory country decision. Previously reviewed regulatory
+jurisdictions and legacy India defaults with no contradictory choice retain their
+existing behaviour. Recognition and affiliation still depend on the institution’s
+source review.
+
+The policy register matches enabled families by institution kind, selected pack
+and supported jurisdiction. The same check applies to drafting, submitting and
+publishing. India packs require a regulatory country of India. Older profile
+clients can echo existing packs when the country changes. The service removes
+incompatible retained packs and recalculates the default. It refuses a newly
+submitted incompatible pack. Other compatible packs retain their selection.
+A pending review outside the current profile can return to draft. Published
+versions, their audiences and exact acknowledgement records remain under the
+institution’s existing policy lifecycle. The register shows retained work
+separately when the template no longer applies. Work identifies the mismatch
+when a pending review still needs a decision.
 
 ### Policy lifecycle
 

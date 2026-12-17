@@ -2092,12 +2092,14 @@ export class RequestsService {
       `.execute(transaction),
       sql<StaffActionRow>`
         SELECT version.id,family.id AS target_id,version.title,version.summary AS detail,
-          'Policy review needed'::text AS status_label,version.review_due_on AS due_at,
+          CASE WHEN ${policyFamilyApplicability} THEN 'Policy review needed'
+            ELSE 'Regulatory profile no longer matches' END::text AS status_label,version.review_due_on AS due_at,
           version.submitted_at AS occurs_at,version.created_at,
           (version.review_due_on IS NOT NULL AND version.review_due_on<=current_date)::boolean AS urgent,
           family.category::text AS subject_label
         FROM institution_policy_versions version
-        JOIN institution_policy_families family ON family.id=version.family_id
+        JOIN institution_policy_families family ON family.id=version.family_id AND family.school_id=version.school_id
+        JOIN institution_regulatory_profiles profile ON profile.school_id=version.school_id
         WHERE version.school_id=${scope.school_id}::uuid AND version.status='in_review'
         ORDER BY version.submitted_at,version.id
       `.execute(transaction),

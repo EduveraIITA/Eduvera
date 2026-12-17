@@ -171,4 +171,74 @@ suite("institution governance and policy lifecycle against disposable PostgreSQL
     expect(outbox.rows.map((row) => row.event_type)).toEqual(expect.arrayContaining(["governance.policy.submitted", "governance.policy.published", "governance.policy.acknowledged"]));
     expect(JSON.stringify(outbox.rows)).not.toContain("protected reporting channel");
   });
+  it("refuses a foreign pack, halts pending publication, and keeps the exact acknowledged policy", async () => {
+    const before = await request(adminCookies, path("workspace"));
+    const pending = before.data.families.find((family: { code: string }) => family.code === "child_protection");
+    const submitPath = path(`policy-versions/${pending.work_version_id}/submit`);
+    const submitted = await request(adminCookies, submitPath, { expected_revision: pending.work_revision });
+    expect(submitted.status).toBe(201);
+    const libraryBefore = await request(staffCookies, path("policies"));
+    const historical = libraryBefore.data.policies.find((item: { id: string }) => item.id === versionId);
+    expect(historical.acknowledgement_id).toBeTruthy();
+    const profile = { ...before.data.profile, country_code: "GB", state_code: "ENG", district: "London",
+      expected_revision: before.data.profile.revision };
+    const wrongPack = await request(adminCookies, path("profile"), { ...profile, capability_packs: ["india_college_core"] }, "PATCH");
+    expect(wrongPack.status).toBe(400);
+    expect(JSON.stringify(wrongPack.data)).toContain("governance.policy_pack_country_mismatch");
+    expect((await request(adminCookies, path("profile"), { ...profile, country_code: "ZZ" }, "PATCH")).status).toBe(400);
+    const updated = await request(adminCookies, path("profile"), profile, "PATCH");
+    expect(updated.status).toBe(200);
+    expect(updated.data).toMatchObject({ country_code: "GB", capability_packs: ["school_core"], revision: profile.expected_revision + 1 });
+
+    const workspace = await request(adminCookies, path("workspace"));
+    expect(workspace.data.metrics.applicable).toBe(0);
+    expect(workspace.data.families).toContainEqual(expect.objectContaining({
+      code: "child_protection", applicable: false, current_version_id: versionId, work_version_id: pending.work_version_id,
+    }));
+    const reviewPath = path(`policy-versions/${pending.work_version_id}/review`);
+    const publication = { decision: "publish", expected_revision: submitted.data.revision,
+      note: "Attempt publication with a changed jurisdiction.", override_reason: "The only current administrator reviewed the submitted policy." };
+    const refused = await request(adminCookies, reviewPath, publication);
+    expect(refused.status).toBe(409);
+    expect(JSON.stringify(refused.data)).toContain("governance.policy_family_unavailable");
+    expect((await request(staffCookies, reviewPath, publication)).status).toBe(403);
+    expect((await request(staffCookies, path("policies"))).data.policies).toContainEqual(historical);
+
+    const returned = await request(adminCookies, reviewPath, { ...publication, decision: "reject" });
+    expect(returned.data.status).toBe("draft");
+    expect((await request(adminCookies, submitPath, { expected_revision: returned.data.revision })).status).toBe(409);
+    const unrelatedTemplate = workspace.data.families.find((family: { code: string }) => family.code !== "child_protection");
+    const newDraft = await request(adminCookies, path(`policies/${unrelatedTemplate.code}/draft`), {
+      title: "Foreign template draft", summary: "A draft should be refused for this profile.",
+      body_markdown: "No new governance work should be created from a template for a different regulatory context.",
+      audience_roles: ["staff"], requires_acknowledgement: false, effective_on: null, review_due_on: null, source_note: "",
+    });
+    expect(newDraft.status).toBe(409);
+    expect((await request(staffCookies, path("policies"))).data.policies).toContainEqual(historical);
+  });
+
+  it("asks for regulatory review when an unreviewed legacy India default conflicts with completed setup", async () => {
+    const legacySchool = (await pool.query<{ id: string }>("INSERT INTO schools(name,code) VALUES('Legacy setup institution',$1) RETURNING id",
+      [`legacy-${suffix.slice(0, 12)}`])).rows[0]!.id;
+    const check = `schools/${legacySchool}/governance`;
+    await pool.query("INSERT INTO school_memberships(school_id,user_id,role) VALUES($1,$2,'admin')", [legacySchool, adminId]);
+    await pool.query(`INSERT INTO progressive_onboarding_workspaces(school_id,owner_user_id,first_setup_status,first_setup_config)
+      VALUES($1,$2,'complete','{"country_code":"AU"}')`, [legacySchool, adminId]);
+    await linkFixtureStaffIdentity(db, { school_id: legacySchool, user_id: adminId, owner_user_id: adminId });
+    expect((await request(adminCookies, "auth/active-school/", { school_id: legacySchool })).status).toBe(200);
+    const pending = await request(adminCookies, `${check}/workspace/`);
+    expect(pending.status).toBe(200);
+    expect(pending.data).toMatchObject({ profile: { country_code: "" }, suggested_country_code: "AU", metrics: { applicable: 0 } });
+    const authority = await request(adminCookies, `${check}/authority/draft/`, {
+      legal_operator_name: "Australian learning trust", lead_officeholder_name: "Meera Kapoor", lead_is_current_user: true,
+      authority_basis_title: "Learning trust charter", authority_reference: "AUS-GOV-1",
+    });
+    expect(authority.status, JSON.stringify(authority.data)).toBe(201);
+    expect(authority.data.sources).toContainEqual(expect.objectContaining({ code: "institution_foundation", jurisdiction: "" }));
+    const confirmed = await request(adminCookies, `${check}/profile/`, {
+      ...pending.data.profile, country_code: "AU", expected_revision: pending.data.profile.revision,
+    }, "PATCH");
+    expect(confirmed.data).toMatchObject({ country_code: "AU", capability_packs: ["school_core"] });
+  });
+
 });

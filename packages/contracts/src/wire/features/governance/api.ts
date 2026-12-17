@@ -31,6 +31,7 @@ export interface PolicyFamily {
 
 export interface GovernanceWorkspace {
   timezone?: string;
+  suggested_country_code?: string | null;
   profile: RegulatoryProfile; families: PolicyFamily[];
   metrics: { applicable: number; published: number; in_review: number; review_due: number };
   audits: Array<{ id: string; action: string; target_type: string; metadata: Record<string, unknown>; created_at: string; first_name: string; last_name: string }>;
