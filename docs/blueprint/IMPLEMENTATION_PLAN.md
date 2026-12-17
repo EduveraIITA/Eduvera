@@ -423,6 +423,8 @@ recorded descendants of a building. Accommodation choices survive room-editor
 changes and show the campus path and code when selecting rooms and exact bed
 items. New Accommodation stays use the selected room's campus clock for
 planning and retain that clock for saved dates and later end changes.
+Resources issue and due-date review use the selected item's campus clock.
+The accepted clock follows the loan through later catalogue changes.
 Governance effective dates use the same date labels as Calendar and history.
 Dining presents venue-local serving hours and uses campus-qualified places.
 A reviewed one-time serving date retains its venue clock after site changes.

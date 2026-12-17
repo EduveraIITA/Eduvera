@@ -3,7 +3,7 @@ import { lendingItemInput } from '../institution-setup/lending-item.contracts.js
 const uuid=z.uuid();
 export const resourceLoanCommand=z.object({command_id:uuid,expected_revision:z.number().int().nonnegative()});
 export const resourceLoanIssue=resourceLoanCommand.extend({expected_revision:z.literal(0),holding_id:uuid,borrower_person_id:uuid,
- due_at:z.iso.datetime({offset:true}),custody_confirmed:z.literal(true),custody_purpose:z.string().trim().min(5).max(500),
+ due_at:z.iso.datetime({offset:true}),expected_item_timezone:z.string().min(1).max(80).optional(),custody_confirmed:z.literal(true),custody_purpose:z.string().trim().min(5).max(500),
  accommodation_source:z.object({stay_id:uuid,revision:z.number().int().positive()}).strict().optional(),
  components:z.array(z.object({label:z.string().trim().min(1).max(160),quantity:z.number().int().min(1).max(100)}).strict()).max(20).default([])}).strict();
 export const resourceLoanReturn=resourceLoanCommand.extend({observed_at:z.iso.datetime({offset:true}),reason:z.string().trim().max(1000).default(''),

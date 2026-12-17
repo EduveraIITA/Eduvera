@@ -1,0 +1,56 @@
+{
+  "feature": "Resources due-date clock",
+  "baseline": "e811269",
+  "environment": "Ordinary running application, isolated synthetic PostgreSQL 17 and isolated HTTPS browser origin",
+  "baselineCheck": {
+    "suite": "resource-loans-http.integration.test.ts",
+    "failed": 1,
+    "failure": "An issue picker choice identified the Honolulu campus but gave no time zone"
+  },
+  "database": {
+    "migration": 373,
+    "firstApplied": 1,
+    "repeatApplied": 0,
+    "historicalRowsRewritten": false
+  },
+  "backend": {
+    "passed": 39,
+    "suites": [
+      "resource-loans-http.integration.test.ts",
+      "resource-loans.integration.test.ts",
+      "resource-custody-continuity.integration.test.ts",
+      "resource-loans.contracts.test.ts",
+      "retained-resource-writes-http.integration.test.ts",
+      "accommodation-allocation.integration.test.ts"
+    ],
+    "compiledHttpFinalRerun": 3,
+    "typecheck": "passed",
+    "build": "passed",
+    "standardBuildLockRevision": 636,
+    "tested": [
+      "Stale reviewed clock fails before a loan exists",
+      "Replay works after the item campus clock changes",
+      "Borrower can read their own current deadline and cannot revise it",
+      "Original client omission preserves the deadline and exact replay",
+      "Due change keeps the clock and records both dates"
+    ]
+  },
+  "mobile": {
+    "passed": 2411,
+    "typecheck": "passed",
+    "exports": {
+      "web": "passed",
+      "ios": "passed",
+      "android": "passed"
+    },
+    "productionWebExportVerifier": "passed",
+    "nativeRuntime": "not run"
+  },
+  "browser": "browser-receipt.json",
+  "scope": {
+    "simulationRuntime": "out of scope",
+    "preview8082": "kept separate",
+    "production": "not run"
+  },
+  "implementationReference": "https://www.postgresql.org/docs/17/explicit-locking.html"
+}

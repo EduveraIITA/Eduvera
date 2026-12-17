@@ -27,7 +27,7 @@ const work=async(session:IsolatedHttpSession,id:string)=>(await session.json<Man
   .work.items.filter(item=>item.source?.kind==="resource_loan_question" && item.source.id===id);
 
 describe.runIf(enabled)("Resources through the ordinary authenticated API",()=>{
-  beforeAll(()=>app.start(sourceUrl),30_000);
+  beforeAll(()=>app.start(sourceUrl,process.env.RESOURCE_LOANS_HTTP_COMPILED_ROOT ? {compiledRoot:process.env.RESOURCE_LOANS_HTTP_COMPILED_ROOT} : {}),30_000);
   afterAll(async()=>{await app.stop();await database.destroy();},10_000);
 
   it("disambiguates duplicate rooms and equipment before paging in Repairs and Resources",async()=>{
@@ -38,13 +38,13 @@ describe.runIf(enabled)("Resources through the ordinary authenticated API",()=>{
     await owner.login(fixture.owner.email,password,fixture.schoolId);
     await reporter.login(fixture.learner.actor.email,password,fixture.schoolId);
     const base=`/api/v1/schools/${fixture.schoolId}`,setup=`${base}/institution-setup`;
-    const makeBranch=async(name:string,code:string)=>{
-      const campus=await owner.json<{id:string}>(`${setup}/campuses/`,"POST",{name,code,campus_type:"branch"});
+    const makeBranch=async(name:string,code:string,timezone:string)=>{
+      const campus=await owner.json<{id:string;revision:number}>(`${setup}/campuses/`,"POST",{name,code,campus_type:"branch",timezone});
       const building=await owner.json<{id:string}>(`${setup}/spaces/`,"POST",{campus_id:campus.id,name:`${name} Block`,code:"BLOCK",kind:"building"});
       const room=await owner.json<{id:string}>(`${setup}/spaces/`,"POST",{campus_id:campus.id,parent_space_id:building.id,name:"Room 101",code:`${code}-101`,kind:"classroom"});
       return {campus,room};
     };
-    const north=await makeBranch("North Campus","NORTH"),south=await makeBranch("South Campus","SOUTH");
+    const north=await makeBranch("North Campus","NORTH","Europe/London"),south=await makeBranch("South Campus","SOUTH","Pacific/Honolulu");
     const type=await owner.json<{id:string}>(`${setup}/resource-types/`,"POST",{
       code:"PROJECTOR",name:"Projector",category:"display",tracking_mode:"individual",unit_label:"items",
     });
@@ -72,7 +72,7 @@ describe.runIf(enabled)("Resources through the ordinary authenticated API",()=>{
       holdings:[],pagination:{holdings_total:1},
     });
     expect(await owner.json(`${resources}?search=South+Campus+Block`)).toMatchObject({
-      holdings:[{id:southItem.id,location_label:southTrail,location_code:"SOUTH-101"}],pagination:{holdings_total:1},
+      holdings:[{id:southItem.id,location_label:southTrail,location_code:"SOUTH-101",timezone:"Pacific/Honolulu"}],pagination:{holdings_total:1},
     });
     expect(await owner.json(`${resources}?search=SERIAL-QA-NORTH`)).toMatchObject({
       holdings:[{id:northItem.id,location_code:"NORTH-101"}],pagination:{holdings_total:1},
@@ -115,10 +115,36 @@ describe.runIf(enabled)("Resources through the ordinary authenticated API",()=>{
     expect(await owner.json(`${resourcesList}?view=items&search=SOUTH-101&page=2`)).toMatchObject({
       items:[],pagination:{total:1},
     });
-    const loan=await owner.json<Loan>(`${base}/resources/loans`,"POST",{
+    const issue={
       command_id:randomUUID(),expected_revision:0,holding_id:southItem.id,borrower_person_id:fixture.learner.id,
-      due_at:new Date(Date.now()+86_400_000).toISOString(),custody_confirmed:true,custody_purpose:"Synthetic branch lending test",
+      due_at:"2030-03-03T03:30:00.000Z",expected_item_timezone:"Pacific/Honolulu",
+      custody_confirmed:true,custody_purpose:"Synthetic branch lending test",
+    };
+    expect((await owner.request(`${base}/resources/loans`,"POST",{...issue,expected_item_timezone:"Europe/London"})).status).toBe(422);
+    expect(await database.selectFrom("resource_loans").select("id").where("id","=",issue.command_id).executeTakeFirst()).toBeUndefined();
+    let loan=await owner.json<Loan>(`${base}/resources/loans`,"POST",issue);
+    expect(loan).toMatchObject({due_at:issue.due_at,due_timezone:"Pacific/Honolulu"});
+    const loanPath=`${base}/resources/loans/${loan.id}`;
+    await owner.json(`${setup}/campuses/${south.campus.id}/`,"PATCH",{
+      name:"South Campus",code:"SOUTH",campus_type:"branch",timezone:"Pacific/Auckland",
+      expected_revision:south.campus.revision,
     });
+    expect(await owner.json(`${resources}?holding_id=${southItem.id}`)).toMatchObject({
+      holdings:expect.arrayContaining([expect.objectContaining({id:southItem.id,timezone:"Pacific/Auckland"})]),
+    });
+    expect(await owner.json(`${base}/resources/loans`,"POST",issue)).toMatchObject({
+      id:loan.id,revision:loan.revision,due_at:issue.due_at,due_timezone:"Pacific/Honolulu",
+    });
+    expect(await reporter.json(loanPath)).toMatchObject({due_at:issue.due_at,due_timezone:"Pacific/Honolulu"});
+    const extension={
+      command_id:randomUUID(),expected_revision:loan.revision,due_at:"2030-03-03T05:15:00.000Z",reason:"Reviewed with the borrower",
+    };
+    expect((await reporter.request(loanPath+"/due-date","POST",extension)).status).toBe(403);
+    loan=await owner.json<Loan>(loanPath+"/due-date","POST",extension);
+    expect(loan).toMatchObject({due_at:extension.due_at,due_timezone:"Pacific/Honolulu",
+      history:expect.arrayContaining([expect.objectContaining({action:"due_changed",due_at:extension.due_at,previous_due_at:issue.due_at})]),
+    });
+    expect(await owner.json(loanPath+"/due-date","POST",extension)).toMatchObject({revision:loan.revision});
     await reporter.json(`${base}/resources/loans/${loan.id}/questions`,"POST",{
       command_id:randomUUID(),expected_revision:loan.revision,kind:"question",note:"Is this the right charger?",
     });
@@ -128,7 +154,7 @@ describe.runIf(enabled)("Resources through the ordinary authenticated API",()=>{
     expect(await owner.json(`${resourcesList}?campus_id=${north.campus.id}`)).toMatchObject({
       loans:[],pagination:{total:0},totals:{outstanding:0,questions:0},
     });
-    expect(await reporter.json(resourcesList)).toMatchObject({campuses:[],loans:[{id:loan.id}]});
+    expect(await reporter.json(resourcesList)).toMatchObject({campuses:[],loans:[{id:loan.id,due_at:extension.due_at,due_timezone:"Pacific/Honolulu"}]});
     expect((await reporter.request(`${resourcesList}?campus_id=${south.campus.id}`)).status).toBe(422);
     for(const [session,url] of [[reporter,repairs],[owner,resources],[reporter,facilitiesList],[owner,resourcesList]] as const) {
       expect((await session.request(`${url}?campus_id=${randomUUID()}`)).status).toBe(422);
@@ -144,6 +170,10 @@ describe.runIf(enabled)("Resources through the ordinary authenticated API",()=>{
     for(const [session,actor] of [[owner,f.user],[borrower,f.borrower],[successor,next.user]] as const)await session.login(actor.email,password,f.schoolId);
     const base=`/api/v1/schools/${f.schoolId}/resources`,input={command_id:randomUUID(),expected_revision:0,holding_id:f.holdingId,borrower_person_id:f.borrowerPersonId,due_at:new Date(Date.now()+86_400_000).toISOString(),custody_confirmed:true,custody_purpose:"Fictional HTTP responsibility handover"};
     let loan=await owner.json<Loan>(`${base}/loans`,"POST",input);const path=`${base}/loans/${loan.id}`;
+    expect(loan).toMatchObject({due_at:input.due_at,due_timezone:null});
+    expect(await owner.json(`${base}/loans`,"POST",input)).toMatchObject({
+      id:loan.id,revision:loan.revision,due_at:input.due_at,due_timezone:null,
+    });
     loan=await borrower.json<Loan>(`${path}/questions`,"POST",{command_id:randomUUID(),expected_revision:loan.revision,kind:"question",note:"Please keep my existing question with this loan"});
     const options=await owner.json<{people:Array<{id:string;label:string}>}>(`${path}/custodians`);expect(options.people).toContainEqual({id:next.personId,label:"Farah Successor"});
     expect((await successor.request(`${path}/responsibility`,"POST",{command_id:randomUUID(),expected_revision:loan.revision,custodian_person_id:next.personId,reason:"Unrelated manager cannot take active responsibility"})).status).toBe(403);

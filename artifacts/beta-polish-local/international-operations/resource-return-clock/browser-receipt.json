@@ -1,0 +1,39 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "name": "01-issue-with-item-clock",
+      "width": 320,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "01-issue-with-item-clock",
+      "width": 393,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "01-issue-with-item-clock",
+      "width": 1024,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "02-amendment-retains-clock",
+      "width": 393,
+      "horizontalOverflow": false
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "loanClock": {
+    "device": "Europe/London",
+    "workspace": "UTC",
+    "originalItemCampus": "Pacific/Honolulu",
+    "laterCampus": "Pacific/Auckland",
+    "localDue": "2030-03-02T17:30",
+    "acceptedDue": "2030-03-03T03:30:00.000Z",
+    "amendedDue": "2030-03-03T05:15:00.000Z",
+    "borrowerRead": true,
+    "returnSettled": true
+  }
+}

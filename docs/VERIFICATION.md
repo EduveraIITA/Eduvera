@@ -727,6 +727,27 @@ exports and the web-export verifier passed. Native runtime and Simulation
 acceptance were outside this verification run.
 [Receipt and captures](../artifacts/beta-polish-local/international-operations/accommodation-room-clock/).
 
+### Resources loan deadlines across sites
+
+The baseline compiled HTTP check reproduced an issue picker that returned the
+item's campus but omitted its clock. In the corrected browser flow a London
+operator issued a Honolulu camera kit due March 2 at 17:30. It saved as
+March 3 at 03:30 UTC. After the campus clock changed to Auckland, the operator
+opened the saved deadline in Honolulu time and extended it to 19:15.
+The borrower saw the revised deadline and both due times in the history.
+Recording the physical return cleared custody and kept the deadline and its clock.
+The issue editor was checked at 320, 393 and 1,024 px.
+
+Migration 373 adds a nullable clock without rewriting issued loans. It applied
+once to isolated PostgreSQL and the repeat applied nothing. Compiled HTTP checked
+stale clock refusal, borrower access, rejection of a borrower changing the due date,
+and exact issue and extension replay. An older request without a reviewed zone
+retained its original deadline and replayed successfully. All 39 focused backend
+tests, 2,411 mobile tests, both type checks, the backend build, all three Expo
+exports and the web-export verifier passed. Native and Simulation runtime checks
+were outside this slice.
+[Receipt and captures](../artifacts/beta-polish-local/international-operations/resource-return-clock/).
+
 ### Programme eligibility in elective selection
 
 The current checkpoint reran five university and report cases. They retained

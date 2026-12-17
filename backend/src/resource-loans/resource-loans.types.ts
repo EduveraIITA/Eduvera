@@ -2,7 +2,7 @@ import type { Generated } from 'kysely';
 
 export interface ResourceLoanTable {
  id:string;issue_order:Generated<string>;school_id:string;holding_id:string;borrower_person_id:string;custodian_person_id:string;issued_by_user_id:string;
- item_name:string;asset_tag:string;issued_at:Date;due_at:Date;custody_purpose:string;revision:Generated<number>;created_at:Date;
+ item_name:string;asset_tag:string;issued_at:Date;due_at:Date;due_timezone:Generated<string|null>;custody_purpose:string;revision:Generated<number>;created_at:Date;
  accommodation_stay_id:Generated<string|null>;accommodation_stay_revision:Generated<number|null>;
 }
 export interface ResourceLoanPartTable {id:string;school_id:string;loan_id:string;kind:'item'|'component';label:string;quantity:number}

@@ -7,6 +7,7 @@ export type ResourceView = "loans" | "items" | "mine";
 export type ResourceCondition = "usable" | "damaged" | "held";
 
 export interface ResourceItem {
+  timezone?: string;
   id: string; name: string; asset_tag: string | null; campus_id: string; campus_name: string; location_label?: string; location_code?: string | null; revision: number;
   resource_type_name?: string; category?: CampusResourceType['category']; icon_code?: ResourceIconCode | null;
   tracking_mode: string; state: string; available: boolean; unavailable_reason: string | null; active_loan_id: string | null;
@@ -15,6 +16,7 @@ export interface ResourceItem {
 export interface ResourceItemCreation extends ResourceItem {quantity:number;created_items:ResourceItem[]}
 
 export interface ResourceLoan {
+  due_timezone?: string | null;
   id: string; title: string; asset_tag: string; borrower: { id: string; label: string }; custodian: { id: string; label: string };
   issued_at: string; due_at: string; revision: number; state: "outstanding" | "overdue" | "returned" | "held";
   outstanding_count: number; question_count: number;

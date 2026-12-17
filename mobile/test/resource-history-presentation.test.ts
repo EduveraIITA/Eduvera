@@ -30,3 +30,12 @@ test('receipt detail retains parts, correction and notes without changing input'
  const original=JSON.stringify({receipt,parts}),view=resourceReceiptDetail(receipt,parts,date);
  assert.match(view,/Camera · 1 · Needs checking/);assert.match(view,/Corrects an earlier return; original evidence retained/);assert.match(view,/Checked in person/);assert.equal(JSON.stringify({receipt,parts}),original);
 });
+
+test('due-date history uses the retained deadline clock independently of evidence timestamps', () => {
+  const receipt: ResourceReceipt = { ...base, action: 'due_changed', observed_at: null,
+    previous_due_at: '2030-03-03T03:30:00.000Z', due_at: '2030-03-03T05:15:00.000Z' };
+  const view = resourceReceiptDetail(receipt, [], date, value => `[Honolulu ${value}]`);
+  assert.match(view, /Recorded \[record-time\]/);
+  assert.match(view, /Previously due \[Honolulu 2030-03-03T03:30:00.000Z\]/);
+  assert.match(view, /Due \[Honolulu 2030-03-03T05:15:00.000Z\]/);
+});

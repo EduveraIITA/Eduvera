@@ -11,12 +11,14 @@ export function resourceReceiptTitle(action: string) {
   return titles[action] ?? workspaceStatusLabel(action);
 }
 
-export function resourceReceiptDetail(receipt: ResourceReceipt, parts: readonly ResourcePart[], date: (value: string) => string) {
+export function resourceReceiptDetail(receipt: ResourceReceipt, parts: readonly ResourcePart[], date: (value: string) => string, dueDate = date) {
   const observedLabel = receipt.action === 'issued' ? 'Issued' :
     receipt.action === 'return_recorded' ? 'Received' : 'Observed';
   return [
     `${receipt.actor_label} · Recorded ${date(receipt.recorded_at)}`,
     receipt.observed_at ? `${observedLabel} ${date(receipt.observed_at)}` : '',
+    receipt.previous_due_at ? `Previously due ${dueDate(receipt.previous_due_at)}` : '',
+    receipt.due_at ? `Due ${dueDate(receipt.due_at)}` : '',
     receipt.parts.map(part => `${parts.find(value => value.id === part.part_id)?.label ?? 'Loan part'} · ${part.quantity} · ${part.condition === 'held' ? 'Needs checking' : part.condition}`).join('\n'),
     receipt.supersedes_receipt_id ? 'Corrects an earlier return; original evidence retained.' : '',
     receipt.note || receipt.reason || '',

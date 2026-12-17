@@ -28,6 +28,11 @@ passive borrower, Finance setup or full inventory configuration is required.
   that the concrete signer takes the custodian responsibility for this loan.
   Optional kit parts remain beside the item. Review the actual item/person/parts,
   due time and responsibility before accepting the issue.
+  Interpret that deadline using the selected item's campus clock. Retain the
+  reviewed clock with the accepted instant and use it for later due-date changes
+  and borrower readback even if the item moves or its campus clock changes.
+  Older records without a reviewed clock keep their accepted instants and device
+  display. Custody and physical observation times keep their own evidence.
 - **Add item:** reuse the topology owner's resource type/holding. Choose an existing
   campus (one choice may be preselected visibly); if none exists, explicitly create
   the smallest named location through its owning service in context. Never silently

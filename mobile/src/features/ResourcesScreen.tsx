@@ -8,6 +8,7 @@ import { useRoute } from 'expo-router';
 import { Platform, Text, View, type ScrollView } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { TemporalField } from '../ui/TemporalField';
+import { RecordedZonedTimeField } from '../ui/ZonedTimeField';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ResourceCondition, ResourceLoanDetail, ResourceOptions, ResourcesPage, ResourceView } from '../../../packages/contracts/src/wire/features/resources/resourceApi';
 import type { StayDetail, StayRecord } from '../../../packages/contracts/src/wire/features/accommodation/accommodationApi';
@@ -70,6 +71,10 @@ export function NativeTimeField({ label, value, onChange, disabled, minimumDate,
       {mode ? <DateTimePicker accessibilityLabel={label} value={date} mode={mode} display="default" minimumDate={minimumDate} maximumDate={maximumDate} onChange={(_event, selected) => { setMode(null); if (selected) onChange(selected.toISOString()); }} /> : null}
     </>}
   </View>;
+}
+function resourceDueLabel(value: string, zone?: string | null) {
+  const date = domainDate(value, zone ?? undefined);
+  return zone ? `${date} · ${zone}` : date;
 }
 export function DomainPages({ page, hasMore, onChange, disabled }: { page: number; hasMore: boolean; onChange: (page: number) => void; disabled?: boolean }) {
   return page > 1 || hasMore ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><Button title="Previous" kind="secondary" disabled={disabled || page <= 1} onPress={() => onChange(page - 1)} /><DomainText>Page {page}</DomainText><Button title="Next" kind="secondary" disabled={disabled || !hasMore} onPress={() => onChange(page + 1)} /></View> : null;
@@ -282,7 +287,7 @@ function ResourceList({ root, params, onNavigate, write }: DomainScreenProps & {
       </Row>;
     })}</View></ListGroup> : <Empty title="No items found" message="Try another name, tag, serial number or location." />
       : data.loans.length ? <ListGroup><View style={{ paddingHorizontal: 16 }}>{data.loans.map((loan, index) => (
-        <Row key={loan.id} variant="plain" separator={index > 0} title={loan.title} detail={`${[data.view === 'mine' ? loan.custodian.label : loan.borrower.label, resourceTagLabel(loan.asset_tag)].filter(Boolean).join(' · ')}\nDue ${domainDate(loan.due_at)}`}
+        <Row key={loan.id} variant="plain" separator={index > 0} title={loan.title} detail={`${[data.view === 'mine' ? loan.custodian.label : loan.borrower.label, resourceTagLabel(loan.asset_tag)].filter(Boolean).join(' · ')}\nDue ${resourceDueLabel(loan.due_at, loan.due_timezone)}`}
           status={workspaceStatusLabel(loan.state)} icon="loans" statusTone={loan.state === 'overdue' ? 'warning' : loan.state === 'returned' ? 'positive' : 'muted'}
           onPress={() => change({ loan_id: loan.id })} />
       ))}</View></ListGroup> : <Empty title={search ? 'No matching loans' : 'No loans to show'} message="An issued item and its return record will appear here." />}
@@ -298,19 +303,23 @@ function ResourceIssue({ href, root, setupRoot, write, legacy, saved, createdIte
   const [basis] = useState(stay);
   const [holding, setHolding] = useState<{ id: string; label: string } | null>(initialHoldingId ? { id: initialHoldingId, label: 'Selected copy' } : null), [chosenBorrower, setBorrower] = useState<{ id: string; label: string } | null>(null), [adding, setAdding] = useState(false);
   const borrower = basis?.resident ?? chosenBorrower;
-  const [due, setDue] = useState(''), [purpose, setPurpose] = useState(basis ? 'Temporary accommodation access' : ''), [confirmed, setConfirmed] = useState(false);
+  const [due, setDue] = useState(''), [purpose, setPurpose] = useState(basis ? 'Temporary accommodation access' : '');
+  const [reviewed, setReviewed] = useState('');
+  const originalDue = useRef('');
   const [components, setComponents] = useState<Array<{ label: string; quantity: string }>>([]), [error, setError] = useState('');
   const [addingPerson, setAddingPerson] = useState(false), [importingPeople, setImportingPeople] = useState(false);
   const invalidAccessory = components.findIndex(part => !part.label.trim() || !/^\d+$/.test(part.quantity) || Number(part.quantity) < 1 || Number(part.quantity) > 100);
   const accessoryError = invalidAccessory < 0 ? '' : `Give accessory ${invalidAccessory + 1} a name and a whole quantity from 1 to 100.`;
   useEffect(() => {
-    if (!Number.isFinite(Date.parse(now))) return;
-    setDue(previous => previous || (basis && Date.parse(basis.planned_ends_at) > Date.parse(now) ? basis.planned_ends_at : new Date(Date.parse(now) + 86400000).toISOString()));
+    if (!Number.isFinite(Date.parse(now)) || originalDue.current) return;
+    originalDue.current = basis && Date.parse(basis.planned_ends_at) > Date.parse(now)
+      ? basis.planned_ends_at : new Date(Date.parse(now) + 86400000).toISOString();
+    setDue(originalDue.current);
   }, [now, basis]);
-  useScreenExitGuard({ blocked: write.busy || legacy.busy || preparingIssue, dirty: !adding && !addingPerson && !importingPeople && !write.pending && (!!chosenBorrower || purpose.trim() !== (basis ? 'Temporary accommodation access' : '') || components.length > 0 || confirmed || !!holding && holding.id !== initialHoldingId), onLeave: () => { setBorrower(null); setPurpose(''); setComponents([]); setConfirmed(false); setHolding(null); } });
+  useScreenExitGuard({ blocked: write.busy || legacy.busy || preparingIssue, dirty: !adding && !addingPerson && !importingPeople && !write.pending && (!!chosenBorrower || purpose.trim() !== (basis ? 'Temporary accommodation access' : '') || components.length > 0 || Boolean(reviewed) || Boolean(originalDue.current && due !== originalDue.current) || !!holding && holding.id !== initialHoldingId), onLeave: () => { setBorrower(null); setPurpose(''); setComponents([]); setReviewed(''); setHolding(null); } });
   const query = new URLSearchParams({ search: submitted, page: String(page), ...(holding ? { holding_id: holding.id } : {}), ...(borrower ? { person_id: borrower.id } : {}), ...(campusId ? { campus_id: campusId } : {}) });
   const options = useApi<ResourceOptions>(`${root}/options?${query}`);
-  const lastCreated = useRef(createdItem?.id); useEffect(() => { if (createdItem && createdItem.id !== lastCreated.current) { lastCreated.current = createdItem.id; setHolding(createdItem); setConfirmed(false); setAdding(false); } }, [createdItem]);
+  const lastCreated = useRef(createdItem?.id); useEffect(() => { if (createdItem && createdItem.id !== lastCreated.current) { lastCreated.current = createdItem.id; setHolding(createdItem); setReviewed(''); setAdding(false); } }, [createdItem]);
   if (options.isPending) return <Loading />;
   if (options.error || !options.data) return <>
     <Empty title="Issuing is unavailable" message={options.error?.message ?? 'The current issue options could not be loaded.'} onRetry={() => { void options.refetch(); }} />
@@ -319,6 +328,9 @@ function ResourceIssue({ href, root, setupRoot, write, legacy, saved, createdIte
   if (!options.data.can_manage) return <Empty title="You can’t issue items" message="Ask someone responsible for resources to issue this item." />;
   const data = options.data;
   const selectedItem = data.holdings.find(value => value.id === holding?.id), selectedBorrower = data.people.find(value => value.id === borrower?.id);
+  const itemZone = selectedItem?.timezone;
+  const issueReview = JSON.stringify([selectedItem?.id, selectedItem?.revision, itemZone, selectedBorrower?.id, due]);
+  const confirmed = reviewed === issueReview;
   const availableItems = data.holdings.filter(item => item.id !== holding?.id && item.available && item.tracking_mode === 'individual' && (!campusId || item.campus_id === campusId));
   const issue = async () => {
     if (write.locked || issueRef.current) return;
@@ -331,6 +343,16 @@ function ResourceIssue({ href, root, setupRoot, write, legacy, saved, createdIte
     try {
       const assertCurrent = capture(), at = await clock.read(); assertCurrent();
       if (Date.parse(due) <= Date.parse(at)) throw new Error('Choose a due time after this issue.');
+      if (itemZone) {
+        const fresh = await options.refetch();
+        assertCurrent();
+        if (fresh.error) throw fresh.error;
+        const current = fresh.data?.holdings.find(value => value.id === holding.id);
+        if (!fresh.data?.can_manage || !current?.available || current.revision !== selectedItem.revision || current.timezone !== itemZone) {
+          setReviewed('');
+          throw new Error('The selected item changed. Review the item and its due time again.');
+        }
+      }
       if (basis && stayPath) {
         const current = await apiFetch<StayDetail>(stayPath); assertCurrent();
         if (current.id !== basis.id || current.revision !== basis.revision || current.recovery_only ||
@@ -339,13 +361,14 @@ function ResourceIssue({ href, root, setupRoot, write, legacy, saved, createdIte
       }
       await write.run({ path: `${root}/loans`, body: { expected_revision: 0, holding_id: holding.id, borrower_person_id: borrower.id,
         ...(basis ? { accommodation_source: { stay_id: basis.id, revision: basis.revision } } : {}),
+        ...(itemZone ? { expected_item_timezone: itemZone } : {}),
         due_at: due, custody_confirmed: true, custody_purpose: purpose.trim(), components: components.map(part => ({ label: part.label.trim(), quantity: Number(part.quantity) })) } });
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'The issue could not be prepared.'); }
     finally { issueRef.current = false; setPreparingIssue(false); }
   };
   if (adding) return <><ScreenBack title="Back to issue" priority={10} onPress={() => setAdding(false)} /><ResourceItemEditor root={root} setupRoot={setupRoot} write={write} legacy={legacy} saved={saved} onCancel={() => setAdding(false)} /></>;
-  if (importingPeople) return <><ScreenBack title="Back to issue" priority={10} onPress={() => setImportingPeople(false)} /><NativePeopleBulkCreate href={href} onDone={people => { if (people.length === 1) setBorrower(people[0]!); setConfirmed(false); setImportingPeople(false); void options.refetch(); }} onClose={() => setImportingPeople(false)} /></>;
-  if (addingPerson) return <><ScreenBack title="Back to issue" priority={10} onPress={() => setAddingPerson(false)} /><NativePeopleCreate href={href} onCreated={person => { setBorrower(person); setConfirmed(false); setAddingPerson(false); }} onClose={() => setAddingPerson(false)} /></>;
+  if (importingPeople) return <><ScreenBack title="Back to issue" priority={10} onPress={() => setImportingPeople(false)} /><NativePeopleBulkCreate href={href} onDone={people => { if (people.length === 1) setBorrower(people[0]!); setReviewed(''); setImportingPeople(false); void options.refetch(); }} onClose={() => setImportingPeople(false)} /></>;
+  if (addingPerson) return <><ScreenBack title="Back to issue" priority={10} onPress={() => setAddingPerson(false)} /><NativePeopleCreate href={href} onCreated={person => { setBorrower(person); setReviewed(''); setAddingPerson(false); }} onClose={() => setAddingPerson(false)} /></>;
   return <>
     {basis ? <Notice message="Choose the item you are handing to this resident. After saving, link the saved loan to the stay in Accommodation." /> : null}
     <Button title="Add an item without losing this issue" kind="secondary" disabled={write.locked} onPress={() => setAdding(true)} />
@@ -357,7 +380,7 @@ function ResourceIssue({ href, root, setupRoot, write, legacy, saved, createdIte
       {!holding && availableItems.length === 0 ? <DomainText>No available items on this page. Try another search or add an item.</DomainText> : null}
       {availableItems.map(item => {
         const label = [item.name, resourceTagLabel(item.asset_tag), resourceItemLocation(item)].filter(Boolean).join(' · ');
-        return <Button key={item.id} title={label} kind="secondary" disabled={write.locked} onPress={() => { setHolding({ id: item.id, label }); setConfirmed(false); }} />;
+        return <Button key={item.id} title={label} kind="secondary" disabled={write.locked} onPress={() => { setHolding({ id: item.id, label }); setReviewed(''); }} />;
       })}
     </Section>
     <Section title="Borrower">
@@ -366,7 +389,9 @@ function ResourceIssue({ href, root, setupRoot, write, legacy, saved, createdIte
       {!basis ? data.people.map(person => <Button key={person.id} title={person.label} kind={borrower?.id === person.id ? 'primary' : 'secondary'} disabled={write.locked} onPress={() => setBorrower(person)} />) : null}
       <DomainPages page={page} hasMore={page * data.pagination.page_size < Math.max(data.pagination.people_total, data.pagination.holdings_total)} disabled={write.locked} onChange={setPage} />
     </Section>
-    <NativeTimeField label="Due back" precision="minute" value={due} onChange={setDue} disabled={write.locked || preparingIssue || !Number.isFinite(Date.parse(now))} minimumDate={Number.isFinite(Date.parse(now)) ? new Date(now) : undefined} />{clock.error ? <><Notice tone="warning" message={clock.error} /><ControlButton title="Refresh campus time" onPress={() => void clock.read().catch(cause => setError(String(cause)))} /></> : null}
+    {selectedItem && originalDue.current && itemZone ? <RecordedZonedTimeField key={itemZone} label="Due back"
+      initial={due} timezone={itemZone} clockLabel="Item campus time" onChange={setDue} disabled={write.locked || preparingIssue} grouped />
+      : selectedItem && !itemZone ? <NativeTimeField label="Due back" precision="minute" value={due} onChange={setDue} disabled={write.locked || preparingIssue || !Number.isFinite(Date.parse(now))} minimumDate={Number.isFinite(Date.parse(now)) ? new Date(now) : undefined} /> : null}{clock.error ? <><Notice tone="warning" message={clock.error} /><ControlButton title="Refresh campus time" onPress={() => void clock.read().catch(cause => setError(String(cause)))} /></> : null}
     <Field label="Purpose" value={purpose} onChangeText={setPurpose} editable={!write.locked} placeholder="What is this item being used for?" maxLength={500} />
     <Section title="Accessories · optional">
       {components.map((part, index) => <View key={index} style={{ gap: 8 }}>
@@ -378,7 +403,7 @@ function ResourceIssue({ href, root, setupRoot, write, legacy, saved, createdIte
       <ControlButton title="Add accessory" alignStart disabled={write.locked || preparingIssue || components.length >= 20} onPress={() => setComponents(previous => [...previous, { label: '', quantity: '1' }])} />
     </Section>
     <DomainText>Custodian · {data.actor.label}</DomainText>
-    <LabeledSwitch label="I am issuing this item and taking responsibility for its return record." value={confirmed} onChange={setConfirmed} disabled={write.locked} />
+    <LabeledSwitch label="I am issuing this item and taking responsibility for its return record." value={confirmed} onChange={value => setReviewed(value ? issueReview : '')} disabled={write.locked} />
     {error ? <Notice message={error} tone="danger" /> : null}
     <Button title="Issue item" busy={write.busy || preparingIssue} disabled={write.locked || preparingIssue || !due || !selectedItem?.available || !selectedBorrower || !confirmed || purpose.trim().length < 5 || !!accessoryError} onPress={() => void issue()} />
   </>;
@@ -429,6 +454,7 @@ function ResourceLoan({ root, loan, write, saved, href }: { root: string; loan: 
     write.clearUnretainedError();
     editor.current = questionEditorKind(value) ? { kind: value, revision: loan.revision, note: '', claimedAt: '', epoch: ++nextEditorEpoch.current } : null;
     const activeEditor = editor.current;
+    if (value === 'due') setDue(loan.due_at);
     setAction(value); setQuestionId(id); setSupersedes(''); setParts({}); setNote(''); setError(''); setConfirmed(false); setReviewedRevision(loan.revision);
     if (value === 'return' || value === 'correct' || value === 'claim') {
       setReviewing(true);
@@ -499,6 +525,7 @@ function ResourceLoan({ root, loan, write, saved, href }: { root: string; loan: 
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'This question could not be reviewed.'); }
   }
   function chooseReturn(id: string) { const receipt = returns.find(value => value.id === id); setSupersedes(id); setParts(Object.fromEntries(receipt?.parts.map(part => [part.part_id, { quantity: String(part.quantity), condition: part.condition }]) ?? [])); setObserved(receipt?.observed_at ?? now); setConfirmed(false); setError(''); }
+  const dueValid = Date.parse(due) > Date.parse(loan.issued_at) && Date.parse(due) !== Date.parse(loan.due_at);
   const submit = async () => {
     setError(''); if (!action || !confirmed || questionEditorKind(action)) return;
     if (changed) { setError('Review the changed loan before recording your retained entries.'); return; }
@@ -508,14 +535,14 @@ function ResourceLoan({ root, loan, write, saved, href }: { root: string; loan: 
       setReviewing(true);
       try { const context = captureApiContext(), at = await currentClock(); context.assertCurrent(); setNow(at); Object.assign(body, resourceReturnBody(loan, { correction: action === 'correct', supersedes: action === 'correct' ? supersedes : '', observedAt: observed, reason: note, received: parts }, at)); suffix = 'returns'; }
       catch (cause) { setError(cause instanceof Error ? cause.message : 'The return could not be reviewed.'); setReviewing(false); return; }
-    } else if (action === 'due') { if (note.trim().length < 3) return; suffix = 'due-date'; Object.assign(body, { due_at: due, reason: note.trim() }); }
+    } else if (action === 'due') { if (!dueValid || note.trim().length < 3) return; suffix = 'due-date'; Object.assign(body, { due_at: due, reason: note.trim() }); }
     else { if (note.trim().length < 3 || !questionId) return; suffix = `questions/${encodeURIComponent(questionId)}/${action === 'reply' ? 'replies' : 'resolve'}`; body.note = note.trim(); }
     try { await write.run({ sourceId: loan.id, path: `${source}/${suffix}`, body }); } finally { setReviewing(false); }
   };
   if (action === 'custody') return <ResourceCustodyEditor root={root} loan={loan} write={write} onClose={() => setAction(null)} />;
   return <>
     <Facts items={[
-      { label: 'Status', value: <ResourceLoanStatus state={loan.state} /> }, { label: 'Due', value: domainDate(loan.due_at) },
+      { label: 'Status', value: <ResourceLoanStatus state={loan.state} /> }, { label: 'Due', value: resourceDueLabel(loan.due_at, loan.due_timezone) },
       { label: 'Borrower', value: loan.borrower.label }, { label: 'Custodian', value: loan.custodian.label },
       { label: 'Issued', value: domainDate(loan.issued_at) }, ...(loan.asset_tag ? [{ label: 'Asset tag', value: resourceTagLabel(loan.asset_tag) }] : []),
     ]} />
@@ -546,7 +573,9 @@ function ResourceLoan({ root, loan, write, saved, href }: { root: string; loan: 
           {parts[part.id] ? <><Field label="Quantity received" value={parts[part.id]!.quantity} keyboardType="number-pad" editable={!locked} onChangeText={quantity => setParts(previous => ({ ...previous, [part.id]: { ...previous[part.id]!, quantity } }))} /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(['usable', 'damaged', 'held'] as const).map(condition => <Button key={condition} title={condition === 'held' ? 'Needs checking' : condition === 'usable' ? 'Usable' : 'Damaged'} kind={parts[part.id]?.condition === condition ? 'primary' : 'secondary'} disabled={locked} onPress={() => setParts(previous => ({ ...previous, [part.id]: { ...previous[part.id]!, condition } }))} />)}</View></> : null}
         </View>)}
         {reviewing ? <Loading /> : <NativeTimeField label="Received on" value={observed} onChange={setObserved} disabled={locked || !Number.isFinite(Date.parse(now))} minimumDate={new Date(loan.issued_at)} maximumDate={Number.isFinite(Date.parse(now)) ? new Date(Math.max(Date.parse(now), Date.parse(loan.issued_at))) : undefined} />}
-      </> : action === 'due' ? <NativeTimeField label="New due date" value={due} onChange={setDue} disabled={locked} /> : action === 'claim' ? <>
+      </> : action === 'due' ? loan.due_timezone ? <RecordedZonedTimeField label="New due date" initial={due} timezone={loan.due_timezone}
+        clockLabel="Item campus time" onChange={value => { setDue(value); setConfirmed(false); }} disabled={locked} grouped />
+        : <NativeTimeField label="New due date" value={due} onChange={setDue} disabled={locked} /> : action === 'claim' ? <>
         <Notice message={`Your report goes to ${loan.custodian.label}, the custodian for this loan. The return still needs to be recorded.`} />
         {reviewing ? <Loading /> : <TemporalField label={claimTimeLabel} rowLabel={claimTimeLabel} mode="datetime" value={observed} onChange={editObserved} disabled={formLocked || !claimClock}
           timeZone={deviceZone} resolveRepeatedTimes minimumDate={new Date(loan.issued_at)} maximumDate={claimClock} initialDate={claimClock} />}
@@ -562,11 +591,11 @@ function ResourceLoan({ root, loan, write, saved, href }: { root: string; loan: 
         <Button title="Keep editing" kind="secondary" disabled={questionBusy || write.busy} onPress={questionReview.cancel} />
       </> : <Button title="Review question" busy={questionBusy} disabled={formLocked || changed || !canQuestion || !details} onPress={openManualQuestionReview} /> : <>
         <LabeledSwitch label={action === 'return' || action === 'correct' ? 'I checked these actual items and quantities.' : 'I reviewed this action.'} value={confirmed} onChange={setConfirmed} disabled={locked} />
-        <Button title={action === 'return' ? 'Record received' : action === 'correct' ? 'Save correction' : 'Save'} busy={write.busy || reviewing} disabled={locked || changed || Boolean(missingReturn) || (action === 'return' || action === 'correct') && (!Number.isFinite(Date.parse(now)) || !Number.isFinite(Date.parse(observed))) || !confirmed || action !== 'return' && note.trim().length < 3} onPress={() => { void submit(); }} />
+        <Button title={action === 'return' ? 'Record received' : action === 'correct' ? 'Save correction' : 'Save'} busy={write.busy || reviewing} disabled={locked || changed || Boolean(missingReturn) || action === 'due' && !dueValid || (action === 'return' || action === 'correct') && (!Number.isFinite(Date.parse(now)) || !Number.isFinite(Date.parse(observed))) || !confirmed || action !== 'return' && note.trim().length < 3} onPress={() => { void submit(); }} />
       </>}
       {!questionReview ? <Button title="Cancel" kind="secondary" disabled={formLocked || !!formKind && back.disabled} onPress={formKind ? back.onPress : closeEditor} /> : null}
     </Section>}
     {loan.questions.length ? <Section title="Private questions">{loan.questions.map(question => <View key={question.id} style={{ gap: 8 }}><Row title={question.kind === 'returned_claim' ? 'Reported return' : 'Record question'} detail={`${question.note}\n${question.reporter.label} · ${domainDate(question.created_at)}`} status={question.state} />{question.replies.slice().reverse().map(reply => <Row key={reply.id} title={reply.note} detail={`${reply.actor_label} · ${domainDate(reply.recorded_at)}`} status={reply.action} />)}{question.state === 'open' && !action ? <>{loan.can_reply ? <Button title="Reply" kind="secondary" disabled={write.locked} onPress={() => choose('reply', question.id)} /> : null}{loan.can_resolve ? <Button title="Resolve question" kind="secondary" disabled={write.locked} onPress={() => choose('resolve', question.id)} /> : null}</> : null}</View>)}</Section> : null}
-    <Disclosure title="Loan history">{loan.history.map(receipt => <Row key={receipt.id} variant="plain" title={resourceReceiptTitle(receipt.action)} detail={resourceReceiptDetail(receipt, loan.parts, domainDate)} />)}{loan.history_has_more ? <DomainText>Earlier history is available through the complete campus record.</DomainText> : null}</Disclosure>
+    <Disclosure title="Loan history">{loan.history.map(receipt => <Row key={receipt.id} variant="plain" title={resourceReceiptTitle(receipt.action)} detail={resourceReceiptDetail(receipt, loan.parts, domainDate, value => resourceDueLabel(value, loan.due_timezone))} />)}{loan.history_has_more ? <DomainText>Earlier history is available through the complete campus record.</DomainText> : null}</Disclosure>
   </>;
 }
