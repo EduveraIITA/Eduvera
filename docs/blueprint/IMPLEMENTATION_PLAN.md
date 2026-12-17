@@ -137,6 +137,14 @@ Calendar and saved Attendance now use the member-safe institution regional forma
 for month display. An institution can choose the first weekday independently or
 use the regional order. Both grids retain the same civil dates. Teaching patterns
 and closures remain with their operational owners.
+The calendar-year school acceptance used an ordinary new founder account,
+one exact January–December teaching period and the first Attendance setup.
+The submitted register retains both the original mark and its reasoned
+correction. An upcoming closure reports that no attendance is required,
+while a future scheduled teaching day still shows when attendance opens.
+The selected date and corrected attendance survive a renewed sign-in and
+an independent calendar week-start change. The existing-school upgrade
+journey and the restricted-role repeat remain open.
 
 Elective selection and review agree on programme eligibility for courses
 sharing a teaching period. The combined authenticated university journey

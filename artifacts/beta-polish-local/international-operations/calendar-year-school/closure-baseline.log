@@ -1,0 +1,51 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/institution-first-setup-http.integration.test.ts (8 tests | 1 failed | 7 skipped) 2374ms
+   ↓ Institution first setup through ordinary HTTP > resumes mixed-institution setup across sessions and replays an accepted request without another effect
+   ↓ Institution first setup through ordinary HTTP > lets ordinary staff read approved presentation settings without topology or founder drafts
+   × Institution first setup through ordinary HTTP > distinguishes an upcoming teaching day from a published closure on the same date 564ms
+     → expected { date: '2026-12-25', …(7) } to match object { date: '2026-12-25', …(3) }
+(20 matching properties omitted from actual)
+   ↓ Institution first setup through ordinary HTTP > retains reviewed starter terms while formats or older clients change unrelated preferences
+   ↓ Institution first setup through ordinary HTTP > keeps existing campus timezone authority and rejects cross-workspace edits
+   ↓ Institution first setup through ordinary HTTP > keeps an implicit academic year from overlapping until a separate calendar can be selected
+   ↓ Institution first setup through ordinary HTTP > rejects new unknown countries, keeps existing codes on unrelated edits and does not copy them to a new site
+   ↓ Institution first setup through ordinary HTTP > lets Gate continue after an explicit skip once the first physical clock is confirmed
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/institution-first-setup-http.integration.test.ts > Institution first setup through ordinary HTTP > distinguishes an upcoming teaching day from a published closure on the same date
+AssertionError: expected { date: '2026-12-25', …(7) } to match object { date: '2026-12-25', …(3) }
+(20 matching properties omitted from actual)
+
+- Expected
++ Received
+
+@@ -1,9 +1,9 @@
+  {
+    "availability": {
+      "can_mark": false,
+-     "reason": "No attendance is required because this class has no scheduled lesson.",
++     "reason": "Attendance opens on the selected date.",
+    },
+    "date": "2026-12-25",
+    "periods": [],
+    "register": {
+      "revision": 0,
+
+ ❯ test/institution-first-setup-http.integration.test.ts:226:44
+    224|       label: "Staff development day", reason: "No teaching on the staf…
+    225|     });
+    226|     expect(await f.session.json(register)).toMatchObject({
+       |                                            ^
+    227|       date: nextLesson, availability: { can_mark: false, reason: "No a…
+    228|       periods: [], register: { state: "draft", revision: 0 },
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 skipped (8)
+   Start at  01:29:05
+   Duration  3.20s (transform 84ms, setup 0ms, collect 650ms, tests 2.37s, environment 0ms, prepare 86ms)

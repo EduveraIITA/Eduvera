@@ -1,0 +1,18 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/institution-first-setup-http.integration.test.ts (8 tests) 3983ms
+   ✓ Institution first setup through ordinary HTTP > resumes mixed-institution setup across sessions and replays an accepted request without another effect  310ms
+   ✓ Institution first setup through ordinary HTTP > lets ordinary staff read approved presentation settings without topology or founder drafts  548ms
+   ✓ Institution first setup through ordinary HTTP > distinguishes an upcoming teaching day from a published closure on the same date  427ms
+   ✓ Institution first setup through ordinary HTTP > rejects new unknown countries, keeps existing codes on unrelated edits and does not copy them to a new site  391ms
+ ✓ test/progressive-attendance-identity.integration.test.ts (6 tests) 3218ms
+   ✓ progressive Attendance canonical identity bridge > opens the campus day across midnight and preserves the accepted register clock  366ms
+   ✓ progressive Attendance canonical identity bridge > uses a selected class’s exact calendar and starts new classes on the inherited calendar  838ms
+   ✓ progressive Attendance canonical identity bridge > gives a new founder one person-backed operational profile and exact canonical class work  734ms
+   ✓ progressive Attendance canonical identity bridge > rediscovers the class register without a class/date deep link and preserves exact responsibility scope  1058ms
+
+ Test Files  2 passed (2)
+      Tests  14 passed (14)
+   Start at  01:30:11
+   Duration  8.44s (transform 369ms, setup 0ms, collect 979ms, tests 7.20s, environment 0ms, prepare 68ms)

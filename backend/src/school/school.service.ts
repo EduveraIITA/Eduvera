@@ -2604,10 +2604,10 @@ export class SchoolService {
       date: selectedDate,
       availability: {
         can_mark: canMark,
-        reason: !dayPolicy?.completed
-          ? "Attendance opens on the selected date."
-          : !dayPolicy?.instructional
-            ? "No attendance is required because this class has no scheduled lesson."
+        reason: !dayPolicy?.instructional
+          ? "No attendance is required because this class has no scheduled lesson."
+          : !dayPolicy.completed
+            ? "Attendance opens on the selected date."
             : !hasRoster
               ? "No enrolled students require attendance for this date."
               : !dayPolicy?.actor_scheduled

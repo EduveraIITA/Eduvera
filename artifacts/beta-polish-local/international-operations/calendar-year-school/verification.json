@@ -1,0 +1,21 @@
+{
+  "checkpoint": "Calendar-year school, corrected attendance and published teaching-day exception",
+  "environment": "Compiled application with isolated PostgreSQL, synthetic Australian school and loopback-only Expo web",
+  "automatedVerification": {
+    "previousBackend": "The new HTTP regression failed after publishing the closure: the period disappeared, but Attendance still said it would open on the selected date.",
+    "backend": "14 tests passed in two isolated suites, with the new regression checking the same upcoming date before and after publication.",
+    "mobile": "2,407 tests passed, including history classification and exact identity checks.",
+    "builds": ["Backend type check", "Mobile type check", "Backend build and compile-time compatibility lock", "Expo web export", "Expo iOS export", "Expo Android export"],
+    "additionalSuite": "An attempted closure/substitution suite stopped during fixture setup because this database does not include its required Cambridge administrator and retained human agents. No assertion of that suite was accepted as evidence."
+  },
+  "browser": {
+    "receipt": "browser-receipt.json",
+    "setup": "New account, institution setup, exact teaching period and first Attendance used the owning authenticated HTTP flows.",
+    "workflow": "Browser marked and submitted attendance, reloaded, corrected with a reason, reviewed saved revisions, published a future teaching exception, and saved a Saturday week start after a separate sign-in.",
+    "captureWidths": [320, 393, 1024],
+    "visualReview": "Checked accessible names and viewport overflow, and verified that the visible submit controls could be reached after scrolling. Inspected the exact saved screenshots in dark and light app surfaces. Generated admission references remain in expanded learner rows.",
+    "historicalIntegrity": "The corrected learner remained absent for the original civil date after the preference change. Recording and correction use the same register and individual evidence."
+  },
+  "scopeLimits": ["Complete first-setup screens from sign-up", "Existing split-year school migration and year rollover", "Restricted teaching and learner or guardian acceptance", "Native runtime", "Product Simulation"],
+  "deployment": "The 8082 tester preview stayed on its existing build and returned HTTP 200. No production or device change."
+}

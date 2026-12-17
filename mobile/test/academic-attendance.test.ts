@@ -97,17 +97,19 @@ test('scheduled history accepts owning UUID submissions and negative bigint corr
   const { selected, basis, value } = scheduledHistoryFixture();
   const items = normalizeAcademicAttendanceHistory(value, selected, basis);
   assert.equal(items.length, 5);
-  assert.deepEqual(items.filter(item => item.kind === 'correction').map(item => item.id).sort(), ['correction:-1', 'correction:-2', 'correction:-3', 'correction:-4']);
+  assert.deepEqual(items.filter(item => item.kind === 'mark').map(item => item.id).sort(), ['correction:-1', 'correction:-2', 'correction:-3', 'correction:-4']);
   assert.equal(items.find(item => item.kind === 'submission')?.detail, '4 recorded · 4 changed');
   assert.equal(items.find(item => item.id === 'correction:-3')?.detail, 'Fictional learner 3 · Absent · Observed attendance');
   assert.equal(items.every(item => item.revision === 1 && item.actor === 'Recorder'), true);
+  const revised = { ...value, revisions: [{ ...value.revisions[0]!, previous_status: 'absent' }] };
+  assert.equal(normalizeAcademicAttendanceHistory(revised, selected, basis).find(item => item.id === 'correction:-1')?.kind, 'correction');
 });
 
 test('daily and scheduled correction identifiers preserve the full PostgreSQL bigint string range exactly', () => {
   const { selected, basis, value } = scheduledHistoryFixture();
   for (const id of ['1', '-1', '9007199254740993', '-9007199254740993', '9223372036854775807', '-9223372036854775808']) {
     const revisions = [{ ...value.revisions[0]!, id }];
-    assert.equal(normalizeAcademicAttendanceHistory({ ...value, revisions }, selected, basis).find(item => item.kind === 'correction')?.id, `correction:${id}`);
+    assert.equal(normalizeAcademicAttendanceHistory({ ...value, revisions }, selected, basis).find(item => item.kind === 'mark')?.id, `correction:${id}`);
     const daily = { ...value, register: wire().register, revisions: revisions.map(row => ({ ...row, register_revision: 4 })), submissions: [] };
     assert.equal(normalizeAcademicAttendanceHistory(daily, source, normalized())[0]?.id, `correction:${id}`);
   }

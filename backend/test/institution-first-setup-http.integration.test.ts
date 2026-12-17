@@ -188,6 +188,48 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Institution first
     expect((await returning.request(siteDisplay)).status).toBe(403);
   }, 30_000);
 
+  it("distinguishes an upcoming teaching day from a published closure on the same date", async () => {
+    const f = await founder();
+    const zone = "Australia/Perth";
+    const dateAt = (milliseconds: number) => new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: zone })
+      .format(new Date(milliseconds));
+    const now = Date.now();
+    const day = dateAt(now);
+    const nextLesson = dateAt(now + 7 * 86_400_000);
+    const year = day.slice(0, 4);
+    await f.session.json(profilePath, "PATCH", {
+      workspace_id: f.id, request_id: randomUUID(), expected_revision: 0, action: "complete",
+      profile: { ...defaults, country_code: "AU", delivery: "physical", confirmed_timezone: zone, education_modes: ["school"] },
+    });
+    const term = await f.session.json<{ id: string }>(`/api/v1/schools/${f.id}/catalog/terms/`, "POST", {
+      catalog_id: randomUUID(), command_id: randomUUID(), name: "Calendar-year teaching period", academic_year: year,
+      starts_on: `${year}-01-01`, ends_on: `${nextLesson.slice(0, 4)}-12-31`,
+    });
+    const setup = await f.session.json<{ destination: string; resources: { term_id: string } }>(
+      `/api/v1/schools/${f.id}/get-started/attendance/`, "POST", {
+        group_name: "Banksia", participant_names: ["Riley Wren"], responsible: { kind: "current_user", self_teaches: true },
+        session: { starts_at: "09:00", ends_at: "10:00" },
+      },
+    );
+    expect(setup.resources.term_id).toBe(term.id);
+    const classId = new URL(setup.destination, "https://example.test").searchParams.get("class_section_id");
+    expect(classId).toBeTruthy();
+    const register = `/api/v1/attendance-registers/${classId}/?date=${nextLesson}`;
+    expect(await f.session.json(register)).toMatchObject({
+      date: nextLesson, availability: { can_mark: false, reason: "Attendance opens on the selected date." },
+      periods: [expect.any(Object)], register: { state: "draft", revision: 0 },
+    });
+    await f.session.json("/api/v1/principal/calendar/closures/", "POST", {
+      term_id: term.id, starts_on: nextLesson, ends_on: nextLesson, kind: "local_holiday",
+      label: "Staff development day", reason: "No teaching on the staff development day.",
+    });
+    expect(await f.session.json(register)).toMatchObject({
+      date: nextLesson, availability: { can_mark: false, reason: "No attendance is required because this class has no scheduled lesson." },
+      periods: [], register: { state: "draft", revision: 0 },
+    });
+    expect(await db.selectFrom("attendance_registers").select("id").where("class_section_id", "=", classId!).where("date", "=", nextLesson).execute()).toEqual([]);
+  }, 30_000);
+
   it("retains reviewed starter terms while formats or older clients change unrelated preferences", async () => {
     const f = await founder(["assignments"]);
     const version = f.data.first_setup_starter_catalogue?.version;

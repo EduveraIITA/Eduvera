@@ -16,7 +16,10 @@ export interface AcademicAttendanceDetail {
   cameraAssisted?: boolean;
   latestCapture?: { id: string; status: 'pending' | 'accepted' | 'quarantined' | 'rejected'; source: string };
 }
-export interface AcademicAttendanceHistoryItem { id: string; kind: 'submission' | 'correction'; revision: number; at: string; actor: string; detail: string }
+export interface AcademicAttendanceHistoryItem { id: string; kind: 'submission' | 'mark' | 'correction'; revision: number; at: string; actor: string; detail: string }
+export const academicAttendanceHistoryLabels: Record<AcademicAttendanceHistoryItem['kind'], string> = {
+  submission: 'Submission', mark: 'Mark recorded', correction: 'Correction',
+};
 export const academicStatusLabels: Record<AcademicAttendanceStatus, string> = { present: 'Present', absent: 'Absent', late: 'Late', excused: 'Excused', half_day: 'Half day' };
 const uuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 const date = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
@@ -130,7 +133,8 @@ export function normalizeAcademicAttendanceHistory(value: unknown, source: Acade
     ids.add(`${kind}:${row.id}`);
     if (kind === 'submission' && (!revision(row.records_count) || !revision(row.changed_count))) fail('The submission history counts could not be verified.');
     if (kind === 'correction' && (!uuid(row.student_id) || !Object.hasOwn(academicStatusLabels, String(row.new_status)))) fail('The academic correction history is incomplete.');
-    items.push({ id: `${kind}:${row.id}`, kind, revision: row.register_revision, at: row.created_at,
+    const displayKind = kind === 'correction' && row.previous_status === null ? 'mark' : kind;
+    items.push({ id: `${kind}:${row.id}`, kind: displayKind, revision: row.register_revision, at: row.created_at,
       actor: text(kind === 'submission' ? row.submitted_by_name : row.changed_by_name), detail: kind === 'submission'
         ? `${typeof row.records_count === 'number' ? row.records_count : 'Attendance'} recorded${typeof row.changed_count === 'number' ? ` · ${row.changed_count} changed` : ''}`
         : `${text(row.student_name) || 'Learner'} · ${academicStatusLabels[row.new_status as AcademicAttendanceStatus]}${text(row.reason) ? ` · ${text(row.reason)}` : ''}` });

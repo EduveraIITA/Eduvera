@@ -844,6 +844,29 @@ Both type checks, backend build, web export and the migration repeat passed.
 Native runtime and Simulation were outside this check.
 [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/visit-destination-clock/).
 
+### Calendar-year school acceptance
+
+A fresh synthetic Australian school used the public account, institution
+setup, catalogue and first Attendance HTTP routes. The selected January–
+December teaching period carried through to the class and learner enrolment.
+Replaying first Attendance recovered the same records. In the browser, the
+founder submitted a present mark, reloaded, supplied a reason for changing it
+to absent and reviewed both stored revisions. Individual history entries
+distinguish the initial mark from the correction without changing their IDs.
+
+The pre-fix HTTP regression reproduced a future teaching closure that
+removed the period but still promised that attendance would open. The fixed
+register shows that no attendance is required and offers no submission;
+an upcoming teaching day still shows that attendance opens on its date.
+The browser reviewed and published the closure. The register’s exact civil
+date, the calendar’s selected day and the corrected mark were verified
+through reload and an independent week-start change from a new sign-in.
+Attendance and Calendar were inspected at 320, 393 and 1,024 pixels.
+The full founder UI onboarding, returning restricted roles, existing-school
+upgrade, and native runtime require separate evidence. Simulation is
+outside the current scope.
+[Verification receipt and captures](../artifacts/beta-polish-local/international-operations/calendar-year-school/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile
