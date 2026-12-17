@@ -111,8 +111,12 @@ disagree and saves a reviewed intake-window revision with the existing People
 group. First Attendance and the linked daily-class register now take their
 operating clock from the class's primary campus. An already bound register keeps
 its accepted time bounds. Further combined-scope consumers, grading workflows,
-downstream calendar coverage, recurring class timetable clocks, and site closures
-remain open.
+downstream calendar coverage, and site closures remain open. Recurring timetables
+now retain a clock for every published period date. A linked room or the class’s
+dated primary campus supplies the zone. Conflict checks compare accepted instants
+across civil dates, and the published arrangement displays the zones it used.
+One-day changes, closures and operational coverage still need broader multi-site
+acceptance.
 Calendar and saved Attendance now use the member-safe institution regional format
 for month display. Grid order follows the format territory and keeps the same
 civil dates. A separately adjustable week-start preference remains open.

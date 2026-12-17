@@ -228,9 +228,16 @@ describe('annual scheduling',()=>{
           const namedPeriod={...rows('Named calendar appointment')[0]!,slot_type:'class' as const,teacher_person_id:person.id};
           await branchService.save(req,named.id,{...cmd(),expected_revision:1,starts_on:starts,ends_on:namedEnds,periods:[namedPeriod]});
           await expect(branchService.publish(req,named.id,{...cmd(),expected_revision:2})).rejects.toThrow(/teacher|conflict/i);
+          const campus=await world.insertInto('institution_campuses').values({school_id:school,code:'COW-PER',name:'Scenario Perth',
+            campus_type:'branch',parent_campus_id:null,timezone:'Australia/Perth',created_by:req.authUser.id,updated_by:req.authUser.id}).returning('id').executeTakeFirstOrThrow();
+          await world.insertInto('class_campus_placements').values({school_id:school,class_section_id:namedClass.id,campus_id:campus.id,
+            home_space_id:null,assigned_by:req.authUser.id,effective_from:starts,effective_until:null}).execute();
           await branchService.save(req,named.id,{...cmd(),expected_revision:2,starts_on:starts,ends_on:namedEnds,
             periods:[{...namedPeriod,starts_at:'16:00',ends_at:'16:30'}]});
           await branchService.publish(req,named.id,{...cmd(),expected_revision:3});
+          expect((await effectiveSchedule(world,school,starts)).find(row=>row.class_section_id===namedClass.id))
+            .toMatchObject({operating_timezone:'Australia/Perth',operating_starts_at:new Date(`${starts}T08:00:00.000Z`)});
+
           expect((await branchService.screen(req.authUser,namedTerm.id)).versions).toEqual(expect.arrayContaining([
             expect.objectContaining({id:named.id,class_section_id:namedClass.id,term_id:namedTerm.id,state:'published'}),
           ]));
@@ -268,6 +275,8 @@ describe('annual scheduling',()=>{
         try {
           expect(await siblingDb.selectFrom('academic_terms').select('id').where('id','=',namedTerm.id).executeTakeFirst()).toEqual(namedTerm);
           expect(await siblingDb.selectFrom('academic_terms').select('id').where('id','=',preparedTermId).executeTakeFirst()).toBeUndefined();
+          expect(await siblingDb.selectFrom('class_campus_placements').select('id').where('class_section_id','=',namedClass.id).execute()).toEqual([]);
+
         } finally { await siblingDb.destroy(); }
       } finally { await world.destroy(); }
     } finally { await store.pool.end(); }
@@ -299,10 +308,99 @@ describe('annual scheduling',()=>{
     await service.discard(req,v.id,{...cmd(),expected_revision:2});
   });
   it('rejects overlapping periods even when no other class is involved',async()=>{
-    const v=await begin();const first=rows()[0]!;
-    await service.save(req,v.id,{...cmd(),expected_revision:1,starts_on:from,ends_on:to,periods:[first,{...first,id:randomUUID(),period_number:2}]});
+    const date=add(from,7);
+    const v=await service.start(req,{...cmd(),term_id:term,class_section_id:otherClass,starts_on:date,ends_on:date});
+    const first=rows()[0]!;
+    await service.save(req,v.id,{...cmd(),expected_revision:1,starts_on:date,ends_on:date,periods:[first,{...first,id:randomUUID(),period_number:2}]});
     await expect(service.publish(req,v.id,{...cmd(),expected_revision:2})).rejects.toThrow('overlap');
     await service.discard(req,v.id,{...cmd(),expected_revision:2});
+  });
+  it('retains each recurring occurrence clock and checks teachers across civil dates', async () => {
+    const year = (await db.selectFrom('academic_terms').select('academic_year').where('id','=',term).executeTakeFirstOrThrow()).academic_year;
+    const [perth, london, nepal] = await db.insertInto('institution_campuses').values([
+      { code:'AUP', name:'Perth teaching campus', timezone:'Australia/Perth' },
+      { code:'UTC', name:'UTC teaching campus', timezone:'UTC' },
+      { code:'NPK', name:'Kathmandu teaching campus', timezone:'Asia/Kathmandu' },
+    ].map(campus=>({...campus, school_id:school, campus_type:'branch' as const, parent_campus_id:null,
+      created_by:req.authUser.id, updated_by:req.authUser.id}))).returning('id').execute();
+    const calendar = await db.insertInto('academic_calendars').values({school_id:school,name:'Independent clock test'}).returning('id').executeTakeFirstOrThrow();
+    const period = await db.insertInto('academic_terms').values({school_id:school,calendar_id:calendar.id,academic_year:year,
+      name:'Clock test term',attendance_threshold:'75',starts_on:from,ends_on:add(from,60),is_active:true}).returning('id').executeTakeFirstOrThrow();
+    const sections=await db.insertInto('class_sections').values(['Pacific','Atlantic','Moving']
+      .map(grade=>({school_id:school,calendar_id:calendar.id,academic_year:year,grade,section:'A'}))).returning('id').execute();
+    const [pacific, atlantic, moving]=sections.map(row=>row.id) as [string,string,string];
+    const monday=add(from,21), sunday=add(monday,-1), nextMonday=add(monday,7);
+    await db.insertInto('class_campus_placements').values([
+      { class_section_id:pacific,campus_id:perth!.id,effective_from:sunday,effective_until:null },
+      { class_section_id:atlantic,campus_id:london!.id,effective_from:sunday,effective_until:null },
+      { class_section_id:moving,campus_id:perth!.id,effective_from:sunday,effective_until:add(nextMonday,-1) },
+      { class_section_id:moving,campus_id:nepal!.id,effective_from:nextMonday,effective_until:null },
+    ].map(placement=>({...placement,school_id:school,home_space_id:null,assigned_by:req.authUser.id}))).execute();
+    const suffix=randomUUID();
+    const teacher=await db.insertInto('users').values({username:suffix,email:`${suffix}@example.test`,password_hash:'isolated-test-only',
+      first_name:'Clock',last_name:'Teacher',role:'staff'}).returning('id').executeTakeFirstOrThrow();
+    await db.insertInto('school_memberships').values({school_id:school,user_id:teacher.id,role:'staff',is_active:true}).execute();
+    await linkFixtureStaffIdentity(db,{school_id:school,user_id:teacher.id,owner_user_id:req.authUser.id,teaching:true});
+    const prepare=async(classId:string, starts_on:string, ends_on:string, ...periods:Period[])=>{
+      const draft=await service.start(req,{...cmd(),term_id:period.id,class_section_id:classId,starts_on,ends_on});
+      await service.save(req,draft.id,{...cmd(),expected_revision:1,starts_on,ends_on,periods});
+      return draft;
+    };
+    const recurring=rows('Perth Monday')[0]!;
+    const east=await prepare(pacific,monday,monday,{...recurring,starts_at:'04:30',ends_at:'05:30',teacher_user_id:teacher.id});
+    const published={...cmd(),expected_revision:2};
+    expect(await service.publish(req,east.id,published)).toEqual(await service.publish(req,east.id,published));
+    const west=await prepare(atlantic,sunday,sunday,{...recurring,id:randomUUID(),weekday:7,starts_at:'21:00',ends_at:'22:00',teacher_user_id:teacher.id});
+    await expect(service.publish(req,west.id,{...cmd(),expected_revision:2})).rejects.toThrow('teacher clash');
+    expect((await pool.query('SELECT state FROM schedule_versions WHERE id=$1',[west.id])).rows[0].state).toBe('draft');
+    await service.save(req,west.id,{...cmd(),expected_revision:2,starts_on:sunday,ends_on:sunday,
+      periods:[{...recurring,id:randomUUID(),weekday:7,starts_at:'22:00',ends_at:'23:00',teacher_user_id:teacher.id}]});
+    await service.publish(req,west.id,{...cmd(),expected_revision:3});
+    const room=(await pool.query(`INSERT INTO campus_spaces(school_id,campus_id,kind,name,code)
+      VALUES($1,$2,'classroom','UTC classroom','CLOCK-ROOM') RETURNING id`,[school,london!.id])).rows[0];
+    const movingDraft=await prepare(moving,monday,nextMonday,
+      {...recurring,id:randomUUID(),starts_at:'09:00',ends_at:'10:00'},
+      {...recurring,id:randomUUID(),period_number:2,starts_at:'11:00',ends_at:'12:00',space_id:room.id});
+    await service.publish(req,movingDraft.id,{...cmd(),expected_revision:2});
+    const snapshot=await pool.query(`SELECT occurrence_date::text,starts_at FROM campus_model_schedule_occurrences occurrence
+      JOIN campus_model_events event ON event.id=occurrence.change_event_id WHERE event.source_record_id=$1
+      ORDER BY occurrence.occurrence_date,occurrence.period_number`,[movingDraft.id]);
+    expect(snapshot.rows.map(row=>[row.occurrence_date,row.starts_at.toISOString()])).toEqual([
+      [monday,`${monday}T01:00:00.000Z`],[monday,`${monday}T11:00:00.000Z`],
+      [nextMonday,`${nextMonday}T03:15:00.000Z`],[nextMonday,`${nextMonday}T11:00:00.000Z`],
+    ]);
+    await db.updateTable('institution_campuses').set({timezone:'Pacific/Auckland'}).where('id','=',perth!.id).execute();
+    expect((await effectiveSchedule(db,school,monday)).find(row=>row.class_section_id===moving))
+      .toMatchObject({operating_timezone:'Australia/Perth',operating_starts_at:new Date(`${monday}T01:00:00.000Z`)});
+    const stored=await pool.query(`SELECT timezone,starts_at FROM schedule_activity_occurrences WHERE plan_version_id=$1 ORDER BY starts_at`,[movingDraft.id]);
+    expect(stored.rows).toEqual([
+      {timezone:'Australia/Perth',starts_at:new Date(`${monday}T01:00:00.000Z`)},
+      {timezone:'UTC',starts_at:new Date(`${monday}T11:00:00.000Z`)},
+      {timezone:'Asia/Kathmandu',starts_at:new Date(`${nextMonday}T03:15:00.000Z`)},
+      {timezone:'UTC',starts_at:new Date(`${nextMonday}T11:00:00.000Z`)},
+    ]);
+  });
+  it('refuses a recurring period that falls into a daylight-saving gap without publishing', async () => {
+    const year = new Date().getUTCFullYear()+1;
+    const march = `${year}-03-01`;
+    const transition = add(march,(7-new Date(`${march}T12:00:00Z`).getUTCDay())%7+7);
+    const calendar = await db.insertInto('academic_calendars').values({school_id:school,name:'DST test calendar'}).returning('id').executeTakeFirstOrThrow();
+    const term = await db.insertInto('academic_terms').values({school_id:school,calendar_id:calendar.id,academic_year:String(year),
+      starts_on:march,ends_on:add(transition,10),name:'Spring workshop',attendance_threshold:'75',is_active:true}).returning('id').executeTakeFirstOrThrow();
+    const group = await db.insertInto('class_sections').values({school_id:school,calendar_id:calendar.id,academic_year:String(year),
+      grade:'Spring workshop',section:'A'}).returning('id').executeTakeFirstOrThrow();
+    const site = await db.insertInto('institution_campuses').values({school_id:school,name:'New York campus',code:'NYD',campus_type:'branch',
+      parent_campus_id:null,timezone:'America/New_York',created_by:req.authUser.id,updated_by:req.authUser.id}).returning('id').executeTakeFirstOrThrow();
+    await db.insertInto('class_campus_placements').values({school_id:school,class_section_id:group.id,campus_id:site.id,home_space_id:null,
+      effective_from:march,effective_until:null,assigned_by:req.authUser.id}).execute();
+    const dates={starts_on:transition,ends_on:transition};
+    const draft=await service.start(req,{...cmd(),term_id:term.id,class_section_id:group.id,...dates});
+    await service.save(req,draft.id,{...cmd(),expected_revision:1,...dates,
+      periods:[{...rows('Gap')[0]!,weekday:7,starts_at:'02:15',ends_at:'02:45'}]});
+    const publish={...cmd(),expected_revision:2};
+    await expect(service.publish(req,draft.id,publish)).rejects.toThrow('one unambiguous time');
+    await expect(service.publish(req,draft.id,publish)).rejects.toThrow('one unambiguous time');
+    expect((await pool.query('SELECT state,revision FROM schedule_versions WHERE id=$1',[draft.id])).rows).toEqual([{state:'draft',revision:2}]);
   });
   it('ties teaching access to validity dates and protects published data',async()=>{
     const username=`schedule-${randomUUID()}`;

@@ -3,7 +3,7 @@
 import type { SchedulePeriod, SchedulePlaceChoice } from '../../../schedule-period';
 import type { PrincipalTimetableResponse } from '../operations/api';
 
-export interface ScheduleVersion { id:string; class_section_id:string; term_id:string; state:'draft'|'published'; starts_on:string; ends_on:string; revision:number; baseline:boolean; periods:SchedulePeriod[]; }
+export interface ScheduleVersion { id:string; class_section_id:string; term_id:string; state:'draft'|'published'; starts_on:string; ends_on:string; revision:number; baseline:boolean; periods:SchedulePeriod[]; operating_timezones?: string[]; }
 
 export interface ScheduleScreen extends PrincipalTimetableResponse {
   school_id: string;

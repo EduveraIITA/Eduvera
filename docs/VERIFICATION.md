@@ -477,6 +477,24 @@ browser used the previously verified Expo export because the checkpoint changes
 backend behavior. Native runtime and rendered Simulation remain open.
 [Browser receipt and captures](../artifacts/beta-polish-local/international-operations/first-attendance-campus-clock/).
 
+### Recurring timetable operating clocks
+
+The disposable PostgreSQL database applied migration 362 once. The repeat applied
+no changes. The recurring suite verified cross-date teacher conflicts, an
+unambiguous correction, a room clock overriding a class placement, a dated
+Perth-to-Kathmandu move, and retained instants after a campus zone changed. A New
+York clock gap refused publication and the same refusal replayed. The selected
+world kept its clocked publication and placement isolated from Live and a sibling.
+The synthetic browser published through the existing review, showed both zones,
+and checked the retained 09:00 local lessons at 01:00 UTC and 03:15 UTC on the
+applicable dates. Reviewed captures cover 320, 393 and 1,024 px. There was no
+page-level overflow, and the weekly grid retained its scoped horizontal scroll.
+
+All 46 focused backend tests and 2,399 mobile tests passed. Both type checks, the
+backend build, the Expo exports and conformance revision 608 passed. Native runtime
+and rendered Simulation remain open.
+[Browser receipt and captures](../artifacts/beta-polish-local/international-operations/recurring-operating-clock/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

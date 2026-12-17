@@ -124,16 +124,18 @@ function scheduledOccurrenceSource(schoolId:string,from:string,until:string,incl
           concat(schedule.class_section_id::text,':',schedule.id::text,':',schedule.source_kind,':',schedule.source_record_id::text,':',schedule.source_revision::text) AS source_ref,
           GREATEST(COALESCE(schedule.source_revision,1),1) AS source_revision,schedule.title,
           'teaching'::text AS purpose,day::date::text AS local_date,
-          ((day::date+schedule.starts_at) AT TIME ZONE school.timezone) AS starts_at,
-          ((day::date+schedule.ends_at) AT TIME ZONE school.timezone) AS ends_at,
-          school.timezone,schedule.space_id,space.name AS space_label,
+          COALESCE(schedule.operating_starts_at,((day::date+schedule.starts_at) AT TIME ZONE school.timezone)) AS starts_at,
+          COALESCE(schedule.operating_ends_at,((day::date+schedule.ends_at) AT TIME ZONE school.timezone)) AS ends_at,
+          COALESCE(schedule.operating_timezone,school.timezone) AS timezone,schedule.space_id,space.name AS space_label,
           CASE WHEN rules.attendance_academic_mode='none' OR schedule.slot_type<>'class' THEN 'none' ELSE 'roll_call' END AS attendance_mode,
           'academic_class'::text AS context_kind,schedule.class_section_id AS context_ref,
           schedule.term_id,schedule.subject_id,schedule.teacher_user_id AS scheduled_teacher_id,schedule.teacher_person_id,schedule.period_number,
           CASE WHEN schedule.cancelled THEN 'cancelled' ELSE 'expected' END AS state,1 AS revision,
           NULL::uuid AS recorder_person_id,NULL::uuid AS reviewer_person_id,
-          (((day::date+schedule.starts_at) AT TIME ZONE school.timezone) AT TIME ZONE school.timezone)<>(day::date+schedule.starts_at)
-            OR (((day::date+schedule.ends_at) AT TIME ZONE school.timezone) AT TIME ZONE school.timezone)<>(day::date+schedule.ends_at) AS gap
+          schedule.operating_timezone IS NULL AND (
+            (((day::date+schedule.starts_at) AT TIME ZONE school.timezone) AT TIME ZONE school.timezone)<>(day::date+schedule.starts_at)
+            OR (((day::date+schedule.ends_at) AT TIME ZONE school.timezone) AT TIME ZONE school.timezone)<>(day::date+schedule.ends_at)
+          ) AS gap
           ,CASE WHEN schedule.space_id IS NULL THEN 'unspecified' ELSE 'on_campus' END AS location_kind,
           ''::text AS location_label,''::text AS location_url
         FROM schools school

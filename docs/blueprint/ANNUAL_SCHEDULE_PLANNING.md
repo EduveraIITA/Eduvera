@@ -199,6 +199,24 @@ publication. An earlier publication remains in effect under the normal
 revision and cancellation rules. Enrollment, promotion, exams and historical
 attendance keep their owning term contracts.
 
+## Recurring period operating clocks
+
+At publication, each dated recurring period uses the room’s campus clock.
+Without a room it uses the class’s primary campus on that date, including a
+configured virtual campus. An unplaced class uses the institution clock.
+A class move can therefore change the clock of later occurrences in the same
+version. Publication validates the local time at each site and refuses missing
+or repeated times at clock changes. The accepted version retains its zone and
+exact instants for each occurrence. Review shows the scheduling rule and the
+published arrangement lists the zones used.
+
+Conflict checks compare instants, including adjacent civil days in other zones.
+The existing teaching calendar still owns roster context, and the institution
+continues to own permission dates. An older published timetable without dated
+clock evidence retains its original institution fallback. Daily Plan, legacy
+timetable slots, campus closures and staff coverage keep their separate source
+and acceptance rules.
+
 ## Course lab batches
 
 Open a configured course, then choose **Plan sessions** and select a reusable

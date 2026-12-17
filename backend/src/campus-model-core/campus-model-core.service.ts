@@ -2895,7 +2895,8 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
         lifecycle_state: "active",
         source_revision: input.schedule_revision,
         metadata: { weekday: period.weekday, period_number: period.period_number, slot_type: period.slot_type,
-          ...(period.teacher_person_id ? { teacher_person_id: period.teacher_person_id } : {}) },
+          ...(period.teacher_person_id ? { teacher_person_id: period.teacher_person_id } : {}),
+          ...(period.operating_clocks ? { operating_clocks: period.operating_clocks } : {}) },
       });
       const subjectEntity = period.subject
         ? await this.upsertEntity(transaction, input.school_id, period.subject)
@@ -2908,6 +2909,7 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
         : null;
       const result = await sql<{ id: string }>`WITH candidates AS MATERIALIZED (
           SELECT day::date AS occurrence_date,
+            (${JSON.stringify(period.operating_clocks ?? {})}::jsonb->day::date::text) AS clock,
             encode(digest(concat_ws(':',${input.school_id}::text,${input.class_section.domain_id}::text,
               day::date::text,${period.period_number}::text),'sha256'),'hex') AS occurrence_key,
             EXISTS(SELECT 1 FROM school_calendar_days closure
@@ -2951,8 +2953,8 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
         SELECT ${input.school_id}::uuid,${event.id}::uuid,${schedule.id}::uuid,${periodEntity.id}::uuid,
           ${classEntity.id}::uuid,${subjectEntity?.id ?? null}::uuid,${responsibleAgent?.id ?? null}::uuid,
           ${spaceEntity?.id ?? null}::uuid,candidates.occurrence_date,
-          ((candidates.occurrence_date+${period.starts_at}::time) AT TIME ZONE ${input.timezone}),
-          ((candidates.occurrence_date+${period.ends_at}::time) AT TIME ZONE ${input.timezone}),
+          COALESCE((candidates.clock->>'starts_at')::timestamptz, ((candidates.occurrence_date+${period.starts_at}::time) AT TIME ZONE ${input.timezone})),
+          COALESCE((candidates.clock->>'ends_at')::timestamptz, ((candidates.occurrence_date+${period.ends_at}::time) AT TIME ZONE ${input.timezone})),
           ${period.title},${period.slot_type},${period.room_snapshot},
           CASE WHEN candidates.closed THEN 'cancelled' ELSE 'expected' END,
           ${input.schedule_revision},candidates.occurrence_key,${period.period_number},

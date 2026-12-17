@@ -183,6 +183,14 @@ const timezoneSchema = z.string().trim().min(1).max(80).refine((value) => {
   }
 }, "Use a valid IANA timezone.");
 
+const publishedSchedulePeriodClockSchema = z.object({
+  timezone: timezoneSchema,
+  campus_id: z.string().uuid().nullable(),
+  starts_at: z.string().datetime({ offset: true }),
+  ends_at: z.string().datetime({ offset: true }),
+}).strict().refine((value) => Date.parse(value.starts_at) < Date.parse(value.ends_at), "Period end must follow its start.");
+export type PublishedSchedulePeriodClock = z.infer<typeof publishedSchedulePeriodClockSchema>;
+
 export const publishedSchedulePeriodSchema = z.object({
   period_id: z.string().uuid(),
   weekday: z.number().int().min(1).max(7),
@@ -195,6 +203,7 @@ export const publishedSchedulePeriodSchema = z.object({
   teacher_user_id: z.string().uuid().nullable().default(null),
   teacher_person_id: z.string().uuid().optional(),
   space: campusModelEntitySchema.nullable().default(null),
+  operating_clocks: z.record(z.iso.date(), publishedSchedulePeriodClockSchema).optional(),
   room_snapshot: z.string().trim().max(80).default(""),
 }).strict().refine((value) => value.ends_at > value.starts_at, {
   path: ["ends_at"],
@@ -217,7 +226,10 @@ export const publishedScheduleProjectionSchema = z.object({
 }).strict().refine((value) => value.ends_on >= value.starts_on, {
   path: ["ends_on"],
   message: "Schedule end must not precede its start.",
-});
+}).refine((schedule) => schedule.periods.every((period) => !period.operating_clocks ||
+  Object.keys(period.operating_clocks).every((date) => date >= schedule.starts_on && date <= schedule.ends_on
+    && (new Date(`${date}T12:00:00Z`).getUTCDay() || 7) === period.weekday)),
+  { path: ["periods"], message: "Period clocks must match the published weekday and date range." });
 
 const legacyTimetableSlotSnapshotSchema = z.object({
   weekday: z.number().int().min(1).max(7),

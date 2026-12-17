@@ -1,3 +1,5 @@
+import { retainRecurringOperatingClocks } from './recurring-operating-clocks.js';
+import type { PublishedSchedulePeriodClock } from '../campus-model-core/contracts.js';
 import { sameTeachingCalendar } from "../common/academic-teaching-periods.js";
 import { existingAcademicYearKey, normalizeAcademicYear } from "../common/academic-year.js";
 import { activeCampusTermWindows, assertClassCampusTermWindow, campusTermConflict, campusTermConflictMessage } from './campus-term-windows.js';
@@ -12,7 +14,7 @@ import type { Database } from '../database/types.js';
 import { SchoolEventService } from '../school/school-event.service.js';
 import { SchoolService } from '../school/school.service.js';
 import { authorize, activeTeachers, dayContext, scheduledStaffPeople, validateScheduledStaffPeople } from '../day-plans/repository.js';
-import { lockSchedule } from '../day-plans/schedule.js';
+import { effectiveTeacherSchedule, lockSchedule } from '../day-plans/schedule.js';
 import type { PlanDb } from '../day-plans/contracts.js';
 import { uuid } from '../day-plans/contracts.js';
 import { action, start, save, year, localConflicts, type Version, type Period } from './contracts.js';
@@ -29,6 +31,7 @@ interface PublishedScheduleProjectionRow extends Period {
   school_id:string; timezone:string; published_at:Date|string; class_section_id:string;
   class_label:string; subject_name:string|null; subject_code:string|null;
   space_id:string|null; space_name:string|null; space_revision:number|null;
+  operating_clocks:Record<string,PublishedSchedulePeriodClock>|null;
 }
 
 @Injectable()
@@ -49,8 +52,14 @@ export class SchedulePlanningService {
     if(!schoolId) throw new ForbiddenException('Select an institution with administrator access.');
     await authorize(this.db,user,schoolId,'admin');
     const data=await this.school.principalTimetableScreen(user,term,true);
-    const versions=(await sql<Version>`SELECT * FROM schedule_versions WHERE school_id=${schoolId}::uuid AND term_id=${data.selected_term_id}::uuid AND planning_origin='academic' AND state<>'discarded' ORDER BY starts_on DESC,created_at DESC`.execute(this.db)).rows;
-    const periods=(await sql<Period & {version_id:string}>`SELECT p.* FROM schedule_periods p JOIN schedule_versions v ON v.id=p.version_id WHERE v.school_id=${schoolId}::uuid AND v.term_id=${data.selected_term_id}::uuid AND v.planning_origin='academic' AND v.state<>'discarded' ORDER BY p.weekday,p.period_number`.execute(this.db)).rows;
+    const versions=(await sql<Version & { operating_timezones: string[] }>`SELECT version.*,
+      ARRAY(SELECT DISTINCT binding.clock->>'timezone'
+        FROM schedule_periods period CROSS JOIN LATERAL jsonb_each(period.operating_clocks) AS binding(date,clock)
+        WHERE period.version_id=version.id ORDER BY 1) AS operating_timezones
+      FROM schedule_versions version WHERE school_id=${schoolId}::uuid AND term_id=${data.selected_term_id}::uuid AND planning_origin='academic' AND state<>'discarded' ORDER BY starts_on DESC,created_at DESC`.execute(this.db)).rows;
+    const periods=(await sql<Period & {version_id:string}>`SELECT p.version_id,p.id,p.weekday,p.period_number,p.starts_at,p.ends_at,p.subject_id,
+      p.teacher_user_id,p.teacher_person_id,p.title,p.slot_type,p.room,p.space_id
+      FROM schedule_periods p JOIN schedule_versions v ON v.id=p.version_id WHERE v.school_id=${schoolId}::uuid AND v.term_id=${data.selected_term_id}::uuid AND v.planning_origin='academic' AND v.state<>'discarded' ORDER BY p.weekday,p.period_number`.execute(this.db)).rows;
     const selected=data.terms.find(t=>t.id===data.selected_term_id);
     const on=selected?[String(selected.starts_on),[data.school_date,String(selected.ends_on)].sort()[0]!].sort().at(-1)!:data.school_date;
     const coverage=data.coverage.map(row=>{
@@ -173,6 +182,7 @@ export class SchedulePlanningService {
         subject:row.subject_id?{kind:'subject',domain:'academic_structure',domain_id:row.subject_id,label:row.subject_name??row.subject_code??row.title,lifecycle_state:'active' as const,source_revision:1,metadata:{code:row.subject_code}}:null,
         space:row.space_id?{kind:'space',domain:'campus_topology',domain_id:row.space_id,label:row.space_name??row.room,lifecycle_state:'active' as const,source_revision:row.space_revision??1,metadata:{}}:null,
         room_snapshot:row.room,
+        ...(row.operating_clocks ? { operating_clocks: row.operating_clocks } : {}),
       })),
       correlation_id:req.requestId,
       causation_event_id:null,
@@ -303,8 +313,6 @@ export class SchedulePlanningService {
       const rows=(await sql<Period>`SELECT * FROM schedule_periods WHERE version_id=${id}::uuid`.execute(db)).rows;
       if(!rows.length)throw new BadRequestException('Add periods before publishing. Use School dates for a closure.');
       await this.checkPeriodPlaces(db, v.school_id, v.term_id, v.starts_on, v.ends_on, rows);
-      const conflicts=localConflicts(rows);
-      if(conflicts.length)throw new BadRequestException(conflicts[0]);
       if(rows.some(p=>p.slot_type==='class'&&!p.teacher_user_id&&!p.teacher_person_id))throw new BadRequestException('Assign a teacher to every teaching period before publishing.');
       await activeTeachers(db,v.school_id,rows.flatMap(p=>p.teacher_user_id?[p.teacher_user_id]:[]),true);
       await validateScheduledStaffPeople(db,v.school_id,rows);
@@ -332,21 +340,35 @@ export class SchedulePlanningService {
         if(Number(copied.numAffectedRows ?? 0)>0)frozenBaselineId=frozen.id;
         await sql`UPDATE schedule_versions SET state='published',published_at=now() WHERE id=${frozen.id}::uuid`.execute(db);
       }
+      await retainRecurringOperatingClocks(db, v, executionNow());
       await sql`UPDATE schedule_versions SET state='published',published_at=now(),revision=revision+1 WHERE id=${id}::uuid`.execute(db);
       // Validate actual dates, including other versions and existing daily plans.
       const conflict=(await sql<{date:string;period_number:number;type:string}>`
-        WITH days AS (SELECT d::date AS date FROM generate_series(${v.starts_on}::date,${v.ends_on}::date,'1 day') d),
-        periods AS MATERIALIZED (SELECT d.date,p.* FROM days d CROSS JOIN LATERAL effective_school_schedule_v4(${v.school_id}::uuid,d.date) p WHERE NOT p.cancelled)
-        SELECT a.date::text,a.period_number,CASE WHEN a.class_section_id=b.class_section_id THEN 'class' WHEN a.teacher_user_id=b.teacher_user_id THEN 'teacher' ELSE 'room' END AS type
-        FROM periods a JOIN periods b ON a.date=b.date AND a.id<>b.id AND a.starts_at<b.ends_at AND b.starts_at<a.ends_at
-        WHERE a.class_section_id=${v.class_section_id}::uuid AND (
+        WITH days AS (
+          SELECT d::date AS date FROM generate_series(${v.starts_on}::date-2,${v.ends_on}::date+2,'1 day') d
+        ), periods AS MATERIALIZED (
+          SELECT d.date,p.*,
+            COALESCE(p.operating_starts_at,(d.date+p.starts_at) AT TIME ZONE school.timezone) AS instant_from,
+            COALESCE(p.operating_ends_at,(d.date+p.ends_at) AT TIME ZONE school.timezone) AS instant_until
+          FROM days d CROSS JOIN LATERAL (${effectiveTeacherSchedule(sql`${v.school_id}`, sql`d.date`)}) p
+          JOIN schools school ON school.id=${v.school_id}::uuid
+          WHERE NOT p.cancelled
+        )
+        SELECT a.date::text,a.period_number,CASE WHEN a.class_section_id=b.class_section_id THEN 'class'
+          WHEN a.teacher_user_id=b.teacher_user_id THEN 'teacher' ELSE 'room' END AS type
+        FROM periods a JOIN periods b ON b.date BETWEEN a.date-2 AND a.date+2 AND (a.date<>b.date OR a.id<>b.id)
+          AND a.instant_from<b.instant_until AND b.instant_from<a.instant_until
+        WHERE a.class_section_id=${v.class_section_id}::uuid AND a.source_kind='published_timetable' AND a.source_record_id=${id}::uuid AND (
           a.class_section_id=b.class_section_id OR (a.teacher_user_id IS NOT NULL AND a.teacher_user_id=b.teacher_user_id)
           OR (a.slot_type<>'break' AND b.slot_type<>'break' AND (
             a.space_id=b.space_id
-            OR (a.space_id IS NULL AND b.space_id IS NULL AND trim(a.room)<>'' AND lower(trim(a.room))=lower(trim(b.room)))
+            OR (a.space_id IS NULL AND b.space_id IS NULL AND trim(a.room)<>'' AND lower(trim(a.room))=lower(trim(b.room))
+              AND (a.operating_campus_id IS NULL OR b.operating_campus_id IS NULL OR a.operating_campus_id=b.operating_campus_id))
           ))
-        ) LIMIT 1`.execute(db)).rows[0];
-      if(conflict)throw new ConflictException(`Resolve the ${conflict.type} clash on ${conflict.date}, period ${conflict.period_number}, before publishing.`);
+        ) ORDER BY a.date,a.period_number LIMIT 1`.execute(db)).rows[0];
+      if(conflict)throw new ConflictException(conflict.type==='class'
+        ? `Class periods overlap on ${conflict.date}, period ${conflict.period_number}.`
+        : `Resolve the ${conflict.type} clash on ${conflict.date}, period ${conflict.period_number}, before publishing.`);
       // The same participant/space/leave engine validates all purposes, including
       // class periods and a person's duties or training elsewhere on campus.
       await this.activities.validateAcademicPublication(db,v.school_id,v.class_section_id,v.starts_on,v.ends_on,id);

@@ -24,17 +24,26 @@ export interface ScheduleRow extends PlanPeriod {
   original_teacher_user_id: string | null;
   replacement_staff_profile_id: string | null;
   coverage_accepted_at: Date | null;
+  operating_timezone: string | null;
+  operating_campus_id: string | null;
+  operating_starts_at: Date | null;
+  operating_ends_at: Date | null;
 }
 /** Resolve the teaching appointment from the exact version picked by the effective schedule. */
 export function effectiveTeacherSchedule(schoolId: string | RawBuilder<unknown>, date: string | RawBuilder<unknown>) {
   return sql<ScheduleRow>`
     SELECT schedule.*, CASE WHEN schedule.teacher_user_id IS NULL
-      THEN COALESCE(daily.teacher_person_id, recurring.teacher_person_id) END AS teacher_person_id
+      THEN COALESCE(daily.teacher_person_id, recurring.teacher_person_id) END AS teacher_person_id,
+      accepted.clock->>'timezone' AS operating_timezone,
+      (accepted.clock->>'campus_id')::uuid AS operating_campus_id,
+      (accepted.clock->>'starts_at')::timestamptz AS operating_starts_at,
+      (accepted.clock->>'ends_at')::timestamptz AS operating_ends_at
     FROM effective_school_schedule_v4(${schoolId}::uuid,${date}::date) schedule
     LEFT JOIN day_plan_periods daily ON schedule.source_kind='daily_plan'
       AND daily.school_id=${schoolId}::uuid AND daily.plan_id=schedule.source_record_id AND daily.id=schedule.id
     LEFT JOIN schedule_periods recurring ON schedule.source_kind='published_timetable'
       AND recurring.version_id=schedule.source_record_id AND recurring.id=schedule.id
+    LEFT JOIN LATERAL (SELECT recurring.operating_clocks->to_char(${date}::date,'YYYY-MM-DD') AS clock) accepted ON true
   `;
 }
 

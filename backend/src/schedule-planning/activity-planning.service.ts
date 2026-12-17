@@ -1041,9 +1041,11 @@ export class ActivityPlanningService {
 
   /** Called by the existing academic publication path inside its transaction. */
   async validateAcademicPublication(db: Transaction<Database>, schoolId: string, classId: string, from: string, until: string, versionId: string) {
-    const all = await this.engine.expand(db, schoolId, from, until, versionId);
-    const proposed = all.filter(occurrence => occurrence.source === 'academic' && occurrence.context_ref === classId);
-    await this.checkConflicts(db, schoolId, proposed, all.filter(occurrence => !(occurrence.source === 'academic' && occurrence.context_ref === classId)));
+    const all = await this.publicationOccurrences(db, schoolId, versionId, from, until);
+    const proposed = all.filter(occurrence => occurrence.source === 'academic' && occurrence.context_ref === classId
+      && occurrence.plan_version_id === versionId && occurrence.local_date >= from && occurrence.local_date <= until);
+    const proposedIds = new Set(proposed.map(occurrence => occurrence.id));
+    await this.checkConflicts(db, schoolId, proposed, all.filter(occurrence => !proposedIds.has(occurrence.id)));
     await this.engine.retain(db, proposed);
   }
 
