@@ -235,6 +235,9 @@ A teaching activity can select one existing learning offering as its roster sour
 The planner reviews its dated eligible people and current teaching lead through the
 same Activity owner. A course in a saved room uses that room's campus time zone.
 Online and off-site courses use the scheduling time zone reviewed in the draft.
+For workshop and other activities without a room, the scheduling form shows the
+time-zone choice beside the date and time. The chosen zone stays with the
+published activity when the operator views it from another time zone.
 An unspecified location inherits institution time. The course stays within its
 term and any applicable campus term window. Basic learning groups retain their
 supported open recurring plans. An authorized group manager may schedule the

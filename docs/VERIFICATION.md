@@ -680,6 +680,19 @@ original occurrence. The browser exercises batch creation and both date
 controls through Academic setup and Manage group.
 [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/rolling-coaching/).
 
+### Vocational workshop from setup to publication
+
+A synthetic founder starts a workshop in Academic setup, appoints an
+instructor, adds a learner and publishes an online session in the shared
+planner. The browser uses Honolulu, the institution uses UTC, and the
+session stays at 09:00 Kathmandu time after reload. The scheduled learner
+sees the joining link, and the unrelated learner cannot see the workshop.
+The fixture has no academic term, school
+class, course credits or campus room. The browser verifies the scheduling
+control at 320, 393 and 1,024 pixels. The preceding hybrid-workshop receipt
+separately covers a reviewed room and online link on the same plan.
+[Verification receipt and captures](../artifacts/beta-polish-local/international-operations/vocational-workshop/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

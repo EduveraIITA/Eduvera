@@ -1,0 +1,37 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "width": 320,
+      "horizontalOverflow": false,
+      "zoneVisible": true
+    },
+    {
+      "width": 393,
+      "horizontalOverflow": false,
+      "zoneVisible": true
+    },
+    {
+      "width": 1024,
+      "horizontalOverflow": false,
+      "zoneVisible": true
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "result": {
+    "viewerZone": "Pacific/Honolulu",
+    "institutionZone": "UTC",
+    "scheduledZone": "Asia/Kathmandu",
+    "civilDate": "2026-12-19",
+    "utcStart": "2026-12-19T03:15:00.000Z",
+    "published": true,
+    "withRoom": false,
+    "courseContext": false,
+    "classes": 0,
+    "terms": 0,
+    "learnerJoiningLinkVisible": true,
+    "unlistedLearnerCanSeeWorkshop": false
+  }
+}

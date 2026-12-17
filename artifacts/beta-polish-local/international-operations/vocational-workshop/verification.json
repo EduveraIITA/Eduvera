@@ -1,0 +1,32 @@
+{
+  "recorded_at_utc": "2026-12-17T18:24:46+00:00",
+  "scope": "The standard browser app and compiled isolated backend with a synthetic vocational founder and learners",
+  "verified": [
+    "Academic setup creates a basic workshop and its canonical instructor and learner",
+    "The planner exposes scheduling time zone next to the session date and time",
+    "A browser in Honolulu publishes a Kathmandu-time session in a UTC institution without a room or an academic term",
+    "The chosen time survives reload, and the scheduled learner can read the joining link without disclosing the workshop to an unrelated learner"
+  ],
+  "tests": {
+    "browser_end_to_end_passed": 1,
+    "mobile_policy_passed": 30,
+    "backend_typecheck": "passed",
+    "mobile_typecheck": "passed",
+    "backend_build": "passed",
+    "web_export": "passed",
+    "backend_compatibility_lock": "sha256:ed394b0a9a511163fa0fd1335c8efc055907fd2fda2cc568648dff9fa6b86e12"
+  },
+  "browser": "browser-receipt.json",
+  "local_evidence_logs": [
+    "build.log",
+    "backend-types.log",
+    "mobile-types.log",
+    "mobile.log",
+    "web.log",
+    "browser.log"
+  ],
+  "limitations": [
+    "Hybrid room and link are covered by the previous mixed-university-workshops receipt.",
+    "No native runtime, live provider delivery or Simulation acceptance was exercised."
+  ]
+}
