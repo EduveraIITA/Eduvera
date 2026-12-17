@@ -68,10 +68,17 @@ export function academicAttendanceHistoryPath(source: AcademicAttendanceSource) 
 function canReadClass(surface: WorkspaceAreaSurface, schoolId: string, classId?: string) {
   return surface.scopes.some(scope => scope.kind === 'institution' && scope.id === schoolId || scope.kind === 'class' && !!scope.id && (!classId || sameId(scope.id, classId)));
 }
+const registerOperationalCapabilities = ['attendance.view', 'attendance.record', 'attendance.review'];
+export function isDailyAttendanceProjection(surface: WorkspaceAreaSurface) {
+  return surface.key === 'registers' && surface.capabilities.includes('attendance.registers.view')
+    && !surface.capabilities.some(capability => registerOperationalCapabilities.includes(capability));
+}
 export function assertAcademicAttendanceAccess(manifest: WorkspaceManifest, source: AcademicAttendanceSource, expected: WorkspaceExpectedContext, kind: 'registers' | 'coordination' = 'registers'): WorkspaceAreaSurface {
   assertWorkspaceManifestContext(manifest, expected);
   const surface = manifest.areas.find(area => area.key === 'attendance')?.surfaces.find(item => item.key === kind && item.href.split('?')[0] === `/areas/attendance/${kind}`);
-  if (!surface || !surface.capabilities.some(item => ['attendance.view', 'attendance.record', 'attendance.review'].includes(item)) || !canReadClass(surface, expected.institutionId, source.kind === 'daily_class' ? source.classSectionId : undefined)) fail('This academic register is outside your current register responsibility. Return to Attendance to confirm your access.');
+  const canRead = surface && (surface.capabilities.some(capability => registerOperationalCapabilities.includes(capability))
+    || source.kind === 'daily_class' && isDailyAttendanceProjection(surface));
+  if (!surface || !canRead || !canReadClass(surface, expected.institutionId, source.kind === 'daily_class' ? source.classSectionId : undefined)) fail('This academic register is outside your current register responsibility. Return to Attendance to confirm your access.');
   return surface;
 }
 
@@ -120,7 +127,7 @@ export function normalizeAcademicAttendanceDetail(value: unknown, source: Academ
   return { date: value.date, classId: section.id, schoolId, termId: section.term_id, className: text(section.name), term: text(section.term), room: text(section.room), session,
     register: { id: saved.id as string | null, state: saved.state as AcademicAttendanceDetail['register']['state'], revision: saved.revision, submittedBy: text(saved.submitted_by_name), submittedAt: text(saved.submitted_at), lockedAt: text(saved.locked_at),autoFinalizeAt: text(saved.auto_finalize_at) },
     cameraAssisted: source.kind === 'daily_class' || object(value.capture_policy) && Array.isArray(value.capture_policy.channels) && value.capture_policy.channels.includes('camera_assisted'),
-    availability: { canMark: object(value.availability) && value.availability.can_mark === true, reason: object(value.availability) ? text(value.availability.reason) : '' }, roster, pendingEvidence: value.pending_evidence?.length ?? 0,...(continuitySnapshot ? { continuitySnapshot } : {}),evidenceRows,...(latestCapture ? { latestCapture } : {}) };
+    availability: { canMark: !isDailyAttendanceProjection(surface) && object(value.availability) && value.availability.can_mark === true, reason: object(value.availability) ? text(value.availability.reason) : '' }, roster, pendingEvidence: value.pending_evidence?.length ?? 0,...(continuitySnapshot ? { continuitySnapshot } : {}),evidenceRows,...(latestCapture ? { latestCapture } : {}) };
 }
 
 export function normalizeAcademicAttendanceHistory(value: unknown, source: AcademicAttendanceSource, basis: AcademicAttendanceDetail): AcademicAttendanceHistoryItem[] {

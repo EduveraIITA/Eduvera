@@ -6,7 +6,7 @@ import * as Storage from './device-storage';
 import type { WorkspaceAreaSurface } from '../../../packages/contracts/src/workspace';
 import { apiFetch, captureApiContext } from './api';
 import { useOperationContext } from './use-operation-context';
-import { academicAttendancePath, normalizeAcademicAttendanceDetail, type AcademicAttendanceDetail, type AcademicAttendanceSource } from './academic-attendance';
+import { academicAttendancePath, isDailyAttendanceProjection, normalizeAcademicAttendanceDetail, type AcademicAttendanceDetail, type AcademicAttendanceSource } from './academic-attendance';
 import { AcademicRegisterActionJournal, prepareAcademicRegisterAction, type AcademicRegisterActionKind, type AcademicRegisterActionState, type AcademicRegisterReceipt } from './academic-register-action';
 import { createChunkedNativePendingStorage, nativePendingScopeKey, type NativePendingScope } from './native-pending-action';
 const journals = new Map<string,AcademicRegisterActionJournal>();
@@ -37,8 +37,15 @@ export function useAcademicRegisterAction(scope: NativePendingScope, source: Aca
     accepted(detail: AcademicAttendanceDetail,receipt: AcademicRegisterReceipt) { callback.current(detail,receipt); },
   };
   const capturedOperation = () => { const assertView = captureView(); return { ...operation, assertActive() { assertView(); operation.assertActive(); }, accepted(detail: AcademicAttendanceDetail, receipt: AcademicRegisterReceipt) { assertView(); operation.accepted(detail, receipt); } }; };
+  const readOnly = isDailyAttendanceProjection(surface);
   return { ...state,locked: !state.ready || state.blocked || state.busy || !!state.pending,
-    run: (kind: AcademicRegisterActionKind,basis: AcademicAttendanceDetail,input: Parameters<typeof prepareAcademicRegisterAction>[5]) => { try { return journal.run(key => prepareAcademicRegisterAction(scope,key,kind,source,basis,input,surface.capabilities.includes('attendance.review')),capturedOperation()); } catch { return Promise.resolve(false); } },
-    recover: () => { try { return journal.recover(capturedOperation()); } catch { return Promise.resolve(false); } },
+    run: (kind: AcademicRegisterActionKind,basis: AcademicAttendanceDetail,input: Parameters<typeof prepareAcademicRegisterAction>[5]) => {
+      if (readOnly) return Promise.resolve(false);
+      try { return journal.run(key => prepareAcademicRegisterAction(scope,key,kind,source,basis,input,surface.capabilities.includes('attendance.review')),capturedOperation()); } catch { return Promise.resolve(false); }
+    },
+    recover: () => {
+      if (readOnly && journal.snapshot().pending?.phase !== 'received') return Promise.resolve(false);
+      try { return journal.recover(capturedOperation()); } catch { return Promise.resolve(false); }
+    },
   };
 }

@@ -1,0 +1,29 @@
+{
+  "scope": "Existing split-year school migration and year preparation with an authorised historical readback",
+  "historicalBaseline": {
+    "revision": "067cc27",
+    "migration": "352_programme_intake_groups.sql",
+    "fixture": "Synthetic school, term, two classes and dated campus placements. The historical domain services submitted attendance, committed a CSV enrolment with a reviewed receipt, and issued an independently reviewed report.",
+    "academicYearStored": "2026–27",
+    "baselineUI": "The administrator register API returned the existing submitted register but the app rejected the manifest's read-only Registers capability on its exact daily link.",
+    "baselineScreenshot": "00-baseline-attendance-denied-393.png"
+  },
+  "migration": {
+    "command": "node --import tsx src/database/migrate.ts with matching isolated TEST_DATABASE_ISOLATED, DATABASE_URL and MIGRATION_DATABASE_URL",
+    "applied": 18,
+    "last": "370_visit_schedule_timezone.sql",
+    "repeatApplied": 0,
+    "retainedGroupCount": 12,
+    "fingerprints": ["fingerprints-before.json", "fingerprints-upgraded.json", "fingerprints-after-rollover.json"]
+  },
+  "currentVerification": {
+    "backend": "38 tests passed across calendar identity migration, annual scheduling, People imports and academic reports. One product Simulation case was outside scope.",
+    "mobile": "2,408 tests passed, including exact daily view authority, recording denial and foreign-class and scheduled-session rejection.",
+    "compiledBackend": "Current shared b32bf5b application build. This patch changes the shared Expo client only.",
+    "checks": ["Mobile type check", "Expo web export", "Expo iOS export", "Expo Android export"],
+    "browser": "Current loopback-only Expo web with compiled API and the isolated migrated school. Includes exact receipt replay, historical attendance and report views, and the guardian's own report after reload.",
+    "browserReceipt": "browser-receipt.json",
+    "screenshots": "Year preparation inspected at 320, 393 and 1,024 pixels. The read-only attendance and both report views were inspected at 393 pixels."
+  },
+  "limits": ["No migration interruption was injected", "Native exports were verified separately from native device runtime", "Product Simulation was excluded", "8082 and production deployment were untouched"]
+}

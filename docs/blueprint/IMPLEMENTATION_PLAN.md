@@ -143,8 +143,12 @@ The submitted register retains both the original mark and its reasoned
 correction. An upcoming closure reports that no attendance is required,
 while a future scheduled teaching day still shows when attendance opens.
 The selected date and corrected attendance survive a renewed sign-in and
-an independent calendar week-start change. The existing-school upgrade
-journey and the restricted-role repeat remain open.
+an independent calendar week-start change. A split-year school rehearsal
+preserved the archived calendar keys, homerooms, import receipt, attendance
+and an issued report through migrations 353–370 and year rollover. Reusing
+the class structure created inactive terms and timetable drafts. The
+read-only campus register view now opens exact daily records and history
+using existing authority. The wider restricted-role repeat remains open.
 
 Elective selection and review agree on programme eligibility for courses
 sharing a teaching period. The combined authenticated university journey

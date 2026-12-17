@@ -1,0 +1,53 @@
+{
+  "migration": "352_programme_intake_groups.sql",
+  "records": {
+    "original term": {
+      "rowCount": 1,
+      "sha256": "a954b9cb2ec004e58634a2d746ce51252e4b053b6e9f786ba80869806258b5d2"
+    },
+    "original classes": {
+      "rowCount": 2,
+      "sha256": "042dd7141e930dd6b91427b17ffe459df989eb0f2743adc815651d98ff9f4891"
+    },
+    "original homeroom placements": {
+      "rowCount": 2,
+      "sha256": "3a7c9cfab72689a63cdbb307f034948e091f40c8fccb08ccea7b798390fd8e95"
+    },
+    "enrolments": {
+      "rowCount": 2,
+      "sha256": "f372a750eadd43e18f6d0a22e42c59510766d04c07c2455d4e5b2ffcb01e0743"
+    },
+    "import and immutable receipt": {
+      "rowCount": 1,
+      "sha256": "c72fe036bc5d512a888063516bead775e0875d800890c3d7fae4d158a506ffc7"
+    },
+    "imported row references": {
+      "rowCount": 1,
+      "sha256": "484dc013579e02efe22e9520729463f81eb387d60d05a5f158dee1653a8ce0a3"
+    },
+    "legacy timetable": {
+      "rowCount": 1,
+      "sha256": "d8f86ccd919e350b792928d981c0770272e0728ad306ced010002129072a6a40"
+    },
+    "submitted register": {
+      "rowCount": 1,
+      "sha256": "ab010a8f4087230644899f7cdde7d469f3ac2bc7eda2bb010faa6eba2ba4d5ad"
+    },
+    "attendance decisions": {
+      "rowCount": 1,
+      "sha256": "9f57cb679748b6be93c052e50ad46499f698c0ee0997d8d3eaf5c14bd736c036"
+    },
+    "issued report batch": {
+      "rowCount": 1,
+      "sha256": "da8ecb857f8e2b5ba0d79539c8437bf0a278300fa57c55ffb28d16c3e1d2dd90"
+    },
+    "issued learner grade": {
+      "rowCount": 1,
+      "sha256": "cae2dea1efddd2e04e39b61fd52808ac8693543e0c99f127653f8b728e528a85"
+    },
+    "issued subject results": {
+      "rowCount": 1,
+      "sha256": "fc26014b71b2698625749bc9527c75a511fc3ba874dbbd232c2a9673cc593261"
+    }
+  }
+}

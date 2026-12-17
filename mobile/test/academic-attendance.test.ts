@@ -46,6 +46,17 @@ test('owning daily response validates identity and preserves unrecorded status',
   assert.equal(data.register.revision, 4); assert.equal(data.roster[0]?.status, null); assert.equal(data.availability.canMark, false);
   for (const patch of [{ date: '2026-10-28' }, { class: { ...wire().class, id: otherClass } }, { class: { ...wire().class, school_id: otherClass } }, { class: { ...wire().class, term_id: null } }, { register: { ...wire().register, revision: '4' } }, { attendance_scope: 'scheduled_session' }]) assert.throws(() => normalizeAcademicAttendanceDetail({ ...wire(), ...patch }, source, school, surface));
 });
+test('campus register oversight can read exact daily attendance without opening a recording or teaching-session flow', () => {
+  const oversight = { ...surface, href: '/areas/attendance/registers?projection_only=1', capabilities: ['attendance.registers.view'] };
+  const projected = { ...manifest, areas: [{ key: 'attendance', surfaces: [oversight] }] } as unknown as WorkspaceManifest;
+  const allowed = assertAcademicAttendanceAccess(projected, source, expected);
+  const recordableWire = { ...wire(), availability: { can_mark: true, reason: null } };
+  assert.equal(normalizeAcademicAttendanceDetail(recordableWire, source, school, allowed).availability.canMark, false);
+  assert.equal(normalizeAcademicAttendanceDetail(recordableWire, source, school, { ...oversight, capabilities: ['attendance.registers.view', 'attendance.record'] }).availability.canMark, true);
+  assert.throws(() => assertAcademicAttendanceAccess(projected, { kind: 'scheduled_session', sessionId }, expected), /register responsibility/);
+  const wrongScope = { ...projected, areas: [{ key: 'attendance', surfaces: [{ ...oversight, scopes: [{ kind: 'class', id: otherClass }] }] }] } as unknown as WorkspaceManifest;
+  assert.throws(() => assertAcademicAttendanceAccess(wrongScope, source, expected), /register responsibility/);
+});
 test('scheduled response must match exact session, register, dated class scope and selected learner', () => {
   const selected = { kind: 'scheduled_session' as const, sessionId, date: source.date, studentId: student };
   const value = { ...wire(), attendance_scope: 'scheduled_session', session: { id: sessionId, subject_name: 'Maths', starts_at: '09:00:00', ends_at: '09:45:00' }, register: { ...wire().register, id: sessionId } };

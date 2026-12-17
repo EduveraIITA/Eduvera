@@ -867,6 +867,38 @@ upgrade, and native runtime require separate evidence. Simulation is
 outside the current scope.
 [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/calendar-year-school/).
 
+### Existing split-year school upgrade and rollover
+
+The rehearsal built a synthetic school against the archived backend at
+`067cc27` and migration 352. One class had a home room and one had only a
+campus. The owning services accepted attendance, committed a reviewed CSV
+import and published a reviewed report. The current migration runner
+advanced the same isolated PostgreSQL database through migration 370 and
+applied zero migrations on repeat. Twelve original record groups had
+matching hashes before the upgrade, after the upgrade and after preparing
+a later year. They include the original academic year spelling, both
+placements, imported enrolment and receipt, attendance and issued results.
+
+The Expo browser selected the legacy source year and prepared an inactive
+institution term with two draft class timetables. The active teacher,
+subject, weekday and times survived in the copied period. No enrolments,
+attendance registers or report releases were created for the target term.
+Replaying the exact preparation and import requests returned the original
+receipts. The administrator reopened the issued report, and the guardian
+could read the same 80% report after reload while the administrator
+endpoint refused that guardian.
+
+The previous app refused a historical daily register to an administrator
+with the existing read-only Registers capability, even though the register
+API allowed the read. The updated detail and history open with that exact
+scope. The rendered read-only view exposes neither recording nor review
+controls, and navigating it emitted no attendance mutation. A wrong class
+scope and a teaching-session request still fail the client admission check.
+Four backend suites passed 38 focused cases, and the mobile suite passed
+2,408 tests. Migration interruption, native runtime and the remaining role
+matrix are outside this receipt. Simulation remains deferred.
+[Verification receipt, fingerprints and captures](../artifacts/beta-polish-local/international-operations/existing-school-upgrade/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

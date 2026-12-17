@@ -1,0 +1,68 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "name": "01-rollover-editor",
+      "width": 320,
+      "theme": "dark"
+    },
+    {
+      "name": "01-rollover-editor",
+      "width": 393,
+      "theme": "dark"
+    },
+    {
+      "name": "01-rollover-editor",
+      "width": 1024,
+      "theme": "dark"
+    },
+    {
+      "name": "02-review",
+      "width": 393,
+      "theme": "light"
+    },
+    {
+      "name": "03-prepared-year",
+      "width": 393,
+      "theme": "dark"
+    },
+    {
+      "name": "04-historical-attendance",
+      "width": 393,
+      "theme": "dark"
+    },
+    {
+      "name": "05-issued-report",
+      "width": 393,
+      "theme": "dark"
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "historicalAttendanceRendered": true,
+  "rollover": {
+    "sourceYearSent": "2026-27",
+    "sourceTermPreserved": true,
+    "targetYear": "2028-29",
+    "termInactive": true,
+    "classesCopied": 2,
+    "timetableDrafts": 2,
+    "copiedLesson": "English",
+    "learnersCopied": 0,
+    "attendanceRegistersCopied": 0,
+    "reportsCopied": 0,
+    "exactCommandReplay": true,
+    "existingImportReplay": true
+  },
+  "historicalReadback": {
+    "savedAttendanceDate": "2026-09-14",
+    "savedAttendance": "present",
+    "reportPublished": true,
+    "reportPercentage": "80.00",
+    "guardianSeesOwnReport": true,
+    "guardianOpenedExactPublishedRelease": true,
+    "guardianDeniedAdministratorRelease": true,
+    "reportVisibleAfterGuardianReload": true
+  }
+}
