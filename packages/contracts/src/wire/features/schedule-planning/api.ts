@@ -17,5 +17,8 @@ export interface ScheduleScreen extends PrincipalTimetableResponse {
   campuses?: Array<{ id: string; name: string }>;
   class_campus_date?: string;
   campus_term_windows?: Array<{ campus_id: string; starts_on: string; ends_on: string }>;
+  campus_closure_sites?: Array<{ id: string; name: string; timezone: string; revision: number; local_date: string; active: boolean }>;
+  campus_closures?: Array<{ id: string; campus_id: string; date: string; label: string; reason: string; revision: number;
+    kind: "public_holiday" | "local_holiday" | "emergency_closure" }>;
   classes: Array<PrincipalTimetableResponse['classes'][number] & { campus_id?: string | null }>;
 }

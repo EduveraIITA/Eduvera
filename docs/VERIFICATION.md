@@ -623,6 +623,22 @@ closure editor, attendance guard, scoped audience and rendered acceptance
 remain open.
 [Verification receipt](../artifacts/beta-polish-local/international-operations/campus-teaching-closure-timeline/).
 
+### Campus teaching closure editor and commands
+
+The existing Working days and holidays editor reviewed a named campus, saved its
+closure and removed the exact record through the compiled API. The selected
+campus remained visible after publication. The browser verified the standard
+app at 320, 393 and 1,024 px with no horizontal overflow and read back revision
+two on removal. The compiled HTTP suite refused staff access, an unknown campus, a foreign
+institution, a stale campus revision, an unrelated removal ID and closure of a day with
+recorded attendance. Exact retries returned the same receipts. The sibling
+campus kept its timetable, and the emergency notification queued only the
+affected teacher, learners and guardian.
+
+The run used synthetic data and a local browser. Native runtime, notification
+delivery and Simulation acceptance were outside this round.
+[Verification receipt and captures](../artifacts/beta-polish-local/international-operations/campus-teaching-closure-commands/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

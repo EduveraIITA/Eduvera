@@ -212,10 +212,15 @@ have one active closure per date. Removing it retains the original record and
 allows a new closure with its own identity.
 [PostgreSQL partial unique index documentation](https://www.postgresql.org/docs/17/indexes-partial.html).
 
-The scoped data, timetable checks and Core projection use the same campus
-and date. Working days and holidays still needs the reviewed campus command,
-attendance safeguards, accepted-cover reconciliation and notification eligibility
-before the editor can offer the scope.
+Working days and holidays lets an administrator review either an institution
+closure or a named campus closure. The editor uses the campus's civil date
+and retains the campus selection after saving. The campus command checks the
+reviewed campus revision and exact closure identity, retains an exact retry
+receipt, and protects recorded attendance, reported teaching and started
+periods. The existing cover service reconciles affected classes. Emergency
+notices go to the teachers, enrolled learners and linked guardians whose
+published teaching changes. The scope and effect appear in the calendar
+audit and Core timeline.
 
 ### Course rosters and reviewed elective changes
 

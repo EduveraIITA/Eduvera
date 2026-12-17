@@ -127,10 +127,12 @@ instants and preserve the selected schedule date and audience. Campus-scoped
 closure data now filters the effective teaching timetable and blocks affected
 Daily Plan publication without changing sibling campuses. The Core timeline
 preserves the active closure when institution and campus closures overlap and
-restores teaching after the last condition is removed. The closure editor,
-attendance safeguards, accepted-cover reconciliation and scoped notifications
-still require the owning command path. Wider multi-site operational coverage
-remains open.
+restores teaching after the last condition is removed. Working days and
+holidays now reviews, publishes and removes campus closures through the
+existing calendar owner. The command checks current campus scope, protects
+recorded attendance and teaching, reconciles affected cover and targets emergency
+notifications to affected teaching audiences. Wider multi-site operational
+coverage and native acceptance remain open.
 Calendar and saved Attendance now use the member-safe institution regional format
 for month display. An institution can choose the first weekday independently or
 use the regional order. Both grids retain the same civil dates. Teaching patterns

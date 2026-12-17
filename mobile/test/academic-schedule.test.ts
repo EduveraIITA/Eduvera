@@ -1,3 +1,4 @@
+import { academicScheduleRefreshPath, academicScheduleRead } from '../src/lib/schedule-academic-policy';
 import { academicYearReuseOptions } from '../src/lib/academic-year';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -73,4 +74,27 @@ test('reuse presents one option for historical spellings of the same academic ye
   assert.deepEqual(academicYearReuseOptions(['2026–27', '2026-27', '2027-28']), [
     { value: '2026-27', label: '2026-27' }, { value: '2027-28', label: '2027-28' },
   ]);
+});
+
+test('campus closure recovery binds the exact campus, institution, receipt and removal revision', () => {
+  const endpoint = '/api/v1/principal/calendar/closures/';
+  const data = { school_id: school, campus_id: other, expected_campus_revision: 3, idempotency_key: key,
+    term_id: termId, starts_on: date, ends_on: date, kind: 'local_holiday', label: 'Local holiday', reason: 'Campus maintenance' };
+  const create: NativePendingAction = { ...action('live'), endpoint, refreshPath: academicScheduleRead(termId),
+    ownerHref: '/areas/timetable/planning/settings?settings=closures', payload: { kind: 'json', body: JSON.stringify(data) },
+    source: { kind: 'campus_teaching_closure', sourceId: other, revision: 0 } };
+  assert.equal(validateNativePendingAction(create, create.scope, 'schedule'), true);
+  assert.equal(nativeScheduleAuthoringAllowed(create, create.scope), true);
+  const row = { id: periodId, date, label: data.label, kind: data.kind, reason: data.reason, campus_id: other, revision: 1 };
+  assert.equal(academicScheduleRefreshPath({ created: true, results: [row] }, create), create.refreshPath);
+  assert.throws(() => academicScheduleRefreshPath({ created: true, results: [{ ...row, campus_id: classId }] }, create));
+  assert.equal(nativeScheduleAuthoringAllowed({ ...create, payload: { kind: 'json', body: JSON.stringify({ ...data, campus_id: classId }) } }, create.scope), false);
+  const remove: NativePendingAction = { ...create, method: 'DELETE', endpoint: endpoint + date + '/',
+    payload: { kind: 'json', body: JSON.stringify({ school_id: school, campus_id: other, expected_campus_revision: 3,
+      idempotency_key: key, closure_id: periodId, expected_revision: 1, reason: 'Reopened' }) },
+    source: { kind: 'campus_teaching_closure', sourceId: periodId, revision: 1 } };
+  assert.equal(validateNativePendingAction(remove, remove.scope, 'schedule'), true);
+  assert.equal(nativeScheduleAuthoringAllowed(remove, remove.scope), true);
+  assert.equal(academicScheduleRefreshPath({ deleted: true, date, campus_id: other, id: periodId, revision: 2 }, remove), remove.refreshPath);
+  assert.throws(() => academicScheduleRefreshPath({ deleted: true, date, campus_id: other, id: periodId, revision: 3 }, remove));
 });

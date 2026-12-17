@@ -1,3 +1,4 @@
+import {campusClosureSettings} from "../school/campus-teaching-closures.js";
 import { retainRecurringOperatingClocks } from './recurring-operating-clocks.js';
 import type { PublishedSchedulePeriodClock } from '../campus-model-core/contracts.js';
 import { sameTeachingCalendar } from "../common/academic-teaching-periods.js";
@@ -69,7 +70,7 @@ export class SchedulePlanningService {
       const minutes=(time:string)=>Number(time.slice(0,2))*60+Number(time.slice(3,5));
       return {...row,weekly_periods:rows.length,weekly_minutes:rows.reduce((sum,p)=>sum+minutes(p.ends_at)-minutes(p.starts_at),0)};
     });
-    const [campusView, campusTermWindows, recurringPlaces, recurringStaff, calendars, classYears] = await Promise.all([
+    const [campusView, campusTermWindows, recurringPlaces, recurringStaff, calendars, classYears, closureSettings] = await Promise.all([
       classCampusView(this.db, schoolId, on, data.classes),
       selected ? activeCampusTermWindows(this.db, schoolId, selected.id) : [],
       planningPlaces(this.db, schoolId),
@@ -77,8 +78,9 @@ export class SchedulePlanningService {
       this.db.selectFrom('academic_calendars').select(['id', 'name']).where('school_id', '=', schoolId).orderBy('name').orderBy('id').execute(),
       this.db.selectFrom('class_sections').select(['calendar_id', 'academic_year']).distinct().where('school_id', '=', schoolId)
         .orderBy('academic_year', 'desc').execute(),
+      campusClosureSettings(this.db, schoolId, selected),
     ]);
-    return {...data,...campusView,year_preparation:{ calendars, class_years:classYears },campus_term_windows:campusTermWindows,recurring_places:recurringPlaces,recurring_staff_without_login:recurringStaff,coverage,school_id:schoolId,versions:versions.map(v=>({...v,periods:periods.filter(p=>p.version_id===v.id)}))};
+    return {...data,...campusView,...closureSettings,year_preparation:{ calendars, class_years:classYears },campus_term_windows:campusTermWindows,recurring_places:recurringPlaces,recurring_staff_without_login:recurringStaff,coverage,school_id:schoolId,versions:versions.map(v=>({...v,periods:periods.filter(p=>p.version_id===v.id)}))};
   }
 
   private async command<T>(req:AuthenticatedRequest,input:{school_id:string;idempotency_key:string},identity:unknown,run:(db:Transaction<Database>)=>Promise<T>) {

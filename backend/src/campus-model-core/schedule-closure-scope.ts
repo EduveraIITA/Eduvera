@@ -5,13 +5,13 @@ type Expression = RawBuilder<unknown>;
 /** Published clocks own the site, including an explicit institution fallback. */
 export function teachingCampusAt(school: Expression, date: Expression, classId: Expression, spaceId: Expression, clock: Expression) {
   return sql`CASE WHEN (${clock}) IS NOT NULL THEN ((${clock})->>'campus_id')::uuid ELSE COALESCE(
-    (SELECT space.campus_id FROM campus_spaces space
-      WHERE space.school_id=${school}::uuid AND space.id::text=${spaceId}::text),
-    (SELECT placement.campus_id FROM class_campus_placements placement
-      WHERE placement.school_id=${school}::uuid AND placement.class_section_id::text=${classId}::text
-        AND placement.is_primary AND placement.effective_from<=${date}::date
-        AND (placement.effective_until IS NULL OR placement.effective_until>=${date}::date)
-      ORDER BY placement.effective_from DESC LIMIT 1)
+    (SELECT closure_space.campus_id FROM campus_spaces closure_space
+      WHERE closure_space.school_id=${school}::uuid AND closure_space.id::text=${spaceId}::text),
+    (SELECT closure_placement.campus_id FROM class_campus_placements closure_placement
+      WHERE closure_placement.school_id=${school}::uuid AND closure_placement.class_section_id::text=${classId}::text
+        AND closure_placement.is_primary AND closure_placement.effective_from<=${date}::date
+        AND (closure_placement.effective_until IS NULL OR closure_placement.effective_until>=${date}::date)
+      ORDER BY closure_placement.effective_from DESC LIMIT 1)
   ) END`;
 }
 

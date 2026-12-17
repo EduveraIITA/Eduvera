@@ -23,6 +23,7 @@ import { z } from "zod";
 import type { AuthenticatedRequest, AuthUser } from "../common/request.js";
 import { OBSERVATION_INGRESS_PORT, type ObservationIngressPort } from "../campus-model-core/observation-ingress.port.js";
 import { TEMPORAL_CONTEXT_PORT, type TemporalContextPort } from "../campus-model-core/temporal-context.port.js";
+import { campusClosureCreate, campusClosureRemove, changeCampusClosure, hasCampusClosureScope } from "./campus-teaching-closures.js";
 import {
   STAFF_COVERAGE_RECONCILIATION_PORT,
   type StaffCoverageReconciliationPort,
@@ -3696,6 +3697,12 @@ export class SchoolService {
   }
 
   async createSchoolClosure(user: AuthUser, body: unknown, request: AuthenticatedRequest) {
+    if (hasCampusClosureScope(body)) {
+      const input = campusClosureCreate.parse(body);
+      const membership = await this.requireSchoolRole(user, ["admin"]);
+      if (!this.temporal) throw new ConflictException("Closure history is unavailable. Try again shortly.");
+      return changeCampusClosure(this.db, this.coverage, this.temporal, this.events, membership.school_id, request, { action: "created", input });
+    }
     const data = schoolClosureSchema.parse(body);
     const membership = await this.requireSchoolRole(user, ["admin"]);
     const [term, schoolDate] = await Promise.all([
@@ -3840,6 +3847,12 @@ export class SchoolService {
   }
 
   async deleteSchoolClosure(user: AuthUser, date: string, body: unknown, request: AuthenticatedRequest) {
+    if (hasCampusClosureScope(body)) {
+      const input = campusClosureRemove.parse(body);
+      const membership = await this.requireSchoolRole(user, ["admin"]);
+      if (!this.temporal) throw new ConflictException("Closure history is unavailable. Try again shortly.");
+      return changeCampusClosure(this.db, this.coverage, this.temporal, this.events, membership.school_id, request, { action: "removed", input, date: z.iso.date().parse(date) });
+    }
     if (!datePattern.test(date)) throw new BadRequestException("Use ISO date format YYYY-MM-DD.");
     const data = schoolClosureDeleteSchema.parse(body);
     const membership = await this.requireSchoolRole(user, ["admin"]);

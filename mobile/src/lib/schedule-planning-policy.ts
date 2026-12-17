@@ -186,6 +186,19 @@ export function nativeScheduleAuthoringAllowed(record: NativePendingAction, scop
       const match = /^\/api\/v1\/schedule-planning\/([0-9a-f-]{36})\/(save|publish|discard)$/i.exec(record.endpoint);
       return !!match && source.kind === 'academic_schedule' && source.sourceId === match[1] && revision() && (!read.searchParams.has('version_id') || read.searchParams.get('version_id') === source.sourceId);
     }
+    if (source.kind === 'campus_teaching_closure') {
+      if (!exactKey || body.school_id !== scope.schoolId || !uuid(body.campus_id)
+        || !Number.isSafeInteger(body.expected_campus_revision) || Number(body.expected_campus_revision) < 1
+        || read.searchParams.has('version_id') || !uuid(read.searchParams.get('term_id'))) return false;
+      if (record.endpoint === '/api/v1/principal/calendar/closures/') {
+        return record.method === 'POST' && source.sourceId === body.campus_id && source.revision === 0
+          && body.term_id === read.searchParams.get('term_id')
+          && nativeCalendarValidDate(body.starts_on) && nativeCalendarValidDate(body.ends_on) && body.starts_on <= body.ends_on;
+      }
+      const end = /^\/api\/v1\/principal\/calendar\/closures\/(\d{4}-\d{2}-\d{2})\/$/.exec(record.endpoint);
+      return record.method === 'DELETE' && !!end && nativeCalendarValidDate(end[1]) && uuid(body.closure_id)
+        && source.sourceId === body.closure_id && revision();
+    }
     if (record.replayPolicy !== 'inspect_only' || 'idempotency_key' in body || 'command_id' in body) return false;
     if (record.endpoint === '/api/v1/principal/timetable/targets/') return record.method === 'POST' && source.kind === 'curriculum_target' && source.sourceId === body.class_section_id && body.expected_revision === source.revision && uuid(body.term_id) && uuid(body.subject_id) && read.searchParams.get('term_id') === body.term_id;
     if (record.endpoint === '/api/v1/principal/calendar/closures/') return record.method === 'POST' && source.kind === 'school_closure' && source.sourceId === scope.schoolId && source.revision === 0 && uuid(body.term_id) && read.searchParams.get('term_id') === body.term_id && nativeCalendarValidDate(body.starts_on) && nativeCalendarValidDate(body.ends_on);

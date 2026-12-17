@@ -133,7 +133,15 @@ export function validateNativePendingAction(value: unknown, scope: NativePending
       if (record.replayPolicy === 'same_request' && body.command_id !== record.clientId && body.idempotency_key !== record.clientId && body.client_id !== record.clientId && object(body.command)?.command_id !== record.clientId && !(domain === 'gate' && body.request_id === record.clientId) && !(domain === 'people' && isReviewedPeopleCommit(record, body)) && !academicImport && !(domain === 'assessments' && assessmentResultsPath(record.endpoint))) return false;
       if (domain === 'events' && body.school_id !== scope.schoolId) return false;
       if (domain === 'schedule' && /^\/api\/v1\/(?:schedule-planning|day-plans)(?:\/|$)/.test(record.endpoint) && body.school_id !== scope.schoolId) return false;
-      const legacySchedule = domain === 'schedule' && /^\/api\/v1\/principal\/(?:timetable\/targets\/|calendar\/closures\/(?:\d{4}-\d{2}-\d{2}\/)?)(?:\?|$)/.test(record.endpoint);
+      const principalSchedule = domain === 'schedule' && /^\/api\/v1\/principal\/(?:timetable\/targets\/|calendar\/closures\/(?:\d{4}-\d{2}-\d{2}\/)?)(?:\?|$)/.test(record.endpoint);
+      const campusClosure = principalSchedule && record.endpoint.includes('/calendar/closures/') && Object.hasOwn(body, 'campus_id');
+      const legacySchedule = principalSchedule && !campusClosure;
+      if (campusClosure && (!uuid(body.campus_id) || body.school_id !== scope.schoolId
+        || !Number.isSafeInteger(body.expected_campus_revision) || Number(body.expected_campus_revision) < 1
+        || !record.refreshPath.startsWith('/api/v1/schedule-planning?') || record.source?.kind !== 'campus_teaching_closure'
+        || !(record.method === 'POST' && record.source.sourceId === body.campus_id
+          || record.method === 'DELETE' && uuid(body.closure_id) && record.source.sourceId === body.closure_id
+            && record.source.revision === body.expected_revision))) return false;
       if (legacySchedule && (record.replayPolicy !== 'inspect_only' || !record.refreshPath.startsWith('/api/v1/schedule-planning?') || !record.source || !['POST','DELETE'].includes(record.method))) return false;
       if (['calendar','schedule','attendance'].includes(domain) && !legacySchedule && !reconciliation && (record.replayPolicy !== 'same_request' || body.idempotency_key !== record.clientId)) return false;
     } else if (payload.kind === 'multipart') {

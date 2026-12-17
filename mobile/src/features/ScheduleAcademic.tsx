@@ -31,6 +31,7 @@ type Props = { href: string; schoolId: string; onNavigate: (href: string) => voi
 const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export function ScheduleAcademic({ href, schoolId, onNavigate }: Props) {
   const { complete } = useCampusNavigation(href);
+  const [closureCampusId, setClosureCampusId] = useState<string>();
   const q = new URLSearchParams(href.split('#')[0]!.split('?')[1] ?? ''), term = q.get('term') ?? undefined, path = academicScheduleRead(term), query = useApi<AcademicData>(path);
   const { user, environment, scopeKey } = useSession(), cache = useQueryClient(), [accepted, setAccepted] = useState<{ data: AcademicData; term?: string; version?: string; preparedYear: boolean } | null>(null), [message, setMessage] = useState(''), [generation, setGeneration] = useState(0), [acknowledgedLessonDraft,setAcknowledgedLessonDraft]=useState<string|null>(null),[acknowledgedLessonSave,setAcknowledgedLessonSave]=useState<{id:string;revision:number}|null>(null);
   const owningData = query.data?.school_id === schoolId ? query.data : undefined, requestedSource = q.get('version') ?? q.get('review'), linkedVersion = owningData?.versions.find(item => item.id === requestedSource), owningClassId = q.get('class') ?? linkedVersion?.class_section_id, owningDraft = owningData?.versions.find(item => item.class_section_id === owningClassId && item.state === 'draft');
@@ -74,7 +75,7 @@ export function ScheduleAcademic({ href, schoolId, onNavigate }: Props) {
       {['home', 'pattern', 'coverage'].includes(section) && (data.campuses || campusId) ? <CampusFilter variant="surface" campuses={data.campuses} value={campusId} disabled={readLocked} onChange={changeCampus} /> : null}
       {selectedClass && campusId && selectedClass.campus_id !== campusId ? <Notice message="The linked class is outside the selected campus filter." /> : null}
       {section !== 'year' ? <ChoiceMenu variant="surface" label="Term" showLabel wrapSelectedLabel value={data.selected_term_id ?? ''} options={data.terms.map(item => ({ value: item.id, label: academicCalendarChoiceLabel(item) }))} disabled={readLocked} onChange={value => onNavigate(scheduleHref(href, { ...campusRoute, term: value, class: '', version: '', review: '', period: '' }))} /> : null}
-      {section === 'home' ? <Section title="Academic settings"><ListGroup inset borderless><Row variant="plain" icon="schedulePlanning" iconDestination="/areas/timetable/planning" title="Prepare academic year" detail="Set up terms and reuse an existing structure" onPress={() => onNavigate(scheduleHref(href, { settings: 'year' }))} /><Row variant="plain" separator icon="calendar" iconDestination="/areas/timetable/planning" title="Working days and holidays" detail="Manage closures and teaching days" onPress={() => onNavigate(scheduleHref(href, { settings: 'closures' }))} /><Row variant="plain" separator icon="feedback" iconDestination="/areas/timetable/planning" title="Teaching time targets" detail="Review class and subject time" onPress={() => onNavigate(scheduleHref(href, { settings: 'coverage' }))} /><Row variant="plain" separator icon="timetable" iconDestination="/areas/timetable/planning" title="Recurring class timetable" detail="Plan and publish a repeating schedule" onPress={() => onNavigate(scheduleHref(href, { ...campusRoute, settings: 'pattern', class: '', version: '', review: '', period: '' }))} /><Row variant="plain" separator icon="schedule" iconDestination="/areas/timetable/planning" title="Daily Plan" detail="Change the timetable for one day" onPress={() => onNavigate(scheduleHref('/areas/timetable/planning/day', campusRoute))} /></ListGroup></Section> : section === 'year' ? <AcademicYear key={generation} data={data} disabled={readLocked} busy={write.busy} onSave={body => void run({ endpoint: '/api/v1/schedule-planning/years', body, source: { kind: 'academic_year', sourceId: schoolId, revision: 0 } })} /> : section === 'closures' ? <AcademicClosures key={`${data.selected_term_id}:${generation}`} data={data} disabled={readLocked} busy={write.busy} run={run} /> : <>
+      {section === 'home' ? <Section title="Academic settings"><ListGroup inset borderless><Row variant="plain" icon="schedulePlanning" iconDestination="/areas/timetable/planning" title="Prepare academic year" detail="Set up terms and reuse an existing structure" onPress={() => onNavigate(scheduleHref(href, { settings: 'year' }))} /><Row variant="plain" separator icon="calendar" iconDestination="/areas/timetable/planning" title="Working days and holidays" detail="Manage closures and teaching days" onPress={() => onNavigate(scheduleHref(href, { settings: 'closures' }))} /><Row variant="plain" separator icon="feedback" iconDestination="/areas/timetable/planning" title="Teaching time targets" detail="Review class and subject time" onPress={() => onNavigate(scheduleHref(href, { settings: 'coverage' }))} /><Row variant="plain" separator icon="timetable" iconDestination="/areas/timetable/planning" title="Recurring class timetable" detail="Plan and publish a repeating schedule" onPress={() => onNavigate(scheduleHref(href, { ...campusRoute, settings: 'pattern', class: '', version: '', review: '', period: '' }))} /><Row variant="plain" separator icon="schedule" iconDestination="/areas/timetable/planning" title="Daily Plan" detail="Change the timetable for one day" onPress={() => onNavigate(scheduleHref('/areas/timetable/planning/day', campusRoute))} /></ListGroup></Section> : section === 'year' ? <AcademicYear key={generation} data={data} disabled={readLocked} busy={write.busy} onSave={body => void run({ endpoint: '/api/v1/schedule-planning/years', body, source: { kind: 'academic_year', sourceId: schoolId, revision: 0 } })} /> : section === 'closures' ? <AcademicClosures key={`${data.selected_term_id}:${generation}`} data={data} initialCampus={closureCampusId ?? campusId} onCampusChange={setClosureCampusId} disabled={readLocked} busy={write.busy} run={run} /> : <>
         <ChoiceMenu label="Class or batch" showLabel value={selectedClass?.id ?? ''} options={[{ value: '', label: 'Choose a class or batch' }, ...classes]} disabled={readLocked} onChange={value => onNavigate(scheduleHref(href, { ...campusRoute, class: value, version: '', review: '', period: '' }))} />
         {requestedVersion && (!exactVersion || exactVersion.class_section_id !== selectedClass?.id) ? <Empty title="This exact timetable version is unavailable in the selected class and term" /> : classId && !selectedClass ? <Empty title="This class is no longer available in the current term" /> : !selectedClass ? classes.length ? null : <Empty title={campusId ? "No classes match the selected campus" : "No classes in this term"} /> : section === 'coverage' ? <AcademicTargets key={`${data.selected_term_id}:${selectedClass.id}:${generation}`} data={data} classId={selectedClass.id} disabled={readLocked} busy={write.busy} run={run} /> : q.has('period')&&q.has('date')?nativeCalendarValidDate(q.get('date')??'')?<AcademicPlannerLesson key={`${data.selected_term_id}:${selectedClass.id}:${q.get('date')}:${q.get('period')}`} data={data} date={q.get('date')!} classId={selectedClass.id} periodId={q.get('period')!} href={href} disabled={readLocked} busy={write.busy} campusRoute={campusRoute} acknowledgedDraftId={acknowledgedLessonDraft} acknowledgedSave={acknowledgedLessonSave} run={run}/>:<Empty title="This linked lesson has an invalid date"/> : <AcademicPattern key={`${data.selected_term_id}:${selectedClass.id}:${generation}`} data={data} selectedClass={selectedClass} campusRoute={campusRoute} disabled={readLocked} busy={write.busy} run={run} href={href} onNavigate={onNavigate} />}
       </>}
@@ -267,7 +268,92 @@ function AcademicTargets({ data, classId, disabled, busy, run }: FormProps & { c
   useScreenExitGuard({ dirty: !!reason && !disabled, blocked: busy, title: 'Leave this teaching target?', message: 'The unsent target and explanation will be lost.' });
   return <Section title="Teaching time targets">{!data.coverage.some(row => row.class_section_id === classId) ? <Empty title="No subject allocations available" /> : null}{data.coverage.filter(row => row.class_section_id === classId).map(row => <Row key={row.subject_id} title={data.subjects.find(subject => subject.id === row.subject_id)?.name ?? 'Subject'} detail={`${row.weekly_minutes} min/week · ${row.projected_minutes} projected min${row.target_minutes === null ? '' : ` · Target ${row.target_minutes} min`}`} onPress={disabled ? undefined : () => { setSubject(row.subject_id); setMinutes(String(row.target_minutes ?? '')); setReviewedRevision(row.revision ?? 0); setReason(''); }} />)}{row ? <>{stale ? <><Notice tone="warning" message={`This target changed. The current target is ${row.target_minutes ?? 'unset'} minutes. Your proposed target and reason remain.`} /><ControlButton title="Review current target and retain my proposal" disabled={disabled} onPress={() => setReviewedRevision(row.revision ?? 0)} /></> : null}<Field placeholder="e.g. 180" label="Target minutes" value={minutes} keyboardType="number-pad" onChangeText={setMinutes} editable={!disabled && !stale} /><Field placeholder="e.g. Explain the change" label="Reason" value={reason} onChangeText={setReason} multiline maxLength={500} editable={!disabled && !stale} />{error ? <Notice tone="danger" message={error} /> : null}<Button title="Save teaching target" disabled={disabled || stale} busy={busy} onPress={() => { if (stale || !Number.isSafeInteger(Number(minutes)) || Number(minutes) < 30 || Number(minutes) > 120000 || reason.trim().length < 3) { setError('Use 30 to 120,000 minutes and a reason of at least 3 characters.'); return; } void run({ endpoint: '/api/v1/principal/timetable/targets/', body: { term_id: data.selected_term_id, class_section_id: classId, subject_id: subject, target_minutes: Number(minutes), expected_revision: reviewedRevision, reason: reason.trim() }, replayPolicy: 'inspect_only', source: { kind: 'curriculum_target', sourceId: classId, revision: reviewedRevision ?? 0 } }); }} /></> : null}</Section>;
 }
-function AcademicClosures({ data, disabled, busy, run }: FormProps & { run: (input: NativePendingInput) => Promise<boolean> }) {
-  const [from, setFrom] = useState(data.school_date), [until, setUntil] = useState(data.school_date), [label, setLabel] = useState(''), [kind, setKind] = useState('local_holiday'), [reason, setReason] = useState(''), [removing, setRemoving] = useState<AcademicData['calendar_exceptions'][number] | null>(null), [error, setError] = useState(''), term = data.terms.find(term => term.id === data.selected_term_id);
-  return <><Section title="Published closures">{!data.calendar_exceptions.length ? <Empty title="No published closures" /> : null}{data.calendar_exceptions.map(item => <Row key={item.id} title={`${workspaceDateLabel(item.date)} · ${item.label}`} detail={item.reason} status={item.is_instructional ? 'Teaching override' : 'Non-instructional'}>{!item.is_instructional && item.date >= data.school_date ? <ControlButton title="Review removing this closure" disabled={disabled} onPress={() => { setRemoving(item); setReason(''); }} /> : null}</Row>)}</Section>{removing ? <Section title={`Remove closure on ${removing.date}?`}><Notice message="This restores the applicable teaching expectation only if no recorded attendance prevents the change." /><Field placeholder="e.g. Explain the change" label="Reason" value={reason} onChangeText={setReason} maxLength={500} multiline editable={!disabled} /><Button title="Remove this closure" kind="danger" disabled={disabled || reason.trim().length < 3} busy={busy} onPress={() => void run({ endpoint: `/api/v1/principal/calendar/closures/${removing.date}/`, method: 'DELETE', body: { expected_revision: removing.revision, reason: reason.trim() }, replayPolicy: 'inspect_only', source: { kind: 'school_closure', sourceId: removing.date, revision: removing.revision } })} /><ControlButton title="Keep closure" disabled={disabled} onPress={() => setRemoving(null)} /></Section> : <Section title="Add a closure"><Notice message="A closure changes scheduled teaching. Use Calendar for announcements and other dates." /><TemporalField label="Starts on" mode="date" value={from} onChange={setFrom} disabled={disabled} /><TemporalField label="Ends on" mode="date" value={until} onChange={setUntil} disabled={disabled} /><ChoiceMenu label="Closure type" showLabel value={kind} options={[{ value: 'public_holiday', label: 'Public holiday' }, { value: 'local_holiday', label: 'Local holiday' }, { value: 'emergency_closure', label: 'Emergency closure' }]} disabled={disabled} onChange={setKind} /><Field placeholder="e.g. Local holiday" label="Label" value={label} onChangeText={setLabel} maxLength={160} editable={!disabled} /><Field placeholder="e.g. Explain the change" label="Reason" value={reason} onChangeText={setReason} maxLength={500} multiline editable={!disabled} />{error ? <Notice tone="danger" message={error} /> : null}<Button title="Publish closure" disabled={disabled || !term} busy={busy} onPress={() => { if (!term || !nativeCalendarValidDate(from) || !nativeCalendarValidDate(until) || from < data.school_date || from < term.starts_on || until > term.ends_on || until < from || Date.parse(until) - Date.parse(from) > 30 * 86400000 || label.trim().length < 3 || reason.trim().length < 3) { setError('Review dates within this term, a range of up to 31 days, label and reason.'); return; } void run({ endpoint: '/api/v1/principal/calendar/closures/', body: { term_id: term.id, starts_on: from, ends_on: until, kind, label: label.trim(), reason: reason.trim() }, replayPolicy: 'inspect_only', source: { kind: 'school_closure', sourceId: data.school_id, revision: 0 } }); }} /></Section>}</>;
+function AcademicClosures({ data, initialCampus, onCampusChange, disabled, busy, run }: FormProps & {
+  initialCampus: string;
+  onCampusChange: (id: string) => void;
+  run: (input: NativePendingInput) => Promise<boolean>;
+}) {
+  const sites = data.campus_closure_sites ?? [];
+  const initial = sites.find(site => site.id === initialCampus);
+  const [campus, setCampus] = useState(initial?.id ?? '');
+  const [from, setFrom] = useState(initial?.local_date ?? data.school_date);
+  const [until, setUntil] = useState(initial?.local_date ?? data.school_date);
+  const [label, setLabel] = useState(''), [kind, setKind] = useState('local_holiday'), [reason, setReason] = useState('');
+  const [reviewing, setReviewing] = useState(false), [error, setError] = useState('');
+  const [reviewedCampusRevision, setReviewedCampusRevision] = useState<number | undefined>();
+  const [removing, setRemoving] = useState<{
+    id: string; date: string; label: string; revision: number; is_instructional: boolean;
+  } | null>(null);
+  const site = sites.find(item => item.id === campus);
+  const today = site?.local_date ?? data.school_date;
+  const term = data.terms.find(item => item.id === data.selected_term_id);
+  const scopeName = site?.name ?? 'Entire institution';
+  const closures = site ? (data.campus_closures ?? []).filter(item => item.campus_id === site.id)
+    .map(item => ({ ...item, is_instructional: false })) : data.calendar_exceptions;
+  const scope = site ? { campus_id: site.id, expected_campus_revision: reviewedCampusRevision } : {};
+  const rangeLabel = from === until ? workspaceDateLabel(from) : `${workspaceDateLabel(from)} – ${workspaceDateLabel(until)}`;
+  const confirmReview = () => {
+    if (!term || !nativeCalendarValidDate(from) || !nativeCalendarValidDate(until) || from < today || from < term.starts_on
+      || until > term.ends_on || until < from || Date.parse(until) - Date.parse(from) > 30 * 86400000
+      || label.trim().length < 3 || reason.trim().length < 3) {
+      setError('Choose dates within this term and enter a name and reason. You can close up to 31 days.');
+      return;
+    }
+    setError('');
+    setReviewedCampusRevision(site?.revision);
+    setReviewing(true);
+  };
+  return <>
+    {!reviewing && !removing ? <>
+    {sites.length ? <ChoiceMenu label="Closure applies to" showLabel variant="surface" wrapSelectedLabel value={campus}
+      disabled={disabled || reviewing || !!removing}
+      options={[{ value: '', label: 'Entire institution' }, ...sites.map(item => ({ value: item.id, label: item.name }))]}
+      onChange={id => {
+        const date = sites.find(item => item.id === id)?.local_date ?? data.school_date;
+        setCampus(id); onCampusChange(id); setFrom(date); setUntil(date); setError('');
+      }} /> : null}
+    {closures.length ? <Section title="Published closures">
+      {closures.map(item => <Row key={item.id} title={item.label} detail={workspaceDateLabel(item.date)}
+        status={item.is_instructional ? 'Teaching override' : undefined} onPress={disabled || reviewing || !!removing
+          || item.is_instructional || item.date < today ? undefined : () => { setReviewedCampusRevision(site?.revision); setRemoving(item); setReason(''); }} />)}
+    </Section> : null}
+    </> : null}
+    {removing ? <Section title="Review removal">
+      <Facts items={[{ label: 'Applies to', value: scopeName }, { label: 'Closure', value: removing.label },
+        { label: 'Date', value: workspaceDateLabel(removing.date) }]} />
+      <Notice message="Teaching can resume if no other closure applies and attendance permits the change." />
+      <Field placeholder="e.g. The building has reopened" label="Reason" value={reason}
+        onChangeText={setReason} maxLength={500} multiline editable={!disabled} />
+      <Button title="Remove closure" kind="danger" disabled={disabled || reason.trim().length < 3} busy={busy}
+        onPress={() => void run({
+          endpoint: `/api/v1/principal/calendar/closures/${removing.date}/`, method: 'DELETE',
+          body: { ...scope, ...(site ? { closure_id: removing.id } : {}), expected_revision: removing.revision, reason: reason.trim() },
+          replayPolicy: site ? 'same_request' : 'inspect_only',
+          source: { kind: site ? 'campus_teaching_closure' : 'school_closure', sourceId: site ? removing.id : removing.date, revision: removing.revision },
+        })} />
+      <ControlButton title="Keep closure" disabled={disabled} onPress={() => { setRemoving(null); setReason(''); }} />
+    </Section> : reviewing ? <Section title="Review teaching closure">
+      <Facts items={[{ label: 'Applies to', value: scopeName }, { label: 'Dates', value: rangeLabel }, { label: 'Closure', value: label.trim() }, { label: 'Reason', value: reason.trim() }]} />
+      {site ? <Notice message="Teaching at this campus will be cancelled. The other campuses keep their timetables." /> : null}
+      <Button title="Publish closure" disabled={disabled} busy={busy} onPress={() => term && void run({
+        endpoint: '/api/v1/principal/calendar/closures/',
+        body: { ...scope, term_id: term.id, starts_on: from, ends_on: until, kind, label: label.trim(), reason: reason.trim() },
+        replayPolicy: site ? 'same_request' : 'inspect_only',
+        source: { kind: site ? 'campus_teaching_closure' : 'school_closure', sourceId: site?.id ?? data.school_id, revision: 0 },
+      })} />
+      <ControlButton title="Edit closure" disabled={disabled} onPress={() => setReviewing(false)} />
+    </Section> : <Section title="Add a closure">
+      <TemporalField label="Starts on" mode="date" value={from} onChange={setFrom} disabled={disabled} />
+      <TemporalField label="Ends on" mode="date" value={until} onChange={setUntil} disabled={disabled} />
+      <ChoiceMenu label="Closure type" showLabel value={kind} options={[
+        { value: 'public_holiday', label: 'Public holiday' }, { value: 'local_holiday', label: 'Local holiday' },
+        { value: 'emergency_closure', label: 'Emergency closure' },
+      ]} disabled={disabled} onChange={setKind} />
+      <Field placeholder="e.g. Local holiday" label="Closure name" value={label} onChangeText={setLabel} maxLength={160} editable={!disabled} />
+      <Field placeholder="e.g. Planned electrical maintenance" label="Reason" value={reason}
+        onChangeText={setReason} maxLength={500} multiline editable={!disabled} />
+      {error ? <Notice tone="danger" message={error} /> : null}
+      <Button title="Review closure" disabled={disabled || !term || (site?.active === false)} onPress={confirmReview} />
+    </Section>}
+  </>;
 }

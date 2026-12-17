@@ -131,6 +131,74 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Calendar export a
     expect(await calendar(owner, "principal", recurringDate, "Pacific recurring seminar")).toBe(recurringUid);
   });
 
+  it("publishes and removes an exact campus teaching closure with scoped effects and replay", async () => {
+    const f = await createClassPracticeFixture(db, { passwordHash: await hashPassword(password) });
+    const owner = app.session(), staff = app.session();
+    await owner.login(f.owner.username, password, f.schoolId);
+    await staff.login(f.otherTeacher.username, password, f.schoolId);
+    const topology = resourceLoanServices(db).topology, request = teachingRequest(f.owner);
+    const main = await topology.createCampus(f.owner, f.schoolId, {
+      name: "Open main campus", code: "MAIN", campus_type: "main", is_primary: true, timezone: "Asia/Kolkata",
+    }, request);
+    const site = await topology.createCampus(f.owner, f.schoolId, {
+      name: "Pacific campus", code: "PAC", campus_type: "branch", parent_campus_id: main.id, timezone: "Pacific/Honolulu",
+    }, request);
+    const date = teachingDay(f.date, 6), weekday = new Date(date + "T12:00:00Z").getUTCDay() || 7;
+    const term = await db.selectFrom("academic_terms").select("academic_year").where("id", "=", f.termId).executeTakeFirstOrThrow();
+    const sibling = await db.insertInto("class_sections").values({
+      school_id: f.schoolId, academic_year: term.academic_year, grade: "8", section: "B",
+    }).returning("id").executeTakeFirstOrThrow();
+    await db.insertInto("class_campus_placements").values([
+      { school_id: f.schoolId, class_section_id: f.classId, campus_id: site.id, effective_from: date },
+      { school_id: f.schoolId, class_section_id: sibling.id, campus_id: main.id, effective_from: date },
+    ]).execute();
+    await db.insertInto("timetable_slots").values([
+      { class_section_id: f.classId, term_id: f.termId, weekday, period_number: 1, starts_at: "11:00", ends_at: "11:30",
+        title: "Pacific teaching", slot_type: "class", teacher_user_id: f.teacher.id },
+      { class_section_id: sibling.id, term_id: f.termId, weekday, period_number: 1, starts_at: "11:00", ends_at: "11:30",
+        title: "Main campus teaching", slot_type: "class" },
+    ]).execute();
+    const { sql } = await import("kysely");
+    await sql`INSERT INTO attendance_registers(school_id,class_section_id,term_id,date,state)
+      VALUES(${f.schoolId}::uuid,${sibling.id}::uuid,${f.termId}::uuid,${date}::date,'submitted')`.execute(db);
+    const root = "/api/v1/principal/calendar/closures/";
+    const create = { school_id: f.schoolId, campus_id: site.id, expected_campus_revision: site.revision,
+      term_id: f.termId, starts_on: date, ends_on: date, label: "Pacific teaching closure", reason: "Synthetic urgent work",
+      kind: "emergency_closure", idempotency_key: randomUUID() };
+    expect((await staff.request(root, "POST", create)).status).toBe(403);
+    expect((await owner.request(root, "POST", { ...create, campus_id: randomUUID() })).status).toBe(404);
+    expect((await owner.request(root, "POST", { ...create, school_id: fixture.schoolId })).status).toBe(404);
+    expect((await owner.request(root, "POST", { ...create, expected_campus_revision: site.revision + 1 })).status).toBe(409);
+    const protectedCampus = await owner.request(root, "POST", { ...create, campus_id: main.id, expected_campus_revision: main.revision });
+    expect(protectedCampus.status, (await protectedCampus.text()) + app.failureDiagnostics()).toBe(409);
+    const published = await owner.json<{ results: Array<{ id: string; revision: number; campus_id: string }> }>(root, "POST", create);
+    const closure = published.results[0]!;
+    expect(closure).toMatchObject({ campus_id: site.id, revision: 1 });
+    expect(await owner.json(root, "POST", create)).toEqual(published);
+    expect((await owner.request(root, "POST", { ...create, label: "Altered request" })).status).toBe(409);
+    const timetable = async () => (await sql<{ title: string }>`SELECT title FROM effective_school_schedule(${f.schoolId}::uuid,${date}::date) ORDER BY title`.execute(db))
+      .rows.map(row => row.title);
+    expect(await timetable()).toEqual(["Main campus teaching"]);
+    const settings = `/api/v1/schedule-planning?term_id=${f.termId}`;
+    expect(await owner.json(settings)).toMatchObject({ campus_closures: [expect.objectContaining({ id: closure.id, campus_id: site.id, date })] });
+    const outbox = await db.selectFrom("event_outbox").select(["notification_user_ids", "payload"])
+      .where("school_id", "=", f.schoolId).where("aggregate_id", "=", closure.id).execute();
+    expect(outbox).toHaveLength(1);
+    expect(outbox[0]?.notification_user_ids.sort()).toEqual([f.teacher.id, f.learner.actor.id, f.secondLearner.actor.id, f.guardian.id].sort());
+    const remove = { school_id: f.schoolId, campus_id: site.id, expected_campus_revision: site.revision,
+      closure_id: closure.id, expected_revision: closure.revision, reason: "The building reopened", idempotency_key: randomUUID() };
+    expect((await owner.request(root + date + "/", "DELETE", { ...remove, closure_id: randomUUID() })).status).toBe(409);
+    const removed = await owner.json(root + date + "/", "DELETE", remove);
+    expect(removed).toMatchObject({ deleted: true, date, campus_id: site.id, id: closure.id, revision: 2 });
+    expect(await owner.json(root + date + "/", "DELETE", remove)).toEqual(removed);
+    expect(await timetable()).toEqual(["Main campus teaching", "Pacific teaching"]);
+    expect(await owner.json(settings)).toMatchObject({ campus_closures: [] });
+    expect(await db.selectFrom("campus_model_events").select("event_type").where("school_id", "=", f.schoolId)
+      .where("source_record_id", "=", closure.id).orderBy("journal_sequence").execute()).toEqual([
+        { event_type: "calendar.closure_created" }, { event_type: "calendar.closure_removed" },
+      ]);
+  });
+
   it("keeps the same founder person and operating areas after a self-appointment draft", async () => {
     const owner = app.session(), f = fixture;
     await owner.login(f.owner.username, password, f.schoolId);

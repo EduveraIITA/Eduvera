@@ -1,0 +1,26 @@
+{
+  "recorded_at_utc": "2026-12-17T17:33:33+00:00",
+  "scope": "Standard app on an isolated backend and synthetic fixtures",
+  "verified": [
+    "Named campus review, publication and removal",
+    "Retained selection and exact stored campus",
+    "Stale, unauthorized and wrong-site refusal, attendance protection",
+    "Exact retry receipt and targeted emergency notification queue",
+    "Sibling campus teaching retained"
+  ],
+  "tests": {
+    "compiled_http_passed": 5,
+    "mobile_passed": 30,
+    "backend_typecheck": "passed",
+    "mobile_typecheck": "passed",
+    "backend_build": "passed",
+    "web_export": "passed",
+    "backend_compatibility_lock": "sha256:41726ed8de1adea5e534733fb63b85c5bb06acb10d49ec925e26d6e47d3f5dbb"
+  },
+  "browser": "browser-receipt.json",
+  "not_run": [
+    "Native runtime",
+    "Actual notification delivery",
+    "Simulation acceptance deferred by the owner"
+  ]
+}

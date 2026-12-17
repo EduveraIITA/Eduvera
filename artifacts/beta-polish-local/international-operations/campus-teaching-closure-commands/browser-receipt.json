@@ -1,0 +1,59 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "state": "01-campus-form",
+      "width": 320,
+      "overflow": 0
+    },
+    {
+      "state": "01-campus-form",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "state": "01-campus-form",
+      "width": 1024,
+      "overflow": 0
+    },
+    {
+      "state": "02-scope-review",
+      "width": 320,
+      "overflow": 0
+    },
+    {
+      "state": "02-scope-review",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "state": "02-scope-review",
+      "width": 1024,
+      "overflow": 0
+    },
+    {
+      "state": "03-removal-review",
+      "width": 320,
+      "overflow": 0
+    },
+    {
+      "state": "03-removal-review",
+      "width": 393,
+      "overflow": 0
+    },
+    {
+      "state": "03-removal-review",
+      "width": 1024,
+      "overflow": 0
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "persisted": {
+    "exactCampus": true,
+    "removedRevision": 2,
+    "publishHttp": 201,
+    "removeHttp": 200
+  }
+}
