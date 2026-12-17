@@ -1,0 +1,31 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "width": 320,
+      "horizontalOverflow": false,
+      "dateVisible": true
+    },
+    {
+      "width": 393,
+      "horizontalOverflow": false,
+      "dateVisible": true
+    },
+    {
+      "width": 1024,
+      "horizontalOverflow": false,
+      "dateVisible": true
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "result": {
+    "setup": "via Academic setup",
+    "academic_context": null,
+    "starts_on": "2026-12-19",
+    "ends_on": "2026-12-22",
+    "priorCurrentCount": 0,
+    "recoveredAfterReload": true
+  }
+}

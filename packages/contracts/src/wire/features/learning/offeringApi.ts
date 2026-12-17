@@ -61,5 +61,6 @@ export interface LearningOfferingDetail extends LearningOfferingSummary {
   academic_presentation?: AcademicPresentation;
   institution_terminology?: InstitutionTerminology;
   starts_on: string; today: string; timezone: string; enrollment_change_mode?: "initial_setup" | "reviewed_change";
+  supports_dated_enrollment?: boolean;
   enrollments: Array<{ id: string; person_id: string; name: string; revision: number; starts_on: string; ends_on: string | null }>;
 }

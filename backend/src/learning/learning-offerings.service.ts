@@ -6,7 +6,7 @@ import type { Database } from "../database/types.js";
 import { DatabaseService } from "../database/database.service.js";
 import type { AuthUser } from "../common/request.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
-import { assignmentId, learningOfferingCreate, learningOfferingEnroll, learningOfferingEnd, learningOfferingInstructor, learningOfferingReceipts, learningOfferingAcademicCommand } from "./learning-assignment.contracts.js";
+import { assignmentId, learningOfferingCreate, learningOfferingEnroll, learningOfferingEnd, learningOfferingEnrollmentEnd, learningOfferingInstructor, learningOfferingReceipts, learningOfferingAcademicCommand } from "./learning-assignment.contracts.js";
 import { academicProgrammeOptions, readAcademicProgrammes, saveAcademicProgramme } from "./academic-programmes.js";
 import { offeringAcademicContext, saveOfferingAcademicContext, type OfferingAcademicContext } from "./learning-offering-academic.js";
 import { LearningAssignmentContextService } from "./learning-assignment-context.service.js";
@@ -31,6 +31,7 @@ export interface LearningOfferingDetail extends LearningOfferingSummary {
   academic_presentation?: AcademicPresentation;
   institution_terminology?: InstitutionTerminology;
   starts_on: string; today: string; timezone: string; enrollment_change_mode: "initial_setup" | "reviewed_change";
+  supports_dated_enrollment: boolean;
   enrollments: Array<{ id: string; person_id: string; name: string; revision: number; starts_on: string; ends_on: string | null }>;
 }
 const pageOf = (value?: string) => { const page = Number(value ?? 1); if (!Number.isInteger(page) || page < 1 || page > 10000) throw new BadRequestException("Choose a valid page."); return page; };
@@ -121,13 +122,16 @@ export class LearningOfferingsService {
       const roster = manager || item.can_publish || item.can_review;
       const enrollments = roster ? await tx.selectFrom("learning_offering_enrollments as registration").innerJoin("school_people as person", "person.id", "registration.person_id")
         .select(["registration.id", "registration.person_id", "registration.revision", "registration.starts_on", "registration.ends_on", "person.first_name", "person.last_name"])
-        .where("registration.school_id", "=", school.id).where("registration.offering_id", "=", id).where("registration.ends_on", "is", null).orderBy("person.first_name").orderBy("person.id").limit(100).execute() : [];
+        .where("registration.school_id", "=", school.id).where("registration.offering_id", "=", id)
+        .where(eb => eb.or([eb("registration.ends_on", "is", null), eb("registration.ends_on", ">", school.today)]))
+        .orderBy("person.first_name").orderBy("person.id").orderBy("registration.starts_on").limit(100).execute() : [];
       const first = await tx.selectFrom("learning_offering_teaching_assignments").select("starts_on").where("school_id", "=", school.id).where("offering_id", "=", id).orderBy("created_at").limit(1).executeTakeFirst();
       const academic = item.academic_context
         ? await readAcademicPresentation(tx, school.id, { programmeId: item.academic_context.programme_id ?? null })
         : undefined;
       return { ...item, starts_on: first?.starts_on ?? school.today, today: school.today, timezone: school.timezone,
         ...(academic ? { institution_terminology: academic.institutionTerminology, academic_presentation: academic.presentation } : {}),
+        supports_dated_enrollment: item.academic_context === null,
         enrollment_change_mode: await this.courseRosterIsOperating(tx,school.id,id) ? "reviewed_change" : "initial_setup",
         enrollments: enrollments.map(({ first_name, last_name, ...row }) => ({ ...row, name: `${first_name} ${last_name}`.trim() })) };
     });
@@ -152,8 +156,13 @@ export class LearningOfferingsService {
     if (actor.person_id !== person.id) throw new ConflictException("The selected instructor's account link changed.");
     return person;
   }
-  private async activeCount(tx: Transaction<Database>, schoolId: string, id: string) {
-    return (await sql<{ total: number }>`SELECT count(*)::int AS total FROM learning_offering_enrollments WHERE school_id=${schoolId}::uuid AND offering_id=${id}::uuid AND ends_on IS NULL`.execute(tx)).rows[0]!.total;
+  private async activeCount(tx: Transaction<Database>, schoolId: string, id: string, today: string) {
+    return (await sql<{ total: number }>`SELECT count(*)::int AS total FROM learning_offering_enrollments
+      WHERE school_id=${schoolId}::uuid AND offering_id=${id}::uuid AND (ends_on IS NULL OR ends_on>${today}::date)`.execute(tx)).rows[0]!.total;
+  }
+  private async hasAcademicContext(tx: Transaction<Database>, schoolId: string, offeringId: string) {
+    return Boolean(await tx.selectFrom("learning_offering_academic_contexts").select("offering_id")
+      .where("school_id", "=", schoolId).where("offering_id", "=", offeringId).executeTakeFirst());
   }
   private async courseRosterIsOperating(tx: Transaction<Database>, schoolId: string, offeringId: string) {
     return (await sql<{ operating: boolean }>`SELECT EXISTS(SELECT 1 FROM learning_offering_academic_contexts binding
@@ -169,13 +178,18 @@ export class LearningOfferingsService {
       message: "This course already has published teaching or learning work. Use a reviewed elective change so future sessions and the Finance decision are handled together. A withdrawal without a destination needs its own reviewed course-withdrawal workflow; it is not supported by End registration.",
       fields: { offering_id: offeringId, recovery: "reviewed_elective_change", href: `/areas/messages/assignments?scope=offering&offering_id=${offeringId}` } });
   }
-  private async addEnrollments(tx: Transaction<Database>, user: AuthUser, schoolId: string, id: string, refs: Array<{ id: string; expected_revision: number }>, startsOn: string, command: SelectionCommand) {
+  private async addEnrollments(tx: Transaction<Database>, user: AuthUser, schoolId: string, id: string, refs: Array<{ id: string; expected_revision: number }>, startsOn: string, today: string, command: SelectionCommand) {
     await this.people(tx, schoolId, refs, command);
-    if (await this.activeCount(tx, schoolId, id) + refs.length > 100) throw new BadRequestException("This learning group supports up to 100 current people.");
-    const existing = await tx.selectFrom("learning_offering_enrollments").select("person_id").where("school_id", "=", schoolId).where("offering_id", "=", id).where("person_id", "in", refs.map(ref => ref.id)).where("ends_on", "is", null).execute();
-    if (existing.length) throw new ConflictException("A selected person is already enrolled. Refresh the group.");
+    if (await this.activeCount(tx, schoolId, id, today) + refs.length > 100) throw new BadRequestException("This learning group supports up to 100 current or scheduled registrations.");
+    const existing = await tx.selectFrom("learning_offering_enrollments").select("person_id")
+      .where("school_id", "=", schoolId).where("offering_id", "=", id).where("person_id", "in", refs.map(ref => ref.id))
+      .where(eb => eb.or([eb("ends_on", "is", null), eb.and([
+        eb("ends_on", ">", startsOn), eb("ends_on", ">", eb.ref("starts_on")),
+      ])])).executeTakeFirst();
+    if (existing) throw new ConflictException("A selected person's enrollment overlaps the proposed dates. Review the existing registration.");
     if (await tx.selectFrom("learning_offering_teaching_assignments").select("id").where("school_id", "=", schoolId).where("offering_id", "=", id)
-      .where("person_id", "in", refs.map(ref => ref.id)).where("ends_on", "is", null).executeTakeFirst())
+      .where("person_id", "in", refs.map(ref => ref.id))
+      .where(eb => eb.or([eb("ends_on", "is", null), eb("ends_on", ">", startsOn)])).executeTakeFirst())
       throw new BadRequestException("Choose learners separately from the instructor. Self-assessed assignments are not supported in this first learning group setup.");
     return tx.insertInto("learning_offering_enrollments").values(refs.map(ref => ({ id: randomUUID(), school_id: schoolId, offering_id: id, person_id: ref.id,
       selected_person_revision: ref.expected_revision, starts_on: startsOn, ends_on: null, revision: 1, created_by: user.id, created_at: executionNow(), ended_by: null, ended_at: null, end_reason: null })))
@@ -208,7 +222,7 @@ export class LearningOfferingsService {
           created_by: user.id, created_at: executionNow(), ended_by: null, ended_at: null, end_reason: null }).returning("id").executeTakeFirstOrThrow();
         people = {
           teaching_assignment_id: appointment.id,
-          enrollments: await this.addEnrollments(tx, user, school.id, saved.id, data.participants, data.starts_on, selection),
+          enrollments: await this.addEnrollments(tx, user, school.id, saved.id, data.participants, data.starts_on, school.today, selection),
         };
       }
       const academic = data.academic_context ? await saveOfferingAcademicContext(tx, school.id, saved.id, user.id, data.academic_context) : null;
@@ -275,7 +289,7 @@ export class LearningOfferingsService {
       .where("school_id", "=", school.id).where("offering_id", "=", source.id).where("id", "=", selection.source_enrollment.id)
       .where("revision", "=", selection.source_enrollment.expected_revision).where("ends_on", "is", null).returning("id").executeTakeFirst();
     if (!ended) throw new ElectiveRuleRefusal("The exact source enrollment changed. Review the change again.");
-    const added = await this.addEnrollments(tx, user, school.id, destination.id, [selection.person], selection.effective_on,
+    const added = await this.addEnrollments(tx, user, school.id, destination.id, [selection.person], selection.effective_on, school.today,
       { source_id: destination.id, command_id: rosterKey, expected_revision: selection.destination_offering.expected_revision, current_revision: destination.revision });
     const savedSource = await tx.updateTable("learning_offerings").set({ revision: source.revision + 1, updated_at: executionNow() }).where("school_id", "=", school.id).where("id", "=", source.id).returningAll().executeTakeFirstOrThrow();
     const savedDestination = await tx.updateTable("learning_offerings").set({ revision: destination.revision + 1, updated_at: executionNow() }).where("school_id", "=", school.id).where("id", "=", destination.id).returningAll().executeTakeFirstOrThrow();
@@ -294,8 +308,8 @@ export class LearningOfferingsService {
       const prepared = await this.model.prepareOffering(tx, user, source, "enroll", data, { id, ...data });
       if (prepared.status === "completed") return { ...learningOfferingReceipts.enroll.parse(prepared.metadata), replayed: true };
       await this.requireInitialCourseRoster(tx, school.id, id);
-      this.date(data.starts_on, school.today);
-      const enrollments = await this.addEnrollments(tx, user, school.id, id, data.participants, data.starts_on,
+      if (data.starts_on > school.today && await this.hasAcademicContext(tx, school.id, id)) this.date(data.starts_on, school.today);
+      const enrollments = await this.addEnrollments(tx, user, school.id, id, data.participants, data.starts_on, school.today,
         { source_id: id, command_id: data.command_id, expected_revision: data.expected_revision, current_revision: source.revision });
       const saved = await tx.updateTable("learning_offerings").set({ revision: source.revision + 1, updated_at: executionNow() }).where("id", "=", id).returningAll().executeTakeFirstOrThrow();
       const result = { id, revision: saved.revision, enrollments }, event = await this.model.offeringEvent(tx, user, saved, "enrolled", prepared.command_id, [user.id]);
@@ -311,7 +325,8 @@ export class LearningOfferingsService {
       this.date(data.starts_on, school.today); await this.instructor(tx, user, school.id, data.instructor,
         { source_id: id, command_id: data.command_id, expected_revision: data.expected_revision, current_revision: source.revision });
       if (await tx.selectFrom("learning_offering_enrollments").select("id").where("school_id", "=", school.id).where("offering_id", "=", id)
-        .where("person_id", "=", data.instructor.id).where("ends_on", "is", null).executeTakeFirst())
+        .where("person_id", "=", data.instructor.id)
+        .where(eb => eb.or([eb("ends_on", "is", null), eb("ends_on", ">", data.starts_on)])).executeTakeFirst())
         throw new BadRequestException("The instructor cannot also be a current learner in this first learning group setup. End that learner enrollment or choose another instructor.");
       if (await tx.selectFrom("learning_offering_teaching_assignments").select("id").where("school_id", "=", school.id).where("offering_id", "=", id).where("ends_on", "is", null).executeTakeFirst())
         throw new ConflictException("End the current teaching appointment before appointing its replacement. Published assignments are not reassigned automatically.");
@@ -326,7 +341,8 @@ export class LearningOfferingsService {
   endEnrollment(user: AuthUser, id: string, recordId: string, raw: unknown) { return this.end(user, id, recordId, raw, false); }
   endInstructor(user: AuthUser, id: string, recordId: string, raw: unknown) { return this.end(user, id, recordId, raw, true); }
   private async end(user: AuthUser, id: string, recordId: string, raw: unknown, teaching: boolean) {
-    const data = learningOfferingEnd.parse(raw); assignmentId.parse(recordId);
+    const data = (teaching ? learningOfferingEnd : learningOfferingEnrollmentEnd).parse(raw);
+    assignmentId.parse(recordId);
     return this.db.transaction().execute(async tx => {
       const school = await this.context.setup(tx, user), source = await this.locked(tx, school.id, id);
       const table = teaching ? "learning_offering_teaching_assignments" : "learning_offering_enrollments";
@@ -337,10 +353,17 @@ export class LearningOfferingsService {
       if (prepared.status === "completed") return { ...learningOfferingReceipts.end.parse(prepared.metadata), replayed: true };
       if (!teaching) await this.requireInitialCourseRoster(tx, school.id, id);
       if (record.ends_on) throw new ConflictException("This responsibility has already ended.");
-      if (record.starts_on > school.today) throw new ConflictException("This future responsibility needs a separate correction.");
-      await tx.updateTable(table).set({ ends_on: school.today, revision: record.revision + 1, ended_by: user.id, ended_at: executionNow(), end_reason: data.reason }).where("id", "=", recordId).execute();
+      const requestedEnd = "ends_on" in data && typeof data.ends_on === "string" ? data.ends_on : undefined;
+      if (requestedEnd && await this.hasAcademicContext(tx, school.id, id))
+        throw new BadRequestException("Only a basic learning group supports a scheduled registration end here.");
+      if (!requestedEnd && record.starts_on > school.today)
+        throw new ConflictException("This future responsibility needs a separate correction.");
+      const ends_on = requestedEnd ?? school.today;
+      if (ends_on < school.today || ends_on < record.starts_on)
+        throw new BadRequestException("Choose an end date on or after today and the registration start.");
+      await tx.updateTable(table).set({ ends_on, revision: record.revision + 1, ended_by: user.id, ended_at: executionNow(), end_reason: data.reason }).where("id", "=", recordId).execute();
       const saved = await tx.updateTable("learning_offerings").set({ revision: source.revision + 1, updated_at: executionNow() }).where("id", "=", id).returningAll().executeTakeFirstOrThrow();
-      const result = { id, revision: saved.revision, record_id: recordId, record_revision: record.revision + 1, ends_on: school.today };
+      const result = { id, revision: saved.revision, record_id: recordId, record_revision: record.revision + 1, ends_on };
       const event = await this.model.offeringEvent(tx, user, saved, teaching ? "instructor_ended" : "enrollment_ended", prepared.command_id, [user.id]);
       await this.model.finishOffering(tx, saved, prepared.command_id, result, event); return { ...result, replayed: false };
     });

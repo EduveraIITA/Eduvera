@@ -144,6 +144,10 @@ verified linked intakes, same-subject sections on separate calendars, a
 shared lab with independently enrolled participants, a timetable collision
 and a reviewed elective transfer. Plan an activity supports hybrid and
 online workshops through its existing room and joining-link fields.
+Basic learning groups support dated enrollment starts and ends. The ordinary
+Activity and Attendance owners verify an open-ended coaching schedule, a
+reviewed future roster change and retained submitted attendance without an
+academic calendar.
 Full cross-role and native acceptance remains open.
 
 The two [phone-sized reviews and regression evidence](../VERIFICATION.md#international-institution-setup)

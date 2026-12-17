@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { learningOfferingCreation, learningOfferingDay, learningOfferingPeople, learningOfferingRefreshPath, learningOfferingSetupOnly, learningOfferingStart } from '../src/lib/learning-offering-policy';
+import { learningOfferingCreation, learningOfferingDay, learningOfferingEffectiveDate, learningOfferingPeople, learningOfferingRefreshPath, learningOfferingSetupOnly, learningOfferingStart } from '../src/lib/learning-offering-policy';
 import { academicDisplayContext, academicSetupEntries, academicSetupRecords, academicSetupTerms, acceptedProgrammeIntake, isAcademicSetupReturn, programmeIntakeEndpoint, programmeIntakeRefreshPath } from '../src/lib/academic-setup-entry';
 import type { NativePendingAction } from '../src/lib/native-pending-action';
 import { NativePendingActionJournal } from '../src/lib/native-pending-action';
@@ -32,6 +32,16 @@ test('direct learning roster stays bounded and allows passive learners', () => {
 const groupId = '10000000-0000-4000-8000-000000000001', learnerId = '10000000-0000-4000-8000-000000000002', enrollmentId = '10000000-0000-4000-8000-000000000003', appointmentId = '10000000-0000-4000-8000-000000000004';
 const root = '/api/v1/learning/offerings/';
 function action(endpoint: string, revision: number, body: Record<string, unknown>): NativePendingAction { return { version: 1, domain: 'learning', scope: { actorId: 'actor', schoolId: 'school', mode: 'live', namespaceId: null, origin: 'https://campus.example' }, ownerHref: '/areas/messages/assignments?group_setup=1', endpoint, refreshPath: root + groupId + '/', method: 'POST', clientId: appointmentId, phase: 'unknown', createdAt: '2026-10-29T00:00:00Z', replayPolicy: 'same_request', payload: { kind: 'json', body: JSON.stringify({ command_id: appointmentId, ...body }) }, source: { kind: 'offering', sourceId: groupId, revision } }; }
+test('dated membership keeps the reviewed date in the exact end receipt', () => {
+  const end = '2026-11-02';
+  assert.equal(learningOfferingEffectiveDate(end, '2026-10-29'), end);
+  assert.throws(() => learningOfferingEffectiveDate('2026-10-28', '2026-10-29'));
+  const pending = action(root + groupId + '/enrollments/' + enrollmentId + '/end/', 1,
+    { expected_revision: 1, reason: 'Switching groups', ends_on: end });
+  const receipt = { id: groupId, revision: 3, record_id: enrollmentId, record_revision: 2, ends_on: end };
+  assert.equal(learningOfferingRefreshPath(receipt, pending), root + groupId + '/');
+  assert.throws(() => learningOfferingRefreshPath({ ...receipt, ends_on: '2026-11-03' }, pending));
+});
 test('creation receipt confirms original source and exact learner set before accepted read', () => {
   const pending = action(root, 0, { offering_id: groupId, participants: [{ id: learnerId, expected_revision: 4 }] });
   const receipt = { id: groupId, revision: 1, teaching_assignment_id: appointmentId, enrollments: [{ id: enrollmentId, person_id: learnerId, revision: 1 }] };

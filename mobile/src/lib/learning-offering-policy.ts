@@ -28,7 +28,10 @@ export function learningOfferingRefreshPath(value: unknown, action: NativePendin
     if (!uuid(receipt.teaching_assignment_id) || Number(revision) !== source.revision + 1) throw new Error('The instructor appointment receipt did not match this action.');
   } else {
     const end = /^(enrollments|instructors)\/([0-9a-f-]{36})\/end\/$/i.exec(action.endpoint.slice(groupPath.length));
-    if (!action.endpoint.startsWith(groupPath) || !end || receipt.record_id !== end[2] || receipt.record_revision !== source.revision + 1 || !learningOfferingDay(String(receipt.ends_on ?? ''))) throw new Error('The ended responsibility receipt did not match this action.');
+    if (!action.endpoint.startsWith(groupPath) || !end || receipt.record_id !== end[2] || receipt.record_revision !== source.revision + 1 || !learningOfferingDay(String(receipt.ends_on ?? ''))
+      || (body.ends_on !== undefined && (end[1] !== 'enrollments' || receipt.ends_on !== body.ends_on))) {
+      throw new Error('The ended responsibility receipt did not match this action.');
+    }
   }
   return groupPath;
 }
@@ -47,6 +50,11 @@ export function learningOfferingPeople(people: readonly OfferingPerson[], exclud
 }
 export function learningOfferingStart(value: string, today: string) {
   if (!learningOfferingDay(value) || !learningOfferingDay(today) || value > today) throw new Error('Choose a valid start date on or before the campus date.');
+  return value;
+}
+export function learningOfferingEffectiveDate(value: string, earliest: string) {
+  if (!learningOfferingDay(value) || !learningOfferingDay(earliest) || value < earliest)
+    throw new Error('Choose a date on or after ' + earliest + '.');
   return value;
 }
 function offeringIdentity(id: string, name: string) {

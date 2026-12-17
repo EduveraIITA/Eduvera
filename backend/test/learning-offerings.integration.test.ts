@@ -5,6 +5,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { DatabaseService } from "../src/database/database.service.js";
 import type { Database } from "../src/database/types.js";
 import type { AuthenticatedRequest } from "../src/common/request.js";
+import { ActivityAttendanceService } from "../src/attendance/activity-attendance.service.js";
+import { ActivityPlanningService } from "../src/schedule-planning/activity-planning.service.js";
+import { ResponsibilityProjectionService } from "../src/campus-model-core/responsibility-projection.service.js";
+import { createLiveExecutionEnvironment } from "../src/campus-model-core/execution-environment.runtime.js";
+import { executionEnvironmentStorage } from "../src/campus-model-core/execution-time.runtime.js";
 import { createLearningAssignmentFixture } from "./learning-assignments.test-support.js";
 import { academicScaffoldingCounts, createLearningOfferingFixture } from "./learning-offerings.test-support.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
@@ -59,6 +64,75 @@ describe.skipIf(!enabled)("canonical-person learning offerings", () => {
     expect(await f.people.groupDetail(f.owner, f.schoolId, group.id, {})).toMatchObject({ member_ids: [f.learner.id], programme_intake: group.programme_intake });
     expect(await f.offerings.detail(f.owner, input.offering_id)).toMatchObject({ enrollments: [] });
   }, 60_000);
+  it("keeps dated coaching membership and attendance distinct across a published timetable change", async () => {
+    const f = await createLearningOfferingFixture(db);
+    const planning = new ActivityPlanningService(db, f.events, f.core, f.core, f.core,
+      new ResponsibilityProjectionService(f.core), f.core);
+    const attendance = new ActivityAttendanceService(db, f.core, f.core, f.core, f.core, f.core);
+    const founder = await db.transaction().execute(tx => f.core.resolveAccountEndpoint(tx, {
+      school_id: f.schoolId, user_id: f.owner.id, at: new Date().toISOString(),
+    }));
+    if (!founder.acting) throw new Error("Expected the current attendance coordinator.");
+    const request = () => ({ authUser: f.owner, requestId: randomUUID(), headers: { "idempotency-key": randomUUID() } }) as unknown as AuthenticatedRequest;
+    const early = new Date(Date.parse(f.today + "T12:00:00Z") + 86_400_000).toISOString().slice(0, 10);
+    const changeOn = new Date(Date.parse(early + "T12:00:00Z") + 2 * 86_400_000).toISOString().slice(0, 10);
+    const group = await f.offerings.create(f.owner, { offering_id: randomUUID(), command_id: randomUUID(), name: "Evening coaching group", setup_only: true });
+    const instructor = await f.offerings.appointInstructor(f.owner, group.id, {
+      command_id: randomUUID(), expected_revision: group.revision, instructor: f.reference(f.instructor.person), starts_on: f.today,
+    });
+    const initial = await f.offerings.enroll(f.owner, group.id, { command_id: randomUUID(), expected_revision: instructor.revision,
+      participants: [f.reference(f.learner.person)], starts_on: f.today });
+    const draft = await planning.create(request(), f.schoolId, {
+      idempotency_key: randomUUID(), title: "Evening coaching", purpose: "teaching", offering_id: group.id,
+      lead_person_id: f.instructor.id, recorder_person_id: founder.person_id, reviewer_person_id: founder.person_id,
+      attendance_mode: "roll_call", timezone: "UTC", location_kind: "online", location_label: "Coaching room",
+      starts_on: early, ends_on: null, recurrence: "weekly", weekdays: [1, 2, 3, 4, 5, 6, 7], starts_at: "08:00", ends_at: "09:00",
+    });
+    const original = await planning.publish(request(), f.schoolId, draft.id, { idempotency_key: randomUUID(), expected_revision: draft.revision });
+    const clockTime = new Date(early + "T08:30:00Z");
+    const environment = createLiveExecutionEnvironment({ institution_id: f.schoolId,
+      clock: { now: () => clockTime, nowIso: () => clockTime.toISOString() } });
+    await executionEnvironmentStorage.run(environment, async () => {
+      const [meeting] = await planning.ensureOccurrences(f.schoolId, early, early, undefined, { source: "activity" });
+      expect(meeting?.plan_version_id).toBe(original.id);
+      const register = await attendance.ensureRegister(f.schoolId, meeting!.id);
+      const submitted = await attendance.submitRecords(f.owner, f.schoolId, register, { expected_revision: 0,
+        records: [{ person_id: f.learner.id, status: "present" }] }, request());
+      expect(submitted).toMatchObject({ register: { state: "submitted", revision: 1 } });
+
+      const record = initial.enrollments[0]!;
+      const end = { command_id: randomUUID(), expected_revision: record.revision, ends_on: changeOn, reason: "Moving to another time slot." };
+      expect(await f.offerings.endEnrollment(f.owner, group.id, record.id, end)).toMatchObject({ ends_on: changeOn, replayed: false });
+      expect(await f.offerings.endEnrollment(f.owner, group.id, record.id, end)).toMatchObject({ ends_on: changeOn, replayed: true });
+      const current = await f.offerings.detail(f.owner, group.id);
+      expect(current.enrollments).toMatchObject([{ person_id: f.learner.id, ends_on: changeOn }]);
+      const joining = { command_id: randomUUID(), expected_revision: current.revision,
+        participants: [f.reference(f.secondLearner.person)], starts_on: changeOn };
+      await expect(f.offerings.enroll(f.owner, group.id, { ...joining, participants: [f.reference(f.learner.person)], starts_on: early }))
+        .rejects.toThrow("overlaps the proposed dates");
+      expect(await f.offerings.enroll(f.owner, group.id, joining)).toMatchObject({ enrollments: [{ person_id: f.secondLearner.id }] });
+      expect(await f.offerings.detail(f.owner, group.id)).toMatchObject({ academic_context: null, supports_dated_enrollment: true, learner_count: 1 });
+
+      const revision = await planning.revise(request(), f.schoolId, original.id, {
+        idempotency_key: randomUUID(), expected_revision: original.revision, starts_on: changeOn, reason: "Reviewed learner start and end dates.",
+      });
+      const successor = await planning.publish(request(), f.schoolId, revision.id, {
+        idempotency_key: randomUUID(), expected_revision: revision.revision,
+      });
+      const rosterAt = async (id: string, day: string) => {
+        const meetings = await planning.ensureOccurrences(f.schoolId, day, day, undefined, { source: "activity" });
+        const occurrence = meetings.find(item => item.plan_version_id === id && item.state === "expected")!;
+        return (await sql<{ person_id: string }>`SELECT person_id FROM schedule_activity_occurrence_people
+          WHERE school_id=${f.schoolId}::uuid AND occurrence_id=${occurrence.id}::uuid AND participation_role='participant'`.execute(db)).rows;
+      };
+      expect(await rosterAt(original.id, early)).toEqual([{ person_id: f.learner.id }]);
+      expect(await rosterAt(successor.id, changeOn)).toEqual([{ person_id: f.secondLearner.id }]);
+      expect(await attendance.detail(f.owner, f.schoolId, register)).toMatchObject({ register: { state: "submitted", revision: 1 }, counts: { recorded: 1 } });
+      const academic = await academicScaffoldingCounts(db, f.schoolId);
+      expect(academic).toMatchObject({ classes: 0, terms: 0, students: 0, enrollments: 0 });
+    });
+  }, 60_000);
+
   it("starts one offering from ordinary invited members, then completes private drafts, revision and review with no academic scaffolding", async () => {
     const f = await createLearningOfferingFixture(db);
     const initial = { students: 0, staff: 1, classes: 0, terms: 0, enrollments: 0, guardians: 0, roles: 0, schedules: 0 };

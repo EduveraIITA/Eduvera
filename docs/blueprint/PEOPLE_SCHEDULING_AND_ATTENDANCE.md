@@ -237,7 +237,12 @@ same Activity owner. A course in a saved room uses that room's campus time zone.
 Online and off-site courses use the scheduling time zone reviewed in the draft.
 An unspecified location inherits institution time. The course stays within its
 term and any applicable campus term window. Basic learning groups retain their
-supported open recurring plans. A workshop can reserve a room and include a
+supported open recurring plans. An authorized group manager may schedule the
+first day in the group or the first day out, using the institution's date. The
+end date is exclusive. The roster shows upcoming registrations and scheduled
+ends. Published sessions retain their original roster until a dated successor
+is reviewed and published. Earlier attendance stays on the original session.
+A workshop can reserve a room and include a
 joining link in the same activity. Choosing a new room proposes its campus
 time zone, and the review shows the scheduled clock before saving. The
 published occurrence retains the room and joining link through the existing

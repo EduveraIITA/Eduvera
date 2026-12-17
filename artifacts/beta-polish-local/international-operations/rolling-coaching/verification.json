@@ -1,0 +1,38 @@
+{
+  "recorded_at_utc": "2026-12-17T18:20:58+00:00",
+  "scope": "Dated membership and reviewed schedule changes for a basic coaching group with synthetic data",
+  "verified": [
+    "Batch creation from Academic setup without a programme, class, term or degree",
+    "Future joining and leaving dates persist, and the end receipt is bound to the reviewed date",
+    "An overlapping re-enrollment is refused and a retried end returns its original receipt",
+    "A reviewed successor captures the replacement roster for applicable dates while earlier submitted attendance stays intact",
+    "The browser retains both dates after reload and accepted-action recovery where needed"
+  ],
+  "tests": {
+    "backend_passed": 36,
+    "backend_skipped": 2,
+    "mobile_passed": 30,
+    "browser_journeys_passed": 1,
+    "backend_typecheck": "passed",
+    "mobile_typecheck": "passed",
+    "backend_build": "passed",
+    "web_export": "passed",
+    "backend_compatibility_lock": "sha256:ea78cedc5a96469f8a96868c85f5787d0361addbaad0a40ab6264226a68b03e3"
+  },
+  "browser": "browser-receipt.json",
+  "local_evidence_logs": [
+    "backend.log",
+    "mobile.log",
+    "build-final.log",
+    "backend-types-final.log",
+    "mobile-types-final.log",
+    "web-final.log",
+    "browser.log",
+    "browser-final.log"
+  ],
+  "limitations": [
+    "The browser verifies setup and registration dates. Timetable publication and attendance are proven in the backend journey.",
+    "The first browser reload encountered a retained accepted-action read. The fresh run exercised the existing refresh path when presented.",
+    "Native runtime and broader cross-role acceptance are still pending. Simulation is out of scope."
+  ]
+}

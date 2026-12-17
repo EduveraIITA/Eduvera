@@ -668,6 +668,18 @@ result. Rendered evidence covers the existing planner's editor and save review.
 Native runtime and a founder-to-operation vocational walkthrough remain open.
 [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/mixed-university-workshops/).
 
+### Rolling coaching membership and attendance
+
+A synthetic coaching group publishes an online recurring plan with no class,
+academic year or programme. The attendance owner submits the original register.
+Future join and end dates stay on the exact registrations, overlapping
+enrollment is refused, and repeating the accepted end command returns the
+same date. A separately reviewed plan revision changes the eligible roster
+from the selected day. Historic attendance remains submitted against the
+original occurrence. The browser exercises batch creation and both date
+controls through Academic setup and Manage group.
+[Verification receipt and captures](../artifacts/beta-polish-local/international-operations/rolling-coaching/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

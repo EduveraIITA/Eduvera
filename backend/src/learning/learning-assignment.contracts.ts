@@ -34,6 +34,7 @@ export const learningOfferingCreate = z.union([offeringWithPeople, offeringIdent
 export const learningOfferingEnroll = assignmentCommand.extend({ participants: z.array(learningPersonReference).min(1).max(100), starts_on: z.iso.date() }).strict()
   .refine(value => new Set(value.participants.map(item => item.id)).size === value.participants.length, "Choose each participant once.");
 export const learningOfferingEnd = assignmentCommand.extend({ reason: text(500).min(3) }).strict();
+export const learningOfferingEnrollmentEnd = learningOfferingEnd.extend({ ends_on: z.iso.date().optional() }).strict();
 export const learningOfferingInstructor = assignmentCommand.extend({ instructor: learningPersonReference, starts_on: z.iso.date() }).strict();
 export const learningOfferingAcademicCommand = assignmentCommand.extend({ academic_context: offeringAcademicInput }).strict();
 const offeringEnrollmentReceipt = z.object({ id: assignmentId, person_id: assignmentId, revision: z.number().int().positive() }).strict();
