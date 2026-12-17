@@ -2,6 +2,9 @@ import { BadRequestException } from "@nestjs/common";
 import { sql, type RawBuilder } from "kysely";
 import type { PlanDb, PlanPeriod } from "./contracts.js";
 import { lockCampusSpaceUse } from "../common/campus-space-use.js";
+import { executionNow } from "../campus-model-core/execution-time.runtime.js";
+import type { PublishedSchedulePeriodClock } from "../campus-model-core/contracts.js";
+import { dayPlanPeriodClocks } from "./operating-clocks.js";
 export interface ScheduleRow extends PlanPeriod {
   id: string;
   class_section_id: string;
@@ -28,22 +31,29 @@ export interface ScheduleRow extends PlanPeriod {
   operating_campus_id: string | null;
   operating_starts_at: Date | null;
   operating_ends_at: Date | null;
+  effective_starts_at: Date;
+  effective_ends_at: Date;
+  effective_timezone: string;
 }
 /** Resolve the teaching appointment from the exact version picked by the effective schedule. */
 export function effectiveTeacherSchedule(schoolId: string | RawBuilder<unknown>, date: string | RawBuilder<unknown>) {
+  const institutionZone = sql`(SELECT clock_school.timezone FROM schools clock_school WHERE clock_school.id=${schoolId}::uuid)`;
   return sql<ScheduleRow>`
     SELECT schedule.*, CASE WHEN schedule.teacher_user_id IS NULL
       THEN COALESCE(daily.teacher_person_id, recurring.teacher_person_id) END AS teacher_person_id,
       accepted.clock->>'timezone' AS operating_timezone,
       (accepted.clock->>'campus_id')::uuid AS operating_campus_id,
       (accepted.clock->>'starts_at')::timestamptz AS operating_starts_at,
-      (accepted.clock->>'ends_at')::timestamptz AS operating_ends_at
+      (accepted.clock->>'ends_at')::timestamptz AS operating_ends_at,
+      COALESCE((accepted.clock->>'starts_at')::timestamptz,(${date}::date+schedule.starts_at) AT TIME ZONE ${institutionZone}) AS effective_starts_at,
+      COALESCE((accepted.clock->>'ends_at')::timestamptz,(${date}::date+schedule.ends_at) AT TIME ZONE ${institutionZone}) AS effective_ends_at,
+      COALESCE(accepted.clock->>'timezone',${institutionZone}) AS effective_timezone
     FROM effective_school_schedule_v4(${schoolId}::uuid,${date}::date) schedule
     LEFT JOIN day_plan_periods daily ON schedule.source_kind='daily_plan'
       AND daily.school_id=${schoolId}::uuid AND daily.plan_id=schedule.source_record_id AND daily.id=schedule.id
     LEFT JOIN schedule_periods recurring ON schedule.source_kind='published_timetable'
       AND recurring.version_id=schedule.source_record_id AND recurring.id=schedule.id
-    LEFT JOIN LATERAL (SELECT recurring.operating_clocks->to_char(${date}::date,'YYYY-MM-DD') AS clock) accepted ON true
+    LEFT JOIN LATERAL (SELECT COALESCE(daily.operating_clock,recurring.operating_clocks->to_char(${date}::date,'YYYY-MM-DD')) AS clock) accepted ON true
   `;
 }
 
@@ -65,6 +75,27 @@ export async function lockSchedule(db: PlanDb, schoolId: string) {
   );
 }
 
+function retainedPeriodClock(row: ScheduleRow): PublishedSchedulePeriodClock {
+  return {
+    starts_at: row.effective_starts_at.toISOString(), ends_at: row.effective_ends_at.toISOString(),
+    campus_id: row.operating_campus_id, timezone: row.effective_timezone,
+  };
+}
+
+export function dailyPlanClocks(db: PlanDb, schoolId: string, date: string, classId: string, periods: PlanPeriod[], prior: ScheduleRow[]) {
+  const existing = new Map(prior.filter(row => row.class_section_id === classId && !row.cancelled).map(row => [row.period_number, row]));
+  const retained = new Map<number, PublishedSchedulePeriodClock>();
+  const now = executionNow();
+  for (const period of periods) {
+    const row = existing.get(period.period_number);
+    if (!period.cancelled && row && (row.operating_timezone || row.day_plan_id || row.effective_starts_at <= now)
+      && period.starts_at === row.starts_at && period.ends_at === row.ends_at && (period.space_id ?? null) === (row.space_id ?? null)) {
+      retained.set(period.period_number, retainedPeriodClock(row));
+    }
+  }
+  return dayPlanPeriodClocks(db, schoolId, date, classId, periods, retained);
+}
+
 export interface ScheduleConflict {
   period_number: number;
   other_period: number;
@@ -77,11 +108,14 @@ export async function scheduleConflicts(
   date: string,
   classId: string,
   periods: PlanPeriod[],
-  current?: ScheduleRow[],
+  clocks?: ReadonlyMap<number, PublishedSchedulePeriodClock>,
 ): Promise<ScheduleConflict[]> {
-  const others = (current ?? await effectiveSchedule(db, schoolId, date)).filter(
-    (p) => p.class_section_id !== classId && !p.cancelled,
-  );
+  const others = (await sql<ScheduleRow>`SELECT candidate.* FROM
+    generate_series(${date}::date-2,${date}::date+2,'1 day') AS day
+    CROSS JOIN LATERAL (${effectiveTeacherSchedule(schoolId,sql`day::date`)}) candidate
+    WHERE NOT candidate.cancelled AND (day::date<>${date}::date OR candidate.class_section_id<>${classId}::uuid)
+  `.execute(db)).rows;
+  const intervals = clocks ?? await dayPlanPeriodClocks(db, schoolId, date, classId, periods);
   const classes = (
     await sql<{
       id: string;
@@ -104,21 +138,27 @@ export async function scheduleConflicts(
   const teacherPerson = (period: PlanPeriod) =>
     period.teacher_person_id ?? (period.teacher_user_id ? peopleByUser.get(period.teacher_user_id) : undefined);
   const active = periods.filter((p) => !p.cancelled);
-  const overlap = (a: PlanPeriod, b: PlanPeriod) =>
-    a.starts_at.slice(0, 5) < b.ends_at.slice(0, 5) &&
-    b.starts_at.slice(0, 5) < a.ends_at.slice(0, 5);
+  const overlap = (a: PublishedSchedulePeriodClock, from: string | Date, until: string | Date) =>
+    Date.parse(a.starts_at) < new Date(until).getTime() && new Date(from).getTime() < Date.parse(a.ends_at);
   for (let i = 0; i < active.length; i++) {
     const a = active[i]!;
-    for (const b of active.slice(i + 1))
-      if (overlap(a, b))
+    const clock = intervals.get(a.period_number)!;
+    for (const b of active.slice(i + 1)) {
+      const other = intervals.get(b.period_number)!;
+      if (overlap(clock, other.starts_at, other.ends_at))
         result.push({
           period_number: a.period_number,
           other_period: b.period_number,
           class_name: names.get(classId) ?? "This class",
           type: "class",
         });
+    }
     for (const b of others) {
-      if (!overlap(a, b)) continue;
+      if (!overlap(clock, b.effective_starts_at, b.effective_ends_at)) continue;
+      if (b.class_section_id === classId) {
+        result.push({ period_number: a.period_number, other_period: b.period_number, class_name: names.get(classId) ?? "This class", type: "class" });
+        continue;
+      }
       if ((a.teacher_user_id && a.teacher_user_id === b.teacher_user_id) ||
           (teacherPerson(a) && teacherPerson(a) === teacherPerson(b)))
         result.push({
@@ -129,7 +169,8 @@ export async function scheduleConflicts(
         });
       if (
         (a.space_id && b.space_id ? a.space_id === b.space_id : a.room.trim() &&
-        a.room.trim().toLowerCase() === b.room.trim().toLowerCase()) &&
+        a.room.trim().toLowerCase() === b.room.trim().toLowerCase() &&
+        (!clock.campus_id || !b.operating_campus_id || clock.campus_id === b.operating_campus_id)) &&
         a.slot_type !== "break" &&
         b.slot_type !== "break"
       )
@@ -148,7 +189,7 @@ export async function protectPublishedPlans(db: PlanDb, schoolId: string) {
   const days = (
     await sql<{
       date: string;
-    }>`SELECT DISTINCT date FROM day_plans WHERE school_id=${schoolId}::uuid AND published_version IS NOT NULL AND date>=(SELECT (now() AT TIME ZONE timezone)::date FROM schools WHERE id=${schoolId}::uuid)`.execute(
+    }>`SELECT DISTINCT date FROM day_plans WHERE school_id=${schoolId}::uuid AND published_version IS NOT NULL AND date>=(SELECT (${executionNow()}::timestamptz AT TIME ZONE timezone)::date-2 FROM schools WHERE id=${schoolId}::uuid)`.execute(
       db,
     )
   ).rows;
@@ -168,6 +209,7 @@ export async function protectPublishedPlans(db: PlanDb, schoolId: string) {
             date,
             id,
             schedule.filter((p) => p.class_section_id === id),
+            new Map(schedule.filter(p => p.class_section_id === id && !p.cancelled).map(p => [p.period_number, retainedPeriodClock(p)])),
           )
         ).length
       )

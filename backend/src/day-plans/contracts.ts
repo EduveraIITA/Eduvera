@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Kysely, Transaction } from "kysely";
 import type { Database } from "../database/types.js";
+import type { PublishedSchedulePeriodClock } from "../campus-model-core/contracts.js";
 export type PlanDb = Kysely<Database> | Transaction<Database>;
 export const uuid = z.string().uuid();
 export const date = z.iso.date();
@@ -40,6 +41,7 @@ export const periodSchema = z
 export type PlanPeriod = z.infer<typeof periodSchema>;
 export interface StoredPeriod extends PlanPeriod {
   id: string;
+  operating_clock?: PublishedSchedulePeriodClock | null;
   teacher_name: string | null;
   teacher_membership_id: string | null;
   coverage_status:

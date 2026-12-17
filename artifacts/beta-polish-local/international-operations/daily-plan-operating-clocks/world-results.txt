@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/day-plan-publication-revision.integration.test.ts (1 test) 12639ms
+   ✓ published day-plan identity under accepted teaching cover > preserves exact accepted cover and baseline through acknowledgement, draft/save/discard in Live and a captured world  12638ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  22:19:33
+   Duration  13.76s (transform 578ms, setup 0ms, collect 1.00s, tests 12.64s, environment 0ms, prepare 33ms)

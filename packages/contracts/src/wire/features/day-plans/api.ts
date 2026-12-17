@@ -22,6 +22,8 @@ export interface PeriodInput {
 
 export interface DayPeriod extends PeriodInput {
   id: string;
+  operating_clock?: { timezone: string; campus_id: string | null; starts_at: string; ends_at: string } | null;
+  operating_timezone?: string | null;
   /** Server-composed only when this dated session is in the viewer's teaching scope. */
   teaching_session_href?: string;
   teacher_name: string | null;
@@ -90,6 +92,7 @@ export interface DayPlan {
   periods: DayPeriod[];
   published_periods: DayPeriod[];
   term_window_issues?: DayPlanTermIssue[];
+  clock_issue?: string;
   context: DayContext;
   conflicts: Array<{
     period_number: number;

@@ -238,6 +238,40 @@ afterAll(async () => {
   await pool.end();
 });
 describe("Daily school plans", () => {
+  it("retains a room's clock and catches a teacher conflict on the next civil date", async () => {
+    const date = future();
+    const nextDate = new Date(Date.parse(date + "T12:00:00Z") + 86400000).toISOString().slice(0, 10);
+    const campus = (await pool.query<{ id: string }>(`INSERT INTO institution_campuses(school_id,code,name,campus_type,timezone,created_by,updated_by)
+      VALUES($1,'HON-CLOCK','Honolulu teaching site','branch','Pacific/Honolulu',$2,$2) RETURNING id`, [schoolId, admin.authUser.id])).rows[0]!;
+    const room = (await pool.query<{ id: string }>(`INSERT INTO campus_spaces(school_id,campus_id,code,name,kind,created_by,updated_by)
+      VALUES($1,$2,'HA-1','Pacific Room','classroom',$3,$3) RETURNING id`, [schoolId, campus.id, admin.authUser.id])).rows[0]!;
+    const first = await start(date);
+    await save(first.id, { starts_at: "23:00", ends_at: "23:45", space_id: room.id, room: "Pacific Room" });
+    await publish(first.id);
+    const expected = { timezone: "Pacific/Honolulu", campus_id: campus.id, starts_at: nextDate + "T09:00:00.000Z", ends_at: nextDate + "T09:45:00.000Z" };
+    expect((await detail(first.id)).published_periods[0]?.operating_clock).toEqual(expected);
+    const second = await start(nextDate, classB);
+    await save(second.id, { starts_at: "14:30", ends_at: "15:15", teacher_user_id: teacher.authUser.id });
+    expect((await detail(second.id)).conflicts).toContainEqual(expect.objectContaining({ type: "teacher" }));
+    await expect(publish(second.id)).rejects.toThrow("conflicts");
+    await save(second.id, { starts_at: "15:30", ends_at: "16:15", teacher_user_id: teacher.authUser.id });
+    expect((await detail(second.id)).conflicts).toEqual([]);
+    await publish(second.id);
+    await pool.query("UPDATE institution_campuses SET timezone='Pacific/Kiritimati' WHERE id=$1", [campus.id]);
+    const observe = await effectiveSchedule(db, schoolId, date);
+    expect(observe.find(period => period.class_section_id === classA)).toMatchObject({
+      operating_timezone: expected.timezone, operating_campus_id: campus.id,
+      operating_starts_at: new Date(expected.starts_at),
+    });
+    const at = <T>(timestamp: string, work: () => Promise<T>) =>
+      executionEnvironmentStorage.run(createLiveExecutionEnvironment({ institution_id: schoolId,
+        clock: { now: () => new Date(timestamp), nowIso: () => timestamp } }), work);
+    const rescheduled = await at(nextDate + "T08:30:00.000Z", () => start(date));
+    expect(rescheduled.periods[0]?.operating_clock).toEqual(expected);
+    await expect(at(nextDate + "T09:01:00.000Z", () => save(first.id, { title: "Rewrite an already started period" })))
+      .rejects.toThrow("already started");
+  });
+
   it("keeps parallel periods out of default class days and makes ambiguous teaching periods reviewable", async () => {
     const date = future(), calendar = randomUUID(), parallel = randomUUID(), parallelClass = randomUUID(), competing = randomUUID();
     await pool.query("INSERT INTO academic_calendars(school_id,id,name) VALUES($1,$2,'Faculty calendar')", [schoolId, calendar]);

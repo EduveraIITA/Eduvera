@@ -1,0 +1,29 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/schedule-planning.integration.test.ts (17 tests | 1 skipped) 3874ms
+   ✓ annual scheduling > keeps recurring timetable reads and targets inside the selected teaching calendar  726ms
+   ✓ annual scheduling > keeps a teaching appointment without app access through recurring and daily publication  622ms
+   ✓ annual scheduling > retains each recurring occurrence clock and checks teachers across civil dates  918ms
+ ✓ test/day-plans.integration.test.ts (21 tests) 14174ms
+   ✓ Daily school plans > retains a room's clock and catches a teacher conflict on the next civil date  1006ms
+   ✓ Daily school plans > publishes shared Home/Timetable data, materials and scoped notifications atomically  326ms
+   ✓ Daily school plans > preserves publication on draft edits and discard  623ms
+   ✓ Daily school plans > deduplicates concurrent publish retries and rejects changed command payloads  365ms
+   ✓ Daily school plans > blocks teacher, room and within-class conflicts without publishing anything  356ms
+   ✓ Daily school plans > serializes competing allocations across two classes  523ms
+   ✓ Daily school plans > requires current teacher identity and rejects response by another teacher  477ms
+   ✓ Daily school plans > records unavailable and assisted responses separately from attendance  592ms
+   ✓ Daily school plans > supersedes old assignments and requests fresh confirmation for changed arrangements  919ms
+   ✓ Daily school plans > keeps unchanged teacher confirmations when only the family notice changes  815ms
+   ✓ Daily school plans > rechecks revoked administrator and teacher memberships  314ms
+   ✓ Daily school plans > detects weekly edits which would invalidate a published allocation  763ms
+   ✓ Daily school plans > revalidates event audiences for new substitutes and keeps draft/coverage data private  696ms
+   ✓ Daily school plans > grants register access only after acceptance and only for the assignment date  549ms
+   ✓ Daily school plans > rejects publication from a stale weekly baseline even without a resource conflict  973ms
+   ✓ Daily school plans > calculates subject attendance from dated published periods and excludes cancellations  759ms
+
+ Test Files  2 passed (2)
+      Tests  37 passed | 1 skipped (38)
+   Start at  22:19:13
+   Duration  19.74s (transform 569ms, setup 0ms, collect 1.39s, tests 18.05s, environment 0ms, prepare 99ms)

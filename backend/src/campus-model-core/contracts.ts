@@ -347,6 +347,7 @@ export const publishedDayPlanPeriodSchema = z.object({
   teacher_person_id: z.string().uuid().optional(),
   space: campusModelEntitySchema.nullable().default(null),
   room_snapshot: z.string().trim().max(80).default(""),
+  operating_clock: publishedSchedulePeriodClockSchema.optional(),
 }).strict().refine((value) => !value.teacher_person_id || (!value.teacher_user_id && value.slot_type === "class"),
   "Choose one teacher for the teaching period.").refine((value) => value.ends_at > value.starts_at, {
   path: ["ends_at"],

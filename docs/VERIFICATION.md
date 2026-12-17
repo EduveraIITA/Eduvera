@@ -555,6 +555,25 @@ iOS and Android exports passed. The existing JSON profile required no schema
 migration. Native runtime and rendered Simulation remain open.
 [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/calendar-week-start/).
 
+### Daily Plan operating clocks
+
+Migration 365 adds an optional accepted clock to published periods. It applied
+on the isolated database and the second migration run had no pending changes.
+Daily Plan and recurring scheduling passed 37 source cases, including cross-date
+teacher conflicts and continued support for teachers without app accounts. Two
+captured-world tests passed, including a room clock edit and a cancellation
+that left Live and the sibling world unchanged. Conformance 612, both type
+checks, the backend build, 2,400 mobile tests and web, iOS and Android exports
+passed.
+
+Chrome published a Honolulu evening period through the normal review. The
+compiled API retained the selected local date and the next-day UTC instant.
+Reloading after a campus time-zone change retained the accepted period clock.
+Draft, review and published views were checked at 320, 393 and 1,024 px. Native
+runtime, rendered Simulation and wider multi-site closures and coverage remain
+open.
+[Verification receipt and captures](../artifacts/beta-polish-local/international-operations/daily-plan-operating-clocks/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

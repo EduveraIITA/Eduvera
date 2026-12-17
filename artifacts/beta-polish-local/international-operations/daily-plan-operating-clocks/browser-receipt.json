@@ -1,0 +1,68 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "width": 320,
+      "label": "01-draft-clock",
+      "overflow": 0,
+      "reachable": true
+    },
+    {
+      "width": 393,
+      "label": "01-draft-clock",
+      "overflow": 0,
+      "reachable": true
+    },
+    {
+      "width": 1024,
+      "label": "01-draft-clock",
+      "overflow": 0,
+      "reachable": true
+    },
+    {
+      "width": 320,
+      "label": "02-review",
+      "overflow": 0,
+      "reachable": true
+    },
+    {
+      "width": 393,
+      "label": "02-review",
+      "overflow": 0,
+      "reachable": true
+    },
+    {
+      "width": 1024,
+      "label": "02-review",
+      "overflow": 0,
+      "reachable": true
+    },
+    {
+      "width": 320,
+      "label": "03-published-clock",
+      "overflow": 0,
+      "reachable": true
+    },
+    {
+      "width": 393,
+      "label": "03-published-clock",
+      "overflow": 0,
+      "reachable": true
+    },
+    {
+      "width": 1024,
+      "label": "03-published-clock",
+      "overflow": 0,
+      "reachable": true
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "persisted": {
+    "sameCivilDate": true,
+    "nextUtcDate": true,
+    "retainedRoomClock": true,
+    "publicationStatus": 200
+  }
+}

@@ -1,9 +1,10 @@
 import { sql } from "kysely";
+import { BadRequestException } from "@nestjs/common";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import type { AuthUser } from "../common/request.js";
 import type { PlanDb } from "./contracts.js";
 import { authorize, dayContext, getPlan, periods, scheduledStaffPeople } from "./repository.js";
-import { effectiveSchedule, effectiveTeacherSchedule, scheduleConflicts } from "./schedule.js";
+import { dailyPlanClocks, effectiveSchedule, effectiveTeacherSchedule, scheduleConflicts, type ScheduleConflict } from "./schedule.js";
 import { dayPlanTermIssues } from "./campus-term-impact.js";
 import { classCampusView } from '../common/class-campus-view.js';
 import { planningPlaces } from '../common/campus-place-trail.js';
@@ -37,22 +38,29 @@ export async function planDetail(
   const effective = await effectiveSchedule(db, schoolId, plan.date);
   const termWindowIssues = plan.draft_version ? await dayPlanTermIssues(db, plan, rows,
     effective.filter(row => row.class_section_id === plan.class_section_id)) : [];
+  let clockIssue: string | undefined;
+  let presented = rows;
+  let conflicts: ScheduleConflict[] = [];
+  if (plan.draft_version) {
+    try {
+      const clocks = await dailyPlanClocks(db, schoolId, plan.date, plan.class_section_id, rows, effective);
+      presented = rows.map(row => ({ ...row, operating_clock: clocks.get(row.period_number) ?? null }));
+      conflicts = await scheduleConflicts(db, schoolId, plan.date, plan.class_section_id, rows, clocks);
+    } catch (error) {
+      if (!(error instanceof BadRequestException)) throw error;
+      clockIssue = error.message;
+    }
+  }
   return {
     ...plan,
     versions,
     selected_version: selected,
-    periods: rows,
+    periods: presented,
     published_periods: published,
     term_window_issues: termWindowIssues,
-    context: await dayContext(db, schoolId, plan.date),
-    conflicts: await scheduleConflicts(
-      db,
-      schoolId,
-      plan.date,
-      plan.class_section_id,
-      rows,
-      effective,
-    ),
+    context: await dayContext(db, schoolId, plan.date, plan.class_section_id),
+    ...(clockIssue ? { clock_issue: clockIssue } : {}),
+    conflicts,
   };
 }
 export async function planOptions(
@@ -157,7 +165,7 @@ export async function teacherDay(
           (${executionNow()}::timestamptz AT TIME ZONE (SELECT timezone FROM schools WHERE id=${schoolId}::uuid))::date))
       THEN concat('/areas/timetable/session?date=',${date}::text,'&class_section_id=',e.class_section_id::text,'&period_number=',e.period_number::text)
       ELSE NULL END AS teaching_session_href
-    FROM effective_school_schedule(${schoolId}::uuid,${date}::date) e JOIN class_sections c ON c.id=e.class_section_id
+    FROM (${effectiveTeacherSchedule(schoolId,date)}) e JOIN class_sections c ON c.id=e.class_section_id
     LEFT JOIN day_plan_periods p ON p.id=e.id LEFT JOIN day_plans d ON d.id=e.day_plan_id LEFT JOIN users owner ON owner.id=d.owner_id
     ${timetablePeriodCampus(schoolId, sql`${date}::date`, 'e')}
     WHERE e.teacher_user_id=${user.id}::uuid ORDER BY e.starts_at,e.period_number`.execute(

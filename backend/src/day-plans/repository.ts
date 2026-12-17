@@ -8,6 +8,7 @@ import type { AuthUser, AuthenticatedRequest } from "../common/request.js";
 import type { Plan, PlanDb, PlanPeriod, StoredPeriod } from "./contracts.js";
 import { uuid } from "./contracts.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
+import { primaryClassCampus } from "../common/class-campus-view.js";
 export async function authorize(
   db: PlanDb,
   user: AuthUser,
@@ -57,7 +58,7 @@ export async function periods(
     )
   ).rows;
 }
-export async function dayContext(db: PlanDb, schoolId: string, date: string) {
+export async function dayContext(db: PlanDb, schoolId: string, date: string, classId?: string) {
   const row = (
     await sql<{
       today: string;
@@ -65,7 +66,13 @@ export async function dayContext(db: PlanDb, schoolId: string, date: string) {
       is_instructional: boolean | null;
       label: string | null;
       timezone: string;
-    }>`SELECT (${executionNow()}::timestamptz AT TIME ZONE s.timezone)::date::text AS today,to_char(${executionNow()}::timestamptz AT TIME ZONE s.timezone,'HH24:MI') AS local_time,s.timezone,c.is_instructional,c.label FROM schools s LEFT JOIN school_calendar_days c ON c.school_id=s.id AND c.date=${date}::date WHERE s.id=${schoolId}::uuid`.execute(
+    }>`SELECT (${executionNow()}::timestamptz AT TIME ZONE clock.timezone)::date::text AS today,
+      to_char(${executionNow()}::timestamptz AT TIME ZONE clock.timezone,'HH24:MI') AS local_time,
+      clock.timezone,c.is_instructional,c.label
+      FROM schools s
+      LEFT JOIN LATERAL (${primaryClassCampus(sql`s.id`, sql`${classId ?? null}`, { date:sql`${date}::date` })}) home ON true
+      CROSS JOIN LATERAL (SELECT COALESCE(home.timezone,s.timezone) AS timezone) clock
+      LEFT JOIN school_calendar_days c ON c.school_id=s.id AND c.date=${date}::date WHERE s.id=${schoolId}::uuid`.execute(
       db,
     )
   ).rows[0];

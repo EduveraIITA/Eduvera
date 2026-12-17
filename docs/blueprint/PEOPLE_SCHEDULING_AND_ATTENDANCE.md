@@ -180,6 +180,19 @@ An existing event, assessment or journey remains edited through its authoritativ
 domain action. Timetable shows its scheduling footprint and opens that action; it
 does not create a second event, exam or transport editor.
 
+### Daily Plan operating clocks
+
+A published one-day timetable change binds each dated period to the operating
+clock of its linked room, then the class’s dated primary campus, then the
+institution. The class’s date chooses the plan. Period conflicts and started
+period protections use the actual instants, including collisions on different
+civil dates. A new time in a daylight-saving gap or repeated hour needs an
+unambiguous time choice. Unchanged periods retain the clock they accepted,
+including after a later campus time-zone edit. Older publications without a
+stored clock retain the existing date and time fallback. The plan shows the
+zone beside the affected period. Site-specific working days and closures are
+still a separate scheduling concern.
+
 ### Course rosters and reviewed elective changes
 
 Academic Structure opens the Courses view of the learning catalogue. It

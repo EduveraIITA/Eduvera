@@ -3383,6 +3383,9 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
     rawInput: PublishedDayPlanProjection,
   ): Promise<PlanReconciliationReceipt> {
     const input = publishedDayPlanProjectionSchema.parse(rawInput);
+    const clocked = input.periods.flatMap(period => period.operating_clock ? [period.operating_clock] : []);
+    const firstInstant = clocked.length ? new Date(Math.min(...clocked.map(clock => Date.parse(clock.starts_at)))) : null;
+    const lastInstant = clocked.length ? new Date(Math.max(...clocked.map(clock => Date.parse(clock.ends_at)))) : null;
     const actor = await this.ensureHumanAgent(transaction, input.school_id, input.actor_user_id);
     const planEntity = await this.upsertEntity(transaction, input.school_id, {
       kind: "schedule",
@@ -3403,8 +3406,8 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
       ) VALUES (
         ${input.school_id}::uuid,'plan','timetable.day_plan_published',${planEntity.id}::uuid,${classEntity.id}::uuid,
         ${actor.id}::uuid,'day_plan',${input.plan_id},${input.plan_revision},${input.published_at}::timestamptz,
-        (${input.date}::date::timestamp AT TIME ZONE ${input.timezone}),
-        ((${input.date}::date+1)::timestamp AT TIME ZONE ${input.timezone}),
+        LEAST(${firstInstant}::timestamptz,(${input.date}::date::timestamp AT TIME ZONE ${input.timezone})),
+        GREATEST(${lastInstant}::timestamptz,((${input.date}::date+1)::timestamp AT TIME ZONE ${input.timezone})),
         ${input.correlation_id}::uuid,${JSON.stringify({ source: "day_plan_versions", captured_by: "day-plans" })}::jsonb,
         ${JSON.stringify({ date: input.date, version: input.plan_version, cancelled_period_ids: input.periods.filter((period) => period.cancelled).map((period) => period.period_id) })}::jsonb,
         1,${idempotencyKey},${requestHash}
@@ -3452,6 +3455,7 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
         kind: "schedule_period", domain: "day_plan", domain_id: `${period.period_id}:${input.plan_version}`,
         label: period.title, lifecycle_state: "active", source_revision: input.plan_revision,
         metadata: { period_number: period.period_number, slot_type: period.slot_type, date: input.date,
+          ...(period.operating_clock ? { operating_clock: period.operating_clock } : {}),
           ...(period.teacher_person_id ? { teacher_person_id: period.teacher_person_id } : {}) },
       });
       const subjectEntity = period.subject ? await this.upsertEntity(transaction, input.school_id, period.subject) : null;
@@ -3482,8 +3486,10 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
           ${input.school_id}::uuid,${event.id}::uuid,${planEntity.id}::uuid,${periodEntity.id}::uuid,
           ${classEntity.id}::uuid,${subjectEntity?.id ?? null}::uuid,${responsibleAgent?.id ?? null}::uuid,
           ${spaceEntity?.id ?? null}::uuid,${input.date}::date,
-          ((${input.date}::date+${period.starts_at}::time) AT TIME ZONE ${input.timezone}),
-          ((${input.date}::date+${period.ends_at}::time) AT TIME ZONE ${input.timezone}),
+          COALESCE(${period.operating_clock?.starts_at ?? null}::timestamptz,
+            ((${input.date}::date+${period.starts_at}::time) AT TIME ZONE ${input.timezone})),
+          COALESCE(${period.operating_clock?.ends_at ?? null}::timestamptz,
+            ((${input.date}::date+${period.ends_at}::time) AT TIME ZONE ${input.timezone})),
           ${period.title},${period.slot_type},${period.room_snapshot},${state},${input.plan_revision},
           ${logicalOccurrenceKey},${period.period_number},${event.id}::uuid,${event.id}::uuid,
           ${closureExists ? closure.event_id : null}::uuid,

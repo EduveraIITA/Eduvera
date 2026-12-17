@@ -1,0 +1,36 @@
+{
+  "recorded_at_utc": "2026-12-17T16:55:58+00:00",
+  "scope": "Isolated synthetic scheduling data, compiled HTTP browser and captured worlds",
+  "migration": {
+    "number": 365,
+    "repeat": "no pending migration",
+    "legacy_rows": "nullable accepted clock with legacy fallback"
+  },
+  "backend": {
+    "source_tests_passed": 37,
+    "captured_world_tests_passed": 2,
+    "typecheck": "passed",
+    "build": "passed"
+  },
+  "mobile": {
+    "tests_passed": 2400,
+    "typecheck": "passed",
+    "exports": [
+      "web",
+      "ios",
+      "android"
+    ]
+  },
+  "simulation": {
+    "revision": 612,
+    "lock": "sha256:478cf907db16aee6fefcfe26c677e2ce2821f68cb47305a6046a2ab07dca3cfc",
+    "live_and_sibling_isolation": "verified"
+  },
+  "browser": "browser-receipt.json",
+  "remaining_acceptance": [
+    "Site-specific working days and closures",
+    "Wider multi-site coverage workflows",
+    "Native runtime",
+    "Rendered Simulation"
+  ]
+}

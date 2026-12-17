@@ -120,8 +120,10 @@ calendar coverage and site closures remain open. Recurring timetables
 now retain a clock for every published period date. A linked room or the class’s
 dated primary campus supplies the zone. Conflict checks compare accepted instants
 across civil dates, and the published arrangement displays the zones it used.
-One-day changes, closures and operational coverage still need broader multi-site
-acceptance.
+Daily Plan now retains the operating clock for each published period and checks
+room, class and teacher conflicts across civil dates. The draft and published
+plan show the applicable zone per period. Site closures and wider multi-site
+operational coverage remain open.
 Calendar and saved Attendance now use the member-safe institution regional format
 for month display. An institution can choose the first weekday independently or
 use the regional order. Both grids retain the same civil dates. Teaching patterns

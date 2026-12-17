@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/schedule-planning.integration.test.ts (17 tests | 16 skipped) 9998ms
+   ✓ annual scheduling > publishes recurring and daily teaching appointments only in the selected world  9707ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 16 skipped (17)
+   Start at  22:20:14
+   Duration  11.24s (transform 531ms, setup 0ms, collect 1.03s, tests 10.00s, environment 0ms, prepare 93ms)
