@@ -12,15 +12,16 @@ export interface CalendarMonthGridProps {
   date: string;
   today: string;
   locale?: string | null | undefined;
+  weekStart?: number | null;
   onDateChange: (date: string) => void;
   getDayInfo?: (date: string) => CalendarDayInfo;
 }
 
 /** Regional display only; the owning feature supplies all date evidence. */
-export function CalendarMonthGrid({ date, today, locale, onDateChange, getDayInfo }: CalendarMonthGridProps) {
+export function CalendarMonthGrid({ date, today, locale, weekStart, onDateChange, getDayInfo }: CalendarMonthGridProps) {
   const { colors } = useTheme();
   const [width, setWidth] = useState(0);
-  const firstDay = nativeCalendarWeekStart(locale);
+  const firstDay = nativeCalendarWeekStart(locale, weekStart);
   const cells = useMemo(() => nativeCalendarMonthCells(date, firstDay), [date, firstDay]);
   const formatter = useMemo(() => nativeCalendarCivilFormatter(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), [locale]);
   const dayNumber = useMemo(() => nativeCalendarCivilFormatter(locale, { day: 'numeric' }), [locale]);

@@ -1,0 +1,14 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/institution-first-setup-http.integration.test.ts (7 tests) 4754ms
+   ✓ Institution first setup through ordinary HTTP > resumes mixed-institution setup across sessions and replays an accepted request without another effect  344ms
+   ✓ Institution first setup through ordinary HTTP > lets ordinary staff read approved presentation settings without topology or founder drafts  662ms
+   ✓ Institution first setup through ordinary HTTP > retains reviewed starter terms while formats or older clients change unrelated preferences  392ms
+   ✓ Institution first setup through ordinary HTTP > keeps existing campus timezone authority and rejects cross-workspace edits  515ms
+   ✓ Institution first setup through ordinary HTTP > rejects new unknown countries, keeps existing codes on unrelated edits and does not copy them to a new site  551ms
+   ✓ Institution first setup through ordinary HTTP > lets Gate continue after an explicit skip once the first physical clock is confirmed  487ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  21:53:45
+   Duration  6.13s (transform 177ms, setup 0ms, collect 1.14s, tests 4.75s, environment 0ms, prepare 107ms)

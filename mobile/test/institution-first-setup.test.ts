@@ -71,6 +71,14 @@ test('profile acknowledgement binds the exact request, revision, institution and
   assert.equal(confirmsInstitutionProfile({ ...receipt, workspace: { ...workspace, id: actorId } }, request), false);
   assert.equal(confirmsInstitutionProfile({ ...receipt, first_setup: { ...setup, revision: 3 } }, request), false);
   assert.equal(confirmsInstitutionProfile({ ...receipt, first_setup: { ...setup, locale: 'en-GB' } }, request), false);
+  assert.equal('calendar_week_start' in request.profile, false);
+  const explicit = { ...request, profile: { ...request.profile, calendar_week_start: 0 as const } };
+  assert.equal(confirmsInstitutionProfile(receipt, explicit), false);
+  assert.equal(confirmsInstitutionProfile({ ...receipt, first_setup: { ...setup, calendar_week_start: 0 } }, explicit), true);
+  const reset = { ...request, profile: institutionProfileInput(profileDraft(workspace, { ...setup, calendar_week_start: null })) };
+  assert.equal(reset.profile.calendar_week_start, null);
+  assert.equal(confirmsInstitutionProfile({ ...receipt, first_setup: { ...setup, calendar_week_start: 0 } }, reset), false);
+  assert.equal(confirmsInstitutionProfile({ ...receipt, first_setup: { ...setup, calendar_week_start: null } }, reset), true);
 });
 
 test('mixed institutions preview neutral terms while academic paths retain their scoped vocabulary', () => {

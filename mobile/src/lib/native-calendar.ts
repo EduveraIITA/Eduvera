@@ -69,7 +69,8 @@ export function nativeCalendarShiftMonth(date: string, months: number): string {
 const sundayFirstRegions = new Set('AG AS BD BR BS BT BW BZ CA CO DM DO ET GT GU HK HN ID IL IN IS JM JP KE KH KR LA MH MM MO MT MX MZ NI NP PA PE PH PK PR PT PY SA SG SV TH TT TW UM US VE VI WS YE ZA ZW'.split(' '));
 const saturdayFirstRegions = new Set('AF BH DJ DZ EG IQ IR JO KW LY OM QA SD SY'.split(' '));
 
-export function nativeCalendarWeekStart(locale: string | null | undefined) {
+export function nativeCalendarWeekStart(locale: string | null | undefined, override?: number | null) {
+  if (typeof override === 'number' && Number.isInteger(override) && override >= 0 && override <= 6) return override;
   if (!locale) return 1;
   try {
     const region = new Intl.Locale(locale).region;

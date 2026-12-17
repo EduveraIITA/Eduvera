@@ -5,7 +5,7 @@ import type { EXECUTION_EFFECT_KINDS } from "../campus-model-core/execution-effe
  * rewrite a stale lock unless this number is increased first, so accepting
  * platform drift always leaves a reviewed Simulation change in the diff.
  */
-export const SIMULATION_CONFORMANCE_REVISION = 610 as const;
+export const SIMULATION_CONFORMANCE_REVISION = 611 as const;
 
 export const SIMULATION_DATA_PLANE_CAPABILITIES = Object.freeze([
   "snapshot",
@@ -185,7 +185,7 @@ export const SIMULATION_CONFORMANCE_EVIDENCE = Object.freeze([
   {
     id: "world:campus-asset-operations", kind: "real_postgres", test_file: "backend/test/campus-operations-worlds.integration.test.ts",
     module_classes: ["FacilitiesModule", "CampusScenesModule", "CampusViewModule", "CampusEventsModule", "InstitutionSetupModule"], capabilities: ["snapshot", "queries", "commands", "events"],
-    proves: "Published exact individual holdings expose only explicit aggregate reported asset status to current members while repair text, people, photos and source IDs remain participant-only. The existing Facilities owner distinguishes work claimed complete, verified closure, further-work reopening, record amendments and ambiguous legacy reopening without changing native resource availability. A real COW branch verifies and reopens its own report and changes, publishes and cancels an explicitly located Event through the same owners and typed Core path; Live and a sibling retain their captured status, canonical places and source state. Campus country, zone, format, vocabulary and the academic calendar default stay in the selected branch, reject stale edits, and survive older client omissions. A scheduled reset follows the booked Kathmandu midnight even after the campus time zone is changed to Perth. Native tests retain exact retries, multiple-report dominance, place/campus boundaries, legacy unmapped Event sessions and explicit session inheritance. This is database/service evidence, not independent physical inspection, measured presence or ordinary learner Simulation eligibility. Captured member presentation retains the reviewed starter template, accepted terminology and regional locale after a later Live edit. Removing membership in one selected world denies its read without changing the sibling.",
+    proves: "Published exact individual holdings expose only explicit aggregate reported asset status to current members while repair text, people, photos and source IDs remain participant-only. The existing Facilities owner distinguishes work claimed complete, verified closure, further-work reopening, record amendments and ambiguous legacy reopening without changing native resource availability. A real COW branch verifies and reopens its own report and changes, publishes and cancels an explicitly located Event through the same owners and typed Core path; Live and a sibling retain their captured status, canonical places and source state. Campus country, zone, format, vocabulary and the academic calendar default stay in the selected branch, reject stale edits, and survive older client omissions. A scheduled reset follows the booked Kathmandu midnight even after the campus time zone is changed to Perth. Native tests retain exact retries, multiple-report dominance, place/campus boundaries, legacy unmapped Event sessions and explicit session inheritance. This is database/service evidence, not independent physical inspection, measured presence or ordinary learner Simulation eligibility. Captured member presentation retains the reviewed starter template, accepted terminology, calendar week start and regional locale after a later Live edit. Removing membership in one selected world denies its read without changing the sibling.",
   },
   {
     id: "runtime:campus-asset-realtime", kind: "runtime_boundary", test_file: "backend/test/facilities-realtime.test.ts",
@@ -1138,6 +1138,13 @@ export const SIMULATION_FRONTEND_ENVIRONMENT_FILES = Object.freeze([
   "mobile/app/+native-intent.tsx",
   "mobile/src/lib/schedule-access.ts",
   "mobile/src/lib/native-calendar.ts",
+  "mobile/src/lib/use-institution-calendar-preferences.ts",
+  "mobile/src/lib/institution-first-setup.ts",
+  "mobile/src/ui/CalendarMonthGrid.tsx",
+  "mobile/src/features/CalendarScreen.tsx",
+  "mobile/src/features/AttendanceRecordsScreen.tsx",
+  "mobile/src/features/attendance/SavedRecordCalendar.tsx",
+  "mobile/src/features/setup/InstitutionProfileFields.tsx",
   "mobile/src/features/calendar/useNativeCampusCalendarSources.ts",
   "mobile/src/features/FeesCommand.tsx",
   "mobile/src/features/EventAdminCommand.tsx",

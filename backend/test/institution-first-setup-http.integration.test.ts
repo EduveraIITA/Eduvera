@@ -113,14 +113,14 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Institution first
     const display = topology + "preferences/";
     const draft = {
       workspace_id: f.id, request_id: randomUUID(), action: "save_draft", expected_revision: 0,
-      profile: { ...defaults, display_name: "Private founder draft", country_code: "GB",
+      profile: { ...defaults, display_name: "Private founder draft", country_code: "GB", calendar_week_start: 0,
         delivery: "physical", confirmed_timezone: "Europe/London",
         education_modes: ["higher_education"], terminology: { subject: "Private label" } },
     } satisfies SaveInstitutionFirstSetup;
     await f.session.json(profilePath, "PATCH", draft);
     expect((await staff.request(topology)).status).toBe(403);
     expect(await staff.json(display)).toEqual({
-      schema_version: 1, school_id: f.id, profile_revision: null, locale: null, locale_source: "app_default",
+      schema_version: 1, school_id: f.id, profile_revision: null, locale: null, locale_source: "app_default", calendar_week_start: null,
       education_modes: [], terminology: {},
     });
     expect((await foreign.session.request(display)).status).toBe(403);
@@ -130,7 +130,7 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Institution first
       profile: { ...draft.profile, display_name: "Example university", terminology: { subject: "Module" } } } as const;
     await f.session.json(profilePath, "PATCH", complete);
     expect(await staff.json(display)).toEqual({
-      schema_version: 1, school_id: f.id, profile_revision: 2, locale: "en-GB", locale_source: "country_default",
+      schema_version: 1, school_id: f.id, profile_revision: 2, locale: "en-GB", locale_source: "country_default", calendar_week_start: 0,
       education_modes: ["higher_education"], terminology: { subject: "Module" },
     });
     const siteInput = { name: "Perth study centre", code: "PERTH", campus_type: "learning_centre", country_code: "AU", timezone: "Australia/Perth" };
@@ -159,16 +159,29 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Institution first
       campus_terminology: { campus_id: site.id, revision: resetSite.revision, overrides: {} },
     });
     expect((await staff.request(profilePath, "PATCH", complete)).status).toBe(404);
+    const { calendar_week_start: _omitted, ...legacyProfile } = complete.profile;
     await f.session.json(profilePath, "PATCH", {
       ...complete, request_id: randomUUID(), expected_revision: 2,
-      profile: { ...complete.profile, locale: "en-AU", terminology: {} },
+      profile: { ...legacyProfile, locale: "en-AU", terminology: {} },
     });
     const returning = app.session();
     await returning.login(email, password, f.id);
     expect(await returning.json(display)).toEqual({
-      schema_version: 1, school_id: f.id, profile_revision: 3, locale: "en-AU", locale_source: "explicit",
+      schema_version: 1, school_id: f.id, profile_revision: 3, locale: "en-AU", locale_source: "explicit", calendar_week_start: 0,
       education_modes: ["higher_education"], terminology: {},
     });
+    const reset = { ...complete, request_id: randomUUID(), expected_revision: 3,
+      profile: { ...legacyProfile, locale: "en-AU", calendar_week_start: null } };
+    for (const invalid of [7, -1, 1.5, "0"]) {
+      expect((await f.session.request(profilePath, "PATCH", {
+        ...reset, profile: { ...reset.profile, calendar_week_start: invalid },
+      })).status).toBe(400);
+    }
+    expect((await f.session.json<WorkspaceResponse>(profilePath, "PATCH", reset)).first_setup)
+      .toMatchObject({ revision: 4, calendar_week_start: null });
+    expect(await returning.json(display)).toMatchObject({ profile_revision: 4, locale: "en-AU", calendar_week_start: null });
+    expect((await f.session.json<WorkspaceResponse>(profilePath, "PATCH", reset)).first_setup_receipt)
+      .toMatchObject({ revision: 4, replayed: true });
     await db.updateTable("school_memberships").set({ is_active: false })
       .where("school_id", "=", f.id).where("user_id", "=", user.id).execute();
     expect((await returning.request(display)).status).toBe(403);

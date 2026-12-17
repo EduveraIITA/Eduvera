@@ -4,7 +4,7 @@ import type { AuthUser } from "../common/request.js";
 import type { FirstSetupCampus, InstitutionFirstSetup, InstitutionFirstSetupProfile,
   InstitutionFirstSetupResume } from "../../../packages/contracts/src/institution-first-setup.js";
 import { onboardingTimezone } from "./progressive-onboarding.contracts.js";
-import { institutionEducationMode, institutionTerminology } from "../common/institution-presentation.contracts.js";
+import { institutionCalendarWeekStart, institutionEducationMode, institutionTerminology } from "../common/institution-presentation.contracts.js";
 import { retainedStarterTemplate, starterReference } from "./institution-starter-catalogue.js";
 
 type FirstSetupStatus = InstitutionFirstSetup["status"];
@@ -28,6 +28,7 @@ const firstSetupValues = z.strictObject({
   country_code: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).nullable(),
   subdivision_code: z.string().trim().toUpperCase().regex(/^[A-Z]{2}-[A-Z0-9]{1,3}$/).nullable(),
   locale: locale.nullable(),
+  calendar_week_start: institutionCalendarWeekStart.nullable().optional(),
   delivery: z.enum(["physical", "online", "hybrid"]).nullable(),
   campus_id: z.uuid().nullable(),
   confirmed_timezone: namedZone.nullable(),
@@ -77,7 +78,8 @@ export function firstSetupView(user: AuthUser, row: FirstSetupSource & {
   const campus = campuses.find(item => item.id === profile.campus_id);
   const currentZone = profile.campus_id ? campus?.timezone
     : profile.delivery === "online" ? profile.confirmed_timezone : row.timezone;
-  return { ...profile, ...(template ? { starter_template: template } : {}), revision: row.first_setup_revision ?? 0,
+  return { ...profile, calendar_week_start: institutionCalendarWeekStart.safeParse(profile.calendar_week_start).data ?? null,
+    ...(template ? { starter_template: template } : {}), revision: row.first_setup_revision ?? 0,
     status: row.first_setup_status ?? "skipped",
     draft_display_name: row.first_setup_status === "draft" ? display_name ?? null : null,
     offer_onboarding: canOfferFirstSetup(user, row, eligible),

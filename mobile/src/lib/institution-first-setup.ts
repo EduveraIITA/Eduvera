@@ -55,6 +55,7 @@ export function profileDraft(workspace: NonNullable<ProgressiveWorkspace['worksp
   return {
     display_name: saved.draft_display_name ?? (workspace.profile_named ? workspace.display_name : ''),
     country_code: saved.country_code, subdivision_code: saved.subdivision_code, locale: saved.locale,
+    ...(saved.calendar_week_start !== undefined ? { calendar_week_start: saved.calendar_week_start } : {}),
     delivery: saved.delivery, campus_id: saved.campus_id,
     confirmed_timezone: saved.clock_confirmed || saved.status === 'draft' ? saved.confirmed_timezone : null,
     education_modes: saved.education_modes, education_levels: saved.education_levels, terminology: saved.terminology,
@@ -160,6 +161,7 @@ export function confirmsInstitutionProfile(workspace: ProgressiveWorkspace, requ
   const equalSet = (left: readonly string[], right: readonly string[]) => left.length === right.length && left.every(value => right.includes(value));
   return (['country_code', 'subdivision_code', 'locale', 'delivery', 'campus_id', 'confirmed_timezone'] as const)
     .every(key => saved[key] === profile[key])
+    && (profile.calendar_week_start === undefined || saved.calendar_week_start === profile.calendar_week_start)
     && equalSet(saved.education_modes, profile.education_modes)
     && equalSet(saved.education_levels, profile.education_levels)
     && equalSet(Object.keys(saved.terminology), Object.keys(profile.terminology))

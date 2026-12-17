@@ -45,7 +45,7 @@ describe.skipIf(!enabled || !target)('Published asset operations in actual isola
         repairId = repair.id;
         eventId = (await f.events.create(resourceLoanRequest(f.user), f.eventInput())).id;
       });
-      const presentation = { country_code: "GB", education_modes: ["higher_education"], terminology: { subject: "Module" } };
+      const presentation = { country_code: "GB", education_modes: ["higher_education"], terminology: { subject: "Module" }, calendar_week_start: 6 };
       const capturedStarter = suggestInstitutionStarter({ country_code: "GB", locale: null, education_modes: ["higher_education"] });
       await db.updateTable("progressive_onboarding_workspaces").set({
         first_setup_status: "complete", first_setup_revision: 1, first_setup_config: sql`${JSON.stringify({ ...presentation, starter_template: capturedStarter })}::jsonb`,
@@ -71,14 +71,14 @@ describe.skipIf(!enabled || !target)('Published asset operations in actual isola
       const world = await open(), sibling = await open();
       await db.updateTable("progressive_onboarding_workspaces").set({
         first_setup_revision: 2,
-        first_setup_config: sql`${JSON.stringify({ ...presentation, locale: "en-AU", terminology: { subject: "Unit" },
+        first_setup_config: sql`${JSON.stringify({ ...presentation, locale: "en-AU", terminology: { subject: "Unit" }, calendar_week_start: 0,
           starter_template: suggestInstitutionStarter({ country_code: "GB", locale: "en-AU", education_modes: ["higher_education"] }) })}::jsonb`,
       }).where("school_id", "=", f.schoolId).execute();
       const capturedPreferences = {
-        school_id: f.schoolId, profile_revision: 1, locale: "en-GB", locale_source: "country_default", terminology: { subject: "Module" }, starter_template: capturedStarter,
+        school_id: f.schoolId, profile_revision: 1, locale: "en-GB", locale_source: "country_default", terminology: { subject: "Module" }, starter_template: capturedStarter, calendar_week_start: 6,
       };
       expect(await f.run(() => f.topology.memberPresentation(f.borrower, f.schoolId))).toMatchObject({
-        profile_revision: 2, locale: "en-AU", locale_source: "explicit", terminology: { subject: "Unit" },
+        profile_revision: 2, locale: "en-AU", locale_source: "explicit", terminology: { subject: "Unit" }, calendar_week_start: 0,
         starter_template: { id: "higher_education-au", terminology: { subject: "Unit" } },
       });
       expect(await sibling.run(() => sibling.topology.memberPresentation(f.borrower, f.schoolId))).toMatchObject(capturedPreferences);

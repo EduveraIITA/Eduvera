@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url);
 const Box = ({ children }: React.PropsWithChildren) => React.createElement('div', null, children);
 const Button = ({ children, title, accessibilityLabel, onPress }: React.PropsWithChildren<{ title?: string; accessibilityLabel?: string; onPress?: () => void }>) => React.createElement('button', { 'aria-label': accessibilityLabel ?? title, onClick: onPress }, title, children);
 
-function mountedCalendar(getLocale = () => 'en-US') {
+function mountedCalendar(getPreferences: () => { locale: string; weekStart: number | null }) {
   const source = readFileSync(new URL('../src/features/CalendarScreen.tsx', import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
   const grid = {} as typeof import('../src/ui/CalendarMonthGrid');
@@ -33,7 +33,7 @@ function mountedCalendar(getLocale = () => 'en-US') {
     '../auth/SessionProvider': { useSession: () => ({ environment: { mode: 'simulation', virtual_clock: { now: '2026-12-14T12:00:00Z' } } }) },
     '../lib/query': { useApi: () => ({ isSuccess: false }) }, '../lib/calendar-date-policy': { calendarDateRoot: () => '/dates' },
     '../lib/calendar-attention': { nativeCalendarAttention: () => ({}) }, '../lib/use-calendar-attention': { useCalendarAttention: () => ({}) },
-    '../lib/use-institution-calendar-locale': { useInstitutionCalendarLocale: getLocale },
+    '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: getPreferences },
     '../lib/native-calendar': calendar, '../lib/calendar-route': { ...routes, nativeCalendarExactContextHref: (_manifest: unknown, _selected: unknown, href: string) => href },
     '../lib/workspace-labels': { workspaceDateLabel, workspaceClockLabel: () => '' },
     '../lib/schedule-access': { nativeCalendarSourceScope: () => ({ schoolId: 'fixture', timeZone: 'UTC' }), nativeCalendarTimetableDestination: () => null, nativeScheduleDestination: () => '' },
@@ -56,7 +56,8 @@ test('calendar month picker opens beside navigation, dismisses and selects a dat
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
   const { createRoot } = require('react-dom/client'), root = createRoot(dom.window.document.getElementById('root'));
   let locale = 'en-US';
-  const Screen = mountedCalendar(() => locale), href = '/areas/calendar?date=2026-12-14', destinations: string[] = [];
+  let weekStart: number | null = null;
+  const Screen = mountedCalendar(() => ({ locale, weekStart })), href = '/areas/calendar?date=2026-12-14', destinations: string[] = [];
   try {
     const selected = { kind: 'assigned', surface: { key: 'assigned', href: '/areas/calendar' } };
     const render = () => act(async () => root.render(React.createElement(Screen, { href, manifest: {} as never, selected: selected as never, options: [selected] as never, onNavigate: value => destinations.push(value), onRefreshAccess: () => {} })));
@@ -68,6 +69,10 @@ test('calendar month picker opens beside navigation, dismisses and selects a dat
     await render();
     assert.match(calendar().textContent, /^MonTueWedThuFriSatSun/);
     assert.match(calendar().querySelector('button')!.getAttribute('aria-label'), /^Monday, 30 November 2026/);
+    weekStart = 0;
+    await render();
+    assert.match(calendar().textContent, /^SunMonTueWedThuFriSat/);
+    assert.match(calendar().querySelector('button')!.getAttribute('aria-label'), /^Sunday, 29 November 2026/);
     const chosenDay = calendar().querySelector('button[aria-label^="Monday, 14 December 2026"]') as HTMLButtonElement;
     await act(async () => chosenDay.click());
     assert.equal(new URL(destinations.pop()!, 'http://localhost:8082').searchParams.get('date'), '2026-12-14');

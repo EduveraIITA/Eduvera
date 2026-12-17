@@ -612,6 +612,7 @@ export class InstitutionOnboardingService {
         .select([
           sql<unknown>`first_setup_config->'starter_template'`.as("starter_template"),
           sql<string | null>`first_setup_config->>'country_code'`.as("country_code"),
+          sql<unknown>`first_setup_config->'calendar_week_start'`.as("calendar_week_start"),
         ])
         .where("id", "=", workspaceId).forUpdate().executeTakeFirstOrThrow();
       const prior = (await sql<{ actor_id: string; payload_hash: string; revision: number }>`
@@ -678,7 +679,10 @@ export class InstitutionOnboardingService {
       }
       // A draft restores the form. An explicit skip discards pending answers without applying them.
       const config = status === "skipped" ? {} : {
-        ...profile, ...(template ? { starter_template: template } : {}),
+        ...profile,
+        ...(profile.calendar_week_start === undefined && current.calendar_week_start != null
+          ? { calendar_week_start: current.calendar_week_start } : {}),
+        ...(template ? { starter_template: template } : {}),
         ...(status === "draft" && displayName !== undefined ? { display_name: displayName } : {}),
       };
       const revision = current.first_setup_revision + 1;
@@ -689,6 +693,7 @@ export class InstitutionOnboardingService {
       await sql`INSERT INTO progressive_onboarding_audits(workspace_id,actor_id,action,revision,metadata)
         VALUES(${workspaceId}::uuid,${user.id}::uuid,'first_setup_saved',${saved.revision},
           ${JSON.stringify({ request_id: input.request_id, payload_hash: hash, status, first_setup_revision: revision,
+            ...(profile.calendar_week_start === undefined ? {} : { calendar_week_start: profile.calendar_week_start }),
             ...(input.starter_template ? { starter_template: input.starter_template } : {}) })}::jsonb)`.execute(db);
       if (status === "complete") {
         const event = await db.insertInto("event_outbox").values({

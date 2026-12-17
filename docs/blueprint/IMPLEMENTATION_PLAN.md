@@ -123,8 +123,9 @@ across civil dates, and the published arrangement displays the zones it used.
 One-day changes, closures and operational coverage still need broader multi-site
 acceptance.
 Calendar and saved Attendance now use the member-safe institution regional format
-for month display. Grid order follows the format territory and keeps the same
-civil dates. A separately adjustable week-start preference remains open.
+for month display. An institution can choose the first weekday independently or
+use the regional order. Both grids retain the same civil dates. Teaching patterns
+and closures remain with their operational owners.
 
 The two [phone-sized reviews and regression evidence](../VERIFICATION.md#international-institution-setup)
 are synthetic. Remaining acceptance covers school, coaching, university and vocational

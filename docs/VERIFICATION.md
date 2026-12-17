@@ -537,6 +537,24 @@ build, conformance 610 and three platform exports passed. Native runtime and
 rendered Simulation remain open.
 [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/report-scheme-windows/).
 
+### Independent calendar week start
+
+The existing institution profile stores the optional first weekday. The
+compiled HTTP suite verified private-draft exclusion, ordinary member reads,
+all invalid value forms exercised, stale and wrong-scope protections, legacy
+omission preserving the selected Sunday, and resetting to the regional default.
+Captured worlds kept their earlier Saturday after Live changed to Sunday.
+
+The browser changed British-format Calendar to Saturday in Institution settings,
+kept 14 December selected across 320, 393 and 1,024 px, then selected 20 December.
+The authorized guardian saw the same week order in saved Attendance. The missing
+date remained unrecorded, and both screens returned to Monday after reset.
+The captures include a 393 px light view. Eight focused backend tests, 2,400
+mobile tests, both type checks, the backend build, conformance 611 and web,
+iOS and Android exports passed. The existing JSON profile required no schema
+migration. Native runtime and rendered Simulation remain open.
+[Verification receipt and captures](../artifacts/beta-polish-local/international-operations/calendar-week-start/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

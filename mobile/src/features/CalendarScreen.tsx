@@ -13,7 +13,7 @@ import { useApi } from '../lib/query';
 import { calendarDateRoot } from '../lib/calendar-date-policy';
 import { nativeCalendarAttention } from '../lib/calendar-attention';
 import { nativeCalendarChangeHref, nativeCalendarExactContextHref, nativeCalendarLocation, nativeCalendarPublicationHref } from '../lib/calendar-route';
-import { useInstitutionCalendarLocale } from '../lib/use-institution-calendar-locale';
+import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { useCalendarAttention } from '../lib/use-calendar-attention';
 import { nativeCalendarCivilFormatter, nativeCalendarDay, nativeCalendarMonthRange, nativeCalendarShiftMonth, nativeCalendarSourceLabels, nativeCalendarValidDate } from '../lib/native-calendar';
 import { nativeCalendarSourceScope, nativeCalendarTimetableDestination, nativeScheduleDestination, type NativeScheduleAccess } from '../lib/schedule-access';
@@ -53,7 +53,7 @@ function CalendarBody({ href, onNavigate, manifest, selected, options, onRefresh
   const { colors } = useTheme();
   const focused = useIsFocused();
   const scope = nativeCalendarSourceScope(manifest, selected);
-  const locale = useInstitutionCalendarLocale(scope.schoolId);
+  const { locale, weekStart } = useInstitutionCalendarPreferences(scope.schoolId);
   const params = nativeCalendarLocation(href).params;
   const date = nativeCalendarValidDate(params.get('date')) ? params.get('date')! : today;
   const monthLabel = nativeCalendarCivilFormatter(locale, { month: 'long', year: 'numeric' }).format(new Date(`${date}T12:00:00Z`));
@@ -131,7 +131,7 @@ function CalendarBody({ href, onNavigate, manifest, selected, options, onRefresh
       </View>
       {filtersOpen ? <ChoiceMenu label="Date type" value={category} options={[{ value: 'all', label: 'All important dates' }, ...data.sources.map(source => ({ value: source.key, label: nativeCalendarSourceLabels[source.key] }))]} onChange={value => change({ type: value === 'all' ? '' : value })} /> : null}
       {searchOpen ? <SearchField variant="outlined" label="Search this month's important dates" placeholder="Find an important date" value={search} onChangeText={value => change({ q: value.slice(0, 120) })} /> : null}
-      {view === 'month' ? <CalendarMonthGrid date={date} locale={locale} today={today} onDateChange={value => change({ date: value }, true)} getDayInfo={day => { const entries = filtered.filter(entry => entry.startsOn <= day && entry.endsOn >= day); const types = [...new Set(entries.map(entry => entry.category))]; return { label: day < from || day > until ? 'Outside selected month; select to load dates' : entries.length ? `${entries.length} ${incomplete ? 'loaded ' : ''}important ${entries.length === 1 ? 'date' : 'dates'}: ${types.map(type => nativeCalendarSourceLabels[type]).join(', ')}` : incomplete ? 'Dates are still loading or unavailable' : 'No published important dates', markers: types.map(type => ({ key: type, color: categoryColor[type] })) }; }} /> : null}
+      {view === 'month' ? <CalendarMonthGrid date={date} locale={locale} weekStart={weekStart} today={today} onDateChange={value => change({ date: value }, true)} getDayInfo={day => { const entries = filtered.filter(entry => entry.startsOn <= day && entry.endsOn >= day); const types = [...new Set(entries.map(entry => entry.category))]; return { label: day < from || day > until ? 'Outside selected month; select to load dates' : entries.length ? `${entries.length} ${incomplete ? 'loaded ' : ''}important ${entries.length === 1 ? 'date' : 'dates'}: ${types.map(type => nativeCalendarSourceLabels[type]).join(', ')}` : incomplete ? 'Dates are still loading or unavailable' : 'No published important dates', markers: types.map(type => ({ key: type, color: categoryColor[type] })) }; }} /> : null}
       {problemSources.length ? <View style={styles.sourceNotices}>
         {problemSources.map(source => <View key={source.key} style={[styles.sourceNotice, { backgroundColor: colors.surfaceSoft }]}>
           <Text accessibilityRole={source.state === 'error' ? 'alert' : 'text'} style={[styles.body, { color: source.state === 'error' ? colors.danger : colors.muted }]}>{source.message}</Text>

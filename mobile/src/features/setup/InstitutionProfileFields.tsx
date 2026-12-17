@@ -1,7 +1,7 @@
 import { isInstitutionCountryCode } from '../../../../packages/contracts/src/institution-geography';
 import { Text } from 'react-native';
 import type { ProgressiveWorkspace } from '../../../../packages/contracts/src/onboarding';
-import type { InstitutionStarterTemplate } from '../../../../packages/contracts/src/institution-first-setup';
+import type { CalendarWeekStart, InstitutionStarterTemplate } from '../../../../packages/contracts/src/institution-first-setup';
 import {
   displayLanguage, displayRegion, educationLevels, educationModes, institutionDefaultLocale, institutionEffectiveLocale, previewWorkspaceDate, terminologyFields,
   terminologyPreview, workspaceLanguages, type InstitutionProfileDraft,
@@ -10,6 +10,7 @@ import { CountryChoice, TimeZoneChoice } from '../../ui/InstitutionGeographyFiel
 import { ChoiceMenu, ControlButton, Disclosure, Facts, LabeledSwitch } from '../../ui/DomainControls';
 import { Field, ListGroup } from '../../ui/components';
 import { useTheme } from '../../ui/theme';
+import { nativeCalendarWeekStart } from '../../lib/native-calendar';
 
 type FieldsProps = {
   draft: InstitutionProfileDraft;
@@ -26,6 +27,7 @@ const deliveryModes = [
 const regionExamples: Record<string, string> = {
   AU: 'AU-NSW', BR: 'BR-SP', CA: 'CA-ON', GB: 'GB-ENG', IN: 'IN-MH', JP: 'JP-13', US: 'US-CA',
 };
+const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
 
 function Hint({ children }: { children: string }) {
   const { colors } = useTheme();
@@ -60,6 +62,11 @@ export function InstitutionContextFields({
       options={[{ value: '', label: defaultLocale ? `${displayLanguage(defaultLocale)} · suggested` : 'English · default' }, ...localeOptions]} disabled={disabled}
       onChange={locale => onChange({ ...draft, locale: locale || null })} />
     {draft.locale && !draft.locale.startsWith('en') ? <Hint>Your date and number formats use this preference. The app interface stays in English.</Hint> : null}
+    {draft.calendar_week_start !== undefined ? <ChoiceMenu variant="surface" showLabel label="Calendar week starts on"
+      value={draft.calendar_week_start == null ? '' : String(draft.calendar_week_start)}
+      options={[{ value: '', label: `Regional default · ${weekdays[nativeCalendarWeekStart(institutionEffectiveLocale(draft))]}` },
+        ...weekdays.map((label, value) => ({ label, value: String(value) }))]} disabled={disabled}
+      onChange={value => onChange({ ...draft, calendar_week_start: value === '' ? null : Number(value) as CalendarWeekStart })} /> : null}
     <ChoiceMenu variant="surface" showLabel label="How do you operate?" value={draft.delivery ?? ''} options={deliveryModes}
       disabled={disabled} onChange={value => onChange({ ...draft, delivery: (value || null) as InstitutionProfileDraft['delivery'],
         ...(value === 'online' ? { campus_id: null, confirmed_timezone: null } : {}) })} />
@@ -134,6 +141,8 @@ export function InstitutionProfileReview({ draft, academic, campuses, starter }:
       ...(campus ? [{ label: 'Campus', value: campus.name }] : []),
       { label: 'Time zone', value: draft.confirmed_timezone ?? 'Choose before dated work' },
       { label: 'Date style', value: previewWorkspaceDate(locale) },
+      ...(draft.calendar_week_start !== undefined ? [{ label: 'Calendar week starts on',
+        value: weekdays[nativeCalendarWeekStart(locale, draft.calendar_week_start)]! }] : []),
     ]} />
     {academic || draft.education_modes.length || starter ? <InstitutionTermsReview draft={draft} starter={starter} /> : null}
   </>;

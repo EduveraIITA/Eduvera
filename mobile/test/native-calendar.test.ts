@@ -73,6 +73,13 @@ test('regional display orders complete weeks without changing the dates of the s
     assert.deepEqual(cells.filter(cell => cell.inMonth), baseline);
   }
   assert.equal(nativeCalendarWeekStart('bad_locale'), 1);
+  for (const override of [0, 1, 2, 3, 4, 5, 6]) {
+    assert.equal(nativeCalendarWeekStart('en-AU', override), override);
+    const cells = nativeCalendarMonthCells(target, override);
+    assert.equal(new Date(`${cells[0]!.date}T12:00:00Z`).getUTCDay(), override);
+    assert.deepEqual(cells.filter(cell => cell.inMonth), baseline);
+  }
+  assert.equal(nativeCalendarWeekStart('en-US', 7), 0);
   assert.equal(nativeCalendarCivilFormatter('th-TH', { year: 'numeric' }).format(new Date(`${target}T12:00:00Z`)), '2026');
 });
 

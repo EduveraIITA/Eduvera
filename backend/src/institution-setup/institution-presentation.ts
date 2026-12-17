@@ -3,7 +3,7 @@ import { sql, type Kysely } from "kysely";
 import { z } from "zod";
 import type { AcademicPresentation, InstitutionPresentation, InstitutionTerminology } from "../../../packages/contracts/src/institution-first-setup.js";
 import type { Database } from "../database/types.js";
-import { canonicalPresentationLocale, institutionEducationMode, institutionTerminology, retainedInstitutionTerminology } from "../common/institution-presentation.contracts.js";
+import { canonicalPresentationLocale, institutionCalendarWeekStart, institutionEducationMode, institutionTerminology, retainedInstitutionTerminology } from "../common/institution-presentation.contracts.js";
 import { retainedStarterTemplate } from "../institution-onboarding/institution-starter-catalogue.js";
 
 const modes = z.array(institutionEducationMode).max(5);
@@ -17,6 +17,7 @@ export async function readInstitutionPresentation(db: Kysely<Database>, schoolId
   const { rows: [row] } = await sql<{
     revision: number | null;
     locale: string | null;
+    calendar_week_start: unknown;
     country_code: string | null;
     education_modes: unknown;
     terminology: unknown;
@@ -29,6 +30,7 @@ export async function readInstitutionPresentation(db: Kysely<Database>, schoolId
     programme_terminology: unknown;
   }>`SELECT profile.first_setup_revision AS revision,
       profile.first_setup_config->>'locale' AS locale,
+      profile.first_setup_config->'calendar_week_start' AS calendar_week_start,
       profile.first_setup_config->>'country_code' AS country_code,
       profile.first_setup_config->'education_modes' AS education_modes,
       profile.first_setup_config->'terminology' AS terminology,
@@ -66,6 +68,7 @@ export async function readInstitutionPresentation(db: Kysely<Database>, schoolId
       school_id: schoolId,
       profile_revision: row.revision,
       locale,
+      calendar_week_start: institutionCalendarWeekStart.safeParse(row.calendar_week_start).data ?? null,
       locale_source: explicitLocale ? "explicit" : country ? "country_default" : "app_default",
       education_modes: modes.safeParse(row.education_modes).data ?? [],
       terminology: Object.fromEntries(labels),

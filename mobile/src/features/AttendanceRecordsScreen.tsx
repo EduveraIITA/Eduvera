@@ -5,7 +5,7 @@ import { normalizeWorkspaceManifest, assertWorkspaceManifestContext } from '../.
 import { useSession } from '../auth/SessionProvider';
 import { attendanceRelationshipHref, attendanceRelationshipOptions, nativeAttendanceRecordsMatches, nativeAttendanceRecordsPath, resolveAttendanceRelationship, type NativeAttendanceRelationship } from '../lib/attendance-access';
 import { nativeCalendarCivilFormatter } from '../lib/native-calendar';
-import { useInstitutionCalendarLocale } from '../lib/use-institution-calendar-locale';
+import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { useApi } from '../lib/query';
 import { attendanceAttentionProof } from '../lib/attendance-attention';
 import { useAttendanceAttention } from '../lib/use-attendance-attention';
@@ -31,7 +31,7 @@ export function AttendanceRecordsScreen(props: Props) {
 }
 function RecordView({ href, onNavigate, selected, options, schoolId }: Props & { schoolId: string; selected: NativeAttendanceRelationship; options: NativeAttendanceRelationship[] }) {
   const { colors } = useTheme();
-  const locale = useInstitutionCalendarLocale(schoolId);
+  const { locale, weekStart } = useInstitutionCalendarPreferences(schoolId);
   const query = useApi<Report>(nativeAttendanceRecordsPath(selected));
   const pro = useApi<{enabled: boolean}>(selected.relationship === 'self' ? '/api/v1/auth/pro-features/' : null);
   const subjectsQuery = useApi<{ results: Subject[] }>(selected.relationship === 'dependent' ? `/api/v1/students/attendance/subjects/?${new URLSearchParams({ student_id: selected.studentId })}` : null);
@@ -59,7 +59,7 @@ function RecordView({ href, onNavigate, selected, options, schoolId }: Props & {
       {exactFocus ? <Section title="Selected attendance update"><Row title={`${exactFocus.date} · ${label(exactFocus.status)}`} detail={exactFocus.remarks} status={`Saved revision ${exactFocus.revision}`} /></Section> : null}
       {selected.relationship === 'dependent' ? <Section title="Attendance calendar">
         {visibleMonthOptions.length ? <ChoiceMenu label="Attendance month" value={selectedMonth ?? ''} options={visibleMonthOptions} onChange={value => { setMonth(value); setPage(1); setSelectedDate(''); }} /> : null}
-        {selectedMonth ? <SavedRecordCalendar locale={locale} month={selectedMonth} records={records} selectedDate={day} onSelect={setSelectedDate} /> : <Empty title="No saved attendance calendar" message="Missing records are not counted as absence." />}
+        {selectedMonth ? <SavedRecordCalendar locale={locale} weekStart={weekStart} month={selectedMonth} records={records} selectedDate={day} onSelect={setSelectedDate} /> : <Empty title="No saved attendance calendar" message="Missing records are not counted as absence." />}
       </Section> : null}
       <Section title="Subject attendance">{selected.relationship === 'dependent' && subjectsQuery.isPending ? <Loading /> : selected.relationship === 'dependent' && subjectsQuery.isError ? <Empty title="Subject attendance could not load" message={subjectsQuery.error.message} onRetry={() => void subjectsQuery.refetch()} /> : subjects ? <AttendanceSubjects subjects={subjects} threshold={data.term.threshold} /> : <Empty title="No published subject attendance" />}</Section>
       <Section title="Attendance options">

@@ -541,12 +541,20 @@ and live reports. Historical documents retain the wording and facts as issued.
 Current members read the institution's approved presentation through
 `GET /api/v1/schools/:schoolId/institution-setup/preferences/`. The read requires
 current campus membership and the selected institution. It projects the completed profile
-revision, education modes, vocabulary overrides and format locale. The locale
+revision, education modes, vocabulary overrides, format locale and optional
+calendar week start. The locale
 uses the explicit setting first, then the approved country default, then the app
 default. Consumers use this for display only. The read excludes private draft
 answers and the administrative topology. The assigned-work-only boundary for
 visitors and external operators still applies.
 Simulation reads the captured preference in the selected world.
+
+The institution can choose any first weekday in Institution settings or follow
+the regional format. Without a regional format, the calendar starts on Monday.
+Calendar and saved Attendance use the same setting for column headings and
+dates. It has no effect on teaching days, closures, scheduling clocks or saved
+attendance. Older clients that omit the setting preserve the stored choice;
+clearing the choice restores the regional default.
 
 Institution and Campus Setup validate a new country or territory against the
 same IANA-derived list used by the pickers. An older code outside that list

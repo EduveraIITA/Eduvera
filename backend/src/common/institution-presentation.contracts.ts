@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const institutionCalendarWeekStart = z.literal([0, 1, 2, 3, 4, 5, 6]);
+
 const label = z.string().trim().min(1).max(48).regex(/^[^\x00-\x1F\x7F]+$/).optional();
 
 export const institutionEducationMode = z.enum(["school", "higher_education", "tutoring", "vocational", "other"]);

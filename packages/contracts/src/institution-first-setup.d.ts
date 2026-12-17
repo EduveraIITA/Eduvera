@@ -16,10 +16,13 @@ export interface InstitutionStarterCatalogue {
   higher_education_regions: Record<string, InstitutionTerminology>;
 }
 export type InstitutionDelivery = 'physical' | 'online' | 'hybrid';
+/** Gregorian weekday index, Sunday = 0. Null follows the regional format. */
+export type CalendarWeekStart = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 export interface InstitutionFirstSetupProfile {
   country_code: string | null;
   subdivision_code: string | null;
   locale: string | null;
+  calendar_week_start?: CalendarWeekStart | null;
   delivery: InstitutionDelivery | null;
   campus_id: string | null;
   confirmed_timezone: string | null;
@@ -51,6 +54,7 @@ export interface InstitutionPresentation {
   school_id: string;
   profile_revision: number | null;
   locale: string | null;
+  calendar_week_start?: CalendarWeekStart | null;
   locale_source: 'explicit' | 'country_default' | 'app_default';
   education_modes: EducationMode[];
   terminology: InstitutionTerminology;

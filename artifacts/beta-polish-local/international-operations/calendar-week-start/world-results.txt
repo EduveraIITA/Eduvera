@@ -1,0 +1,9 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/campus-operations-worlds.integration.test.ts (1 test) 20967ms
+   ✓ Published asset operations in actual isolated COW worlds > verifies and reopens a fault, publishes and cancels an exact located event only in one branch, while Live and a sibling remain unchanged  20966ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  21:53:49
+   Duration  23.16s (transform 1.21s, setup 0ms, collect 1.98s, tests 20.97s, environment 0ms, prepare 60ms)

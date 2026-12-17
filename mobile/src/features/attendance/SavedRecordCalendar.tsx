@@ -7,7 +7,7 @@ import { themeRadii } from '../../ui/theme-tokens';
 import { SavedRecordDetail } from './AttendanceRecordViews';
 
 /** Dates without source records stay unknown, including weekends and future dates. */
-export function SavedRecordCalendar({ month, records, selectedDate, onSelect, locale }: { month: string; locale: string | null; records: ApiAttendanceRecord[]; selectedDate: string; onSelect: (value: string) => void }) {
+export function SavedRecordCalendar({ month, records, selectedDate, onSelect, locale, weekStart }: { month: string; locale: string | null; weekStart?: number | null; records: ApiAttendanceRecord[]; selectedDate: string; onSelect: (value: string) => void }) {
   const { colors } = useTheme();
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return <Empty title="Attendance month unavailable" message="Choose a month with saved attendance records." />;
   const date = selectedDate.startsWith(`${month}-`) ? selectedDate : `${month}-01`;
@@ -17,7 +17,7 @@ export function SavedRecordCalendar({ month, records, selectedDate, onSelect, lo
   const statuses = [...new Set(records.map(record => record.status))];
   return <View style={{ gap: 12 }}>
     <View style={[styles.calendar, { backgroundColor: colors.row }]}>
-      <CalendarMonthGrid date={date} locale={locale} today="" onDateChange={onSelect} getDayInfo={value => {
+      <CalendarMonthGrid date={date} locale={locale} weekStart={weekStart ?? null} today="" onDateChange={onSelect} getDayInfo={value => {
         const saved = records.filter(record => record.date === value);
         return { disabled: !value.startsWith(`${month}-`), label: saved.length ? saved.map(record => `${statusName(record.status)} in the saved attendance register`).join(', ') : 'No saved attendance record', markers: saved.map(record => ({ key: record.id, color: statusColor(record.status) })) };
       }} />

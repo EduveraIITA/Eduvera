@@ -1,0 +1,58 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "region": "01-GB-default",
+      "width": 393,
+      "overflow": 0,
+      "first": "Monday, 30 November 2026, Outside selected month; select to load dates",
+      "selected": "Monday, 14 December 2026, No published important dates"
+    },
+    {
+      "region": "03-GB-Saturday",
+      "width": 393,
+      "overflow": 0,
+      "first": "Saturday, 28 November 2026, Outside selected month; select to load dates",
+      "selected": "Monday, 14 December 2026, No published important dates"
+    },
+    {
+      "region": "03-GB-Saturday",
+      "width": 320,
+      "overflow": 0,
+      "first": "Saturday, 28 November 2026, Outside selected month; select to load dates",
+      "selected": "Monday, 14 December 2026, No published important dates"
+    },
+    {
+      "region": "03-GB-Saturday",
+      "width": 1024,
+      "overflow": 0,
+      "first": "Saturday, 28 November 2026, Outside selected month; select to load dates",
+      "selected": "Monday, 14 December 2026, No published important dates"
+    },
+    {
+      "region": "04-GB-Saturday-light",
+      "width": 393,
+      "overflow": 0,
+      "first": "Saturday, 28 November 2026, Outside selected month; select to load dates",
+      "selected": "Monday, 14 December 2026, No published important dates"
+    },
+    {
+      "region": "07-GB-reset",
+      "width": 393,
+      "overflow": 0,
+      "first": "Monday, 30 November 2026, Outside selected month; select to load dates",
+      "selected": "Monday, 14 December 2026, No published important dates"
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "guardianAttendance": {
+    "date": "2026-12-20",
+    "locale": "en-GB",
+    "weekStart": 6,
+    "unknownRecordRemainsUnknown": true,
+    "resetFollowsRegion": true
+  },
+  "clickedDate": "2026-12-20"
+}

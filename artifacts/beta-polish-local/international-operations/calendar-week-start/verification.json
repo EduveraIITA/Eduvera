@@ -1,0 +1,31 @@
+{
+  "recorded_at_utc": "2026-12-17T16:25:02+00:00",
+  "scope": "Isolated synthetic profile, ordinary compiled HTTP, captured COW, browser, and shared mobile source",
+  "storage": "Existing progressive onboarding JSON profile",
+  "backend": {
+    "compiled_http_passed": 7,
+    "world_cases_passed": 1,
+    "typecheck": "passed",
+    "build": "passed"
+  },
+  "mobile": {
+    "passed": 2400,
+    "failed": 0,
+    "typecheck": "passed",
+    "exports": [
+      "web",
+      "ios",
+      "android"
+    ]
+  },
+  "simulation": {
+    "revision": 611,
+    "lock": "sha256:cc9f2d8dc99bb8475d689cebd04a67ad97ef48116afc7ae65f382f7022d16a4f",
+    "worlds_retained_captured_week_start": true
+  },
+  "browser": "browser-receipt.json",
+  "remaining_acceptance": [
+    "Native runtime",
+    "Rendered Simulation"
+  ]
+}
