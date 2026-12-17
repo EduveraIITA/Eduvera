@@ -15,6 +15,7 @@ import type { AuthUser } from "../common/request.js";
 import { DatabaseService } from "../database/database.service.js";
 import type { Database } from "../database/types.js";
 import { institutionSchoolPermissionForUser } from "../roles/authorization.js";
+import { assertInrChargeAvailable, INR_CHARGE_UNAVAILABLE, readFeeRegion } from "./fee-region.js";
 import { operationalFeeAccess } from "./operational-fee-access.js";
 import {
   STAFF_COVERAGE_RECONCILIATION_PORT,
@@ -1477,7 +1478,9 @@ export class OperationsService {
     const page = invoices.rows.slice(0, limit);
     const projections = await feeLedgerProjections(db, schoolId, page.map(invoice => invoice.id), context.today);
     const projectedInvoices = page.map(invoice => ({ ...invoice, ledger_totals: undefined, ...projections.get(invoice.id) }));
-    return { ...context, can_correct: canCorrect, currency: "INR", invoices: projectedInvoices, payments: payments.rows.slice(0, input.limit), online_payments_enabled: false,
+    const region = await readFeeRegion(db, schoolId);
+    return { ...context, can_correct: canCorrect, inr_charge_unavailable: region.inrChargesAvailable ? null : INR_CHARGE_UNAVAILABLE,
+      sandbox_checkout_region_available: region.sandboxCheckoutAvailable, currency: "INR", invoices: projectedInvoices, payments: payments.rows.slice(0, input.limit), online_payments_enabled: false,
       totals: invoices.rows[0]?.ledger_totals ?? { billed: 0, received: 0, outstanding: 0, refunds: 0, open: 0, invoices: 0 },
       pagination: { limit, payment_limit: input.limit, next_cursor: invoices.rows.length > limit ? page.at(-1)!.id : null,
         next_payment_cursor: payments.rows.length > input.limit ? payments.rows[input.limit - 1]!.id : null,
@@ -1505,6 +1508,7 @@ export class OperationsService {
     const data = invoiceSchema.parse(body);
     return this.mutate(user, schoolId, "fees.manage", "fee.invoice_posted", async (db) => {
       await this.schoolStudent(db, schoolId, data.student_id);
+      await assertInrChargeAvailable(db, schoolId);
       const result = await sql`INSERT INTO fee_invoices(school_id,student_id,reference,description,amount_paise,due_on,created_by)
         VALUES (${schoolId}::uuid,${data.student_id}::uuid,${data.reference},${data.description},${data.amount_paise},${data.due_on}::date,${user.id}::uuid) RETURNING *`.execute(db);
       const invoice = result.rows[0] as { id: string; student_id: string };

@@ -9,6 +9,7 @@ import { executionEnvironmentStorage, executionNow } from "../campus-model-core/
 import type { AuthUser } from "../common/request.js";
 import { DatabaseService } from "../database/database.service.js";
 import type { Database } from "../database/types.js";
+import { assertInrChargeAvailable } from "./fee-region.js";
 import { financeHash } from "./finance-arrangements.store.js";
 import { retainFeesContinuation } from "../institution-onboarding/operating-resume.js";
 import { operationalFeeAccess } from "./operational-fee-access.js";
@@ -75,6 +76,7 @@ export class FeeLedgerService {
         if (retained.receipt.terminal_state !== "accepted") throw new ConflictException("This charge was not accepted. Review the current account.");
         return { ...issueResult.parse(retained.receipt.metadata), replayed: true };
       }
+      await assertInrChargeAvailable(db, schoolId);
       const person = await db.selectFrom("school_people").select(["id", "revision"]).where("school_id", "=", schoolId).where("id", "=", data.beneficiary.person_id)
         .where(sql<boolean>`retired_at IS NULL`).forShare().executeTakeFirst();
       if (person && person.revision > data.beneficiary.expected_revision) throw new ConflictException({ code: "finance.charge_person_obsolete",

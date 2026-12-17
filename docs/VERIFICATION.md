@@ -704,6 +704,27 @@ case access to unassigned staff. The scope covers operational evidence
 recording. Live calls and statutory reporting were outside the test.
 [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/regional-care/).
 
+### Regional Fees admission and recovery
+
+On isolated PostgreSQL, completed non-India profiles refuse new single,
+legacy student and collection charges, paid event publication, and a first
+paid RSVP. Exact accepted commands and existing INR amounts remain readable.
+Provider tests use a mock to verify that a non-India, draft or unrecognised
+country makes no new Razorpay order call. An already persisted order
+reconciles and produces its existing verified test receipt after a country
+change. UPI settings retain their saved value for authorized Finance readers
+and are omitted from family payment guidance outside India.
+
+The compiled HTTP check issues an INR charge, changes the synthetic
+institution’s configured country, obtains a 409 for a new charge and reads
+and replays the original. The mounted Finance ledger retains the invoice
+and recovery controls and routes a restricted authoring link back to
+Charges. The browser confirmed the normal beta route still shows the
+existing paused state. Seed-dependent legacy Events suites could not start
+on this isolated database. Regional Events assertions use their own fixtures.
+Native UI, real payment providers and Simulation acceptance were outside
+the check. [Verification receipt](../artifacts/beta-polish-local/international-operations/regional-fees/verification.json).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

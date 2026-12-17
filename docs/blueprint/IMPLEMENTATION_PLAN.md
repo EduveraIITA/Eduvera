@@ -156,6 +156,13 @@ Student Care directs users to emergency services for the incident location
 and requires an explicit external authority for a reporting record. A reviewed
 emergency-contact directory remains outside the current intake contract.
 
+Finance checks completed institution country before admitting new INR
+charges, paid events or optional RSVP invoices. Older institutions without
+a verified setup choice retain their INR ledger workflow. Sandbox checkout
+requires confirmed India for a new order. Existing INR records and exact
+command recovery retain their access checks. Fees remains paused in beta.
+Governance pack admission and wider multi-site operational coverage remain open.
+
 The two [phone-sized reviews and regression evidence](../VERIFICATION.md#international-institution-setup)
 are synthetic. Remaining acceptance covers school, coaching, university and vocational
 staff using their own task vocabulary and supported data imports. It also covers broader

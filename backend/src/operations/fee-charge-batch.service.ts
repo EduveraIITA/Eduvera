@@ -13,6 +13,7 @@ import type { Database } from "../database/types.js";
 import { feeChargeAudienceCatalogue, feeChargeAudienceSnapshot, feeChargeSelectionSchema, type FeeChargeAudienceScope } from "../people/fee-charge-audience.js";
 import { schoolPermission } from "../roles/authorization.js";
 import { retainFeeBatchContinuation, retainFeesContinuation } from "../institution-onboarding/operating-resume.js";
+import { assertInrChargeAvailable } from "./fee-region.js";
 import { financeHash } from "./finance-arrangements.store.js";
 import { operationalFeeAccess, type OperationalFeeAccess } from "./operational-fee-access.js";
 
@@ -148,6 +149,7 @@ export class FeeChargeBatchService {
         if (receipt.batch_id !== data.batch_id || receipt.id !== data.batch_id) throw new ConflictException("This charge collection receipt is unavailable.");
         return this.result(db, schoolId, data.batch_id, true);
       }
+      await assertInrChargeAvailable(db, schoolId);
       let snapshot: Awaited<ReturnType<typeof feeChargeAudienceSnapshot>>;
       try {
         snapshot = await feeChargeAudienceSnapshot(db, campus.scope, data.selection, true);

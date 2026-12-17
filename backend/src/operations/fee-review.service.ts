@@ -15,6 +15,8 @@ import { nativeFeeReviewRevision } from "./native-fee-reviews.service.js";
 import { arrangementInvoice } from "./finance-arrangements.store.js";
 import { operationalFeeAccess } from "./operational-fee-access.js";
 
+import { assertInrChargeAvailable } from "./fee-region.js";
+
 type Db = Transaction<Database> | DatabaseService;
 const uuid = z.uuid();
 const gatewayReviewQuery = z.object({ cursor: uuid.optional(), invoice_id: uuid.optional(), search: z.string().trim().max(80).default(""),
@@ -81,9 +83,13 @@ export class FeeReviewService {
           AND (${personId ?? null}::uuid IS NULL OR i.person_id=${personId ?? null}::uuid) AND (${invoiceId ?? null}::uuid IS NULL OR i.id=${invoiceId ?? null}::uuid)
         ORDER BY g.created_at DESC LIMIT 100`.execute(this.db),
     ]);
+    const checkoutEnabled = config().RAZORPAY_ENABLED && ledger.sandbox_checkout_region_available;
+    const paymentSettings = settings.rows[0] ?? { payee_name: "", upi_id: "", instructions: "", revision: 0 };
+    const visiblePaymentSettings = ledger.inr_charge_unavailable && !ledger.can_issue
+      ? { ...paymentSettings, upi_id: "" } : paymentSettings;
     return { ...ledger, pagination: { ...ledger.pagination, review_limit: input.limit,
       next_review_cursor: !input.review_id && reviews.rows.length > input.limit ? reviews.rows[input.limit - 1]!.id : null },
-      gateway_payments: gatewayPayments.rows, online_payments_enabled: config().RAZORPAY_ENABLED, payment_mode: config().RAZORPAY_ENABLED ? "sandbox" : null, reviews: reviews.rows.slice(0, input.limit), payment_settings: settings.rows[0] ?? { payee_name: "", upi_id: "", instructions: "", revision: 0 }, can_submit: studentId ? await this.guardian(this.db, user, schoolId, studentId) : false };
+      gateway_payments: gatewayPayments.rows, online_payments_enabled: checkoutEnabled, payment_mode: checkoutEnabled ? "sandbox" : null, reviews: reviews.rows.slice(0, input.limit), payment_settings: visiblePaymentSettings, can_submit: studentId ? await this.guardian(this.db, user, schoolId, studentId) : false };
   }
 
   async gatewayPaymentReview(user: AuthUser, schoolId: string, orderId: string) {
@@ -139,6 +145,9 @@ export class FeeReviewService {
       await this.operations.authorize(user, schoolId, "fees.manage", db, true);
       const current = await sql<{ revision: number; payee_name: string; upi_id: string; instructions: string }>`SELECT revision,payee_name,upi_id,instructions FROM school_fee_payment_settings WHERE school_id=${schoolId}::uuid FOR UPDATE`.execute(db);
       if ((current.rows[0]?.revision ?? 0) !== data.expected_revision) throw new ConflictException("Payment instructions changed. Refresh and review before saving.");
+      if (data.upi_id && (data.upi_id !== current.rows[0]?.upi_id || data.payee_name !== current.rows[0]?.payee_name)) {
+        await assertInrChargeAvailable(db, schoolId);
+      }
       const saved = (await sql<{ revision: number }>`INSERT INTO school_fee_payment_settings(school_id,payee_name,upi_id,instructions,updated_by)
         VALUES(${schoolId}::uuid,${data.payee_name},${data.upi_id},${data.instructions},${user.id}::uuid)
         ON CONFLICT(school_id) DO UPDATE SET payee_name=excluded.payee_name,upi_id=excluded.upi_id,instructions=excluded.instructions,

@@ -1,3 +1,4 @@
+import { setFeeFixtureCountry } from "./fee-region.test-support.js";
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Kysely, PostgresDialect, sql } from "kysely";
@@ -97,6 +98,21 @@ describe.skipIf(!enabled)("reviewed multi-person and current-group charge collec
     expect((await operations.fees(f.owner, f.schoolId)).invoices.filter(invoice => result.invoices.some(row => row.invoice_id === invoice.id))).toHaveLength(3);
     await expect(f.batches.detail(f.learner.actor, f.schoolId, result.batch_id)).rejects.toThrow();
     expect((await new FeeLedgerService(db, f.core, f.core, f.core, f.core).accounts(f.learner.actor, f.schoolId)).items).toEqual([]);
+  });
+
+  it("returns an accepted collection after a country change and refuses new INR invoices atomically", async () => {
+    const f = await fixture();
+    const selection = { person_ids: [f.learner.id], groups: [] };
+    const input = await f.prepare(selection);
+    const accepted = await f.batches.issue(f.owner, f.schoolId, input);
+    const next = await f.prepare(selection);
+    await setFeeFixtureCountry(db, f.schoolId, f.owner.id, "US");
+    const before = await facts(db, f.schoolId);
+    expect(await rejected(() => f.batches.issue(f.owner, f.schoolId, next))).toMatchObject({
+      status: 409, response: { code: "finance.inr_charge_unavailable" },
+    });
+    expect(await f.batches.issue(f.owner, f.schoolId, input)).toEqual({ ...accepted, replayed: true });
+    expect(await facts(db, f.schoolId)).toEqual(before);
   });
 
   it("retains accepted exact IDs after a roster change, but rejects changed payload and stale new review without effects", async () => {

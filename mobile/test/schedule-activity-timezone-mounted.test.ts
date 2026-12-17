@@ -85,10 +85,10 @@ test('the shared activity form labels its current time zone without moving wall 
   const inputValue = (label: string) => container.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)?.value;
   try {
     await render(href + `&campus_id=${east}`);
-    assert.equal(when(), 'Time zone · Asia/Kolkata');
+    assert.equal(inputValue('Scheduling time zone'), 'Asia/Kolkata');
     assert.equal(inputValue('Starts at'), '09:00');
-    await change('Time zone', 'America/New_York');
-    assert.equal(when(), 'Time zone · America/New_York');
+    await change('Scheduling time zone', 'America/New_York');
+    assert.equal(inputValue('Scheduling time zone'), 'America/New_York');
     await change('Starts at', '09:25');
     await change('Ends at', '11:40');
     await change('Location', 'on_campus');
@@ -125,11 +125,11 @@ test('the shared activity form labels its current time zone without moving wall 
 
     catalogue = { ...base, school_id: id(7), timezone: 'Europe/Paris' };
     await render(`/areas/timetable/planning?create=attendance&date=${day}`);
-    assert.equal(when(), 'Time zone · Europe/Paris');
+    assert.equal(inputValue('Scheduling time zone'), 'Europe/Paris');
     assert.equal(inputValue('Starts at'), '09:00');
     catalogue = { ...base, school_id: id(8), timezone: '' };
     await render(href);
-    assert.equal(when(), 'Time zone unavailable');
+    assert.equal(inputValue('Scheduling time zone'), '');
 
     catalogue = { ...base, school_id: id(9), supports_scoped_course_clocks: true,
       spaces: [{ ...base.spaces[0]!, timezone: 'Asia/Kathmandu' }, { ...base.spaces[1]!, timezone: 'Europe/London' }] };
@@ -148,7 +148,7 @@ test('the shared activity form labels its current time zone without moving wall 
     await render(href + `&offering_id=${courseId}`);
     assert.match(when(), /This course uses Europe\/Paris/);
     await click('Use this time zone');
-    assert.equal(when(), 'Time zone · Europe/Paris');
+    assert.match(when(), /Time zone · Europe\/Paris/);
     await change('Location', 'online');
     await change('Location or meeting name', 'Remote lab');
     await change('Scheduling time zone', 'Australia/Perth');

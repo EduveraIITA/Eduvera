@@ -1,3 +1,4 @@
+import { setFeeFixtureCountry } from "./fee-region.test-support.js";
 import { guardianFeeReviewServices, linkGuardianFeeFixtureActor } from "./fee-review.test-support.js";
 import { ensureFixtureGuardianProfile } from "./fixture-guardian-profile.test-support.js";
 import { randomUUID } from "node:crypto";
@@ -46,6 +47,7 @@ describe.skipIf(!isolated)("Razorpay sandbox invoice integration", () => {
     vi.spyOn(gateway, "request").mockImplementation((_path, body) => Promise.resolve(Object.assign({}, body, { id: `order_${randomUUID().replaceAll("-", "")}` })));
     admin = await user("admin"); parent = await user("parent"); outsider = await user("parent"); learner = await user("student");
     school = (await pool.query("INSERT INTO schools(name,code) VALUES('Review Test School',$1) RETURNING id", [randomUUID().slice(0, 25)])).rows[0].id;
+    await setFeeFixtureCountry(db, school, admin.id, "IN");
     for (const [actor, role] of [[admin, "admin"], [parent, "guardian"], [outsider, "guardian"], [learner, "student"]] as const) await pool.query("INSERT INTO school_memberships(school_id,user_id,role) VALUES($1,$2,$3)", [school, actor.id, role]);
     student = (await pool.query("INSERT INTO students(user_id,school_id,admission_number) VALUES($1,$2,$3) RETURNING id", [learner.id, school, randomUUID()])).rows[0].id;
     const p = (await pool.query("INSERT INTO parents(user_id) VALUES($1) RETURNING id", [parent.id])).rows[0].id;
@@ -54,6 +56,58 @@ describe.skipIf(!isolated)("Razorpay sandbox invoice integration", () => {
     for (const actor of [admin, parent, learner]) await linkGuardianFeeFixtureActor(db, guardianFeeReviewServices(db, operations).core, school, actor, admin.id);
   });
   afterAll(async () => { await db?.destroy(); await pool.end(); });
+  it("blocks new orders outside confirmed India and still reconciles an existing order", async () => {
+    const id = await invoice(), otherInvoice = await invoice();
+    const order = await payments.create(parent, school, id, { amount_paise: 2000 });
+    const provider = vi.mocked(gateway.request);
+    const configSpy = vi.spyOn(configuration, "config").mockReturnValue({ ...configuration.config(), RAZORPAY_ENABLED: true });
+    try {
+      for (const [country, status] of [["GB", "complete"], ["IN", "draft"], ["ZZ", "complete"]]) {
+        await setFeeFixtureCountry(db, school, admin.id, country!, status);
+        const callsBefore = provider.mock.calls.length;
+        await expect(payments.create(parent, school, otherInvoice, { amount_paise: 2000 })).rejects.toThrow(/requires India/);
+        expect(await payments.create(parent, school, id, { amount_paise: 2000 })).toEqual(order);
+        expect(provider.mock.calls).toHaveLength(callsBefore);
+        expect(await service.workspace(parent, school, student, undefined, id)).toMatchObject({
+          currency: "INR", online_payments_enabled: false, payment_mode: null, invoices: [{ id }],
+        });
+      }
+      await setFeeFixtureCountry(db, school, admin.id, "GB");
+      const captured = providerPayment(order);
+      provider.mockResolvedValueOnce({ items: [captured] });
+      const result = await payments.status(parent, school, id);
+      expect(result[0]).toMatchObject({ state: "captured" });
+      const { payment_id: paymentId } = (await pool.query<{ payment_id: string }>(
+        "SELECT payment_id FROM fee_gateway_orders WHERE id=$1", [order.id])).rows[0]!;
+      expect(result[0]).toMatchObject({ payment_id: paymentId });
+      expect((await payments.receipt(parent, school, id, paymentId)).subarray(0, 5).toString()).toBe("%PDF-");
+      await expect(payments.receipt(outsider, school, id, paymentId)).rejects.toThrow(/guardian/);
+      expect((await pool.query("SELECT count(*)::int AS count FROM fee_gateway_orders WHERE invoice_id=$1", [otherInvoice])).rows[0].count).toBe(0);
+    } finally {
+      configSpy.mockRestore();
+      await setFeeFixtureCountry(db, school, admin.id, "IN");
+    }
+    expect(await service.workspace(parent, school, student, undefined, id)).toMatchObject({ online_payments_enabled: configuration.config().RAZORPAY_ENABLED });
+  });
+  it("keeps legacy UPI settings intact and hides them from families outside India", async () => {
+    const id = await invoice();
+    const details = { payee_name: "Fixture finance office", upi_id: "finance@fixturebank", instructions: "Check with the finance office." };
+    await service.settings(admin, school, { ...details, expected_revision: 0 });
+    try {
+      await setFeeFixtureCountry(db, school, admin.id, "GB");
+      expect(await service.workspace(parent, school, student, undefined, id)).toMatchObject({
+        payment_settings: { ...details, upi_id: "", revision: 1 },
+      });
+      await expect(service.settings(admin, school, { ...details, upi_id: "replacement@fixturebank", expected_revision: 1 }))
+        .rejects.toThrow(/New INR charges/);
+      expect(await service.workspace(admin, school, undefined, undefined, id)).toMatchObject({
+        payment_settings: { ...details, revision: 1 },
+      });
+      await service.settings(admin, school, { ...details, upi_id: "", expected_revision: 1 });
+    } finally {
+      await setFeeFixtureCountry(db, school, admin.id, "IN");
+    }
+  });
   it("rejects other families, students and cross-school checkout", async () => {
     const id = await invoice();
     for (const actor of [outsider, learner]) await expect(payments.create(actor, school, id, { amount_paise: 1000 })).rejects.toThrow(/guardian/);

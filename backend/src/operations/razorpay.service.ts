@@ -8,6 +8,7 @@ import type { Database } from "../database/types.js";
 import { RazorpayClient, type RazorpayOrder, type RazorpayPayment } from "./razorpay.client.js";
 import { enqueuePaymentEmail, readPaymentDocument } from './payment-email.service.js';
 import { paymentReceiptPdf } from './payment-receipt.js';
+import { readFeeRegion } from "./fee-region.js";
 import { executionEnvironmentStorage } from '../campus-model-core/execution-time.runtime.js';
 
 interface Order { id: string; school_id: string; invoice_id: string; created_by: string; amount_paise: number; currency: string; key_id: string; provider_order_id: string; provider_payment_id: string | null; payment_id: string | null; state: string }
@@ -62,6 +63,10 @@ export class RazorpayService implements OnModuleInit, OnModuleDestroy {
         if (previous.key_id !== this.gateway.keyId()) throw new ConflictException("The existing checkout uses an earlier key. Contact the school for reconciliation.");
         if (previous.amount_paise !== data.amount_paise) throw new ConflictException(`An existing checkout is for ₹${(previous.amount_paise / 100).toFixed(2)}. Check its status or use that amount.`);
         return this.checkout(previous);
+      }
+      if (!(await readFeeRegion(db, school)).sandboxCheckoutAvailable) {
+        throw new ConflictException({ code: "finance.sandbox_checkout_unavailable",
+          message: "INR test checkout requires India in Institution setup." });
       }
       const id = randomUUID();
       // Only persisted orders are handed to Checkout. A timed-out create may leave

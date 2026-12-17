@@ -481,6 +481,22 @@ closure, failed UPI handoff with no mutation, exact receipt status and source-pr
 event replay. Real bank/payment behavior and destination ownership need institution/
 provider checks; automated acceptance must never transfer real money.
 
+## INR charges and institution country
+
+The ledger retains INR and the original paise amounts on existing charges.
+A completed Institution Setup country outside India disables new individual,
+student and collection charges and paid event obligations. Optional paid RSVP
+checks the current country if it would issue a new charge. An institution with
+no confirmed country keeps its existing INR ledger workflow for compatibility.
+Campus location, time zone and locale never select a currency.
+
+The regional check follows authorization and exact accepted replay. Existing
+charges, receipts, corrections, offline payment evidence, refunds and
+reconciliation retain their established access and authority requirements.
+For a configured country outside India, family views hide the saved UPI ID.
+Finance can inspect or clear that setting. It cannot publish a new UPI ID or
+change its saved payee while the ID remains set.
+
 ## Razorpay sandbox provider
 
 This is the explicitly bounded non-production gateway extension, not a real-money
@@ -489,6 +505,13 @@ of the gateway as unimplemented while retaining the native payment evidence rule
 Current `backend/src/config.ts` defaults `RAZORPAY_ENABLED` to false, has no embedded
 test credentials, and rejects enabled production configuration or non-test keys.
 Old Stage-only credential/default-enable instructions are not current operations.
+
+New sandbox checkout orders require India in completed Institution Setup.
+A missing, draft or other country disables checkout discovery. An exact
+persisted order can still be returned by the authorized checkout endpoint
+under its original amount and key checks. The app keeps status and receipt
+recovery available under the existing guardian checks. Webhook and
+reconciliation continue to settle previously accepted orders.
 
 Provide server-only `RAZORPAY_ENABLED=true`, a paired `RAZORPAY_KEY_ID` beginning
 `rzp_test_` and `RAZORPAY_KEY_SECRET` in an approved non-production deployment.

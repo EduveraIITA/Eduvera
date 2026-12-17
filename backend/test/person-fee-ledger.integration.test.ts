@@ -1,3 +1,4 @@
+import { setFeeFixtureCountry } from "./fee-region.test-support.js";
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Kysely, PostgresDialect, sql } from "kysely";
@@ -10,6 +11,9 @@ import { createSimulationBranch, SimulationBranchDriver } from "../src/database/
 import { simulationRequestEnvironment } from "../src/database/simulation-world.service.js";
 import { executionEnvironmentStorage } from "../src/campus-model-core/execution-time.runtime.js";
 import type { AuthenticatedRequest } from "../src/common/request.js";
+import { CampusEventsService } from "../src/campus-events/campus-events.service.js";
+import { SchoolEventService } from "../src/school/school-event.service.js";
+import { ownedParticipationTestServices } from "./owned-participation.test-support.js";
 import { FeeLedgerService } from "../src/operations/fee-ledger.service.js";
 import { OperationsService } from "../src/operations/operations.service.js";
 import { arrangementBasis, arrangementInvoice, financeHash } from "../src/operations/finance-arrangements.store.js";
@@ -35,6 +39,8 @@ describe.skipIf(!enabled)("canonical-person fee beneficiaries", () => {
     const f = await createLearningOfferingFixture(db), service = ledger(db, f.core);
     const input = { command_id: randomUUID(), invoice_id: randomUUID(), beneficiary: { person_id: f.learner.id, expected_revision: f.learner.person.revision },
       reference: `NATIVE-${randomUUID()}`, description: "Robotics activity", amount_paise: 3_000_000, due_on: f.today };
+    const before = await academicScaffoldingCounts(db, f.schoolId);
+    expect(before).toMatchObject({ students: 0, classes: 0, terms: 0, enrollments: 0, guardians: 0, roles: 0, schedules: 0 });
     const receipt = await service.issue(f.owner, f.schoolId, input);
     expect(receipt).toEqual({ id: input.invoice_id, invoice_id: input.invoice_id, revision: 1, replayed: false });
     expect(await service.issue(f.owner, f.schoolId, input)).toMatchObject({ ...receipt, replayed: true });
@@ -46,7 +52,7 @@ describe.skipIf(!enabled)("canonical-person fee beneficiaries", () => {
     await expect(service.confirmation(f.learner.actor, f.schoolId, input.invoice_id, input.command_id)).rejects.toThrow();
     expect(await db.selectFrom("fee_invoices").select(["id", "student_id", "person_id", "selected_person_revision", "amount_paise"]).where("id", "=", input.invoice_id).executeTakeFirstOrThrow())
       .toEqual({ id: input.invoice_id, student_id: null, person_id: f.learner.id, selected_person_revision: f.learner.person.revision, amount_paise: 3_000_000 });
-    expect(await academicScaffoldingCounts(db, f.schoolId)).toEqual({ students: 0, staff: 0, classes: 0, terms: 0, enrollments: 0, guardians: 0, roles: 0, schedules: 0 });
+    expect(await academicScaffoldingCounts(db, f.schoolId)).toEqual(before);
     const operations = new OperationsService(db, {} as never, undefined, undefined, service);
     expect((await operations.fees(f.owner, f.schoolId)).invoices).toContainEqual(expect.objectContaining({ id: input.invoice_id,
       beneficiary: { kind: "person", person_id: f.learner.id, student_id: null, name: "Sana Offering Learner" }, balance_paise: 3_000_000 }));
@@ -66,6 +72,58 @@ describe.skipIf(!enabled)("canonical-person fee beneficiaries", () => {
     const safe = await db.selectFrom("campus_model_commands").select("safe_context").where("school_id", "=", f.schoolId).execute();
     expect(JSON.stringify(safe)).not.toContain("Robotics activity"); expect(JSON.stringify(safe)).not.toContain(input.reference);
   }, 60_000);
+
+  it("keeps accepted INR charges and receipts available when new charges become unavailable", async () => {
+    const f = await createFinanceArrangementsFixture(db), service = ledger(db, f.core);
+    const operations = new OperationsService(db, {} as never, undefined, undefined, service);
+    const person = await db.selectFrom("school_people").select(["id", "revision"]).where("id", "=", f.learner.personId).executeTakeFirstOrThrow();
+    const input = { command_id: randomUUID(), invoice_id: randomUUID(), beneficiary: { person_id: person.id, expected_revision: person.revision },
+      reference: `REGIONAL-${randomUUID()}`, description: "Workshop fee", amount_paise: 15000, due_on: f.day };
+    const receipt = await f.run(() => service.issue(f.owner, f.schoolId, input));
+    await setFeeFixtureCountry(db, f.schoolId, f.owner.id, "AU");
+    const legacyReference = `LEGACY-${randomUUID()}`;
+    const next = { ...input, command_id: randomUUID(), invoice_id: randomUUID(), reference: `REGIONAL-${randomUUID()}` };
+    await expect(f.run(() => operations.invoice(f.owner, f.schoolId, {
+      student_id: f.learner.id, reference: legacyReference, description: "New fee", amount_paise: 7000, due_on: f.day,
+    }))).rejects.toThrow(/New INR charges/);
+    await expect(f.run(() => service.issue(f.owner, f.schoolId, next))).rejects.toThrow(/New INR charges/);
+    expect(await f.run(() => service.issue(f.owner, f.schoolId, input))).toMatchObject({ ...receipt, replayed: true });
+    expect(await f.run(() => service.confirmation(f.owner, f.schoolId, input.invoice_id, input.command_id))).toMatchObject({ state: "accepted", result: receipt });
+    expect(await f.run(() => service.confirmation(f.owner, f.schoolId, next.invoice_id, next.command_id))).toMatchObject({ state: "not_found" });
+    expect(await f.run(() => operations.fees(f.owner, f.schoolId))).toMatchObject({
+      currency: "INR", can_issue: true, inr_charge_unavailable: expect.stringMatching(/New INR charges/),
+      invoices: expect.arrayContaining([expect.objectContaining({ id: receipt.id, amount_paise: 15000 })]),
+    });
+  });
+
+  it("leaves paid event drafts and new RSVP liabilities unissued outside the INR region", async () => {
+    const f = await createFinanceArrangementsFixture(db);
+    const { bridge, authorities, core, footprints, planning } = ownedParticipationTestServices(db);
+    const events = new CampusEventsService(db, new SchoolEventService(db), bridge, authorities, core, footprints, planning);
+    const request = (authUser: typeof f.owner) => ({ authUser, requestId: randomUUID(), headers: {}, ip: "127.0.0.1" }) as AuthenticatedRequest;
+    const starts_at = `${f.due(30)}T09:00:00.000Z`, ends_at = `${f.due(30)}T10:00:00.000Z`;
+    const draft = await events.create(request(f.owner), {
+      school_id: f.schoolId, idempotency_key: randomUUID(), event_type: "workshop", title: "Optional paid workshop",
+      starts_at, ends_at, venue: "Workshop room", audience: { mode: "students", class_section_ids: [], student_ids: [f.learner.id] },
+      participation_requirement: "optional", requires_rsvp: true, requires_guardian_consent: false, payment_required: true,
+      payment_amount_paise: 10000, payment_currency: "INR", payment_due_on: f.due(10),
+      sessions: [{ title: "Workshop session", session_type: "activity", venue: "Workshop room",
+        starts_at, ends_at, attendance_mode: "none", participant_student_ids: [] }],
+    });
+    const publication = { school_id: f.schoolId, expected_revision: draft.revision, idempotency_key: randomUUID() };
+    await setFeeFixtureCountry(db, f.schoolId, f.owner.id, "GB");
+    await expect(events.publish(request(f.owner), draft.id, publication)).rejects.toThrow(/New INR charges/);
+    expect(await events.detail(f.owner, draft.id, f.schoolId)).toMatchObject({ status: "draft", revision: draft.revision });
+    await setFeeFixtureCountry(db, f.schoolId, f.owner.id, "IN");
+    const published = await events.publish(request(f.owner), draft.id, publication);
+    await setFeeFixtureCountry(db, f.schoolId, f.owner.id, "GB");
+    expect(await events.publish(request(f.owner), draft.id, publication)).toEqual(published);
+    await expect(events.rsvp(request(f.guardian), draft.id, { school_id: f.schoolId, student_id: f.learner.id,
+      expected_revision: 0, status: "accepted", idempotency_key: randomUUID() })).rejects.toThrow(/New INR charges/);
+    const { rows: [participant] } = await sql`SELECT rsvp_status,fee_invoice_id FROM campus_event_participants
+      WHERE event_id=${draft.id}::uuid AND student_id=${f.learner.id}::uuid`.execute(db);
+    expect(participant).toEqual({ rsvp_status: "pending", fee_invoice_id: null });
+  });
 
   it("extends existing Finance authority/entitlement without changing legacy ledger bases and immediately revokes native private access", async () => {
     const f = await createFinanceArrangementsFixture(db), service = ledger(db, f.core);

@@ -28,6 +28,7 @@ import { DOMAIN_COMMAND_GATEWAY_PORT, type DomainCommandGatewayPort } from '../c
 import { OwnedPlanFootprintBridge, type OwnedPlanOccurrence } from '../schedule-planning/owned-plan-footprint.bridge.js';
 import { ActivityPlanningService } from '../schedule-planning/activity-planning.service.js';
 import { lockSchedule } from '../day-plans/schedule.js';
+import { assertInrChargeAvailable } from "../operations/fee-region.js";
 import { assertSpacesNotResidential } from '../common/campus-space-use.js';
 import {
   attendanceCommandSchema,
@@ -1362,6 +1363,7 @@ export class CampusEventsService {
         return prior;
       }
       if (event.revision !== input.expected_revision) throw new ConflictException("This event changed. Reload the current revision.");
+      if (operation === "publish" && event.payment_required) await assertInrChargeAvailable(db, event.school_id);
       const command=await this.commands.prepareDomainCommand(db,{school_id:event.school_id,actor_user_id:req.authUser.id,
         command_type:`events.event.${operation}`,handler_key:`campus_events.event_${operation}`,handler_version:1,source_domain:'events',
         target:{kind:'campus_event',domain:'events',domain_id:event.id,label:event.title,lifecycle_state:event.status==='draft'?'planned':'active',
@@ -1569,6 +1571,7 @@ export class CampusEventsService {
     if (!event.payment_required || !event.payment_amount_paise || !event.payment_due_on) {
       throw new Error("Paid campus event is missing its validated fee terms.");
     }
+    await assertInrChargeAvailable(db, event.school_id);
     const invoice = (await sql<{ id: string }>`INSERT INTO fee_invoices(school_id,student_id,reference,description,amount_paise,due_on,created_by)
       VALUES(${event.school_id}::uuid,${studentId}::uuid,${`EVT-${event.id}-${studentId}`},
         ${`Event: ${event.title}`.slice(0, 200)},${event.payment_amount_paise},${event.payment_due_on}::date,${actorId}::uuid)

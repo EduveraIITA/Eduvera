@@ -1,0 +1,15 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "result": {
+    "approvedIndiaIssueAccepted": true,
+    "newChargeOutsideIndiaStatus": 409,
+    "existingInvoiceCurrency": "INR",
+    "existingInvoiceRead": true,
+    "exactApiReplayAccepted": true,
+    "feesBetaRoutePaused": true
+  }
+}

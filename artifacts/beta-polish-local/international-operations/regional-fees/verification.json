@@ -1,0 +1,35 @@
+{
+  "checkpoint": "International institution setup · regional Fees",
+  "environment": "Isolated synthetic PostgreSQL and compiled application on localhost",
+  "tests": {
+    "backend": {
+      "passed": 58,
+      "skipped": 3,
+      "files": [
+        "razorpay.integration.test.ts",
+        "person-fee-ledger.integration.test.ts",
+        "fee-charge-batches.integration.test.ts",
+        "fee-reviews.integration.test.ts",
+        "fee-corrections.integration.test.ts",
+        "fee-ledger-pagination.integration.test.ts",
+        "razorpay.test.ts"
+      ]
+    },
+    "mobile": { "passed": 2405, "failed": 0, "command": "npm test" },
+    "authenticatedBrowserAndHttp": { "passed": 1, "receipt": "browser-receipt.json", "routeCapture": "fees-beta-route-393.png" }
+  },
+  "checksPassed": ["backend typecheck", "mobile typecheck", "backend build", "Expo web export", "build conformance revision 621"],
+  "compatibility": [
+    "Existing INR charges keep currency, access, and exact replay.",
+    "Known non-India profiles cannot issue new INR charges, including paid event publication and first charged RSVP.",
+    "New Razorpay sandbox orders require a completed India profile. A mock provider confirmed zero new order calls outside that context and settlement of a prior order.",
+    "Families with configured countries outside India no longer receive the UPI ID. Finance can retain or clear the saved setting.",
+    "Older institutions without a confirmed country keep the existing INR ledger workflow."
+  ],
+  "notVerified": [
+    "Two seed-dependent legacy Events suites stopped during fixture lookup because the Cambridge seed was absent. A fresh synthetic fixture covered the regional paid Event behavior.",
+    "Fees remains intentionally paused in beta. The mounted component check covers the authoring gate and historic invoice display.",
+    "Physical devices, real payment providers, and Simulation runtime acceptance were outside this checkpoint."
+  ],
+  "preview": "The existing tester preview on port 8082 remained running without a release or restart."
+}
