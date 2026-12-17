@@ -430,6 +430,60 @@ describe.runIf(enabled)('Campus filtering through authenticated timetable planni
       space_id: f.privateCampus.room, location_kind: 'on_campus' })).toMatchObject({ state: 'draft', space_id: f.privateCampus.room });
   }, 60_000);
 
+  it.each([
+    {
+      portion: 'first_half', days: 0,
+      sessions: [[-1, '23:30', '23:45', 409], [0, '06:00', '06:25', 409], [0, '06:15', '06:45', 200]],
+    },
+    {
+      portion: 'second_half', days: 0,
+      sessions: [[0, '06:15', '06:35', 409], [0, '05:45', '06:15', 200], [0, '18:15', '18:35', 200]],
+    },
+    {
+      portion: 'full_day', days: 1,
+      sessions: [[-1, '18:15', '18:35', 409], [1, '06:15', '06:45', 409], [1, '18:15', '18:35', 200]],
+    },
+  ] as const)('checks $portion leave against exact activity instants', async ({ portion, days, sessions }) => {
+    const password = `Fictional-scheduled-leave-${randomUUID()}!`;
+    const f = await createTimetableCampusReadersFixture(db, await hashPassword(password));
+    await db.updateTable('schools').set({ timezone: 'Asia/Kathmandu' }).where('id', '=', f.schoolId).execute();
+    const staff = await db.selectFrom('staff_profiles').select(['id', 'person_id']).where('school_id', '=', f.schoolId)
+      .where('user_id', '=', f.teacher.id).executeTakeFirstOrThrow();
+    const policy = await db.insertInto('staff_leave_policies').values({
+      school_id: f.schoolId, academic_year: '2026-27', code: 'PUBLISH-LEAVE', name: 'Publication leave fixture', annual_allowance: '20',
+    }).returning('id').executeTakeFirstOrThrow();
+    const owner = app.session();
+    await owner.login(f.owner.username, password, f.schoolId);
+    const path = `/api/v1/schools/${f.schoolId}/activities/plans`;
+    const requested = [];
+    for (const [index, [offset, starts_at, ends_at, status]] of sessions.entries()) {
+      const date = dateAfter(8 + offset);
+      const title = `Leave-boundary workshop ${index + 1}`;
+      const draft = await owner.json<{ id: string; revision: number }>(path, 'POST', {
+        idempotency_key: randomUUID(), title, purpose: 'meeting', timezone: 'UTC', starts_on: date, ends_on: date,
+        recurrence: 'once', starts_at, ends_at, lead_person_id: staff.person_id, person_ids: [f.learner.personId], attendance_mode: 'none',
+      });
+      requested.push({ ...draft, title, status, date, starts_at });
+    }
+    await db.insertInto('staff_leave_requests').values({
+      school_id: f.schoolId, staff_profile_id: staff.id, policy_id: policy.id, portion, starts_on: dateAfter(8),
+      ends_on: dateAfter(8 + days), requested_days: days ? '2' : '0.5', reason: 'Synthetic approved leave', status: 'approved',
+    }).execute();
+
+    for (const draft of requested) {
+      const published = await owner.request(`${path}/${draft.id}/publish`, 'POST', {
+        idempotency_key: randomUUID(), expected_revision: draft.revision,
+      });
+      expect(published.status, `${portion} at ${draft.date} ${draft.starts_at} UTC`).toBe(draft.status);
+      if (draft.status === 409) {
+        expect(await published.text()).toContain('approved leave');
+        expect(await owner.json(`${path}/${draft.id}`)).toMatchObject({ state: 'draft', revision: draft.revision });
+      } else {
+        expect(await published.json()).toMatchObject({ state: 'published', title: draft.title });
+      }
+    }
+  }, 60_000);
+
   it('lets campus appointees manage only the reviewed campus policy and stops on revocation', async () => {
     const password = `Fictional-campus-policy-${randomUUID()}!`;
     const f = await createTimetableCampusReadersFixture(db, await hashPassword(password));

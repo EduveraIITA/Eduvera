@@ -1,0 +1,32 @@
+{
+  "checkpoint": "Approved partial leave during activity publication",
+  "environment": "Compiled ordinary API, isolated PostgreSQL, authenticated synthetic staff and administrators",
+  "baseline": {
+    "revision": "81ad9ac",
+    "firstHalfBoundary": "409 instead of 200",
+    "secondHalfBoundary": "409 instead of 200",
+    "fullDayControl": "passed"
+  },
+  "tests": {
+    "backend": {
+      "passed": 72,
+      "files": 8,
+      "skippedSimulationRuntime": 3
+    }
+  },
+  "checksPassed": [
+    "Backend typecheck",
+    "Backend build"
+  ],
+  "verified": [
+    "Approved morning leave blocks morning and any workshop that crosses noon, but allows an exact noon start.",
+    "Approved afternoon leave allows a workshop ending exactly at noon and blocks one starting at noon.",
+    "Kathmandu leave dates remain correct for UTC activities on adjacent dates, including the previous UTC day.",
+    "Approved full-day leave covers two full local days and releases the worker at the following midnight.",
+    "Denied publication retains the draft and revision. Existing Staff impact and teaching workflow tests pass."
+  ],
+  "remaining": [
+    "Arrange visit returned the institution UTC clock for both Honolulu campus and room selections. This is reproduced in visit-destination-clock-audit.json.",
+    "Native runtime and final cross-role acceptance are open. Simulation is excluded."
+  ]
+}

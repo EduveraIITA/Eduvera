@@ -177,8 +177,10 @@ the published clocks of periods that have started. Supplemental class
 activities coexist with the repeating schedule in the combined agenda.
 Only academic versions can replace the recurring timetable, and changed
 Daily Plan periods recheck published activity clashes. Cross-zone occurrence
-ordering is verified on accepted instants. Multi-site operations and final
-cross-role acceptance remain under review.
+ordering is verified on accepted instants. Activity publication applies the
+approved full-day or half-day leave interval in the institution’s clock, including
+activities in another time zone. Multi-site operations and final cross-role
+acceptance remain under review.
 
 The two [phone-sized reviews and regression evidence](../VERIFICATION.md#international-institution-setup)
 are synthetic. Remaining acceptance covers school, coaching, university and vocational

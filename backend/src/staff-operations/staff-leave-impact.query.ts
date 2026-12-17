@@ -60,3 +60,22 @@ export function staffLeaveAffectedWork(input: StaffLeaveCoverageWindow) {
     FROM (${staffLeaveResponsibilitySources(input)}) assignment
   ) SELECT *,count(*) OVER()::int AS total FROM affected ORDER BY date,starts_at NULLS LAST,title,id LIMIT 100`;
 }
+
+/** Approved leave is dated in the institution clock, with noon as the existing
+ * Staff half-day boundary. Availability checks compare the resulting instants. */
+export function approvedStaffLeaveWindows(schoolId: string, personIds: string[], from: string, until: string) {
+  return sql<{ person_id: string; label: string; starts_at: Date; ends_at: Date }>`
+    SELECT profile.person_id,concat_ws(' ',person.first_name,NULLIF(person.last_name,'')) AS label,
+      (leave.starts_on + CASE WHEN leave.portion='second_half' THEN time '12:00' ELSE time '00:00' END)
+        AT TIME ZONE school.timezone AS starts_at,
+      (CASE WHEN leave.portion='first_half' THEN leave.ends_on + time '12:00' ELSE (leave.ends_on+1)::timestamp END)
+        AT TIME ZONE school.timezone AS ends_at
+    FROM staff_leave_requests leave
+    JOIN staff_profiles profile ON profile.id=leave.staff_profile_id AND profile.school_id=leave.school_id
+    JOIN school_people person ON person.id=profile.person_id AND person.school_id=profile.school_id
+    JOIN schools school ON school.id=leave.school_id
+    WHERE leave.school_id=${schoolId}::uuid AND leave.status='approved' AND profile.person_id=ANY(${personIds}::uuid[])
+      AND leave.starts_on<=(${until}::timestamptz AT TIME ZONE school.timezone)::date
+      AND leave.ends_on>=(${from}::timestamptz AT TIME ZONE school.timezone)::date
+    ORDER BY starts_at,profile.person_id,leave.id`;
+}

@@ -131,6 +131,16 @@ The Finance-only private-founder authority exception is not extended to Staff
 without the owner's explicit decision. Existing technical staff/admin boundaries
 on the broader Staff workspace are not a claim of general member-reviewer parity.
 
+## Leave in activity publication
+
+Timetable publication compares proposed activity intervals with approved leave
+for required participants. The dates and noon boundary use the institution’s
+clock. Full-day leave runs through the midnight after the final approved day.
+Morning leave ends at noon and afternoon leave begins at noon. An activity
+can touch either end of the leave interval without being refused. A cross-zone
+activity is checked by its actual start and end instants, including when its
+local date differs from the leave date.
+
 ## Native leave coverage lifecycle
 
 Approved leave creates coverage work for affected effective timetable periods and

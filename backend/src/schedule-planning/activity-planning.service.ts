@@ -30,6 +30,7 @@ import { offeringAcademicContext, offeringAcademicReferences } from '../learning
 import type { ElectiveRosterPreview, ElectiveRosterApplyReceipt } from '../learning/learning-offering-elective-roster.js';
 import { ElectiveRuleRefusal } from '../learning/learning-elective-change.contracts.js';
 import { teachingPeriodReferences } from '../common/academic-teaching-periods.js';
+import { approvedStaffLeaveWindows } from '../staff-operations/staff-leave-impact.query.js';
 import { activityClassEnrollmentSources } from './activity-class-roster.js';
 
 /** Explicit native rule refusals; authority, Core and persistence failures are not classified here. */
@@ -825,17 +826,21 @@ export class ActivityPlanningService {
   private async checkConflicts(db: PlanningDb, schoolId: string, proposed: ActivityOccurrence[], existing: ActivityOccurrence[]) {
     await assertSpacesNotResidential(db,schoolId,proposed.filter(item=>item.state==='expected').flatMap(item=>item.space_id?[item.space_id]:[]));
     this.assertOccurrenceConflicts(proposed, existing);
-    const personIds=[...new Set(proposed.flatMap(occurrence=>occurrence.participants.filter(person=>person.requirement==='required').map(person=>person.person_id)))];
-    const leave=personIds.length?(await sql<{person_id:string;label:string;starts_at:Date;ends_at:Date}>`SELECT profile.person_id,
-      concat_ws(' ',person.first_name,NULLIF(person.last_name,'')) AS label,
-      (leave.starts_on::timestamp AT TIME ZONE school.timezone) AS starts_at,((leave.ends_on+1)::timestamp AT TIME ZONE school.timezone) AS ends_at
-      FROM staff_leave_requests leave JOIN staff_profiles profile ON profile.id=leave.staff_profile_id AND profile.school_id=leave.school_id
-      JOIN school_people person ON person.id=profile.person_id AND person.school_id=profile.school_id JOIN schools school ON school.id=leave.school_id
-      WHERE leave.school_id=${schoolId}::uuid AND leave.status='approved' AND profile.person_id=ANY(${personIds}::uuid[])`.execute(db)).rows:[];
-    for (const occurrence of proposed) {
-      const people=new Set(occurrence.participants.filter(person=>person.requirement==='required').map(person=>person.person_id));
-      const unavailable=leave.find(row=>people.has(row.person_id)&&new Date(row.starts_at).toISOString()<occurrence.ends_at&&new Date(row.ends_at).toISOString()>occurrence.starts_at);
-      if (unavailable) throw new ActivityPlanRuleConflict(`${unavailable.label} has approved leave during “${occurrence.title}” on ${occurrence.local_date}. Choose another person or change the time.`);
+    const expected = proposed.filter(occurrence => occurrence.state === 'expected');
+    const required = (occurrence: ActivityOccurrence) => occurrence.participants.filter(person => person.requirement === 'required');
+    const personIds = [...new Set(expected.flatMap(occurrence => required(occurrence).map(person => person.person_id)))];
+    if (!personIds.length) return;
+    const from = expected.reduce((earliest, row) => row.starts_at < earliest ? row.starts_at : earliest, expected[0]!.starts_at);
+    const until = expected.reduce((latest, row) => row.ends_at > latest ? row.ends_at : latest, expected[0]!.ends_at);
+    const leave = (await approvedStaffLeaveWindows(schoolId, personIds, from, until).execute(db)).rows
+      .map(row => ({ ...row, starts_at: row.starts_at.toISOString(), ends_at: row.ends_at.toISOString() }));
+    for (const occurrence of expected) {
+      const people = new Set(required(occurrence).map(person => person.person_id));
+      const unavailable = leave.find(row => people.has(row.person_id)
+        && row.starts_at < occurrence.ends_at && row.ends_at > occurrence.starts_at);
+      if (unavailable) throw new ActivityPlanRuleConflict(
+        `${unavailable.label} has approved leave during “${occurrence.title}” on ${occurrence.local_date}. Choose another person or change the time.`,
+      );
     }
   }
 

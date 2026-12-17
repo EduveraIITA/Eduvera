@@ -809,6 +809,25 @@ activity before that leave returned 200. The leave fix, native runtime and
 final acceptance remain open.
 [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/timetable-source-precedence/).
 
+### Approved leave during activity publication
+
+The previous compiled backend rejected both a workshop starting at noon
+after morning leave and a workshop ending at noon before afternoon leave.
+The current compiled HTTP cases approve leave after the activities are
+drafted and recheck the current leave during publication. The Kathmandu
+institution cases use UTC activity clocks to test the correct local date
+across UTC midnight, the exact noon boundary, a session crossing noon, and
+full-day leave spanning two dates. Refused publications leave the original
+draft and revision available for correction. Eight backend suites passed
+72 tests. Backend type checking and the application build passed.
+
+The follow-on visit audit found that both campus and room choices in Honolulu
+return the institution’s UTC clock to Arrange visit. Entering 09:00 with
+that clock schedules the visit for 23:00 on the previous local day. The
+destination-clock fix remains open. Native runtime and Simulation were outside
+the leave check.
+[Verification receipt and visit audit](../artifacts/beta-polish-local/international-operations/activity-leave-interval/).
+
 ## Profile details placeholder · 16 December 2026
 
 A 393-pixel localhost browser review used a synthetic account to check the profile

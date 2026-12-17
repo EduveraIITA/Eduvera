@@ -1,0 +1,12 @@
+{
+  "scope": "Authenticated isolated compiled HTTP and synthetic destinations",
+  "institutionTimeZone": "UTC",
+  "destinationTimeZone": "Pacific/Honolulu",
+  "campusSelectionTimeZone": "UTC",
+  "roomSelectionTimeZone": "UTC",
+  "example": {
+    "entered": "09:00",
+    "interpretedAs": "2027-01-04T09:00:00.000Z",
+    "destinationLocalTime": "23:00 on the previous day"
+  }
+}
