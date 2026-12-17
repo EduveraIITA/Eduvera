@@ -65,7 +65,7 @@ export function VisitDetailCard({ visit, timezone, onContactPress, onPlacePress 
     const timing = campusTime(value, timezone), unavailable = 'Campus time unavailable';
     const TimingIcon = separator ? SignOutIcon : SignInIcon;
     return <DetailRow label={label} value={timing?.date ?? unavailable} spokenValue={timing ? `${timing.date}, ${timing.time}, ${timing.zone}` : unavailable} separator={separator} marker={<View style={styles.marker}><TimingIcon size={24} color={plan.ink} weight="regular" /></View>}>
-      <View style={styles.dateLine}><Text style={[styles.date, { color: colors.ink }]}>{timing?.date ?? unavailable}</Text>{timing ? <Text style={[styles.time, { color: colors.muted }]}>{timing.time}</Text> : null}</View>
+      <View style={styles.dateLine}><Text style={[styles.date, { color: colors.ink }]}>{timing?.date ?? unavailable}</Text>{timing ? <Text style={[styles.time, { color: colors.muted }]}>{separator ? timing.time : `${timing.time} · ${timing.zone}`}</Text> : null}</View>
     </DetailRow>;
   };
   return <View style={[styles.card, { backgroundColor: colors.row, borderColor: colors.border }]}>

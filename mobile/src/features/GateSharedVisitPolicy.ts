@@ -14,7 +14,7 @@ export function readGateSharedChanges(value:unknown):{changes:SharedVisitChange[
       ||!['confirmed','cancelled'].includes(String(raw.state))||!Number.isSafeInteger(raw.party_size)||Number(raw.party_size)<1
       ||!text(raw.place_label)||!text(raw.contact_label))throw new Error('A shared plan change is incomplete. Refresh this shared visit before relying on its history.');
     previous=Number(raw.revision);
-    return {revision:Number(raw.revision),recorded_at:raw.recorded_at,title:raw.title,starts_at:raw.starts_at,ends_at:raw.ends_at,state:raw.state as SharedVisitChange['state'],party_size:Number(raw.party_size),place_label:raw.place_label,contact_label:raw.contact_label};
+    return {revision:Number(raw.revision),recorded_at:raw.recorded_at,title:raw.title,starts_at:raw.starts_at,ends_at:raw.ends_at,state:raw.state as SharedVisitChange['state'],party_size:Number(raw.party_size),...(typeof raw.schedule_timezone==='string'?{schedule_timezone:raw.schedule_timezone}:{}),place_label:raw.place_label,contact_label:raw.contact_label};
   });
   return {changes,hasMore:value.changes_has_more};
 }

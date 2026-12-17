@@ -31,7 +31,7 @@ export function GateVisitHistory({ visitId, entries, hasMore, timezone, when }: 
           { label: 'Purpose', value: entry.title }, { label: 'People expected', value: String(entry.party_size) },
           { label: 'Arrangement', value: entry.state === 'cancelled' ? 'Cancelled' : 'Confirmed' },
         ]} />
-        <VisitDetailCard visit={{ starts_at: entry.starts_at, ends_at: entry.ends_at, place: { label: entry.place_label ?? 'Recorded destination unavailable' }, contact: { label: entry.contact_label ?? 'Recorded contact unavailable' } }} timezone={timezone} />
+        <VisitDetailCard visit={{ starts_at: entry.starts_at, ends_at: entry.ends_at, place: { label: entry.place_label ?? 'Recorded destination unavailable' }, contact: { label: entry.contact_label ?? 'Recorded contact unavailable' } }} timezone={entry.schedule_timezone ?? timezone} />
         {entry.last_movement ? <Section title={entry.action === 'movement_recorded' ? 'Recorded observation' : 'Last observation at this version'}><Facts items={[
           { label: 'Movement', value: entry.last_movement.direction === 'in' ? 'Arrival' : 'Exit' },
           { label: 'People observed', value: String(entry.last_movement.observed_count) },

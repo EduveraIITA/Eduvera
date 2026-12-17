@@ -10,10 +10,10 @@ import { NativePlaceCreate } from './CanonicalSpaceCreate';
 import type { useGateCommand } from '../lib/gate-command';
 import { apiFetch } from '../lib/api';
 import { useApi } from '../lib/query';
-import { visitEditorBody } from '../lib/visit-editor';
+import { moveVisitTimeToZone, visitDraftInstant, visitEditorBody } from '../lib/visit-editor';
 import { useOperationContext } from '../lib/use-operation-context';
 import { useOperationClock } from '../lib/use-operation-clock';
-import { diningFold, diningInput, diningInstant } from '../../../packages/contracts/src/dining-time';
+import { diningFold, diningInput } from '../../../packages/contracts/src/dining-time';
 import { ScreenBack, useScreenExitGuard } from '../ui/BackNavigation';
 import { Alert } from '../ui/Alert';
 import { ChoiceMenu, ControlButton, Facts } from '../ui/DomainControls';
@@ -26,12 +26,38 @@ import type { VisitTimeWindow } from '../lib/visit-place-presentation';
 export function GateVisitEditor({href,root,initial:incoming,write,onClose}:{href:string;root:string;initial?:ArrangedVisit;write:ReturnType<typeof useGateCommand>;onClose():void}){
  const initial=useRef(incoming).current, { schoolId } = useSession();
  const [creatingPlace, setCreatingPlace] = useState(false);
+ const [boundZone, setBoundZone] = useState(''), [clockNotice, setClockNotice] = useState('');
  const clock=useOperationClock(`${root}/edit/${initial?.id??'new'}`),capture=useOperationContext(`${root}/edit/${initial?.id??'new'}`),[current,setCurrent]=useState(initial),[mode,setMode]=useState<'person'|'guest'>(initial?.person?'person':'guest'),[person,setPerson]=useState(initial?.person??null),[guest,setGuest]=useState(initial?.guest_name??''),[party,setParty]=useState(String(initial?.party_size??1)),[title,setTitle]=useState(initial?.title??''),[start,setStart]=useState(''),[end,setEnd]=useState(''),[startFold,setStartFold]=useState(''),[endFold,setEndFold]=useState(''),[place,setPlace]=useState(initial?.place??null),[contact,setContact]=useState(initial?.contact??null),[choosing,setChoosing]=useState<'person'|'contact'|'place'|null>(null),[error,setError]=useState(''),[preparing,setPreparing]=useState(false),pending=useRef(false);
- const params=new URLSearchParams({...person?{person_id:person.id}:{},...contact?{contact_person_id:contact.id}:{},...place?{[place.kind==='campus'?'campus_id':'place_id']:place.id}:{}}),options=useApi<VisitOptions>(`${root}/options/?${params}`),responsible=contact??(options.data?.actor?{id:options.data.actor.person_id,label:options.data.actor.label,revision:options.data.actor.revision}:null),zone=options.data?.timezone??'';
+ const params=new URLSearchParams({...person?{person_id:person.id}:{},...contact?{contact_person_id:contact.id}:{},...place?{[place.kind==='campus'?'campus_id':'place_id']:place.id}:{}}),options=useApi<VisitOptions>(`${root}/options/?${params}`),responsible=contact??(options.data?.actor?{id:options.data.actor.person_id,label:options.data.actor.label,revision:options.data.actor.revision}:null),zone=place ? options.data?.destination_clock?.timezone ?? options.data?.timezone ?? '' : '';
+ const timingReady = !!zone && zone === boundZone && !options.error;
  const noPlaces = options.isSuccess && !options.error && !place && !options.data.places.length && !options.data.pagination.places_has_more;
  const setup = useApi<InstitutionSetup>(noPlaces && schoolId ? `/api/v1/schools/${encodeURIComponent(schoolId)}/institution-setup/` : null);
  const canCreatePlace = !!schoolId && setup.isSuccess && !setup.error && setup.data.school.id === schoolId;
- useEffect(()=>{try{if(zone&&(initial||clock.now)){setStart(v=>v||diningInput(initial?.starts_at??clock.now,zone));setStartFold(v=>v||(initial?diningFold(initial.starts_at,zone):''));if(initial){setEnd(v=>v||diningInput(initial.ends_at,zone));setEndFold(v=>v||diningFold(initial.ends_at,zone));}}}catch{setError('The campus timezone could not be verified.');}},[zone,clock.now]);
+ useEffect(() => {
+  if (!zone || zone === boundZone || (!initial && !clock.now)) return;
+  try {
+   if (boundZone) {
+    const nextStart = moveVisitTimeToZone(start, startFold, boundZone, zone, initial?.starts_at);
+    const nextEnd = moveVisitTimeToZone(end, endFold, boundZone, zone, initial?.ends_at);
+    setStart(nextStart.value); setStartFold(nextStart.fold);
+    setEnd(nextEnd.value); setEndFold(nextEnd.fold);
+    const cleared = (start && !nextStart.value) || (end && !nextEnd.value);
+    setClockNotice(cleared ? 'The destination time zone changed. Choose the incomplete times again.'
+      : 'The destination time zone changed. The entered times were converted to the new local clock.');
+   } else {
+    setStart(diningInput(initial?.starts_at ?? clock.now, zone));
+    setStartFold(initial ? diningFold(initial.starts_at, zone) : '');
+    if (initial) {
+     setEnd(diningInput(initial.ends_at, zone));
+     setEndFold(diningFold(initial.ends_at, zone));
+     if (initial.schedule_timezone && initial.schedule_timezone !== zone) {
+      setClockNotice('The destination now uses a different time zone. The saved visit times are shown in its current local clock.');
+     }
+    }
+   }
+   setBoundZone(zone);
+  } catch { setError('The destination time zone could not be verified.'); }
+ }, [zone, boundZone, clock.now, initial, start, end, startFold, endFold]);
  const dirty=title!==(initial?.title??'')||guest!==(initial?.guest_name??'')||person?.id!==initial?.person?.id||party!==String(initial?.party_size??1)||!!end&&!initial||!!initial&&!!zone&&(start!==diningInput(initial.starts_at,zone)||end!==diningInput(initial.ends_at,zone)||startFold!==diningFold(initial.starts_at,zone)||endFold!==diningFold(initial.ends_at,zone))||place?.id!==initial?.place.id||place?.kind!==initial?.place.kind||contact?.id!==initial?.contact.id;
  useScreenExitGuard({blocked:write.busy||preparing,dirty:!write.pending&&dirty,onLeave:onClose});
  const mounted=useRef(false);
@@ -56,8 +82,14 @@ export function GateVisitEditor({href,root,initial:incoming,write,onClose}:{href
     source=latest.visit;
    }
    const latest=await apiFetch<VisitOptions>(`${root}/options/?${params}`);assertCurrent();
-   if(latest.timezone!==zone)throw new Error('The campus timezone changed. Review these hours before saving.');
-   const body=visitEditorBody(source,{mode,person,guest,party,title,startsAt:diningInstant(start,zone,startFold),endsAt:diningInstant(end,zone,endFold),place,contact:responsible},latest),commandId=Crypto.randomUUID();
+   if (!timingReady || (latest.destination_clock?.timezone ?? latest.timezone) !== zone ||
+     latest.destination_clock?.campus_id !== options.data?.destination_clock?.campus_id) {
+    await options.refetch();assertCurrent();
+    throw new Error('The destination time zone changed. Review the visit times before saving.');
+   }
+   const body=visitEditorBody(source,{mode,person,guest,party,title,
+     startsAt:visitDraftInstant(start,zone,startFold,initial?.starts_at),endsAt:visitDraftInstant(end,zone,endFold,initial?.ends_at),
+     place,contact:responsible},latest),commandId=Crypto.randomUUID();
    assertCurrent();
    await write.run({path:source?`${root}/${source.id}/update/`:`${root}/`,body:JSON.stringify({...body,command_id:commandId}),commandId,visitId:source?.id??commandId,label:source?'Visit changes confirmed.':'Visit arrangement confirmed.'});
   }catch(cause){
@@ -69,7 +101,7 @@ export function GateVisitEditor({href,root,initial:incoming,write,onClose}:{href
  useEffect(()=>{scrollToTop();},[scrollToTop]);
  useEffect(()=>{if(choosing)scrollToTop();},[choosing,scrollToTop]);
  // Replace the form body while choosing; its draft and operation owner stay mounted.
- let visitWindow:VisitTimeWindow|undefined;try{if(start&&end&&zone)visitWindow={startsAt:diningInstant(start,zone,startFold),endsAt:diningInstant(end,zone,endFold),timezone:zone};}catch{}
+ let visitWindow:VisitTimeWindow|undefined;try{if(start&&end&&timingReady)visitWindow={startsAt:visitDraftInstant(start,zone,startFold,initial?.starts_at),endsAt:visitDraftInstant(end,zone,endFold,initial?.ends_at),timezone:zone};}catch{}
  async function selectCreatedPlace(space: CampusSpace) {
    setCreatingPlace(false);
    if (!mounted.current || pending.current) return;
@@ -98,7 +130,7 @@ export function GateVisitEditor({href,root,initial:incoming,write,onClose}:{href
   {current&&current.revision!==initial?.revision?<Section title="Current saved plan"><Notice message="Another change was saved while you were editing. Compare this saved plan with your entries below before saving your reviewed changes."/><Facts items={[
    {label:'Visitors',value:current.person?.label??current.guest_name??current.guest_label},
    {label:'Purpose',value:current.title},{label:'People expected',value:String(current.party_size)},
-   {label:'Starts',value:gateSharedVisitTime(current.starts_at,zone)},{label:'Ends',value:gateSharedVisitTime(current.ends_at,zone)},
+   {label:'Starts',value:gateSharedVisitTime(current.starts_at,current.schedule_timezone ?? options.data.timezone)},{label:'Ends',value:gateSharedVisitTime(current.ends_at,current.schedule_timezone ?? options.data.timezone)},
    {label:'Destination',value:visitPlaceCaption(current.place)},{label:'Campus contact',value:current.contact.label},
   ]}/></Section>:null}
   <Section title="Visitors"><ChoiceMenu label="Visitor identity" showLabel value={mode} options={[{value:'guest',label:'Guest or group'},{value:'person',label:'Campus person'}]} disabled={locked||identityLocked} onChange={value=>setMode(value as typeof mode)}/>
@@ -106,7 +138,6 @@ export function GateVisitEditor({href,root,initial:incoming,write,onClose}:{href
    <Field label="Visit purpose" value={title} onChangeText={setTitle} placeholder="e.g. Campus tour" maxLength={160} editable={!locked}/><Field label="People expected" value={party} onChangeText={setParty} keyboardType="number-pad" maxLength={5} editable={!locked}/>
    {identityLocked?<Notice message="Guest identity stays with recorded movement. Updating the expected count does not change earlier observations."/>:null}
   </Section>
-  <Section title="Schedule"><DiningCampusTimeField grouped label="Starts" value={start} onChange={setStart} timezone={zone} fold={startFold} onFold={setStartFold} disabled={locked}/><DiningCampusTimeField grouped label="Ends" value={end} onChange={setEnd} timezone={zone} fold={endFold} onFold={setEndFold} disabled={locked}/></Section>
   <Section title="Meeting"><ListGroup inset><Row title="Destination" icon="building" variant="plain" detail={place ? visitPlaceCaption(place) : 'Choose a place'} onPress={locked?undefined:()=>setChoosing('place')}/><Row title="Campus contact" icon="person" variant="plain" separator detail={responsible?.label??'Choose a person'} onPress={locked?undefined:()=>setChoosing('contact')}/></ListGroup>
     {noPlaces ? <><DomainText>{options.data.campuses?.length
       ? 'Choose a campus or add a named meeting place.'
@@ -114,9 +145,15 @@ export function GateVisitEditor({href,root,initial:incoming,write,onClose}:{href
         ? 'Checking who can add a meeting place…' : 'Ask a campus administrator to add a meeting place.'}</DomainText>
       {canCreatePlace ? <ControlButton title="Create a place" disabled={locked} onPress={() => setCreatingPlace(true)} /> : null}</> : null}
   </Section>
+  {place ? <Section title="Schedule">
+    {timingReady ? <>{clockNotice ? <Notice message={clockNotice} /> : null}
+      <DiningCampusTimeField grouped label="Starts" value={start} onChange={setStart} timezone={zone} fold={startFold} onFold={setStartFold} disabled={locked}/>
+      <DiningCampusTimeField grouped label="Ends" value={end} onChange={setEnd} timezone={zone} fold={endFold} onFold={setEndFold} disabled={locked}/>
+    </> : <Loading label="Checking the destination time zone…" />}
+  </Section> : null}
   <Notice message="This is a planned visit. It does not grant entry, reserve a room, record attendance or create a visitor account."/>
   {error?<><Notice tone="warning" message={error}/>{initial?<ControlButton title="Review current visit with these entries" disabled={locked} onPress={()=>void save(true)}/>:null}</>:null}
-  <Button title={initial?current?.revision!==initial.revision?'Save reviewed visit changes':'Save visit changes':'Confirm visit'} busy={preparing||write.busy} disabled={locked||!end||!start||!place||!responsible||!title.trim()||mode==='guest'&&!guest.trim()||mode==='person'&&!person} onPress={()=>void save()}/>
+  <Button title={initial?current?.revision!==initial.revision?'Save reviewed visit changes':'Save visit changes':'Confirm visit'} busy={preparing||write.busy} disabled={locked||!timingReady||!end||!start||!place||!responsible||!title.trim()||mode==='guest'&&!guest.trim()||mode==='person'&&!person} onPress={()=>void save()}/>
  </>}{clock.error?<Notice tone="warning" message={clock.error}/>:null}</View>;
 
 }

@@ -1,0 +1,36 @@
+{
+  "checkpoint": "Arrange visit uses the reviewed destination time zone",
+  "environment": "Current Expo web and compiled application with isolated PostgreSQL and synthetic accounts",
+  "baseline": "The prior options response supplied UTC for both the Honolulu campus and its reception room.",
+  "tests": {
+    "backend": {
+      "passed": 30,
+      "files": 5,
+      "skippedSimulationRuntime": 2
+    },
+    "mobile": {
+      "passed": 2407
+    },
+    "browser": {
+      "passed": true,
+      "receipt": "browser-receipt.json"
+    }
+  },
+  "checksPassed": [
+    "Backend and mobile type checks",
+    "Backend build",
+    "Expo web export",
+    "Migration 370 and no-op repeat"
+  ],
+  "verified": [
+    "Campus and room choices use the zone of their exact active destination. Server validation refuses a stale destination clock.",
+    "Entering 09:00 in Honolulu saves 19:00 UTC and reloads as 09:00 in Honolulu.",
+    "Changing the destination to Kathmandu changes the displayed date and time while preserving the instant. Returning to Honolulu restores the original display.",
+    "The manager read, immutable revision, shared organiser views, invitation preview and registered visitor read consistently expose the accepted clock.",
+    "Older visits retain their original instants and institution display fallback. Later campus time zone changes and unrelated updates preserve the accepted visit clock."
+  ],
+  "remaining": [
+    "Native runtime, final cross-role journeys and broader multi-site operations acceptance remain open. Simulation is excluded."
+  ],
+  "preview": "The existing 8082 preview stayed on its prior build. Browser verification used loopback with isolated data."
+}

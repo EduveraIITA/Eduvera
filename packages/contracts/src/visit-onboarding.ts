@@ -65,6 +65,6 @@ export interface VisitParticipantView {
 }
 export interface VisitParticipantList {
   timezone: string;
-  visits: Array<{ id: string; title: string; state: 'confirmed' | 'cancelled'; starts_at: string; ends_at: string; href: string }>;
+  visits: Array<{ id: string; title: string; state: 'confirmed' | 'cancelled'; starts_at: string; ends_at: string; schedule_timezone?: string; href: string }>;
   pagination: { page: number; page_size: number; total: number; total_pages: number };
 }

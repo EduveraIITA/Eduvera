@@ -5,7 +5,7 @@ import type { VisitPerson, VisitPlace } from './visitApi';
 
 export interface SharedVisit {
   id: string; revision: number; title: string; guest_label: string; party_size: number;
-  starts_at: string; ends_at: string; state: "confirmed" | "cancelled";
+  starts_at: string; ends_at: string; schedule_timezone?: string | null; state: "confirmed" | "cancelled";
   place: VisitPlace; contact: { label: string };
 }
 
@@ -13,7 +13,7 @@ export interface VisitQuestionEntry { id: string; kind: "question" | "reply"; no
 
 export interface VisitQuestion { id: string; revision: number; state: "waiting_for_review" | "answered" | "withdrawn"; entries: VisitQuestionEntry[]; entries_has_more: boolean }
 
-export interface SharedVisitChange { revision: number; recorded_at: string; title: string; starts_at: string; ends_at: string; state: SharedVisit["state"]; party_size: number; place_label: string; contact_label: string }
+export interface SharedVisitChange { revision: number; recorded_at: string; title: string; starts_at: string; ends_at: string; schedule_timezone?: string | null; state: SharedVisit["state"]; party_size: number; place_label: string; contact_label: string }
 
 export interface SharedVisitDetail {
   timezone: string;

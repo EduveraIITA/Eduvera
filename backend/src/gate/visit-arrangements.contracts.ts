@@ -18,6 +18,7 @@ export const visitArrangementInput = visitCommand.extend({
   campus_id: z.uuid().nullable().optional(),
   contact_person_id: z.uuid(),
   contact_revision: z.number().int().positive(),
+  destination_clock: z.object({ campus_id: z.uuid(), timezone: z.string().min(1).max(80) }).strict().optional(),
 }).strict().superRefine((value, context) => {
   if (value.person_id ? value.guest_name !== null || value.person_revision === null : value.guest_name === null || value.person_revision !== null)
     context.addIssue({ code: 'custom', path: ['person_id'], message: 'Choose one existing person or enter a guest name.' });
@@ -47,7 +48,7 @@ export const visitOptionsInput = z.object({
   contact_person_id: z.uuid().optional(),
   place_id: z.uuid().optional(),
   campus_id: z.uuid().optional(),
-}).strict();
+}).strict().refine(value => !(value.place_id && value.campus_id), 'Choose one visit destination.');
 
 export type VisitArrangementInput = z.infer<typeof visitArrangementInput>;
 export type VisitMovementInput = z.infer<typeof visitMovementInput>;

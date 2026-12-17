@@ -182,6 +182,11 @@ approved full-day or half-day leave interval in the institution’s clock, inclu
 activities in another time zone. Multi-site operations and final cross-role
 acceptance remain under review.
 
+Arrange visit uses the selected room or campus clock. The server rechecks
+that destination at confirmation. It records the reviewed clock and exact
+instants for manager, organiser and visitor views, while older plans keep
+their accepted times and display fallback.
+
 The two [phone-sized reviews and regression evidence](../VERIFICATION.md#international-institution-setup)
 are synthetic. Remaining acceptance covers school, coaching, university and vocational
 staff using their own task vocabulary and supported data imports. It also covers broader

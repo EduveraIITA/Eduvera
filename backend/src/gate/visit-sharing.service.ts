@@ -78,7 +78,7 @@ export class VisitSharingService {
     const contact = people.find(person => person.id === visit.contact_person_id)!;
     const guest = people.find(person => person.id === visit.person_id);
     return { id: visit.id, revision: visit.revision, title: visit.title, guest_label: guest ? label(guest.first_name, guest.last_name) : visit.guest_name!,
-      party_size: visit.party_size, starts_at: iso(visit.starts_at), ends_at: iso(visit.ends_at), state: visit.state, place,
+      party_size: visit.party_size, starts_at: iso(visit.starts_at), ends_at: iso(visit.ends_at), schedule_timezone: visit.schedule_timezone, state: visit.state, place,
       contact: { label: label(contact.first_name, contact.last_name) } };
   }
   private async reader(tx: Tx, user: AuthUser, school: string, visit: Visit) {
@@ -104,6 +104,7 @@ export class VisitSharingService {
         owner: { label: owner.label, available: owner.available }, can_ask: organiser && owner.available, can_reply: answering && question?.state === 'waiting_for_review' },
       changes: versions.slice(0, 25).map(version => { const source = version.snapshot as Record<string, unknown>; return { revision: version.revision, action: version.action,
         recorded_at: iso(version.recorded_at), title: source.title as string, starts_at: iso(source.starts_at as string), ends_at: iso(source.ends_at as string),
+        schedule_timezone: typeof source.schedule_timezone === 'string' ? source.schedule_timezone : null,
         state: source.state as Visit['state'], party_size: source.party_size as number, place_label: version.place_label, contact_label: version.contact_label }; }),
       changes_has_more: versions.length > 25,
       question: question ? { id: question.id, revision: question.revision, state: question.state,

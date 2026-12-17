@@ -24,15 +24,25 @@ describe.runIf(enabled)('Current compiled visitor registration through ordinary 
     const password = 'Synthetic-Registration-Owner-2026!', f = await createVisitGuestFixture(db, { passwordHash: await hashPassword(password) });
     await app.start(source, { compiledRoot: process.env.VISIT_ONBOARDING_HTTP_COMPILED_ROOT!, publicUrl: 'https://visit-onboarding.example.test' });
     const manager = app.session(); await manager.login(f.user.email, password, f.schoolId);
-    const root = `/api/v1/gate/schools/${f.schoolId}/visit-arrangements`, command = { command_id: randomUUID(), expected_revision: 0, expected_visit_revision: 1, action: 'issue', ends_at: visitGuestLater(f.now, 300) };
+    const root = `/api/v1/gate/schools/${f.schoolId}/visit-arrangements`;
+    const campus = await manager.json<{ id: string }>(`/api/v1/schools/${f.schoolId}/institution-setup/campuses/`, 'POST', {
+      name: 'Perth Campus', code: 'VISITOR-PERTH', campus_type: 'branch', timezone: 'Australia/Perth',
+    });
+    const updated = await manager.json<{ visit: { revision: number; starts_at: string } }>(`${root}/${f.visit.id}/update/`, 'POST',
+      f.visitInput({ command_id: randomUUID(), expected_revision: 1, place_id: null, campus_id: campus.id,
+        destination_clock: { campus_id: campus.id, timezone: 'Australia/Perth' } }));
+    const visitRevision = updated.visit.revision;
+    const command = { command_id: randomUUID(), expected_revision: 0, expected_visit_revision: visitRevision, action: 'issue', ends_at: visitGuestLater(f.now, 300) };
     const issued = await manager.json<{ join_url: string; current: { id: string } }>(`${root}/${f.visit.id}/onboarding-link/`, 'POST', command);
     const token = new URLSearchParams(new URL(issued.join_url).hash.slice(1)).get('token')!;
-    const revealed = await manager.request(`${root}/${f.visit.id}/onboarding-link/reveal/`, 'POST', { expected_revision: 1, expected_visit_revision: 1 });
+    const revealed = await manager.request(`${root}/${f.visit.id}/onboarding-link/reveal/`, 'POST', { expected_revision: 1, expected_visit_revision: visitRevision });
     expect(revealed.headers.get('cache-control')).toContain('no-store'); expect((await revealed.json() as { join_url: string }).join_url).toBe(issued.join_url);
     const anonymous = app.session();
     expect((await anonymous.request('/api/v1/auth/visit-onboarding/preview/', 'POST', { token }, false)).status).toBe(403);
     const preview = await anonymous.request('/api/v1/auth/native/visit-onboarding/preview/', 'POST', { token }, false); expect(preview.status).toBe(200);
-    expect(preview.headers.get('cache-control')).toContain('no-store'); expect(await preview.json()).not.toHaveProperty('question');
+    expect(preview.headers.get('cache-control')).toContain('no-store'); const invite = await preview.json();
+    expect(invite).toMatchObject({ timezone: 'Australia/Perth', visit: { starts_at: updated.visit.starts_at } });
+    expect(invite).not.toHaveProperty('question');
 
     // A synthetic independent mailbox exercises the owning proof/account service;
     // it is not seeded into a challenge or returned by a public endpoint.
@@ -50,8 +60,9 @@ describe.runIf(enabled)('Current compiled visitor registration through ordinary 
     expect(accepted).toMatchObject({ school_id: f.schoolId, visit_id: f.visit.id });
     expect(await visitor.json('/api/v1/auth/visit-onboarding/join/', 'POST', join)).toMatchObject({ registration_id: accepted.registration_id, replayed: true });
     await visitor.json('/api/v1/auth/active-school/', 'POST', { school_id: f.schoolId });
-    const list = await visitor.json<{ visits: Array<{ id: string }> }>(`${root}/registered/`); expect(list.visits.map(item => item.id)).toEqual([f.visit.id]);
-    const own = await visitor.json(`${root}/${f.visit.id}/participant/`); expect(own).toMatchObject({ entry_permission: false, presence_confirmed: false }); expect(own).not.toHaveProperty('question');
+    const list = await visitor.json(`${root}/registered/`);
+    expect(list).toMatchObject({ visits: [{ id: f.visit.id, starts_at: updated.visit.starts_at, schedule_timezone: 'Australia/Perth' }] });
+    const own = await visitor.json(`${root}/${f.visit.id}/participant/`); expect(own).toMatchObject({ timezone: 'Australia/Perth', visit: { starts_at: updated.visit.starts_at }, entry_permission: false, presence_confirmed: false }); expect(own).not.toHaveProperty('question');
     const workspace = await visitor.json<{ areas: Array<{ capabilities: string[]; surfaces: Array<{ href: string }> }> }>('/api/v1/workspace/');
     expect(workspace.areas.flatMap(area => area.capabilities)).toContain('gate.visits.registered');
     expect(workspace.areas.flatMap(area => area.capabilities)).not.toContain('gate.manage');
@@ -59,7 +70,7 @@ describe.runIf(enabled)('Current compiled visitor registration through ordinary 
       `/api/v1/schools/${f.schoolId}/people/participants/`, `/api/v1/schools/${f.schoolId}/campus-scenes/`]) expect((await visitor.request(path)).status).toBe(403);
     expect([403, 404]).toContain((await visitor.request(`${root}/${f.visit.id}/shared/`)).status);
     expect([403, 404]).toContain((await visitor.request(`${root}/${f.visit.id}/shared/questions/`, 'POST', { command_id: randomUUID(), expected_revision: 0, share_id: issued.current.id, note: 'Not an organiser.' })).status);
-    await manager.json(`${root}/${f.visit.id}/onboarding-link/`, 'POST', { command_id: randomUUID(), expected_revision: 1, expected_visit_revision: 1, action: 'revoke' });
+    await manager.json(`${root}/${f.visit.id}/onboarding-link/`, 'POST', { command_id: randomUUID(), expected_revision: 1, expected_visit_revision: visitRevision, action: 'revoke' });
     expect((await visitor.json<{ visits: unknown[] }>(`${root}/registered/`)).visits).toEqual([]);
     expect((await visitor.request(`${root}/${f.visit.id}/participant/`)).status).toBe(404);
   }, 120_000);

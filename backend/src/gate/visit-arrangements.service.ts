@@ -22,12 +22,12 @@ type CountCorrection = {movement_id:string;reason:string};
 type CountCorrectionReceipt = {movement_id:string;observed_count:number;direction:'in'|'out';revision:number};
 type Action = GateVisitArrangementRevisionTable['action'];
 type PersonChoice = { id: string; label: string; revision: number; avatar_url: string };
-type PlaceChoice = { id: string; label: string; kind: string; campus_label: string; location_label: string; campus_id: string; parent_space_id: string | null };
+type PlaceChoice = { id: string; label: string; kind: string; campus_label: string; location_label: string; campus_id: string; parent_space_id: string | null; timezone: string };
 const currentVisitPlaces = sql`FROM campus_spaces space
   JOIN institution_campuses campus ON campus.id=space.campus_id AND campus.school_id=space.school_id`;
 const visitPlaceColumns = sql`space.id,space.name AS label,space.kind,campus.name AS campus_label,
-  ${visitDestinationCaption} AS location_label,space.campus_id,space.parent_space_id`;
-const physicalVisitPlace = sql`space.status='active' AND space.kind<>'virtual' AND campus.status='active'`;
+  ${visitDestinationCaption} AS location_label,space.campus_id,space.parent_space_id,campus.timezone`;
+const physicalVisitPlace = sql`space.status='active' AND space.kind<>'virtual' AND campus.status='active' AND campus.campus_type<>'virtual'`;
 const label = (first: string, last: string) => `${first} ${last}`.trim();
 const iso = (value: Date | string | null) => value === null ? null : new Date(value).toISOString();
 const handler = 'gate.visit-arrangements.v1';
@@ -83,16 +83,23 @@ export class VisitArrangementsService {
   }
 
   private async campus(tx: Tx, school: string, id: string) {
-    const row = await tx.selectFrom('institution_campuses').select(['id','name']).where('school_id','=',school).where('id','=',id).where('status','=','active').where('campus_type','!=','virtual').forShare().executeTakeFirst();
+    const row = await tx.selectFrom('institution_campuses').select(['id','name','timezone']).where('school_id','=',school).where('id','=',id).where('status','=','active').where('campus_type','!=','virtual').forShare().executeTakeFirst();
     if (!row) throw new UnprocessableEntityException('Choose a current physical campus.');
-    return { id: row.id, label: row.name, kind: 'campus', campus_label: row.name };
+    return { id: row.id, label: row.name, kind: 'campus', campus_label: row.name, campus_id: row.id, timezone: row.timezone };
   }
 
   private async validateReferences(tx: Tx, school: string, input: VisitArrangementInput) {
     if (input.person_id) await this.person(tx, school, input.person_id, input.person_revision!);
     await this.person(tx, school, input.contact_person_id, input.contact_revision);
-    if(input.place_id) await this.place(tx, school, input.place_id);
-    else await this.campus(tx, school, input.campus_id!);
+    const destination = input.place_id
+      ? await this.place(tx, school, input.place_id)
+      : await this.campus(tx, school, input.campus_id!);
+    if (input.destination_clock && (
+      input.destination_clock.campus_id !== destination.campus_id || input.destination_clock.timezone !== destination.timezone
+    )) {
+      throw new ConflictException({ code: 'visit_destination_clock_changed', message: 'The destination time zone changed. Review the visit times before saving.' });
+    }
+    return input.destination_clock ? destination.timezone : null;
   }
 
   private async summaries(tx: Tx, school: string, visits: Visit[]) {
@@ -109,7 +116,7 @@ export class VisitArrangementsService {
       person: visit.person_id ? person(visit.person_id) : null,
       guest_name: visit.guest_name,
       guest_label: visit.person_id ? person(visit.person_id).label : visit.guest_name!,
-      party_size: visit.party_size, starts_at: iso(visit.starts_at)!, ends_at: iso(visit.ends_at)!,
+      party_size: visit.party_size, starts_at: iso(visit.starts_at)!, ends_at: iso(visit.ends_at)!, schedule_timezone: visit.schedule_timezone,
       place: destinations.get(visit.id)!, contact: person(visit.contact_person_id),
       state: visit.state, created_at: iso(visit.created_at)!, updated_at: iso(visit.updated_at)!, cancelled_at: iso(visit.cancelled_at),
       last_movement: visit.last_movement_direction ? {
@@ -136,6 +143,7 @@ export class VisitArrangementsService {
           title: source.title as string, guest_name: source.guest_name as string | null, person_id: source.person_id as string | null,
           guest_label: version.guest_label, place_label: version.place_label, contact_label: version.contact_label,
           party_size: source.party_size as number, starts_at: iso(source.starts_at as string)!, ends_at: iso(source.ends_at as string)!,
+          schedule_timezone: typeof source.schedule_timezone === 'string' ? source.schedule_timezone : null,
           place_id: source.place_id as string | null, campus_id: (source.destination_campus_id as string | null) ?? null, contact_person_id: source.contact_person_id as string, state: source.state as Visit['state'],
           last_movement: source.last_movement_direction ? { direction: source.last_movement_direction as 'in' | 'out', occurred_at: iso(source.last_movement_at as string)!, observed_count: source.last_movement_count as number } : null,
           ...(version.corrected_movement_command_id ? { correction: {movement_id:version.corrected_movement_command_id,reason:version.correction_reason!} } : {}),
@@ -183,13 +191,15 @@ export class VisitArrangementsService {
         AND(${input.q === ''} OR ${visitDestinationCaption} ILIKE ${pattern} ESCAPE '\\')
         ORDER BY space.name,space.id LIMIT 26 OFFSET ${offset}`.execute(tx)).rows;
       const placesMore = places.length > 25;
-      if (input.place_id && !places.some(row => row.id === input.place_id)) places.push(await this.place(tx, school, input.place_id));
+      const selectedPlace = input.place_id ? await this.place(tx, school, input.place_id) : null;
+      if (selectedPlace && !places.some(row => row.id === selectedPlace.id)) places.push(selectedPlace);
       const campuses = await tx.selectFrom('institution_campuses').select(['id','name']).where('school_id','=',school).where('status','=','active').where('campus_type','!=','virtual').orderBy('name').execute();
-      if(input.campus_id) await this.campus(tx, school, input.campus_id);
+      const destination = selectedPlace ?? (input.campus_id ? await this.campus(tx, school, input.campus_id) : null);
       const self = await this.person(tx, school, actor.person_id), campus = await tx.selectFrom('schools').select('timezone').where('id', '=', school).executeTakeFirstOrThrow();
       const choices = [...people.slice(0, 25), ...people.slice(25).filter(row => row.id === input.person_id || row.id === input.contact_person_id)];
       const accounts = await this.identities.listPersonAccountStates(tx, { school_id: school, person_ids: choices.map(person => person.id), at: executionNow().toISOString() });
-      return { actor: { person_id: actor.person_id, label: actor.label, revision: self.revision }, people: choices.map(person => ({ ...person, has_app_access: accounts.some(account => account.person_id === person.id && account.account_state === 'active') })), campuses: campuses.map(row=>({id:row.id,label:row.name,kind:'campus',campus_label:row.name})), places: [...places.slice(0, 25), ...places.slice(25).filter(row => row.id === input.place_id)], pagination: { page: input.page, page_size: 25, people_has_more: peopleMore, places_has_more: placesMore }, timezone: campus.timezone };
+      return { actor: { person_id: actor.person_id, label: actor.label, revision: self.revision }, people: choices.map(person => ({ ...person, has_app_access: accounts.some(account => account.person_id === person.id && account.account_state === 'active') })), campuses: campuses.map(row=>({id:row.id,label:row.name,kind:'campus',campus_label:row.name})), places: [...places.slice(0, 25), ...places.slice(25).filter(row => row.id === input.place_id)], pagination: { page: input.page, page_size: 25, people_has_more: peopleMore, places_has_more: placesMore }, timezone: campus.timezone,
+        destination_clock: destination ? { campus_id: destination.campus_id, timezone: destination.timezone } : null };
     });
   }
 
@@ -281,9 +291,9 @@ export class VisitArrangementsService {
       const prepared = await this.prepare(tx, user, actor, { id: input.command_id, school_id: school, revision: existing?.revision ?? 0 }, 'arranged', input);
       if (prepared.replay) return this.detailIn(tx, await this.visit(tx, school, input.command_id));
       if (input.expected_revision !== 0 || existing) throw new ConflictException('This visit was already arranged. Open its current record.');
-      await this.validateReferences(tx, school, input);
+      const scheduleTimezone = await this.validateReferences(tx, school, input);
       const at = executionNow();
-      const visit = await tx.insertInto('gate_visit_arrangements').values({ id: input.command_id, school_id: school, person_id: input.person_id, guest_name: input.guest_name, party_size: input.party_size, title: input.title, starts_at: new Date(input.starts_at), ends_at: new Date(input.ends_at), place_id: input.place_id, destination_campus_id: input.campus_id ?? null, contact_person_id: input.contact_person_id, state: 'confirmed', revision: 1, created_by_person_id: actor.person_id, created_by_user_id: user.id, updated_by_person_id: actor.person_id, updated_by_user_id: user.id, created_at: at, updated_at: at, cancelled_at: null, last_movement_direction: null, last_movement_at: null, last_movement_count: null, last_movement_command_id: null, last_command_id: prepared.prepared.command_id, last_domain_event_id: null }).returningAll().executeTakeFirstOrThrow();
+      const visit = await tx.insertInto('gate_visit_arrangements').values({ id: input.command_id, school_id: school, person_id: input.person_id, guest_name: input.guest_name, party_size: input.party_size, title: input.title, starts_at: new Date(input.starts_at), ends_at: new Date(input.ends_at), schedule_timezone: scheduleTimezone, place_id: input.place_id, destination_campus_id: input.campus_id ?? null, contact_person_id: input.contact_person_id, state: 'confirmed', revision: 1, created_by_person_id: actor.person_id, created_by_user_id: user.id, updated_by_person_id: actor.person_id, updated_by_user_id: user.id, created_at: at, updated_at: at, cancelled_at: null, last_movement_direction: null, last_movement_at: null, last_movement_count: null, last_movement_command_id: null, last_command_id: prepared.prepared.command_id, last_domain_event_id: null }).returningAll().executeTakeFirstOrThrow();
       await this.finish(tx, user, actor, visit, 'arranged', prepared.prepared, null);
       return this.detailIn(tx, await this.visit(tx, school, visit.id));
     });
@@ -298,8 +308,11 @@ export class VisitArrangementsService {
       if (old.state !== 'confirmed') throw new UnprocessableEntityException('A cancelled visit cannot be changed. Arrange a new visit instead.');
       if (old.last_movement_command_id && (input.person_id !== old.person_id || input.guest_name !== old.guest_name))
         throw new UnprocessableEntityException('Arrival or departure was already recorded for this party. Arrange a separate visit for a different person or group.');
-      await this.validateReferences(tx, school, input);
-      const visit = await tx.updateTable('gate_visit_arrangements').set({ person_id: input.person_id, guest_name: input.guest_name, party_size: input.party_size, title: input.title, starts_at: new Date(input.starts_at), ends_at: new Date(input.ends_at), place_id: input.place_id, destination_campus_id: input.campus_id ?? null, contact_person_id: input.contact_person_id, revision: old.revision + 1, updated_at: executionNow(), updated_by_person_id: actor.person_id, updated_by_user_id: user.id, last_command_id: prepared.prepared.command_id }).where('school_id', '=', school).where('id', '=', id).returningAll().executeTakeFirstOrThrow();
+      const reviewedTimezone = await this.validateReferences(tx, school, input);
+      const unchangedSchedule = old.place_id === input.place_id && old.destination_campus_id === (input.campus_id ?? null)
+        && iso(old.starts_at) === input.starts_at && iso(old.ends_at) === input.ends_at;
+      const scheduleTimezone = unchangedSchedule ? old.schedule_timezone : reviewedTimezone;
+      const visit = await tx.updateTable('gate_visit_arrangements').set({ person_id: input.person_id, guest_name: input.guest_name, party_size: input.party_size, title: input.title, starts_at: new Date(input.starts_at), ends_at: new Date(input.ends_at), schedule_timezone: scheduleTimezone, place_id: input.place_id, destination_campus_id: input.campus_id ?? null, contact_person_id: input.contact_person_id, revision: old.revision + 1, updated_at: executionNow(), updated_by_person_id: actor.person_id, updated_by_user_id: user.id, last_command_id: prepared.prepared.command_id }).where('school_id', '=', school).where('id', '=', id).returningAll().executeTakeFirstOrThrow();
       await this.finish(tx, user, actor, visit, 'changed', prepared.prepared, old.last_domain_event_id);
       return this.detailIn(tx, await this.visit(tx, school, id));
     });

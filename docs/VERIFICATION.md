@@ -824,9 +824,25 @@ draft and revision available for correction. Eight backend suites passed
 The follow-on visit audit found that both campus and room choices in Honolulu
 return the institution’s UTC clock to Arrange visit. Entering 09:00 with
 that clock schedules the visit for 23:00 on the previous local day. The
-destination-clock fix remains open. Native runtime and Simulation were outside
-the leave check.
+following checkpoint verifies the destination-clock fix. Native runtime and
+Simulation were outside the leave check.
 [Verification receipt and visit audit](../artifacts/beta-polish-local/international-operations/activity-leave-interval/).
+
+### Arrange visit destination clock
+
+Migration 370 adds a nullable reviewed clock to the visit without rewriting
+accepted times. The browser entered 09:00 in Honolulu and confirmed 19:00 UTC
+on the owning record. Switching the draft to Kathmandu showed the next local
+day and preserved the instant. Switching back and reloading the saved visit
+restored 09:00 in Honolulu. The editor rendered at 320, 393 and 1,024 pixels.
+
+Authenticated regression tests cover room and whole-campus options, a stale
+clock refusal, exact replay, unchanged accepted schedules after campus clock
+changes, organiser sharing, public preview and registered visitor readback.
+The five focused backend suites passed 30 tests and mobile passed 2,407.
+Both type checks, backend build, web export and the migration repeat passed.
+Native runtime and Simulation were outside this check.
+[Verification receipt and captures](../artifacts/beta-polish-local/international-operations/visit-destination-clock/).
 
 ## Profile details placeholder · 16 December 2026
 

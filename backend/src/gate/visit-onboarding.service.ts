@@ -137,7 +137,7 @@ export class VisitOnboardingService {
       const link = await this.token(tx, input.token), visit = await this.visit(tx, link.school_id, link.visit_id);
       const campus = await tx.selectFrom('schools').select(['id', 'name', 'timezone']).where('id', '=', link.school_id).executeTakeFirstOrThrow(),
         place = await readVisitDestination(tx,link.school_id,visit);
-      return { campus: { id: campus.id, name: campus.name }, timezone: campus.timezone, visit: { id: visit.id, title: visit.title, starts_at: iso(visit.starts_at), ends_at: iso(visit.ends_at), place_label: place.label }, available_until: iso(link.ends_at), authentication_required: true as const };
+      return { campus: { id: campus.id, name: campus.name }, timezone: visit.schedule_timezone ?? campus.timezone, visit: { id: visit.id, title: visit.title, starts_at: iso(visit.starts_at), ends_at: iso(visit.ends_at), place_label: place.label }, available_until: iso(link.ends_at), authentication_required: true as const };
     });
   }
   private async rate(key: string, maximum: number) {
@@ -222,7 +222,7 @@ export class VisitOnboardingService {
       const from = sql`gate_visit_onboarding_registrations registration JOIN gate_visit_onboarding_links link ON link.id=registration.link_id
         JOIN gate_visit_arrangements visit ON visit.id=registration.visit_id AND visit.school_id=registration.school_id`;
       const count = (await sql<{ total: number }>`SELECT count(*)::int AS total FROM ${from} WHERE ${filter}`.execute(tx)).rows[0]!.total;
-      const visits = (await sql<{ id: string; title: string; starts_at: Date; ends_at: Date; state: 'confirmed' | 'cancelled' }>`SELECT visit.id,visit.title,visit.starts_at,visit.ends_at,visit.state
+      const visits = (await sql<{ id: string; title: string; starts_at: Date; ends_at: Date; schedule_timezone: string | null; state: 'confirmed' | 'cancelled' }>`SELECT visit.id,visit.title,visit.starts_at,visit.ends_at,visit.schedule_timezone,visit.state
         FROM ${from} WHERE ${filter} ORDER BY visit.starts_at,visit.id LIMIT 10 OFFSET ${(page - 1) * 10}`.execute(tx)).rows;
       const campus = await tx.selectFrom('schools').select('timezone').where('id', '=', school).executeTakeFirstOrThrow();
       return { timezone: campus.timezone, visits: visits.map(visit => ({ ...visit, starts_at: iso(visit.starts_at), ends_at: iso(visit.ends_at), href: participantVisitHref(visit.id) })),
@@ -245,7 +245,7 @@ export class VisitOnboardingService {
       const campus = await tx.selectFrom('schools').select('timezone').where('id', '=', school).executeTakeFirstOrThrow(),
         place = await readVisitDestination(tx,school,visit),
         contact = await tx.selectFrom('school_people').select(['first_name', 'last_name']).where('school_id', '=', school).where('id', '=', visit.contact_person_id).executeTakeFirstOrThrow();
-      return { timezone: campus.timezone, registration: { id: registration.id, registered_at: iso(registration.registered_at), person_label: actor.label, evidence: 'self_registered' as const },
+      return { timezone: visit.schedule_timezone ?? campus.timezone, registration: { id: registration.id, registered_at: iso(registration.registered_at), person_label: actor.label, evidence: 'self_registered' as const },
         available_until: iso(link.ends_at), visit: { id, revision: visit.revision, title: visit.title, state: visit.state, starts_at: iso(visit.starts_at), ends_at: iso(visit.ends_at), place:{label:place.label,campus_label:place.campus_label},
           contact: { label: `${contact.first_name} ${contact.last_name}`.trim() } }, entry_permission: false as const, presence_confirmed: false as const };
     });

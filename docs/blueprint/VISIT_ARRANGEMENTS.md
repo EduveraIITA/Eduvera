@@ -7,8 +7,8 @@ remaining acceptance gates belong in `IMPLEMENTATION_PLAN.md`.
 
 A campus reception or coordination operator with current institution-scoped
 Manage In & Out authority opens **Areas → In & Out → Visits**, enters a guest or
-explicitly selects an existing campus person, sets the window and meeting
-destination, and retains a named campus contact. Confirming saves the plan in one
+explicitly selects an existing campus person, chooses the meeting destination,
+sets the window in that destination’s time zone, and retains a named campus contact. Confirming saves the plan in one
 action, without a second student/host decision or a compulsory follow-up task.
 
 One organiser and a count suffice for a group. Individual child rosters, accounts,
@@ -16,6 +16,22 @@ phone numbers, photos, identity documents and employment profiles are not requir
 The coordinator changes or cancels the same arrangement and inspects prior
 versions. A stale person or version requires review, not silent substitution.
 An ambiguous network result keeps the exact command until its outcome is known.
+
+## Destination time zone
+
+A selected room uses the clock of its current campus. A campus-wide visit
+uses that campus’s clock. The editor reviews the exact destination clock
+with the save, and the server refuses a changed campus or zone before an
+effect is accepted. The editor preserves valid entered instants when switching
+zones and asks again for a time that was incomplete or ambiguous.
+
+New and rescheduled visits retain the reviewed zone alongside their exact
+instants. Current manager, organiser, registration and invitation reads
+use the saved visit zone. Earlier revisions keep their own recorded
+zone. An unrelated edit preserves the accepted window and its zone.
+Older records and requests without clock evidence retain the institution
+display fallback. Opening or reading their records preserves their original
+instants.
 
 ## Meaning and ownership
 

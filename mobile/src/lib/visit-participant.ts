@@ -38,7 +38,7 @@ export function readVisitParticipantList(value: unknown, requestedPage: number):
     if (!uuid(row.id) || seen.has(row.id) || !text(row.title) || !['confirmed', 'cancelled'].includes(String(row.state))
       || !instant(row.starts_at) || !instant(row.ends_at) || Date.parse(row.ends_at) <= Date.parse(row.starts_at) || row.href !== participantVisitHref(row.id)) throw new Error('A registered visit did not match its own destination. Refresh this page.');
     seen.add(row.id);
-    return { id: row.id, title: row.title, state: row.state as 'confirmed' | 'cancelled', starts_at: row.starts_at, ends_at: row.ends_at, href: row.href as string };
+    return { id: row.id, title: row.title, state: row.state as 'confirmed' | 'cancelled', starts_at: row.starts_at, ends_at: row.ends_at, ...(row.schedule_timezone == null ? {} : { schedule_timezone: timezone(row.schedule_timezone) }), href: row.href as string };
   });
   return { timezone: timezone(root.timezone), visits, pagination: { page: requestedPage, page_size: 10, total: Number(page.total), total_pages: Number(page.total_pages) } };
 }

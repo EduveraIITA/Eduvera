@@ -7,6 +7,7 @@ export interface GateVisitArrangementTable {
   title: string;
   starts_at: Date;
   ends_at: Date;
+  schedule_timezone: string | null;
   place_id: string | null;
   destination_campus_id: string | null;
   contact_person_id: string;

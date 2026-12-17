@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Kysely, PostgresDialect } from 'kysely';
 import { Pool, types } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -22,6 +23,48 @@ interface Manifest { context: { access_scope: string }; areas: Array<{ key: stri
 describe.runIf(enabled)('Visitor self-service through the compiled ordinary AppModule', () => {
   beforeAll(() => app.start(source), 30_000);
   afterAll(async () => { await app.stop(); await db.destroy(); }, 10_000);
+  it('uses the selected destination, rejects a stale clock and preserves the reviewed visit time in guest reads', async () => {
+    const password = 'Synthetic-Visit-Clock-Owner-2026!';
+    const f = await createVisitGuestFixture(db, { passwordHash: await hashPassword(password) });
+    const owner = app.session(), guest = app.session();
+    await owner.login(f.user.email, password, f.schoolId);
+    await guest.login(f.email, f.password, f.schoolId);
+    const setup = `/api/v1/schools/${f.schoolId}/institution-setup`;
+    const campus = await owner.json<{ id: string }>(`${setup}/campuses/`, 'POST', {
+      name: 'Honolulu Campus', code: 'CLOCK-WEST', campus_type: 'branch', timezone: 'Pacific/Honolulu',
+    });
+    const room = await owner.json<{ id: string }>(`${setup}/spaces/`, 'POST', {
+      name: 'West reception', code: 'CLOCK-WEST-R', kind: 'office', campus_id: campus.id,
+    });
+    const root = `/api/v1/gate/schools/${f.schoolId}/visit-arrangements`, path = `${root}/${f.visit.id}`;
+    const destination_clock = { campus_id: campus.id, timezone: 'Pacific/Honolulu' };
+    for (const selected of [`campus_id=${campus.id}`, `place_id=${room.id}`]) {
+      expect(await owner.json(`${root}/options/?${selected}`)).toMatchObject({ timezone: 'UTC', destination_clock });
+    }
+    expect(f.visit.schedule_timezone).toBeNull();
+    const input = f.visitInput({ ...visitGuestCommand(1), place_id: room.id, destination_clock });
+    expect((await owner.request(`${path}/update/`, 'POST', {
+      ...input, command_id: randomUUID(), destination_clock: { ...destination_clock, timezone: 'UTC' },
+    })).status).toBe(409);
+    const accepted = await owner.json(`${path}/update/`, 'POST', input);
+    const clockReceipt = { schedule_timezone: 'Pacific/Honolulu', starts_at: input.starts_at, ends_at: input.ends_at };
+    expect(accepted).toMatchObject({ visit: { revision: 2, ...clockReceipt }, history: [clockReceipt, { schedule_timezone: null }] });
+    expect(await owner.json(`${path}/update/`, 'POST', input)).toEqual(accepted);
+
+    await db.updateTable('institution_campuses').set({ timezone: 'Pacific/Kiritimati' })
+      .where('school_id', '=', f.schoolId).where('id', '=', campus.id).execute();
+    expect(await owner.json(path)).toMatchObject({ visit: clockReceipt });
+    expect(await owner.json(`${root}/options/?place_id=${room.id}`)).toMatchObject({
+      destination_clock: { campus_id: campus.id, timezone: 'Pacific/Kiritimati' },
+    });
+    const unchangedWindow = { ...input, ...visitGuestCommand(2), title: 'Updated tour title',
+      destination_clock: { campus_id: campus.id, timezone: 'Pacific/Kiritimati' } };
+    expect(await owner.json(`${path}/update/`, 'POST', unchangedWindow)).toMatchObject({ visit: { revision: 3, ...clockReceipt } });
+    await owner.json(`${path}/shares/`, 'POST', await f.shareInput(0));
+    expect(await guest.json(`${path}/shared/`)).toMatchObject({ visit: clockReceipt, timezone: 'UTC' });
+    expect(await guest.json(`${root}/shared/`)).toMatchObject({ visits: [{ id: f.visit.id, ...clockReceipt }] });
+  }, 120_000);
+
   it('uses normal login and exact-source DI guards for details, private questions and cancellation without gate privileges', async () => {
     process.env.INVITATION_EMAIL_ENABLED = 'false';
     const f = await createVisitGuestFixture(db, { pending: true });
