@@ -1,13 +1,15 @@
 import type { InstitutionPresentation } from '../../../packages/contracts/src/institution-first-setup';
-import { institutionPresentationPath } from './academic-setup-entry';
+import { campusPresentationPath, institutionPresentationPath } from './academic-setup-entry';
 import { useApi } from './query';
 
-/** These calendars can span sites, so use the authorized institution presentation. */
-export function useInstitutionCalendarPreferences(schoolId: string | null | undefined) {
-  const preferences = useApi<InstitutionPresentation>(schoolId ? institutionPresentationPath(schoolId) : null);
+export function useInstitutionCalendarPreferences(schoolId: string | null | undefined, campusId?: string) {
+  const path = !schoolId ? null : campusId ? campusPresentationPath(schoolId, campusId) : institutionPresentationPath(schoolId);
+  const preferences = useApi<InstitutionPresentation>(path);
   if (preferences.isSuccess && !preferences.isError && preferences.data?.school_id === schoolId
     && preferences.data.schema_version === 1) {
-    return { locale: preferences.data.locale, weekStart: preferences.data.calendar_week_start ?? null };
+    const { campus_format: campusFormat, locale, calendar_week_start: weekStart } = preferences.data;
+    return { locale: campusId ? campusFormat?.campus_id === campusId ? campusFormat.locale : null : locale,
+      weekStart: weekStart ?? null };
   }
   return { locale: null, weekStart: null };
 }

@@ -1,0 +1,15 @@
+{
+  "scope": "Synthetic mixed UK institution and US campus, authenticated standard web app with isolated PostgreSQL",
+  "before": "The selected campus displayed the same British-style date and 24-hour interval as the institution. The expected US-formatted lesson assertion failed.",
+  "after": "Aggregate and exact campus dates and intervals use the authorized formats. Reset restored the inherited format. The appointment controls record access.",
+  "focusedBackendTestsPassed": 5,
+  "fullMobileTestsPassed": 2410,
+  "typechecksPassed": ["backend", "mobile"],
+  "backendBuild": "passed",
+  "buildCompatibilityRevision": 633,
+  "exportsPassed": ["web", "iOS", "Android"],
+  "webExportVerifier": "passed on a copy with the normal packaged font license and without the localhost-only attendance fixture link",
+  "nativeRuntime": "not run in this slice, simctl is unavailable on this host",
+  "simulationRuntime": "excluded",
+  "preview8082": "HTTP 200, unchanged"
+}

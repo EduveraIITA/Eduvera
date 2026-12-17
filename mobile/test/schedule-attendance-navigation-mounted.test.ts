@@ -27,6 +27,7 @@ function schedulePane(component: 'Agenda' | 'RelationshipAgenda', read: (path: s
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { View: Box, Text: Box },
     '../lib/schedule-access': scheduleAccess, '../lib/timetable-class-campus': timetableCampus, '../lib/workspace-labels': { workspaceDateLabel: (date: string) => date },
     '../lib/query': { useApi: (path: string) => ({ data: read(path), isError: false, isPending: false }) },
+    '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale: null, weekStart: null }) },
     '../auth/SessionProvider': { useSession: () => ({ environment: { mode: 'live' } }) },
     '../ui/WorkspaceCampusContext': { useWorkspaceCampusView: () => ({ campusId, followsShared: false }) },
     '../ui/components': components, '../ui/BackNavigation': { ScreenBack: ({ fallbackHref }: { fallbackHref: string }) => React.createElement('span', { 'data-back': fallbackHref }) },

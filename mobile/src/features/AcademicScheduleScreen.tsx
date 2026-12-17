@@ -15,8 +15,7 @@ import { academicCoverageAvailable, academicCoverageBody, academicCoverageFinger
 import { nativeCalendarDay, nativeCalendarValidDate } from '../lib/native-calendar';
 import { useNativePendingAction } from '../lib/native-pending-action';
 import { useApi } from '../lib/query';
-import { campusPresentationPath, institutionPresentationPath } from '../lib/academic-setup-entry';
-import type { InstitutionPresentation } from '../../../packages/contracts/src/institution-first-setup';
+import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { useOperationContext } from '../lib/use-operation-context';
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
 import { ControlButton, Facts, SegmentedControl } from '../ui/DomainControls';
@@ -36,10 +35,7 @@ function AcademicTeacherDay({href,schoolId,timeZone,date,today,onNavigate,choice
   const campus = useWorkspaceCampusView(timetableCampusParams(q,
     ['coverage', 'day_plan_id', 'schedule_id'].some(key => q.has(key))));
   const campusId = campus.campusId ?? '';
-  const preferences = useApi<InstitutionPresentation>(campusId ? campusPresentationPath(schoolId, campusId) : institutionPresentationPath(schoolId));
-  const approved = preferences.isSuccess && !preferences.isError && preferences.data?.school_id === schoolId
-    && preferences.data.schema_version === 1 ? preferences.data : undefined;
-  const locale = campusId ? (approved?.campus_format?.campus_id === campusId ? approved.campus_format.locale : undefined) : approved?.locale;
+  const { locale } = useInstitutionCalendarPreferences(schoolId, campusId);
   const campusRoute = timetableCampusRoute(campusId, campus.followsShared);
   const path = academicTeacherRead(schoolId,date), query = useApi<TeacherDay>(path, { refetchInterval: 15_000 });
   const range = academicSummaryRange(date, view);

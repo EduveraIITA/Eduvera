@@ -162,6 +162,10 @@ institutions without carrying the previous scope or terminology across.
 The same institution can restore default wording, and Academic Setup
 explains confirmed permission loss while retaining retry for a temporary
 failure. The cross-role matrix and native runtime acceptance remain open.
+The scoped timetable uses the approved institution or selected campus
+format for lesson dates and times. A new sign-in retained non-Latin setup
+names and terminology. A sibling campus, an unrelated learner and a
+revoked timetable appointment were refused by the owning timetable API.
 Recurring timetable tests cover both gaps and repeated times for New York
 and Lord Howe. In the combined London and Perth browser journey, Today
 showed each site's local date and the recurring timetable kept distinct

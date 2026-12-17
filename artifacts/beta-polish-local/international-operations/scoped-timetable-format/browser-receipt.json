@@ -1,0 +1,63 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "name": "01-institution-format",
+      "width": 393,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "02-campus-format",
+      "width": 320,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "02-campus-format",
+      "width": 393,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "02-campus-format",
+      "width": 1024,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "03-after-sign-in",
+      "width": 393,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "04-sibling-denied",
+      "width": 393,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "05-campus-inherits-after-reset",
+      "width": 393,
+      "horizontalOverflow": false
+    },
+    {
+      "name": "06-revoked",
+      "width": 393,
+      "horizontalOverflow": false
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "verification": {
+    "fixture": "UK mixed institution, approved en-GB, US branch en-US, synthetic appointment and learner",
+    "nonLatinNameAndTerminologyPersist": true,
+    "institutionDate": "17 Dec 2026",
+    "campusDate": "Dec 17, 2026",
+    "institutionTime": "13:15",
+    "campusTime": "1:15 PM",
+    "selectedCivilDate": "2026-12-17",
+    "exactScheduleRowUnchanged": true,
+    "resetInheritsInstitutionFormat": true,
+    "properScopeOnly": true,
+    "siblingAndLearnerDenied": true,
+    "noSiblingPreferenceLookup": true,
+    "revocationCheckedAfterSignIn": true
+  }
+}

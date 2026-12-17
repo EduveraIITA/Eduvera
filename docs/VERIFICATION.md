@@ -999,6 +999,24 @@ transitions all leave ambiguous or nonexistent periods in draft. Repeating
 the same command leaves the revision and published occurrences unchanged.
 [Verification receipt and captures](../artifacts/beta-polish-local/international-operations/returning-workspace-access/).
 
+### Regional format in the scoped timetable
+
+A campus-appointed staff member opened the same published class in a UK
+mixed institution and its US branch. The previous agenda showed the
+institution or browser format even with the branch selected. The agenda
+now uses the institution's approved format across assigned areas and the
+approved campus format for an exact campus selection. The branch showed
+`Dec 17, 2026 · 1:15 PM` and returned to `17 Dec 2026 · 13:15` when its
+override was cleared. Both views kept the same published UTC lesson.
+
+The staff member saw the original non-Latin institution and class names,
+and a new sign-in returned the approved terminology. The agenda withheld
+unassigned campuses and participant details, and the learner could not
+open the staff view. Revoking the appointment removed the view. The
+browser inspection covered 320, 393 and 1,024 pixels. Browser-native date
+input formatting and native runtime were outside this check.
+[Scoped timetable receipt and captures](../artifacts/beta-polish-local/international-operations/scoped-timetable-format/).
+
 ### Android geography and campus appointments
 
 In a clean user on the Android QA emulator, a founder created an account
