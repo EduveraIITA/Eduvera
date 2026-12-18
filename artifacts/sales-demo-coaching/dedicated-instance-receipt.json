@@ -1,0 +1,13 @@
+{
+  "instance": "thatcampus-sales-demo-db",
+  "databaseVersion": "POSTGRES_17",
+  "region": "asia-south1",
+  "state": "RUNNABLE",
+  "tier": "db-custom-1-3840",
+  "availabilityType": "ZONAL",
+  "dataDiskSizeGb": "10",
+  "dataDiskType": "PD_SSD",
+  "backupEnabled": true,
+  "deletionProtection": true,
+  "authorizedNetworks": 0
+}

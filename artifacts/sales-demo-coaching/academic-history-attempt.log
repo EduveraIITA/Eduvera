@@ -1,0 +1,37 @@
+[academics] published 5 timetables, 60 weekly periods.
+[academics] attendance recorded for 2026-11-20: 10 registers, 240 cumulative marks.
+[academics] attendance recorded for 2026-11-21: 10 registers, 480 cumulative marks.
+[academics] attendance recorded for 2026-11-23: 10 registers, 720 cumulative marks.
+[academics] attendance recorded for 2026-11-24: 10 registers, 960 cumulative marks.
+[academics] attendance recorded for 2026-11-25: 10 registers, 1200 cumulative marks.
+[academics] attendance recorded for 2026-11-26: 10 registers, 1440 cumulative marks.
+[academics] attendance recorded for 2026-11-27: 10 registers, 1680 cumulative marks.
+[academics] attendance recorded for 2026-11-28: 10 registers, 1920 cumulative marks.
+[academics] attendance recorded for 2026-11-30: 10 registers, 2160 cumulative marks.
+[academics] attendance recorded for 2026-12-01: 10 registers, 2400 cumulative marks.
+[academics] attendance recorded for 2026-12-02: 10 registers, 2640 cumulative marks.
+[academics] attendance recorded for 2026-12-03: 10 registers, 2880 cumulative marks.
+[academics] attendance recorded for 2026-12-04: 10 registers, 3120 cumulative marks.
+[academics] attendance recorded for 2026-12-05: 10 registers, 3360 cumulative marks.
+[academics] attendance recorded for 2026-12-07: 10 registers, 3600 cumulative marks.
+[academics] attendance recorded for 2026-12-08: 10 registers, 3840 cumulative marks.
+[academics] attendance recorded for 2026-12-09: 10 registers, 4080 cumulative marks.
+[academics] attendance recorded for 2026-12-10: 10 registers, 4320 cumulative marks.
+[academics] attendance recorded for 2026-12-11: 10 registers, 4560 cumulative marks.
+[academics] attendance recorded for 2026-12-12: 10 registers, 4800 cumulative marks.
+[academics] attendance recorded for 2026-12-14: 10 registers, 5040 cumulative marks.
+[academics] attendance recorded for 2026-12-15: 10 registers, 5280 cumulative marks.
+[academics] attendance recorded for 2026-12-16: 10 registers, 5520 cumulative marks.
+[academics] attendance recorded for 2026-12-17: 10 registers, 5760 cumulative marks.
+/Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/test/isolated-app-http.test-support.ts:175
+    if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${content.slice(0, 2000)}${response.status>=500 ? `\n${this.app.failureDiagnostics()}` : ""}`);
+                            ^
+
+Error: GET /api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/assessments/fc4598ae-e669-4daa-b4b6-a84c9b961f24/: 403 {"error":{"status":403,"code":"permission_denied","detail":"Your role does not allow this action on this assessment.","request_id":"02440789-650f-4ab0-aaa3-fb5dd9cae966"}}
+    at IsolatedHttpSession.json (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/test/isolated-app-http.test-support.ts:175:29)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async seedMockTests (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/scripts/sales-demo-coaching/academics.ts:185:24)
+    at async seedAcademics (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/scripts/sales-demo-coaching/academics.ts:301:21)
+    at async <anonymous> (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/scripts/sales-demo-coaching/run.ts:126:21)
+
+Node.js v24.22.1

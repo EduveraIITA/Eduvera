@@ -1,0 +1,16 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/visit-arrangements.integration.test.ts (11 tests | 1 skipped) 3260ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > qualifies unpublished meeting places by their campus, parent and code and retains the exact choice  391ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > keeps both selected people beyond a full directory page with their current account state  351ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > retains an explicit entire-campus destination, exact history and replay without creating a synthetic room  385ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > uses an explicit current Person, never a name match, and refuses stale or foreign identity/place references  421ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > retains exact edits, rejects stale races and leaves cancellation distinct from departure  336ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > corrects only the latest exact headcount and retains the original observation and history  364ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > records what was actually observed, including departure first and extra guests, without inventing missing arrivals or rewriting counts  398ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed | 1 skipped (11)
+   Start at  22:19:21
+   Duration  4.69s (transform 700ms, setup 0ms, collect 1.29s, tests 3.26s, environment 0ms, prepare 42ms)

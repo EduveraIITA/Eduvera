@@ -1,0 +1,57 @@
+{
+  "checkedAt": "2026-12-18T18:06:23.352304+00:00",
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "revision": "thatcampus-sales-demo-dedicated-173af0e",
+  "traffic": [
+    {
+      "latestRevision": true,
+      "percent": 100,
+      "revisionName": "thatcampus-sales-demo-dedicated-173af0e"
+    }
+  ],
+  "image": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:1cdfec23418b3e66712c03561c9d83e6a1f20bca4ae7abf6a31849ff8c5192f4",
+  "cloudSqlInstance": "eduera-511111:asia-south1:thatcampus-sales-demo-db",
+  "release": {
+    "status": 200,
+    "body": {
+      "release_sha": "173af0e65b38ea7d3a86e7d919229ba54e17289c",
+      "environment": "production"
+    }
+  },
+  "ready": {
+    "status": 200,
+    "body": {
+      "status": "ready",
+      "database": "ok",
+      "events": "ok"
+    }
+  },
+  "anonymous": {
+    "status": 401,
+    "body": {
+      "error": {
+        "status": 401,
+        "code": "request_error",
+        "detail": "Authentication credentials were not provided or have expired.",
+        "request_id": "b31d9c7c-00ea-4dee-a80c-9807ee44c3c9"
+      }
+    }
+  },
+  "app2Release": {
+    "status": 200,
+    "body": {
+      "release_sha": "b2a8d9e0abcdc5456f95faab75a2905075d511b6",
+      "environment": "production"
+    }
+  },
+  "app2Ready": {
+    "status": 200,
+    "body": {
+      "status": "ready",
+      "database": "ok",
+      "events": "ok"
+    }
+  },
+  "sharedDemoRuntimeLoginDisabled": true,
+  "retiredSharedDemoRuntimeConnections": 5
+}

@@ -1,0 +1,58 @@
+{
+  "instance": "thatcampus-sales-demo-db",
+  "database": "thatcampus_sales_demo_ready",
+  "counts": {
+    "users": 8,
+    "schools": 1,
+    "students": 120,
+    "guardian_relationships": 100,
+    "chat_conversations": 7,
+    "school_people": 232,
+    "campus_events": 2,
+    "class_sections": 5,
+    "staff_profiles": 12,
+    "restricted_care_cases": 2,
+    "assessment_results": 120,
+    "school_notices": 4,
+    "campus_spaces": 16,
+    "campus_resource_holdings": 84,
+    "activity_attendance_registers": 242,
+    "activity_attendance_entries": 5760,
+    "learning_assignments": 8,
+    "learning_assignment_attempts": 2,
+    "resource_loans": 4,
+    "facilities_repairs": 5,
+    "grading_report_students": 120,
+    "gate_visit_arrangements": 3,
+    "assessment_publication_results": 120
+  },
+  "inventoryUnits": 478,
+  "attendance": [
+    {
+      "status": "absent",
+      "count": 289
+    },
+    {
+      "status": "excused",
+      "count": 116
+    },
+    {
+      "status": "late",
+      "count": 290
+    },
+    {
+      "status": "present",
+      "count": 5065
+    }
+  ],
+  "event": {
+    "published": 7840,
+    "pending": 0,
+    "dead_letters": 0,
+    "notifications": 60,
+    "sessions": 0
+  },
+  "jit": "off",
+  "match": true,
+  "checkedAt": "2026-12-18T18:00:06.132Z"
+}

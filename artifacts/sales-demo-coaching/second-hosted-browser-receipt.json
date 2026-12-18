@@ -1,0 +1,47 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "schoolId": "8f52dca3-0779-403b-aa98-ddd7fac2d47b",
+  "startedAt": "2026-12-18T17:43:15.501Z",
+  "roles": [
+    {
+      "role": "owner",
+      "login": "dc@thatcampus.com",
+      "pages": [],
+      "httpErrors": [
+        {
+          "path": "/api/v1/notifications/",
+          "status": 503
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/",
+          "status": 503
+        },
+        {
+          "path": "/api/v1/workspace",
+          "status": 503
+        }
+      ],
+      "pageErrors": [],
+      "domainReads": [],
+      "passed": false,
+      "failure": "apiRequestContext.get: Timeout 30000ms exceeded."
+    },
+    {
+      "role": "admin",
+      "login": "dc_admin",
+      "pages": [],
+      "httpErrors": [
+        {
+          "path": "/api/v1/auth/session/",
+          "status": 503
+        }
+      ],
+      "pageErrors": [],
+      "domainReads": [],
+      "passed": false,
+      "failure": "locator.fill: Target page, context or browser has been closed"
+    }
+  ],
+  "unexpectedRequests": [],
+  "anonymousRefused": true
+}

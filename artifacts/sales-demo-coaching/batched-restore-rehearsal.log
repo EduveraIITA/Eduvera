@@ -1,0 +1,26 @@
+1/25 SQL batches
+2/25 SQL batches
+3/25 SQL batches
+4/25 SQL batches
+5/25 SQL batches
+6/25 SQL batches
+7/25 SQL batches
+8/25 SQL batches
+9/25 SQL batches
+10/25 SQL batches
+11/25 SQL batches
+12/25 SQL batches
+13/25 SQL batches
+14/25 SQL batches
+15/25 SQL batches
+16/25 SQL batches
+17/25 SQL batches
+18/25 SQL batches
+19/25 SQL batches
+20/25 SQL batches
+21/25 SQL batches
+22/25 SQL batches
+23/25 SQL batches
+24/25 SQL batches
+25/25 SQL batches
+{"database":"thatcampus_sales_demo_test_1797619998","inputSha256":"834247881463a5faf4ebeda5321d88d95106eca1f257ed7d59c8bfcb0382e8e0","chunks":25,"result":{"schools":1,"users":8,"students":120,"pending":0,"notifications":60,"sessions":0},"strictTransaction":true,"aclReapplied":false}

@@ -1,0 +1,939 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "schoolId": "8f52dca3-0779-403b-aa98-ddd7fac2d47b",
+  "startedAt": "2026-12-18T18:00:43.089Z",
+  "roles": [
+    {
+      "role": "owner",
+      "login": "dc@thatcampus.com",
+      "pages": [
+        {
+          "route": "/today",
+          "landed": "/today",
+          "headings": [
+            "Today"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "owner-01-today.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/work",
+          "landed": "/work",
+          "headings": [
+            "Work"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "owner-02-work.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas",
+          "landed": "/areas",
+          "headings": [
+            "Areas"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "owner-03-areas.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/more",
+          "landed": "/more",
+          "headings": [
+            "More",
+            "Your campus",
+            "Account",
+            "Connections",
+            "My work record"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "owner-04-more.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/more/setup/institution/campus",
+          "landed": "/more/setup/institution/campus",
+          "headings": [
+            "More",
+            "Your campus",
+            "Account",
+            "Connections",
+            "My work record"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "owner-05-more-setup-institution-campus.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/timetable/planning",
+          "landed": "/areas/timetable/planning",
+          "headings": [
+            "Areas",
+            "Plan timetable",
+            "Find plans",
+            "Plans in this week"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "owner-06-areas-timetable-planning.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/insights?scope=institution",
+          "landed": "/areas/insights",
+          "headings": [
+            "Areas",
+            "Insights",
+            "For your attention",
+            "Institution snapshot",
+            "Trends & results"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "owner-07-areas-insights.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/assessments/manage",
+          "landed": "/areas/assessments/manage",
+          "headings": [
+            "Areas",
+            "Assessments",
+            "Assessments"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "owner-08-areas-assessments-manage.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/people/records",
+          "landed": "/areas/people/records",
+          "headings": [
+            "Areas",
+            "People records",
+            "Learners",
+            "Enrollment tools"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "owner-09-areas-people-records.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/resources",
+          "landed": "/areas/resources",
+          "headings": [
+            "Areas",
+            "Resources & borrowing"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "owner-10-areas-resources.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/facilities",
+          "landed": "/areas/facilities",
+          "headings": [
+            "Areas",
+            "Repairs & maintenance"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "owner-11-areas-facilities.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/more/governance",
+          "landed": "/more/governance",
+          "headings": [
+            "More",
+            "Your campus",
+            "Account",
+            "Connections",
+            "My work record"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "owner-12-more-governance.png",
+          "visibleIssue": false
+        }
+      ],
+      "httpErrors": [],
+      "pageErrors": [],
+      "domainReads": [
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/institution-setup/",
+          "status": 200
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/governance/workspace/",
+          "status": 200
+        }
+      ],
+      "passed": true
+    },
+    {
+      "role": "admin",
+      "login": "dc_admin",
+      "pages": [
+        {
+          "route": "/today",
+          "landed": "/today",
+          "headings": [
+            "Today",
+            "Needs attention"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "admin-01-today.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/work",
+          "landed": "/work",
+          "headings": [
+            "Work",
+            "Open work"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "admin-02-work.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas",
+          "landed": "/areas",
+          "headings": [
+            "Areas"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "admin-03-areas.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/more",
+          "landed": "/more",
+          "headings": [
+            "More",
+            "Your campus",
+            "Account",
+            "Connections",
+            "My work record"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "admin-04-more.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/timetable/planning",
+          "landed": "/areas/timetable/planning",
+          "headings": [
+            "Areas",
+            "Plan timetable",
+            "Find plans",
+            "Plans in this week"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "admin-05-areas-timetable-planning.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/reports/remarks",
+          "landed": "/areas/reports/remarks",
+          "headings": [
+            "Areas",
+            "Reports & remarks",
+            "Report releases"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "admin-06-areas-reports-remarks.png",
+          "visibleIssue": false
+        }
+      ],
+      "httpErrors": [],
+      "pageErrors": [],
+      "domainReads": [
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/assessments/fc4598ae-e669-4daa-b4b6-a84c9b961f24/",
+          "status": 200
+        }
+      ],
+      "passed": true
+    },
+    {
+      "role": "teacher",
+      "login": "dc_teacher",
+      "pages": [
+        {
+          "route": "/today",
+          "landed": "/today",
+          "headings": [
+            "Today",
+            "Needs attention"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "teacher-01-today.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/work",
+          "landed": "/work",
+          "headings": [
+            "Work",
+            "Open work"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "teacher-02-work.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas",
+          "landed": "/areas",
+          "headings": [
+            "Areas"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "teacher-03-areas.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/more",
+          "landed": "/more",
+          "headings": [
+            "More",
+            "Your campus",
+            "Account",
+            "Connections",
+            "My work record"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "teacher-04-more.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/attendance/registers",
+          "landed": "/areas/attendance/registers",
+          "headings": [
+            "Areas",
+            "Attendance",
+            "To record"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "teacher-05-areas-attendance-registers.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/timetable/schedule",
+          "landed": "/areas/timetable/schedule",
+          "headings": [
+            "Areas",
+            "Timetable",
+            "Scheduled activities"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "teacher-06-areas-timetable-schedule.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/assessments/assigned",
+          "landed": "/areas/assessments/assigned",
+          "headings": [
+            "Areas",
+            "Assessments & marking",
+            "Assessments"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "teacher-07-areas-assessments-assigned.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/messages/assignments?scope=class&class_section_id=bda9ed37-1a19-4343-95fd-1a855b49db36",
+          "landed": "/areas/messages/assignments",
+          "headings": [
+            "Areas",
+            "Assignments"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "teacher-08-areas-messages-assignments.png",
+          "visibleIssue": false
+        }
+      ],
+      "httpErrors": [],
+      "pageErrors": [],
+      "domainReads": [
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/resources/loans/8487c369-5f1a-4226-8e0e-49dfafe80204",
+          "status": 200
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/assessments/fc4598ae-e669-4daa-b4b6-a84c9b961f24/",
+          "status": 200
+        },
+        {
+          "path": "/api/v1/learning/assignments/?class_section_id=bda9ed37-1a19-4343-95fd-1a855b49db36",
+          "status": 200
+        }
+      ],
+      "passed": true
+    },
+    {
+      "role": "student",
+      "login": "dc_student",
+      "pages": [
+        {
+          "route": "/today",
+          "landed": "/today",
+          "headings": [
+            "Today",
+            "Needs attention"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "student-01-today.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/work",
+          "landed": "/work",
+          "headings": [
+            "Work",
+            "Open work"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "student-02-work.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas",
+          "landed": "/areas",
+          "headings": [
+            "Areas"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "student-03-areas.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/more",
+          "landed": "/more",
+          "headings": [
+            "More",
+            "Your campus",
+            "Account",
+            "Connections",
+            "Policies & feedback"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "student-04-more.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/attendance/records?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "landed": "/areas/attendance/records",
+          "headings": [
+            "Areas",
+            "Attendance",
+            "Subject attendance",
+            "Attendance options"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "student-05-areas-attendance-records.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/timetable/schedule?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "landed": "/areas/timetable/schedule",
+          "headings": [
+            "Areas",
+            "Timetable",
+            "Published periods"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "student-06-areas-timetable-schedule.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/assessments/results?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "landed": "/areas/assessments/results",
+          "headings": [
+            "Areas",
+            "Results",
+            "1 published result"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "student-07-areas-assessments-results.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/reports/progress?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "landed": "/areas/reports/progress",
+          "headings": [
+            "Areas",
+            "Results",
+            "1 published result"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "student-08-areas-reports-progress.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/messages/assignments?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "landed": "/areas/messages/assignments",
+          "headings": [
+            "Areas",
+            "Assignments"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "student-09-areas-messages-assignments.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/resources?view=mine",
+          "landed": "/areas/resources",
+          "headings": [
+            "Areas",
+            "Resources & borrowing"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "student-10-areas-resources.png",
+          "visibleIssue": false
+        }
+      ],
+      "httpErrors": [],
+      "pageErrors": [],
+      "domainReads": [
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/assessments/mine/?person_id=73118a33-70d5-46fd-84e6-6f4ec8d42193",
+          "status": 200
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/academic-reports/mine/?person_id=73118a33-70d5-46fd-84e6-6f4ec8d42193",
+          "status": 200
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/resources/loans/21c224ab-8d83-4ac4-9bf9-5d2344a9c944",
+          "status": 200
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/assessments/family/?student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "status": 200
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/academic-reports/family/?student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "status": 200
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/restricted-care/cases/6f945f28-f3be-4565-b215-34e22353037f/",
+          "status": 403
+        }
+      ],
+      "passed": true
+    },
+    {
+      "role": "parent",
+      "login": "dc_parent",
+      "pages": [
+        {
+          "route": "/today",
+          "landed": "/today",
+          "headings": [
+            "Today",
+            "Needs attention"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "parent-01-today.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/work",
+          "landed": "/work",
+          "headings": [
+            "Work",
+            "Open work"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "parent-02-work.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas",
+          "landed": "/areas",
+          "headings": [
+            "Areas"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "parent-03-areas.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/more",
+          "landed": "/more",
+          "headings": [
+            "More",
+            "Your campus",
+            "Account",
+            "Connections",
+            "Policies & feedback"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "parent-04-more.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/timetable/schedule?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "landed": "/areas/timetable/schedule",
+          "headings": [
+            "Areas",
+            "Timetable",
+            "Published periods"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "parent-05-areas-timetable-schedule.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/attendance/records?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "landed": "/areas/attendance/records",
+          "headings": [
+            "Areas",
+            "Attendance",
+            "Attendance calendar",
+            "Subject attendance",
+            "Attendance options"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "parent-06-areas-attendance-records.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/assessments/results?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "landed": "/areas/assessments/results",
+          "headings": [
+            "Areas",
+            "Results",
+            "1 published result"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "parent-07-areas-assessments-results.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/reports/progress?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "landed": "/areas/reports/progress",
+          "headings": [
+            "Areas",
+            "Results",
+            "1 published result"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "parent-08-areas-reports-progress.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/messages/updates?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "landed": "/areas/messages/updates",
+          "headings": [
+            "Areas",
+            "Updates"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "parent-09-areas-messages-updates.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/messages/assignments?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "landed": "/areas/messages/assignments",
+          "headings": [
+            "Areas",
+            "Assignments"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "parent-10-areas-messages-assignments.png",
+          "visibleIssue": false
+        }
+      ],
+      "httpErrors": [],
+      "pageErrors": [],
+      "domainReads": [
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/assessments/family/?student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "status": 200
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/academic-reports/family/?student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "status": 200
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/assessments/family/?student_id=8f44ebe8-bcf6-496b-bf5a-1f73f6ff7ce7",
+          "status": 403
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/academic-reports/family/?student_id=8f44ebe8-bcf6-496b-bf5a-1f73f6ff7ce7",
+          "status": 403
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/restricted-care/cases/6f945f28-f3be-4565-b215-34e22353037f/",
+          "status": 403
+        }
+      ],
+      "passed": true
+    },
+    {
+      "role": "reception",
+      "login": "dc_reception",
+      "pages": [
+        {
+          "route": "/today",
+          "landed": "/today",
+          "headings": [
+            "Today",
+            "Needs attention"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "reception-01-today.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/work",
+          "landed": "/work",
+          "headings": [
+            "Work",
+            "Open work"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "reception-02-work.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas",
+          "landed": "/areas",
+          "headings": [
+            "Areas"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "reception-03-areas.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/more",
+          "landed": "/more",
+          "headings": [
+            "More",
+            "Your campus",
+            "Account",
+            "Connections",
+            "My work record"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "reception-04-more.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/in-out/visits",
+          "landed": "/areas/in-out/visits",
+          "headings": [
+            "Areas",
+            "Visits"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "reception-05-areas-in-out-visits.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/in-out/operate",
+          "landed": "/areas/in-out/operate",
+          "headings": [
+            "Areas",
+            "In & Out",
+            "Recent boundary records"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "reception-06-areas-in-out-operate.png",
+          "visibleIssue": false
+        }
+      ],
+      "httpErrors": [],
+      "pageErrors": [],
+      "domainReads": [
+        {
+          "path": "/api/v1/gate/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/visit-arrangements/options/?person_id=73118a33-70d5-46fd-84e6-6f4ec8d42193&contact_person_id=fcc539db-f957-4865-8712-e82fc2df87bf",
+          "status": 200
+        },
+        {
+          "path": "/api/v1/gate/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/visit-arrangements/68458340-a6e8-4b4a-9465-a35c5714894f/",
+          "status": 200
+        }
+      ],
+      "passed": true
+    },
+    {
+      "role": "ops",
+      "login": "dc_ops",
+      "pages": [
+        {
+          "route": "/today",
+          "landed": "/today",
+          "headings": [
+            "Today",
+            "Needs attention"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "ops-01-today.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/work",
+          "landed": "/work",
+          "headings": [
+            "Work",
+            "Open work"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "ops-02-work.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas",
+          "landed": "/areas",
+          "headings": [
+            "Areas"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "ops-03-areas.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/more",
+          "landed": "/more",
+          "headings": [
+            "More",
+            "Your campus",
+            "Account",
+            "Connections",
+            "My work record"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "ops-04-more.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/resources",
+          "landed": "/areas/resources",
+          "headings": [
+            "Areas",
+            "Resources & borrowing"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "ops-05-areas-resources.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/facilities",
+          "landed": "/areas/facilities",
+          "headings": [
+            "Areas",
+            "Repairs & maintenance"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "ops-06-areas-facilities.png",
+          "visibleIssue": false
+        }
+      ],
+      "httpErrors": [],
+      "pageErrors": [],
+      "domainReads": [
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/resources/loans/21c224ab-8d83-4ac4-9bf9-5d2344a9c944",
+          "status": 200
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/facilities/repairs/c9e269d9-e186-4721-8cef-2b06b28daa79",
+          "status": 200
+        }
+      ],
+      "passed": true
+    },
+    {
+      "role": "counsellor",
+      "login": "dc_counsellor",
+      "pages": [
+        {
+          "route": "/today",
+          "landed": "/today",
+          "headings": [
+            "Today",
+            "Needs attention"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "counsellor-01-today.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/work",
+          "landed": "/work",
+          "headings": [
+            "Work",
+            "Open work"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "counsellor-02-work.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas",
+          "landed": "/areas",
+          "headings": [
+            "Areas"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "counsellor-03-areas.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/more",
+          "landed": "/more",
+          "headings": [
+            "More",
+            "Your campus",
+            "Account",
+            "Connections",
+            "My work record"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "counsellor-04-more.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/care/concerns",
+          "landed": "/areas/care/concerns",
+          "headings": [
+            "Areas",
+            "Student care",
+            "Assigned cases",
+            "Protected record"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "counsellor-05-areas-care-concerns.png",
+          "visibleIssue": false
+        },
+        {
+          "route": "/areas/people/participants",
+          "landed": "/areas/people/participants",
+          "headings": [
+            "Areas",
+            "People & groups",
+            "232 people"
+          ],
+          "horizontalOverflow": 0,
+          "screenshot": "counsellor-06-areas-people-participants.png",
+          "visibleIssue": false
+        }
+      ],
+      "httpErrors": [],
+      "pageErrors": [],
+      "domainReads": [
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/restricted-care/cases/6f945f28-f3be-4565-b215-34e22353037f/",
+          "status": 200
+        }
+      ],
+      "passed": true
+    }
+  ],
+  "unexpectedRequests": [],
+  "anonymousRefused": true,
+  "finishedAt": "2026-12-18T18:04:10.522Z"
+}

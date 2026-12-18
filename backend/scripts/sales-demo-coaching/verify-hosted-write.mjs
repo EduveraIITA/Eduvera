@@ -7,6 +7,7 @@ assert.equal(origin, 'https://thatcampus-sales-demo-367469594690.asia-south1.run
 const dir=resolve(process.env.SALES_DEMO_STATE_DIR??'../.runtime/sales-demo-coaching');
 const evidence=resolve(process.env.SALES_DEMO_EVIDENCE_DIR??'../artifacts/sales-demo-coaching');
 const password=(await readFile(join(dir,'password'),'utf8')).trim();
+const invokerHeaders=process.env.SALES_DEMO_INVOKER_TOKEN_FILE?{'X-Serverless-Authorization':`Bearer ${(await readFile(process.env.SALES_DEMO_INVOKER_TOKEN_FILE,'utf8')).trim()}`} : {};
 const foundation=JSON.parse(await readFile(join(dir,'foundation.json'),'utf8'));
 const path=`/api/v1/schools/${foundation.schoolId}/facilities/repairs`;
 const receiptPath=join(evidence,'hosted-write-receipt.json');
@@ -15,12 +16,12 @@ try { await writeFile(receiptPath,JSON.stringify(receipt,null,2)+'\n',{flag:'wx'
 const persist=()=>writeFile(receiptPath,JSON.stringify(receipt,null,2)+'\n');
 const authPath='/api/v1/auth/native';
 async function login(role) {
-  const response=await fetch(origin+authPath+'/login/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identifier:`dc_${role}`,password})});
+  const response=await fetch(origin+authPath+'/login/',{method:'POST',headers:{...invokerHeaders,'Content-Type':'application/json'},body:JSON.stringify({identifier:`dc_${role}`,password})});
   assert.equal(response.status,200,`${role} native login`);const result=await response.json();
   assert.equal(result.user.id,foundation.actorUserIds[role]);assert.equal(result.token_type,'Bearer');assert.ok(result.access_token);return {role,token:result.access_token};
 }
 async function call(actor,endpoint,method='GET',body) {
-  const response=await fetch(origin+endpoint,{method,headers:{Authorization:`Bearer ${actor.token}`,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+  const response=await fetch(origin+endpoint,{method,headers:{...invokerHeaders,Authorization:`Bearer ${actor.token}`,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
   receipt.checks.push({role:actor.role,method,endpoint,status:response.status});await persist();
   if(!response.ok)throw Error(`${actor.role} ${method} ${endpoint}: ${response.status} ${await response.text()}`);
   return response.status===204?null:await response.json();
@@ -44,7 +45,7 @@ try{
   await advance(teacher,'verify',{note:'Checked that the replacement eraser is usable.'});assert.equal(repair.revision,4);
   assert.equal(repair.state,'closed');assert.equal((await call(teacher,`${path}/${repair.id}`)).state,'closed');
   receipt.status='passed';
-}catch(error){receipt.status='failed';receipt.error=String(error.message??error);throw error;}
+}catch(error){receipt.status='failed';receipt.error=String(error.message??error).split('\n')[0];throw error;}
 finally{
   for(const actor of actors){await call(actor,authPath+'/logout/','POST').catch(()=>{});}
   receipt.finishedAt=new Date().toISOString();await persist();

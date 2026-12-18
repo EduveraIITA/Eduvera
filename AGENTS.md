@@ -70,6 +70,12 @@ a competing local agent policy or copy the blueprint into session-only instructi
   migrations, or delete the maintained Campus Lab/Simulation source.
   Fresh seeds reuse current owning services; never restore obsolete view writers
   or fabricate attendance merely to make older tests pass.
+- Owner sales-demo database exception, 18 December 2026: the independent
+  `thatcampus-sales-demo-db` PostgreSQL instance is approved for fictional sales
+  institutions only. Preserve the existing shared-server production and Simulation
+  limits. Give each sales database a segregated role and use synthetic records,
+  never a customer-data clone. The first coaching fixture and checks live in
+  `docs/VERIFICATION.md#sales-demonstration-fixture-aaroh-learning-centre`.
 
 ## Development rules
 

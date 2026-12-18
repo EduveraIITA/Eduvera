@@ -8,6 +8,7 @@ if (origin !== 'https://thatcampus-sales-demo-367469594690.asia-south1.run.app')
 const state = resolve(process.env.SALES_DEMO_STATE_DIR ?? '../.runtime/sales-demo-coaching');
 const evidence = resolve(process.env.SALES_DEMO_EVIDENCE_DIR ?? '../artifacts/sales-demo-coaching');
 const password = (await readFile(join(state,'password'),'utf8')).trim();
+const invokerHeaders=process.env.SALES_DEMO_INVOKER_TOKEN_FILE?{'X-Serverless-Authorization':`Bearer ${(await readFile(process.env.SALES_DEMO_INVOKER_TOKEN_FILE,'utf8')).trim()}`}:{};
 const foundation = JSON.parse(await readFile(join(state,'foundation.json'),'utf8'));
 const roleProof = JSON.parse(await readFile(join(state,'role-verification.json'),'utf8'));
 const academic = JSON.parse(await readFile(join(state,'academic-results-receipt.json'),'utf8'));
@@ -21,7 +22,8 @@ await mkdir(evidence,{recursive:true});
 const receiptPath=join(evidence,'hosted-browser-receipt.json');
 const requestedRoles=process.env.SALES_DEMO_ROLES?.split(',').filter(Boolean);
 if(requestedRoles) for(const role of requestedRoles) assert.ok(roleProof[role],`Unknown demo role ${role}`);
-const receipt=requestedRoles?JSON.parse(await readFile(receiptPath,'utf8')):{origin,schoolId:foundation.schoolId,startedAt:new Date().toISOString(),roles:[],unexpectedRequests:[],anonymousRefused:false};
+const newReceipt=()=>({origin,schoolId:foundation.schoolId,startedAt:new Date().toISOString(),roles:[],unexpectedRequests:[],anonymousRefused:false});
+const receipt=requestedRoles?await readFile(receiptPath,'utf8').then(JSON.parse).catch(error=>{if(error.code==='ENOENT')return newReceipt();throw error;}):newReceipt();
 assert.equal(receipt.origin,origin);assert.equal(receipt.schoolId,foundation.schoolId);
 if(requestedRoles) receipt.roles=receipt.roles.filter(row=>!requestedRoles.includes(row.role));
 const priorities={
@@ -106,10 +108,10 @@ async function capture(page,role,row,route,n){
   assert.equal(new URL(page.url()).pathname,new URL(route,origin).pathname,`${role} ${route} unexpectedly redirected`);
 }
 try{
-  const context=await browser.newContext();const anonymous=await context.request.get(origin+'/api/v1/workspace');assert.equal(anonymous.status(),401);receipt.anonymousRefused=true;await context.close();
+  const context=await browser.newContext({extraHTTPHeaders:invokerHeaders});const anonymous=await context.request.get(origin+'/api/v1/workspace');assert.equal(anonymous.status(),401);receipt.anonymousRefused=true;await context.close();
   for(const [role,expected] of Object.entries(roleProof)){
     if(requestedRoles&&!requestedRoles.includes(role)) continue;
-    const ctx=await browser.newContext({viewport:{width:393,height:852},hasTouch:true,locale:'en-IN',colorScheme:'light'});
+    const ctx=await browser.newContext({viewport:{width:393,height:852},hasTouch:true,locale:'en-IN',colorScheme:'light',extraHTTPHeaders:invokerHeaders});
     await ctx.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin===origin||['data:','blob:'].includes(u.protocol))return route.continue();receipt.unexpectedRequests.push({role,origin:u.origin});return route.abort();});
     const page=await ctx.newPage();page.setDefaultTimeout(45000);const row={role,login:expected.login,pages:[],httpErrors:[],pageErrors:[],domainReads:[],passed:false};receipt.roles.push(row);
     page.on('pageerror',e=>row.pageErrors.push(e.message));
@@ -118,9 +120,11 @@ try{
       await page.goto(origin,{waitUntil:'domcontentloaded'});
       await page.getByLabel('Email or username',{exact:true}).fill(expected.login);
       await page.getByLabel('Password',{exact:true}).fill(password);
+      const manifestRead=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/v1/workspace'&&response.status()===200,{timeout:90000}).catch(error=>error);
       await page.getByRole('button',{name:'Sign in',exact:true}).click();
-      await page.waitForFunction(()=>document.body.innerText.includes('Today')&&document.body.innerText.includes('Areas'),{},{timeout:45000});
-      const manifestResponse=await ctx.request.get(origin+'/api/v1/workspace');assert.equal(manifestResponse.status(),200);const manifest=await manifestResponse.json();
+      await page.waitForFunction(()=>document.body.innerText.includes('Today')&&document.body.innerText.includes('Areas'),{},{timeout:90000});
+      const manifestResponse=await manifestRead;if(manifestResponse instanceof Error)throw manifestResponse;
+      const manifest=await manifestResponse.json();
       assert.equal(manifest.context.institution_id,foundation.schoolId);assert.equal(manifest.context.actor_user_id,foundation.actorUserIds[role]);
       await probeDomain(ctx,row);
       const allowed=surfaces(manifest);const chosen=priorities[role].map(path=>allowed.find(href=>path.includes('?')?href===path:href.split('?')[0]===path)??(path.startsWith('/more/')?path:null)).filter(Boolean);
@@ -130,7 +134,7 @@ try{
       assert.ok(row.pages.every(p=>!p.visibleIssue&&p.horizontalOverflow===0),`${role} visual load/overflow issues`);
       assert.ok(!row.httpErrors.some(e=>e.status>=500),`${role} server errors`);
       row.passed=true;console.log(`${role}: ${row.pages.length} rendered screens`);
-    }catch(error){row.failure=String(error.message??error);console.log(`${role}: ${row.failure}`);}
+    }catch(error){row.failure=String(error.message??error).split('\n')[0];console.log(`${role}: ${row.failure}`);}
     finally{
       // End only this demo browser's session using its own CSRF token.
       const cookies=await ctx.cookies(origin);const csrf=cookies.find(c=>c.name==='csrftoken')?.value;

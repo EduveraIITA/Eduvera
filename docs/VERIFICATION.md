@@ -9,8 +9,7 @@ the [implementation plan](blueprint/IMPLEMENTATION_PLAN.md) for current prioriti
 
 ## Sales demonstration fixture: Aaroh Learning Centre
 
-A separate, writable coaching-centre demo uses its own Cloud Run service, database,
-SQL role and file bucket. No real institution or customer data is copied. The
+A separate, writable coaching-centre demo uses its own Cloud Run service, dedicated PostgreSQL instance, database, SQL roles and file bucket. No real institution or customer data is copied. The
 [fixture evidence](../artifacts/sales-demo-coaching/domain-counts.json) records one
 Nagpur campus with 16 connected places, 12 active staff, 120 students in five
 batches, 100 guardian relationships, eight verified accounts and 478 inventory
@@ -56,6 +55,60 @@ throughout. The source fix for the visit picker preserves selected exact
 people beyond a 25-entry directory page, using bounded batches of the same
 identity port. Ten ordinary visit tests and one gated Simulation skip,
 backend typecheck, lint, conformance and the isolated demo image build passed.
+
+The second shared-server restore exceeded its 900-second job timeout. The
+[timeout receipt](../artifacts/sales-demo-coaching/cloud-restore-timeout.json)
+is retained. A hash-verified, 25-batch SQL translation of the identical settled
+archive was rehearsed locally, then committed in a single transaction on the
+shared instance. That candidate still demonstrated pooled-client acquisition
+failures in the owner workspace. An intermediate revision with targeted
+statistics and slower background timers also encountered the reviewed shared
+server's connection budget. Production readiness probes returned intermittent
+500s during the shared-server restore and load-test, followed by successful
+rechecks. No existing application release or business record was changed.
+
+With explicit owner approval, the sales demo moved to the independent zonal
+PostgreSQL 17 instance `thatcampus-sales-demo-db` in `asia-south1` (one dedicated
+vCPU, 3.75 GiB memory, SSD storage, 100 connections, daily backups). The old
+shared-server demo runtime login was disabled and its five remaining connections
+were terminated. The [dedicated restore receipt](../artifacts/sales-demo-coaching/dedicated-cloud-restore-receipt.json)
+records all 25 batches, exact archive hash, one transaction, source ACLs and
+zero pending events. The fallback `restore-batched.mjs` accepts a hash-verified
+plain INSERT dump (`pg_dump --inserts --rows-per-insert=250`) of a disposable
+local restore of the settled archive. Use the dedicated SQL proxy on loopback
+port 5448, an empty exact target and `SALES_DEMO_SQL_SHA256`; it refuses other
+databases and validates the retained fixture counts before commit. A full
+ANALYZE covered 455 tables. The
+[dedicated inventory](../artifacts/sales-demo-coaching/dedicated-hosted-inventory.json)
+matched every checked domain count, all 5,760 attendance states and the 478
+inventory units, with 7,840 published events, zero dead letters, 60 notifications
+and no inherited sessions. Runtime configuration uses its own SQL socket and
+credential, pool 8 with a single service instance, and throttled inactive worker
+polls. No common service capacity was raised.
+
+The [live native command receipt](../artifacts/sales-demo-coaching/hosted-write-receipt.json)
+verifies teacher and operations bearer sessions, reporting a repair, an exact
+idempotent retry, Work visibility, acceptance, completion, reporter verification
+and read-back in the closed state. The extra fictional repair belongs to the
+demo tenant only. The immutable settled baseline retains its original five repairs.
+
+Final hosted browser verification covered all eight real demo logins, 64
+mobile-sized screens (393×852), 22 role-specific API reads, zero page/API errors
+and zero unexpected external origins. Learner/guardian probes verified four
+expected access refusals, including unrelated learner records and private care.
+The [browser receipt](../artifacts/sales-demo-coaching/hosted-browser-receipt.json)
+records each exact route and screenshot. The [role screenshots](../artifacts/sales-demo-coaching/hosted-role-screens.png)
+show representative screens. After public invocation was enabled, a fresh
+[public student login](../artifacts/sales-demo-coaching/public-login-receipt.json)
+loaded its exact authenticated workspace in 1.464 seconds with no Cloud Run
+invoker credential. The [deployment receipt](../artifacts/sales-demo-coaching/dedicated-deployment-receipt.json)
+records the deployed image, revision, dedicated SQL socket, healthy demo/app2
+readiness and rejection of anonymous workspace access. All operational and
+academic fixture data remains writable using its ordinary domain controls.
+Sales uses the separate demo URL in a browser; the installed App2-native client
+still targets production. External messaging/payment/inference and Simulation
+are disabled on the demo service. A cosmetic batch-label spacing issue remains
+visible on some existing academic screens; it does not affect cohort identity.
 
 ## Pilot audit release and iPhone build
 
