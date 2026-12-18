@@ -51,6 +51,8 @@ export interface CampusEventSession {
   venue: string;
   space_id?: string | null;
   use_event_space?: boolean;
+  time_zone?: string | null;
+  place_label?: string | null;
   starts_at: string;
   ends_at: string;
   attendance_mode: AttendanceMode;
@@ -121,6 +123,8 @@ export interface CampusEventDto {
   description: string;
   venue: string;
   space_id?: string | null;
+  time_zone?: string | null;
+  place_label?: string | null;
   starts_at: string;
   ends_at: string;
   audience: CampusEventAudience;

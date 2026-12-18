@@ -67,19 +67,34 @@ describe.runIf(enabled)('Campus event attendance windows through authenticated H
       ends_at: iso(starts + (index + 1) * 1_800_000), attendance_mode: 'check_in',
       participant_student_ids: [], ...location,
     });
-    type Event = { id: string; revision: number; sessions: Array<{ id: string; revision: number }>; permissions: { can_take_attendance: boolean } };
+    type Event = { id: string; revision: number; time_zone: string | null; place_label: string | null; sessions: Array<{ id: string; revision: number; time_zone: string | null; place_label: string | null }>; permissions: { can_take_attendance: boolean } };
     const eventInput = {
       school_id: f.schoolId, idempotency_key: randomUUID(), event_type: 'workshop', title: 'Branch window workshop',
-      space_id: f.south.room, subject_id: null, description: '', venue: '', starts_at: iso(starts),
+      space_id: f.south.room, reviewed_time_zone: 'Pacific/Honolulu', subject_id: null, description: '', venue: '', starts_at: iso(starts),
       ends_at: iso(end), audience: { mode: 'students', class_section_ids: [], student_ids: [f.learner.id] },
       participation_requirement: 'mandatory', requires_rsvp: false, requires_guardian_consent: false,
       payment_required: false, payment_amount_paise: null, payment_due_on: null, payment_currency: 'INR',
-      sessions: [session('Inherits South venue', 0, { use_event_space: true }),
-        session('Explicit North venue', 1, { space_id: f.north.room }), session('No saved venue', 2, { use_event_space: false })],
+      sessions: [session('Inherits South venue', 0, { use_event_space: true, reviewed_time_zone: 'Pacific/Honolulu' }),
+        session('Explicit North venue', 1, { space_id: f.north.room, reviewed_time_zone: 'UTC' }), session('No saved venue', 2, { use_event_space: false, reviewed_time_zone: institution.timezone })],
       checklist: [], staff: [{ user_id: f.teacher.id, role: 'attendance_taker' }],
     };
+    const catalogue = await owner.json<{ time_zone: string; places: Array<{ id: string; time_zone: string }> }>(eventRoot + `/catalog?school_id=${f.schoolId}`);
+    expect(catalogue.time_zone).toBe(institution.timezone);
+    expect(catalogue.places).toContainEqual(expect.objectContaining({ id: f.south.room, time_zone: 'Pacific/Honolulu' }));
+    expect((await owner.request(eventRoot, 'POST', { ...eventInput, idempotency_key: randomUUID(), reviewed_time_zone: 'Asia/Kathmandu' })).status).toBe(400);
+    expect((await owner.request(eventRoot, 'POST', { ...eventInput, idempotency_key: randomUUID(),
+      sessions: eventInput.sessions.map((item,index) => index === 1 ? { ...item, reviewed_time_zone: 'Pacific/Honolulu' } : item) })).status).toBe(400);
     const draft = await owner.json<Event>(eventRoot, 'POST', eventInput);
+    expect(draft).toMatchObject({ time_zone: 'Pacific/Honolulu', place_label: 'South Campus · Room 101',
+      sessions: [{ time_zone:'Pacific/Honolulu',place_label:'South Campus · Room 101' },
+        { time_zone:'UTC',place_label:'North Campus · Room 101' }, { time_zone:institution.timezone,place_label:null }] });
+
     const eventPath = eventRoot + '/' + draft.id;
+    await db.updateTable('institution_campuses').set({ timezone: 'Asia/Kathmandu' }).where('id', '=', f.south.id).execute();
+    expect((await owner.request(eventPath + '/publish', 'POST', {
+      school_id: f.schoolId, expected_revision: draft.revision, idempotency_key: randomUUID(),
+    })).status).toBe(400);
+    await db.updateTable('institution_campuses').set({ timezone: 'Pacific/Honolulu' }).where('id', '=', f.south.id).execute();
     const published = await owner.json<Event>(eventPath + '/publish', 'POST', {
       school_id: f.schoolId, expected_revision: draft.revision, idempotency_key: randomUUID(),
     });
@@ -118,7 +133,7 @@ describe.runIf(enabled)('Campus event attendance windows through authenticated H
     expect((await roster(south!.id)).permissions.can_take_attendance).toBe(true);
     const unlocatedWindow = { starts_at: iso(starts - 60 * 60_000), ends_at: iso(starts - 30 * 60_000) };
     const unlocatedDraft = await owner.json<Event>(eventRoot, 'POST', {
-      ...eventInput, ...unlocatedWindow, idempotency_key: randomUUID(), title: 'Unlocated workshop', space_id: null,
+      ...eventInput, ...unlocatedWindow, idempotency_key: randomUUID(), title: 'Unlocated workshop', space_id: null, reviewed_time_zone: institution.timezone,
       sessions: [session('No linked campus', 0, { use_event_space: false, ...unlocatedWindow })],
     });
     const unlocated = await owner.json<Event>(eventRoot + '/' + unlocatedDraft.id + '/publish', 'POST', {
@@ -180,6 +195,11 @@ describe.runIf(enabled)('Campus event attendance windows through authenticated H
     await owner.json(roles + '/responsibilities/' + appointment.id + '/revoke/', 'POST', { expected_revision: 1, reason: 'End synthetic appointment' });
     expect((await appointee.request(path)).status).toBe(403);
     expect(await owner.json(path)).toMatchObject({ revision: 2, override: null });
+    await db.updateTable('institution_campuses').set({ timezone: 'Asia/Kathmandu' }).where('id', '=', f.south.id).execute();
+    const reopened = await owner.json<Event>(eventPath + `?school_id=${f.schoolId}`);
+    expect(reopened).toMatchObject({ time_zone: 'Pacific/Honolulu', place_label:'South Campus · Room 101',
+      starts_at: iso(starts), sessions: [{time_zone:'Pacific/Honolulu',starts_at:iso(starts)}, {time_zone:'UTC'}, {time_zone:institution.timezone}] });
+
   }, 60_000);
   it('delegates observation timing alone and revokes replay with the campus appointment', async () => {
     const password = `Fictional-observation-${randomUUID()}!`;

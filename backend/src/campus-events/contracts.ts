@@ -47,6 +47,7 @@ export const eventSessionSchema = z.object({
   use_event_space: z.boolean().optional(),
   starts_at: instant,
   ends_at: instant,
+  reviewed_time_zone: z.string().min(1).max(80).optional(),
   attendance_mode: attendanceMode,
   participant_student_ids: z.array(uuid).max(500).default([]),
 }).strict().refine(value => !value.use_event_space || !value.space_id, {
@@ -77,6 +78,7 @@ const eventFields = z.object({
   space_id: uuid.nullable().optional(),
   starts_at: instant,
   ends_at: instant,
+  reviewed_time_zone: z.string().min(1).max(80).optional(),
   audience: audienceSchema,
   participation_requirement: participationRequirement,
   requires_rsvp: z.boolean(),
@@ -184,6 +186,7 @@ export const revokeConsentAuthoritySchema = z.object({
 export interface CampusEventSessionDto {
   id: string; title: string; session_type: z.infer<typeof sessionType>; venue: string;
   space_id: string | null; use_event_space: boolean;
+  time_zone?: string | null; place_label?: string | null;
   starts_at: string; ends_at: string; attendance_mode: z.infer<typeof attendanceMode>;
   state: "open" | "locked"; revision: number;
   participant_student_ids: string[];
@@ -197,6 +200,7 @@ export interface CampusEventDto {
   id: string; school_id: string; event_type: z.infer<typeof eventType>;
   subject_id: string | null;
   status: z.infer<typeof eventStatus>; title: string; description: string; venue: string; space_id: string | null;
+  time_zone?: string | null; place_label?: string | null;
   starts_at: string; ends_at: string;
   audience: { mode: z.infer<typeof audienceMode>; class_section_ids: string[]; student_ids: string[] };
   participation_requirement: z.infer<typeof participationRequirement>;

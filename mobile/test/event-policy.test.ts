@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assertEventFinance, assertEventRead, assertNativeEvent, changeEventObservation, eventActionRefreshPath, eventCancellationInput, eventDetailRead, eventFinanceRead, eventInputFromSource, eventMoneyInput, eventObservationRecords, eventRefundInput, eventWithdrawalInput, newEventInput, resolveNativeEventRoute, validateEventInput, type EventCatalog, type EventFinance, type EventFinanceItem, type EventInput, type NativeEvent } from '../src/lib/event-policy';
+import { assertEventFinance, assertEventRead, assertNativeEvent, changeEventObservation, eventActionRefreshPath, eventCancellationInput, eventDetailRead, eventFinanceRead, eventInputFromSource, eventMoneyInput, eventObservationRecords, eventRefundInput, eventWithdrawalInput, newEventInput, resolveNativeEventRoute, validateEventInput, reviewEventClocks, type EventCatalog, type EventFinance, type EventFinanceItem, type EventInput, type NativeEvent } from '../src/lib/event-policy';
 import { NativePendingActionJournal, type NativePendingAction, type NativePendingInput, type NativePendingScope } from '../src/lib/native-pending-action';
 
 const id = (value: number) => `00000000-0000-4000-8000-${String(value).padStart(12, '0')}`;
@@ -219,4 +219,22 @@ test('a retained Event publication refusal releases only the exact matching comm
     assert.equal(reopened.snapshot().obsolete, false);
     assert.match(reopened.snapshot().error, /Choose another staff member/);
   }
+});
+
+test('reviewed Event clocks bind the chosen venue, independent sessions and institution fallback without rewriting instants', () => {
+  const north = id(14);
+  const scoped: EventCatalog = { ...catalog, time_zone:'UTC', places: [
+    {id:place,name:'Hall',campus_id:id(13),campus_name:'Honolulu',time_zone:'Pacific/Honolulu'},
+    {id:north,name:'Lab',campus_id:id(15),campus_name:'Kathmandu',time_zone:'Asia/Kathmandu'},
+  ] };
+  const draft = input();
+  draft.space_id = place;
+  const main = draft.sessions[0]!;
+  draft.sessions = [main, { ...main, use_event_space:false, space_id:north }, { ...main,use_event_space:false,space_id:null }];
+  const result = reviewEventClocks(draft, scoped);
+  assert.equal(result.reviewed_time_zone,'Pacific/Honolulu');
+  assert.deepEqual(result.sessions.map(session=>session.reviewed_time_zone),['Pacific/Honolulu','Asia/Kathmandu','UTC']);
+  assert.deepEqual(result.sessions.map(session=>session.starts_at),draft.sessions.map(session=>session.starts_at));
+  assert.equal(result.starts_at,draft.starts_at);
+  assert.throws(()=>reviewEventClocks({...draft,space_id:id(99)},scoped),/confirmed campus time zone/);
 });

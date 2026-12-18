@@ -908,7 +908,7 @@ export interface CampusEventTable {
   subject_id: string | null;
   status: Generated<"draft" | "published" | "cancelled" | "completed">;
   title: string; description: Generated<string>; venue: Generated<string>; space_id: string | null;
-  starts_at: Timestamp; ends_at: Timestamp;
+  starts_at: Timestamp; ends_at: Timestamp; operating_timezone: Generated<string|null>;
   audience_mode: "school" | "class_sections" | "students";
   participation_requirement: "optional" | "mandatory";
   requires_rsvp: Generated<boolean>; requires_guardian_consent: Generated<boolean>;
@@ -935,7 +935,7 @@ export interface CampusEventStaffTable {
 export interface CampusEventSessionTable {
   id: Generated<string>; school_id: string; event_id: string; title: string;
   session_type: "general" | "rehearsal" | "departure" | "activity" | "return";
-  venue: Generated<string>; space_id: string | null; use_event_space: Generated<boolean>; starts_at: Timestamp; ends_at: Timestamp;
+  venue: Generated<string>; space_id: string | null; use_event_space: Generated<boolean>; starts_at: Timestamp; ends_at: Timestamp; operating_timezone: Generated<string|null>;
   attendance_mode: "none" | "check_in" | "check_in_out";
   state: Generated<"open" | "locked">; revision: Generated<number>;
   locked_by: string | null; locked_at: NullableTimestamp; lock_reason: string | null; reopened_by: string | null;

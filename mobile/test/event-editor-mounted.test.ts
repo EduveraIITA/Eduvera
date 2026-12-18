@@ -6,6 +6,7 @@ import test from 'node:test';
 import React, { act } from 'react';
 import ts from 'typescript';
 import * as eventPolicy from '../src/lib/event-policy';
+import * as eventPresentation from '../src/lib/event-presentation';
 
 const require = createRequire(import.meta.url);
 const { createRoot } = require('react-dom/client') as { createRoot(node: Element): { render(node: React.ReactNode): void; unmount(): void } };
@@ -59,12 +60,12 @@ test('event editor labels choices, keeps the last session, and supports correcti
   let guard: { dirty: boolean } | undefined;
   const writer = { busy: false, locked: false, run: () => { dispatches++; } };
   const { EventEditor } = load<typeof import('../src/features/EventEditor')>('EventEditor', {
-    ...dependencies, 'expo-crypto': {}, '../lib/event-policy': eventPolicy, './EventFields': fields,
+    ...dependencies, 'expo-crypto': {}, '../lib/event-policy': eventPolicy, '../lib/event-presentation':eventPresentation, '../lib/use-institution-calendar-preferences':{ useInstitutionCalendarPreferences:()=>({locale:'en-IN'}) }, './ResourcesScreen':{ DomainText:View }, './EventFields': fields,
     './EventAdminCommand': { useEventAdminCommand: () => writer, EventAdminStatus: View },
     '../lib/use-event-command': { useEventWriter: () => writer },
     '../ui/BackNavigation': { ScreenBack: View, useCampusNavigation: () => ({}), useScreenExitGuard: (next: typeof guard) => { guard = next; } },
     '../auth/SessionProvider': { useSession: () => ({ environment: { mode: 'simulation', virtual_clock: { now: clock } } }) },
-    '../lib/query': { useApi: (path: string | null) => ({ data: path ? { students: [], class_sections: [], staff: [], subjects: [], places: [] } : undefined }) },
+    '../lib/query': { useApi: (path: string | null) => ({ data: path ? { students: [], class_sections: [], staff: [], subjects: [], places: [], time_zone: 'UTC' } : undefined }) },
   });
   const container = dom.window.document.getElementById('root')!;
   const renderer = createRoot(container);

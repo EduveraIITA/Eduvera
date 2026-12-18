@@ -258,9 +258,10 @@ and expiry handoffs remain open. [Event and Examination conflict verification](.
 covers the administrator's Event entry, newly published Event duties, retained
 venue dates, cancellation, exact refusal recovery, and physical Examination
 scheduling against an invigilator's neighboring-date duty. Earlier Event staffing
-backfill, venue-local Event authoring and presentation, complete physical Exam
-authoring with live invigilation invitations, and wider cross-role acceptance
-remain open.
+backfill, complete physical Exam authoring with live invigilation invitations,
+and wider cross-role acceptance remain open. [Event venue clock authoring](../VERIFICATION.md#event-venue-clock-authoring)
+verified the actual editor, local date and time validation, independent
+session sites, named locations and retained publication time zones.
 
 Arrange visit uses the selected room or campus clock. The server rechecks
 that destination at confirmation. It records the reviewed clock and exact

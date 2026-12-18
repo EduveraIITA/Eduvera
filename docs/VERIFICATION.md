@@ -941,9 +941,29 @@ snapshots without a staff commitment have not been backfilled. Physical Exam
 creation through the full invitation workflow and native runtime require
 separate evidence. The older seed-dependent Event suite could not obtain its
 required existing school fixture. The rendered draft still shows the device
-clock and generic location label, so venue-local authoring and presentation
-need their own correction.
+clock and generic location label. The subsequent venue-clock verification
+addresses these issues.
 [Verification receipt](../artifacts/beta-polish-local/international-operations/event-cover/verification.json).
+
+### Event venue clock authoring
+
+Migration 376 retains the exact reviewed Event and session time zones and
+keeps older records' UTC instants. The real compiled API confirmed the
+catalogue clock, venue labels, inherited and independent session clocks,
+and unlocated institution time. A mismatched review and a campus time-zone
+change before publication were refused. Reopening a published Event after
+the venue clock changed retained the original zone and instant.
+
+The browser editor ran in London with a Kathmandu venue. The entered
+13:30 local time became 07:45 UTC, for both the Event and session. Reopening
+showed the named workshop room and retained venue clock. The mobile contract
+checks include explicit alternate locales. Migration applied once and repeated
+with zero changes on isolated PostgreSQL. The focused backend run passed 28
+cases. All 2,415 mobile tests, both type checks, backend build, three Expo
+exports, web verification and the browser review passed. Earlier Event staff
+commitments still lack complete backfill evidence. Live physical Exam
+invitation authoring and native runtime remain separate acceptance items.
+[Verification receipt](../artifacts/beta-polish-local/international-operations/event-clock/verification.json).
 
 ### Programme eligibility in elective selection
 

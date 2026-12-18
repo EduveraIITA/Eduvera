@@ -1,0 +1,40 @@
+✔ event editor labels choices, keeps the last session, and supports correcting a failed review (125.1795ms)
+✔ event routes require the exact retained relationship scope and never select a different learner (0.66575ms)
+✔ event routes bind edit/register paths to exact UUID sources and reject mixed path/query targets (0.12025ms)
+✔ draft initialization follows selected-world time and retains original source IDs without mutating source bytes (0.990625ms)
+✔ new event suggestions round forward to a whole minute without changing saved or edited instants (0.419166ms)
+✔ draft validation rejects invalid event/session windows and out-of-event source IDs (0.299458ms)
+✔ audience validation rejects foreign identities, duplicates and hidden mixed audience modes (0.142667ms)
+✔ a venue name never resolves an implicit mapped place or a foreign location (0.146ms)
+✔ changing audience never silently keeps a now-excluded learner in a saved session subset (0.164958ms)
+✔ organizer delivery edits preserve protected policy, audience and explicit staff authority (4.817875ms)
+✔ only a currently editable draft can be changed and generic authoring cannot create class tests (0.145625ms)
+✔ optional participation requires RSVP and fee terms remain coupled with no floating-point amount drift (0.243209ms)
+✔ cancellation binds current authority/revision and distinct internal/audience text (0.396625ms)
+✔ finance proof cannot fall back to another event, sibling, currency or malformed balance (0.189291ms)
+✔ manual refunds require current permission, issued-money verification and the exact available balance (0.121291ms)
+✔ paid-place withdrawal uses the exact owner permission and does not claim any refund was paid (0.056292ms)
+✔ physical event observations require an explicit observed time and exact roster membership (0.141208ms)
+✔ nonphysical decisions never retain an old physical time or readiness exception (0.032959ms)
+✔ changing check-out to a nonphysical status clears evidence and never falls back to an old check-in (0.073167ms)
+✔ saved event source proof rejects incomplete authority and duplicate nested identities (0.138375ms)
+✔ accepted event reads bind exact campus/event/participant and never use a different saved row as receipt (0.339375ms)
+✔ lost event-creation response recovers the same key/body and resolves the exact new detail (1.224042ms)
+✔ an accepted create with a failed source refresh recovers through reads only (0.234083ms)
+✔ a wrong-campus create response leaves original bytes retained and never follows its source (0.140208ms)
+✔ unknown manual-refund retries retain exact learner/body after a later generic refusal (0.279291ms)
+✔ secure event-journal preparation failure prevents any campus command dispatch (0.111916ms)
+✔ a retained Event publication refusal releases only the exact matching command (0.868083ms)
+✔ reviewed Event clocks bind the chosen venue, independent sessions and institution fallback without rewriting instants (0.200625ms)
+✔ event place text distinguishes an unnamed linked place from no place (0.324333ms)
+✔ event session range keeps local dates and nonzero seconds without repeating the same day (9.898417ms)
+✔ fall-back range distinguishes two identical local clock times by their offsets (0.977166ms)
+✔ linked venue and explicit campus clocks override device-local display (0.53875ms)
+ℹ tests 32
+ℹ suites 0
+ℹ pass 32
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 518.160625

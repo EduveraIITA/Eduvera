@@ -1,0 +1,27 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "width": 320,
+      "horizontalOverflow": false
+    },
+    {
+      "width": 393,
+      "horizontalOverflow": false
+    },
+    {
+      "width": 1024,
+      "horizontalOverflow": false
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "event": {
+    "deviceZone": "Europe/London",
+    "venueZone": "Asia/Kathmandu",
+    "enteredWallTime": "2030-10-08T13:30",
+    "savedStart": "2030-10-08T07:45:00.000Z",
+    "place": "Honolulu venue · Workshop room"
+  }
+}

@@ -34,3 +34,13 @@ test('fall-back range distinguishes two identical local clock times by their off
   assert.doesNotMatch(normal, /UTC[+−]/);
  } finally { if (original === undefined) delete process.env.TZ; else process.env.TZ = original; }
 });
+
+test('linked venue and explicit campus clocks override device-local display', () => {
+  assert.equal(eventPlaceLabel('', 'id', 'South Campus · Hall'), 'South Campus · Hall');
+  const label = eventSessionWindow('2030-10-07T08:15:00Z','2030-10-07T08:45:00Z','Pacific/Honolulu');
+  assert.match(label,/Oct/);
+  assert.match(label,/Pacific\/Honolulu/);
+  assert.match(label,/10:15|22:15/);
+ assert.match(eventSessionWindow('2030-10-07T08:15:00Z','2030-10-07T08:45:00Z','Pacific/Honolulu','en-GB'), /22:15/);
+ assert.match(eventSessionWindow('2030-10-07T08:15:00Z','2030-10-07T08:45:00Z','Pacific/Honolulu','en-US'), /10:15/);
+});

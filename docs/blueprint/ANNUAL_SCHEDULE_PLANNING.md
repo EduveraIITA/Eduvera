@@ -239,10 +239,17 @@ previous fallback.
 ## Event and examination publication
 
 Event coordination is discoverable for the same institution administrators that
-the Event owner already authorizes. Published Event sessions retain their actual
-venue time zone and local start date. An unlocated session uses the institution
-clock. Subsequent campus clock changes preserve the original session occurrence
-and its cancellation history. PostgreSQL converts the retained instant to the
+the Event owner already authorizes. Event and session date/time inputs use their
+chosen venue clock, with institution time for unlocated entries. Each reviewed
+instant is accompanied by the selected time zone. Draft save and publication
+recheck the current venue clock, and a changed clock requires review. Mapped place
+labels come from school-owned place records. Migration 376 retains both Event
+and session clocks alongside the saved instants. Subsequent campus clock changes
+preserve the accepted clock, original session occurrence and cancellation
+history. Older clients can continue submitting instants without a reviewed
+clock, and earlier published sessions use their retained occurrence when present.
+Earlier event-level clocks without saved evidence display UTC. Event detail and
+review use the institution's presentation locale when confirmed. PostgreSQL converts the retained instant to the
 venue-local date before the occurrence is created.
 [PostgreSQL date and time functions](https://www.postgresql.org/docs/17/functions-datetime.html#FUNCTIONS-DATETIME-ZONECONVERT).
 

@@ -1,0 +1,50 @@
+{
+  "feature": "Venue-local Event scheduling, place labels and retained clocks",
+  "baseline": "3e60088be409954f7ab88b009a81b8809192bdff",
+  "baseline_observation": "The earlier editor used the device time zone. The event detail displayed an unavailable linked place name even with a valid mapped place.",
+  "migration": {
+    "name": "376_event_operating_timezones.sql",
+    "applied": 1,
+    "repeat_applied": 0,
+    "retained_historical_instants": true
+  },
+  "backend_checks": {
+    "catalogue_clocks": true,
+    "mismatched_event_review": 400,
+    "mismatched_session_review": 400,
+    "changed_venue_before_publish": 400,
+    "inherited_and_independent_session_clocks": true,
+    "historical_zone_retained_after_campus_change": true,
+    "passed": 28,
+    "suites": 4,
+    "typecheck": "passed",
+    "build": "passed",
+    "standard_build_lock_revision": 645
+  },
+  "mobile": {
+    "passed": 2415,
+    "typecheck": "passed",
+    "exports": [
+      "web",
+      "ios",
+      "android"
+    ],
+    "web_export_verification": "passed"
+  },
+  "browser": {
+    "passed": 1,
+    "receipt": "event-clock-browser.json",
+    "captures": [
+      "event-clock-review-393.png",
+      "event-clock-320.png",
+      "event-clock-393.png",
+      "event-clock-1024.png"
+    ]
+  },
+  "scope": [
+    "Earlier events without root clock evidence display UTC. Old session footprints preserve their retained zone where available.",
+    "Older clients can omit the reviewed clock; new clients submit it with the saved instant.",
+    "Full historical staff-duty backfill, physical Examination invitation authoring, regional campus-format override review and broader native acceptance remain open."
+  ],
+  "preview_8082": "HTTP 200; existing preview unchanged"
+}

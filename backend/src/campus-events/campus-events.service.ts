@@ -56,7 +56,7 @@ type AttendanceValue = "not_recorded" | "present" | "late" | "excused" | "no_sho
 interface EventRow {
   id: string; school_id: string; event_type: CampusEventDto["event_type"]; subject_id: string | null;
   status: CampusEventDto["status"]; title: string; description: string; venue: string; space_id: string | null;
-  starts_at: Date; ends_at: Date; audience_mode: CampusEventDto["audience"]["mode"];
+  starts_at: Date; ends_at: Date; operating_timezone: string | null; audience_mode: CampusEventDto["audience"]["mode"];
   participation_requirement: CampusEventDto["participation_requirement"];
   requires_rsvp: boolean; requires_guardian_consent: boolean; payment_required: boolean;
   payment_amount_paise: number | null; payment_due_on: string | null; payment_currency: "INR";
@@ -117,7 +117,8 @@ export class CampusEventsService {
     const retained = (await sql<{ date: string; timezone: string }>`SELECT local_date::text AS date,timezone
       FROM schedule_activity_occurrences WHERE school_id=${schoolId}::uuid AND source='event'
         AND source_ref=${sessionId} AND context_ref=${eventId}::uuid`.execute(tx)).rows[0];
-    const timezone = retained?.timezone ?? (await eventSessionWindow(tx, schoolId, eventId, sessionId)).time_zone;
+    const savedClock = (await sql<{ operating_timezone: string|null }>`SELECT operating_timezone FROM campus_event_sessions WHERE school_id=${schoolId}::uuid AND id=${sessionId}::uuid`.execute(tx)).rows[0]?.operating_timezone;
+    const timezone = retained?.timezone ?? savedClock ?? (await eventSessionWindow(tx, schoolId, eventId, sessionId)).time_zone;
     const date = retained?.date ?? (await sql<{ date: string }>`SELECT
       (${session.starts_at}::timestamptz AT TIME ZONE ${timezone})::date::text AS date`.execute(tx)).rows[0]!.date;
     const people=(await sql<OwnedParticipationPerson>`SELECT student.id AS student_id,person.id AS person_id,
@@ -186,7 +187,7 @@ export class CampusEventsService {
 
   private async eventRow(db: Db, schoolId: string, eventId: string, lock = false): Promise<EventRow> {
     const row = (await sql<EventRow>`
-      SELECT id,school_id,event_type,subject_id,status,title,description,venue,space_id,starts_at,ends_at,
+      SELECT id,school_id,event_type,subject_id,status,title,description,venue,space_id,starts_at,ends_at,operating_timezone,
         audience_mode,participation_requirement,requires_rsvp,requires_guardian_consent,
         payment_required,payment_amount_paise,payment_due_on::text,payment_currency,
         academic_attendance_impact,revision,created_by,published_at,
@@ -478,12 +479,26 @@ export class CampusEventsService {
     }
   }
 
+  private async placeClocks(db: Db, schoolId: string, places: string[]) {
+    const institution = (await sql<{ timezone: string }>`SELECT timezone FROM schools WHERE id=${schoolId}::uuid`.execute(db)).rows[0]!;
+    const rows = places.length ? (await sql<{ id: string; label: string; timezone: string }>`SELECT space.id,
+      concat_ws(' · ',campus.name,space.name) AS label,campus.timezone
+      FROM campus_spaces space JOIN institution_campuses campus ON campus.school_id=space.school_id AND campus.id=space.campus_id
+      WHERE space.school_id=${schoolId}::uuid AND space.id=ANY(${places}::uuid[])`.execute(db)).rows : [];
+    const byId = new Map(rows.map(row => [row.id, row]));
+    return {
+      timezone: (id: string | null | undefined) => (id ? byId.get(id)?.timezone : institution.timezone) ?? institution.timezone,
+      label: (id: string | null | undefined) => id ? byId.get(id)?.label ?? null : null,
+    };
+  }
+
   private async validateRelations(
     db: Db,
     input: z.infer<typeof createEventSchema>,
     actor: AuthUser,
     excludeEventId?: string,
   ) {
+    await sql`SELECT id FROM schools WHERE id=${input.school_id}::uuid FOR SHARE`.execute(db);
     await this.validatePaymentTerms(db, input);
     const spaces=[...new Set([input.space_id,...input.sessions.map(session=>session.use_event_space?input.space_id:session.space_id)].filter((id):id is string=>Boolean(id)))];
     if(spaces.length){
@@ -515,6 +530,15 @@ export class CampusEventsService {
     if (input.subject_id && Number(counts.subject) !== 1) throw new BadRequestException("Choose a subject from this school.");
     if (input.event_type !== "class_test" && input.subject_id) throw new BadRequestException("Only a class test may be linked to a subject.");
     if (input.event_type === "class_test") await this.validateClassTest(db, input, actor, excludeEventId);
+    const clocks = await this.placeClocks(db, input.school_id, spaces);
+    const event = clocks.timezone(input.space_id);
+    const sessions = input.sessions.map(session => clocks.timezone(session.use_event_space ? input.space_id : session.space_id));
+    if ((input.reviewed_time_zone && input.reviewed_time_zone !== event) ||
+        input.sessions.some((session, index) => session.reviewed_time_zone && session.reviewed_time_zone !== sessions[index])) {
+      throw new BadRequestException("The event or session time zone changed. Reopen the draft and review its venue and times.");
+    }
+    return { event, sessions };
+
   }
 
   private async validatePaymentTerms(db: Db, input: z.infer<typeof createEventSchema>) {
@@ -692,10 +716,10 @@ export class CampusEventsService {
        AND binding.role_active AND(binding.source_kind='event_assignment' OR binding.status='active') AND 'events.manage'=ANY(binding.permissions)
        AND (${executionNow()}::timestamptz AT TIME ZONE(SELECT timezone FROM schools WHERE id=${schoolId}::uuid))::date
          BETWEEN binding.starts_on AND coalesce(binding.ends_on,'infinity'::date)) AS allowed`.execute(this.db)).rows[0]?.allowed;
-    const places=canChoosePlaces?(await sql<{id:string;name:string;campus_id:string;campus_name:string}>`SELECT space.id,space.name,space.campus_id,campus.name AS campus_name
+    const places=canChoosePlaces?(await sql<{id:string;name:string;campus_id:string;campus_name:string;time_zone:string}>`SELECT space.id,space.name,space.campus_id,campus.name AS campus_name,campus.timezone AS time_zone
       FROM campus_spaces space JOIN institution_campuses campus ON campus.id=space.campus_id AND campus.school_id=space.school_id
       WHERE space.school_id=${schoolId}::uuid AND space.status='active' AND campus.status='active' ORDER BY campus.name,space.name,space.id`.execute(this.db)).rows:[];
-    return { class_sections: classes, students, staff, subjects, places };
+    return { class_sections: classes, students, staff, subjects, places, time_zone: (await this.placeClocks(this.db, schoolId, [])).timezone(null) };
   }
 
   async list(user: AuthUser, query: Record<string, string | undefined>): Promise<CampusEventListDto> {
@@ -801,12 +825,14 @@ export class CampusEventsService {
     const studentIds = (await sql<{ id: string }>`SELECT student_id AS id FROM campus_event_selected_students WHERE event_id=${event.id}::uuid ORDER BY student_id`.execute(db)).rows.map((r) => r.id);
     const sessions = (await sql<{
       id: string; title: string; session_type: "general" | "rehearsal" | "departure" | "activity" | "return";
-      venue: string; space_id:string|null;use_event_space:boolean; starts_at: Date; ends_at: Date; attendance_mode: "none" | "check_in" | "check_in_out";
+      venue: string; space_id:string|null;use_event_space:boolean; starts_at: Date; ends_at: Date; time_zone:string|null; attendance_mode: "none" | "check_in" | "check_in_out";
       state: "open" | "locked"; revision: number; recorded: string; present: string; late: string;
       excused: string; no_show: string; checked_out: string; expected: string; selected_ids: string[];
     }>`
       SELECT session.id,session.title,session.session_type,session.venue,session.space_id,session.use_event_space,session.starts_at,session.ends_at,
         session.attendance_mode,session.state,session.revision,
+        COALESCE(session.operating_timezone,(SELECT footprint.timezone FROM schedule_activity_occurrences footprint
+          WHERE footprint.school_id=session.school_id AND footprint.source='event' AND footprint.source_ref=session.id::text LIMIT 1)) AS time_zone,
         count(DISTINCT roster.student_id)::text AS expected,
         COALESCE((SELECT array_agg(selected.student_id ORDER BY selected.student_id)
           FROM campus_event_session_selected_students selected WHERE selected.session_id=session.id),ARRAY[]::uuid[]) AS selected_ids,
@@ -838,7 +864,7 @@ export class CampusEventsService {
       GROUP BY session.id ORDER BY session.starts_at,session.id
     `.execute(db)).rows.map((row) => ({
       id: row.id, title: row.title, session_type: row.session_type, venue: row.venue,space_id:row.space_id,use_event_space:row.use_event_space,
-      starts_at: iso(row.starts_at)!, ends_at: iso(row.ends_at)!, attendance_mode: row.attendance_mode,
+      time_zone:row.time_zone, starts_at: iso(row.starts_at)!, ends_at: iso(row.ends_at)!, attendance_mode: row.attendance_mode,
       state: row.state, revision: row.revision, participant_student_ids: row.selected_ids,
       counts: {
         recorded: Number(row.recorded), not_recorded: Math.max(0, Number(row.expected) - Number(row.recorded)),
@@ -1009,8 +1035,11 @@ export class CampusEventsService {
       : 0;
     const visibleParticipantIds = new Set(viewerParticipants.map((participant) => participant.student_id));
     const requiredChecklistIds = new Set(checklist.filter((item) => item.required).map((item) => item.id));
+    const clocks = await this.placeClocks(db, event.school_id, [...new Set([event.space_id, ...sessions.map(session => session.space_id)].filter((id): id is string => !!id))]);
     const projectedSessions = sessions.map((session) => ({
       ...session,
+      time_zone: session.time_zone ?? (event.status === "draft" ? clocks.timezone(session.use_event_space ? event.space_id : session.space_id) : null),
+      place_label: clocks.label(session.use_event_space ? event.space_id : session.space_id),
       participant_student_ids: actor.role === "admin" || actor.role === "staff"
         ? session.participant_student_ids
         : session.participant_student_ids.filter((studentId) => visibleParticipantIds.has(studentId)),
@@ -1027,6 +1056,7 @@ export class CampusEventsService {
     return {
       id: event.id, school_id: event.school_id, event_type: event.event_type, subject_id: event.subject_id,
       status: event.status, title: event.title, description: event.description, venue: event.venue,space_id:event.space_id,
+      time_zone: event.operating_timezone ?? (event.status === "draft" ? clocks.timezone(event.space_id) : null), place_label: clocks.label(event.space_id),
       starts_at: iso(event.starts_at)!, ends_at: iso(event.ends_at)!,
       audience: {
         mode: event.audience_mode,
@@ -1090,7 +1120,8 @@ export class CampusEventsService {
     };
   }
 
-  private async writeDefinition(db: Db, eventId: string, input: z.infer<typeof createEventSchema>, creatorId: string) {
+  private async writeDefinition(db: Db, eventId: string, input: z.infer<typeof createEventSchema>, creatorId: string, clocks: { event: string; sessions: string[] }) {
+    await sql`UPDATE campus_events SET operating_timezone=${clocks.event} WHERE id=${eventId}::uuid`.execute(db);
     for (const staff of input.staff) {
       const responsibility = staff.role === "organizer" ? "event_coordinator"
         : staff.role === "attendance_taker" ? "event_attendance" : "event_escort";
@@ -1130,12 +1161,12 @@ export class CampusEventsService {
       SELECT ${input.school_id}::uuid,${eventId}::uuid,item.user_id,item.role
       FROM jsonb_to_recordset(${JSON.stringify(staff)}::jsonb) item(user_id uuid,role varchar)
     `.execute(db);
-    for (const session of input.sessions) {
+    for (const [index, session] of input.sessions.entries()) {
       const sessionId = session.id ?? randomUUID();
       await sql`
-        INSERT INTO campus_event_sessions(id,school_id,event_id,title,session_type,venue,space_id,use_event_space,starts_at,ends_at,attendance_mode)
+        INSERT INTO campus_event_sessions(id,school_id,event_id,title,session_type,venue,space_id,use_event_space,starts_at,ends_at,attendance_mode,operating_timezone)
         VALUES(${sessionId}::uuid,${input.school_id}::uuid,${eventId}::uuid,${session.title},${session.session_type},${session.venue},${session.space_id??null}::uuid,${session.use_event_space??false},
-          ${session.starts_at}::timestamptz,${session.ends_at}::timestamptz,${session.attendance_mode})
+          ${session.starts_at}::timestamptz,${session.ends_at}::timestamptz,${session.attendance_mode},${clocks.sessions[index]!})
       `.execute(db);
       if (session.participant_student_ids.length) await sql`
         INSERT INTO campus_event_session_selected_students(school_id,event_id,session_id,student_id)
@@ -1197,7 +1228,7 @@ export class CampusEventsService {
       const prior = await this.priorCommand<CampusEventDto>(db, input.school_id, req.authUser.id, input.idempotency_key, "create", requestHash);
       if (prior) return prior;
       const definition = input;
-      await this.validateRelations(db, definition, req.authUser);
+      const clocks = await this.validateRelations(db, definition, req.authUser);
       const event = (await sql<EventRow>`
         INSERT INTO campus_events(school_id,event_type,subject_id,title,description,venue,space_id,starts_at,ends_at,audience_mode,
           participation_requirement,requires_rsvp,requires_guardian_consent,payment_required,payment_amount_paise,payment_due_on,payment_currency,created_by)
@@ -1205,15 +1236,15 @@ export class CampusEventsService {
           ${input.starts_at}::timestamptz,${input.ends_at}::timestamptz,${input.audience.mode},${input.participation_requirement},
           ${input.requires_rsvp},${input.requires_guardian_consent},${input.payment_required},${input.payment_amount_paise},
           ${input.payment_due_on}::date,${input.payment_currency},${req.authUser.id}::uuid)
-        RETURNING id,school_id,event_type,subject_id,status,title,description,venue,space_id,starts_at,ends_at,audience_mode,
+        RETURNING id,school_id,event_type,subject_id,status,title,description,venue,space_id,starts_at,ends_at,audience_mode,operating_timezone,
           participation_requirement,requires_rsvp,requires_guardian_consent,payment_required,payment_amount_paise,
           payment_due_on::text,payment_currency,academic_attendance_impact,
           revision,created_by,published_at,cancelled_at,cancellation_reason,cancellation_internal_reason
       `.execute(db)).rows[0]!;
-      await this.writeDefinition(db, event.id, definition, req.authUser.id);
+      await this.writeDefinition(db, event.id, definition, req.authUser.id, clocks);
       await this.audit(db, req, "campus_event.created", event.school_id, event.id, { revision: event.revision, event_type: event.event_type });
       await this.enqueue(db, event, "draft", `campus-event:${event.id}:draft:${event.revision}`);
-      const result = await this.dto(db, req.authUser, event, {
+      const result = await this.dto(db, req.authUser, { ...event, operating_timezone: clocks.event }, {
         role,
         assigned: true,
         organizerAssigned: true,
@@ -1248,7 +1279,7 @@ export class CampusEventsService {
       const definition = actor.ownsClassTest
         ? { ...input, staff: [] }
         : input;
-      await this.validateRelations(db, definition, req.authUser, event.id);
+      const clocks = await this.validateRelations(db, definition, req.authUser, event.id);
       await sql`UPDATE campus_events SET event_type=${input.event_type},subject_id=${input.subject_id}::uuid,title=${input.title},
         description=${input.description},venue=${input.venue},space_id=${input.space_id??null}::uuid,starts_at=${input.starts_at}::timestamptz,ends_at=${input.ends_at}::timestamptz,
         audience_mode=${input.audience.mode},participation_requirement=${input.participation_requirement},requires_rsvp=${input.requires_rsvp},
@@ -1256,7 +1287,7 @@ export class CampusEventsService {
         payment_amount_paise=${input.payment_amount_paise},payment_due_on=${input.payment_due_on}::date,payment_currency=${input.payment_currency},
         revision=revision+1,updated_at=now()
         WHERE id=${event.id}::uuid`.execute(db);
-      await this.writeDefinition(db, event.id, definition, event.created_by);
+      await this.writeDefinition(db, event.id, definition, event.created_by, clocks);
       const updated = await this.eventRow(db, input.school_id, event.id);
       await this.audit(db, req, "campus_event.saved", event.school_id, event.id, { revision: updated.revision });
       await this.enqueue(db, updated, "draft", `campus-event:${event.id}:draft:${updated.revision}`);
@@ -1410,7 +1441,12 @@ export class CampusEventsService {
       try{
       if (operation === "publish") {
         const definition = await this.definitionInput(db, event);
-        await this.validateRelations(db, definition, req.authUser, event.id);
+        const clocks = await this.validateRelations(db, definition, req.authUser, event.id);
+        await sql`UPDATE campus_events SET operating_timezone=COALESCE(operating_timezone,${clocks.event}) WHERE id=${event.id}::uuid`.execute(db);
+        for (const [index, session] of definition.sessions.entries()) {
+          await sql`UPDATE campus_event_sessions SET operating_timezone=COALESCE(operating_timezone,${clocks.sessions[index]!})
+            WHERE school_id=${event.school_id}::uuid AND id=${session.id!}::uuid`.execute(db);
+        }
       }
       if (operation === "discard") {
         if (event.status !== "draft") throw new ConflictException("Only a draft event can be discarded.");
@@ -1563,17 +1599,17 @@ export class CampusEventsService {
       class_section_ids: (await sql<{ id: string }>`SELECT class_section_id AS id FROM campus_event_class_sections WHERE event_id=${event.id}::uuid`.execute(db)).rows.map((r) => r.id),
       student_ids: (await sql<{ id: string }>`SELECT student_id AS id FROM campus_event_selected_students WHERE event_id=${event.id}::uuid`.execute(db)).rows.map((r) => r.id),
     };
-    const sessions = (await sql<{ id: string; title: string; session_type: "general" | "rehearsal" | "departure" | "activity" | "return"; venue: string;space_id:string|null;use_event_space:boolean; starts_at: Date; ends_at: Date; attendance_mode: "none" | "check_in" | "check_in_out"; participant_student_ids: string[] }>`
-      SELECT session.id,session.title,session.session_type,session.venue,session.space_id,session.use_event_space,session.starts_at,session.ends_at,session.attendance_mode,
+    const sessions = (await sql<{ id: string; title: string; session_type: "general" | "rehearsal" | "departure" | "activity" | "return"; venue: string;space_id:string|null;use_event_space:boolean; starts_at: Date; ends_at: Date; operating_timezone:string|null; attendance_mode: "none" | "check_in" | "check_in_out"; participant_student_ids: string[] }>`
+      SELECT session.id,session.title,session.session_type,session.venue,session.space_id,session.use_event_space,session.starts_at,session.ends_at,session.operating_timezone,session.attendance_mode,
         COALESCE(array_agg(selected.student_id ORDER BY selected.student_id) FILTER(WHERE selected.student_id IS NOT NULL),ARRAY[]::uuid[]) AS participant_student_ids
       FROM campus_event_sessions session LEFT JOIN campus_event_session_selected_students selected ON selected.session_id=session.id
       WHERE session.event_id=${event.id}::uuid GROUP BY session.id ORDER BY session.starts_at,session.id
-    `.execute(db)).rows.map((row) => ({ ...row, starts_at: iso(row.starts_at)!, ends_at: iso(row.ends_at)! }));
+    `.execute(db)).rows.map(({ operating_timezone, ...row }) => ({ ...row, ...(operating_timezone ? { reviewed_time_zone: operating_timezone } : {}), starts_at: iso(row.starts_at)!, ends_at: iso(row.ends_at)! }));
     const checklist = (await sql<{ id: string; label: string; required: boolean }>`SELECT id,label,required FROM campus_event_checklist_items WHERE event_id=${event.id}::uuid ORDER BY sort_order,id`.execute(db)).rows;
     const staff = (await sql<{ user_id: string; role: "organizer" | "duty_staff" | "attendance_taker" }>`SELECT user_id,role FROM campus_event_staff WHERE event_id=${event.id}::uuid`.execute(db)).rows;
     return createEventSchema.parse({
       school_id: event.school_id, idempotency_key: randomUUID(), event_type: event.event_type, subject_id: event.subject_id,
-      title: event.title, description: event.description, venue: event.venue,space_id:event.space_id, starts_at: iso(event.starts_at)!, ends_at: iso(event.ends_at)!,
+      title: event.title, description: event.description, venue: event.venue,space_id:event.space_id, ...(event.operating_timezone ? { reviewed_time_zone: event.operating_timezone } : {}), starts_at: iso(event.starts_at)!, ends_at: iso(event.ends_at)!,
       audience, participation_requirement: event.participation_requirement, requires_rsvp: event.requires_rsvp,
       requires_guardian_consent: event.requires_guardian_consent, payment_required: event.payment_required,
       payment_amount_paise: event.payment_amount_paise, payment_due_on: event.payment_due_on, payment_currency: event.payment_currency,

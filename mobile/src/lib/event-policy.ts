@@ -6,11 +6,11 @@ export type EventSessionType = 'general' | 'rehearsal' | 'departure' | 'activity
 export type EventAttendanceMode = 'none' | 'check_in' | 'check_in_out';
 export type EventStaffRole = 'organizer' | 'duty_staff' | 'attendance_taker';
 export interface EventAudience { mode: 'school' | 'class_sections' | 'students'; class_section_ids: string[]; student_ids: string[] }
-export interface EventSessionInput { id?: string; title: string; session_type: EventSessionType; venue: string; space_id: string | null; use_event_space: boolean; starts_at: string; ends_at: string; attendance_mode: EventAttendanceMode; participant_student_ids: string[] }
-export interface EventInput { event_type: EventType; subject_id: string | null; title: string; description: string; venue: string; space_id: string | null; starts_at: string; ends_at: string; audience: EventAudience; participation_requirement: 'optional' | 'mandatory'; requires_rsvp: boolean; requires_guardian_consent: boolean; payment_required: boolean; payment_amount_paise: number | null; payment_due_on: string | null; sessions: EventSessionInput[]; checklist: Array<{ id?: string; label: string; required: boolean }>; staff: Array<{ user_id: string; role: EventStaffRole }> }
-export interface EventCatalog { class_sections: Array<{ id: string; name: string }>; students: Array<{ id: string; name: string; class_section_id: string; admission_number: string }>; staff: Array<{ user_id: string; name: string }>; subjects: Array<{ id: string; name: string; class_section_ids: string[] }>; places?: Array<{ id: string; name: string; campus_id: string; campus_name: string }> }
+export interface EventSessionInput { reviewed_time_zone?: string; id?: string; title: string; session_type: EventSessionType; venue: string; space_id: string | null; use_event_space: boolean; starts_at: string; ends_at: string; attendance_mode: EventAttendanceMode; participant_student_ids: string[] }
+export interface EventInput { reviewed_time_zone?: string; event_type: EventType; subject_id: string | null; title: string; description: string; venue: string; space_id: string | null; starts_at: string; ends_at: string; audience: EventAudience; participation_requirement: 'optional' | 'mandatory'; requires_rsvp: boolean; requires_guardian_consent: boolean; payment_required: boolean; payment_amount_paise: number | null; payment_due_on: string | null; sessions: EventSessionInput[]; checklist: Array<{ id?: string; label: string; required: boolean }>; staff: Array<{ user_id: string; role: EventStaffRole }> }
+export interface EventCatalog { time_zone?: string; class_sections: Array<{ id: string; name: string }>; students: Array<{ id: string; name: string; class_section_id: string; admission_number: string }>; staff: Array<{ user_id: string; name: string }>; subjects: Array<{ id: string; name: string; class_section_ids: string[] }>; places?: Array<{ id: string; name: string; campus_id: string; campus_name: string; time_zone?: string }> }
 export interface EventParticipant { student_id: string; student_name: string; participation_requirement: string; rsvp_status: string; rsvp_revision: number; consent_status: string; consent_revision: number; consent_readiness: string; payment_status: string; fee_invoice_id: string | null; checklist_completed_item_ids: string[] }
-export interface NativeEvent extends Omit<EventInput, 'sessions' | 'staff'> { id: string; school_id: string; status: 'draft' | 'published' | 'cancelled' | 'completed'; revision: number; cancellation_reason: string | null; cancellation_internal_reason: string | null; sessions: Array<EventSessionInput & { id: string; state: 'open' | 'locked'; revision: number; counts: { recorded: number; not_recorded: number } }>; viewer_participants: EventParticipant[]; permissions: { can_edit: boolean; can_publish: boolean; can_cancel: boolean; can_complete: boolean; can_rsvp: boolean; can_consent: boolean; can_take_attendance: boolean; can_manage_policy: boolean; can_manage_audience: boolean; can_manage_staff: boolean; can_view_finance_details: boolean }; staff: Array<{ user_id: string; name: string; role: EventStaffRole }> }
+export interface NativeEvent extends Omit<EventInput, 'sessions' | 'staff'> { time_zone?: string | null; place_label?: string | null; id: string; school_id: string; status: 'draft' | 'published' | 'cancelled' | 'completed'; revision: number; cancellation_reason: string | null; cancellation_internal_reason: string | null; sessions: Array<EventSessionInput & { time_zone?: string | null; place_label?: string | null; id: string; state: 'open' | 'locked'; revision: number; counts: { recorded: number; not_recorded: number } }>; viewer_participants: EventParticipant[]; permissions: { can_edit: boolean; can_publish: boolean; can_cancel: boolean; can_complete: boolean; can_rsvp: boolean; can_consent: boolean; can_take_attendance: boolean; can_manage_policy: boolean; can_manage_audience: boolean; can_manage_staff: boolean; can_view_finance_details: boolean }; staff: Array<{ user_id: string; name: string; role: EventStaffRole }> }
 export interface EventFinanceItem { student_id: string; student_name: string; participation_state: string; withdrawal_id: string | null; withdrawn_at: string | null; can_withdraw: boolean; finance_state: string; currency: 'INR'; invoice_id: string | null; invoice_amount_paise: number; credited_paise: number; paid_paise: number; refunded_paise: number; collectible_balance_paise: number; refund_due_paise: number; refunds: Array<{ id: string; amount_paise: number; method: 'cash' | 'bank_transfer' | 'cheque'; reference: string; reason: string; recorded_at: string }> }
 export interface EventFinance { event: { id: string; title: string; status: string }; items: EventFinanceItem[]; counts: { reconciliation_required: number; withdrawn: number }; permissions: { can_view_finance_details: boolean; can_record_refund: boolean } }
 export const eventUuid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
@@ -73,6 +73,23 @@ export function eventMoneyInput(value: string) {
   if (!Number.isSafeInteger(paise) || paise < 1 || paise > 100000000) throw new Error('Enter an amount between ₹0.01 and ₹10,00,000.');
   return paise;
 }
+export function eventPlaceMetadata(catalog: EventCatalog, place: string | null | undefined) {
+  const selected = place ? catalog.places?.find(item => item.id === place) : undefined;
+  const timezone = place ? selected?.time_zone : catalog.time_zone;
+  return { timezone, label: selected ? `${selected.campus_name} · ${selected.name}` : null };
+}
+
+export function reviewEventClocks(input: EventInput, catalog: EventCatalog): EventInput {
+  const zone = eventPlaceMetadata(catalog, input.space_id).timezone;
+  const sessions = input.sessions.map(session => {
+    const timezone = eventPlaceMetadata(catalog, session.use_event_space ? input.space_id : session.space_id).timezone;
+    if (catalog.time_zone && !timezone) throw new Error('Choose a session place with a confirmed campus time zone.');
+    return { ...session, ...(timezone ? { reviewed_time_zone: timezone } : {}) };
+  });
+  if (catalog.time_zone && !zone) throw new Error('Choose an event place with a confirmed campus time zone.');
+  return { ...input, ...(zone ? { reviewed_time_zone: zone } : {}), sessions };
+}
+
 export function validateEventInput(input: EventInput, catalog: EventCatalog, source?: NativeEvent): EventInput {
   if (source && (source.status !== 'draft' || !source.permissions.can_edit)) throw new Error('Current authority to edit this draft could not be confirmed.');
   if (!eventTypes.includes(input.event_type as typeof eventTypes[number]) || input.subject_id !== null) throw new Error('Class tests belong in Assessments. Open the owning assessment plan.');
