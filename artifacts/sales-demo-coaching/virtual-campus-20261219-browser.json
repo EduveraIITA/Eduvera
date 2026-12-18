@@ -1,0 +1,533 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "schoolId": "8f52dca3-0779-403b-aa98-ddd7fac2d47b",
+  "campusId": "70785aab-53b4-4f57-b2c0-2c6271dd13bd",
+  "startedAt": "2026-12-18T18:54:57.099Z",
+  "checks": [
+    {
+      "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/published/",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-view/operations?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/resources/?tracking_mode=all&space_id=bcf2fa2e-1939-4696-a59a-ba83c0bf1bbb&page=1",
+      "status": 200
+    }
+  ],
+  "screens": [
+    {
+      "name": "mobile-overview",
+      "file": "virtual-campus-20261219-mobile-overview.png",
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 634
+        }
+      ],
+      "observed": [
+        "Published 2.5D campus map"
+      ]
+    },
+    {
+      "name": "mobile-building",
+      "file": "virtual-campus-20261219-mobile-building.png",
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_panel=place&map_place=aaroh-centre&map_space=24591c60-24c6-40ce-974b-afc11447b8ea&campus_space=24591c60-24c6-40ce-974b-afc11447b8ea&campus_view=place&campus_focus=explore&map_search=Aaroh+Centre",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 361
+        }
+      ],
+      "observed": [
+        "Canonical building",
+        "Aaroh Centre"
+      ]
+    },
+    {
+      "name": "mobile-ground-floor",
+      "file": "virtual-campus-20261219-mobile-ground-floor.png",
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_panel=place&map_place=aaroh-centre&map_space=01232566-e0cc-44b7-a96e-93ce85892f81&campus_space=01232566-e0cc-44b7-a96e-93ce85892f81&campus_view=place&campus_focus=explore&map_search=Aaroh+Centre&map_inside=aaroh-centre&map_view_floor=01232566-e0cc-44b7-a96e-93ce85892f81",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 464
+        }
+      ],
+      "observed": [
+        "Ground floor",
+        "Published floor plan"
+      ]
+    },
+    {
+      "name": "mobile-first-floor",
+      "file": "virtual-campus-20261219-mobile-first-floor.png",
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_panel=place&map_place=aaroh-centre&map_space=dae2acac-6c22-49f7-8ef1-b4ac3335c887&campus_view=place&campus_focus=explore&map_search=Aaroh+Centre&map_inside=aaroh-centre&map_view_floor=dae2acac-6c22-49f7-8ef1-b4ac3335c887",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 464
+        }
+      ],
+      "observed": [
+        "First floor",
+        "Published floor plan"
+      ]
+    },
+    {
+      "name": "mobile-room-inventory",
+      "file": "virtual-campus-20261219-mobile-room-inventory.png",
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_panel=place&map_place=room-computer-test&map_space=bcf2fa2e-1939-4696-a59a-ba83c0bf1bbb&campus_space=bcf2fa2e-1939-4696-a59a-ba83c0bf1bbb&campus_view=place&campus_focus=explore&map_search=Aaroh+Centre&map_inside=aaroh-centre&map_view_floor=dae2acac-6c22-49f7-8ef1-b4ac3335c887",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 380
+        }
+      ],
+      "observed": [
+        "Computer-based test room",
+        "Room inventory",
+        "Air conditioner 007"
+      ]
+    },
+    {
+      "name": "mobile-resource",
+      "file": "virtual-campus-20261219-mobile-resource.png",
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_panel=place&map_place=resource-3999d026-02f6-4f54-bf08-6346d2ed578d&map_space=bcf2fa2e-1939-4696-a59a-ba83c0bf1bbb&campus_view=place&campus_focus=explore&map_search=Aaroh+Centre&map_inside=aaroh-centre&map_view_floor=dae2acac-6c22-49f7-8ef1-b4ac3335c887&campus_asset=resource-3999d026-02f6-4f54-bf08-6346d2ed578d&campus_asset_context=8f52dca3-0779-403b-aa98-ddd7fac2d47b%3A5103f8f0-c621-4764-87cd-1c11d742f9a7%3A70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b%3A70785aab-53b4-4f57-b2c0-2c6271dd13bd%3A2",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 380
+        }
+      ],
+      "observed": [
+        "Air conditioner 007",
+        "Asset status",
+        "Report problem"
+      ]
+    },
+    {
+      "name": "mobile-facility-link",
+      "file": "virtual-campus-20261219-mobile-facility-link.png",
+      "route": "/areas/facilities?action=report&holding_id=3999d026-02f6-4f54-bf08-6346d2ed578d&space_id=bcf2fa2e-1939-4696-a59a-ba83c0bf1bbb",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 380
+        }
+      ],
+      "observed": [
+        "Existing facility report form prefilled from exact holding and space IDs; no submission",
+        "AAR-AC-007",
+        "Linked to this report"
+      ]
+    },
+    {
+      "name": "desktop-overview",
+      "file": "virtual-campus-20261219-desktop-overview.png",
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 1036,
+          "height": 652
+        }
+      ],
+      "observed": [
+        "Published 2.5D campus map"
+      ]
+    },
+    {
+      "name": "desktop-building",
+      "file": "virtual-campus-20261219-desktop-building.png",
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_panel=place&map_search=Aaroh+Centre&map_place=aaroh-centre&map_space=24591c60-24c6-40ce-974b-afc11447b8ea&campus_space=24591c60-24c6-40ce-974b-afc11447b8ea&campus_view=place&campus_focus=explore",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 696,
+          "height": 652
+        }
+      ],
+      "observed": [
+        "Canonical building",
+        "Aaroh Centre"
+      ]
+    },
+    {
+      "name": "desktop-ground-floor",
+      "file": "virtual-campus-20261219-desktop-ground-floor.png",
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_panel=place&map_search=Aaroh+Centre&map_place=aaroh-centre&map_space=01232566-e0cc-44b7-a96e-93ce85892f81&campus_space=01232566-e0cc-44b7-a96e-93ce85892f81&campus_view=place&campus_focus=explore&map_inside=aaroh-centre&map_view_floor=01232566-e0cc-44b7-a96e-93ce85892f81",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 696,
+          "height": 652
+        }
+      ],
+      "observed": [
+        "Ground floor",
+        "Published floor plan"
+      ]
+    },
+    {
+      "name": "desktop-first-floor",
+      "file": "virtual-campus-20261219-desktop-first-floor.png",
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_panel=place&map_search=Aaroh+Centre&map_place=aaroh-centre&map_space=dae2acac-6c22-49f7-8ef1-b4ac3335c887&campus_view=place&campus_focus=explore&map_inside=aaroh-centre&map_view_floor=dae2acac-6c22-49f7-8ef1-b4ac3335c887",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 696,
+          "height": 652
+        }
+      ],
+      "observed": [
+        "First floor",
+        "Published floor plan"
+      ]
+    },
+    {
+      "name": "desktop-room-inventory",
+      "file": "virtual-campus-20261219-desktop-room-inventory.png",
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_panel=place&map_search=Aaroh+Centre&map_place=room-computer-test&map_space=bcf2fa2e-1939-4696-a59a-ba83c0bf1bbb&campus_space=bcf2fa2e-1939-4696-a59a-ba83c0bf1bbb&campus_view=place&campus_focus=explore&map_inside=aaroh-centre&map_view_floor=dae2acac-6c22-49f7-8ef1-b4ac3335c887",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 696,
+          "height": 652
+        }
+      ],
+      "observed": [
+        "Computer-based test room",
+        "Room inventory",
+        "Air conditioner 007"
+      ]
+    },
+    {
+      "name": "desktop-resource",
+      "file": "virtual-campus-20261219-desktop-resource.png",
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_panel=place&map_search=Aaroh+Centre&map_place=resource-3999d026-02f6-4f54-bf08-6346d2ed578d&map_space=bcf2fa2e-1939-4696-a59a-ba83c0bf1bbb&campus_view=place&campus_focus=explore&map_inside=aaroh-centre&map_view_floor=dae2acac-6c22-49f7-8ef1-b4ac3335c887&campus_asset=resource-3999d026-02f6-4f54-bf08-6346d2ed578d&campus_asset_context=8f52dca3-0779-403b-aa98-ddd7fac2d47b%3A5103f8f0-c621-4764-87cd-1c11d742f9a7%3A70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b%3A70785aab-53b4-4f57-b2c0-2c6271dd13bd%3A2",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 696,
+          "height": 652
+        }
+      ],
+      "observed": [
+        "Air conditioner 007",
+        "Asset status",
+        "Report problem"
+      ]
+    },
+    {
+      "name": "desktop-facility-link",
+      "file": "virtual-campus-20261219-desktop-facility-link.png",
+      "route": "/areas/facilities?action=report&holding_id=3999d026-02f6-4f54-bf08-6346d2ed578d&space_id=bcf2fa2e-1939-4696-a59a-ba83c0bf1bbb",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 696,
+          "height": 652
+        }
+      ],
+      "observed": [
+        "Existing facility report form prefilled from exact holding and space IDs; no submission",
+        "AAR-AC-007",
+        "Linked to this report"
+      ]
+    },
+    {
+      "name": "desktop-dark-overview",
+      "file": "virtual-campus-20261219-desktop-dark-overview.png",
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 1036,
+          "height": 652
+        }
+      ],
+      "observed": [
+        "Published 2.5D campus map",
+        "Dark appearance"
+      ]
+    }
+  ],
+  "errors": [],
+  "apiErrors": [],
+  "unexpectedRequests": [],
+  "unexpectedMutations": [],
+  "status": "passed",
+  "publication": {
+    "id": "70785aab-53b4-4f57-b2c0-2c6271dd13bd",
+    "version": 2,
+    "building": "Aaroh Centre",
+    "mappedElements": 360,
+    "canonicalPlaces": 16,
+    "linkedAssets": 73
+  },
+  "target": {
+    "room": "Computer-based test room",
+    "spaceId": "bcf2fa2e-1939-4696-a59a-ba83c0bf1bbb",
+    "resource": "Air conditioner 007",
+    "holdingId": "3999d026-02f6-4f54-bf08-6346d2ed578d",
+    "tag": "AAR-AC-007",
+    "firstFloor": "First floor",
+    "groundFloor": "Ground floor",
+    "roomInventory": {
+      "total": 31,
+      "items": [
+        {
+          "name": "Air conditioner 007",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Air conditioner 008",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "CCTV camera 007",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 001",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 002",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 003",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 004",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 005",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 006",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 007",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 008",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 009",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 010",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 011",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 012",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 013",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 014",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 015",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 016",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 017",
+          "mode": "individual",
+          "quantity": 1
+        }
+      ]
+    }
+  },
+  "logout": 204,
+  "finishedAt": "2026-12-18T18:55:30.232Z",
+  "supplement": {
+    "screens": [
+      {
+        "name": "mobile-fit-overview",
+        "file": "virtual-campus-20261219-mobile-fit-overview.png",
+        "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd",
+        "viewport": {
+          "width": 393,
+          "height": 852
+        },
+        "horizontalOverflow": 0,
+        "observed": [
+          "Fit map control pressed; site and surroundings enabled"
+        ]
+      },
+      {
+        "name": "mobile-resource-status",
+        "file": "virtual-campus-20261219-mobile-resource-status.png",
+        "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_panel=place&map_place=resource-3999d026-02f6-4f54-bf08-6346d2ed578d&map_space=bcf2fa2e-1939-4696-a59a-ba83c0bf1bbb&campus_view=place&campus_focus=explore&map_search=Aaroh+Centre&map_inside=aaroh-centre&map_view_floor=dae2acac-6c22-49f7-8ef1-b4ac3335c887&campus_asset=resource-3999d026-02f6-4f54-bf08-6346d2ed578d&campus_asset_context=8f52dca3-0779-403b-aa98-ddd7fac2d47b%3A5103f8f0-c621-4764-87cd-1c11d742f9a7%3A70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b%3A70785aab-53b4-4f57-b2c0-2c6271dd13bd%3A2",
+        "viewport": {
+          "width": 393,
+          "height": 852
+        },
+        "horizontalOverflow": 0,
+        "observed": [
+          "Restored selected Air conditioner 007 details",
+          "Resource availability and shared asset status"
+        ]
+      },
+      {
+        "name": "desktop-fullscreen-overview",
+        "file": "virtual-campus-20261219-desktop-fullscreen-overview.png",
+        "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_full=1",
+        "viewport": {
+          "width": 1280,
+          "height": 800
+        },
+        "horizontalOverflow": 0,
+        "observed": [
+          "Full available map canvas",
+          "Fit map control pressed"
+        ]
+      }
+    ],
+    "errors": [],
+    "apiErrors": [],
+    "unexpectedRequests": [],
+    "unexpectedMutations": [],
+    "status": "passed",
+    "logout": 204,
+    "finishedAt": "2026-12-18T18:56:43.544Z"
+  },
+  "degradedPrinter": {
+    "status": "passed",
+    "errors": [],
+    "apiErrors": [],
+    "unexpectedRequests": [],
+    "unexpectedMutations": [],
+    "screenshot": "virtual-campus-20261219-desktop-degraded-printer.png",
+    "asset": {
+      "name": "Printer 001",
+      "holdingId": "fe538f98-4e7f-455e-ac9e-424c9fa1fb77",
+      "spaceId": "86b54fad-11d5-48cc-97db-168305f35bfd",
+      "signal": {
+        "state": "reported_fault",
+        "impact": "degraded",
+        "open_reports": 1,
+        "updated_at": "2026-12-18T18:56:04.632Z"
+      },
+      "repairId": "9e9b337d-5867-4d25-a46c-517c05062c0f",
+      "repairSource": "/areas/facilities?repair_id=9e9b337d-5867-4d25-a46c-517c05062c0f"
+    },
+    "selectedMapRoute": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_panel=place&map_search=Printer+001&map_place=resource-fe538f98-4e7f-455e-ac9e-424c9fa1fb77&map_space=86b54fad-11d5-48cc-97db-168305f35bfd&map_inside=aaroh-centre&map_view_floor=01232566-e0cc-44b7-a96e-93ce85892f81&campus_focus=explore&campus_asset=resource-fe538f98-4e7f-455e-ac9e-424c9fa1fb77&campus_asset_context=8f52dca3-0779-403b-aa98-ddd7fac2d47b%3A5103f8f0-c621-4764-87cd-1c11d742f9a7%3A70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b%3A70785aab-53b4-4f57-b2c0-2c6271dd13bd%3A2",
+    "horizontalOverflow": 0,
+    "openRepairLinkVerified": true,
+    "logout": 204,
+    "finishedAt": "2026-12-18T18:58:07.409Z"
+  }
+}

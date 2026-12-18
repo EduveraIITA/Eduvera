@@ -1,0 +1,382 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "schoolId": "8f52dca3-0779-403b-aa98-ddd7fac2d47b",
+  "campusId": "70785aab-53b4-4f57-b2c0-2c6271dd13bd",
+  "startedAt": "2026-12-18T18:54:44.253Z",
+  "status": "passed",
+  "checks": [
+    {
+      "role": "anonymous",
+      "endpoint": "/api/v1/auth/native/login/",
+      "method": "POST",
+      "status": 200,
+      "durationMs": 522
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/workspace",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 1129
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/workspace/",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 117
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/resources/?tracking_mode=all&page=1",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 121
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/resources/?tracking_mode=all&page=2",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 105
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/resources/?tracking_mode=all&page=3",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 110
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/resources/?tracking_mode=all&page=4",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 111
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/resources/?tracking_mode=all&page=5",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 112
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/draft/",
+      "method": "PUT",
+      "status": 200,
+      "durationMs": 666
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/workspace/",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 121
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/publish/",
+      "method": "POST",
+      "status": 200,
+      "durationMs": 811
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/published/",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 127
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/resources/?tracking_mode=all&page=1&space_id=a15fd020-b5b6-40de-86dd-d5a81b91be47",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 113
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/resources/?tracking_mode=all&page=1&space_id=1f090583-92fa-4c3e-9b91-fec419f4c5fd",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 117
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/resources/?tracking_mode=all&page=1&space_id=86b54fad-11d5-48cc-97db-168305f35bfd",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 114
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/resources/?tracking_mode=all&page=1&space_id=5b5e095a-98d2-439b-9497-092f00d54a55",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 112
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/resources/?tracking_mode=all&page=1&space_id=2b594d30-51fa-4a5c-bc71-7e9a212d970d",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 124
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/resources/?tracking_mode=all&page=1&space_id=63536f4a-a801-4aa9-b525-43a71c1fd0d5",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 118
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/resources/?tracking_mode=all&page=1&space_id=34afc2bd-a905-40a7-8fe6-a3eef8a03b5a",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 107
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/resources/?tracking_mode=all&page=1&space_id=bcf2fa2e-1939-4696-a59a-ba83c0bf1bbb",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 131
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/resources/?tracking_mode=all&page=2&space_id=bcf2fa2e-1939-4696-a59a-ba83c0bf1bbb",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 119
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/resources/?tracking_mode=all&page=1&space_id=f3007544-84af-4ec2-81f1-e7e861e50c58",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 122
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/resources/?tracking_mode=all&page=1&space_id=78689a23-2e8b-4e7d-9b0b-89e70ec73503",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 116
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/resources/?tracking_mode=all&page=1&space_id=7f886ca8-5777-4e79-934f-d0130cb53dfd",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 117
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/resources/?tracking_mode=all&page=1&space_id=b357b6c8-05c4-45f5-8e10-ad3a58c73e65",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 137
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/resources/?tracking_mode=all&page=1&space_id=3d687ac6-e949-4068-ae36-db0d5dce31e1",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 119
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/resource-states/",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 123
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-view/operations?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 1720
+    },
+    {
+      "role": "anonymous",
+      "endpoint": "/api/v1/auth/native/login/",
+      "method": "POST",
+      "status": 200,
+      "durationMs": 252
+    },
+    {
+      "role": "student",
+      "endpoint": "/api/v1/workspace",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 1997
+    },
+    {
+      "role": "student",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/published/",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 135
+    },
+    {
+      "role": "student",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/resource-states/",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 123
+    },
+    {
+      "role": "student",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/workspace/",
+      "method": "GET",
+      "status": 403,
+      "durationMs": 83
+    },
+    {
+      "role": "student",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/resources/",
+      "method": "GET",
+      "status": 403,
+      "durationMs": 82
+    },
+    {
+      "role": "anonymous",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-scenes/70785aab-53b4-4f57-b2c0-2c6271dd13bd/published/",
+      "method": "GET",
+      "status": 401,
+      "durationMs": 62
+    },
+    {
+      "role": "owner",
+      "endpoint": "/api/v1/auth/native/logout/",
+      "method": "POST",
+      "status": 204,
+      "durationMs": 98
+    },
+    {
+      "role": "student",
+      "endpoint": "/api/v1/auth/native/logout/",
+      "method": "POST",
+      "status": 204,
+      "durationMs": 95
+    }
+  ],
+  "commands": [
+    {
+      "action": "save draft",
+      "expectedRevision": 0,
+      "idempotencyKey": "f04efe97-a263-4baf-820c-4995748942b1",
+      "revision": 1
+    },
+    {
+      "action": "publish",
+      "expectedRevision": 1,
+      "idempotencyKey": "47109ff7-2f94-4b07-b5d5-1b43fa688cbe",
+      "revision": 2
+    }
+  ],
+  "inventory": {
+    "holdings": 84,
+    "units": 478,
+    "individual": 73,
+    "pooled": 11
+  },
+  "layout": {
+    "elements": 360,
+    "rooms": 13,
+    "places": 16,
+    "linkedHoldings": 73,
+    "sha256": "28641fe0ba2c8bb7014683607de89a915823b9ebabb41f1174202b63e788a580"
+  },
+  "publicationVersion": 2,
+  "roomInventory": [
+    {
+      "room": "Classroom 101",
+      "id": "a15fd020-b5b6-40de-86dd-d5a81b91be47",
+      "holdings": 6,
+      "units": 40
+    },
+    {
+      "room": "Classroom 102",
+      "id": "1f090583-92fa-4c3e-9b91-fec419f4c5fd",
+      "holdings": 6,
+      "units": 40
+    },
+    {
+      "room": "Administration office",
+      "id": "86b54fad-11d5-48cc-97db-168305f35bfd",
+      "holdings": 3,
+      "units": 3
+    },
+    {
+      "room": "Ground-floor washrooms",
+      "id": "5b5e095a-98d2-439b-9497-092f00d54a55",
+      "holdings": 0,
+      "units": 0
+    },
+    {
+      "room": "Admissions and counselling room",
+      "id": "2b594d30-51fa-4a5c-bc71-7e9a212d970d",
+      "holdings": 1,
+      "units": 1
+    },
+    {
+      "room": "Reception and entrance",
+      "id": "63536f4a-a801-4aa9-b525-43a71c1fd0d5",
+      "holdings": 4,
+      "units": 4
+    },
+    {
+      "room": "Classroom 201",
+      "id": "34afc2bd-a905-40a7-8fe6-a3eef8a03b5a",
+      "holdings": 6,
+      "units": 40
+    },
+    {
+      "room": "Computer-based test room",
+      "id": "bcf2fa2e-1939-4696-a59a-ba83c0bf1bbb",
+      "holdings": 31,
+      "units": 65
+    },
+    {
+      "room": "Library and self-study room",
+      "id": "f3007544-84af-4ec2-81f1-e7e861e50c58",
+      "holdings": 15,
+      "units": 273
+    },
+    {
+      "room": "Staff room",
+      "id": "78689a23-2e8b-4e7d-9b0b-89e70ec73503",
+      "holdings": 2,
+      "units": 2
+    },
+    {
+      "room": "Staff pantry",
+      "id": "7f886ca8-5777-4e79-934f-d0130cb53dfd",
+      "holdings": 0,
+      "units": 0
+    },
+    {
+      "room": "Equipment storage",
+      "id": "b357b6c8-05c4-45f5-8e10-ad3a58c73e65",
+      "holdings": 2,
+      "units": 2
+    },
+    {
+      "room": "First-floor washrooms",
+      "id": "3d687ac6-e949-4068-ae36-db0d5dce31e1",
+      "holdings": 0,
+      "units": 0
+    }
+  ],
+  "operational": {
+    "assets": 73,
+    "withOpenReports": [],
+    "activities": 10
+  },
+  "finishedAt": "2026-12-18T18:54:54.996Z"
+}

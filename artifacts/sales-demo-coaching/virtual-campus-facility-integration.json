@@ -1,0 +1,88 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "schoolId": "8f52dca3-0779-403b-aa98-ddd7fac2d47b",
+  "campusId": "70785aab-53b4-4f57-b2c0-2c6271dd13bd",
+  "status": "passed",
+  "checkedAt": "2026-12-18T18:56:01.546Z",
+  "checks": [
+    {
+      "endpoint": "/api/v1/auth/native/login/",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "endpoint": "/api/v1/workspace",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-view/operations?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/facilities/repairs",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "endpoint": "/api/v1/auth/native/logout/",
+      "method": "POST",
+      "status": 204
+    },
+    {
+      "endpoint": "/api/v1/auth/native/login/",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/facilities/repairs/9e9b337d-5867-4d25-a46c-517c05062c0f",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-view/operations?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "endpoint": "/api/v1/auth/native/logout/",
+      "method": "POST",
+      "status": 204
+    }
+  ],
+  "before": {
+    "holdingId": "fe538f98-4e7f-455e-ac9e-424c9fa1fb77",
+    "spaceId": "86b54fad-11d5-48cc-97db-168305f35bfd",
+    "elementId": "resource-fe538f98-4e7f-455e-ac9e-424c9fa1fb77",
+    "tag": "AAR-PRINTER-001",
+    "state": "unknown"
+  },
+  "command": {
+    "command_id": "9e9b337d-5867-4d25-a46c-517c05062c0f",
+    "expected_revision": 0,
+    "problem": "Administration office printer intermittently jams on the second sheet during admissions printing.",
+    "holding_id": "fe538f98-4e7f-455e-ac9e-424c9fa1fb77",
+    "space_id": "86b54fad-11d5-48cc-97db-168305f35bfd",
+    "asset_impact": "degraded",
+    "urgent": false
+  },
+  "error": "POST /api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/facilities/repairs HTTP 200",
+  "reconciliation": "The original report returned HTTP 200. The first verification incorrectly expected HTTP 201. Re-read the exact original command ID; no retry or duplicate was submitted.",
+  "after": {
+    "state": "reported_fault",
+    "impact": "degraded",
+    "openReports": 1,
+    "repairs": [
+      {
+        "id": "9e9b337d-5867-4d25-a46c-517c05062c0f",
+        "state": "reported",
+        "revision": 1,
+        "target_path": "/areas/facilities?repair_id=9e9b337d-5867-4d25-a46c-517c05062c0f",
+        "action_label": "Open repair"
+      }
+    ],
+    "publicationVersion": 2
+  },
+  "reconciledAt": "2026-12-18T18:56:27.261Z"
+}

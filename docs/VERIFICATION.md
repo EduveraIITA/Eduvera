@@ -168,6 +168,58 @@ temporary-session logout requests in the request receipt returned HTTP 400;
 that receipt retains this limitation. The installed phone session was preserved.
 These checks do not establish full physical-device acceptance of other domains.
 
+### Published Aaroh virtual campus, 19 December 2026
+
+The dedicated live sales demo now has a designed, editable outdoor campus and
+both building interiors. The [saved scene document](../artifacts/sales-demo-coaching/virtual-campus-layout.json)
+contains 360 elements, including a two-storey warm-stone teaching centre,
+entrance, parking, greenery, garden seating, public-facing façade and furnished
+floor plans. Dimensions, planting and equipment placement are an illustrative
+fictional design. The drawing links all 16 existing places, including both
+floors and 13 rooms, without creating duplicate places. All 73 active individual
+holdings are mapped to exact fixtures in their originally recorded rooms or
+floors. The 11 pooled holdings appear through existing room inventory with their
+canonical quantities; the classroom furniture and reference shelves are editable
+illustrations. The total inventory remains 84 holdings and 478 units.
+
+The reusable `backend/scripts/sales-demo-coaching/campus-layout.mjs` generator
+and `populate-hosted-campus.mjs` use current scoped ordinary APIs. The publisher
+requires the exact dedicated demo URL, institution and campus, refuses an existing
+scene, validates the exact place set and all individual holding links before the
+revision-checked draft and publication, and retains its command keys and document.
+The [publication receipt](../artifacts/sales-demo-coaching/virtual-campus-publication.json)
+records 37 HTTP checks, publication version 2, all thirteen room inventory reads,
+73 operational asset projections and member/anonymous access checks. It also
+records exact session revocation. An ordinary student session can read the map
+and linked asset states while administrative draft and inventory reads return 403.
+The separate [facilities integration receipt](../artifacts/sales-demo-coaching/virtual-campus-facility-integration.json)
+records a fictional report on Administration office Printer 001. The published
+asset reads back `reported_fault`, `degraded`, one open structured report and an
+exact authorized link to the repair. The first checker expected 201 but the
+ordinary command returned 200; the original command ID was reconciled by readback
+without another submission. The publication version remained 2.
+
+The [hosted browser verification](../artifacts/sales-demo-coaching/virtual-campus-20261219-browser.json)
+covered a 393×852 mobile viewport and 1280×800 desktop, Light and Dark appearance,
+building selection, both floors, room inventory, actual linked resource status
+and the prefilled facility report form. The browser sessions made no business
+record changes. The [daylight campus](../artifacts/sales-demo-coaching/virtual-campus-20261219-desktop-fullscreen-overview.png),
+[night campus](../artifacts/sales-demo-coaching/virtual-campus-20261219-desktop-dark-overview.png),
+[ground floor](../artifacts/sales-demo-coaching/virtual-campus-20261219-desktop-ground-floor.png),
+[first floor](../artifacts/sales-demo-coaching/virtual-campus-20261219-desktop-first-floor.png),
+[mobile fit](../artifacts/sales-demo-coaching/virtual-campus-20261219-mobile-fit-overview.png)
+and [mobile asset status](../artifacts/sales-demo-coaching/virtual-campus-20261219-mobile-resource-status.png)
+show the actual published layout. The [degraded printer screenshot](../artifacts/sales-demo-coaching/virtual-campus-20261219-desktop-degraded-printer.png)
+shows the real shared reduced-service status on the ground floor; clicking
+Open repair reached the exact owning repair record. Nineteen screenshots were
+retained across three isolated browser sessions. No JavaScript/API errors or horizontal overflow
+were observed in the recorded browser tour. The portrait overview initially zooms
+in on the building; the existing Fit map control shows the entire site. Physical
+iPhone inspection could not be repeated because the phone was in use. Reviewed
+walking directions are unavailable for this illustrative plan. This work added
+demo records through the currently deployed app, with no application release or
+inferred physical measurements.
+
 ## Pilot audit release and iPhone build
 
 Release `b2a8d9e0abcdc5456f95faab75a2905075d511b6` passed CI and is serving
