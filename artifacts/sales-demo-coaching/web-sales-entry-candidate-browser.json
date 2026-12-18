@@ -1,0 +1,49 @@
+{
+  "status": "passed",
+  "candidateCommit": "01c8879",
+  "checkedAt": "2026-12-18T19:13:54.801Z",
+  "candidateSource": "local static export intercepted at production origin",
+  "productionOrigin": "https://app2.thatcampus.com",
+  "demoOrigin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "productionMocks": [
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/session/"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/google/config/"
+    }
+  ],
+  "productionAssets": 7,
+  "unexpectedRequests": [],
+  "apiErrors": [],
+  "errors": [],
+  "unexpectedMutations": [],
+  "candidateHref": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app/login",
+  "candidateTag": "A",
+  "selectorLayout": {
+    "selected": {
+      "width": 170.5,
+      "height": 44,
+      "y": 255
+    },
+    "demoOption": {
+      "width": 170.5,
+      "height": 44,
+      "y": 255
+    }
+  },
+  "candidateScreenshot": "web-sales-entry-candidate-app2.png",
+  "candidateHorizontalOverflow": 0,
+  "arrivedAt": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app/login",
+  "emptyDemoFields": true,
+  "loginResponseStatus": 200,
+  "authenticatedLanding": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app/more/setup/whole-campus",
+  "todayUrl": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app/today",
+  "todayReached": true,
+  "demoScreenshot": "web-sales-entry-candidate-demo-today.png",
+  "demoHorizontalOverflow": 0,
+  "logout": 204,
+  "finishedAt": "2026-12-18T19:13:59.313Z"
+}

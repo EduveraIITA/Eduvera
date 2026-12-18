@@ -7,6 +7,41 @@ cleanup itself did not run product tests, change data, deploy code or certify a
 device. Use the [contract map](blueprint/README.md) for the owning requirements and
 the [implementation plan](blueprint/IMPLEMENTATION_PLAN.md) for current priorities.
 
+## Sales demo web sign-in, 19 December 2026
+
+The ordinary anonymous sign-in page on `https://app2.thatcampus.com` now
+shows ThatCampus and Sales demo with equal-sized controls. Sales demo opens the
+fixed HTTPS login on the separate sales service using an ordinary browser link.
+The link carries no credentials or continuation parameters, and browser cookie
+and API origin binding remain unchanged. It is absent during recovery,
+registration, MFA, authenticated entry and scoped account continuations. The
+native selector retains the shared trusted origin definition in the sales-demo
+branch.
+
+The [candidate and release record](../artifacts/sales-demo-coaching/web-sales-entry-release.json)
+retains 17 production and 19 native-enabled mounted auth tests, 2,433 production
+mobile tests, 148 focused native/auth transport tests, the production typecheck,
+verified web export and the reviewed platform conformance lock. The first CI
+run failed the stale lock check; source and evidence-test fingerprints were
+reviewed, the maintained conformance revision increased to 687 and six
+conformance tests passed. Existing evidence blockers remain explicit.
+[Candidate browser checks](../artifacts/sales-demo-coaching/web-sales-entry-candidate-browser.json)
+used a local static export at the production origin with mocked anonymous reads,
+then followed the actual link, signed into the dedicated demo, opened its populated
+Today screen and signed out the temporary session. The
+[release workflow](https://github.com/EduveraIITA/Eduvera/actions/runs/50369042565)
+passed all verification and deployment steps. The
+[immutable release receipt](../artifacts/sales-demo-coaching/web-sales-entry-deployment/release.json)
+records candidate, single migration execution and public promotion of
+`01c8879b818bb6bcbf8ca76d7e6003abf34ada38`. Both service readiness probes returned
+200. The [real live browser check](../artifacts/sales-demo-coaching/web-sales-entry-live-browser.json)
+confirmed the exact serving SHA, equal 44px-high controls, direct navigation to
+the isolated login and blank fields on arrival. It made only anonymous reads.
+[Public app2 login screenshot](../artifacts/sales-demo-coaching/web-sales-entry-live-app2.png)
+and [sales login screenshot](../artifacts/sales-demo-coaching/web-sales-entry-live-demo-login.png)
+retain the final rendered evidence. No customer login or business mutation was
+performed by this verification.
+
 ## Ordinary app reliability and usability audit
 
 The [audit receipt](../artifacts/pilot-readiness-audit/verification.json) records
