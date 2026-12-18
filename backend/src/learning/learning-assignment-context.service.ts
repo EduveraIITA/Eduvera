@@ -1,3 +1,4 @@
+import { primaryClassCampus } from "../common/class-campus-view.js";
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { sql, type Transaction } from "kysely";
 import type { AuthUser } from "../common/request.js";
@@ -43,6 +44,17 @@ export class LearningAssignmentContextService {
     return { school, section, grants };
   }
 
+  async classToday(tx: Transaction<Database>, schoolId: string, classId: string | null) {
+    const now = executionNow();
+    const result = (await sql<{ date: string }>`
+      SELECT (${now}::timestamptz AT TIME ZONE COALESCE(home.timezone,school.timezone))::date::text AS date
+      FROM class_sections section JOIN schools school ON school.id=section.school_id
+      LEFT JOIN LATERAL (${primaryClassCampus(sql`school.id`,sql`section.id`,{instant:sql`${now}`})}) home ON true
+      WHERE school.id=${schoolId}::uuid AND section.id=${classId}::uuid`.execute(tx)).rows[0];
+    if (!result) throw new NotFoundException("This class is unavailable.");
+    return result.date;
+  }
+
   classTeachingPeriods(tx: Transaction<Database>, schoolId: string, classId: string | null, date: string) {
     return tx.selectFrom("academic_terms as term").innerJoin("class_sections as section", join => join
       .onRef("section.school_id", "=", "term.school_id").onRef("section.academic_year", "=", "term.academic_year")
@@ -71,13 +83,14 @@ export class LearningAssignmentContextService {
         .where("school_id", "=", school.id).where("assignment_id", "=", source.id).where("student_id", "=", studentId).executeTakeFirst())
         throw new NotFoundException("This assignment is not part of this learner's published work.");
       // Read historical submitted work through the frozen audience; new writes require current class/term entitlement.
-      if (writing && (!row.self || !(await this.currentEnrollment(tx, source, studentId, school.today))))
+      if (writing && (!row.self || !(await this.currentEnrollment(tx, source, studentId))))
         throw new ForbiddenException(row.self ? "Your current class enrollment no longer allows changes. Previously submitted work remains available." : "Only the learner can save or submit their work. Guardians have read-only access to submitted work.");
     }
     return { school, student: row };
   }
 
-  private async currentEnrollment(tx: Transaction<Database>, source: AssignmentSource, studentId: string, today: string) {
+  private async currentEnrollment(tx: Transaction<Database>, source: AssignmentSource, studentId: string) {
+    const today = await this.classToday(tx, source.school_id, source.class_section_id);
     return tx.selectFrom("enrollments").innerJoin("academic_terms", "academic_terms.id", "enrollments.term_id")
       .select("enrollments.id").where("enrollments.student_id", "=", studentId).where("enrollments.class_section_id", "=", source.class_section_id)
       .where("enrollments.term_id", "=", source.term_id).where("enrollments.is_active", "=", true).where("enrollments.enrolled_on", "<=", today)

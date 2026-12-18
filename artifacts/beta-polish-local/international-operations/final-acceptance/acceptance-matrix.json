@@ -54,7 +54,8 @@
         "../practice-reminder-scope/verification.json",
         "../staff-years-legacy-class-test/verification.json",
         "../named-class-matrix/verification.json",
-        "../academic-projection-final/verification.json"
+        "../academic-projection-final/verification.json",
+        "../assignment-and-format-closure/verification.json"
       ],
       "coverage": "Overlapping terms, elective/lab scope, real conflicts, grading/reporting and hybrid draft. Current cycle and compiled HTTP regression tests. Named-calendar class practice HTTP and exact period refusal passed."
     },
@@ -102,9 +103,10 @@
         "../teaching-attendance-clock/verification.json",
         "../teacher-feedback-clock/verification.json",
         "../named-class-matrix/verification.json",
-        "../academic-projection-final/verification.json"
+        "../academic-projection-final/verification.json",
+        "../assignment-and-format-closure/verification.json"
       ],
-      "coverage": "Earlier live cross-midnight browser fixture and closure isolation, current recurrence and scope tests. Subsequent ordinary app and compiled HTTP class test uses exact late Honolulu teaching time, edit, local cycle boundary, Calendar and dated roster. Current ordinary owner tests also verify class practice, diary audience and archival reminder scans across Kiritimati/Honolulu civil dates. Work now also uses the date and retained clock of the actual class and effective teacher appointment. Perth approved US date format and New York optional assignment deadline (DST gap refused, saved exact UTC instant) verified in ordinary browser. Cross-zone teaching report and QR attendance use the same retained period clock after campus timezone edit, with exact import/command retry. Feedback uses class-campus date across pending, Work, notifications and response checks, preserving institution deadline and exact class calendar. Subsequent current portal and owner tests verify named bulk class creation, campus-local register Work cutoff, room availability, half-day subject projections, exact guardian register visibility and selected campus Insights/Analytics."
+      "coverage": "Earlier live cross-midnight browser fixture and closure isolation, current recurrence and scope tests. Subsequent ordinary app and compiled HTTP class test uses exact late Honolulu teaching time, edit, local cycle boundary, Calendar and dated roster. Current ordinary owner tests also verify class practice, diary audience and archival reminder scans across Kiritimati/Honolulu civil dates. Work now also uses the date and retained clock of the actual class and effective teacher appointment. Perth approved US date format and New York optional assignment deadline (DST gap refused, saved exact UTC instant) verified in ordinary browser. Cross-zone teaching report and QR attendance use the same retained period clock after campus timezone edit, with exact import/command retry. Feedback uses class-campus date across pending, Work, notifications and response checks, preserving institution deadline and exact class calendar. Subsequent current portal and owner tests verify named bulk class creation, campus-local register Work cutoff, room availability, half-day subject projections, exact guardian register visibility and selected campus Insights/Analytics. Class assignment current period, reviewed audience and submission eligibility now use the effective class campus civil date. The institution deadline and accepted replay remain stable. Dining, Accommodation and Resources current authenticated browser reruns passed."
     },
     "H": {
       "evidence": [
@@ -125,8 +127,8 @@
     "ios": "Runtime unavailable: xcrun simctl absent. Prior iOS export passed."
   },
   "remaining": [
-    "Class assignment local teaching-date eligibility and audience review; assigned-class room label and remaining direct shared date-format fallback callers. Source candidate inventory is classified; scope-specific behavioral proof is tracked separately.",
-    "Consolidated requirement-level acceptance and native runtime limitations."
+    "Assigned-class approved wording has source and type coverage; rendered acceptance still pending.",
+    "Consolidated founder and returning role acceptance, including missing elapsed/interaction measurements and native runtime limitations."
   ],
   "preview8082": "HTTP 200 observed; separate from isolated checks. No deployment performed.",
   "subsequentEvidence": [
@@ -137,6 +139,7 @@
     "../practice-reminder-scope/verification.json",
     "../staff-years-legacy-class-test/verification.json",
     "../named-class-matrix/verification.json",
-    "../academic-projection-final/verification.json"
+    "../academic-projection-final/verification.json",
+    "../assignment-and-format-closure/verification.json"
   ]
 }

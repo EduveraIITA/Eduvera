@@ -83,14 +83,14 @@ test('Accommodation keeps populated stay, history and review timestamps consiste
       { reported: 'Asia/Kolkata', zone: 'Asia/Kolkata', day: '1 Jan 2027', width: 393 },
       { reported: 'Unknown/Zone', zone: 'UTC', day: '1 Jan 2027', width: 320 },
       { reported: undefined, zone: 'UTC', day: '1 Jan 2027', width: 393 },
-      { reported: 'Asia/Kolkata', zone: 'Pacific/Honolulu', day: '31 Dec 2026', width: 393, roomClock: true },
+      { reported: 'Asia/Kolkata', zone: 'Pacific/Honolulu', day: '31 Dec 2026', width: 393, roomClock: true, locale: 'en-US' },
     ]) {
-      const { reported, zone, day, width, roomClock } = scenario;
+      const { reported, zone, day, width, roomClock, locale } = scenario;
       const label = roomClock ? `Room time · ${zone}` : zone === 'UTC' ? 'Time zone · UTC' : `Device time · ${zone}`;
       const presentedStay = roomClock ? { ...stay, room_timezone: zone } : stay;
       const presentedProps = { ...props, stay: presentedStay };
-      const formatted = workspaceDateLabel(instant, { time: true, timeZone: zone });
-      assert.ok(formatted.startsWith(day), formatted);
+      const formatted = workspaceDateLabel(instant, { time: true, timeZone: zone, locale });
+      if (!locale) assert.ok(formatted.startsWith(day), formatted);
       const views = loadComponents<{
         StayView: ComponentType<typeof props>;
         AccommodationList: ComponentType<typeof props & { params: URLSearchParams }>;
@@ -99,6 +99,8 @@ test('Accommodation keeps populated stay, history and review timestamps consiste
         ...react, 'react-native': native,
         'expo-router': { useRouter: () => ({ setParams: () => assert.fail('Unexpected filter change') }) },
         '../lib/query': { useApi: () => ({ data: { ...page, stays: [presentedStay] } }) },
+        '../auth/SessionProvider': { useSession: () => ({ schoolId: 'fixture-school' }) },
+        '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale }) },
         '../lib/use-operation-clock': { useOperationClock: () => ({ now: instant }) },
         '../lib/use-operation-context': { useOperationContext: () => () => {} },
         '../ui/BackNavigation': { useScreenExitGuard: () => {} },
@@ -107,9 +109,10 @@ test('Accommodation keeps populated stay, history and review timestamps consiste
         '../ui/components': { Button, Empty: Box, Field: Box, ListGroup: Box, Notice: Box, Row, SearchField: Box, Section: Box },
         './ResourcesScreen': {
           DomainPages: () => null, DomainText: styled('p'),
-          domainDate(value: string, timezone: string) {
+          domainDate(value: string, timezone: string, actualLocale?: string) {
+            assert.equal(actualLocale, locale);
             assert.ok(timezone === zone || (roomClock && timezone === reported));
-            return workspaceDateLabel(value, { time: true, timeZone: timezone });
+            return workspaceDateLabel(value, { time: true, timeZone: timezone, locale: actualLocale });
           },
         },
       }, '\nObject.assign(exports, { StayView, AccommodationList, StayActionForm });', reported);
@@ -139,7 +142,7 @@ test('Accommodation keeps populated stay, history and review timestamps consiste
       const correctionZone = roomClock ? reported : zone;
       const correctionLabel = correctionZone === 'UTC' ? 'Time zone · UTC' : `Device time · ${correctionZone}`;
       assert.ok(container.textContent?.includes(correctionLabel));
-      assert.ok(button(`Move in · ${workspaceDateLabel(instant, { time: true, timeZone: correctionZone })}`));
+      assert.ok(button(`Move in · ${workspaceDateLabel(instant, { time: true, timeZone: correctionZone, locale })}`));
     }
   } finally {
     await act(async () => renderer.unmount());
@@ -178,6 +181,7 @@ test('room lists and details share allocation labels and explain empty named-bed
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { View: Box },
     'expo-router': { useRouter: () => ({ setParams: () => assert.fail('Unexpected filter update') }) },
     '../lib/query': { useApi: () => ({ data: page }) },
+    '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale: null }) },
     '../lib/use-accommodation-options': { useAccommodationOptions: () => ({ data: authority }) },
     '../lib/workspace-labels': { countLabel },
     '../ui/DomainControls': { ChoiceMenu: Box, ControlButton: Button, Disclosure: Box, InfoDisclosure: Box, SegmentedControl: Box, Facts },

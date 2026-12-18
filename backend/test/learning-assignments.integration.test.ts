@@ -15,6 +15,46 @@ types.setTypeParser(1082, value => value);
 const db = new Kysely<Database>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: url, max: 3 }) }) }) as DatabaseService;
 afterAll(() => db.destroy());
 describe.skipIf(!enabled)("individual assignment owning-domain lifecycle", () => {
+  it("admits class assignments and learner submissions on the class campus date without changing the deadline clock", async () => {
+    const f = await createLearningAssignmentFixture(db);
+    const day = new Date(Date.parse(f.date) + 86400000).toISOString().slice(0, 10);
+    const next = new Date(Date.parse(day) + 86400000).toISOString().slice(0, 10);
+    await db.updateTable("schools").set({ timezone: "Pacific/Honolulu" }).where("id", "=", f.schoolId).execute();
+    const site = await db.insertInto("institution_campuses").values({
+      school_id: f.schoolId, name: "Eastern teaching site", code: "ASSIGN-EAST", campus_type: "branch",
+      timezone: "Pacific/Kiritimati", created_by: f.owner.id, updated_by: f.owner.id,
+    }).returning("id").executeTakeFirstOrThrow();
+    await db.insertInto("class_campus_placements").values({
+      school_id: f.schoolId, class_section_id: f.classId, campus_id: site.id, effective_from: day, assigned_by: f.owner.id,
+    }).execute();
+    await db.updateTable("enrollments").set({ enrolled_on: day }).where("student_id", "=", f.learner.id).execute();
+    await db.updateTable("enrollments").set({ enrolled_on: next }).where("student_id", "=", f.secondLearner.id).execute();
+    await db.updateTable("academic_terms").set({ starts_on: day, ends_on: next }).where("id", "=", f.termId).execute();
+    const now = new Date(day + "T00:00:00Z");
+    await executionEnvironmentStorage.run(createLiveExecutionEnvironment({
+      institution_id: f.schoolId, clock: { now: () => now, nowIso: () => now.toISOString() },
+    }), async () => {
+      const options = await f.assignments.list(f.teacher, { class_section_id: f.classId });
+      expect(options).toMatchObject({ timezone: "Pacific/Honolulu", terms: [expect.objectContaining({ id: f.termId })] });
+      const input = f.input({ due_at: new Date(now.getTime() + 3600000).toISOString() });
+      const saved = await f.assignments.save(f.teacher, input);
+      const preview = await f.assignments.detail(f.teacher, input.assignment_id);
+      expect(preview).toMatchObject({ timezone: "Pacific/Honolulu", publication_preview: { count: 1 } });
+      if (preview.context !== "class" || !preview.publication_preview) throw new Error("Expected a class audience");
+      const command = { command_id: randomUUID(), expected_revision: saved.revision, audience_hash: preview.publication_preview.audience_hash };
+      const published = await f.assignments.publish(f.teacher, input.assignment_id, command);
+      expect(published).toMatchObject({ audience_count: 1 });
+      expect(await f.assignments.publish(f.teacher, input.assignment_id, command)).toMatchObject({ audience_count: 1, replayed: true });
+      expect(await db.selectFrom("learning_assignment_audience").select("student_id").where("assignment_id", "=", input.assignment_id).execute())
+        .toEqual([{ student_id: f.learner.id }]);
+      await f.assignments.saveWork(f.learner.actor, input.assignment_id, f.learner.id, { command_id: randomUUID(), expected_revision: 0, body: "Eastern class-day submission" });
+      await f.assignments.submit(f.learner.actor, input.assignment_id, f.learner.id, { command_id: randomUUID(), expected_revision: 1, attempt_id: randomUUID() });
+      await expect(f.assignments.detail(f.secondLearner.actor, input.assignment_id, f.secondLearner.id)).rejects.toThrow("published work");
+      const stored = await db.selectFrom("learning_assignments").select("due_at").where("id", "=", input.assignment_id).executeTakeFirstOrThrow();
+      expect(new Date(stored.due_at!).toISOString()).toBe(input.due_at);
+    });
+  });
+
   it("keeps class assignments in their teaching calendar from authoring through frozen learner history", async () => {
     const f = await createLearningAssignmentFixture(db);
     const term = await db.selectFrom("academic_terms").select(["academic_year", "name", "starts_on", "ends_on", "attendance_threshold"])

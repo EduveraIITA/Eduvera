@@ -26,12 +26,16 @@ under current authority. Missing prerequisites have an in-context continuation,
 not an unrelated setup catalogue or a silently manufactured grant.
 
 For a class assignment, the composer lists current teaching periods in the
-class’s calendar and academic year. If several periods apply, the instructor
-chooses one before saving. The publication review shows the selected period.
+class’s calendar and academic year on the current effective class campus date.
+When the class has no confirmed campus, the institution date applies. If several
+periods apply, the instructor chooses one before saving. The publication review shows the selected period.
 The server checks that period again before freezing the exact enrolled audience.
 Changing a class’s calendar later leaves issued instructions, audience and
 attempts intact. The learner’s write access continues to follow their dated
-enrolment in the original class and period.
+enrolment in the original class and period, evaluated on the effective class
+campus date. Institution authority dates and the institution-clock deadline retain
+their existing meaning. An accepted publication replay returns the retained
+audience and result even if the class calendar subsequently changes.
 
 Supported submission choices belong to a versioned native publication policy,
 not constants masquerading as institution rules. Keep uncommon options behind

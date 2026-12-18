@@ -313,8 +313,20 @@ revision 675, three Expo exports and web validation passed. No new native
 runtime or Simulation scenario was run. The [receipt and captures](../artifacts/beta-polish-local/international-operations/academic-projection-final/verification.json)
 and [source candidate disposition](../artifacts/beta-polish-local/international-operations/academic-projection-final/source-map-disposition.json)
 record the exact scope and intermediate failures. The baseline source inventory
-is classified. The remaining class assignment eligibility date, assigned-class
-room label and shared regional fallback callers still require focused work.
+is classified. The subsequent [assignment and operational format receipt](../artifacts/beta-polish-local/international-operations/assignment-and-format-closure/verification.json)
+records the class-campus assignment eligibility and frozen audience correction.
+The 19 in-scope focused backend tests passed, including exact replay; one
+Simulation-only test was skipped. The existing deadline and authority clock
+retain their institution scope. Assigned-class overview reads approved
+institution room, subject and period wording. Resources, Dining, Repairs and
+Accommodation render approved regional date formats, including the retained
+Dining service clock. The mounted Accommodation regression checks US format.
+All 2,430 mobile tests, both type checks, standard build compatibility
+revision 676, three exports and web validation passed. Three authenticated
+browser flows passed at 320, 393 and 1,024 pixels; the displayed screenshots
+were inspected. The initial browser harness and resident fixture failures
+are retained separately. Assigned-class wording has source and type coverage;
+its new rendered acceptance remains outstanding. Simulation remains excluded.
 
 ### Current acceptance checkpoint, 18 December 2026
 

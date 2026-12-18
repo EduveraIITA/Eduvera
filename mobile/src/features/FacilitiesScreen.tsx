@@ -1,3 +1,4 @@
+import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { equipmentIcon } from '../lib/equipment-details';
 import { useTheme } from '../ui/theme';
 import { ScreenBack, useCampusNavigation, useHeaderBack, useScreenExitGuard } from '../ui/BackNavigation';
@@ -285,6 +286,7 @@ function RepairPhotoChooser({ file, disabled, onSelected, onBusy }: { file: Nati
   </>;
 }
 function RepairPhotos({ schoolId, repair, disabled, selected, onSelected, onUpload, onReview }: { schoolId: string; repair: RepairDetail; disabled: boolean; selected: SelectedRepairPhoto | null; onSelected: (value: SelectedRepairPhoto | null) => void; onUpload: (value: SelectedRepairPhoto) => Promise<void>; onReview: () => Promise<RepairDetail> }) {
+  const { locale } = useInstitutionCalendarPreferences(schoolId);
   const [opening, setOpening] = useState(''), [reviewing, setReviewing] = useState(false), [choosing, setChoosing] = useState(false), [error, setError] = useState(''), alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const changed = !!selected && (selected.requiresReview || facilitiesPhotoFingerprint(selected.repair) !== facilitiesPhotoFingerprint(repair)), canAdd = facilitiesCanAddPhoto(repair), locked = disabled || !!opening || reviewing || choosing;
@@ -293,7 +295,7 @@ function RepairPhotos({ schoolId, repair, disabled, selected, onSelected, onUplo
   if (repair.recovery_only || repair.access_transferred) return null;
   return <Section title="Private repair photos">
     {repair.external_view ? <DomainText>Only photos shared for your current repair assignment and your own uploaded photos appear here.</DomainText> : null}
-    {repair.photos.map(photo => <View key={photo.id}><Row title={photo.file_name} detail={`${Math.ceil(photo.size / 1024)} KB · ${domainDate(photo.created_at)}`} /><Button title={`Open / share ${photo.file_name}`} kind="secondary" busy={opening === photo.id} disabled={!!opening} onPress={() => void open(photo)} /></View>)}
+    {repair.photos.map(photo => <View key={photo.id}><Row title={photo.file_name} detail={`${Math.ceil(photo.size / 1024)} KB · ${domainDate(photo.created_at, undefined, locale)}`} /><Button title={`Open / share ${photo.file_name}`} kind="secondary" busy={opening === photo.id} disabled={!!opening} onPress={() => void open(photo)} /></View>)}
     {!repair.photos.length ? <DomainText>No uploaded photos yet.</DomainText> : null}
     {canAdd ? <><RepairPhotoChooser file={selected?.file ?? null} disabled={disabled || !!opening || reviewing} onBusy={setChoosing} onSelected={file => onSelected(file ? { file, repair } : null)} />
       {changed ? <Notice tone="warning" message="This repair changed after you selected the photo. Review its current responsibility and progress before uploading." /> : null}
@@ -453,12 +455,13 @@ function FacilitiesChoices({ root, kind, repairId, initialCampusId = '', appAcce
     <ControlButton title={kind === 'places' ? 'Close places' : kind === 'holdings' ? 'Close items' : 'Close choices'} disabled={write.locked} onPress={onClose} />
   </Section>;
 }
-function repairEstimateLabel(value: string, zone?: string | null) {
-  const date = domainDate(value, zone ?? undefined);
+function repairEstimateLabel(value: string, zone?: string | null, locale?: string | null) {
+  const date = domainDate(value, zone ?? undefined, locale);
   return zone ? `${date} · ${zone}` : date;
 }
 
 function RepairContent({ root, repair, write, lastAccepted, href, onNavigate, historyPage, onHistoryPage, photos }: { root: string; repair: RepairDetail; write: RecordedWrite; lastAccepted: RecordedCommand | null; href: string; onNavigate: DomainScreenProps['onNavigate']; historyPage: number; onHistoryPage: (page: number) => void; photos: ReactNode }) {
+  const { locale } = useInstitutionCalendarPreferences(useSession().schoolId);
   const { scopeKey } = useSession(), cache = useQueryClient(), source = `${root}/repairs/${repair.id}`, capture = useOperationContext(source), clock = useOperationClock(source);
   const route = useRoute(), back = useHeaderBack(route.key);
   const [action, setAction] = useState<RepairAction | null>(null), [note, setNote] = useState(''), [status, setStatus] = useState<'in_progress' | 'waiting'>('in_progress');
@@ -540,7 +543,7 @@ function RepairContent({ root, repair, write, lastAccepted, href, onNavigate, hi
       ...(!repair.recovery_only && location ? [{ label: 'Place or item', value: location }] : []),
       { label: 'Responsible', value: repair.handler.label }, ...(repair.offline_worker ? [{ label: 'Offline worker at intake', value: repair.offline_worker.label }] : []), { label: 'Checks repair', value: repair.verifier.label },
       ...(repair.coordinator ? [{ label: 'Coordinator', value: repair.coordinator.label }] : []),
-      ...(!repair.recovery_only && repair.expected_finish_at ? [{ label: 'Expected finish', value: repairEstimateLabel(repair.expected_finish_at,repair.expected_finish_timezone) }] : []),
+      ...(!repair.recovery_only && repair.expected_finish_at ? [{ label: 'Expected finish', value: repairEstimateLabel(repair.expected_finish_at,repair.expected_finish_timezone, locale) }] : []),
     ]} />
     {!repair.recovery_only && problem && problem !== repair.title ? <DomainText>{problem}</DomainText> : null}
     {repair.recovery_only ? <Notice tone="warning" message="Only assignment recovery metadata is available. Restoring responsibility does not grant access to the private problem, photos or progress." /> : repair.latest_progress?.note ? <Section title="Latest progress"><DomainText>{repair.latest_progress.note}</DomainText></Section> : null}
@@ -577,7 +580,7 @@ function RepairContent({ root, repair, write, lastAccepted, href, onNavigate, hi
     </Section>}
     <View style={action ? { display: 'none' } : undefined}><FacilitiesExternalAccess root={root} repair={repair} write={write} lastAccepted={lastAccepted} href={href} onNavigate={onNavigate} onEditing={setExternalEditing} /></View>
     {!repair.recovery_only ? <>{photos}
-    <Disclosure title="Repair history" defaultOpen={historyPage > 1}>{repair.history.map(item => <Row key={item.id} variant="plain" title={facilitiesRepairHistoryLabel(item)} detail={`${item.actor_label} · ${domainDate(item.recorded_at)}${item.note ? `\n${item.note}` : ''}${item.action === 'updated' && item.expected_finish_at ? `\nExpected finish · ${repairEstimateLabel(item.expected_finish_at,item.expected_finish_timezone)}` : ''}`} status={stateLabel[item.state] ?? item.state} />)}
+    <Disclosure title="Repair history" defaultOpen={historyPage > 1}>{repair.history.map(item => <Row key={item.id} variant="plain" title={facilitiesRepairHistoryLabel(item)} detail={`${item.actor_label} · ${domainDate(item.recorded_at, undefined, locale)}${item.note ? `\n${item.note}` : ''}${item.action === 'updated' && item.expected_finish_at ? `\nExpected finish · ${repairEstimateLabel(item.expected_finish_at,item.expected_finish_timezone, locale)}` : ''}`} status={stateLabel[item.state] ?? item.state} />)}
       <DomainPages page={historyPage} hasMore={Boolean(repair.history_has_more)} disabled={write.locked} onChange={onHistoryPage} />
     </Disclosure>
     <Disclosure title={repair.external_view ? 'Job details' : 'Report details'}><Facts items={[...(!repair.external_view ? [{ label: 'Reported by', value: repair.reporter.label }, { label: 'Recorded by', value: repair.recorder.label }] : []), { label: 'Responsible', value: repair.handler.label }, { label: 'Checks repair', value: repair.verifier.label }]} /></Disclosure></> : null}

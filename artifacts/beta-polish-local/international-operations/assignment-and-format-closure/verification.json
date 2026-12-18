@@ -1,0 +1,51 @@
+{
+  "baseline": "e6540fb",
+  "scope": "Ordinary compiled application and isolated synthetic PostgreSQL, Expo and authenticated browser. Simulation development, runtime and acceptance are excluded.",
+  "changes": [
+    "Class-scoped assignment authoring period, reviewed audience and learner write eligibility use effective class campus civil date. Institution authority and deadline clock remain unchanged. Exact accepted replay remains stable after a later calendar edit.",
+    "Resource due and history, Dining dates and session list, repair estimates and history, external access and Accommodation readback consume approved regional format. Dining session list uses its retained venue clock. Assigned-class overview uses institution-approved room, subject and academic period wording."
+  ],
+  "backend": {
+    "reproduction": "backend-reproduction.log",
+    "intermediate": "backend-intermediate.log",
+    "passed": 19,
+    "skippedSimulationOnly": 1,
+    "regression": "backend-regression.log",
+    "typecheck": "backend-typecheck.log",
+    "standardBuildCompatibilityRevision": 676,
+    "build": "backend-build.log"
+  },
+  "mobile": {
+    "passed": 2430,
+    "failed": 0,
+    "log": "mobile-tests.log",
+    "typecheck": "mobile-typecheck.log",
+    "exports": [
+      "web",
+      "ios",
+      "android"
+    ],
+    "webValidation": "web-validation.log",
+    "regionalRegression": "Accommodation mounted test checks locale forwarding and retained clock on US format in addition to existing date-boundary cases."
+  },
+  "browser": {
+    "passed": [
+      "dining/browser-receipt.json",
+      "accommodation/browser-receipt.json",
+      "resources/browser-receipt.json"
+    ],
+    "viewportWidths": [
+      320,
+      393,
+      1024
+    ],
+    "screenshotsInspected": true,
+    "intermediate": "Plain Node invocation failed because fixture modules import Vitest. The corrected ordinary Vitest wrappers passed. Accommodation resident-only fixture was not returned at the new instant; the supported all-campus-people selector then found the exact person and the save/readback passed. The first failure remains in accommodation/browser-resident-fixture-failure.log."
+  },
+  "limitations": [
+    "No new browser journey for assigned-class overview; source and type coverage only for the new wording.",
+    "No new physical-device or native runtime check.",
+    "No Simulation scenario, deployment or iPhone installation."
+  ],
+  "checks": "All ordinary build/export checks passed; the standard build refreshed its existing compatibility lock as required by the build command."
+}

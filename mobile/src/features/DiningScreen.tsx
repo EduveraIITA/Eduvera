@@ -1,3 +1,4 @@
+import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
@@ -95,6 +96,7 @@ function DiningBody({ href, onNavigate, schoolId }: DomainScreenProps & { school
   </Page>;
 }
 function DiningList({ root, params, change, onNavigate, write, to }: { root: string; params: URLSearchParams; change: (values: Record<string, string | undefined>) => void; onNavigate: DomainScreenProps['onNavigate']; write: RecordedWrite; to(values: Record<string, string | undefined>): string }) {
+  const { locale } = useInstitutionCalendarPreferences(useSession().schoolId);
   const time = useDiningTime(`${root}:directory`), timezone = time.timezone;
   const today = time.now && timezone ? localDate(time.now, timezone) : '';
   const requestedDate=params.get('date'),date=requestedDate?(diningCalendarDate(requestedDate)?requestedDate:''):today;
@@ -115,15 +117,17 @@ function DiningList({ root, params, change, onNavigate, write, to }: { root: str
       : view === 'today' && time.pending ? <Loading label="Checking the campus date…" />
       : view === 'today' && (!today || time.error) ? <Empty title="The campus date could not be confirmed" message={time.error} onRetry={() => void time.retry()} /> : selected.isPending ? <Loading /> : selected.error ? <Empty title="Dining could not be loaded" message={selected.error.message} onRetry={() => { void selected.refetch(); }} /> : view === 'today' ? <>
       {availability.data?.warnings?.map(warning => <Notice key={`${warning.plan_id}:${warning.local_date}`} tone="warning" message={`Published dining hours need clock-time review for ${warning.local_date}.`} />)}
-      {availability.data?.items.length ? <ListGroup><View style={{ paddingHorizontal: 16 }}>{availability.data.items.map((item, index) => <Row key={item.id} variant="plain" separator={index > 0} title={`${item.label} · ${item.service_name}`} detail={`${domainDate(item.starts_at, item.timezone)} – ${domainDate(item.ends_at, item.timezone)} · ${item.timezone}${item.space_label ? `\n${item.space_label}` : ''}${item.menu_text ? `\n${item.menu_text}` : ''}`} status={state(item.state)} icon="dining" onPress={() => onNavigate(diningAvailabilityHref(item, to) ?? item.href)} />)}</View></ListGroup> : <Empty title="No published service for this date" message="Open Services to find a canteen, lunch club or mess." />}
+      {availability.data?.items.length ? <ListGroup><View style={{ paddingHorizontal: 16 }}>{availability.data.items.map((item, index) => <Row key={item.id} variant="plain" separator={index > 0} title={`${item.label} · ${item.service_name}`} detail={`${domainDate(item.starts_at, item.timezone, locale)} – ${domainDate(item.ends_at, item.timezone, locale)} · ${item.timezone}${item.space_label ? `\n${item.space_label}` : ''}${item.menu_text ? `\n${item.menu_text}` : ''}`} status={state(item.state)} icon="dining" onPress={() => onNavigate(diningAvailabilityHref(item, to) ?? item.href)} />)}</View></ListGroup> : <Empty title="No published service for this date" message="Open Services to find a canteen, lunch club or mess." />}
     </> : list.data?.services.length ? <ListGroup><View style={{ paddingHorizontal: 16 }}>{list.data.services.map((service, index) => <Row key={service.id} variant="plain" separator={index > 0} title={service.name} detail={`${service.place?.label ?? service.coordinator.label}\n${service.menu_mode === 'reference' || service.operations_mode === 'reference' ? 'Includes existing-system reference' : 'Operated here'}`} status={service.active ? 'Active' : 'Inactive'} icon="dining" onPress={() => change({ service_id: service.id })} />)}</View></ListGroup> : <Empty title={search ? 'No matching services' : 'Start with one service'} message="Operate a canteen, lunch club or mess here, or retain an existing-system reference." />}
     <DomainPages page={page} hasMore={hasMore} onChange={page => change({ page: String(page) })} />
   </>;
 }
 function DiningHistoryView({ entries, page, hasMore, onPage }: { entries?: DiningHistory[]; page: number; hasMore?: boolean; onPage: (page: number) => void }) {
-  return entries?.length || page > 1 ? <Disclosure title="Dining history" defaultOpen={page > 1}>{entries?.map(item => <Row key={item.id} variant="plain" title={state(item.action ?? 'Update')} detail={`${item.actor_label} · ${domainDate(item.recorded_at)}${item.note || item.reason ? `\n${item.note ?? item.reason}` : ''}`} />)}<DomainPages page={page} hasMore={Boolean(hasMore)} onChange={onPage} /></Disclosure> : null;
+  const { locale } = useInstitutionCalendarPreferences(useSession().schoolId);
+  return entries?.length || page > 1 ? <Disclosure title="Dining history" defaultOpen={page > 1}>{entries?.map(item => <Row key={item.id} variant="plain" title={state(item.action ?? 'Update')} detail={`${item.actor_label} · ${domainDate(item.recorded_at, undefined, locale)}${item.note || item.reason ? `\n${item.note ?? item.reason}` : ''}`} />)}<DomainPages page={page} hasMore={Boolean(hasMore)} onChange={onPage} /></Disclosure> : null;
 }
 function ServiceView({ root, service, write, historyPage, servicePage, change, to, onNavigate }: { root: string; service: DiningService; write: RecordedWrite; historyPage: number; servicePage: number; change: (values: Record<string, string | undefined>) => void; to(values: Record<string, string | undefined>): string; onNavigate: DomainScreenProps['onNavigate'] }) {
+  const { locale } = useInstitutionCalendarPreferences(useSession().schoolId);
   const [planPage, setPlanPage] = useState(1);
   const plans = useApi<DiningPlanPage<DiningPlanDetail>>(service.menu_mode === 'native' || service.operations_mode === 'native' ? `${root}/plans?service_id=${encodeURIComponent(service.id)}&page=${planPage}` : null);
   const toSession = (id: string) => to({ service_id: undefined, service_page: undefined, session_id: id });
@@ -144,7 +148,7 @@ function ServiceView({ root, service, write, historyPage, servicePage, change, t
     </Section> : plans.error ? <Notice tone="warning" message="Weekly menus could not be included. Refresh before treating this service view as complete." /> : null}
     <Section title="Dated service records">
       {service.sessions?.length ? <ListGroup inset>{service.sessions.map((session, index) => <Row key={session.id} variant="plain" separator={index > 0}
-        title={session.label} detail={[domainDate(session.starts_at), session.place?.label].filter(Boolean).join(' · ')} status={state(session.state)} icon="dining" onPress={() => onNavigate(toSession(session.id))} />)}</ListGroup>
+        title={session.label} detail={[domainDate(session.starts_at, session.timezone ?? undefined, locale), session.place?.label].filter(Boolean).join(' · ')} status={state(session.state)} icon="dining" onPress={() => onNavigate(toSession(session.id))} />)}</ListGroup>
         : <DomainText>No dated records on this page.</DomainText>}
       <DomainPages page={servicePage} hasMore={Boolean(service.sessions_pagination?.has_more)} onChange={page => change({ service_page: String(page) })} />
     </Section>
@@ -251,6 +255,7 @@ function SessionForm({ root, service, write, accepted }: { root: string; service
   </Section>;
 }
 function SessionView({ root, session, write, accepted, readError, onRetry, historyPage, change }: { root: string; session: DiningSession; write: RecordedWrite; accepted: RecordedCommand | null; readError?: string; onRetry?(): void; historyPage: number; change(values: Record<string, string | undefined>): void }) {
+  const { locale } = useInstitutionCalendarPreferences(useSession().schoolId);
   const { timezone } = useDiningTimezone();
   const displayZone = session.timezone || timezone || 'UTC';
   const clock = useOperationClock(`${root}/sessions/${session.id}`), capture = useOperationContext(`${root}/sessions/${session.id}:${readError ?? ''}`);
@@ -288,7 +293,7 @@ function SessionView({ root, session, write, accepted, readError, onRetry, histo
   const issuesPage = session.issues_pagination?.page ?? 1;
   const moreIssues = Boolean(session.issues_pagination?.has_more);
   return <>{readError ? <Empty title="Current dining access could not refresh" message={`${readError} Your unsaved entries are kept.`} onRetry={onRetry} /> : null}<View style={readError ? { display: 'none' } : { gap: 16 }}>
-    <Row title={`${session.label} · ${session.service.label}`} detail={`${domainDate(session.starts_at, displayZone)} – ${domainDate(session.ends_at, displayZone)}\n${diningTimezoneLabel(displayZone)}\n${session.place?.label ?? 'Place not set'}\nOperator · ${session.operator.label}`} status={state(session.state)} icon="dining" />
+    <Row title={`${session.label} · ${session.service.label}`} detail={`${domainDate(session.starts_at, displayZone, locale)} – ${domainDate(session.ends_at, displayZone, locale)}\n${diningTimezoneLabel(displayZone)}\n${session.place?.label ?? 'Place not set'}\nOperator · ${session.operator.label}`} status={state(session.state)} icon="dining" />
     {session.route_unavailable ? <Notice tone="warning" message="Responsibility needs review. No substitute operator is assumed." /> : null}
     {!nextActions.length ? menuSection : null}
     {session.operations_mode === 'native' ? <Section title="Recorded serving total"><Row title={session.count_receipt_id ? String(session.count_total) : 'Not recorded'} detail="Cumulative meals handed over. This does not identify diners or create charges." /></Section> : null}

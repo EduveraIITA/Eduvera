@@ -74,8 +74,8 @@ export function NativeTimeField({ label, value, onChange, disabled, minimumDate,
     </>}
   </View>;
 }
-function resourceDueLabel(value: string, zone?: string | null) {
-  const date = domainDate(value, zone ?? undefined);
+function resourceDueLabel(value: string, zone?: string | null, locale?: string | null) {
+  const date = domainDate(value, zone ?? undefined, locale);
   return zone ? `${date} · ${zone}` : date;
 }
 export function DomainPages({ page, hasMore, onChange, disabled }: { page: number; hasMore: boolean; onChange: (page: number) => void; disabled?: boolean }) {
@@ -236,6 +236,7 @@ function ResourceItemDetail({ href, root, id, locked, onNavigate }: DomainScreen
 function ResourceList({ root, params, onNavigate, write }: DomainScreenProps & {
   root: string; params: URLSearchParams; write: RecordedWrite;
 }) {
+  const { locale } = useInstitutionCalendarPreferences(useSession().schoolId);
   const requestedView = params.get('view');
   const view: ResourceView = requestedView === 'items' || requestedView === 'mine' ? requestedView : 'loans';
   const state = ['outstanding', 'overdue', 'returned', 'questions'].includes(params.get('state') ?? '') ? params.get('state')! : 'all';
@@ -289,7 +290,7 @@ function ResourceList({ root, params, onNavigate, write }: DomainScreenProps & {
       </Row>;
     })}</View></ListGroup> : <Empty title="No items found" message="Try another name, tag, serial number or location." />
       : data.loans.length ? <ListGroup><View style={{ paddingHorizontal: 16 }}>{data.loans.map((loan, index) => (
-        <Row key={loan.id} variant="plain" separator={index > 0} title={loan.title} detail={`${[data.view === 'mine' ? loan.custodian.label : loan.borrower.label, resourceTagLabel(loan.asset_tag)].filter(Boolean).join(' · ')}\nDue ${resourceDueLabel(loan.due_at, loan.due_timezone)}`}
+        <Row key={loan.id} variant="plain" separator={index > 0} title={loan.title} detail={`${[data.view === 'mine' ? loan.custodian.label : loan.borrower.label, resourceTagLabel(loan.asset_tag)].filter(Boolean).join(' · ')}\nDue ${resourceDueLabel(loan.due_at, loan.due_timezone, locale)}`}
           status={workspaceStatusLabel(loan.state)} icon="loans" statusTone={loan.state === 'overdue' ? 'warning' : loan.state === 'returned' ? 'positive' : 'muted'}
           onPress={() => change({ loan_id: loan.id })} />
       ))}</View></ListGroup> : <Empty title={search ? 'No matching loans' : 'No loans to show'} message="An issued item and its return record will appear here." />}
@@ -422,6 +423,7 @@ function ResourceListSecondary({ label, tone = 'muted' }: { label: string; tone?
 }
 
 function ResourceLoan({ root, loan, write, saved, href }: { root: string; loan: ResourceLoanDetail; write: RecordedWrite; saved: number; href: string }) {
+  const { locale } = useInstitutionCalendarPreferences(useSession().schoolId);
   const clock = useOperationClock(`${root}/loans/${loan.id}`);
   const route = useRoute(), back = useHeaderBack(route.key);
   const [action, setAction] = useState<LoanAction | null>(null), [questionId, setQuestionId] = useState(''), [supersedes, setSupersedes] = useState(''), [reviewedRevision, setReviewedRevision] = useState(loan.revision), [reviewing, setReviewing] = useState(false);
@@ -544,9 +546,9 @@ function ResourceLoan({ root, loan, write, saved, href }: { root: string; loan: 
   if (action === 'custody') return <ResourceCustodyEditor root={root} loan={loan} write={write} onClose={() => setAction(null)} />;
   return <>
     <Facts items={[
-      { label: 'Status', value: <ResourceLoanStatus state={loan.state} /> }, { label: 'Due', value: resourceDueLabel(loan.due_at, loan.due_timezone) },
+      { label: 'Status', value: <ResourceLoanStatus state={loan.state} /> }, { label: 'Due', value: resourceDueLabel(loan.due_at, loan.due_timezone, locale) },
       { label: 'Borrower', value: loan.borrower.label }, { label: 'Custodian', value: loan.custodian.label },
-      { label: 'Issued', value: domainDate(loan.issued_at) }, ...(loan.asset_tag ? [{ label: 'Asset tag', value: resourceTagLabel(loan.asset_tag) }] : []),
+      { label: 'Issued', value: domainDate(loan.issued_at, undefined, locale) }, ...(loan.asset_tag ? [{ label: 'Asset tag', value: resourceTagLabel(loan.asset_tag) }] : []),
     ]} />
     <Section title={out.length ? 'Still out' : 'Return record'}>
       <ListGroup inset>{loan.parts.map((part, index) => <Row key={part.id} variant="plain" separator={index > 0}
@@ -568,7 +570,7 @@ function ResourceLoan({ root, loan, write, saved, href }: { root: string; loan: 
         setReviewedRevision(loan.revision); setConfirmed(false);
       }} /></> : null}
       {action === 'return' || action === 'correct' ? <>
-        {action === 'correct' ? <Section title="Return being corrected"><Button title="Add a missed return" kind={!supersedes ? 'primary' : 'secondary'} disabled={locked} onPress={() => chooseReturn('')} />{returns.map(receipt => <Button key={receipt.id} title={`${domainDate(receipt.recorded_at)} · ${receipt.actor_label}`} kind={supersedes === receipt.id ? 'primary' : 'secondary'} disabled={locked} onPress={() => chooseReturn(receipt.id)} />)}{loan.history_has_more ? <Notice message="Only the recent receipt window is available here. Older exact returns need the owning complete record." /> : null}</Section> : null}
+        {action === 'correct' ? <Section title="Return being corrected"><Button title="Add a missed return" kind={!supersedes ? 'primary' : 'secondary'} disabled={locked} onPress={() => chooseReturn('')} />{returns.map(receipt => <Button key={receipt.id} title={`${domainDate(receipt.recorded_at, undefined, locale)} · ${receipt.actor_label}`} kind={supersedes === receipt.id ? 'primary' : 'secondary'} disabled={locked} onPress={() => chooseReturn(receipt.id)} />)}{loan.history_has_more ? <Notice message="Only the recent receipt window is available here. Older exact returns need the owning complete record." /> : null}</Section> : null}
         <Notice message={supersedes ? 'Keep only what was actually received in this exact return. Unticking every part reopens that return. The original receipt stays in history.' : 'Select only what you actually received. Anything missing stays out.'} />
         {missingReturn ? <Notice tone="warning" message={missingReturn} /> : null}
         {receivable.map(part => <View key={part.id}><LabeledSwitch label={`${part.label} · up to ${part.receivable_quantity} in this return`} value={Boolean(parts[part.id])} disabled={locked} onChange={selected => setParts(previous => { const next = { ...previous }; if (selected) next[part.id] = { quantity: String(part.receivable_quantity), condition: 'usable' }; else delete next[part.id]; return next; })} />
@@ -587,7 +589,7 @@ function ResourceLoan({ root, loan, write, saved, href }: { root: string; loan: 
       {error ? <Notice message={error} tone="danger" /> : null}
       {formKind ? questionReview ? <>
         <Facts items={[{ label: 'Borrowing record', value: loan.title }, { label: 'Custodian', value: loan.custodian.label },
-          ...(questionReview.details.claimed_return_at ? [{ label: 'Reported return', value: domainDate(questionReview.details.claimed_return_at) }] : [])]} />
+          ...(questionReview.details.claimed_return_at ? [{ label: 'Reported return', value: domainDate(questionReview.details.claimed_return_at, undefined, locale) }] : [])]} />
         <Notice message="This sends your private note to the named custodian." />
         <Button title="Send question" busy={questionBusy || write.busy} disabled={questionBusy || locked || changed} onPress={questionReview.confirm} />
         <Button title="Keep editing" kind="secondary" disabled={questionBusy || write.busy} onPress={questionReview.cancel} />
@@ -597,7 +599,7 @@ function ResourceLoan({ root, loan, write, saved, href }: { root: string; loan: 
       </>}
       {!questionReview ? <Button title="Cancel" kind="secondary" disabled={formLocked || !!formKind && back.disabled} onPress={formKind ? back.onPress : closeEditor} /> : null}
     </Section>}
-    {loan.questions.length ? <Section title="Private questions">{loan.questions.map(question => <View key={question.id} style={{ gap: 8 }}><Row title={question.kind === 'returned_claim' ? 'Reported return' : 'Record question'} detail={`${question.note}\n${question.reporter.label} · ${domainDate(question.created_at)}`} status={question.state} />{question.replies.slice().reverse().map(reply => <Row key={reply.id} title={reply.note} detail={`${reply.actor_label} · ${domainDate(reply.recorded_at)}`} status={reply.action} />)}{question.state === 'open' && !action ? <>{loan.can_reply ? <Button title="Reply" kind="secondary" disabled={write.locked} onPress={() => choose('reply', question.id)} /> : null}{loan.can_resolve ? <Button title="Resolve question" kind="secondary" disabled={write.locked} onPress={() => choose('resolve', question.id)} /> : null}</> : null}</View>)}</Section> : null}
-    <Disclosure title="Loan history">{loan.history.map(receipt => <Row key={receipt.id} variant="plain" title={resourceReceiptTitle(receipt.action)} detail={resourceReceiptDetail(receipt, loan.parts, domainDate, value => resourceDueLabel(value, loan.due_timezone))} />)}{loan.history_has_more ? <DomainText>Earlier history is available through the complete campus record.</DomainText> : null}</Disclosure>
+    {loan.questions.length ? <Section title="Private questions">{loan.questions.map(question => <View key={question.id} style={{ gap: 8 }}><Row title={question.kind === 'returned_claim' ? 'Reported return' : 'Record question'} detail={`${question.note}\n${question.reporter.label} · ${domainDate(question.created_at, undefined, locale)}`} status={question.state} />{question.replies.slice().reverse().map(reply => <Row key={reply.id} title={reply.note} detail={`${reply.actor_label} · ${domainDate(reply.recorded_at, undefined, locale)}`} status={reply.action} />)}{question.state === 'open' && !action ? <>{loan.can_reply ? <Button title="Reply" kind="secondary" disabled={write.locked} onPress={() => choose('reply', question.id)} /> : null}{loan.can_resolve ? <Button title="Resolve question" kind="secondary" disabled={write.locked} onPress={() => choose('resolve', question.id)} /> : null}</> : null}</View>)}</Section> : null}
+    <Disclosure title="Loan history">{loan.history.map(receipt => <Row key={receipt.id} variant="plain" title={resourceReceiptTitle(receipt.action)} detail={resourceReceiptDetail(receipt, loan.parts, value => domainDate(value, undefined, locale), value => resourceDueLabel(value, loan.due_timezone, locale))} />)}{loan.history_has_more ? <DomainText>Earlier history is available through the complete campus record.</DomainText> : null}</Disclosure>
   </>;
 }

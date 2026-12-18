@@ -1,3 +1,4 @@
+import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { ResidentialOutingReview } from './ResidentialOutings';
 import { AccommodationAccessChoice } from './AccommodationAccessChoice';
 import { countLabel, resourceTagLabel } from '../lib/workspace-labels';
@@ -69,10 +70,10 @@ function stayStatus(stay: Pick<StayRecord, 'state' | 'actual_move_in_at' | 'actu
   return stateLabel(stay.state);
 }
 
-function accommodationDisplayTime(roomZone?: string | null) {
+function accommodationDisplayTime(roomZone?: string | null, locale?: string | null) {
   if (roomZone) return {
     label: `Room time · ${roomZone}`,
-    format: (value: string) => domainDate(value, roomZone),
+    format: (value: string) => domainDate(value, roomZone, locale),
   };
   let deviceZone: string | undefined;
   try {
@@ -86,7 +87,7 @@ function accommodationDisplayTime(roomZone?: string | null) {
   }
   return {
     label: deviceZone ? `Device time · ${deviceZone}` : 'Time zone · UTC',
-    format: (value: string) => domainDate(value, deviceZone ?? 'UTC'),
+    format: (value: string) => domainDate(value, deviceZone ?? 'UTC', locale),
   };
 }
 
@@ -102,6 +103,7 @@ function occupancyLabel(room: AccommodationRoom) {
 }
 
 function AccommodationList({ school, href, root, params, change, write, onSetup, onNavigate }: {school:string;href:string;onNavigate(value:string):void;onSetup(value:'room'|'types'):void; root: string; params: URLSearchParams; change: (values: Record<string, string | undefined>) => void; write: RecordedWrite }) {
+  const { locale } = useInstitutionCalendarPreferences(school);
   const focusedOuting = params.get('outing');
   const view = params.get('view') === 'rooms' ? 'rooms' : 'stays', state = ['closed', 'all'].includes(params.get('state') ?? '') ? params.get('state')! : 'active';
   const search = params.get('search') ?? '', page = Math.max(1, Number(params.get('page')) || 1), [draft, setDraft] = useState(search);
@@ -133,7 +135,7 @@ function AccommodationList({ school, href, root, params, change, write, onSetup,
     {data.view === 'rooms' ? data.rooms.length ? <ListGroup><View style={{ paddingHorizontal: 16 }}>{data.rooms.map((room, index) => <Row key={room.id} variant="plain" separator={index > 0} title={room.location_label ?? room.space.label} detail={`${room.room_type.label} · ${countLabel(room.sleeping_capacity, 'sleeping place')}\n${allocationLabels[room.allocation_mode]}`} status={room.active ? occupancyLabel(room) ?? 'Active residential use' : 'Inactive'} icon="accommodation" onPress={() => change({ room_id: room.id })} />)}</View></ListGroup> : <Empty title={search ? 'No matching rooms' : state === 'closed' ? 'No inactive rooms' : state === 'active' ? 'No active rooms' : 'No rooms to show'}
         message={!search && state === 'all' ? 'Use Room setup to register a residential room and its sleeping capacity.' : undefined} />
       : data.stays.length ? <ListGroup><View style={{ paddingHorizontal: 16 }}>{data.stays.map((stay, index) => {
-          const time = accommodationDisplayTime(stay.room_timezone);
+          const time = accommodationDisplayTime(stay.room_timezone, locale);
           return <Row key={stay.id} variant="plain" separator={index > 0} title={stay.resident.label} detail={`${stay.room_location_label ?? stay.room.label}${stay.place ? ` · ${stay.place.label}` : ''}\n${time.format(stay.planned_starts_at)} – ${time.format(stay.planned_ends_at)}\n${time.label}`} status={stayStatus(stay)} icon="accommodation" onPress={() => change({ stay_id: stay.id })} />;
         })}</View></ListGroup> : <Empty title={search ? 'No matching stays' : 'No stays in this view'} message="Offers, resident responses and actual moves stay together." />}
     {data.can_manage && view === 'stays' ? <Disclosure title="Residential outings"><ResidentialOutingReview school={school} href={href} onNavigate={onNavigate} /></Disclosure> : null}
@@ -210,6 +212,7 @@ function AccommodationChoices({ root, kind, appRequired, resident, context, writ
   </Section></View>{adding?<><ScreenBack title="Back to resident choices" priority={40} onPress={()=>setAdding(false)}/><NativePeopleBulkCreate href={href} onClose={()=>Alert.alert('Close adding people?','Unsaved import choices will be discarded. Already saved people remain in the campus.',[{text:'Keep editing',style:'cancel'},{text:'Close',onPress:()=>setAdding(false)}])} onDone={people=>{setAdding(false);setAccepting(true);void(async()=>{try{const assertCurrent=capture();if(people.length===1){const person=people[0]!,fresh=await apiFetch<AccommodationOptions>(`${root}/options?${new URLSearchParams({...context,person_id:person.id})}`);assertCurrent();const choice=fresh.people.find(row=>row.id===person.id);if(!fresh.can_add_people||!choice)throw new Error('The person was saved, but current accommodation choices did not confirm them. Refresh and choose a currently available person.');onSelected(choice);}else{await query.refetch({throwOnError:true});assertCurrent();setMessage(`${countLabel(people.length, 'person', 'people')} ready. Find the person to select.`);}}catch(cause){setMessage(cause instanceof Error?cause.message:'The saved people could not be selected.');}finally{setAccepting(false);}})();}}/></>:null}</>;
 }
 function StayOffer({ root, href, saved, initialRoomId, repairId, write }: { root: string; href:string;saved:AccommodationSetupAccepted|null;initialRoomId?: string; repairId?: string; write: RecordedWrite }) {
+  const { locale } = useInstitutionCalendarPreferences(useSession().schoolId);
   const clock=useOperationClock(`${root}:offer`),capture=useOperationContext(`${root}:offer`),now=clock.now;
   const [room, setRoom] = useState<AccommodationRef | null>(initialRoomId ? { id: initialRoomId, label: 'Selected room' } : null), [resident, setResident] = useState<AccommodationRef | null>(null), [coordinator, setCoordinator] = useState<AccommodationRef | null>(null), [recorder, setRecorder] = useState<AccommodationRef | null>(null);
   const [basis, setBasis] = useState<ArrangementBasis>('coordinator_allocation'), [access, setAccess] = useState<AccessMode | null>(null), [placeId, setPlaceId] = useState(''), [starts, setStarts] = useState(''), [ends, setEnds] = useState('');
@@ -244,7 +247,7 @@ function StayOffer({ root, href, saved, initialRoomId, repairId, write }: { root
       const interval=accommodationPlannedInterval(starts,ends);await write.run({path:`${root}/stays`,body:{expected_revision:0,arrangement_basis:basis,resident_person_id:resident!.id,room_id:selectedRoom!.id,...(roomZone?{expected_room_timezone:roomZone}:{}),...(eligibilityReview.length?{hostel_eligibility_review:eligibilityReview}:{}),place_id:placeId||null,coordinator_person_id:responsible!.id,recorder_person_id:moveRecorder!.id,repair_id:repairId??null,origin_space_id:null,origin_note:origin.trim(),...interval,instructions:instructions.trim(),access_mode:access}});}catch(cause){setClockError(cause instanceof Error?cause.message:'The campus clock could not be confirmed.');}finally{pending.current=false;setPreparing(false);}};
   if (options.isPending) return <Loading />;
   if (options.error || !options.data || !options.data.can_offer) return <Empty title="Room assignment is unavailable" message={options.error?.message ?? 'Your current responsibility does not allow this arrangement.'} onRetry={() => { void options.refetch(); }} />;
-  const time = accommodationDisplayTime(roomZone);
+  const time = accommodationDisplayTime(roomZone, locale);
   const choose = (person: AccommodationRef) => { if (selecting === 'room') { setRoom(person); setPlaceId(''); } else if (selecting === 'resident') setResident(person); else if (selecting === 'coordinator') setCoordinator(person); else setRecorder(person); setSelecting(null); setConfirmed(false); };
   return <><View style={selecting||addRoom?{display:'none'}:undefined}>
     {clock.error||clockError||!now?<><Notice tone="warning" message={clockError||clock.error||'Confirm the selected campus clock before planning dates.'}/><ControlButton title="Refresh campus clock" disabled={write.busy||preparing} onPress={()=>{void clock.read().catch(cause=>setClockError(String(cause)));}}/></>:null}
@@ -288,10 +291,11 @@ function StayOffer({ root, href, saved, initialRoomId, repairId, write }: { root
   </View>{selecting?<AccommodationChoices root={root} kind={selecting==='room'?'rooms':'people'} resident={selecting==='resident'} appRequired={selecting==='coordinator'||selecting==='recorder'} context={repairId?{repair_id:repairId}:undefined} write={write} onClose={()=>setSelecting(null)} onSelected={choose}/>:null}{addRoom?<AccommodationRoomEditor {...{root,href,write,saved}} returnTitle="Back to room arrangement" onClose={()=>setAddRoom(false)} onSaved={id=>{setAddRoom(false);pending.current=true;setPreparing(true);void(async()=>{try{const assertCurrent=capture(),fresh=await apiFetch<AccommodationOptions>(`${root}/options?${new URLSearchParams({room_id:id,...(repairId?{repair_id:repairId}:{})})}`);assertCurrent();const selected=fresh.rooms.find(value=>value.id===id&&value.active);if(!fresh.can_offer||!selected)throw new Error('The room was saved, but current allocation choices did not confirm it. Refresh and select a currently available room.');setRoom({id:selected.id,label:selected.location_label ?? selected.space.label});setPlaceId('');setConfirmed(false);}catch(cause){setClockError(cause instanceof Error?cause.message:'The saved room could not be selected.');}finally{pending.current=false;setPreparing(false);}})();}}/>:null}</>;
 }
 function StayView({ root, stay, write, accepted, readError, onRetry, onNavigate, historyPage, change }: { root: string; stay: StayDetail; write: RecordedWrite; accepted:RecordedCommand|null;readError?:string;onRetry?():void; onNavigate: DomainScreenProps['onNavigate']; historyPage: number; change: (values: Record<string, string | undefined>) => void }) {
+  const { locale } = useInstitutionCalendarPreferences(useSession().schoolId, stay.recovery_only ? undefined : stay.room?.campus_id);
   const [action, setAction] = useState<StayAction | 'link_access' | null>(null), [manage, setManage] = useState(false), [details, setDetails] = useState(false);
   const acceptedKey=useRef(accepted?.key);useEffect(()=>{if(accepted?.key&&acceptedKey.current!==accepted.key&&accepted.sourceId===stay.id&&!write.busy&&!write.pending){acceptedKey.current=accepted.key;setAction(null);}},[accepted?.key,write.busy,write.pending]);
   if (stay.recovery_only) return <><Empty title="Accommodation responsibility needs review" message="Private resident and room details are unavailable. Restore the missing responsibility through an authorized handoff." />{stay.allowed_actions.reassign ? <StayActionForm root={root} stay={stay} action="reassign" write={write} readError={readError} onClose={() => setAction(null)} /> : null}</>;
-  const time = accommodationDisplayTime(stay.room_timezone);
+  const time = accommodationDisplayTime(stay.room_timezone, locale);
   const primary = (['accept', 'accept_extension', 'record_response', 'move_in', ...(stay.overstayed ? ['move_out' as const] : []), 'close'] as StayAction[]).find(value => stay.allowed_actions[value]);
   const secondary = (['decline', 'move_out', 'decline_extension', 'change_end', 'extend', 'cancel', 'correct_move', 'reassign'] as StayAction[]).filter(value => stay.allowed_actions[value] && value !== primary);
   return <>{readError?<Empty title="Current stay access could not refresh" message={`${readError} Your unsaved action is kept.`} onRetry={onRetry}/>:null}<View style={readError ? { display: 'none' } : { gap: 16 }}>
@@ -331,6 +335,7 @@ function StayView({ root, stay, write, accepted, readError, onRetry, onNavigate,
   </View></>;
 }
 function StayActionForm({ root, stay:latestStay, action, write, readError, onClose }: { root: string; stay: StayDetail; action: StayAction; write: RecordedWrite; readError?:string; onClose: () => void }) {
+  const { locale } = useInstitutionCalendarPreferences(useSession().schoolId, latestStay.recovery_only ? undefined : latestStay.room?.campus_id);
   const [stay,setBasis]=useState(latestStay),clock=useOperationClock(`${root}/stays/${latestStay.id}`),capture=useOperationContext(`${root}/stays/${latestStay.id}:${readError??''}`),now=clock.now;
   const [note, setNote] = useState(''), [confirmed, setConfirmed] = useState(false), [observed, setObserved] = useState(''), [ends, setEnds] = useState(stay.recovery_only ? '' : stay.planned_ends_at);
   const [method, setMethod] = useState<'in_person' | 'phone' | 'written'>('in_person'), [response, setResponse] = useState<'accept' | 'decline'>('accept'), [responseFor, setResponseFor] = useState<'offer' | 'extension'>(!stay.recovery_only && stay.proposed_ends_at ? 'extension' : 'offer');
@@ -355,7 +360,7 @@ function StayActionForm({ root, stay:latestStay, action, write, readError, onClo
     await write.run({ sourceId: stay.id, path: `${root}/stays/${encodeURIComponent(stay.id)}/actions`, body });
     }catch(cause){setError(cause instanceof Error?cause.message:'The current stay or campus clock could not be confirmed.');}finally{pending.current=false;setPreparing(false);}
   };
-  const time = accommodationDisplayTime();
+  const time = accommodationDisplayTime(undefined, locale);
   return <Section title={actionLabels[action]}>
     {stale?<><Notice tone="warning" message="This stay changed. Your entries are kept; review current responsibility and arrangement before saving."/><ControlButton title="Use current stay and keep my entries" disabled={locked} onPress={()=>{setBasis(latestStay);setConfirmed(false);}}/></>:null}
     {clock.error||!now?<><Notice tone="warning" message={clock.error||'Confirm the selected campus clock before recording this action.'}/><ControlButton title="Refresh campus clock" disabled={locked} onPress={()=>{void clock.read().catch(cause=>setError(String(cause)));}}/></>:null}
@@ -375,6 +380,7 @@ function StayActionForm({ root, stay:latestStay, action, write, readError, onClo
   </Section>;
 }
 function LinkAccess({ root, stay, write, onClose }: { root: string; stay: StayRecord; write: RecordedWrite; onClose: () => void }) {
+  const { locale } = useInstitutionCalendarPreferences(useSession().schoolId, stay.room?.campus_id);
   const [reference, setReference] = useState(''), [required, setRequired] = useState(stay.access_mode === 'tracked_required'), [note, setNote] = useState('');
   const [basis] = useState(stay);
   const pending = basis.pending_access_loan;
@@ -382,7 +388,7 @@ function LinkAccess({ root, stay, write, onClose }: { root: string; stay: StayRe
   let id = pending?.loan_id ?? reference.trim();
   if (id.startsWith('/areas/resources?')) id = domainParams(id).get('loan_id') ?? '';
   const valid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
-  const time = accommodationDisplayTime();
+  const time = accommodationDisplayTime(undefined, locale);
   return <Section title={pending ? 'Link the saved issue' : 'Link an existing access loan'}>
     <Notice message="This links the custody record to the stay. Issue, return and move records are recorded separately." />
     {pending ? <><DomainText>{time.label}</DomainText><Row title={pending.item.label} detail={`Issued ${time.format(pending.issued_at)}`} status="Return required" /></>

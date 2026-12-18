@@ -121,7 +121,7 @@ export class LearningAssignmentsService {
 
   private async classAuthoringOptions(tx: Transaction<Database>, access: Awaited<ReturnType<LearningAssignmentContextService["teacher"]>>) {
     const classId = access.section.id;
-    const terms = await this.context.classTeachingPeriods(tx, access.school.id, classId, access.school.today)
+    const terms = await this.context.classTeachingPeriods(tx, access.school.id, classId, await this.context.classToday(tx, access.school.id, classId))
       .select(["term.id", "term.name", "term.starts_on", "term.ends_on"]).orderBy("term.starts_on").orderBy("term.name").orderBy("term.id").execute();
       const subjects = await tx.selectFrom("subjects").select(["id", "name"]).where("school_id", "=", access.school.id).orderBy("name").execute();
       const reviewers = (await sql<{ id: string; name: string; subject_id: string | null }>`SELECT DISTINCT account.id,concat_ws(' ',person.first_name,person.last_name) AS name,binding.subject_id
@@ -155,7 +155,7 @@ export class LearningAssignmentsService {
       if (current?.state === "published") this.model.obsoleteState(source, data, "instructions_published");
       if (!offering) {
         if (current && current.class_section_id !== data.class_section_id) throw new ConflictException("Keep the assignment’s original class.");
-        await this.requireClassTeachingPeriod(tx, access.school.id, data.class_section_id, data.term_id, access.school.today);
+        await this.requireClassTeachingPeriod(tx, access.school.id, data.class_section_id, data.term_id);
       }
       const reviewAccess = offering ? await this.context.offeringTeacher(tx, { ...user, id: data.reviewer_id }, data.offering_id, "review") : null;
       if (data.cutoff_at && data.due_at && Date.parse(data.cutoff_at) < Date.parse(data.due_at)) throw new BadRequestException("The submission cutoff cannot be before the due time.");
@@ -192,7 +192,7 @@ export class LearningAssignmentsService {
       }
       else {
         await this.context.teacher(tx, { ...user, id: source.reviewer_id }, source.class_section_id!, source.subject_id);
-        await this.requireClassTeachingPeriod(tx, source.school_id, source.class_section_id, source.term_id, access.school.today);
+        await this.requireClassTeachingPeriod(tx, source.school_id, source.class_section_id, source.term_id);
       }
       const roster = await this.publicationRoster(tx, source, access.school.today);
       if (!roster.length || roster.length > (source.context_kind === "learning_offering" ? 100 : 1000)) throw new BadRequestException("Publish to a current audience within this context's supported learner limit.");
@@ -244,7 +244,8 @@ export class LearningAssignmentsService {
     });
   }
 
-  private async requireClassTeachingPeriod(tx: Transaction<Database>, schoolId: string, classId: string | null, termId: string | null, date: string) {
+  private async requireClassTeachingPeriod(tx: Transaction<Database>, schoolId: string, classId: string | null, termId: string | null) {
+    const date = await this.context.classToday(tx, schoolId, classId);
     const period = await this.context.classTeachingPeriods(tx, schoolId, classId, date)
       .select("term.id").where("term.id", "=", termId).forShare(["section", "term"]).executeTakeFirst();
     if (!period) throw new BadRequestException("Choose a current teaching period for this class.");
@@ -255,13 +256,14 @@ export class LearningAssignmentsService {
       .where("school_id", "=", source.school_id).where("offering_id", "=", source.offering_id!).where("starts_on", "<=", today)
       .where(eb => eb.or([eb("ends_on", "is", null), eb("ends_on", ">", today)])).orderBy("person_id").orderBy("id").limit(101).execute())
       .map(row => ({ ...row, learner_id: row.person_id, student_id: null, enrollment_id: null }));
-    const periods = this.context.classTeachingPeriods(tx, source.school_id, source.class_section_id, today).select("term.id");
+    const classToday = await this.context.classToday(tx, source.school_id, source.class_section_id);
+    const periods = this.context.classTeachingPeriods(tx, source.school_id, source.class_section_id, classToday).select("term.id");
     return (await tx.selectFrom("students as student").innerJoin("enrollments as enrollment", "enrollment.student_id", "student.id")
       .distinctOn("student.id").select(["student.id as student_id", "student.person_id", "enrollment.id as enrollment_id", "enrollment.revision"])
       .where("student.school_id", "=", source.school_id).where("enrollment.class_section_id", "=", source.class_section_id)
       .where("enrollment.term_id", "=", source.term_id).where("enrollment.term_id", "in", periods)
-      .where("enrollment.is_active", "=", true).where("enrollment.enrolled_on", "<=", today)
-      .where(eb => eb.or([eb("enrollment.inactive_from", "is", null), eb("enrollment.inactive_from", ">", today)]))
+      .where("enrollment.is_active", "=", true).where("enrollment.enrolled_on", "<=", classToday)
+      .where(eb => eb.or([eb("enrollment.inactive_from", "is", null), eb("enrollment.inactive_from", ">", classToday)]))
       .orderBy("student.id").orderBy("enrollment.id").limit(1001).execute())
       .map(row => ({ ...row, learner_id: row.student_id, offering_enrollment_id: null }));
   }
