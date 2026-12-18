@@ -1,0 +1,55 @@
+{
+  "status": "passed",
+  "expectedRelease": "01c8879b818bb6bcbf8ca76d7e6003abf34ada38",
+  "checkedAt": "2026-12-18T19:37:53.316Z",
+  "productionOrigin": "https://app2.thatcampus.com",
+  "demoOrigin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "productionReads": [
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/session/"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/google/config/"
+    }
+  ],
+  "demoReads": [
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/session/"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/google/config/"
+    }
+  ],
+  "blockedExternalRequests": [],
+  "unexpectedRequests": [],
+  "unexpectedMutations": [],
+  "apiErrors": [],
+  "errors": [],
+  "release": {
+    "release_sha": "01c8879b818bb6bcbf8ca76d7e6003abf34ada38",
+    "environment": "production"
+  },
+  "href": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app/login",
+  "selectorLayout": {
+    "current": {
+      "width": 170.5,
+      "height": 44,
+      "y": 255
+    },
+    "option": {
+      "width": 170.5,
+      "height": 44,
+      "y": 255
+    }
+  },
+  "horizontalOverflow": 0,
+  "screenshot": "web-sales-entry-live-app2.png",
+  "arrivedAt": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app/login",
+  "emptyDemoFields": true,
+  "demoScreenshot": "web-sales-entry-live-demo-login.png",
+  "finishedAt": "2026-12-18T19:38:03.737Z"
+}

@@ -1,0 +1,41 @@
+{
+  "productionCandidate": "01c8879b818bb6bcbf8ca76d7e6003abf34ada38",
+  "firstFailedRun": {
+    "id": 50368201804,
+    "commit": "be3b8f98b543aca7423339e02b578573da2e4fe6",
+    "reason": "Simulation/platform source fingerprint stale after web login source and evidence test change. No deployment job ran."
+  },
+  "currentRun": 50369042565,
+  "candidateValidation": {
+    "productionMountedAuthTests": 17,
+    "nativeEnabledMountedAuthTests": 19,
+    "productionAllMobileTests": 2433,
+    "nativeAuthAndTransportTests": 148,
+    "productionTypecheck": "passed",
+    "productionWebExport": "passed (64 files; three entry scripts; verified CanvasKit hash)",
+    "platformConformance": {
+      "revision": 687,
+      "fingerprint": "sha256:6ce72eac9e3fdae2c9efb75ba3448226f75d03d7fe747b852deaf95a3267c22f",
+      "auditErrors": [],
+      "evidenceBlockers": 62,
+      "changedComponents": [
+        "frontend_environment",
+        "evidence_tests",
+        "module_graph",
+        "platform_runtime_sources"
+      ],
+      "unitTestsPassed": 6
+    },
+    "releaseLintGate": "35 unchanged existing errors accepted; no new lint failures",
+    "browserReceipt": "web-sales-entry-candidate-browser.json"
+  },
+  "releaseStatus": "published_verified",
+  "ciVerification": "success",
+  "ciDeploy": "success",
+  "publicServingSha": "01c8879b818bb6bcbf8ca76d7e6003abf34ada38",
+  "app2Readiness": 200,
+  "salesDemoReadiness": 200,
+  "verifiedAt": "2026-12-18T19:38:18.186349+00:00",
+  "deploymentReceipt": "web-sales-entry-deployment/release.json",
+  "liveBrowserReceipt": "web-sales-entry-live-browser.json"
+}
