@@ -309,7 +309,10 @@ closes the class diary’s teaching-period and campus-date gap and the archival
 attendance reminder scanner’s cross-midnight daily/session gap. The [staff leave and retained class-test calendar checkpoint](../VERIFICATION.md#staff-leave-and-retained-class-test-calendar-selection)
 keeps existing leave policy years and class assignment choices visible, and
 verifies the legacy class-test save, exact roster, publication and cancellation
-through the ordinary app. iOS runtime is unavailable locally. Simulation development, runtime and acceptance
+through the ordinary app. [Academic Work operating dates and teacher assignments](../VERIFICATION.md#academic-work-operating-dates-and-teacher-assignments)
+closes the campus-local draft urgency, next actual teaching day and retained
+lesson due instant findings, including non-login staff and campus filtering.
+iOS runtime is unavailable locally. Simulation development, runtime and acceptance
 are deferred by owner direction. Interface translation, independent credit
 schemes and awards, connector certification, country-specific compliance and
 cross-institution legal entities remain separately scoped. The app stays English.

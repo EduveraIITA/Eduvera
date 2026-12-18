@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/requests-academic-work-clocks.integration.test.ts (1 test) 453ms
+   ✓ Academic Work operating clocks > uses the class campus day, next actual lesson and retained teacher appointment rather than the institution weekday  452ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  08:51:09
+   Duration  1.31s (transform 316ms, setup 0ms, collect 744ms, tests 453ms, environment 0ms, prepare 38ms)

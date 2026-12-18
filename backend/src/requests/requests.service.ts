@@ -4,6 +4,8 @@ import { eventAttendanceWindowJoin, eventEntryHours, eventStaffHours } from "../
 import { publishedPolicyVersions } from "../governance/published-policy-versions.js";
 import { policyFamilyApplicability } from "../governance/policy-applicability.js";
 import { eventActorConsentAuthority, eventConsentDecisionAuthorityActive, eventFamilyResponseOpen } from "../campus-events/family-event-response-policy.js";
+import { primaryClassCampus } from "../common/class-campus-view.js";
+import { effectiveTeacherSchedule } from "../day-plans/schedule.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import {
   BadRequestException,
@@ -1040,6 +1042,7 @@ export class RequestsService {
   }
 
   private async principalOperationalItems(scope: Scope): Promise<RequestInboxItem[]> {
+    const now = executionNow();
     const [refunds, journeys, governance, dayPlans, schedules, teachingGaps, responsibilityDeclines,
       paymentCaptures, collectorDeclines, departureExceptions] = await Promise.all([
       this.projectionReads.run(() => sql<StaffActionRow>`
@@ -1126,72 +1129,94 @@ export class RequestsService {
         ORDER BY urgent DESC,current_version.review_due_on NULLS LAST,family.id
       `.execute(this.db)),
       this.projectionReads.run(() => sql<StaffActionRow>`
-        WITH clock AS (SELECT (now() AT TIME ZONE ${scope.timezone})::date AS today),
-        due_dates AS (
-          SELECT today,COALESCE((SELECT candidate::date
-            FROM clock source_clock
-            CROSS JOIN LATERAL generate_series(source_clock.today+1,source_clock.today+14,interval '1 day') candidate
-            LEFT JOIN school_calendar_days calendar ON calendar.school_id=${scope.school_id}::uuid AND calendar.date=candidate::date
-            WHERE COALESCE(calendar.is_instructional,extract(isodow FROM candidate)<6)
-            ORDER BY candidate LIMIT 1),today+1) AS next_instructional
-          FROM clock
+        WITH draft_context AS (
+          SELECT plan.*,academic_class_label(section.cohort_kind,section.grade,section.section) AS class_label,
+            (${now}::timestamptz AT TIME ZONE COALESCE(planned.timezone,home.timezone,${scope.timezone}))::date AS today
+          FROM day_plans plan
+          JOIN class_sections section ON section.id=plan.class_section_id AND section.school_id=plan.school_id
+          LEFT JOIN institution_campuses planned ON planned.id=plan.planning_campus_id AND planned.school_id=plan.school_id
+          LEFT JOIN LATERAL (${primaryClassCampus(sql`plan.school_id`,sql`plan.class_section_id`,{date:sql`plan.date`})}) home ON true
+          WHERE plan.school_id=${scope.school_id}::uuid AND plan.draft_version IS NOT NULL
+            AND (${scope.work_campus_id ?? null}::uuid IS NULL OR COALESCE(planned.id,home.id) IS NULL
+              OR COALESCE(planned.id,home.id)=${scope.work_campus_id ?? null}::uuid)
+        ), candidates AS (
+          SELECT * FROM draft_context WHERE date BETWEEN today AND today+14
+        ), candidate_days AS (
+          SELECT DISTINCT day::date AS date FROM candidates
+          CROSS JOIN LATERAL generate_series(today+1,date,interval '1 day') day
+        ), teaching_days AS MATERIALIZED (
+          SELECT DISTINCT days.date,slot.class_section_id FROM candidate_days days
+          CROSS JOIN LATERAL effective_school_schedule_v4(${scope.school_id}::uuid,days.date) slot
+          WHERE NOT slot.cancelled AND slot.slot_type IN ('class','activity')
         )
-        SELECT plan.id,plan.class_section_id AS target_id,concat('Publish ',section.grade,section.section,' day plan')::text AS title,
+        SELECT plan.id,plan.class_section_id AS target_id,concat('Publish ',plan.class_label,' day plan')::text AS title,
           concat(to_char(plan.date,'Dy, DD Mon'),' · draft version ',plan.draft_version)::text AS detail,
-          CASE WHEN plan.date=dates.today THEN 'Needed today' ELSE 'Next instructional day' END::text AS status_label,
+          CASE WHEN plan.date=plan.today THEN 'Needed today' ELSE 'Next planned day' END::text AS status_label,
           plan.date AS due_at,plan.date AS occurs_at,plan.updated_at AS created_at,
-          (plan.date=dates.today)::boolean AS urgent,concat('Class ',section.grade,section.section)::text AS subject_label,
-          CASE WHEN plan.date=dates.today THEN 'urgent' ELSE 'high' END::text AS priority
-        FROM day_plans plan
-        JOIN class_sections section ON section.id=plan.class_section_id AND section.school_id=plan.school_id
-        CROSS JOIN due_dates dates
-        WHERE plan.school_id=${scope.school_id}::uuid AND plan.draft_version IS NOT NULL
-          AND plan.date IN (dates.today,dates.next_instructional)
-        ORDER BY plan.date,section.grade,section.section,plan.id
+          (plan.date=plan.today)::boolean AS urgent,plan.class_label::text AS subject_label,
+          CASE WHEN plan.date=plan.today THEN 'urgent' ELSE 'high' END::text AS priority
+        FROM candidates plan
+        WHERE plan.date=plan.today OR (
+          NOT EXISTS (SELECT 1 FROM teaching_days day WHERE day.class_section_id=plan.class_section_id
+            AND day.date>plan.today AND day.date<plan.date)
+          AND NOT EXISTS (SELECT 1 FROM candidates earlier WHERE earlier.class_section_id=plan.class_section_id
+            AND earlier.date>plan.today AND earlier.date<plan.date)
+        )
+        ORDER BY plan.date,plan.class_label,plan.id
       `.execute(this.db)),
       this.projectionReads.run(() => sql<StaffActionRow>`
         SELECT version.id,version.class_section_id AS target_id,version.term_id,
-          concat('Publish ',section.grade,section.section,' timetable')::text AS title,
+          concat('Publish ',academic_class_label(section.cohort_kind,section.grade,section.section),' timetable')::text AS title,
           concat(term.name,' · ',to_char(version.starts_on,'DD Mon'),'–',to_char(version.ends_on,'DD Mon'))::text AS detail,
-          CASE WHEN version.starts_on<=(now() AT TIME ZONE ${scope.timezone})::date THEN 'Schedule start is due'
+          CASE WHEN version.starts_on<=clock.start_today THEN 'Schedule start is due'
             ELSE 'Starts within 7 days' END::text AS status_label,
           version.starts_on AS due_at,version.created_at AS occurs_at,version.created_at,
-          (version.starts_on<=(now() AT TIME ZONE ${scope.timezone})::date)::boolean AS urgent,
-          concat('Class ',section.grade,section.section)::text AS subject_label,
-          CASE WHEN version.starts_on<=(now() AT TIME ZONE ${scope.timezone})::date THEN 'urgent' ELSE 'high' END::text AS priority
+          (version.starts_on<=clock.start_today)::boolean AS urgent,
+          academic_class_label(section.cohort_kind,section.grade,section.section)::text AS subject_label,
+          CASE WHEN version.starts_on<=clock.start_today THEN 'urgent' ELSE 'high' END::text AS priority
         FROM schedule_versions version
         JOIN class_sections section ON section.id=version.class_section_id AND section.school_id=version.school_id
         JOIN academic_terms term ON term.id=version.term_id AND term.school_id=version.school_id
+        LEFT JOIN LATERAL (${primaryClassCampus(sql`version.school_id`,sql`version.class_section_id`,{date:sql`version.starts_on`})}) start_campus ON true
+        LEFT JOIN LATERAL (${primaryClassCampus(sql`version.school_id`,sql`version.class_section_id`,{date:sql`version.ends_on`})}) end_campus ON true
+        CROSS JOIN LATERAL (SELECT
+          (${now}::timestamptz AT TIME ZONE COALESCE(start_campus.timezone,${scope.timezone}))::date AS start_today,
+          (${now}::timestamptz AT TIME ZONE COALESCE(end_campus.timezone,${scope.timezone}))::date AS end_today) clock
         WHERE version.school_id=${scope.school_id}::uuid AND version.state='draft' AND version.planning_origin='academic' AND NOT version.baseline
-          AND version.starts_on<=((now() AT TIME ZONE ${scope.timezone})::date+7)
-          AND version.ends_on>=(now() AT TIME ZONE ${scope.timezone})::date
+          AND version.starts_on<=clock.start_today+7 AND version.ends_on>=clock.end_today
+          AND (${scope.work_campus_id ?? null}::uuid IS NULL OR start_campus.id IS NULL OR start_campus.id=${scope.work_campus_id ?? null}::uuid)
         ORDER BY version.starts_on,section.grade,section.section,version.id
       `.execute(this.db)),
       this.projectionReads.run(() => sql<StaffActionRow>`
-        WITH clock AS (SELECT (now() AT TIME ZONE ${scope.timezone})::date AS today),
-        due_dates AS (
-          SELECT candidate::date AS date,clock.today
-          FROM clock
-          CROSS JOIN LATERAL generate_series(clock.today,clock.today+6,interval '1 day') candidate
+        WITH due_dates AS (
+          SELECT candidate::date AS date FROM generate_series(
+            (${now}::timestamptz AT TIME ZONE 'UTC')::date-1,
+            (${now}::timestamptz AT TIME ZONE 'UTC')::date+7,interval '1 day') candidate
         )
         SELECT concat(slot.id::text,':',dates.date::text) AS id,slot.id AS entity_id,
           slot.class_section_id AS target_id,slot.term_id,slot.day_plan_id,slot.weekday,
-          concat('Teacher needed · Class ',section.grade,section.section)::text AS title,
+          concat('Teacher needed · ',academic_class_label(section.cohort_kind,section.grade,section.section))::text AS title,
           concat(COALESCE(subject.name,NULLIF(slot.title,''),'Teaching period'),' · ',
             to_char(slot.starts_at,'HH24:MI'),'–',to_char(slot.ends_at,'HH24:MI'))::text AS detail,
-          CASE WHEN slot.coverage_status='declined' AND dates.date=dates.today THEN 'Cover declined today'
+          CASE WHEN slot.coverage_status='declined' AND dates.date=clock.today THEN 'Cover declined today'
             WHEN slot.coverage_status='declined' THEN 'Cover declined'
-            WHEN dates.date=dates.today THEN 'Teacher unassigned today' ELSE 'Teacher unassigned' END::text AS status_label,
-          ((dates.date+slot.ends_at) AT TIME ZONE ${scope.timezone}) AS due_at,dates.date AS occurs_at,
-          NULL::timestamptz AS created_at,(dates.date=dates.today)::boolean AS urgent,
-          concat('Class ',section.grade,section.section)::text AS subject_label,
-          CASE WHEN dates.date=dates.today THEN 'urgent' ELSE 'high' END::text AS priority
+            WHEN dates.date=clock.today THEN 'Teacher unassigned today' ELSE 'Teacher unassigned' END::text AS status_label,
+          slot.effective_ends_at AS due_at,dates.date AS occurs_at,
+          NULL::timestamptz AS created_at,(dates.date=clock.today)::boolean AS urgent,
+          academic_class_label(section.cohort_kind,section.grade,section.section)::text AS subject_label,
+          CASE WHEN dates.date=clock.today THEN 'urgent' ELSE 'high' END::text AS priority
         FROM due_dates dates
-        CROSS JOIN LATERAL effective_school_schedule(${scope.school_id}::uuid,dates.date) slot
+        CROSS JOIN LATERAL (${effectiveTeacherSchedule(scope.school_id,sql`dates.date`)}) slot
         JOIN class_sections section ON section.id=slot.class_section_id AND section.school_id=${scope.school_id}::uuid
         LEFT JOIN subjects subject ON subject.id=slot.subject_id AND subject.school_id=${scope.school_id}::uuid
+        LEFT JOIN LATERAL (${primaryClassCampus(sql`${scope.school_id}`,sql`slot.class_section_id`,{date:sql`dates.date`})}) home ON true
+        CROSS JOIN LATERAL (SELECT (${now}::timestamptz AT TIME ZONE slot.effective_timezone)::date AS today,
+          CASE WHEN slot.operating_timezone IS NOT NULL THEN slot.operating_campus_id ELSE home.id END AS campus_id) clock
         WHERE slot.slot_type='class' AND NOT slot.cancelled
-          AND (slot.teacher_user_id IS NULL OR slot.coverage_status IN ('unassigned','declined'))
+          AND dates.date BETWEEN clock.today AND clock.today+6
+          AND (slot.coverage_status='declined' OR (slot.teacher_person_id IS NULL
+            AND (slot.teacher_user_id IS NULL OR slot.coverage_status='unassigned')))
+          AND (${scope.work_campus_id ?? null}::uuid IS NULL OR clock.campus_id IS NULL OR clock.campus_id=${scope.work_campus_id ?? null}::uuid)
         ORDER BY dates.date,slot.starts_at,section.grade,section.section,slot.id
       `.execute(this.db)),
       this.projectionReads.run(() => sql<StaffActionRow>`

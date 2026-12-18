@@ -175,6 +175,20 @@ The browser also previews the retained Honolulu and Kathmandu lesson clocks;
 a learner is refused access. No new native runtime trial. See
 [verification receipt](../artifacts/beta-polish-local/international-operations/staff-years-legacy-class-test/verification.json).
 
+### Academic Work operating dates and teacher assignments
+
+An isolated ordinary owner fixture reproduced missing draft attention when the
+institution and teaching campus were on different civil dates. Work now uses
+the selected or dated planning campus, the next effective teaching day and
+the retained lesson end instant. A campus closure excludes its lesson from the
+next-day calculation, and an assigned active staff person without app login
+is excluded from teacher gaps. The fixture checks the exact civil-date link,
+urgent timetable draft, retained due instant and sibling-campus filtering.
+The original test failed before the fix. The current focused suite passed all
+116 tests, including six authenticated compiled Today and Work HTTP cases.
+Backend typecheck and standard build passed. No mobile source changed or
+Simulation runtime was exercised. See the [verification receipt](../artifacts/beta-polish-local/international-operations/academic-work-clocks/verification.json).
+
 ### Current acceptance checkpoint, 18 December 2026
 
 Simulation development, runtime scenarios and acceptance are deferred by the

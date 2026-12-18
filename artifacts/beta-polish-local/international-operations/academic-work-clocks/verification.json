@@ -1,0 +1,26 @@
+{
+  "baseline": "d54a8c791ba9ecc1723a1067349d78b6696456ba",
+  "scope": "Ordinary isolated application and compiled HTTP. Simulation, translation, deployment and phone installation excluded.",
+  "changes": [
+    "Campus-local day plan and timetable attention, next actual teaching day using published effective schedule, retained teaching period end instant and active non-login assignment detection.",
+    "Selected Work campus filters dated planning and teaching locations while retaining unlocated items. Civil-date destinations and existing authorization preserved."
+  ],
+  "verification": {
+    "backend": {
+      "before": "backend-before.log",
+      "focused": "backend-focused.log",
+      "regression": "backend-regression.log",
+      "passed": 116,
+      "suites": 5,
+      "compiledHttpCases": 6,
+      "typecheck": "passed",
+      "standardBuild": "passed",
+      "standardBuildRevision": 667
+    },
+    "mobile": "No source changes; prior mobile evidence retains its own revision.",
+    "simulation": "No runtime or feature changes. Standard application build compatibility lock updated."
+  },
+  "remaining": [
+    "Source-map review and final acceptance reconciliation."
+  ]
+}

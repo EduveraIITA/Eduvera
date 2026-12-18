@@ -93,9 +93,10 @@
         "../class-test-clock/verification.json",
         "../company-geography/browser-gate/browser-receipt.json",
         "../practice-reminder-scope/verification.json",
-        "../staff-years-legacy-class-test/verification.json"
+        "../staff-years-legacy-class-test/verification.json",
+        "../academic-work-clocks/verification.json"
       ],
-      "coverage": "Earlier live cross-midnight browser fixture and closure isolation, current recurrence and scope tests. Subsequent ordinary app and compiled HTTP class test uses exact late Honolulu teaching time, edit, local cycle boundary, Calendar and dated roster. Current ordinary owner tests also verify class practice, diary audience and archival reminder scans across Kiritimati/Honolulu civil dates."
+      "coverage": "Earlier live cross-midnight browser fixture and closure isolation, current recurrence and scope tests. Subsequent ordinary app and compiled HTTP class test uses exact late Honolulu teaching time, edit, local cycle boundary, Calendar and dated roster. Current ordinary owner tests also verify class practice, diary audience and archival reminder scans across Kiritimati/Honolulu civil dates. Work now also uses the date and retained clock of the actual class and effective teacher appointment."
     },
     "H": {
       "evidence": [
@@ -116,7 +117,7 @@
     "ios": "Runtime unavailable: xcrun simctl absent. Prior iOS export passed."
   },
   "remaining": [
-    "Complete remaining source candidate disposition, including the Day Plan attention projection.",
+    "Complete remaining source candidate disposition; Day Plan attention repro and regression closed.",
     "Reconcile current acceptance and recorded native-runtime limitations."
   ],
   "preview8082": "HTTP 200 observed; separate from isolated checks. No deployment performed.",

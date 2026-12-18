@@ -238,6 +238,16 @@ instants. Periods that have already started cannot be rewritten. Omitted
 planning-campus fields keep the existing choice and older rows retain their
 previous fallback.
 
+The Work queue dates draft publication against the selected planning campus,
+then the dated primary placement, then the institution. It prioritises today's
+drafts and the next planned day within fourteen days, using effective teaching
+periods and earlier drafts to select the next day. Recurring timetable draft
+urgency uses the class placement's local start and end dates. Teacher assignment
+gaps use each effective period's accepted end instant and clock. An active
+teacher attached by person identity requires no app login to count as assigned.
+Campus-filtered Work retains unlocated items and limits located items to the
+selected campus. Exact day plan and timetable links retain civil dates and IDs.
+
 ## Event and examination publication
 
 Event coordination is discoverable for the same institution administrators that
