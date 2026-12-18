@@ -1,0 +1,26 @@
+[
+  {
+    "database": "thatcampus_sales_demo",
+    "schools": 1,
+    "users": 8,
+    "students": 120,
+    "active_staff": 12,
+    "events": 7840,
+    "sessions": 0
+  },
+  {
+    "database": "omnischool",
+    "accessible_objects": 0,
+    "writable_schemas": 0
+  },
+  {
+    "database": "thatcampus_dt",
+    "accessible_objects": 0,
+    "writable_schemas": 0
+  },
+  {
+    "database": "thatcampus_dt_simulation",
+    "accessible_objects": 0,
+    "writable_schemas": 0
+  }
+]

@@ -55,9 +55,18 @@ export class IsolatedAppHttp {
   private artifactsDir: string | undefined;
   base = "";
   async start(sourceUrl: string, options: { compiledRoot?: string; publicUrl?: string; startupTimeoutMs?: number;
-    campusMapPreview?: { project: string; expiresAt: string } } = {}) {
+    campusMapPreview?: { project: string; expiresAt: string };
+    salesDemoFixture?: { clockFile: string; restrictedCaseKey: string; cookieSecret: string } } = {}) {
     requireIsolatedTestDatabaseUrl(sourceUrl);
     let selectedBootstrap = bootstrap;
+    // Sales demo history is generated only against a dedicated empty local
+    // fixture database. The process is never part of the service image; all
+    // existing domain/authority/receipt checks continue to run at fixture time.
+    const fixture = options.salesDemoFixture;
+    if (fixture && (!/^\/thatcampus_sales_demo_test_[0-9]+$/u.test(new URL(sourceUrl).pathname)
+      || options.campusMapPreview || !fixture.clockFile || fixture.restrictedCaseKey.length < 32 || fixture.cookieSecret.length < 32)) {
+      throw new Error('Sales demo fixture clock requires its dedicated isolated database and independent keys.');
+    }
     const compiledRoot = options.compiledRoot ?? process.env.ISOLATED_APP_HTTP_COMPILED_ROOT;
     if (compiledRoot) {
       const compiled = await realpath(compiledRoot), temporaryRoot = await realpath(tmpdir());
@@ -67,6 +76,34 @@ export class IsolatedAppHttp {
       selectedBootstrap = bootstrap.replace('"./dist/app.module.js"', JSON.stringify(pathToFileURL(join(compiled, 'app.module.js')).href))
         .replace('"./dist/common/errors.js"', JSON.stringify(pathToFileURL(join(compiled, 'common/errors.js')).href));
     }
+    if (fixture) {
+      const interceptor = compiledRoot ? pathToFileURL(join(await realpath(compiledRoot), 'auth/execution-environment.interceptor.js')).href : './dist/auth/execution-environment.interceptor.js';
+      const clockRuntime = compiledRoot ? pathToFileURL(join(await realpath(compiledRoot), 'database/execution-clock.runtime.js')).href : './dist/database/execution-clock.runtime.js';
+      const environmentRuntime = compiledRoot ? pathToFileURL(join(await realpath(compiledRoot), 'campus-model-core/execution-environment.runtime.js')).href : './dist/campus-model-core/execution-environment.runtime.js';
+      selectedBootstrap = `
+        import { readFileSync } from 'node:fs';
+        import { ExecutionEnvironmentInterceptor } from ${JSON.stringify(interceptor)};
+        import { SystemWallClock } from ${JSON.stringify(clockRuntime)};
+        import { createLiveExecutionEnvironment } from ${JSON.stringify(environmentRuntime)};
+        const demoClock = Object.freeze({ now: () => {
+          const value = readFileSync(process.env.SALES_DEMO_CLOCK_FILE, 'utf8').trim();
+          const instant = value ? new Date(value) : new Date();
+          if (!Number.isFinite(instant.getTime())) throw new Error('Invalid demo fixture time');
+          return instant;
+        }, nowIso: () => demoClock.now().toISOString() });
+        SystemWallClock.prototype.now = () => demoClock.now();
+        const originalIntercept = ExecutionEnvironmentInterceptor.prototype.intercept;
+        ExecutionEnvironmentInterceptor.prototype.intercept = function(context, next) {
+          const request = context.switchToHttp().getRequest();
+          if (request.executionEnvironment?.kind === 'live') {
+            request.executionEnvironment = createLiveExecutionEnvironment({
+              institution_id: request.executionEnvironment.institution_id, clock: demoClock,
+            });
+          }
+          return originalIntercept.call(this, context, next);
+        };
+      ` + selectedBootstrap;
+    }
     this.artifactsDir = await mkdtemp(join(tmpdir(), "thatcampus-isolated-http-"));
     this.server = spawn(process.execPath, ["--input-type=module", "--eval", selectedBootstrap], { cwd: process.cwd(),
       env: { PATH: process.env.PATH, NODE_ENV: "test", DEPLOYMENT_ENVIRONMENT: "test",
@@ -74,6 +111,10 @@ export class IsolatedAppHttp {
         DATABASE_POOL_MAX: "5", RATE_LIMIT_STORE: "memory", COOKIE_SECRET: "isolated-app-http-cookie-secret-20261023",
         COOKIE_SECURE: "false", AI_PROVIDER: "mock", RAZORPAY_ENABLED: "false", INVITATION_EMAIL_ENABLED: "false",
         TELEGRAM_BOT_ENABLED: "false", HOSTED_CAMPUS_SIMULATOR_ENABLED: "false", DEMO_MODE: "false", SIMULATION_GC_ENABLED: "false",
+        ...(fixture ? {
+          DEMO_MODE: "true", SALES_DEMO_CLOCK_FILE: fixture.clockFile,
+          COOKIE_SECRET: fixture.cookieSecret, RESTRICTED_CASE_ENCRYPTION_KEY: fixture.restrictedCaseKey,
+        } : {}),
         ...(options.campusMapPreview ? {
           CAMPUS_MAP_AREA_SOURCE: "openfreemap", CAMPUS_FLOOR_PLAN_FREE_SEARCH_ENABLED: "true", AGENT_PROVIDER: "vertex", AGENT_GOOGLE_PROJECT: options.campusMapPreview.project,
           AGENT_GOOGLE_LOCATION: "global", CAMPUS_MAP_AI_ENABLED_UNTIL: options.campusMapPreview.expiresAt,

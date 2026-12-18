@@ -1,0 +1,81 @@
+{
+  "organization": {
+    "revision": 1,
+    "nodes": 5
+  },
+  "inventory": {
+    "CHAIR": 110,
+    "DESK": 55,
+    "PC": 28,
+    "PROJECTOR": 4,
+    "BOARD": 5,
+    "AC": 10,
+    "REFERENCE": 240,
+    "BOOK": 10,
+    "CCTV": 8,
+    "EXT": 6,
+    "PRINTER": 2
+  },
+  "holdings": 84,
+  "loans": [
+    "21c224ab-8d83-4ac4-9bf9-5d2344a9c944",
+    "19f250d4-e31c-42d5-bad1-450fbad34c21",
+    "8487c369-5f1a-4226-8e0e-49dfafe80204",
+    "ee756b83-5052-40be-816b-5330beefa950"
+  ],
+  "repairs": [
+    {
+      "id": "8c0d69dc-b2a2-47b9-b7be-586c6ae77f11",
+      "state": "reported"
+    },
+    {
+      "id": "b4ce9988-883d-4bd4-ae91-09fc36243367",
+      "state": "waiting"
+    },
+    {
+      "id": "c9e269d9-e186-4721-8cef-2b06b28daa79",
+      "state": "in_progress"
+    },
+    {
+      "id": "88b55641-6340-4ed2-8474-d44290611193",
+      "state": "awaiting_verification"
+    },
+    {
+      "id": "15a246bc-e100-4975-a715-f04b85c124db",
+      "state": "closed"
+    }
+  ],
+  "calendar": [
+    "5e8bbb42-90e7-555c-8259-150e3c429a3f",
+    "d0ee9bdf-415e-56ec-b842-4e03a4ac765c",
+    "203e90d5-44ad-5728-8ef3-eb3086776ef3",
+    "f3e57804-240a-5dec-85e9-df1d82725417"
+  ],
+  "events": [
+    "9981c63f-8c60-4012-9d2a-1475f8e4b395",
+    "b3c49573-53a0-408a-b971-2b6835e8ca86"
+  ],
+  "visits": [
+    "68458340-a6e8-4b4a-9465-a35c5714894f",
+    "85d1e4ea-cc28-40f4-87cc-9da84ba1d11a",
+    "dac39a65-25f0-49db-b904-6e122f10cff4"
+  ],
+  "notices": [
+    "66e88647-f22a-4c6b-835f-ea3354a962c9",
+    "9c51bfd6-fd5f-4582-9317-70e9bbd9aec7",
+    "292a41c5-d960-4fd3-9c9d-a718eae62059",
+    "8c70acb2-5ce4-40c5-a8e0-0474d06c015a"
+  ],
+  "conversations": [
+    "2394296c-de79-407b-9b75-af871bcb0ae9",
+    "2fad9604-1573-409a-b9cd-6b08ad5fbb5b"
+  ],
+  "care": [
+    "6f945f28-f3be-4565-b215-34e22353037f",
+    "b7bde82c-984a-452d-b7af-a2f3b912dab9"
+  ],
+  "policies": [],
+  "limitations": [
+    "The current governance catalogue contains no applicable coaching-specific policy templates; the coaching profile is configured, and no school or university policy is misrepresented as applicable."
+  ]
+}

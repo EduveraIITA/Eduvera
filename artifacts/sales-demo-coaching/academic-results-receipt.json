@@ -1,0 +1,96 @@
+{
+  "assessments": [
+    {
+      "batchId": "bda9ed37-1a19-4343-95fd-1a855b49db36",
+      "subjectId": "a748e7d3-e7c8-4fd7-a26b-28b4479ce5ab",
+      "assessmentId": "fc4598ae-e669-4daa-b4b6-a84c9b961f24",
+      "published": true
+    },
+    {
+      "batchId": "bda9ed37-1a19-4343-95fd-1a855b49db36",
+      "subjectId": "a748e7d3-e7c8-4fd7-a26b-28b4479ce5ab",
+      "assessmentId": "f376a660-c8ec-4cfc-b225-4d502d0dbb10",
+      "published": false
+    },
+    {
+      "batchId": "6764a642-34c0-4783-b7d1-bc6a2ee85cd5",
+      "subjectId": "a748e7d3-e7c8-4fd7-a26b-28b4479ce5ab",
+      "assessmentId": "d0894e92-f367-463a-ad10-8fcfab39e44f",
+      "published": true
+    },
+    {
+      "batchId": "6764a642-34c0-4783-b7d1-bc6a2ee85cd5",
+      "subjectId": "a748e7d3-e7c8-4fd7-a26b-28b4479ce5ab",
+      "assessmentId": "ba0d6088-cd8c-461b-adfa-76c879699386",
+      "published": false
+    },
+    {
+      "batchId": "8b621426-84ce-46df-9dd2-99be41a3b539",
+      "subjectId": "a748e7d3-e7c8-4fd7-a26b-28b4479ce5ab",
+      "assessmentId": "71e44bd2-30c6-4ae0-b346-465c4d2492fb",
+      "published": true
+    },
+    {
+      "batchId": "8b621426-84ce-46df-9dd2-99be41a3b539",
+      "subjectId": "a748e7d3-e7c8-4fd7-a26b-28b4479ce5ab",
+      "assessmentId": "d25ad507-f76b-47e9-8416-c6d099882440",
+      "published": false
+    },
+    {
+      "batchId": "8f8cdf4f-ab4b-4262-adf6-1d33564db7d6",
+      "subjectId": "a748e7d3-e7c8-4fd7-a26b-28b4479ce5ab",
+      "assessmentId": "a85cb399-92ed-49a3-8157-3e02eb6a14f9",
+      "published": true
+    },
+    {
+      "batchId": "8f8cdf4f-ab4b-4262-adf6-1d33564db7d6",
+      "subjectId": "a748e7d3-e7c8-4fd7-a26b-28b4479ce5ab",
+      "assessmentId": "d75b795f-5be6-4997-8706-e3351e2cf0d5",
+      "published": false
+    },
+    {
+      "batchId": "51c55f68-befb-47d4-8684-207adef662e2",
+      "subjectId": "a748e7d3-e7c8-4fd7-a26b-28b4479ce5ab",
+      "assessmentId": "2acaec0f-74fb-4dad-9b78-3e82c77fd2c0",
+      "published": true
+    },
+    {
+      "batchId": "51c55f68-befb-47d4-8684-207adef662e2",
+      "subjectId": "a748e7d3-e7c8-4fd7-a26b-28b4479ce5ab",
+      "assessmentId": "6124aba6-1b79-4dc3-85d9-2f8950bf92e0",
+      "published": false
+    }
+  ],
+  "gradingPolicyId": "c0c39f5c-3fcb-4a30-b262-31bac56900f8",
+  "reports": [
+    {
+      "batchId": "bda9ed37-1a19-4343-95fd-1a855b49db36",
+      "reportId": "e28b28ea-6e2c-4b50-9778-9fbb4b39ad8c",
+      "learners": 24
+    },
+    {
+      "batchId": "6764a642-34c0-4783-b7d1-bc6a2ee85cd5",
+      "reportId": "db50a0e2-3450-4397-940b-9d261fe96e8c",
+      "learners": 24
+    },
+    {
+      "batchId": "8b621426-84ce-46df-9dd2-99be41a3b539",
+      "reportId": "c41f27af-2415-4160-bb76-f6a660788793",
+      "learners": 24
+    },
+    {
+      "batchId": "8f8cdf4f-ab4b-4262-adf6-1d33564db7d6",
+      "reportId": "814cb183-13ea-4261-905a-a25f511e322b",
+      "learners": 24
+    },
+    {
+      "batchId": "51c55f68-befb-47d4-8684-207adef662e2",
+      "reportId": "f08cd4d9-05db-4097-b90f-f81c9f69fba4",
+      "learners": 24
+    }
+  ],
+  "family": {
+    "assessed": 1,
+    "reports": 1
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "execution": "thatcampus-sales-demo-baseline-s9mkc",
+  "startedAt": "2026-12-18T17:07:12.189323Z",
+  "completedAt": "2026-12-18T17:22:28.374656Z",
+  "succeededCount": 0,
+  "failedCount": 1,
+  "condition": {
+    "lastTransitionTime": "2026-12-18T17:22:28.374656Z",
+    "message": "Task thatcampus-sales-demo-baseline-s9mkc-task0 failed with exit code: 0 and message: The configured timeout was reached.",
+    "status": "False",
+    "type": "Completed"
+  },
+  "transactional": true
+}

@@ -1,0 +1,13 @@
+{
+  "snapshot_sha256": "323a37ac72b0d3851dfbddd371b274a174ea45c86590763563df131302c28429",
+  "events_published": 7840,
+  "pending_events": 0,
+  "dead_letters": 0,
+  "notifications": 60,
+  "sessions": 0,
+  "source": "ordinary local SchoolEventService worker",
+  "first_candidate_restricted": true,
+  "first_candidate_issue": "event broker draining historic outbox exhausted two-connection runtime pool during browser login; HTTP 503 recorded",
+  "retired_old_demo_connections": 3,
+  "app2_release": "b2a8d9e0abcdc5456f95faab75a2905075d511b6"
+}

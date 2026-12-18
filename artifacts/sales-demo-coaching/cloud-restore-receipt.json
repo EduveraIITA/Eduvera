@@ -1,0 +1,13 @@
+{
+  "status": "restored",
+  "database": "thatcampus_sales_demo",
+  "schools": 1,
+  "users": 8,
+  "people": 232,
+  "students": 120,
+  "guardians": 100,
+  "sessions": 0,
+  "migrations": 380,
+  "strictTransaction": true,
+  "sourceAclReapplied": true
+}

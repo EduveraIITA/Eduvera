@@ -1,0 +1,10 @@
+{
+  "schools": 1,
+  "users": 8,
+  "people": 232,
+  "learners": 120,
+  "guardians": 100,
+  "active_verification_tokens": 0,
+  "sessions": 49,
+  "seedSessionsRevoked": 49
+}

@@ -8,6 +8,11 @@ recoverable through its [archive manifest](../VERIFICATION.md#documentation-reco
 
 ## International institution setup
 
+The [coaching sales-demo fixture](../VERIFICATION.md#sales-demonstration-fixture-aaroh-learning-centre)
+exercises the ordinary institution profile, staff/learner relationships, teaching,
+attendance, assessments, reports and operational workflows in isolated fictional
+data. The remaining coaching policy-pack review is tracked by Governance.
+
 [First setup and research](PROGRESSIVE_CAPABILITY_ONBOARDING.md#61-one-first-setup-for-each-new-workspace),
 [configuration scopes](UNIVERSAL_INSTITUTION_MODEL.md#13-locale-jurisdiction-and-terminology)
 and [academic structure](PEOPLE_GROUPS_AND_CONNECTIONS.md#academic-structure-for-multiple-education-models)

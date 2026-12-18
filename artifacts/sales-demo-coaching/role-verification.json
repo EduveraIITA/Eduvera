@@ -1,0 +1,709 @@
+{
+  "owner": {
+    "login": "dc@thatcampus.com",
+    "identity": "5103f8f0-c621-4764-87cd-1c11d742f9a7",
+    "areas": [
+      {
+        "key": "attendance",
+        "surfaces": [
+          "/areas/attendance/registers",
+          "/areas/attendance/thresholds",
+          "/areas/attendance/coordination"
+        ]
+      },
+      {
+        "key": "timetable",
+        "surfaces": [
+          "/areas/timetable/session",
+          "/areas/timetable/schedule",
+          "/areas/timetable/planning"
+        ]
+      },
+      {
+        "key": "calendar",
+        "surfaces": [
+          "/areas/calendar?surface=assigned",
+          "/areas/calendar?surface=availability",
+          "/areas/calendar?surface=manage"
+        ]
+      },
+      {
+        "key": "in-out",
+        "surfaces": [
+          "/areas/in-out/visits",
+          "/areas/in-out/operate",
+          "/areas/in-out/manage"
+        ]
+      },
+      {
+        "key": "assessments",
+        "surfaces": [
+          "/areas/assessments/manage",
+          "/areas/assessments/assigned"
+        ]
+      },
+      {
+        "key": "events",
+        "surfaces": [
+          "/areas/events/assigned",
+          "/areas/events/manage"
+        ]
+      },
+      {
+        "key": "messages",
+        "surfaces": [
+          "/areas/messages/diary?scope=class&class_section_id=8f8cdf4f-ab4b-4262-adf6-1d33564db7d6",
+          "/areas/messages/assignments?scope=class&class_section_id=6764a642-34c0-4783-b7d1-bc6a2ee85cd5",
+          "/areas/messages/diary?scope=class&class_section_id=bda9ed37-1a19-4343-95fd-1a855b49db36",
+          "/areas/messages/conversations",
+          "/areas/messages/updates",
+          "/areas/messages/diary?scope=class&class_section_id=51c55f68-befb-47d4-8684-207adef662e2",
+          "/areas/messages/assignments?scope=class&class_section_id=8f8cdf4f-ab4b-4262-adf6-1d33564db7d6",
+          "/areas/messages/assignments?scope=class&class_section_id=bda9ed37-1a19-4343-95fd-1a855b49db36",
+          "/areas/messages/diary?scope=class&class_section_id=6764a642-34c0-4783-b7d1-bc6a2ee85cd5",
+          "/areas/messages/assignments?scope=class&class_section_id=8b621426-84ce-46df-9dd2-99be41a3b539",
+          "/areas/messages/assignments?scope=class&class_section_id=51c55f68-befb-47d4-8684-207adef662e2",
+          "/areas/messages/diary?scope=class&class_section_id=8b621426-84ce-46df-9dd2-99be41a3b539",
+          "/areas/messages/assignments"
+        ]
+      },
+      {
+        "key": "departure",
+        "surfaces": [
+          "/areas/departure/manage"
+        ]
+      },
+      {
+        "key": "reports",
+        "surfaces": [
+          "/areas/reports/remarks"
+        ]
+      },
+      {
+        "key": "insights",
+        "surfaces": [
+          "/areas/insights?scope=assigned",
+          "/areas/insights?scope=institution"
+        ]
+      },
+      {
+        "key": "people",
+        "surfaces": [
+          "/areas/people/classes",
+          "/areas/people/participants",
+          "/areas/people/records",
+          "/areas/people/import"
+        ]
+      },
+      {
+        "key": "fees",
+        "surfaces": [
+          "/areas/fees/ledger"
+        ]
+      },
+      {
+        "key": "resources",
+        "surfaces": [
+          "/areas/resources"
+        ]
+      },
+      {
+        "key": "facilities",
+        "surfaces": [
+          "/areas/facilities"
+        ]
+      },
+      {
+        "key": "accommodation",
+        "surfaces": [
+          "/areas/accommodation"
+        ]
+      },
+      {
+        "key": "dining",
+        "surfaces": [
+          "/areas/dining"
+        ]
+      },
+      {
+        "key": "care",
+        "surfaces": [
+          "/areas/care/concerns"
+        ]
+      }
+    ],
+    "todayCount": null,
+    "workCounts": {
+      "needs_me": 0,
+      "waiting": 0
+    }
+  },
+  "admin": {
+    "login": "dc_admin",
+    "identity": "a67e3df5-5bc7-49b0-b587-10ae3a6df280",
+    "areas": [
+      {
+        "key": "attendance",
+        "surfaces": [
+          "/areas/attendance/registers",
+          "/areas/attendance/thresholds",
+          "/areas/attendance/coordination"
+        ]
+      },
+      {
+        "key": "timetable",
+        "surfaces": [
+          "/areas/timetable/schedule",
+          "/areas/timetable/session",
+          "/areas/timetable/planning"
+        ]
+      },
+      {
+        "key": "calendar",
+        "surfaces": [
+          "/areas/calendar?surface=assigned",
+          "/areas/calendar?surface=availability",
+          "/areas/calendar?surface=manage"
+        ]
+      },
+      {
+        "key": "in-out",
+        "surfaces": [
+          "/areas/in-out/visits",
+          "/areas/in-out/operate",
+          "/areas/in-out/manage"
+        ]
+      },
+      {
+        "key": "assessments",
+        "surfaces": [
+          "/areas/assessments/manage"
+        ]
+      },
+      {
+        "key": "events",
+        "surfaces": [
+          "/areas/events/manage"
+        ]
+      },
+      {
+        "key": "messages",
+        "surfaces": [
+          "/areas/messages/conversations",
+          "/areas/messages/updates",
+          "/areas/messages/assignments?scope=class&class_section_id=6764a642-34c0-4783-b7d1-bc6a2ee85cd5",
+          "/areas/messages/diary?scope=class&class_section_id=51c55f68-befb-47d4-8684-207adef662e2",
+          "/areas/messages/assignments?scope=class&class_section_id=8f8cdf4f-ab4b-4262-adf6-1d33564db7d6",
+          "/areas/messages/diary?scope=class&class_section_id=bda9ed37-1a19-4343-95fd-1a855b49db36",
+          "/areas/messages/diary?scope=class&class_section_id=6764a642-34c0-4783-b7d1-bc6a2ee85cd5",
+          "/areas/messages/assignments?scope=class&class_section_id=51c55f68-befb-47d4-8684-207adef662e2",
+          "/areas/messages/diary?scope=class&class_section_id=8b621426-84ce-46df-9dd2-99be41a3b539",
+          "/areas/messages/assignments?scope=class&class_section_id=bda9ed37-1a19-4343-95fd-1a855b49db36",
+          "/areas/messages/diary?scope=class&class_section_id=8f8cdf4f-ab4b-4262-adf6-1d33564db7d6",
+          "/areas/messages/assignments?scope=class&class_section_id=8b621426-84ce-46df-9dd2-99be41a3b539",
+          "/areas/messages/assignments"
+        ]
+      },
+      {
+        "key": "departure",
+        "surfaces": [
+          "/areas/departure/manage"
+        ]
+      },
+      {
+        "key": "reports",
+        "surfaces": [
+          "/areas/reports/remarks"
+        ]
+      },
+      {
+        "key": "insights",
+        "surfaces": [
+          "/areas/insights?scope=assigned",
+          "/areas/insights?scope=institution"
+        ]
+      },
+      {
+        "key": "people",
+        "surfaces": [
+          "/areas/people/classes",
+          "/more/setup/people/invitations",
+          "/areas/people/participants",
+          "/areas/people/records",
+          "/areas/people/import"
+        ]
+      },
+      {
+        "key": "fees",
+        "surfaces": [
+          "/areas/fees/ledger"
+        ]
+      },
+      {
+        "key": "resources",
+        "surfaces": [
+          "/areas/resources"
+        ]
+      },
+      {
+        "key": "facilities",
+        "surfaces": [
+          "/areas/facilities"
+        ]
+      },
+      {
+        "key": "accommodation",
+        "surfaces": [
+          "/areas/accommodation"
+        ]
+      },
+      {
+        "key": "dining",
+        "surfaces": [
+          "/areas/dining"
+        ]
+      },
+      {
+        "key": "responsibilities",
+        "surfaces": [
+          "/areas/responsibilities/mine",
+          "/areas/responsibilities/leave"
+        ]
+      },
+      {
+        "key": "care",
+        "surfaces": [
+          "/areas/care/concerns"
+        ]
+      }
+    ],
+    "todayCount": null,
+    "workCounts": {
+      "needs_me": 11,
+      "waiting": 0
+    }
+  },
+  "teacher": {
+    "login": "dc_teacher",
+    "identity": "ecc32190-d7dc-47c7-a59f-ee2308004d4d",
+    "areas": [
+      {
+        "key": "attendance",
+        "surfaces": [
+          "/areas/attendance/coordination",
+          "/areas/attendance/registers",
+          "/areas/attendance/thresholds"
+        ]
+      },
+      {
+        "key": "timetable",
+        "surfaces": [
+          "/areas/timetable/session",
+          "/areas/timetable/schedule"
+        ]
+      },
+      {
+        "key": "calendar",
+        "surfaces": [
+          "/areas/calendar?surface=assigned"
+        ]
+      },
+      {
+        "key": "assessments",
+        "surfaces": [
+          "/areas/assessments/assigned"
+        ]
+      },
+      {
+        "key": "events",
+        "surfaces": [
+          "/areas/events/assigned"
+        ]
+      },
+      {
+        "key": "messages",
+        "surfaces": [
+          "/areas/messages/conversations",
+          "/areas/messages/updates",
+          "/areas/messages/assignments?scope=class&class_section_id=8f8cdf4f-ab4b-4262-adf6-1d33564db7d6",
+          "/areas/messages/diary?scope=class&class_section_id=6764a642-34c0-4783-b7d1-bc6a2ee85cd5",
+          "/areas/messages/assignments?scope=class&class_section_id=8b621426-84ce-46df-9dd2-99be41a3b539",
+          "/areas/messages/diary?scope=class&class_section_id=8b621426-84ce-46df-9dd2-99be41a3b539",
+          "/areas/messages/diary?scope=class&class_section_id=8f8cdf4f-ab4b-4262-adf6-1d33564db7d6",
+          "/areas/messages/assignments?scope=class&class_section_id=6764a642-34c0-4783-b7d1-bc6a2ee85cd5",
+          "/areas/messages/diary?scope=class&class_section_id=bda9ed37-1a19-4343-95fd-1a855b49db36",
+          "/areas/messages/assignments?scope=class&class_section_id=51c55f68-befb-47d4-8684-207adef662e2",
+          "/areas/messages/diary?scope=class&class_section_id=51c55f68-befb-47d4-8684-207adef662e2",
+          "/areas/messages/assignments?scope=class&class_section_id=bda9ed37-1a19-4343-95fd-1a855b49db36"
+        ]
+      },
+      {
+        "key": "reports",
+        "surfaces": [
+          "/areas/reports/remarks"
+        ]
+      },
+      {
+        "key": "insights",
+        "surfaces": [
+          "/areas/insights?scope=assigned"
+        ]
+      },
+      {
+        "key": "people",
+        "surfaces": [
+          "/areas/people/classes"
+        ]
+      },
+      {
+        "key": "resources",
+        "surfaces": [
+          "/areas/resources?view=mine"
+        ]
+      },
+      {
+        "key": "facilities",
+        "surfaces": [
+          "/areas/facilities"
+        ]
+      },
+      {
+        "key": "responsibilities",
+        "surfaces": [
+          "/areas/responsibilities/mine",
+          "/areas/responsibilities/leave"
+        ]
+      },
+      {
+        "key": "care",
+        "surfaces": [
+          "/areas/care/concerns"
+        ]
+      }
+    ],
+    "todayCount": null,
+    "workCounts": {
+      "needs_me": 7,
+      "waiting": 2
+    }
+  },
+  "student": {
+    "login": "dc_student",
+    "identity": "2f21453e-0064-49e3-973b-39648764abc7",
+    "areas": [
+      {
+        "key": "attendance",
+        "surfaces": [
+          "/areas/attendance/records?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "/areas/attendance/leave?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+        ]
+      },
+      {
+        "key": "timetable",
+        "surfaces": [
+          "/areas/timetable/schedule?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+        ]
+      },
+      {
+        "key": "calendar",
+        "surfaces": [
+          "/areas/calendar?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+        ]
+      },
+      {
+        "key": "assessments",
+        "surfaces": [
+          "/areas/assessments/results?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+        ]
+      },
+      {
+        "key": "events",
+        "surfaces": [
+          "/areas/events/calendar?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+        ]
+      },
+      {
+        "key": "messages",
+        "surfaces": [
+          "/areas/messages/conversations?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "/areas/messages/updates?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "/areas/messages/diary?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "/areas/messages/assignments?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+        ]
+      },
+      {
+        "key": "departure",
+        "surfaces": [
+          "/areas/departure/plan?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+        ]
+      },
+      {
+        "key": "reports",
+        "surfaces": [
+          "/areas/reports/progress?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+        ]
+      },
+      {
+        "key": "insights",
+        "surfaces": [
+          "/areas/insights?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+        ]
+      },
+      {
+        "key": "fees",
+        "surfaces": [
+          "/areas/fees/account?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+        ]
+      },
+      {
+        "key": "resources",
+        "surfaces": [
+          "/areas/resources?view=mine"
+        ]
+      },
+      {
+        "key": "facilities",
+        "surfaces": [
+          "/areas/facilities"
+        ]
+      }
+    ],
+    "todayCount": null,
+    "workCounts": {
+      "needs_me": 5,
+      "waiting": 2
+    }
+  },
+  "parent": {
+    "login": "dc_parent",
+    "identity": "f140a755-53e8-4e9b-a074-bff8bd5f4c90",
+    "areas": [
+      {
+        "key": "attendance",
+        "surfaces": [
+          "/areas/attendance/records?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "/areas/attendance/leave?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "/areas/attendance/follow-ups?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+        ]
+      },
+      {
+        "key": "timetable",
+        "surfaces": [
+          "/areas/timetable/schedule?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+        ]
+      },
+      {
+        "key": "calendar",
+        "surfaces": [
+          "/areas/calendar?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+        ]
+      },
+      {
+        "key": "assessments",
+        "surfaces": [
+          "/areas/assessments/results?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+        ]
+      },
+      {
+        "key": "events",
+        "surfaces": [
+          "/areas/events/calendar?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+        ]
+      },
+      {
+        "key": "messages",
+        "surfaces": [
+          "/areas/messages/conversations?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "/areas/messages/updates?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "/areas/messages/diary?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+          "/areas/messages/assignments?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+        ]
+      },
+      {
+        "key": "departure",
+        "surfaces": [
+          "/areas/departure/plan?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+        ]
+      },
+      {
+        "key": "reports",
+        "surfaces": [
+          "/areas/reports/progress?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+        ]
+      },
+      {
+        "key": "insights",
+        "surfaces": [
+          "/areas/insights?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+        ]
+      },
+      {
+        "key": "fees",
+        "surfaces": [
+          "/areas/fees/account?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+        ]
+      },
+      {
+        "key": "facilities",
+        "surfaces": [
+          "/areas/facilities"
+        ]
+      }
+    ],
+    "todayCount": null,
+    "workCounts": {
+      "needs_me": 2,
+      "waiting": 0
+    }
+  },
+  "reception": {
+    "login": "dc_reception",
+    "identity": "2b39e5dc-32b3-4a25-a821-b08c0117dd4f",
+    "areas": [
+      {
+        "key": "calendar",
+        "surfaces": [
+          "/areas/calendar?surface=assigned"
+        ]
+      },
+      {
+        "key": "in-out",
+        "surfaces": [
+          "/areas/in-out/visits",
+          "/areas/in-out/operate"
+        ]
+      },
+      {
+        "key": "messages",
+        "surfaces": [
+          "/areas/messages/conversations",
+          "/areas/messages/updates"
+        ]
+      },
+      {
+        "key": "facilities",
+        "surfaces": [
+          "/areas/facilities"
+        ]
+      },
+      {
+        "key": "responsibilities",
+        "surfaces": [
+          "/areas/responsibilities/mine",
+          "/areas/responsibilities/leave"
+        ]
+      },
+      {
+        "key": "care",
+        "surfaces": [
+          "/areas/care/concerns"
+        ]
+      }
+    ],
+    "todayCount": null,
+    "workCounts": {
+      "needs_me": 1,
+      "waiting": 1
+    }
+  },
+  "ops": {
+    "login": "dc_ops",
+    "identity": "869d6a67-753b-4940-8053-72d79ff8be4e",
+    "areas": [
+      {
+        "key": "calendar",
+        "surfaces": [
+          "/areas/calendar?surface=assigned"
+        ]
+      },
+      {
+        "key": "messages",
+        "surfaces": [
+          "/areas/messages/conversations",
+          "/areas/messages/updates"
+        ]
+      },
+      {
+        "key": "resources",
+        "surfaces": [
+          "/areas/resources"
+        ]
+      },
+      {
+        "key": "facilities",
+        "surfaces": [
+          "/areas/facilities"
+        ]
+      },
+      {
+        "key": "responsibilities",
+        "surfaces": [
+          "/areas/responsibilities/mine",
+          "/areas/responsibilities/leave"
+        ]
+      },
+      {
+        "key": "care",
+        "surfaces": [
+          "/areas/care/concerns"
+        ]
+      }
+    ],
+    "todayCount": null,
+    "workCounts": {
+      "needs_me": 5,
+      "waiting": 1
+    }
+  },
+  "counsellor": {
+    "login": "dc_counsellor",
+    "identity": "e3e614ab-cc3e-457b-8d1b-d1cab87b58da",
+    "areas": [
+      {
+        "key": "calendar",
+        "surfaces": [
+          "/areas/calendar?surface=assigned"
+        ]
+      },
+      {
+        "key": "messages",
+        "surfaces": [
+          "/areas/messages/conversations",
+          "/areas/messages/updates"
+        ]
+      },
+      {
+        "key": "people",
+        "surfaces": [
+          "/areas/people/participants",
+          "/areas/people/records",
+          "/areas/people/import"
+        ]
+      },
+      {
+        "key": "facilities",
+        "surfaces": [
+          "/areas/facilities"
+        ]
+      },
+      {
+        "key": "responsibilities",
+        "surfaces": [
+          "/areas/responsibilities/mine",
+          "/areas/responsibilities/leave"
+        ]
+      },
+      {
+        "key": "care",
+        "surfaces": [
+          "/areas/care/concerns"
+        ]
+      }
+    ],
+    "todayCount": null,
+    "workCounts": {
+      "needs_me": 3,
+      "waiting": 0
+    }
+  }
+}

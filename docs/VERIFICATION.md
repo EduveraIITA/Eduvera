@@ -7,6 +7,56 @@ cleanup itself did not run product tests, change data, deploy code or certify a
 device. Use the [contract map](blueprint/README.md) for the owning requirements and
 the [implementation plan](blueprint/IMPLEMENTATION_PLAN.md) for current priorities.
 
+## Sales demonstration fixture: Aaroh Learning Centre
+
+A separate, writable coaching-centre demo uses its own Cloud Run service, database,
+SQL role and file bucket. No real institution or customer data is copied. The
+[fixture evidence](../artifacts/sales-demo-coaching/domain-counts.json) records one
+Nagpur campus with 16 connected places, 12 active staff, 120 students in five
+batches, 100 guardian relationships, eight verified accounts and 478 inventory
+units across 84 holdings. [Academic results](../artifacts/sales-demo-coaching/academic-results-receipt.json)
+and [operational commands](../artifacts/sales-demo-coaching/operations-receipt.json)
+retain the exact connected domain results, including 60 weekly periods, four
+weeks of 5,760 attendance marks, 120 published mock-test results and reports,
+eight assignments, four loans, five repairs, three visits, two events, four
+notices, two protected wellbeing cases and an organization of five nodes.
+The coaching regulatory profile is configured. The current reviewed policy
+catalogue has no applicable coaching-specific templates; no statutory
+recognition or school policy applicability is invented.
+
+The seed entry points in `backend/scripts/sales-demo-coaching/` use ordinary
+owning APIs in an exclusively named local test database. Set a dedicated
+loopback `DATABASE_URL` whose name matches `thatcampus_sales_demo_test_<digits>`,
+migrate using the same test URL, and use a disposable compiled `dist` directory
+under `thatcampus-visit-onboarding-build-*` in the temporary directory.
+`SALES_DEMO_STATE_DIR` holds separate private keys, the supplied shared
+password and receipt files. Run `run.ts foundation`, `run.ts academics`, and
+`run.ts operations` through `node --import tsx` from `backend/`. The
+`academic-results` phase resumes previously accepted assessment/report IDs
+without repeating historical attendance. Run `run.ts verify`, then `settle.ts`
+to exercise the ordinary event worker and revoke all fixture sessions before
+snapshot. The fixture-only historical clock is confined to the disposable
+seed process; deployed runtime uses current time. No credentials are in source.
+
+The first hosted candidate exposed outbox/broker contention when starting
+from 7,840 unprocessed historical events. Its [failed browser attempt](../artifacts/sales-demo-coaching/first-hosted-browser-receipt.json)
+is retained. Access was restricted while the ordinary isolated local event
+worker published all 7,840 events without dead letters and projected 60
+notifications. The [settled baseline](../artifacts/sales-demo-coaching/settled-baseline.json)
+retains its exact archive hash. The baseline archive and ACL SQL are private
+in `gs://eduera-511111-thatcampus-sales-demo-baselines/coaching-20261218/`;
+only the separate restore identity receives access. The restore job checks the
+archive hash and an empty, exact candidate database and runs one transaction
+with no retry. Never restore over a populated sales institution or any other
+application database. The initial demo runtime binding was rotated and the
+three old demo connections retired. The SQL runtime privilege probe confirmed
+zero accessible application objects or writable schemas in the existing DT,
+Simulation and ERP databases. The app2 serving SHA and readiness were checked
+throughout. The source fix for the visit picker preserves selected exact
+people beyond a 25-entry directory page, using bounded batches of the same
+identity port. Ten ordinary visit tests and one gated Simulation skip,
+backend typecheck, lint, conformance and the isolated demo image build passed.
+
 ## Pilot audit release and iPhone build
 
 Release `b2a8d9e0abcdc5456f95faab75a2905075d511b6` passed CI and is serving
