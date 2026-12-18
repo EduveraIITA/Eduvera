@@ -15,6 +15,7 @@ import { accountSecurityEntryHref, confirmedPasswordReset, guardedAccountRecover
 import { accountMailLinks } from '../src/auth/account-mail-link';
 import { nativeAuthDestination } from '../src/auth/auth-entry';
 import { safeAccountReturnTarget } from '../src/auth/account-return';
+import { CAMPUS_WEB_ORIGIN, SALES_DEMO_LOGIN_URL } from '../src/auth/sales-demo-origin';
 import { createPublicFormLease } from '../src/auth/public-form-operation';
 import { browserAuthMutation } from '../src/auth/web-auth-mutation';
 import { ApiError } from '../src/lib/api-client';
@@ -95,10 +96,10 @@ test('a normal browser reset keeps exact CSRF retry semantics and rejects late r
 
 type FieldProps = { label: string; value: string; onChangeText(value: string): void; editable?: boolean; autoComplete?: string; textContentType?: string };
 type ButtonProps = { title: string; disabled?: boolean; busy?: boolean; onPress(): void };
-type Harness = { fields: Map<string, FieldProps>; buttons: Map<string, ButtonProps>; text(): string; buttonState(title: string): { selected: boolean; disabled: boolean } | null; fill(label: string, value: string): Promise<void>; press(title: string): Promise<void>; paths: string[]; refreshes(): number; resetProof(): string | null; rebind(): Promise<void>; scrollProps(): Record<string, any>; keyboardAvoiderCount(): number };
+type Harness = { fields: Map<string, FieldProps>; buttons: Map<string, ButtonProps>; text(): string; linkHref(title: string): string | null; openLink(title: string): Promise<void>; apiOrigins: string[]; buttonState(title: string): { selected: boolean; disabled: boolean } | null; fill(label: string, value: string): Promise<void>; press(title: string): Promise<void>; paths: string[]; refreshes(): number; resetProof(): string | null; rebind(): Promise<void>; scrollProps(): Record<string, any>; keyboardAvoiderCount(): number };
 type MountedLoginOptions = {
   platform?: 'ios' | 'android' | 'web'; mode?: 'login' | 'register' | 'recovery' | 'reset'; requestReset?: () => Promise<unknown>;
-  pathname?: string; next?: string; signInServer?: NativeSignInServer;
+  pathname?: string; next?: string; googleReturn?: string; origin?: string; sessionError?: string; status?: SessionState['status']; signInServer?: NativeSignInServer;
   selectServer?: (target: NativeSignInServer) => Promise<void>; login?: (identifier: string, password: string, target?: NativeSignInServer) => Promise<string | null>;
 };
 async function mountedReset(run: (h: Harness) => Promise<void>, confirm: (token: string, password: string, operation: AccountRecoveryOperation) => Promise<unknown> = async (_token, _password, operation) => { operation.assertCurrent(); operation.onDispatch?.(); return { reset: true }; }, options: MountedLoginOptions = {}) {
@@ -106,17 +107,24 @@ async function mountedReset(run: (h: Harness) => Promise<void>, confirm: (token:
   const previous = { window: globalThis.window, document: globalThis.document, IS_REACT_ACT_ENVIRONMENT: (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT };
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
   const { createRoot } = require('react-dom/client') as { createRoot(node: Element): { render(node: React.ReactNode): void; unmount(): void } };
-  const fields = new Map<string, FieldProps>(), buttons = new Map<string, ButtonProps>(), paths: string[] = []; let scope = 'anonymous:live', refreshes = 0, scrollProps: Record<string, any> = {}, keyboardAvoiderCount = 0;
+  const fields = new Map<string, FieldProps>(), buttons = new Map<string, ButtonProps>(), paths: string[] = [], apiOrigins: string[] = []; let scope = 'anonymous:live', refreshes = 0, scrollProps: Record<string, any> = {}, keyboardAvoiderCount = 0;
   let selectedServer = options.signInServer;
   const buttonNode = (title: string) => [...dom.window.document.querySelectorAll('button')].find(node => node.textContent === title);
+  const linkNode = (title: string) => [...dom.window.document.querySelectorAll('a')].find(node => node.textContent === title);
   const Container = ({ children }: React.PropsWithChildren) => React.createElement('div', null, children);
+  const ExternalLink = ({ href, asChild, children }: React.PropsWithChildren<{ href: string; asChild: boolean }>) => {
+    assert.equal(asChild, true);
+    const child = React.Children.only(children) as React.ReactElement<React.PropsWithChildren<{ accessibilityRole?: string }>>;
+    assert.equal(child.props.accessibilityRole, 'link');
+    return React.createElement('a', { href, onClick: (event: React.MouseEvent) => { event.preventDefault(); paths.push(href); } }, child.props.children);
+  };
   const useSession = () => {
     const [selected, setSelected] = React.useState(selectedServer);
     const signInServer = selected ? { selected, select: async (target: NativeSignInServer) => {
       await options.selectServer?.(target);
       selectedServer = target; setSelected(target);
     } } : undefined;
-    return { status: 'anonymous', scopeKey: scope, error: null, signInServer,
+    return { status: options.status ?? 'anonymous', scopeKey: scope, error: options.sessionError ?? null, signInServer,
       login: (identifier: string, value: string) => options.login?.(identifier, value, selected), refresh: async () => { refreshes++; } };
   };
   const dependencies: Record<string, unknown> = {
@@ -124,10 +132,10 @@ async function mountedReset(run: (h: Harness) => Promise<void>, confirm: (token:
     'react-native': { AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) }, Image: () => null, KeyboardAvoidingView: ({ children }: React.PropsWithChildren) => { keyboardAvoiderCount++; return React.createElement(Container, null, children); }, ScrollView: (props: React.PropsWithChildren<Record<string, any>>) => { scrollProps = props; return React.createElement(Container, null, props.children); }, View: Container, Text: Container, Pressable: ({ children, onPress, disabled, accessibilityState }: React.PropsWithChildren<{ onPress(): void; disabled?: boolean; accessibilityState?: { selected?: boolean } }>) => React.createElement('button', { onClick: onPress, disabled, 'data-selected': String(accessibilityState?.selected ?? false) }, children), Platform: { OS: options.platform ?? 'web' }, StyleSheet: { create: (value: unknown) => value } },
     'react-native-safe-area-context': { SafeAreaView: Container }, './SessionProvider': { useSession },
     '../ui/components': { Field: (props: FieldProps) => { fields.set(props.label, props); return React.createElement('label', null, props.label); }, Button: (props: ButtonProps) => { buttons.set(props.title, props); return React.createElement('button', { disabled: props.disabled || props.busy, onClick: props.onPress }, props.title); }, Notice: ({ message }: { message: string }) => React.createElement('p', null, message) },
-    '../ui/theme': { useTheme: () => ({ colors: {}, dark: false }) }, '../lib/api': { getApiOrigin: () => selectedServer === 'sales-demo' ? 'https://demo.example.test' : 'https://campus.example.test', setApiOrigin() {} }, '../lib/api-client': { ApiError },
+    '../ui/theme': { useTheme: () => ({ colors: {}, dark: false }) }, '../lib/api': { getApiOrigin: () => options.origin ?? (selectedServer === 'sales-demo' ? 'https://demo.example.test' : 'https://campus.example.test'), setApiOrigin: (origin: string) => apiOrigins.push(origin) }, '../lib/api-client': { ApiError },
     './account-ceremonies': { confirmPasswordReset: confirm, requestPasswordReset: options.requestReset ?? (async () => ({ accepted: true })) }, './account-recovery': { accountActionToken: (value: string) => value.trim().length >= 32, confirmedPasswordReset, passwordResetInput, passwordResetRequestFeedback }, './public-form-operation': { createPublicFormLease }, './account-return': { safeAccountReturnTarget },
-    './account-mail-link': { accountMailLinks }, '../ui/Glass': { Glass: Container }, './GoogleSignInButton': { GoogleSignInButton: () => React.createElement('button', null, 'Sign in with Google') },
-    'expo-router': { useIsFocused: () => true, useLocalSearchParams: () => ({ next: options.next }), usePathname: () => options.pathname ?? '/reset-password', useRouter: () => ({ replace: (href: string) => paths.push(href), push: (href: string) => paths.push(href), setParams() {} }) },
+    './account-mail-link': { accountMailLinks }, './sales-demo-origin': { CAMPUS_WEB_ORIGIN, SALES_DEMO_LOGIN_URL }, '../ui/Glass': { Glass: Container }, './GoogleSignInButton': { GoogleSignInButton: () => React.createElement('button', null, 'Sign in with Google') },
+    'expo-router': { Link: ExternalLink, useIsFocused: () => true, useLocalSearchParams: () => ({ next: options.next, google_return: options.googleReturn }), usePathname: () => options.pathname ?? '/reset-password', useRouter: () => ({ replace: (href: string) => paths.push(href), push: (href: string) => paths.push(href), setParams() {} }) },
   };
   const exports = load('src/auth/LoginScreen.tsx', dependencies), Screen = exports.LoginScreen as React.ComponentType<{ initialMode?: 'login' | 'register' | 'recovery'; resetToken?: string; resetContinuation?: string }>, renderer = createRoot(dom.window.document.getElementById('root')!);
   const mode = options.mode ?? 'reset';
@@ -136,7 +144,7 @@ async function mountedReset(run: (h: Harness) => Promise<void>, confirm: (token:
   const render = async () => { fields.clear(); buttons.clear(); await act(async () => renderer.render(React.createElement(Screen, props))); };
   try {
     await render();
-    await run({ fields, buttons, paths, refreshes: () => refreshes, resetProof: () => accountMailLinks.read(continuation, 'password_reset', 'https://campus.example.test'), scrollProps: () => scrollProps, keyboardAvoiderCount: () => keyboardAvoiderCount, text: () => dom.window.document.body.textContent ?? '', buttonState: title => { const node = buttonNode(title); return node ? { selected: node.dataset.selected === 'true', disabled: node.disabled } : null; }, fill: async (label, value) => { const field = fields.get(label); assert.ok(field, label); assert.notEqual(field.editable, false, label); await act(async () => field.onChangeText(value)); }, press: async title => { const button = buttons.get(title); if (button) { assert.notEqual(button.disabled, true, title); await act(async () => button.onPress()); } else { const link = buttonNode(title); assert.ok(link, title); assert.equal(link.disabled, false); await act(async () => link.click()); } }, rebind: async () => { scope = 'different-account:simulation'; await render(); } });
+    await run({ fields, buttons, paths, apiOrigins, linkHref: title => linkNode(title)?.getAttribute('href') ?? null, openLink: async title => { const link = linkNode(title); assert.ok(link, title); await act(async () => link.click()); }, refreshes: () => refreshes, resetProof: () => accountMailLinks.read(continuation, 'password_reset', 'https://campus.example.test'), scrollProps: () => scrollProps, keyboardAvoiderCount: () => keyboardAvoiderCount, text: () => dom.window.document.body.textContent ?? '', buttonState: title => { const node = buttonNode(title); return node ? { selected: node.dataset.selected === 'true', disabled: node.disabled } : null; }, fill: async (label, value) => { const field = fields.get(label); assert.ok(field, label); assert.notEqual(field.editable, false, label); await act(async () => field.onChangeText(value)); }, press: async title => { const button = buttons.get(title); if (button) { assert.notEqual(button.disabled, true, title); await act(async () => button.onPress()); } else { const link = buttonNode(title); assert.ok(link, title); assert.equal(link.disabled, false); await act(async () => link.click()); } }, rebind: async () => { scope = 'different-account:simulation'; await render(); } });
   } finally { if (continuation) accountMailLinks.remove(continuation); await act(async () => renderer.unmount()); Object.assign(globalThis, previous); dom.window.close(); }
 }
 
@@ -205,6 +213,49 @@ test('demo server does not present account ceremonies, return targets or a web s
     assert.equal(h.buttonState('Sales demo'), null); assert.match(h.text(), /Sign in with Google|Forgot your password/);
     assert.equal(h.fields.get('Password')?.autoComplete, 'current-password');
   }, undefined, { platform: 'web', mode: 'login', pathname: '/login', signInServer: 'sales-demo' });
+});
+
+test('web sales demo link opens the fixed separate sign-in origin without forwarding credentials', async () => {
+  const demoHref = 'https://thatcampus-sales-demo-367469594690.asia-south1.run.app/login';
+  assert.equal(CAMPUS_WEB_ORIGIN, 'https://app2.thatcampus.com');
+  assert.equal(SALES_DEMO_LOGIN_URL, demoHref);
+  for (const pathname of ['/', '/login']) {
+    const submissions: Array<{ identifier: string; password: string }> = [];
+    await mountedReset(async h => {
+      assert.equal(h.linkHref('Sales demo'), demoHref);
+      await h.fill('Email or username', 'campus@example.test'); await h.fill('Password', password);
+      await h.openLink('Sales demo');
+      assert.deepEqual(h.paths, [demoHref]);
+      assert.deepEqual(submissions, []);
+      assert.deepEqual(h.apiOrigins, []);
+    }, undefined, { platform: 'web', origin: CAMPUS_WEB_ORIGIN, mode: 'login', pathname,
+      login: async (identifier, value) => { submissions.push({ identifier, password: value }); return null; } });
+  }
+});
+
+test('web sales demo entry stays outside account ceremonies and pending or scoped account entry', async () => {
+  for (const entry of [
+    { origin: 'https://thatcampus-sales-demo-367469594690.asia-south1.run.app' },
+    { origin: 'https://campus.example.test' }, { origin: 'https://app2.thatcampus.com:8443' },
+    { mode: 'register', pathname: '/signup' }, { mode: 'recovery', pathname: '/forgot-password' },
+    { mode: 'reset', pathname: '/reset-password' }, { pathname: '/areas' },
+    { next: '/more/account/security?continue=synthetic' }, { googleReturn: 'expired' },
+    { sessionError: 'Credential cannot be confirmed' }, { status: 'authenticated' },
+    { platform: 'ios' }, { platform: 'android' },
+  ] as const) {
+    await mountedReset(async h => { assert.equal(h.linkHref('Sales demo'), null, JSON.stringify(entry)); }, undefined,
+      { platform: 'web', origin: CAMPUS_WEB_ORIGIN, mode: 'login', pathname: '/login', ...entry });
+  }
+  const pending = deferred<string | null>();
+  await mountedReset(async h => {
+    assert.equal(h.linkHref('Sales demo'), SALES_DEMO_LOGIN_URL);
+    await h.fill('Email or username', 'campus@example.test'); await h.fill('Password', password);
+    await h.press('Sign in');
+    assert.equal(h.linkHref('Sales demo'), null, 'A pending login cannot change origin');
+    await act(async () => pending.resolve('challenge'));
+    assert.match(h.text(), /Verify your sign-in/);
+    assert.equal(h.linkHref('Sales demo'), null, 'MFA cannot change origin');
+  }, undefined, { platform: 'web', origin: CAMPUS_WEB_ORIGIN, mode: 'login', pathname: '/login', login: () => pending.promise });
 });
 
 test('mounted reset shows only password fields and submits the original hidden proof for matching passwords', async () => {

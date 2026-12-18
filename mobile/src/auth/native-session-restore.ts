@@ -1,14 +1,13 @@
 import { normalizeApiOrigin } from '../lib/api-policy';
 import type { NativeSignInServer } from './session-types';
+import { CAMPUS_WEB_ORIGIN, SALES_DEMO_ORIGIN } from './sales-demo-origin';
 
 export interface StoredNativeSession { token: string; origin: string; expiresAt: string }
-const CAMPUS_ORIGIN = 'https://app2.thatcampus.com';
-const SALES_DEMO_ORIGIN = 'https://thatcampus-sales-demo-367469594690.asia-south1.run.app';
 
 /** Only the standard ThatCampus native build offers this explicit selection. */
 export function nativeSignInServerOrigin(configuredOrigin: string, target: NativeSignInServer): string | null {
-  if (configuredOrigin !== CAMPUS_ORIGIN) return null;
-  if (target === 'campus') return CAMPUS_ORIGIN;
+  if (configuredOrigin !== CAMPUS_WEB_ORIGIN) return null;
+  if (target === 'campus') return CAMPUS_WEB_ORIGIN;
   if (target === 'sales-demo') return SALES_DEMO_ORIGIN;
   return null;
 }

@@ -12,8 +12,9 @@ import { accountMailLinks } from './account-mail-link';
 import { createPublicFormLease, type PublicFormState } from './public-form-operation';
 import { safeAccountReturnTarget } from './account-return';
 import { Glass } from '../ui/Glass';
-import { useIsFocused, useLocalSearchParams, usePathname, useRouter } from 'expo-router';
+import { Link, useIsFocused, useLocalSearchParams, usePathname, useRouter } from 'expo-router';
 import { GoogleSignInButton } from './GoogleSignInButton';
+import { CAMPUS_WEB_ORIGIN, SALES_DEMO_LOGIN_URL } from './sales-demo-origin';
 
 type Mode = 'login' | 'register' | 'recovery' | 'reset';
 export function LoginScreen({ resetToken, resetContinuation, initialMode = 'login' }: { resetToken?: string; resetContinuation?: string; initialMode?: Exclude<Mode, 'reset'> }) {
@@ -33,6 +34,10 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
   const [messageTone, setMessageTone] = useState<'success' | 'warning' | 'danger'>('danger');
   const [serverOpen, setServerOpen] = useState(false);
   const [server, setServer] = useState(getApiOrigin());
+  const canOpenSalesDemo = Platform.OS === 'web' && getApiOrigin() === CAMPUS_WEB_ORIGIN
+    && session.status === 'anonymous' && !sessionError && !busy && initialMode === 'login' && mode === 'login'
+    && !challenge && !resetToken && !resetContinuation && !params.next && !params.google_return
+    && (pathname === '/' || pathname === '/login');
   const signInServer = Platform.OS === 'web' ? undefined : session.signInServer;
   const salesDemo = signInServer?.selected === 'sales-demo';
   const hasReturnTarget = Boolean(params.next || params.google_return);
@@ -136,6 +141,19 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
           <Button title={session.status === 'authenticated' ? 'Return to your account' : 'Back to sign in'} onPress={() => router.replace('/login')} />
         </> : <>
         <Text accessibilityRole="header" aria-level={1} style={[styles.title, { color: colors.ink }]}>{title}</Text>
+        {canOpenSalesDemo ? <View style={styles.serverChoice}>
+          <Text style={[styles.serverLabel, { color: colors.ink }]}>Sign in to</Text>
+          <View style={[styles.serverOptions, { backgroundColor: colors.row }]}>
+            <View style={[styles.serverOption, { backgroundColor: dark ? colors.border : colors.surface }]}>
+              <Text style={[styles.serverOptionLabel, { color: colors.link }]}>ThatCampus</Text>
+            </View>
+            <Link href={SALES_DEMO_LOGIN_URL} asChild>
+              <Pressable accessibilityRole="link" style={({ pressed }) => [styles.serverOption, { opacity: pressed ? .65 : 1 }]}>
+                <Text style={[styles.serverOptionLabel, { color: colors.muted }]}>Sales demo</Text>
+              </Pressable>
+            </Link>
+          </View>
+        </View> : null}
         {canSelectServer && signInServer ? <View style={styles.serverChoice}>
           <Text style={[styles.serverLabel, { color: colors.ink }]}>Sign in to</Text>
           <View style={[styles.serverOptions, { backgroundColor: colors.row }]}>
