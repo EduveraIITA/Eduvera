@@ -33,3 +33,17 @@ export function scheduleClosureAt(school: Expression, date: Expression, campus: 
             AND day.state='published') AS campus_closed
     ) scope`;
 }
+
+/** Reported teaching is resolved through retained Core occurrence metadata. */
+export function reportedTeachingAtCampus(school: Expression, campus: Expression, dates: Expression) {
+  return sql`SELECT 1 FROM teaching_sessions session
+    JOIN campus_model_schedule_occurrences occurrence ON occurrence.school_id=session.school_id
+      AND occurrence.logical_occurrence_key=session.logical_key AND occurrence.occurrence_date=session.session_date
+      AND occurrence.recorded_until IS NULL
+    JOIN campus_model_entities period ON period.id=occurrence.period_entity_id
+    LEFT JOIN campus_model_entities space ON space.id=occurrence.space_entity_id
+    WHERE session.school_id=${school}::uuid AND session.source_kind='academic' AND session.state='reported'
+      AND session.session_date=ANY(${dates}::date[])
+      AND ${teachingCampusAt(sql`session.school_id`, sql`session.session_date`, sql`session.class_section_id`, sql`space.domain_id`,
+        sql`COALESCE(period.metadata->'operating_clock',period.metadata->'operating_clocks'->session.session_date::text)`)}=${campus}::uuid`;
+}

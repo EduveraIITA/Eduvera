@@ -6,7 +6,7 @@ import type { DatabaseService } from "../database/database.service.js";
 import type { Database } from "../database/types.js";
 import type { AuthenticatedRequest } from "../common/request.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
-import { teachingCampusAt } from "../campus-model-core/schedule-closure-scope.js";
+import { teachingCampusAt, reportedTeachingAtCampus } from "../campus-model-core/schedule-closure-scope.js";
 import type { TemporalContextPort } from "../campus-model-core/temporal-context.port.js";
 import { authorize } from "../day-plans/repository.js";
 import { effectiveTeacherSchedule, lockSchedule } from "../day-plans/schedule.js";
@@ -82,16 +82,7 @@ async function protectRecordedTeaching(tx: Tx, school: string, campus: string, d
       AND (register.state IN ('submitted','locked') OR EXISTS (SELECT 1 FROM activity_attendance_entries entry
         WHERE entry.school_id=register.school_id AND entry.register_id=register.id))
     UNION ALL
-    SELECT 1 FROM teaching_sessions session
-    JOIN campus_model_schedule_occurrences occurrence ON occurrence.school_id=session.school_id
-      AND occurrence.logical_occurrence_key=session.logical_key AND occurrence.occurrence_date=session.session_date
-      AND occurrence.recorded_until IS NULL
-    JOIN campus_model_entities period ON period.id=occurrence.period_entity_id
-    LEFT JOIN campus_model_entities space ON space.id=occurrence.space_entity_id
-    WHERE session.school_id=${school}::uuid AND session.source_kind='academic' AND session.state='reported'
-      AND session.session_date=ANY(${dates}::date[])
-      AND ${teachingCampusAt(sql`session.school_id`, sql`session.session_date`, sql`session.class_section_id`, sql`space.domain_id`,
-        sql`COALESCE(period.metadata->'operating_clock',period.metadata->'operating_clocks'->session.session_date::text)`)}=${campus}::uuid
+    ${reportedTeachingAtCampus(sql`${school}`, sql`${campus}`, sql`${dates}`)}
   ) AS blocked`.execute(tx);
   if (result.rows[0]?.blocked) throw new ConflictException("Attendance or teaching has already been recorded at this campus for the selected dates.");
 }
