@@ -9,6 +9,30 @@ the [implementation plan](blueprint/IMPLEMENTATION_PLAN.md) for current prioriti
 
 ## International institution setup
 
+### Current acceptance checkpoint, 18 December 2026
+
+Simulation development, runtime scenarios and acceptance are deferred by the
+owner for this round. Prior Simulation evidence remains historical. The
+ordinary application build compatibility check remains in force.
+
+The current compiled application passed 137 distinct focused backend tests
+across the aggregate and corrected follow-up runs. The first catalogue suite
+startup lacked its explicit compiled-root variable; its six cases passed on
+retry. The follow-up also ran the 12-programme workload. Six browser journeys
+passed against isolated synthetic data, covering fresh coaching and vocational
+setup, calendar-year attendance and correction, returning mixed setup, staff
+and learner presentation, dated coaching membership, and published online
+workshops. The vocational test needed its display assertion updated for the
+approved unpadded hour. Its saved scheduling zone and instants were checked.
+Previous migration, cross-midnight and Android receipts retain their original
+revision scope. The current iOS runtime is unavailable because `simctl` is
+absent. The rendered coaching register and the remaining regional presentation
+and source-candidate audit are still open. The [acceptance matrix, logs and
+captures](../artifacts/beta-polish-local/international-operations/final-acceptance/acceptance-matrix.json)
+identify each case and its evidence. The 8082 tester preview returned HTTP 200;
+production and device installation were outside this checkpoint.
+
+
 Two authenticated localhost reviews used fictional workspaces and an independent
 PostgreSQL 17 target on port 8083. Reviewers checked the 393 px dark layout, headings,
 input alignment, action order and continuity after saves. The Gate review exercised

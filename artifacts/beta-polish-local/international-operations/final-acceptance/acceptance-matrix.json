@@ -1,0 +1,117 @@
+{
+  "sourceRevision": "346cf53ea08b06695f5f9c8cd09051d9a46c6494",
+  "recordedAt": "2026-12-18",
+  "scope": "Ordinary compiled application, isolated synthetic PostgreSQL and web client. Simulation development, runtime and acceptance are deferred. Interface translation is deferred.",
+  "backend": {
+    "aggregate": {
+      "passed": 95,
+      "skipped": 9,
+      "suiteStartupFailure": "Catalogue recovery required its explicit isolated compiled-root environment variable. See backend-aggregate.log."
+    },
+    "followup": {
+      "passed": 42,
+      "skipped": 0,
+      "includes": "Corrected catalogue recovery invocation, learning offerings, unified planning, migration, visit registration and international workload. See backend-followup.log."
+    },
+    "distinctPassed": 137
+  },
+  "browser": {
+    "passed": [
+      "basic/basic-receipt.json",
+      "school/browser-receipt.json",
+      "returning/returning-browser-receipt.json",
+      "mixed-presentation/browser-receipt.json",
+      "rolling-coaching/browser-receipt.json",
+      "vocational-workshop/browser-receipt.json"
+    ],
+    "harnessCorrections": [
+      "Mixed, coaching and vocational fixture modules must execute under their existing Vitest wrappers.",
+      "Vocational review now displays 9:00 without a leading zero. The browser assertion accepts the formatted hour and verifies the retained timezone and instants. First failure retained in education-round.log and diagnostic.png."
+    ]
+  },
+  "acceptanceCases": {
+    "A": {
+      "evidence": [
+        "../existing-school-upgrade/verification.json",
+        "../existing-school-upgrade/browser-receipt.json",
+        "../interrupted-calendar-upgrade/migration-recovery-receipt.json"
+      ],
+      "coverage": "Existing records, migrations and year rollover. Earlier checkpoint; migration and catalogue owner rechecked in current suite."
+    },
+    "B": {
+      "evidence": [
+        "school/browser-receipt.json",
+        "../calendar-year-school/verification.json"
+      ],
+      "coverage": "Australian class, corrected register, closure and independent display week order."
+    },
+    "C": {
+      "evidence": [
+        "../mixed-university-workshops/verification.json",
+        "../elective-programme-eligibility/verification.json",
+        "../assessment-report-calendars/",
+        "mixed-presentation/browser-receipt.json"
+      ],
+      "coverage": "Overlapping terms, elective/lab scope, real conflicts, grading/reporting and hybrid draft. Current cycle and compiled HTTP regression tests."
+    },
+    "D": {
+      "evidence": [
+        "basic/basic-receipt.json",
+        "rolling-coaching/browser-receipt.json",
+        "backend-followup.log",
+        "../rolling-coaching/verification.json"
+      ],
+      "coverage": "Fresh founder, dated membership and owner-level rolling publication, attendance and successor. Browser attendance submission remains to be walked through."
+    },
+    "E": {
+      "evidence": [
+        "basic/basic-receipt.json",
+        "vocational-workshop/browser-receipt.json",
+        "../mixed-university-workshops/verification.json"
+      ],
+      "coverage": "No-credit workshop, online published in Kathmandu from Honolulu, learner link scope. Hybrid tested through prior browser and owner API."
+    },
+    "F": {
+      "evidence": [
+        "returning/returning-browser-receipt.json",
+        "mixed-presentation/browser-receipt.json",
+        "basic/basic-receipt.json",
+        "../android-geography/verification.json"
+      ],
+      "coverage": "Mixed founder, US/AU/UK profiles, original-script names, approved staff terms, learner access and scoped format reset."
+    },
+    "G": {
+      "evidence": [
+        "../london-perth-closures/browser-receipt.json",
+        "../workspace-clocks/",
+        "../recurring-operating-clock/",
+        "backend-aggregate.log"
+      ],
+      "coverage": "Earlier live cross-midnight browser fixture and closure isolation, current recurrence and scope tests."
+    },
+    "H": {
+      "evidence": [
+        "../interrupted-calendar-upgrade/migration-recovery-receipt.json",
+        "../attendance-revoked-reconnect/",
+        "../android-attendance-recovery/verification.json",
+        "workload.json",
+        "../regional-care/verification.json",
+        "../regional-fees/verification.json",
+        "../regional-governance/"
+      ],
+      "coverage": "Migration recovery, exact offline recovery, permissions, regional scope, current 12-programme workload."
+    }
+  },
+  "priorRevisionBuildEvidence": "../cover-offer-rule-approval/verification.json",
+  "nativeEvidence": {
+    "android": "Earlier bounded founder setup and offline attendance emulator runs: ../android-geography/verification.json and ../android-attendance-recovery/verification.json. Current full native rerun pending.",
+    "ios": "Runtime unavailable: xcrun simctl absent. Prior iOS export passed."
+  },
+  "remaining": [
+    "Review ordinary rolling-coaching publication and submitted register in rendered UI, retaining prior evidence.",
+    "Finish source-candidate disposition and review remaining regional presentation in reports, attendance leave, and Insights.",
+    "Complete applicable full current native runtime trial where available and retain platform limits.",
+    "Record outcome and close all applicable acceptance requirements only after the remaining checks."
+  ],
+  "preview8082": "HTTP 200 observed; separate from isolated checks. No deployment performed."
+}

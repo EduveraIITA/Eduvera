@@ -288,16 +288,15 @@ that destination at confirmation. It records the reviewed clock and exact
 instants for manager, organiser and visitor views, while older plans keep
 their accepted times and display fallback.
 
-The two [phone-sized reviews and regression evidence](../VERIFICATION.md#international-institution-setup)
-are synthetic. Remaining acceptance covers school, coaching, university and vocational
-staff using their own task vocabulary and supported data imports. It also covers broader
-device use, right-to-left app localisation, campus and programme-specific vocabulary
-overrides, coexistence with region-specific calendars, and measured time to first
-operation. The app interface is English. The date and terminology defaults apply in the
-documented surfaces. Formal offerings retain the existing term, subject and credit rules.
-Independent credit schemes and awards, general time-zone readiness across all domains,
-connector certification, country-specific compliance and cross-institution operation
-each require their own scope and evidence.
+The [current acceptance checkpoint](../VERIFICATION.md#current-acceptance-checkpoint-18-december-2026)
+records 137 focused backend passes and six ordinary browser journeys. Each of
+the eight international setup cases has concrete evidence. The remaining work
+is the rendered rolling-coaching register, regional presentation and source
+candidate audit, current native coverage where available, and final review of
+acceptance against the goal. Simulation development, runtime and acceptance
+are deferred by owner direction. Interface translation, independent credit
+schemes and awards, connector certification, country-specific compliance and
+cross-institution legal entities remain separately scoped. The app stays English.
 
 ## Pilot follow-up on the isolated preview
 

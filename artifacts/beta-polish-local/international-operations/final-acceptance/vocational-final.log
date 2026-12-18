@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ .runtime/international-education-recheck/vocational.test.ts (1 test) 8515ms
+   ✓ publishes the workshop through the ordinary app  8515ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  07:05:26
+   Duration  8.62s (transform 476ms, setup 0ms, collect 9ms, tests 8.52s, environment 0ms, prepare 22ms)

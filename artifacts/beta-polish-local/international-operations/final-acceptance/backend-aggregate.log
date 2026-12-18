@@ -1,0 +1,119 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/day-plans.integration.test.ts (21 tests) 18257ms
+   ✓ Daily school plans > retains a room's clock and catches a teacher conflict on the next civil date  1313ms
+   ✓ Daily school plans > publishes shared Home/Timetable data, materials and scoped notifications atomically  467ms
+   ✓ Daily school plans > preserves publication on draft edits and discard  768ms
+   ✓ Daily school plans > deduplicates concurrent publish retries and rejects changed command payloads  393ms
+   ✓ Daily school plans > blocks teacher, room and within-class conflicts without publishing anything  424ms
+   ✓ Daily school plans > serializes competing allocations across two classes  682ms
+   ✓ Daily school plans > requires current teacher identity and rejects response by another teacher  618ms
+   ✓ Daily school plans > records unavailable and assisted responses separately from attendance  608ms
+   ✓ Daily school plans > supersedes old assignments and requests fresh confirmation for changed arrangements  1083ms
+   ✓ Daily school plans > keeps unchanged teacher confirmations when only the family notice changes  995ms
+   ✓ Daily school plans > retains cancelled periods in the shared schedule without claiming attendance  312ms
+   ✓ Daily school plans > rechecks revoked administrator and teacher memberships  362ms
+   ✓ Daily school plans > detects weekly edits which would invalidate a published allocation  986ms
+   ✓ Daily school plans > revalidates event audiences for new substitutes and keeps draft/coverage data private  666ms
+   ✓ Daily school plans > grants register access only after acceptance and only for the assignment date  706ms
+   ✓ Daily school plans > rejects publication from a stale weekly baseline even without a resource conflict  1055ms
+   ✓ Daily school plans > calculates subject attendance from dated published periods and excludes cancellations  785ms
+ ✓ test/academic-offering-cycle.integration.test.ts (5 tests) 26393ms
+   ✓ canonical-person college learning cycle through actual domain owners > carries nonzero parallel/elective enrollments through teaching, attendance, moderated results and all configured report formats  2904ms
+   ✓ canonical-person college learning cycle through actual domain owners > retains exact accepted assessment intent, dated frozen membership and current authority after a lost response  6386ms
+   ✓ canonical-person college learning cycle through actual domain owners > projects exact campus-day overlap and only previously visible cancellations for class and course assessments  5211ms
+   ✓ canonical-person college learning cycle through actual domain owners > freezes current term enrollment eligibility, makes a late elective's missing whole publication incomplete and excludes an early withdrawn course without marks  10032ms
+   ✓ canonical-person college learning cycle through actual domain owners > keeps two selected offerings of one subject distinct and calculates GPA using their actual different credits  1859ms
+ ↓ test/international-academic-workload.integration.test.ts (1 test | 1 skipped)
+ ✓ test/people-import.integration.test.ts (17 tests) 7174ms
+   ✓ Reviewed bulk student enrollment > saves a 200-student batch with complete shared-family graphs, no accounts and no marks  1455ms
+   ✓ Reviewed bulk student enrollment > warns about submitted registers, reopens once, and preserves historical roster boundaries  771ms
+   ✓ Reviewed bulk student enrollment > commits the 500-student limit using batched writes and class-coalesced events  3865ms
+ ✓ test/academic-offering-http.integration.test.ts (7 tests) 21796ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > creates a department-linked programme and binds a course while preserving its reporting key  2179ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > resolves campus format and programme wording on a scheduled course without changing its clock or authorization  813ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > uses the exact course room campus for term admission and rechecks the rule at publication  1323ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > publishes lab batches using the dated intersection and retains the captured roster after group edits  1206ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > keeps programme intakes, parallel course sections and shared lab rosters distinct through a reviewed elective transfer  1586ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > plans, amends and completes a course practical through the ordinary exam API using frozen canonical learners  2631ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > publishes nonempty course rosters and a multi-course GPA report with current authority, legacy opt-in compatibility and own-person privacy  1914ms
+Academic catalogue compiled HTTP startup failed:
+Error: An explicit ACADEMIC_CATALOGUE_HTTP_COMPILED_ROOT or VISIT_ONBOARDING_HTTP_COMPILED_ROOT is required; normal dist startup is forbidden.
+    at /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/test/academic-catalogue-recovery-http.integration.test.ts:33:32
+    at file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/node_modules/@vitest/runner/dist/chunk-hooks.js:1897:20
+    at new Promise (<anonymous>)
+    at runWithTimeout (file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/node_modules/@vitest/runner/dist/chunk-hooks.js:1863:10)
+    at runHook (file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/node_modules/@vitest/runner/dist/chunk-hooks.js:1436:51)
+    at callSuiteHook (file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/node_modules/@vitest/runner/dist/chunk-hooks.js:1442:25)
+    at runSuite (file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/node_modules/@vitest/runner/dist/chunk-hooks.js:1708:31)
+    at processTicksAndRejections (node:internal/process/task_queues:104:5)
+
+ ❯ test/academic-catalogue-recovery-http.integration.test.ts (6 tests | 6 skipped) 3ms
+   ↓ academic catalogue recovery through the current compiled ordinary HTTP application > makes a first protected recipient eligible on the campus date even when PostgreSQL is already on the next day
+   ↓ academic catalogue recovery through the current compiled ordinary HTTP application > sets up a selected class in its teaching calendar through authenticated Attendance setup
+   ↓ academic catalogue recovery through the current compiled ordinary HTTP application > lets a fresh founder prepare a year, activate a legacy term, review attendance and enroll learners
+   ↓ academic catalogue recovery through the current compiled ordinary HTTP application > preserves exact accepted receipts across later edits, proves stale refusal and rechecks permissions and session revocation
+   ↓ academic catalogue recovery through the current compiled ordinary HTTP application > atomically saves a room with the class and replays both without duplicating placement
+   ↓ academic catalogue recovery through the current compiled ordinary HTTP application > creates a reviewed matrix once and rolls back the whole batch when any class exists
+ ✓ test/learning-assignments.integration.test.ts (8 tests) 2947ms
+   ✓ individual assignment owning-domain lifecycle > keeps class assignments in their teaching calendar from authoring through frozen learner history  502ms
+   ✓ individual assignment owning-domain lifecycle > saves a durable private draft, submits exactly once, returns changes and closes a second immutable attempt  499ms
+   ✓ individual assignment owning-domain lifecycle > keeps due separate from cutoff and enforces mode, attempt limit, frozen audience and stale/changed commands  510ms
+   ✓ individual assignment owning-domain lifecycle > denies unrelated/admin/guardian writers, revoked reviewers and ended current endpoints without erasing history  333ms
+   ✓ individual assignment owning-domain lifecycle > retains unavailable protocol work as Waiting and never offers actionable closed review/revision  330ms
+   ✓ individual assignment owning-domain lifecycle > rechecks source-aware refresh/replay access after reviewer or guardian authority changes and rejects forged events  309ms
+ ✓ test/institution-first-setup-http.integration.test.ts (9 tests) 10245ms
+   ✓ Institution first setup through ordinary HTTP > lets ordinary staff read approved presentation settings without topology or founder drafts  403ms
+   ✓ Institution first setup through ordinary HTTP > rechecks returning access and exact setup receipts after an institution switch and role downgrade  489ms
+   ✓ Institution first setup through ordinary HTTP > distinguishes an upcoming teaching day from a published closure on the same date  5494ms
+   ✓ Institution first setup through ordinary HTTP > retains reviewed starter terms while formats or older clients change unrelated preferences  690ms
+   ✓ Institution first setup through ordinary HTTP > rejects new unknown countries, keeps existing codes on unrelated edits and does not copy them to a new site  868ms
+   ✓ Institution first setup through ordinary HTTP > lets Gate continue after an explicit skip once the first physical clock is confirmed  589ms
+ ✓ test/calendar-governance-http.integration.test.ts (6 tests | 1 skipped) 10176ms
+   ✓ Calendar export and Governance over compiled HTTP > exports published campus dates and visible timetable slots while denying unsupported scopes  2502ms
+   ✓ Calendar export and Governance over compiled HTTP > exports the accepted room clock across midnight and after a campus clock change  1583ms
+   ✓ Calendar export and Governance over compiled HTTP > publishes and removes an exact campus teaching closure with scoped effects and replay  2347ms
+   ✓ Calendar export and Governance over compiled HTTP > keeps the same founder person and operating areas after a self-appointment draft  660ms
+   ✓ Calendar export and Governance over compiled HTTP > activates applicable school templates from a fresh profile and counts the exact reviewed publication  1102ms
+ ✓ test/schedule-planning.integration.test.ts (21 tests | 1 skipped) 4424ms
+   ✓ annual scheduling > keeps recurring timetable reads and targets inside the selected teaching calendar  859ms
+   ✓ annual scheduling > keeps a teaching appointment without app access through recurring and daily publication  813ms
+   ✓ annual scheduling > isolates a campus teaching closure and retains non-teaching work on the same date  328ms
+   ✓ annual scheduling > retains each recurring occurrence clock and checks teachers across civil dates  794ms
+   ✓ annual scheduling > ties teaching access to validity dates and protects published data  318ms
+ ✓ test/academic-reports.integration.test.ts (3 tests) 2436ms
+   ✓ configurable grading and immutable report cards > carries the exact teaching calendar from assessment planning to the issued class report  468ms
+   ✓ configurable grading and immutable report cards > derives, independently reviews, publishes and corrects a term report  1352ms
+   ✓ configurable grading and immutable report cards > averages two published assessments in one component without doubling its weight  412ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/academic-catalogue-recovery-http.integration.test.ts > academic catalogue recovery through the current compiled ordinary HTTP application
+Error: Academic catalogue compiled HTTP startup failed:
+Error: An explicit ACADEMIC_CATALOGUE_HTTP_COMPILED_ROOT or VISIT_ONBOARDING_HTTP_COMPILED_ROOT is required; normal dist startup is forbidden.
+    at /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/test/academic-catalogue-recovery-http.integration.test.ts:33:32
+    at file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/node_modules/@vitest/runner/dist/chunk-hooks.js:1897:20
+    at new Promise (<anonymous>)
+    at runWithTimeout (file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/node_modules/@vitest/runner/dist/chunk-hooks.js:1863:10)
+    at runHook (file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/node_modules/@vitest/runner/dist/chunk-hooks.js:1436:51)
+    at callSuiteHook (file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/node_modules/@vitest/runner/dist/chunk-hooks.js:1442:25)
+    at runSuite (file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/node_modules/@vitest/runner/dist/chunk-hooks.js:1708:31)
+    at processTicksAndRejections (node:internal/process/task_queues:104:5)
+
+ ❯ test/academic-catalogue-recovery-http.integration.test.ts:33:32
+     31|   beforeAll(async () => {
+     32|     try {
+     33|       if (!compiledRoot) throw new Error('An explicit ACADEMIC_CATALOG…
+       |                                ^
+     34|       await app.start(source, { compiledRoot, publicUrl: 'https://cata…
+     35|     } catch (cause) {
+ ❯ test/academic-catalogue-recovery-http.integration.test.ts:43:13
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 9 passed | 1 skipped (11)
+      Tests  95 passed | 9 skipped (104)
+   Start at  06:58:41
+   Duration  112.45s (transform 1.63s, setup 0ms, collect 4.86s, tests 103.85s, environment 1ms, prepare 567ms)

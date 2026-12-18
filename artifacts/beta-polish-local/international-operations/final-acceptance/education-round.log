@@ -1,0 +1,35 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ .runtime/international-education-recheck/vocational.test.ts (1 test | 1 failed) 47077ms
+   × publishes the workshop through the ordinary app 47076ms
+     → locator.waitFor: Timeout 40000ms exceeded.
+Call log:
+[2m  - waiting for getByText(/09:00.*Asia\/Kathmandu/) to be visible[22m
+
+ ✓ .runtime/international-education-recheck/coaching.test.ts (1 test) 8281ms
+   ✓ reviews the real coaching editor  8281ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  .runtime/international-education-recheck/vocational.test.ts > publishes the workshop through the ordinary app
+TimeoutError: locator.waitFor: Timeout 40000ms exceeded.
+Call log:
+[2m  - waiting for getByText(/09:00.*Asia\/Kathmandu/) to be visible[22m
+
+ ❯ ../.runtime/elective-verification/vocational-workshop/vocational-browser.mts:147:50
+    145|   await page.setViewportSize({ width: 393, height: 852 });
+    146|   await page.getByRole('button', { name: 'Review draft', exact: true }…
+    147|   await page.getByText(/09:00.*Asia\/Kathmandu/).waitFor();
+       |                                                  ^
+    148|   await page.screenshot({ path: resolve(evidence, 'review-393.png') });
+    149|   await page.getByRole('button', { name: 'Save activity draft', exact:…
+ ❯ .runtime/international-education-recheck/vocational.test.ts:2:69
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 1 passed (2)
+   Start at  07:04:16
+   Duration  55.75s (transform 361ms, setup 0ms, collect 20ms, tests 55.36s, environment 0ms, prepare 93ms)
