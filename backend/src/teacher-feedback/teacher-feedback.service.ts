@@ -9,11 +9,12 @@ import type { Database } from '../database/types.js';
 import { SchoolEventService } from '../school/school-event.service.js';
 import { campaignInput, DEFAULT_PARAMETERS, responseInput, feedbackReleasePolicy, summarizeRatings, validRatingKeys, type Ratings } from './feedback-rules.js';
 type Db = DatabaseService | Transaction<Database>;
-interface Campaign { id:string; school_id:string; teacher_user_id:string|null; teacher_person_id:string|null; class_section_id:string; title:string; audience:'students'|'parents'; parameters:string[]; closes_at:Date; closed_at:Date|null; teacher_name:string; class_name:string; is_closed:boolean; response_count:number; submitted?:boolean }
+interface Campaign { id:string; school_id:string; teacher_user_id:string|null; teacher_person_id:string|null; class_section_id:string; title:string; audience:'students'|'parents'; parameters:string[]; closes_at:Date; closed_at:Date|null; teacher_name:string; class_name:string; class_label:string; is_closed:boolean; response_count:number; submitted?:boolean }
 const campusTeacherName = sql`NULLIF(BTRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '')`;
 const projection = sql`c.id,c.school_id,c.teacher_user_id,c.teacher_person_id,c.class_section_id,c.title,c.audience,c.parameters,c.closes_at,c.closed_at,
   COALESCE(NULLIF(BTRIM(CONCAT_WS(' ', subject.first_name, subject.last_name)), ''),${campusTeacherName},'Campus teacher') AS teacher_name,
   concat_ws(' ',cs.grade,NULLIF(cs.section,'')) AS class_name,
+  academic_class_label(cs.cohort_kind,cs.grade,cs.section) AS class_label,
   (c.closed_at IS NOT NULL OR c.closes_at<=now()) AS is_closed`;
 @Injectable()
 export class TeacherFeedbackService {
@@ -41,7 +42,7 @@ export class TeacherFeedbackService {
       JOIN academic_terms term ON term.id=e.term_id AND term.school_id=c.school_id
       JOIN schools school ON school.id=c.school_id
       WHERE e.class_section_id=c.class_section_id AND e.is_active
-        AND (now() AT TIME ZONE school.timezone)::date BETWEEN GREATEST(e.enrolled_on,term.starts_on) AND term.ends_on
+        AND teacher_feedback_enrollment_current(c.school_id,c.class_section_id,e.term_id,e.enrolled_on,e.inactive_from,${executionNow()}::timestamptz)
         AND ((c.audience='students' AND s.user_id=${user.id}::uuid) OR (c.audience='parents' AND EXISTS (
           SELECT 1 FROM guardian_relationships gr JOIN parents p ON p.id=gr.guardian_id
           WHERE gr.student_id=s.id AND p.user_id=${user.id}::uuid))))`;
@@ -67,7 +68,7 @@ export class TeacherFeedbackService {
         AND membership.role='student' AND membership.is_active
       WHERE campaign.school_id=${school}::uuid AND campaign.id=${id}::uuid AND campaign.audience='students'
         AND NOT teacher_feedback_actor_is_subject(campaign.school_id,campaign.teacher_person_id,campaign.teacher_user_id,student.user_id)
-        AND (now() AT TIME ZONE school.timezone)::date BETWEEN GREATEST(enrollment.enrolled_on,term.starts_on) AND term.ends_on
+        AND teacher_feedback_enrollment_current(campaign.school_id,campaign.class_section_id,enrollment.term_id,enrollment.enrolled_on,enrollment.inactive_from,${executionNow()}::timestamptz)
         AND NOT EXISTS(SELECT 1 FROM teacher_feedback_responses response
           WHERE response.campaign_id=campaign.id AND response.respondent_user_id=student.user_id)
       UNION ALL
@@ -84,7 +85,7 @@ export class TeacherFeedbackService {
         AND membership.role='guardian' AND membership.is_active
       WHERE campaign.school_id=${school}::uuid AND campaign.id=${id}::uuid AND campaign.audience='parents'
         AND NOT teacher_feedback_actor_is_subject(campaign.school_id,campaign.teacher_person_id,campaign.teacher_user_id,parent.user_id)
-        AND (now() AT TIME ZONE school.timezone)::date BETWEEN GREATEST(enrollment.enrolled_on,term.starts_on) AND term.ends_on
+        AND teacher_feedback_enrollment_current(campaign.school_id,campaign.class_section_id,enrollment.term_id,enrollment.enrolled_on,enrollment.inactive_from,${executionNow()}::timestamptz)
         AND NOT EXISTS(SELECT 1 FROM teacher_feedback_responses response
           WHERE response.campaign_id=campaign.id AND response.respondent_user_id=parent.user_id)
     ) candidate`.execute(db)).rows.map(row=>row.user_id);
@@ -108,7 +109,11 @@ export class TeacherFeedbackService {
         AND profile.user_id IS NULL AND person.retired_at IS NULL
       ORDER BY name,person.id
     `.execute(this.db)).rows;
-    const classes=await this.db.selectFrom('class_sections').select(['id','grade','section','academic_year']).where('school_id','=',school).orderBy('grade').orderBy('section').execute();
+    const classes=(await sql<{id:string;grade:string;section:string;academic_year:string;name:string;calendar_id:string|null;calendar_name:string|null}>`
+      SELECT section.id,section.grade,section.section,section.academic_year,
+        academic_class_label(section.cohort_kind,section.grade,section.section) AS name,section.calendar_id,calendar.name AS calendar_name
+      FROM class_sections section LEFT JOIN academic_calendars calendar ON calendar.id=section.calendar_id AND calendar.school_id=section.school_id
+      WHERE section.school_id=${school}::uuid ORDER BY section.grade,section.section,section.academic_year,calendar.name,section.id`.execute(this.db)).rows;
     const campaigns=(await sql<Campaign>`SELECT ${projection},(SELECT count(*)::int FROM teacher_feedback_responses r WHERE r.campaign_id=c.id) AS response_count
       FROM teacher_feedback_campaigns c LEFT JOIN users u ON u.id=c.teacher_user_id
       LEFT JOIN school_people subject ON subject.school_id=c.school_id AND subject.id=c.teacher_person_id

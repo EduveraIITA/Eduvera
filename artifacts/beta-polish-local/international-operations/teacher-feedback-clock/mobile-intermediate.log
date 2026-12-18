@@ -1,0 +1,13 @@
+✖ feedback request labels selectors, exposes selection state on web, and enforces the parameter limit (310.27875ms)
+ℹ tests 2430
+ℹ suites 0
+ℹ pass 2429
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 25732.712417
+✖ failing tests:
+test at test/teaching-feedback-create-mounted.test.ts:14:1
+✖ feedback request labels selectors, exposes selection state on web, and enforces the parameter limit (310.27875ms)
+  AssertionError [ERR_ASSERTION]: Values have same structure but are not reference-equal:

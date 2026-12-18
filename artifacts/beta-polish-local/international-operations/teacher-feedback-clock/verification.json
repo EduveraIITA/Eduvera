@@ -1,0 +1,47 @@
+{
+  "baseline": "52f260d83373304a4644f83f9ce4c00692571248",
+  "scope": "Ordinary isolated institution feedback and Work; Simulation runtime, deployment and phone installation excluded.",
+  "changes": [
+    "Shared teaching-calendar/campus-date eligibility across feedback, guardian Work and event authorization. Exact current relationship, self-subject and confidentiality protections.",
+    "Disambiguated identical class names using calendar and year; regional deadline/readback format, minute deadline controls and wrapped selected labels."
+  ],
+  "verification": {
+    "backend": {
+      "passed": 123,
+      "suites": 4,
+      "typecheck": "passed",
+      "standardBuild": "passed",
+      "standardBuildRevision": 671
+    },
+    "migration": {
+      "firstApplied": 1,
+      "repeatApplied": 0
+    },
+    "mobile": {
+      "passed": 2430,
+      "typecheck": "passed",
+      "exports": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "webVerification": "web-verify.log"
+    },
+    "browser": {
+      "receipt": "browser/browser-receipt.json",
+      "viewports": [
+        320,
+        393,
+        1024
+      ],
+      "notes": "Actual administrator selected exact independent calendar class, saved reviewed institution clock and eligible learner opened their feedback. First visual capture clipped calendar text and transiently blanked part of the modal on resize. Wrapped labels and fresh viewport produced complete final captures. No external-origin or page errors."
+    },
+    "limits": [
+      "No new native runtime checks. Browser test opened the learner response form; actual response and current permission revocation were verified by the backend fixture."
+    ]
+  },
+  "remaining": [
+    "Bulk class matrix calendar identity; scheduled attendance overdue Work clock; room-use retirement guard; relationship class projection date; review legacy half-day subject aggregation. Other baseline term/format candidates require disposition."
+  ],
+  "sourceAudit": "source-map-disposition.json"
+}

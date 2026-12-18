@@ -1,0 +1,12 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/teacher-feedback.integration.test.ts (11 tests) 914ms
+ ✓ test/requests.test.ts (20 tests) 8ms
+ ✓ test/attention.test.ts (87 tests) 8ms
+ ✓ test/teacher-feedback.test.ts (5 tests) 3ms
+
+ Test Files  4 passed (4)
+      Tests  123 passed (123)
+   Start at  09:16:22
+   Duration  2.27s (transform 344ms, setup 0ms, collect 935ms, tests 934ms, environment 0ms, prepare 125ms)

@@ -1,0 +1,31 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "name": "feedback setup",
+      "width": 320
+    },
+    {
+      "name": "feedback setup",
+      "width": 393
+    },
+    {
+      "name": "feedback setup",
+      "width": 1024
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "feedback": {
+    "sameNameCalendarOptions": [
+      "Class 7 A · 2026-27 · Class teaching calendar",
+      "Class 7 A · 2026-27 · Independent intake"
+    ],
+    "selectedClass": "923b1d78-b53a-49dd-9878-53c2a0bc1236",
+    "otherClass": "2fbb784b-2b34-416c-8d54-d50f1bc2e754",
+    "localClassDate": "2026-12-18",
+    "deadline": "2026-12-18T22:00:00.000Z",
+    "eligibleLearnerOpened": true
+  }
+}

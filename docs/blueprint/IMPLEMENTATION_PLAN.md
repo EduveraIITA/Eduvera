@@ -319,6 +319,9 @@ invalid optional deadline until corrected or explicitly cleared.
 [Teaching lesson and scheduled attendance operating clocks](../VERIFICATION.md#teaching-lesson-and-scheduled-attendance-operating-clocks)
 closes the cross-zone lesson report, legacy scheduled-register materialization,
 QR and canonical attendance import findings, preserving older fingerprints.
+[Teaching feedback calendar eligibility](../VERIFICATION.md#teaching-feedback-calendar-eligibility)
+closes the campus date and independent class picker findings, including current
+student and guardian routing, Work, notification and submission checks.
 iOS runtime is unavailable locally. Simulation development, runtime and acceptance
 are deferred by owner direction. Interface translation, independent credit
 schemes and awards, connector certification, country-specific compliance and

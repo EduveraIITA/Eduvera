@@ -232,6 +232,30 @@ Backend typecheck and standard build passed. The mobile source was unchanged.
 The ordinary isolated verification did not exercise Simulation runtime. See the
 [verification receipt](../artifacts/beta-polish-local/international-operations/teaching-attendance-clock/verification.json).
 
+### Teaching feedback calendar eligibility
+
+A synthetic learner starts enrollment on the actual class campus date while
+its institution is still on the previous day. The original feedback pending
+response was empty. Migration 380 supplies the same exact teaching-calendar
+and class campus date eligibility to the feedback owner, guardian Work and
+realtime authorization. A campus context change that moves the date before
+that enrollment removes pending feedback and refuses submission. The audience
+outbox and real student response were verified without weakening membership,
+self-response or confidentiality rules.
+
+The administrator's picker qualifies two identical class names from independent
+calendars. The ordinary browser selected the intended class, published an
+institution-clock deadline and opened the request as the eligible learner. The
+initial phone-width capture showed a truncated calendar qualifier; final
+captures from a fresh 320-pixel viewport and at 393 and 1,024 pixels show the
+complete label. The first intermediate test lacked the real Finance read owner;
+with that owner wired, all 123 focused backend cases passed. The migration
+applied once, repeat applied zero, all 2,430 mobile tests, both type checks,
+standard build and three Expo exports passed. Production web validation passed.
+No Simulation runtime or native device trial was exercised. See the
+[verification receipt](../artifacts/beta-polish-local/international-operations/teacher-feedback-clock/verification.json).
+The [current source disposition](../artifacts/beta-polish-local/international-operations/teacher-feedback-clock/source-map-disposition.json) records all baseline clock candidate paths and the unresolved academic room-use, Work, relationship and class-matrix findings.
+
 ### Current acceptance checkpoint, 18 December 2026
 
 Simulation development, runtime scenarios and acceptance are deferred by the

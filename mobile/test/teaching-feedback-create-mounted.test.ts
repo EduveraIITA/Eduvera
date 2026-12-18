@@ -30,7 +30,8 @@ test('feedback request labels selectors, exposes selection state on web, and enf
   const View = ({ children, title, message }: React.PropsWithChildren<{ title?: string; message?: string }>) => React.createElement('div', null, title, message, children);
   const Modal = ({ visible, children }: React.PropsWithChildren<{ visible: boolean }>) => visible ? React.createElement('div', { role: 'dialog' }, children) : null;
   const ControlButton = ({ title, onPress, disabled }: { title: string; onPress: () => void; disabled?: boolean }) => React.createElement('button', { onClick: onPress, disabled }, title);
-  const ChoiceMenu = ({ label, value, showLabel }: { label: string; value: string; showLabel?: boolean }) => React.createElement('div', { 'data-choice': label, 'data-value': value }, showLabel ? React.createElement('label', null, label) : null);
+  const choices = new Map<string, Array<{ value: string; label: string }>>();
+  const ChoiceMenu = ({ label, value, showLabel, options }: { label: string; value: string; showLabel?: boolean; options: Array<{ value: string; label: string }> }) => { choices.set(label, options); return React.createElement('div', { 'data-choice': label, 'data-value': value }, showLabel ? React.createElement('label', null, label) : null); };
   const setters = new Map<string, (value: string) => void>();
   const Field = ({ label, value, placeholder, onChangeText }: { label: string; value: string; placeholder?: string; onChangeText(value: string): void }) => {
     setters.set(label, onChangeText);
@@ -48,9 +49,9 @@ test('feedback request labels selectors, exposes selection state on web, and enf
     'phosphor-react-native/src/icons/Check': { CheckIcon: () => React.createElement('svg', { 'data-check': true }) },
     'expo-router': { useIsFocused: () => true }, 'react-native-safe-area-context': { SafeAreaProvider: View, SafeAreaView: View },
     '../auth/SessionProvider': { useSession: () => ({ user: { id: 'actor' }, environment: { mode: 'live' } }) },
-    '../lib/query': { useApi: (href: string | null) => ({ data: href ? { teachers: [{ id: 'teacher', name: 'Teacher One' }], offline_teachers: [{ id: 'offline', name: 'Teacher Two' }], classes: [], default_parameters: parameters, campaigns: [] } : undefined }) },
+    '../lib/query': { useApi: (href: string | null) => ({ data: href ? { teachers: [{ id: 'teacher', name: 'Teacher One' }], offline_teachers: [{ id: 'offline', name: 'Teacher Two' }], classes: [{ id: 'first', grade: '7', section: 'A', academic_year: '2026-27', name: 'Class 7 A', calendar_id: 'cal-first', calendar_name: 'First cycle' }, { id: 'second', grade: '7', section: 'A', academic_year: '2026-27', name: 'Class 7 A', calendar_id: 'cal-second', calendar_name: 'Second cycle' }], default_parameters: parameters, campaigns: [] } : undefined }) },
     '../lib/use-more-action': { useMoreAction: () => ({ locked, run: () => { writes++; } }) },
-    '../lib/workspace-labels': {}, '../lib/teaching-feedback': feedbackPolicy, '../ui/Alert': {},
+    '../lib/workspace-labels': {}, '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale: 'en-US' }) }, '../lib/academic-calendar-choice': require('../src/lib/academic-calendar-choice'), '../lib/teaching-feedback': feedbackPolicy, '../ui/Alert': {},
     '../ui/DomainControls': { ChoiceMenu, ControlButton }, '../ui/Motion': { MotionModal: Modal }, '../ui/TemporalField': { TemporalField: View },
     '../ui/components': { Empty: View, Field, Loading: View, Notice: View, Page: View, Row: View, Section: View },
     '../ui/theme': { useTheme: () => ({ colors: {} }) },
@@ -106,6 +107,7 @@ test('feedback request labels selectors, exposes selection state on web, and enf
     inspect(custom, true, false);
     assert.equal(customField.value, '');
     assert.match(container.textContent ?? '', /at least 5 responses per parameter/);
+    assert.deepEqual(JSON.parse(JSON.stringify(choices.get('Class'))), [{ value: 'first', label: 'Class 7 A · 2026-27 · First cycle' }, { value: 'second', label: 'Class 7 A · 2026-27 · Second cycle' }]);
     assert.equal(button('Publish feedback request').disabled, true);
 
     locked = true;

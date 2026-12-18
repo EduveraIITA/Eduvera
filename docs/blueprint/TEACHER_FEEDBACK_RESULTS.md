@@ -41,6 +41,15 @@ verified identity links carry comparable rounds forward. Each read and response
 rechecks enrollment or guardian eligibility and excludes feedback about oneself,
 including when a person later gains an app account.
 
+Current enrollment eligibility uses the class's primary campus civil date,
+falling back to the institution clock if no dated placement supplies one. The
+same exact teaching-calendar membership rule is used for campaign audiences,
+realtime authorization, pending responses, Work and submission. Guardian and
+membership checks and the confidentiality threshold remain authoritative.
+The class picker qualifies identical class names by their calendar and academic
+year. Feedback deadlines and aggregated response days remain institution-clock
+facts, displayed using the approved regional format.
+
 Results require the current principal-administrator authority in the selected
 institution. Results show only released aggregates. They exclude respondent
 identities and individual answers.

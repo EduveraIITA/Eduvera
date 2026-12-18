@@ -1,0 +1,40 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/teacher-feedback.integration.test.ts (11 tests | 1 failed) 806ms
+   × teacher feedback institution, eligibility and lifecycle boundaries > uses the current class campus date consistently for feedback, guardian Work and realtime eligibility 194ms
+     → Current fee obligations could not be loaded. Open Fees or try again.
+   ✓ teacher feedback institution, eligibility and lifecycle boundaries > labels an unnamed signed-in teacher without exposing their email to respondents 63ms
+   ✓ teacher feedback institution, eligibility and lifecycle boundaries > publishes confidential feedback about an exact active teacher without creating a login 58ms
+   ✓ teacher feedback institution, eligibility and lifecycle boundaries > emits a content-free campaign event only to active administrators and eligible respondents 41ms
+   ✓ teacher feedback institution, eligibility and lifecycle boundaries > restricts creation and results to active administrators in the selected institution 2ms
+   ✓ teacher feedback institution, eligibility and lifecycle boundaries > lists only current eligible recipients and rejects unrelated and malformed responses 6ms
+   ✓ teacher feedback institution, eligibility and lifecycle boundaries > serializes concurrent submissions, hides open results and locks responses after closing 34ms
+   ✓ teacher feedback institution, eligibility and lifecycle boundaries > supports parent campaigns and rechecks current guardian relationships 39ms
+   ✓ teacher feedback institution, eligibility and lifecycle boundaries > compares only complete closed rounds with the same teacher, class, audience and questions 140ms
+   ✓ teacher feedback institution, eligibility and lifecycle boundaries > unlocks one open demo response while keeping ordinary administrators protected 37ms
+   ✓ teacher feedback institution, eligibility and lifecycle boundaries > rejects expired requests and revoked memberships 15ms
+ ✓ test/teacher-feedback.test.ts (5 tests) 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/teacher-feedback.integration.test.ts > teacher feedback institution, eligibility and lifecycle boundaries > uses the current class campus date consistently for feedback, guardian Work and realtime eligibility
+ServiceUnavailableException: Current fee obligations could not be loaded. Open Fees or try again.
+ ❯ RequestsService.feeDueWorkspaceItems src/requests/requests.service.ts:1813:38
+    1811|   private async feeDueWorkspaceItems(user: AuthUser, scope: Scope, rel…
+    1812|     if (!scope.student_id) return [];
+    1813|     if (!this.feeArrangements) throw new ServiceUnavailableException("…
+       |                                      ^
+    1814|     const rows = await this.feeArrangements.dueWork(user, scope.school…
+    1815|     return rows.map(row => this.item({ ...row, occurs_at: row.created_…
+ ❯ RequestsService.parentItems src/requests/requests.service.ts:1838:12
+ ❯ RequestsService.inbox src/requests/requests.service.ts:542:16
+ ❯ test/teacher-feedback.integration.test.ts:61:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 15 passed (16)
+   Start at  09:13:58
+   Duration  1.45s (transform 261ms, setup 0ms, collect 464ms, tests 810ms, environment 0ms, prepare 40ms)

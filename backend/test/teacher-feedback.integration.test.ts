@@ -1,3 +1,6 @@
+import { createClassPracticeFixture } from './class-practice.test-support.js';
+import { financeArrangementServices } from './finance-arrangements.test-support.js';
+import { RequestsService } from '../src/requests/requests.service.js';
 import { randomUUID } from 'node:crypto';
 import { ensureFixtureGuardianProfile } from './fixture-guardian-profile.test-support.js';
 import { Pool } from 'pg';
@@ -41,6 +44,41 @@ suite('teacher feedback institution, eligibility and lifecycle boundaries',()=>{
     campaignId=(await service.create(admin,school,input())).id;
   });
   afterAll(async()=>{await db?.destroy();await pool.end();});
+  it('uses the current class campus date consistently for feedback, guardian Work and realtime eligibility', async () => {
+    const fixture = await createClassPracticeFixture(db, { namedCalendar: true });
+    const localDate = (zone:string) => new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    const easternDate=localDate('Pacific/Kiritimati'), westernDate=localDate('Pacific/Honolulu');
+    expect(easternDate).not.toBe(westernDate);
+    await db.updateTable('schools').set({timezone:'Pacific/Honolulu'}).where('id','=',fixture.schoolId).execute();
+    const campus = await db.insertInto('institution_campuses').values({school_id:fixture.schoolId,name:'Eastern teaching site',code:'EAST',campus_type:'branch',timezone:'Pacific/Kiritimati',created_by:fixture.owner.id,updated_by:fixture.owner.id}).returning('id').executeTakeFirstOrThrow();
+    await db.insertInto('class_campus_placements').values({school_id:fixture.schoolId,class_section_id:fixture.classId,campus_id:campus.id,effective_from:easternDate,assigned_by:fixture.owner.id}).execute();
+    await db.updateTable('enrollments').set({enrolled_on:easternDate}).where('student_id','=',fixture.learner.id).execute();
+    const feedback = new TeacherFeedbackService(db,fixture.events);
+    const secondCalendar=await db.insertInto('academic_calendars').values({school_id:fixture.schoolId,name:'Independent intake'}).returning('id').executeTakeFirstOrThrow();
+    const secondClass=await db.insertInto('class_sections').values({school_id:fixture.schoolId,calendar_id:secondCalendar.id,grade:'7',section:'A',academic_year:'2026-27'}).returning('id').executeTakeFirstOrThrow();
+    const choices=(await feedback.workspace(fixture.owner,fixture.schoolId)).classes;
+    expect(choices).toContainEqual(expect.objectContaining({id:fixture.classId,calendar_name:'Class teaching calendar'}));
+    expect(choices).toContainEqual(expect.objectContaining({id:secondClass.id,calendar_name:'Independent intake'}));
+    const base={teacher_user_id:fixture.teacher.id,class_section_id:fixture.classId,title:'Regional check-in',parameters:['Clarity'],closes_at:new Date(Date.now()+86400000).toISOString()};
+    const learnerCampaign=await feedback.create(fixture.owner,fixture.schoolId,{...base,audience:'students'});
+    const familyCampaign=await feedback.create(fixture.owner,fixture.schoolId,{...base,audience:'parents'});
+    expect((await feedback.pending(fixture.learner.actor,fixture.schoolId)).campaigns.map(c=>c.id)).toContain(learnerCampaign.id);
+    expect((await feedback.pending(fixture.guardian,fixture.schoolId)).campaigns.map(c=>c.id)).toContain(familyCampaign.id);
+    const request = await new RequestsService(db,undefined,undefined,financeArrangementServices(db).reads).inbox(fixture.guardian,{portal:'parent',student_id:fixture.learner.id});
+    expect(request.items.find(item=>item.kind==='teacher_feedback'&&item.source_id===familyCampaign.id)).toBeDefined();
+    for(const [candidate,campaign] of [[fixture.learner.actor.id,learnerCampaign.id],[fixture.guardian.id,familyCampaign.id]]){
+      const authorized=await row("SELECT event_user_is_authorized($1::uuid,'teacher_feedback.updated',jsonb_build_object('campaign_id',$2::text),$3::uuid) AS value",[fixture.schoolId,campaign,candidate]);
+      expect(authorized.value).toBe(true);
+      const audience=await row('SELECT audience_user_ids FROM event_outbox WHERE school_id=$1 AND idempotency_key=$2',[fixture.schoolId,`teacher-feedback:${campaign}:campaign-created`]);
+      expect(audience.audience_user_ids).toContain(candidate);
+    }
+    expect(await feedback.submit(fixture.learner.actor,fixture.schoolId,learnerCampaign.id,{ratings:{Clarity:'high'}})).toEqual({submitted:true});
+    await db.updateTable('institution_campuses').set({timezone:'Pacific/Honolulu'}).where('id','=',campus.id).execute();
+    expect((await feedback.pending(fixture.guardian,fixture.schoolId)).campaigns.map(c=>c.id)).not.toContain(familyCampaign.id);
+    expect((await new RequestsService(db,undefined,undefined,financeArrangementServices(db).reads).inbox(fixture.guardian,{portal:'parent',student_id:fixture.learner.id})).items.some(item=>item.kind==='teacher_feedback'&&item.source_id===familyCampaign.id)).toBe(false);
+    expect((await row("SELECT event_user_is_authorized($1::uuid,'teacher_feedback.updated',jsonb_build_object('campaign_id',$2::text),$3::uuid) AS value",[fixture.schoolId,familyCampaign.id,fixture.guardian.id])).value).toBe(false);
+    await expect(feedback.submit(fixture.guardian,fixture.schoolId,familyCampaign.id,{ratings:{Clarity:'high'}})).rejects.toThrow(/not assigned/);
+  });
   it('labels an unnamed signed-in teacher without exposing their email to respondents', async () => {
     await pool.query("UPDATE users SET first_name='',last_name='' WHERE id=$1", [admin.id]);
     try {

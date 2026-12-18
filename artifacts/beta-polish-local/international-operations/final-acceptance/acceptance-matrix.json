@@ -96,9 +96,10 @@
         "../staff-years-legacy-class-test/verification.json",
         "../academic-work-clocks/verification.json",
         "../academic-editor-formats/verification.json",
-        "../teaching-attendance-clock/verification.json"
+        "../teaching-attendance-clock/verification.json",
+        "../teacher-feedback-clock/verification.json"
       ],
-      "coverage": "Earlier live cross-midnight browser fixture and closure isolation, current recurrence and scope tests. Subsequent ordinary app and compiled HTTP class test uses exact late Honolulu teaching time, edit, local cycle boundary, Calendar and dated roster. Current ordinary owner tests also verify class practice, diary audience and archival reminder scans across Kiritimati/Honolulu civil dates. Work now also uses the date and retained clock of the actual class and effective teacher appointment. Perth approved US date format and New York optional assignment deadline (DST gap refused, saved exact UTC instant) verified in ordinary browser. Cross-zone teaching report and QR attendance use the same retained period clock after campus timezone edit, with exact import/command retry."
+      "coverage": "Earlier live cross-midnight browser fixture and closure isolation, current recurrence and scope tests. Subsequent ordinary app and compiled HTTP class test uses exact late Honolulu teaching time, edit, local cycle boundary, Calendar and dated roster. Current ordinary owner tests also verify class practice, diary audience and archival reminder scans across Kiritimati/Honolulu civil dates. Work now also uses the date and retained clock of the actual class and effective teacher appointment. Perth approved US date format and New York optional assignment deadline (DST gap refused, saved exact UTC instant) verified in ordinary browser. Cross-zone teaching report and QR attendance use the same retained period clock after campus timezone edit, with exact import/command retry. Feedback uses class-campus date across pending, Work, notifications and response checks, preserving institution deadline and exact class calendar."
     },
     "H": {
       "evidence": [

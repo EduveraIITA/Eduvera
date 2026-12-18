@@ -1457,7 +1457,7 @@ export class RequestsService {
         WHERE campaign.school_id=${scope.school_id}::uuid AND campaign.audience='parents'
           AND campaign.closed_at IS NULL AND campaign.closes_at>now() AND NOT teacher_feedback_actor_is_subject(campaign.school_id,campaign.teacher_person_id,campaign.teacher_user_id,${user.id}::uuid)
           AND parent.user_id=${user.id}::uuid
-          AND (now() AT TIME ZONE school.timezone)::date BETWEEN GREATEST(enrollment.enrolled_on,term.starts_on) AND term.ends_on
+          AND teacher_feedback_enrollment_current(campaign.school_id,campaign.class_section_id,enrollment.term_id,enrollment.enrolled_on,enrollment.inactive_from,${executionNow()}::timestamptz)
           AND NOT EXISTS(SELECT 1 FROM teacher_feedback_responses response
             WHERE response.campaign_id=campaign.id AND response.respondent_user_id=${user.id}::uuid)
         ORDER BY campaign.id,campaign.closes_at

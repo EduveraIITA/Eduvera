@@ -1,0 +1,36 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/teacher-feedback.integration.test.ts (11 tests | 1 failed | 10 skipped) 401ms
+   × teacher feedback institution, eligibility and lifecycle boundaries > uses the current class campus date consistently for feedback, guardian Work and realtime eligibility 191ms
+     → expected [] to include '0465599c-0243-4f73-9fde-5c79f577e12a'
+   ↓ teacher feedback institution, eligibility and lifecycle boundaries > labels an unnamed signed-in teacher without exposing their email to respondents
+   ↓ teacher feedback institution, eligibility and lifecycle boundaries > publishes confidential feedback about an exact active teacher without creating a login
+   ↓ teacher feedback institution, eligibility and lifecycle boundaries > emits a content-free campaign event only to active administrators and eligible respondents
+   ↓ teacher feedback institution, eligibility and lifecycle boundaries > restricts creation and results to active administrators in the selected institution
+   ↓ teacher feedback institution, eligibility and lifecycle boundaries > lists only current eligible recipients and rejects unrelated and malformed responses
+   ↓ teacher feedback institution, eligibility and lifecycle boundaries > serializes concurrent submissions, hides open results and locks responses after closing
+   ↓ teacher feedback institution, eligibility and lifecycle boundaries > supports parent campaigns and rechecks current guardian relationships
+   ↓ teacher feedback institution, eligibility and lifecycle boundaries > compares only complete closed rounds with the same teacher, class, audience and questions
+   ↓ teacher feedback institution, eligibility and lifecycle boundaries > unlocks one open demo response while keeping ordinary administrators protected
+   ↓ teacher feedback institution, eligibility and lifecycle boundaries > rejects expired requests and revoked memberships
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/teacher-feedback.integration.test.ts > teacher feedback institution, eligibility and lifecycle boundaries > uses the current class campus date consistently for feedback, guardian Work and realtime eligibility
+AssertionError: expected [] to include '0465599c-0243-4f73-9fde-5c79f577e12a'
+ ❯ test/teacher-feedback.integration.test.ts:59:101
+     57|     const learnerCampaign=await feedback.create(fixture.owner,fixture.…
+     58|     const familyCampaign=await feedback.create(fixture.owner,fixture.s…
+     59|     expect((await feedback.pending(fixture.learner.actor,fixture.schoo…
+       |                                                                                                     ^
+     60|     expect((await feedback.pending(fixture.guardian,fixture.schoolId))…
+     61|     const request = await new RequestsService(db).inbox(fixture.guardi…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 10 skipped (11)
+   Start at  09:13:23
+   Duration  958ms (transform 274ms, setup 0ms, collect 460ms, tests 401ms, environment 0ms, prepare 21ms)
