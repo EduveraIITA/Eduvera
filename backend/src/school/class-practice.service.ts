@@ -7,6 +7,7 @@ import { DOMAIN_COMMAND_RECEIPT_READ_PORT, type DomainCommandReceiptReadPort } f
 import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
 import type { AuthUser } from "../common/request.js";
 import { classLabel } from "../common/class-label.js";
+import { primaryClassCampus } from "../common/class-campus-view.js";
 import { DatabaseService } from "../database/database.service.js";
 import type { Database } from "../database/types.js";
 import { SchoolEventService } from "./school-event.service.js";
@@ -48,6 +49,12 @@ export class ClassPracticeService {
     return actor;
   }
 
+  private async classClock(db: Db, schoolId: string, classId: string, institutionZone: string) {
+    const placement = (await primaryClassCampus(sql`${schoolId}`, sql`${classId}`, { instant: sql`${executionNow()}` }).execute(db)).rows[0];
+    const timezone = placement?.timezone ?? institutionZone;
+    return { timezone, today: localDate(timezone) };
+  }
+
   private async teacher(db: Transaction<Database>, user: AuthUser, classId: string, subjectId?: string | null) {
     practiceId.parse(classId);
     const school = await this.school(db, user);
@@ -62,10 +69,10 @@ export class ClassPracticeService {
         AND (${subjectId === undefined} OR binding.subject_id IS NULL OR binding.subject_id=${subjectId ?? null}::uuid)
       ORDER BY binding.source_id`.execute(db)).rows;
     if (!bindings.length) throw new ForbiddenException("Your class practice assignment is unavailable. Ask your campus administrator to review it.");
-    const section = await db.selectFrom("class_sections").select(["id", "grade", "section", "cohort_kind", "academic_year"])
+    const section = await db.selectFrom("class_sections").select(["id", "grade", "section", "cohort_kind", "academic_year", "calendar_id"])
       .where("id", "=", classId).where("school_id", "=", school.id).executeTakeFirst();
     if (!section) throw new NotFoundException("Class unavailable.");
-    return { school, section, bindings };
+    return { school, section, bindings, classClock: await this.classClock(db, school.id, classId, school.timezone) };
   }
 
   private async source(db: Db, user: AuthUser, id: string) {
@@ -82,6 +89,7 @@ export class ClassPracticeService {
     practiceId.parse(studentId);
     const school = await this.school(db, user);
     await this.acting(db,user,school.id);
+    const { today } = await this.classClock(db, school.id, item.class_section_id, school.timezone);
     const student = (await sql<{ id: string; self: boolean; guardian: boolean; enrollment_id: string }>`SELECT student.id,enrollment.id AS enrollment_id,
       (student.user_id=${user.id}::uuid AND EXISTS(SELECT 1 FROM school_memberships self_member WHERE self_member.user_id=${user.id}::uuid
         AND self_member.school_id=student.school_id AND self_member.is_active AND self_member.role='student'
@@ -95,9 +103,9 @@ export class ClassPracticeService {
       JOIN academic_terms term ON term.id=enrollment.term_id
       WHERE student.id=${studentId}::uuid AND student.school_id=${school.id}::uuid AND student.school_id=${item.school_id}::uuid
         AND enrollment.class_section_id=${item.class_section_id}::uuid AND enrollment.term_id=${item.term_id}::uuid
-        AND enrollment.is_active AND enrollment.enrolled_on<=${school.today}::date
-        AND (enrollment.inactive_from IS NULL OR enrollment.inactive_from>${school.today}::date)
-        AND ${school.today}::date BETWEEN term.starts_on AND term.ends_on LIMIT 1
+        AND enrollment.is_active AND enrollment.enrolled_on<=${today}::date
+        AND (enrollment.inactive_from IS NULL OR enrollment.inactive_from>${today}::date)
+        AND ${today}::date BETWEEN term.starts_on AND term.ends_on LIMIT 1
       ${lock ? sql`FOR SHARE OF student,enrollment,term` : sql``}`.execute(db)).rows[0];
     if (!student || !student.self && !student.guardian) throw new ForbiddenException("Only this learner or a current linked guardian may update their practice.");
     const { enrollment_id: enrollmentId, ...authority } = student;
@@ -106,7 +114,7 @@ export class ClassPracticeService {
 
   private async audience(db: Db, item: { school_id: string; class_section_id: string; term_id: string }, studentId?: string) {
     const school = await db.selectFrom("schools").select("timezone").where("id", "=", item.school_id).executeTakeFirstOrThrow();
-    const today = localDate(school.timezone);
+    const { today } = await this.classClock(db, item.school_id, item.class_section_id, school.timezone);
     return (await sql<{ id: string }>`SELECT DISTINCT account.id FROM (
       SELECT student.id AS student_id,student.user_id,'student'::text AS role FROM students student
       UNION ALL SELECT relationship.student_id,parent.user_id,'guardian'::text FROM guardian_relationships relationship
@@ -212,12 +220,13 @@ export class ClassPracticeService {
     const access = await this.teacher(db, user, classId), page = pageOf(pageValue);
     const terms = await db.selectFrom("academic_terms").select(["id", "name", "starts_on", "ends_on"])
       .where("school_id", "=", access.school.id).where("academic_year", "=", access.section.academic_year)
-      .where("starts_on", "<=", access.school.today).where("ends_on", ">=", access.school.today).orderBy("starts_on", "desc").execute();
+      .where(sql<boolean>`calendar_id IS NOT DISTINCT FROM ${access.section.calendar_id}::uuid`).where("period_kind", "=", "teaching")
+      .where("starts_on", "<=", access.classClock.today).where("ends_on", ">=", access.classClock.today).orderBy("starts_on", "desc").execute();
     const subjects = await db.selectFrom("subjects").select(["id", "name"]).where("school_id", "=", access.school.id).orderBy("name").execute();
     const items = await db.selectFrom("diary_items").select(["id", "date", "title", "body", "due_at", "published_at", "term_id", "subject_id"])
       .where("school_id", "=", access.school.id).where("class_section_id", "=", classId).where("author_id", "=", user.id)
       .where("item_type", "=", "homework").where("published_at", "<=", executionNow()).orderBy("published_at", "desc").orderBy("id").limit(11).offset((page - 1) * 10).execute();
-    return { school_id: access.school.id, timezone: access.school.timezone, today: access.school.today,
+    return { school_id: access.school.id, ...access.classClock,
       class_section: { id: classId, label: classLabel(access.section) },
       terms, subjects: subjects.filter(subject => access.bindings.some(binding => !binding.subject_id || binding.subject_id === subject.id)),
       can_publish: true,can_publish_general:access.bindings.some(binding=>binding.subject_id===null), items: items.slice(0, 10).map(item => ({ ...item, revision: 1 })), page, has_more: items.length > 10 };
@@ -230,8 +239,10 @@ export class ClassPracticeService {
       const access = await this.teacher(db, user, data.class_section_id, data.subject_id);
       if (!access.bindings.some(binding => data.date >= binding.starts_on && (!binding.ends_on || data.date <= binding.ends_on))) throw new ForbiddenException("The practice date is outside your class assignment.");
       const term = await db.selectFrom("academic_terms").select("id").where("school_id", "=", access.school.id).where("id", "=", data.term_id)
-        .where("academic_year", "=", access.section.academic_year).where("starts_on", "<=", data.date).where("ends_on", ">=", data.date)
-        .where("starts_on", "<=", access.school.today).where("ends_on", ">=", access.school.today).executeTakeFirst();
+        .where("academic_year", "=", access.section.academic_year)
+        .where(sql<boolean>`calendar_id IS NOT DISTINCT FROM ${access.section.calendar_id}::uuid`).where("period_kind", "=", "teaching")
+        .where("starts_on", "<=", data.date).where("ends_on", ">=", data.date)
+        .where("starts_on", "<=", access.classClock.today).where("ends_on", ">=", access.classClock.today).executeTakeFirst();
       if (!term) throw new BadRequestException("Choose this class's current term and a date within it.");
       if (data.subject_id && !await db.selectFrom("subjects").select("id").where("school_id", "=", access.school.id).where("id", "=", data.subject_id).executeTakeFirst()) throw new BadRequestException("Subject unavailable.");
       const source = { id: data.practice_id, school_id: access.school.id, class_section_id: data.class_section_id, title: data.title };
@@ -253,14 +264,14 @@ export class ClassPracticeService {
     const { item } = await this.source(db, user, id);
     const access = await this.teacher(db, user, classId, item.subject_id);
     if (item.class_section_id !== classId || item.author_id !== user.id) throw new ForbiddenException("Only the current authorized source author can open practice progress and private replies.");
-    await this.currentTerm(db,item.term_id,item.school_id,access.school.today);
+    await this.currentTerm(db,item.term_id,item.school_id,access.classClock.today);
     const page = pageOf(pageValue);
     const rows = (await sql<{ id: string; name: string; completed_at: Date | null; total: number; completed_count: number }>`WITH roster AS (
       SELECT DISTINCT student.id,concat_ws(' ',person.first_name,person.last_name) AS name,completion.completed_at
       FROM students student JOIN school_people person ON person.id=student.person_id AND person.school_id=student.school_id
       JOIN enrollments enrollment ON enrollment.student_id=student.id AND enrollment.class_section_id=${classId}::uuid
-        AND enrollment.term_id=${item.term_id}::uuid AND enrollment.is_active AND enrollment.enrolled_on<=${access.school.today}::date
-        AND (enrollment.inactive_from IS NULL OR enrollment.inactive_from>${access.school.today}::date)
+        AND enrollment.term_id=${item.term_id}::uuid AND enrollment.is_active AND enrollment.enrolled_on<=${access.classClock.today}::date
+        AND (enrollment.inactive_from IS NULL OR enrollment.inactive_from>${access.classClock.today}::date)
       LEFT JOIN homework_completions completion ON completion.item_id=${item.id}::uuid AND completion.student_id=student.id
       WHERE student.school_id=${item.school_id}::uuid)
       SELECT *,count(*) OVER()::int AS total,count(completed_at) OVER()::int AS completed_count FROM roster
@@ -277,7 +288,7 @@ export class ClassPracticeService {
       practiceId.parse(studentId);
       if (!canReply) throw new ForbiddenException("Your current class messaging assignment is unavailable.");
       if (!await db.selectFrom("enrollments").select("id").where("student_id", "=", studentId).where("class_section_id", "=", classId).where("term_id", "=", item.term_id).where("is_active", "=", true)
-        .where("enrolled_on", "<=", access.school.today).where(eb => eb.or([eb("inactive_from", "is", null), eb("inactive_from", ">", access.school.today)])).executeTakeFirst()) throw new NotFoundException("Learner unavailable in this class.");
+        .where("enrolled_on", "<=", access.classClock.today).where(eb => eb.or([eb("inactive_from", "is", null), eb("inactive_from", ">", access.classClock.today)])).executeTakeFirst()) throw new NotFoundException("Learner unavailable in this class.");
       thread = await this.notes(db, item.id, studentId);
     }
     return { item: { ...item, revision: 1 }, progress: { items: rows.map(({ id, name, completed_at }) => ({ id, name, completed_at })), total: rows[0]?.total ?? 0,
@@ -311,7 +322,7 @@ export class ClassPracticeService {
     let authority: unknown[];
     if (teacherReply) {
       const access = await this.teacher(db, user, item.class_section_id, item.subject_id);
-      await this.currentTerm(db,item.term_id,item.school_id,access.school.today);
+      await this.currentTerm(db,item.term_id,item.school_id,access.classClock.today);
       if (item.author_id !== user.id) throw new ForbiddenException("Only the authorized practice author may reply.");
       const messaging = (await sql<{ id: string }>`SELECT source_id AS id FROM staff_role_bindings WHERE school_id=${item.school_id}::uuid
         AND user_id=${user.id}::uuid AND context_kind='class' AND scope_id=${item.class_section_id}::uuid AND role_active AND status='active'
@@ -322,7 +333,7 @@ export class ClassPracticeService {
       const learner = await db.selectFrom("students").innerJoin("enrollments", "enrollments.student_id", "students.id").select("students.id")
         .where("students.id", "=", data.student_id).where("students.school_id", "=", item.school_id)
         .where("enrollments.class_section_id", "=", item.class_section_id).where("enrollments.term_id", "=", item.term_id).where("enrollments.is_active", "=", true)
-        .where("enrollments.enrolled_on", "<=", access.school.today).where(eb => eb.or([eb("enrollments.inactive_from", "is", null), eb("enrollments.inactive_from", ">", access.school.today)])).executeTakeFirst();
+        .where("enrollments.enrolled_on", "<=", access.classClock.today).where(eb => eb.or([eb("enrollments.inactive_from", "is", null), eb("enrollments.inactive_from", ">", access.classClock.today)])).executeTakeFirst();
       if (!learner) throw new NotFoundException("Learner unavailable in this class.");
       if (!await db.selectFrom("diary_notes").select("id").where("item_id", "=", id).where("student_id", "=", data.student_id).executeTakeFirst()) throw new BadRequestException("There is no private learner thread to reply to yet.");
       authority = [...access.bindings, ...messaging];

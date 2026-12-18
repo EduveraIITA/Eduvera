@@ -1,0 +1,14 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/attendance-reminder-clocks.integration.test.ts (2 tests) 18637ms
+   ✓ attendance reminder operating clocks > reminds the exact daily register on the class campus date once  7804ms
+   ✓ attendance reminder operating clocks > materializes the exact scheduled session and waits for its retained clock  10832ms
+ ✓ test/class-practice.integration.test.ts (12 tests | 1 skipped) 2420ms
+   ✓ class practice native publication and reported completion > denies titles, another campus/class/term, revoked assignment and ended acting endpoints  425ms
+ ✓ test/school-event.service.test.ts (3 tests) 2ms
+ ✓ test/participation-worker-cutover.test.ts (1 test) 2ms
+
+ Test Files  4 passed (4)
+      Tests  17 passed | 1 skipped (18)
+   Start at  08:28:23
+   Duration  22.99s (transform 390ms, setup 0ms, collect 1.49s, tests 21.06s, environment 0ms, prepare 121ms)

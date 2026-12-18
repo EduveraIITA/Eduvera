@@ -50,9 +50,10 @@
         "../mixed-university-workshops/verification.json",
         "../elective-programme-eligibility/verification.json",
         "../assessment-report-calendars/",
-        "mixed-presentation/browser-receipt.json"
+        "mixed-presentation/browser-receipt.json",
+        "../practice-reminder-scope/verification.json"
       ],
-      "coverage": "Overlapping terms, elective/lab scope, real conflicts, grading/reporting and hybrid draft. Current cycle and compiled HTTP regression tests."
+      "coverage": "Overlapping terms, elective/lab scope, real conflicts, grading/reporting and hybrid draft. Current cycle and compiled HTTP regression tests. Named-calendar class practice HTTP and exact period refusal passed."
     },
     "D": {
       "evidence": [
@@ -89,9 +90,10 @@
         "../recurring-operating-clock/",
         "backend-aggregate.log",
         "../class-test-clock/verification.json",
-        "../company-geography/browser-gate/browser-receipt.json"
+        "../company-geography/browser-gate/browser-receipt.json",
+        "../practice-reminder-scope/verification.json"
       ],
-      "coverage": "Earlier live cross-midnight browser fixture and closure isolation, current recurrence and scope tests. Subsequent ordinary app and compiled HTTP class test uses exact late Honolulu teaching time, edit, local cycle boundary, Calendar and dated roster."
+      "coverage": "Earlier live cross-midnight browser fixture and closure isolation, current recurrence and scope tests. Subsequent ordinary app and compiled HTTP class test uses exact late Honolulu teaching time, edit, local cycle boundary, Calendar and dated roster. Current ordinary owner tests also verify class practice, diary audience and archival reminder scans across Kiritimati/Honolulu civil dates."
     },
     "H": {
       "evidence": [
@@ -112,13 +114,15 @@
     "ios": "Runtime unavailable: xcrun simctl absent. Prior iOS export passed."
   },
   "remaining": [
-    "Complete operational time-range and published print presentation review, and remaining source-map rule disposition.",
+    "Complete remaining source-map rule disposition, including identified legacy Events draft and leave-policy default review.",
     "Reconcile current acceptance and recorded native-runtime limitations."
   ],
   "preview8082": "HTTP 200 observed; separate from isolated checks. No deployment performed.",
   "subsequentEvidence": [
     "../regional-presentation-final/verification.json",
     "../class-test-clock/verification.json",
-    "../company-geography/verification.json"
+    "../company-geography/verification.json",
+    "../regional-intervals/verification.json",
+    "../practice-reminder-scope/verification.json"
   ]
 }

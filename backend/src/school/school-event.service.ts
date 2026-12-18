@@ -1,4 +1,6 @@
 import { dailyRegisterDeadline } from '../operating-rules/campus-daily-register-deadline.js';
+import { primaryClassCampus } from '../common/class-campus-view.js';
+import { effectiveTeacherSchedule } from '../day-plans/schedule.js';
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import {
   Inject,
@@ -561,32 +563,34 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
         ), due AS MATERIALIZED (
           SELECT school.id AS school_id, section.id AS class_section_id,
             term.id AS term_id, academic_class_label(section.cohort_kind,section.grade,section.section) AS class_label,
-            (now() AT TIME ZONE school.timezone)::date AS school_date,
+            class_day.date AS school_date,
             deadline.due_at,deadline.override_campus_id,deadline.override_revision,
             COALESCE(rule.revision,0) AS operating_rule_revision
           FROM schools school
           CROSS JOIN scan_claim
-          JOIN academic_terms term ON term.school_id=school.id AND term.is_active
-            AND (now() AT TIME ZONE school.timezone)::date BETWEEN term.starts_on AND term.ends_on
           JOIN class_sections section ON section.school_id=school.id
-            AND section.academic_year=term.academic_year
+          LEFT JOIN LATERAL (${primaryClassCampus(sql`school.id`,sql`section.id`,{instant:sql`now()`})}) campus ON true
+          CROSS JOIN LATERAL (SELECT (now() AT TIME ZONE COALESCE(campus.timezone,school.timezone))::date AS date) class_day
+          JOIN academic_terms term ON term.school_id=school.id AND term.is_active AND term.period_kind='teaching'
+            AND term.academic_year=section.academic_year AND term.calendar_id IS NOT DISTINCT FROM section.calendar_id
+            AND class_day.date BETWEEN term.starts_on AND term.ends_on
           LEFT JOIN institution_operating_rules rule ON rule.school_id=school.id
-          ${dailyRegisterDeadline(sql`(now() AT TIME ZONE school.timezone)::date`, sql`section.id`)}
+          ${dailyRegisterDeadline(sql`class_day.date`, sql`section.id`)}
           WHERE now() >= deadline.due_at + make_interval(mins => COALESCE(rule.attendance_overdue_reminder_minutes,15))
             AND COALESCE(rule.attendance_academic_mode,'scheduled_session')='daily_class'
             AND NOT EXISTS(SELECT 1 FROM activity_attendance_source_contexts migrated
               WHERE migrated.school_id=school.id AND migrated.source_kind='daily_class' AND migrated.state='active'
-                AND migrated.source_id=concat(section.id,':',term.id,':',(now() AT TIME ZONE school.timezone)::date))
+                AND migrated.source_id=concat(section.id,':',term.id,':',class_day.date))
             AND COALESCE((
               SELECT calendar.is_instructional
               FROM school_calendar_days calendar
               WHERE calendar.school_id=school.id
-                AND calendar.date=(now() AT TIME ZONE school.timezone)::date
+                AND calendar.date=class_day.date
             ), true)
             AND EXISTS (
               SELECT 1 FROM effective_school_schedule(
                 school.id,
-                (now() AT TIME ZONE school.timezone)::date
+                class_day.date
               ) slot
               WHERE slot.class_section_id=section.id AND slot.term_id=term.id
                 AND slot.slot_type IN ('class','activity') AND NOT slot.cancelled
@@ -594,7 +598,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
             AND NOT EXISTS (
               SELECT 1 FROM attendance_registers register
               WHERE register.class_section_id=section.id AND register.term_id=term.id
-                AND register.date=(now() AT TIME ZONE school.timezone)::date
+                AND register.date=class_day.date
                 AND register.state IN ('submitted','locked')
             )
         ), prepared AS MATERIALIZED (
@@ -676,52 +680,63 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
       `.execute(this.db);
       await sql`
         WITH active_schools AS MATERIALIZED (
-          SELECT school.id AS school_id,school.timezone,
-            (now() AT TIME ZONE school.timezone)::date AS school_date,
+          SELECT school.id AS school_id,day.date AS school_date,
             COALESCE(rule.attendance_session_close_after_minutes,30)::int AS close_after_minutes,
             COALESCE(rule.attendance_overdue_reminder_minutes,15)::int AS reminder_minutes,
             COALESCE(rule.revision,0)::int AS rule_revision
           FROM schools school
-          JOIN academic_terms term ON term.school_id=school.id AND term.is_active
-            AND (now() AT TIME ZONE school.timezone)::date BETWEEN term.starts_on AND term.ends_on
+          CROSS JOIN generate_series(-1,1) offsets(days)
+          CROSS JOIN LATERAL (SELECT (now() AT TIME ZONE 'UTC')::date+offsets.days AS date) day
           LEFT JOIN institution_operating_rules rule ON rule.school_id=school.id
           WHERE COALESCE(rule.attendance_academic_mode,'scheduled_session')='scheduled_session'
+            AND EXISTS (SELECT 1 FROM academic_terms term WHERE term.school_id=school.id AND term.is_active
+              AND term.period_kind='teaching' AND day.date BETWEEN term.starts_on AND term.ends_on)
             AND COALESCE((SELECT calendar.is_instructional FROM school_calendar_days calendar
-              WHERE calendar.school_id=school.id
-                AND calendar.date=(now() AT TIME ZONE school.timezone)::date),true)
+              WHERE calendar.school_id=school.id AND calendar.date=day.date),true)
+        ), current_slots AS MATERIALIZED (
+          SELECT scope.*,slot.id AS slot_id,slot.class_section_id,slot.term_id,slot.subject_id,
+            slot.period_number,slot.starts_at,slot.ends_at,slot.title,slot.room,slot.teacher_user_id,slot.coverage_status,
+            slot.effective_ends_at
+          FROM active_schools scope
+          CROSS JOIN LATERAL (${effectiveTeacherSchedule(sql`scope.school_id`,sql`scope.school_date`)}) slot
+          JOIN academic_terms term ON term.id=slot.term_id AND term.school_id=scope.school_id AND term.is_active AND term.period_kind='teaching'
+          JOIN class_sections section ON section.id=slot.class_section_id AND section.school_id=scope.school_id
+            AND section.calendar_id IS NOT DISTINCT FROM term.calendar_id AND section.academic_year=term.academic_year
+          WHERE slot.slot_type='class' AND slot.subject_id IS NOT NULL AND NOT slot.cancelled
+            AND scope.school_date=(now() AT TIME ZONE slot.effective_timezone)::date
         ), materialized AS (
           INSERT INTO attendance_session_registers(
             school_id,class_section_id,term_id,subject_id,schedule_slot_id,session_date,
             period_number,starts_at,ends_at,title,room,scheduled_teacher_id
           )
-          SELECT scope.school_id,slot.class_section_id,slot.term_id,slot.subject_id,slot.id,scope.school_date,
+          SELECT slot.school_id,slot.class_section_id,slot.term_id,slot.subject_id,slot.slot_id,slot.school_date,
             slot.period_number,slot.starts_at,slot.ends_at,COALESCE(NULLIF(subject.name,''),NULLIF(slot.title,''),'Scheduled session'),
             slot.room,slot.teacher_user_id
-          FROM active_schools scope
-          CROSS JOIN LATERAL effective_school_schedule(scope.school_id,scope.school_date) slot
-          JOIN subjects subject ON subject.id=slot.subject_id AND subject.school_id=scope.school_id
-          WHERE slot.slot_type='class' AND slot.subject_id IS NOT NULL AND NOT slot.cancelled
+          FROM current_slots slot
+          JOIN subjects subject ON subject.id=slot.subject_id AND subject.school_id=slot.school_id
           ON CONFLICT(school_id,session_date,schedule_slot_id) DO NOTHING
           RETURNING id
         ), due AS MATERIALIZED (
           SELECT register.id,register.school_id,register.class_section_id,register.term_id,
             register.subject_id,register.session_date,register.period_number,register.ends_at,
-            register.scheduled_teacher_id,scope.rule_revision,
+            slot.teacher_user_id AS scheduled_teacher_id,slot.rule_revision,
             academic_class_label(section.cohort_kind,section.grade,section.section) AS class_label,subject.name AS subject_name
-          FROM active_schools scope
-          JOIN attendance_session_registers register ON register.school_id=scope.school_id
-            AND register.session_date=scope.school_date
+          FROM current_slots slot
+          JOIN attendance_session_registers register ON register.school_id=slot.school_id
+            AND register.session_date=slot.school_date AND register.schedule_slot_id=slot.slot_id
+            AND register.class_section_id=slot.class_section_id AND register.term_id=slot.term_id AND register.subject_id=slot.subject_id
           JOIN class_sections section ON section.id=register.class_section_id
           JOIN subjects subject ON subject.id=register.subject_id
           JOIN school_memberships membership ON membership.school_id=register.school_id
-            AND membership.user_id=register.scheduled_teacher_id AND membership.role='staff' AND membership.is_active
+            AND membership.user_id=slot.teacher_user_id AND membership.role='staff' AND membership.is_active
           JOIN users account ON account.id=membership.user_id AND account.is_active
-          WHERE register.state='draft' AND register.scheduled_teacher_id IS NOT NULL
+          WHERE register.state='draft' AND slot.teacher_user_id IS NOT NULL
+            AND slot.coverage_status IN ('not_required','accepted')
             AND NOT EXISTS(SELECT 1 FROM activity_attendance_source_contexts migrated
               WHERE migrated.school_id=register.school_id AND migrated.source_kind='scheduled_session'
                 AND migrated.state='active' AND migrated.source_id=register.id::text)
-            AND now() >= ((register.session_date+register.ends_at) AT TIME ZONE scope.timezone
-              +((scope.close_after_minutes+scope.reminder_minutes)||' minutes')::interval)
+            AND now() >= (slot.effective_ends_at
+              +((slot.close_after_minutes+slot.reminder_minutes)||' minutes')::interval)
         )
         INSERT INTO event_outbox(
           school_id,event_type,aggregate_type,aggregate_id,audience_user_ids,payload,idempotency_key,

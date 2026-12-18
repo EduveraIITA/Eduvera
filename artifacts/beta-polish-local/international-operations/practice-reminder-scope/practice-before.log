@@ -1,0 +1,47 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/class-practice.integration.test.ts (12 tests | 1 failed | 11 skipped) 337ms
+   ↓ class practice native publication and reported completion > labels the authorized class or coaching batch using the academic group formatter
+   × class practice native publication and reported completion > uses the class teaching calendar and local operating date while keeping the exact practice audience 336ms
+     → expected [ …(3) ] to deeply equal [ Array(1) ]
+   ↓ class practice native publication and reported completion > publishes immutable text once, opens an older exact source and completes/reopens without acknowledgement
+   ↓ class practice native publication and reported completion > retains the exact completion command across simultaneous retries and a later guardian reopening
+   ↓ class practice native publication and reported completion > keeps each learner thread private, retains teacher replies and never copies private text into Core or events
+   ↓ class practice native publication and reported completion > denies titles, another campus/class/term, revoked assignment and ended acting endpoints
+   ↓ class practice native publication and reported completion > rolls back native publication if the typed outcome or event fails, and retries cleanly
+   ↓ class practice native publication and reported completion > denies exact progress/private reads after an acting endpoint ends while account, profile and assignment remain active
+   ↓ class practice native publication and reported completion > replays an accepted publication after its due time passes but rejects a new already-overdue publication
+   ↓ class practice native publication and reported completion > keeps subject-scoped messaging independent from learning authority
+   ↓ class practice native publication and reported completion > uses effective learner/guardian audiences and shows the latest finite private thread
+   ↓ class practice native publication and reported completion > runs publication, private replies and paused-time replay in COW without changing Live or sibling
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/class-practice.integration.test.ts > class practice native publication and reported completion > uses the class teaching calendar and local operating date while keeping the exact practice audience
+AssertionError: expected [ …(3) ] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+  [
+    "1d19cbee-0c0f-4b7a-97e6-74f592919a64",
++   "b0c50023-37e8-454a-aecd-8a1e97083f4e",
++   "c843b957-3488-4e2e-b68e-2a8a2008c8b6",
+  ]
+
+ ❯ test/class-practice.integration.test.ts:47:45
+     45|     await executionEnvironmentStorage.run(clock, async () => {
+     46|       const list = await f.practice.list(f.teacher, f.classId);
+     47|       expect(list.terms.map(row => row.id)).toEqual([f.termId]);
+       |                                             ^
+     48|       expect(list).toMatchObject({ timezone: "Pacific/Kiritimati", tod…
+     49|       await expect(f.practice.publish(f.teacher, f.input({ term_id: pa…
+ ❯ test/class-practice.integration.test.ts:45:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 skipped (12)
+   Start at  08:23:49
+   Duration  980ms (transform 308ms, setup 0ms, collect 550ms, tests 337ms, environment 0ms, prepare 22ms)

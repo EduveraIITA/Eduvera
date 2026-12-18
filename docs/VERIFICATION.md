@@ -129,6 +129,26 @@ editing control maintains its platform formatting. Two backend tests and
 exports passed, with production web validation. No new native runtime trial.
 See [receipt and captures](../artifacts/beta-polish-local/international-operations/regional-intervals/verification.json).
 
+### Class practice and attendance reminder scope
+
+The class Diary/practice picker and publication previously accepted another
+calendar’s same-year teaching period or grading window. Current progress and
+learner visibility also used the institution’s civil date. A named-calendar
+fixture now selects and admits only its teaching term. A primary placement in
+Kiritimati moves the academic date and opens the exact learner enrollment while
+staff authority dates keep their institution clock. Existing receipt, private
+thread and access invariants remain covered by the ordinary owner tests and
+compiled HTTP workflows.
+
+An isolated worker fixture with the institution and teaching campus one civil
+day apart reproduced two missed reminders. The daily scanner selects the exact
+class calendar and campus-local date. The scheduled scanner uses the effective
+period’s retained operating clock (legacy institution fallback where no clock
+was retained), skips future lessons and targets the current eligible teacher.
+Canonical attendance sources still suppress archival reminders. Both tests
+verify one event after repeated scans. No Simulation runtime was exercised.
+See [verification receipt](../artifacts/beta-polish-local/international-operations/practice-reminder-scope/verification.json).
+
 ### Current acceptance checkpoint, 18 December 2026
 
 Simulation development, runtime scenarios and acceptance are deferred by the

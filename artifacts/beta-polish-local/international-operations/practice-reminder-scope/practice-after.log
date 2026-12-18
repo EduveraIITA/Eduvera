@@ -1,0 +1,9 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/class-practice.integration.test.ts (12 tests | 11 skipped) 379ms
+   ✓ class practice native publication and reported completion > uses the class teaching calendar and local operating date while keeping the exact practice audience  378ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 11 skipped (12)
+   Start at  08:24:21
+   Duration  1.07s (transform 318ms, setup 0ms, collect 566ms, tests 379ms, environment 0ms, prepare 22ms)

@@ -1,0 +1,47 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/class-practice.integration.test.ts (12 tests | 1 failed | 11 skipped) 199ms
+   ↓ class practice native publication and reported completion > labels the authorized class or coaching batch using the academic group formatter
+   × class practice native publication and reported completion > uses the class teaching calendar and local operating date while keeping the exact practice audience 198ms
+     → new row for relation "academic_terms" violates check constraint "academic_terms_legacy_period_kind"
+   ↓ class practice native publication and reported completion > publishes immutable text once, opens an older exact source and completes/reopens without acknowledgement
+   ↓ class practice native publication and reported completion > retains the exact completion command across simultaneous retries and a later guardian reopening
+   ↓ class practice native publication and reported completion > keeps each learner thread private, retains teacher replies and never copies private text into Core or events
+   ↓ class practice native publication and reported completion > denies titles, another campus/class/term, revoked assignment and ended acting endpoints
+   ↓ class practice native publication and reported completion > rolls back native publication if the typed outcome or event fails, and retries cleanly
+   ↓ class practice native publication and reported completion > denies exact progress/private reads after an acting endpoint ends while account, profile and assignment remain active
+   ↓ class practice native publication and reported completion > replays an accepted publication after its due time passes but rejects a new already-overdue publication
+   ↓ class practice native publication and reported completion > keeps subject-scoped messaging independent from learning authority
+   ↓ class practice native publication and reported completion > uses effective learner/guardian audiences and shows the latest finite private thread
+   ↓ class practice native publication and reported completion > runs publication, private replies and paused-time replay in COW without changing Live or sibling
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/class-practice.integration.test.ts > class practice native publication and reported completion > uses the class teaching calendar and local operating date while keeping the exact practice audience
+error: new row for relation "academic_terms" violates check constraint "academic_terms_legacy_period_kind"
+ ❯ node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/kysely/dist/esm/dialect/postgres/postgres-driver.js:90:49
+ ❯ node_modules/kysely/dist/esm/query-executor/query-executor-base.js:35:28
+ ❯ DefaultConnectionProvider.provideConnection node_modules/kysely/dist/esm/driver/default-connection-provider.js:10:20
+ ❯ DefaultQueryExecutor.executeQuery node_modules/kysely/dist/esm/query-executor/query-executor-base.js:34:16
+ ❯ InsertQueryBuilder.execute node_modules/kysely/dist/esm/query-builder/insert-query-builder.js:1106:24
+ ❯ InsertQueryBuilder.executeTakeFirst node_modules/kysely/dist/esm/query-builder/insert-query-builder.js:1122:26
+ ❯ InsertQueryBuilder.executeTakeFirstOrThrow node_modules/kysely/dist/esm/query-builder/insert-query-builder.js:1134:24
+ ❯ test/class-practice.integration.test.ts:38:21
+
+ ❯ PostgresConnection.executeQuery node_modules/kysely/dist/esm/dialect/postgres/postgres-driver.js:102:41
+ ❯ node_modules/kysely/dist/esm/query-executor/query-executor-base.js:35:28
+ ❯ DefaultConnectionProvider.provideConnection node_modules/kysely/dist/esm/driver/default-connection-provider.js:10:20
+ ❯ DefaultQueryExecutor.executeQuery node_modules/kysely/dist/esm/query-executor/query-executor-base.js:34:16
+ ❯ InsertQueryBuilder.execute node_modules/kysely/dist/esm/query-builder/insert-query-builder.js:1106:24
+ ❯ InsertQueryBuilder.executeTakeFirst node_modules/kysely/dist/esm/query-builder/insert-query-builder.js:1122:26
+ ❯ InsertQueryBuilder.executeTakeFirstOrThrow node_modules/kysely/dist/esm/query-builder/insert-query-builder.js:1134:24
+ ❯ test/class-practice.integration.test.ts:38:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 skipped (12)
+   Start at  08:23:26
+   Duration  928ms (transform 320ms, setup 0ms, collect 563ms, tests 199ms, environment 0ms, prepare 66ms)

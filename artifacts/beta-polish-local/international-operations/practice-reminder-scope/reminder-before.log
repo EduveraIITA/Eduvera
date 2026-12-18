@@ -1,0 +1,65 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/attendance-reminder-clocks.integration.test.ts (2 tests | 2 failed) 5446ms
+   × attendance reminder operating clocks > reminds the exact daily register on the class campus date once 2258ms
+     → expected [] to deeply equal [ ObjectContaining{…} ]
+   × attendance reminder operating clocks > materializes the exact scheduled session and waits for its retained clock 3187ms
+     → expected [] to deeply equal [ ObjectContaining{…} ]
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/attendance-reminder-clocks.integration.test.ts > attendance reminder operating clocks > reminds the exact daily register on the class campus date once
+AssertionError: expected [] to deeply equal [ ObjectContaining{…} ]
+
+- Expected
++ Received
+
+- [
+-   ObjectContaining {
+-     "audience_user_ids": [
+-       "78ab31b8-131c-450c-a9bd-dc1a832469c8",
+-     ],
+-     "payload": ObjectContaining {
+-       "class_section_id": "afb562c5-36d8-41b4-baac-7ebddf2ef086",
+-       "date": "2026-12-17",
+-       "term_id": "727dc23d-906f-408f-ad7a-7948d8c82c0e",
+-     },
+-   },
+- ]
++ []
+
+ ❯ test/attendance-reminder-clocks.integration.test.ts:56:23
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/attendance-reminder-clocks.integration.test.ts > attendance reminder operating clocks > materializes the exact scheduled session and waits for its retained clock
+AssertionError: expected [] to deeply equal [ ObjectContaining{…} ]
+
+- Expected
++ Received
+
+- [
+-   ObjectContaining {
+-     "audience_user_ids": [
+-       "3505ea0e-c05c-4da8-9c0b-942f027f3f44",
+-     ],
+-     "payload": ObjectContaining {
+-       "class_section_id": "d30b0173-fea5-4b06-bea5-ec76bb94312f",
+-       "date": "2026-12-17",
+-       "term_id": "b1572a13-63ec-4b69-8339-ae18f6309a53",
+-     },
+-   },
+- ]
++ []
+
+ ❯ test/attendance-reminder-clocks.integration.test.ts:64:23
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  08:26:28
+   Duration  6.24s (transform 270ms, setup 0ms, collect 668ms, tests 5.45s, environment 0ms, prepare 40ms)

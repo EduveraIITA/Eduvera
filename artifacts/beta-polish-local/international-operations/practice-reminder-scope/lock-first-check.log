@@ -1,0 +1,5 @@
+> thatcampus-node-backend@1.0.0 simulation:conformance
+> node --import tsx scripts/verify-simulation-conformance.ts
+
+Simulation conformance audit failed:
+- safety:authenticated-class-practice points to a file with no executable test case.

@@ -1,0 +1,997 @@
+{
+  "capturedAt": "2026-12-18T02:36:12.977883+00:00",
+  "baseline": "818f7021e48c02585bc71a6da2a6b956e97d6802",
+  "scope": "Initial India-specific rule disposition, regional intervals and targeted class practice and reminder audit. Other baseline rules require their own owning-context audit.",
+  "currentCandidatePaths": 54,
+  "dispositionCounts": {
+    "deferred": 9,
+    "resolved": 22,
+    "retained": 33,
+    "open": 4
+  },
+  "reviewed": {
+    "backend/src/campus-lab-hosted/campus-lab-hosted.service.ts": {
+      "fixedIndiaZone": {
+        "baselineLines": [
+          103
+        ],
+        "currentLines": [
+          103
+        ],
+        "disposition": "deferred",
+        "reason": "Simulation/Campus Lab scope excluded by owner. Retain existing build compatibility."
+      }
+    },
+    "backend/src/campus-scenarios/campus-scenario.service.ts": {
+      "fixedIndiaZone": {
+        "baselineLines": [
+          415,
+          516
+        ],
+        "currentLines": [
+          415,
+          516
+        ],
+        "disposition": "deferred",
+        "reason": "Simulation/Campus Lab scope excluded by owner. Retain existing build compatibility."
+      }
+    },
+    "backend/src/company/company.service.ts": {
+      "fixedIndiaZone": {
+        "baselineLines": [
+          69
+        ],
+        "currentLines": [
+          82
+        ],
+        "disposition": "resolved",
+        "reason": "Reviewed operator clock is required for manual provisioning; Kolkata fallback remains only for legacy omission tied to an India-only UDISE/AISHE identity. Company geography receipt."
+      }
+    },
+    "backend/src/database/seed-departure.ts": {
+      "fixedIndiaZone": {
+        "baselineLines": [
+          7
+        ],
+        "currentLines": [
+          7
+        ],
+        "disposition": "retained",
+        "reason": "India-specific synthetic fixture dates, outside ordinary application clock resolution."
+      }
+    },
+    "backend/src/database/seed-operations.ts": {
+      "fixedIndiaZone": {
+        "baselineLines": [
+          51
+        ],
+        "currentLines": [
+          51
+        ],
+        "disposition": "retained",
+        "reason": "India-specific synthetic fixture dates, outside ordinary application clock resolution."
+      }
+    },
+    "backend/src/institution-setup/institution-setup.service.ts": {
+      "fixedIndiaZone": {
+        "baselineLines": [
+          61
+        ],
+        "currentLines": [],
+        "disposition": "resolved",
+        "reason": "No remaining match in current source; prior regional presentation, campus clock or class feed implementation replaced the baseline assumption. Verify related domain workflow evidence in the final matrix."
+      }
+    },
+    "backend/src/operations/payment-receipt.ts": {
+      "fixedIndiaZone": {
+        "baselineLines": [
+          36
+        ],
+        "currentLines": [
+          36
+        ],
+        "disposition": "retained",
+        "reason": "Existing INR-only Razorpay sandbox receipt retains explicit IST display. It does not choose a campus operational time zone."
+      }
+    },
+    "backend/src/school/class-updates.ts": {
+      "fixedIndiaZone": {
+        "baselineLines": [
+          19,
+          26,
+          40
+        ],
+        "currentLines": [],
+        "disposition": "resolved",
+        "reason": "No remaining match in current source; prior regional presentation, campus clock or class feed implementation replaced the baseline assumption. Verify related domain workflow evidence in the final matrix."
+      }
+    },
+    "mobile/src/features/AcademicProgrammeCatalogue.tsx": {
+      "fixedIndianLocale": {
+        "baselineLines": [],
+        "currentLines": [
+          79
+        ],
+        "disposition": "retained",
+        "reason": "Inspected current code: shared format fallback, selectable locales, IANA validation, or explicit offset label. Actual approved locale is used where available. Gate detail now uses destination campus format."
+      }
+    },
+    "mobile/src/features/AcademicScheduleScreen.tsx": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          81
+        ],
+        "currentLines": [
+          83
+        ],
+        "disposition": "retained",
+        "reason": "Inspected current code: shared format fallback, selectable locales, IANA validation, or explicit offset label. Actual approved locale is used where available. Gate detail now uses destination campus format."
+      }
+    },
+    "mobile/src/features/AccommodationScreen.tsx": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          76
+        ],
+        "currentLines": [
+          81
+        ],
+        "disposition": "retained",
+        "reason": "Inspected current code: shared format fallback, selectable locales, IANA validation, or explicit offset label. Actual approved locale is used where available. Gate detail now uses destination campus format."
+      }
+    },
+    "mobile/src/features/AssessmentsScreen.tsx": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          155
+        ],
+        "currentLines": [],
+        "disposition": "resolved",
+        "reason": "No remaining match in current source; prior regional presentation, campus clock or class feed implementation replaced the baseline assumption. Verify related domain workflow evidence in the final matrix."
+      }
+    },
+    "mobile/src/features/AttendanceLeaveScreen.tsx": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          30
+        ],
+        "currentLines": [],
+        "disposition": "resolved",
+        "reason": "No remaining match in current source; prior regional presentation, campus clock or class feed implementation replaced the baseline assumption. Verify related domain workflow evidence in the final matrix."
+      }
+    },
+    "mobile/src/features/AttendanceRecordsScreen.tsx": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          48
+        ],
+        "currentLines": [],
+        "disposition": "resolved",
+        "reason": "No remaining match in current source; prior regional presentation, campus clock or class feed implementation replaced the baseline assumption. Verify related domain workflow evidence in the final matrix."
+      }
+    },
+    "mobile/src/features/CalendarScreen.tsx": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          33
+        ],
+        "currentLines": [],
+        "disposition": "resolved",
+        "reason": "No remaining match in current source; prior regional presentation, campus clock or class feed implementation replaced the baseline assumption. Verify related domain workflow evidence in the final matrix."
+      }
+    },
+    "mobile/src/features/CampusTopologyScreen.tsx": {
+      "fixedIndianLocale": {
+        "baselineLines": [],
+        "currentLines": [
+          384
+        ],
+        "disposition": "retained",
+        "reason": "Inspected current code: shared format fallback, selectable locales, IANA validation, or explicit offset label. Actual approved locale is used where available. Gate detail now uses destination campus format."
+      }
+    },
+    "mobile/src/features/CareUI.tsx": {
+      "safetyOrPaymentScope": {
+        "baselineLines": [
+          12
+        ],
+        "currentLines": [],
+        "disposition": "resolved",
+        "reason": "No fixed emergency dial number; two-jurisdiction Student Care fixture verified local guidance and restricted-case access."
+      }
+    },
+    "mobile/src/features/EventEditor.tsx": {
+      "safetyOrPaymentScope": {
+        "baselineLines": [
+          61
+        ],
+        "currentLines": [
+          65
+        ],
+        "disposition": "retained",
+        "reason": "INR transaction units or Razorpay sandbox contract. Regional fee owner gates new charges; historic currency and exact receipt stay retained. Company initial foreign country integrated with the same guard."
+      }
+    },
+    "mobile/src/features/EventFields.tsx": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          13
+        ],
+        "currentLines": [
+          13
+        ],
+        "disposition": "retained",
+        "reason": "INR transaction units or Razorpay sandbox contract. Regional fee owner gates new charges; historic currency and exact receipt stay retained. Company initial foreign country integrated with the same guard."
+      },
+      "safetyOrPaymentScope": {
+        "baselineLines": [
+          13
+        ],
+        "currentLines": [
+          13
+        ],
+        "disposition": "retained",
+        "reason": "INR transaction units or Razorpay sandbox contract. Regional fee owner gates new charges; historic currency and exact receipt stay retained. Company initial foreign country integrated with the same guard."
+      }
+    },
+    "mobile/src/features/EventFinance.tsx": {
+      "safetyOrPaymentScope": {
+        "baselineLines": [
+          45
+        ],
+        "currentLines": [
+          45
+        ],
+        "disposition": "retained",
+        "reason": "INR transaction units or Razorpay sandbox contract. Regional fee owner gates new charges; historic currency and exact receipt stay retained. Company initial foreign country integrated with the same guard."
+      }
+    },
+    "mobile/src/features/FeeOnlineCheckout.tsx": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          28,
+          29
+        ],
+        "currentLines": [
+          28,
+          29
+        ],
+        "disposition": "retained",
+        "reason": "INR transaction units or Razorpay sandbox contract. Regional fee owner gates new charges; historic currency and exact receipt stay retained. Company initial foreign country integrated with the same guard."
+      },
+      "safetyOrPaymentScope": {
+        "baselineLines": [
+          28,
+          29
+        ],
+        "currentLines": [
+          28,
+          29
+        ],
+        "disposition": "retained",
+        "reason": "INR transaction units or Razorpay sandbox contract. Regional fee owner gates new charges; historic currency and exact receipt stay retained. Company initial foreign country integrated with the same guard."
+      }
+    },
+    "mobile/src/features/FeesArrangements.tsx": {
+      "safetyOrPaymentScope": {
+        "baselineLines": [
+          55
+        ],
+        "currentLines": [
+          55
+        ],
+        "disposition": "retained",
+        "reason": "INR transaction units or Razorpay sandbox contract. Regional fee owner gates new charges; historic currency and exact receipt stay retained. Company initial foreign country integrated with the same guard."
+      }
+    },
+    "mobile/src/features/FeesAuthoring.tsx": {
+      "safetyOrPaymentScope": {
+        "baselineLines": [
+          36,
+          46,
+          54
+        ],
+        "currentLines": [
+          36,
+          46,
+          54
+        ],
+        "disposition": "retained",
+        "reason": "INR transaction units or Razorpay sandbox contract. Regional fee owner gates new charges; historic currency and exact receipt stay retained. Company initial foreign country integrated with the same guard."
+      }
+    },
+    "mobile/src/features/FeesCommandPolicy.ts": {
+      "safetyOrPaymentScope": {
+        "baselineLines": [
+          9
+        ],
+        "currentLines": [
+          9
+        ],
+        "disposition": "retained",
+        "reason": "INR transaction units or Razorpay sandbox contract. Regional fee owner gates new charges; historic currency and exact receipt stay retained. Company initial foreign country integrated with the same guard."
+      }
+    },
+    "mobile/src/features/FeesElectiveReview.tsx": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          14
+        ],
+        "currentLines": [
+          14
+        ],
+        "disposition": "retained",
+        "reason": "INR transaction units or Razorpay sandbox contract. Regional fee owner gates new charges; historic currency and exact receipt stay retained. Company initial foreign country integrated with the same guard."
+      },
+      "safetyOrPaymentScope": {
+        "baselineLines": [
+          14
+        ],
+        "currentLines": [
+          14
+        ],
+        "disposition": "retained",
+        "reason": "INR transaction units or Razorpay sandbox contract. Regional fee owner gates new charges; historic currency and exact receipt stay retained. Company initial foreign country integrated with the same guard."
+      }
+    },
+    "mobile/src/features/FeesLegacy.tsx": {
+      "safetyOrPaymentScope": {
+        "baselineLines": [
+          18,
+          25
+        ],
+        "currentLines": [
+          18,
+          25
+        ],
+        "disposition": "retained",
+        "reason": "INR transaction units or Razorpay sandbox contract. Regional fee owner gates new charges; historic currency and exact receipt stay retained. Company initial foreign country integrated with the same guard."
+      }
+    },
+    "mobile/src/features/FeesScreen.tsx": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          50
+        ],
+        "currentLines": [
+          50
+        ],
+        "disposition": "retained",
+        "reason": "INR transaction units or Razorpay sandbox contract. Regional fee owner gates new charges; historic currency and exact receipt stay retained. Company initial foreign country integrated with the same guard."
+      },
+      "safetyOrPaymentScope": {
+        "baselineLines": [
+          34,
+          50
+        ],
+        "currentLines": [
+          34,
+          50
+        ],
+        "disposition": "retained",
+        "reason": "INR transaction units or Razorpay sandbox contract. Regional fee owner gates new charges; historic currency and exact receipt stay retained. Company initial foreign country integrated with the same guard."
+      }
+    },
+    "mobile/src/features/GateSharedVisitPolicy.ts": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          31
+        ],
+        "currentLines": [
+          31
+        ],
+        "disposition": "retained",
+        "reason": "Inspected current code: shared format fallback, selectable locales, IANA validation, or explicit offset label. Actual approved locale is used where available. Gate detail now uses destination campus format."
+      }
+    },
+    "mobile/src/features/InsightsScreen.tsx": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          21
+        ],
+        "currentLines": [],
+        "disposition": "resolved",
+        "reason": "No remaining match in current source; prior regional presentation, campus clock or class feed implementation replaced the baseline assumption. Verify related domain workflow evidence in the final matrix."
+      }
+    },
+    "mobile/src/features/ReportsScreen.tsx": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          26
+        ],
+        "currentLines": [],
+        "disposition": "resolved",
+        "reason": "No remaining match in current source; prior regional presentation, campus clock or class feed implementation replaced the baseline assumption. Verify related domain workflow evidence in the final matrix."
+      }
+    },
+    "mobile/src/features/SimulationHistory.tsx": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          29,
+          38
+        ],
+        "currentLines": [
+          29,
+          38
+        ],
+        "disposition": "deferred",
+        "reason": "Simulation/Campus Lab scope excluded by owner. Retain existing build compatibility."
+      }
+    },
+    "mobile/src/features/SimulationScreen.tsx": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          95
+        ],
+        "currentLines": [
+          95
+        ],
+        "disposition": "deferred",
+        "reason": "Simulation/Campus Lab scope excluded by owner. Retain existing build compatibility."
+      }
+    },
+    "mobile/src/features/assistant/conversation-presentation.ts": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          14
+        ],
+        "currentLines": [
+          14
+        ],
+        "disposition": "deferred",
+        "reason": "Assistant development was parked by owner; this is a conversation/result format."
+      }
+    },
+    "mobile/src/features/insights/CampusComparison.tsx": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          72
+        ],
+        "currentLines": [],
+        "disposition": "resolved",
+        "reason": "No remaining match in current source; prior regional presentation, campus clock or class feed implementation replaced the baseline assumption. Verify related domain workflow evidence in the final matrix."
+      }
+    },
+    "mobile/src/features/insights/InsightVisuals.tsx": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          9,
+          47
+        ],
+        "currentLines": [
+          58
+        ],
+        "disposition": "retained",
+        "reason": "Inspected current code: shared format fallback, selectable locales, IANA validation, or explicit offset label. Actual approved locale is used where available. Gate detail now uses destination campus format."
+      }
+    },
+    "mobile/src/features/insights/InstitutionInsights.tsx": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          21,
+          23
+        ],
+        "currentLines": [
+          27
+        ],
+        "disposition": "retained",
+        "reason": "INR transaction units or Razorpay sandbox contract. Regional fee owner gates new charges; historic currency and exact receipt stay retained. Company initial foreign country integrated with the same guard."
+      },
+      "safetyOrPaymentScope": {
+        "baselineLines": [
+          23
+        ],
+        "currentLines": [
+          27
+        ],
+        "disposition": "retained",
+        "reason": "INR transaction units or Razorpay sandbox contract. Regional fee owner gates new charges; historic currency and exact receipt stay retained. Company initial foreign country integrated with the same guard."
+      }
+    },
+    "mobile/src/lib/assistant-policy.ts": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          112,
+          136
+        ],
+        "currentLines": [
+          112,
+          136
+        ],
+        "disposition": "deferred",
+        "reason": "Assistant development was parked by owner; this is a conversation/result format."
+      },
+      "safetyOrPaymentScope": {
+        "baselineLines": [
+          112
+        ],
+        "currentLines": [
+          112
+        ],
+        "disposition": "deferred",
+        "reason": "Assistant development was parked by owner; this is a conversation/result format."
+      }
+    },
+    "mobile/src/lib/browser-temporal.ts": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          34,
+          66
+        ],
+        "currentLines": [
+          34,
+          66
+        ],
+        "disposition": "retained",
+        "reason": "Inspected current code: shared format fallback, selectable locales, IANA validation, or explicit offset label. Actual approved locale is used where available. Gate detail now uses destination campus format."
+      }
+    },
+    "mobile/src/lib/campus-published-operations.ts": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          158,
+          196
+        ],
+        "currentLines": [
+          158,
+          196
+        ],
+        "disposition": "deferred",
+        "reason": "Virtual Campus operations map surface was parked. Current remaining fixed number formatting belongs to that visual surface."
+      }
+    },
+    "mobile/src/lib/campus-time-range.ts": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          13,
+          14,
+          15
+        ],
+        "currentLines": [
+          13,
+          14,
+          15
+        ],
+        "disposition": "resolved",
+        "reason": "Exam day and amendment use the current venue preference with institution fallback; residential outings use the approved institution format because the owner retains the institution clock. Legacy default and repeated-time offsets preserved."
+      }
+    },
+    "mobile/src/lib/event-policy.ts": {
+      "safetyOrPaymentScope": {
+        "baselineLines": [
+          14,
+          48,
+          71
+        ],
+        "currentLines": [
+          14,
+          48,
+          71
+        ],
+        "disposition": "retained",
+        "reason": "INR transaction units or Razorpay sandbox contract. Regional fee owner gates new charges; historic currency and exact receipt stay retained. Company initial foreign country integrated with the same guard."
+      }
+    },
+    "mobile/src/lib/event-presentation.ts": {
+      "fixedIndianLocale": {
+        "baselineLines": [],
+        "currentLines": [
+          9
+        ],
+        "disposition": "retained",
+        "reason": "Inspected current code: shared format fallback, selectable locales, IANA validation, or explicit offset label. Actual approved locale is used where available. Gate detail now uses destination campus format."
+      }
+    },
+    "mobile/src/lib/fee-checkout-policy.ts": {
+      "safetyOrPaymentScope": {
+        "baselineLines": [
+          3,
+          15
+        ],
+        "currentLines": [
+          3,
+          15
+        ],
+        "disposition": "retained",
+        "reason": "INR transaction units or Razorpay sandbox contract. Regional fee owner gates new charges; historic currency and exact receipt stay retained. Company initial foreign country integrated with the same guard."
+      }
+    },
+    "mobile/src/lib/institution-first-setup.ts": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          100
+        ],
+        "currentLines": [
+          138,
+          158
+        ],
+        "disposition": "retained",
+        "reason": "Inspected current code: shared format fallback, selectable locales, IANA validation, or explicit offset label. Actual approved locale is used where available. Gate detail now uses destination campus format."
+      }
+    },
+    "mobile/src/lib/native-calendar.ts": {
+      "fixedIndianLocale": {
+        "baselineLines": [],
+        "currentLines": [
+          92,
+          93
+        ],
+        "disposition": "retained",
+        "reason": "Inspected current code: shared format fallback, selectable locales, IANA validation, or explicit offset label. Actual approved locale is used where available. Gate detail now uses destination campus format."
+      }
+    },
+    "mobile/src/lib/native-insights.ts": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          8
+        ],
+        "currentLines": [],
+        "disposition": "resolved",
+        "reason": "No remaining match in current source; prior regional presentation, campus clock or class feed implementation replaced the baseline assumption. Verify related domain workflow evidence in the final matrix."
+      }
+    },
+    "mobile/src/lib/published-marksheet.ts": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          38
+        ],
+        "currentLines": [
+          38
+        ],
+        "disposition": "retained",
+        "reason": "Issued-document footer deliberately retains existing UTC release-date convention and stable print wording. Current on-screen result displays honor regional format; print re-render must not shift historical publication date."
+      }
+    },
+    "mobile/src/lib/simulation-policy.ts": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          23
+        ],
+        "currentLines": [
+          23
+        ],
+        "disposition": "deferred",
+        "reason": "Simulation/Campus Lab scope excluded by owner. Retain existing build compatibility."
+      }
+    },
+    "mobile/src/lib/workspace-labels.ts": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          51,
+          67,
+          82
+        ],
+        "currentLines": [
+          3,
+          4,
+          57,
+          73,
+          88
+        ],
+        "disposition": "retained",
+        "reason": "Inspected current code: shared format fallback, selectable locales, IANA validation, or explicit offset label. Actual approved locale is used where available. Gate detail now uses destination campus format."
+      }
+    },
+    "mobile/src/ui/CalendarMonthGrid.tsx": {
+      "fixedIndianLocale": {
+        "baselineLines": [
+          23
+        ],
+        "currentLines": [],
+        "disposition": "resolved",
+        "reason": "Inspected current code: shared format fallback, selectable locales, IANA validation, or explicit offset label. Actual approved locale is used where available. Gate detail now uses destination campus format."
+      }
+    },
+    "backend/src/school/class-practice.service.ts": {
+      "termTable": {
+        "baselineLines": [
+          95,
+          118,
+          213,
+          232,
+          296
+        ],
+        "disposition": "resolved",
+        "reason": "Exact teaching calendar, calendar ID and current class date used by list and publish; existing private source reads keep saved term identity.",
+        "currentLines": [
+          103,
+          126,
+          221,
+          241,
+          307
+        ]
+      },
+      "yearKey": {
+        "baselineLines": [
+          65,
+          214,
+          233
+        ],
+        "disposition": "resolved",
+        "reason": "Year text is compared alongside the exact calendar and teaching purpose; named-calendar and cross-date regressions before and after.",
+        "currentLines": [
+          72,
+          222,
+          242
+        ]
+      },
+      "termId": {
+        "baselineLines": [
+          80,
+          95,
+          97,
+          107,
+          116,
+          118,
+          186,
+          217,
+          232,
+          243,
+          256,
+          262,
+          279,
+          314,
+          324
+        ],
+        "disposition": "resolved",
+        "reason": "Existing practice and learner records retain exact term and enrollment IDs; new publication scopes the chosen term.",
+        "currentLines": [
+          87,
+          103,
+          105,
+          115,
+          124,
+          126,
+          194,
+          226,
+          241,
+          254,
+          267,
+          273,
+          290,
+          325,
+          335
+        ]
+      }
+    },
+    "backend/src/school/school-event.service.ts": {
+      "termTable": {
+        "baselineLines": [
+          569,
+          685
+        ],
+        "disposition": "resolved",
+        "reason": "Daily reminder query selects the class calendar and teaching term. Scheduled reminders use effective dated schedule plus active teaching period.",
+        "currentLines": [
+          574,
+          692,
+          702
+        ]
+      },
+      "yearKey": {
+        "baselineLines": [
+          572
+        ],
+        "disposition": "resolved",
+        "reason": "Daily scanner requires matching exact calendar and year; no year-only selection remains in daily reminder scan.",
+        "currentLines": [
+          575,
+          704
+        ]
+      },
+      "termId": {
+        "baselineLines": [
+          336,
+          366,
+          432,
+          469,
+          471,
+          483,
+          563,
+          591,
+          596,
+          628,
+          649,
+          694,
+          697,
+          707,
+          732,
+          788
+        ],
+        "disposition": "resolved",
+        "reason": "Both archival reminder paths carry exact term/source identity and suppress already migrated activity contexts.",
+        "currentLines": [
+          338,
+          368,
+          434,
+          471,
+          473,
+          485,
+          565,
+          595,
+          600,
+          632,
+          653,
+          697,
+          702,
+          709,
+          712,
+          720,
+          727,
+          747,
+          803
+        ]
+      },
+      "calendarExceptions": {
+        "baselineLines": [
+          582,
+          689
+        ],
+        "disposition": "resolved",
+        "reason": "Institution-wide calendar exceptions retain their scoped role. Effective timetable supplies site closures, with no reminder for a cancelled period.",
+        "currentLines": [
+          586,
+          694
+        ]
+      },
+      "institutionClockCandidate": {
+        "baselineLines": [
+          564,
+          570,
+          574,
+          579,
+          584,
+          589,
+          597,
+          680,
+          686,
+          691
+        ],
+        "disposition": "resolved",
+        "reason": "Daily current civil date comes from primary class campus; scheduled clock from exact effective period. Institution cutoff fallback and legacy period clock remain explicit.",
+        "currentLines": []
+      }
+    },
+    "backend/src/campus-events/campus-events.service.ts": {
+      "termTable": {
+        "baselineLines": [
+          564,
+          646,
+          1269
+        ],
+        "disposition": "open",
+        "reason": "New class tests are explicitly refused in Events and routed to Assessments; remaining legacy draft edit path reviewed but has old year-only and institution-clock class-test validation.",
+        "currentLines": [
+          594,
+          676,
+          1306
+        ]
+      },
+      "yearKey": {
+        "baselineLines": [
+          565
+        ],
+        "disposition": "open",
+        "reason": "Legacy draft validation still uses year-only matching; requires compatibility review before treating all class test callers as covered.",
+        "currentLines": [
+          595
+        ]
+      },
+      "institutionClockCandidate": {
+        "baselineLines": [
+          217,
+          224,
+          523,
+          524,
+          555,
+          556,
+          557,
+          558,
+          560,
+          562,
+          567,
+          569,
+          573,
+          574,
+          619,
+          649,
+          650,
+          873,
+          1278,
+          1279,
+          1714,
+          1716,
+          1857,
+          2018,
+          2020,
+          2193
+        ],
+        "disposition": "open",
+        "reason": "Current Events creation uses reviewed venue clock. Legacy class-test edit and authority path requires further review.",
+        "currentLines": [
+          224,
+          231,
+          553,
+          554,
+          585,
+          586,
+          587,
+          588,
+          590,
+          592,
+          597,
+          599,
+          603,
+          604,
+          649,
+          679,
+          680,
+          905,
+          1315,
+          1316,
+          1782,
+          1784,
+          1925,
+          2086,
+          2088,
+          2261
+        ]
+      }
+    },
+    "backend/src/staff-operations/staff-operations.service.ts": {
+      "yearKey": {
+        "baselineLines": [
+          77,
+          827,
+          829,
+          849,
+          969,
+          973,
+          974,
+          995,
+          996,
+          1000,
+          1587,
+          1600,
+          1619,
+          1681,
+          1684,
+          1711
+        ],
+        "disposition": "open",
+        "reason": "Staff leave policies are institution-owned, but workspace default chooses a teaching term across all calendars. Review ambiguity and leave-policy choice before closure.",
+        "currentLines": [
+          79,
+          897,
+          900,
+          920,
+          1045,
+          1049,
+          1050,
+          1071,
+          1072,
+          1076,
+          1663,
+          1676,
+          1695,
+          1758,
+          1761,
+          1788
+        ]
+      }
+    }
+  },
+  "unreviewedRules": [
+    "termTable",
+    "calendarExceptions",
+    "yearKey",
+    "termId",
+    "institutionClockCandidate",
+    "yearKey",
+    "termId",
+    "operatingLocale",
+    "dateLabel",
+    "fixedInstitutionWords",
+    "calendarWidget"
+  ]
+}

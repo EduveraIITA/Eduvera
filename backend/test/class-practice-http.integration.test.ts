@@ -19,17 +19,25 @@ type Progress = { progress: { total: number; completed: number }; thread?: Array
 describe.runIf(enabled)("class practice across real authenticated teacher/learner/guardian HTTP", () => {
   beforeAll(() => app.start(sourceUrl), 30_000);
   afterAll(async () => { await app.stop(); await database.destroy(); }, 10_000);
-  it("publishes, reports completion, asks privately, replies and reopens without Attendance authority", async () => {
+  async function exercisePractice(namedCalendar: boolean) {
     // Explicit fictional identity/role configuration; not signup/invitation acceptance.
     // Every operational action and read below uses the ordinary guarded HTTP APIs.
     const password = `Practice-${randomUUID()}!`, passwordHash = await hashPassword(password);
-    const f = await createClassPracticeFixture(database as DatabaseService, { passwordHash });
+    const f = await createClassPracticeFixture(database as DatabaseService, { passwordHash, namedCalendar });
     const teacher = app.session(), learner = app.session(), guardian = app.session(), otherLearner = app.session(), otherTeacher = app.session(), owner = app.session();
     for (const [session, actor] of [[teacher, f.teacher], [learner, f.learner.actor], [guardian, f.guardian],
       [otherLearner, f.secondLearner.actor], [otherTeacher, f.otherTeacher], [owner, f.owner]] as const) await session.login(actor.email, password, f.schoolId);
     const listPath = `/api/v1/learning/practice/?class_section_id=${f.classId}`;
     expect((await app.session().request(listPath)).status).toBe(401);
-    expect((await teacher.json<{ can_publish: boolean }>(listPath)).can_publish).toBe(true);
+    if (namedCalendar) {
+      const own = await database.selectFrom("academic_terms").select(["academic_year", "name", "starts_on", "ends_on", "attendance_threshold"]).where("id", "=", f.termId).executeTakeFirstOrThrow();
+      const otherCalendar = await database.insertInto("academic_calendars").values({ school_id: f.schoolId, name: "Parallel programme calendar" }).returning("id").executeTakeFirstOrThrow();
+      const other = await database.insertInto("academic_terms").values({ ...own, school_id: f.schoolId, calendar_id: otherCalendar.id, is_active: true }).returning("id").executeTakeFirstOrThrow();
+      expect((await teacher.request("/api/v1/learning/practice/", "POST", f.input({ term_id: other.id }))).status).toBe(400);
+    }
+    const list = await teacher.json<{ can_publish: boolean; terms: {id: string}[] }>(listPath);
+    expect(list.can_publish).toBe(true);
+    expect(list.terms.map(term => term.id)).toEqual([f.termId]);
     for (const session of [owner, otherTeacher, learner]) expect((await session.request(listPath)).status).toBe(403);
     const input = f.input();
     expect((await teacher.request("/api/v1/learning/practice/", "POST", input, false)).status).toBe(403);
@@ -63,5 +71,7 @@ describe.runIf(enabled)("class practice across real authenticated teacher/learne
     expect(await learner.json<Diary>(diaryPath)).toMatchObject({ completed: false });
     expect(await teacher.json<Progress>(detailPath)).toMatchObject({ progress: { total: 2, completed: 0 } });
     expect(await database.selectFrom("attendance_registers").select("id").where("school_id", "=", f.schoolId).execute()).toHaveLength(0);
-  }, 90_000);
+  }
+  it("publishes, reports completion, asks privately, replies and reopens without Attendance authority", () => exercisePractice(false), 90_000);
+  it("keeps the same workflow inside the exact named teaching calendar", () => exercisePractice(true), 90_000);
 });

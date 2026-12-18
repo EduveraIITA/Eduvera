@@ -19,7 +19,7 @@ export function classPracticeServices(db: DatabaseService) {
 }
 
 /** Synthetic explicit identity/assignment setup, not evidence of invitation onboarding. Never resets or migrates. */
-export async function createClassPracticeFixture(db: DatabaseService, options: { passwordHash?: string } = {}) {
+export async function createClassPracticeFixture(db: DatabaseService, options: { passwordHash?: string; namedCalendar?: boolean } = {}) {
   const context = classPracticeServices(db), suffix = randomUUID(), date = new Date().toISOString().slice(0, 10);
   const account = (name: string, role: UserRole) => db.insertInto("users").values({ username: `practice-${name}-${suffix}`,
     email: `practice-${name}-${suffix}@example.test`, password_hash: options.passwordHash ?? "isolated-test-only",
@@ -29,9 +29,10 @@ export async function createClassPracticeFixture(db: DatabaseService, options: {
   const schoolId = await db.transaction().execute(tx => new ProgressiveWorkspaceProvisioner(context.core).createForAccount(tx, founder, "UTC"));
   const actor = (value: typeof founder): AuthUser => ({ ...value, active_school_id: schoolId });
   const owner = actor(founder);
-  const term = (await sql<{ id: string }>`INSERT INTO academic_terms(school_id,academic_year,name,starts_on,ends_on,attendance_threshold,is_active)
-    VALUES(${schoolId}::uuid,'2026-27','Practice term',${date}::date-90,${date}::date+90,85,true) RETURNING id`.execute(db)).rows[0]!;
-  const section = await db.insertInto("class_sections").values({ school_id: schoolId, academic_year: "2026-27", grade: "7", section: "A" }).returning("id").executeTakeFirstOrThrow();
+  const calendarId = options.namedCalendar ? (await db.insertInto("academic_calendars").values({ school_id: schoolId, name: "Class teaching calendar" }).returning("id").executeTakeFirstOrThrow()).id : null;
+  const term = (await sql<{ id: string }>`INSERT INTO academic_terms(school_id,calendar_id,academic_year,name,starts_on,ends_on,attendance_threshold,is_active)
+    VALUES(${schoolId}::uuid,${calendarId}::uuid,'2026-27','Practice term',${date}::date-90,${date}::date+90,85,true) RETURNING id`.execute(db)).rows[0]!;
+  const section = await db.insertInto("class_sections").values({ school_id: schoolId, calendar_id: calendarId, academic_year: "2026-27", grade: "7", section: "A" }).returning("id").executeTakeFirstOrThrow();
   const makeLearner = async (name: string, roll: number) => {
     const value = await account(name, "student");
     await db.insertInto("school_memberships").values({ school_id: schoolId, user_id: value.id, role: "student" }).execute();

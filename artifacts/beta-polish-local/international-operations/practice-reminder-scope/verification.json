@@ -1,0 +1,36 @@
+{
+  "baseline": "7b534d76e6795d2975ccc045b5220923c16fedf3",
+  "scope": "Ordinary isolated PostgreSQL and compiled application. Simulation runtime, interface translation, deployments and device update deferred.",
+  "changes": [
+    "Class practice exact teaching-calendar admission and primary campus civil date for term, enrollment, current progress and audience. Institution authority dates kept.",
+    "Daily archival attendance reminders resolve the current class placement and exact calendar. Session archival scan uses effective dated period clock, exact stored register and current covered teacher, and does not remind a future or cancelled lesson. Active canonical attendance contexts continue excluding archival reminders."
+  ],
+  "before": {
+    "practice": "practice-before.log",
+    "reminders": "reminder-before.log",
+    "outcome": "Real named-calendar picker included parallel teaching and grading periods; both reminder scans missed their target on the other campus civil date. First test fixture error retained separately."
+  },
+  "verification": {
+    "focusedBackend": {
+      "passed": 17,
+      "skipped": 1,
+      "skipScope": "Simulation-only class-practice test",
+      "log": "focused-tests.log"
+    },
+    "compiledHttp": {
+      "passed": 2,
+      "log": "compiled-http.log",
+      "notes": "Legacy and named-calendar authorized teacher/learner/guardian workflows; named calendar rejects a parallel teaching term in the HTTP publication. An initial invocation skipped because its explicit HTTP flag was missing; the corrected invocation passed."
+    },
+    "build": "passed",
+    "backendTypecheck": "passed",
+    "standardBuildRevision": 664,
+    "mobile": "No frontend production source changed; latest full mobile evidence remains 2,428 tests and platform exports at 7b534d7. No native runtime in this increment.",
+    "preview8082": "HTTP 200, separate tester preview; backend not deployed."
+  },
+  "sourceAudit": "source-map-disposition.json",
+  "remaining": [
+    "Legacy Events draft class-test amendment path and institution leave policy default selection need owner-context review.",
+    "Other source candidate rule audits and final acceptance reconciliation."
+  ]
+}

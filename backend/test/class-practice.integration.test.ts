@@ -29,6 +29,32 @@ describe.skipIf(!enabled)("class practice native publication and reported comple
     expect((await f.practice.list(f.teacher, f.classId)).class_section).toEqual({ id: f.classId, label: 'JEE Dropper Batch A' });
     await expect(f.practice.list(f.otherTeacher, f.classId)).rejects.toThrow('assignment');
   });
+  it("uses the class teaching calendar and local operating date while keeping the exact practice audience", async () => {
+    const f = await createClassPracticeFixture(db, { namedCalendar: true });
+    const term = await db.selectFrom("academic_terms").select(["calendar_id", "academic_year", "name", "starts_on", "ends_on", "attendance_threshold"])
+      .where("id", "=", f.termId).executeTakeFirstOrThrow();
+    const calendar = await db.insertInto("academic_calendars").values({ school_id: f.schoolId, name: "Parallel college calendar" }).returning("id").executeTakeFirstOrThrow();
+    const parallel = await db.insertInto("academic_terms").values({ ...term, school_id: f.schoolId, calendar_id: calendar.id, is_active: true }).returning("id").executeTakeFirstOrThrow();
+    const grading = await db.insertInto("academic_terms").values({ ...term, school_id: f.schoolId, period_kind: "grading", name: "Marking window", is_active: true }).returning("id").executeTakeFirstOrThrow();
+    const nextDay = new Date(Date.parse(f.date) + 2 * 86_400_000).toISOString().slice(0, 10);
+    const instant = new Date(Date.parse(f.date) + 86_400_000 + 12 * 3_600_000).toISOString();
+    const campus = await db.insertInto("institution_campuses").values({ school_id: f.schoolId, campus_type: "branch", name: "Pacific campus", code: "PACIFIC", timezone: "Pacific/Kiritimati", created_by: f.owner.id, updated_by: f.owner.id }).returning("id").executeTakeFirstOrThrow();
+    await db.insertInto("class_campus_placements").values({ school_id: f.schoolId, class_section_id: f.classId, campus_id: campus.id, assigned_by: f.owner.id, effective_from: nextDay, effective_until: null }).execute();
+    await db.updateTable("enrollments").set({ enrolled_on: nextDay }).where("student_id", "=", f.secondLearner.id).execute();
+    const clock = createLiveExecutionEnvironment({ institution_id: f.schoolId, clock: {now: () => new Date(instant), nowIso: () => instant} });
+    await executionEnvironmentStorage.run(clock, async () => {
+      const list = await f.practice.list(f.teacher, f.classId);
+      expect(list.terms.map(row => row.id)).toEqual([f.termId]);
+      expect(list).toMatchObject({ timezone: "Pacific/Kiritimati", today: nextDay });
+      await expect(f.practice.publish(f.teacher, f.input({ term_id: parallel.id, date: nextDay }))).rejects.toThrow("current term");
+      await expect(f.practice.publish(f.teacher, f.input({ term_id: grading.id, date: nextDay }))).rejects.toThrow("current term");
+      const accepted = await f.practice.publish(f.teacher, f.input({ date: nextDay }));
+      expect((await f.practice.detail(f.teacher, accepted.id, f.classId)).progress).toMatchObject({ total: 2 });
+      expect(await f.school.exactDiaryItem(f.secondLearner.actor, accepted.id, f.secondLearner.id)).toMatchObject({ completed: false });
+      const event = await db.selectFrom("event_outbox").select("audience_user_ids").where("school_id", "=", f.schoolId).where("aggregate_id", "=", accepted.id).executeTakeFirstOrThrow();
+      expect(event.audience_user_ids).toContain(f.secondLearner.actor.id);
+    });
+  });
   it("publishes immutable text once, opens an older exact source and completes/reopens without acknowledgement", async () => {
     const f = await createClassPracticeFixture(db), input = f.input({ date: new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10) });
     const accepted = await f.practice.publish(f.teacher, input);

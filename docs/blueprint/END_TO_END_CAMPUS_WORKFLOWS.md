@@ -320,7 +320,11 @@ a re-moderated identifiable release and reply without erasing the prior publicat
 The next teaching increment is an immutable text practice item, not a file/group
 submission LMS. An explicitly authorized teacher publishes a title, instructions,
 date and optional due date to one existing class/term, opens the exact item and
-sees **current class · reported completion**. Its learner or current guardian can
+sees **current class · reported completion**. New practice selects only the
+class’s teaching calendar, including the legacy unnamed calendar where used.
+Current term, enrollment and practice dates use the effective primary campus
+clock with institution fallback. Staff authority dates retain the institution
+clock. Its learner or current guardian can
 report done, reopen and ask a private question. The source author can reply in
 that same learner/item thread while their current authority remains valid. Done
 is not submitted, graded, verified, read or acknowledged; a reply is not automatic
