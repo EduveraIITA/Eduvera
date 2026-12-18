@@ -25,7 +25,7 @@ const raw = (source: ActivityOccurrence["source"]): Record<string, unknown> => (
   source_ref: `${source}-ref`, source_revision: 1, title: `Fictional ${source}`, purpose: "teaching",
   local_date: "2026-10-26", starts_at: "2026-10-26T08:00:00.000Z", ends_at: "2026-10-26T09:00:00.000Z",
   timezone: "UTC", space_id: null, attendance_mode: "none", context_kind: "academic_class", context_ref: "class",
-  term_id: "term", subject_id: null, scheduled_teacher_id: "teacher", period_number: 1, state: "expected", revision: 1,
+  term_id: "term", subject_id: null, scheduled_teacher_id: "teacher", teacher_person_id: "teacher-person", period_number: 1, state: "expected", revision: 1,
   recorder_person_id: null, reviewer_person_id: null, location_kind: "unspecified", location_label: "", location_url: "", gap: false,
 });
 
@@ -63,7 +63,7 @@ describe("canonical occurrence source scoping", () => {
       const result = await engine.expand(db as never, "school", "2026-10-25", "2026-11-02");
       expect(result.map(item => item.source).sort()).toEqual(["academic", "activity", "event", "examination"]);
       expect(activityPeople).toHaveBeenCalledOnce();
-      expect(academicPeople).toHaveBeenCalledWith(db, "school", "class", "term", "2026-10-26", "teacher", "2026-10-26T08:00:00.000Z");
+      expect(academicPeople).toHaveBeenCalledWith(db, "school", "class", "term", "2026-10-26", "teacher", "2026-10-26T08:00:00.000Z", "teacher-person");
       expect(queries).toHaveLength(4);
       expect(queries[0]).toContain("WHERE true AND school.id=");
       expect(queries[0]).toContain("gap FROM academic");

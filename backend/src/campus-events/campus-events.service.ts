@@ -19,6 +19,7 @@ import { DatabaseService } from "../database/database.service.js";
 import type { Database } from "../database/types.js";
 import { assertActiveSchoolStaffMember, effectiveSchoolAccess } from "../roles/authorization.js";
 import { SchoolEventService } from "../school/school-event.service.js";
+import { eventDutyStaffRows } from "./event-duty-availability.js";
 import { eventActorConsentAuthority, eventConsentDecisionAuthorityActive, eventFamilyResponseOpen } from "./family-event-response-policy.js";
 import { eventSessionAttendanceHref, eventWorkHref, relationshipEventHref } from "../workspace/canonical-application-links.js";
 import { OwnedParticipationBridge, type OwnedParticipationContext, type OwnedParticipationPerson } from "../attendance/owned-participation-bridge.service.js";
@@ -1333,15 +1334,7 @@ export class CampusEventsService {
   private async scheduledEventStaff(db: Transaction<Database>, event: EventRow, startsAt: string): Promise<OwnedPlanPerson[]> {
     // Organizer grants include the draft creator. The on-site roles declare
     // attendance taking or duty and therefore reserve the person for the session.
-    const rows = (await sql<{ user_id: string; person_id: string | null; label: string; person_revision: number; source_revision: number }>`
-      SELECT DISTINCT staff.user_id,person.id AS person_id,
-        concat_ws(' ',person.first_name,person.last_name) AS label,person.revision AS person_revision,
-        staff.access_revision AS source_revision
-      FROM campus_event_staff staff
-      LEFT JOIN LATERAL campus_model_current_account_endpoints(staff.school_id,staff.user_id,${startsAt}::timestamptz) endpoint ON true
-      LEFT JOIN school_people person ON person.school_id=staff.school_id AND person.id=endpoint.person_id AND person.retired_at IS NULL
-      WHERE staff.school_id=${event.school_id}::uuid AND staff.event_id=${event.id}::uuid
-        AND staff.role IN ('duty_staff','attendance_taker') ORDER BY staff.user_id,person_id`.execute(db)).rows;
+    const rows = (await eventDutyStaffRows(event.school_id,event.id,startsAt).execute(db)).rows;
     const seen = new Set<string>();
     return rows.map(row => {
       if (!row.person_id || seen.has(row.user_id))

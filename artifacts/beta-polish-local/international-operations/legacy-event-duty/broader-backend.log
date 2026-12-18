@@ -1,0 +1,101 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/staff-operations.integration.test.ts (19 tests) 18676ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > onboards an existing account only after exact-person invitation acceptance without creating another account  703ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > configures school leave policy and enforces role boundaries  366ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > enables review delivery only through the current holder and reconfirms changed authority without creating powers  467ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > submits, exposes timetable impact, approves and updates the balance  2321ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > offers scoped responsibilities and closes the leave coverage loop  1228ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > withdraws offers when a linked profile leaves active service and preserves an exact revocation outcome  692ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > creates a genuine custom role, grants scoped access and updates/revokes it  688ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > changes native assignment access without a second eligibility record and prevents stale edits or timetable resurrection  584ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > exposes, saves and assigns gate access to an existing staff member with immediate revocation  568ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > checks replacement conflicts on both sides of campus midnight when offering and accepting cover  6224ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > delivers a configured cover offer to the available staff account and records its exact response  2778ms
+ ✓ test/unified-activity-planning.integration.test.ts (23 tests) 10631ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > keeps a class’s exact teaching roster when the same class is also selected as a group  468ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > publishes no-account overnight activity, replays commands, rejects person conflicts and preserves cancelled history  487ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > prepares a dated replacement and publishes atomically without changing the earlier plan or occurrence  755ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > uses the same person conflict engine against the existing academic effective timetable  441ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > does not erase an ongoing overnight occurrence when a dated change starts the following day  654ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > publishes disjoint temporary windows on a resumed recurring base without overlapping or erasing earlier lineage  887ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > hydrates a retained horizon in bounded reads without changing its roster, appointments or core replay  302ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > routes the original academic editor through the gateway and the shared cross-purpose conflict engine  2739ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > filters retained cancelled occurrences before calendar totals and stable page boundaries  616ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > checks a full weekly cycle when a frozen group member joins beyond the persisted month  310ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > cancels all retained future expectations including an independently extended occurrence500 days away  352ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > supersedes a retained far-future expectation without erasing its original publication basis  551ms
+ ✓ test/owned-event-exam-participation.integration.test.ts (6 tests) 10005ms
+   ✓ event and examination owning contexts use one accepted participation writer > prepares event authority before audience mutations, retains semantic refusals and rolls back unexpected projection failure  978ms
+   ✓ event and examination owning contexts use one accepted participation writer > keeps event consent/readiness, check-in/out and lock/reopen rules while accepting only in the kernel  2476ms
+   ✓ event and examination owning contexts use one accepted participation writer > keeps one examiner per person despite multiple memberships and requires an independent moderator  1612ms
+   ✓ event and examination owning contexts use one accepted participation writer > prepares examination scheduling before candidate freeze and shares conflicts without making invigilators candidates  2230ms
+   ✓ event and examination owning contexts use one accepted participation writer > uses frozen examination candidates, preserves left-early and rejects offered-only invigilators and future observations  1546ms
+   ✓ event and examination owning contexts use one accepted participation writer > imports an existing accepted event source without inventing an observation and retains the old signer/history  1162ms
+ ✓ test/campus-event-window-http.integration.test.ts (2 tests) 10726ms
+   ✓ Campus event attendance windows through authenticated HTTP > applies the exact appointment, event location and saved window to permission and Work  8560ms
+   ✓ Campus event attendance windows through authenticated HTTP > delegates observation timing alone and revokes replay with the campus appointment  1478ms
+ ✓ test/campus-event-authorization.integration.test.ts (1 test) 879ms
+   ✓ SchoolEventService campus_event.updated replay authorization > uses the current event roster, staff duties and guardian relationship  875ms
+ ✓ test/unified-activity-planning.test.ts (6 tests) 7ms
+ ❯ test/activity-occurrence-source.test.ts (4 tests | 1 failed) 7ms
+   ✓ canonical occurrence source scoping > short-circuits academic SQL and never reads academic or owned event/exam rosters for the activity-only contribution 3ms
+   × canonical occurrence source scoping > keeps academic, activity, event and exam expansion available by default 4ms
+     → expected "academicPeople" to be called with arguments: [ Kysely{}, 'school', 'class', …(4) ]
+
+Received:
+
+  1st academicPeople call:
+
+@@ -4,6 +4,7 @@
+    "class",
+    "term",
+    "2026-10-26",
+    "teacher",
+    "2026-10-26T08:00:00.000Z",
++   undefined,
+  ]
+
+
+Number of calls: 1
+
+   ✓ canonical occurrence source scoping > forwards the optional source through the same retain/project service path (undefined) 0ms
+   ✓ canonical occurrence source scoping > forwards the optional source through the same retain/project service path ({"source":"activity"}) 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/activity-occurrence-source.test.ts > canonical occurrence source scoping > keeps academic, activity, event and exam expansion available by default
+AssertionError: expected "academicPeople" to be called with arguments: [ Kysely{}, 'school', 'class', …(4) ]
+
+Received:
+
+  1st academicPeople call:
+
+@@ -4,6 +4,7 @@
+    "class",
+    "term",
+    "2026-10-26",
+    "teacher",
+    "2026-10-26T08:00:00.000Z",
++   undefined,
+  ]
+
+
+Number of calls: 1
+
+ ❯ test/activity-occurrence-source.test.ts:66:30
+     64|       expect(result.map(item => item.source).sort()).toEqual(["academi…
+     65|       expect(activityPeople).toHaveBeenCalledOnce();
+     66|       expect(academicPeople).toHaveBeenCalledWith(db, "school", "class…
+       |                              ^
+     67|       expect(queries).toHaveLength(4);
+     68|       expect(queries[0]).toContain("WHERE true AND school.id=");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 6 passed (7)
+      Tests  1 failed | 60 passed (61)
+   Start at  05:45:34
+   Duration  52.90s (transform 503ms, setup 0ms, collect 1.37s, tests 50.93s, environment 0ms, prepare 134ms)

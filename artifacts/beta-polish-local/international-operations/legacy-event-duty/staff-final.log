@@ -1,0 +1,19 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/staff-operations.integration.test.ts (19 tests) 14050ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > onboards an existing account only after exact-person invitation acceptance without creating another account  1254ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > enables review delivery only through the current holder and reconfirms changed authority without creating powers  637ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > submits, exposes timetable impact, approves and updates the balance  561ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > offers scoped responsibilities and closes the leave coverage loop  735ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > withdraws offers when a linked profile leaves active service and preserves an exact revocation outcome  867ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > creates a genuine custom role, grants scoped access and updates/revokes it  571ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > changes native assignment access without a second eligibility record and prevents stale edits or timetable resurrection  369ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > exposes, saves and assigns gate access to an existing staff member with immediate revocation  409ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > checks replacement conflicts on both sides of campus midnight when offering and accepting cover  4605ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > delivers a configured cover offer to the available staff account and records its exact response  1878ms
+
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+   Start at  05:46:35
+   Duration  14.33s (transform 71ms, setup 0ms, collect 180ms, tests 14.05s, environment 0ms, prepare 22ms)

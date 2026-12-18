@@ -1161,6 +1161,22 @@ suite("staff onboarding and leave against disposable PostgreSQL", () => {
     expect(await eventFootprint()).toEqual([expect.objectContaining({
       timezone: "Pacific/Honolulu", local_date: localDate, state: "expected", requirement: "required", attendance_expected: false,
     })]);
+    // Reproduce the old publication projection in this disposable fixture. The
+    // Event still has the duty assignment, but its retained schedule claim omitted it.
+    const dutySnapshot = (await pool.query(`DELETE FROM schedule_activity_occurrence_people claim
+      USING schedule_activity_occurrences occurrence WHERE occurrence.school_id=$1 AND occurrence.context_ref=$2
+        AND claim.occurrence_id=occurrence.id AND claim.person_id=$3 RETURNING to_jsonb(claim) AS row`,
+      [schoolId,overlapEvent.data.id,replacementPerson])).rows[0].row;
+    expect(await eventFootprint()).toEqual([]);
+    const legacyBlocked = await request(replacementCookies, staffPath(`coverage-tasks/${task.id}/response`), pendingResponse);
+    expect(legacyBlocked.status, JSON.stringify(legacyBlocked.data)).toBe(409);
+    expect(JSON.stringify(legacyBlocked.data)).toMatch(/activity/);
+    const legacyActivityBlocked=await publishActivity(await createActivity(nextDate,"once"));
+    expect(legacyActivityBlocked.status,JSON.stringify(legacyActivityBlocked.data)).toBe(409);
+    expect(JSON.stringify(legacyActivityBlocked.data)).toMatch(/Branch staff workshop/);
+    expect(await eventFootprint()).toEqual([]);
+    await pool.query(`INSERT INTO schedule_activity_occurrence_people
+      SELECT * FROM jsonb_populate_record(NULL::schedule_activity_occurrence_people,$1::jsonb)`, [JSON.stringify(dutySnapshot)]);
     await pool.query("UPDATE institution_campuses SET timezone='Asia/Kathmandu' WHERE school_id=$1 AND id=$2", [schoolId,campus]);
     const cancelledEvent = await request(adminCookies, `${eventRoot}/${overlapEvent.data.id}/cancel`, {
       school_id: schoolId, idempotency_key: randomUUID(), expected_revision: overlapEvent.data.revision,
@@ -1170,6 +1186,30 @@ suite("staff onboarding and leave against disposable PostgreSQL", () => {
     expect(await eventFootprint()).toEqual([expect.objectContaining({
       timezone: "Pacific/Honolulu", local_date: localDate, state: "cancelled",
     })]);
+    // Model an Event predating the schedule footprint entirely. Its published
+    // session and exact duty assignment are the existing domain records.
+    const legacyEvent=(await pool.query(`INSERT INTO campus_events(school_id,event_type,status,title,starts_at,ends_at,
+      audience_mode,participation_requirement,created_by,published_by,published_at)
+      VALUES($1,'workshop','draft','Legacy workshop',$2,$3,'school','mandatory',$4,$4,now()) RETURNING id,revision`,
+      [schoolId,`${nextDate}T08:15:00Z`,`${nextDate}T08:45:00Z`,adminId])).rows[0];
+    await pool.query(`INSERT INTO campus_event_sessions(school_id,event_id,title,session_type,starts_at,ends_at,attendance_mode)
+      VALUES($1,$2,'Workshop','activity',$3,$4,'none')`,[schoolId,legacyEvent.id,`${nextDate}T08:15:00Z`,`${nextDate}T08:45:00Z`]);
+    await pool.query(`INSERT INTO campus_event_staff(school_id,event_id,user_id,role) VALUES($1,$2,$3,'attendance_taker')`,
+      [schoolId,legacyEvent.id,replacement]);
+    await pool.query(`UPDATE campus_events SET status='published' WHERE school_id=$1 AND id=$2`,[schoolId,legacyEvent.id]);
+    const preFootprintBlocked=await request(replacementCookies,staffPath(`coverage-tasks/${task.id}/response`),pendingResponse);
+    expect(preFootprintBlocked.status,JSON.stringify(preFootprintBlocked.data)).toBe(409);
+    expect(JSON.stringify(preFootprintBlocked.data)).toMatch(/activity/);
+    const preFootprintActivityBlocked=await publishActivity(await createActivity(nextDate,"once"));
+    expect(preFootprintActivityBlocked.status,JSON.stringify(preFootprintActivityBlocked.data)).toBe(409);
+    expect(JSON.stringify(preFootprintActivityBlocked.data)).toMatch(/Legacy workshop/);
+    expect((await pool.query(`SELECT count(*)::int AS n FROM schedule_activity_occurrences WHERE school_id=$1 AND context_ref=$2`,
+      [schoolId,legacyEvent.id])).rows[0].n).toBe(0);
+    const legacyCancelled=await request(adminCookies,`${eventRoot}/${legacyEvent.id}/cancel`,{
+      school_id:schoolId,idempotency_key:randomUUID(),expected_revision:legacyEvent.revision,
+      internal_reason:'The workshop will be rescheduled.',audience_notice:'The workshop is cancelled.',
+    });
+    expect(legacyCancelled.status,JSON.stringify(legacyCancelled.data)).toBe(200);
     await publishDaily(3, "14:00", "14:30", "08:15", "08:45");
     const respondPath = staffPath(`coverage-tasks/${task.id}/response`);
     const response = pendingResponse;

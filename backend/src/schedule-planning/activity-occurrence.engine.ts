@@ -8,12 +8,14 @@ import type { ActivityOccurrence, ActivityParticipant } from './activity.contrac
 import type { HumanAgentIdentityPort } from '../campus-model-core/human-agent-identity.port.js';
 import type { ResponsibilityProjectionPort } from '../campus-model-core/responsibility-projection.port.js';
 import { recurrenceDays, isAmbiguousLocalInstant } from './shared-recurrence.js';
+import { eventDutyAvailability, eventDutyParticipant } from '../campus-events/event-duty-availability.js';
 import { activityClassEnrollmentSources } from './activity-class-roster.js';
 
 export type PlanningDb = DatabaseService | Transaction<Database>;
 /** Internal projection scope; omitted means every canonical source family. */
 export interface ActivityOccurrenceQuery {
   source?: 'activity' | 'academic' | 'non_academic';
+  includeEventDutyAvailability?: boolean;
   draftDates?: { from: string; until: string };
   expectedOverlap?: { starts_at: string; ends_at: string };
 }
@@ -226,6 +228,31 @@ export class ActivityOccurrenceEngine {
       const participants=(await sql<ActivityParticipant>`SELECT person_id,label,participation_role,source_kind,source_ref,source_revision,person_revision,requirement,attendance_expected
         FROM schedule_activity_occurrence_people WHERE school_id=${schoolId}::uuid AND occurrence_id=${row.id}::uuid ORDER BY person_id`.execute(db)).rows;
       result.push({...row,starts_at:new Date(row.starts_at).toISOString(),ends_at:new Date(row.ends_at).toISOString(),participants});
+    }
+    if(query.includeEventDutyAvailability && query.source!=='academic' && query.source!=='activity'){
+      const byId=new Map(result.map(occurrence=>[occurrence.id,occurrence]));
+      for(const duty of await eventDutyAvailability(db,schoolId,from,until,query.expectedOverlap)){
+        const id=duty.occurrence_id??activityOccurrenceId(schoolId,'event',duty.session_id,duty.local_date);
+        let occurrence=byId.get(id);
+        if(!occurrence){
+          // This transient commitment is returned only to availability callers.
+          occurrence={id,school_id:schoolId,activity_id:duty.session_id,period_id:duty.session_id,plan_version_id:null,
+            source:'event',source_ref:duty.session_id,source_revision:duty.revision,title:duty.title,purpose:'event',
+            local_date:duty.local_date,starts_at:duty.starts_at.toISOString(),ends_at:duty.ends_at.toISOString(),timezone:duty.timezone,
+            space_id:duty.space_id,space_label:duty.space_label,attendance_mode:'none',context_kind:'event',context_ref:duty.event_id,
+            term_id:null,subject_id:null,scheduled_teacher_id:null,period_number:null,state:'expected',revision:duty.revision,
+            participants:[],recorder_person_id:null,reviewer_person_id:null,
+            location_kind:duty.space_id?'on_campus':'unspecified',location_label:'',location_url:''};
+          result.push(occurrence);
+          byId.set(id,occurrence);
+        }
+        const participant=eventDutyParticipant(duty);
+        if(participant){
+          const existing=occurrence.participants.find(person=>person.person_id===participant.person_id);
+          if(existing)existing.requirement='required';
+          else occurrence.participants.push(participant);
+        }
+      }
     }
     return result.sort((left,right)=>left.starts_at.localeCompare(right.starts_at)||left.id.localeCompare(right.id));
   }

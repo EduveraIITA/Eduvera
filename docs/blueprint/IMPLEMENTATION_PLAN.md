@@ -257,9 +257,12 @@ was seeded in the isolated fixture. Institution-facing rule activation, overdue
 and expiry handoffs remain open. [Event and Examination conflict verification](../VERIFICATION.md#event-staffing-and-examination-availability)
 covers the administrator's Event entry, newly published Event duties, retained
 venue dates, cancellation, exact refusal recovery, and physical Examination
-scheduling against an invigilator's neighboring-date duty. Earlier Event staffing
-backfill, complete physical Exam authoring with live invigilation invitations,
-and wider cross-role acceptance remain open. [Event venue clock authoring](../VERIFICATION.md#event-venue-clock-authoring)
+scheduling against an invigilator's neighboring-date duty. [Legacy Event duty
+availability](../VERIFICATION.md#legacy-event-duty-availability) checks active
+published sessions with missing duty claims or no schedule footprint, including
+cover acceptance, activity publication and cancellation. Complete physical Exam
+authoring with live invigilation invitations and wider cross-role acceptance
+remain open. [Event venue clock authoring](../VERIFICATION.md#event-venue-clock-authoring)
 verified the actual editor, local date and time validation, independent
 session sites, named locations and retained publication time zones.
 

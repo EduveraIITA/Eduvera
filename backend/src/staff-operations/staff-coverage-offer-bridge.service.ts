@@ -142,6 +142,7 @@ export class StaffCoverageOfferBridgeService {
     if (!window) return [];
     const occurrences = await this.occurrences.expand(transaction, schoolId, window.from, window.until, undefined, {
       source: "non_academic",
+      includeEventDutyAvailability: true,
       expectedOverlap: { starts_at: window.starts_at.toISOString(), ends_at: window.ends_at.toISOString() },
     });
     return [...new Set(occurrences.flatMap(occurrence =>

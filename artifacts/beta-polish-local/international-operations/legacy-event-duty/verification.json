@@ -1,0 +1,43 @@
+{
+  "feature": "Legacy published Event duty availability",
+  "baseline": "fd8396a",
+  "fixture": "Isolated synthetic PostgreSQL. Retained projection missing one duty claim and published session predating schedule materialization.",
+  "baseline_http_cover_response": 201,
+  "updated": {
+    "missing_claim_cover_response": 409,
+    "missing_claim_activity_publish": 409,
+    "no_footprint_cover_response": 409,
+    "no_footprint_activity_publish": 409,
+    "availability_did_not_write_claim_or_occurrence": true,
+    "cancel_releases_duty": true,
+    "exact_retry_retains_one_substitution": true
+  },
+  "checks": {
+    "broader_backend": {
+      "passed": 60,
+      "failed": 1,
+      "failure": "Existing source test mocked older teacher adapter signature. Fixed fixture and reran."
+    },
+    "latest_staff": {
+      "passed": 19
+    },
+    "corrected_source_and_planning_units": {
+      "passed": 10
+    },
+    "distinct_passed": 61,
+    "typecheck": "passed",
+    "build": "passed",
+    "compatibility_lock_revision": 646,
+    "preview_http": 200,
+    "migration": "none",
+    "mobile_runtime": "unchanged, not rerun",
+    "simulation_runtime": "out of scope",
+    "native_runtime": "not run",
+    "production_deployment": "not requested"
+  },
+  "remaining": [
+    "Full physical Exam authoring and live invigilation invitation verification",
+    "Daily-plan Event/Exam conflict parity and broader role acceptance",
+    "Configured-cover rule activation and expiry acceptance"
+  ]
+}

@@ -868,7 +868,7 @@ export class ActivityPlanningService {
 
   private publicationOccurrences(db: PlanningDb, schoolId: string, id: string, from: string, until: string) {
     return this.engine.expand(db, schoolId, addDays(from, -conflictDateMargin), addDays(until, conflictDateMargin), id,
-      { draftDates: { from, until } });
+      { draftDates: { from, until }, includeEventDutyAvailability: true });
   }
 
   private assertOccurrenceConflicts(proposed: ActivityOccurrence[], existing: ActivityOccurrence[]) {
@@ -1140,7 +1140,7 @@ export class ActivityPlanningService {
   async validateOwnedPublication(db:Transaction<Database>,schoolId:string,source:'event'|'examination',contextId:string,from:string,until:string,
     overlay?:{class_ids:string[];subject_id:string}){
     // A lesson or standalone activity can overlap on a neighboring civil date.
-    const all = await this.engine.expand(db, schoolId, addDays(from, -conflictDateMargin), addDays(until, conflictDateMargin));
+    const all = await this.engine.expand(db, schoolId, addDays(from, -conflictDateMargin), addDays(until, conflictDateMargin), undefined, {includeEventDutyAvailability:true});
     const proposed=all.filter(occurrence=>occurrence.source===source&&occurrence.context_ref===contextId);
     const existing=all.filter(occurrence=>!(occurrence.source===source&&occurrence.context_ref===contextId))
       .filter(occurrence=>!overlay||occurrence.source!=='academic'||!occurrence.context_ref||!overlay.class_ids.includes(occurrence.context_ref)

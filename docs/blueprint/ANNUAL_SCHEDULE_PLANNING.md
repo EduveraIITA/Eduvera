@@ -256,7 +256,13 @@ venue-local date before the occurrence is created.
 Attendance takers and duty staff on newly published Events reserve their
 canonical person for the session. Organizer access alone conveys management
 authority. On-site staff stay outside the learner attendance register unless
-already included as learners. Publication checks commitments on nearby civil
+already included as learners. For earlier published sessions, availability
+resolves missing staff commitments from the Event owner's assigned account and
+canonical person, including sessions that predate the occurrence projection.
+Only active commitments are derived for conflict checks. The original roster,
+publication evidence and attendance remain unchanged. An unknown historical zone
+uses UTC for the transient comparison, with overlap determined by the saved
+instants. Cancelling the Event releases its commitment. Publication checks commitments on nearby civil
 dates according to exact time overlap. The same check applies to physical
 examinations using their accepted invigilators. The venue, roster and authority
 continue to belong to the Event or Examination owner. A rejected Event lifecycle

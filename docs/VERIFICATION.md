@@ -937,7 +937,8 @@ The final run passed 101 backend tests, with six out-of-scope tests skipped,
 and web verification.
 
 Previously published Event records and their attendance remain intact. Old
-snapshots without a staff commitment have not been backfilled. Physical Exam
+snapshots without a staff commitment use the later read-only availability check.
+Physical Exam
 creation through the full invitation workflow and native runtime require
 separate evidence. The older seed-dependent Event suite could not obtain its
 required existing school fixture. The rendered draft still shows the device
@@ -960,10 +961,32 @@ showed the named workshop room and retained venue clock. The mobile contract
 checks include explicit alternate locales. Migration applied once and repeated
 with zero changes on isolated PostgreSQL. The focused backend run passed 28
 cases. All 2,415 mobile tests, both type checks, backend build, three Expo
-exports, web verification and the browser review passed. Earlier Event staff
-commitments still lack complete backfill evidence. Live physical Exam
+exports, web verification and the browser review passed. The subsequent legacy
+Event duty verification addresses earlier missing staff commitments. Live physical Exam
 invitation authoring and native runtime remain separate acceptance items.
 [Verification receipt](../artifacts/beta-polish-local/international-operations/event-clock/verification.json).
+
+### Legacy Event duty availability
+
+The previous compiled release accepted a staff cover response (HTTP 201) during
+an Event whose older retained schedule omitted the duty claim. The updated Event
+owner query and common conflict engine reject both cover acceptance and new
+activity publication (409). The regression also models a published Event session
+that predates the occurrence store. Cancellation releases both bookings, and the
+availability check creates no occurrence or staff roster rows. These fixtures
+explicitly model earlier retained shapes in disposable PostgreSQL. Existing
+historical Event records, attendance and Core publication evidence are not
+rewritten. Organizer authority alone does not reserve a person.
+
+The compiled API passed all 19 staff tests. The adjacent suite run passed 60 of
+61 tests; the remaining source unit assertion expected the old teacher adapter
+signature. Its fixture now includes the canonical teacher-person argument, and
+all 10 source and planning unit tests passed on repeat. Together the corrected
+checks cover 61 distinct tests. Backend type check and build passed with the
+standard compatibility lock at revision 646. No migration or mobile changes
+were required. The local preview remained available (HTTP 200). No Simulation
+runtime, native runtime or production deployment was performed.
+[Verification receipt](../artifacts/beta-polish-local/international-operations/legacy-event-duty/verification.json).
 
 ### Programme eligibility in elective selection
 
