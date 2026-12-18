@@ -4,21 +4,31 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as Crypto from 'expo-crypto';
 import { createCampusApiClient, type CampusDownloadAdapter } from './api-client';
+import { normalizeApiOrigin } from './api-policy';
+import { assertNativeAccountEntryServer, trustedNativeOrigin } from '../auth/native-session-restore';
 
 export { ApiError } from './api-client';
+const configuredOrigin = normalizeApiOrigin(process.env.EXPO_PUBLIC_API_URL ?? (__DEV__ ? `http://${Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1'}:8001` : 'https://invalid.invalid'), __DEV__);
 const client = createCampusApiClient({
-  origin: process.env.EXPO_PUBLIC_API_URL ?? (__DEV__ ? `http://${Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1'}:8001` : 'https://invalid.invalid'),
+  origin: configuredOrigin,
   development: __DEV__,
   // The bundled Expo transport exposes bounded readable response streams on native.
   fetcher: (url, init) => nativeFetch(url, init),
 });
 export const getApiOrigin = client.getApiOrigin;
-export const setApiOrigin = client.setApiOrigin;
+export const getConfiguredApiOrigin = () => configuredOrigin;
+export function setApiOrigin(value: string) {
+  if (!trustedNativeOrigin(value, configuredOrigin, __DEV__)) throw new Error('This server is unavailable in this installed app.');
+  client.setApiOrigin(value);
+}
 export const setApiCallbacks = client.setApiCallbacks;
 export const blockApiRequests = client.blockApiRequests;
 export const bindApiSession = client.bindApiSession;
 export const captureApiContext = client.captureApiContext;
-export const apiFetch = client.apiFetch;
+export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  assertNativeAccountEntryServer(getApiOrigin(), path);
+  return client.apiFetch<T>(path, init);
+}
 export const readCampusImage = client.readCampusImage;
 export const readGateIdentityImage = client.readGateIdentityImage;
 export const revokeCurrentNativeSession = client.revokeCurrentNativeSession;

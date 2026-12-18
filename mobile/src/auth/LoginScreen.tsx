@@ -33,6 +33,13 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
   const [messageTone, setMessageTone] = useState<'success' | 'warning' | 'danger'>('danger');
   const [serverOpen, setServerOpen] = useState(false);
   const [server, setServer] = useState(getApiOrigin());
+  const signInServer = Platform.OS === 'web' ? undefined : session.signInServer;
+  const salesDemo = signInServer?.selected === 'sales-demo';
+  const hasReturnTarget = Boolean(params.next || params.google_return);
+  const canSelectServer = Boolean(signInServer && session.status === 'anonymous' && !sessionError
+    && initialMode === 'login' && mode === 'login' && !challenge && !resetToken && !resetContinuation && !hasReturnTarget
+    && (pathname === '/' || pathname === '/login'));
+  const salesEntryBlocked = salesDemo && (mode !== 'login' || Boolean(resetToken || resetContinuation) || hasReturnTarget);
   const mounted = useRef(true), running = useRef(false);
   const presentation = useRef({ focused,mode,challenge,origin: getApiOrigin(),scope: session.scopeKey,pathname,next: params.next });
   presentation.current = { focused,mode,challenge,origin: getApiOrigin(),scope: session.scopeKey,pathname,next: params.next };
@@ -50,8 +57,20 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
   const resetEmailRequested = mode === 'recovery' && messageTone === 'success' && !!message;
   const canSavePassword = !!resetToken && accountActionToken(resetToken) && !!password && !!confirmation;
   const title = resetDone ? 'Password updated' : resetEmailRequested ? 'Check your email' : challenge ? 'Verify your sign-in' : mode === 'register' ? 'Create your account' : mode === 'recovery' ? 'Reset your password' : mode === 'reset' ? 'Choose a new password' : 'Welcome back';
+  async function selectSignInServer(target: 'campus' | 'sales-demo') {
+    if (!canSelectServer || !signInServer || target === signInServer.selected || running.current || !focused) return;
+    running.current = true;
+    setBusy(true); setIdentifier(''); setPassword(''); setConfirmation(''); setChallenge(null); setCode('');
+    setRecoveryUnknown(false); setResetDone(false); setMessage(''); setMessageTone('danger'); setServerOpen(false);
+    try {
+      await signInServer.select(target);
+      if (mounted.current) setServer(getApiOrigin());
+    } catch (error) {
+      if (mounted.current) setMessage(error instanceof Error ? error.message : 'Could not switch sign-in servers. Try again.');
+    } finally { running.current = false; if (mounted.current) setBusy(false); }
+  }
   async function submit() {
-    if (running.current || !focused || recoveryUnknown && (mode === 'recovery' || mode === 'reset')) return; running.current = true;
+    if (running.current || !focused || salesEntryBlocked || recoveryUnknown && (mode === 'recovery' || mode === 'reset')) return; running.current = true;
     setMessage(''); setMessageTone('danger'); setBusy(true);
     let assertRecovery: (() => void) | undefined, recoverySent = false;
     const sourceIdentity = recoveryIdentity;
@@ -76,7 +95,7 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
     finally { running.current = false; if (mounted.current) setBusy(false); }
   }
   async function google(credential?: string) {
-    if (running.current || !focused || challenge || !['login','register'].includes(mode)) return;
+    if (running.current || !focused || salesDemo || challenge || !['login','register'].includes(mode)) return;
     running.current = true; setMessage(''); setMessageTone('danger'); setBusy(true);
     const source = { ...presentation.current };
     const assertCurrent = () => {
@@ -89,7 +108,7 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
     } catch (cause) { if (mounted.current && presentation.current.focused) setMessage(cause instanceof Error ? cause.message : 'Google sign-in could not be confirmed. Start again.'); }
     finally { running.current = false; if (mounted.current) setBusy(false); }
   }
-  function changeMode(next: Mode) { if (running.current) return; setMode(next); setMessage(''); setPassword(''); setConfirmation(''); setRecoveryUnknown(false); setResetDone(false); setChallenge(null); }
+  function changeMode(next: Mode) { if (running.current || salesDemo && next !== 'login') return; setMode(next); setMessage(''); setPassword(''); setConfirmation(''); setRecoveryUnknown(false); setResetDone(false); setChallenge(null); setCode(''); }
   function leaveAccountForm() {
     if (mode === 'reset') signInAfterReset();
     else if (initialMode === 'recovery') router.replace('/login');
@@ -111,27 +130,46 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
     <ScrollView style={styles.viewport} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'} automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'} automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never" contentContainerStyle={styles.scroll}>
       <View style={styles.form}>
         <Image source={dark ? require('../../assets/wordmark-dark.png') : require('../../assets/wordmark-light.png')} accessibilityLabel="ThatCampus" style={styles.wordmark} resizeMode="contain" />
+        {salesEntryBlocked ? <>
+          <Text accessibilityRole="header" aria-level={1} style={[styles.title, { color: colors.ink }]}>Use your ThatCampus account</Text>
+          <Text style={[styles.description, { color: colors.muted }]}>Account links and registration are available on ThatCampus. {session.status === 'authenticated' ? 'Sign out of the sales demo to switch accounts.' : 'Return to sign-in and select ThatCampus.'}</Text>
+          <Button title={session.status === 'authenticated' ? 'Return to your account' : 'Back to sign in'} onPress={() => router.replace('/login')} />
+        </> : <>
         <Text accessibilityRole="header" aria-level={1} style={[styles.title, { color: colors.ink }]}>{title}</Text>
+        {canSelectServer && signInServer ? <View style={styles.serverChoice}>
+          <Text style={[styles.serverLabel, { color: colors.ink }]}>Sign in to</Text>
+          <View style={[styles.serverOptions, { backgroundColor: colors.row }]}>
+            {([{ value: 'campus', label: 'ThatCampus' }, { value: 'sales-demo', label: 'Sales demo' }] as const).map(option => {
+              const selected = option.value === signInServer.selected;
+              return <Pressable key={option.value} accessibilityRole="button" accessibilityState={{ selected, disabled: busy }} disabled={busy} onPress={() => { void selectSignInServer(option.value); }} style={({ pressed }) => [styles.serverOption, { backgroundColor: selected ? (dark ? colors.border : colors.surface) : 'transparent', opacity: busy || pressed ? .65 : 1 }]}>
+                <Text style={[styles.serverOptionLabel, { color: selected ? colors.link : colors.muted }]}>{option.label}</Text>
+              </Pressable>;
+            })}
+          </View>
+        </View> : null}
+        {salesDemo ? <Text style={[styles.serverHint, { color: colors.muted }]}>{challenge ? 'Sales demo account' : 'Use your assigned demo credentials.'}</Text> : null}
         {mode !== 'login' || challenge ? <Text style={[styles.description, { color: colors.muted }]}>{resetDone ? 'Previous sessions are signed out. Sign in with your new password.' : resetEmailRequested ? message : challenge ? 'Enter the code from your authenticator or a recovery code.' : mode === 'register' ? 'Start with what your campus needs today.' : mode === 'recovery' ? 'Enter your account email to receive a reset link.' : mode === 'reset' ? 'Choose a password for your ThatCampus account.' : ''}</Text> : null}
-        {resetDone || resetEmailRequested ? null : challenge ? <Field label="Verification or recovery code" value={code} onChangeText={setCode} textContentType="oneTimeCode" /> : <>
-          {mode !== 'reset' ? <Field label={mode === 'login' ? 'Email or username' : 'Email'} value={identifier} onChangeText={setIdentifier} keyboardType="email-address" textContentType="username" autoComplete="username" /> : null}
-          {mode !== 'recovery' ? <Field label={mode === 'reset' ? 'New password' : 'Password'} value={password} onChangeText={setPassword} secureTextEntry textContentType={mode === 'login' ? 'password' : 'newPassword'} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} editable={!busy && !recoveryUnknown} maxLength={128} onSubmitEditing={() => { if (mode !== 'reset' && identifier && password) void submit(); }} /> : null}
-          {mode === 'reset' ? <><Text style={{ color: colors.muted,fontSize: 14,lineHeight: 21 }}>Use at least 12 characters with upper- and lowercase letters, a number and a symbol. Resetting signs out previous sessions.</Text><Field label="Confirm password" value={confirmation} onChangeText={setConfirmation} secureTextEntry textContentType="newPassword" autoComplete="new-password" maxLength={128} editable={!busy && !recoveryUnknown} onSubmitEditing={() => { if (canSavePassword) void submit(); }} /></> : null}
+        {resetDone || resetEmailRequested ? null : challenge ? <Field label="Verification or recovery code" placeholder="Enter your code" value={code} onChangeText={setCode} textContentType="oneTimeCode" editable={!busy} /> : <>
+          {mode !== 'reset' ? <Field key={`identifier-${signInServer?.selected ?? 'default'}`} label={mode === 'login' ? 'Email or username' : 'Email'} placeholder={mode === 'login' ? 'Email address or username' : 'name@example.com'} value={identifier} onChangeText={value => { if (!running.current) setIdentifier(value); }} keyboardType="email-address" textContentType={salesDemo ? 'none' : 'username'} autoComplete={salesDemo ? 'off' : 'username'} editable={!busy} /> : null}
+          {mode !== 'recovery' ? <Field key={`password-${signInServer?.selected ?? 'default'}`} label={mode === 'reset' ? 'New password' : 'Password'} placeholder={mode === 'login' ? 'Enter your password' : 'Choose a password'} value={password} onChangeText={value => { if (!running.current) setPassword(value); }} secureTextEntry textContentType={salesDemo ? 'none' : mode === 'login' ? 'password' : 'newPassword'} autoComplete={salesDemo ? 'off' : mode === 'login' ? 'current-password' : 'new-password'} editable={!busy && !recoveryUnknown} maxLength={128} onSubmitEditing={() => { if (mode !== 'reset' && identifier && password) void submit(); }} /> : null}
+          {mode === 'reset' ? <><Text style={{ color: colors.muted,fontSize: 14,lineHeight: 21 }}>Use at least 12 characters with upper- and lowercase letters, a number and a symbol. Resetting signs out previous sessions.</Text><Field label="Confirm password" placeholder="Re-enter your password" value={confirmation} onChangeText={setConfirmation} secureTextEntry textContentType="newPassword" autoComplete="new-password" maxLength={128} editable={!busy && !recoveryUnknown} onSubmitEditing={() => { if (canSavePassword) void submit(); }} /></> : null}
         </>}
         {sessionError ? <><Notice message={sessionError} tone="warning" /><Button title="Retry sign-out" kind="secondary" busy={busy} onPress={() => { setBusy(true); void logout().finally(() => setBusy(false)); }} /></> : null}
         {message && !resetEmailRequested ? <Notice message={message} tone={messageTone} /> : null}
         {recoveryUnknown ? <Notice tone="warning" message="The reset result is unconfirmed. This request has not been repeated. Try signing in with the new password, or request a fresh reset link." /> : null}
         {resetDone ? <Button title="Sign in" onPress={signInAfterReset} /> : resetEmailRequested ? <Button title="Use a different email" kind="secondary" disabled={busy} onPress={() => { setIdentifier(''); setMessage(''); }} /> : <Button title={challenge ? 'Verify and sign in' : mode === 'register' ? 'Create account' : mode === 'recovery' ? 'Send reset link' : mode === 'reset' ? 'Save new password' : 'Sign in'} onPress={() => { void submit(); }} busy={busy} disabled={recoveryUnknown || (challenge ? !code.trim() : mode === 'reset' ? !canSavePassword : !identifier.trim() || (mode !== 'recovery' && !password))} />}
         {mode === 'reset' && !resetDone ? <Pressable accessibilityRole="button" disabled={busy} style={styles.link} onPress={() => router.replace('/forgot-password')}><Text style={{ color: colors.link,fontSize: 15 }}>Request a new reset link</Text></Pressable> : null}
-        {!challenge && (mode === 'login' || mode === 'register') ? <GoogleSignInButton disabled={busy} onCredential={google} /> : null}
-        {mode === 'login' && !challenge ? <Pressable accessibilityRole="button" style={styles.link} onPress={() => changeMode('recovery')}><Text style={{ color: colors.link, fontSize: 15 }}>Forgot your password?</Text></Pressable> : null}
-        {!challenge && mode === 'login' ? <View style={[styles.entryAlternatives, { borderColor: colors.border }]}>
-          <Pressable accessibilityRole="button" disabled={busy} style={styles.link} onPress={() => router.push('/join')}><Text style={[styles.linkText, { color: colors.link }]}>Join with an invitation</Text></Pressable>
+        {!salesDemo && !challenge && (mode === 'login' || mode === 'register') ? <GoogleSignInButton disabled={busy} onCredential={google} /> : null}
+        {!salesDemo && mode === 'login' && !challenge ? <Pressable accessibilityRole="button" style={styles.link} onPress={() => changeMode('recovery')}><Text style={{ color: colors.link, fontSize: 15 }}>Forgot your password?</Text></Pressable> : null}
+        {!salesDemo && !challenge && mode === 'login' ? <View style={[styles.entryAlternatives, { borderColor: colors.border }]}>
+          <Pressable accessibilityRole="button" disabled={busy} style={styles.link} onPress={() => { if (!running.current) router.push('/join'); }}><Text style={[styles.linkText, { color: colors.link }]}>Join with an invitation</Text></Pressable>
           <Pressable accessibilityRole="button" disabled={busy} style={styles.link} onPress={leaveAccountForm}><Text style={[styles.linkText, { color: colors.link }]}>Create an account</Text></Pressable>
-        </View> : !resetDone ? <Glass style={styles.switcher}><Pressable accessibilityRole="button" disabled={busy} style={styles.link} onPress={leaveAccountForm}><Text style={[styles.linkText, { color: colors.ink }]}>{mode === 'recovery' && session.status === 'authenticated' ? 'Back to ThatCampus' : 'Back to sign in'}</Text></Pressable></Glass> : null}
-        {__DEV__ ? <><Pressable accessibilityRole="button" disabled={busy} style={styles.link} onPress={() => setServerOpen(!serverOpen)}><Text style={{ color: colors.muted, fontSize: 13 }}>Development server</Text></Pressable>{serverOpen ? <><Field label="API server address" value={server} onChangeText={setServer} keyboardType="url" editable={!busy} /><Button title="Use this server" kind="secondary" disabled={busy} onPress={() => { try { setApiOrigin(server); setServerOpen(false); setMessageTone('success'); setMessage('Server address updated.'); } catch (error) { setMessageTone('danger'); setMessage(String(error)); } }} /></> : null}</> : null}
+        </View> : null}
+        {(challenge || mode !== 'login') && !resetDone ? <Glass style={styles.switcher}><Pressable accessibilityRole="button" disabled={busy} style={styles.link} onPress={leaveAccountForm}><Text style={[styles.linkText, { color: colors.ink }]}>{mode === 'recovery' && session.status === 'authenticated' ? 'Back to ThatCampus' : 'Back to sign in'}</Text></Pressable></Glass> : null}
+        {__DEV__ && !signInServer ? <><Pressable accessibilityRole="button" disabled={busy} style={styles.link} onPress={() => setServerOpen(!serverOpen)}><Text style={{ color: colors.muted, fontSize: 13 }}>Development server</Text></Pressable>{serverOpen ? <><Field label="API server address" value={server} onChangeText={setServer} keyboardType="url" editable={!busy} /><Button title="Use this server" kind="secondary" disabled={busy} onPress={() => { try { setApiOrigin(server); setServerOpen(false); setMessageTone('success'); setMessage('Server address updated.'); } catch (error) { setMessageTone('danger'); setMessage(String(error)); } }} /></> : null}</> : null}
+        </>}
       </View>
     </ScrollView>
   </SafeAreaView>;
 }
-const styles = StyleSheet.create({ viewport: { flex: 1, minHeight: 0 }, scroll: { flexGrow: 1, justifyContent: 'center', padding: 20, paddingVertical: 32 }, form: { width: '100%', maxWidth: 440, alignSelf: 'center', gap: 12 }, wordmark: { width: 224, height: 52, alignSelf: 'center' }, title: { fontSize: 32, lineHeight: 39, fontWeight: '700', letterSpacing: -0.8, marginTop: 8 }, description: { fontSize: 16, lineHeight: 24, marginBottom: 12 }, link: { minHeight: 44, alignItems: 'center', justifyContent: 'center', padding: 8 }, linkText: { fontSize: 15, lineHeight: 21, fontWeight: '600' }, entryAlternatives: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8 }, switcher: { borderRadius: 24, padding: 8 } });
+const styles = StyleSheet.create({ viewport: { flex: 1, minHeight: 0 }, scroll: { flexGrow: 1, justifyContent: 'center', padding: 20, paddingVertical: 32 }, form: { width: '100%', maxWidth: 440, alignSelf: 'center', gap: 12 }, wordmark: { width: 224, height: 52, alignSelf: 'center' }, title: { fontSize: 32, lineHeight: 39, fontWeight: '700', letterSpacing: -0.8, marginTop: 8 }, description: { fontSize: 16, lineHeight: 24, marginBottom: 12 }, serverChoice: { gap: 8 }, serverLabel: { fontSize: 14, lineHeight: 20, fontWeight: '600' }, serverOptions: { flexDirection: 'row', borderRadius: 16, padding: 4, gap: 4 }, serverOption: { flex: 1, minHeight: 44, borderRadius: 12, padding: 8, alignItems: 'center', justifyContent: 'center' }, serverOptionLabel: { fontSize: 15, lineHeight: 21, fontWeight: '600', textAlign: 'center' }, serverHint: { fontSize: 14, lineHeight: 20 }, link: { minHeight: 44, alignItems: 'center', justifyContent: 'center', padding: 8 }, linkText: { fontSize: 15, lineHeight: 21, fontWeight: '600' }, entryAlternatives: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8 }, switcher: { borderRadius: 24, padding: 8 } });

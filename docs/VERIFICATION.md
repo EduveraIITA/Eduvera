@@ -105,9 +105,24 @@ invoker credential. The [deployment receipt](../artifacts/sales-demo-coaching/de
 records the deployed image, revision, dedicated SQL socket, healthy demo/app2
 readiness and rejection of anonymous workspace access. All operational and
 academic fixture data remains writable using its ordinary domain controls.
-Sales uses the separate demo URL in a browser; the installed App2-native client
-still targets production. External messaging/payment/inference and Simulation
-are disabled on the demo service. A cosmetic batch-label spacing issue remains
+Sales can use the separate demo URL in a browser. The original iPhone build 49
+sent all credentials to app2, explaining the reported invalid demo login.
+The [native API receipt](../artifacts/sales-demo-coaching/native-login-all-roles.json)
+verifies every one of the eight demo identifiers through native bearer login,
+exact workspace scope and logout. Build 50 adds the native, explicit ThatCampus /
+Sales demo sign-in selector. The standard installed origin and the dedicated
+HTTPS sales origin are the two compiled trusted choices. Selection is retained
+in Keychain, and credentials, query state, pending sign-in work and MFA challenges
+remain bound to their issuing server. Account proof links and registration,
+recovery, Google and external invitation entry cannot dispatch through the sales
+origin. Browser authentication still follows its own origin. The [209 focused
+mobile tests](../artifacts/sales-demo-coaching/iphone50-focused-tests.log) and
+[mobile typecheck](../artifacts/sales-demo-coaching/iphone50-typecheck.log) pass.
+The [iPhone build 50 receipt](../artifacts/sales-demo-coaching/native-iphone50-receipt.json)
+retains the exact installed build, signed bundle, compiled origins and launch
+result on the paired iPhone 15. Physical login could not be inspected because
+iPhone Mirroring reported the phone in use. External messaging/payment/inference
+and Simulation are disabled on the demo service. A cosmetic batch-label spacing issue remains
 visible on some existing academic screens; it does not affect cohort identity.
 
 ## Pilot audit release and iPhone build

@@ -304,6 +304,7 @@ test('active literal journal callers require exact browser admission; new omissi
     ['thatcampus.attendance.database-key', ['lib/attendance-draft.ts']],
     ['thatcampus.journals.database-key', ['lib/large-action-store.ts']],
     ['thatcampus.native-session.v1', ['auth/SessionProvider.tsx']],
+    ['thatcampus.native-sign-in-server.v1', ['auth/SessionProvider.tsx']],
   ]);
   assert.match(readFileSync(resolve(root, 'ui/theme-storage.web.ts'), 'utf8'), /localStorage/);
   assert.match(readFileSync(resolve(root, 'lib/gate-language-storage.web.ts'), 'utf8'), /Non-secret browser preference only/);

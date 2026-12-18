@@ -1,0 +1,17 @@
+{
+  "checkedAt": "2026-12-18T18:28:39.058316+00:00",
+  "deviceModel": "iPhone 15",
+  "bundleIdentifier": "app.thatcampus.mobile",
+  "appVersion": "0.1.0",
+  "installedBuild": "50",
+  "bundleHash": "b3de93987d1bc101e847a1e342d13246de27bba7b7738ccd1cd4ed35847909ce",
+  "trustedNativeOrigins": [
+    "https://app2.thatcampus.com",
+    "https://thatcampus-sales-demo-367469594690.asia-south1.run.app"
+  ],
+  "signedBuildValidated": true,
+  "installationSucceeded": true,
+  "launchSucceeded": true,
+  "onDeviceLoginVerified": false,
+  "onDeviceLoginLimitation": "iPhone Mirroring reported iPhone in Use. Physical screen was unavailable for agent interaction."
+}

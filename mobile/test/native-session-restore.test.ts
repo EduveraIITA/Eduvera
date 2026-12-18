@@ -10,49 +10,67 @@ import ts from 'typescript';
 import { normalizeApiOrigin, scopeIdentity } from '../src/lib/api-policy';
 import { createSessionLifecycle } from '../src/auth/session-lifecycle';
 import { canRetainSessionPresentation } from '../src/auth/session-presentation';
-import { storedNativeSession } from '../src/auth/native-session-restore';
+import * as nativeSessionPolicy from '../src/auth/native-session-restore';
 import type { SessionContext } from '../src/auth/session-types';
 
 const require = createRequire(import.meta.url), mobile = join(dirname(fileURLToPath(import.meta.url)), '..');
 const configured = 'https://app2.thatcampus.com', oldOrigin = 'https://old-preview.trycloudflare.com';
+const demo = 'https://thatcampus-sales-demo-367469594690.asia-south1.run.app';
+const { storedNativeSession, nativeSignInServerOrigin, selectedNativeSignInServer, assertNativeAccountEntryServer } = nativeSessionPolicy;
 const now = Date.now(), expiresAt = new Date(now + 86_400_000).toISOString();
 const stored = (origin = configured) => JSON.stringify({ token: 'old-device-credential', origin, expiresAt });
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(done => { resolve = done; }); return { promise, resolve }; }
 
-test('production stored-session policy compares normalized origins and never adopts another server', () => {
+test('production stored-session policy compares normalized origins and admits only the two compiled servers', () => {
   assert.deepEqual(storedNativeSession(stored('HTTPS://APP2.THATCAMPUS.COM:443/'), configured, false, now), { token: 'old-device-credential', origin: configured, expiresAt });
+  assert.equal(storedNativeSession(stored(demo), configured, false, now)?.origin, demo);
+  assert.equal(storedNativeSession(stored(demo), oldOrigin, false, now), null);
+  assert.equal(storedNativeSession(stored(`${demo}:8443`), configured, false, now), null);
   for (const origin of [oldOrigin, 'https://other.example', 'https://app2.thatcampus.com:8443', 'https://app2.thatcampus.com/path', 'https://user:secret@app2.thatcampus.com', 'http://127.0.0.1:8000'])
     assert.equal(storedNativeSession(stored(origin), configured, false, now), null, origin);
   assert.equal(storedNativeSession(stored('http://192.168.1.5:8000/'), configured, true, now)?.origin, 'http://192.168.1.5:8000');
+});
+test('only the standard native build offers the explicit sales demo choice and only safe entry routes reach it', () => {
+  assert.equal(nativeSignInServerOrigin(configured, 'sales-demo'), demo);
+  assert.equal(nativeSignInServerOrigin(oldOrigin, 'sales-demo'), null);
+  assert.equal(selectedNativeSignInServer(configured, demo), 'sales-demo');
+  assert.equal(selectedNativeSignInServer(configured, 'https://another.example'), null);
+  for (const path of ['/api/v1/auth/native/google/start/', '/api/v1/auth/native/register/', '/api/v1/auth/native/password-reset/confirm/', '/api/v1/auth/email-verification/confirm/', '/api/v1/auth/native/invitations/recipient-proof/', '/api/v1/auth/native/visit-onboarding/account/', '/api/v1/auth/native/%72egister/', '/api/v1/invitations/accept/']) {
+    assert.throws(() => assertNativeAccountEntryServer(demo, path), /Sales demo accounts/);
+    assert.doesNotThrow(() => assertNativeAccountEntryServer(configured, path));
+  }
+  for (const path of ['/api/v1/auth/native/login/', '/api/v1/auth/native/mfa/login/', '/api/v1/auth/me/', '/api/v1/workspace', '/api/v1/schools/example/invitations/'])
+    assert.doesNotThrow(() => assertNativeAccountEntryServer(demo, path));
 });
 test('malformed, missing and expired stored credentials cannot restore an account', () => {
   for (const raw of ['not JSON', 'null', '[]', '{}', JSON.stringify({ token: 42, origin: configured, expiresAt }), JSON.stringify({ token: 'credential', origin: 42, expiresAt }), JSON.stringify({ token: 'credential', origin: configured, expiresAt: null }), JSON.stringify({ token: 'credential', origin: configured, expiresAt: 'invalid' }), JSON.stringify({ token: 'credential', origin: configured, expiresAt: new Date(now).toISOString() })])
     assert.equal(storedNativeSession(raw, configured, false, now), null);
 });
 
-type Options = { development?: boolean; raw?: string | null; read?: Promise<string | null>; deleteFails?: boolean };
+type Options = { development?: boolean; raw?: string | null; read?: Promise<string | null>; deleteFails?: boolean; configuredOrigin?: string; selected?: string | null; loginResponse?: Promise<unknown> };
 async function mounted(options: Options, run: (h: any) => Promise<void>) {
   const { JSDOM } = require('jsdom'), { createRoot } = require('react-dom/client');
   const dom = new JSDOM('<div id="root"></div>', { url: configured });
   const previous = { window: globalThis.window, document: globalThis.document, IS_REACT_ACT_ENVIRONMENT: (globalThis as any).IS_REACT_ACT_ENVIRONMENT };
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
-  let origin = configured, token: string | null = null, raw = options.raw ?? null, context!: SessionContext, deletes = 0, revokes = 0;
+  const trustedBase = options.configuredOrigin ?? configured;
+  let origin = trustedBase, token: string | null = null, raw = options.raw ?? null, selected = options.selected ?? null, context!: SessionContext, deletes = 0, revokes = 0, clears = 0;
   const origins: string[] = [], bindings: Array<string | null> = [], calls: Array<{ path: string; origin: string; token: string | null; method: string }> = [], writes: string[] = [];
   const user = { id: 'actor', username: 'person', email: 'person@example.test', first_name: 'Person', last_name: '', display_name: 'Person', active_school_id: 'school' };
   const session = { user, execution_environment: { mode: 'live' }, access_token: 'new-device-credential', expires_at: expiresAt };
-  const client = { cancelQueries: async () => {}, clear() {} };
+  const client = { cancelQueries: async () => {}, clear() { clears++; } };
   const dependencies: Record<string, unknown> = {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
-    'expo-secure-store': { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'private-device', getItemAsync: async () => options.read ? options.read : raw,
+    'expo-secure-store': { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'private-device', getItemAsync: async (key: string) => key === 'thatcampus.native-sign-in-server.v1' ? selected : options.read ? options.read : raw,
       deleteItemAsync: async () => { deletes++; if (options.deleteFails) throw new Error('Storage unavailable'); raw = null; },
-      setItemAsync: async (_key: string, value: string) => { raw = value; writes.push(value); } },
+      setItemAsync: async (key: string, value: string) => { if (key === 'thatcampus.native-sign-in-server.v1') selected = value; else { raw = value; writes.push(value); } } },
     '@tanstack/react-query': { useQueryClient: () => client },
-    '../lib/api': { getApiOrigin: () => origin, setApiOrigin(value: string) { origin = normalizeApiOrigin(value, options.development === true); origins.push(origin); },
+    '../lib/api': { getApiOrigin: () => origin, getConfiguredApiOrigin: () => trustedBase, setApiOrigin(value: string) { origin = normalizeApiOrigin(value, options.development === true); origins.push(origin); },
       bindApiSession(value: string | null) { token = value; bindings.push(value); }, blockApiRequests() {}, setApiCallbacks() {},
       revokeCurrentNativeSession: async () => { revokes++; },
-      apiFetch: async (path: string, init?: RequestInit) => { calls.push({ path, origin, token, method: init?.method ?? 'GET' }); return path.endsWith('/me/') ? { user, memberships: [], execution_environment: { mode: 'live' } } : session; } },
+      apiFetch: async (path: string, init?: RequestInit) => { calls.push({ path, origin, token, method: init?.method ?? 'GET' }); if (path === '/api/v1/auth/native/login/' && options.loginResponse) return options.loginResponse; return path.endsWith('/me/') ? { user, memberships: [], execution_environment: { mode: 'live' } } : session; } },
     '../lib/api-policy': { scopeIdentity }, './session-lifecycle': { createSessionLifecycle }, './session-presentation': { canRetainSessionPresentation },
-    './native-session-restore': { storedNativeSession }, './demo-profile-policy': {}, './google-native-browser': {}, './google-native-flow': {}, './visit-onboarding-request': {},
+    './native-session-restore': nativeSessionPolicy, './demo-profile-policy': {}, './google-native-browser': {}, './google-native-flow': {}, './visit-onboarding-request': {},
   };
   const filename = join(mobile, 'src/auth/SessionProvider.tsx'), exports: any = {};
   const code = ts.transpileModule(readFileSync(filename, 'utf8'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
@@ -61,7 +79,7 @@ async function mounted(options: Options, run: (h: any) => Promise<void>) {
   function Consumer() { context = exports.useSession(); return React.createElement('output', null, context.status); }
   const flush = async () => { await act(async () => { await Promise.resolve(); }); };
   let unmounted = false;
-  const h = { calls, origins, bindings, writes, context: () => context, raw: () => raw, deletes: () => deletes, revokes: () => revokes,
+  const h = { calls, origins, bindings, writes, context: () => context, raw: () => raw, selected: () => selected, deletes: () => deletes, revokes: () => revokes, clears: () => clears,
     origin: () => origin, changeOrigin(value: string) { origin = value; }, flush,
     async unmount() { if (!unmounted) { await act(async () => tree.unmount()); unmounted = true; } } };
   try { await act(async () => tree.render(React.createElement(exports.SessionProvider, null, React.createElement(Consumer)))); await run(h); }
@@ -114,4 +132,59 @@ test('an explicit refresh cannot transfer an already-restored credential after a
   assert.equal(h.context().status, 'authenticated'); const reads = h.calls.length;
   h.changeOrigin('https://another.example'); await act(async () => { await h.context().refresh(); });
   assert.equal(h.context().status, 'anonymous'); assert.equal(h.calls.length, reads); assert.equal(h.deletes(), 1); assert.equal(h.revokes(), 0);
+}));
+
+test('anonymous native choice persists, scopes every sign-in request and cannot change while authenticated', async () => mounted({}, async h => {
+  assert.equal(h.context().signInServer.selected, 'campus');
+  const initialScope = h.context().scopeKey;
+  await act(async () => { await h.context().signInServer.select('sales-demo'); });
+  assert.equal(h.context().signInServer.selected, 'sales-demo'); assert.equal(h.selected(), 'sales-demo'); assert.equal(h.origin(), demo);
+  assert.notEqual(h.context().scopeKey, initialScope); assert.ok(h.clears() > 0); assert.equal(h.raw(), null); assert.deepEqual(h.calls, []);
+  await act(async () => { await h.context().login('demo_user', 'fictional-password'); });
+  assert.equal(h.context().status, 'authenticated'); assert.equal(JSON.parse(h.raw()).origin, demo);
+  assert.ok(h.calls.every((call: any) => call.origin === demo));
+  assert.equal(h.calls[0].token, null);
+  await assert.rejects(h.context().signInServer.select('campus'), /Sign out/);
+  await act(async () => { await h.context().logout(); });
+  assert.equal(h.context().status, 'anonymous'); assert.equal(h.raw(), null); assert.equal(h.selected(), 'sales-demo'); assert.equal(h.origin(), demo); assert.equal(h.revokes(), 1);
+  await act(async () => { await h.context().signInServer.select('campus'); });
+  assert.equal(h.selected(), 'campus'); assert.equal(h.origin(), configured); assert.equal(h.context().scopeKey, initialScope);
+}));
+
+test('selection and credential restore to their exact approved server after restart', async () => {
+  await mounted({ selected: 'sales-demo' }, async h => {
+    assert.equal(h.context().status, 'anonymous'); assert.equal(h.context().signInServer.selected, 'sales-demo'); assert.equal(h.origin(), demo); assert.deepEqual(h.calls, []);
+  });
+  await mounted({ selected: 'sales-demo', raw: stored(demo) }, async h => {
+    assert.equal(h.context().status, 'authenticated'); assert.equal(h.origin(), demo); assert.ok(h.calls.every((call: any) => call.origin === demo && call.token === 'old-device-credential'));
+  });
+  await mounted({ selected: 'sales-demo', raw: stored(configured) }, async h => {
+    assert.equal(h.context().status, 'anonymous'); assert.equal(h.origin(), demo); assert.equal(h.raw(), null); assert.deepEqual(h.calls, []); assert.ok(!h.bindings.includes('old-device-credential'));
+  });
+  await mounted({ configuredOrigin: oldOrigin, selected: 'sales-demo', raw: stored(demo) }, async h => {
+    assert.equal(h.context().status, 'anonymous'); assert.equal(h.context().signInServer, undefined); assert.equal(h.origin(), oldOrigin); assert.deepEqual(h.calls, []);
+  });
+});
+
+test('a delayed sign-in response cannot bind a credential after selecting another server', async () => {
+  const response = deferred<unknown>();
+  await mounted({ loginResponse: response.promise }, async h => {
+    let attempt!: Promise<string | null>;
+    await act(async () => { attempt = h.context().login('campus_user', 'fictional-password'); await Promise.resolve(); });
+    const rejection = assert.rejects(attempt, /context changed/);
+    await act(async () => { await h.context().signInServer.select('sales-demo'); });
+    response.resolve({ user: { id: 'old-account' }, execution_environment: { mode: 'live' }, access_token: 'obsolete-token', expires_at: expiresAt });
+    await act(async () => { await rejection; });
+    assert.equal(h.origin(), demo); assert.equal(h.context().status, 'anonymous'); assert.equal(h.raw(), null); assert.ok(!h.bindings.includes('obsolete-token'));
+    assert.deepEqual(h.calls.map((call: any) => [call.origin, call.token]), [[configured, null]]);
+  });
+});
+
+test('sales entry rejects campus account ceremonies before sending any request', async () => mounted({ selected: 'sales-demo' }, async h => {
+  await assert.rejects(h.context().register('person@example.test', 'fictional-password'), /Sales demo accounts/);
+  await assert.rejects(h.context().googleLogin(), /Sales demo accounts/);
+  await assert.rejects(h.context().enterPublicDemo('admin'), /Sales demo accounts/);
+  await assert.rejects(h.context().requestVisitOnboarding('preview', { token: 'fictional' }, () => {}), /Sales demo accounts/);
+  await assert.rejects(h.context().completeMfa('unbound-challenge', '123456'), /chosen server/);
+  assert.deepEqual(h.calls, []); assert.equal(h.raw(), null);
 }));

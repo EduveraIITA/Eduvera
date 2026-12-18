@@ -1,0 +1,79 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "startedAt": "2026-12-18T18:21:48.645Z",
+  "accounts": [
+    {
+      "role": "owner",
+      "login": "dc@thatcampus.com",
+      "status": 200,
+      "workspaceStatus": 200,
+      "durationMs": 1298,
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "admin",
+      "login": "dc_admin",
+      "status": 200,
+      "workspaceStatus": 200,
+      "durationMs": 1839,
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "teacher",
+      "login": "dc_teacher",
+      "status": 200,
+      "workspaceStatus": 200,
+      "durationMs": 1824,
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "student",
+      "login": "dc_student",
+      "status": 200,
+      "workspaceStatus": 200,
+      "durationMs": 1119,
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "parent",
+      "login": "dc_parent",
+      "status": 200,
+      "workspaceStatus": 200,
+      "durationMs": 860,
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "reception",
+      "login": "dc_reception",
+      "status": 200,
+      "workspaceStatus": 200,
+      "durationMs": 1332,
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "ops",
+      "login": "dc_ops",
+      "status": 200,
+      "workspaceStatus": 200,
+      "durationMs": 1286,
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "counsellor",
+      "login": "dc_counsellor",
+      "status": 200,
+      "workspaceStatus": 200,
+      "durationMs": 1273,
+      "passed": true,
+      "logout": 204
+    }
+  ],
+  "finishedAt": "2026-12-18T18:22:00.166Z"
+}

@@ -5,9 +5,11 @@ export interface AuthUser { id: string; username: string; email: string; first_n
 export interface Membership { id: string; school_id: string; school_name: string; role: string; permissions?: string[]; access_scope?: string }
 export interface Environment { mode: 'live' | 'simulation'; namespace_id?: string | null; institution_id?: string | null; run_id?: string; unavailable?: boolean; unavailable_reason?: string; virtual_clock?: { now: string; time_zone: string }; expires_at?: string }
 export type PublicDemoRole = 'student' | 'parent' | 'staff' | 'admin';
+export type NativeSignInServer = 'campus' | 'sales-demo';
 export interface SessionState { status: 'loading' | 'anonymous' | 'authenticated' | 'error'; user: AuthUser | null; memberships: Membership[]; environment: Environment; error: string | null; setupRequired: boolean; companyOperator?: boolean; publicDemo?: boolean; onboarding?: AuthEntryState['onboarding'] }
 export interface SessionContext extends SessionState {
   ready: boolean; schoolId: string | null; scopeKey: string;
+  signInServer?: { selected: NativeSignInServer; select: (target: NativeSignInServer) => Promise<void> };
   login: (identifier: string, password: string) => Promise<string | null>;
   googleLogin: (credential?: string,options?: GoogleLoginOptions) => Promise<string | null>;
   completeMfa: (challenge: string, code: string) => Promise<void>;
