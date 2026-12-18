@@ -16,7 +16,7 @@ import { ScreenBack, useScreenExitGuard } from '../ui/BackNavigation';
 import { ChoiceMenu, ControlButton, Facts, InfoDisclosure } from '../ui/DomainControls';
 import { TemporalField } from '../ui/TemporalField';
 import { Button, Empty, Field, Loading, Notice, Page, Row, Section } from '../ui/components';
-import { DomainPages } from './ResourcesScreen';
+import { DomainPages } from './DomainScreenSupport';
 
 const directory = '/more/setup/responsibilities';
 export const staffCsvHref = `${directory}?section=import`;

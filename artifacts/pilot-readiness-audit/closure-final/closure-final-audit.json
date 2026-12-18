@@ -1,0 +1,662 @@
+{
+  "scope": "Current production Expo web export and isolated compiled ordinary API, fictional institution, no production writes. Assistant, Simulation and Virtual Campus excluded.",
+  "startedAt": "2026-12-18T09:27:29.473Z",
+  "personas": [
+    {
+      "role": "admin",
+      "areas": [
+        {
+          "key": "attendance",
+          "surfaces": [
+            {
+              "href": "/areas/attendance/registers?projection_only=1",
+              "label": "Registers"
+            },
+            {
+              "href": "/areas/attendance/thresholds",
+              "label": "Attendance patterns"
+            }
+          ]
+        },
+        {
+          "key": "timetable",
+          "surfaces": [
+            {
+              "href": "/areas/timetable/planning",
+              "label": "Timetable planning"
+            },
+            {
+              "href": "/areas/timetable/schedule",
+              "label": "My schedule"
+            }
+          ]
+        },
+        {
+          "key": "calendar",
+          "surfaces": [
+            {
+              "href": "/areas/calendar?surface=availability",
+              "label": "Service changes"
+            },
+            {
+              "href": "/areas/calendar?surface=manage",
+              "label": "Campus dates"
+            }
+          ]
+        },
+        {
+          "key": "in-out",
+          "surfaces": [
+            {
+              "href": "/areas/in-out/visits",
+              "label": "Visits"
+            },
+            {
+              "href": "/areas/in-out/operate",
+              "label": "Record movements"
+            },
+            {
+              "href": "/areas/in-out/manage",
+              "label": "Manage entry points"
+            }
+          ]
+        },
+        {
+          "key": "assessments",
+          "surfaces": [
+            {
+              "href": "/areas/assessments/manage",
+              "label": "Assessment coordination"
+            }
+          ]
+        },
+        {
+          "key": "events",
+          "surfaces": [
+            {
+              "href": "/areas/events/manage",
+              "label": "Event coordination"
+            }
+          ]
+        },
+        {
+          "key": "messages",
+          "surfaces": [
+            {
+              "href": "/areas/messages/assignments",
+              "label": "Learning groups"
+            }
+          ]
+        },
+        {
+          "key": "departure",
+          "surfaces": [
+            {
+              "href": "/areas/departure/manage",
+              "label": "Departure coordination"
+            }
+          ]
+        },
+        {
+          "key": "reports",
+          "surfaces": [
+            {
+              "href": "/areas/reports/remarks",
+              "label": "Reports & remarks"
+            }
+          ]
+        },
+        {
+          "key": "insights",
+          "surfaces": [
+            {
+              "href": "/areas/insights?scope=institution",
+              "label": "Institution insights"
+            }
+          ]
+        },
+        {
+          "key": "people",
+          "surfaces": [
+            {
+              "href": "/areas/people/participants",
+              "label": "People & groups"
+            },
+            {
+              "href": "/areas/people/records",
+              "label": "Enrollment records"
+            },
+            {
+              "href": "/areas/people/import",
+              "label": "Enroll from file"
+            }
+          ]
+        },
+        {
+          "key": "fees",
+          "surfaces": [
+            {
+              "href": "/areas/fees/ledger",
+              "label": "Fees & receipts"
+            }
+          ]
+        },
+        {
+          "key": "resources",
+          "surfaces": [
+            {
+              "href": "/areas/resources",
+              "label": "Resources & borrowing"
+            }
+          ]
+        },
+        {
+          "key": "facilities",
+          "surfaces": [
+            {
+              "href": "/areas/facilities",
+              "label": "Repairs & maintenance"
+            }
+          ]
+        },
+        {
+          "key": "accommodation",
+          "surfaces": [
+            {
+              "href": "/areas/accommodation",
+              "label": "Accommodation"
+            }
+          ]
+        },
+        {
+          "key": "dining",
+          "surfaces": [
+            {
+              "href": "/areas/dining",
+              "label": "Dining"
+            }
+          ]
+        },
+        {
+          "key": "care",
+          "surfaces": [
+            {
+              "href": "/areas/care/concerns",
+              "label": "Student concerns"
+            }
+          ]
+        }
+      ],
+      "pages": [
+        {
+          "route": "/areas/people/participants",
+          "landed": "/areas/people/participants",
+          "elapsedMs": 1273,
+          "body": "People\nPeople & groups\nPeople\nGroups\nAdd people\n6 people\nAsha\nLearner\nApp account\nGuardian\nCampus person\nApp account\nMeera Practice Fixture\nStaff\nApp account\nOtherTeacher Practice Fixture\nStaff\nApp account\nOwner Practice Fixture\nStaff\nApp account · You\nSana\nLearner\nApp account\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "People & groups",
+            "6 people"
+          ],
+          "buttons": [
+            "Back to People",
+            "People",
+            "Groups",
+            "Add people",
+            "Submit find a person",
+            "AshaLearnerApp account",
+            "GuardianCampus personApp account",
+            "Meera Practice FixtureStaffApp account",
+            "OtherTeacher Practice FixtureStaffApp account",
+            "Owner Practice FixtureStaffApp account · You",
+            "SanaLearnerApp account"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [
+            {
+              "label": "Owner Practice FixtureStaffApp account · You",
+              "coveredBy": "Workspace"
+            }
+          ],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "admin-01-areas-people-participants.png",
+          "result": "observed",
+          "scrollChecks": [
+            {
+              "reachable": true,
+              "label": "Owner Practice FixtureStaffApp account · You"
+            }
+          ]
+        },
+        {
+          "route": "/areas/people/records",
+          "landed": "/areas/people/records",
+          "elapsedMs": 1194,
+          "body": "People\nPeople records\nEnroll new learner\nLearners\nAll names\nA\nB\nC\nD\nE\nF\nG\nH\nI\nJ\nK\nL\nM\nN\nO\nP\nQ\nR\nS\nT\nU\nV\nW\nX\nY\nZ\nAsha \nP-2 · No current class\nApp account\nSana \nP-1 · Class 7 A · Practice term · Roll 1\nGuardian  (guardian)\nApp account\nEnrollment tools\nImport enrollment CSV\nReview learner records before importing\nPromote a class\nReview current enrollments for the next term\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "People records",
+            "Learners",
+            "Enrollment tools"
+          ],
+          "buttons": [
+            "Back to People",
+            "Enroll new learner",
+            "Search learners",
+            "Asha P-2 · No current classApp account",
+            "Sana P-1 · Class 7 A · Practice term · Roll 1\nGuardian  (guardian)App account",
+            "Import enrollment CSVReview learner records before importing",
+            "Promote a classReview current enrollments for the next term"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [
+            {
+              "label": "Promote a classReview current enrollments for the next term",
+              "coveredBy": "Workspace"
+            }
+          ],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "admin-02-areas-people-records.png",
+          "result": "observed",
+          "scrollChecks": [
+            {
+              "reachable": true,
+              "label": "Promote a classReview current enrollments for the next term"
+            }
+          ]
+        },
+        {
+          "route": "/more/setup/institution",
+          "landed": "/more/setup/institution",
+          "elapsedMs": 1200,
+          "body": "Setup\nInstitution setup\nCampus at a glance\nInstitution\nPilot Audit Institute\nCampuses\n3\nSpaces\n3\nClasses\n2\nStaff\n3\nInstitution settings\nName, language, time zone and academic terms\nSetup readiness\nReview campus foundations and what still needs setup\nCampus foundation\nCampus & spaces\nBranches, buildings, rooms and equipment\nAcademic structure\nTerms, classes and subjects\nOperating rules\nRules for attendance, messaging and other campus work\nPromote a class\nReview and carry enrollments into the next term\nAdministrative history\nAudited configuration changes\nPeople and access\nPeople & responsibilities\nStaff assignments, roles and leave\nAccount access\nMembership and invitations\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "Institution setup",
+            "Campus foundation",
+            "People and access"
+          ],
+          "buttons": [
+            "Back to Setup",
+            "Campus at a glance",
+            "Institution settingsName, language, time zone and academic terms",
+            "Setup readinessReview campus foundations and what still needs setup",
+            "Campus & spacesBranches, buildings, rooms and equipment",
+            "Academic structureTerms, classes and subjects",
+            "Operating rulesRules for attendance, messaging and other campus work",
+            "Promote a classReview and carry enrollments into the next term",
+            "Administrative historyAudited configuration changes",
+            "People & responsibilitiesStaff assignments, roles and leave",
+            "Account accessMembership and invitations"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [
+            {
+              "label": "Promote a classReview and carry enrollments into the next term",
+              "coveredBy": "TodayWorkAreasMore"
+            }
+          ],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "admin-03-more-setup-institution.png",
+          "result": "observed",
+          "scrollChecks": [
+            {
+              "reachable": true,
+              "label": "Promote a classReview and carry enrollments into the next term"
+            }
+          ]
+        },
+        {
+          "route": "/areas/reports/remarks",
+          "landed": "/areas/reports/remarks",
+          "elapsedMs": 1197,
+          "body": "Reports\nReports & remarks\nReleases\n0\nSchemes\n0\nPolicies\n0\nAll releases · 0\nTo review · 0\nReady to publish · 0\nPublished · 0\nCancelled · 0\nReport releases\nNo report releases yet\nCreate a report scheme to choose the class, grading policy and results.\nSet up report scheme\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "Reports & remarks",
+            "Report releases"
+          ],
+          "buttons": [
+            "Back to Reports",
+            "Releases",
+            "Schemes",
+            "Policies",
+            "Set up report scheme"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "admin-04-areas-reports-remarks.png",
+          "result": "observed",
+          "scrollChecks": [],
+          "action": {
+            "label": "Set up report scheme",
+            "landed": "/areas/reports/remarks?view=schemes&status=all&create=scheme",
+            "body": "Reports & remarks\nNew report scheme\nCreate and activate a grading policy before creating a scheme.\nOpen grading policies\nClass\nCourse offerings\nTeaching period\nChoose a teaching period\nPractice term · 2026-27 · Institution calendar\nChoose a teaching period\nClass\nChoose class\nScheme name\nScheme code\nGrading policy\nChoose active policy\nApproval\nIndependent reviewer\nOwner review\nReview scheme\nToday\nWork\nAreas\nMore"
+          }
+        }
+      ]
+    },
+    {
+      "role": "teacher",
+      "areas": [
+        {
+          "key": "attendance",
+          "surfaces": [
+            {
+              "href": "/areas/attendance/registers",
+              "label": "Registers"
+            },
+            {
+              "href": "/areas/attendance/thresholds",
+              "label": "Attendance patterns"
+            }
+          ]
+        },
+        {
+          "key": "timetable",
+          "surfaces": [
+            {
+              "href": "/areas/timetable/schedule",
+              "label": "My schedule"
+            }
+          ]
+        },
+        {
+          "key": "calendar",
+          "surfaces": [
+            {
+              "href": "/areas/calendar?surface=assigned",
+              "label": "Campus dates"
+            }
+          ]
+        },
+        {
+          "key": "messages",
+          "surfaces": [
+            {
+              "href": "/areas/messages/conversations",
+              "label": "Conversations"
+            },
+            {
+              "href": "/areas/messages/updates",
+              "label": "Updates"
+            },
+            {
+              "href": "/areas/messages/diary?scope=class&class_section_id=22ca1bb6-f309-44de-9c0e-e6478b582509",
+              "label": "Class 7 A practice"
+            }
+          ]
+        },
+        {
+          "key": "insights",
+          "surfaces": [
+            {
+              "href": "/areas/insights?scope=assigned",
+              "label": "My work insights"
+            }
+          ]
+        },
+        {
+          "key": "people",
+          "surfaces": [
+            {
+              "href": "/areas/people/classes",
+              "label": "Classes & rosters"
+            }
+          ]
+        },
+        {
+          "key": "facilities",
+          "surfaces": [
+            {
+              "href": "/areas/facilities",
+              "label": "Repairs & maintenance"
+            }
+          ]
+        },
+        {
+          "key": "responsibilities",
+          "surfaces": [
+            {
+              "href": "/areas/responsibilities/mine",
+              "label": "My responsibilities"
+            },
+            {
+              "href": "/areas/responsibilities/leave",
+              "label": "My leave"
+            }
+          ]
+        },
+        {
+          "key": "care",
+          "surfaces": [
+            {
+              "href": "/areas/care/concerns",
+              "label": "Student concerns"
+            }
+          ]
+        }
+      ],
+      "pages": [
+        {
+          "route": "/areas/responsibilities/leave",
+          "landed": "/areas/responsibilities/leave",
+          "elapsedMs": 1270,
+          "body": "Responsibilities\nMy leave\n2026-27\nMy assignments\nMy leave\nCover work\nLeave is not set up yet\nAsk your institution’s office to set up a leave policy and confirm who reviews requests.\nCheck leave setup again\nYour requests\nNo leave requests yet\nToday\n2\nWork\nAreas\nMore",
+          "headings": [
+            "My leave",
+            "Your requests"
+          ],
+          "buttons": [
+            "Back to Responsibilities",
+            "Check leave setup again"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "teacher-01-areas-responsibilities-leave.png",
+          "result": "observed",
+          "scrollChecks": [],
+          "action": {
+            "label": "Check leave setup again",
+            "landed": "/areas/responsibilities/leave",
+            "body": "Responsibilities\nMy leave\n2026-27\nMy assignments\nMy leave\nCover work\nLeave is not set up yet\nAsk your institution’s office to set up a leave policy and confirm who reviews requests.\nCheck leave setup again\nYour requests\nNo leave requests yet\nToday\n2\nWork\nAreas\nMore"
+          }
+        },
+        {
+          "route": "/areas/messages/updates/new",
+          "landed": "/areas/messages/updates/new",
+          "elapsedMs": 1200,
+          "body": "Updates\nNew update\nMessage\nTitle\nMessage\nResponse\nInformation only\nAcknowledge\nChoose an option\nPriority\nNormal\nHigh\nUrgent\nAudience · 0 selected\nChoose up to 10 audiences.\nClass 7 A guardians\nClass 7 A learners\nRecipients receive the update when you publish.\nSave draft\nToday\n2\nWork\nAreas\nMore",
+          "headings": [
+            "New update",
+            "Message",
+            "Response",
+            "Priority",
+            "Audience · 0 selected"
+          ],
+          "buttons": [
+            "Back to Updates",
+            "Normal",
+            "High",
+            "Urgent",
+            "Save draft"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "teacher-02-areas-messages-updates-new.png",
+          "result": "observed",
+          "scrollChecks": [],
+          "action": {
+            "label": "Save draft",
+            "landed": "/areas/messages/updates/d8d2e485-7273-474e-84a3-d092c7e3e387",
+            "body": "Updates\nTeacher learner update\nUpdates\nDraft update\nAn update for the assigned class.\nSaved audience and response\nClass 7 A learners\nInformation only\nDraft\nPublishing sends the saved version to the selected audience.\nEdit draft\nPublish update\nDelivery and responses\nRecipients\n0\nOpened\n0\nResponses\n0\nDelivery exceptions\n0\nUpdate audit history\nDraft Created\nMeera Practice Fixture · 18/12/2026, 2:57:42 pm\nDraft\nToday\n2\nWork\nAreas\nMore"
+          }
+        }
+      ]
+    },
+    {
+      "role": "learner-empty",
+      "areas": [
+        {
+          "key": "attendance",
+          "surfaces": [
+            {
+              "href": "/areas/attendance/records?scope=self&student_id=c347b0cd-dd66-4663-8fd7-7a0495736a2f",
+              "label": "My attendance"
+            },
+            {
+              "href": "/areas/attendance/leave?scope=self&student_id=c347b0cd-dd66-4663-8fd7-7a0495736a2f",
+              "label": "My leave"
+            }
+          ]
+        },
+        {
+          "key": "timetable",
+          "surfaces": [
+            {
+              "href": "/areas/timetable/schedule?scope=self&student_id=c347b0cd-dd66-4663-8fd7-7a0495736a2f",
+              "label": "My timetable"
+            }
+          ]
+        },
+        {
+          "key": "calendar",
+          "surfaces": [
+            {
+              "href": "/areas/calendar?scope=self&student_id=c347b0cd-dd66-4663-8fd7-7a0495736a2f",
+              "label": "My calendar"
+            }
+          ]
+        },
+        {
+          "key": "assessments",
+          "surfaces": [
+            {
+              "href": "/areas/assessments/results?scope=self&student_id=c347b0cd-dd66-4663-8fd7-7a0495736a2f",
+              "label": "My assessments"
+            }
+          ]
+        },
+        {
+          "key": "events",
+          "surfaces": [
+            {
+              "href": "/areas/events/calendar?scope=self&student_id=c347b0cd-dd66-4663-8fd7-7a0495736a2f",
+              "label": "My events"
+            }
+          ]
+        },
+        {
+          "key": "messages",
+          "surfaces": [
+            {
+              "href": "/areas/messages/conversations?scope=self&student_id=c347b0cd-dd66-4663-8fd7-7a0495736a2f",
+              "label": "My conversations"
+            },
+            {
+              "href": "/areas/messages/updates?scope=self&student_id=c347b0cd-dd66-4663-8fd7-7a0495736a2f",
+              "label": "My updates"
+            },
+            {
+              "href": "/areas/messages/diary?scope=self&student_id=c347b0cd-dd66-4663-8fd7-7a0495736a2f",
+              "label": "My diary"
+            },
+            {
+              "href": "/areas/messages/assignments?scope=self&student_id=c347b0cd-dd66-4663-8fd7-7a0495736a2f",
+              "label": "My assignments"
+            }
+          ]
+        },
+        {
+          "key": "departure",
+          "surfaces": [
+            {
+              "href": "/areas/departure/plan?scope=self&student_id=c347b0cd-dd66-4663-8fd7-7a0495736a2f",
+              "label": "My departure"
+            }
+          ]
+        },
+        {
+          "key": "reports",
+          "surfaces": [
+            {
+              "href": "/areas/reports/progress?scope=self&student_id=c347b0cd-dd66-4663-8fd7-7a0495736a2f",
+              "label": "My reports"
+            }
+          ]
+        },
+        {
+          "key": "insights",
+          "surfaces": [
+            {
+              "href": "/areas/insights?scope=self&student_id=c347b0cd-dd66-4663-8fd7-7a0495736a2f",
+              "label": "My insights"
+            }
+          ]
+        },
+        {
+          "key": "fees",
+          "surfaces": [
+            {
+              "href": "/areas/fees/account?scope=self&student_id=c347b0cd-dd66-4663-8fd7-7a0495736a2f",
+              "label": "My fees"
+            }
+          ]
+        },
+        {
+          "key": "facilities",
+          "surfaces": [
+            {
+              "href": "/areas/facilities",
+              "label": "Repairs & maintenance"
+            }
+          ]
+        }
+      ],
+      "pages": [
+        {
+          "route": "/areas/messages/conversations?scope=self&student_id=c347b0cd-dd66-4663-8fd7-7a0495736a2f",
+          "landed": "/areas/messages/conversations?scope=self&student_id=c347b0cd-dd66-4663-8fd7-7a0495736a2f",
+          "elapsedMs": 1237,
+          "body": "Messages\n1\nMessages\nNo conversations yet\nYour campus has not enabled starting new conversations for this account. Ask your campus office about communication access.\nToday\n1\nWork\nAreas\nMore",
+          "headings": [
+            "Messages"
+          ],
+          "buttons": [
+            "Back to Messages",
+            "Submit find a conversation"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "learner-empty-01-areas-messages-conversations.png",
+          "result": "observed",
+          "scrollChecks": []
+        }
+      ]
+    }
+  ],
+  "externalOrigins": [],
+  "errors": [],
+  "finishedAt": "2026-12-18T09:27:45.253Z"
+}

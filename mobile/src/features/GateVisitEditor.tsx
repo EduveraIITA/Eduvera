@@ -19,7 +19,7 @@ import { ScreenBack, useScreenExitGuard } from '../ui/BackNavigation';
 import { Alert } from '../ui/Alert';
 import { ChoiceMenu, ControlButton, Facts } from '../ui/DomainControls';
 import { Button, Empty, Field, ListGroup, Loading, Notice, Row, SearchField, Section, usePageScroll } from '../ui/components';
-import { DomainPages, DomainText } from './ResourcesScreen';
+import { DomainPages, DomainText } from './DomainScreenSupport';
 import { ZonedTimeField } from '../ui/ZonedTimeField';
 import { NativePeopleCreate, NativePeopleBulkCreate } from './PeopleScreen';
 import { GatePlacePicker } from './gate/GatePlacePicker';

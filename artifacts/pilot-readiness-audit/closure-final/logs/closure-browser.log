@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/temporary-pilot-readiness-audit.test.ts (1 test) 50680ms
+   ✓ isolated pilot audit closure browser  50679ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  14:53:56
+   Duration  50.82s (transform 311ms, setup 0ms, collect 8ms, tests 50.68s, environment 0ms, prepare 42ms)

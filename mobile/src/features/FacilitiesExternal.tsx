@@ -14,7 +14,7 @@ import { ScreenBack, useScreenExitGuard } from '../ui/BackNavigation';
 import { LabeledSwitch, ChoiceMenu, ControlButton, Facts } from '../ui/DomainControls';
 import { Empty, Field, Loading, Notice, SearchField, Section } from '../ui/components';
 import { TemporalField } from '../ui/TemporalField';
-import { DomainPages, DomainText, domainDate, type RecordedWrite } from './ResourcesScreen';
+import { DomainPages, DomainText, domainDate, type RecordedWrite } from './DomainScreenSupport';
 import { NativePeopleCreate } from './PeopleScreen';
 import { OperationsWorkInvitation } from './OperationsWorkInvitation';
 

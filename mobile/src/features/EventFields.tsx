@@ -4,7 +4,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { TemporalField } from '../ui/TemporalField';
 import { Button, Notice, Row, SearchField } from '../ui/components';
 import { ChoiceMenu, ControlButton } from '../ui/DomainControls';
-import { DomainPages, DomainText } from './ResourcesScreen';
+import { DomainPages, DomainText } from './DomainScreenSupport';
 import { useTheme } from '../ui/theme';
 import type { EventWriter } from '../lib/use-event-command';
 import { captureApiContext } from '../lib/api';

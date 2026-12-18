@@ -1068,7 +1068,7 @@ export interface GradingReportAssessmentSourceTable { learner_id: Generated<stri
 export interface GradingReportAuditTable { id: Generated<number>; school_id: string; scheme_id: string|null; batch_id: string|null; actor_id: string; action: string; from_status: string|null; to_status: string|null; metadata: Json; created_at: Timestamp }
 export interface SchoolNoticeRecipientTable {
   id: Generated<string>; school_id: string; notice_id: string; recipient_key: string;
-  recipient_role: "guardian"|"staff"|"admin"; user_id: string|null; guardian_id: string|null;
+  recipient_role: "guardian"|"staff"|"admin"|"student"; user_id: string|null; guardian_id: string|null;
   student_id: string|null; recipient_name: string; contact_phone: Generated<string>;
   contact_email: Generated<string>; opened_at: NullableTimestamp; responded_at: NullableTimestamp;
   response_value: string|null; response_note: Generated<string>;

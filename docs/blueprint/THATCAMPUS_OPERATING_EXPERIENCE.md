@@ -920,12 +920,19 @@ accepted evidence.
 8. **Return to Live** restores the unchanged Live application and its separately
    namespaced caches and subscriptions.
 
-### 13.9 Notice requiring a guardian response
+### 13.9 Notice requiring a recipient response
 
-1. Staff publish a notice to an immutable eligible audience.
+1. Authorized staff publish a notice to an immutable eligible audience. A class
+   audience can address learners or guardians separately; institution-wide
+   audiences require institution-wide authority. Learners never inherit notices
+   addressed to their guardians. Each learner recipient has its own retained
+   student identity and app-account binding, response and delivery history.
 2. Delivery, opening, acknowledgement and a requested choice remain separate.
-3. Guardians receive an Update when reading is sufficient, or a Request when an
-   explicit acknowledgement/choice is genuinely required.
+3. Learners and guardians receive an Update when reading is sufficient, or a
+   Request when an explicit acknowledgement/choice is genuinely required.
+   Personal learner access, notifications and response replay require the same
+   current learner and active membership; a guardian relationship alone gives
+   no access to a learner-addressed notice.
 4. The staff workspace shows only failed, overdue or required unresolved responses as
    attention; normal delivered/read recipients stay quiet.
 5. Correcting the notice creates a new revision and clearly identifies which audience

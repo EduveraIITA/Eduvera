@@ -368,18 +368,18 @@ for the precise evidence and release limits.
 
 ### Ordinary app reliability and usability audit
 
-The current five-persona pilot audit reached 109 route views and repeated eight
-focused views on the corrected build. Guardian leave authority, empty-campus
-Insights, overdue-work classification and singular class counts have current
-regression and rendered evidence. The remaining functional gap is learner
-Updates: the self-scoped route is advertised but has no authorized recipient
-read path in the current notices workspace. Close that through the owning
-notices service and ordinary permissions. The next usability pass should make
-empty Reports, Departure, Dining and Policies actionable, clarify missing staff
-leave and messaging setup, and verify bottom navigation reachability across the
-remaining routes. Improve deadline readability and remove the resource screen
-import cycles. Detailed evidence and release limits are in the
-[ordinary app audit verification](../VERIFICATION.md#ordinary-app-reliability-and-usability-audit).
+The five-persona audit reached 109 route views and repeated eight focused views
+on the initial corrected build. Its four original defects and the follow-up
+ordinary workflow findings have implemented fixes. Learner Updates now uses
+explicit reviewed learner audiences in the existing notices owner, exact self
+access, private acknowledgement/choice, Work and notification visibility.
+Guardian-only records retain their audience. Empty Reports, Departure, Dining
+and Policies link to their existing next action; staff leave and messaging
+show current setup and communication availability. The web shell clips the
+scrolling area before the dock; deadline labels use compact durations and shared
+screen controls no longer depend on the Resources feature. See the
+[ordinary app audit verification](../VERIFICATION.md#ordinary-app-reliability-and-usability-audit)
+for current checks, evidence and native/higher-volume acceptance limits.
 Assistant, Virtual Campus and Simulation development remain parked.
 
 ## Verified local baseline

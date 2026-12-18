@@ -25,7 +25,7 @@ import { accommodationSetupKind, accommodationSetupResult, type AccommodationSet
 import { AccommodationTypes, AccommodationRoomEditor, AccommodationPlaceEditor } from './AccommodationSetup';
 import { Button, Empty, Field, ListGroup, Loading, Notice, Page, Row, SearchField, Section } from '../ui/components';
 import { LabeledSwitch, ChoiceMenu, ControlButton, Disclosure, Facts, InfoDisclosure, SegmentedControl } from '../ui/DomainControls';
-import { CommandFeedback, DomainPages, DomainText, domainDate, domainHref, domainParams, type DomainScreenProps, type RecordedWrite } from './ResourcesScreen';
+import { CommandFeedback, DomainPages, DomainText, domainDate, domainHref, domainParams, type DomainScreenProps, type RecordedWrite } from './DomainScreenSupport';
 
 const actionLabels: Record<StayAction, string> = { accept: 'Accept offer', decline: 'Decline offer', record_response: 'Record resident response', move_in: 'Record move-in', move_out: 'Record move-out', extend: 'Propose new end date', change_end: 'Change end date', accept_extension: 'Accept new date', decline_extension: 'Decline new date', cancel: 'Withdraw arrangement', correct_move: 'Correct move record', reassign: 'Change responsibility', close: 'Close stay' };
 const stateLabel = (value: string) => value.charAt(0).toUpperCase() + value.slice(1).replaceAll('_', ' ');

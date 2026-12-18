@@ -28,7 +28,7 @@ import { useOperationContext } from '../lib/use-operation-context';
 import { LearningElectiveChange } from './LearningElectiveChange';
 import { Button, Empty, Field, ListGroup, Loading, Notice, Page, Row, Section } from '../ui/components';
 import { ControlButton, Disclosure, Facts, InfoDisclosure, SegmentedControl } from '../ui/DomainControls';
-import { DomainText } from './ResourcesScreen';
+import { DomainText } from './DomainScreenSupport';
 import { useTheme } from '../ui/theme';
 import { assignmentDraftInput, assignmentSubmitInput } from './assignment-work-input';
 

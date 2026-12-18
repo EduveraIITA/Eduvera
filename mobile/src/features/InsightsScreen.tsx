@@ -15,7 +15,7 @@ import { useWorkspaceCampusView } from '../ui/WorkspaceCampusContext';
 import { CampusFilter } from '../ui/CampusFilter';
 import { ChoiceMenu, ControlButton, Disclosure, InfoDisclosure, SegmentedControl } from '../ui/DomainControls';
 import { useTheme } from '../ui/theme';
-import { DomainPages, DomainText, domainHref, domainParams, type DomainScreenProps } from './ResourcesScreen';
+import { DomainPages, DomainText, domainHref, domainParams, type DomainScreenProps } from './DomainScreenSupport';
 import { InstitutionInsights } from './insights/InstitutionInsights';
 import { CampusComparison } from './insights/CampusComparison';
 import { AttendanceSpark, InsightBars, InsightDistribution, InsightDonut, InsightKpis, InsightMeter, InsightMetric, InsightPanel, type InsightSlice, InsightLocaleContext, insightFormat, useInsightFormat } from './insights/InsightVisuals';

@@ -26,7 +26,7 @@ test('report release masks withheld results but retains completed results and de
   '../lib/published-marksheet':{reportPrintPacketSize:40},
   '../ui/components':{Section:Box,Empty:Box,Row,SearchField:()=>null,Field:()=>null,Notice:Box},
   '../ui/DomainControls':{Disclosure:Box,InfoDisclosure:Box,Facts,ControlButton:()=>null,ChoiceMenu:()=>null},
-  './ResourcesScreen':{DomainText:Box,DomainPages:()=>null},
+  './DomainScreenSupport':{DomainText:Box,DomainPages:()=>null},
   './reports/PrintMarksheetControls':{PublishedPrintControls:()=>null},
   './reports/AcademicReportForms':{PolicyDetails:()=>null},
  };

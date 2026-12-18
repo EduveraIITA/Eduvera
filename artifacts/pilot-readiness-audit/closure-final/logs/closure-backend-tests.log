@@ -1,0 +1,17 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/workspace-manifest.test.ts (53 tests) 80ms
+ ✓ test/campus-daily-deadline-http.integration.test.ts (2 tests) 11741ms
+   ✓ Campus daily register deadlines through authenticated HTTP > requires the exact campus appointment and retains the original reviewed receipt  3506ms
+   ✓ Campus daily register deadlines through authenticated HTTP > uses dated class placement for daily Work and the exact room for scheduled Work  2841ms
+ ✓ test/attention.test.ts (87 tests) 9ms
+ ✓ test/notification-current-visibility.test.ts (6 tests) 2ms
+ ✓ test/notices-learner-http.integration.test.ts (1 test) 1507ms
+   ✓ Learner updates through authenticated ordinary HTTP > publishes an exact learner audience, records own responses, and protects guardian, unrelated and revoked access  767ms
+ ✓ test/notice-current-scope-authorization.migration.test.ts (3 tests) 1ms
+
+ Test Files  6 passed (6)
+      Tests  152 passed (152)
+   Start at  14:51:51
+   Duration  18.21s (transform 1.63s, setup 0ms, collect 3.84s, tests 13.34s, environment 0ms, prepare 417ms)

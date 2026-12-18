@@ -41,7 +41,7 @@ import { useTheme } from '../ui/theme';
 import { Empty, Field, ListGroup, Loading, Notice, Page, PageTitle, Row, SearchField, Section, usePageScroll } from '../ui/components';
 import { NativePlaceCreate } from './CanonicalSpaceCreate';
 import type { ResourceTypeImportResult } from './ResourceCatalog';
-import { DomainPages, DomainText } from './ResourcesScreen';
+import { DomainPages, DomainText } from './DomainScreenSupport';
 
 type Props = { href: string; onNavigate(href: string): void; initialCampusId?: string };
 type Editor = { kind: 'campus' | 'space' | 'class' | 'staff' | 'source'; id?: string };

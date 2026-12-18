@@ -6,7 +6,7 @@ import { useApi } from '../lib/query';
 import { simulationPage, type NativeSimulationRun } from '../lib/simulation-policy';
 import { ControlButton, Disclosure, Facts } from '../ui/DomainControls';
 import { Empty, Loading, Notice, Row, Section } from '../ui/components';
-import { DomainPages, DomainText } from './ResourcesScreen';
+import { DomainPages, DomainText } from './DomainScreenSupport';
 export const simulationBytes = (bytes: number) => bytes < 1024 ? `${bytes} B` : bytes < 1048576 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
 const labels: Record<string, string> = { operational_message: 'Operational message', external_notification: 'External notification', connector_call: 'Connector call', file_write: 'File write', external_compute_call: 'External compute call', webhook_delivery: 'Webhook delivery', realtime_publication: 'Realtime publication' };
 export function SimulationResources({ schoolId, run, href, onNavigate }: { schoolId: string; run: NativeSimulationRun; href: string; onNavigate(href: string): void }) {

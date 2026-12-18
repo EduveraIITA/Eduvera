@@ -25,7 +25,7 @@ function mountedForm() {
     'react-native': { Platform: { OS: 'web' }, Pressable, Text: Box, View: Box },
     '../ui/BackNavigation': { ScreenBack: Box, useCampusNavigation: () => ({ complete: () => {} }), useScreenExitGuard: () => {} },
     '../ui/components': { Page: Box, Section: Box, ListGroup: Box, SearchField: Search, Field: Box, Button: Box, Notice: Box, Empty: Box },
-    '../ui/DomainControls': { ChoiceMenu: Box, SegmentedControl: Segments }, './ResourcesScreen': { DomainText: Box },
+    '../ui/DomainControls': { ChoiceMenu: Box, SegmentedControl: Segments }, './DomainScreenSupport': { DomainText: Box },
     '../ui/theme': { useTheme: () => ({ colors: { ink: '#222', muted: '#555', border: '#aaa', action: '#06c', onAction: '#fff', positiveSoft: '#d9f6f1', positive: '#006a5f', warningSoft: '#fff0cf', warning: '#8a5a00', dangerSoft: '#ffdad6', danger: '#ba1a1a' } }) },
     '../lib/update-audiences': audiences,
   };

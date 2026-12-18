@@ -1,0 +1,21 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/campus-daily-deadline-http.integration.test.ts (2 tests) 11569ms
+   ✓ Campus daily register deadlines through authenticated HTTP > requires the exact campus appointment and retains the original reviewed receipt  2622ms
+   ✓ Campus daily register deadlines through authenticated HTTP > uses dated class placement for daily Work and the exact room for scheduled Work  1775ms
+ ✓ test/notification-bell.integration.test.ts (10 tests | 1 skipped) 2291ms
+   ✓ Notification bell real PostgreSQL list/count parity > matches every keyset page with timestamp ties, interspersed invisible rows, read history and a global unread count after the final row  914ms
+   ✓ Notification bell real PostgreSQL list/count parity > keeps the assigned-work-only bell gate after ordinary exact-source invitation acceptance  827ms
+ ✓ test/notices-learner-http.integration.test.ts (1 test) 1933ms
+   ✓ Learner updates through authenticated ordinary HTTP > publishes an exact learner audience, records own responses, and protects guardian, unrelated and revoked access  878ms
+ ✓ test/notices-audience-label.integration.test.ts (1 test) 216ms
+ ✓ test/workspace-manifest.test.ts (53 tests) 29ms
+ ✓ test/attention.test.ts (87 tests) 8ms
+ ✓ test/notification-current-visibility.test.ts (6 tests) 2ms
+ ✓ test/notice-current-scope-authorization.migration.test.ts (3 tests) 1ms
+
+ Test Files  8 passed (8)
+      Tests  162 passed | 1 skipped (163)
+   Start at  14:56:04
+   Duration  22.08s (transform 1.78s, setup 0ms, collect 4.40s, tests 16.05s, environment 0ms, prepare 567ms)

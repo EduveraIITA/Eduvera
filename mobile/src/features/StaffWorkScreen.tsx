@@ -16,7 +16,7 @@ import { useApi } from '../lib/query';
 import { Button, Empty, Field, ListGroup, Loading, Notice, Page, Row, Section } from '../ui/components';
 import { ChoiceMenu, ControlButton, Disclosure, Facts, SegmentedControl } from '../ui/DomainControls';
 import { useTheme } from '../ui/theme';
-import { DomainText } from './ResourcesScreen';
+import { DomainText } from './DomainScreenSupport';
 
 type Props = { readPaused?: boolean; readError?: string; href: string; onNavigate: (href: string) => void };
 type StaffOwnerProps = Props & { schoolId: string; data: StaffWorkspace; refreshing: boolean; refresh: () => Promise<unknown> };
@@ -133,8 +133,8 @@ function PersonalStaffWork({ href, onNavigate, schoolId, data, refreshing, refre
           <Button title="Submit for review" busy={busy} disabled={blocked || !canApply || !datesValid || draft.reason.trim().length < 8} onPress={submit} />
         </>}
       </Section> : <>
-        <Button title="Apply for leave" disabled={blocked || data.profile.status !== 'active'} onPress={() => onNavigate(formHref(true))} />
-        <Section title="Leave balances">{data.balances.length ? <Facts items={data.balances.map(balance => ({ label: multiplePolicyYears && balance.academic_year ? `${balance.name} · ${balance.academic_year}` : balance.name, value: `${balance.used} approved days · ${balance.pending} pending · ${balance.annual_allowance} annual allowance` }))} /> : <Empty title="No active leave policy" />}</Section>
+        {data.leave_review_readiness?.state === 'ready' && data.balances.length > 0 ? <Button title="Apply for leave" disabled={blocked || data.profile.status !== 'active'} onPress={() => onNavigate(formHref(true))} /> : <><Empty title={data.balances.length ? 'Leave review is not set up' : leaveSetup.emptyTitle} message={data.balances.length ? leaveSetup.warning ?? 'Ask your institution’s office to confirm who reviews leave requests.' : leaveSetup.emptyMessage} />{data.leave_review_readiness?.can_configure ? <ControlButton title="Open leave settings" kind="primary" disabled={blocked} onPress={() => onNavigate('/more/setup/responsibilities?section=policies')} /> : <ControlButton title="Check leave setup again" disabled={blocked} onPress={() => void refresh()} />}</>}
+        {data.balances.length ? <Section title="Leave balances"><Facts items={data.balances.map(balance => ({ label: multiplePolicyYears && balance.academic_year ? `${balance.name} · ${balance.academic_year}` : balance.name, value: `${balance.used} approved days · ${balance.pending} pending · ${balance.annual_allowance} annual allowance` }))} /></Section> : null}
         <Section title={selectedRequest ? 'Selected request' : 'Your requests'}>{!ownRequests.length ? <Empty title="No leave requests yet" /> : visibleRequests.map(request => <View key={request.id} style={{ gap: 8 }}><Row title={request.policy_name} detail={`${dateLabel(request.starts_on)} – ${dateLabel(request.ends_on)} · ${request.requested_days} days\n${request.reason}${request.decision_note ? `\nDecision note: ${request.decision_note}` : ''}`} status={statusLabel(request.status)} />{request.status === 'submitted' ? <Button title="Withdraw request" kind="danger" disabled={blocked} onPress={() => withdraw(request)} /> : null}</View>)}{selectedRequest ? <Button title="All requests" kind="secondary" onPress={() => onNavigate('/areas/responsibilities/leave')} /> : <Pages page={currentRequestPage} total={requestPages} onPage={setRequestPage} />}</Section>
       </>}
     </>}

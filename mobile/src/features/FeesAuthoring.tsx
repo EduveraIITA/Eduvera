@@ -8,7 +8,7 @@ import { useScreenExitGuard } from '../ui/BackNavigation';
 import { Alert } from '../ui/Alert';
 import { Button, Empty, Field, ListGroup, Loading, Notice, Row, SearchField, Section } from '../ui/components';
 import { ChoiceMenu, ControlButton, Disclosure, SegmentedControl } from '../ui/DomainControls';
-import { DomainPages, DomainText } from './ResourcesScreen';
+import { DomainPages, DomainText } from './DomainScreenSupport';
 import { EventDateField, EventToggle, eventMoney } from './EventFields';
 import { feesAmount, feesAudienceMatches, feesChargeQuoteMatches, feesDay, feesPaymentQuoteMatches, feesUuid } from './FeesCommandPolicy';
 import type { FeesWriter } from './FeesCommand';

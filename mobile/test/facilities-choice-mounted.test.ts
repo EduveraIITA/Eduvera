@@ -36,7 +36,7 @@ function picker(paths: string[]) {
     '../ui/components': { Section: Box, Field: Search, Button, Loading: Box, Empty: Box, Row, ListGroup: Box, SearchField: Search },
     '../ui/DomainControls': { ControlButton: Button }, '../ui/BackNavigation': { ScreenBack: Box },
     '../ui/CampusFilter': { CampusFilter: ({ value, onChange }: { value: string; onChange(value: string): void }) => React.createElement('select', { 'aria-label': 'Campus', value, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => onChange(event.target.value) }, React.createElement('option', { value: '' }, 'All'), React.createElement('option', { value: 'north' }, 'North')) },
-    './ResourcesScreen': { DomainPages: () => null },
+    './DomainScreenSupport': { DomainPages: () => null },
   };
   return loadFacilities(deps).Picker;
 }
@@ -108,7 +108,7 @@ test('discarding a staged repair photo clears a failed replacement message', asy
     'react-native': { View: Box, AppState: { addEventListener: () => ({ remove() {} }) } },
     'expo-router': { useIsFocused: () => true }, 'expo-camera': { useCameraPermissions: () => [null, () => {}] },
     '../ui/components': { Button, Loading: Box, Row, Notice: ({ message }: { message: string }) => React.createElement('p', null, message) },
-    '../ui/DomainControls': { ControlButton: Button }, '../ui/PrivateFilePreview': { PrivateFilePreview: () => null }, './ResourcesScreen': { DomainText: Box },
+    '../ui/DomainControls': { ControlButton: Button }, '../ui/PrivateFilePreview': { PrivateFilePreview: () => null }, './DomainScreenSupport': { DomainText: Box },
     '../lib/api': { captureApiContext: () => ({ assertCurrent() {} }) },
     '../lib/private-file': { pickPrivateFile: async () => { throw new Error('Invalid replacement photo'); } },
   });

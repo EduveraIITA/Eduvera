@@ -9,7 +9,7 @@ import { ScreenBack, useScreenExitGuard } from '../../ui/BackNavigation';
 import { ChoiceMenu, ControlButton } from '../../ui/DomainControls';
 import { Empty, ListGroup, Loading, Notice, Row, SearchField, Section } from '../../ui/components';
 import { useTheme } from '../../ui/theme';
-import { DomainPages } from '../ResourcesScreen';
+import { DomainPages } from '../DomainScreenSupport';
 import { CampusPlacePortal } from './CampusPlacePortal';
 import { useVisitCampuses, useVisitPlaces, useVisitSchedule } from './useVisitPlaces';
 

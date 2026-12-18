@@ -84,7 +84,7 @@ async function harness(kind: 'visit' | 'sharing', run: (h: any) => Promise<void>
     '../auth/SessionProvider': { useSession: () => session },
     './CanonicalSpaceCreate': { NativePlaceCreate: child('New meeting place') },
     './GateSharedVisitPolicy': visitTime,
-    './ResourcesScreen': { DomainPages: () => null, DomainText: ({ children }: any) => React.createElement('p', null, children) },
+    './DomainScreenSupport': { DomainPages: () => null, DomainText: ({ children }: any) => React.createElement('p', null, children) },
     '../ui/ZonedTimeField': { ZonedTimeField: ({ label, value, onChange }: any) => React.createElement(Field, { label, value, onChangeText: onChange }) },
     './PeopleScreen': { NativePeopleCreate: child('New person name'), NativePeopleBulkCreate: child('Imported names') },
   };
@@ -93,7 +93,7 @@ async function harness(kind: 'visit' | 'sharing', run: (h: any) => Promise<void>
     '../../auth/SessionProvider':{useSession:()=>({...session,schoolId:'campus-a'})},'../../lib/api':{apiFetch:async()=>options},
     '../../lib/use-operation-context':operation,'../../lib/visit-place-presentation':placePresentation,
     '../../ui/BackNavigation':dependencies['../ui/BackNavigation'],'../../ui/DomainControls':controls,'../../ui/components':components,
-    '../../ui/theme':{useTheme:()=>({colors:{}})},'../ResourcesScreen':dependencies['./ResourcesScreen'],
+    '../../ui/theme':{useTheme:()=>({colors:{}})},'../DomainScreenSupport':dependencies['./DomainScreenSupport'],
     './CampusPlacePortal':{CampusPlacePortal:()=>null},'./useVisitPlaces':{useVisitPlaces:()=>({data:options.places,isPending:false}),useVisitCampuses:()=>({data:undefined,isPending:false}),useVisitSchedule:()=>({data:undefined})},
   });
   dependencies['./gate/GatePlacePicker']=placePicker;

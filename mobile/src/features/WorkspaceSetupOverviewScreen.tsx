@@ -6,7 +6,7 @@ import { useApi } from '../lib/query';
 import { workspaceSetupOverview } from '../lib/setup-overview';
 import { ScreenBack } from '../ui/BackNavigation';
 import { Empty, ListGroup, Loading, Page, Row, Section } from '../ui/components';
-import type { DomainScreenProps } from './ResourcesScreen';
+import type { DomainScreenProps } from './DomainScreenSupport';
 
 /** Like MoreToolBoundary, setup uses the current exact manifest and owning API
  * authority. This root accepts any setup contribution, not only capabilities. */

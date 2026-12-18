@@ -30,7 +30,7 @@ test('assignment form opens beside its trigger and retains a guarded selection a
     '../ui/components': { Section: Box, ListGroup: Box, Row, Empty: Box, Notice: Box, Button },
     '../ui/DomainControls': { ControlButton: Button, ChoiceMenu, Disclosure: Box },
     './EventFields': { EventDateField: ({ label, value }: any) => React.createElement('div', null, label, value) },
-    './ResourcesScreen': { DomainText: Box }, './FeesCommandPolicy': { feesDay: () => true },
+    './DomainScreenSupport': { DomainText: Box }, './FeesCommandPolicy': { feesDay: () => true },
   };
   const exports: Record<string, React.ComponentType<any>> = {};
   runInNewContext(ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText,

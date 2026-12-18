@@ -8,7 +8,7 @@ import { Button, Empty, Field, ListGroup, Notice, Row, SearchField, Section } fr
 import { ChoiceMenu, ControlButton, Disclosure, SegmentedControl } from '../ui/DomainControls';
 import { useTheme } from '../ui/theme';
 import { EventDateField } from './EventFields';
-import { DomainPages, DomainText } from './ResourcesScreen';
+import { DomainPages, DomainText } from './DomainScreenSupport';
 import { updateObservedAt, updateRecipientNeedsFollowUp, updateRecipientScore, type UpdateCommand, type UpdateCommandResult } from './UpdatesPolicy';
 
 export interface UpdatesCommandController { busy: boolean; blocked: boolean; pending: UpdateCommand | null; run(command: UpdateCommand): Promise<UpdateCommandResult | undefined> }

@@ -9,7 +9,7 @@ import { useOperationContext } from '../../lib/use-operation-context';
 import { Button, Field, Notice, Row, Section } from '../../ui/components';
 import { LabeledSwitch, ChoiceMenu, SegmentedControl } from '../../ui/DomainControls';
 import { ScreenBack, useScreenExitGuard } from '../../ui/BackNavigation';
-import { DomainText } from '../ResourcesScreen';
+import { DomainText } from '../DomainScreenSupport';
 import { Alert } from '../../ui/Alert';
 export type NativeCampusSourceRequest = {kind:'location';location:CampusSceneLocation;radiusMetres:number}|{kind:'markup';text:string;label:string}|{kind:'geojson';text:string;label:string;attribution:string;rightsConfirmed:true}|{kind:'image';file:NativePendingFile;label:string;sourceKind:'aerial_image'|'site_plan';rightsConfirmed:true;instructions:string;traceOnly:boolean};
 export function CampusSceneSourceIntake({href,hasElements,disabled,aerialPrompt=false,capabilities,onLookup,onImport,onClose}:{href:string;hasElements:boolean;disabled:boolean;aerialPrompt?:boolean;capabilities?:CampusSceneImportCapabilities;onLookup(query:string):Promise<CampusSceneLocation[]>;onImport(request:NativeCampusSourceRequest):Promise<void>;onClose():void}) {

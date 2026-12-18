@@ -1,18 +1,18 @@
 import { z } from "zod";
 
 export const noticePortalSchema = z.enum(["parent", "teacher", "principal"]);
-export const noticeWorkspaceScopeSchema = z.enum(["responsibility", "dependent"]);
+export const noticeWorkspaceScopeSchema = z.enum(["responsibility", "dependent", "self"]);
 export const noticeResponseModeSchema = z.enum(["information", "acknowledgement", "choice"]);
 export const noticePrioritySchema = z.enum(["urgent", "high", "normal"]);
 export const noticeChannelSchema = z.enum(["app", "sms", "paper", "phone", "in_person"]);
 
 const audienceSchema = z.object({
-  kind: z.enum(["school_staff", "school_guardians", "class_guardians"]),
+  kind: z.enum(["school_staff", "school_guardians", "class_guardians", "school_learners", "class_learners"]),
   class_section_id: z.string().uuid().nullable().optional(),
 }).strict().superRefine((audience, context) => {
   const hasClass = Boolean(audience.class_section_id);
-  if ((audience.kind === "class_guardians") !== hasClass) {
-    context.addIssue({ code: "custom", message: "A class is required only for a class guardian audience." });
+  if (audience.kind.startsWith("class_") !== hasClass) {
+    context.addIssue({ code: "custom", message: "Choose a class for a class audience." });
   }
 });
 
@@ -90,6 +90,7 @@ export const respondNoticeSchema = z.object({
   response_note: z.string().trim().max(1000).default(""),
   idempotency_key: z.string().uuid(),
   student_id: z.string().uuid().optional(),
+  scope: noticeWorkspaceScopeSchema.optional(),
 }).strict();
 
 export const assistedResponseSchema = z.object({

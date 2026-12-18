@@ -2,12 +2,11 @@ import { useInstitutionCalendarPreferences } from '../lib/use-institution-calend
 import { resourceReceiptDetail, resourceReceiptTitle } from '../lib/resource-history-presentation';
 import { confirmsEquipmentDetails } from '../lib/equipment-details';
 import { DiscardRetainedSetupWrite } from './DiscardRetainedSetupWrite';
-import { resourceTagLabel, workspaceClockLabel, workspaceDateLabel, workspaceStatusLabel } from '../lib/workspace-labels';
+import { resourceTagLabel, workspaceStatusLabel } from '../lib/workspace-labels';
 import { ScreenBack, useCampusNavigation, useHeaderBack, useScreenExitGuard } from '../ui/BackNavigation';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { useRoute } from 'expo-router';
-import { Platform, Text, View, type ScrollView } from 'react-native';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import { Text, View, type ScrollView } from 'react-native';
 import { TemporalField } from '../ui/TemporalField';
 import { RecordedZonedTimeField } from '../ui/ZonedTimeField';
 import { useQueryClient } from '@tanstack/react-query';
@@ -38,59 +37,12 @@ import { CampusFilter } from '../ui/CampusFilter';
 import { ChoiceMenu, ControlButton, Disclosure, Facts, LabeledSwitch, SegmentedControl } from '../ui/DomainControls';
 import { useTheme } from '../ui/theme';
 
-export interface DomainScreenProps { href: string; onNavigate: (href: string) => void }
-export type RecordedWrite = ReturnType<typeof useRecordedCommand>;
-export function CommandFeedback({ write }: { write: RecordedWrite }) {
-  const item = write.pending?.kind === 'item' ? JSON.parse(write.pending.body) as { name: string; quantity?: number; asset_tag?: string } : null;
-  return <>
-    {write.error ? <Notice tone="warning" message={write.error} /> : null}
-    {write.pending ? <Section title={write.pending.phase === 'accepted' ? 'Saved action' : 'Action awaiting confirmation'}>
-      {item ? <Row title={item.name} detail={`${item.quantity ?? 1} separate ${(item.quantity ?? 1) === 1 ? 'copy' : 'copies'} · ${resourceTagLabel(item.asset_tag) || 'Automatic tags'}\nOriginal campus and type choices retained.`} /> : null}
-      <Notice message={write.pending.kind === 'item' ? write.pending.phase === 'accepted' ? 'The complete item batch was accepted. Recovery only refreshes its saved first copy.' : 'Your exact item batch is securely retained. Recovery resends only that unchanged idempotent request and verifies every copy.' : 'Your exact action is securely retained on this device. Check its result before recording another action.'} />
-      <Button title={write.pending.phase === 'accepted' ? 'Refresh saved record' : write.pending.kind === 'item' ? 'Recover the exact item batch' : 'Check result'} busy={write.busy} onPress={() => { void write.check(); }} />
-      {write.pending.domain === 'resources' && write.pending.phase !== 'accepted' ?
-        <ControlButton title="Discard retained save" kind="danger" busy={write.busy} onPress={() => void write.discardResource()} /> : null}
-      {write.retryAllowed ? <Button title="Retry the same action" kind="secondary" busy={write.busy} onPress={() => { void write.retry(); }} /> : null}
-    </Section> : null}
-  </>;
-}
-export function DomainText({ children }: { children: React.ReactNode }) {
-  const { colors } = useTheme();
-  return <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 21 }}>{children}</Text>;
-}
+import { CommandFeedback, DomainPages, DomainText, NativeTimeField, domainDate, domainHref, domainParams, type DomainScreenProps, type RecordedWrite } from './DomainScreenSupport';
 
-export function NativeTimeField({ label, value, onChange, disabled, minimumDate, maximumDate, precision }: { label: string; value: string; onChange: (value: string) => void; disabled?: boolean; minimumDate?: Date; maximumDate?: Date; precision?: 'minute' }) {
-  const { locale } = useInstitutionCalendarPreferences(useSession().schoolId);
-  const [mode, setMode] = useState<'date' | 'time' | null>(null);
-  const date = Number.isFinite(Date.parse(value)) ? new Date(value) : new Date();
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const instant = date.toISOString();
-  if (Platform.OS === 'web') return <TemporalField locale={locale} label={`${label} · ${timeZone}`} mode="datetime" value={instant} precision={precision} disabled={disabled} minimumDate={minimumDate} maximumDate={maximumDate} onChange={onChange} />;
-  return <View style={{ gap: 8, marginVertical: 8 }}>
-    <DomainText>{label} · {timeZone}</DomainText>
-    {Platform.OS === 'ios' ? <DateTimePicker accessibilityLabel={label} value={date} mode="datetime" display="compact" minimumDate={minimumDate} maximumDate={maximumDate} disabled={disabled} onChange={(_event, selected) => { if (selected) onChange(selected.toISOString()); }} /> : <>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Button title={workspaceDateLabel(instant, { locale, timeZone })} kind="secondary" disabled={disabled} onPress={() => setMode('date')} /><Button title={workspaceClockLabel(instant, timeZone) ?? 'Choose time'} kind="secondary" disabled={disabled} onPress={() => setMode('time')} /></View>
-      {mode ? <DateTimePicker accessibilityLabel={label} value={date} mode={mode} display="default" minimumDate={minimumDate} maximumDate={maximumDate} onChange={(_event, selected) => { setMode(null); if (selected) onChange(selected.toISOString()); }} /> : null}
-    </>}
-  </View>;
-}
 function resourceDueLabel(value: string, zone?: string | null, locale?: string | null) {
   const date = domainDate(value, zone ?? undefined, locale);
   return zone ? `${date} · ${zone}` : date;
 }
-export function DomainPages({ page, hasMore, onChange, disabled }: { page: number; hasMore: boolean; onChange: (page: number) => void; disabled?: boolean }) {
-  return page > 1 || hasMore ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><Button title="Previous" kind="secondary" disabled={disabled || page <= 1} onPress={() => onChange(page - 1)} /><DomainText>Page {page}</DomainText><Button title="Next" kind="secondary" disabled={disabled || !hasMore} onPress={() => onChange(page + 1)} /></View> : null;
-}
-export function domainDate(value: string, timezone?: string, locale?: string | null) {
-  return workspaceDateLabel(value, { locale, time: true, timeZone: timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone });
-}
-export function domainParams(href: string) { return new URL(href, 'https://thatcampus.invalid').searchParams; }
-export function domainHref(route: string, params: URLSearchParams, changes: Record<string, string | undefined>) {
-  const next = new URLSearchParams(params);
-  for (const [key, value] of Object.entries(changes)) if (value) next.set(key, value); else next.delete(key);
-  return `${route}${next.size ? `?${next}` : ''}`;
-}
-
 export function ResourcesScreen(props: DomainScreenProps) {
   const { schoolId, scopeKey } = useSession();
   return schoolId ? <ResourcesWorkspace key={scopeKey} {...props} schoolId={schoolId} /> : <Page title="Resources"><Empty title="Choose a campus" /></Page>;

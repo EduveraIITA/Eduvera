@@ -176,10 +176,11 @@ export function workHref(message: Pick<OwnedMessageProjection, "reaction_kind" |
 function relativeDue(target: string, at: Date): string {
   const milliseconds = new Date(target).getTime() - at.getTime();
   const minutes = Math.max(1, Math.round(Math.abs(milliseconds) / 60_000));
-  if (milliseconds < 0) return `${minutes} min overdue`;
-  if (minutes < 60) return `Due in ${minutes} min`;
-  const hours = Math.round(minutes / 60);
-  return `Due in ${hours} hr`;
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+  const duration = days > 0 ? `${days}d${hours % 24 ? ` ${hours % 24}h` : ''}`
+    : hours > 0 ? `${hours}h${minutes % 60 ? ` ${minutes % 60}m` : ''}` : `${minutes} min`;
+  return milliseconds < 0 ? `${duration} overdue` : `Due in ${duration}`;
 }
 
 function work(message: OwnedMessageProjection, at: Date, timeZone: string, electiveSource?: ElectiveFinanceWorkSource,

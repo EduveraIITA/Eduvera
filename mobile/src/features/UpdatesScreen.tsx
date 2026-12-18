@@ -18,16 +18,16 @@ import { useOperationContext } from '../lib/use-operation-context';
 import { clearUpdateJournal, executeUpdateJournal, type UpdateJournalProgress } from '../lib/update-journal-operation';
 import { Button, Empty, Field, ListGroup, Loading, Notice, Page, Row, SearchField, Section } from '../ui/components';
 import { ChoiceMenu, ControlButton, Disclosure, Facts, SegmentedControl } from '../ui/DomainControls';
-import { DomainPages, DomainText } from './ResourcesScreen';
+import { DomainPages, DomainText } from './DomainScreenSupport';
 import { useTheme } from '../ui/theme';
 import { UpdatesFollowUp, UpdatesCancellation } from './UpdatesFollowUp';
 import { updateCommandAllowed, updateReceiptMatches, type UpdateCommand as ManageCommand, type UpdateCommandResult as ManageResult } from './UpdatesPolicy';
 import { hiddenUpdateAudiences, toggleUpdateAudience, updateAudienceKey as audienceKey } from '../lib/update-audiences';
 
 type Props = { href: string; onNavigate: (href: string) => void };
-type UpdateContext = { key: string; scope: 'responsibility' | 'dependent'; studentId?: string; label: string; capabilities: readonly string[] };
+type UpdateContext = { key: string; scope: 'responsibility' | 'dependent' | 'self'; studentId?: string; label: string; capabilities: readonly string[] };
 type ListWire = { results: NoticeSummary[]; attention: { total: number }; student_id: string | null };
-type PendingResponse = { noticeId: string; accepted?: boolean; body: { expected_revision: number; response_value?: string; student_id?: string; idempotency_key: string } };
+type PendingResponse = { noticeId: string; accepted?: boolean; body: { expected_revision: number; response_value?: string; student_id?: string; scope?: UpdateContext['scope']; idempotency_key: string } };
 
 // Native stacks retain previous screen instances. Share journal locks and
 // committed state so returning to one cannot overwrite another's unknown action.
@@ -58,7 +58,7 @@ function useVisibleRecord() {
 const paramsOf = (href: string) => new URLSearchParams(href.split('?')[1] ?? '');
 const canCompose = (context: UpdateContext) => context.scope === 'responsibility' && context.capabilities.includes('messages.send');
 const formatDate = (value: string) => Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : value;
-function listHref(context: UpdateContext, query = new URLSearchParams()) { const next = new URLSearchParams(query); next.delete('attention_notification_id'); next.delete('scope'); next.delete('student_id'); if (context.scope === 'dependent') { next.set('scope', 'dependent'); next.set('student_id', context.studentId!); } return `/areas/messages/updates${next.size ? `?${next}` : ''}`; }
+function listHref(context: UpdateContext, query = new URLSearchParams()) { const next = new URLSearchParams(query); next.delete('attention_notification_id'); next.delete('scope'); next.delete('student_id'); if (context.scope !== 'responsibility') { next.set('scope', context.scope); next.set('student_id', context.studentId!); } return `/areas/messages/updates${next.size ? `?${next}` : ''}`; }
 
 export function UpdatesScreen(props: Props) {
   const { scopeKey } = useSession();
@@ -75,14 +75,14 @@ function ScopedUpdates(props: Props) {
       const options: UpdateContext[] = [];
       manifest.areas.find(area => area.key === 'messages')?.surfaces.forEach(surface => {
         if (surface.key === 'updates') options.push({ key: surface.key, scope: 'responsibility', label: surface.label || 'Campus updates', capabilities: surface.capabilities });
-        const child = /^updates:dependent:(.+)$/.exec(surface.key);
-        if (child?.[1]) options.push({ key: surface.key, scope: 'dependent', studentId: child[1], label: surface.label, capabilities: surface.capabilities });
+        const child = /^updates:(self|dependent):(.+)$/.exec(surface.key);
+        if (child?.[2]) options.push({ key: surface.key, scope: child[1] as 'self' | 'dependent', studentId: child[2], label: surface.label, capabilities: surface.capabilities });
       });
       return { options, error: '' };
     } catch (cause) { return { options: [] as UpdateContext[], error: cause instanceof Error ? cause.message : 'Your update scope could not be confirmed.' }; }
   }, [workspace.data, schoolId, user, environment]);
   const params = paramsOf(props.href);
-  const requested = params.get('scope') === 'dependent' && params.get('student_id') ? `updates:dependent:${params.get('student_id')}` : (!params.has('scope') || params.get('scope') === 'responsibility') && !params.has('student_id') ? 'updates' : null;
+  const requested = ['dependent', 'self'].includes(params.get('scope') ?? '') && params.get('student_id') ? `updates:${params.get('scope')}:${params.get('student_id')}` : (!params.has('scope') || params.get('scope') === 'responsibility') && !params.has('student_id') ? 'updates' : null;
   const context = resolved.options.find(option => option.key === requested) ?? (!params.has('scope') && !params.has('student_id') ? resolved.options[0] : undefined);
   if (!schoolId) return <Page title="Updates"><Empty title="Choose a campus" /></Page>;
   if (environment.unavailable) return <Page title="Updates"><Empty title="Simulation is unavailable" message="Recover this world or return to Live." /></Page>;
@@ -105,12 +105,12 @@ function UpdateList({ href, onNavigate, schoolId, context, options }: Props & { 
   const notices = (result.data?.results ?? []).filter(item => filter === 'attention' ? !!item.attention_reasons?.length : filter === 'all' || item.status === filter);
   const pages = Math.max(1, Math.ceil(notices.length / 10)), page = Math.min(pages, Math.max(1, Number.parseInt(params.get('updates_page') ?? '1', 10) || 1));
   const change = (values: Record<string, string>) => { const next = new URLSearchParams(params); for (const [key, value] of Object.entries(values)) if (value) next.set(key, value); else next.delete(key); onNavigate(listHref(context, next)); };
-  return <Page title="Updates" subtitle={options.length === 1 && context.scope === 'dependent' ? context.label : undefined} refreshing={result.isRefetching} onRefresh={() => void result.refetch()}>
+  return <Page title="Updates" subtitle={options.length === 1 && context.scope !== 'responsibility' ? context.label : undefined} refreshing={result.isRefetching} onRefresh={() => void result.refetch()}>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>{options.length > 1 ? <ChoiceMenu label="Updates for" value={context.key} options={options.map(option => ({ value: option.key, label: option.label }))} onChange={value => { const option = options.find(option => option.key === value); if (option) onNavigate(listHref(option)); }} /> : <DomainText>{result.isSuccess ? `${notices.length} in this view` : 'Campus updates'}</DomainText>}{canCompose(context) ? <ControlButton title="New update" kind="primary" onPress={() => onNavigate('/areas/messages/updates/new')} /> : null}</View>
     <Disclosure title={filter === 'all' ? 'Filter updates' : filter === 'attention' ? 'Needs attention' : filter === 'draft' ? 'Drafts' : filter === 'published' ? 'Published' : 'Cancelled'}>
       <ChoiceMenu label="Update status" value={filter} options={['all', 'attention', 'published', ...(canCompose(context) ? ['draft'] : []), 'cancelled'].map(value => ({ value, label: value === 'all' ? 'All updates' : value === 'attention' ? 'Needs attention' : value === 'published' ? 'Published' : value === 'draft' ? 'Drafts' : 'Cancelled' }))} onChange={value => change({ view: value === 'all' ? '' : value, updates_page: '' })} />
     </Disclosure>
-    {result.isPending ? <Loading /> : result.isError ? <Empty title="Updates could not load" message={result.error.message} onRetry={() => void result.refetch()} /> : !notices.length ? <Empty title="No updates in this view" /> : <ListGroup inset>{notices.slice((page - 1) * 10, page * 10).map((item, index) => <Row key={item.id} variant="plain" separator={index > 0} icon="updates" title={item.title} detail={[item.body.slice(0, 180), item.student_name, item.due_at ? `Respond by ${formatDate(item.due_at)}` : null].filter(Boolean).join('\n')} status={item.status === 'cancelled' ? 'Cancelled' : item.responded_at ? 'Response recorded' : item.attention_reasons?.includes('response_required') ? 'Response needed' : item.status === 'draft' ? 'Draft' : !item.opened_at ? 'Unread' : undefined} onPress={() => { const list = listHref(context, params), [path, search] = list.split('?'); onNavigate(`${path}/${encodeURIComponent(item.id)}${search ? `?${search}` : ''}`); }} />)}</ListGroup>}
+    {result.isPending ? <Loading /> : result.isError ? <Empty title="Updates could not load" message={result.error.message} onRetry={() => void result.refetch()} /> : !notices.length ? <Empty title="No updates in this view" message={context.scope === 'self' ? 'Updates addressed to you will appear here when your campus publishes them.' : undefined} /> : <ListGroup inset>{notices.slice((page - 1) * 10, page * 10).map((item, index) => <Row key={item.id} variant="plain" separator={index > 0} icon="updates" title={item.title} detail={[item.body.slice(0, 180), item.student_name, item.due_at ? `Respond by ${formatDate(item.due_at)}` : null].filter(Boolean).join('\n')} status={item.status === 'cancelled' ? 'Cancelled' : item.responded_at ? 'Response recorded' : item.attention_reasons?.includes('response_required') ? 'Response needed' : item.status === 'draft' ? 'Draft' : !item.opened_at ? 'Unread' : undefined} onPress={() => { const list = listHref(context, params), [path, search] = list.split('?'); onNavigate(`${path}/${encodeURIComponent(item.id)}${search ? `?${search}` : ''}`); }} />)}</ListGroup>}
     {pages > 1 ? <DomainPages page={page} hasMore={page < pages} onChange={value => change({ updates_page: String(value) })} /> : null}
   </Page>;
 }
@@ -146,7 +146,7 @@ function UpdateDetail({ href, onNavigate, context, id }: Props & { context: Upda
     try { assertCurrent = captureResponse(); } catch { return; }
     attemptedOpen.current = key;
     let active = true;
-    void apiFetch(`/api/v1/notices/${encodeURIComponent(id)}/open`, { method: 'POST', body: JSON.stringify({ student_id: context.studentId }) }).then(async () => {
+    void apiFetch(`/api/v1/notices/${encodeURIComponent(id)}/open`, { method: 'POST', body: JSON.stringify({ student_id: context.studentId, scope: context.scope }) }).then(async () => {
       assertCurrent(); if (!active) return;
       setOpenError(''); await client.invalidateQueries({ queryKey: ['campus', scopeKey] }); assertCurrent();
     }).catch(() => { try { assertCurrent(); if (active) setOpenError('The update is visible, but its opened status was not confirmed.'); } catch { attemptedOpen.current = ''; } });
@@ -160,7 +160,7 @@ function UpdateDetail({ href, onNavigate, context, id }: Props & { context: Upda
     entry.busy = true; changedEntry(entry); commandActive.current = true;
     setBusy(true); setError(''); setMessage('');
     const recovering = entry.value !== null;
-    const command = entry.value ?? { noticeId: id, body: { expected_revision: recipient.revision,
+    const command = entry.value ?? { noticeId: id, body: { expected_revision: recipient.revision, scope: context.scope,
       ...(result.data.response_mode === 'choice' ? { response_value: choice } : {}), ...(context.studentId ? { student_id: context.studentId } : {}), idempotency_key: Crypto.randomUUID() } };
     const progress: UpdateJournalProgress<boolean> = { accepted: command.accepted, cleared: false, dispatched: false };
     const retained = { ...encryptedJournal(journal), retain: (value: PendingResponse | null) => { entry.value = value; changedEntry(entry); } };
@@ -194,7 +194,7 @@ function UpdateDetail({ href, onNavigate, context, id }: Props & { context: Upda
     {result.isPending ? <Loading /> : result.isError || !data ? <Empty title="Update is unavailable" message={result.error?.message} onRetry={() => void result.refetch()} /> : <>
       <DomainText>{data.status === 'cancelled' ? 'Cancelled update' : data.status === 'draft' ? 'Draft update' : data.priority === 'urgent' ? 'Urgent update' : 'Campus update'}{data.due_at ? ` · Response due ${formatDate(data.due_at)}` : ''}</DomainText><Text selectable style={{ color: colors.ink, fontSize: 16, lineHeight: 25 }}>{data.body}</Text>
       {data.can_manage && canCompose(context) ? <>
-        <Disclosure title="Saved audience and response"><Row title={data.audiences.map(audience => audience.kind === 'class_guardians' ? `${references.data?.classes.find(item => item.id === audience.class_section_id)?.name || 'Selected class'} guardians` : audienceNames[audience.kind]).join(' · ')} detail={data.response_mode === 'information' ? 'Information only' : data.response_mode === 'acknowledgement' ? 'Acknowledgement requested' : `Choices: ${data.response_options.join(' · ')}`} />{references.isError ? <Notice tone="warning" message="Current audience names could not load. Refresh before publishing." /> : null}</Disclosure>
+        <Disclosure title="Saved audience and response"><Row title={data.audiences.map(audience => audience.kind.startsWith('class_') ? `${references.data?.classes.find(item => item.id === audience.class_section_id)?.name || 'Selected class'} ${audience.kind === 'class_learners' ? 'learners' : 'guardians'}` : audienceNames[audience.kind]).join(' · ')} detail={data.response_mode === 'information' ? 'Information only' : data.response_mode === 'acknowledgement' ? 'Acknowledgement requested' : `Choices: ${data.response_options.join(' · ')}`} />{references.isError ? <Notice tone="warning" message="Current audience names could not load. Refresh before publishing." /> : null}</Disclosure>
         <NoticeCommandStatus command={management} onRecovered={() => void result.refetch()} />
         {data.status === 'draft' ? <Section title="Draft"><DomainText>Publishing sends the saved version to the selected audience.</DomainText><ControlButton title="Edit draft" disabled={management.blocked} onPress={() => onNavigate(`/areas/messages/updates/${encodeURIComponent(id)}/edit`)} /><Button title="Publish update" busy={management.busy} disabled={management.blocked || references.isPending || references.isError} onPress={() => Alert.alert('Publish this update?', `${data.title}\nRecipients in the saved audience will receive this update.`, [{ text: 'Keep draft', style: 'cancel' }, { text: 'Publish', onPress: () => void management.run({ path: `/api/v1/notices/${encodeURIComponent(id)}/publish`, method: 'POST', kind: 'publish', body: { expected_revision: data.revision, idempotency_key: Crypto.randomUUID() } }).then(saved => { if (saved) void result.refetch(); }) }])} /></Section> : null}
       </> : null}
@@ -271,7 +271,7 @@ function useNoticeCommand(href: string, context: UpdateContext, id?: string) {
 function NoticeCommandStatus({ command, onRecovered }: { command: ReturnType<typeof useNoticeCommand>; onRecovered?: (result: ManageResult) => void }) {
   return <>{command.error ? <Notice tone="danger" message={command.error} /> : null}{command.message ? <Notice tone="success" message={command.message} /> : null}{command.pending ? <><Notice tone="warning" message={command.pending.accepted ? 'This update was recorded. Finish local recovery before making another change.' : 'This action has an unconfirmed result. Its exact content, expected revision and action key are retained securely. Editing is paused until the original action is resolved.'} /><Button title={command.pending.accepted ? 'Finish local recovery' : 'Retry original action'} busy={command.busy} onPress={() => void command.run(command.pending!).then(result => { if (result) onRecovered?.(result); })} /></> : null}</>;
 }
-const audienceNames: Record<NoticeAudience['kind'], string> = { school_staff: 'All staff', school_guardians: 'All guardians', class_guardians: 'Guardians in a class' };
+const audienceNames: Record<NoticeAudience['kind'], string> = { school_staff: 'All staff', school_guardians: 'All guardians', class_guardians: 'Guardians in a class', school_learners: 'All learners', class_learners: 'Learners in a class' };
 function AudienceChoice({ label, selected, disabled, separator, onPress }: { label: string; selected: boolean; disabled: boolean; separator: boolean; onPress: () => void }) {
   const { colors } = useTheme();
   return <Pressable accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{ checked: selected, disabled }} disabled={disabled} onPress={onPress}
@@ -318,7 +318,7 @@ function UpdateComposerForm({ href, onNavigate, context, schoolId, id, reference
   const availableKinds = references.audience_kinds ?? [];
   const classes = references.classes.filter(item => item.name.toLowerCase().includes(classSearch.toLowerCase()));
   const pages = Math.max(1, Math.ceil(classes.length / 15)), currentPage = Math.min(classPage, pages);
-  const visibleClasses = availableKinds.includes('class_guardians') ? classes.slice((currentPage - 1) * 15, currentPage * 15) : [];
+  const visibleClasses = availableKinds.some(kind => kind.startsWith('class_')) ? classes.slice((currentPage - 1) * 15, currentPage * 15) : [];
   const hiddenSelected = hiddenUpdateAudiences(draft.audiences, availableKinds, visibleClasses.map(item => item.id));
   const contains = (audience: NoticeAudience) => draft.audiences.some(item => audienceKey(item) === audienceKey(audience));
   function toggle(audience: NoticeAudience) { if (command.blocked) return; update({ audiences: toggleUpdateAudience(draft.audiences, audience) }); }
@@ -326,7 +326,7 @@ function UpdateComposerForm({ href, onNavigate, context, schoolId, id, reference
     if (command.blocked || changed) return;
     setError('');
     const choices = draft.response_mode === 'choice' ? optionsText.split('\n').map(value => value.trim()).filter(Boolean) : [];
-    const validAudience = draft.audiences.length > 0 && draft.audiences.length <= 10 && draft.audiences.every(item => availableKinds.includes(item.kind) && (item.kind !== 'class_guardians' || references.classes.some(group => group.id === item.class_section_id)));
+    const validAudience = draft.audiences.length > 0 && draft.audiences.length <= 10 && draft.audiences.every(item => availableKinds.includes(item.kind) && (!item.kind.startsWith('class_') || references.classes.some(group => group.id === item.class_section_id)));
     if (draft.title.trim().length < 3 || draft.body.trim().length < 3) { setError('Add a title and message of at least 3 characters.'); return; }
     if (!validAudience) { setError('Select at least one current authorized audience. Remove any audience that is no longer available.'); return; }
     if (draft.response_mode === 'choice' && (choices.length < 2 || choices.length > 6 || choices.some(value => value.length > 120) || new Set(choices.map(value => value.toLowerCase())).size !== choices.length)) { setError('Add 2 to 6 distinct choices, one per line, up to 120 characters each.'); return; }
@@ -347,9 +347,9 @@ function UpdateComposerForm({ href, onNavigate, context, schoolId, id, reference
     <Section title="Priority"><UpdatePriority value={draft.priority} disabled={command.blocked} onChange={priority => update({ priority })} /></Section>
     <Section title={`Audience · ${draft.audiences.length} selected`}>
       <DomainText>Choose up to 10 audiences.</DomainText>
-      {hiddenSelected.length ? <React.Fragment key="selected-outside"><DomainText>Selected outside this view</DomainText><ListGroup inset borderless>{hiddenSelected.map((audience, index) => <AudienceChoice key={audienceKey(audience)} label={audience.kind === 'class_guardians' ? `${references.classes.find(item => item.id === audience.class_section_id)?.name || 'Class no longer available'} guardians` : audienceNames[audience.kind]} selected disabled={command.blocked} separator={index > 0} onPress={() => toggle(audience)} />)}</ListGroup></React.Fragment> : null}
-      {availableKinds.some(kind => kind !== 'class_guardians') ? <ListGroup inset borderless>{availableKinds.filter(kind => kind !== 'class_guardians').map((kind, index) => <AudienceChoice key={kind} label={audienceNames[kind]} selected={contains({ kind })} disabled={command.blocked || !contains({ kind }) && draft.audiences.length >= 10} separator={index > 0} onPress={() => toggle({ kind })} />)}</ListGroup> : null}
-      {availableKinds.includes('class_guardians') ? <React.Fragment key="class-audiences"><SearchField key="class-search" label="Find a class" value={classSearch} onChangeText={value => { setClassSearch(value); setClassPage(1); }} disabled={command.blocked} placeholder="Class name" />{visibleClasses.length ? <ListGroup inset borderless>{visibleClasses.map((item, index) => { const audience: NoticeAudience = { kind: 'class_guardians', class_section_id: item.id }, selected = contains(audience); return <AudienceChoice key={item.id} label={`${item.name} guardians`} selected={selected} disabled={command.blocked || !selected && draft.audiences.length >= 10} separator={index > 0} onPress={() => toggle(audience)} />; })}</ListGroup> : <Empty title="No matching classes" />}{pages > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Button title="Previous classes" kind="secondary" disabled={currentPage <= 1} onPress={() => setClassPage(currentPage - 1)} /><Button title={`Classes page ${currentPage} of ${pages}`} disabled kind="secondary" onPress={() => {}} /><Button title="Next classes" kind="secondary" disabled={currentPage >= pages} onPress={() => setClassPage(currentPage + 1)} /></View> : null}</React.Fragment> : null}
+      {hiddenSelected.length ? <React.Fragment key="selected-outside"><DomainText>Selected outside this view</DomainText><ListGroup inset borderless>{hiddenSelected.map((audience, index) => <AudienceChoice key={audienceKey(audience)} label={audience.kind.startsWith('class_') ? `${references.classes.find(item => item.id === audience.class_section_id)?.name || 'Class no longer available'} ${audience.kind === 'class_learners' ? 'learners' : 'guardians'}` : audienceNames[audience.kind]} selected disabled={command.blocked} separator={index > 0} onPress={() => toggle(audience)} />)}</ListGroup></React.Fragment> : null}
+      {availableKinds.some(kind => !kind.startsWith('class_')) ? <ListGroup inset borderless>{availableKinds.filter(kind => !kind.startsWith('class_')).map((kind, index) => <AudienceChoice key={kind} label={audienceNames[kind]} selected={contains({ kind })} disabled={command.blocked || !contains({ kind }) && draft.audiences.length >= 10} separator={index > 0} onPress={() => toggle({ kind })} />)}</ListGroup> : null}
+      {availableKinds.some(kind => kind.startsWith('class_')) ? <React.Fragment key="class-audiences"><SearchField key="class-search" label="Find a class" value={classSearch} onChangeText={value => { setClassSearch(value); setClassPage(1); }} disabled={command.blocked} placeholder="Class name" />{visibleClasses.length ? <ListGroup inset borderless>{visibleClasses.flatMap(item => availableKinds.filter(kind => kind.startsWith('class_')).map(kind => ({ item, kind }))).map(({ item, kind }, index) => { const audience: NoticeAudience = { kind, class_section_id: item.id }, selected = contains(audience); return <AudienceChoice key={audienceKey(audience)} label={`${item.name} ${kind === 'class_learners' ? 'learners' : 'guardians'}`} selected={selected} disabled={command.blocked || !selected && draft.audiences.length >= 10} separator={index > 0} onPress={() => toggle(audience)} />; })}</ListGroup> : <Empty title="No matching classes" />}{pages > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Button title="Previous classes" kind="secondary" disabled={currentPage <= 1} onPress={() => setClassPage(currentPage - 1)} /><Button title={`Classes page ${currentPage} of ${pages}`} disabled kind="secondary" onPress={() => {}} /><Button title="Next classes" kind="secondary" disabled={currentPage >= pages} onPress={() => setClassPage(currentPage + 1)} /></View> : null}</React.Fragment> : null}
     </Section>
     <DomainText>Recipients receive the update when you publish.</DomainText><Button title="Save draft" busy={command.busy} disabled={command.blocked || changed} onPress={save} />
   </Page>;

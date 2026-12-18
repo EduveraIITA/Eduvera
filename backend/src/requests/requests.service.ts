@@ -1509,6 +1509,7 @@ export class RequestsService {
         JOIN students student ON student.id=${scope.student_id}::uuid
           AND student.school_id=recipient.school_id AND student.user_id=${user.id}::uuid
         WHERE recipient.user_id=${user.id}::uuid AND notice.school_id=${scope.school_id}::uuid
+          AND recipient.recipient_role='student' AND recipient.student_id=student.id
           AND notice.status='published' AND notice.response_mode<>'information' AND recipient.responded_at IS NULL
           AND (notice.due_at IS NULL OR notice.due_at>=now())
         ORDER BY notice.due_at,notice.id
@@ -1906,6 +1907,7 @@ export class RequestsService {
         FROM school_notice_recipients recipient
         JOIN school_notices notice ON notice.id=recipient.notice_id AND notice.school_id=recipient.school_id
         WHERE recipient.user_id=${user.id}::uuid AND notice.school_id=${scope.school_id}::uuid
+          AND recipient.recipient_role IN ('staff','admin')
           AND notice.status='published' AND notice.response_mode<>'information' AND recipient.responded_at IS NULL
           AND (notice.due_at IS NULL OR notice.due_at>=now())
         ORDER BY notice.due_at,notice.id
@@ -2053,6 +2055,7 @@ export class RequestsService {
         FROM school_notice_recipients recipient
         JOIN school_notices notice ON notice.id=recipient.notice_id AND notice.school_id=recipient.school_id
         WHERE recipient.user_id=${user.id}::uuid AND notice.school_id=${scope.school_id}::uuid
+          AND recipient.recipient_role IN ('staff','admin')
           AND notice.status='published' AND notice.response_mode<>'information' AND recipient.responded_at IS NULL
           AND (notice.due_at IS NULL OR notice.due_at>=now())
         ORDER BY notice.due_at,notice.id

@@ -35,7 +35,7 @@ test('Departure coordination shows one contextual empty message and notes only f
   runInNewContext(output, {exports, URLSearchParams, Date, require: (name: string) => deps[name] ?? {}});
   const render = (section: string) => act(async () => root.render(React.createElement(exports.__ManagedDeparture, {schoolId: 'school', href: `/areas/departure/manage?section=${section}`, onNavigate() {}})));
   try {
-    await render('trips'); assert.match(dom.window.document.body.textContent, /No journeys for this view/); assert.doesNotMatch(dom.window.document.body.textContent, /No records in this view/);
+    await render('trips'); assert.match(dom.window.document.body.textContent, /No journeys yet/); assert.match(dom.window.document.body.textContent, /Open transport setup/); assert.doesNotMatch(dom.window.document.body.textContent, /No records in this view/);
     data = {...data, trips: Array.from({length: 21}, (_, i) => ({id: String(i), route_name: `Route ${i}`, service_date: '2026-12-16', collector_name: 'Driver', roster_count: 1, state: 'planned'}))};
     await render('trips'); assert.match(dom.window.document.body.textContent, /Route 0/); assert.match(dom.window.document.body.textContent, /Next page/); assert.doesNotMatch(dom.window.document.body.textContent, /No journeys for this view|No records in this view/);
     await render('requests'); assert.match(dom.window.document.body.textContent, /No records in this view/); assert.equal(dom.window.document.querySelector('input'), null);
@@ -47,7 +47,7 @@ test('Departure coordination shows one contextual empty message and notes only f
     await render('pickup'); assert.equal(dom.window.document.querySelector('input'), null);
     data = {...data, plans: [{id: 'plan', student_name: 'Learner', service_date: '2026-12-16', mode: 'guardian_pickup', state: 'planned'}]}; await render('pickup'); assert.ok(dom.window.document.querySelector('input'));
     data = {...data, plans: [{...data.plans[0], state: 'ready'}]}; await render('pickup'); assert.equal(dom.window.document.querySelector('input'), null);
-    pending = true; await render('trips'); assert.match(dom.window.document.body.textContent, /Loading/); assert.doesNotMatch(dom.window.document.body.textContent, /No journeys for this view/);
-    pending = false; error = true; data = undefined; await render('trips'); assert.match(dom.window.document.body.textContent, /Departure coordination could not load/); assert.doesNotMatch(dom.window.document.body.textContent, /No journeys for this view/);
+    pending = true; await render('trips'); assert.match(dom.window.document.body.textContent, /Loading/); assert.doesNotMatch(dom.window.document.body.textContent, /No journeys yet/);
+    pending = false; error = true; data = undefined; await render('trips'); assert.match(dom.window.document.body.textContent, /Departure coordination could not load/); assert.doesNotMatch(dom.window.document.body.textContent, /No journeys yet/);
   } finally { await act(async () => root.unmount()); dom.window.close(); Object.assign(globalThis, previous); }
 });

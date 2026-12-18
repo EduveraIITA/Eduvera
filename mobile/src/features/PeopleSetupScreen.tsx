@@ -6,7 +6,7 @@ import { peopleSetupDestinations } from '../lib/people-access';
 import { ScreenBack } from '../ui/BackNavigation';
 import { InfoDisclosure } from '../ui/DomainControls';
 import { Empty, ListGroup, Loading, Page, Row, Section } from '../ui/components';
-import { DomainText } from './ResourcesScreen';
+import { DomainText } from './DomainScreenSupport';
 export function PeopleSetupScreen({ onNavigate }: { href: string; onNavigate(href: string): void }) {
   const session = useSession(), query = useApi<unknown>(session.schoolId ? '/api/v1/workspace' : null);
   const rows = useMemo(() => { try { if (!query.data || !session.user || !session.schoolId) return null; const manifest = assertWorkspaceManifestContext(normalizeWorkspaceManifest(query.data), { actorUserId: session.user.id, institutionId: session.schoolId, environment: session.environment }); return peopleSetupDestinations(manifest); } catch { return null; } }, [query.data, session.user?.id, session.schoolId, session.environment]);

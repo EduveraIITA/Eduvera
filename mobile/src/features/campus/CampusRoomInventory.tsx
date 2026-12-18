@@ -4,7 +4,7 @@ import { useSession } from '../../auth/SessionProvider';
 import { useApi } from '../../lib/query';
 import { campusRoomResources } from '../../lib/campus-member-presentation';
 import { Empty, Loading, Notice, Row, Section } from '../../ui/components';
-import { DomainPages, DomainText } from '../ResourcesScreen';
+import { DomainPages, DomainText } from '../DomainScreenSupport';
 
 /** Quantities are canonical inventory records, never mapped individual units. */
 export function CampusRoomInventory({schoolId,campusId,spaceId}:{schoolId:string;campusId:string;spaceId:string}){

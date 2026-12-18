@@ -15,7 +15,7 @@ import { Button, Empty, Field, Loading, Notice, Page, Row, Section } from '../ui
 import { LabeledSwitch, ChoiceMenu, ControlButton, Facts, InfoDisclosure } from '../ui/DomainControls';
 import { TemporalField } from '../ui/TemporalField';
 import { PeopleAcademicGuardianPicker } from './PeopleAcademicIdentityPicker';
-import { DomainText } from './ResourcesScreen';
+import { DomainText } from './DomainScreenSupport';
 
 export function PeopleAcademicEnrollment({href,onNavigate,options,authority,onRefresh}:{href:string;onNavigate:(href:string)=>void;options:EnrollmentOption[];authority:boolean;onRefresh:()=>void}){
  const session=useSession(),schoolId=session.schoolId!,cache=useQueryClient(),navigation=useCampusNavigation(href),retained=useStudentIntakeReview(session.scopeKey,schoolId),root=`/api/v1/schools/${schoolId}/people`,retainedRef=useRef(retained.saved);retainedRef.current=retained.saved;

@@ -34,7 +34,7 @@ import { useNativeSceneLighting } from '../lib/native-scene-lighting';
 import { nativeCampusRoutePath,nativeCampusDisplay,nativeCampusFloorNavigation,nativeCampusPage, nativeCampusSearchPage, nativeCampusPlaceSelection, nativeCampusProjectionMatches, nativeCampusPublicationMatches, nativeCampusUrlView,nativeCampusJourneyChanges,nativeCampusPresentationQuery,nativeCampusFullscreenReturnMatches,nativeCampusLayersMatch,nativeCampusJourneyMatches,nativeCampusMapContext,nativeCampusAssetContext,nativeCampusPresentationKeys, selectNativeCampus, type NativeCampusSelection } from '../lib/native-campus';
 import { Button, Empty, Field, Loading, Notice, Page, Row, SearchField, Section } from '../ui/components';
 import { useTheme } from '../ui/theme';
-import { DomainPages, DomainText, domainDate, domainHref, domainParams, type DomainScreenProps } from './ResourcesScreen';
+import { DomainPages, DomainText, domainDate, domainHref, domainParams, type DomainScreenProps } from './DomainScreenSupport';
 import { CampusChoices, CampusControl, CampusFrame, CampusWorkspace, type CampusPanel } from './campus/CampusWorkspace';
 import { CampusMapCanvas, initialCampusCamera,type CampusCamera } from './campus/CampusMapCanvas';
 import { CampusRoomInventory } from './campus/CampusRoomInventory';

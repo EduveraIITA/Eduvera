@@ -10,7 +10,7 @@ import { Alert } from '../ui/Alert';
 import { ScreenBack, useScreenExitGuard } from '../ui/BackNavigation';
 import { LabeledSwitch, ChoiceMenu, ControlButton, Facts } from '../ui/DomainControls';
 import { Empty, Field, Loading, Notice, Row, SearchField, Section } from '../ui/components';
-import { DomainPages, DomainText, type RecordedWrite } from './ResourcesScreen';
+import { DomainPages, DomainText, type RecordedWrite } from './DomainScreenSupport';
 import { NativePlaceCreate } from './CanonicalSpaceCreate';
 export function AccommodationTypes({root,write,saved,onClose,onSelected}:{root:string;write:RecordedWrite;saved:AccommodationSetupAccepted|null;onClose():void;onSelected?(type:RoomType):void}){
  const [editor,setEditor]=useState<RoomType|'new'|null>(null),[search,setSearch]=useState(''),[submitted,setSubmitted]=useState(''),[page,setPage]=useState(1);

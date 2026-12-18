@@ -112,7 +112,7 @@ suite("School notices and response tracking", () => {
     expect(await notices.detail(admin.authUser, draft.id, { scope: "responsibility" }))
       .toMatchObject({ id: draft.id, can_manage: true });
     expect(await notices.references(admin.authUser, { scope: "responsibility", school_id: schoolId }))
-      .toMatchObject({ school_id: schoolId, audience_kinds: ["class_guardians", "school_guardians", "school_staff"] });
+      .toMatchObject({ school_id: schoolId, audience_kinds: ["class_guardians", "school_guardians", "school_staff", "class_learners", "school_learners"] });
     const initialList = await notices.list(parent.authUser, { portal: "parent", student_id: studentId });
     expect(initialList.results.find((row) => row.id === draft.id)).toMatchObject({
       attention_reasons: ["unread", "response_required"],

@@ -1,5 +1,5 @@
 import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
-import { DomainText } from './ResourcesScreen';
+import { DomainText } from './DomainScreenSupport';
 import { eventPlaceLabel, eventSessionWindow } from '../lib/event-presentation';
 import { useEventAdminCommand, EventAdminStatus } from './EventAdminCommand';
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';

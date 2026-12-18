@@ -36,7 +36,7 @@ import { useTheme } from '../../ui/theme';
 import { ScreenBack, useScreenExitGuard } from '../../ui/BackNavigation';
 import { Button, Empty, Field, Loading, Notice, Page, Row, SearchField, Section } from '../../ui/components';
 import { LabeledSwitch, ChoiceMenu, ControlButton, Disclosure } from '../../ui/DomainControls';
-import { DomainPages, DomainText, domainHref, domainParams, type DomainScreenProps } from '../ResourcesScreen';
+import { DomainPages, DomainText, domainHref, domainParams, type DomainScreenProps } from '../DomainScreenSupport';
 import { NativePlaceCreate } from '../CanonicalSpaceCreate';
 import { CampusMapCanvas, initialCampusCamera } from './CampusMapCanvas';
 import { CampusSceneInspector } from './CampusSceneInspector';

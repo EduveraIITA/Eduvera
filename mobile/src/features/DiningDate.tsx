@@ -11,7 +11,7 @@ import { useOperationContext } from '../lib/use-operation-context';
 import { ScreenBack, useScreenExitGuard } from '../ui/BackNavigation';
 import { LabeledSwitch, ControlButton, Facts } from '../ui/DomainControls';
 import { Field, Notice, Row, Section } from '../ui/components';
-import { DomainText, domainDate, type RecordedWrite } from './ResourcesScreen';
+import { DomainText, domainDate, type RecordedWrite } from './DomainScreenSupport';
 import { useDiningTime } from './DiningTimeFields';
 import { ZonedTimeField } from '../ui/ZonedTimeField';
 import { DiningChoices } from './DiningChoices';

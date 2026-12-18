@@ -55,12 +55,12 @@ test('event editor labels choices, keeps the last session, and supports correcti
   const fields = load<typeof import('../src/features/EventFields')>('EventFields', {
     ...dependencies, '@react-native-community/datetimepicker': View,
     '../ui/TemporalField': { TemporalField: Field }, '../ui/DomainControls': { ChoiceMenu, ControlButton: Button },
-    './ResourcesScreen': { DomainPages: View, DomainText: View }, '../ui/theme': { useTheme: () => ({ colors: {} }) },
+    './DomainScreenSupport': { DomainPages: View, DomainText: View }, '../ui/theme': { useTheme: () => ({ colors: {} }) },
   });
   let guard: { dirty: boolean } | undefined;
   const writer = { busy: false, locked: false, run: () => { dispatches++; } };
   const { EventEditor } = load<typeof import('../src/features/EventEditor')>('EventEditor', {
-    ...dependencies, 'expo-crypto': {}, '../lib/event-policy': eventPolicy, '../lib/event-presentation':eventPresentation, '../lib/use-institution-calendar-preferences':{ useInstitutionCalendarPreferences:()=>({locale:'en-IN'}) }, './ResourcesScreen':{ DomainText:View }, './EventFields': fields,
+    ...dependencies, 'expo-crypto': {}, '../lib/event-policy': eventPolicy, '../lib/event-presentation':eventPresentation, '../lib/use-institution-calendar-preferences':{ useInstitutionCalendarPreferences:()=>({locale:'en-IN'}) }, './DomainScreenSupport':{ DomainText:View }, './EventFields': fields,
     './EventAdminCommand': { useEventAdminCommand: () => writer, EventAdminStatus: View },
     '../lib/use-event-command': { useEventWriter: () => writer },
     '../ui/BackNavigation': { ScreenBack: View, useCampusNavigation: () => ({}), useScreenExitGuard: (next: typeof guard) => { guard = next; } },

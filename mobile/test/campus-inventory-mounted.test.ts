@@ -32,7 +32,7 @@ for (const mode of ['live', 'simulation'] as const) test('authorized ' + mode + 
     '../ui/DomainControls': { SegmentedControl: Box, Facts: Box, ControlButton: Button },
     '../ui/BackNavigation': { ScreenBack: Button },
     './ResourceCatalog': { ResourceTopologyEditor: (props: any) => { editor = props; return null; } },
-    './ResourcesScreen': { DomainText: Box, DomainPages: () => null },
+    './DomainScreenSupport': { DomainText: Box, DomainPages: () => null },
     '../lib/query': {},
   };
   const exports: Record<string, React.ComponentType<any>> = {};

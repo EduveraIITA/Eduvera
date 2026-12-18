@@ -1,0 +1,1722 @@
+{
+  "scope": "Current production Expo web export and isolated compiled ordinary API, fictional institution, no production writes. Assistant, Simulation and Virtual Campus excluded.",
+  "startedAt": "2026-12-18T09:24:01.614Z",
+  "personas": [
+    {
+      "role": "admin",
+      "areas": [
+        {
+          "key": "attendance",
+          "surfaces": [
+            {
+              "href": "/areas/attendance/registers?projection_only=1",
+              "label": "Registers"
+            },
+            {
+              "href": "/areas/attendance/thresholds",
+              "label": "Attendance patterns"
+            }
+          ]
+        },
+        {
+          "key": "timetable",
+          "surfaces": [
+            {
+              "href": "/areas/timetable/planning",
+              "label": "Timetable planning"
+            },
+            {
+              "href": "/areas/timetable/schedule",
+              "label": "My schedule"
+            }
+          ]
+        },
+        {
+          "key": "calendar",
+          "surfaces": [
+            {
+              "href": "/areas/calendar?surface=availability",
+              "label": "Service changes"
+            },
+            {
+              "href": "/areas/calendar?surface=manage",
+              "label": "Campus dates"
+            }
+          ]
+        },
+        {
+          "key": "in-out",
+          "surfaces": [
+            {
+              "href": "/areas/in-out/visits",
+              "label": "Visits"
+            },
+            {
+              "href": "/areas/in-out/operate",
+              "label": "Record movements"
+            },
+            {
+              "href": "/areas/in-out/manage",
+              "label": "Manage entry points"
+            }
+          ]
+        },
+        {
+          "key": "assessments",
+          "surfaces": [
+            {
+              "href": "/areas/assessments/manage",
+              "label": "Assessment coordination"
+            }
+          ]
+        },
+        {
+          "key": "events",
+          "surfaces": [
+            {
+              "href": "/areas/events/manage",
+              "label": "Event coordination"
+            }
+          ]
+        },
+        {
+          "key": "messages",
+          "surfaces": [
+            {
+              "href": "/areas/messages/assignments",
+              "label": "Learning groups"
+            }
+          ]
+        },
+        {
+          "key": "departure",
+          "surfaces": [
+            {
+              "href": "/areas/departure/manage",
+              "label": "Departure coordination"
+            }
+          ]
+        },
+        {
+          "key": "reports",
+          "surfaces": [
+            {
+              "href": "/areas/reports/remarks",
+              "label": "Reports & remarks"
+            }
+          ]
+        },
+        {
+          "key": "insights",
+          "surfaces": [
+            {
+              "href": "/areas/insights?scope=institution",
+              "label": "Institution insights"
+            }
+          ]
+        },
+        {
+          "key": "people",
+          "surfaces": [
+            {
+              "href": "/areas/people/participants",
+              "label": "People & groups"
+            },
+            {
+              "href": "/areas/people/records",
+              "label": "Enrollment records"
+            },
+            {
+              "href": "/areas/people/import",
+              "label": "Enroll from file"
+            }
+          ]
+        },
+        {
+          "key": "fees",
+          "surfaces": [
+            {
+              "href": "/areas/fees/ledger",
+              "label": "Fees & receipts"
+            }
+          ]
+        },
+        {
+          "key": "resources",
+          "surfaces": [
+            {
+              "href": "/areas/resources",
+              "label": "Resources & borrowing"
+            }
+          ]
+        },
+        {
+          "key": "facilities",
+          "surfaces": [
+            {
+              "href": "/areas/facilities",
+              "label": "Repairs & maintenance"
+            }
+          ]
+        },
+        {
+          "key": "accommodation",
+          "surfaces": [
+            {
+              "href": "/areas/accommodation",
+              "label": "Accommodation"
+            }
+          ]
+        },
+        {
+          "key": "dining",
+          "surfaces": [
+            {
+              "href": "/areas/dining",
+              "label": "Dining"
+            }
+          ]
+        },
+        {
+          "key": "care",
+          "surfaces": [
+            {
+              "href": "/areas/care/concerns",
+              "label": "Student concerns"
+            }
+          ]
+        }
+      ],
+      "pages": [
+        {
+          "route": "/areas",
+          "landed": "/areas",
+          "elapsedMs": 1264,
+          "body": "PAI\nPilot Audit Institute\nAreas\nTimetable\nYour schedules, sessions and cover\nCalendar\nImportant dates, deadlines and campus changes\nIn & Out\nAuthorized entry, exit and visitor operations\nEvents\nCampus events and assigned activities\nDeparture\nHandover, journey and collection work\nPeople\nPeople and groups within your responsibility\nRepairs & maintenance\nReport problems and follow repairs\nStudent care\nRestricted care and safeguarding work\nMore available areas\nAttendance\nRegisters and attendance follow-up\nAssessments\nExamination and assessment work\nMessages\nConversations connected to your campus work\nReports\nLearning reports and authorized remarks\nInsights\nAuthorized trends, review and operational evidence\nResources & borrowing\nItems, loans and borrowing questions\nAccommodation\nPlaces, stays, moves and temporary access\nDining\nMenus, serving hours and service follow-up\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "Areas"
+          ],
+          "buttons": [
+            "Open Timetable, Your schedules, sessions and cover",
+            "Open Calendar, Important dates, deadlines and campus changes",
+            "Open In & Out, Authorized entry, exit and visitor operations",
+            "Open Events, Campus events and assigned activities",
+            "Open Departure, Handover, journey and collection work",
+            "Open People, People and groups within your responsibility",
+            "Open Repairs & maintenance, Report problems and follow repairs",
+            "Open Student care, Restricted care and safeguarding work",
+            "More available areas",
+            "Open Attendance, Registers and attendance follow-up",
+            "Open Assessments, Examination and assessment work",
+            "Open Messages, Conversations connected to your campus work",
+            "Open Reports, Learning reports and authorized remarks",
+            "Open Insights, Authorized trends, review and operational evidence",
+            "Open Resources & borrowing, Items, loans and borrowing questions",
+            "Open Accommodation, Places, stays, moves and temporary access",
+            "Open Dining, Menus, serving hours and service follow-up"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [
+            {
+              "label": "Open Student care, Restricted care and safeguarding work",
+              "coveredBy": "Workspace"
+            }
+          ],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "admin-01-areas.png",
+          "result": "observed",
+          "scrollChecks": [
+            {
+              "reachable": true,
+              "label": "Open Student care, Restricted care and safeguarding work"
+            }
+          ]
+        },
+        {
+          "route": "/areas/calendar?surface=manage",
+          "landed": "/areas/calendar?surface=manage",
+          "elapsedMs": 1184,
+          "body": "Areas\nCalendar\nCampus dates\nTimetable\nDecember 2026\nMonth\nList\nFilter\nSun\nMon\nTue\nWed\nThu\nFri\nSat\n29\n30\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n1\n2\nFriday, 18 Dec 2026\nAdd important date\nNo published dates for this day.\nCalendar sources and time\nTimes use UTC. See Timetable for routine sessions and duties.\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "Calendar",
+            "Friday, 18 Dec 2026"
+          ],
+          "buttons": [
+            "Back to Areas",
+            "Timetable",
+            "Previous month",
+            "Choose date, December 2026",
+            "Next month",
+            "Month",
+            "List",
+            "Filter",
+            "Search important dates",
+            "Sunday, 29 November 2026, Outside selected month; select to load dates",
+            "Monday, 30 November 2026, Outside selected month; select to load dates",
+            "Tuesday, 1 December 2026, No published important dates",
+            "Wednesday, 2 December 2026, No published important dates",
+            "Thursday, 3 December 2026, No published important dates",
+            "Friday, 4 December 2026, No published important dates",
+            "Saturday, 5 December 2026, No published important dates",
+            "Sunday, 6 December 2026, No published important dates",
+            "Monday, 7 December 2026, No published important dates",
+            "Tuesday, 8 December 2026, No published important dates",
+            "Wednesday, 9 December 2026, No published important dates",
+            "Thursday, 10 December 2026, No published important dates",
+            "Friday, 11 December 2026, No published important dates",
+            "Saturday, 12 December 2026, No published important dates",
+            "Sunday, 13 December 2026, No published important dates",
+            "Monday, 14 December 2026, No published important dates",
+            "Tuesday, 15 December 2026, No published important dates",
+            "Wednesday, 16 December 2026, No published important dates",
+            "Thursday, 17 December 2026, No published important dates",
+            "Friday, 18 December 2026, Today, No published important dates",
+            "Saturday, 19 December 2026, No published important dates",
+            "Sunday, 20 December 2026, No published important dates",
+            "Monday, 21 December 2026, No published important dates",
+            "Tuesday, 22 December 2026, No published important dates",
+            "Wednesday, 23 December 2026, No published important dates",
+            "Thursday, 24 December 2026, No published important dates",
+            "Friday, 25 December 2026, No published important dates",
+            "Saturday, 26 December 2026, No published important dates",
+            "Sunday, 27 December 2026, No published important dates",
+            "Monday, 28 December 2026, No published important dates",
+            "Tuesday, 29 December 2026, No published important dates",
+            "Wednesday, 30 December 2026, No published important dates",
+            "Thursday, 31 December 2026, No published important dates",
+            "Friday, 1 January 2027, Outside selected month; select to load dates",
+            "Saturday, 2 January 2027, Outside selected month; select to load dates",
+            "Add important date",
+            "Calendar sources and time"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [
+            {
+              "label": "Calendar sources and time",
+              "coveredBy": "Work"
+            }
+          ],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "admin-02-areas-calendar.png",
+          "result": "observed",
+          "scrollChecks": [
+            {
+              "reachable": true,
+              "label": "Calendar sources and time"
+            }
+          ]
+        },
+        {
+          "route": "/areas/in-out/operate",
+          "landed": "/areas/in-out/operate",
+          "elapsedMs": 1194,
+          "body": "In & Out\nIn & Out\nRecord observed campus movements\nOperate\nApprovals\nRecords\nScan QR pass\nScanning checks a pass. It does not record entry, authorize handover or prove presence in a class.\nFind learner\nFind staff\nVisitor entry\nOpen visitor queue\nRecent boundary records\nNo recent movements\nView all records\nहिन्दी\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "In & Out",
+            "Recent boundary records"
+          ],
+          "buttons": [
+            "Back to In & Out",
+            "Operate",
+            "Approvals",
+            "Records",
+            "Scan QR pass",
+            "Find learner",
+            "Find staff",
+            "Find person",
+            "Visitor entry",
+            "Open visitor queue",
+            "View all records",
+            "हिन्दी"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [
+            {
+              "label": "हिन्दी",
+              "coveredBy": "More"
+            }
+          ],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "admin-03-areas-in-out-operate.png",
+          "result": "observed",
+          "scrollChecks": [
+            {
+              "reachable": true,
+              "label": "हिन्दी"
+            }
+          ]
+        },
+        {
+          "route": "/areas/insights?scope=institution",
+          "landed": "/areas/insights?scope=institution",
+          "elapsedMs": 1217,
+          "body": "Areas\nInsights\nCampus\nAll campuses\nNorth Campus\nOther Campus\nSouth Campus\nAll classes\nClass 7 A\nClass 8 B\nAll classes\nRefresh\nFor your attention\nAs of 18 Dec 2026\nAttendance review\nNo declines meeting the review rules · 28-day comparison to 18 Dec 2026\nInstitution snapshot\nCurrent records · 18 Dec 2026\n2\nEnrolled students\n3\nActive staff\n1\nClasses with students\n2\nAverage class size\nCompare campuses\nTrends & results\nThis term\nLast 30 days\nLast 90 days\n19 Sept 2026 – 18 Dec 2026\nPractice term\nAttendance\n—\nrecorded attendance\nNo attendance recorded in this period\nRegister submission\n0%\nof scheduled registers\nCurrent timetable · includes today\n0 of 5 submitted · 5 not submitted\nResults\n—\nInstitution average\n0 scored results · Averages, not term grades\nAssessment progress\n0\ntotal\nPublished\n0\nIn progress\n0\nCancelled\n0\n0 awaiting review or publication\nUpdated 9:24 am · Institution overview\nSchool operations\nAs of 18 Dec 2026\nTeaching coverage\n100%\nperiods assigned\nFri\n2 of 2 periods assigned · next 7 days\nFamily follow-ups\n0 open · 0 overdue now\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "Insights",
+            "For your attention",
+            "Institution snapshot",
+            "Trends & results",
+            "Attendance",
+            "Register submission",
+            "Results",
+            "Assessment progress",
+            "School operations",
+            "Teaching coverage"
+          ],
+          "buttons": [
+            "Back to Areas",
+            "Refresh",
+            "Attendance reviewNo declines meeting the review rules · 28-day comparison to 18 Dec 2026",
+            "Enrolled students, 2; open institution snapshot",
+            "Active staff, 3; open institution snapshot",
+            "Classes with students, 1; open institution snapshot",
+            "Average class size, 2; open institution snapshot",
+            "Compare campuses",
+            "Explore Attendance",
+            "Explore Register submission",
+            "Explore Results",
+            "Explore Assessment progress",
+            "Explore Teaching coverage",
+            "Family follow-ups0 open · 0 overdue now"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [
+            {
+              "label": "Classes with students, 1; open institution snapshot",
+              "coveredBy": "TodayWorkAreasMore"
+            },
+            {
+              "label": "Average class size, 2; open institution snapshot",
+              "coveredBy": "TodayWorkAreasMore"
+            }
+          ],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "admin-04-areas-insights.png",
+          "result": "observed",
+          "scrollChecks": [
+            {
+              "reachable": true,
+              "label": "Classes with students, 1; open institution snapshot"
+            },
+            {
+              "reachable": true,
+              "label": "Average class size, 2; open institution snapshot"
+            }
+          ]
+        },
+        {
+          "route": "/areas/people/participants",
+          "landed": "/areas/people/participants",
+          "elapsedMs": 1204,
+          "body": "People\nPeople & groups\nPeople\nGroups\nAdd people\n6 people\nAsha\nLearner\nApp account\nGuardian\nCampus person\nApp account\nMeera Practice Fixture\nStaff\nApp account\nOtherTeacher Practice Fixture\nStaff\nApp account\nOwner Practice Fixture\nStaff\nApp account · You\nSana\nLearner\nApp account\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "People & groups",
+            "6 people"
+          ],
+          "buttons": [
+            "Back to People",
+            "People",
+            "Groups",
+            "Add people",
+            "Submit find a person",
+            "AshaLearnerApp account",
+            "GuardianCampus personApp account",
+            "Meera Practice FixtureStaffApp account",
+            "OtherTeacher Practice FixtureStaffApp account",
+            "Owner Practice FixtureStaffApp account · You",
+            "SanaLearnerApp account"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [
+            {
+              "label": "Owner Practice FixtureStaffApp account · You",
+              "coveredBy": "Workspace"
+            }
+          ],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "admin-05-areas-people-participants.png",
+          "result": "observed",
+          "scrollChecks": [
+            {
+              "label": "Owner Practice FixtureStaffApp account · You",
+              "found": false
+            }
+          ]
+        },
+        {
+          "route": "/areas/people/records",
+          "landed": "/areas/people/records",
+          "elapsedMs": 1181,
+          "body": "People\nPeople records\nEnroll new learner\nLearners\nAll names\nA\nB\nC\nD\nE\nF\nG\nH\nI\nJ\nK\nL\nM\nN\nO\nP\nQ\nR\nS\nT\nU\nV\nW\nX\nY\nZ\nAsha \nP-2 · Class 7 A · Practice term · Roll 2\nApp account\nSana \nP-1 · Class 7 A · Practice term · Roll 1\nGuardian  (guardian)\nApp account\nEnrollment tools\nImport enrollment CSV\nReview learner records before importing\nPromote a class\nReview current enrollments for the next term\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "People records",
+            "Learners",
+            "Enrollment tools"
+          ],
+          "buttons": [
+            "Back to People",
+            "Enroll new learner",
+            "Search learners",
+            "Asha P-2 · Class 7 A · Practice term · Roll 2App account",
+            "Sana P-1 · Class 7 A · Practice term · Roll 1\nGuardian  (guardian)App account",
+            "Import enrollment CSVReview learner records before importing",
+            "Promote a classReview current enrollments for the next term"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [
+            {
+              "label": "Promote a classReview current enrollments for the next term",
+              "coveredBy": "Workspace"
+            }
+          ],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "admin-06-areas-people-records.png",
+          "result": "observed",
+          "scrollChecks": [
+            {
+              "label": "Promote a classReview current enrollments for the next term",
+              "found": false
+            }
+          ]
+        },
+        {
+          "route": "/more/setup/institution",
+          "landed": "/more/setup/institution",
+          "elapsedMs": 1197,
+          "body": "Setup\nInstitution setup\nCampus at a glance\nInstitution\nPilot Audit Institute\nCampuses\n3\nSpaces\n3\nClasses\n2\nStaff\n3\nInstitution settings\nName, language, time zone and academic terms\nSetup readiness\nReview campus foundations and what still needs setup\nCampus foundation\nCampus & spaces\nBranches, buildings, rooms and equipment\nAcademic structure\nTerms, classes and subjects\nOperating rules\nRules for attendance, messaging and other campus work\nPromote a class\nReview and carry enrollments into the next term\nAdministrative history\nAudited configuration changes\nPeople and access\nPeople & responsibilities\nStaff assignments, roles and leave\nAccount access\nMembership and invitations\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "Institution setup",
+            "Campus foundation",
+            "People and access"
+          ],
+          "buttons": [
+            "Back to Setup",
+            "Campus at a glance",
+            "Institution settingsName, language, time zone and academic terms",
+            "Setup readinessReview campus foundations and what still needs setup",
+            "Campus & spacesBranches, buildings, rooms and equipment",
+            "Academic structureTerms, classes and subjects",
+            "Operating rulesRules for attendance, messaging and other campus work",
+            "Promote a classReview and carry enrollments into the next term",
+            "Administrative historyAudited configuration changes",
+            "People & responsibilitiesStaff assignments, roles and leave",
+            "Account accessMembership and invitations"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [
+            {
+              "label": "Promote a classReview and carry enrollments into the next term",
+              "coveredBy": "TodayWorkAreasMore"
+            }
+          ],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "admin-07-more-setup-institution.png",
+          "result": "observed",
+          "scrollChecks": [
+            {
+              "label": "Promote a classReview and carry enrollments into the next term",
+              "found": false
+            }
+          ]
+        },
+        {
+          "route": "/more/setup/institution/campus",
+          "landed": "/more/setup/institution/campus",
+          "elapsedMs": 1193,
+          "body": "Institution setup\nCampus setup\nNorth Campus\nOther Campus\nSouth Campus\nNorth Campus\nPlaces\nBuildings, floors and rooms\n1\nEquipment\nItems at this campus\n0\nResource types\nShared across all campuses\n0\nAssignments\nLearning group locations\nCampus and room assignments\nStaff placements\nPrimary campus for each person\nAdministration\nCampus settings\nEdit details, add a campus or set rules\nDevices & connections\n0\nSetup activity\nReadiness and recent changes\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "Campus setup",
+            "Assignments",
+            "Administration"
+          ],
+          "buttons": [
+            "Back to Institution setup",
+            "Places, 1, Buildings, floors and rooms",
+            "Equipment, 0, Items at this campus",
+            "Resource types, 0, Shared across all campuses",
+            "Learning group locations, Campus and room assignments",
+            "Staff placements, Primary campus for each person",
+            "Campus settings, Edit details, add a campus or set rules",
+            "Devices & connections, 0",
+            "Setup activity, Readiness and recent changes"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [
+            {
+              "label": "Devices & connections, 0",
+              "coveredBy": "Workspace"
+            }
+          ],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "admin-08-more-setup-institution-campus.png",
+          "result": "observed",
+          "scrollChecks": [
+            {
+              "reachable": true,
+              "label": "Devices & connections, 0"
+            }
+          ]
+        },
+        {
+          "route": "/more/setup/organization",
+          "landed": "/more/setup/organization",
+          "elapsedMs": 1207,
+          "body": "Setup\nOrganization\nThis is the institution’s descriptive structure. Reporting lines, heads and membership do not grant app permissions or institutional decision authority.\nStructure\n0 nodes · Saved\nDiscard draft and load current saved structure\nAll departments\nUndo\nRedo\nAdd top-level node\nOrganization outline\nNo structure recorded\nAdd a department, team, leadership group or position when it helps people understand the institution.\nReview and save organization\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "Organization",
+            "Organization outline"
+          ],
+          "buttons": [
+            "Back to Setup",
+            "Discard draft and load current saved structure",
+            "Undo",
+            "Redo",
+            "Add top-level node",
+            "Review and save organization"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [
+            {
+              "label": "Review and save organization",
+              "coveredBy": "Workspace"
+            }
+          ],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "admin-09-more-setup-organization.png",
+          "result": "observed",
+          "scrollChecks": [
+            {
+              "reachable": true,
+              "label": "Review and save organization"
+            }
+          ]
+        },
+        {
+          "route": "/more/setup/people/access",
+          "landed": "/more/setup/people/access",
+          "elapsedMs": 1181,
+          "body": "People setup\nAccount access\nPilot Audit Institute\nInvitations\nAdministrators and staff\nMeera Practice Fixture\nStaff · practice-Meera-91832299-8125-43fd-9a7a-5da65cbfab90@example.test\nActive\nOtherTeacher Practice Fixture\nStaff · practice-OtherTeacher-91832299-8125-43fd-9a7a-5da65cbfab90@example.test\nActive\nOwner Practice Fixture\nAdministrator · practice-Owner-91832299-8125-43fd-9a7a-5da65cbfab90@example.test\nActive\nLearner, guardian, and staff access\nManage learner and guardian app access on their People records. Manage scoped staff roles in Responsibilities.\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "Account access",
+            "Administrators and staff"
+          ],
+          "buttons": [
+            "Back to People setup",
+            "Invitations",
+            "Meera Practice FixtureStaff · practice-Meera-91832299-8125-43fd-9a7a-5da65cbfab90@example.testActive",
+            "OtherTeacher Practice FixtureStaff · practice-OtherTeacher-91832299-8125-43fd-9a7a-5da65cbfab90@example.testActive",
+            "Owner Practice FixtureAdministrator · practice-Owner-91832299-8125-43fd-9a7a-5da65cbfab90@example.testActive",
+            "Learner, guardian, and staff access"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [
+            {
+              "label": "Learner, guardian, and staff access",
+              "coveredBy": ""
+            }
+          ],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "admin-10-more-setup-people-access.png",
+          "result": "observed",
+          "scrollChecks": [
+            {
+              "reachable": true,
+              "label": "Learner, guardian, and staff access"
+            }
+          ]
+        },
+        {
+          "route": "/areas/reports/remarks",
+          "landed": "/areas/reports/remarks",
+          "elapsedMs": 1202,
+          "body": "Reports\nReports & remarks\nReleases\n0\nSchemes\n0\nPolicies\n0\nAll releases · 0\nTo review · 0\nReady to publish · 0\nPublished · 0\nCancelled · 0\nReport releases\nNo report releases yet\nCreate a report scheme to choose the class, grading policy and results.\nSet up report scheme\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "Reports & remarks",
+            "Report releases"
+          ],
+          "buttons": [
+            "Back to Reports",
+            "Releases",
+            "Schemes",
+            "Policies",
+            "Set up report scheme"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "admin-11-areas-reports-remarks.png",
+          "result": "observed",
+          "scrollChecks": [],
+          "action": {
+            "label": "Set up report scheme",
+            "landed": "/areas/reports/remarks?view=schemes&status=all",
+            "body": "Reports\nReports & remarks\nReleases\n0\nSchemes\n0\nPolicies\n0\nNew report scheme\nGrading schemes\nNo grading schemes\nToday\nWork\nAreas\nMore"
+          }
+        },
+        {
+          "route": "/areas/departure/manage",
+          "landed": "/areas/departure/manage",
+          "elapsedMs": 1177,
+          "body": "Departure\nDeparture coordination\nJourneys\nTransport setup\nRequests\nHandovers\nJourneys\nNo journeys yet\nSet up a route and scheduled riders before planning a journey.\nOpen transport setup\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "Departure coordination",
+            "Journeys"
+          ],
+          "buttons": [
+            "Back to Departure",
+            "Journeys",
+            "Transport setup",
+            "Requests",
+            "Handovers",
+            "Open transport setup"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "admin-12-areas-departure-manage.png",
+          "result": "observed",
+          "scrollChecks": [],
+          "action": {
+            "label": "Open transport setup",
+            "landed": "/areas/departure/manage?section=roster",
+            "body": "Departure\nDeparture coordination\nJourneys\nTransport setup\nRequests\nHandovers\nDeparture operating rules\nTransport setup\nCreate route\nAssign learner\nCreate dated trip\nNew service pattern\nPrepare dates\nRoutes · 0\nService patterns\nDated trips\nPickup & receivers\nVerify collector\nSet departure plan\nRecord assisted request\nCurrent receivers · 0\nNo verified receivers\nToday\nWork\nAreas\nMore"
+          }
+        },
+        {
+          "route": "/areas/dining",
+          "landed": "/areas/dining",
+          "elapsedMs": 1191,
+          "body": "Areas\nDining\nBy date\nServices\nDining date\nToday\nTime zone · UTC\nNo published service for this date\nBrowse dining services to find their menus and serving hours.\nBrowse services\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "Dining"
+          ],
+          "buttons": [
+            "Back to Areas",
+            "By date",
+            "Services",
+            "Previous dining day",
+            "Next dining day",
+            "Today",
+            "Browse services"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "admin-13-areas-dining.png",
+          "result": "observed",
+          "scrollChecks": [],
+          "action": {
+            "label": "Browse services",
+            "landed": "/areas/dining?view=services",
+            "body": "Areas\nDining\nBy date\nServices\nAdd service\nStart with one service\nOperate a canteen, lunch club or mess here, or retain an existing-system reference.\nToday\nWork\nAreas\nMore"
+          }
+        },
+        {
+          "route": "/more/policies",
+          "landed": "/more/policies",
+          "elapsedMs": 1188,
+          "body": "More\nPolicies\nNo published policies yet\nCreate and review a policy in Governance to publish it here.\nOpen policy register\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "Policies"
+          ],
+          "buttons": [
+            "Back to More",
+            "Open policy register"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "admin-14-more-policies.png",
+          "result": "observed",
+          "scrollChecks": [],
+          "action": {
+            "label": "Open policy register",
+            "landed": "/more/governance",
+            "body": "Policies\nPolicies & governance\nGovernance section\nAuthority\nRegister\nProfile\nHistory\nApp access and the descriptive organization chart do not create institutional decision authority.\nPrepare institution authority\nRecord the legal operator, lead officeholder and source of authority. This prepares the institution record; it does not approve an institutional decision or certify recognition.\nLegal operator\nLead officeholder\nI am the named current officeholder\nAuthority basis title\nAuthority reference\nReview authority draft\nAuthority sources\nOffices and appointments\nDecision bodies\nDecision rules\nToday\nWork\nAreas\nMore"
+          }
+        },
+        {
+          "route": "/areas/messages/updates/new",
+          "landed": "/areas/messages/updates/new",
+          "elapsedMs": 1193,
+          "body": "Updates\nUpdates\nThese updates are unavailable\nYour current relationships and responsibilities determine which updates you can open.\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "Updates"
+          ],
+          "buttons": [
+            "Back to Updates"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "admin-15-areas-messages-updates-new.png",
+          "result": "observed",
+          "scrollChecks": []
+        },
+        {
+          "route": "/more/setup/responsibilities",
+          "landed": "/more/setup/responsibilities",
+          "elapsedMs": 1202,
+          "body": "Institution setup\nPeople and responsibilities\nLeave review setup\nChoose who reviews staff leave requests before staff can apply.\nStaff directory\nRoles and permissions\nLeave settings\nLeave coverage\nStaff directory\nMeera Practice Fixture\nF-b8890dac-f7e · Teacher\nActive\nOtherTeacher Practice Fixture\nF-bbe873f1-6c6 · Teacher\nActive\nOwner Practice Fixture\nOPS-24229CA4 · Campus administrator\nActive\nAdd or attach a campus person\nImport staff from CSV\nReview staff invitations\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "People and responsibilities",
+            "Leave review setup",
+            "Staff directory"
+          ],
+          "buttons": [
+            "Back to Institution setup",
+            "Meera Practice FixtureF-b8890dac-f7e · TeacherActive",
+            "OtherTeacher Practice FixtureF-bbe873f1-6c6 · TeacherActive",
+            "Owner Practice FixtureOPS-24229CA4 · Campus administratorActive",
+            "Add or attach a campus person",
+            "Import staff from CSV",
+            "Review staff invitations"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "admin-16-more-setup-responsibilities.png",
+          "result": "observed",
+          "scrollChecks": []
+        }
+      ]
+    },
+    {
+      "role": "teacher",
+      "areas": [
+        {
+          "key": "attendance",
+          "surfaces": [
+            {
+              "href": "/areas/attendance/registers",
+              "label": "Registers"
+            },
+            {
+              "href": "/areas/attendance/thresholds",
+              "label": "Attendance patterns"
+            }
+          ]
+        },
+        {
+          "key": "timetable",
+          "surfaces": [
+            {
+              "href": "/areas/timetable/schedule",
+              "label": "My schedule"
+            }
+          ]
+        },
+        {
+          "key": "calendar",
+          "surfaces": [
+            {
+              "href": "/areas/calendar?surface=assigned",
+              "label": "Campus dates"
+            }
+          ]
+        },
+        {
+          "key": "messages",
+          "surfaces": [
+            {
+              "href": "/areas/messages/conversations",
+              "label": "Conversations"
+            },
+            {
+              "href": "/areas/messages/updates",
+              "label": "Updates"
+            },
+            {
+              "href": "/areas/messages/diary?scope=class&class_section_id=d5099aec-da7a-4059-a14f-49fc1abc6138",
+              "label": "Class 7 A practice"
+            }
+          ]
+        },
+        {
+          "key": "insights",
+          "surfaces": [
+            {
+              "href": "/areas/insights?scope=assigned",
+              "label": "My work insights"
+            }
+          ]
+        },
+        {
+          "key": "people",
+          "surfaces": [
+            {
+              "href": "/areas/people/classes",
+              "label": "Classes & rosters"
+            }
+          ]
+        },
+        {
+          "key": "facilities",
+          "surfaces": [
+            {
+              "href": "/areas/facilities",
+              "label": "Repairs & maintenance"
+            }
+          ]
+        },
+        {
+          "key": "responsibilities",
+          "surfaces": [
+            {
+              "href": "/areas/responsibilities/mine",
+              "label": "My responsibilities"
+            },
+            {
+              "href": "/areas/responsibilities/leave",
+              "label": "My leave"
+            }
+          ]
+        },
+        {
+          "key": "care",
+          "surfaces": [
+            {
+              "href": "/areas/care/concerns",
+              "label": "Student concerns"
+            }
+          ]
+        }
+      ],
+      "pages": [
+        {
+          "route": "/areas",
+          "landed": "/areas",
+          "elapsedMs": 1238,
+          "body": "PAI\nPilot Audit Institute\nAreas\nAttendance\nRegisters and attendance follow-up\n2\nTimetable\nYour schedules, sessions and cover\nCalendar\nImportant dates, deadlines and campus changes\nMessages\nConversations connected to your campus work\nInsights\nAuthorized trends, review and operational evidence\nPeople\nPeople and groups within your responsibility\nRepairs & maintenance\nReport problems and follow repairs\nStaff work\nDuties, leave and accepted cover\nStudent care\nRestricted care and safeguarding work\nToday\n2\nWork\nAreas\nMore",
+          "headings": [
+            "Areas"
+          ],
+          "buttons": [
+            "Open Attendance, Registers and attendance follow-up, 2 items need attention",
+            "Open Timetable, Your schedules, sessions and cover",
+            "Open Calendar, Important dates, deadlines and campus changes",
+            "Open Messages, Conversations connected to your campus work",
+            "Open Insights, Authorized trends, review and operational evidence",
+            "Open People, People and groups within your responsibility",
+            "Open Repairs & maintenance, Report problems and follow repairs",
+            "Open Staff work, Duties, leave and accepted cover",
+            "Open Student care, Restricted care and safeguarding work"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [
+            {
+              "label": "Open Staff work, Duties, leave and accepted cover",
+              "coveredBy": "Workspace"
+            }
+          ],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "teacher-01-areas.png",
+          "result": "observed",
+          "scrollChecks": [
+            {
+              "reachable": true,
+              "label": "Open Staff work, Duties, leave and accepted cover"
+            }
+          ]
+        },
+        {
+          "route": "/areas/calendar?surface=assigned",
+          "landed": "/areas/calendar?surface=assigned",
+          "elapsedMs": 1195,
+          "body": "Areas\nCalendar\nCampus dates\nTimetable\nDecember 2026\nMonth\nList\nFilter\nSun\nMon\nTue\nWed\nThu\nFri\nSat\n29\n30\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n1\n2\nFriday, 18 Dec 2026\nNo published dates for this day.\nCalendar sources and time\nTimes use UTC. See Timetable for routine sessions and duties.\nToday\n2\nWork\nAreas\nMore",
+          "headings": [
+            "Calendar",
+            "Friday, 18 Dec 2026"
+          ],
+          "buttons": [
+            "Back to Areas",
+            "Timetable",
+            "Previous month",
+            "Choose date, December 2026",
+            "Next month",
+            "Month",
+            "List",
+            "Filter",
+            "Search important dates",
+            "Sunday, 29 November 2026, Outside selected month; select to load dates",
+            "Monday, 30 November 2026, Outside selected month; select to load dates",
+            "Tuesday, 1 December 2026, No published important dates",
+            "Wednesday, 2 December 2026, No published important dates",
+            "Thursday, 3 December 2026, No published important dates",
+            "Friday, 4 December 2026, No published important dates",
+            "Saturday, 5 December 2026, No published important dates",
+            "Sunday, 6 December 2026, No published important dates",
+            "Monday, 7 December 2026, No published important dates",
+            "Tuesday, 8 December 2026, No published important dates",
+            "Wednesday, 9 December 2026, No published important dates",
+            "Thursday, 10 December 2026, No published important dates",
+            "Friday, 11 December 2026, No published important dates",
+            "Saturday, 12 December 2026, No published important dates",
+            "Sunday, 13 December 2026, No published important dates",
+            "Monday, 14 December 2026, No published important dates",
+            "Tuesday, 15 December 2026, No published important dates",
+            "Wednesday, 16 December 2026, No published important dates",
+            "Thursday, 17 December 2026, No published important dates",
+            "Friday, 18 December 2026, Today, No published important dates",
+            "Saturday, 19 December 2026, No published important dates",
+            "Sunday, 20 December 2026, No published important dates",
+            "Monday, 21 December 2026, No published important dates",
+            "Tuesday, 22 December 2026, No published important dates",
+            "Wednesday, 23 December 2026, No published important dates",
+            "Thursday, 24 December 2026, No published important dates",
+            "Friday, 25 December 2026, No published important dates",
+            "Saturday, 26 December 2026, No published important dates",
+            "Sunday, 27 December 2026, No published important dates",
+            "Monday, 28 December 2026, No published important dates",
+            "Tuesday, 29 December 2026, No published important dates",
+            "Wednesday, 30 December 2026, No published important dates",
+            "Thursday, 31 December 2026, No published important dates",
+            "Friday, 1 January 2027, Outside selected month; select to load dates",
+            "Saturday, 2 January 2027, Outside selected month; select to load dates",
+            "Calendar sources and time"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [
+            {
+              "label": "Calendar sources and time",
+              "coveredBy": "Work"
+            }
+          ],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "teacher-02-areas-calendar.png",
+          "result": "observed",
+          "scrollChecks": [
+            {
+              "reachable": true,
+              "label": "Calendar sources and time"
+            }
+          ]
+        },
+        {
+          "route": "/today",
+          "landed": "/today",
+          "elapsedMs": 1197,
+          "body": "PAI\nPilot Audit Institute\nToday\nCampus\nAll campuses\nNorth Campus\nOther Campus\nSouth Campus\nFriday, 18 Dec 2026\nCurrent as of 9:24 am\nNeeds attention\nAll work\n2 overdue\nTask\nRegister overdue\n9h 24m overdue\nAttendance workshop · Class 7 A\nNorth Campus › Room 101\n00:00–00:01 · not started\nattendance · 12:00 AM\nTake attendance\nTask\nRegister overdue\n9h 23m overdue\nAttendance workshop · Class 7 A\nSouth Campus\n00:01–00:02 · not started\nattendance · 12:01 AM\nTake attendance\nToday\n2\nWork\nAreas\nMore",
+          "headings": [
+            "Today",
+            "Needs attention"
+          ],
+          "buttons": [
+            "All work",
+            "Task, Register overdue, 9h 24m overdue, Attendance workshop · Class 7 A, North Campus › Room 101, 00:00–00:01 · not started, attendance, Take attendance",
+            "Task, Register overdue, 9h 23m overdue, Attendance workshop · Class 7 A, South Campus, 00:01–00:02 · not started, attendance, Take attendance"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "teacher-03-today.png",
+          "result": "observed",
+          "scrollChecks": []
+        },
+        {
+          "route": "/areas/responsibilities/leave",
+          "landed": "/areas/responsibilities/leave",
+          "elapsedMs": 1201,
+          "body": "Responsibilities\nMy leave\n2026-27\nMy assignments\nMy leave\nCover work\nLeave is not set up yet\nAsk your institution’s office to set up a leave policy and confirm who reviews requests.\nCheck leave setup again\nLeave balances\nNo active leave policy\nYour requests\nNo leave requests yet\nToday\n2\nWork\nAreas\nMore",
+          "headings": [
+            "My leave",
+            "Leave balances",
+            "Your requests"
+          ],
+          "buttons": [
+            "Back to Responsibilities",
+            "Check leave setup again"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "teacher-04-areas-responsibilities-leave.png",
+          "result": "observed",
+          "scrollChecks": [],
+          "action": {
+            "label": "Check leave setup again",
+            "landed": "/areas/responsibilities/leave",
+            "body": "Responsibilities\nMy leave\n2026-27\nMy assignments\nMy leave\nCover work\nLeave is not set up yet\nAsk your institution’s office to set up a leave policy and confirm who reviews requests.\nCheck leave setup again\nLeave balances\nNo active leave policy\nYour requests\nNo leave requests yet\nToday\n2\nWork\nAreas\nMore"
+          }
+        }
+      ]
+    },
+    {
+      "role": "learner",
+      "areas": [
+        {
+          "key": "attendance",
+          "surfaces": [
+            {
+              "href": "/areas/attendance/records?scope=self&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "My attendance"
+            },
+            {
+              "href": "/areas/attendance/leave?scope=self&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "My leave"
+            }
+          ]
+        },
+        {
+          "key": "timetable",
+          "surfaces": [
+            {
+              "href": "/areas/timetable/schedule?scope=self&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "My timetable"
+            }
+          ]
+        },
+        {
+          "key": "calendar",
+          "surfaces": [
+            {
+              "href": "/areas/calendar?scope=self&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "My calendar"
+            }
+          ]
+        },
+        {
+          "key": "assessments",
+          "surfaces": [
+            {
+              "href": "/areas/assessments/results?scope=self&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "My assessments"
+            }
+          ]
+        },
+        {
+          "key": "events",
+          "surfaces": [
+            {
+              "href": "/areas/events/calendar?scope=self&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "My events"
+            }
+          ]
+        },
+        {
+          "key": "messages",
+          "surfaces": [
+            {
+              "href": "/areas/messages/conversations?scope=self&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "My conversations"
+            },
+            {
+              "href": "/areas/messages/updates?scope=self&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "My updates"
+            },
+            {
+              "href": "/areas/messages/diary?scope=self&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "My diary"
+            },
+            {
+              "href": "/areas/messages/assignments?scope=self&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "My assignments"
+            }
+          ]
+        },
+        {
+          "key": "departure",
+          "surfaces": [
+            {
+              "href": "/areas/departure/plan?scope=self&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "My departure"
+            }
+          ]
+        },
+        {
+          "key": "reports",
+          "surfaces": [
+            {
+              "href": "/areas/reports/progress?scope=self&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "My reports"
+            }
+          ]
+        },
+        {
+          "key": "insights",
+          "surfaces": [
+            {
+              "href": "/areas/insights?scope=self&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "My insights"
+            }
+          ]
+        },
+        {
+          "key": "fees",
+          "surfaces": [
+            {
+              "href": "/areas/fees/account?scope=self&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "My fees"
+            }
+          ]
+        },
+        {
+          "key": "facilities",
+          "surfaces": [
+            {
+              "href": "/areas/facilities",
+              "label": "Repairs & maintenance"
+            }
+          ]
+        }
+      ],
+      "pages": [
+        {
+          "route": "/more",
+          "landed": "/more",
+          "elapsedMs": 1227,
+          "body": "PAI\nPilot Audit Institute\n1\nMore\nClass 7 A\nYour campus\nVirtual campus\nExplore your campus, buildings and shared places\nAccount\nProfile & appearance\nPersonal preferences, assistant settings and this device's appearance\nAccount security\nEmail verification and two-step protection\nConnections\nConnected apps\nCalendar sync and supported assistant messaging apps\nPolicies & feedback\nPolicies & acknowledgements\nRead the versions published to your current institution relationship\nTeaching feedback\nAnswer teaching check-ins available through your learner relationships\nToday\n1\nWork\nAreas\nMore",
+          "headings": [
+            "More",
+            "Your campus",
+            "Account",
+            "Connections",
+            "Policies & feedback"
+          ],
+          "buttons": [
+            "Open Virtual campus, Explore your campus, buildings and shared places",
+            "Open Profile & appearance, Personal preferences, assistant settings and this device's appearance",
+            "Open Account security, Email verification and two-step protection",
+            "Open Connected apps, Calendar sync and supported assistant messaging apps",
+            "Open Policies & acknowledgements, Read the versions published to your current institution relationship",
+            "Open Teaching feedback, Answer teaching check-ins available through your learner relationships"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [
+            {
+              "label": "Open Connected apps, Calendar sync and supported assistant messaging apps",
+              "coveredBy": "Workspace"
+            }
+          ],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "learner-01-more.png",
+          "result": "observed",
+          "scrollChecks": [
+            {
+              "reachable": true,
+              "label": "Open Connected apps, Calendar sync and supported assistant messaging apps"
+            }
+          ]
+        },
+        {
+          "route": "/areas/attendance/records?scope=self&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+          "landed": "/areas/attendance/records?scope=self&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+          "elapsedMs": 1194,
+          "body": "Attendance\n1\nAttendance\nSana\nPractice term · 2026-27\nNot recorded\n85% required\nAttendance appears after the campus publishes a register.\nBreakdown\nSaved records\n0\nAbsent\n0\nExcused\n0\nHalf days\n0\nSubject attendance\nAll subjects · 0\nNeeds attention · 0\nNot recorded · 0\nNo published subject attendance\nAttendance options\nSaved attendance records\nNo saved attendance for this month\nMissing records are not counted as absence.\nRequest leave or submit supporting documents\nPublished attendance eligibility\nAbout attendance records\nAttendance decisions are distinct from gate presence, journey boarding and physical handover. Missing evidence stays unknown.\nToday\n1\nWork\nAreas\nMore",
+          "headings": [
+            "Attendance",
+            "Subject attendance",
+            "Attendance options"
+          ],
+          "buttons": [
+            "Back to Attendance",
+            "Breakdown",
+            "Saved attendance records",
+            "Request leave or submit supporting documents",
+            "Published attendance eligibility",
+            "About attendance records"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [
+            {
+              "label": "Request leave or submit supporting documents",
+              "coveredBy": "Workspace"
+            }
+          ],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "learner-02-areas-attendance-records.png",
+          "result": "observed",
+          "scrollChecks": [
+            {
+              "reachable": true,
+              "label": "Request leave or submit supporting documents"
+            }
+          ]
+        },
+        {
+          "route": "/areas/calendar?scope=self&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+          "landed": "/areas/calendar?scope=self&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+          "elapsedMs": 1198,
+          "body": "Areas\n1\nCalendar\nMy calendar\nTimetable\nDecember 2026\nMonth\nList\nFilter\nSun\nMon\nTue\nWed\nThu\nFri\nSat\n29\n30\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n1\n2\nFriday, 18 Dec 2026\nNo published dates for this day.\nCalendar sources and time\nTimes use UTC. See Timetable for routine sessions and duties.\nToday\n1\nWork\nAreas\nMore",
+          "headings": [
+            "Calendar",
+            "Friday, 18 Dec 2026"
+          ],
+          "buttons": [
+            "Back to Areas",
+            "Timetable",
+            "Previous month",
+            "Choose date, December 2026",
+            "Next month",
+            "Month",
+            "List",
+            "Filter",
+            "Search important dates",
+            "Sunday, 29 November 2026, Outside selected month; select to load dates",
+            "Monday, 30 November 2026, Outside selected month; select to load dates",
+            "Tuesday, 1 December 2026, No published important dates",
+            "Wednesday, 2 December 2026, No published important dates",
+            "Thursday, 3 December 2026, No published important dates",
+            "Friday, 4 December 2026, No published important dates",
+            "Saturday, 5 December 2026, No published important dates",
+            "Sunday, 6 December 2026, No published important dates",
+            "Monday, 7 December 2026, No published important dates",
+            "Tuesday, 8 December 2026, No published important dates",
+            "Wednesday, 9 December 2026, No published important dates",
+            "Thursday, 10 December 2026, No published important dates",
+            "Friday, 11 December 2026, No published important dates",
+            "Saturday, 12 December 2026, No published important dates",
+            "Sunday, 13 December 2026, No published important dates",
+            "Monday, 14 December 2026, No published important dates",
+            "Tuesday, 15 December 2026, No published important dates",
+            "Wednesday, 16 December 2026, No published important dates",
+            "Thursday, 17 December 2026, No published important dates",
+            "Friday, 18 December 2026, Today, No published important dates",
+            "Saturday, 19 December 2026, No published important dates",
+            "Sunday, 20 December 2026, No published important dates",
+            "Monday, 21 December 2026, No published important dates",
+            "Tuesday, 22 December 2026, No published important dates",
+            "Wednesday, 23 December 2026, No published important dates",
+            "Thursday, 24 December 2026, No published important dates",
+            "Friday, 25 December 2026, No published important dates",
+            "Saturday, 26 December 2026, No published important dates",
+            "Sunday, 27 December 2026, No published important dates",
+            "Monday, 28 December 2026, No published important dates",
+            "Tuesday, 29 December 2026, No published important dates",
+            "Wednesday, 30 December 2026, No published important dates",
+            "Thursday, 31 December 2026, No published important dates",
+            "Friday, 1 January 2027, Outside selected month; select to load dates",
+            "Saturday, 2 January 2027, Outside selected month; select to load dates",
+            "Calendar sources and time"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [
+            {
+              "label": "Calendar sources and time",
+              "coveredBy": "Work"
+            }
+          ],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "learner-03-areas-calendar.png",
+          "result": "observed",
+          "scrollChecks": [
+            {
+              "reachable": true,
+              "label": "Calendar sources and time"
+            }
+          ]
+        },
+        {
+          "route": "/areas/messages/updates?scope=self&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+          "landed": "/areas/messages/updates?scope=self&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+          "elapsedMs": 1198,
+          "body": "Messages\n1\nUpdates\nMy updates\n1 in this view\nFilter updates\nAll updates\nNeeds attention\nPublished\nCancelled\nCampus welcome update\nPlease acknowledge the update for your learning group.\nSana \nRespond by 19 Dec 2026, 2:53 pm\nResponse needed\nToday\n1\nWork\nAreas\nMore",
+          "headings": [
+            "Updates"
+          ],
+          "buttons": [
+            "Back to Messages",
+            "Filter updates",
+            "Campus welcome updatePlease acknowledge the update for your learning group.\nSana \nRespond by 19 Dec 2026, 2:53 pmResponse needed"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "learner-04-areas-messages-updates.png",
+          "result": "observed",
+          "scrollChecks": [],
+          "action": {
+            "label": "Acknowledge",
+            "landed": "/areas/messages/updates/d3fe3860-f510-425f-8add-c692b6403449?scope=self&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+            "body": "Updates\nCampus welcome update\nMy updates\nCampus update · Response due 19 Dec 2026, 2:53 pm\nPlease acknowledge the update for your learning group.\nYour response was recorded. Finish local recovery before another action.\nFinish local recovery\nToday\n1\nWork\nAreas\nMore"
+          }
+        },
+        {
+          "route": "/areas/messages/conversations?scope=self&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+          "landed": "/areas/messages/conversations?scope=self&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+          "elapsedMs": 1190,
+          "body": "Messages\nMessages\nConversations\nGrade 7 · A\nAttachment\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "Messages",
+            "Conversations"
+          ],
+          "buttons": [
+            "Back to Messages",
+            "Submit find a conversation",
+            "Grade 7 · AAttachment"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "learner-05-areas-messages-conversations.png",
+          "result": "observed",
+          "scrollChecks": []
+        }
+      ]
+    },
+    {
+      "role": "guardian",
+      "areas": [
+        {
+          "key": "attendance",
+          "surfaces": [
+            {
+              "href": "/areas/attendance/records?scope=dependent&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "Sana attendance"
+            },
+            {
+              "href": "/areas/attendance/leave?scope=dependent&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "Sana leave"
+            },
+            {
+              "href": "/areas/attendance/follow-ups?scope=dependent&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "Sana attendance questions"
+            }
+          ]
+        },
+        {
+          "key": "timetable",
+          "surfaces": [
+            {
+              "href": "/areas/timetable/schedule?scope=dependent&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "Sana timetable"
+            }
+          ]
+        },
+        {
+          "key": "calendar",
+          "surfaces": [
+            {
+              "href": "/areas/calendar?scope=dependent&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "Sana calendar"
+            }
+          ]
+        },
+        {
+          "key": "assessments",
+          "surfaces": [
+            {
+              "href": "/areas/assessments/results?scope=dependent&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "Sana assessments"
+            }
+          ]
+        },
+        {
+          "key": "events",
+          "surfaces": [
+            {
+              "href": "/areas/events/calendar?scope=dependent&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "Sana events"
+            }
+          ]
+        },
+        {
+          "key": "messages",
+          "surfaces": [
+            {
+              "href": "/areas/messages/conversations?scope=dependent&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "Sana conversations"
+            },
+            {
+              "href": "/areas/messages/updates?scope=dependent&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "Sana updates"
+            },
+            {
+              "href": "/areas/messages/diary?scope=dependent&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "Sana diary"
+            },
+            {
+              "href": "/areas/messages/assignments?scope=dependent&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "Sana assignments"
+            }
+          ]
+        },
+        {
+          "key": "departure",
+          "surfaces": [
+            {
+              "href": "/areas/departure/plan?scope=dependent&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "Sana departure"
+            }
+          ]
+        },
+        {
+          "key": "reports",
+          "surfaces": [
+            {
+              "href": "/areas/reports/progress?scope=dependent&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "Sana reports"
+            }
+          ]
+        },
+        {
+          "key": "insights",
+          "surfaces": [
+            {
+              "href": "/areas/insights?scope=dependent&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "Sana insights"
+            }
+          ]
+        },
+        {
+          "key": "fees",
+          "surfaces": [
+            {
+              "href": "/areas/fees/account?scope=dependent&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+              "label": "Sana fees"
+            }
+          ]
+        },
+        {
+          "key": "facilities",
+          "surfaces": [
+            {
+              "href": "/areas/facilities",
+              "label": "Repairs & maintenance"
+            }
+          ]
+        }
+      ],
+      "pages": [
+        {
+          "route": "/more",
+          "landed": "/more",
+          "elapsedMs": 1235,
+          "body": "PAI\nPilot Audit Institute\nMore\nClass 7 A\nYour campus\nVirtual campus\nExplore your campus, buildings and shared places\nAccount\nProfile & appearance\nPersonal preferences, assistant settings and this device's appearance\nAccount security\nEmail verification and two-step protection\nConnections\nConnected apps\nCalendar sync and supported assistant messaging apps\nPolicies & feedback\nPolicies & acknowledgements\nRead the versions published to your current institution relationship\nTeaching feedback\nAnswer teaching check-ins available through your learner relationships\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "More",
+            "Your campus",
+            "Account",
+            "Connections",
+            "Policies & feedback"
+          ],
+          "buttons": [
+            "Open Virtual campus, Explore your campus, buildings and shared places",
+            "Open Profile & appearance, Personal preferences, assistant settings and this device's appearance",
+            "Open Account security, Email verification and two-step protection",
+            "Open Connected apps, Calendar sync and supported assistant messaging apps",
+            "Open Policies & acknowledgements, Read the versions published to your current institution relationship",
+            "Open Teaching feedback, Answer teaching check-ins available through your learner relationships"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [
+            {
+              "label": "Open Connected apps, Calendar sync and supported assistant messaging apps",
+              "coveredBy": "Workspace"
+            }
+          ],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "guardian-01-more.png",
+          "result": "observed",
+          "scrollChecks": [
+            {
+              "reachable": true,
+              "label": "Open Connected apps, Calendar sync and supported assistant messaging apps"
+            }
+          ]
+        },
+        {
+          "route": "/areas/calendar?scope=dependent&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+          "landed": "/areas/calendar?scope=dependent&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+          "elapsedMs": 1198,
+          "body": "Areas\nCalendar\nSana calendar\nTimetable\nDecember 2026\nMonth\nList\nFilter\nSun\nMon\nTue\nWed\nThu\nFri\nSat\n29\n30\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n1\n2\nFriday, 18 Dec 2026\nNo published dates for this day.\nCalendar sources and time\nTimes use UTC. See Timetable for routine sessions and duties.\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "Calendar",
+            "Friday, 18 Dec 2026"
+          ],
+          "buttons": [
+            "Back to Areas",
+            "Timetable",
+            "Previous month",
+            "Choose date, December 2026",
+            "Next month",
+            "Month",
+            "List",
+            "Filter",
+            "Search important dates",
+            "Sunday, 29 November 2026, Outside selected month; select to load dates",
+            "Monday, 30 November 2026, Outside selected month; select to load dates",
+            "Tuesday, 1 December 2026, No published important dates",
+            "Wednesday, 2 December 2026, No published important dates",
+            "Thursday, 3 December 2026, No published important dates",
+            "Friday, 4 December 2026, No published important dates",
+            "Saturday, 5 December 2026, No published important dates",
+            "Sunday, 6 December 2026, No published important dates",
+            "Monday, 7 December 2026, No published important dates",
+            "Tuesday, 8 December 2026, No published important dates",
+            "Wednesday, 9 December 2026, No published important dates",
+            "Thursday, 10 December 2026, No published important dates",
+            "Friday, 11 December 2026, No published important dates",
+            "Saturday, 12 December 2026, No published important dates",
+            "Sunday, 13 December 2026, No published important dates",
+            "Monday, 14 December 2026, No published important dates",
+            "Tuesday, 15 December 2026, No published important dates",
+            "Wednesday, 16 December 2026, No published important dates",
+            "Thursday, 17 December 2026, No published important dates",
+            "Friday, 18 December 2026, Today, No published important dates",
+            "Saturday, 19 December 2026, No published important dates",
+            "Sunday, 20 December 2026, No published important dates",
+            "Monday, 21 December 2026, No published important dates",
+            "Tuesday, 22 December 2026, No published important dates",
+            "Wednesday, 23 December 2026, No published important dates",
+            "Thursday, 24 December 2026, No published important dates",
+            "Friday, 25 December 2026, No published important dates",
+            "Saturday, 26 December 2026, No published important dates",
+            "Sunday, 27 December 2026, No published important dates",
+            "Monday, 28 December 2026, No published important dates",
+            "Tuesday, 29 December 2026, No published important dates",
+            "Wednesday, 30 December 2026, No published important dates",
+            "Thursday, 31 December 2026, No published important dates",
+            "Friday, 1 January 2027, Outside selected month; select to load dates",
+            "Saturday, 2 January 2027, Outside selected month; select to load dates",
+            "Calendar sources and time"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [
+            {
+              "label": "Calendar sources and time",
+              "coveredBy": "Work"
+            }
+          ],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "guardian-02-areas-calendar.png",
+          "result": "observed",
+          "scrollChecks": [
+            {
+              "reachable": true,
+              "label": "Calendar sources and time"
+            }
+          ]
+        },
+        {
+          "route": "/areas/messages/updates?scope=dependent&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+          "landed": "/areas/messages/updates?scope=dependent&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+          "elapsedMs": 1181,
+          "body": "Messages\nUpdates\nSana updates\n0 in this view\nFilter updates\nAll updates\nNeeds attention\nPublished\nCancelled\nNo updates in this view\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "Updates"
+          ],
+          "buttons": [
+            "Back to Messages",
+            "Filter updates"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "guardian-03-areas-messages-updates.png",
+          "result": "observed",
+          "scrollChecks": []
+        },
+        {
+          "route": "/areas/messages/conversations?scope=dependent&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+          "landed": "/areas/messages/conversations?scope=dependent&student_id=658e49f2-386b-4c9f-b993-3636939ee4a6",
+          "elapsedMs": 1191,
+          "body": "Messages\nMessages\nConversations about your learner\nNo conversations yet\nYour campus has not enabled starting new conversations for this account. Ask your campus office about communication access.\nToday\nWork\nAreas\nMore",
+          "headings": [
+            "Messages"
+          ],
+          "buttons": [
+            "Back to Messages",
+            "Submit find a conversation"
+          ],
+          "horizontalOverflow": 0,
+          "unlabelledButtons": 0,
+          "blockedControls": [],
+          "httpErrors": [],
+          "pageErrors": [],
+          "console": [],
+          "capture": "guardian-04-areas-messages-conversations.png",
+          "result": "observed",
+          "scrollChecks": []
+        }
+      ]
+    }
+  ],
+  "externalOrigins": [],
+  "errors": [],
+  "finishedAt": "2026-12-18T09:24:47.487Z"
+}

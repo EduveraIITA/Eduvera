@@ -15,7 +15,7 @@ import { ScreenBack, useScreenExitGuard } from '../ui/BackNavigation';
 import { LabeledSwitch, ChoiceMenu, ControlButton, Disclosure, Facts } from '../ui/DomainControls';
 import { TemporalField } from '../ui/TemporalField';
 import { Empty, Field, Loading, Notice, Row, Section } from '../ui/components';
-import { DomainPages, DomainText, domainDate, type RecordedWrite } from './ResourcesScreen';
+import { DomainPages, DomainText, domainDate, type RecordedWrite } from './DomainScreenSupport';
 import { ClockField } from '../ui/ClockField';
 import { DiningChoices } from './DiningChoices';
 import { diningTimezoneLabel, useDiningTime } from './DiningTimeFields';

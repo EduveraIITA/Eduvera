@@ -55,7 +55,7 @@ test('route creation keeps an unconfirmed draft and starts fresh after acceptanc
     '../ui/DomainControls': { ChoiceMenu, ControlButton: Button, Disclosure: scaffold, Facts: scaffold },
     '../ui/TemporalField': { TemporalField: scaffold }, '../ui/ClockField': { ClockField: scaffold },
     '../ui/components': { Field, Notice: scaffold, Row: scaffold, Section: scaffold },
-    '../auth/SessionProvider': { useSession: () => ({ user: { id: 'administrator' } }) }, './ResourcesScreen': { DomainText: scaffold },
+    '../auth/SessionProvider': { useSession: () => ({ user: { id: 'administrator' } }) }, './DomainScreenSupport': { DomainText: scaffold },
   };
   const compiled = ts.transpileModule(readFileSync(path, 'utf8'), { compilerOptions: {
     jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,

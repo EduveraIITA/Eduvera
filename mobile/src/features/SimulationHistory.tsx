@@ -12,7 +12,7 @@ import { ControlButton, Disclosure, Facts } from '../ui/DomainControls';
 import { Button, Empty, Loading, Notice, Row, Section } from '../ui/components';
 import { SetupToggle } from './GovernanceScreen';
 import type { SimulationRemoval } from './SimulationRemoval';
-import { DomainPages, DomainText } from './ResourcesScreen';
+import { DomainPages, DomainText } from './DomainScreenSupport';
 export type SimulationControl = (run: NativeSimulationRun, action: string, body?: Record<string, unknown>, fingerprint?: string) => Promise<boolean>;
 type Props = { schoolId: string; href: string; locked: boolean; removal: SimulationRemoval; onNavigate(href: string): void; onOpen(run: NativeSimulationRun): Promise<void>; control: SimulationControl };
 export function SimulationHistory({ schoolId, href, locked, removal, onNavigate, onOpen, control }: Props) {

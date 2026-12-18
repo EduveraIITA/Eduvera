@@ -36,13 +36,25 @@ follow-up have separate receipts including their failures and gates. Mobile
 2,431 tests, mobile/backend typechecks, compiled backend, required compatibility
 lock and web export verification passed.
 
-Open: learner self Updates unavailable; clear empty-state actions for Reports,
-Departure, Dining and Policies; actionable missing leave and message setup;
-remaining scroll reachability, deadline wording and resource import cycles.
-Native-device UI, dark mode, all mutation paths, offline operation, real external
-notification/QR delivery, and large-volume performance remain unverified. No
-production app or tester preview was modified. Assistant, Virtual Campus and
-Simulation were excluded.
+The [follow-up closure receipt](../artifacts/pilot-readiness-audit/closure-verification.json)
+records the implementation and rechecks against the same isolated ordinary
+application. Migration 381 expands explicit learner audiences without altering
+existing publication snapshots. Current learner scope, unrelated and revoked
+access, guardian privacy, exact acknowledgement retry, Work and notification
+visibility are covered through authenticated compiled HTTP. The existing editor
+supports learner/class audiences using its reviewed publication flow. Empty
+Reports, Departure, Dining and Policies use their existing navigable setup
+surfaces; staff leave and messages explain missing readiness and offer the
+appropriate current setup/recheck action. The resource import cycle was removed
+by moving shared screen controls and all their callers to a neutral module.
+Deadline labels are compact and the web scroll area has an explicit clip before
+the navigation dock. The two follow-up browser tours recorded 36 route visits and 49 screenshots, including light/dark mobile views and a refreshed 8082 login. All 18 previously covered controls across 17 views were reachable after scrolling; the tours had zero JavaScript or HTTP errors. The teacher saved a learner-addressed draft, the learner acknowledged a published notice, and the setup CTAs opened their existing destinations. Final tests include 162 passing backend checks and 2,431 passing mobile checks, with one backend case skipped per the test's own gate. The old Cambridge-seeded notice suite requires a fixture absent from the isolated database; the new ordinary HTTP regression covers learner and guardian separation.
+
+Native-device UI, exhaustive mutation paths, offline operation, external
+notification/QR delivery, and large-volume performance remain unverified.
+The isolated 8082 Metro preview was refreshed, with a healthy authenticated API proxy boundary and rendered sign-in. No production app was deployed. Assistant, Virtual Campus and Simulation
+feature development were excluded; shared import and schema compatibility
+changes preserve existing callers.
 
 ## International institution setup
 

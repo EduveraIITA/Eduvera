@@ -13,7 +13,7 @@ import { ChoiceMenu, ControlButton, Disclosure, InfoDisclosure, SegmentedControl
 import { useTheme } from '../../ui/theme';
 import { Icon } from '../../ui/Icon';
 import { TemporalField } from '../../ui/TemporalField';
-import { DomainPages, DomainText } from '../ResourcesScreen';
+import { DomainPages, DomainText } from '../DomainScreenSupport';
 import { InsightBars, InsightCoverageWeek, InsightDonut, InsightMeter, InsightMetric, InsightPanel, useInsightFormat } from './InsightVisuals';
 
 export interface InstitutionInsightsProps { schoolId: string; href: string; onNavigate: (href: string) => void; overview?: boolean | 'attention' | 'operations'; selectCampus?: (id: string) => Record<string, string | undefined> }

@@ -13,7 +13,7 @@ import { confirmedSimulationRun, simulationControlFingerprint, simulationListPat
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
 import { Button, Empty, Field, Loading, Notice, Page, Section } from '../ui/components';
 import { ChoiceMenu, ControlButton, Disclosure, Facts, InfoDisclosure, SegmentedControl } from '../ui/DomainControls';
-import { DomainText } from './ResourcesScreen';
+import { DomainText } from './DomainScreenSupport';
 import { SimulationHistory, type SimulationControl } from './SimulationHistory';
 import { SimulationBehaviourEditor, SimulationBehaviourSummary } from './SimulationBehaviour';
 import { simulationControlResultPath } from './SimulationCommandPolicy';

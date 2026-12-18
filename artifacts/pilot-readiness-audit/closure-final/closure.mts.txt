@@ -1,0 +1,136 @@
+import { request as upstream } from 'node:http';
+import { createServer } from 'node:https';
+import { createReadStream } from 'node:fs';
+import { stat,writeFile,readFile,mkdir } from 'node:fs/promises';
+import { resolve, extname,sep } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { IsolatedAppHttp } from '../../backend/test/isolated-app-http.test-support.ts';
+import { createTimetableCampusReadersFixture, prepareCampusAttendanceWorkFixture } from '../../backend/test/timetable-campus-readers.test-support.ts';
+import { requireIsolatedTestDatabaseUrl } from '../../backend/test/test-database.ts';
+import { hashPassword } from '../../backend/src/auth/password.ts';
+const req=createRequire(resolve(process.cwd(),'package.json')), {Kysely,PostgresDialect}=req('kysely'), {Pool,types}=req('pg');
+const dbUrl=requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL);
+types.setTypeParser(1082,(v:string)=>v);
+const db=new Kysely({dialect:new PostgresDialect({pool:new Pool({connectionString:dbUrl,max:3})})});
+const api=new IsolatedAppHttp(), root=resolve(process.env.TC_AUDIT_WEB_ROOT!);
+const documentBody=(value:string)=>value.slice(0,9000);
+const ct:Record<string,string>={'.html':'text/html','.js':'text/javascript','.json':'application/json','.css':'text/css','.png':'image/png','.ico':'image/x-icon','.ttf':'font/ttf','.woff2':'font/woff2','.svg':'image/svg+xml','.wasm':'application/wasm'};
+const server=createServer({key:await readFile(process.env.TC_AUDIT_TLS_KEY!),cert:await readFile(process.env.TC_AUDIT_TLS_CERT!)},async (r,s)=>{
+ const path=new URL(r.url!,'http://127.0.0.1').pathname;
+ if(path.startsWith('/api/')){
+  if(!api.base){s.writeHead(503).end();return}
+  const p=upstream(new URL(r.url!,api.base),{method:r.method,headers:r.headers},x=>{s.writeHead(x.statusCode!,x.headers);x.pipe(s)});
+  p.on('error',()=>s.writeHead(502).end());r.pipe(p);return;
+ }
+ let f=resolve(root,'.'+decodeURIComponent(path));
+ if(f!==root&&!f.startsWith(root+sep)){s.writeHead(404).end();return}
+ if(!(await stat(f).catch(()=>null))?.isFile())f=resolve(root,'index.html');
+ s.writeHead(200,{'Content-Type':ct[extname(f)]??'application/octet-stream'});createReadStream(f).pipe(s);
+});
+let stopped=false;
+async function close(){if(stopped)return;stopped=true;server.close();await api.stop();await db.destroy()}
+try{
+ await new Promise<void>(r=>server.listen(0,'127.0.0.1',r));
+ const port=(server.address() as {port:number}).port;const origin='https://127.0.0.1:'+port;
+ await api.start(dbUrl,{compiledRoot:process.env.ISOLATED_APP_HTTP_COMPILED_ROOT!,publicUrl:origin,startupTimeoutMs:90000});
+ const password='SyntheticPilotAudit!2026';
+ const fixture=await createTimetableCampusReadersFixture(db,await hashPassword(password));
+ await prepareCampusAttendanceWorkFixture(db,fixture);
+ const {owner,schoolId}=fixture;const session=api.session();await session.login(owner.username,password,schoolId);
+ await session.json('/api/v1/onboarding/goals/','PUT',{goals:['whole_campus']});
+ await session.json('/api/v1/onboarding/workspace-profile/','PATCH',{workspace_id:schoolId,request_id:randomUUID(),expected_revision:0,action:'complete',profile:{display_name:'Pilot Audit Institute',country_code:'IN',subdivision_code:null,locale:'en-IN',delivery:'physical',campus_id:fixture.south.id,confirmed_timezone:'UTC',education_modes:['school','higher_education'],education_levels:[],terminology:{}}});
+ const draft = await session.json<any>('/api/v1/notices','POST',{school_id:schoolId,title:'Campus welcome update',body:'Please acknowledge the update for your learning group.',response_mode:'acknowledgement',response_options:[],priority:'normal',due_at:new Date(Date.now()+86400000).toISOString(),audiences:[{kind:'class_learners',class_section_id:fixture.classId}],idempotency_key:randomUUID()});
+ const review=await session.json<any>(`/api/v1/notices/${draft.id}/action-review?operation=publish`);
+ await session.json(`/api/v1/notices/${draft.id}/publish`,'POST',{expected_revision:draft.revision,expected_audience_hash:review.publication.audience_hash,idempotency_key:randomUUID()});
+ const users=[owner,fixture.teacher,fixture.otherTeacher,fixture.learner.actor,fixture.guardian];
+ const manifest=await session.json<any>('/api/v1/workspace');
+ const {chromium}=createRequire('/Users/abhishekyadav/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/package.json')('playwright');
+ const evidence=process.env.TC_AUDIT_EVIDENCE!;
+ await mkdir(evidence,{recursive:true});
+ const browser=await chromium.launch({ executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
+ const report:any={scope:'Current production Expo web export and isolated compiled ordinary API, fictional institution, no production writes. Assistant, Simulation and Virtual Campus excluded.',startedAt:new Date().toISOString(),personas:[],externalOrigins:[],errors:[]};
+ const excludes=/^\/(?:more\/(?:simulation|virtual-campus)|areas\/(?:assistant|campus-view))(?:\/|\?|$)/;
+ const nav=['/today','/work','/areas','/more'];
+ const setup=['/more/account','/more/notifications','/more/app-feedback','/more/setup','/more/setup/institution','/more/setup/institution/campus','/more/setup/institution/academics','/more/setup/people','/more/setup/organization','/more/setup/responsibilities','/more/setup/people/access','/more/setup/people/invitations','/more/policies','/more/governance','/more/feedback','/more/verification'];
+ const personaSpecs=[{key:'admin',user:owner},{key:'teacher',user:fixture.teacher},{key:'learner',user:fixture.learner.actor},{key:'guardian',user:fixture.guardian}];
+ for(const spec of personaSpecs){
+  const actor=spec.user;
+  const context=await browser.newContext({viewport:{width:393,height:852},locale:'en-IN',colorScheme:spec.key==='admin'?'light':'dark',hasTouch:true,ignoreHTTPSErrors:true});
+  await context.route('**/*',(route:any)=>{const url=new URL(route.request().url());if(url.origin===origin)return route.continue();report.externalOrigins.push({persona:spec.key,origin:url.origin});return route.abort()});
+  await context.request.get(origin+'/api/v1/auth/csrf/');
+  const csrf=async()=> (await context.cookies(origin)).find((c:any)=>c.name==='csrftoken')?.value;
+  const login=await context.request.post(origin+'/api/v1/auth/login/',{data:{identifier:actor.username,password},headers:{'X-CSRFToken':await csrf()}});
+  if(!login.ok())throw new Error(spec.key+' login '+login.status());
+  const switchResponse=await context.request.post(origin+'/api/v1/auth/active-school/',{data:{school_id:schoolId},headers:{'X-CSRFToken':await csrf()}});
+  if(!switchResponse.ok())throw new Error(spec.key+' school selection '+switchResponse.status());
+  const mf=await context.request.get(origin+'/api/v1/workspace');
+  if(!mf.ok())throw new Error(spec.key+' manifest '+mf.status());
+  const workspace=await mf.json();
+  const persona={role:spec.key,areas:workspace.areas?.map((a:any)=>({key:a.key,surfaces:a.surfaces?.map((s:any)=>({href:s.href,label:s.label}))})),pages:[] as any[]};
+  report.personas.push(persona);
+  const baseline=JSON.parse(await readFile(resolve(evidence,'../route-audit.json'),'utf8'));
+  const prior=baseline.personas.find((a:any)=>a.role===spec.key).pages.filter((row:any)=>row.blockedControls.length);
+  const exact=prior.map((row:any)=>row.route.replace(/student_id=[^&]+/g,'student_id='+fixture.learner.id));
+  const extra=spec.key==='admin'?['/areas/reports/remarks','/areas/departure/manage','/areas/dining','/more/policies','/areas/messages/updates/new','/more/setup/responsibilities']:
+    spec.key==='teacher'?['/today','/areas/responsibilities/leave']:
+    spec.key==='learner'?['/areas/messages/updates?scope=self&student_id='+fixture.learner.id,'/areas/messages/conversations?scope=self&student_id='+fixture.learner.id]:['/areas/messages/updates?scope=dependent&student_id='+fixture.learner.id,'/areas/messages/conversations?scope=dependent&student_id='+fixture.learner.id];
+  const routes=[...new Set([...exact,...extra])];
+  const page=await context.newPage();page.setDefaultTimeout(10000);
+  let active:any;
+  page.on('pageerror',(e:Error)=>{if(active)active.pageErrors.push(e.message);});
+  page.on('console',(msg:any)=>{if(active&&['warning','error'].includes(msg.type()))active.console.push(msg.text().slice(0,300));});
+  page.on('response',(r:any)=>{const u=new URL(r.url());if(active&&u.pathname.startsWith('/api/')&&r.status()>=400)active.httpErrors.push({status:r.status(),path:u.pathname});});
+  for(let n=0;n<routes.length;n++){
+   const route=routes[n] as string;
+   const row={route,landed:'',elapsedMs:0,body:'',headings:[] as string[],buttons:[] as string[],horizontalOverflow:0,unlabelledButtons:0,blockedControls:[] as any[],httpErrors:[] as any[],pageErrors:[] as string[],console:[] as string[],capture:'',result:'observed'};
+   active=row;persona.pages.push(row);
+   const start=performance.now();
+   try{
+    await page.goto(origin+route,{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>{const body=document.body.innerText;return body.trim().length>25&&!/^(ThatCampus\s*)?Loading campus data…$/.test(body.trim())},{},{timeout:12000});
+    await page.waitForTimeout(800);
+    await page.waitForFunction(()=>!document.body.innerText.includes("Loading campus data…"),{},{timeout:12000}).catch(()=>{});
+
+    await page.waitForFunction(()=>!/^Loading[. …]*$/.test(document.body.innerText.trim()),{},{timeout:5000}).catch(()=>{});
+    row.elapsedMs=Math.round(performance.now()-start);row.landed=new URL(page.url()).pathname+new URL(page.url()).search;
+    const state=await page.evaluate(()=>{
+      const visible=(el:Element)=>{const box=el.getBoundingClientRect();return box.width>0&&box.height>0&&getComputedStyle(el).visibility!=='hidden';};
+      const buttons=[...document.querySelectorAll('button,[role=button]')].filter(visible);
+      const controls=buttons.filter(el=>!/^(Today|Work|Areas|More|Back)$/i.test(el.textContent?.trim()??'')).filter(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth;});
+      return{body:document.body.innerText.slice(0,9000),headings:[...document.querySelectorAll('h1,h2,h3,[role=heading]')].filter(visible).map(el=>el.textContent?.trim()??'').slice(0,12),buttons:buttons.map(el=>el.getAttribute('aria-label')||el.textContent?.trim()||'').slice(0,50),horizontalOverflow:Math.max(0,document.documentElement.scrollWidth-innerWidth),unlabelledButtons:buttons.filter(el=>!el.getAttribute('aria-label')&&!el.textContent?.trim()&&!el.getAttribute('title')).length,blockedControls:controls.flatMap(el=>{const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return hit&&!el.contains(hit)&&!hit.contains(el)?[{label:el.getAttribute('aria-label')||el.textContent?.trim(),coveredBy:hit.getAttribute('aria-label')||hit.textContent?.slice(0,50)}]:[];})};
+    });
+    Object.assign(row,state);
+    const priorRow=prior.find((item:any)=>item.route.split('?')[0]===route.split('?')[0]);
+    (row as any).scrollChecks=[];
+    for(const control of priorRow?.blockedControls??[]) {
+      const target=page.getByRole('button',{name:control.label,exact:true}).first();
+      if(!(await target.count())) { (row as any).scrollChecks.push({label:control.label,found:false}); continue; }
+      await target.evaluate(el=>el.scrollIntoView({block:'center'})); await page.waitForTimeout(120);
+      (row as any).scrollChecks.push(await target.evaluate(el=>{const r=el.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {reachable:!!hit&&(el.contains(hit)||hit.contains(el)),label:el.getAttribute('aria-label')||el.textContent};}));
+    }
+    if(/could not load|could not be confirmed|Something went wrong|This workspace is unavailable|Unable to load|unexpected error/i.test(state.body))row.result='visible-error-or-unavailable';
+    if(row.pageErrors.length)row.result='runtime-error';
+    const name=spec.key+'-'+String(n+1).padStart(2,'0')+'-'+route.split('?')[0].replace(/^\//,'').replaceAll('/','-')+'.png';
+    await page.screenshot({path:resolve(evidence,name),animations:'disabled'});row.capture=name;
+    const routePath=route.split('?')[0];
+    const actions:Record<string,string>={'/areas/reports/remarks':'Set up report scheme','/areas/departure/manage':'Open transport setup','/areas/dining':'Browse services','/more/policies':'Open policy register','/areas/responsibilities/leave':'Check leave setup again'};
+    const action=actions[routePath];
+    if(action){const button=page.getByRole('button',{name:action,exact:true}); if(await button.count()){await button.click();await page.waitForTimeout(850);(row as any).action={label:action,landed:new URL(page.url()).pathname+new URL(page.url()).search,body:documentBody(await page.locator('body').innerText())};await page.screenshot({path:resolve(evidence,name.replace('.png','-action.png')),animations:'disabled'});}}
+    if(spec.key==='learner'&&routePath==='/areas/messages/updates'){
+      const update=page.getByRole('button',{name:/Campus welcome update/}).first();await update.click();await page.waitForTimeout(650);
+      await page.getByRole('button',{name:'Acknowledge',exact:true}).click();await page.waitForFunction(()=>document.body.innerText.includes('Acknowledged')||document.body.innerText.includes('Response recorded')||document.body.innerText.includes('Your response was recorded'),{},{timeout:10000});
+      (row as any).action={label:'Acknowledge',landed:new URL(page.url()).pathname+new URL(page.url()).search,body:documentBody(await page.locator('body').innerText())};await page.screenshot({path:resolve(evidence,name.replace('.png','-action.png')),animations:'disabled'});
+    }
+    if(spec.key==='admin'&&['/today','/work','/areas','/more','/areas/attendance/registers?projection_only=1','/more/setup/institution/campus'].includes(route)){
+      await page.setViewportSize({width:1024,height:852});await page.waitForTimeout(160);await page.screenshot({path:resolve(evidence,name.replace('.png','-wide.png')),animations:'disabled'});await page.setViewportSize({width:393,height:852});
+    }
+   }catch(error:any){row.elapsedMs=Math.round(performance.now()-start);row.result='navigation-failure';row.pageErrors.push(String(error?.message??error).slice(0,600));}
+   await writeFile(resolve(evidence,'closure-audit.json'),JSON.stringify(report,null,2)+'\n');
+  }
+  active=null;await context.close();
+ }
+ report.finishedAt=new Date().toISOString();
+ await writeFile(resolve(evidence,'closure-audit.json'),JSON.stringify(report,null,2)+'\n');
+ await browser.close();
+}finally{await close()}

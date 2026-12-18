@@ -18,7 +18,7 @@ async function harness(run:(h:any)=>Promise<void>,candidate=place){
   '../../auth/SessionProvider':{useSession:()=>({schoolId:'school-a'})},'../../lib/api':{apiFetch:(path:string)=>{reads.push(path);return pending;}},
   '../../lib/use-operation-context':{useOperationContext:()=>()=>{const captured=epoch;return()=>{if(epoch!==captured)throw new Error('The selected account or world changed.');};}},
   '../../lib/visit-place-presentation':presentation,'../../ui/BackNavigation':{ScreenBack:()=>null,useScreenExitGuard:(guard:any)=>guards.push(guard)},
-  '../../ui/DomainControls':{ControlButton:Button,ChoiceMenu:()=>null},'../../ui/components':components,'../../ui/theme':{useTheme:()=>({colors:{}})},'../ResourcesScreen':{DomainPages:()=>null},
+  '../../ui/DomainControls':{ControlButton:Button,ChoiceMenu:()=>null},'../../ui/components':components,'../../ui/theme':{useTheme:()=>({colors:{}})},'../DomainScreenSupport':{DomainPages:()=>null},
   './CampusPlacePortal':{CampusPlacePortal:({onChoose}:any)=>React.createElement(Button,{title:'Choose visual room',onPress:()=>onChoose(candidate)})},
   './useVisitPlaces':{useVisitPlaces:()=>({data:[place]}),useVisitCampuses:()=>({data:undefined}),useVisitSchedule:()=>({data:undefined})},
  };

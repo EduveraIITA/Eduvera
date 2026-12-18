@@ -107,7 +107,7 @@ test('Accommodation keeps populated stay, history and review timestamps consiste
         './OperationsTimeField': { OperationsTimeField: Box },
         '../ui/DomainControls': controls,
         '../ui/components': { Button, Empty: Box, Field: Box, ListGroup: Box, Notice: Box, Row, SearchField: Box, Section: Box },
-        './ResourcesScreen': {
+        './DomainScreenSupport': {
           DomainPages: () => null, DomainText: styled('p'),
           domainDate(value: string, timezone: string, actualLocale?: string) {
             assert.equal(actualLocale, locale);
@@ -186,7 +186,7 @@ test('room lists and details share allocation labels and explain empty named-bed
     '../lib/workspace-labels': { countLabel },
     '../ui/DomainControls': { ChoiceMenu: Box, ControlButton: Button, Disclosure: Box, InfoDisclosure: Box, SegmentedControl: Box, Facts },
     '../ui/components': { Button, ListGroup: Box, Notice: Box, Row, SearchField: Box, Section: Box },
-    './ResourcesScreen': { DomainPages: () => null, DomainText: Box },
+    './DomainScreenSupport': { DomainPages: () => null, DomainText: Box },
   }, '\nObject.assign(exports, { AccommodationList, RoomView });');
   const roomMarkup = (room: AccommodationRoom, locked = false) => renderToStaticMarkup(React.createElement(screens.RoomView, { ...props, room, write: { ...write, locked } }));
   const list = renderToStaticMarkup(React.createElement(screens.AccommodationList, { ...props, params: new URLSearchParams('view=rooms') }));

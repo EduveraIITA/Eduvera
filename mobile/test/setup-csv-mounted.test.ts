@@ -41,7 +41,7 @@ test('setup import reviews a chosen file without committing, catches stale and m
     '../ui/BackNavigation': { ScreenBack: () => null, useScreenExitGuard: noop },
     '../ui/DomainControls': { ControlButton: Button, Disclosure: Box },
     '../ui/components': { Button, Field, Section: Box, Notice: Box, Row: Box, ListGroup: Box, usePageScroll: () => noop },
-    './ResourcesScreen': { DomainText: Box, DomainPages: () => null },
+    './DomainScreenSupport': { DomainText: Box, DomainPages: () => null },
   };
   const exports: Record<string, React.ComponentType<any>> = {};
   runInNewContext(ts.transpileModule(source, {

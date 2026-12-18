@@ -5,7 +5,7 @@ import { useOperatingPaneDimensions } from '../../ui/OperatingPane';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 import { useTheme } from '../../ui/theme';
 import { Icon } from '../../ui/Icon';
-import { DomainText } from '../ResourcesScreen';
+import { DomainText } from '../DomainScreenSupport';
 
 export const InsightLocaleContext = createContext<string | null>(null);
 export const insightNumber = (value: number | null | undefined, locale?: string | null) => typeof value === 'number' && Number.isFinite(value) ? workspaceNumberLabel(value, locale) : '—';

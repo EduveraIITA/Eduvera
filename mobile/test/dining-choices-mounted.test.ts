@@ -27,7 +27,7 @@ test('dining choices preserve current app-access filtering, search, page, scope 
     '../lib/query': { useApi: (path: string) => { paths.push(path); return { data, isPending: false, error: null }; } },
     '../lib/route-state': { nativeRouteHref: () => ({ href: '/areas/dining' }) }, '../lib/use-operation-context': { useOperationContext: () => () => () => {} },
     '../ui/BackNavigation': { ScreenBack: Box }, '../ui/components': { Section: Box, ListGroup: Box, Row, Button, Loading: Box, Empty: Box, Notice: Box, SearchField: Search },
-    '../ui/DomainControls': { ControlButton: Button }, './ResourcesScreen': { DomainPages: ({ page, hasMore, disabled, onChange }: { page: number; hasMore: boolean; disabled: boolean; onChange(page: number): void }) => hasMore ? React.createElement('button', { disabled, onClick: () => onChange(page + 1) }, 'Next page') : null },
+    '../ui/DomainControls': { ControlButton: Button }, './DomainScreenSupport': { DomainPages: ({ page, hasMore, disabled, onChange }: { page: number; hasMore: boolean; disabled: boolean; onChange(page: number): void }) => hasMore ? React.createElement('button', { disabled, onClick: () => onChange(page + 1) }, 'Next page') : null },
   };
   const source = readFileSync(new URL('../src/features/DiningChoices.tsx', import.meta.url), 'utf8');
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;

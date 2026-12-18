@@ -57,7 +57,7 @@ function review() {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { View: Box, Text, Pressable: Button },
     '../../ui/BackNavigation': {}, '../../lib/workspace-labels': workspaceLabels, '../../lib/api': {}, '../../lib/query': {}, '../../lib/native-insights': {}, '../../lib/native-institution-insights': institution,
     '../../ui/components': {}, '../../ui/DomainControls': controls, '../../ui/CampusFilter': {}, '../../ui/theme': theme, '../../ui/Icon': {}, '../../ui/TemporalField': webField,
-    '../ResourcesScreen': { DomainText: Text }, './InsightVisuals': {},
+    '../DomainScreenSupport': { DomainText: Text }, './InsightVisuals': {},
   }, '\nexport { ReviewFilters };');
   return { Component: module.ReviewFilters as React.ComponentType<Props>, change: (value: string) => act(async () => changeInput({ target: { value } })) };
 }

@@ -13,7 +13,7 @@ import { Alert } from '../ui/Alert';
 import { Button, Empty, Field, ListGroup, Notice, Row, SearchField, Section } from '../ui/components';
 import { ChoiceMenu, ControlButton, Disclosure } from '../ui/DomainControls';
 import { EventDateField, EventToggle } from './EventFields';
-import { DomainPages, DomainText } from './ResourcesScreen';
+import { DomainPages, DomainText } from './DomainScreenSupport';
 import { feesDay } from './FeesCommandPolicy';
 import type { useStaffCommands } from './StaffCommands';
 type Commands = ReturnType<typeof useStaffCommands>;

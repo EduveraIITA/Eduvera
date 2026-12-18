@@ -7,7 +7,7 @@ import { useInsightFormat } from './InsightVisuals';
 import { ChoiceMenu, ControlButton, Disclosure, InfoDisclosure } from '../../ui/DomainControls';
 import { Empty, Loading } from '../../ui/components';
 import { useTheme } from '../../ui/theme';
-import { DomainText } from '../ResourcesScreen';
+import { DomainText } from '../DomainScreenSupport';
 
 type CampusOption = ReturnType<typeof campusComparisonOptions>[number];
 

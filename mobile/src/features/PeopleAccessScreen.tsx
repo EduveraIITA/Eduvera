@@ -14,7 +14,7 @@ import { ScreenBack, useScreenExitGuard } from '../ui/BackNavigation';
 import { ControlButton, Facts, InfoDisclosure, SegmentedControl } from '../ui/DomainControls';
 import { Button, Empty, ListGroup, Loading, Notice, Page, Row, SearchField, Section } from '../ui/components';
 import { MoreToolBoundary } from './more/MoreToolBoundary';
-import { DomainText } from './ResourcesScreen';
+import { DomainText } from './DomainScreenSupport';
 type Props = { href: string; onNavigate(href: string): void };
 const name = (member: Member) => `${member.first_name} ${member.last_name}`.trim() || member.email;
 export function PeopleAccessScreen(props: Props) {

@@ -12,7 +12,7 @@ import { ScreenBack, useScreenExitGuard } from '../ui/BackNavigation';
 import { ChoiceMenu, ControlButton, Facts } from '../ui/DomainControls';
 import { Empty, Field, Loading, Notice, SearchField, Section } from '../ui/components';
 import { useTheme } from '../ui/theme';
-import type { RecordedWrite } from './ResourcesScreen';
+import type { RecordedWrite } from './DomainScreenSupport';
 
 export function ResourceCustodyEditor({ root, loan, write, onClose }: { root: string; loan: ResourceLoanDetail; write: RecordedWrite; onClose(): void }) {
   const [selected, setSelected] = useState(''), [reason, setReason] = useState(''), [search, setSearch] = useState(''), [submitted, setSubmitted] = useState(''), [page, setPage] = useState(1), [revision, setRevision] = useState(loan.revision), [preparing, setPreparing] = useState(false), [error, setError] = useState('');

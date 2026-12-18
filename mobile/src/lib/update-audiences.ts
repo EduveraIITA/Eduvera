@@ -10,7 +10,7 @@ export function toggleUpdateAudience(current: readonly NoticeAudience[], audienc
 
 /** Keep selections outside the current authorized page visible and removable. */
 export function hiddenUpdateAudiences(current: readonly NoticeAudience[], availableKinds: readonly NoticeAudience['kind'][], visibleClassIds: readonly string[]): NoticeAudience[] {
-  return current.filter(audience => audience.kind === 'class_guardians'
-    ? !availableKinds.includes('class_guardians') || !visibleClassIds.includes(audience.class_section_id ?? '')
+  return current.filter(audience => audience.kind.startsWith('class_')
+    ? !availableKinds.includes(audience.kind) || !visibleClassIds.includes(audience.class_section_id ?? '')
     : !availableKinds.includes(audience.kind));
 }

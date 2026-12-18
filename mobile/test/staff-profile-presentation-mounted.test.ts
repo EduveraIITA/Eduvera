@@ -114,7 +114,7 @@ test('staff profile and leave policy forms preserve reviewed data and guards', a
     '../ui/components': { Button, Empty: Box, Field, ListGroup: Box, Loading: () => React.createElement('p', null, 'Loading staff'), Notice: Box, Page: Box, Row, SearchField: Box, Section },
     '../ui/DomainControls': { ChoiceMenu, ControlButton: Button, Disclosure: controls.Disclosure, Facts: Box },
     './StaffCommands': { useStaffCommands: () => commands, CommandStatus: Box, useStaffAttention: () => {} },
-    './ResourcesScreen': { DomainText: Box },
+    './DomainScreenSupport': { DomainText: Box },
     './EventFields': { EventToggle: ({ label }: { label: string }) => React.createElement('span', null, label) },
   };
   const roles = load('StaffRoles', dependencies);

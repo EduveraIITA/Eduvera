@@ -97,7 +97,7 @@ async function withMounted(variant: 'staff' | 'manage' | 'family' | 'self', exer
     '../ui/TemporalField': { TemporalField: box }, '../lib/browser-temporal': {}, '../lib/assessment-schedule-amendments': {}, '../lib/assessment-operations': {},
     '../lib/assessment-authoring': { assessmentWorkspacePath: (id: string) => '/api/v1/schools/' + id + '/assessments/workspace/?academic_context=offering_v1' },
     '../lib/academic-report-context': reportContext, '../lib/academic-report-policy': reportPolicy, '../lib/report-attention': attention,
-    '../lib/academic-report-command': {}, './ResourcesScreen': { DomainPages: box, DomainText: box },
+    '../lib/academic-report-command': {}, './DomainScreenSupport': { DomainPages: box, DomainText: box },
     './reports/useAcademicReportCommand': { useAcademicReportCommand: () => ({ locked: false, run: () => assert.fail('Browse cannot dispatch a write') }) },
     '../lib/use-report-attention': { useReportAttention: (proof: unknown) => assert.equal(proof, null) },
     '../ui/icon-semantics': { iconForDestination: () => 'school' },

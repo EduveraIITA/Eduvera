@@ -11,7 +11,7 @@ import { Empty, ListGroup, Loading, PageTitle, Row, SearchField, Section, usePag
 import { Icon } from '../ui/Icon';
 import { useTheme } from '../ui/theme';
 import { ResourceTopologyEditor, type ResourceTypeImportResult } from './ResourceCatalog';
-import { DomainPages, DomainText } from './ResourcesScreen';
+import { DomainPages, DomainText } from './DomainScreenSupport';
 
 type Owner = {
   setupRoot: string;

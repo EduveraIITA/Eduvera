@@ -53,7 +53,7 @@ test('leave form offers labelled details and validates the exact request before 
     '../ui/DomainControls': { ChoiceMenu, ControlButton: Button },
     '../ui/theme': { useTheme: () => ({ colors: {}, dark: false }) },
     '../ui/TemporalField': { TemporalField: Input },
-    './ResourcesScreen': { DomainText: Box },
+    './DomainScreenSupport': { DomainText: Box },
   };
   const file = new URL('../src/features/AttendanceLeaveScreen.tsx', import.meta.url);
   const source = ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: {

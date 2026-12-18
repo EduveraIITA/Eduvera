@@ -8,7 +8,7 @@ import { Alert } from '../ui/Alert';
 import { Button, Empty, Field, ListGroup, Notice, Row, Section } from '../ui/components';
 import { ChoiceMenu, Disclosure } from '../ui/DomainControls';
 import { EventToggle, eventMoney } from './EventFields';
-import { DomainPages } from './ResourcesScreen';
+import { DomainPages } from './DomainScreenSupport';
 import { feesUuid } from './FeesCommandPolicy';
 import type { FeesWriter } from './FeesCommand';
 export interface FeesGuardianReview { id: string; invoice_id: string; kind: 'payment' | 'charge'; amount_paise: number | null; method: string | null; reference: string | null; note: string; created_at: string; status: 'pending' | 'verified' | 'rejected' | 'answered'; decision_id?: string | null; response: string | null; payment_id: string | null; reviewed_at: string | null }

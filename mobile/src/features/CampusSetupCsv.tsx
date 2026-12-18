@@ -11,7 +11,7 @@ import { Alert } from '../ui/Alert';
 import { ControlButton, Disclosure } from '../ui/DomainControls';
 import { Button, Field, ListGroup, Notice, Row, Section, usePageScroll } from '../ui/components';
 import { useTheme } from '../ui/theme';
-import { DomainPages, DomainText } from './ResourcesScreen';
+import { DomainPages, DomainText } from './DomainScreenSupport';
 
 type Props = {
   data: InstitutionSetup; locked: boolean; busy: boolean; retained: boolean; count?: number;

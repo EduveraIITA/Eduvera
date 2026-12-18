@@ -17,6 +17,7 @@ const { JSDOM } = require('jsdom') as { JSDOM: new (html: string) => { window: W
 const { createRoot } = require('react-dom/client') as { createRoot(node: Element): { render(node: React.ReactNode): void; unmount(): void } };
 
 function load<T>(name: string, dependencies: Record<string, unknown>, expose = '') {
+  if (name === 'ResourcesScreen') dependencies = { ...dependencies, './DomainScreenSupport': load('DomainScreenSupport', dependencies) };
   const file = new URL(`../src/features/${name}.tsx`, import.meta.url);
   const code = ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: {
     jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,

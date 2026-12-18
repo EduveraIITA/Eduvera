@@ -10,7 +10,7 @@ import { ScreenBack } from '../ui/BackNavigation';
 import { Button, Empty, ListGroup, Loading, Notice, Row, SearchField, Section } from '../ui/components';
 import { ControlButton } from '../ui/DomainControls';
 import { NativePlaceCreate } from './CanonicalSpaceCreate';
-import { DomainPages, type RecordedWrite } from './ResourcesScreen';
+import { DomainPages, type RecordedWrite } from './DomainScreenSupport';
 export function DiningChoices({ root, kind, context, write, onSelected, onClose }: { root: string; kind: 'people' | 'spaces'; context?: Record<string, string>; write: RecordedWrite; onSelected: (person: DiningRef) => void; onClose: () => void }) {
   const [search, setSearch] = useState(''), [page, setPage] = useState(1), [adding,setAdding]=useState(false),[error,setError]=useState('');
   const [placeQuery, setPlaceQuery] = useState('');

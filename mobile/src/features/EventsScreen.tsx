@@ -14,7 +14,7 @@ import { useApi } from '../lib/query';
 import { useEventWriter } from '../lib/use-event-command';
 import { Button, Empty, Field, ListGroup, Loading, Notice, Page, Row, Section } from '../ui/components';
 import { ChoiceMenu, ControlButton, Disclosure, Facts, InfoDisclosure } from '../ui/DomainControls';
-import { DomainText } from './ResourcesScreen';
+import { DomainText } from './DomainScreenSupport';
 import { useTheme } from '../ui/theme';
 import { EventCancellation, EventEditor } from './EventEditor';
 import { EventFinancePanel } from './EventFinance';

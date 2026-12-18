@@ -17,7 +17,7 @@ import { useAttendanceAttention } from '../lib/use-attendance-attention';
 import { Button, Empty, Field, Loading, Notice, Page, Row, Section } from '../ui/components';
 import { ChoiceMenu, ControlButton, Disclosure, Facts, InfoDisclosure, SegmentedControl } from '../ui/DomainControls';
 import { useTheme } from '../ui/theme';
-import { DomainText } from './ResourcesScreen';
+import { DomainText } from './DomainScreenSupport';
 import { TemporalField } from '../ui/TemporalField';
 import { removePrivateFile } from '../lib/private-file';
 type Props = { href: string; onNavigate(href: string): void };

@@ -54,7 +54,7 @@ test('learner draft distinguishes empty, edited, saved and reconciling work with
     '../lib/query': {}, '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale: 'en-US' }) }, '../lib/browser-temporal': temporal, './assignment-work-input': assignmentInput,
     '../ui/components': { Button, Empty: View, Field, ListGroup: View, Loading: View, Notice: View, Page: View, Row: View, Section: View },
     '../ui/DomainControls': { ControlButton: Button, Disclosure: View, Facts: View, InfoDisclosure: View, SegmentedControl: View },
-    './ResourcesScreen': { DomainText: View }, '../ui/theme': { useTheme: () => ({ colors: {} }) },
+    './DomainScreenSupport': { DomainText: View }, '../ui/theme': { useTheme: () => ({ colors: {} }) },
   };
   const file = new URL('../src/features/LearningScreen.tsx', import.meta.url);
   const code = ts.transpileModule(readFileSync(file, 'utf8'), { compilerOptions: {

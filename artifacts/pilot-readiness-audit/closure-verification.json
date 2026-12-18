@@ -1,0 +1,159 @@
+{
+  "baseline_revision": "847c725",
+  "scope": "Close all previously reported ordinary app findings. Isolated compiled backend with synthetic test data, Expo web export, light/dark phone and selected wide viewports; no production writes. Assistant, Virtual Campus and Simulation features paused.",
+  "migration": "381_learner_notice_audiences.sql applied to isolated test and isolated 8082 preview databases. Preserved existing guardian/staff audience snapshots.",
+  "findings": [
+    {
+      "issue": "Learner Updates unavailable",
+      "status": "fixed",
+      "evidence": [
+        "closure/learner-04-areas-messages-updates.png",
+        "closure/learner-04-areas-messages-updates-action.png",
+        "closure-final/teacher-authoring-selected.png",
+        "closure-final/teacher-authoring-saved.png",
+        "closure-final/logs/closure-backend-final.log"
+      ],
+      "verification": "Teacher authored a learner-specific draft through UI; published exact audience via ordinary HTTP; learner UI acknowledged. Work disappears after acknowledgement, unrelated learner and guardian cannot read it; revoked membership hides event/notification; idempotent retry returns original receipt."
+    },
+    {
+      "issue": "Reports empty release action",
+      "status": "fixed",
+      "evidence": [
+        "closure-final/admin-04-areas-reports-remarks.png",
+        "closure-final/admin-04-areas-reports-remarks-action.png"
+      ],
+      "verification": "Clicked setup CTA and reached new scheme with existing grading-policy prerequisite."
+    },
+    {
+      "issue": "Departure empty journey action",
+      "status": "fixed",
+      "evidence": [
+        "closure/admin-12-areas-departure-manage.png",
+        "closure/admin-12-areas-departure-manage-action.png"
+      ],
+      "verification": "Clicked transport setup."
+    },
+    {
+      "issue": "Dining missing next step",
+      "status": "fixed",
+      "evidence": [
+        "closure/admin-13-areas-dining.png",
+        "closure/admin-13-areas-dining-action.png"
+      ],
+      "verification": "Clicked Browse services and reached service directory."
+    },
+    {
+      "issue": "Policies empty library",
+      "status": "fixed",
+      "evidence": [
+        "closure/admin-14-more-policies.png",
+        "closure/admin-14-more-policies-action.png"
+      ],
+      "verification": "Clicked existing governance register where manifest permits it."
+    },
+    {
+      "issue": "Staff leave missing setup",
+      "status": "fixed",
+      "evidence": [
+        "closure-final/teacher-01-areas-responsibilities-leave.png",
+        "closure-final/teacher-01-areas-responsibilities-leave-action.png"
+      ],
+      "verification": "Disallowed unavailable apply action; displayed missing setup and recheck; clicked recheck; authorized setup navigation retained."
+    },
+    {
+      "issue": "Messaging guidance with no conversations or approved access",
+      "status": "fixed",
+      "evidence": [
+        "closure-final/learner-empty-01-areas-messages-conversations.png"
+      ],
+      "verification": "Synthetic former enrollment with active learner identity and no conversation verifies explicit communication-access instruction without a disabled dead-end."
+    },
+    {
+      "issue": "Navigation coverage",
+      "status": "fixed and verified on web",
+      "evidence": [
+        "closure/closure-audit.json",
+        "closure-final/closure-final-audit.json"
+      ],
+      "verification": "Explicit shell clip and existing scroll behavior. All 18 previously flagged controls across 17 route views reached after scroll. Native runtime remains unverified."
+    },
+    {
+      "issue": "Deadline length and resource require cycle",
+      "status": "fixed",
+      "evidence": [
+        "closure/teacher-03-today.png",
+        "closure-final/logs/closure-preview-metro.log",
+        "closure-final/logs/closure-preview-browser.log"
+      ],
+      "verification": "Compact minutes/hours/days; generic screen controls extracted with their callers; fresh Metro login bundle no require-cycle warnings."
+    }
+  ],
+  "browser": {
+    "route_observations": 36,
+    "screenshots": 49,
+    "previously_covered_control_checks": 18,
+    "reachable": 18,
+    "http_errors": 0,
+    "javascript_errors": 0,
+    "horizontal_overflow": 0,
+    "action_observations": [
+      [
+        "admin",
+        "/areas/reports/remarks",
+        "Set up report scheme"
+      ],
+      [
+        "admin",
+        "/areas/departure/manage",
+        "Open transport setup"
+      ],
+      [
+        "admin",
+        "/areas/dining",
+        "Browse services"
+      ],
+      [
+        "admin",
+        "/more/policies",
+        "Open policy register"
+      ],
+      [
+        "teacher",
+        "/areas/responsibilities/leave",
+        "Check leave setup again"
+      ],
+      [
+        "learner",
+        "/areas/messages/updates",
+        "Acknowledge"
+      ],
+      [
+        "admin",
+        "/areas/reports/remarks",
+        "Set up report scheme"
+      ],
+      [
+        "teacher",
+        "/areas/responsibilities/leave",
+        "Check leave setup again"
+      ],
+      [
+        "teacher",
+        "/areas/messages/updates/new",
+        "Save draft"
+      ]
+    ],
+    "notes": "One intentionally unavailable direct admin compose route lacked a Messages author contribution in the fixture; the authorized teacher path was exercised. Some intermediate screenshots capture a prior UI revision, final focused evidence is in closure-final."
+  },
+  "checks": {
+    "backend": "8 suites, 162 passed, 1 skipped; typecheck and compiled build passed; conformance lock revision 682 verified. Prior Cambridge seeded notices integration suite was not run because its required fixture is absent; fresh authenticated learner/guardian coverage passed.",
+    "mobile": "2431 tests passed; typecheck passed",
+    "export": "production web export and static verifier passed",
+    "preview": "isolated http://localhost:8082 updated; Metro status running; homepage HTTP 200, unauthorized workspace proxy HTTP 401; rendered sign-in, no page errors or console warnings"
+  },
+  "limits": [
+    "No physical iOS/Android, all possible domain write paths, production, offline device, external delivery, or high-volume checks.",
+    "This receipt closes the identified audit findings only. No new Assistant, Virtual Campus or Simulation feature work."
+  ],
+  "recorded_at": "2026-12-18T09:31:50.331167+00:00"
+}

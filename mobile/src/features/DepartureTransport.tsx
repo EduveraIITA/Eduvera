@@ -13,7 +13,7 @@ import { ScreenBack, useScreenExitGuard } from '../ui/BackNavigation';
 import { ChoiceMenu, ControlButton, Disclosure, Facts } from '../ui/DomainControls';
 import { TemporalField } from '../ui/TemporalField';
 import { Field, Notice, Row, Section } from '../ui/components';
-import { DomainText } from './ResourcesScreen';
+import { DomainText } from './DomainScreenSupport';
 import { ClockField } from '../ui/ClockField';
 import { departureFocusedFirst, departureFocusedSwapNotice } from './DepartureFocusPolicy';
 const directionOptions=[{value:'from_institution',label:'From campus'},{value:'to_institution',label:'To campus'}],days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];

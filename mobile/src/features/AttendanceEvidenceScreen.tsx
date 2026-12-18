@@ -13,7 +13,7 @@ import { Button, Empty, Field, Loading, Notice, Page, Row, Section } from '../ui
 import { ChoiceMenu, ControlButton, Facts, InfoDisclosure } from '../ui/DomainControls';
 import { useTheme } from '../ui/theme';
 import { AttendanceSheet } from './attendance/AttendanceSheet';
-import { DomainText } from './ResourcesScreen';
+import { DomainText } from './DomainScreenSupport';
 type Props = { href: string; onNavigate: (href: string) => void };
 type Register = { register: { id: string; revision: number; title: string; state: string; starts_at: string; ends_at: string; time_zone: string; source_kind?: string; entry_mode?: string; source?: { href: string; label: string } }; roster: Array<{ person_id: string; name: string; status: AttendanceStatus | null }>; allowed_statuses: AttendanceStatus[]; availability_reason: string | null; capabilities: { can_record: boolean; can_review_evidence: boolean }; pending_evidence: Array<{ id: string; person_id: string; name: string; claimed_status: AttendanceStatus; capture_channel: string; observed_at: string; received_at: string; note: string; source_reference: string }> };
 const label = (value: string) => value.replaceAll('_', ' ').replace(/^./, value => value.toUpperCase());
