@@ -11,12 +11,12 @@ import * as workspaceLabels from '../src/lib/workspace-labels';
 const require = createRequire(import.meta.url), { JSDOM } = require('jsdom'), { createRoot } = require('react-dom/client');
 const zone = 'America/New_York', original = '2026-03-07T17:00:00.000Z', minimumDate = new Date('2026-03-07T16:00:00.000Z');
 async function mounted(platform: 'web' | 'ios' | 'android', run: (h: any) => Promise<void>,
-  { dateOnly = false, emptyDeviceTime = false, emptyCampusTime = false, precision, allowClear, resolveRepeatedTimes }: { dateOnly?: boolean; emptyDeviceTime?: boolean; emptyCampusTime?: boolean; precision?: 'minute'; allowClear?: boolean; resolveRepeatedTimes?: boolean } = {}) {
+  { dateOnly = false, emptyDeviceTime = false, emptyCampusTime = false, precision, allowClear, resolveRepeatedTimes, locale }: { dateOnly?: boolean; emptyDeviceTime?: boolean; emptyCampusTime?: boolean; precision?: 'minute'; allowClear?: boolean; resolveRepeatedTimes?: boolean; locale?: string } = {}) {
   const dom = new JSDOM('<div id="root"></div>');
   const previous = { window: globalThis.window, document: globalThis.document };
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
   let input: any, picker: any, menu: any;
-  const exports: Record<string, React.ComponentType<any>> = {}, changed: string[] = [], editing: boolean[] = [];
+  const exports: Record<string, React.ComponentType<any>> = {}, changed: string[] = [], editing: boolean[] = [], validity: boolean[] = [];
   const Box = ({ children }: any) => React.createElement('div', null, children);
   const ControlButton = ({ title, onPress }: any) => React.createElement('button', { onClick: onPress }, title);
   const dependencies: Record<string, unknown> = {
@@ -41,12 +41,12 @@ async function mounted(platform: 'web' | 'ios' | 'android', run: (h: any) => Pro
     const [value, setValue] = React.useState(emptyDeviceTime || emptyCampusTime ? '' : dateOnly ? '2026-03-07' : precision ? '2026-03-07T17:00:38.123Z' : original);
     return React.createElement(exports.TemporalField!, { label: dateOnly ? 'Starts on' : 'Exam time', mode: dateOnly ? 'date' : 'datetime',
       timeZone: emptyDeviceTime ? undefined : zone, initialDate: emptyDeviceTime || emptyCampusTime ? minimumDate : undefined,
-      value, precision, allowClear, resolveRepeatedTimes, minimumDate: dateOnly ? undefined : minimumDate, onEditingChange(open: boolean) { editing.push(open); },
+      value, precision, allowClear, resolveRepeatedTimes, locale, onValidityChange(valid: boolean) { validity.push(valid); }, minimumDate: dateOnly ? undefined : minimumDate, onEditingChange(open: boolean) { editing.push(open); },
       onChange(next: string) { changed.push(next); setValue(next); } });
   }
   const renderer = createRoot(dom.window.document.getElementById('root'));
   const h = {
-    changed, editing, menu: () => menu, input: () => input, picker: () => picker, text: () => dom.window.document.body.textContent,
+    changed, editing, validity, menu: () => menu, input: () => input, picker: () => picker, text: () => dom.window.document.body.textContent,
     select: (instant: string) => act(async () => picker.onValueChange({}, new Date(instant))),
     enter: (value: string, badInput = false) => act(async () => input.onChange({ target: { value, validity: { badInput } } })),
     click: (title: string) => act(async () => {
@@ -191,3 +191,17 @@ for (const platform of ['web', 'ios', 'android'] as const) {
     assert.deepEqual(h.changed, ['', '2026-11-01T06:30:06.123Z']);
   }, { resolveRepeatedTimes: true }));
 }
+
+
+test('optional campus deadline distinguishes an invalid wall time from an intentional clear', async () => mounted('web', async h => {
+  assert.equal(h.input().lang, 'en-US');
+  await h.enter('2026-03-08T02:30');
+  assert.equal(h.validity.at(-1), false);
+  assert.equal(h.changed.at(-1), '');
+  await h.enter('2026-03-08T09:00');
+  assert.equal(h.validity.at(-1), true);
+  assert.equal(h.changed.at(-1), '2026-03-08T13:00:00.000Z');
+  await h.enter('');
+  assert.equal(h.validity.at(-1), true);
+  assert.equal(h.changed.at(-1), '');
+}, { allowClear: true, resolveRepeatedTimes: true, locale: "en-US" }));

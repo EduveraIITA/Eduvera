@@ -574,6 +574,13 @@ requires the same current membership and resolves an active campus in that exact
 institution. Its `campus_format` reports the campus, revision, locale and source.
 The institution-level locale and vocabulary keep their existing semantics.
 Teaching Schedule uses the campus format for month and year summary labels.
+Academic year preparation and institution-wide informational dates use the
+institution format. The recurring timetable and campus term-window review use
+the class or selected campus format. Daily Plan uses its recorded or dated
+planning campus. A campus teaching-closure review uses the selected site's
+format. Learning membership dates use the applicable offering presentation,
+with institution fallback. Shared temporal controls display the supplied locale
+on native and pass it to the browser input; the platform owns the picker itself.
 Calendar identity, civil dates and the operating clock remain independent.
 
 Campus Setup and Programme Setup each own an optional current academic calendar

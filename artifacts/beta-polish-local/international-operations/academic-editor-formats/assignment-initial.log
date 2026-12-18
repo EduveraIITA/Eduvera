@@ -1,0 +1,22 @@
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.fill: Error: strict mode violation: getByLabel('Due date (optional)', { exact: true }) resolved to 6 elements:
+    1) <input disabled value="" step=".001" type="datetime-local" aria-label="Due date (optional)"/> aka getByRole('textbox', { name: 'Due date (optional)' }).first()
+    2) <input disabled value="" step=".001" type="datetime-local" aria-label="Due date (optional)"/> aka getByRole('textbox', { name: 'Due date (optional)' }).nth(1)
+    3) <input value="" step=".001" type="datetime-local" aria-label="Due date (optional)"/> aka getByRole('textbox', { name: 'Due date (optional)' }).nth(2)
+    4) <input value="" step=".001" type="datetime-local" aria-label="Due date (optional)"/> aka getByRole('textbox', { name: 'Due date (optional)' }).nth(3)
+    5) <input value="" step=".001" type="datetime-local" aria-label="Due date (optional)"/> aka getByRole('textbox', { name: 'Due date (optional)' }).nth(4)
+    6) <input value="" step=".001" type="datetime-local" aria-label="Due date (optional)"/> aka getByRole('textbox', { name: 'Due date (optional)' }).nth(5)
+
+Call log:
+[2m  - waiting for getByLabel('Due date (optional)', { exact: true })[22m
+
+    at <anonymous> (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/elective-verification/academic-editor-formats/assignment-browser.mts:97:13) {
+  log: [
+    "  - waiting for getByLabel('Due date (optional)', { exact: true })"
+  ]
+}
+
+Node.js v24.22.1

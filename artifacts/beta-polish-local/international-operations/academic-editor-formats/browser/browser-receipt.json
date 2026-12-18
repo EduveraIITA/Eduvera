@@ -1,0 +1,116 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "name": "01-london-operating-day",
+      "width": 393
+    },
+    {
+      "name": "02-perth-operating-day",
+      "width": 393
+    },
+    {
+      "name": "03-perth-only-review",
+      "width": 320
+    },
+    {
+      "name": "03-perth-only-review",
+      "width": 393
+    },
+    {
+      "name": "03-perth-only-review",
+      "width": 1024
+    },
+    {
+      "name": "04-institution-review",
+      "width": 320
+    },
+    {
+      "name": "04-institution-review",
+      "width": 393
+    },
+    {
+      "name": "04-institution-review",
+      "width": 1024
+    },
+    {
+      "name": "05-restored-institution-calendar",
+      "width": 393
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "localDates": {
+    "London": "2026-12-18",
+    "Perth": "2026-12-18",
+    "observedAt": [
+      "2026-12-18T03:31:55.259Z",
+      "2026-12-18T03:31:55.362Z"
+    ]
+  },
+  "schedule": {
+    "initial": [
+      {
+        "title": "London teaching",
+        "zone": "Europe/London",
+        "starts": "2026-12-24T09:00:00.000Z"
+      },
+      {
+        "title": "Perth teaching",
+        "zone": "Australia/Perth",
+        "starts": "2026-12-24T01:00:00.000Z"
+      }
+    ],
+    "perthClosed": [
+      {
+        "title": "London teaching",
+        "zone": "Europe/London",
+        "starts": "2026-12-24T09:00:00.000Z"
+      }
+    ],
+    "bothClosed": [],
+    "sharedRemovedFirst": [
+      {
+        "title": "London teaching",
+        "zone": "Europe/London",
+        "starts": "2026-12-24T09:00:00.000Z"
+      }
+    ],
+    "restored": [
+      {
+        "title": "London teaching",
+        "zone": "Europe/London",
+        "starts": "2026-12-24T09:00:00.000Z"
+      },
+      {
+        "title": "Perth teaching",
+        "zone": "Australia/Perth",
+        "starts": "2026-12-24T01:00:00.000Z"
+      }
+    ],
+    "campusRemovedFirst": [],
+    "restoredAfterSecondOrder": [
+      {
+        "title": "London teaching",
+        "zone": "Europe/London",
+        "starts": "2026-12-24T09:00:00.000Z"
+      },
+      {
+        "title": "Perth teaching",
+        "zone": "Australia/Perth",
+        "starts": "2026-12-24T01:00:00.000Z"
+      }
+    ]
+  },
+  "perthReviewedDate": {
+    "civilDate": "2026-12-24",
+    "display": "Dec 24, 2026",
+    "locale": "en-US"
+  },
+  "scopeReview": {
+    "pastSuccessCleared": true,
+    "campusConsequencesStated": true,
+    "institutionConsequencesStated": true
+  }
+}

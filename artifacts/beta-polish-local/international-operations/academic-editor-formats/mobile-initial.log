@@ -1,0 +1,20 @@
+✖ group management renders civil enrollment and campus dates without altering source values (28.612208ms)
+✖ diary dates and attention filters stay readable at narrow widths without changing scoped reads (44.662083ms)
+ℹ tests 2429
+ℹ suites 0
+ℹ pass 2427
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 17943.755042
+✖ failing tests:
+test at test/learning-offering-actions-mounted.test.ts:57:1
+✖ group management renders civil enrollment and campus dates without altering source values (28.612208ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /From 31 Dec 2026/. Input:
+test at test/learning-packing-browser-storage.test.ts:112:1
+✖ diary dates and attention filters stay readable at narrow widths without changing scoped reads (44.662083ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  + 'Dec 25, 2026 – Jan 8, 2027'
+  - '25 Dec 2026 – 8 Jan 2027'

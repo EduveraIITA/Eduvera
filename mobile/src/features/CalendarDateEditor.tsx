@@ -1,3 +1,4 @@
+import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { workspaceDateLabel } from '../lib/workspace-labels';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import type { ScrollView } from 'react-native';
@@ -27,8 +28,8 @@ type CalendarPublicationDraft = Parameters<typeof calendarDateFields>[0];
 const fromDate = (item: PublishedCampusDate): CalendarPublicationDraft => ({ title: item.title, description: item.description,
   start: item.starts_on, end: item.ends_on === item.starts_on ? '' : item.ends_on, category: item.category_label });
 
-function CalendarDateReview({ title, starts_on, ends_on, category_label, description }: Pick<CampusDateFields, 'title' | 'starts_on' | 'ends_on' | 'category_label' | 'description'>) {
-  return <><Facts items={[{ label: 'Title', value: title }, { label: 'Dates', value: `${workspaceDateLabel(starts_on)}${ends_on && ends_on !== starts_on ? ` – ${workspaceDateLabel(ends_on)}` : ''}` },
+function CalendarDateReview({ title, starts_on, ends_on, category_label, description, locale }: Pick<CampusDateFields, 'title' | 'starts_on' | 'ends_on' | 'category_label' | 'description'> & { locale: string | null }) {
+  return <><Facts items={[{ label: 'Title', value: title }, { label: 'Dates', value: `${workspaceDateLabel(starts_on, { locale })}${ends_on && ends_on !== starts_on ? ` – ${workspaceDateLabel(ends_on, { locale })}` : ''}` },
     { label: 'Category', value: category_label || 'Campus date' }]} />
     {description ? <Section title="Description"><Notice message={description} /></Section> : null}</>;
 }
@@ -41,6 +42,7 @@ export function CalendarDateEditor(props: Props) {
 }
 function DateEditor({ href, date, schoolId, onNavigate, action, id }: Props & { action: CalendarDateAction; id?: string }) {
   const { complete } = useCampusNavigation(href);
+  const { locale } = useInstitutionCalendarPreferences(schoolId);
   const { user, environment, scopeKey } = useSession(), cache = useQueryClient(), root = calendarDateRoot(schoolId), range = nativeCalendarMonthRange(date);
   const listPath = `${root}?${new URLSearchParams({ ...range, page: '1' })}`;
   const authority = useApi<PublishedCampusDatesPage>(action === 'publish' ? listPath : null), detail = useApi<Detail>(id ? `${root}/${encodeURIComponent(id)}` : null, { staleTime: 0 });
@@ -84,11 +86,11 @@ function DateEditor({ href, date, schoolId, onNavigate, action, id }: Props & { 
     {action === 'publish' ? authority.isPending ? <Loading /> : authority.isError ? <Empty title="Publishing access could not load" message={authority.error.message} onRetry={() => void authority.refetch()} /> : null : detail.isPending ? <Loading /> : detail.isError || !current ? <Empty title="This exact date is unavailable" message={detail.error?.message} onRetry={() => void detail.refetch()} /> : null}
     {!canManage && !(action === 'publish' ? authority.isPending : detail.isPending) ? <Notice tone="warning" message="Publishing or correction is unavailable with the current source and access." /> : null}
     {stale && !write.action ? <><Notice tone="warning" message="This publication changed. Your local details remain until you review the current saved date." /><Button title="Load current date" kind="secondary" onPress={() => void reload()} /></> : null}
-    {write.action ? <Notice message="The exact original request and key are securely retained. An accepted action refreshes its source without publishing again." /> : review ? <><CalendarDateReview title={action === 'cancel' ? source?.title ?? title : title} starts_on={start} ends_on={end} category_label={category} description={description} />{reason ? <Section title={action === 'cancel' ? 'Cancellation reason' : 'Correction reason'}><Notice message={reason} /></Section> : null}{action === 'cancel' ? <Notice tone="warning" message="The date remains visible as Cancelled with this reason." /> : null}<Button title={action === 'publish' ? 'Publish important date' : action === 'correct' ? 'Save correction' : 'Confirm cancellation'} kind={action === 'cancel' ? 'danger' : 'primary'} disabled={disabled} busy={write.busy} onPress={send} /><ControlButton title="Keep editing" disabled={write.locked} onPress={() => setReview(false)} /></> : <>
+    {write.action ? <Notice message="The exact original request and key are securely retained. An accepted action refreshes its source without publishing again." /> : review ? <><CalendarDateReview locale={locale} title={action === 'cancel' ? source?.title ?? title : title} starts_on={start} ends_on={end} category_label={category} description={description} />{reason ? <Section title={action === 'cancel' ? 'Cancellation reason' : 'Correction reason'}><Notice message={reason} /></Section> : null}{action === 'cancel' ? <Notice tone="warning" message="The date remains visible as Cancelled with this reason." /> : null}<Button title={action === 'publish' ? 'Publish important date' : action === 'correct' ? 'Save correction' : 'Confirm cancellation'} kind={action === 'cancel' ? 'danger' : 'primary'} disabled={disabled} busy={write.busy} onPress={send} /><ControlButton title="Keep editing" disabled={write.locked} onPress={() => setReview(false)} /></> : <>
       {action !== 'cancel' ? <>
         <Field label="Title" value={title} placeholder="e.g. Library closed for maintenance" onChangeText={value => updateDraft({ title: value })} maxLength={160} editable={!disabled} />
-        <TemporalField label="Starts on" mode="date" value={start} onChange={value => updateDraft({ start: value })} disabled={disabled} />
-        <TemporalField label="Ends on · optional" mode="date" value={end} onChange={value => updateDraft({ end: value })} disabled={disabled} minimumDate={new Date(start + 'T00:00:00')} />
+        <TemporalField locale={locale} label="Starts on" mode="date" value={start} onChange={value => updateDraft({ start: value })} disabled={disabled} />
+        <TemporalField locale={locale} label="Ends on · optional" mode="date" value={end} onChange={value => updateDraft({ end: value })} disabled={disabled} minimumDate={new Date(start + 'T00:00:00')} />
         {end ? <ControlButton title="Use one day" disabled={disabled} onPress={() => updateDraft({ end: '' })} /> : null}
         <Field label="Description · optional" value={description} placeholder="e.g. Normal hours resume the following day" onChangeText={value => updateDraft({ description: value })} maxLength={4000} multiline editable={!disabled} />
         <ChoiceMenu label="Category" showLabel value={editingCustomCategory || customLabel ? customCategory : category === campusDateCategory ? '' : category}
@@ -100,7 +102,7 @@ function DateEditor({ href, date, schoolId, onNavigate, action, id }: Props & { 
           }} />
         {editingCustomCategory || customLabel ? <Field label="Category label" value={category} placeholder="e.g. Registration"
           onChangeText={value => updateDraft({ category: value })} maxLength={80} editable={!disabled} /> : null}
-      </> : source ? <Facts items={[{ label: 'Title', value: source.title }, { label: 'Dates', value: `${workspaceDateLabel(source.starts_on)} – ${workspaceDateLabel(source.ends_on)}` }]} /> : null}
+      </> : source ? <Facts items={[{ label: 'Title', value: source.title }, { label: 'Dates', value: `${workspaceDateLabel(source.starts_on, { locale })} – ${workspaceDateLabel(source.ends_on, { locale })}` }]} /> : null}
       {action !== 'publish' ? <Field label={action === 'cancel' ? 'Cancellation reason' : 'Correction reason'} value={reason} onChangeText={value => { setReason(value); setReviewError(''); }} maxLength={1000} multiline editable={!disabled} /> : null}
       {reviewError ? <Notice tone="danger" message={reviewError} /> : null}
       <Button title="Review important date" disabled={disabled} onPress={prepare} />

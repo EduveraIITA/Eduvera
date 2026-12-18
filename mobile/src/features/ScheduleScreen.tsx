@@ -76,6 +76,7 @@ function RelationshipAgenda({ href, onNavigate, schoolId, selected, options, zon
   const campus = useWorkspaceCampusView(timetableCampusParams(params,
     Boolean(periodId || params.has('day_plan_id') || params.has('schedule_id'))));
   const campusId = campus.campusId ?? '';
+  const { locale } = useInstitutionCalendarPreferences(schoolId, campusId || undefined);
   const campusRoute = timetableCampusRoute(campusId, campus.followsShared);
   const displayedDays = data?.days.filter(day => week || day.weekday === weekday) ?? [];
   const chosenPeriod = displayedDays.flatMap(day => day.periods).find(period => period.id === periodId);
@@ -98,7 +99,7 @@ function RelationshipAgenda({ href, onNavigate, schoolId, selected, options, zon
     <CampusFilter campuses={data?.campuses} value={campusId} onChange={changeCampus} />
     <ScheduleDateNavigation date={date} today={today} onChange={changeDate} />
     <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}><View style={{ flex: 1, minWidth: 160 }}><SegmentedControl label="Timetable view" value={week ? 'week' : 'day'} options={[{ value: 'day', label: 'Day' }, { value: 'week', label: 'Week' }]} onChange={value => onNavigate(viewDestination(value))} /></View>{other ? <ControlButton title="Calendar" onPress={() => onNavigate(nativeScheduleDestination(other.href, params))} /> : null}</View>
-    <Text style={{ color: colors.muted, fontSize: 14 }}>{workspaceDateLabel(date, { weekday: true })} · {zone}</Text>
+    <Text style={{ color: colors.muted, fontSize: 14 }}>{workspaceDateLabel(date, { weekday: true, locale })} · {zone}</Text>
     {days.isError ? <Empty title="Campus dates could not load" message={days.error.message} onRetry={() => void days.refetch()} /> : days.data?.results.map(day => <Notice key={day.id} tone={day.is_instructional ? 'info' : 'warning'} message={`${day.is_instructional ? 'Campus date' : 'Campus closure'} · ${day.label}${day.reason ? `\n${day.reason}` : ''}`} />)}
     {timetable.isPending ? <Loading /> : timetable.isError || !data ? <Empty title="This learner's published schedule could not load" message={timetable.error?.message ?? 'The response did not match the exact selected learner. Refresh this schedule.'} onRetry={() => void timetable.refetch()} /> : <>
       {data.day_plan?.date === date ? <Notice tone="warning" message={`Updated school day · version ${data.day_plan.version}\n${data.day_plan.notice || 'A revised schedule has been published.'}${data.day_plan.cancelled_periods ? `\n${data.day_plan.cancelled_periods} periods cancelled` : ''}`} /> : null}
@@ -113,7 +114,7 @@ function RelationshipAgenda({ href, onNavigate, schoolId, selected, options, zon
         {chosenPeriod.notice ? <Notice message={chosenPeriod.notice} /> : null}
         {chosenPeriod.materials?.length ? <Section title="Materials">{chosenPeriod.materials.map((material, index) => <Row key={`${index}:${material}`} title={material} />)}</Section> : null}
       </Section> : visible.length ? visible.map(day => <Section key={day.weekday} title={week ? day.weekday_label : 'Published periods'}>{day.periods.length ? day.periods.map(period => <Row key={period.id} icon="timetable" title={periodLabel(period)} detail={`${periodTime(period)}${period.room ? ` · ${period.room}` : ''}${!campusId && period.campus_name ? ` · ${period.campus_name}` : ''}${period.teacher ? `\n${period.teacher.name}` : ''}${period.notice ? `\n${period.notice}` : ''}`} status={period.cancelled ? 'Cancelled' : `Period ${period.period_number}`} onPress={() => onNavigate(periodDestination(period.id))} />) : <Empty title="No published periods" />}</Section>) : <Empty title={campusId ? "No published periods at the selected campus" : "No published periods on this date"} />}
-      {data.schedule_source ? <Notice message={`Published schedule revision ${data.schedule_source.revision} · ${data.schedule_source.starts_on} to ${data.schedule_source.ends_on}`} /> : null}
+      {data.schedule_source ? <Notice message={`Published schedule revision ${data.schedule_source.revision} · ${workspaceDateLabel(data.schedule_source.starts_on, { locale })} – ${workspaceDateLabel(data.schedule_source.ends_on, { locale })}`} /> : null}
       <InfoDisclosure title="About the timetable"><Text style={{ color: colors.muted, fontSize: 14 }}>The timetable shows the published plan. Attendance is recorded separately.</Text></InfoDisclosure>
     </>}
   </Page>;

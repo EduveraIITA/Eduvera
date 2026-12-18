@@ -1,3 +1,4 @@
+import { formatCampusDateTime } from '../lib/browser-temporal';
 import React, { useEffect, useState } from 'react';
 import * as Crypto from 'expo-crypto';
 import type { AssignmentClassDetail, AssignmentItem, AssignmentList } from '../../../packages/contracts/src/wire/features/learning/assignmentApi';
@@ -11,7 +12,7 @@ import { ChoiceMenu, ControlButton, Disclosure } from '../ui/DomainControls';
 import { TemporalField } from '../ui/TemporalField';
 import { Alert } from '../ui/Alert';
 
-export function LearningAssignmentComposer({ href, parentHref, list, initial }: { href: string; parentHref: string; list: AssignmentList; initial?: AssignmentItem }) {
+export function LearningAssignmentComposer({ href, parentHref, list, initial, locale }: { href: string; parentHref: string; list: AssignmentList; initial?: AssignmentItem; locale?: string | null }) {
   const navigation = useCampusNavigation(href);
   const [id, setId] = useState(initial?.id ?? Crypto.randomUUID()), [saved, setSaved] = useState(initial), [review, setReview] = useState(false), [error, setError] = useState('');
   const [title, setTitle] = useState(initial?.title ?? ''), [instructions, setInstructions] = useState(initial?.instructions ?? '');
@@ -21,7 +22,7 @@ export function LearningAssignmentComposer({ href, parentHref, list, initial }: 
   const termOptions = terms.map(period => ({
     value: period.id,
     label: period.starts_on && period.ends_on
-      ? `${period.name} · ${workspaceDateLabel(period.starts_on)} – ${workspaceDateLabel(period.ends_on)}`
+      ? `${period.name} · ${workspaceDateLabel(period.starts_on, { locale })} – ${workspaceDateLabel(period.ends_on, { locale })}`
       : period.name,
   }));
   const selectedTerm = termOptions.find(option => option.value === term);
@@ -29,6 +30,9 @@ export function LearningAssignmentComposer({ href, parentHref, list, initial }: 
   const reviewers = learningReviewerOptions(list, subject);
   const [reviewer, setReviewer] = useState(initial?.reviewer_id ?? (reviewers.length === 1 ? reviewers[0]!.value : ''));
   const [due, setDue] = useState(initial?.due_at ?? ''), [cutoff, setCutoff] = useState(initial?.cutoff_at ?? ''), [mode, setMode] = useState<AssignmentItem['submission_mode']>(initial?.submission_mode ?? 'either'), [limit, setLimit] = useState(initial?.max_attempts?.toString() ?? '');
+  const [dueValid, setDueValid] = useState(true), [cutoffValid, setCutoffValid] = useState(true);
+  const [dueEditor, setDueEditor] = useState(0), [cutoffEditor, setCutoffEditor] = useState(0);
+  const deadlinesValid = dueValid && cutoffValid;
   const item = { id, revision: saved?.revision ?? 0, title, instructions, term_id: term || null, subject_id: subject || null, reviewer_id: reviewer, due_at: due || null, cutoff_at: cutoff || null, submission_mode: mode, max_attempts: limit ? Number(limit) : null };
   const dirty = !saved || ['title','instructions','term_id','subject_id','reviewer_id','due_at','cutoff_at','submission_mode','max_attempts'].some(key => item[key as keyof typeof item] !== saved[key as keyof AssignmentItem]);
   const detailPath = `/api/v1/learning/assignments/${encodeURIComponent(id)}/?page=1`;
@@ -47,10 +51,10 @@ export function LearningAssignmentComposer({ href, parentHref, list, initial }: 
     setTitle(String(body.title ?? '')); setInstructions(String(body.instructions ?? '')); setTerm(String(body.term_id ?? '')); setSubject(String(body.subject_id ?? '')); setReviewer(String(body.reviewer_id ?? '')); setDue(String(body.due_at ?? '')); setCutoff(String(body.cutoff_at ?? '')); setMode(body.submission_mode as AssignmentItem['submission_mode']); setLimit(body.max_attempts == null ? '' : String(body.max_attempts));
   }, [writer.action, href]);
   const published = saved?.state === 'published';
-  useScreenExitGuard({ blocked: writer.busy, dirty: dirty && !writer.action, title: 'Leave assignment draft?', message: 'Only the saved draft will be kept.' });
-  const save = () => { setError(''); try { const body = learningAssignmentPayload(list, item); void writer.run({ endpoint: '/api/v1/learning/assignments/', body, source: { kind: 'assignment', sourceId: id, revision: item.revision } }); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Review this assignment before saving.'); } };
+  useScreenExitGuard({ blocked: writer.busy, dirty: (dirty || !deadlinesValid) && !writer.action, title: 'Leave assignment draft?', message: 'Only the saved draft will be kept.' });
+  const save = () => { if (!deadlinesValid) return; setError(''); try { const body = learningAssignmentPayload(list, item); void writer.run({ endpoint: '/api/v1/learning/assignments/', body, source: { kind: 'assignment', sourceId: id, revision: item.revision } }); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Review this assignment before saving.'); } };
   const current = preview.data, audience = current?.item.id === id && current.item.revision === saved?.revision && current.can_edit && current.item.state === 'draft' ? current.publication_preview : null;
-  const publish = () => { if (!saved || dirty || !audience || !current?.can_edit || writer.locked || !periodReady) return; Alert.alert('Publish this assignment?', `${audience.count} learners · Reviewed by ${reviewers.find(value => value.value === reviewer)?.label ?? 'the named reviewer'}. Instructions and this audience will be fixed.`, [{ text: 'Keep draft', style: 'cancel' }, { text: 'Publish assignment', onPress: () => void writer.run({ endpoint: `/api/v1/learning/assignments/${encodeURIComponent(id)}/publish/`, body: { expected_revision: saved.revision, audience_hash: audience.audience_hash }, source: { kind: 'assignment', sourceId: id, revision: saved.revision } }) }]); };
+  const publish = () => { if (!saved || dirty || !audience || !current?.can_edit || writer.locked || !periodReady || !deadlinesValid) return; Alert.alert('Publish this assignment?', `${audience.count} learners · Reviewed by ${reviewers.find(value => value.value === reviewer)?.label ?? 'the named reviewer'}. Instructions and this audience will be fixed.`, [{ text: 'Keep draft', style: 'cancel' }, { text: 'Publish assignment', onPress: () => void writer.run({ endpoint: `/api/v1/learning/assignments/${encodeURIComponent(id)}/publish/`, body: { expected_revision: saved.revision, audience_hash: audience.audience_hash }, source: { kind: 'assignment', sourceId: id, revision: saved.revision } }) }]); };
   const disabled = writer.locked || published || !list.can_create;
   return <Page title={published ? 'Assignment published' : review ? 'Review assignment' : initial ? 'Edit assignment draft' : 'New assignment'} subtitle={list.offering?.name ?? list.class_section?.label}>
     <ScreenBack fallbackHref={parentHref} title="Assignments" onPress={review && !published ? () => setReview(false) : undefined} />
@@ -70,7 +74,7 @@ export function LearningAssignmentComposer({ href, parentHref, list, initial }: 
       <Row variant="plain" title="Instructions" detail={instructions} />
       {selectedTerm ? <Row variant="plain" title="Teaching period" detail={selectedTerm.label} /> : null}
       <Row variant="plain" title="Reviewer" detail={reviewers.find(value => value.value === reviewer)?.label ?? 'Choose an eligible reviewer'} />
-      <Notice variant="plain" message={`${mode === 'either' ? 'Text or files' : mode === 'text' ? 'Text response' : 'File submission'} · ${due ? `Due ${new Date(due).toLocaleString()}` : 'No due date'} · ${cutoff ? `Closes ${new Date(cutoff).toLocaleString()}` : 'Late submissions remain open'} · ${limit || 'No'} attempt limit. Another attempt requires a request for changes.`} />
+      <Notice variant="plain" message={`${mode === 'either' ? 'Text or files' : mode === 'text' ? 'Text response' : 'File submission'} · ${due ? `Due ${formatCampusDateTime(due, list.timezone, locale)}` : 'No due date'} · ${cutoff ? `Closes ${formatCampusDateTime(cutoff, list.timezone, locale)}` : 'Late submissions remain open'} · ${limit || 'No'} attempt limit. Another attempt requires a request for changes.`} />
       {!periodReady ? <Notice tone="warning" message="Choose a current teaching period before publishing." />
         : !saved || dirty ? <Button title="Save draft for audience review" disabled={disabled} busy={writer.busy} onPress={save} />
         : preview.isPending ? <Loading />
@@ -101,14 +105,16 @@ export function LearningAssignmentComposer({ href, parentHref, list, initial }: 
         <ChoiceMenu label="Submission response" value={mode} options={[
           { value: 'either', label: 'Text or files' }, { value: 'text', label: 'Text only' }, { value: 'files', label: 'Files only' },
         ]} onChange={value => setMode(value as typeof mode)} disabled={disabled} />
-        <TemporalField label="Due date (optional)" mode="datetime" value={due} onChange={setDue} disabled={disabled} />
-        {due ? <ControlButton title="Remove due date" disabled={disabled} onPress={() => setDue('')} /> : null}
-        <TemporalField label="Submission cutoff (optional)" mode="datetime" value={cutoff} onChange={setCutoff} disabled={disabled} />
-        {cutoff ? <ControlButton title="Keep late submissions open" disabled={disabled} onPress={() => setCutoff('')} /> : null}
+        <Row variant="plain" title="Deadline time zone" detail={list.timezone} />
+        <TemporalField key={`due:${dueEditor}`} locale={locale} timeZone={list.timezone} allowClear resolveRepeatedTimes onValidityChange={setDueValid} label="Due date (optional)" mode="datetime" value={due} onChange={setDue} disabled={disabled} />
+        {due || !dueValid ? <ControlButton title="Remove due date" disabled={disabled} onPress={() => { setDue(''); setDueValid(true); setDueEditor(old => old + 1); }} /> : null}
+        <TemporalField key={`cutoff:${cutoffEditor}`} locale={locale} timeZone={list.timezone} allowClear resolveRepeatedTimes onValidityChange={setCutoffValid} label="Submission cutoff (optional)" mode="datetime" value={cutoff} onChange={setCutoff} disabled={disabled} />
+        {cutoff || !cutoffValid ? <ControlButton title="Keep late submissions open" disabled={disabled} onPress={() => { setCutoff(''); setCutoffValid(true); setCutoffEditor(old => old + 1); }} /> : null}
         <Field label="Attempt limit (optional, 1–100)" value={limit} onChangeText={setLimit} keyboardType="number-pad" maxLength={3} editable={!disabled} />
       </Disclosure>
-      <Button title="Save draft" disabled={disabled || !periodReady || !title.trim() || !instructions.trim()} busy={writer.busy} onPress={save} />
-      <ControlButton title="Review publication" disabled={disabled || !periodReady || !title.trim() || !instructions.trim()} onPress={() => setReview(true)} />
+      {!deadlinesValid ? <Notice tone="warning" message="Choose a valid deadline time or remove the optional deadline before saving." /> : null}
+      <Button title="Save draft" disabled={disabled || !deadlinesValid || !periodReady || !title.trim() || !instructions.trim()} busy={writer.busy} onPress={save} />
+      <ControlButton title="Review publication" disabled={disabled || !deadlinesValid || !periodReady || !title.trim() || !instructions.trim()} onPress={() => setReview(true)} />
     </Section>}
   </Page>;
 }

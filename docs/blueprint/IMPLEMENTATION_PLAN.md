@@ -312,6 +312,10 @@ verifies the legacy class-test save, exact roster, publication and cancellation
 through the ordinary app. [Academic Work operating dates and teacher assignments](../VERIFICATION.md#academic-work-operating-dates-and-teacher-assignments)
 closes the campus-local draft urgency, next actual teaching day and retained
 lesson due instant findings, including non-login staff and campus filtering.
+[Academic editor regional dates and assignment deadlines](../VERIFICATION.md#academic-editor-regional-dates-and-assignment-deadlines)
+closes regional presentation gaps in planning, important dates, learning and
+report windows. Assignment authoring uses the service clock and refuses an
+invalid optional deadline until corrected or explicitly cleared.
 iOS runtime is unavailable locally. Simulation development, runtime and acceptance
 are deferred by owner direction. Interface translation, independent credit
 schemes and awards, connector certification, country-specific compliance and

@@ -56,6 +56,7 @@ test('important date validation appears next to Review and preserves the exact a
     '../lib/native-pending-action': { useNativePendingAction: () => ({ ready: true, run: (command: unknown) => calls.push(command) }) },
     '../lib/calendar-date-policy': policy, '../lib/native-calendar': calendar, '../lib/calendar-route': routes,
     '../lib/workspace-labels': { workspaceDateLabel },
+    '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: (id: string) => { assert.equal(id, schoolId); return { locale: 'en-US' }; } },
     '../ui/BackNavigation': { ScreenBack: Box, useCampusNavigation: () => ({}), useScreenExitGuard: () => {} },
     '../ui/TemporalField': { TemporalField: Field },
     '../ui/components': { Button, Empty: Box, Field, Loading: Box, Notice, Page: Box, Section: Box },
@@ -100,7 +101,7 @@ test('important date validation appears next to Review and preserves the exact a
     });
     assert.equal(container.querySelector('[role="alert"]'), null);
     await click('Review important date');
-    assert.match(container.querySelector('[data-fact="Dates"]')?.textContent ?? '', /^31 Dec 2026 – 1 Jan 2027$/);
+    assert.match(container.querySelector('[data-fact="Dates"]')?.textContent ?? '', /^Dec 31, 2026 – Jan 1, 2027$/);
     assert.equal(calls.length, 0);
     canManage = false;
     await render();

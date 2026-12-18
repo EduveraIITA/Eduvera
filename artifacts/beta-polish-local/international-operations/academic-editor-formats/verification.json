@@ -1,0 +1,37 @@
+{
+  "baseline": "5f5c6683181344b59d7e00f91e89887041dca56e",
+  "scope": "Ordinary isolated app, regional display and assignment deadline authoring. Simulation, interface translation, deployment and device installation excluded.",
+  "changes": [
+    "Use member-safe scoped regional preferences in the surviving academic date labels and temporal fields. Scope follows authority for each screen and exact civil values remain stable.",
+    "Assignment optional due/cutoff entry and review use the service institution zone. Unresolved repeated and nonexistent wall times block save; explicit removal remains possible."
+  ],
+  "validation": {
+    "mobile": {
+      "passed": 2430,
+      "typecheck": "passed",
+      "exports": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "webVerifier": "web-verify.log"
+    },
+    "backend": {
+      "source": "No runtime backend changes; standard build compatibility lock revision 668",
+      "build": "passed"
+    },
+    "browser": {
+      "closure": "browser/browser-receipt.json",
+      "assignment": "browser/assignment-browser-receipt.json",
+      "viewports": [
+        320,
+        393,
+        1024
+      ],
+      "notes": "The initial rerun occurred when the London and Perth civil dates matched. The harness now verifies both exact dates independently and uses the approved Perth US date formatting. Assignment browser first exposed duplicate temporal field keys introduced during the edit; distinct keys corrected that issue and the final real draft retained the expected instant. No clipping or horizontal overflow in the reviewed screenshots. Browser and server communicated only inside the isolated origin."
+    }
+  },
+  "remaining": [
+    "Other source candidates and final acceptance reconciliation. No new native runtime trial."
+  ]
+}

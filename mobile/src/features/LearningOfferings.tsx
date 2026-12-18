@@ -1,3 +1,4 @@
+import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -87,6 +88,7 @@ export function LearningOfferingsHub({ href, onNavigate, surfaces }: Props & { s
 
 function OfferingSetup({ href, onNavigate, courses, source, loading, error, onRetry }: Props & { courses:boolean; source?: LearningOfferingList; loading: boolean; error?: string; onRetry: () => void }) {
   const { schoolId, scopeKey } = useSession(), client = useQueryClient(), peopleCreation = usePeopleCreate(href,schoolId!);
+  const { locale } = useInstitutionCalendarPreferences(schoolId);
   const navigation = useCampusNavigation(href);
   const fromAcademicStart = isAcademicSetupReturn(href);
   const offeringType = qOf(href).get('group_example');
@@ -146,7 +148,7 @@ function OfferingSetup({ href, onNavigate, courses, source, loading, error, onRe
     {write.obsolete ? <><Notice tone="warning" message="The owning service proved this original action inapplicable. Review current people before creating a new command." /><Button title="Review current people" busy={checking} disabled={write.busy} onPress={() => void reviewCurrentPeople()} /></> : null}
     {write.action ? null : review ? <>
       <Facts items={[{ label: 'Name', value: name }, ...(setupOnly ? []
-        : [{ label: 'Instructor', value: instructor?.name ?? '' }, { label: 'Learners', value: String(people.length) }, { label: 'From', value: `${workspaceDateLabel(startsOn)} · ${source?.timezone ?? ''}` }])]} />
+        : [{ label: 'Instructor', value: instructor?.name ?? '' }, { label: 'Learners', value: String(people.length) }, { label: 'From', value: `${workspaceDateLabel(startsOn, { locale })} · ${source?.timezone ?? ''}` }])]} />
       {isCourse ? <CourseContextFacts draft={course} references={source?.academic_references} /> : null}
       {setupOnly ? <Notice message="You can add learners and appoint an instructor after saving." /> : <>
         <Section title="Learners">{people.map(person => <Row key={person.id} title={person.name} variant="plain" />)}</Section>
@@ -164,7 +166,7 @@ function OfferingSetup({ href, onNavigate, courses, source, loading, error, onRe
       {!setupOnly ? <>
         <Section title={`Learners${people.length ? ` · ${people.length}` : ''}`}><Button title={people.length ? 'Choose learners' : 'Choose existing people'} kind="secondary" disabled={disabled} onPress={() => setPicker('learners')} />{people.map(person => <Row key={person.id} variant="plain" title={person.name}><ControlButton title={`Remove ${person.name}`} disabled={disabled} onPress={() => setPeople(people.filter(item => item.id !== person.id))} /></Row>)}</Section>
         <Section title="Who will teach?"><Row title={instructor?.name ?? 'Choose an instructor'} detail="Can publish assignments and review this group’s work" onPress={disabled ? undefined : () => setPicker('instructor')} /></Section>
-        <Disclosure title="Membership starts"><TemporalField label={`From · ${source?.timezone ?? 'campus time'}`} mode="date" value={startsOn} disabled={disabled} maximumDate={source?.today ? new Date(source.today + 'T23:59:59') : undefined} onChange={setStartsOn} /></Disclosure>
+        <Disclosure title="Membership starts"><TemporalField locale={locale} label={`From · ${source?.timezone ?? 'campus time'}`} mode="date" value={startsOn} disabled={disabled} maximumDate={source?.today ? new Date(source.today + 'T23:59:59') : undefined} onChange={setStartsOn} /></Disclosure>
       </> : null}
       <Button title={`Review ${label}`} disabled={disabled || !name.trim() || !setupOnly && (!people.length || !instructor || !startsOn)} onPress={reviewDraft} />
     </>}
@@ -208,6 +210,8 @@ export function LearningOfferingPanel({ id, href, onNavigate, children, renderCo
 }
 function OfferingManagement({ id, href, onNavigate, data, loading, error, refresh }: Props & { id: string; data?: LearningOfferingDetail; loading: boolean; error?: string; refresh: () => Promise<LearningOfferingDetail> }) {
   const { schoolId, scopeKey } = useSession(), client = useQueryClient(), peopleCreation = usePeopleCreate(href,schoolId!);
+  const { locale: institutionLocale } = useInstitutionCalendarPreferences(schoolId);
+  const locale = data?.academic_presentation?.locale ?? institutionLocale;
   const [source, setSource] = useState(data), [picker, setPicker] = useState<'enroll' | 'appoint' | null>(() => qOf(href).has('group_add_people') ? 'enroll' : null), [change, setChange] = useState<Change | null>(null), [reason, setReason] = useState(''), [localError, setLocalError] = useState(''), [reviewing, setReviewing] = useState(false);
   const [chosenDate, setChosenDate] = useState<string | null>(null);
   const write = useLearningCommand<LearningOfferingDetail>({ ownerHref: href, refreshPath: `${root}${encodeURIComponent(id)}/`, resolveRefreshPath: learningOfferingRefreshPath, onAccepted: async (value, assertCurrent) => { if (!validDetail(value, id)) throw new Error('The saved group did not match this action.'); await client.invalidateQueries({ queryKey: ['campus', scopeKey], refetchType: 'none' }); assertCurrent(); client.setQueryData(['campus', scopeKey, `${root}${encodeURIComponent(id)}/`], value); setSource(value); setChange(null); setReason(''); } });
@@ -241,7 +245,7 @@ function OfferingManagement({ id, href, onNavigate, data, loading, error, refres
     {change ? <><Section title={change.kind === 'end' ? change.name : change.kind === 'appoint' ? change.people[0]!.name : countLabel(change.people.length, 'learner', 'learners')}>
       {change.kind !== 'end' ? change.people.map(person => <Row key={person.id} title={person.name} variant="plain" />) : null}
       {datedEnrollment ? <>
-        <TemporalField mode="date" label={change.kind === 'end' ? 'First day out of the group' : 'First day in the group'}
+        <TemporalField locale={locale} mode="date" label={change.kind === 'end' ? 'First day out of the group' : 'First day in the group'}
           value={effectiveDate} onChange={setChosenDate} disabled={disabled} variant="surface"
           minimumDate={earliestDate ? new Date(earliestDate + 'T12:00:00') : undefined} />
         <Notice message="Already published sessions need a dated change in Timetable plans. Earlier attendance is kept." />
@@ -254,9 +258,9 @@ function OfferingManagement({ id, href, onNavigate, data, loading, error, refres
       disabled={disabled || change.kind === 'end' && reason.trim().length < 3} busy={write.busy} onPress={save} />
     <ControlButton title="Keep current group" disabled={write.locked || reviewing} onPress={() => { reviewChange(null); setReason(''); }} /></> : source ? <>
       <Section title="Instructor">{source.current_instructor ? <Row title={source.current_instructor.name} detail="Current teaching responsibility"><ControlButton title="End teaching responsibility" kind="danger" disabled={disabled} onPress={() => reviewChange({ kind: 'end', target: 'instructors', id: source.current_instructor!.id, revision: source.current_instructor!.revision, name: source.current_instructor!.name })} /></Row> : <Button title="Choose instructor" kind="secondary" disabled={disabled} onPress={() => setPicker('appoint')} />}</Section>
-      <Section title={source.supports_dated_enrollment ? "Learners" : `Learners · ${source.enrollments.length}`}>{directRoster ? <Button title="Choose people" kind="secondary" disabled={disabled || source.enrollments.length >= 100} onPress={() => setPicker('enroll')} /> : <Notice message="This course has published work or timetable history. Use Change elective for a reviewed enrollment change; past records stay with their original course." />}{source.enrollments.map(person => <Row key={person.id} title={person.name} detail={`${person.starts_on > source.today ? "Starts" : "From"} ${workspaceDateLabel(person.starts_on)}${person.ends_on ? ` · Leaves ${workspaceDateLabel(person.ends_on)}` : ''}`}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><ControlButton title={`Open ${person.name}`} disabled={write.busy} onPress={() => onNavigate(`/areas/people/participants/${encodeURIComponent(person.person_id)}`)} />{source.academic_context ? <ControlButton title={`Change elective for ${person.name}`} disabled={disabled} onPress={() => onNavigate(`/areas/messages/assignments?${new URLSearchParams({scope:'elective_change',offering_id:id,person_id:person.person_id})}`)} /> : null}{directRoster && !person.ends_on ? <ControlButton title={`End registration for ${person.name}`} kind="danger" disabled={disabled} onPress={() => reviewChange({ kind: 'end', target: 'enrollments', id: person.id, revision: person.revision, name: person.name, startsOn: person.starts_on })} /> : null}</View></Row>)}{!source.enrollments.length ? <Empty title="No current learners" /> : null}</Section>
+      <Section title={source.supports_dated_enrollment ? "Learners" : `Learners · ${source.enrollments.length}`}>{directRoster ? <Button title="Choose people" kind="secondary" disabled={disabled || source.enrollments.length >= 100} onPress={() => setPicker('enroll')} /> : <Notice message="This course has published work or timetable history. Use Change elective for a reviewed enrollment change; past records stay with their original course." />}{source.enrollments.map(person => <Row key={person.id} title={person.name} detail={`${person.starts_on > source.today ? "Starts" : "From"} ${workspaceDateLabel(person.starts_on, { locale })}${person.ends_on ? ` · Leaves ${workspaceDateLabel(person.ends_on, { locale })}` : ''}`}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><ControlButton title={`Open ${person.name}`} disabled={write.busy} onPress={() => onNavigate(`/areas/people/participants/${encodeURIComponent(person.person_id)}`)} />{source.academic_context ? <ControlButton title={`Change elective for ${person.name}`} disabled={disabled} onPress={() => onNavigate(`/areas/messages/assignments?${new URLSearchParams({scope:'elective_change',offering_id:id,person_id:person.person_id})}`)} /> : null}{directRoster && !person.ends_on ? <ControlButton title={`End registration for ${person.name}`} kind="danger" disabled={disabled} onPress={() => reviewChange({ kind: 'end', target: 'enrollments', id: person.id, revision: person.revision, name: person.name, startsOn: person.starts_on })} /> : null}</View></Row>)}{!source.enrollments.length ? <Empty title="No current learners" /> : null}</Section>
       {source.supports_dated_enrollment ? <ControlButton title="Open timetable plans" onPress={() => onNavigate('/areas/timetable/planning')} /> : null}
-      <InfoDisclosure title="Current campus date"><Notice message={`${workspaceDateLabel(source.today, { locale: source.academic_presentation?.locale })} · ${source.timezone}. Published work and submitted attempts retain their existing history.`} /></InfoDisclosure>
+      <InfoDisclosure title="Current campus date"><Notice message={`${workspaceDateLabel(source.today, { locale })} · ${source.timezone}. Published work and submitted attempts retain their existing history.`} /></InfoDisclosure>
     </> : null}
   </Page>;
 }

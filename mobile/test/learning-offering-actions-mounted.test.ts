@@ -28,7 +28,7 @@ test('course overview groups only authorized actions in their original order wit
     const Box = ({ title, children }: any) => React.createElement('div', null, title, children);
     const Row = ({ title, onPress }: any) => { selected.push({ title, onPress }); return React.createElement('button', null, title); };
     const deps: Record<string, unknown> = {
-      react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { View: Box },
+      react: React, 'react/jsx-runtime': require('react/jsx-runtime'), '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale: 'en-US' }) }, 'react-native': { View: Box },
       '../lib/learning-academic-context': academicContext, '../lib/workspace-labels': labels,
       '../lib/academic-setup-entry': academicSetup,
       '../lib/query': { useApi: (path: string | null) => ({ data: path ? data : undefined, isPending: false, isFetching: false }) },
@@ -59,7 +59,7 @@ test('group management renders civil enrollment and campus dates without alterin
   const data = { id: 'course-1', revision: 1, enrollments: [enrollment], name: 'Data Systems', can_manage: true, academic_context: null, current_instructor: null, today: '2027-01-01', timezone: 'UTC' };
   const Box = ({ title, message, detail, children }: any) => React.createElement('div', null, title, message, detail, children);
   const deps: Record<string, unknown> = {
-    react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { View: Box },
+    react: React, 'react/jsx-runtime': require('react/jsx-runtime'), '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale: 'en-US' }) }, 'react-native': { View: Box },
     '../lib/learning-academic-context': { courseContextDraft: () => ({}) }, '../lib/workspace-labels': labels,
     '../auth/SessionProvider': { useSession: () => ({ schoolId: 'school', scopeKey: 'scope' }) },
     '@tanstack/react-query': { useQueryClient: () => ({}) }, '../lib/use-people-create': { usePeopleCreate: () => ({ writer: {} }) },
@@ -72,6 +72,6 @@ test('group management renders civil enrollment and campus dates without alterin
   runInNewContext(ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText + '\nexports.OfferingManagement = OfferingManagement;',
     { exports, URLSearchParams, require(name: string) { return deps[name] ?? {}; } });
   const html = renderToStaticMarkup(React.createElement(exports.OfferingManagement, { id: data.id, href: '/areas/messages/assignments?group_manage=1', data, loading: false, onNavigate: () => assert.fail('No navigation expected'), refresh: async () => data }));
-  assert.match(html, /From 31 Dec 2026/); assert.match(html, /1 Jan 2027 · UTC/);
+  assert.match(html, /From Dec 31, 2026/); assert.match(html, /Jan 1, 2027 · UTC/);
   assert.equal(enrollment.starts_on, '2026-12-31'); assert.equal(data.today, '2027-01-01');
 });

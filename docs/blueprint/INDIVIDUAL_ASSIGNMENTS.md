@@ -40,6 +40,11 @@ retained policy in the API and selected-world worker/runtime paths.
 
 - A due date reports lateness. A separately configured cutoff ends submissions;
   a missing cutoff must not become an invented deadline.
+- Assignment deadline entry, review and readback use the institution clock
+  supplied by the assignment service and the approved regional format. The
+  editor requires a valid local wall time and an explicit occurrence for a
+  repeated time. An invalid or unresolved optional deadline blocks saving
+  until corrected or explicitly cleared. Existing saved instants are retained.
 - Text, files or either are distinct supported submission modes. Platform file
   safety/size limits are technical floors, not the institution's assessment rule.
 - Attempt limits and how another attempt is granted are explicit. Initially

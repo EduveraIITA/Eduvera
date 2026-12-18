@@ -1,3 +1,4 @@
+import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { academicCalendarChoiceLabel } from '../lib/academic-calendar-choice';
 import { ScheduleRoomField } from './ScheduleRoomField';
 import { useWorkspaceCampusView } from '../ui/WorkspaceCampusContext';
@@ -86,6 +87,7 @@ type FormProps = { data: AcademicData; disabled: boolean; busy: boolean };
 type NewYearTerm = { name: string; starts_on: string; ends_on: string; source_term_id?: string };
 
 function AcademicYear({ data, disabled, busy, onSave }: FormProps & { onSave: (body: Record<string, unknown>) => void }) {
+  const { locale } = useInstitutionCalendarPreferences(data.school_id);
   const calendars = data.year_preparation?.calendars ?? [];
   const [calendarId, setCalendarId] = useState(() => {
     const current = data.terms.find(term => term.id === data.selected_term_id)?.calendar_id;
@@ -141,7 +143,7 @@ function AcademicYear({ data, disabled, busy, onSave }: FormProps & { onSave: (b
     <Facts items={[{ label:'Academic calendar', value:calendar?.name ?? 'Institution calendar' },
       { label:'Academic year', value:academicYearLabel(name) }, { label:'Reuse class structure', value:source || 'Start fresh' }]} />
     {terms.map((term,index) => <Row key={index} title={term.name.trim()}
-      detail={`${workspaceDateLabel(term.starts_on)} – ${workspaceDateLabel(term.ends_on)}${calendarId && source ? ' · ' +
+      detail={`${workspaceDateLabel(term.starts_on, { locale })} – ${workspaceDateLabel(term.ends_on, { locale })}${calendarId && source ? ' · ' +
         (sourceTerms.find(item => item.id === term.source_term_id)?.name ?? 'No timetable draft') : ''}`} />)}
     <Notice message="Terms remain inactive. Copied timetables are drafts. Learners and holiday dates stay in their original year." />
     {error ? <Notice tone="danger" message={error} /> : null}
@@ -158,8 +160,8 @@ function AcademicYear({ data, disabled, busy, onSave }: FormProps & { onSave: (b
     {terms.map((term,index) => <Section key={index} title={`Term ${index + 1}`}>
       <Field placeholder="e.g. Autumn term" label="Term name" value={term.name} onChangeText={value => changeTerm(index,{ name:value })}
         maxLength={100} editable={!disabled} />
-      <TemporalField label="Starts on" mode="date" value={term.starts_on} disabled={disabled} onChange={value => changeTerm(index,{ starts_on:value })} />
-      <TemporalField label="Ends on" mode="date" value={term.ends_on} disabled={disabled} onChange={value => changeTerm(index,{ ends_on:value })} />
+      <TemporalField locale={locale} label="Starts on" mode="date" value={term.starts_on} disabled={disabled} onChange={value => changeTerm(index,{ starts_on:value })} />
+      <TemporalField locale={locale} label="Ends on" mode="date" value={term.ends_on} disabled={disabled} onChange={value => changeTerm(index,{ ends_on:value })} />
       {calendarId && source && sourceTerms.length ? <ChoiceMenu label="Copy timetable from" showLabel wrapSelectedLabel
         value={term.source_term_id ?? ''} disabled={disabled}
         options={[{ value:'',label:'No timetable draft' }, ...sourceTerms.map(item => ({ value:item.id,label:item.name }))]}
@@ -173,6 +175,7 @@ function AcademicYear({ data, disabled, busy, onSave }: FormProps & { onSave: (b
   </>;
 }
 function AcademicPattern({ data, selectedClass, disabled: globalDisabled, busy, run, href, onNavigate, campusRoute }: FormProps & { campusRoute: ReturnType<typeof timetableCampusRoute>; selectedClass: AcademicData['classes'][number]; run: (input: NativePendingInput) => Promise<boolean>; href: string; onNavigate: Props['onNavigate'] }) {
+  const { locale } = useInstitutionCalendarPreferences(data.school_id, selectedClass.campus_id ?? undefined);
   const q = new URLSearchParams(href.split('#')[0]!.split('?')[1] ?? ''), periodId = q.get('period'), requestedDay = Number(q.get('day')), focused = [...data.versions.flatMap(version => version.periods.map(period => ({ ...period, classId: version.class_section_id }))), ...data.slots.map(period => ({ ...period, title: period.display_title, classId: period.class_section_id }))].find(period => period.id === periodId && period.classId === selectedClass.id && (!Number.isInteger(requestedDay) || requestedDay < 1 || requestedDay > 7 || period.weekday === requestedDay));
   const term = data.terms.find(term => term.id === data.selected_term_id), versions = data.versions.filter(version => version.class_section_id === selectedClass.id), latestDraft = versions.find(version => version.state === 'draft'), [draft, setDraft] = useState(latestDraft), tomorrow = nativeCalendarShiftDay(data.school_date, 1), [from, setFrom] = useState(draft?.starts_on ?? (term && term.starts_on > tomorrow ? term.starts_on : tomorrow)), [until, setUntil] = useState(draft?.ends_on ?? term?.ends_on ?? ''), [periods, setPeriods] = useState<SchedulePeriod[]>(draft?.periods.map(cleanSchedulePeriod) ?? []), [editing, setEditing] = useState<SchedulePeriod | null>(() => draft?.periods.find(period => period.id === periodId) ?? null), [day, setDay] = useState(focused?.weekday ?? (Number.isInteger(requestedDay) && requestedDay >= 1 && requestedDay <= 7 ? requestedDay : 1)), [targets, setTargets] = useState<string[]>([]), [review, setReview] = useState(false), [error, setError] = useState('');
   const stale = draft?.id !== latestDraft?.id || draft?.revision !== latestDraft?.revision, disabled = globalDisabled || stale, [copySource, setCopySource] = useState('');
@@ -194,9 +197,9 @@ function AcademicPattern({ data, selectedClass, disabled: globalDisabled, busy, 
   if (!term) return <Empty title="Choose an academic term" />;
   if (periodId && !focused) return <><Empty title="This exact period is unavailable in the linked class and day" /><ControlButton title="Review current class timetable" onPress={() => onNavigate(scheduleHref(href, { period: '', day: '' }))} /></>;
   return <>{focused && !draft?.periods.some(period => period.id === periodId) ? <Section title="Linked published period"><Row title={`P${focused.period_number} · ${focused.title}`} detail={`${days[focused.weekday - 1]} · ${focused.starts_at.slice(0, 5)} – ${focused.ends_at.slice(0, 5)}`} /><Notice message="This source period remains published. A new dated draft is reviewed separately." /></Section> : null}{stale ? <><Notice tone="warning" message="This timetable draft changed. Your local edits remain. Review the current saved draft before continuing." /><Button title="Use current saved draft" disabled={globalDisabled} onPress={() => { setDraft(latestDraft); setFrom(latestDraft?.starts_on ?? tomorrow); setUntil(latestDraft?.ends_on ?? term.ends_on); setPeriods(latestDraft?.periods.map(cleanSchedulePeriod) ?? []); setEditing(null); setReview(false); }} />{latestDraft && draft ? <ControlButton title="Keep my edits and review again" disabled={globalDisabled} onPress={() => { setDraft(latestDraft); setReview(false); }} /> : null}</> : null}<Section title={draft ? 'Draft timetable' : 'Prepare a dated timetable'}>{termWindow && placedCampus ? <Notice message={termWindow.starts_on <= termWindow.ends_on
-    ? `${placedCampus.name} term window · ${workspaceDateLabel(termWindow.starts_on)} – ${workspaceDateLabel(termWindow.ends_on)}`
-    : `${placedCampus.name} has no dates within the updated institution term. Review campus term windows.`} /> : null}{shift ? <Facts items={[{ label: 'Coaching shift · campus time', value: `${shift.start}–${shift.end}` }]} /> : null}<TemporalField label="Applies from" mode="date" value={from} disabled={disabled} onChange={value => { setFrom(value); setReview(false); }} /><TemporalField label="Through" mode="date" value={until} disabled={disabled} onChange={value => { setUntil(value); setReview(false); }} /><Notice message="Earlier dates remain unchanged. The regular timetable resumes after the end date. Today’s exceptions use Daily Plan." />{error ? <Notice tone="danger" message={error} /> : null}{!draft || dirty ? <Button title={draft ? 'Save draft changes' : 'Prepare timetable draft'} disabled={disabled || !!editing} busy={busy} onPress={save} /> : null}</Section>
-    {!draft && data.versions.some(version => version.state === 'published' && !version.baseline && version.class_section_id !== selectedClass.id) ? <ChoiceMenu label="Reuse a published arrangement" showLabel value={copySource} options={[{ value: '', label: 'Current arrangement for this class' }, ...data.versions.filter(version => version.state === 'published' && !version.baseline && version.class_section_id !== selectedClass.id).map(version => ({ value: version.id, label: `${data.classes.find(item => item.id === version.class_section_id)?.name ?? 'Class'} · ${workspaceDateLabel(version.starts_on)}` }))]} disabled={disabled} onChange={setCopySource} /> : null}
+    ? `${placedCampus.name} term window · ${workspaceDateLabel(termWindow.starts_on, { locale })} – ${workspaceDateLabel(termWindow.ends_on, { locale })}`
+    : `${placedCampus.name} has no dates within the updated institution term. Review campus term windows.`} /> : null}{shift ? <Facts items={[{ label: 'Coaching shift · campus time', value: `${shift.start}–${shift.end}` }]} /> : null}<TemporalField locale={locale} label="Applies from" mode="date" value={from} disabled={disabled} onChange={value => { setFrom(value); setReview(false); }} /><TemporalField locale={locale} label="Through" mode="date" value={until} disabled={disabled} onChange={value => { setUntil(value); setReview(false); }} /><Notice message="Earlier dates remain unchanged. The regular timetable resumes after the end date. Today’s exceptions use Daily Plan." />{error ? <Notice tone="danger" message={error} /> : null}{!draft || dirty ? <Button title={draft ? 'Save draft changes' : 'Prepare timetable draft'} disabled={disabled || !!editing} busy={busy} onPress={save} /> : null}</Section>
+    {!draft && data.versions.some(version => version.state === 'published' && !version.baseline && version.class_section_id !== selectedClass.id) ? <ChoiceMenu label="Reuse a published arrangement" showLabel value={copySource} options={[{ value: '', label: 'Current arrangement for this class' }, ...data.versions.filter(version => version.state === 'published' && !version.baseline && version.class_section_id !== selectedClass.id).map(version => ({ value: version.id, label: `${data.classes.find(item => item.id === version.class_section_id)?.name ?? 'Class'} · ${workspaceDateLabel(version.starts_on, { locale })}` }))]} disabled={disabled} onChange={setCopySource} /> : null}
     {draft ? <>{!periods.length ? <AcademicTimings room={selectedClass.room_number} shift={shift} disabled={disabled} onUse={rows => { setPeriods(rows); setReview(false); }} /> : null}<Section title="Draft week">{periods.length ? <RecurringTimetableGrid periods={periods} teachers={[...data.teachers, ...(data.recurring_staff_without_login ?? [])]} places={data.recurring_places} onEdit={disabled || editing ? undefined : period => { chooseDay(period.weekday); setEditing(period); }} /> : <Notice message="Add the first period or generate lesson timings." />}
         <ChoiceMenu label="Day for adding or copying periods" showLabel value={String(day)} options={dayOptions} disabled={disabled || !!editing} onChange={value => chooseDay(Number(value))} />
         <Button title="Add period" kind="secondary" disabled={disabled || !!editing || nextPeriodNumber === undefined} onPress={() => {
@@ -207,11 +210,11 @@ function AcademicPattern({ data, selectedClass, disabled: globalDisabled, busy, 
       {editing ? <PeriodEditor key={editing.id} initial={editing} occupiedNumbers={new Set(periods.filter(item => item.weekday === editing.weekday && item.id !== editing.id).map(item => item.period_number))} data={data} disabled={disabled} onClose={() => setEditing(null)} onRemove={() => { setPeriods(old => old.filter(period => period.id !== editing.id)); setEditing(null); setReview(false); }} onSave={period => { setPeriods(old => [...old.filter(item => item.id !== period.id), period].sort((a, b) => a.weekday - b.weekday || a.period_number - b.period_number)); setEditing(null); setReview(false); }} /> : null}
       <Disclosure title="Copy this day"><Notice message="Replace periods on the explicitly selected weekdays." /><ChoiceList label="Replace days" options={days.flatMap((label, index) => index + 1 === day ? [] : [{ id: String(index + 1), label }])} ids={targets} disabled={disabled} onChange={setTargets} /><Button title="Copy to selected weekdays" kind="secondary" disabled={disabled || !!editing || !targets.length || !periods.some(period => period.weekday === day)} onPress={() => { setPeriods(old => [...old.filter(period => !targets.includes(String(period.weekday))), ...targets.flatMap(target => old.filter(period => period.weekday === day).map(period => ({ ...period, id: Crypto.randomUUID(), weekday: Number(target) })))].sort((a, b) => a.weekday - b.weekday || a.period_number - b.period_number)); setTargets([]); setReview(false); }} /></Disclosure>
       <Disclosure title="Teaching allocation">{data.subjects.filter(subject => periods.some(period => period.subject_id === subject.id)).map(subject => <Row key={subject.id} variant="plain" title={subject.name} detail={`${periods.filter(period => period.subject_id === subject.id).length} lessons per repeating week`} />)}</Disclosure>
-      {review ? <Section title="Publish this exact timetable?"><Facts items={[{ label: 'Class', value: selectedClass.name }, { label: 'Dates', value: `${workspaceDateLabel(draft.starts_on)} – ${workspaceDateLabel(draft.ends_on)}` }, { label: 'Periods', value: String(draft.periods.length) }]} /><Notice message="Period times use the room’s campus, then the class’s campus, then the institution. We’ll check teacher, class and room availability for each date." /><Button title="Confirm and publish timetable" disabled={disabled || !!editing || dirty || !draft.periods.length || draft.periods.some(period => period.slot_type === 'class' && !period.teacher_user_id && !period.teacher_person_id)} busy={busy} onPress={() => void run({ endpoint: `/api/v1/schedule-planning/${draft.id}/publish`, body: { expected_revision: draft.revision }, source: { kind: 'academic_schedule', sourceId: draft.id, revision: draft.revision } })} /><ControlButton title="Keep editing" disabled={disabled} onPress={() => setReview(false)} /></Section> : <Button title="Review timetable publication" disabled={disabled || !!editing || dirty || !draft.periods.length} onPress={() => setReview(true)} />}
+      {review ? <Section title="Publish this exact timetable?"><Facts items={[{ label: 'Class', value: selectedClass.name }, { label: 'Dates', value: `${workspaceDateLabel(draft.starts_on, { locale })} – ${workspaceDateLabel(draft.ends_on, { locale })}` }, { label: 'Periods', value: String(draft.periods.length) }]} /><Notice message="Period times use the room’s campus, then the class’s campus, then the institution. We’ll check teacher, class and room availability for each date." /><Button title="Confirm and publish timetable" disabled={disabled || !!editing || dirty || !draft.periods.length || draft.periods.some(period => period.slot_type === 'class' && !period.teacher_user_id && !period.teacher_person_id)} busy={busy} onPress={() => void run({ endpoint: `/api/v1/schedule-planning/${draft.id}/publish`, body: { expected_revision: draft.revision }, source: { kind: 'academic_schedule', sourceId: draft.id, revision: draft.revision } })} /><ControlButton title="Keep editing" disabled={disabled} onPress={() => setReview(false)} /></Section> : <Button title="Review timetable publication" disabled={disabled || !!editing || dirty || !draft.periods.length} onPress={() => setReview(true)} />}
       <Disclosure title="Discard private draft"><Notice message="Discarding removes only this unpublished draft. Published arrangements remain unchanged." /><Button title="Discard this draft" kind="danger" disabled={disabled} onPress={() => void run({ endpoint: `/api/v1/schedule-planning/${draft.id}/discard`, body: { expected_revision: draft.revision }, source: { kind: 'academic_schedule', sourceId: draft.id, revision: draft.revision } })} /></Disclosure>
     </> : null}
     {published.length || regular.length ? <Section title="Published arrangements">
-      {published.map((version, index) => <Disclosure key={version.id} title={`${workspaceDateLabel(version.starts_on)} – ${workspaceDateLabel(version.ends_on)} · Revision ${version.revision}`} defaultOpen={!draft && index === 0}>
+      {published.map((version, index) => <Disclosure key={version.id} title={`${workspaceDateLabel(version.starts_on, { locale })} – ${workspaceDateLabel(version.ends_on, { locale })} · Revision ${version.revision}`} defaultOpen={!draft && index === 0}>
         {version.operating_timezones?.length ? <Facts variant="plain" items={[{
           label: version.operating_timezones.length === 1 ? 'Time zone' : 'Time zones',
           value: version.operating_timezones.join(' · '),
@@ -286,13 +289,14 @@ function AcademicClosures({ data, initialCampus, onCampusChange, onReview, disab
     id: string; date: string; label: string; revision: number; is_instructional: boolean;
   } | null>(null);
   const site = sites.find(item => item.id === campus);
+  const { locale } = useInstitutionCalendarPreferences(data.school_id, site?.id);
   const today = site?.local_date ?? data.school_date;
   const term = data.terms.find(item => item.id === data.selected_term_id);
   const scopeName = site?.name ?? 'Entire institution';
   const closures = site ? (data.campus_closures ?? []).filter(item => item.campus_id === site.id)
     .map(item => ({ ...item, is_instructional: false })) : data.calendar_exceptions;
   const scope = site ? { campus_id: site.id, expected_campus_revision: reviewedCampusRevision } : {};
-  const rangeLabel = from === until ? workspaceDateLabel(from) : `${workspaceDateLabel(from)} – ${workspaceDateLabel(until)}`;
+  const rangeLabel = from === until ? workspaceDateLabel(from, { locale }) : `${workspaceDateLabel(from, { locale })} – ${workspaceDateLabel(until, { locale })}`;
   const confirmReview = () => {
     if (!term || !nativeCalendarValidDate(from) || !nativeCalendarValidDate(until) || from < today || from < term.starts_on
       || until > term.ends_on || until < from || Date.parse(until) - Date.parse(from) > 30 * 86400000
@@ -315,14 +319,14 @@ function AcademicClosures({ data, initialCampus, onCampusChange, onReview, disab
         setCampus(id); onCampusChange(id); setFrom(date); setUntil(date); setError('');
       }} /> : null}
     {closures.length ? <Section title="Published closures">
-      {closures.map(item => <Row key={item.id} title={item.label} detail={workspaceDateLabel(item.date)}
+      {closures.map(item => <Row key={item.id} title={item.label} detail={workspaceDateLabel(item.date, { locale })}
         status={item.is_instructional ? 'Teaching override' : undefined} onPress={disabled || reviewing || !!removing
           || item.is_instructional || item.date < today ? undefined : () => { setReviewedCampusRevision(site?.revision); onReview(); setRemoving(item); setReason(''); }} />)}
     </Section> : null}
     </> : null}
     {removing ? <Section title="Review removal">
       <Facts items={[{ label: 'Applies to', value: scopeName }, { label: 'Closure', value: removing.label },
-        { label: 'Date', value: workspaceDateLabel(removing.date) }]} />
+        { label: 'Date', value: workspaceDateLabel(removing.date, { locale }) }]} />
       <Notice message="Teaching can resume if no other closure applies and attendance permits the change." />
       <Field placeholder="e.g. The building has reopened" label="Reason" value={reason}
         onChangeText={setReason} maxLength={500} multiline editable={!disabled} />
@@ -347,8 +351,8 @@ function AcademicClosures({ data, initialCampus, onCampusChange, onReview, disab
       })} />
       <ControlButton title="Edit closure" disabled={disabled} onPress={() => setReviewing(false)} />
     </Section> : <Section title="Add a closure">
-      <TemporalField label="Starts on" mode="date" value={from} onChange={setFrom} disabled={disabled} />
-      <TemporalField label="Ends on" mode="date" value={until} onChange={setUntil} disabled={disabled} />
+      <TemporalField locale={locale} label="Starts on" mode="date" value={from} onChange={setFrom} disabled={disabled} />
+      <TemporalField locale={locale} label="Ends on" mode="date" value={until} onChange={setUntil} disabled={disabled} />
       <ChoiceMenu label="Closure type" showLabel value={kind} options={[
         { value: 'public_holiday', label: 'Public holiday' }, { value: 'local_holiday', label: 'Local holiday' },
         { value: 'emergency_closure', label: 'Emergency closure' },

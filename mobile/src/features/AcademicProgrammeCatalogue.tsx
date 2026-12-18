@@ -120,7 +120,7 @@ function ProgrammeEditor({ initial, data, writer, inherited, institutionLocale, 
       Alert.alert(`Save ${values.name}?`, [[values.code, values.award, department?.name].filter(Boolean).join(' · '), ...changedTerms,
         ...(formatChanged ? [`Regional format → ${draft.formatLocale ? displayLanguage(draft.formatLocale) : 'Institution default'}`] : []),
         ...(calendarChanged ? [`Calendar for new courses → ${calendar?.name ?? 'Institution calendar'}`] : []),
-        ...(scheduleChanged ? [scheduled ? `${next?.name ?? 'Institution calendar'} from ${workspaceDateLabel(scheduled.effective_on)}` : 'Remove the scheduled calendar change'] : [])].join('\n'), [
+        ...(scheduleChanged ? [scheduled ? `${next?.name ?? 'Institution calendar'} from ${workspaceDateLabel(scheduled.effective_on, { locale: draft.formatLocale || institutionLocale })}` : 'Remove the scheduled calendar change'] : [])].join('\n'), [
         { text: 'Keep editing', style: 'cancel' },
         { text: 'Save programme', onPress: () => {
           void writer.run({ operation: 'academicProgramme', resource: id, method: 'PUT', body: { ...values, expected_revision: basis?.revision ?? 0 } })

@@ -1,0 +1,17 @@
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected "actual" to be strictly unequal to:
+
+'2026-12-18'
+    at <anonymous> (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/elective-verification/academic-editor-formats/browser.mts:118:10) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: '2026-12-18',
+  expected: '2026-12-18',
+  operator: 'notStrictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.22.1

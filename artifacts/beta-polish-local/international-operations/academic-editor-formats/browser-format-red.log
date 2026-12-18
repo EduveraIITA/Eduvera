@@ -1,0 +1,16 @@
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.waitFor: Timeout 18000ms exceeded.
+Call log:
+[2m  - waiting for getByText('Friday, 18 Dec 2026', { exact: true }) to be visible[22m
+
+    at <anonymous> (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/elective-verification/academic-editor-formats/browser.mts:152:36) {
+  log: [
+    "  - waiting for getByText('Friday, 18 Dec 2026', { exact: true }) to be visible"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.22.1

@@ -1,0 +1,27 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "name": "assignment review",
+      "width": 320
+    },
+    {
+      "name": "assignment review",
+      "width": 393
+    },
+    {
+      "name": "assignment review",
+      "width": 1024
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "assignment": {
+    "invalidGapBlocked": true,
+    "timezone": "America/New_York",
+    "entered": "2027-03-14T09:00",
+    "stored": "2027-03-14T13:00:00.000Z",
+    "cutoff": null
+  }
+}

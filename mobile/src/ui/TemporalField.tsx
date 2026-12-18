@@ -14,16 +14,16 @@ export function TemporalField(props: TemporalFieldProps) {
     : <DeviceTemporalField {...props} />;
 }
 
-function DeviceTemporalField({ label, mode, value, onChange, disabled, minimumDate, maximumDate, rowLabel, initialDate, onEditingChange }: TemporalFieldProps) {
+function DeviceTemporalField({ label, mode, value, onChange, disabled, minimumDate, maximumDate, rowLabel, initialDate, onEditingChange, locale }: TemporalFieldProps) {
   const [open, setOpen] = useState<'date' | 'time' | null>(null);
   const date = value ? new Date(mode === 'date' && browserCalendarDay(value) ? value + 'T12:00:00' : value) : initialDate ?? new Date();
   const change = (selected: Date) => onChange(mode === 'date' ? `${selected.getFullYear()}-${String(selected.getMonth() + 1).padStart(2, '0')}-${String(selected.getDate()).padStart(2, '0')}` : selected.toISOString());
   const choose = (next: 'date' | 'time' | null) => { setOpen(next); onEditingChange?.(next !== null); };
-  const display = value ? workspaceDateLabel(value, { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, time: mode === 'datetime' }) : 'Choose';
+  const display = value ? workspaceDateLabel(value, { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, time: mode === 'datetime', locale }) : 'Choose';
   return <View style={{ gap: 8 }}>{rowLabel ? <TemporalValueControl label={rowLabel} accessibilityLabel={label} value={display} disabled={disabled} onPress={() => choose('date')} /> : <ControlButton title={`${label}: ${display}`} disabled={disabled} onPress={() => choose('date')} />}{open ? <><DateTimePicker mode={Platform.OS === 'ios' && mode === 'datetime' ? 'datetime' : open} value={Number.isFinite(date.getTime()) ? date : new Date()} disabled={disabled} minimumDate={minimumDate} maximumDate={maximumDate} onChange={(event, selected) => { if (selected && event.type !== 'dismissed') change(selected); if (Platform.OS !== 'ios') choose(event.type !== 'dismissed' && mode === 'datetime' && open === 'date' ? 'time' : null); }} />{Platform.OS === 'ios' ? <ControlButton title="Done" onPress={() => choose(null)} /> : null}</> : null}</View>;
 }
 
-function CampusDateTimeField({ label, value, onChange, disabled, minimumDate, maximumDate, rowLabel, timeZone, initialDate, resolveRepeatedTimes }: TemporalFieldProps & { timeZone: string }) {
+function CampusDateTimeField({ label, value, onChange, disabled, minimumDate, maximumDate, rowLabel, timeZone, initialDate, resolveRepeatedTimes, locale, onValidityChange }: TemporalFieldProps & { timeZone: string }) {
   const { colors } = useTheme();
   const [stage, setStage] = useState<'date' | 'time' | null>(null);
   const [calendarDate, setCalendarDate] = useState<Date>(() => new Date());
@@ -33,8 +33,8 @@ function CampusDateTimeField({ label, value, onChange, disabled, minimumDate, ma
   const choices = repeated?.zone === timeZone
     ? campusTimeResolution(repeated.wallTime, timeZone, minimumDate, maximumDate).choices : [];
   const inline = Platform.OS === 'ios';
-  const display = value ? formatCampusDateTime(value, timeZone) : choices[0]
-    ? workspaceDateLabel(choices[0].value, { time: true, timeZone }) : 'Choose';
+  const display = value ? formatCampusDateTime(value, timeZone, locale) : choices[0]
+    ? workspaceDateLabel(choices[0].value, { time: true, timeZone, locale }) : 'Choose';
 
   function open() {
     if ((!invalid && !repeated) || value) {
@@ -52,6 +52,7 @@ function CampusDateTimeField({ label, value, onChange, disabled, minimumDate, ma
     if (resolved?.choices.length) {
       setRepeated({ zone: timeZone, wallTime });
       setInvalid(false);
+      onValidityChange?.(false);
       onChange('');
       setStage(null);
       return;
@@ -59,6 +60,7 @@ function CampusDateTimeField({ label, value, onChange, disabled, minimumDate, ma
     setRepeated(null);
     const instant = resolved ? resolved.instant : browserLocalDateTimeIso(wallTime, minimumDate, maximumDate, timeZone);
     setInvalid(!instant);
+    onValidityChange?.(Boolean(instant));
     onChange(instant ?? '');
     if (instant || !inline) setStage(null);
   }
@@ -71,7 +73,7 @@ function CampusDateTimeField({ label, value, onChange, disabled, minimumDate, ma
     {inline && stage === 'date' ? <ControlButton title="Choose time" disabled={disabled} onPress={() => setStage('time')} /> : null}
     {inline && stage === 'time' ? <ControlButton title="Done" disabled={disabled} onPress={() => commit(clockTime)} /> : null}
     {!stage && choices.length ? <ChoiceMenu label="Which occurrence?" value={value} options={choices} disabled={disabled}
-      onChange={next => { if (!disabled && choices.some(option => option.value === next)) onChange(next); }} /> : null}
+      onChange={next => { if (!disabled && choices.some(option => option.value === next)) { onValidityChange?.(true); onChange(next); } }} /> : null}
     {invalid && !value ? <Text accessibilityRole="alert" style={{ color: colors.danger, fontSize: 14, lineHeight: 20 }}>Choose a time within the allowed range that occurs once in the campus time zone.</Text> : null}
   </View>;
 }

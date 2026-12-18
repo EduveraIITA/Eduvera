@@ -50,14 +50,14 @@ async function mount(factory: IDBFactory, session: Context, run: (h: any) => Pro
   const reactNative = { View, Text: children, Pressable, useWindowDimensions: () => ({ fontScale: 1 }), StyleSheet: { create: (styles: unknown) => styles }, Switch: ({ value, disabled, accessibilityLabel, onValueChange }: any) => React.createElement('input', { type: 'checkbox', checked: value, disabled, 'aria-label': accessibilityLabel, onChange: () => onValueChange(!value) }) };
   const compile = (filename: string) => ts.transpileModule(readFileSync(new URL(filename, import.meta.url), 'utf8'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
   const controlModules: Record<string, unknown> = {
-    react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': reactNative,
+    react: React, 'react/jsx-runtime': require('react/jsx-runtime'), '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale: 'en-US' }) }, 'react-native': reactNative,
     'react-native-safe-area-context': {}, 'phosphor-react-native/src/icons/Info': {}, 'phosphor-react-native/src/icons/Check': {}, 'phosphor-react-native/src/icons/CaretDown': {},
     './theme': { useTheme: () => ({ colors: {} }) }, './Icon': {}, './AssistantMark': {}, './components': {}, './DisclosureBody': {}, './Motion': {},
   };
   const controls = {} as typeof import('../src/ui/DomainControls');
   runInNewContext(compile('../src/ui/DomainControls.tsx'), { exports: controls, require: (name: string) => { assert.ok(name in controlModules, name); return controlModules[name]; } });
   const dependencies: Record<string, unknown> = {
-    react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
+    react: React, 'react/jsx-runtime': require('react/jsx-runtime'), '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale: 'en-US' }) },
     'react-native': reactNative,
     'expo-crypto': { CryptoDigestAlgorithm: { SHA256: 'SHA-256' }, digestStringAsync: async (algorithm: string, value: string) => { assert.equal(algorithm, 'SHA-256'); return hash(value); } },
     '../lib/device-storage': { ...storage, setItemAsync: async (...args: Parameters<typeof storage.setItemAsync>) => { await storage.setItemAsync(...args); if (selected.loseWriteReply) throw new Error('Local write reply lost after commit'); }, WHEN_UNLOCKED_THIS_DEVICE_ONLY: 6 }, '../auth/SessionProvider': { useSession: () => session },
@@ -113,9 +113,9 @@ test('diary dates and attention filters stay readable at narrow widths without c
   const selectedDate = '2027-01-01';
   for (const [self, width] of [[true, 280], [false, 353], [false, 660]] as const) {
     await mount(new IDBFactory(), context(), async h => {
-      const expectedSubtitle = self ? '25 Dec 2026 – 8 Jan 2027' : '1 Jan 2027';
+      const expectedSubtitle = self ? 'Dec 25, 2026 – Jan 8, 2027' : 'Jan 1, 2027';
       assert.equal(h.document.querySelector('[data-subtitle]').textContent, expectedSubtitle);
-      assert.match(h.document.querySelector('[data-entry="Pack laboratory notebook"]').textContent, /Practice · 1 Jan 2027 · Neha Rao/);
+      assert.match(h.document.querySelector('[data-entry="Pack laboratory notebook"]').textContent, /Practice · Jan 1, 2027 · Neha Rao/);
       const expectedRead = self ? `/api/v1/diary/?student_id=${learner}&date_from=2026-12-25&date_to=2027-01-08` : `/api/v1/screens/parent/diary/?date=2027-01-01&student_id=${learner}`;
       assert.ok(h.requests.includes(expectedRead));
       const attention = h.document.querySelector('[aria-label="Needs attention, 2 entries"]') as HTMLButtonElement;

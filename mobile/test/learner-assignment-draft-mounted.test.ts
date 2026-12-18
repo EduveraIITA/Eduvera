@@ -51,7 +51,7 @@ test('learner draft distinguishes empty, edited, saved and reconciling work with
     '../lib/native-pending-action': { useNativePendingAction: ({ accepted }: { accepted(value: AssignmentWork, assertCurrent: () => void): Promise<void> }) => ({
       action, locked: !!action, run: async (input: NativePendingInput) => { writes.push(input); await accepted(acceptedSource, () => {}); return true; },
     }) },
-    '../lib/query': {}, '../lib/browser-temporal': temporal, './assignment-work-input': assignmentInput,
+    '../lib/query': {}, '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale: 'en-US' }) }, '../lib/browser-temporal': temporal, './assignment-work-input': assignmentInput,
     '../ui/components': { Button, Empty: View, Field, ListGroup: View, Loading: View, Notice: View, Page: View, Row: View, Section: View },
     '../ui/DomainControls': { ControlButton: Button, Disclosure: View, Facts: View, InfoDisclosure: View, SegmentedControl: View },
     './ResourcesScreen': { DomainText: View }, '../ui/theme': { useTheme: () => ({ colors: {} }) },

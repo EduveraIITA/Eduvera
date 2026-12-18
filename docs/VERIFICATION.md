@@ -189,6 +189,28 @@ The original test failed before the fix. The current focused suite passed all
 Backend typecheck and standard build passed. No mobile source changed or
 Simulation runtime was exercised. See the [verification receipt](../artifacts/beta-polish-local/international-operations/academic-work-clocks/verification.json).
 
+### Academic editor regional dates and assignment deadlines
+
+The current academic year, recurring and daily planning, campus term dates,
+important-date review, programme calendar change, learning membership and diary,
+relationship timetable and report-window views use the approved presentation
+at their existing scope. The temporal field passes a reviewed locale through
+its native value display and browser input without changing civil values.
+Mounted tests exercise US regional ordering in an important-date review,
+learning membership and diary while retaining exact command and read inputs.
+
+Assignment deadline entry previously used the device time while the service
+returned the institution's zone. Both the editor and review now use the
+service clock; an invalid or unresolved optional wall time cannot be saved as
+an empty deadline. The actual teacher's browser selected New York 09:00 on
+14 March 2027, refused 02:30 on that daylight-saving transition, and saved the
+exact 13:00 UTC instant in a private draft with no cutoff. A Perth closure
+used the approved US date ordering while retaining its original civil date
+and other-campus teaching. Both browser reviews were inspected at 320, 393
+and 1,024 pixels. All 2,430 mobile tests, mobile typecheck, three Expo exports,
+production web validation and the standard backend build passed. No native
+runtime or Simulation scenario was exercised. See the [verification receipt](../artifacts/beta-polish-local/international-operations/academic-editor-formats/verification.json).
+
 ### Current acceptance checkpoint, 18 December 2026
 
 Simulation development, runtime scenarios and acceptance are deferred by the

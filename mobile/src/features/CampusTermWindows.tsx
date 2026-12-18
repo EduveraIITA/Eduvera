@@ -1,3 +1,4 @@
+import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import type { AcademicCalendarLabel } from '../../../packages/contracts/src/academic-calendar';
 import { academicCalendarChoiceLabel } from '../lib/academic-calendar-choice';
 import { useState } from 'react';
@@ -15,7 +16,6 @@ import { TemporalField } from '../ui/TemporalField';
 import { SetupCommandStatus, useSetupCommand, type SetupWriter } from './SetupCommand';
 import { campusTermDatesValid, setupCommandPath } from './SetupCommandPolicy';
 
-const datesLabel = (range: CampusTermDates) => `${workspaceDateLabel(range.starts_on)} – ${workspaceDateLabel(range.ends_on)}`;
 const draftFrom = (source: CampusTermWindow) => ({
   custom: source.override !== null,
   dates: source.override ?? source.institution_term,
@@ -82,6 +82,8 @@ function WindowEditor({ current, campusName, resource, writer, locked, reload, o
   current: CampusTermWindow; campusName: string; resource: string; writer: SetupWriter;
   locked: boolean; reload(): Promise<CampusTermWindow | undefined>; onDirty(value: boolean): void;
 }) {
+  const { locale } = useInstitutionCalendarPreferences(current.school_id, current.campus_id);
+  const datesLabel = (range: CampusTermDates) => `${workspaceDateLabel(range.starts_on, { locale })} – ${workspaceDateLabel(range.ends_on, { locale })}`;
   const [basis, setBasis] = useState(current);
   const [draft, setDraft] = useState(() => draftFrom(current));
   const stale = current.revision !== basis.revision || current.term_revision !== basis.term_revision;
@@ -110,9 +112,9 @@ function WindowEditor({ current, campusName, resource, writer, locked, reload, o
       options={[{ value: 'default', label: 'Use institution dates' }, { value: 'custom', label: 'Set campus dates' }]}
       onChange={value => set({ ...draft, custom: value === 'custom' })} />
     {draft.custom ? <>
-      <TemporalField label="Campus term starts" mode="date" value={draft.dates.starts_on} disabled={locked || stale}
+      <TemporalField locale={locale} label="Campus term starts" mode="date" value={draft.dates.starts_on} disabled={locked || stale}
         onChange={starts_on => set({ ...draft, dates: { ...draft.dates, starts_on } })} />
-      <TemporalField label="Campus term ends" mode="date" value={draft.dates.ends_on} disabled={locked || stale}
+      <TemporalField locale={locale} label="Campus term ends" mode="date" value={draft.dates.ends_on} disabled={locked || stale}
         onChange={ends_on => set({ ...draft, dates: { ...draft.dates, ends_on } })} />
     </> : null}
     {dirty && invalid ? <Notice tone="warning" message="Choose a start and end within the institution term." /> : null}
