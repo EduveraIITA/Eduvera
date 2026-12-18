@@ -1,0 +1,216 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "name": "01-saved-offline",
+      "width": 320,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "01-saved-offline",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "01-saved-offline",
+      "width": 1024,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "01-saved-offline",
+      "width": 320,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "01-saved-offline",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "01-saved-offline",
+      "width": 1024,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "02-reopened-unsynced",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "02-reopened-unsynced",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "03-reopened-after-response-loss",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "03-reopened-after-response-loss",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "04-synced",
+      "width": 320,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "04-synced",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "04-synced",
+      "width": 1024,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "04-synced",
+      "width": 320,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "04-synced",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "04-synced",
+      "width": 1024,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "05-history",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "05-history",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "interactions": [
+    {
+      "type": "click",
+      "label": "Riley Wren: Present",
+      "elapsedMs": 1672,
+      "route": "/areas/attendance/registers"
+    },
+    {
+      "type": "click",
+      "label": "Save on device",
+      "elapsedMs": 1953,
+      "route": "/areas/attendance/registers"
+    },
+    {
+      "type": "click",
+      "label": "Sync retained observations",
+      "elapsedMs": 7218,
+      "route": "/areas/attendance/registers"
+    },
+    {
+      "type": "click",
+      "label": "Sync retained observations",
+      "elapsedMs": 9585,
+      "route": "/areas/attendance/registers"
+    },
+    {
+      "type": "click",
+      "label": "History",
+      "elapsedMs": 12901,
+      "route": "/areas/attendance/registers"
+    }
+  ],
+  "navigations": [
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 723
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 1141
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 1180
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 5232
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 5610
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 5638
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 7639
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 8001
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 8020
+    }
+  ],
+  "measurement": "Synthetic browser actions with API fixture setup identified separately; elapsed includes automation and screenshots.",
+  "founder": {
+    "newAccount": true,
+    "country": "AU",
+    "clock": "Australia/Perth",
+    "academicYear": "2026",
+    "termReused": true,
+    "exactEnrolment": true,
+    "setupRetryPreservedResources": true,
+    "mechanism": "ordinary authenticated HTTP through account, setup, catalogue and first Attendance owners"
+  },
+  "recovery": {
+    "offlineDeviceSave": true,
+    "normalReloadWithSyncBlocked": true,
+    "acceptedResponseDropped": true,
+    "acceptedBeforeSecondReload": true,
+    "byteIdenticalRetry": true,
+    "sameIdempotencyKey": true,
+    "sameAuthoritativeReceipt": true,
+    "oneMark": true,
+    "oneCaptureBatch": true,
+    "submissionRevision": 1,
+    "httpStatuses": [
+      200,
+      200
+    ]
+  },
+  "elapsedMs": 13974,
+  "interactionCount": 5,
+  "navigationCount": 9
+}

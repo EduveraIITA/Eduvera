@@ -1,0 +1,13 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+stdout | test/temporary-final-ordinary-review-mixed.test.ts > ordinary acceptance mixed
+Mixed school and university onboarding walkthrough passed.
+
+ ✓ test/temporary-final-ordinary-review-mixed.test.ts (1 test) 39549ms
+   ✓ ordinary acceptance mixed  39549ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  10:08:38
+   Duration  39.68s (transform 32ms, setup 0ms, collect 8ms, tests 39.55s, environment 0ms, prepare 38ms)

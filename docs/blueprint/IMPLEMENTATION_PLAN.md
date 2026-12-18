@@ -332,9 +332,18 @@ regional People and operational display findings.
 The [assignment and operational format receipt](../../artifacts/beta-polish-local/international-operations/assignment-and-format-closure/verification.json)
 covers the class-campus assignment eligibility and exact audience, regional
 operational display fallback correction and institution-approved assigned-class
-wording. The latter still needs rendered acceptance. Final cross-role and
-founder reconciliation remains open. iOS runtime is unavailable locally. Simulation development, runtime and acceptance
-are deferred by owner direction. Interface translation, independent credit
+wording.
+The [final ordinary review](../VERIFICATION.md#final-ordinary-international-setup-review)
+closes the international institution setup and academic operations goal's
+24 in-scope checklist items. The final scoped fixes apply the dated class
+campus vocabulary and equipment campus format. Both synthetic acceptance
+rounds are retained, including current founder first operations and returning
+administrators, staff, learners and guardians, role changes, cross-site scope
+and exact offline recovery. Twenty-one focused backend tests, 2,431 mobile
+tests, both type checks, ordinary build, three exports and twelve browser test
+runs passed. The iOS runtime is unavailable locally. Institutional pilot and
+production/store acceptance remain separate. Simulation development, runtime
+and acceptance are deferred by owner direction. Interface translation, independent credit
 schemes and awards, connector certification, country-specific compliance and
 cross-institution legal entities remain separately scoped. The app stays English.
 

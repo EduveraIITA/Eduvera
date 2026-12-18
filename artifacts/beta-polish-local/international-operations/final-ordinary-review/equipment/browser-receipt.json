@@ -1,0 +1,47 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "width": 320,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "width": 1024,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "width": 320,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "width": 1024,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "result": {
+    "school": "15f4e1bc-df6a-49af-90eb-8258ffec5ee9",
+    "campus": "064efa5f-a28f-4fcc-9842-f94e18af20ff",
+    "locale": "en-US",
+    "inspection": "2028-02-29",
+    "expiry": "2028-08-24",
+    "exactDateOnly": true,
+    "editorLanguage": "en-US"
+  }
+}

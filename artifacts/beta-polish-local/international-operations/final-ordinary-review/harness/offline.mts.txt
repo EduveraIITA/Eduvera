@@ -1,0 +1,251 @@
+import assert from "node:assert/strict";
+import { request as upstreamRequest } from "node:http";
+import { createServer } from "node:https";
+import { createReadStream } from "node:fs";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { createRequire } from "node:module";
+import { extname, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const [backend, webRoot, compiledRoot, evidence] = JSON.parse(process.env.TC_SCHOOL_ACCEPTANCE_BROWSER_ARGUMENTS!);
+const file = (path: string) => pathToFileURL(resolve(backend, path)).href;
+const require = createRequire(resolve(backend,"package.json"));
+const { Kysely, PostgresDialect, sql } = require("kysely");
+const { Pool, types } = require("pg");
+const { chromium } = createRequire("/Users/abhishekyadav/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/package.json")("playwright");
+const { requireIsolatedTestDatabaseUrl } = await import(file("test/test-database.ts"));
+const { IsolatedAppHttp } = await import(file("test/isolated-app-http.test-support.ts"));
+const databaseUrl = requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL);
+types.setTypeParser(1082, (value: string) => value);
+const db = new Kysely({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: databaseUrl, max: 3 }) }) });
+const api = new IsolatedAppHttp();
+const contentTypes: Record<string,string> = {
+  ".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css",
+  ".png": "image/png", ".ico": "image/x-icon", ".ttf": "font/ttf", ".woff2": "font/woff2", ".svg": "image/svg+xml",
+};
+const root = resolve(webRoot);
+const server = createServer({ key: await readFile('/tmp/tc-international-next.Iwat8R/assignment-visual.key'), cert: await readFile('/tmp/tc-international-next.Iwat8R/assignment-visual.crt') }, async (req, res) => {
+  const path = new URL(req.url!, "http://127.0.0.1").pathname;
+  if (path.startsWith("/api/")) {
+    if (!api.base) { res.writeHead(503).end(); return; }
+    const upstream = new URL(req.url!, api.base);
+    const proxy = upstreamRequest(upstream, { method: req.method, headers: req.headers }, response => {
+      res.writeHead(response.statusCode!, response.headers);
+      response.pipe(res);
+    });
+    proxy.on("error", () => res.writeHead(502).end());
+    req.pipe(proxy);
+    return;
+  }
+  let pathOnDisk = resolve(root, "." + decodeURIComponent(path));
+  if (pathOnDisk !== root && !pathOnDisk.startsWith(root + sep)) { res.writeHead(404).end(); return; }
+  if (!(await stat(pathOnDisk).catch(() => null))?.isFile()) pathOnDisk = resolve(root, "index.html");
+  res.writeHead(200, { "Content-Type": contentTypes[extname(pathOnDisk)] ?? "application/octet-stream" });
+  createReadStream(pathOnDisk).pipe(res);
+});
+let browser: any;
+let page: any;
+const receipt: any = { scope: "current Expo web and compiled isolated backend", viewportChecks: [], consoleErrors: [], externalOrigins: [], requests: [] };
+try {
+  await new Promise<void>(r => server.listen(0, "127.0.0.1", r));
+  const origin = "https://127.0.0.1:" + (server.address() as { port: number }).port;
+  await api.start(databaseUrl, { compiledRoot, publicUrl: origin, startupTimeoutMs:300_000 });
+  await mkdir(evidence, { recursive: true });
+  browser = await chromium.launch({ executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" });
+  const reviewStarted=Date.now();
+  receipt.interactions=[];
+  receipt.navigations=[];
+  receipt.measurement="Synthetic browser actions with API fixture setup identified separately; elapsed includes automation and screenshots.";
+  const originalContext=browser.newContext.bind(browser);
+  browser.newContext=async (...args:any[])=>{
+    const context=await originalContext(...args);
+    await context.exposeBinding("__tcReviewAction", ({page:sourcePage}:any, action:any) => {
+      receipt.interactions.push({...action, elapsedMs:Date.now()-reviewStarted, route:new URL(sourcePage.url()).pathname});
+    });
+    await context.addInitScript(()=>{
+      const describe=(el:Element)=> {
+        const input=el.closest("button,a,[role=button],[role=switch],input,select,textarea");
+        if(!input)return null;
+        return input.getAttribute("aria-label")||input.getAttribute("placeholder")||input.getAttribute("name")||
+          (input instanceof HTMLInputElement ? (input.type==="password"?"Password":input.labels?.[0]?.textContent) : input.textContent?.trim().slice(0,100))||input.tagName;
+      };
+      document.addEventListener("click",e=>{if(e.isTrusted&&e.target instanceof Element){const label=describe(e.target);if(label)void (window as any).__tcReviewAction({type:"click",label});}},true);
+      document.addEventListener("change",e=>{if(e.isTrusted&&e.target instanceof Element){const label=describe(e.target);if(label)void (window as any).__tcReviewAction({type:"change",label});}},true);
+    });
+    context.on("page",(p:any)=>p.on("framenavigated",(frame:any)=>{if(frame===p.mainFrame()){const url=frame.url();if(url.startsWith(origin))receipt.navigations.push({route:new URL(url).pathname,elapsedMs:Date.now()-reviewStarted});}}));
+    return context;
+  };
+
+  const session = async () => {
+    const context = await browser.newContext({ viewport: { width: 393, height: 852 }, locale: "en-GB", colorScheme: "dark", hasTouch: true, ignoreHTTPSErrors: true });
+    await context.route("**/*", (route: any) => {
+      const target = new URL(route.request().url());
+      if (target.origin === origin) return route.continue();
+      receipt.externalOrigins.push(target.origin);
+      return route.abort();
+    });
+    const csrf = async () => (await context.cookies(origin)).find((value: any) => value.name === "csrftoken")?.value;
+    assert.equal((await context.request.get(origin + "/api/v1/auth/csrf/")).status(), 200);
+    const write = async (path: string, method: string, data: object) => {
+      const response = await context.request.fetch(origin + path, { method, data, headers: { "X-CSRFToken": await csrf() } });
+      assert.ok(response.ok(), String(response.status()) + " " + (await response.text()).slice(0, 650));
+      return response.json();
+    };
+    const read = async (path: string) => {
+      const response = await context.request.get(origin + path);
+      assert.ok(response.ok(), String(response.status()) + " " + (await response.text()).slice(0, 300));
+      return response.json();
+    };
+    return { context, write, read };
+  };
+  const owner = await session();
+  const email = `calendar-school-${randomUUID()}@example.test`, password = 'SyntheticCalendarSchool26!';
+  await owner.write("/api/v1/auth/register/", "POST", { email, password });
+  const start = await owner.write("/api/v1/onboarding/workspace/", "POST", { goals: ["attendance", "timetable"] });
+  assert.equal(start.first_setup.status, "not_started");
+  const schoolId = start.active_school_id;
+  const asDate = (time: number) => new Intl.DateTimeFormat("sv-SE", { dateStyle: "short", timeZone: "Australia/Perth" }).format(time);
+  const day = asDate(Date.now()), exceptionDate = asDate(Date.now()+7*86400000);
+  const year = day.slice(0, 4);
+  assert.equal(exceptionDate.slice(0, 4), year);
+  const profile = { display_name: "Banksia Learning School", country_code: "AU", subdivision_code: "AU-WA",
+    locale: null, delivery: "physical", campus_id: null, confirmed_timezone: "Australia/Perth", education_modes: ["school"],
+    education_levels: [], terminology: {} };
+  const completeProfile = async (expected_revision: number, other = {}) => owner.write("/api/v1/onboarding/workspace-profile/", "PATCH", {
+    workspace_id: schoolId, request_id: randomUUID(), expected_revision, action: "complete", profile: { ...profile, ...other },
+  });
+  const setup = await completeProfile(0);
+  assert.equal(setup.first_setup.status,"complete");
+  assert.equal(setup.workspace.timezone,"Australia/Perth");
+  const term = await owner.write(`/api/v1/schools/${schoolId}/catalog/terms/`,"POST", {
+    command_id: randomUUID(), catalog_id: randomUUID(), name:"Calendar-year teaching period", academic_year:year, starts_on:year+"-01-01", ends_on:year+"-12-31",
+  });
+  assert.equal(term.academic_year,year);
+  const attendanceSetupPath = `/api/v1/schools/${schoolId}/get-started/attendance/`;
+  const attendanceSetup = { group_name: "Year 8 Banksia", participant_names:["Riley Wren"],
+    responsible:{kind:"current_user",display_name:"Avery Green",self_teaches:true}, session:{starts_at:"00:01",ends_at:"00:30"} };
+  const accepted = await owner.write(attendanceSetupPath,"POST",attendanceSetup);
+  assert.equal(accepted.resources.term_id,term.id);
+  assert.match(accepted.destination,new RegExp("date="+day+"$"));
+  const repeat = await owner.write(attendanceSetupPath,"POST",attendanceSetup);
+  assert.deepEqual(repeat.resources,accepted.resources);
+  const registerUrl = new URL(accepted.destination,origin);
+  const classId = registerUrl.searchParams.get("class_section_id");
+  assert.ok(classId);
+  const studentId = accepted.resources.student_ids[0];
+  const enrollment = await db.selectFrom("enrollments").select(["term_id","enrolled_on","is_active"]).where("student_id","=",studentId).executeTakeFirstOrThrow();
+  assert.deepEqual(enrollment,{term_id:term.id,enrolled_on:day,is_active:true});
+  receipt.founder = { newAccount: true, country:"AU", clock:"Australia/Perth", academicYear:year, termReused:true, exactEnrolment:true, setupRetryPreservedResources:true,
+    mechanism:"ordinary authenticated HTTP through account, setup, catalogue and first Attendance owners" };
+  page = await owner.context.newPage();
+  page.on('pageerror', (error: Error) => receipt.consoleErrors.push(error.message));
+  page.setDefaultTimeout(12000);
+  const click = (name: string) => page.getByRole('button',{name,exact:true}).click();
+  const capture = async (name: string, widths = [393]) => {
+    for (const colorScheme of ["dark","light"] as const) for (const width of widths) {
+      await page.emulateMedia({colorScheme});
+      await page.setViewportSize({width,height:852});
+      await page.waitForTimeout(500);
+      await page.waitForFunction(() => document.documentElement.scrollWidth <= window.innerWidth+1);
+      if (name !== "05-history") await page.waitForFunction(() => {
+        const controls = Array.from(document.querySelectorAll('[aria-label^="Notifications"]'));
+        const visible = controls.filter(node => node.getBoundingClientRect().width > 0 && getComputedStyle(node).visibility !== 'hidden');
+        return visible.length === 1;
+      });
+      if (name === "01-submit-attendance" || name === "02-correction") {
+        const actionName = name === "01-submit-attendance" ? "Submit register" : "Submit correction";
+        const action = page.getByRole('button',{name:actionName,exact:true});
+        await action.evaluate((node: HTMLElement) => node.scrollIntoView({block:"center"}));
+        assert.equal(await action.evaluate((node: HTMLElement) => {
+          const rect=node.getBoundingClientRect();
+          const top=document.elementFromPoint(rect.left+rect.width/2, rect.top+rect.height/2);
+          return !!top && node.contains(top);
+        }),true);
+      }
+      await page.screenshot({path:resolve(evidence,`${name}-${width}-${colorScheme}.png`),animations:"disabled"});
+      receipt.viewportChecks.push({name,width,colorScheme,horizontalOverflow:false});
+    }
+    await page.setViewportSize({width:393,height:852});
+    await page.emulateMedia({colorScheme:"dark"});
+  };
+
+  const marks = () => db.selectFrom("attendance_records").select(["date","status","student_id"])
+    .where("class_section_id","=",classId).execute();
+  const pending = page.getByText(/Saved securely on this device\. Sync to confirm submission/);
+  const sync = page.getByRole("button",{name:"Sync retained observations",exact:true});
+  let stage = "block";
+  const sent: { bytes: string; key: string | undefined; status: number; body: any }[] = [];
+  await owner.context.route("**/api/v1/attendance-continuity/batches/",async (route:any) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    if (stage === "block") return route.abort("internetdisconnected");
+    const delivery = stage;
+    if (stage === "drop") stage = "block";
+    const response = await route.fetch();
+    sent.push({bytes:route.request().postData()!,key:route.request().headers()["idempotency-key"],status:response.status(),body:await response.json()});
+    if (delivery === "drop") return route.abort("failed");
+    return route.fulfill({response});
+  });
+  await page.goto(registerUrl.href);
+  await page.getByText("Riley Wren",{exact:true}).waitFor();
+  const save = page.getByRole("button",{name:"Save on device",exact:true});
+  await save.waitFor();
+  await owner.context.setOffline(true);
+  await page.getByRole("button",{name:/Present/}).filter({hasText:"Present"}).first().click();
+  await page.getByText(/1 of 1 marked/).waitFor();
+  await save.click();
+  await pending.waitFor();
+  assert.equal(await marks().then((rows:any[])=>rows.length),0);
+  await capture("01-saved-offline",[320,393,1024]);
+  await owner.context.setOffline(false);
+  await page.reload();
+  await pending.waitFor();
+  assert.equal(await marks().then((rows:any[])=>rows.length),0);
+  await capture("02-reopened-unsynced");
+  stage = "drop";
+  await sync.click();
+  await page.waitForFunction(() => document.body.innerText.includes("Saved securely on this device"),{}, { timeout:12000 });
+  for (let attempt=0;sent.length===0 && attempt<60;attempt++) await new Promise(resolve=>setTimeout(resolve,200));
+  assert.equal(sent.length,1);
+  assert.equal(sent[0].body.status,"accepted",JSON.stringify(sent[0].body).slice(0,350));
+  const acceptedMarks=await marks();
+  assert.deepEqual(acceptedMarks,[{date:day,status:"present",student_id:studentId}]);
+  await page.reload();
+  await pending.waitFor();
+  await capture("03-reopened-after-response-loss");
+  stage = "pass";
+  if (await sync.isVisible()) await sync.click();
+  await page.getByText(/^Submitted · Calendar-year teaching period/).waitFor();
+  await pending.waitFor({state:"hidden"});
+  assert.equal(sent.length,2);
+  assert.equal(sent[1].bytes,sent[0].bytes);
+  assert.ok(sent[0].key);
+  assert.equal(sent[1].key,sent[0].key);
+  assert.deepEqual(sent[1].body,sent[0].body);
+  const batches = await db.selectFrom("attendance_capture_batches").select(["id","status","source"])
+    .where("class_section_id","=",classId).execute();
+  assert.deepEqual(batches,[{id:sent[0].body.batch.id,status:"accepted",source:"offline_device"}]);
+  assert.deepEqual(await marks(),acceptedMarks);
+  await capture("04-synced",[320,393,1024]);
+  await page.getByText("History",{exact:true}).click();
+  await page.getByText("Submission · revision 1",{exact:true}).waitFor();
+  assert.equal(await page.getByText("Submission · revision 1",{exact:true}).count(),1);
+  await page.getByText("Mark recorded · revision 1",{exact:true}).waitFor();
+  assert.equal(await page.getByText(/revision 2/).count(),0);
+  await capture("05-history");
+  assert.deepEqual(receipt.consoleErrors,[]);
+  assert.deepEqual(receipt.externalOrigins,[]);
+  receipt.recovery = {offlineDeviceSave:true,normalReloadWithSyncBlocked:true,acceptedResponseDropped:true,
+    acceptedBeforeSecondReload:true,byteIdenticalRetry:true,sameIdempotencyKey:true,sameAuthoritativeReceipt:true,oneMark:true,oneCaptureBatch:true,
+    submissionRevision:1,httpStatuses:sent.map(delivery=>delivery.status)};
+  receipt.elapsedMs=Date.now()-reviewStarted; receipt.interactionCount=receipt.interactions.length; receipt.navigationCount=receipt.navigations.length;  await writeFile(resolve(evidence,"browser-receipt.json"),JSON.stringify(receipt,null,2)+"\n");
+  console.log("Attendance offline recovery walkthrough passed.");
+} catch (error) {
+  if (page) await page.screenshot({ path: resolve(evidence, "diagnostic.png") }).catch(() => {});
+  throw error;
+} finally {
+  await browser?.close();
+  await api.stop();
+  server.close();
+  await db.destroy();
+}

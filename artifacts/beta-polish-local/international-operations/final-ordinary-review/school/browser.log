@@ -1,0 +1,16 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+stdout | test/temporary-final-ordinary-review-school.test.ts > ordinary acceptance school
+CLOSED REGISTER {"availability":{"can_mark":false,"reason":"No attendance is required because this class has no scheduled lesson."},"periods":[]}
+
+stdout | test/temporary-final-ordinary-review-school.test.ts > ordinary acceptance school
+Calendar-year school walkthrough passed.
+
+ ✓ test/temporary-final-ordinary-review-school.test.ts (1 test) 24011ms
+   ✓ ordinary acceptance school  24011ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  10:09:18
+   Duration  24.13s (transform 33ms, setup 0ms, collect 9ms, tests 24.01s, environment 0ms, prepare 35ms)

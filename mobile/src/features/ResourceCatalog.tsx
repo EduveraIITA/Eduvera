@@ -316,7 +316,7 @@ export function ResourceTopologyEditor({
       <Disclosure title="Inspection, expiry and coverage">
         {equipmentDateFields.map(([key, label]) => <View key={key} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <TemporalField label={label} mode="date" allowClear value={details[key] ?? ''} disabled={locked} onChange={value => changeDetail(key, value)} />
+            <TemporalField label={label} mode="date" locale={catalogue.campuses.find(value => value.id === campus)?.format_locale ?? catalogue.school.operating_locale} allowClear value={details[key] ?? ''} disabled={locked} onChange={value => changeDetail(key, value)} />
           </View>
           {details[key] ? <Pressable accessibilityRole="button" accessibilityLabel={'Clear ' + label.toLowerCase()}
             disabled={locked} onPress={() => changeDetail(key, '')}

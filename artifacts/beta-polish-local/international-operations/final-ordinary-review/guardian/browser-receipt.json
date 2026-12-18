@@ -1,0 +1,66 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "name": "assigned class",
+      "width": 320,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "assigned class",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "assigned class",
+      "width": 1024,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "assigned class",
+      "width": 320,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "assigned class",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "assigned class",
+      "width": 1024,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "result": {
+    "classId": "bc7cc25e-8b0a-46cd-b42c-6836785437e3",
+    "date": "2026-12-18",
+    "originalCampus": "ee9084fd-07e2-4892-8070-65d2d87b280d",
+    "movedCampus": "4c9c69cd-a0ca-404c-9f51-d55fd8d930bd",
+    "campusRoomLabel": "Tutorial studio",
+    "movedRoomLabel": "North home base",
+    "originalLocale": "en-US",
+    "exactDatedRoster": 2,
+    "wrongClassDenied": true,
+    "retainedAfterReload": true,
+    "elapsedMs": 8246
+  },
+  "guardian": {
+    "exactStudent": "e2f7bfb2-46e9-4f05-b754-1cc5ca70e7da",
+    "recordDate": "2026-12-18",
+    "recordStatus": "present",
+    "otherDependentDenied": true,
+    "otherDependentStatus": 404,
+    "renderAfterReload": true,
+    "authoritativeMarks": 2
+  }
+}

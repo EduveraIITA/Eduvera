@@ -137,6 +137,21 @@ test('a versioned starter is reviewed against the draft, while current screens u
   assert.equal(academicSetupTerms(current)?.academic_period, 'Block');
 });
 
+test('dated class campus wording inherits approved defaults and rejects a different campus response', () => {
+  const campusId = '94a2c8e7-2162-4ea6-987c-95a2a799f8db';
+  const response = {
+    schema_version: 1, school_id: schoolId, profile_revision: 3, locale: 'en-GB',
+    locale_source: 'explicit', education_modes: ['school'], terminology: { subject: 'Learning subject', home_room: 'Advisory room' },
+    campus_format: { campus_id: campusId, revision: 2, locale: 'en-US', source: 'campus' },
+    campus_terminology: { campus_id: campusId, revision: 2, overrides: { home_room: 'Tutorial studio' } },
+  } as const;
+  const current = academicDisplayContext({ ...response, education_modes: [...response.education_modes] }, schoolId, campusId);
+  assert.equal(current?.operating_locale, 'en-US');
+  assert.equal(academicSetupTerms(current)?.home_room, 'Tutorial studio');
+  assert.equal(academicSetupTerms(current)?.subject, 'Learning subject');
+  assert.equal(academicDisplayContext({ ...response, education_modes: [...response.education_modes] }, schoolId, requestId), undefined);
+});
+
 test('root auth resumes only the exact authorized first setup and preserves a vetted timetable draft', () => {
   const auth: AuthEntryState = {
     status: 'authenticated', user: { id: actorId, active_school_id: schoolId },

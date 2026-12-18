@@ -12,6 +12,7 @@ test('equipment edits submit only changes, preserving date-only values and expli
     ...previous, manufacturer: ' Maker ', expires_on: null, next_inspection_on: '2028-02-29',
   }, 'individual'), { expires_on: null, next_inspection_on: '2028-02-29' });
   assert.match(equipmentMaintenanceSummary(previous), /Expires 24 Aug 2028/);
+  assert.equal(equipmentMaintenanceSummary(previous, 'en-US'), 'Expires Aug 24, 2028');
 });
 
 test('equipment validation rejects invalid days and individual serials on pooled equipment', () => {
@@ -52,6 +53,8 @@ test('equipment catalogue distinguishes identical items by their recorded campus
   assert.equal(match.item.id, 's');
   assert.match(match.detail, /^1 item · Safety · FE-1\nSouth Campus › East Wing › Room 101 \(ROOM-S\)$/);
   assert.equal(equipmentCatalogueRows(catalogue, [north], 'south').length, 0);
+  const formatted = equipmentCatalogueRows({ ...catalogue, school: { operating_locale: 'en-GB' }, campuses: catalogue.campuses.map(campus => ({ ...campus, format_locale: campus.id === south.campus_id ? 'en-US' : null })) }, [{ ...south, expires_on: '2028-08-24' }], '');
+  assert.equal(formatted[0].maintenance, 'Expires Aug 24, 2028');
   assert.match(equipmentCatalogueRows(catalogue, [{ ...north, space_id: 'room-s' }], '')[0].detail, /North Campus › Room unavailable$/);
   assert.match(equipmentCatalogueRows(catalogue, [{ ...north, space_id: null }], '')[0].detail, /North Campus › Campus inventory$/);
 });

@@ -610,7 +610,12 @@ Their existing editors own the reviewed change and reject stale revisions.
 Omitting vocabulary preserves it. Saving an empty set restores inheritance.
 The exact campus projection returns the local overrides separately from the
 institution terminology. Campus Setup applies the selected campus learner-group
-label in its placement list. Course setup and the current course summary prefer
+label in its placement list. Assigned-class overview resolves the active primary
+placement for the selected class date and applies that campus’s approved terms
+and regional format. The existing responsibility projection constrains the class
+list before the placement is exposed. Unplaced classes inherit institution
+wording; scoped responses must match the selected institution and campus.
+Course setup and the current course summary prefer
 explicit terms from the linked programme and fall back to institution wording.
 The approved course relationship controls access to the programme vocabulary.
 Vocabulary edits leave academic bindings and issued evidence intact.

@@ -1,0 +1,280 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "name": "01-mixed-school-class",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "01-mixed-school-class",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "02-campus-format-review",
+      "width": 320,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "02-campus-format-review",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "02-campus-format-review",
+      "width": 1024,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "02-campus-format-review",
+      "width": 320,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "02-campus-format-review",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "02-campus-format-review",
+      "width": 1024,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "03-saved-campus-format",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "03-saved-campus-format",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "06-institution-format-restored",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "06-institution-format-restored",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "interactions": [
+    {
+      "type": "click",
+      "label": "Add a classSet up a year group, section and optional homeroom.",
+      "elapsedMs": 4208,
+      "route": "/more/setup/institution/academics"
+    },
+    {
+      "type": "change",
+      "label": "Academic year",
+      "elapsedMs": 4281,
+      "route": "/more/setup/institution/academics"
+    },
+    {
+      "type": "change",
+      "label": "Grade or year group",
+      "elapsedMs": 4310,
+      "route": "/more/setup/institution/academics"
+    },
+    {
+      "type": "change",
+      "label": "Section",
+      "elapsedMs": 4339,
+      "route": "/more/setup/institution/academics"
+    },
+    {
+      "type": "click",
+      "label": "Save class",
+      "elapsedMs": 4340,
+      "route": "/more/setup/institution/academics"
+    },
+    {
+      "type": "click",
+      "label": "Review draft",
+      "elapsedMs": 6156,
+      "route": "/areas/timetable/planning"
+    },
+    {
+      "type": "click",
+      "label": "Display preferences",
+      "elapsedMs": 10189,
+      "route": "/areas/timetable/planning"
+    },
+    {
+      "type": "click",
+      "label": "Review publication",
+      "elapsedMs": 11010,
+      "route": "/areas/timetable/planning"
+    },
+    {
+      "type": "click",
+      "label": "Confirm and publish activity",
+      "elapsedMs": 11058,
+      "route": "/areas/timetable/planning"
+    }
+  ],
+  "navigations": [
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 3219
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 3642
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 3698
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 4239
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 4506
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 5271
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 5641
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 5675
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 8421
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 8792
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 8844
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 9297
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 9667
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 9708
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 11515
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 11759
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 12188
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 12243
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 12918
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 13477
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 13548
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 14044
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 14455
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 14492
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 14984
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 15367
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 15451
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 16578
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 16949
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 16978
+    }
+  ],
+  "measurement": "Synthetic browser actions with API fixture setup identified separately; elapsed includes automation and screenshots.",
+  "presentation": {
+    "institution": "en-GB",
+    "campus": "en-US",
+    "programme": "en-AU",
+    "distinctSchoolClass": true,
+    "learnerDraftDenied": true,
+    "learnerPublishedReadThroughOwnerApi": true,
+    "learnerCourseRetainsApprovedTerms": true,
+    "approvedTermsAfterFreshStaffSignIn": true,
+    "campusAndProgrammeReset": true,
+    "schoolAndCourseIdentitiesPreserved": true,
+    "schedulingZone": "America/New_York",
+    "wallStart": "14:15",
+    "wallEnd": "15:05",
+    "acceptedStartUtc": "2026-12-21T19:15:00.000Z",
+    "acceptedEndUtc": "2026-12-21T20:05:00.000Z",
+    "acceptedParticipantCount": 3
+  },
+  "elapsedMs": 17453,
+  "interactionCount": 9,
+  "navigationCount": 30
+}

@@ -1,0 +1,25 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/timetable-campus-http.integration.test.ts (15 tests) 36572ms
+   ✓ Campus filtering through authenticated timetable planning > shows active teaching from retained effective timetable records on Today without creating a register  3316ms
+   ✓ Campus filtering through authenticated timetable planning > saves and resets an exact campus term window while preserving the institution term and authorization  569ms
+   ✓ Campus filtering through authenticated timetable planning > uses effective branch dates after the institution term narrows and explains when no days remain  437ms
+   ✓ Campus filtering through authenticated timetable planning > rechecks period campus term dates at Daily Plan publication and allows corrections and cancellations  1635ms
+   ✓ Campus filtering through authenticated timetable planning > uses exact campus rooms and retains the reviewed room through Daily Plan publication  1331ms
+   ✓ Campus filtering through authenticated timetable planning > preserves exact recurring rooms, validates the linked campus and keeps older saves compatible  2437ms
+   ✓ Campus filtering through authenticated timetable planning > uses the explicit room or the dated class campus for class activities and branch filters  2459ms
+   ✓ Campus filtering through authenticated timetable planning > checks 'first_half' leave against exact activity instants  672ms
+   ✓ Campus filtering through authenticated timetable planning > checks 'second_half' leave against exact activity instants  1782ms
+   ✓ Campus filtering through authenticated timetable planning > checks 'full_day' leave against exact activity instants  678ms
+   ✓ Campus filtering through authenticated timetable planning > lets campus appointees manage only the reviewed campus policy and stops on revocation  2435ms
+   ✓ Campus filtering through authenticated timetable planning > bounds a department timetable appointment to the approved staff who still belong to that department  6992ms
+   ✓ Campus filtering through authenticated timetable planning > separates campus and building timetable appointments from personal and institution authority  4070ms
+   ✓ Campus filtering through authenticated timetable planning > projects campus labels from authorized assignments and rows, and filters teaching summaries  1019ms
+   ✓ Campus filtering through authenticated timetable planning > filters real plans and totals by linked location or dated academic home campus  5037ms
+ ✓ test/responsibility-class-workspace.test.ts (6 tests) 5ms
+
+ Test Files  2 passed (2)
+      Tests  21 passed (21)
+   Start at  10:12:47
+   Duration  38.79s (transform 701ms, setup 0ms, collect 1.62s, tests 36.58s, environment 0ms, prepare 156ms)

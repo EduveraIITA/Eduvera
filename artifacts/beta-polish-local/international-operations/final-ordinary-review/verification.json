@@ -1,0 +1,301 @@
+{
+  "scope": "Synthetic ordinary ThatCampus application, isolated PostgreSQL, compiled backend and actual Expo web. Simulation, Assistant, Virtual Campus, interface translation and production acceptance are deferred.",
+  "baseline": "70d0da2",
+  "changes": [
+    "Assigned-class API publishes dated primary campus only after scoped responsibility filtering; frontend validates the exact campus preference before applying base plus scoped vocabulary and regional date format.",
+    "Equipment inspection and expiry labels now use the equipment campus locale, with institution fallback; date editor receives the selected campus format without changing date-only facts."
+  ],
+  "verification": {
+    "backendFocusedPassed": 21,
+    "backendTypecheck": "passed",
+    "standardBuildCompatibilityRevision": 677,
+    "backendBuild": "passed",
+    "mobilePassed": 2431,
+    "mobileFailed": 0,
+    "mobileTypecheck": "passed",
+    "exports": [
+      "web",
+      "ios",
+      "android"
+    ],
+    "webValidation": "passed",
+    "browserPassed": 12,
+    "uniqueCurrentScenarios": 10,
+    "browserPreviousEvidence": "The first seven journeys ran at 70d0da2 before the assigned-class correction. The basic and mixed journeys were repeated against the corrected build. The equipment correction touched only inventory and resource editor. The final browser equipment run used its latest export. Retained former proof scopes remain explicit."
+  },
+  "browserResults": {
+    "basic-final": {
+      "receipt": "basic-final/basic-receipt.json",
+      "elapsedMs": 20134,
+      "observedInteractions": 36,
+      "navigationEvents": 26,
+      "screenshots": 20,
+      "viewportChecks": 20,
+      "founderCases": [
+        {
+          "country": "US",
+          "locale": "en-US",
+          "browserClock": "America/Chicago",
+          "confirmedOperatingClock": "America/New_York",
+          "educationMode": "tutoring",
+          "firstGroup": "Weekend maths",
+          "noFormalScaffolding": true,
+          "groupRetainedAfterReload": true,
+          "elapsedMs": 9546,
+          "interactions": 18,
+          "navigations": 13
+        },
+        {
+          "country": "AU",
+          "locale": "en-AU",
+          "browserClock": "Pacific/Honolulu",
+          "confirmedOperatingClock": "Asia/Kathmandu",
+          "educationMode": "vocational",
+          "firstGroup": "Portfolio workshop",
+          "noFormalScaffolding": true,
+          "groupRetainedAfterReload": true,
+          "elapsedMs": 10587,
+          "interactions": 18,
+          "navigations": 13
+        }
+      ],
+      "scope": "Complete browser registration and profile to first real group, separately per founder."
+    },
+    "mixed-final": {
+      "receipt": "mixed-final/returning-browser-receipt.json",
+      "elapsedMs": 37596,
+      "observedInteractions": 48,
+      "navigationEvents": 52,
+      "screenshots": 42,
+      "viewportChecks": 42,
+      "founderOperations": {
+        "classAndProgramme": true,
+        "draftResume": true,
+        "backPreserved": true,
+        "sameSaveReplayed": true
+      },
+      "returning": {
+        "switchUsedWorkspaceChooser": true,
+        "otherInstitutionReadDenied": true,
+        "terminologyResetInSettings": true,
+        "approvedPreferencesRemainAvailableAsStaff": true,
+        "administrativeControlsRemovedAfterReload": true,
+        "explicitDenialAndTemporaryRecovery": true
+      },
+      "scope": "Complete browser registration and profile, intentional draft recovery and accepted first class and programme, then site switch and role downgrade."
+    },
+    "school": {
+      "receipt": "school/browser-receipt.json",
+      "elapsedMs": 21987,
+      "observedInteractions": 12,
+      "navigationEvents": 25,
+      "screenshots": 20,
+      "viewportChecks": 20,
+      "scope": "New account and exact campus/term/class/enrolment set through ordinary HTTP; rendered register submit, correction, closure, week order and history."
+    },
+    "coaching": {
+      "receipt": "coaching/browser-receipt.json",
+      "elapsedMs": 13653,
+      "observedInteractions": 26,
+      "navigationEvents": 19,
+      "screenshots": 13,
+      "viewportChecks": 9,
+      "scope": "Fresh synthetic onboarding via ordinary API, then rendered group, instructor, roster, recurring plan and actual attendance."
+    },
+    "vocational": {
+      "receipt": "vocational/browser-receipt.json",
+      "elapsedMs": 21311,
+      "observedInteractions": 19,
+      "navigationEvents": 15,
+      "screenshots": 11,
+      "viewportChecks": 9,
+      "scope": "Fresh synthetic onboarding via ordinary API, then rendered workshop, instructor, learner and remote publication."
+    },
+    "presentation": {
+      "receipt": "presentation/browser-receipt.json",
+      "elapsedMs": 17453,
+      "observedInteractions": 9,
+      "navigationEvents": 30,
+      "screenshots": 14,
+      "viewportChecks": 12,
+      "scope": "Setup fixture via ordinary API; actual rendered class and hybrid activity, staff and learner reload and preference reset."
+    },
+    "offline": {
+      "receipt": "offline/browser-receipt.json",
+      "elapsedMs": 13974,
+      "observedInteractions": 5,
+      "navigationEvents": 9,
+      "screenshots": 18,
+      "viewportChecks": 18,
+      "scope": "Fresh synthetic school via ordinary API; rendered device save, lost response, restart, exact sync and history."
+    },
+    "assigned-class": {
+      "receipt": "assigned-class/browser-receipt.json",
+      "elapsedMs": 8582,
+      "observedInteractions": null,
+      "navigationEvents": null,
+      "screenshots": 8,
+      "viewportChecks": 6,
+      "scope": "Fresh authorized teacher, exact class primary campus, vocabulary and date language, dated roster and placement move."
+    },
+    "guardian": {
+      "receipt": "guardian/browser-receipt.json",
+      "elapsedMs": 8246,
+      "observedInteractions": null,
+      "navigationEvents": null,
+      "screenshots": 10,
+      "viewportChecks": 6,
+      "scope": "Teacher recorded actual accepted present and absent marks, guardian saw only linked learner, exact date and record after reload."
+    },
+    "equipment": {
+      "receipt": "equipment/browser-receipt.json",
+      "elapsedMs": null,
+      "observedInteractions": null,
+      "navigationEvents": null,
+      "screenshots": 7,
+      "viewportChecks": 6,
+      "scope": "Actual campus override and equipment creation, rendered list and editable date-only values."
+    }
+  },
+  "founderAndReturningRound": {
+    "measurement": "Scripted browser click and change events with elapsed milliseconds including screenshots and automation. These are repeatable synthetic measurements and observed control events, not human completion times. Basic and mixed final runs also count select change events; the other event counts are lower bounds for programmatic form filling. API-seeded founder paths disclose their setup mechanism.",
+    "repeatedLabels": {
+      "basic-final": [
+        {
+          "type": "change",
+          "label": "Email",
+          "count": 2
+        },
+        {
+          "type": "change",
+          "label": "Password",
+          "count": 2
+        },
+        {
+          "type": "click",
+          "label": "Create account",
+          "count": 2
+        },
+        {
+          "type": "click",
+          "label": "Teaching & assessmentSet classroom work and track progress.",
+          "count": 2
+        },
+        {
+          "type": "click",
+          "label": "Continue · 3 selected",
+          "count": 2
+        },
+        {
+          "type": "click",
+          "label": "Start with assignments",
+          "count": 2
+        },
+        {
+          "type": "change",
+          "label": "Choose laterAfghanistanÅland IslandsAlbaniaAlgeriaAmerican SamoaAndorraAngolaAnguillaAntarcticaAntig",
+          "count": 2
+        },
+        {
+          "type": "change",
+          "label": "Decide laterOn-siteOnlineHybrid",
+          "count": 2
+        },
+        {
+          "type": "change",
+          "label": "Institution name",
+          "count": 2
+        },
+        {
+          "type": "click",
+          "label": "Continue",
+          "count": 2
+        },
+        {
+          "type": "click",
+          "label": "Review setup",
+          "count": 2
+        },
+        {
+          "type": "click",
+          "label": "Set up academics first",
+          "count": 2
+        }
+      ],
+      "mixed-final": [
+        {
+          "type": "change",
+          "label": "Password",
+          "count": 3
+        },
+        {
+          "type": "click",
+          "label": "Continue",
+          "count": 2
+        },
+        {
+          "type": "click",
+          "label": "Use your own terms",
+          "count": 4
+        },
+        {
+          "type": "change",
+          "label": "Subject or module",
+          "count": 2
+        },
+        {
+          "type": "change",
+          "label": "Email or username",
+          "count": 2
+        },
+        {
+          "type": "click",
+          "label": "Sign in",
+          "count": 2
+        },
+        {
+          "type": "click",
+          "label": "Review setup",
+          "count": 2
+        }
+      ],
+      "school": [],
+      "coaching": [],
+      "vocational": [],
+      "presentation": [],
+      "offline": [
+        {
+          "type": "click",
+          "label": "Sync retained observations",
+          "count": 2
+        }
+      ]
+    },
+    "reviewFindings": "The basic founder paths required 18 observed actions each including the geography selectors and completed without re-entering profile values. Mixed founder intentionally saved/resumed, returned one step, recovered a lost response with the same save, created a class and programme, then exercised workspace switch, reset and role downgrade. Repeated controls were explained by those intentional operations and by separate accounts. Offline attempted synchronization twice because the first accepted response was deliberately lost. No unintended route detours blocked the scripted flows.",
+    "visual": "All current captures were reviewed at 320, 393 and 1024 pixels in light and dark where captured. No blocking overlap or horizontal overflow observed. The 320px native browser select can elide the optional suggested suffix; full option remains available in the picker. Browser-owned date control rendering can follow browser/OS locale despite the correct lang attribute; date review/readback uses approved regional formatting. Original-script names retained."
+  },
+  "retainedFailures": [
+    "backend-typecheck-temporary-wrapper.log: temporary browser harness was included in the backend typecheck; removing the wrapper and rerunning passed.",
+    "guardian/browser-denial-expectation.log: wrong-dependent query hides the record with 404, so the initial assertion expecting 403 was corrected; actual denial unchanged."
+  ],
+  "acceptanceCases": {
+    "A": "Earlier existing-school-upgrade, interrupted-calendar-upgrade and named-year-preparation receipts retain exact IDs, history, reports and recovery. No new migrations in this final slice.",
+    "B": "school/browser-receipt.json and calendar-year-school/verification.json: enrolment, submitted and corrected attendance, closure and calendar display order.",
+    "C": "mixed-final/returning-browser-receipt.json and presentation/browser-receipt.json, earlier elective-programme-eligibility, assessment-report-calendars, named-class-matrix, assignment-and-format-closure: multiple calendars and membership, separate marks, real conflicting resources, class and programme scopes.",
+    "D": "basic-final/basic-receipt.json and coaching/browser-receipt.json: founder group, dated learner/instructor, open-ended repeated plan and submitted register without formal scaffolding.",
+    "E": "basic-final/basic-receipt.json and vocational/browser-receipt.json, earlier mixed-university-workshops: short workshop, explicit remote time zone, no artificial credits, published and linked learner, separate hybrid witness.",
+    "F": "mixed-final and presentation: UK/AU/US formats, approved terms and resets, original-script names, staff/learner. Assigned-class and equipment scope verified.",
+    "G": "Earlier London/Perth closure, recurrence, campus-clock, visits, calendar-export and operational receipts, plus current assignment/dining/resource/room and equipment and changed class campus.",
+    "H": "offline/browser-receipt.json, mixed-final/returning-browser-receipt.json, guardian/browser-receipt.json plus earlier interruption and revoked access receipts: exactly one effect, denied wrong scopes, retained history."
+  },
+  "limitations": [
+    "iOS runtime unavailable locally (xcrun simctl missing); exports passed. Android runtime previously bounded; this final review used web. Physical-device release and production/store acceptance are separate.",
+    "Synthetic reviews and source classification are engineering verification. Actual institutional usability feedback and broader rollout acceptance require real institutions.",
+    "No Simulation scenarios, deployment or iPhone update. Existing compatibility lock refreshed only as required by ordinary backend build."
+  ],
+  "commands": [
+    "backend: npm run simulation:conformance:update and npm run build -- --outDir <isolated compiled root>; npm run typecheck; vitest run test/responsibility-class-workspace.test.ts test/timetable-campus-http.integration.test.ts with isolated test database and compiled root.",
+    "mobile: npm run typecheck, npm test, npm run export:web|ios|android -- --output-dir <temporary export>; verify-web-export.mjs against configured origin.",
+    "browser: run each retained harness through a temporary Vitest wrapper importing the .mts, with isolated DATABASE_URL, TEST_DATABASE_ISOLATED=true, isolated compiled root and its argument variable pointing to backend, web export, compiled root and evidence. Generate a private loopback TLS certificate when the original temporary certificate is unavailable. Harness source copied for audit with .txt extension."
+  ]
+}

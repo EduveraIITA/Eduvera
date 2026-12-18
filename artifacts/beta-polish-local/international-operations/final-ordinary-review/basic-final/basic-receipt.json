@@ -1,0 +1,484 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "name": "us-coaching-01-reviewed-setup",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "us-coaching-01-reviewed-setup",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "us-coaching-02-review-first-group",
+      "width": 320,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "us-coaching-02-review-first-group",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "us-coaching-02-review-first-group",
+      "width": 1024,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "us-coaching-02-review-first-group",
+      "width": 320,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "us-coaching-02-review-first-group",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "us-coaching-02-review-first-group",
+      "width": 1024,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "us-coaching-03-first-group",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "us-coaching-03-first-group",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "au-vocational-01-reviewed-setup",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "au-vocational-01-reviewed-setup",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "au-vocational-02-review-first-group",
+      "width": 320,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "au-vocational-02-review-first-group",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "au-vocational-02-review-first-group",
+      "width": 1024,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "au-vocational-02-review-first-group",
+      "width": 320,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "au-vocational-02-review-first-group",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "au-vocational-02-review-first-group",
+      "width": 1024,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "au-vocational-03-first-group",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "au-vocational-03-first-group",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "interactions": [
+    {
+      "type": "change",
+      "label": "Email",
+      "elapsedMs": 1053,
+      "route": "/signup"
+    },
+    {
+      "type": "change",
+      "label": "Password",
+      "elapsedMs": 1118,
+      "route": "/signup"
+    },
+    {
+      "type": "click",
+      "label": "Create account",
+      "elapsedMs": 1119,
+      "route": "/signup"
+    },
+    {
+      "type": "click",
+      "label": "Teaching & assessmentSet classroom work and track progress.",
+      "elapsedMs": 2066,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Continue · 3 selected",
+      "elapsedMs": 2099,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Start with assignments",
+      "elapsedMs": 2150,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "change",
+      "label": "Choose laterAfghanistanÅland IslandsAlbaniaAlgeriaAmerican SamoaAndorraAngolaAnguillaAntarcticaAntig",
+      "elapsedMs": 2234,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "change",
+      "label": "Decide laterOn-siteOnlineHybrid",
+      "elapsedMs": 2255,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "change",
+      "label": "Choose time zoneNew York · AmericaDetroit · AmericaKentucky / Louisville · AmericaKentucky / Montice",
+      "elapsedMs": 2259,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "change",
+      "label": "Institution name",
+      "elapsedMs": 2298,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Continue",
+      "elapsedMs": 2299,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Tutoring or test prep",
+      "elapsedMs": 2365,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Review setup",
+      "elapsedMs": 2398,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Set up academics first",
+      "elapsedMs": 3448,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Add a tutoring groupStart a batch without an academic year.",
+      "elapsedMs": 3782,
+      "route": "/more/setup/institution/academics"
+    },
+    {
+      "type": "change",
+      "label": "Batch name",
+      "elapsedMs": 4633,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Review batch",
+      "elapsedMs": 4634,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Create batch",
+      "elapsedMs": 7536,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "change",
+      "label": "Email",
+      "elapsedMs": 10555,
+      "route": "/signup"
+    },
+    {
+      "type": "change",
+      "label": "Password",
+      "elapsedMs": 10620,
+      "route": "/signup"
+    },
+    {
+      "type": "click",
+      "label": "Create account",
+      "elapsedMs": 10621,
+      "route": "/signup"
+    },
+    {
+      "type": "click",
+      "label": "Teaching & assessmentSet classroom work and track progress.",
+      "elapsedMs": 11551,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Continue · 3 selected",
+      "elapsedMs": 11586,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Start with assignments",
+      "elapsedMs": 11635,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "change",
+      "label": "Choose laterAfghanistanÅland IslandsAlbaniaAlgeriaAmerican SamoaAndorraAngolaAnguillaAntarcticaAntig",
+      "elapsedMs": 11815,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "change",
+      "label": "Decide laterOn-siteOnlineHybrid",
+      "elapsedMs": 11822,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "change",
+      "label": "Choose time zoneLord Howe · AustraliaMacquarie · AntarcticaHobart · AustraliaMelbourne · AustraliaSy",
+      "elapsedMs": 11827,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "change",
+      "label": "Institution name",
+      "elapsedMs": 11852,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Continue",
+      "elapsedMs": 11852,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Vocational or professional training",
+      "elapsedMs": 12119,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Review setup",
+      "elapsedMs": 12152,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Set up academics first",
+      "elapsedMs": 13768,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Add a workshop or training groupStart with a named group and add its people later.",
+      "elapsedMs": 14436,
+      "route": "/more/setup/institution/academics"
+    },
+    {
+      "type": "change",
+      "label": "Workshop name",
+      "elapsedMs": 15268,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Review workshop",
+      "elapsedMs": 15268,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Create workshop",
+      "elapsedMs": 18171,
+      "route": "/areas/messages/assignments"
+    }
+  ],
+  "navigations": [
+    {
+      "route": "/signup",
+      "elapsedMs": 137
+    },
+    {
+      "route": "/signup",
+      "elapsedMs": 557
+    },
+    {
+      "route": "/onboarding/start",
+      "elapsedMs": 1261
+    },
+    {
+      "route": "/onboarding/start",
+      "elapsedMs": 2073
+    },
+    {
+      "route": "/onboarding/start",
+      "elapsedMs": 2122
+    },
+    {
+      "route": "/onboarding/start",
+      "elapsedMs": 2212
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 3629
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 3631
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 3810
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 7648
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 8671
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 9045
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 9079
+    },
+    {
+      "route": "/signup",
+      "elapsedMs": 9637
+    },
+    {
+      "route": "/signup",
+      "elapsedMs": 10056
+    },
+    {
+      "route": "/onboarding/start",
+      "elapsedMs": 10750
+    },
+    {
+      "route": "/onboarding/start",
+      "elapsedMs": 11557
+    },
+    {
+      "route": "/onboarding/start",
+      "elapsedMs": 11609
+    },
+    {
+      "route": "/onboarding/start",
+      "elapsedMs": 11797
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 14089
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 14090
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 14462
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 18299
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 19272
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 19647
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 19683
+    }
+  ],
+  "measurement": "Synthetic browser actions with API fixture setup identified separately; elapsed includes automation and screenshots.",
+  "basic": [
+    {
+      "country": "US",
+      "locale": "en-US",
+      "browserClock": "America/Chicago",
+      "confirmedOperatingClock": "America/New_York",
+      "educationMode": "tutoring",
+      "firstGroup": "Weekend maths",
+      "noFormalScaffolding": true,
+      "groupRetainedAfterReload": true,
+      "elapsedMs": 9546,
+      "interactions": 18,
+      "navigations": 13
+    },
+    {
+      "country": "AU",
+      "locale": "en-AU",
+      "browserClock": "Pacific/Honolulu",
+      "confirmedOperatingClock": "Asia/Kathmandu",
+      "educationMode": "vocational",
+      "firstGroup": "Portfolio workshop",
+      "noFormalScaffolding": true,
+      "groupRetainedAfterReload": true,
+      "elapsedMs": 10587,
+      "interactions": 18,
+      "navigations": 13
+    }
+  ],
+  "elapsedMs": 20134,
+  "interactionCount": 36,
+  "navigationCount": 26
+}

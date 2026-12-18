@@ -1,0 +1,13 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+stdout | test/temporary-final-ordinary-review-offline.test.ts > ordinary acceptance offline
+Attendance offline recovery walkthrough passed.
+
+ ✓ test/temporary-final-ordinary-review-offline.test.ts (1 test) 15643ms
+   ✓ ordinary acceptance offline  15643ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  10:11:10
+   Duration  16.90s (transform 51ms, setup 0ms, collect 10ms, tests 15.64s, environment 0ms, prepare 1.17s)

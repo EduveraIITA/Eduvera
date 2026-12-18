@@ -128,15 +128,15 @@ export function confirmsEquipmentDetails(result: Record<string, unknown>, reques
   return fields.every(([key]) => !(key in request) || result[key] === request[key]);
 }
 
-export function equipmentMaintenanceSummary(item: CampusEquipmentDetails) {
+export function equipmentMaintenanceSummary(item: CampusEquipmentDetails, locale?: string | null) {
   return [
-    item.next_inspection_on ? 'Inspection ' + workspaceDateLabel(item.next_inspection_on) : '',
-    item.expires_on ? 'Expires ' + workspaceDateLabel(item.expires_on) : '',
+    item.next_inspection_on ? 'Inspection ' + workspaceDateLabel(item.next_inspection_on, { locale }) : '',
+    item.expires_on ? 'Expires ' + workspaceDateLabel(item.expires_on, { locale }) : '',
   ].filter(Boolean).join(' · ');
 }
 
 export function equipmentCatalogueRows(
-  catalogue: { spaces: readonly InstitutionSetup['spaces'][number][]; campuses: readonly { id: string; name: string }[]; resource_types?: readonly CampusResourceType[] },
+  catalogue: { spaces: readonly InstitutionSetup['spaces'][number][]; campuses: readonly { id: string; name: string; format_locale?: string | null }[]; school?: { operating_locale?: string | null }; resource_types?: readonly CampusResourceType[] },
   holdings: readonly CampusResourceHolding[],
   search: string,
 ) {
@@ -153,9 +153,10 @@ export function equipmentCatalogueRows(
     const tag = resourceTagLabel(item.asset_tag);
     const searchable = [item.name, item.resource_type_name, codes.get(item.resource_type_id), tag, item.serial_number, item.manufacturer, item.model_name, location].join(' ').toLowerCase();
     if (!terms.every(term => searchable.includes(term))) return [];
-    const details = [resourceQuantityLabel(item.quantity, item.unit_label), item.resource_type_name, tag, equipmentMaintenanceSummary(item)];
+    const maintenance = equipmentMaintenanceSummary(item, campus?.format_locale ?? catalogue.school?.operating_locale);
+    const details = [resourceQuantityLabel(item.quantity, item.unit_label), item.resource_type_name, tag, maintenance];
     const shortLocation = place?.campus_id === item.campus_id ? place.name : item.space_id ? 'Room unavailable' : 'Campus inventory';
-    return [{ item, location, shortLocation, campusName: campus?.name, detail: [details.filter(Boolean).join(' · '), location].join('\n') }];
+    return [{ item, location, shortLocation, maintenance, campusName: campus?.name, detail: [details.filter(Boolean).join(' · '), location].join('\n') }];
   });
 }
 

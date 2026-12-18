@@ -325,8 +325,8 @@ All 2,430 mobile tests, both type checks, standard build compatibility
 revision 676, three exports and web validation passed. Three authenticated
 browser flows passed at 320, 393 and 1,024 pixels; the displayed screenshots
 were inspected. The initial browser harness and resident fixture failures
-are retained separately. Assigned-class wording has source and type coverage;
-its new rendered acceptance remains outstanding. Simulation remains excluded.
+are retained separately. The final ordinary review below supersedes the earlier
+assigned-class rendered acceptance gap. Simulation remains excluded.
 
 ### Current acceptance checkpoint, 18 December 2026
 
@@ -345,11 +345,66 @@ workshops. The vocational test needed its display assertion updated for the
 approved unpadded hour. Its saved scheduling zone and instants were checked.
 Previous migration, cross-midnight and Android receipts retain their original
 revision scope. The current iOS runtime is unavailable because `simctl` is
-absent. The rendered coaching register and the remaining regional presentation
-and source-candidate audit are still open. The [acceptance matrix, logs and
+absent. The final ordinary review closes the rendered coaching register,
+regional presentation and source-candidate audit. The [acceptance matrix, logs and
 captures](../artifacts/beta-polish-local/international-operations/final-acceptance/acceptance-matrix.json)
 identify each case and its evidence. The 8082 tester preview returned HTTP 200;
 production and device installation were outside this checkpoint.
+
+
+### Final ordinary international setup review
+
+The [final review receipt](../artifacts/beta-polish-local/international-operations/final-ordinary-review/verification.json)
+links the two synthetic acceptance rounds, all eight agreed cases, measured
+interactions, screenshots and exact prior receipts. All 24 in-scope checklist
+items have acceptance evidence. The source-map disposition distinguishes
+resolved issues, retained legitimate rules, classified domain references and
+deferred capabilities. File-level classifications do not claim exhaustive
+independent branch coverage.
+
+The assigned teacher now receives the dated primary campus only after the
+existing class responsibility filter. The screen reads the matching campus
+preferences, inherits institution wording when unplaced and rejects a
+mismatched scoped response. The current browser observed the approved room,
+subject and period terms, checked its selected date input locale, inspected
+the exact two-person roster, reloaded, rejected another teacher's class read
+and verified a placement change. The same fixture submitted real attendance
+and a guardian read the linked learner's accepted mark after reload. The
+unlinked learner read was hidden with 404.
+
+Equipment lists and the editor now honor the item's campus regional format.
+The actual UI showed Feb 29 and Aug 24 in US format and retained the original
+ISO civil dates. No new schema change was required in the final slice.
+
+The fresh US tutoring and Australian vocational founders each completed 18
+observed browser actions through their first saved group and reload. The
+scripted elapsed times were 9.5 and 10.6 seconds, including screenshot work.
+The mixed founder created an actual class and programme after intentional
+draft resumption, Back and exact retry; the full founder and returning sequence
+recorded 48 control events in approximately 38 seconds. The school, coaching,
+vocational, programme/campus and offline reviews explicitly identify API
+fixture preparation and rendered operations. They verify actual stored rosters,
+publication, dates, corrections and stable evidence. Repeated controls were
+account changes, deliberate recovery and user-initiated resets; the offline
+script recorded two exact sync attempts around deliberately lost acceptance.
+These are synthetic observations, not human task completion measurements.
+
+The final slice passed 21 focused backend tests, all 2,431 mobile tests,
+both type checks, the ordinary backend build at compatibility revision 677,
+three platform exports and web validation. Twelve ordinary browser test runs
+passed, covering ten distinct scenarios and two measured reruns. The artifact
+contains 225 screenshots including retained diagnostics; mobile and wide
+captures in both appearances were inspected. No blocking horizontal overflow
+or primary-action overlap was observed. Chromium may render native date inputs
+according to browser/OS settings even though the approved locale is passed
+as the control language; the application review and readback use the approved
+regional format. Earlier platform and domain receipts retain their actual scope.
+
+The iOS simulator is unavailable locally; prior bounded Android runtime and
+current exports are retained. Synthetic acceptance is the engineering checkpoint.
+Institutional pilot feedback, interface translation, production/store acceptance
+and Simulation remain separate. No production deployment or iPhone installation
+was performed for this goal.
 
 
 Two authenticated localhost reviews used fictional workspaces and an independent

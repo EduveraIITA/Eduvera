@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/temporary-final-ordinary-review-coaching.test.ts (1 test) 19665ms
+   ✓ ordinary acceptance coaching  19664ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  10:09:43
+   Duration  19.83s (transform 547ms, setup 0ms, collect 9ms, tests 19.66s, environment 0ms, prepare 45ms)

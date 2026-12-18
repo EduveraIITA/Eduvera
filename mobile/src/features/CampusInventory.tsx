@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import type { CampusResourceType, InstitutionCampus, InstitutionSetup } from '../../../packages/contracts/src/institution';
-import { equipmentCatalogueRows, equipmentMaintenanceSummary, equipmentIcon, resourceTypeRows } from '../lib/equipment-details';
+import { equipmentCatalogueRows, equipmentIcon, resourceTypeRows } from '../lib/equipment-details';
 import type { useNativePendingAction } from '../lib/native-pending-action';
 import { useApi } from '../lib/query';
 import { countLabel, resourceQuantityLabel, resourceTagLabel, workspaceStatusLabel } from '../lib/workspace-labels';
@@ -42,8 +42,7 @@ function EquipmentList({ rows, locked, onEdit, campus }: {
   rows: ReturnType<typeof equipmentCatalogueRows>; locked: boolean; onEdit(id: string): void; campus?: InstitutionCampus;
 }) {
   const { colors } = useTheme();
-  return <ListGroup inset borderless>{rows.map(({ item, location, shortLocation, campusName }, index) => {
-    const maintenance = equipmentMaintenanceSummary(item);
+  return <ListGroup inset borderless>{rows.map(({ item, location, shortLocation, campusName, maintenance }, index) => {
     const pooled = item.tracking_mode === 'pooled';
     const trackingLabel = pooled ? resourceQuantityLabel(item.quantity, item.unit_label) : resourceTagLabel(item.asset_tag);
     const needsAttention = item.state === 'unavailable';

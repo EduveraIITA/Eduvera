@@ -1,0 +1,788 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "name": "01-purpose",
+      "width": 320,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "01-purpose",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "01-purpose",
+      "width": 1024,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "01-purpose",
+      "width": 320,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "01-purpose",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "01-purpose",
+      "width": 1024,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "02-institution",
+      "width": 320,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "02-institution",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "02-institution",
+      "width": 1024,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "02-institution",
+      "width": 320,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "02-institution",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "02-institution",
+      "width": 1024,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "03-mixed-learning",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "03-mixed-learning",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "04-review-resumed",
+      "width": 320,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "04-review-resumed",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "04-review-resumed",
+      "width": 1024,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "04-review-resumed",
+      "width": 320,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "04-review-resumed",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "04-review-resumed",
+      "width": 1024,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "05-unknown-outcome",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "05-unknown-outcome",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "06-mixed-academic-start",
+      "width": 320,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "06-mixed-academic-start",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "06-mixed-academic-start",
+      "width": 1024,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "06-mixed-academic-start",
+      "width": 320,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "06-mixed-academic-start",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "06-mixed-academic-start",
+      "width": 1024,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "07-school-class",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "07-school-class",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "08-university-programme",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "08-university-programme",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "09-switched-workspace",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "09-switched-workspace",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "10-returned-mixed-workspace",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "10-returned-mixed-workspace",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "11-neutral-vocabulary-restored",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "11-neutral-vocabulary-restored",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "12-former-admin",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "12-former-admin",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "13-temporary-error",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "13-temporary-error",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": 0
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "interactions": [
+    {
+      "type": "change",
+      "label": "Email",
+      "elapsedMs": 1035,
+      "route": "/signup"
+    },
+    {
+      "type": "change",
+      "label": "Password",
+      "elapsedMs": 1098,
+      "route": "/signup"
+    },
+    {
+      "type": "click",
+      "label": "Create account",
+      "elapsedMs": 1099,
+      "route": "/signup"
+    },
+    {
+      "type": "click",
+      "label": "Teaching & assessmentSet classroom work and track progress.",
+      "elapsedMs": 4982,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Continue · 3 selected",
+      "elapsedMs": 5014,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Start with assignments",
+      "elapsedMs": 5064,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "change",
+      "label": "Choose laterAfghanistanÅland IslandsAlbaniaAlgeriaAmerican SamoaAndorraAngolaAnguillaAntarcticaAntig",
+      "elapsedMs": 5155,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "change",
+      "label": "Decide laterOn-siteOnlineHybrid",
+      "elapsedMs": 5162,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "change",
+      "label": "Institution name",
+      "elapsedMs": 5197,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Use Europe/London",
+      "elapsedMs": 5198,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Continue",
+      "elapsedMs": 8280,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "School",
+      "elapsedMs": 8348,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "College or university",
+      "elapsedMs": 8381,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Use your own terms",
+      "elapsedMs": 8415,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "change",
+      "label": "Subject or module",
+      "elapsedMs": 8876,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Save for later",
+      "elapsedMs": 9413,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "change",
+      "label": "Email or username",
+      "elapsedMs": 10475,
+      "route": "/login"
+    },
+    {
+      "type": "change",
+      "label": "Password",
+      "elapsedMs": 10524,
+      "route": "/login"
+    },
+    {
+      "type": "click",
+      "label": "Sign in",
+      "elapsedMs": 10525,
+      "route": "/login"
+    },
+    {
+      "type": "click",
+      "label": "Continue",
+      "elapsedMs": 10724,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Use your own terms",
+      "elapsedMs": 10757,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Review setup",
+      "elapsedMs": 11008,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Back to Learning setup",
+      "elapsedMs": 11040,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Use your own terms",
+      "elapsedMs": 11074,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Review setup",
+      "elapsedMs": 11324,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Your academic terms",
+      "elapsedMs": 11357,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Set up academics first",
+      "elapsedMs": 14125,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Retry the same save",
+      "elapsedMs": 15141,
+      "route": "/onboarding/start"
+    },
+    {
+      "type": "click",
+      "label": "Add a classSet up a year group, section and optional homeroom.",
+      "elapsedMs": 18195,
+      "route": "/more/setup/institution/academics"
+    },
+    {
+      "type": "change",
+      "label": "Academic year",
+      "elapsedMs": 18236,
+      "route": "/more/setup/institution/academics"
+    },
+    {
+      "type": "change",
+      "label": "Grade or year group",
+      "elapsedMs": 18241,
+      "route": "/more/setup/institution/academics"
+    },
+    {
+      "type": "change",
+      "label": "Section",
+      "elapsedMs": 18273,
+      "route": "/more/setup/institution/academics"
+    },
+    {
+      "type": "click",
+      "label": "Save class",
+      "elapsedMs": 18274,
+      "route": "/more/setup/institution/academics"
+    },
+    {
+      "type": "click",
+      "label": "Add ProgrammeOrganise courses around a qualification or area of study.",
+      "elapsedMs": 20376,
+      "route": "/more/setup/institution/academics"
+    },
+    {
+      "type": "change",
+      "label": "Programme name",
+      "elapsedMs": 21175,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "change",
+      "label": "Programme code",
+      "elapsedMs": 21207,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Review programme",
+      "elapsedMs": 21208,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Save programme",
+      "elapsedMs": 21240,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "change",
+      "label": "Email or username",
+      "elapsedMs": 24099,
+      "route": "/login"
+    },
+    {
+      "type": "change",
+      "label": "Password",
+      "elapsedMs": 24165,
+      "route": "/login"
+    },
+    {
+      "type": "click",
+      "label": "Sign in",
+      "elapsedMs": 24166,
+      "route": "/login"
+    },
+    {
+      "type": "click",
+      "label": "Horizon College",
+      "elapsedMs": 25234,
+      "route": "/more/account/campuses"
+    },
+    {
+      "type": "click",
+      "label": "Méridien 学習 Campus",
+      "elapsedMs": 28869,
+      "route": "/more/account/campuses"
+    },
+    {
+      "type": "click",
+      "label": "Learning setup and terminology",
+      "elapsedMs": 31580,
+      "route": "/more/setup/institution"
+    },
+    {
+      "type": "click",
+      "label": "Use your own terms",
+      "elapsedMs": 31615,
+      "route": "/more/setup/institution"
+    },
+    {
+      "type": "change",
+      "label": "Subject or module",
+      "elapsedMs": 31697,
+      "route": "/more/setup/institution"
+    },
+    {
+      "type": "click",
+      "label": "Save institution settings",
+      "elapsedMs": 31863,
+      "route": "/more/setup/institution"
+    },
+    {
+      "type": "click",
+      "label": "Try again",
+      "elapsedMs": 37413,
+      "route": "/more/setup/institution/academics"
+    }
+  ],
+  "navigations": [
+    {
+      "route": "/signup",
+      "elapsedMs": 132
+    },
+    {
+      "route": "/signup",
+      "elapsedMs": 544
+    },
+    {
+      "route": "/onboarding/start",
+      "elapsedMs": 1344
+    },
+    {
+      "route": "/onboarding/start",
+      "elapsedMs": 4988
+    },
+    {
+      "route": "/onboarding/start",
+      "elapsedMs": 5037
+    },
+    {
+      "route": "/onboarding/start",
+      "elapsedMs": 5123
+    },
+    {
+      "route": "/today",
+      "elapsedMs": 9491
+    },
+    {
+      "route": "/today",
+      "elapsedMs": 9493
+    },
+    {
+      "route": "/login",
+      "elapsedMs": 9568
+    },
+    {
+      "route": "/login",
+      "elapsedMs": 9980
+    },
+    {
+      "route": "/onboarding/start",
+      "elapsedMs": 10612
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 15198
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 15200
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 18217
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 18497
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 19489
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 19861
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 19886
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 20403
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 21802
+    },
+    {
+      "route": "/login",
+      "elapsedMs": 23204
+    },
+    {
+      "route": "/login",
+      "elapsedMs": 23607
+    },
+    {
+      "route": "/more/account/campuses",
+      "elapsedMs": 24284
+    },
+    {
+      "route": "/more/account/campuses",
+      "elapsedMs": 24288
+    },
+    {
+      "route": "/more/account/campuses",
+      "elapsedMs": 24333
+    },
+    {
+      "route": "/more/account/campuses",
+      "elapsedMs": 24707
+    },
+    {
+      "route": "/more/account/campuses",
+      "elapsedMs": 24744
+    },
+    {
+      "route": "/more/account/campuses",
+      "elapsedMs": 25305
+    },
+    {
+      "route": "/more/account/campuses",
+      "elapsedMs": 25676
+    },
+    {
+      "route": "/more/account/campuses",
+      "elapsedMs": 25711
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 27104
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 27481
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 27517
+    },
+    {
+      "route": "/more/account/campuses",
+      "elapsedMs": 27983
+    },
+    {
+      "route": "/more/account/campuses",
+      "elapsedMs": 28347
+    },
+    {
+      "route": "/more/account/campuses",
+      "elapsedMs": 28378
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 28941
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 29312
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 29352
+    },
+    {
+      "route": "/more/setup/institution",
+      "elapsedMs": 30718
+    },
+    {
+      "route": "/more/setup/institution",
+      "elapsedMs": 31080
+    },
+    {
+      "route": "/more/setup/institution",
+      "elapsedMs": 31106
+    },
+    {
+      "route": "/more/setup/institution",
+      "elapsedMs": 31925
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 31952
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 32320
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 32349
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 33870
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 34236
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 34271
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 35643
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 36012
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 36062
+    }
+  ],
+  "measurement": "Synthetic browser actions with API fixture setup identified separately; elapsed includes automation and screenshots.",
+  "mixed": {
+    "country": "GB",
+    "locale": "en-GB",
+    "explicitZone": "Europe/London",
+    "deviceZoneAfterResume": "America/Los_Angeles",
+    "firstSetupRevision": 3,
+    "reviewBackPreservedDraft": true,
+    "draftPrivate": true,
+    "nonLatinNameRetained": true,
+    "customTermsRetained": true,
+    "exactRetry": true,
+    "routesAfterRetry": "/more/setup/institution/academics",
+    "elapsedSeconds": 18,
+    "firstSchoolClass": true,
+    "firstUniversityProgramme": true
+  },
+  "returning": {
+    "switchUsedWorkspaceChooser": true,
+    "otherInstitutionReadDenied": true,
+    "terminologyResetInSettings": true,
+    "approvedPreferencesRemainAvailableAsStaff": true,
+    "administrativeControlsRemovedAfterReload": true,
+    "explicitDenialAndTemporaryRecovery": true
+  },
+  "elapsedMs": 37596,
+  "interactionCount": 48,
+  "navigationCount": 52
+}

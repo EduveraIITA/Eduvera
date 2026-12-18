@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/temporary-final-ordinary-review-vocational.test.ts (1 test) 42305ms
+   ✓ ordinary acceptance vocational  42304ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  10:10:03
+   Duration  42.62s (transform 773ms, setup 0ms, collect 19ms, tests 42.30s, environment 0ms, prepare 81ms)

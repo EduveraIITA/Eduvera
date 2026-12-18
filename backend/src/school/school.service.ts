@@ -1,5 +1,5 @@
 import { subjectAttendanceAttended } from "../attendance/subject-attendance-decision.js";
-import { primaryClassCampus } from "../common/class-campus-view.js";
+import { classCampuses, primaryClassCampus } from "../common/class-campus-view.js";
 import { sameTeachingCalendar } from "../common/academic-teaching-periods.js";
 import { bellPreferenceAdmits, bellPreferencesFor, changeBellPreferences, readBellPreferences } from './bell-preferences.js';
 import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
@@ -2460,15 +2460,18 @@ export class SchoolService {
     const classes = await attendanceWorkspace(this.db, membership.school_id, user.id, membership.role, date);
     const allowed = new Set(classSectionIds);
     const recordable = new Set(recordableClassSectionIds);
+    const visible = classes.filter((item) => allowed.has(item.class_section_id));
+    const campuses = await classCampuses(this.db, membership.school_id, date, visible.map(item => item.class_section_id));
     return {
       date,
-      classes: classes.filter((item) => allowed.has(item.class_section_id)).map((item) => recordable.has(item.class_section_id)
-        ? item
-        : {
-          ...item,
+      classes: visible.map((item) => ({
+        ...item,
+        campus_id: campuses.get(item.class_section_id) ?? null,
+        ...(recordable.has(item.class_section_id) ? {} : {
           can_mark: false,
           availability_reason: "Your current class responsibility allows viewing this register, but not recording attendance.",
         }),
+      })),
     };
   }
 

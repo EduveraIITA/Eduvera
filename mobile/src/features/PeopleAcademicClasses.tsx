@@ -8,7 +8,7 @@ import { useSession } from '../auth/SessionProvider';
 import { apiFetch, captureApiContext } from '../lib/api';
 import { useApi } from '../lib/query';
 import type { InstitutionPresentation } from '../../../packages/contracts/src/institution-first-setup';
-import { academicDisplayContext, academicSetupTerms, institutionPresentationPath } from '../lib/academic-setup-entry';
+import { academicDisplayContext, academicSetupTerms, campusPresentationPath, institutionPresentationPath } from '../lib/academic-setup-entry';
 import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { nativeCalendarDay, nativeCalendarShiftDay } from '../lib/native-calendar';
 import { academicCatalogueUuid } from '../lib/people-academic-catalogue';
@@ -39,9 +39,9 @@ export function PeopleAcademicClasses(props: Props) {
 }
 
 function AcademicClassesWorkspace({ href, onNavigate, schoolId, today, route, canSeeTimetable }: Props & { schoolId: string; today: string; route: NonNullable<ReturnType<typeof assignedAcademicClassRoute>>; canSeeTimetable: boolean }) {
-  const { locale } = useInstitutionCalendarPreferences(schoolId);
   const { environment } = useSession(), scope = { schoolId, mode: environment.mode, namespaceId: environment.namespace_id ?? null }, path = assignedAcademicClassesPath(route.date), home = useApi<AssignedAcademicClasses>(path), valid = home.isSuccess && !home.isError && assignedAcademicClassesMatch(home.data, scope, route.date);
   const classes = valid ? home.data.classes : [], selected = classes.find(item => item.class_section_id === route.classId), updatesPath = `/api/v1/areas/people/classes/updates/?${new URLSearchParams({ date: route.date })}`, updates = useApi<{ results: AcademicClassUpdate[] }>(valid && classes.length > 0 ? updatesPath : null, { staleTime: 20_000 });
+  const { locale } = useInstitutionCalendarPreferences(schoolId, selected?.campus_id ?? undefined);
   const day = useApi<TeacherDay>(valid && classes.length > 0 && canSeeTimetable ? `/api/v1/day-plans/teacher?${new URLSearchParams({ school_id: schoolId, date: route.date })}` : null);
   const dayValid = day.isSuccess && day.data.date === route.date, [search, setSearch] = useState(''), [page, setPage] = useState(1), filtered = classes.filter(item => `${item.class_name} ${item.subjects?.join(' ') ?? ''}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())), pages = Math.max(1, Math.ceil(filtered.length / 20)), currentPage = Math.min(page, pages);
   const changeDate = (date: string) => onNavigate(peopleAcademicHref(href, { date }));
@@ -61,8 +61,9 @@ function AcademicClassesWorkspace({ href, onNavigate, schoolId, today, route, ca
 }
 
 function AcademicClassDetail({ href, onNavigate, schoolId, selected, route, canSeeTimetable, updates, updatesPending, updatesError, onRefreshUpdates, day, dayPending, dayError, updatesPath }: Props & { schoolId: string; selected: TeacherClassSummary; route: NonNullable<ReturnType<typeof assignedAcademicClassRoute>>; canSeeTimetable: boolean; updates?: AcademicClassUpdate[]; updatesPending: boolean; updatesError?: string; onRefreshUpdates: () => void; updatesPath: string; day?: TeacherDay; dayPending: boolean; dayError?: string }) {
-  const presentation = useApi<InstitutionPresentation>(institutionPresentationPath(schoolId));
-  const terms = presentation.isSuccess && !presentation.isError ? academicSetupTerms(academicDisplayContext(presentation.data, schoolId)) : undefined;
+  const campusId = selected.campus_id ?? undefined;
+  const presentation = useApi<InstitutionPresentation>(campusId ? campusPresentationPath(schoolId, campusId) : institutionPresentationPath(schoolId));
+  const terms = presentation.isSuccess && !presentation.isError ? academicSetupTerms(academicDisplayContext(presentation.data, schoolId, campusId)) : undefined;
   const roster = useApi<TeacherAttendanceResponse>(assignedAcademicClassesPath(route.date, selected.class_section_id)), valid = roster.isSuccess && !roster.isError && assignedAcademicClassMatch(roster.data, schoolId, selected.class_section_id, route.date), detail = valid ? roster.data : undefined;
   const periods = day?.periods.filter(item => item.class_section_id === selected.class_section_id).sort((a, b) => a.period_number - b.period_number) ?? [];
   return <>

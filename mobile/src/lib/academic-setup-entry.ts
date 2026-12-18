@@ -94,9 +94,12 @@ export const institutionPresentationPath = (schoolId: string) =>
 export const campusPresentationPath = (schoolId: string, campusId: string) =>
   `${institutionPresentationPath(schoolId)}campuses/${encodeURIComponent(campusId)}/`;
 
-export function academicDisplayContext(response: InstitutionPresentation | undefined, schoolId: string): AcademicDisplayContext | undefined {
+export function academicDisplayContext(response: InstitutionPresentation | undefined, schoolId: string, campusId?: string): AcademicDisplayContext | undefined {
   if (response?.schema_version !== 1 || response.school_id !== schoolId) return undefined;
-  return { education_modes: response.education_modes, operating_locale: response.locale, terminology: response.terminology,
+  if (campusId && (response.campus_terminology?.campus_id !== campusId || response.campus_format?.campus_id !== campusId)) return undefined;
+  return { education_modes: response.education_modes,
+    operating_locale: campusId ? response.campus_format!.locale : response.locale,
+    terminology: campusId ? { ...response.terminology, ...response.campus_terminology!.overrides } : response.terminology,
     ...(response.starter_template ? { starter_template: response.starter_template } : {}) };
 }
 

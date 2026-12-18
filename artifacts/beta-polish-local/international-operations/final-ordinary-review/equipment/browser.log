@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/temporary-equipment-review.test.ts (1 test) 8188ms
+   ✓ equipment campus dates retain approved format  8188ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  10:17:55
+   Duration  8.43s (transform 418ms, setup 0ms, collect 12ms, tests 8.19s, environment 0ms, prepare 86ms)

@@ -1,0 +1,318 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "width": 320,
+      "horizontalOverflow": false,
+      "zoneVisible": true
+    },
+    {
+      "width": 393,
+      "horizontalOverflow": false,
+      "zoneVisible": true
+    },
+    {
+      "width": 1024,
+      "horizontalOverflow": false,
+      "zoneVisible": true
+    },
+    {
+      "name": "published",
+      "width": 320,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "published",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "published",
+      "width": 1024,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "published",
+      "width": 320,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "published",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "published",
+      "width": 1024,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "interactions": [
+    {
+      "type": "click",
+      "label": "Add a tutoring groupStart a batch without an academic year.",
+      "elapsedMs": 1273,
+      "route": "/more/setup/institution/academics"
+    },
+    {
+      "type": "change",
+      "label": "Batch name",
+      "elapsedMs": 2119,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Review batch",
+      "elapsedMs": 2119,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Create batch",
+      "elapsedMs": 2167,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Manage group",
+      "elapsedMs": 2409,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Choose instructor",
+      "elapsedMs": 2471,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Meera Offering InstructorCampus person",
+      "elapsedMs": 2585,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Use instructor",
+      "elapsedMs": 2619,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Appoint instructor",
+      "elapsedMs": 2685,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Choose people",
+      "elapsedMs": 2886,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Sana Offering LearnerCampus person",
+      "elapsedMs": 2935,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Use 1 person",
+      "elapsedMs": 2972,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Add learners",
+      "elapsedMs": 3036,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Plan sessions",
+      "elapsedMs": 4136,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Weekly",
+      "elapsedMs": 4287,
+      "route": "/areas/timetable/planning"
+    },
+    {
+      "type": "click",
+      "label": "Repeat without a last date",
+      "elapsedMs": 4576,
+      "route": "/areas/timetable/planning"
+    },
+    {
+      "type": "change",
+      "label": "Joining link · optional",
+      "elapsedMs": 4653,
+      "route": "/areas/timetable/planning"
+    },
+    {
+      "type": "click",
+      "label": "Attendance and responsibility",
+      "elapsedMs": 4686,
+      "route": "/areas/timetable/planning"
+    },
+    {
+      "type": "click",
+      "label": "Participant register",
+      "elapsedMs": 4719,
+      "route": "/areas/timetable/planning"
+    },
+    {
+      "type": "click",
+      "label": "Review draft",
+      "elapsedMs": 5086,
+      "route": "/areas/timetable/planning"
+    },
+    {
+      "type": "click",
+      "label": "Save activity draft",
+      "elapsedMs": 5152,
+      "route": "/areas/timetable/planning"
+    },
+    {
+      "type": "click",
+      "label": "Review publication",
+      "elapsedMs": 5351,
+      "route": "/areas/timetable/planning"
+    },
+    {
+      "type": "click",
+      "label": "Confirm and publish activity",
+      "elapsedMs": 5386,
+      "route": "/areas/timetable/planning"
+    },
+    {
+      "type": "click",
+      "label": "Evening maths coaching0:00 – 23:59\n0 of 1 recordedNot recorded",
+      "elapsedMs": 12221,
+      "route": "/areas/attendance/registers"
+    },
+    {
+      "type": "click",
+      "label": "Sana Offering Learner: Present",
+      "elapsedMs": 12353,
+      "route": "/areas/attendance/registers"
+    },
+    {
+      "type": "click",
+      "label": "Submit register",
+      "elapsedMs": 12416,
+      "route": "/areas/attendance/registers"
+    }
+  ],
+  "navigations": [
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 343
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 766
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 806
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 1302
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 2303
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 2437
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 3248
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 3629
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 3661
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 4163
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 5304
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 7926
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 11296
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 11704
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 11739
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 12255
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 12743
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 13122
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 13165
+    }
+  ],
+  "measurement": "Synthetic browser actions with API fixture setup identified separately; elapsed includes automation and screenshots.",
+  "result": {
+    "viewerZone": "Pacific/Honolulu",
+    "institutionZone": "UTC",
+    "scheduledZone": "UTC",
+    "civilDate": "2026-12-18",
+    "utcStart": "2026-12-18T00:00:00.000Z",
+    "published": true,
+    "withRoom": false,
+    "courseContext": false,
+    "classes": 0,
+    "terms": 0,
+    "learnerJoiningLinkVisible": true,
+    "unlistedLearnerCanSeeWorkshop": false,
+    "recurrence": "weekly",
+    "openEnded": true,
+    "submittedRegister": "submitted",
+    "registerRevision": 1,
+    "recorded": 1
+  },
+  "elapsedMs": 13653,
+  "interactionCount": 26,
+  "navigationCount": 19
+}

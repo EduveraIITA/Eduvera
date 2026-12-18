@@ -1,0 +1,20 @@
+
+> thatcampus-node-backend@1.0.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+../.runtime/elective-verification/final-ordinary-review/vocational.mts(72,26): error TS2304: Cannot find name 'Element'.
+../.runtime/elective-verification/final-ordinary-review/vocational.mts(76,29): error TS2304: Cannot find name 'HTMLInputElement'.
+../.runtime/elective-verification/final-ordinary-review/vocational.mts(78,7): error TS2584: Cannot find name 'document'. Do you need to change your target library? Try changing the 'lib' compiler option to include 'dom'.
+../.runtime/elective-verification/final-ordinary-review/vocational.mts(78,41): error TS7006: Parameter 'e' implicitly has an 'any' type.
+../.runtime/elective-verification/final-ordinary-review/vocational.mts(78,81): error TS2304: Cannot find name 'Element'.
+../.runtime/elective-verification/final-ordinary-review/vocational.mts(78,136): error TS2304: Cannot find name 'window'.
+../.runtime/elective-verification/final-ordinary-review/vocational.mts(79,7): error TS2584: Cannot find name 'document'. Do you need to change your target library? Try changing the 'lib' compiler option to include 'dom'.
+../.runtime/elective-verification/final-ordinary-review/vocational.mts(79,42): error TS7006: Parameter 'e' implicitly has an 'any' type.
+../.runtime/elective-verification/final-ordinary-review/vocational.mts(79,82): error TS2304: Cannot find name 'Element'.
+../.runtime/elective-verification/final-ordinary-review/vocational.mts(79,137): error TS2304: Cannot find name 'window'.
+../.runtime/elective-verification/final-ordinary-review/vocational.mts(163,50): error TS2584: Cannot find name 'document'. Do you need to change your target library? Try changing the 'lib' compiler option to include 'dom'.
+../.runtime/elective-verification/final-ordinary-review/vocational.mts(163,90): error TS2304: Cannot find name 'window'.
+../.runtime/elective-verification/final-ordinary-review/vocational.mts(183,38): error TS2584: Cannot find name 'document'. Do you need to change your target library? Try changing the 'lib' compiler option to include 'dom'.
+../.runtime/elective-verification/final-ordinary-review/vocational.mts(183,76): error TS2304: Cannot find name 'innerWidth'.
+test/temporary-final-ordinary-review-vocational.test.ts(2,65): error TS5097: An import path can only end with a '.mts' extension when 'allowImportingTsExtensions' is enabled.
+test/temporary-final-ordinary-review-vocational.test.ts(2,65): error TS6059: File '/Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/elective-verification/final-ordinary-review/vocational.mts' is not under 'rootDir' '/Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend'. 'rootDir' is expected to contain all source files.

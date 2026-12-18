@@ -28,6 +28,7 @@ export interface TeacherClassSummary {
   subject_name?: string;
   period_number?: number;
   class_section_id: string;
+  campus_id?: string | null;
   class_name: string;
   grade: string;
   section: string;

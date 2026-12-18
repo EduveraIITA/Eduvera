@@ -1,0 +1,346 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "name": "01-submit-attendance",
+      "width": 320,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "01-submit-attendance",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "01-submit-attendance",
+      "width": 1024,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "01-submit-attendance",
+      "width": 320,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "01-submit-attendance",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "01-submit-attendance",
+      "width": 1024,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "02-correction",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "02-correction",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "03-history",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "03-history",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "04-review-exception",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "04-review-exception",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "05-exception-register",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "05-exception-register",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "06-calendar-after-week-start",
+      "width": 320,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "06-calendar-after-week-start",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "06-calendar-after-week-start",
+      "width": 1024,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "06-calendar-after-week-start",
+      "width": 320,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "06-calendar-after-week-start",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "06-calendar-after-week-start",
+      "width": 1024,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "interactions": [
+    {
+      "type": "click",
+      "label": "Riley Wren: Present",
+      "elapsedMs": 1707,
+      "route": "/areas/attendance/registers"
+    },
+    {
+      "type": "click",
+      "label": "Submit register",
+      "elapsedMs": 5125,
+      "route": "/areas/attendance/registers"
+    },
+    {
+      "type": "click",
+      "label": "Riley Wren, Roll 1 · START-299F218C8F6B, Present",
+      "elapsedMs": 6372,
+      "route": "/areas/attendance/registers"
+    },
+    {
+      "type": "click",
+      "label": "Riley Wren: Absent",
+      "elapsedMs": 6405,
+      "route": "/areas/attendance/registers"
+    },
+    {
+      "type": "change",
+      "label": "Correction reason",
+      "elapsedMs": 6686,
+      "route": "/areas/attendance/registers"
+    },
+    {
+      "type": "click",
+      "label": "Submit correction",
+      "elapsedMs": 7751,
+      "route": "/areas/attendance/registers"
+    },
+    {
+      "type": "click",
+      "label": "History",
+      "elapsedMs": 9539,
+      "route": "/areas/attendance/registers"
+    },
+    {
+      "type": "change",
+      "label": "Closure name",
+      "elapsedMs": 11609,
+      "route": "/areas/timetable/planning/settings"
+    },
+    {
+      "type": "change",
+      "label": "Reason",
+      "elapsedMs": 11652,
+      "route": "/areas/timetable/planning/settings"
+    },
+    {
+      "type": "click",
+      "label": "Review closure",
+      "elapsedMs": 11653,
+      "route": "/areas/timetable/planning/settings"
+    },
+    {
+      "type": "click",
+      "label": "Publish closure",
+      "elapsedMs": 12769,
+      "route": "/areas/timetable/planning/settings"
+    },
+    {
+      "type": "click",
+      "label": "Save institution settings",
+      "elapsedMs": 16879,
+      "route": "/more/setup/institution"
+    }
+  ],
+  "navigations": [
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 791
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 1210
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 1257
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 5492
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 5859
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 5888
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 8592
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 8976
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 9008
+    },
+    {
+      "route": "/areas/timetable/planning/settings",
+      "elapsedMs": 10733
+    },
+    {
+      "route": "/areas/timetable/planning/settings",
+      "elapsedMs": 11103
+    },
+    {
+      "route": "/areas/timetable/planning/settings",
+      "elapsedMs": 11130
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 12954
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 13316
+    },
+    {
+      "route": "/areas/attendance/registers",
+      "elapsedMs": 13344
+    },
+    {
+      "route": "/areas/calendar",
+      "elapsedMs": 14873
+    },
+    {
+      "route": "/areas/calendar",
+      "elapsedMs": 15244
+    },
+    {
+      "route": "/areas/calendar",
+      "elapsedMs": 15274
+    },
+    {
+      "route": "/more/setup/institution",
+      "elapsedMs": 15918
+    },
+    {
+      "route": "/more/setup/institution",
+      "elapsedMs": 16327
+    },
+    {
+      "route": "/more/setup/institution",
+      "elapsedMs": 16362
+    },
+    {
+      "route": "/more/setup/institution",
+      "elapsedMs": 17297
+    },
+    {
+      "route": "/areas/calendar",
+      "elapsedMs": 17313
+    },
+    {
+      "route": "/areas/calendar",
+      "elapsedMs": 17690
+    },
+    {
+      "route": "/areas/calendar",
+      "elapsedMs": 17718
+    }
+  ],
+  "measurement": "Synthetic browser actions with API fixture setup identified separately; elapsed includes automation and screenshots.",
+  "founder": {
+    "newAccount": true,
+    "country": "AU",
+    "clock": "Australia/Perth",
+    "academicYear": "2026",
+    "termReused": true,
+    "exactEnrolment": true,
+    "setupRetryPreservedResources": true,
+    "mechanism": "ordinary authenticated HTTP through account, setup, catalogue and first Attendance owners"
+  },
+  "register": {
+    "date": "2026-12-18",
+    "submissionHttp": 200,
+    "correctionHttp": 200,
+    "requiresReason": true,
+    "retainedHistory": [
+      "mark and submission revision 1",
+      "correction revision 2"
+    ],
+    "authoritativeMark": "absent"
+  },
+  "teachingDayException": {
+    "date": "2026-12-25",
+    "closureHttp": 201,
+    "registerPreventsCapture": true,
+    "periodsBefore": 1,
+    "periodsAfter": 0,
+    "messageBefore": "Attendance opens on the selected date.",
+    "messageAfter": "No attendance is required because this class has no scheduled lesson."
+  },
+  "weekStart": {
+    "before": "Monday 30 November 2026, Outside selected month; select to load dates",
+    "after": "Saturday 28 November 2026, Outside selected month; select to load dates",
+    "selectedDate": "2026-12-18",
+    "selectedDateUnchanged": true,
+    "correctedAttendanceUnchanged": true,
+    "preferenceSavedAfterSignIn": true
+  },
+  "elapsedMs": 21987,
+  "interactionCount": 12,
+  "navigationCount": 25
+}

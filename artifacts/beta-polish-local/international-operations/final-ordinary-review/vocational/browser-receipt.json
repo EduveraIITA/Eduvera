@@ -1,0 +1,255 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "width": 320,
+      "horizontalOverflow": false,
+      "zoneVisible": true
+    },
+    {
+      "width": 393,
+      "horizontalOverflow": false,
+      "zoneVisible": true
+    },
+    {
+      "width": 1024,
+      "horizontalOverflow": false,
+      "zoneVisible": true
+    },
+    {
+      "name": "published",
+      "width": 320,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "published",
+      "width": 393,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "published",
+      "width": 1024,
+      "colorScheme": "light",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "published",
+      "width": 320,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "published",
+      "width": 393,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    },
+    {
+      "name": "published",
+      "width": 1024,
+      "colorScheme": "dark",
+      "horizontalOverflow": false
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "interactions": [
+    {
+      "type": "click",
+      "label": "Add a workshop or training groupStart with a named group and add its people later.",
+      "elapsedMs": 6252,
+      "route": "/more/setup/institution/academics"
+    },
+    {
+      "type": "change",
+      "label": "Workshop name",
+      "elapsedMs": 7549,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Review workshop",
+      "elapsedMs": 7569,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Create workshop",
+      "elapsedMs": 7665,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Manage group",
+      "elapsedMs": 8315,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Choose instructor",
+      "elapsedMs": 8381,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Meera Offering InstructorCampus person",
+      "elapsedMs": 8501,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Use instructor",
+      "elapsedMs": 8603,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Appoint instructor",
+      "elapsedMs": 8698,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Choose people",
+      "elapsedMs": 9031,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Sana Offering LearnerCampus person",
+      "elapsedMs": 9080,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Use 1 person",
+      "elapsedMs": 9134,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Add learners",
+      "elapsedMs": 9275,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "click",
+      "label": "Plan sessions",
+      "elapsedMs": 11731,
+      "route": "/areas/messages/assignments"
+    },
+    {
+      "type": "change",
+      "label": "Joining link · optional",
+      "elapsedMs": 12962,
+      "route": "/areas/timetable/planning"
+    },
+    {
+      "type": "click",
+      "label": "Review draft",
+      "elapsedMs": 14831,
+      "route": "/areas/timetable/planning"
+    },
+    {
+      "type": "click",
+      "label": "Save activity draft",
+      "elapsedMs": 14962,
+      "route": "/areas/timetable/planning"
+    },
+    {
+      "type": "click",
+      "label": "Review publication",
+      "elapsedMs": 15805,
+      "route": "/areas/timetable/planning"
+    },
+    {
+      "type": "click",
+      "label": "Confirm and publish activity",
+      "elapsedMs": 15845,
+      "route": "/areas/timetable/planning"
+    }
+  ],
+  "navigations": [
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 1778
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 2245
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "elapsedMs": 2305
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 6470
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 8170
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 8348
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 9666
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 10114
+    },
+    {
+      "route": "/areas/messages/assignments",
+      "elapsedMs": 10255
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 11757
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 15461
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 17359
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 20438
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 20813
+    },
+    {
+      "route": "/areas/timetable/planning",
+      "elapsedMs": 20844
+    }
+  ],
+  "measurement": "Synthetic browser actions with API fixture setup identified separately; elapsed includes automation and screenshots.",
+  "result": {
+    "viewerZone": "Pacific/Honolulu",
+    "institutionZone": "UTC",
+    "scheduledZone": "Asia/Kathmandu",
+    "civilDate": "2026-12-20",
+    "utcStart": "2026-12-20T03:15:00.000Z",
+    "published": true,
+    "withRoom": false,
+    "courseContext": false,
+    "classes": 0,
+    "terms": 0,
+    "learnerJoiningLinkVisible": true,
+    "unlistedLearnerCanSeeWorkshop": false
+  },
+  "elapsedMs": 21311,
+  "interactionCount": 19,
+  "navigationCount": 15
+}
