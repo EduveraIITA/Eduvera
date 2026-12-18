@@ -1,0 +1,114 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "schoolId": "8f52dca3-0779-403b-aa98-ddd7fac2d47b",
+  "actor": "Vikram Deshmukh",
+  "device": "iPhone 15",
+  "observedVia": "iPhone Mirroring",
+  "checkedAt": "2026-12-18T18:45:10.876Z",
+  "checks": [
+    {
+      "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/facilities/repairs/2d10060c-24a7-4a31-ad2b-5dabb47170b4",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/gate/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/visit-arrangements/?view=upcoming&search=Ritika%20Bendre",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/workspace",
+      "status": 200
+    }
+  ],
+  "repair": {
+    "id": "2d10060c-24a7-4a31-ad2b-5dabb47170b4",
+    "state": "closed",
+    "revision": 4,
+    "verificationNoteObservedOnPhone": "Demo operating check: replacement latch closes securely. Room cleared for the next self-study session."
+  },
+  "visit": {
+    "id": "71d39839-4a35-4846-9a53-01ccd38da1c5",
+    "revision": 1,
+    "title": "Mathematics faculty interview",
+    "person": null,
+    "guest_name": "Ritika Bendre",
+    "guest_label": "Ritika Bendre",
+    "party_size": 1,
+    "starts_at": "2026-12-19T05:40:00.000Z",
+    "ends_at": "2026-12-19T06:30:00.000Z",
+    "schedule_timezone": "Asia/Kolkata",
+    "place": {
+      "id": "86b54fad-11d5-48cc-97db-168305f35bfd",
+      "label": "Administration office",
+      "kind": "office",
+      "campus_label": "Aaroh Learning Centre \u00b7 Nagpur",
+      "location_label": "Aaroh Learning Centre \u00b7 Nagpur \u203a Aaroh Centre \u203a Ground floor \u203a Administration office (ADMIN)",
+      "campus_id": "70785aab-53b4-4f57-b2c0-2c6271dd13bd"
+    },
+    "contact": {
+      "id": "92ec8e7f-f4c0-4c92-95ca-9eee939b53d9",
+      "label": "Vikram Deshmukh",
+      "revision": 2,
+      "avatar_url": ""
+    },
+    "state": "confirmed",
+    "created_at": "2026-12-18T18:43:19.642Z",
+    "updated_at": "2026-12-18T18:43:19.642Z",
+    "cancelled_at": null,
+    "last_movement": null
+  },
+  "workspace": {
+    "localDate": "2026-12-19",
+    "next": [
+      {
+        "title": "Saturday faculty huddle",
+        "starts_at": "2026-12-19T03:30:00.000Z",
+        "ends_at": "2026-12-19T03:50:00.000Z",
+        "href": "/areas/timetable/schedule?date=2026-12-19"
+      },
+      {
+        "title": "Mock-test readiness review",
+        "starts_at": "2026-12-19T07:00:00.000Z",
+        "ends_at": "2026-12-19T07:40:00.000Z",
+        "href": "/areas/timetable/schedule?date=2026-12-19"
+      },
+      {
+        "title": "Learner progress review",
+        "starts_at": "2026-12-19T09:00:00.000Z",
+        "ends_at": "2026-12-19T09:30:00.000Z",
+        "href": "/areas/timetable/schedule?date=2026-12-19"
+      }
+    ],
+    "attention": {
+      "total": 1,
+      "overdue": 0,
+      "due_soon": 0
+    },
+    "completed": [
+      {
+        "title": "Repair verified and closed",
+        "href": "/areas/facilities?repair_id=2d10060c-24a7-4a31-ad2b-5dabb47170b4",
+        "starts_at": "2026-12-18T18:39:21.126Z"
+      }
+    ],
+    "work": [
+      {
+        "title": "Computer testing room network socket intermittently disconnects",
+        "status": "Waiting for Rohan Mehta",
+        "direction": "waiting",
+        "href": "/areas/facilities?repair_id=530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844"
+      },
+      {
+        "title": "Monday revision: work-energy reasoning check",
+        "status": "Submission to review",
+        "direction": "needs_me",
+        "href": "/areas/messages/assignments?scope=class&class_section_id=bda9ed37-1a19-4343-95fd-1a855b49db36&assignment=4442feca-69b8-45ba-a694-b2f3fb5352c8&learner=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+      }
+    ],
+    "counts": {
+      "needs_me": 1,
+      "waiting": 1
+    }
+  },
+  "status": "passed",
+  "logout": 204
+}

@@ -1,0 +1,385 @@
+{
+  "status": "passed",
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "schoolId": "8f52dca3-0779-403b-aa98-ddd7fac2d47b",
+  "date": "2026-12-19",
+  "timezone": "Asia/Kolkata",
+  "startedAt": "2026-12-18T18:37:46.359Z",
+  "checks": [
+    {
+      "endpoint": "/api/v1/auth/native/login/",
+      "method": "POST",
+      "status": 200,
+      "durationMs": 370
+    },
+    {
+      "endpoint": "/api/v1/workspace?projection_only=1",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 702
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/occurrences?from=2026-12-19&until=2026-12-19&projection_only=1",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 568
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/plans?from=2026-12-19&until=2026-12-19",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 113
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/plans",
+      "method": "POST",
+      "status": 201,
+      "durationMs": 290
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/plans/0aa04156-ac41-4e4e-85d9-88140c4f4288",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 96
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/plans/0aa04156-ac41-4e4e-85d9-88140c4f4288/publish",
+      "method": "POST",
+      "status": 200,
+      "durationMs": 1521
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/plans",
+      "method": "POST",
+      "status": 201,
+      "durationMs": 277
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/plans/f2981b25-cf71-4761-bff6-968a0e64b842",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 81
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/plans/f2981b25-cf71-4761-bff6-968a0e64b842/publish",
+      "method": "POST",
+      "status": 200,
+      "durationMs": 1401
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/plans",
+      "method": "POST",
+      "status": 201,
+      "durationMs": 344
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/plans/9a4280bd-d44c-4988-b53e-dfc159e6d888",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 85
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/plans/9a4280bd-d44c-4988-b53e-dfc159e6d888/publish",
+      "method": "POST",
+      "status": 200,
+      "durationMs": 2028
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/occurrences?from=2026-12-19&until=2026-12-19&projection_only=1",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 762
+    },
+    {
+      "endpoint": "/api/v1/workspace",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 942
+    },
+    {
+      "endpoint": "/api/v1/auth/native/logout/",
+      "method": "POST",
+      "status": 204,
+      "durationMs": 640
+    }
+  ],
+  "plans": [
+    {
+      "title": "Saturday faculty huddle",
+      "startsAt": "2026-12-19T03:30:00.000Z",
+      "endsAt": "2026-12-19T03:50:00.000Z",
+      "spaceId": "78689a23-2e8b-4e7d-9b0b-89e70ec73503",
+      "personIds": [
+        "92ec8e7f-f4c0-4c92-95ca-9eee939b53d9",
+        "d8dde5cb-383f-4532-afcb-fe63e8e82e45",
+        "5d17e03f-c90d-4f3b-99ad-ba9b6f8c0701",
+        "da6c4abc-f5af-4bc4-ad2b-b799cd5f2eb3",
+        "8bc94a4f-a589-4874-9894-90fdfe7840aa",
+        "4d5a9394-8fa4-4459-9dd5-0f15cbc53c0a",
+        "b3d237f2-c54b-444d-8a29-ef7e05107e58"
+      ],
+      "createKey": "0aa04156-ac41-4e4e-85d9-88140c4f4288",
+      "publishKey": "26c76552-434d-43a1-8fed-c9b7bfae62a5",
+      "id": "0aa04156-ac41-4e4e-85d9-88140c4f4288",
+      "draftRevision": 1,
+      "reviewedRevision": 1,
+      "publishedRevision": 2,
+      "state": "published",
+      "occurrenceId": "5afd5f46-f7c5-5f9a-825c-0e6ad225e7e4",
+      "occurrenceRevision": 1,
+      "today": {
+        "id": "activity-occurrence:5afd5f46-f7c5-5f9a-825c-0e6ad225e7e4",
+        "title": "Saturday faculty huddle",
+        "detail": "Scheduled at Staff room · 7 scheduled people",
+        "status_label": "Next",
+        "time_label": "Sat, Dec 19, 2026, 9:00 AM",
+        "starts_at": "2026-12-19T03:30:00.000Z",
+        "ends_at": "2026-12-19T03:50:00.000Z",
+        "local_date": "2026-12-19",
+        "time_zone": "Asia/Kolkata",
+        "href": "/areas/timetable/schedule?date=2026-12-19",
+        "action_label": "Open timetable",
+        "source_label": "Published activity plan",
+        "tone": "neutral"
+      }
+    },
+    {
+      "title": "Mock-test readiness review",
+      "startsAt": "2026-12-19T07:00:00.000Z",
+      "endsAt": "2026-12-19T07:40:00.000Z",
+      "spaceId": "86b54fad-11d5-48cc-97db-168305f35bfd",
+      "personIds": [
+        "92ec8e7f-f4c0-4c92-95ca-9eee939b53d9",
+        "d8dde5cb-383f-4532-afcb-fe63e8e82e45",
+        "5d17e03f-c90d-4f3b-99ad-ba9b6f8c0701",
+        "bff63364-f6be-4582-9d13-25b29f5a60a1"
+      ],
+      "createKey": "f2981b25-cf71-4761-bff6-968a0e64b842",
+      "publishKey": "5cd4030a-abe9-4304-a9f7-26c524b91fc4",
+      "id": "f2981b25-cf71-4761-bff6-968a0e64b842",
+      "draftRevision": 1,
+      "reviewedRevision": 1,
+      "publishedRevision": 2,
+      "state": "published",
+      "occurrenceId": "4ebbb85b-61bd-5e99-8250-32d92d845ded",
+      "occurrenceRevision": 1,
+      "today": {
+        "id": "activity-occurrence:4ebbb85b-61bd-5e99-8250-32d92d845ded",
+        "title": "Mock-test readiness review",
+        "detail": "Scheduled at Administration office · 4 scheduled people",
+        "status_label": "Next",
+        "time_label": "Sat, Dec 19, 2026, 12:30 PM",
+        "starts_at": "2026-12-19T07:00:00.000Z",
+        "ends_at": "2026-12-19T07:40:00.000Z",
+        "local_date": "2026-12-19",
+        "time_zone": "Asia/Kolkata",
+        "href": "/areas/timetable/schedule?date=2026-12-19",
+        "action_label": "Open timetable",
+        "source_label": "Published activity plan",
+        "tone": "neutral"
+      }
+    },
+    {
+      "title": "Learner progress review",
+      "startsAt": "2026-12-19T09:00:00.000Z",
+      "endsAt": "2026-12-19T09:30:00.000Z",
+      "spaceId": "86b54fad-11d5-48cc-97db-168305f35bfd",
+      "personIds": [
+        "92ec8e7f-f4c0-4c92-95ca-9eee939b53d9",
+        "d8dde5cb-383f-4532-afcb-fe63e8e82e45",
+        "fcc539db-f957-4865-8712-e82fc2df87bf"
+      ],
+      "createKey": "9a4280bd-d44c-4988-b53e-dfc159e6d888",
+      "publishKey": "27d7be0d-23d2-46f7-beaf-a5439aa82efe",
+      "id": "9a4280bd-d44c-4988-b53e-dfc159e6d888",
+      "draftRevision": 1,
+      "reviewedRevision": 1,
+      "publishedRevision": 2,
+      "state": "published",
+      "occurrenceId": "63d6972f-f49f-5db0-a02e-1d7a99827917",
+      "occurrenceRevision": 1,
+      "today": {
+        "id": "activity-occurrence:63d6972f-f49f-5db0-a02e-1d7a99827917",
+        "title": "Learner progress review",
+        "detail": "Scheduled at Administration office · 3 scheduled people",
+        "status_label": "Next",
+        "time_label": "Sat, Dec 19, 2026, 2:30 PM",
+        "starts_at": "2026-12-19T09:00:00.000Z",
+        "ends_at": "2026-12-19T09:30:00.000Z",
+        "local_date": "2026-12-19",
+        "time_zone": "Asia/Kolkata",
+        "href": "/areas/timetable/schedule?date=2026-12-19",
+        "action_label": "Open timetable",
+        "source_label": "Published activity plan",
+        "tone": "neutral"
+      }
+    }
+  ],
+  "beforeOwnerToday": {
+    "now": [],
+    "next": []
+  },
+  "beforeOccurrences": [
+    {
+      "id": "3e226c67-7403-5e01-b8ed-3c1d4f4f11b2",
+      "title": "Mathematics",
+      "source": "academic",
+      "startsAt": "2026-12-19T04:30:00.000Z",
+      "endsAt": "2026-12-19T05:25:00.000Z",
+      "spaceId": "1f090583-92fa-4c3e-9b91-fec419f4c5fd",
+      "staff": [
+        "8bc94a4f-a589-4874-9894-90fdfe7840aa"
+      ]
+    },
+    {
+      "id": "6de80b0d-00d8-59d2-99e8-ac6e69ecdd8b",
+      "title": "Chemistry",
+      "source": "academic",
+      "startsAt": "2026-12-19T05:30:00.000Z",
+      "endsAt": "2026-12-19T06:30:00.000Z",
+      "spaceId": "1f090583-92fa-4c3e-9b91-fec419f4c5fd",
+      "staff": [
+        "da6c4abc-f5af-4bc4-ad2b-b799cd5f2eb3"
+      ]
+    },
+    {
+      "id": "7b5829f5-cdd1-55bb-b68a-a0f1096cb58a",
+      "title": "Botany",
+      "source": "academic",
+      "startsAt": "2026-12-19T10:30:00.000Z",
+      "endsAt": "2026-12-19T11:25:00.000Z",
+      "spaceId": "34afc2bd-a905-40a7-8fe6-a3eef8a03b5a",
+      "staff": [
+        "4d5a9394-8fa4-4459-9dd5-0f15cbc53c0a"
+      ]
+    },
+    {
+      "id": "c337286f-992e-5be8-8796-99046a8428d8",
+      "title": "Chemistry",
+      "source": "academic",
+      "startsAt": "2026-12-19T10:30:00.000Z",
+      "endsAt": "2026-12-19T11:25:00.000Z",
+      "spaceId": "1f090583-92fa-4c3e-9b91-fec419f4c5fd",
+      "staff": [
+        "da6c4abc-f5af-4bc4-ad2b-b799cd5f2eb3"
+      ]
+    },
+    {
+      "id": "cc6f2732-daad-58d6-a2f4-265816d858ab",
+      "title": "Mathematics",
+      "source": "academic",
+      "startsAt": "2026-12-19T10:30:00.000Z",
+      "endsAt": "2026-12-19T11:25:00.000Z",
+      "spaceId": "a15fd020-b5b6-40de-86dd-d5a81b91be47",
+      "staff": [
+        "8bc94a4f-a589-4874-9894-90fdfe7840aa"
+      ]
+    },
+    {
+      "id": "568a3455-f7ab-5400-b595-9a87a440205b",
+      "title": "Physics",
+      "source": "academic",
+      "startsAt": "2026-12-19T11:30:00.000Z",
+      "endsAt": "2026-12-19T12:30:00.000Z",
+      "spaceId": "1f090583-92fa-4c3e-9b91-fec419f4c5fd",
+      "staff": [
+        "92ec8e7f-f4c0-4c92-95ca-9eee939b53d9"
+      ]
+    },
+    {
+      "id": "6374c1e4-f352-5a9b-8b5b-64c8ec4d0003",
+      "title": "Zoology",
+      "source": "academic",
+      "startsAt": "2026-12-19T11:30:00.000Z",
+      "endsAt": "2026-12-19T12:30:00.000Z",
+      "spaceId": "34afc2bd-a905-40a7-8fe6-a3eef8a03b5a",
+      "staff": [
+        "b3d237f2-c54b-444d-8a29-ef7e05107e58"
+      ]
+    },
+    {
+      "id": "a6833939-e666-5418-a626-96cb84a79668",
+      "title": "Chemistry",
+      "source": "academic",
+      "startsAt": "2026-12-19T11:30:00.000Z",
+      "endsAt": "2026-12-19T12:30:00.000Z",
+      "spaceId": "a15fd020-b5b6-40de-86dd-d5a81b91be47",
+      "staff": [
+        "da6c4abc-f5af-4bc4-ad2b-b799cd5f2eb3"
+      ]
+    },
+    {
+      "id": "356fb84e-7ed6-56bb-80b4-596978f14b7c",
+      "title": "Botany",
+      "source": "academic",
+      "startsAt": "2026-12-19T12:45:00.000Z",
+      "endsAt": "2026-12-19T13:40:00.000Z",
+      "spaceId": "a15fd020-b5b6-40de-86dd-d5a81b91be47",
+      "staff": [
+        "4d5a9394-8fa4-4459-9dd5-0f15cbc53c0a"
+      ]
+    },
+    {
+      "id": "8f354e40-7999-5d69-adc3-2b7c799aa7a3",
+      "title": "Zoology",
+      "source": "academic",
+      "startsAt": "2026-12-19T13:45:00.000Z",
+      "endsAt": "2026-12-19T14:45:00.000Z",
+      "spaceId": "a15fd020-b5b6-40de-86dd-d5a81b91be47",
+      "staff": [
+        "b3d237f2-c54b-444d-8a29-ef7e05107e58"
+      ]
+    }
+  ],
+  "afterOwnerToday": {
+    "now": [],
+    "next": [
+      {
+        "id": "activity-occurrence:5afd5f46-f7c5-5f9a-825c-0e6ad225e7e4",
+        "title": "Saturday faculty huddle",
+        "detail": "Scheduled at Staff room · 7 scheduled people",
+        "status_label": "Next",
+        "time_label": "Sat, Dec 19, 2026, 9:00 AM",
+        "starts_at": "2026-12-19T03:30:00.000Z",
+        "ends_at": "2026-12-19T03:50:00.000Z",
+        "local_date": "2026-12-19",
+        "time_zone": "Asia/Kolkata",
+        "href": "/areas/timetable/schedule?date=2026-12-19",
+        "action_label": "Open timetable",
+        "source_label": "Published activity plan",
+        "tone": "neutral"
+      },
+      {
+        "id": "activity-occurrence:4ebbb85b-61bd-5e99-8250-32d92d845ded",
+        "title": "Mock-test readiness review",
+        "detail": "Scheduled at Administration office · 4 scheduled people",
+        "status_label": "Next",
+        "time_label": "Sat, Dec 19, 2026, 12:30 PM",
+        "starts_at": "2026-12-19T07:00:00.000Z",
+        "ends_at": "2026-12-19T07:40:00.000Z",
+        "local_date": "2026-12-19",
+        "time_zone": "Asia/Kolkata",
+        "href": "/areas/timetable/schedule?date=2026-12-19",
+        "action_label": "Open timetable",
+        "source_label": "Published activity plan",
+        "tone": "neutral"
+      },
+      {
+        "id": "activity-occurrence:63d6972f-f49f-5db0-a02e-1d7a99827917",
+        "title": "Learner progress review",
+        "detail": "Scheduled at Administration office · 3 scheduled people",
+        "status_label": "Next",
+        "time_label": "Sat, Dec 19, 2026, 2:30 PM",
+        "starts_at": "2026-12-19T09:00:00.000Z",
+        "ends_at": "2026-12-19T09:30:00.000Z",
+        "local_date": "2026-12-19",
+        "time_zone": "Asia/Kolkata",
+        "href": "/areas/timetable/schedule?date=2026-12-19",
+        "action_label": "Open timetable",
+        "source_label": "Published activity plan",
+        "tone": "neutral"
+      }
+    ]
+  },
+  "finishedAt": "2026-12-18T18:37:56.650Z"
+}

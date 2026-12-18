@@ -125,6 +125,49 @@ iPhone Mirroring reported the phone in use. External messaging/payment/inference
 and Simulation are disabled on the demo service. A cosmetic batch-label spacing issue remains
 visible on some existing academic screens; it does not affect cohort identity.
 
+### Live coaching operations, 19 December 2026 (India time)
+
+The director's installed build 50 was signed into the dedicated Aaroh demo and
+operated via iPhone Mirroring. The [initial workspace readback](../artifacts/sales-demo-coaching/daily-operations-20261219-before.json)
+recorded no assigned operational tasks. The [academic command receipt](../artifacts/sales-demo-coaching/daily-operations-20261219-academics.json)
+records three published Saturday activities with real demo participants and
+rooms: the 09:00 faculty huddle, 12:30 mock-test readiness review and 14:30
+learner progress review. All appeared in the director's Today API projection.
+The [repair commands](../artifacts/sales-demo-coaching/daily-operations-20261219-operations.json)
+created a self-study room latch repair and a computer testing room network
+socket repair using the director and assigned operations staff. The
+[request receipt](../artifacts/sales-demo-coaching/daily-operations-20261219-requests.json)
+records a teacher's published assignment, a learner's actual synthetic response
+and the director's pending review, as well as a guardian's future leave request.
+
+On the physical iPhone, the director verified and closed the completed latch
+repair with a note and confirmed a fictional faculty interview visit for
+11:10–12:00 in the Administration office. The visit remains upcoming with no
+arrival recorded. Today displayed upcoming activities and the pending assignment
+review. Work displayed one action required, one waiting repair assigned to
+Rohan Mehta, and the completed repair. The assignment review was opened on
+screen and left pending for the sales demonstration. The
+[phone and live API readback](../artifacts/sales-demo-coaching/daily-operations-20261219-phone.json)
+retains the exact visit, repair and workspace states, with the verification note
+observed directly on the phone. These records are synthetic, created through
+ordinary authenticated domain workflows on the isolated sales service.
+
+A published [recurring morning check-in](../artifacts/sales-demo-coaching/daily-operations-20261219-recurring.json)
+adds 24 actual scheduled occurrences at 09:00–09:15, Monday to Saturday from
+21 December to 16 January. The director, academic coordinator and operations
+manager meet in the Administration office. The complete paginated projection
+verified every expected date, participant, room and time, and excluded the
+27 December campus study break.
+
+The guardian request remains pending but is absent from the director's global
+Work because its decision scope is unavailable. Staff leave routing and policy
+are also unavailable for this fixture. The director's admin-only membership
+still limits teaching-period projection in the existing workspace adapter;
+ordinary activity assignments provide the direct operational schedule. Four
+temporary-session logout requests in the request receipt returned HTTP 400;
+that receipt retains this limitation. The installed phone session was preserved.
+These checks do not establish full physical-device acceptance of other domains.
+
 ## Pilot audit release and iPhone build
 
 Release `b2a8d9e0abcdc5456f95faab75a2905075d511b6` passed CI and is serving

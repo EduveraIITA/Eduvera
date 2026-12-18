@@ -1,0 +1,459 @@
+{
+  "status": "passed",
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "schoolId": "8f52dca3-0779-403b-aa98-ddd7fac2d47b",
+  "from": "2026-12-21",
+  "until": "2027-01-16",
+  "timezone": "Asia/Kolkata",
+  "startedAt": "2026-12-18T18:46:32.669Z",
+  "checks": [
+    {
+      "endpoint": "/api/v1/auth/native/login/",
+      "method": "POST",
+      "status": 200,
+      "durationMs": 529
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/plans?from=2026-12-21&until=2027-01-16",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 252
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-dates?from=2026-12-21&until=2027-01-16",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 259
+    },
+    {
+      "endpoint": "/api/v1/schedule-planning?term_id=ef0a02e2-8527-4797-8c9b-0e0cc9fc4a73",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 1832
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/plans",
+      "method": "POST",
+      "status": 201,
+      "durationMs": 298
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/plans/af3ff854-2450-487e-bf6b-af977f3073f3",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 91
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/plans/af3ff854-2450-487e-bf6b-af977f3073f3/publish",
+      "method": "POST",
+      "status": 200,
+      "durationMs": 8958
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/occurrences?from=2026-12-21&until=2027-01-16&projection_only=1",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 4369
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/occurrences?from=2026-12-21&until=2027-01-16&projection_only=1&page=2",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 4021
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/occurrences?from=2026-12-21&until=2027-01-16&projection_only=1&page=3",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 4412
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/occurrences?from=2026-12-21&until=2027-01-16&projection_only=1&page=4",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 4113
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/occurrences?from=2026-12-21&until=2027-01-16&projection_only=1&page=5",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 4284
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/occurrences?from=2026-12-21&until=2027-01-16&projection_only=1&page=6",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 4370
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/occurrences?from=2026-12-21&until=2027-01-16&projection_only=1&page=7",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 4173
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/occurrences?from=2026-12-21&until=2027-01-16&projection_only=1&page=8",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 4109
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/occurrences?from=2026-12-21&until=2027-01-16&projection_only=1&page=9",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 4080
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/occurrences?from=2026-12-21&until=2027-01-16&projection_only=1&page=10",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 4524
+    },
+    {
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/occurrences?from=2026-12-21&until=2027-01-16&projection_only=1&page=11",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 3990
+    },
+    {
+      "endpoint": "/api/v1/workspace",
+      "method": "GET",
+      "status": 200,
+      "durationMs": 1075
+    },
+    {
+      "endpoint": "/api/v1/auth/native/logout/",
+      "method": "POST",
+      "status": 204,
+      "durationMs": 221
+    }
+  ],
+  "plans": [
+    {
+      "title": "Morning centre and faculty check-in",
+      "startsOn": "2026-12-21",
+      "endsOn": "2027-01-16",
+      "expectedDates": [
+        "2026-12-21",
+        "2026-12-22",
+        "2026-12-23",
+        "2026-12-24",
+        "2026-12-25",
+        "2026-12-26",
+        "2026-12-28",
+        "2026-12-29",
+        "2026-12-30",
+        "2026-12-31",
+        "2027-01-01",
+        "2027-01-02",
+        "2027-01-04",
+        "2027-01-05",
+        "2027-01-06",
+        "2027-01-07",
+        "2027-01-08",
+        "2027-01-09",
+        "2027-01-11",
+        "2027-01-12",
+        "2027-01-13",
+        "2027-01-14",
+        "2027-01-15",
+        "2027-01-16"
+      ],
+      "spaceId": "86b54fad-11d5-48cc-97db-168305f35bfd",
+      "personIds": [
+        "92ec8e7f-f4c0-4c92-95ca-9eee939b53d9",
+        "d8dde5cb-383f-4532-afcb-fe63e8e82e45",
+        "bff63364-f6be-4582-9d13-25b29f5a60a1"
+      ],
+      "createKey": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "publishKey": "c94190a4-9713-42d6-b55c-d2b898b9b5db",
+      "id": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "draftRevision": 1,
+      "reviewedRevision": 1,
+      "publishedRevision": 2,
+      "state": "published",
+      "conflictHorizon": "2027-01-16"
+    }
+  ],
+  "verifiedDates": [
+    {
+      "date": "2026-12-21",
+      "occurrenceId": "91d94ea5-8575-563d-ad18-681d17d9cd0d",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2026-12-21T03:30:00.000Z",
+      "endsAt": "2026-12-21T03:45:00.000Z"
+    },
+    {
+      "date": "2026-12-22",
+      "occurrenceId": "82713e7a-2944-5f8d-8f57-823b46b55c45",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2026-12-22T03:30:00.000Z",
+      "endsAt": "2026-12-22T03:45:00.000Z"
+    },
+    {
+      "date": "2026-12-23",
+      "occurrenceId": "9804d487-0400-51f2-b065-aa70ebcbe3a5",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2026-12-23T03:30:00.000Z",
+      "endsAt": "2026-12-23T03:45:00.000Z"
+    },
+    {
+      "date": "2026-12-24",
+      "occurrenceId": "6afcb128-05a1-50a4-b582-08813fbea9d0",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2026-12-24T03:30:00.000Z",
+      "endsAt": "2026-12-24T03:45:00.000Z"
+    },
+    {
+      "date": "2026-12-25",
+      "occurrenceId": "9f5100cd-0dc3-541d-aaad-9088ada0056d",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2026-12-25T03:30:00.000Z",
+      "endsAt": "2026-12-25T03:45:00.000Z"
+    },
+    {
+      "date": "2026-12-26",
+      "occurrenceId": "35769b62-38d4-54bc-9c62-18869a73560a",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2026-12-26T03:30:00.000Z",
+      "endsAt": "2026-12-26T03:45:00.000Z"
+    },
+    {
+      "date": "2026-12-28",
+      "occurrenceId": "4fe6645a-0458-529b-ad91-b383f5cea7a7",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2026-12-28T03:30:00.000Z",
+      "endsAt": "2026-12-28T03:45:00.000Z"
+    },
+    {
+      "date": "2026-12-29",
+      "occurrenceId": "5f0c1b2e-8d53-5d4b-838c-80a9fa221757",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2026-12-29T03:30:00.000Z",
+      "endsAt": "2026-12-29T03:45:00.000Z"
+    },
+    {
+      "date": "2026-12-30",
+      "occurrenceId": "9ab7f4a7-2659-5966-9b7c-b734fa3453c2",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2026-12-30T03:30:00.000Z",
+      "endsAt": "2026-12-30T03:45:00.000Z"
+    },
+    {
+      "date": "2026-12-31",
+      "occurrenceId": "ef57e3a6-5ef2-5bbd-994f-a517a41b13a8",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2026-12-31T03:30:00.000Z",
+      "endsAt": "2026-12-31T03:45:00.000Z"
+    },
+    {
+      "date": "2027-01-01",
+      "occurrenceId": "bc855b83-1d45-5933-a034-82bda8279de9",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2027-01-01T03:30:00.000Z",
+      "endsAt": "2027-01-01T03:45:00.000Z"
+    },
+    {
+      "date": "2027-01-02",
+      "occurrenceId": "d1554d05-656f-5f5c-bbf6-2fa2b1526788",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2027-01-02T03:30:00.000Z",
+      "endsAt": "2027-01-02T03:45:00.000Z"
+    },
+    {
+      "date": "2027-01-04",
+      "occurrenceId": "c7a19094-0552-5b22-a9d6-135a21178eac",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2027-01-04T03:30:00.000Z",
+      "endsAt": "2027-01-04T03:45:00.000Z"
+    },
+    {
+      "date": "2027-01-05",
+      "occurrenceId": "7b4a6057-bee9-5e11-826c-77430e466484",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2027-01-05T03:30:00.000Z",
+      "endsAt": "2027-01-05T03:45:00.000Z"
+    },
+    {
+      "date": "2027-01-06",
+      "occurrenceId": "1d9e4446-6a0a-5ed3-a131-f8788a357d82",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2027-01-06T03:30:00.000Z",
+      "endsAt": "2027-01-06T03:45:00.000Z"
+    },
+    {
+      "date": "2027-01-07",
+      "occurrenceId": "4fc05552-0c24-5230-8c26-71a26ab29154",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2027-01-07T03:30:00.000Z",
+      "endsAt": "2027-01-07T03:45:00.000Z"
+    },
+    {
+      "date": "2027-01-08",
+      "occurrenceId": "49b60b29-5ae0-5aef-8539-6131460cb412",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2027-01-08T03:30:00.000Z",
+      "endsAt": "2027-01-08T03:45:00.000Z"
+    },
+    {
+      "date": "2027-01-09",
+      "occurrenceId": "aab6b5d4-d0c9-5d4b-a3e8-9576133914b2",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2027-01-09T03:30:00.000Z",
+      "endsAt": "2027-01-09T03:45:00.000Z"
+    },
+    {
+      "date": "2027-01-11",
+      "occurrenceId": "3f8d12d8-71f9-5887-911a-ddeb6389a636",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2027-01-11T03:30:00.000Z",
+      "endsAt": "2027-01-11T03:45:00.000Z"
+    },
+    {
+      "date": "2027-01-12",
+      "occurrenceId": "4f88b1b5-3065-55bf-92db-8d327c5f67ba",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2027-01-12T03:30:00.000Z",
+      "endsAt": "2027-01-12T03:45:00.000Z"
+    },
+    {
+      "date": "2027-01-13",
+      "occurrenceId": "507616be-825a-5e76-8305-0ab9ccbc3a54",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2027-01-13T03:30:00.000Z",
+      "endsAt": "2027-01-13T03:45:00.000Z"
+    },
+    {
+      "date": "2027-01-14",
+      "occurrenceId": "6e53d100-323d-57d2-a6c2-987f52374715",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2027-01-14T03:30:00.000Z",
+      "endsAt": "2027-01-14T03:45:00.000Z"
+    },
+    {
+      "date": "2027-01-15",
+      "occurrenceId": "b9a2b410-134d-5b81-8fa3-19381c305a63",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2027-01-15T03:30:00.000Z",
+      "endsAt": "2027-01-15T03:45:00.000Z"
+    },
+    {
+      "date": "2027-01-16",
+      "occurrenceId": "9e3a250a-3c1c-55b1-8ae9-27dda21c93fa",
+      "planId": "af3ff854-2450-487e-bf6b-af977f3073f3",
+      "startsAt": "2027-01-16T03:30:00.000Z",
+      "endsAt": "2027-01-16T03:45:00.000Z"
+    }
+  ],
+  "calendarEvidence": {
+    "term": {
+      "id": "ef0a02e2-8527-4797-8c9b-0e0cc9fc4a73",
+      "startsOn": "2026-06-01",
+      "endsOn": "2027-03-31"
+    },
+    "campusTerm": null,
+    "publishedDates": [
+      {
+        "id": "5e8bbb42-90e7-555c-8259-150e3c429a3f",
+        "title": "December mock test window",
+        "category": "Mock tests",
+        "startsOn": "2026-12-21",
+        "endsOn": "2026-12-23"
+      },
+      {
+        "id": "d0ee9bdf-415e-56ec-b842-4e03a4ac765c",
+        "title": "Parent progress meetings",
+        "category": "Parent meetings",
+        "startsOn": "2026-12-25",
+        "endsOn": "2026-12-25"
+      },
+      {
+        "id": "203e90d5-44ad-5728-8ef3-eb3086776ef3",
+        "title": "Campus study break",
+        "category": "Holiday",
+        "startsOn": "2026-12-27",
+        "endsOn": "2026-12-27"
+      },
+      {
+        "id": "f3e57804-240a-5dec-85e9-df1d82725417",
+        "title": "January revision clinic",
+        "category": "Academic milestone",
+        "startsOn": "2027-01-02",
+        "endsOn": "2027-01-02"
+      }
+    ],
+    "closures": [
+      {
+        "date": "2026-12-27",
+        "reason": "Campus study break"
+      }
+    ]
+  },
+  "expectedDates": [
+    "2026-12-21",
+    "2026-12-22",
+    "2026-12-23",
+    "2026-12-24",
+    "2026-12-25",
+    "2026-12-26",
+    "2026-12-28",
+    "2026-12-29",
+    "2026-12-30",
+    "2026-12-31",
+    "2027-01-01",
+    "2027-01-02",
+    "2027-01-04",
+    "2027-01-05",
+    "2027-01-06",
+    "2027-01-07",
+    "2027-01-08",
+    "2027-01-09",
+    "2027-01-11",
+    "2027-01-12",
+    "2027-01-13",
+    "2027-01-14",
+    "2027-01-15",
+    "2027-01-16"
+  ],
+  "weekdays": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "todayUpcoming": [
+    {
+      "id": "activity-occurrence:91d94ea5-8575-563d-ad18-681d17d9cd0d",
+      "title": "Morning centre and faculty check-in",
+      "detail": "Scheduled at Administration office · 3 scheduled people",
+      "status_label": "Next",
+      "time_label": "Mon, Dec 21, 2026, 9:00 AM",
+      "starts_at": "2026-12-21T03:30:00.000Z",
+      "ends_at": "2026-12-21T03:45:00.000Z",
+      "local_date": "2026-12-21",
+      "time_zone": "Asia/Kolkata",
+      "href": "/areas/timetable/schedule?date=2026-12-21",
+      "action_label": "Open timetable",
+      "source_label": "Published activity plan",
+      "tone": "neutral"
+    },
+    {
+      "id": "activity-occurrence:82713e7a-2944-5f8d-8f57-823b46b55c45",
+      "title": "Morning centre and faculty check-in",
+      "detail": "Scheduled at Administration office · 3 scheduled people",
+      "status_label": "Next",
+      "time_label": "Tue, Dec 22, 2026, 9:00 AM",
+      "starts_at": "2026-12-22T03:30:00.000Z",
+      "ends_at": "2026-12-22T03:45:00.000Z",
+      "local_date": "2026-12-22",
+      "time_zone": "Asia/Kolkata",
+      "href": "/areas/timetable/schedule?date=2026-12-22",
+      "action_label": "Open timetable",
+      "source_label": "Published activity plan",
+      "tone": "neutral"
+    }
+  ],
+  "finishedAt": "2026-12-18T18:47:32.365Z"
+}

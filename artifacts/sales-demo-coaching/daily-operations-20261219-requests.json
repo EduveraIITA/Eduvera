@@ -1,0 +1,239 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "schoolId": "8f52dca3-0779-403b-aa98-ddd7fac2d47b",
+  "startedAt": "2026-12-18T18:39:50.773Z",
+  "status": "passed_with_limits",
+  "checks": [
+    {
+      "role": "owner",
+      "path": "/api/v1/auth/native/login/",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "role": "teacher",
+      "path": "/api/v1/auth/native/login/",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "role": "student",
+      "path": "/api/v1/auth/native/login/",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "role": "parent",
+      "path": "/api/v1/auth/native/login/",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/auth/me/",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/staff/leave-review-routing/",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "teacher",
+      "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/staff/workspace/?projection_only=1",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "parent",
+      "path": "/api/v1/leave-requests/?student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "parent",
+      "path": "/api/v1/leave-requests/",
+      "method": "POST",
+      "status": 201
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/leave-requests/a48dafaa-d0fe-4304-a07f-8e6e52ca577b/",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "teacher",
+      "path": "/api/v1/learning/assignments/?class_section_id=bda9ed37-1a19-4343-95fd-1a855b49db36",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "teacher",
+      "path": "/api/v1/learning/assignments/",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "role": "teacher",
+      "path": "/api/v1/learning/assignments/4442feca-69b8-45ba-a694-b2f3fb5352c8/?authoring=1",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "teacher",
+      "path": "/api/v1/learning/assignments/4442feca-69b8-45ba-a694-b2f3fb5352c8/publish/",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "role": "student",
+      "path": "/api/v1/learning/assignments/4442feca-69b8-45ba-a694-b2f3fb5352c8/work/e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97/",
+      "method": "PUT",
+      "status": 200
+    },
+    {
+      "role": "student",
+      "path": "/api/v1/learning/assignments/4442feca-69b8-45ba-a694-b2f3fb5352c8/work/e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97/submit/",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/learning/assignments/4442feca-69b8-45ba-a694-b2f3fb5352c8/work/e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97/",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/workspace",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/auth/native/logout/",
+      "method": "POST",
+      "status": 400,
+      "detail": "Body cannot be empty when content-type is set to 'application/json'"
+    },
+    {
+      "role": "teacher",
+      "path": "/api/v1/auth/native/logout/",
+      "method": "POST",
+      "status": 400,
+      "detail": "Body cannot be empty when content-type is set to 'application/json'"
+    },
+    {
+      "role": "student",
+      "path": "/api/v1/auth/native/logout/",
+      "method": "POST",
+      "status": 400,
+      "detail": "Body cannot be empty when content-type is set to 'application/json'"
+    },
+    {
+      "role": "parent",
+      "path": "/api/v1/auth/native/logout/",
+      "method": "POST",
+      "status": 400,
+      "detail": "Body cannot be empty when content-type is set to 'application/json'"
+    }
+  ],
+  "requests": [
+    {
+      "kind": "guardian_leave",
+      "studentId": "e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+      "stage": "pending_school_decision",
+      "id": "a48dafaa-d0fe-4304-a07f-8e6e52ca577b",
+      "status": "authorized",
+      "starts_on": "2026-12-21",
+      "ends_on": "2026-12-21",
+      "directorDetailStatus": "authorized",
+      "inDirectorWork": false
+    },
+    {
+      "kind": "assignment_review",
+      "id": "4442feca-69b8-45ba-a694-b2f3fb5352c8",
+      "learnerId": "e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+      "reviewerId": "5103f8f0-c621-4764-87cd-1c11d742f9a7",
+      "stage": "pending_director",
+      "draftCommand": "0d6aa8ed-4633-47fb-9830-d310d904dfaf",
+      "revision": 1,
+      "publishCommand": "f735279e-3193-4ff3-8262-180fb92fed35",
+      "audience": 24,
+      "studentDraftCommand": "53623a32-a32b-4fa0-abc1-8834356c7008",
+      "attemptId": "ec5bb9d5-121b-4baf-b0f6-77de033c93fd",
+      "submitCommand": "7f21afc8-9060-4f29-ba48-413345e5abea",
+      "state": "submitted",
+      "reviewerDetailConfirmed": true,
+      "inDirectorWork": true
+    }
+  ],
+  "limits": [
+    {
+      "stage": "staff leave request",
+      "reason": "Existing leave decision route and policy not both ready for director. No security grants or review setup changes made."
+    },
+    {
+      "stage": "director learner leave work projection",
+      "reason": "Guardian-authorized learner leave can be read by the director, but does not appear in global Work under the existing institution operational assignment coverage."
+    },
+    {
+      "stage": "temporary verification session revocation",
+      "reason": "Four native logout requests were refused with HTTP 400 because a JSON content type had no body. Credentials only existed in the terminated verifier process. Sessions expire normally; no other sessions were revoked."
+    }
+  ],
+  "staffLeaveRouting": {
+    "state": "unavailable",
+    "reviewer": null,
+    "reason": "No confirmed decision route is effective for staff leave."
+  },
+  "staffLeaveReadiness": {
+    "state": {
+      "state": "unavailable",
+      "reason": "No confirmed decision route is effective for staff leave.",
+      "reviewer": null,
+      "can_configure": false
+    },
+    "policies": [],
+    "existingRequests": []
+  },
+  "directorWork": {
+    "counts": {
+      "needs_me": 1,
+      "waiting": 1
+    },
+    "items": [
+      {
+        "id": "facility-repair:waiting:facilities:530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+        "title": "Computer testing room network socket intermittently disconnects",
+        "href": "/areas/facilities?repair_id=530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+        "direction": "waiting",
+        "source": {
+          "domain": "facilities",
+          "kind": "facility_repair",
+          "id": "530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+          "action": "await_work",
+          "revision": 3
+        }
+      },
+      {
+        "id": "learning_assignment:4442feca-69b8-45ba-a694-b2f3fb5352c8:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:ec5bb9d5-121b-4baf-b0f6-77de033c93fd:review",
+        "title": "Monday revision: work-energy reasoning check",
+        "href": "/areas/messages/assignments?scope=class&class_section_id=bda9ed37-1a19-4343-95fd-1a855b49db36&assignment=4442feca-69b8-45ba-a694-b2f3fb5352c8&learner=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+        "direction": "needs_me",
+        "source": {
+          "domain": "learning_assignments",
+          "kind": "individual_assignment_work",
+          "id": "4442feca-69b8-45ba-a694-b2f3fb5352c8:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:ec5bb9d5-121b-4baf-b0f6-77de033c93fd",
+          "action": "review",
+          "revision": 1
+        }
+      }
+    ]
+  },
+  "finishedAt": "2026-12-18T18:39:56.440Z",
+  "verificationSessionsClosed": false
+}

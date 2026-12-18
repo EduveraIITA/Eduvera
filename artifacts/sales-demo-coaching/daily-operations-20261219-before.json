@@ -1,0 +1,350 @@
+{
+  "checkedAt": "2026-12-18T18:36:18.469Z",
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "schoolId": "8f52dca3-0779-403b-aa98-ddd7fac2d47b",
+  "accounts": [
+    {
+      "role": "owner",
+      "todayKeys": [
+        "now",
+        "attention",
+        "next",
+        "completed_automatically"
+      ],
+      "todayCounts": {
+        "now": 0,
+        "next": 0,
+        "completed_automatically": 0
+      },
+      "workCount": 0,
+      "workSample": [],
+      "todaySample": {
+        "now": [],
+        "next": [],
+        "completed_automatically": []
+      }
+    },
+    {
+      "role": "admin",
+      "todayKeys": [
+        "now",
+        "attention",
+        "next",
+        "completed_automatically"
+      ],
+      "todayCounts": {
+        "now": 0,
+        "next": 0,
+        "completed_automatically": 0
+      },
+      "workCount": 1,
+      "workSample": [
+        {
+          "title": "Faculty planning and resource safety",
+          "status": "Acknowledgement needed",
+          "href": "/areas/messages/updates/8c70acb2-5ce4-40c5-a8e0-0474d06c015a"
+        }
+      ],
+      "todaySample": {
+        "now": [],
+        "next": [],
+        "completed_automatically": []
+      }
+    },
+    {
+      "role": "teacher",
+      "todayKeys": [
+        "now",
+        "attention",
+        "next",
+        "completed_automatically"
+      ],
+      "todayCounts": {
+        "now": 0,
+        "next": 0,
+        "completed_automatically": 1
+      },
+      "workCount": 6,
+      "workSample": [
+        {
+          "title": "JEE problem solving clinic",
+          "status": "Assigned event duty",
+          "href": "/areas/events/assigned/9981c63f-8c60-4012-9d2a-1475f8e4b395?focus=duty"
+        },
+        {
+          "title": "Classroom 102 projector flickers after 20 minutes",
+          "status": "Waiting for Rohan Mehta",
+          "direction": "waiting",
+          "href": "/areas/facilities?repair_id=b4ce9988-883d-4bd4-ae91-09fc36243367"
+        },
+        {
+          "title": "Faculty planning and resource safety",
+          "status": "Acknowledgement needed",
+          "href": "/areas/messages/updates/8c70acb2-5ce4-40c5-a8e0-0474d06c015a"
+        },
+        {
+          "title": "Mock test strategy and stress management",
+          "status": "Assigned event duty",
+          "href": "/areas/events/assigned/b3c49573-53a0-408a-b971-2b6835e8ca86?focus=duty"
+        },
+        {
+          "title": "Newton’s laws: reasoning worksheet",
+          "status": "Submission to review",
+          "direction": "needs_me",
+          "href": "/areas/messages/assignments?scope=class&class_section_id=bda9ed37-1a19-4343-95fd-1a855b49db36&assignment=0f415f4f-47bb-43f4-ba63-8e6e5603788a&learner=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+        }
+      ],
+      "todaySample": {
+        "now": [],
+        "next": [],
+        "completed_automatically": [
+          {
+            "title": "Repair verified and closed",
+            "starts_at": "2026-12-18T18:01:42.342Z",
+            "href": "/areas/facilities?repair_id=932409fc-30ec-4c23-88c2-5094db965bd1"
+          }
+        ]
+      }
+    },
+    {
+      "role": "student",
+      "todayKeys": [
+        "now",
+        "attention",
+        "next",
+        "completed_automatically"
+      ],
+      "todayCounts": {
+        "now": 0,
+        "next": 1,
+        "completed_automatically": 0
+      },
+      "workCount": 7,
+      "workSample": [
+        {
+          "title": "Respond to JEE problem solving clinic",
+          "subject": "Aarav Deshmukh",
+          "status": "Starts soon",
+          "href": "/areas/events/calendar/9981c63f-8c60-4012-9d2a-1475f8e4b395?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&focus=rsvp"
+        },
+        {
+          "title": "Work, energy and power: revision",
+          "status": "Ready to work on",
+          "direction": "needs_me",
+          "href": "/areas/messages/assignments?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&assignment=c2164fd2-60e5-41e3-80e0-760958c7051a"
+        },
+        {
+          "title": "Air conditioner in Classroom 201 is not cooling",
+          "status": "Repair ready to check",
+          "direction": "needs_me",
+          "href": "/areas/facilities?repair_id=88b55641-6340-4ed2-8474-d44290611193"
+        },
+        {
+          "title": "Borrowing question · JEE Physics practice",
+          "status": "Waiting for Rohan Mehta",
+          "direction": "waiting",
+          "href": "/areas/resources?loan_id=21c224ab-8d83-4ac4-9bf9-5d2344a9c944&question_id=e979c7a9-5314-46bc-8324-582224cf9e52"
+        },
+        {
+          "title": "Bring your mock-test materials",
+          "subject": "Aarav Deshmukh",
+          "status": "Acknowledgement needed",
+          "href": "/areas/messages/updates/66e88647-f22a-4c6b-835f-ea3354a962c9?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+        }
+      ],
+      "todaySample": {
+        "now": [],
+        "next": [
+          {
+            "title": "Mathematics",
+            "starts_at": "2026-12-19T10:30:00.000Z",
+            "ends_at": "2026-12-19T11:25:00.000Z",
+            "href": "/areas/timetable/schedule?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-19"
+          }
+        ],
+        "completed_automatically": []
+      }
+    },
+    {
+      "role": "parent",
+      "todayKeys": [
+        "now",
+        "attention",
+        "next",
+        "completed_automatically"
+      ],
+      "todayCounts": {
+        "now": 0,
+        "next": 1,
+        "completed_automatically": 0
+      },
+      "workCount": 2,
+      "workSample": [
+        {
+          "title": "Respond to JEE problem solving clinic",
+          "subject": "Aarav Deshmukh",
+          "status": "Starts soon",
+          "href": "/areas/events/calendar/9981c63f-8c60-4012-9d2a-1475f8e4b395?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&focus=rsvp"
+        },
+        {
+          "title": "Progress meeting booking",
+          "subject": "Aarav Deshmukh",
+          "status": "Acknowledgement needed",
+          "href": "/areas/messages/updates/292a41c5-d960-4fd3-9c9d-a718eae62059?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97"
+        }
+      ],
+      "todaySample": {
+        "now": [],
+        "next": [
+          {
+            "title": "Mathematics",
+            "starts_at": "2026-12-19T10:30:00.000Z",
+            "ends_at": "2026-12-19T11:25:00.000Z",
+            "href": "/areas/timetable/schedule?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-19"
+          }
+        ],
+        "completed_automatically": []
+      }
+    },
+    {
+      "role": "reception",
+      "todayKeys": [
+        "now",
+        "attention",
+        "next",
+        "completed_automatically"
+      ],
+      "todayCounts": {
+        "now": 0,
+        "next": 0,
+        "completed_automatically": 1
+      },
+      "workCount": 2,
+      "workSample": [
+        {
+          "title": "Ceiling light near reception flickering",
+          "status": "Waiting for Rohan Mehta",
+          "direction": "waiting",
+          "href": "/areas/facilities?repair_id=c9e269d9-e186-4721-8cef-2b06b28daa79"
+        },
+        {
+          "title": "Faculty planning and resource safety",
+          "status": "Acknowledgement needed",
+          "href": "/areas/messages/updates/8c70acb2-5ce4-40c5-a8e0-0474d06c015a"
+        }
+      ],
+      "todaySample": {
+        "now": [],
+        "next": [],
+        "completed_automatically": [
+          {
+            "title": "Repair verified and closed",
+            "starts_at": "2026-12-18T16:50:38.312Z",
+            "href": "/areas/facilities?repair_id=15a246bc-e100-4975-a715-f04b85c124db"
+          }
+        ]
+      }
+    },
+    {
+      "role": "ops",
+      "todayKeys": [
+        "now",
+        "attention",
+        "next",
+        "completed_automatically"
+      ],
+      "todayCounts": {
+        "now": 0,
+        "next": 0,
+        "completed_automatically": 2
+      },
+      "workCount": 6,
+      "workSample": [
+        {
+          "title": "Air conditioner in Classroom 201 is not cooling",
+          "status": "Waiting for Aarav Deshmukh",
+          "direction": "waiting",
+          "href": "/areas/facilities?repair_id=88b55641-6340-4ed2-8474-d44290611193"
+        },
+        {
+          "title": "Borrowing question · JEE Physics practice",
+          "status": "Borrowing question to review",
+          "direction": "needs_me",
+          "href": "/areas/resources?loan_id=21c224ab-8d83-4ac4-9bf9-5d2344a9c944&question_id=e979c7a9-5314-46bc-8324-582224cf9e52"
+        },
+        {
+          "title": "Ceiling light near reception flickering",
+          "status": "Repair follow-up",
+          "direction": "needs_me",
+          "href": "/areas/facilities?repair_id=c9e269d9-e186-4721-8cef-2b06b28daa79"
+        },
+        {
+          "title": "Classroom 102 projector flickers after 20 minutes",
+          "status": "Repair follow-up",
+          "direction": "needs_me",
+          "href": "/areas/facilities?repair_id=b4ce9988-883d-4bd4-ae91-09fc36243367"
+        },
+        {
+          "title": "Faculty planning and resource safety",
+          "status": "Acknowledgement needed",
+          "href": "/areas/messages/updates/8c70acb2-5ce4-40c5-a8e0-0474d06c015a"
+        }
+      ],
+      "todaySample": {
+        "now": [],
+        "next": [],
+        "completed_automatically": [
+          {
+            "title": "Repair verified and closed",
+            "starts_at": "2026-12-18T18:01:42.342Z",
+            "href": "/areas/facilities?repair_id=932409fc-30ec-4c23-88c2-5094db965bd1"
+          },
+          {
+            "title": "Repair verified and closed",
+            "starts_at": "2026-12-18T16:50:38.312Z",
+            "href": "/areas/facilities?repair_id=15a246bc-e100-4975-a715-f04b85c124db"
+          }
+        ]
+      }
+    },
+    {
+      "role": "counsellor",
+      "todayKeys": [
+        "now",
+        "attention",
+        "next",
+        "completed_automatically"
+      ],
+      "todayCounts": {
+        "now": 0,
+        "next": 0,
+        "completed_automatically": 0
+      },
+      "workCount": 3,
+      "workSample": [
+        {
+          "title": "Faculty planning and resource safety",
+          "status": "Acknowledgement needed",
+          "href": "/areas/messages/updates/8c70acb2-5ce4-40c5-a8e0-0474d06c015a"
+        },
+        {
+          "title": "Review assigned care case",
+          "status": "Assigned to you",
+          "direction": "needs_me",
+          "href": "/areas/care/concerns?section=cases&case=6f945f28-f3be-4565-b215-34e22353037f&case_revision=2"
+        },
+        {
+          "title": "Review assigned care case",
+          "status": "Assigned to you",
+          "direction": "needs_me",
+          "href": "/areas/care/concerns?section=cases&case=b7bde82c-984a-452d-b7af-a2f3b912dab9&case_revision=1"
+        }
+      ],
+      "todaySample": {
+        "now": [],
+        "next": [],
+        "completed_automatically": []
+      }
+    }
+  ]
+}

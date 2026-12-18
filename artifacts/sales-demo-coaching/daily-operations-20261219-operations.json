@@ -1,0 +1,756 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "schoolId": "8f52dca3-0779-403b-aa98-ddd7fac2d47b",
+  "startedAt": "2026-12-18T18:37:50.746Z",
+  "status": "passed",
+  "checks": [
+    {
+      "role": "owner",
+      "method": "POST",
+      "endpoint": "/api/v1/auth/native/login/",
+      "status": 200
+    },
+    {
+      "role": "ops",
+      "method": "POST",
+      "endpoint": "/api/v1/auth/native/login/",
+      "status": 200
+    },
+    {
+      "role": "owner",
+      "method": "GET",
+      "endpoint": "/api/v1/workspace",
+      "status": 200
+    },
+    {
+      "role": "ops",
+      "method": "GET",
+      "endpoint": "/api/v1/workspace",
+      "status": 200
+    },
+    {
+      "role": "ops",
+      "method": "GET",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/facilities/workspace?view=all&state=all",
+      "status": 200
+    },
+    {
+      "role": "owner",
+      "method": "POST",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/facilities/repairs",
+      "status": 200
+    },
+    {
+      "role": "owner",
+      "method": "POST",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/facilities/repairs",
+      "status": 200
+    },
+    {
+      "role": "ops",
+      "method": "GET",
+      "endpoint": "/api/v1/workspace",
+      "status": 200
+    },
+    {
+      "role": "ops",
+      "method": "POST",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/facilities/repairs/2d10060c-24a7-4a31-ad2b-5dabb47170b4/actions",
+      "status": 200
+    },
+    {
+      "role": "ops",
+      "method": "POST",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/facilities/repairs/2d10060c-24a7-4a31-ad2b-5dabb47170b4/actions",
+      "status": 200
+    },
+    {
+      "role": "ops",
+      "method": "POST",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/facilities/repairs/530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844/actions",
+      "status": 200
+    },
+    {
+      "role": "ops",
+      "method": "POST",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/facilities/repairs/530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844/actions",
+      "status": 200
+    },
+    {
+      "role": "owner",
+      "method": "GET",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/facilities/repairs/2d10060c-24a7-4a31-ad2b-5dabb47170b4",
+      "status": 200
+    },
+    {
+      "role": "ops",
+      "method": "GET",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/facilities/repairs/2d10060c-24a7-4a31-ad2b-5dabb47170b4",
+      "status": 200
+    },
+    {
+      "role": "owner",
+      "method": "GET",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/facilities/repairs/530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+      "status": 200
+    },
+    {
+      "role": "ops",
+      "method": "GET",
+      "endpoint": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/facilities/repairs/530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+      "status": 200
+    },
+    {
+      "role": "owner",
+      "method": "GET",
+      "endpoint": "/api/v1/workspace",
+      "status": 200
+    },
+    {
+      "role": "ops",
+      "method": "GET",
+      "endpoint": "/api/v1/workspace",
+      "status": 200
+    },
+    {
+      "role": "owner",
+      "method": "POST",
+      "endpoint": "/api/v1/auth/native/logout/",
+      "status": 204
+    },
+    {
+      "role": "ops",
+      "method": "POST",
+      "endpoint": "/api/v1/auth/native/logout/",
+      "status": 204
+    }
+  ],
+  "commands": [
+    {
+      "role": "owner",
+      "action": "report",
+      "command_id": "2d10060c-24a7-4a31-ad2b-5dabb47170b4",
+      "repair_id": "2d10060c-24a7-4a31-ad2b-5dabb47170b4",
+      "expected_revision": 0,
+      "problem": "Self-study room window latch does not close securely",
+      "space_id": "f3007544-84af-4ec2-81f1-e7e861e50c58",
+      "result": {
+        "state": "reported",
+        "revision": 1
+      }
+    },
+    {
+      "role": "owner",
+      "action": "report",
+      "command_id": "530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+      "repair_id": "530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+      "expected_revision": 0,
+      "problem": "Computer testing room network socket intermittently disconnects",
+      "space_id": "bcf2fa2e-1939-4696-a59a-ba83c0bf1bbb",
+      "result": {
+        "state": "reported",
+        "revision": 1
+      }
+    },
+    {
+      "role": "ops",
+      "repair_id": "2d10060c-24a7-4a31-ad2b-5dabb47170b4",
+      "action": "accept",
+      "command_id": "3e82d3a9-d164-4a42-9a27-82de37ef7608",
+      "expected_revision": 1,
+      "result": {
+        "state": "accepted",
+        "revision": 2
+      }
+    },
+    {
+      "role": "ops",
+      "repair_id": "2d10060c-24a7-4a31-ad2b-5dabb47170b4",
+      "action": "complete",
+      "command_id": "e5ad0c3d-3763-4f19-9ec0-8f7ca37ae323",
+      "expected_revision": 2,
+      "result": {
+        "state": "awaiting_verification",
+        "revision": 3
+      }
+    },
+    {
+      "role": "ops",
+      "repair_id": "530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+      "action": "accept",
+      "command_id": "8ff47f1b-e66a-4d92-bafb-a1ea46a47394",
+      "expected_revision": 1,
+      "result": {
+        "state": "accepted",
+        "revision": 2
+      }
+    },
+    {
+      "role": "ops",
+      "repair_id": "530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+      "action": "update",
+      "command_id": "8ef6f4d4-180d-4855-97ca-f1572191064a",
+      "expected_revision": 2,
+      "result": {
+        "state": "in_progress",
+        "revision": 3
+      }
+    }
+  ],
+  "records": [
+    {
+      "id": "2d10060c-24a7-4a31-ad2b-5dabb47170b4",
+      "state": "awaiting_verification",
+      "revision": 3,
+      "title": "Self-study room window latch does not close securely",
+      "place": {
+        "id": "f3007544-84af-4ec2-81f1-e7e861e50c58",
+        "label": "Library and self-study room"
+      },
+      "reporter": {
+        "id": "92ec8e7f-f4c0-4c92-95ca-9eee939b53d9",
+        "label": "Vikram Deshmukh"
+      },
+      "handler": {
+        "id": "bff63364-f6be-4582-9d13-25b29f5a60a1",
+        "label": "Rohan Mehta"
+      },
+      "verifier": {
+        "id": "92ec8e7f-f4c0-4c92-95ca-9eee939b53d9",
+        "label": "Vikram Deshmukh"
+      },
+      "history": [
+        {
+          "id": "06ba992a-48c0-461a-81b3-4f6c318348b8",
+          "action": "completed",
+          "revision": 3,
+          "state": "awaiting_verification",
+          "recorded_at": "2026-12-18T18:38:00.221Z"
+        },
+        {
+          "id": "aa424003-b1f6-4f16-a286-cc4b7450952a",
+          "action": "accepted",
+          "revision": 2,
+          "state": "accepted",
+          "recorded_at": "2026-12-18T18:37:59.132Z"
+        },
+        {
+          "id": "8de8dd8c-572e-439c-851b-dbcd44c88593",
+          "action": "reported",
+          "revision": 1,
+          "state": "reported",
+          "recorded_at": "2026-12-18T18:37:55.810Z"
+        }
+      ]
+    },
+    {
+      "id": "530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+      "state": "in_progress",
+      "revision": 3,
+      "title": "Computer testing room network socket intermittently disconnects",
+      "place": {
+        "id": "bcf2fa2e-1939-4696-a59a-ba83c0bf1bbb",
+        "label": "Computer-based test room"
+      },
+      "reporter": {
+        "id": "92ec8e7f-f4c0-4c92-95ca-9eee939b53d9",
+        "label": "Vikram Deshmukh"
+      },
+      "handler": {
+        "id": "bff63364-f6be-4582-9d13-25b29f5a60a1",
+        "label": "Rohan Mehta"
+      },
+      "verifier": {
+        "id": "92ec8e7f-f4c0-4c92-95ca-9eee939b53d9",
+        "label": "Vikram Deshmukh"
+      },
+      "history": [
+        {
+          "id": "0fcf3c70-5c87-4ed5-91c1-33344f6cbc3b",
+          "action": "updated",
+          "revision": 3,
+          "state": "in_progress",
+          "recorded_at": "2026-12-18T18:38:02.434Z"
+        },
+        {
+          "id": "91fb4283-2f45-4124-bf06-59871081976f",
+          "action": "accepted",
+          "revision": 2,
+          "state": "accepted",
+          "recorded_at": "2026-12-18T18:38:01.394Z"
+        },
+        {
+          "id": "8d7d52aa-925f-46c3-bdef-1163d80d0789",
+          "action": "reported",
+          "revision": 1,
+          "state": "reported",
+          "recorded_at": "2026-12-18T18:37:56.824Z"
+        }
+      ]
+    }
+  ],
+  "before": {
+    "owner": {
+      "work": [],
+      "counts": {
+        "needs_me": 0,
+        "waiting": 0
+      },
+      "today": {
+        "total": 0,
+        "overdue": 0,
+        "due_soon": 0
+      }
+    },
+    "ops": {
+      "work": [
+        {
+          "id": "facility-repair:waiting:facilities:88b55641-6340-4ed2-8474-d44290611193",
+          "title": "Air conditioner in Classroom 201 is not cooling",
+          "status_label": "Waiting for Aarav Deshmukh",
+          "direction": "waiting",
+          "urgency": "normal",
+          "href": "/areas/facilities?repair_id=88b55641-6340-4ed2-8474-d44290611193",
+          "source": {
+            "domain": "facilities",
+            "kind": "facility_repair",
+            "id": "88b55641-6340-4ed2-8474-d44290611193",
+            "action": "await_verify",
+            "revision": 3
+          },
+          "action_label": "View repair"
+        },
+        {
+          "id": "resource-loan-question:needs_me:resource-question:e979c7a9-5314-46bc-8324-582224cf9e52",
+          "title": "Borrowing question · JEE Physics practice",
+          "status_label": "Borrowing question to review",
+          "direction": "needs_me",
+          "urgency": "normal",
+          "href": "/areas/resources?loan_id=21c224ab-8d83-4ac4-9bf9-5d2344a9c944&question_id=e979c7a9-5314-46bc-8324-582224cf9e52",
+          "source": {
+            "domain": "resource_loans",
+            "kind": "resource_loan_question",
+            "id": "e979c7a9-5314-46bc-8324-582224cf9e52",
+            "action": "review",
+            "revision": 2
+          },
+          "action_label": "Review question"
+        },
+        {
+          "id": "facility-repair:needs_me:facilities:c9e269d9-e186-4721-8cef-2b06b28daa79",
+          "title": "Ceiling light near reception flickering",
+          "status_label": "Repair follow-up",
+          "direction": "needs_me",
+          "urgency": "normal",
+          "href": "/areas/facilities?repair_id=c9e269d9-e186-4721-8cef-2b06b28daa79",
+          "source": {
+            "domain": "facilities",
+            "kind": "facility_repair",
+            "id": "c9e269d9-e186-4721-8cef-2b06b28daa79",
+            "action": "work",
+            "revision": 3
+          },
+          "action_label": "Open repair"
+        },
+        {
+          "id": "facility-repair:needs_me:facilities:b4ce9988-883d-4bd4-ae91-09fc36243367",
+          "title": "Classroom 102 projector flickers after 20 minutes",
+          "status_label": "Repair follow-up",
+          "direction": "needs_me",
+          "urgency": "normal",
+          "href": "/areas/facilities?repair_id=b4ce9988-883d-4bd4-ae91-09fc36243367",
+          "source": {
+            "domain": "facilities",
+            "kind": "facility_repair",
+            "id": "b4ce9988-883d-4bd4-ae91-09fc36243367",
+            "action": "work",
+            "revision": 3
+          },
+          "action_label": "Open repair"
+        },
+        {
+          "id": "domain:notice_response:8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+          "title": "Faculty planning and resource safety",
+          "status_label": "Acknowledgement needed",
+          "urgency": "normal",
+          "href": "/areas/messages/updates/8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+          "action_label": "Open update"
+        },
+        {
+          "id": "facility-repair:needs_me:facilities:8c0d69dc-b2a2-47b9-b7be-586c6ae77f11",
+          "title": "Whiteboard marker tray loose in Classroom 101",
+          "status_label": "Repair to accept",
+          "direction": "needs_me",
+          "urgency": "normal",
+          "href": "/areas/facilities?repair_id=8c0d69dc-b2a2-47b9-b7be-586c6ae77f11",
+          "source": {
+            "domain": "facilities",
+            "kind": "facility_repair",
+            "id": "8c0d69dc-b2a2-47b9-b7be-586c6ae77f11",
+            "action": "accept",
+            "revision": 1
+          },
+          "action_label": "Accept repair"
+        }
+      ],
+      "counts": {
+        "needs_me": 5,
+        "waiting": 1
+      },
+      "today": {
+        "total": 5,
+        "overdue": 0,
+        "due_soon": 0
+      }
+    }
+  },
+  "existingRepairs": {
+    "total": 6,
+    "records": [
+      {
+        "id": "932409fc-30ec-4c23-88c2-5094db965bd1",
+        "title": "Whiteboard eraser worn in Classroom 102",
+        "state": "closed"
+      },
+      {
+        "id": "15a246bc-e100-4975-a715-f04b85c124db",
+        "title": "Loose handle on staff-room door",
+        "state": "closed"
+      },
+      {
+        "id": "88b55641-6340-4ed2-8474-d44290611193",
+        "title": "Air conditioner in Classroom 201 is not cooling",
+        "state": "awaiting_verification"
+      },
+      {
+        "id": "c9e269d9-e186-4721-8cef-2b06b28daa79",
+        "title": "Ceiling light near reception flickering",
+        "state": "in_progress"
+      },
+      {
+        "id": "b4ce9988-883d-4bd4-ae91-09fc36243367",
+        "title": "Classroom 102 projector flickers after 20 minutes",
+        "state": "waiting"
+      },
+      {
+        "id": "8c0d69dc-b2a2-47b9-b7be-586c6ae77f11",
+        "title": "Whiteboard marker tray loose in Classroom 101",
+        "state": "reported"
+      }
+    ]
+  },
+  "pendingOpsWork": {
+    "work": [
+      {
+        "id": "facility-repair:waiting:facilities:88b55641-6340-4ed2-8474-d44290611193",
+        "title": "Air conditioner in Classroom 201 is not cooling",
+        "status_label": "Waiting for Aarav Deshmukh",
+        "direction": "waiting",
+        "urgency": "normal",
+        "href": "/areas/facilities?repair_id=88b55641-6340-4ed2-8474-d44290611193",
+        "source": {
+          "domain": "facilities",
+          "kind": "facility_repair",
+          "id": "88b55641-6340-4ed2-8474-d44290611193",
+          "action": "await_verify",
+          "revision": 3
+        },
+        "action_label": "View repair"
+      },
+      {
+        "id": "resource-loan-question:needs_me:resource-question:e979c7a9-5314-46bc-8324-582224cf9e52",
+        "title": "Borrowing question · JEE Physics practice",
+        "status_label": "Borrowing question to review",
+        "direction": "needs_me",
+        "urgency": "normal",
+        "href": "/areas/resources?loan_id=21c224ab-8d83-4ac4-9bf9-5d2344a9c944&question_id=e979c7a9-5314-46bc-8324-582224cf9e52",
+        "source": {
+          "domain": "resource_loans",
+          "kind": "resource_loan_question",
+          "id": "e979c7a9-5314-46bc-8324-582224cf9e52",
+          "action": "review",
+          "revision": 2
+        },
+        "action_label": "Review question"
+      },
+      {
+        "id": "facility-repair:needs_me:facilities:c9e269d9-e186-4721-8cef-2b06b28daa79",
+        "title": "Ceiling light near reception flickering",
+        "status_label": "Repair follow-up",
+        "direction": "needs_me",
+        "urgency": "normal",
+        "href": "/areas/facilities?repair_id=c9e269d9-e186-4721-8cef-2b06b28daa79",
+        "source": {
+          "domain": "facilities",
+          "kind": "facility_repair",
+          "id": "c9e269d9-e186-4721-8cef-2b06b28daa79",
+          "action": "work",
+          "revision": 3
+        },
+        "action_label": "Open repair"
+      },
+      {
+        "id": "facility-repair:needs_me:facilities:b4ce9988-883d-4bd4-ae91-09fc36243367",
+        "title": "Classroom 102 projector flickers after 20 minutes",
+        "status_label": "Repair follow-up",
+        "direction": "needs_me",
+        "urgency": "normal",
+        "href": "/areas/facilities?repair_id=b4ce9988-883d-4bd4-ae91-09fc36243367",
+        "source": {
+          "domain": "facilities",
+          "kind": "facility_repair",
+          "id": "b4ce9988-883d-4bd4-ae91-09fc36243367",
+          "action": "work",
+          "revision": 3
+        },
+        "action_label": "Open repair"
+      },
+      {
+        "id": "facility-repair:needs_me:facilities:530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+        "title": "Computer testing room network socket intermittently disconnects",
+        "status_label": "Repair to accept",
+        "direction": "needs_me",
+        "urgency": "normal",
+        "href": "/areas/facilities?repair_id=530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+        "source": {
+          "domain": "facilities",
+          "kind": "facility_repair",
+          "id": "530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+          "action": "accept",
+          "revision": 1
+        },
+        "action_label": "Accept repair"
+      },
+      {
+        "id": "domain:notice_response:8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+        "title": "Faculty planning and resource safety",
+        "status_label": "Acknowledgement needed",
+        "urgency": "normal",
+        "href": "/areas/messages/updates/8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+        "action_label": "Open update"
+      },
+      {
+        "id": "facility-repair:needs_me:facilities:2d10060c-24a7-4a31-ad2b-5dabb47170b4",
+        "title": "Self-study room window latch does not close securely",
+        "status_label": "Repair to accept",
+        "direction": "needs_me",
+        "urgency": "normal",
+        "href": "/areas/facilities?repair_id=2d10060c-24a7-4a31-ad2b-5dabb47170b4",
+        "source": {
+          "domain": "facilities",
+          "kind": "facility_repair",
+          "id": "2d10060c-24a7-4a31-ad2b-5dabb47170b4",
+          "action": "accept",
+          "revision": 1
+        },
+        "action_label": "Accept repair"
+      },
+      {
+        "id": "facility-repair:needs_me:facilities:8c0d69dc-b2a2-47b9-b7be-586c6ae77f11",
+        "title": "Whiteboard marker tray loose in Classroom 101",
+        "status_label": "Repair to accept",
+        "direction": "needs_me",
+        "urgency": "normal",
+        "href": "/areas/facilities?repair_id=8c0d69dc-b2a2-47b9-b7be-586c6ae77f11",
+        "source": {
+          "domain": "facilities",
+          "kind": "facility_repair",
+          "id": "8c0d69dc-b2a2-47b9-b7be-586c6ae77f11",
+          "action": "accept",
+          "revision": 1
+        },
+        "action_label": "Accept repair"
+      }
+    ],
+    "counts": {
+      "needs_me": 7,
+      "waiting": 1
+    },
+    "today": {
+      "total": 7,
+      "overdue": 0,
+      "due_soon": 0
+    }
+  },
+  "after": {
+    "owner": {
+      "work": [
+        {
+          "id": "facility-repair:waiting:facilities:530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+          "title": "Computer testing room network socket intermittently disconnects",
+          "status_label": "Waiting for Rohan Mehta",
+          "direction": "waiting",
+          "urgency": "normal",
+          "href": "/areas/facilities?repair_id=530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+          "source": {
+            "domain": "facilities",
+            "kind": "facility_repair",
+            "id": "530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+            "action": "await_work",
+            "revision": 3
+          },
+          "action_label": "View repair"
+        },
+        {
+          "id": "facility-repair:needs_me:facilities:2d10060c-24a7-4a31-ad2b-5dabb47170b4",
+          "title": "Self-study room window latch does not close securely",
+          "status_label": "Repair ready to check",
+          "direction": "needs_me",
+          "urgency": "normal",
+          "href": "/areas/facilities?repair_id=2d10060c-24a7-4a31-ad2b-5dabb47170b4",
+          "source": {
+            "domain": "facilities",
+            "kind": "facility_repair",
+            "id": "2d10060c-24a7-4a31-ad2b-5dabb47170b4",
+            "action": "verify",
+            "revision": 3
+          },
+          "action_label": "Check repair"
+        }
+      ],
+      "counts": {
+        "needs_me": 1,
+        "waiting": 1
+      },
+      "today": {
+        "total": 1,
+        "overdue": 0,
+        "due_soon": 0
+      }
+    },
+    "ops": {
+      "work": [
+        {
+          "id": "facility-repair:waiting:facilities:88b55641-6340-4ed2-8474-d44290611193",
+          "title": "Air conditioner in Classroom 201 is not cooling",
+          "status_label": "Waiting for Aarav Deshmukh",
+          "direction": "waiting",
+          "urgency": "normal",
+          "href": "/areas/facilities?repair_id=88b55641-6340-4ed2-8474-d44290611193",
+          "source": {
+            "domain": "facilities",
+            "kind": "facility_repair",
+            "id": "88b55641-6340-4ed2-8474-d44290611193",
+            "action": "await_verify",
+            "revision": 3
+          },
+          "action_label": "View repair"
+        },
+        {
+          "id": "resource-loan-question:needs_me:resource-question:e979c7a9-5314-46bc-8324-582224cf9e52",
+          "title": "Borrowing question · JEE Physics practice",
+          "status_label": "Borrowing question to review",
+          "direction": "needs_me",
+          "urgency": "normal",
+          "href": "/areas/resources?loan_id=21c224ab-8d83-4ac4-9bf9-5d2344a9c944&question_id=e979c7a9-5314-46bc-8324-582224cf9e52",
+          "source": {
+            "domain": "resource_loans",
+            "kind": "resource_loan_question",
+            "id": "e979c7a9-5314-46bc-8324-582224cf9e52",
+            "action": "review",
+            "revision": 2
+          },
+          "action_label": "Review question"
+        },
+        {
+          "id": "facility-repair:needs_me:facilities:c9e269d9-e186-4721-8cef-2b06b28daa79",
+          "title": "Ceiling light near reception flickering",
+          "status_label": "Repair follow-up",
+          "direction": "needs_me",
+          "urgency": "normal",
+          "href": "/areas/facilities?repair_id=c9e269d9-e186-4721-8cef-2b06b28daa79",
+          "source": {
+            "domain": "facilities",
+            "kind": "facility_repair",
+            "id": "c9e269d9-e186-4721-8cef-2b06b28daa79",
+            "action": "work",
+            "revision": 3
+          },
+          "action_label": "Open repair"
+        },
+        {
+          "id": "facility-repair:needs_me:facilities:b4ce9988-883d-4bd4-ae91-09fc36243367",
+          "title": "Classroom 102 projector flickers after 20 minutes",
+          "status_label": "Repair follow-up",
+          "direction": "needs_me",
+          "urgency": "normal",
+          "href": "/areas/facilities?repair_id=b4ce9988-883d-4bd4-ae91-09fc36243367",
+          "source": {
+            "domain": "facilities",
+            "kind": "facility_repair",
+            "id": "b4ce9988-883d-4bd4-ae91-09fc36243367",
+            "action": "work",
+            "revision": 3
+          },
+          "action_label": "Open repair"
+        },
+        {
+          "id": "facility-repair:needs_me:facilities:530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+          "title": "Computer testing room network socket intermittently disconnects",
+          "status_label": "Repair follow-up",
+          "direction": "needs_me",
+          "urgency": "normal",
+          "href": "/areas/facilities?repair_id=530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+          "source": {
+            "domain": "facilities",
+            "kind": "facility_repair",
+            "id": "530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+            "action": "work",
+            "revision": 3
+          },
+          "action_label": "Open repair"
+        },
+        {
+          "id": "domain:notice_response:8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+          "title": "Faculty planning and resource safety",
+          "status_label": "Acknowledgement needed",
+          "urgency": "normal",
+          "href": "/areas/messages/updates/8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+          "action_label": "Open update"
+        },
+        {
+          "id": "facility-repair:waiting:facilities:2d10060c-24a7-4a31-ad2b-5dabb47170b4",
+          "title": "Self-study room window latch does not close securely",
+          "status_label": "Waiting for Vikram Deshmukh",
+          "direction": "waiting",
+          "urgency": "normal",
+          "href": "/areas/facilities?repair_id=2d10060c-24a7-4a31-ad2b-5dabb47170b4",
+          "source": {
+            "domain": "facilities",
+            "kind": "facility_repair",
+            "id": "2d10060c-24a7-4a31-ad2b-5dabb47170b4",
+            "action": "await_verify",
+            "revision": 3
+          },
+          "action_label": "View repair"
+        },
+        {
+          "id": "facility-repair:needs_me:facilities:8c0d69dc-b2a2-47b9-b7be-586c6ae77f11",
+          "title": "Whiteboard marker tray loose in Classroom 101",
+          "status_label": "Repair to accept",
+          "direction": "needs_me",
+          "urgency": "normal",
+          "href": "/areas/facilities?repair_id=8c0d69dc-b2a2-47b9-b7be-586c6ae77f11",
+          "source": {
+            "domain": "facilities",
+            "kind": "facility_repair",
+            "id": "8c0d69dc-b2a2-47b9-b7be-586c6ae77f11",
+            "action": "accept",
+            "revision": 1
+          },
+          "action_label": "Accept repair"
+        }
+      ],
+      "counts": {
+        "needs_me": 6,
+        "waiting": 2
+      },
+      "today": {
+        "total": 6,
+        "overdue": 0,
+        "due_soon": 0
+      }
+    }
+  },
+  "finishedAt": "2026-12-18T18:38:06.913Z"
+}
