@@ -10,6 +10,7 @@ import { HUMAN_AGENT_IDENTITY_PORT, type ActingHumanAgentIdentity, type HumanAge
 import { hasScopedSchoolPermission } from '../roles/authorization.js';
 import { readVisitInvitation } from '../operations/person-work-invitation-read.js';
 import { sharedVisitHref, sharedVisitListInput, visitShareInput, visitSharingCommand, visitQuestionInput, visitQuestionReplyInput, type VisitQuestionCoordination, type VisitQuestionWorkRecord } from './visit-sharing.contracts.js';
+import { participantVisitHref } from './visit-onboarding.contracts.js';
 import type { GateVisitShareTable as Share, GateVisitQuestionTable as Question, GateVisitQuestionEntryTable as Entry } from './visit-sharing.types.js';
 import type { GateVisitArrangementTable as Visit } from './visit-arrangements.types.js';
 import { VisitSharingModel, visitSharingHash, type VisitSharingSource, type VisitSharingEvent } from './visit-sharing.model.js';
@@ -310,6 +311,39 @@ export class VisitSharingService {
       return { visits: await Promise.all(rows.map(visit => this.safeVisit(tx, visit))), timezone: campus.timezone,
         pagination: { page: input.page, page_size: 10, total, total_pages: Math.ceil(total / 10) } };
     });
+  }
+  /** Schedule context uses the same current access as the three exact visit
+   * screens. A contact named in a plan does not by itself grant case access. */
+  async workspaceSchedule(user: AuthUser, school: string, through: string, timeZone: string, campusId?: string) {
+    try { return await this.db.transaction().execute(async tx => {
+      const actor = await this.actor(tx, user, school), manager = await this.manages(tx, user.id, school), at = executionNow();
+      const visits = (await sql<{ id: string; title: string; starts_at: Date; ends_at: Date; schedule_timezone: string | null;
+        place_label: string; shared: boolean; registered: boolean }>`WITH visible AS (
+        SELECT visit.id,visit.title,visit.starts_at,visit.ends_at,visit.schedule_timezone,
+          COALESCE(space.name,campus.name) AS place_label,
+          EXISTS(SELECT 1 FROM gate_visit_shares share WHERE share.school_id=visit.school_id AND share.visit_id=visit.id
+            AND share.organiser_person_id=${actor.person_id}::uuid
+            AND gate_visit_share_current(share.school_id,share.visit_id,share.organiser_person_id,${at}::timestamptz)
+            AND NOT EXISTS(SELECT 1 FROM gate_visit_shares later WHERE later.school_id=share.school_id AND later.visit_id=share.visit_id AND later.revision>share.revision)) AS shared,
+          EXISTS(SELECT 1 FROM gate_visit_onboarding_registrations registration
+            JOIN gate_visit_onboarding_links link ON link.id=registration.link_id AND link.school_id=registration.school_id
+            WHERE registration.school_id=visit.school_id AND registration.visit_id=visit.id
+              AND registration.user_id=${user.id}::uuid AND registration.person_id=${actor.person_id}::uuid
+              AND gate_visit_onboarding_current(link.school_id,link.id,${at}::timestamptz)) AS registered
+        FROM gate_visit_arrangements visit
+          LEFT JOIN campus_spaces space ON space.school_id=visit.school_id AND space.id=visit.place_id
+          JOIN institution_campuses campus ON campus.school_id=visit.school_id AND campus.id=COALESCE(visit.destination_campus_id,space.campus_id)
+        WHERE visit.school_id=${school}::uuid AND visit.state='confirmed' AND visit.ends_at>${at}
+          AND (visit.starts_at AT TIME ZONE ${timeZone})::date<=${through}::date
+          AND (${campusId ?? null}::uuid IS NULL OR campus.id=${campusId ?? null}::uuid)
+          AND (NOT ${manager} OR visit.last_movement_direction IS DISTINCT FROM 'out')
+      ) SELECT * FROM visible WHERE ${manager} OR shared OR registered ORDER BY starts_at,id`.execute(tx)).rows;
+      return visits.map(visit => ({ id: visit.id, title: visit.title, place_label: visit.place_label,
+        starts_at: iso(visit.starts_at), ends_at: iso(visit.ends_at), schedule_timezone: visit.schedule_timezone,
+        href: manager ? `/areas/in-out/visits?visit=${encodeURIComponent(visit.id)}`
+          : visit.shared ? sharedVisitHref(visit.id) : participantVisitHref(visit.id),
+        audience: manager ? 'manager' as const : visit.shared ? 'shared' as const : 'registered' as const }));
+    }); } catch (error) { if (error instanceof ForbiddenException) return []; throw error; }
   }
   async discovery(user: AuthUser, school: string) {
     try { return await this.db.transaction().execute(async tx => {

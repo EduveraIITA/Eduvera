@@ -1,0 +1,2615 @@
+{
+  "origin": "https://127.0.0.1:63834",
+  "startedAt": "2026-12-18T20:26:42.323Z",
+  "buildRoot": "/tmp/thatcampus-visit-onboarding-build-AOC1lFIY/dist",
+  "webExport": "/tmp/tc-workspace-coverage-final-web-Nm9yUbFJ",
+  "roles": [
+    {
+      "role": "owner",
+      "index": 1,
+      "checks": [],
+      "screens": [
+        {
+          "view": "today",
+          "device": "mobile",
+          "file": "1-owner-today-mobile.png",
+          "text": "ALC\nAaroh Learning Centre\n12\nToday\nSaturday, 19 Dec 2026\nCurrent as of 1:56 am\nNeeds attention\nAll work\nJEE problem solving clinic\nAssigned event duty · Due in 1d 8h\nToday's schedule\nCalendar\n1:00–1:30 pm\nAdmissions consultation — NEET Foundation\nAdmissions and counselling room\nScheduled visit\nCampus at a glance\nNext class at 10:00 AM\nCampus timetable\n10 scheduled classes · 0 in progress · 10 upcoming\nToday\n2 other items in Work\nComing up\nCalendar\nSunday, 20 Dec 2026\n10:00–11:30 am\nJEE problem solving clinic\nClassroom 101\nScheduled\n12:00–12:30 pm\nParent progress meeting\nAdmissions and counselling room\nScheduled visit\nMonday, 21 Dec 2026\nMon, Dec 21\nDecember mock test window\nMock tests\nUpcoming\n3:00–4:00 pm\nPhysics mock test — next series\nClass JEEClass 11 · Physics · Aaroh Learning Centre\nScheduled\nMore days · 5\nToday\n3\nWork\nAreas\nMore",
+          "overflow": 0
+        },
+        {
+          "view": "today",
+          "device": "desktop",
+          "file": "1-owner-today-desktop.png",
+          "text": "ALC\nAaroh Learning Centre\nToday\n3\nWork\nAreas\nMore\nYour workspace\nAaroh Learning Centre\nTools available through your responsibilities.\n12\nToday\nSaturday, 19 Dec 2026\nCurrent as of 1:56 am\nNeeds attention\nAll work\nJEE problem solving clinic\nAssigned event duty · Due in 1d 8h\nToday's schedule\nCalendar\n1:00–1:30 pm\nAdmissions consultation — NEET Foundation\nAdmissions and counselling room\nScheduled visit\nCampus at a glance\nNext class at 10:00 AM\nCampus timetable\n10 scheduled classes · 0 in progress · 10 upcoming\nToday\n2 other items in Work\nComing up\nCalendar\nSunday, 20 Dec 2026\n10:00–11:30 am\nJEE problem solving clinic\nClassroom 101\nScheduled\n12:00–12:30 pm\nParent progress meeting\nAdmissions and counselling room\nScheduled visit\nMonday, 21 Dec 2026\nMon, Dec 21\nDecember mock test window\nMock tests\nUpcoming\n3:00–4:00 pm\nPhysics mock test — next series\nClass JEEClass 11 · Physics · Aaroh Learning Centre\nScheduled\nMore days · 5",
+          "overflow": 0
+        },
+        {
+          "view": "work",
+          "device": "mobile",
+          "file": "1-owner-work-mobile.png",
+          "text": "ALC\nAaroh Learning Centre\n12\nWork\nNeeds me\n3\nWaiting\n0\nCompleted\n0\nFilters\nOpen work\n3 items\nJEE problem solving clinic\nAssigned event duty\nDue in 1d 8h\norganizer duty\nEvents\nOpen duty\nFaculty planning and resource safety\nAcknowledgement needed\nDue Tue, Dec 22 · 10:20 PM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nMock test strategy and stress management\nAssigned event duty\nDue in 7d 11h\norganizer duty\nEvents\nOpen duty\nToday\n3\nWork\nAreas\nMore",
+          "overflow": 0
+        },
+        {
+          "view": "work",
+          "device": "desktop",
+          "file": "1-owner-work-desktop.png",
+          "text": "ALC\nAaroh Learning Centre\nToday\n3\nWork\nAreas\nMore\nYour workspace\nAaroh Learning Centre\nTools available through your responsibilities.\n12\nWork\nNeeds me\n3\nWaiting\n0\nCompleted\n0\nFilters\nOpen work\n3 items\nJEE problem solving clinic\nAssigned event duty\nDue in 1d 8h\norganizer duty\nEvents\nOpen duty\nFaculty planning and resource safety\nAcknowledgement needed\nDue Tue, Dec 22 · 10:20 PM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nMock test strategy and stress management\nAssigned event duty\nDue in 7d 11h\norganizer duty\nEvents\nOpen duty",
+          "overflow": 0
+        }
+      ],
+      "errors": [],
+      "apiErrors": [],
+      "manifest": {
+        "date": "2026-12-19",
+        "timezone": "Asia/Kolkata",
+        "total": 3,
+        "coverage": "complete",
+        "limitations": [],
+        "counts": {
+          "needs_me": 3,
+          "waiting": 0
+        },
+        "priority_ids": [
+          "domain:event_duty:9981c63f-8c60-4012-9d2a-1475f8e4b395"
+        ],
+        "work": [
+          {
+            "id": "domain:event_duty:9981c63f-8c60-4012-9d2a-1475f8e4b395",
+            "title": "JEE problem solving clinic",
+            "source": null,
+            "source_label": "events",
+            "href": "/areas/events/assigned/9981c63f-8c60-4012-9d2a-1475f8e4b395?focus=duty",
+            "due_at": "2026-12-20T04:30:00.000Z",
+            "created_at": "2026-12-18T16:50:38.711Z",
+            "occurs_at": "2026-12-20T04:30:00.000Z",
+            "urgency": "critical",
+            "status_label": "Assigned event duty"
+          },
+          {
+            "id": "notice:73c2f7b9-15a5-4f2c-aaf5-b9202ff2dc3e:response",
+            "title": "Faculty planning and resource safety",
+            "source": {
+              "domain": "notices",
+              "kind": "notice_recipient",
+              "id": "73c2f7b9-15a5-4f2c-aaf5-b9202ff2dc3e",
+              "action": "respond",
+              "revision": 1
+            },
+            "source_label": "Announcements",
+            "direction": "needs_me",
+            "href": "/areas/messages/updates/8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+            "due_at": "2026-12-22T16:50:39.431Z",
+            "created_at": "2026-12-18T16:50:39.444Z",
+            "occurs_at": null,
+            "urgency": "normal",
+            "status_label": "Acknowledgement needed"
+          },
+          {
+            "id": "domain:event_duty:b3c49573-53a0-408a-b971-2b6835e8ca86",
+            "title": "Mock test strategy and stress management",
+            "source": null,
+            "source_label": "events",
+            "href": "/areas/events/assigned/b3c49573-53a0-408a-b971-2b6835e8ca86?focus=duty",
+            "due_at": "2026-12-26T08:00:00.000Z",
+            "created_at": "2026-12-18T16:50:38.923Z",
+            "occurs_at": "2026-12-26T08:00:00.000Z",
+            "urgency": "normal",
+            "status_label": "Assigned event duty"
+          }
+        ],
+        "now": [
+          {
+            "id": "academic-overview:8f52dca3-0779-403b-aa98-ddd7fac2d47b:2026-12-19",
+            "title": "Campus timetable",
+            "detail": "10 scheduled classes · 0 in progress · 10 upcoming",
+            "status_label": "Today",
+            "time_label": "Next class at 10:00 AM",
+            "local_date": "2026-12-19",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable?date=2026-12-19",
+            "action_label": "Open timetable",
+            "source_label": "Timetable",
+            "tone": "info"
+          }
+        ],
+        "next": [
+          {
+            "id": "visit:68458340-a6e8-4b4a-9465-a35c5714894f",
+            "title": "Admissions consultation — NEET Foundation",
+            "detail": "Admissions and counselling room",
+            "status_label": "Scheduled visit",
+            "starts_at": "2026-12-19T07:30:00.000Z",
+            "ends_at": "2026-12-19T08:00:00.000Z",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "1:00 PM–1:30 PM",
+            "href": "/areas/in-out/visits?visit=68458340-a6e8-4b4a-9465-a35c5714894f",
+            "action_label": "Open visit",
+            "source_label": "In & out",
+            "local_date": "2026-12-19"
+          },
+          {
+            "id": "event:9981c63f-8c60-4012-9d2a-1475f8e4b395:0e055a92-1d92-4683-8d0c-327091bb0f1a",
+            "title": "JEE problem solving clinic",
+            "detail": "Classroom 101",
+            "status_label": "Scheduled",
+            "starts_at": "2026-12-20T04:30:00.000Z",
+            "ends_at": "2026-12-20T06:00:00.000Z",
+            "local_date": "2026-12-20",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "10:00 AM–11:30 AM",
+            "href": "/areas/events/manage/9981c63f-8c60-4012-9d2a-1475f8e4b395",
+            "action_label": "Open event",
+            "source_label": "Campus events",
+            "tone": "neutral"
+          },
+          {
+            "id": "visit:85d1e4ea-cc28-40f4-87cc-9da84ba1d11a",
+            "title": "Parent progress meeting",
+            "detail": "Admissions and counselling room",
+            "status_label": "Scheduled visit",
+            "starts_at": "2026-12-20T06:30:00.000Z",
+            "ends_at": "2026-12-20T07:00:00.000Z",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "12:00 PM–12:30 PM",
+            "href": "/areas/in-out/visits?visit=85d1e4ea-cc28-40f4-87cc-9da84ba1d11a",
+            "action_label": "Open visit",
+            "source_label": "In & out",
+            "local_date": "2026-12-20"
+          },
+          {
+            "id": "campus-date:5e8bbb42-90e7-555c-8259-150e3c429a3f",
+            "title": "December mock test window",
+            "detail": "Mock tests",
+            "status_label": "Upcoming",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "Mon, Dec 21",
+            "href": "/areas/calendar?date=2026-12-21&entry=milestones%3A5e8bbb42-90e7-555c-8259-150e3c429a3f",
+            "action_label": "Open calendar",
+            "source_label": "Campus dates",
+            "tone": "neutral"
+          },
+          {
+            "id": "assessment-calendar:f376a660-c8ec-4cfc-b225-4d502d0dbb10",
+            "title": "Physics mock test — next series",
+            "detail": "Class JEEClass 11 · Physics · Aaroh Learning Centre",
+            "starts_at": "2026-12-21T09:30:00.000Z",
+            "ends_at": "2026-12-21T10:30:00.000Z",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "3:00 PM–4:00 PM",
+            "status_label": "Scheduled",
+            "href": "/areas/assessments/manage?assessment=f376a660-c8ec-4cfc-b225-4d502d0dbb10",
+            "action_label": "Open assessment",
+            "source_label": "Assessments",
+            "tone": "neutral"
+          },
+          {
+            "id": "assessment-calendar:ba0d6088-cd8c-461b-adfa-76c879699386",
+            "title": "Physics mock test — next series",
+            "detail": "Class JEEClass 12 · Physics · Aaroh Learning Centre",
+            "starts_at": "2026-12-22T09:30:00.000Z",
+            "ends_at": "2026-12-22T10:30:00.000Z",
+            "local_date": "2026-12-22",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "3:00 PM–4:00 PM",
+            "status_label": "Scheduled",
+            "href": "/areas/assessments/manage?assessment=ba0d6088-cd8c-461b-adfa-76c879699386",
+            "action_label": "Open assessment",
+            "source_label": "Assessments",
+            "tone": "neutral"
+          },
+          {
+            "id": "assessment-calendar:d25ad507-f76b-47e9-8416-c6d099882440",
+            "title": "Physics mock test — next series",
+            "detail": "Class NEETClass 11 · Physics · Aaroh Learning Centre",
+            "starts_at": "2026-12-23T09:30:00.000Z",
+            "ends_at": "2026-12-23T10:30:00.000Z",
+            "local_date": "2026-12-23",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "3:00 PM–4:00 PM",
+            "status_label": "Scheduled",
+            "href": "/areas/assessments/manage?assessment=d25ad507-f76b-47e9-8416-c6d099882440",
+            "action_label": "Open assessment",
+            "source_label": "Assessments",
+            "tone": "neutral"
+          },
+          {
+            "id": "assessment-calendar:d75b795f-5be6-4997-8706-e3351e2cf0d5",
+            "title": "Physics mock test — next series",
+            "detail": "Class NEETClass 12 · Physics · Aaroh Learning Centre",
+            "starts_at": "2026-12-24T09:30:00.000Z",
+            "ends_at": "2026-12-24T10:30:00.000Z",
+            "local_date": "2026-12-24",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "3:00 PM–4:00 PM",
+            "status_label": "Scheduled",
+            "href": "/areas/assessments/manage?assessment=d75b795f-5be6-4997-8706-e3351e2cf0d5",
+            "action_label": "Open assessment",
+            "source_label": "Assessments",
+            "tone": "neutral"
+          },
+          {
+            "id": "campus-date:d0ee9bdf-415e-56ec-b842-4e03a4ac765c",
+            "title": "Parent progress meetings",
+            "detail": "Parent meetings",
+            "status_label": "Upcoming",
+            "local_date": "2026-12-25",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "Fri, Dec 25",
+            "href": "/areas/calendar?date=2026-12-25&entry=milestones%3Ad0ee9bdf-415e-56ec-b842-4e03a4ac765c",
+            "action_label": "Open calendar",
+            "source_label": "Campus dates",
+            "tone": "neutral"
+          },
+          {
+            "id": "assessment-calendar:6124aba6-1b79-4dc3-85d9-2f8950bf92e0",
+            "title": "Physics mock test — next series",
+            "detail": "Class JEEDropper · Physics · Aaroh Learning Centre",
+            "starts_at": "2026-12-25T09:30:00.000Z",
+            "ends_at": "2026-12-25T10:30:00.000Z",
+            "local_date": "2026-12-25",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "3:00 PM–4:00 PM",
+            "status_label": "Scheduled",
+            "href": "/areas/assessments/manage?assessment=6124aba6-1b79-4dc3-85d9-2f8950bf92e0",
+            "action_label": "Open assessment",
+            "source_label": "Assessments",
+            "tone": "neutral"
+          },
+          {
+            "id": "event:b3c49573-53a0-408a-b971-2b6835e8ca86:16a46947-8524-4475-a367-b5a2a80a229b",
+            "title": "Mock test strategy and stress management",
+            "detail": "Classroom 102",
+            "status_label": "Scheduled",
+            "starts_at": "2026-12-26T08:00:00.000Z",
+            "ends_at": "2026-12-26T09:00:00.000Z",
+            "local_date": "2026-12-26",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "1:30 PM–2:30 PM",
+            "href": "/areas/events/manage/b3c49573-53a0-408a-b971-2b6835e8ca86",
+            "action_label": "Open event",
+            "source_label": "Campus events",
+            "tone": "neutral"
+          }
+        ],
+        "completed": [],
+        "areas": [
+          "attendance",
+          "timetable",
+          "calendar",
+          "in-out",
+          "assessments",
+          "events",
+          "messages",
+          "departure",
+          "reports",
+          "insights",
+          "people",
+          "fees",
+          "resources",
+          "facilities",
+          "accommodation",
+          "dining",
+          "care"
+        ],
+        "horizon": "2026-12-26"
+      },
+      "before": {
+        "work": 3,
+        "now": 0,
+        "next": 5
+      },
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "teacher",
+      "index": 2,
+      "checks": [],
+      "screens": [
+        {
+          "view": "today",
+          "device": "mobile",
+          "file": "2-teacher-today-mobile.png",
+          "text": "ALC\nAaroh Learning Centre\n8\nToday\nSaturday, 19 Dec 2026\nCurrent as of 1:56 am\nNeeds attention\nAll work\nJEE problem solving clinic\nAssigned event duty · Due in 1d 8h\nReturn Projector 004\nReturn due · Due Dec 19, 10:20 PM\n3 other items in Work\nComing up\nCalendar\nSunday, 20 Dec 2026\n10:00–11:30 am\nJEE problem solving clinic\nClassroom 101\nScheduled\nMonday, 21 Dec 2026\nMon, Dec 21\nDecember mock test window\nMock tests\nUpcoming\n10:00–10:55 am\nPhysics · JEE Dropper\nClassroom 102\n3:00–4:00 pm\nPhysics mock test — next series\nClass JEEClass 11 · Physics · Aaroh Learning Centre\nScheduled\nShow all 6\nMore days · 5\nToday\n5\nWork\nAreas\nMore",
+          "overflow": 0
+        },
+        {
+          "view": "today",
+          "device": "desktop",
+          "file": "2-teacher-today-desktop.png",
+          "text": "ALC\nAaroh Learning Centre\nToday\n5\nWork\nAreas\nMore\nYour workspace\nAaroh Learning Centre\nTools available through your responsibilities.\n8\nToday\nSaturday, 19 Dec 2026\nCurrent as of 1:56 am\nNeeds attention\nAll work\nJEE problem solving clinic\nAssigned event duty · Due in 1d 8h\nReturn Projector 004\nReturn due · Due Dec 19, 10:20 PM\n3 other items in Work\nComing up\nCalendar\nSunday, 20 Dec 2026\n10:00–11:30 am\nJEE problem solving clinic\nClassroom 101\nScheduled\nMonday, 21 Dec 2026\nMon, Dec 21\nDecember mock test window\nMock tests\nUpcoming\n10:00–10:55 am\nPhysics · JEE Dropper\nClassroom 102\n3:00–4:00 pm\nPhysics mock test — next series\nClass JEEClass 11 · Physics · Aaroh Learning Centre\nScheduled\nShow all 6\nMore days · 5",
+          "overflow": 0
+        },
+        {
+          "view": "work",
+          "device": "mobile",
+          "file": "2-teacher-work-mobile.png",
+          "text": "ALC\nAaroh Learning Centre\n8\nWork\nNeeds me\n5\nWaiting\n2\nCompleted\n0\nFilters\nOpen work\n5 items\nJEE problem solving clinic\nAssigned event duty\nDue in 1d 8h\nattendance taker duty\nEvents\nOpen duty\nReturn Projector 004\nReturn due\nDue Dec 19, 10:20 PM\nAAR-PROJECTOR-004 · 1 outstanding\nResources\nView borrowed item\nFaculty planning and resource safety\nAcknowledgement needed\nDue Tue, Dec 22 · 10:20 PM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nMock test strategy and stress management\nAssigned event duty\nDue in 7d 11h\nattendance taker duty\nEvents\nOpen duty\nNewton’s laws: reasoning worksheet\nSubmission to review\nAarav Deshmukh\nAssignments\nReview submission\nToday\n5\nWork\nAreas\nMore",
+          "overflow": 0
+        },
+        {
+          "view": "work",
+          "device": "desktop",
+          "file": "2-teacher-work-desktop.png",
+          "text": "ALC\nAaroh Learning Centre\nToday\n5\nWork\nAreas\nMore\nYour workspace\nAaroh Learning Centre\nTools available through your responsibilities.\n8\nWork\nNeeds me\n5\nWaiting\n2\nCompleted\n0\nFilters\nOpen work\n5 items\nJEE problem solving clinic\nAssigned event duty\nDue in 1d 8h\nattendance taker duty\nEvents\nOpen duty\nReturn Projector 004\nReturn due\nDue Dec 19, 10:20 PM\nAAR-PROJECTOR-004 · 1 outstanding\nResources\nView borrowed item\nFaculty planning and resource safety\nAcknowledgement needed\nDue Tue, Dec 22 · 10:20 PM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nMock test strategy and stress management\nAssigned event duty\nDue in 7d 11h\nattendance taker duty\nEvents\nOpen duty\nNewton’s laws: reasoning worksheet\nSubmission to review\nAarav Deshmukh\nAssignments\nReview submission",
+          "overflow": 0
+        }
+      ],
+      "errors": [],
+      "apiErrors": [],
+      "manifest": {
+        "date": "2026-12-19",
+        "timezone": "Asia/Kolkata",
+        "total": 7,
+        "coverage": "complete",
+        "limitations": [],
+        "counts": {
+          "needs_me": 5,
+          "waiting": 2
+        },
+        "priority_ids": [
+          "domain:event_duty:9981c63f-8c60-4012-9d2a-1475f8e4b395",
+          "resource-return:8487c369-5f1a-4226-8e0e-49dfafe80204"
+        ],
+        "work": [
+          {
+            "id": "domain:event_duty:9981c63f-8c60-4012-9d2a-1475f8e4b395",
+            "title": "JEE problem solving clinic",
+            "source": null,
+            "source_label": "events",
+            "href": "/areas/events/assigned/9981c63f-8c60-4012-9d2a-1475f8e4b395?focus=duty",
+            "due_at": "2026-12-20T04:30:00.000Z",
+            "created_at": "2026-12-18T16:50:38.711Z",
+            "occurs_at": "2026-12-20T04:30:00.000Z",
+            "urgency": "critical",
+            "status_label": "Assigned event duty"
+          },
+          {
+            "id": "resource-return:8487c369-5f1a-4226-8e0e-49dfafe80204",
+            "title": "Return Projector 004",
+            "source": {
+              "domain": "resource_loans",
+              "kind": "resource_loan",
+              "id": "8487c369-5f1a-4226-8e0e-49dfafe80204",
+              "action": "return",
+              "revision": 1
+            },
+            "source_label": "Resources",
+            "direction": "needs_me",
+            "href": "/areas/resources?loan_id=8487c369-5f1a-4226-8e0e-49dfafe80204&view=mine",
+            "due_at": "2026-12-19T16:50:35.951Z",
+            "created_at": "2026-12-18T16:50:35.965Z",
+            "urgency": "normal",
+            "status_label": "Return due"
+          },
+          {
+            "id": "notice:d8e4f674-c1b9-4899-b5e6-c19b623e16df:response",
+            "title": "Faculty planning and resource safety",
+            "source": {
+              "domain": "notices",
+              "kind": "notice_recipient",
+              "id": "d8e4f674-c1b9-4899-b5e6-c19b623e16df",
+              "action": "respond",
+              "revision": 1
+            },
+            "source_label": "Announcements",
+            "direction": "needs_me",
+            "href": "/areas/messages/updates/8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+            "due_at": "2026-12-22T16:50:39.431Z",
+            "created_at": "2026-12-18T16:50:39.444Z",
+            "occurs_at": null,
+            "urgency": "normal",
+            "status_label": "Acknowledgement needed"
+          },
+          {
+            "id": "domain:event_duty:b3c49573-53a0-408a-b971-2b6835e8ca86",
+            "title": "Mock test strategy and stress management",
+            "source": null,
+            "source_label": "events",
+            "href": "/areas/events/assigned/b3c49573-53a0-408a-b971-2b6835e8ca86?focus=duty",
+            "due_at": "2026-12-26T08:00:00.000Z",
+            "created_at": "2026-12-18T16:50:38.923Z",
+            "occurs_at": "2026-12-26T08:00:00.000Z",
+            "urgency": "normal",
+            "status_label": "Assigned event duty"
+          },
+          {
+            "id": "facility-repair:waiting:facilities:b4ce9988-883d-4bd4-ae91-09fc36243367",
+            "title": "Classroom 102 projector flickers after 20 minutes",
+            "source": {
+              "domain": "facilities",
+              "kind": "facility_repair",
+              "id": "b4ce9988-883d-4bd4-ae91-09fc36243367",
+              "action": "await_work",
+              "revision": 3
+            },
+            "source_label": "Repairs",
+            "direction": "waiting",
+            "href": "/areas/facilities?repair_id=b4ce9988-883d-4bd4-ae91-09fc36243367",
+            "due_at": null,
+            "created_at": "2026-12-18T16:50:36.750Z",
+            "urgency": "normal",
+            "status_label": "Waiting for Rohan Mehta"
+          },
+          {
+            "id": "learning_assignment:0f415f4f-47bb-43f4-ba63-8e6e5603788a:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:98d4575b-db0e-495c-acc3-90e4a4806335:review",
+            "title": "Newton’s laws: reasoning worksheet",
+            "source": {
+              "domain": "learning_assignments",
+              "kind": "individual_assignment_work",
+              "id": "0f415f4f-47bb-43f4-ba63-8e6e5603788a:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:98d4575b-db0e-495c-acc3-90e4a4806335",
+              "action": "review",
+              "revision": 1
+            },
+            "source_label": "Assignments",
+            "direction": "needs_me",
+            "href": "/areas/messages/assignments?scope=class&class_section_id=bda9ed37-1a19-4343-95fd-1a855b49db36&assignment=0f415f4f-47bb-43f4-ba63-8e6e5603788a&learner=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+            "due_at": null,
+            "created_at": "2026-11-18T03:30:00.000Z",
+            "urgency": "normal",
+            "status_label": "Submission to review"
+          },
+          {
+            "id": "facility-repair:waiting:facilities:8c0d69dc-b2a2-47b9-b7be-586c6ae77f11",
+            "title": "Whiteboard marker tray loose in Classroom 101",
+            "source": {
+              "domain": "facilities",
+              "kind": "facility_repair",
+              "id": "8c0d69dc-b2a2-47b9-b7be-586c6ae77f11",
+              "action": "await_accept",
+              "revision": 1
+            },
+            "source_label": "Repairs",
+            "direction": "waiting",
+            "href": "/areas/facilities?repair_id=8c0d69dc-b2a2-47b9-b7be-586c6ae77f11",
+            "due_at": null,
+            "created_at": "2026-12-18T16:50:36.620Z",
+            "urgency": "normal",
+            "status_label": "Waiting for Rohan Mehta"
+          }
+        ],
+        "now": [],
+        "next": [
+          {
+            "id": "event:9981c63f-8c60-4012-9d2a-1475f8e4b395:0e055a92-1d92-4683-8d0c-327091bb0f1a",
+            "title": "JEE problem solving clinic",
+            "detail": "Classroom 101",
+            "status_label": "Scheduled",
+            "starts_at": "2026-12-20T04:30:00.000Z",
+            "ends_at": "2026-12-20T06:00:00.000Z",
+            "local_date": "2026-12-20",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "10:00 AM–11:30 AM",
+            "href": "/areas/events/assigned/9981c63f-8c60-4012-9d2a-1475f8e4b395",
+            "action_label": "Open event",
+            "source_label": "Campus events",
+            "tone": "neutral"
+          },
+          {
+            "id": "campus-date:5e8bbb42-90e7-555c-8259-150e3c429a3f",
+            "title": "December mock test window",
+            "detail": "Mock tests",
+            "status_label": "Upcoming",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "Mon, Dec 21",
+            "href": "/areas/calendar?date=2026-12-21&entry=milestones%3A5e8bbb42-90e7-555c-8259-150e3c429a3f",
+            "action_label": "Open calendar",
+            "source_label": "Campus dates",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:owned:ba5f8ca628a034df2017539327a1ca90434024ef05f0a641c0964f40f0ba630a",
+            "title": "Physics · JEE Dropper",
+            "detail": "Classroom 102",
+            "status_label": "Next",
+            "time_label": "10:00 AM–10:55 AM",
+            "starts_at": "2026-12-21T04:30:00.000Z",
+            "ends_at": "2026-12-21T05:25:00.000Z",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/session?date=2026-12-21&class_section_id=51c55f68-befb-47d4-8684-207adef662e2&period_number=1",
+            "action_label": "Open session",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "assessment-calendar:f376a660-c8ec-4cfc-b225-4d502d0dbb10",
+            "title": "Physics mock test — next series",
+            "detail": "Class JEEClass 11 · Physics · Aaroh Learning Centre",
+            "starts_at": "2026-12-21T09:30:00.000Z",
+            "ends_at": "2026-12-21T10:30:00.000Z",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "3:00 PM–4:00 PM",
+            "status_label": "Scheduled",
+            "href": "/areas/assessments/assigned?assessment=f376a660-c8ec-4cfc-b225-4d502d0dbb10",
+            "action_label": "Open assessment",
+            "source_label": "Assessments",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:owned:6e9cfe0f9d4e1b7f3debef95001d3491277e8b4248ec5c5c3c13f80e1ce890e0",
+            "title": "Physics · JEE Class 11",
+            "detail": "Classroom 101",
+            "status_label": "Next",
+            "time_label": "4:00 PM–4:55 PM",
+            "starts_at": "2026-12-21T10:30:00.000Z",
+            "ends_at": "2026-12-21T11:25:00.000Z",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/session?date=2026-12-21&class_section_id=bda9ed37-1a19-4343-95fd-1a855b49db36&period_number=1",
+            "action_label": "Open session",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:owned:0b19bdfb9a99c7fc9a3ce6204d1a826a868fbd7ef5e0840d536771714e84c11a",
+            "title": "Physics · NEET Class 11",
+            "detail": "Classroom 201",
+            "status_label": "Next",
+            "time_label": "5:00 PM–6:00 PM",
+            "starts_at": "2026-12-21T11:30:00.000Z",
+            "ends_at": "2026-12-21T12:30:00.000Z",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/session?date=2026-12-21&class_section_id=8b621426-84ce-46df-9dd2-99be41a3b539&period_number=2",
+            "action_label": "Open session",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:owned:ecd7dd89b6556865968d9adf96aa1b086731fbd06b54ec6a8b7b51c65c0d6fb6",
+            "title": "Physics · NEET Class 12",
+            "detail": "Classroom 101",
+            "status_label": "Next",
+            "time_label": "7:15 PM–8:15 PM",
+            "starts_at": "2026-12-21T13:45:00.000Z",
+            "ends_at": "2026-12-21T14:45:00.000Z",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/session?date=2026-12-21&class_section_id=8f8cdf4f-ab4b-4262-adf6-1d33564db7d6&period_number=2",
+            "action_label": "Open session",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:owned:0e2b1f9e3ce4e60ebcef0243c78f27dffe535089547cdef673ce7bb5779e2266",
+            "title": "Physics · JEE Dropper",
+            "detail": "Classroom 102",
+            "status_label": "Next",
+            "time_label": "11:00 AM–12:00 PM",
+            "starts_at": "2026-12-22T05:30:00.000Z",
+            "ends_at": "2026-12-22T06:30:00.000Z",
+            "local_date": "2026-12-22",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/session?date=2026-12-22&class_section_id=51c55f68-befb-47d4-8684-207adef662e2&period_number=2",
+            "action_label": "Open session",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "assessment-calendar:ba0d6088-cd8c-461b-adfa-76c879699386",
+            "title": "Physics mock test — next series",
+            "detail": "Class JEEClass 12 · Physics · Aaroh Learning Centre",
+            "starts_at": "2026-12-22T09:30:00.000Z",
+            "ends_at": "2026-12-22T10:30:00.000Z",
+            "local_date": "2026-12-22",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "3:00 PM–4:00 PM",
+            "status_label": "Scheduled",
+            "href": "/areas/assessments/assigned?assessment=ba0d6088-cd8c-461b-adfa-76c879699386",
+            "action_label": "Open assessment",
+            "source_label": "Assessments",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:owned:5195d2a84b63da82a42504dc3ff10339b3e2e11426eaa71957574d5167594737",
+            "title": "Physics · JEE Class 11",
+            "detail": "Classroom 101",
+            "status_label": "Next",
+            "time_label": "5:00 PM–6:00 PM",
+            "starts_at": "2026-12-22T11:30:00.000Z",
+            "ends_at": "2026-12-22T12:30:00.000Z",
+            "local_date": "2026-12-22",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/session?date=2026-12-22&class_section_id=bda9ed37-1a19-4343-95fd-1a855b49db36&period_number=2",
+            "action_label": "Open session",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "assessment-calendar:d25ad507-f76b-47e9-8416-c6d099882440",
+            "title": "Physics mock test — next series",
+            "detail": "Class NEETClass 11 · Physics · Aaroh Learning Centre",
+            "starts_at": "2026-12-23T09:30:00.000Z",
+            "ends_at": "2026-12-23T10:30:00.000Z",
+            "local_date": "2026-12-23",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "3:00 PM–4:00 PM",
+            "status_label": "Scheduled",
+            "href": "/areas/assessments/assigned?assessment=d25ad507-f76b-47e9-8416-c6d099882440",
+            "action_label": "Open assessment",
+            "source_label": "Assessments",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:owned:ffb4931ab72292c02a181e4814a7eb2d3a54c722089ed8b76cf3c2cb86205461",
+            "title": "Physics · NEET Class 11",
+            "detail": "Classroom 201",
+            "status_label": "Next",
+            "time_label": "4:00 PM–4:55 PM",
+            "starts_at": "2026-12-23T10:30:00.000Z",
+            "ends_at": "2026-12-23T11:25:00.000Z",
+            "local_date": "2026-12-23",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/session?date=2026-12-23&class_section_id=8b621426-84ce-46df-9dd2-99be41a3b539&period_number=1",
+            "action_label": "Open session",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:owned:f734c208b3ef7b556d9e28a4666fdaf1a5050ec52a916e3f10478dc02672b0db",
+            "title": "Physics · NEET Class 12",
+            "detail": "Classroom 101",
+            "status_label": "Next",
+            "time_label": "7:15 PM–8:15 PM",
+            "starts_at": "2026-12-23T13:45:00.000Z",
+            "ends_at": "2026-12-23T14:45:00.000Z",
+            "local_date": "2026-12-23",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/session?date=2026-12-23&class_section_id=8f8cdf4f-ab4b-4262-adf6-1d33564db7d6&period_number=2",
+            "action_label": "Open session",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:owned:f43940e6a3de1872a9712f9defd0051eeb8fbdb9a7b0d4bed693a4e7627a16fe",
+            "title": "Physics · JEE Dropper",
+            "detail": "Classroom 102",
+            "status_label": "Next",
+            "time_label": "10:00 AM–10:55 AM",
+            "starts_at": "2026-12-24T04:30:00.000Z",
+            "ends_at": "2026-12-24T05:25:00.000Z",
+            "local_date": "2026-12-24",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/session?date=2026-12-24&class_section_id=51c55f68-befb-47d4-8684-207adef662e2&period_number=1",
+            "action_label": "Open session",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "assessment-calendar:d75b795f-5be6-4997-8706-e3351e2cf0d5",
+            "title": "Physics mock test — next series",
+            "detail": "Class NEETClass 12 · Physics · Aaroh Learning Centre",
+            "starts_at": "2026-12-24T09:30:00.000Z",
+            "ends_at": "2026-12-24T10:30:00.000Z",
+            "local_date": "2026-12-24",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "3:00 PM–4:00 PM",
+            "status_label": "Scheduled",
+            "href": "/areas/assessments/assigned?assessment=d75b795f-5be6-4997-8706-e3351e2cf0d5",
+            "action_label": "Open assessment",
+            "source_label": "Assessments",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:owned:11706178b51530d2b8a4f843a5f9b92db660ca4998bba9a59877886bc3a0e233",
+            "title": "Physics · JEE Class 11",
+            "detail": "Classroom 101",
+            "status_label": "Next",
+            "time_label": "4:00 PM–4:55 PM",
+            "starts_at": "2026-12-24T10:30:00.000Z",
+            "ends_at": "2026-12-24T11:25:00.000Z",
+            "local_date": "2026-12-24",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/session?date=2026-12-24&class_section_id=bda9ed37-1a19-4343-95fd-1a855b49db36&period_number=1",
+            "action_label": "Open session",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:owned:b873a805d74bcb6593b28b94bfd829742e6438528f29858382fde1b6dfd44da7",
+            "title": "Physics · NEET Class 11",
+            "detail": "Classroom 201",
+            "status_label": "Next",
+            "time_label": "5:00 PM–6:00 PM",
+            "starts_at": "2026-12-24T11:30:00.000Z",
+            "ends_at": "2026-12-24T12:30:00.000Z",
+            "local_date": "2026-12-24",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/session?date=2026-12-24&class_section_id=8b621426-84ce-46df-9dd2-99be41a3b539&period_number=2",
+            "action_label": "Open session",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "campus-date:d0ee9bdf-415e-56ec-b842-4e03a4ac765c",
+            "title": "Parent progress meetings",
+            "detail": "Parent meetings",
+            "status_label": "Upcoming",
+            "local_date": "2026-12-25",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "Fri, Dec 25",
+            "href": "/areas/calendar?date=2026-12-25&entry=milestones%3Ad0ee9bdf-415e-56ec-b842-4e03a4ac765c",
+            "action_label": "Open calendar",
+            "source_label": "Campus dates",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:owned:86e89c6461be0f4006254bdcd78f1e783500df1e7f5a55ca2660081036dd8801",
+            "title": "Physics · JEE Dropper",
+            "detail": "Classroom 102",
+            "status_label": "Next",
+            "time_label": "11:00 AM–12:00 PM",
+            "starts_at": "2026-12-25T05:30:00.000Z",
+            "ends_at": "2026-12-25T06:30:00.000Z",
+            "local_date": "2026-12-25",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/session?date=2026-12-25&class_section_id=51c55f68-befb-47d4-8684-207adef662e2&period_number=2",
+            "action_label": "Open session",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "assessment-calendar:6124aba6-1b79-4dc3-85d9-2f8950bf92e0",
+            "title": "Physics mock test — next series",
+            "detail": "Class JEEDropper · Physics · Aaroh Learning Centre",
+            "starts_at": "2026-12-25T09:30:00.000Z",
+            "ends_at": "2026-12-25T10:30:00.000Z",
+            "local_date": "2026-12-25",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "3:00 PM–4:00 PM",
+            "status_label": "Scheduled",
+            "href": "/areas/assessments/assigned?assessment=6124aba6-1b79-4dc3-85d9-2f8950bf92e0",
+            "action_label": "Open assessment",
+            "source_label": "Assessments",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:owned:e324bdcd76f1d3a97e6c2fe86e6a4368c527f5e0c3a7c0f3c20f05cecff80466",
+            "title": "Physics · JEE Class 11",
+            "detail": "Classroom 101",
+            "status_label": "Next",
+            "time_label": "5:00 PM–6:00 PM",
+            "starts_at": "2026-12-25T11:30:00.000Z",
+            "ends_at": "2026-12-25T12:30:00.000Z",
+            "local_date": "2026-12-25",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/session?date=2026-12-25&class_section_id=bda9ed37-1a19-4343-95fd-1a855b49db36&period_number=2",
+            "action_label": "Open session",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:owned:5f490476ef0d22f895850c6f381f355cf862f0b62e48459304b71a89aaa3c640",
+            "title": "Physics · NEET Class 12",
+            "detail": "Classroom 101",
+            "status_label": "Next",
+            "time_label": "7:15 PM–8:15 PM",
+            "starts_at": "2026-12-25T13:45:00.000Z",
+            "ends_at": "2026-12-25T14:45:00.000Z",
+            "local_date": "2026-12-25",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/session?date=2026-12-25&class_section_id=8f8cdf4f-ab4b-4262-adf6-1d33564db7d6&period_number=2",
+            "action_label": "Open session",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "event:b3c49573-53a0-408a-b971-2b6835e8ca86:16a46947-8524-4475-a367-b5a2a80a229b",
+            "title": "Mock test strategy and stress management",
+            "detail": "Classroom 102",
+            "status_label": "Scheduled",
+            "starts_at": "2026-12-26T08:00:00.000Z",
+            "ends_at": "2026-12-26T09:00:00.000Z",
+            "local_date": "2026-12-26",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "1:30 PM–2:30 PM",
+            "href": "/areas/events/assigned/b3c49573-53a0-408a-b971-2b6835e8ca86",
+            "action_label": "Open event",
+            "source_label": "Campus events",
+            "tone": "neutral"
+          }
+        ],
+        "completed": [],
+        "areas": [
+          "attendance",
+          "timetable",
+          "calendar",
+          "assessments",
+          "events",
+          "messages",
+          "reports",
+          "insights",
+          "people",
+          "resources",
+          "facilities",
+          "responsibilities",
+          "care"
+        ],
+        "horizon": "2026-12-26"
+      },
+      "before": {
+        "work": 6,
+        "now": 0,
+        "next": 2
+      },
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "student",
+      "index": 3,
+      "checks": [],
+      "screens": [
+        {
+          "view": "today",
+          "device": "mobile",
+          "file": "3-student-today-mobile.png",
+          "text": "ALC\nAaroh Learning Centre\n10\nToday\nSaturday, 19 Dec 2026\nCurrent as of 1:56 am\nJEE Class 11\nNeeds attention\nAll work\nRespond to JEE problem solving clinic\nStarts soon · Due in 1d 8h\nWork, energy and power: revision\nReady to work on · Due Dec 17, 9:00 PM\nToday's schedule\nCalendar\n4:00–4:55 pm\nMathematics\nMy · JEE Class 11 · Classroom 101\n5:00–6:00 pm\nChemistry\nMy · JEE Class 11 · Classroom 101\n4 other items in Work\nComing up\nCalendar\nSunday, 20 Dec 2026\n10:00–11:30 am\nJEE problem solving clinic\nAarav Deshmukh · Classroom 101\nInvited\nMonday, 21 Dec 2026\nMon, Dec 21\nDecember mock test window\nMock tests\nUpcoming\n3:00–4:00 pm\nPhysics mock test — next series\nAarav Deshmukh · Class JEEClass 11 · Physics · Aaroh Learning Centre\nScheduled\n4:00–4:55 pm\nPhysics\nMy · JEE Class 11 · Classroom 101 · Rahul Joshi\nShow all 4\nMore days · 5\nToday\n6\nWork\nAreas\nMore",
+          "overflow": 0
+        },
+        {
+          "view": "today",
+          "device": "desktop",
+          "file": "3-student-today-desktop.png",
+          "text": "ALC\nAaroh Learning Centre\nToday\n6\nWork\nAreas\nMore\nYour workspace\nAaroh Learning Centre\nTools available through your responsibilities.\n10\nToday\nSaturday, 19 Dec 2026\nCurrent as of 1:56 am\nJEE Class 11\nNeeds attention\nAll work\nRespond to JEE problem solving clinic\nStarts soon · Due in 1d 8h\nWork, energy and power: revision\nReady to work on · Due Dec 17, 9:00 PM\nToday's schedule\nCalendar\n4:00–4:55 pm\nMathematics\nMy · JEE Class 11 · Classroom 101\n5:00–6:00 pm\nChemistry\nMy · JEE Class 11 · Classroom 101\n4 other items in Work\nComing up\nCalendar\nSunday, 20 Dec 2026\n10:00–11:30 am\nJEE problem solving clinic\nAarav Deshmukh · Classroom 101\nInvited\nMonday, 21 Dec 2026\nMon, Dec 21\nDecember mock test window\nMock tests\nUpcoming\n3:00–4:00 pm\nPhysics mock test — next series\nAarav Deshmukh · Class JEEClass 11 · Physics · Aaroh Learning Centre\nScheduled\n4:00–4:55 pm\nPhysics\nMy · JEE Class 11 · Classroom 101 · Rahul Joshi\nShow all 4\nMore days · 5",
+          "overflow": 0
+        },
+        {
+          "view": "work",
+          "device": "mobile",
+          "file": "3-student-work-mobile.png",
+          "text": "ALC\nAaroh Learning Centre\n10\nWork\nJEE Class 11\nNeeds me\n6\nWaiting\n2\nCompleted\n0\nFilters\nOpen work\n6 items\nRespond to JEE problem solving clinic\nStarts soon\nDue in 1d 8h\nAarav Deshmukh\nAccept or decline the invitation so the school can plan the participant roster.\nEvents\nRespond now\nWork, energy and power: revision\nReady to work on\nDue Dec 17, 9:00 PM\nAarav Deshmukh\nAssignments\nOpen assignment\nThermodynamics: weekly preparation\nReady to work on\nDue Dec 21, 9:00 PM\nAarav Deshmukh\nAssignments\nOpen assignment\nReturn JEE Physics practice\nReturn due\nDue Dec 21, 10:20 PM\nAAR-BOOK-001 · 1 outstanding\nResources\nView borrowed item\nBring your mock-test materials\nAcknowledgement needed\nDue Tue, Dec 22 · 10:20 PM\nAarav Deshmukh\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nAir conditioner in Classroom 201 is not cooling\nRepair ready to check\nWork reported complete · awaiting verification · Aarav Deshmukh\nRepairs\nCheck repair\nToday\n6\nWork\nAreas\nMore",
+          "overflow": 0
+        },
+        {
+          "view": "work",
+          "device": "desktop",
+          "file": "3-student-work-desktop.png",
+          "text": "ALC\nAaroh Learning Centre\nToday\n6\nWork\nAreas\nMore\nYour workspace\nAaroh Learning Centre\nTools available through your responsibilities.\n10\nWork\nJEE Class 11\nNeeds me\n6\nWaiting\n2\nCompleted\n0\nFilters\nOpen work\n6 items\nRespond to JEE problem solving clinic\nStarts soon\nDue in 1d 8h\nAarav Deshmukh\nAccept or decline the invitation so the school can plan the participant roster.\nEvents\nRespond now\nWork, energy and power: revision\nReady to work on\nDue Dec 17, 9:00 PM\nAarav Deshmukh\nAssignments\nOpen assignment\nThermodynamics: weekly preparation\nReady to work on\nDue Dec 21, 9:00 PM\nAarav Deshmukh\nAssignments\nOpen assignment\nReturn JEE Physics practice\nReturn due\nDue Dec 21, 10:20 PM\nAAR-BOOK-001 · 1 outstanding\nResources\nView borrowed item\nBring your mock-test materials\nAcknowledgement needed\nDue Tue, Dec 22 · 10:20 PM\nAarav Deshmukh\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nAir conditioner in Classroom 201 is not cooling\nRepair ready to check\nWork reported complete · awaiting verification · Aarav Deshmukh\nRepairs\nCheck repair",
+          "overflow": 0
+        }
+      ],
+      "errors": [],
+      "apiErrors": [],
+      "manifest": {
+        "date": "2026-12-19",
+        "timezone": "Asia/Kolkata",
+        "total": 8,
+        "coverage": "complete",
+        "limitations": [],
+        "counts": {
+          "needs_me": 6,
+          "waiting": 2
+        },
+        "priority_ids": [
+          "domain:self:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:event-rsvp:9981c63f-8c60-4012-9d2a-1475f8e4b395",
+          "learning_assignment:c2164fd2-60e5-41e3-80e0-760958c7051a:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:initial:submit"
+        ],
+        "work": [
+          {
+            "id": "domain:self:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:event-rsvp:9981c63f-8c60-4012-9d2a-1475f8e4b395",
+            "title": "Respond to JEE problem solving clinic",
+            "source": null,
+            "source_label": "events",
+            "href": "/areas/events/calendar/9981c63f-8c60-4012-9d2a-1475f8e4b395?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&focus=rsvp",
+            "due_at": "2026-12-20T04:30:00.000Z",
+            "created_at": "2026-12-20T04:30:00.000Z",
+            "occurs_at": "2026-12-20T04:30:00.000Z",
+            "urgency": "critical",
+            "status_label": "Starts soon"
+          },
+          {
+            "id": "learning_assignment:c2164fd2-60e5-41e3-80e0-760958c7051a:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:initial:submit",
+            "title": "Work, energy and power: revision",
+            "source": {
+              "domain": "learning_assignments",
+              "kind": "individual_assignment_work",
+              "id": "c2164fd2-60e5-41e3-80e0-760958c7051a:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:initial",
+              "action": "submit",
+              "revision": 2
+            },
+            "source_label": "Assignments",
+            "direction": "needs_me",
+            "href": "/areas/messages/assignments?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&assignment=c2164fd2-60e5-41e3-80e0-760958c7051a",
+            "due_at": "2026-12-17T15:30:00.000Z",
+            "created_at": "2026-11-18T03:30:00.000Z",
+            "urgency": "overdue",
+            "status_label": "Ready to work on"
+          },
+          {
+            "id": "learning_assignment:7079db1b-c2ed-4cb9-a9ec-6a3f0b20f78d:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:initial:submit",
+            "title": "Thermodynamics: weekly preparation",
+            "source": {
+              "domain": "learning_assignments",
+              "kind": "individual_assignment_work",
+              "id": "7079db1b-c2ed-4cb9-a9ec-6a3f0b20f78d:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:initial",
+              "action": "submit",
+              "revision": 2
+            },
+            "source_label": "Assignments",
+            "direction": "needs_me",
+            "href": "/areas/messages/assignments?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&assignment=7079db1b-c2ed-4cb9-a9ec-6a3f0b20f78d",
+            "due_at": "2026-12-21T15:30:00.000Z",
+            "created_at": "2026-11-18T03:30:00.000Z",
+            "urgency": "normal",
+            "status_label": "Ready to work on"
+          },
+          {
+            "id": "resource-return:21c224ab-8d83-4ac4-9bf9-5d2344a9c944",
+            "title": "Return JEE Physics practice",
+            "source": {
+              "domain": "resource_loans",
+              "kind": "resource_loan",
+              "id": "21c224ab-8d83-4ac4-9bf9-5d2344a9c944",
+              "action": "return",
+              "revision": 2
+            },
+            "source_label": "Resources",
+            "direction": "needs_me",
+            "href": "/areas/resources?loan_id=21c224ab-8d83-4ac4-9bf9-5d2344a9c944&view=mine",
+            "due_at": "2026-12-21T16:50:35.479Z",
+            "created_at": "2026-12-18T16:50:35.507Z",
+            "urgency": "normal",
+            "status_label": "Return due"
+          },
+          {
+            "id": "notice:6074a9ad-6b2f-434d-b061-79bcf552213c:response",
+            "title": "Bring your mock-test materials",
+            "source": {
+              "domain": "notices",
+              "kind": "notice_recipient",
+              "id": "6074a9ad-6b2f-434d-b061-79bcf552213c",
+              "action": "respond",
+              "revision": 1
+            },
+            "source_label": "Announcements",
+            "direction": "needs_me",
+            "href": "/areas/messages/updates/66e88647-f22a-4c6b-835f-ea3354a962c9?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+            "due_at": "2026-12-22T16:50:39.344Z",
+            "created_at": "2026-12-18T16:50:39.363Z",
+            "occurs_at": null,
+            "urgency": "normal",
+            "status_label": "Acknowledgement needed"
+          },
+          {
+            "id": "facility-repair:needs_me:facilities:88b55641-6340-4ed2-8474-d44290611193",
+            "title": "Air conditioner in Classroom 201 is not cooling",
+            "source": {
+              "domain": "facilities",
+              "kind": "facility_repair",
+              "id": "88b55641-6340-4ed2-8474-d44290611193",
+              "action": "verify",
+              "revision": 3
+            },
+            "source_label": "Repairs",
+            "direction": "needs_me",
+            "href": "/areas/facilities?repair_id=88b55641-6340-4ed2-8474-d44290611193",
+            "due_at": null,
+            "created_at": "2026-12-18T16:50:37.537Z",
+            "urgency": "normal",
+            "status_label": "Repair ready to check"
+          },
+          {
+            "id": "resource-loan-question:waiting:resource-question:e979c7a9-5314-46bc-8324-582224cf9e52",
+            "title": "Borrowing question · JEE Physics practice",
+            "source": {
+              "domain": "resource_loans",
+              "kind": "resource_loan_question",
+              "id": "e979c7a9-5314-46bc-8324-582224cf9e52",
+              "action": "await_review",
+              "revision": 2
+            },
+            "source_label": "Resources",
+            "direction": "waiting",
+            "href": "/areas/resources?loan_id=21c224ab-8d83-4ac4-9bf9-5d2344a9c944&question_id=e979c7a9-5314-46bc-8324-582224cf9e52",
+            "due_at": null,
+            "created_at": "2026-12-18T16:50:36.141Z",
+            "urgency": "normal",
+            "status_label": "Waiting for Rohan Mehta"
+          },
+          {
+            "id": "learning_assignment:0f415f4f-47bb-43f4-ba63-8e6e5603788a:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:98d4575b-db0e-495c-acc3-90e4a4806335:waiting",
+            "title": "Newton’s laws: reasoning worksheet",
+            "source": {
+              "domain": "learning_assignments",
+              "kind": "individual_assignment_work",
+              "id": "0f415f4f-47bb-43f4-ba63-8e6e5603788a:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:98d4575b-db0e-495c-acc3-90e4a4806335",
+              "action": "await_review",
+              "revision": 1
+            },
+            "source_label": "Assignments",
+            "direction": "waiting",
+            "href": "/areas/messages/assignments?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&assignment=0f415f4f-47bb-43f4-ba63-8e6e5603788a",
+            "due_at": null,
+            "created_at": "2026-11-18T03:30:00.000Z",
+            "urgency": "normal",
+            "status_label": "Waiting for Rahul Joshi"
+          }
+        ],
+        "now": [],
+        "next": [
+          {
+            "id": "schedule:self:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:96c28fa0222b837f5a4c7298fbe5636b93eed7f14cd19f49ac4607a52e3ccb79",
+            "title": "Mathematics",
+            "detail": "My · JEE Class 11 · Classroom 101",
+            "status_label": "Next",
+            "time_label": "4:00 PM–4:55 PM",
+            "starts_at": "2026-12-19T10:30:00.000Z",
+            "ends_at": "2026-12-19T11:25:00.000Z",
+            "local_date": "2026-12-19",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-19",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:self:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:21d86c1f8f76840f71182b0ce6c7aa2ab3ae47329f71659495b0794517aa3eed",
+            "title": "Chemistry",
+            "detail": "My · JEE Class 11 · Classroom 101",
+            "status_label": "Next",
+            "time_label": "5:00 PM–6:00 PM",
+            "starts_at": "2026-12-19T11:30:00.000Z",
+            "ends_at": "2026-12-19T12:30:00.000Z",
+            "local_date": "2026-12-19",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-19",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "event:9981c63f-8c60-4012-9d2a-1475f8e4b395:0e055a92-1d92-4683-8d0c-327091bb0f1a:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+            "title": "JEE problem solving clinic",
+            "detail": "Aarav Deshmukh · Classroom 101",
+            "status_label": "Invited",
+            "starts_at": "2026-12-20T04:30:00.000Z",
+            "ends_at": "2026-12-20T06:00:00.000Z",
+            "local_date": "2026-12-20",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "10:00 AM–11:30 AM",
+            "href": "/areas/events/calendar/9981c63f-8c60-4012-9d2a-1475f8e4b395?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+            "action_label": "Open event",
+            "source_label": "Campus events",
+            "tone": "neutral"
+          },
+          {
+            "id": "campus-date:5e8bbb42-90e7-555c-8259-150e3c429a3f",
+            "title": "December mock test window",
+            "detail": "Mock tests",
+            "status_label": "Upcoming",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "Mon, Dec 21",
+            "href": "/areas/calendar?date=2026-12-21&entry=milestones%3A5e8bbb42-90e7-555c-8259-150e3c429a3f&scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+            "action_label": "Open calendar",
+            "source_label": "Campus dates",
+            "tone": "neutral"
+          },
+          {
+            "id": "assessment-calendar:f376a660-c8ec-4cfc-b225-4d502d0dbb10:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+            "title": "Physics mock test — next series",
+            "detail": "Aarav Deshmukh · Class JEEClass 11 · Physics · Aaroh Learning Centre",
+            "starts_at": "2026-12-21T09:30:00.000Z",
+            "ends_at": "2026-12-21T10:30:00.000Z",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "3:00 PM–4:00 PM",
+            "status_label": "Scheduled",
+            "href": "/areas/calendar?date=2026-12-21&entry=assessments%3Af376a660-c8ec-4cfc-b225-4d502d0dbb10&scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+            "action_label": "Open assessment",
+            "source_label": "Assessments",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:self:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:6e9cfe0f9d4e1b7f3debef95001d3491277e8b4248ec5c5c3c13f80e1ce890e0",
+            "title": "Physics",
+            "detail": "My · JEE Class 11 · Classroom 101 · Rahul Joshi",
+            "status_label": "Next",
+            "time_label": "4:00 PM–4:55 PM",
+            "starts_at": "2026-12-21T10:30:00.000Z",
+            "ends_at": "2026-12-21T11:25:00.000Z",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-21",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:self:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:f670fc804718ed2b8073b6dffb7e2df7a0d62c3d2aa88d909d2cc1cd92f08b9d",
+            "title": "Mathematics",
+            "detail": "My · JEE Class 11 · Classroom 101",
+            "status_label": "Next",
+            "time_label": "5:00 PM–6:00 PM",
+            "starts_at": "2026-12-21T11:30:00.000Z",
+            "ends_at": "2026-12-21T12:30:00.000Z",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-21",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:self:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:118b9aad82e04e6948ba2fc45855afd083c6810f97f6b403e3cb975d4e70c388",
+            "title": "Chemistry",
+            "detail": "My · JEE Class 11 · Classroom 101",
+            "status_label": "Next",
+            "time_label": "4:00 PM–4:55 PM",
+            "starts_at": "2026-12-22T10:30:00.000Z",
+            "ends_at": "2026-12-22T11:25:00.000Z",
+            "local_date": "2026-12-22",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-22",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:self:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:5195d2a84b63da82a42504dc3ff10339b3e2e11426eaa71957574d5167594737",
+            "title": "Physics",
+            "detail": "My · JEE Class 11 · Classroom 101 · Rahul Joshi",
+            "status_label": "Next",
+            "time_label": "5:00 PM–6:00 PM",
+            "starts_at": "2026-12-22T11:30:00.000Z",
+            "ends_at": "2026-12-22T12:30:00.000Z",
+            "local_date": "2026-12-22",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-22",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:self:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:67adfb9f359a6d67475a7f32b058c38d147424c653f6aefd3e9b31152f9d783c",
+            "title": "Mathematics",
+            "detail": "My · JEE Class 11 · Classroom 101",
+            "status_label": "Next",
+            "time_label": "4:00 PM–4:55 PM",
+            "starts_at": "2026-12-23T10:30:00.000Z",
+            "ends_at": "2026-12-23T11:25:00.000Z",
+            "local_date": "2026-12-23",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-23",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:self:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:c2240f8b3eea55f222d482703a42ae9d824292ea45b761f86ebf2d1fb98b43c0",
+            "title": "Chemistry",
+            "detail": "My · JEE Class 11 · Classroom 101",
+            "status_label": "Next",
+            "time_label": "5:00 PM–6:00 PM",
+            "starts_at": "2026-12-23T11:30:00.000Z",
+            "ends_at": "2026-12-23T12:30:00.000Z",
+            "local_date": "2026-12-23",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-23",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:self:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:11706178b51530d2b8a4f843a5f9b92db660ca4998bba9a59877886bc3a0e233",
+            "title": "Physics",
+            "detail": "My · JEE Class 11 · Classroom 101 · Rahul Joshi",
+            "status_label": "Next",
+            "time_label": "4:00 PM–4:55 PM",
+            "starts_at": "2026-12-24T10:30:00.000Z",
+            "ends_at": "2026-12-24T11:25:00.000Z",
+            "local_date": "2026-12-24",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-24",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:self:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:b4c5c5fb3dff571c9dde31366a0f52f33e187c4ce3073d8d193b75a1b05880f5",
+            "title": "Mathematics",
+            "detail": "My · JEE Class 11 · Classroom 101",
+            "status_label": "Next",
+            "time_label": "5:00 PM–6:00 PM",
+            "starts_at": "2026-12-24T11:30:00.000Z",
+            "ends_at": "2026-12-24T12:30:00.000Z",
+            "local_date": "2026-12-24",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-24",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "campus-date:d0ee9bdf-415e-56ec-b842-4e03a4ac765c",
+            "title": "Parent progress meetings",
+            "detail": "Parent meetings",
+            "status_label": "Upcoming",
+            "local_date": "2026-12-25",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "Fri, Dec 25",
+            "href": "/areas/calendar?date=2026-12-25&entry=milestones%3Ad0ee9bdf-415e-56ec-b842-4e03a4ac765c&scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+            "action_label": "Open calendar",
+            "source_label": "Campus dates",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:self:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:1c4d8860b767104bd9b946555df61e83458120adadb426705b8fb37039fcadb3",
+            "title": "Chemistry",
+            "detail": "My · JEE Class 11 · Classroom 101",
+            "status_label": "Next",
+            "time_label": "4:00 PM–4:55 PM",
+            "starts_at": "2026-12-25T10:30:00.000Z",
+            "ends_at": "2026-12-25T11:25:00.000Z",
+            "local_date": "2026-12-25",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-25",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:self:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:e324bdcd76f1d3a97e6c2fe86e6a4368c527f5e0c3a7c0f3c20f05cecff80466",
+            "title": "Physics",
+            "detail": "My · JEE Class 11 · Classroom 101 · Rahul Joshi",
+            "status_label": "Next",
+            "time_label": "5:00 PM–6:00 PM",
+            "starts_at": "2026-12-25T11:30:00.000Z",
+            "ends_at": "2026-12-25T12:30:00.000Z",
+            "local_date": "2026-12-25",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-25",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:self:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:7f94d17a20e9da7536cfba5a9114ed7752316b0f6579972e3cb6c25b79c834d7",
+            "title": "Mathematics",
+            "detail": "My · JEE Class 11 · Classroom 101",
+            "status_label": "Next",
+            "time_label": "4:00 PM–4:55 PM",
+            "starts_at": "2026-12-26T10:30:00.000Z",
+            "ends_at": "2026-12-26T11:25:00.000Z",
+            "local_date": "2026-12-26",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-26",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:self:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:a98d055655895f8869052f1e4530474eeb1baf3f712ffb42a0aecc98657cb543",
+            "title": "Chemistry",
+            "detail": "My · JEE Class 11 · Classroom 101",
+            "status_label": "Next",
+            "time_label": "5:00 PM–6:00 PM",
+            "starts_at": "2026-12-26T11:30:00.000Z",
+            "ends_at": "2026-12-26T12:30:00.000Z",
+            "local_date": "2026-12-26",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-26",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          }
+        ],
+        "completed": [],
+        "areas": [
+          "attendance",
+          "timetable",
+          "calendar",
+          "assessments",
+          "events",
+          "messages",
+          "departure",
+          "reports",
+          "insights",
+          "fees",
+          "resources",
+          "facilities"
+        ],
+        "horizon": "2026-12-26"
+      },
+      "before": {
+        "work": 8,
+        "now": 0,
+        "next": 1
+      },
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "parent",
+      "index": 4,
+      "checks": [],
+      "screens": [
+        {
+          "view": "today",
+          "device": "mobile",
+          "file": "4-parent-today-mobile.png",
+          "text": "ALC\nAaroh Learning Centre\n7\nToday\nSaturday, 19 Dec 2026\nCurrent as of 1:57 am\nJEE Class 11\nNeeds attention\nAll work\nRespond to JEE problem solving clinic\nStarts soon · Due in 1d 8h\nToday's schedule\nCalendar\n4:00–4:55 pm\nMathematics\nAarav Deshmukh · JEE Class 11 · Classroom 101\n5:00–6:00 pm\nChemistry\nAarav Deshmukh · JEE Class 11 · Classroom 101\n1 other item in Work\nComing up\nCalendar\nSunday, 20 Dec 2026\n10:00–11:30 am\nJEE problem solving clinic\nAarav Deshmukh · Classroom 101\nInvited\nMonday, 21 Dec 2026\nMon, Dec 21\nDecember mock test window\nMock tests\nUpcoming\n3:00–4:00 pm\nPhysics mock test — next series\nAarav Deshmukh · Class JEEClass 11 · Physics · Aaroh Learning Centre\nScheduled\n4:00–4:55 pm\nPhysics\nAarav Deshmukh · JEE Class 11 · Classroom 101 · Rahul Joshi\nShow all 4\nMore days · 5\nToday\n2\nWork\nAreas\nMore",
+          "overflow": 0
+        },
+        {
+          "view": "today",
+          "device": "desktop",
+          "file": "4-parent-today-desktop.png",
+          "text": "ALC\nAaroh Learning Centre\nToday\n2\nWork\nAreas\nMore\nYour workspace\nAaroh Learning Centre\nTools available through your responsibilities.\n7\nToday\nSaturday, 19 Dec 2026\nCurrent as of 1:57 am\nJEE Class 11\nNeeds attention\nAll work\nRespond to JEE problem solving clinic\nStarts soon · Due in 1d 8h\nToday's schedule\nCalendar\n4:00–4:55 pm\nMathematics\nAarav Deshmukh · JEE Class 11 · Classroom 101\n5:00–6:00 pm\nChemistry\nAarav Deshmukh · JEE Class 11 · Classroom 101\n1 other item in Work\nComing up\nCalendar\nSunday, 20 Dec 2026\n10:00–11:30 am\nJEE problem solving clinic\nAarav Deshmukh · Classroom 101\nInvited\nMonday, 21 Dec 2026\nMon, Dec 21\nDecember mock test window\nMock tests\nUpcoming\n3:00–4:00 pm\nPhysics mock test — next series\nAarav Deshmukh · Class JEEClass 11 · Physics · Aaroh Learning Centre\nScheduled\n4:00–4:55 pm\nPhysics\nAarav Deshmukh · JEE Class 11 · Classroom 101 · Rahul Joshi\nShow all 4\nMore days · 5",
+          "overflow": 0
+        },
+        {
+          "view": "work",
+          "device": "mobile",
+          "file": "4-parent-work-mobile.png",
+          "text": "ALC\nAaroh Learning Centre\n7\nWork\nJEE Class 11\nNeeds me\n2\nWaiting\n0\nCompleted\n0\nFilters\nOpen work\n2 items\nRespond to JEE problem solving clinic\nStarts soon\nDue in 1d 8h\nAarav Deshmukh\nAccept or decline the invitation so the school can plan the participant roster.\nEvents\nRespond now\nProgress meeting booking\nAcknowledgement needed\nDue Tue, Dec 22 · 10:20 PM\nAarav Deshmukh\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nToday\n2\nWork\nAreas\nMore",
+          "overflow": 0
+        },
+        {
+          "view": "work",
+          "device": "desktop",
+          "file": "4-parent-work-desktop.png",
+          "text": "ALC\nAaroh Learning Centre\nToday\n2\nWork\nAreas\nMore\nYour workspace\nAaroh Learning Centre\nTools available through your responsibilities.\n7\nWork\nJEE Class 11\nNeeds me\n2\nWaiting\n0\nCompleted\n0\nFilters\nOpen work\n2 items\nRespond to JEE problem solving clinic\nStarts soon\nDue in 1d 8h\nAarav Deshmukh\nAccept or decline the invitation so the school can plan the participant roster.\nEvents\nRespond now\nProgress meeting booking\nAcknowledgement needed\nDue Tue, Dec 22 · 10:20 PM\nAarav Deshmukh\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update",
+          "overflow": 0
+        }
+      ],
+      "errors": [],
+      "apiErrors": [],
+      "manifest": {
+        "date": "2026-12-19",
+        "timezone": "Asia/Kolkata",
+        "total": 2,
+        "coverage": "complete",
+        "limitations": [],
+        "counts": {
+          "needs_me": 2,
+          "waiting": 0
+        },
+        "priority_ids": [
+          "domain:dependent:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:event-rsvp:9981c63f-8c60-4012-9d2a-1475f8e4b395"
+        ],
+        "work": [
+          {
+            "id": "domain:dependent:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:event-rsvp:9981c63f-8c60-4012-9d2a-1475f8e4b395",
+            "title": "Respond to JEE problem solving clinic",
+            "source": null,
+            "source_label": "events",
+            "href": "/areas/events/calendar/9981c63f-8c60-4012-9d2a-1475f8e4b395?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&focus=rsvp",
+            "due_at": "2026-12-20T04:30:00.000Z",
+            "created_at": "2026-12-20T04:30:00.000Z",
+            "occurs_at": "2026-12-20T04:30:00.000Z",
+            "urgency": "critical",
+            "status_label": "Starts soon"
+          },
+          {
+            "id": "notice:354eb1cb-77eb-4002-abd3-e529fc2ac33a:response",
+            "title": "Progress meeting booking",
+            "source": {
+              "domain": "notices",
+              "kind": "notice_recipient",
+              "id": "354eb1cb-77eb-4002-abd3-e529fc2ac33a",
+              "action": "respond",
+              "revision": 1
+            },
+            "source_label": "Announcements",
+            "direction": "needs_me",
+            "href": "/areas/messages/updates/292a41c5-d960-4fd3-9c9d-a718eae62059?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+            "due_at": "2026-12-22T16:50:39.404Z",
+            "created_at": "2026-12-18T16:50:39.418Z",
+            "occurs_at": null,
+            "urgency": "normal",
+            "status_label": "Acknowledgement needed"
+          }
+        ],
+        "now": [],
+        "next": [
+          {
+            "id": "schedule:dependent:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:96c28fa0222b837f5a4c7298fbe5636b93eed7f14cd19f49ac4607a52e3ccb79",
+            "title": "Mathematics",
+            "detail": "Aarav Deshmukh · JEE Class 11 · Classroom 101",
+            "status_label": "Next",
+            "time_label": "4:00 PM–4:55 PM",
+            "starts_at": "2026-12-19T10:30:00.000Z",
+            "ends_at": "2026-12-19T11:25:00.000Z",
+            "local_date": "2026-12-19",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-19",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:dependent:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:21d86c1f8f76840f71182b0ce6c7aa2ab3ae47329f71659495b0794517aa3eed",
+            "title": "Chemistry",
+            "detail": "Aarav Deshmukh · JEE Class 11 · Classroom 101",
+            "status_label": "Next",
+            "time_label": "5:00 PM–6:00 PM",
+            "starts_at": "2026-12-19T11:30:00.000Z",
+            "ends_at": "2026-12-19T12:30:00.000Z",
+            "local_date": "2026-12-19",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-19",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "event:9981c63f-8c60-4012-9d2a-1475f8e4b395:0e055a92-1d92-4683-8d0c-327091bb0f1a:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+            "title": "JEE problem solving clinic",
+            "detail": "Aarav Deshmukh · Classroom 101",
+            "status_label": "Invited",
+            "starts_at": "2026-12-20T04:30:00.000Z",
+            "ends_at": "2026-12-20T06:00:00.000Z",
+            "local_date": "2026-12-20",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "10:00 AM–11:30 AM",
+            "href": "/areas/events/calendar/9981c63f-8c60-4012-9d2a-1475f8e4b395?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+            "action_label": "Open event",
+            "source_label": "Campus events",
+            "tone": "neutral"
+          },
+          {
+            "id": "campus-date:5e8bbb42-90e7-555c-8259-150e3c429a3f",
+            "title": "December mock test window",
+            "detail": "Mock tests",
+            "status_label": "Upcoming",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "Mon, Dec 21",
+            "href": "/areas/calendar?date=2026-12-21&entry=milestones%3A5e8bbb42-90e7-555c-8259-150e3c429a3f&scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+            "action_label": "Open calendar",
+            "source_label": "Campus dates",
+            "tone": "neutral"
+          },
+          {
+            "id": "assessment-calendar:f376a660-c8ec-4cfc-b225-4d502d0dbb10:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+            "title": "Physics mock test — next series",
+            "detail": "Aarav Deshmukh · Class JEEClass 11 · Physics · Aaroh Learning Centre",
+            "starts_at": "2026-12-21T09:30:00.000Z",
+            "ends_at": "2026-12-21T10:30:00.000Z",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "3:00 PM–4:00 PM",
+            "status_label": "Scheduled",
+            "href": "/areas/calendar?date=2026-12-21&entry=assessments%3Af376a660-c8ec-4cfc-b225-4d502d0dbb10&scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+            "action_label": "Open assessment",
+            "source_label": "Assessments",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:dependent:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:6e9cfe0f9d4e1b7f3debef95001d3491277e8b4248ec5c5c3c13f80e1ce890e0",
+            "title": "Physics",
+            "detail": "Aarav Deshmukh · JEE Class 11 · Classroom 101 · Rahul Joshi",
+            "status_label": "Next",
+            "time_label": "4:00 PM–4:55 PM",
+            "starts_at": "2026-12-21T10:30:00.000Z",
+            "ends_at": "2026-12-21T11:25:00.000Z",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-21",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:dependent:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:f670fc804718ed2b8073b6dffb7e2df7a0d62c3d2aa88d909d2cc1cd92f08b9d",
+            "title": "Mathematics",
+            "detail": "Aarav Deshmukh · JEE Class 11 · Classroom 101",
+            "status_label": "Next",
+            "time_label": "5:00 PM–6:00 PM",
+            "starts_at": "2026-12-21T11:30:00.000Z",
+            "ends_at": "2026-12-21T12:30:00.000Z",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-21",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:dependent:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:118b9aad82e04e6948ba2fc45855afd083c6810f97f6b403e3cb975d4e70c388",
+            "title": "Chemistry",
+            "detail": "Aarav Deshmukh · JEE Class 11 · Classroom 101",
+            "status_label": "Next",
+            "time_label": "4:00 PM–4:55 PM",
+            "starts_at": "2026-12-22T10:30:00.000Z",
+            "ends_at": "2026-12-22T11:25:00.000Z",
+            "local_date": "2026-12-22",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-22",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:dependent:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:5195d2a84b63da82a42504dc3ff10339b3e2e11426eaa71957574d5167594737",
+            "title": "Physics",
+            "detail": "Aarav Deshmukh · JEE Class 11 · Classroom 101 · Rahul Joshi",
+            "status_label": "Next",
+            "time_label": "5:00 PM–6:00 PM",
+            "starts_at": "2026-12-22T11:30:00.000Z",
+            "ends_at": "2026-12-22T12:30:00.000Z",
+            "local_date": "2026-12-22",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-22",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:dependent:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:67adfb9f359a6d67475a7f32b058c38d147424c653f6aefd3e9b31152f9d783c",
+            "title": "Mathematics",
+            "detail": "Aarav Deshmukh · JEE Class 11 · Classroom 101",
+            "status_label": "Next",
+            "time_label": "4:00 PM–4:55 PM",
+            "starts_at": "2026-12-23T10:30:00.000Z",
+            "ends_at": "2026-12-23T11:25:00.000Z",
+            "local_date": "2026-12-23",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-23",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:dependent:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:c2240f8b3eea55f222d482703a42ae9d824292ea45b761f86ebf2d1fb98b43c0",
+            "title": "Chemistry",
+            "detail": "Aarav Deshmukh · JEE Class 11 · Classroom 101",
+            "status_label": "Next",
+            "time_label": "5:00 PM–6:00 PM",
+            "starts_at": "2026-12-23T11:30:00.000Z",
+            "ends_at": "2026-12-23T12:30:00.000Z",
+            "local_date": "2026-12-23",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-23",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:dependent:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:11706178b51530d2b8a4f843a5f9b92db660ca4998bba9a59877886bc3a0e233",
+            "title": "Physics",
+            "detail": "Aarav Deshmukh · JEE Class 11 · Classroom 101 · Rahul Joshi",
+            "status_label": "Next",
+            "time_label": "4:00 PM–4:55 PM",
+            "starts_at": "2026-12-24T10:30:00.000Z",
+            "ends_at": "2026-12-24T11:25:00.000Z",
+            "local_date": "2026-12-24",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-24",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:dependent:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:b4c5c5fb3dff571c9dde31366a0f52f33e187c4ce3073d8d193b75a1b05880f5",
+            "title": "Mathematics",
+            "detail": "Aarav Deshmukh · JEE Class 11 · Classroom 101",
+            "status_label": "Next",
+            "time_label": "5:00 PM–6:00 PM",
+            "starts_at": "2026-12-24T11:30:00.000Z",
+            "ends_at": "2026-12-24T12:30:00.000Z",
+            "local_date": "2026-12-24",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-24",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "campus-date:d0ee9bdf-415e-56ec-b842-4e03a4ac765c",
+            "title": "Parent progress meetings",
+            "detail": "Parent meetings",
+            "status_label": "Upcoming",
+            "local_date": "2026-12-25",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "Fri, Dec 25",
+            "href": "/areas/calendar?date=2026-12-25&entry=milestones%3Ad0ee9bdf-415e-56ec-b842-4e03a4ac765c&scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+            "action_label": "Open calendar",
+            "source_label": "Campus dates",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:dependent:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:1c4d8860b767104bd9b946555df61e83458120adadb426705b8fb37039fcadb3",
+            "title": "Chemistry",
+            "detail": "Aarav Deshmukh · JEE Class 11 · Classroom 101",
+            "status_label": "Next",
+            "time_label": "4:00 PM–4:55 PM",
+            "starts_at": "2026-12-25T10:30:00.000Z",
+            "ends_at": "2026-12-25T11:25:00.000Z",
+            "local_date": "2026-12-25",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-25",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:dependent:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:e324bdcd76f1d3a97e6c2fe86e6a4368c527f5e0c3a7c0f3c20f05cecff80466",
+            "title": "Physics",
+            "detail": "Aarav Deshmukh · JEE Class 11 · Classroom 101 · Rahul Joshi",
+            "status_label": "Next",
+            "time_label": "5:00 PM–6:00 PM",
+            "starts_at": "2026-12-25T11:30:00.000Z",
+            "ends_at": "2026-12-25T12:30:00.000Z",
+            "local_date": "2026-12-25",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-25",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:dependent:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:7f94d17a20e9da7536cfba5a9114ed7752316b0f6579972e3cb6c25b79c834d7",
+            "title": "Mathematics",
+            "detail": "Aarav Deshmukh · JEE Class 11 · Classroom 101",
+            "status_label": "Next",
+            "time_label": "4:00 PM–4:55 PM",
+            "starts_at": "2026-12-26T10:30:00.000Z",
+            "ends_at": "2026-12-26T11:25:00.000Z",
+            "local_date": "2026-12-26",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-26",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:dependent:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:a98d055655895f8869052f1e4530474eeb1baf3f712ffb42a0aecc98657cb543",
+            "title": "Chemistry",
+            "detail": "Aarav Deshmukh · JEE Class 11 · Classroom 101",
+            "status_label": "Next",
+            "time_label": "5:00 PM–6:00 PM",
+            "starts_at": "2026-12-26T11:30:00.000Z",
+            "ends_at": "2026-12-26T12:30:00.000Z",
+            "local_date": "2026-12-26",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-26",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          }
+        ],
+        "completed": [],
+        "areas": [
+          "attendance",
+          "timetable",
+          "calendar",
+          "assessments",
+          "events",
+          "messages",
+          "departure",
+          "reports",
+          "insights",
+          "fees",
+          "facilities"
+        ],
+        "horizon": "2026-12-26"
+      },
+      "before": {
+        "work": 2,
+        "now": 0,
+        "next": 1
+      },
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "admin",
+      "index": 5,
+      "checks": [],
+      "screens": [
+        {
+          "view": "today",
+          "device": "mobile",
+          "file": "5-admin-today-mobile.png",
+          "text": "ALC\nAaroh Learning Centre\n9\nToday\nSaturday, 19 Dec 2026\nCurrent as of 1:57 am\nToday's schedule\nCalendar\n1:00–1:30 pm\nAdmissions consultation — NEET Foundation\nAdmissions and counselling room\nScheduled visit\nCampus at a glance\nNext class at 10:00 AM\nCampus timetable\n10 scheduled classes · 0 in progress · 10 upcoming\nToday\n1 other item in Work\nComing up\nCalendar\nSunday, 20 Dec 2026\n10:00–11:30 am\nJEE problem solving clinic\nClassroom 101\nScheduled\n12:00–12:30 pm\nParent progress meeting\nAdmissions and counselling room\nScheduled visit\nMonday, 21 Dec 2026\nMon, Dec 21\nDecember mock test window\nMock tests\nUpcoming\n4:00–4:55 pm\nMathematics · JEE Class 12\nClassroom 102\nMore days · 4\nToday\n1\nWork\nAreas\nMore",
+          "overflow": 0
+        },
+        {
+          "view": "today",
+          "device": "desktop",
+          "file": "5-admin-today-desktop.png",
+          "text": "ALC\nAaroh Learning Centre\nToday\n1\nWork\nAreas\nMore\nYour workspace\nAaroh Learning Centre\nTools available through your responsibilities.\n9\nToday\nSaturday, 19 Dec 2026\nCurrent as of 1:57 am\nToday's schedule\nCalendar\n1:00–1:30 pm\nAdmissions consultation — NEET Foundation\nAdmissions and counselling room\nScheduled visit\nCampus at a glance\nNext class at 10:00 AM\nCampus timetable\n10 scheduled classes · 0 in progress · 10 upcoming\nToday\n1 other item in Work\nComing up\nCalendar\nSunday, 20 Dec 2026\n10:00–11:30 am\nJEE problem solving clinic\nClassroom 101\nScheduled\n12:00–12:30 pm\nParent progress meeting\nAdmissions and counselling room\nScheduled visit\nMonday, 21 Dec 2026\nMon, Dec 21\nDecember mock test window\nMock tests\nUpcoming\n4:00–4:55 pm\nMathematics · JEE Class 12\nClassroom 102\nMore days · 4",
+          "overflow": 0
+        },
+        {
+          "view": "work",
+          "device": "mobile",
+          "file": "5-admin-work-mobile.png",
+          "text": "ALC\nAaroh Learning Centre\n9\nWork\nNeeds me\n1\nWaiting\n0\nCompleted\n0\nFilters\nOpen work\n1 item\nFaculty planning and resource safety\nAcknowledgement needed\nDue Tue, Dec 22 · 10:20 PM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nToday\n1\nWork\nAreas\nMore",
+          "overflow": 0
+        },
+        {
+          "view": "work",
+          "device": "desktop",
+          "file": "5-admin-work-desktop.png",
+          "text": "ALC\nAaroh Learning Centre\nToday\n1\nWork\nAreas\nMore\nYour workspace\nAaroh Learning Centre\nTools available through your responsibilities.\n9\nWork\nNeeds me\n1\nWaiting\n0\nCompleted\n0\nFilters\nOpen work\n1 item\nFaculty planning and resource safety\nAcknowledgement needed\nDue Tue, Dec 22 · 10:20 PM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update",
+          "overflow": 0
+        }
+      ],
+      "errors": [],
+      "apiErrors": [],
+      "manifest": {
+        "date": "2026-12-19",
+        "timezone": "Asia/Kolkata",
+        "total": 1,
+        "coverage": "complete",
+        "limitations": [],
+        "counts": {
+          "needs_me": 1,
+          "waiting": 0
+        },
+        "priority_ids": [],
+        "work": [
+          {
+            "id": "notice:aa94ed40-1c44-4f43-8de5-ddd65253b9b3:response",
+            "title": "Faculty planning and resource safety",
+            "source": {
+              "domain": "notices",
+              "kind": "notice_recipient",
+              "id": "aa94ed40-1c44-4f43-8de5-ddd65253b9b3",
+              "action": "respond",
+              "revision": 1
+            },
+            "source_label": "Announcements",
+            "direction": "needs_me",
+            "href": "/areas/messages/updates/8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+            "due_at": "2026-12-22T16:50:39.431Z",
+            "created_at": "2026-12-18T16:50:39.444Z",
+            "occurs_at": null,
+            "urgency": "normal",
+            "status_label": "Acknowledgement needed"
+          }
+        ],
+        "now": [
+          {
+            "id": "academic-overview:8f52dca3-0779-403b-aa98-ddd7fac2d47b:2026-12-19",
+            "title": "Campus timetable",
+            "detail": "10 scheduled classes · 0 in progress · 10 upcoming",
+            "status_label": "Today",
+            "time_label": "Next class at 10:00 AM",
+            "local_date": "2026-12-19",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable?date=2026-12-19",
+            "action_label": "Open timetable",
+            "source_label": "Timetable",
+            "tone": "info"
+          }
+        ],
+        "next": [
+          {
+            "id": "visit:68458340-a6e8-4b4a-9465-a35c5714894f",
+            "title": "Admissions consultation — NEET Foundation",
+            "detail": "Admissions and counselling room",
+            "status_label": "Scheduled visit",
+            "starts_at": "2026-12-19T07:30:00.000Z",
+            "ends_at": "2026-12-19T08:00:00.000Z",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "1:00 PM–1:30 PM",
+            "href": "/areas/in-out/visits?visit=68458340-a6e8-4b4a-9465-a35c5714894f",
+            "action_label": "Open visit",
+            "source_label": "In & out",
+            "local_date": "2026-12-19"
+          },
+          {
+            "id": "event:9981c63f-8c60-4012-9d2a-1475f8e4b395:0e055a92-1d92-4683-8d0c-327091bb0f1a",
+            "title": "JEE problem solving clinic",
+            "detail": "Classroom 101",
+            "status_label": "Scheduled",
+            "starts_at": "2026-12-20T04:30:00.000Z",
+            "ends_at": "2026-12-20T06:00:00.000Z",
+            "local_date": "2026-12-20",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "10:00 AM–11:30 AM",
+            "href": "/areas/events/manage/9981c63f-8c60-4012-9d2a-1475f8e4b395",
+            "action_label": "Open event",
+            "source_label": "Campus events",
+            "tone": "neutral"
+          },
+          {
+            "id": "visit:85d1e4ea-cc28-40f4-87cc-9da84ba1d11a",
+            "title": "Parent progress meeting",
+            "detail": "Admissions and counselling room",
+            "status_label": "Scheduled visit",
+            "starts_at": "2026-12-20T06:30:00.000Z",
+            "ends_at": "2026-12-20T07:00:00.000Z",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "12:00 PM–12:30 PM",
+            "href": "/areas/in-out/visits?visit=85d1e4ea-cc28-40f4-87cc-9da84ba1d11a",
+            "action_label": "Open visit",
+            "source_label": "In & out",
+            "local_date": "2026-12-20"
+          },
+          {
+            "id": "campus-date:5e8bbb42-90e7-555c-8259-150e3c429a3f",
+            "title": "December mock test window",
+            "detail": "Mock tests",
+            "status_label": "Upcoming",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "Mon, Dec 21",
+            "href": "/areas/calendar?date=2026-12-21&entry=milestones%3A5e8bbb42-90e7-555c-8259-150e3c429a3f",
+            "action_label": "Open calendar",
+            "source_label": "Campus dates",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:owned:e19b52e4c88510d52baf0f9786e66a9400bfe1dbf52e34594037755e139c161a",
+            "title": "Mathematics · JEE Class 12",
+            "detail": "Classroom 102",
+            "status_label": "Next",
+            "time_label": "4:00 PM–4:55 PM",
+            "starts_at": "2026-12-21T10:30:00.000Z",
+            "ends_at": "2026-12-21T11:25:00.000Z",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/session?date=2026-12-21&class_section_id=6764a642-34c0-4783-b7d1-bc6a2ee85cd5&period_number=1",
+            "action_label": "Open session",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:owned:cd62a1d2f58f94afbe9e0aa0ac4e2776fc3ac45d9dadc0cc0fcfe501ace3282e",
+            "title": "Mathematics · JEE Class 12",
+            "detail": "Classroom 102",
+            "status_label": "Next",
+            "time_label": "5:00 PM–6:00 PM",
+            "starts_at": "2026-12-22T11:30:00.000Z",
+            "ends_at": "2026-12-22T12:30:00.000Z",
+            "local_date": "2026-12-22",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/session?date=2026-12-22&class_section_id=6764a642-34c0-4783-b7d1-bc6a2ee85cd5&period_number=2",
+            "action_label": "Open session",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:owned:76a55b3a359ca72dfd6982dffab58c23fed4fb3069fcae5ec5e669241971cff0",
+            "title": "Mathematics · JEE Class 12",
+            "detail": "Classroom 102",
+            "status_label": "Next",
+            "time_label": "4:00 PM–4:55 PM",
+            "starts_at": "2026-12-24T10:30:00.000Z",
+            "ends_at": "2026-12-24T11:25:00.000Z",
+            "local_date": "2026-12-24",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/session?date=2026-12-24&class_section_id=6764a642-34c0-4783-b7d1-bc6a2ee85cd5&period_number=1",
+            "action_label": "Open session",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "campus-date:d0ee9bdf-415e-56ec-b842-4e03a4ac765c",
+            "title": "Parent progress meetings",
+            "detail": "Parent meetings",
+            "status_label": "Upcoming",
+            "local_date": "2026-12-25",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "Fri, Dec 25",
+            "href": "/areas/calendar?date=2026-12-25&entry=milestones%3Ad0ee9bdf-415e-56ec-b842-4e03a4ac765c",
+            "action_label": "Open calendar",
+            "source_label": "Campus dates",
+            "tone": "neutral"
+          },
+          {
+            "id": "schedule:owned:18f671240c6983653bd3552fc239640b759ffe2ade937ae8580fb644156bad48",
+            "title": "Mathematics · JEE Class 12",
+            "detail": "Classroom 102",
+            "status_label": "Next",
+            "time_label": "5:00 PM–6:00 PM",
+            "starts_at": "2026-12-25T11:30:00.000Z",
+            "ends_at": "2026-12-25T12:30:00.000Z",
+            "local_date": "2026-12-25",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/session?date=2026-12-25&class_section_id=6764a642-34c0-4783-b7d1-bc6a2ee85cd5&period_number=2",
+            "action_label": "Open session",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          },
+          {
+            "id": "event:b3c49573-53a0-408a-b971-2b6835e8ca86:16a46947-8524-4475-a367-b5a2a80a229b",
+            "title": "Mock test strategy and stress management",
+            "detail": "Classroom 102",
+            "status_label": "Scheduled",
+            "starts_at": "2026-12-26T08:00:00.000Z",
+            "ends_at": "2026-12-26T09:00:00.000Z",
+            "local_date": "2026-12-26",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "1:30 PM–2:30 PM",
+            "href": "/areas/events/manage/b3c49573-53a0-408a-b971-2b6835e8ca86",
+            "action_label": "Open event",
+            "source_label": "Campus events",
+            "tone": "neutral"
+          }
+        ],
+        "completed": [],
+        "areas": [
+          "attendance",
+          "timetable",
+          "calendar",
+          "in-out",
+          "assessments",
+          "events",
+          "messages",
+          "departure",
+          "reports",
+          "insights",
+          "people",
+          "fees",
+          "resources",
+          "facilities",
+          "accommodation",
+          "dining",
+          "responsibilities",
+          "care"
+        ],
+        "horizon": "2026-12-26"
+      },
+      "before": {
+        "work": 1,
+        "now": 0,
+        "next": 5
+      },
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "ops",
+      "index": 6,
+      "checks": [],
+      "screens": [
+        {
+          "view": "today",
+          "device": "mobile",
+          "file": "6-ops-today-mobile.png",
+          "text": "ALC\nAaroh Learning Centre\n6\nToday\nSaturday, 19 Dec 2026\nCurrent as of 1:57 am\n5 other items in Work\nComing up\nCalendar\nMonday, 21 Dec 2026\nMon, Dec 21\nDecember mock test window\nMock tests\nUpcoming\nFriday, 25 Dec 2026\nFri, Dec 25\nParent progress meetings\nParent meetings\nUpcoming\nToday\n5\nWork\nAreas\nMore",
+          "overflow": 0
+        },
+        {
+          "view": "today",
+          "device": "desktop",
+          "file": "6-ops-today-desktop.png",
+          "text": "ALC\nAaroh Learning Centre\nToday\n5\nWork\nAreas\nMore\nYour workspace\nAaroh Learning Centre\nTools available through your responsibilities.\n6\nToday\nSaturday, 19 Dec 2026\nCurrent as of 1:57 am\n5 other items in Work\nComing up\nCalendar\nMonday, 21 Dec 2026\nMon, Dec 21\nDecember mock test window\nMock tests\nUpcoming\nFriday, 25 Dec 2026\nFri, Dec 25\nParent progress meetings\nParent meetings\nUpcoming",
+          "overflow": 0
+        },
+        {
+          "view": "work",
+          "device": "mobile",
+          "file": "6-ops-work-mobile.png",
+          "text": "ALC\nAaroh Learning Centre\n6\nWork\nNeeds me\n5\nWaiting\n4\nCompleted\n1\nFilters\nOpen work\n5 items\nFaculty planning and resource safety\nAcknowledgement needed\nDue Tue, Dec 22 · 10:20 PM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nBorrowing question · JEE Physics practice\nBorrowing question to review\nResources\nReview question\nCeiling light near reception flickering\nRepair follow-up\nIn progress · Rohan Mehta\nRepairs\nOpen repair\nClassroom 102 projector flickers after 20 minutes\nRepair follow-up\nWork delayed · Rohan Mehta\nRepairs\nOpen repair\nWhiteboard marker tray loose in Classroom 101\nRepair to accept\nReported · awaiting acceptance · Rohan Mehta\nRepairs\nAccept repair\nToday\n5\nWork\nAreas\nMore",
+          "overflow": 0
+        },
+        {
+          "view": "work",
+          "device": "desktop",
+          "file": "6-ops-work-desktop.png",
+          "text": "ALC\nAaroh Learning Centre\nToday\n5\nWork\nAreas\nMore\nYour workspace\nAaroh Learning Centre\nTools available through your responsibilities.\n6\nWork\nNeeds me\n5\nWaiting\n4\nCompleted\n1\nFilters\nOpen work\n5 items\nFaculty planning and resource safety\nAcknowledgement needed\nDue Tue, Dec 22 · 10:20 PM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nBorrowing question · JEE Physics practice\nBorrowing question to review\nResources\nReview question\nCeiling light near reception flickering\nRepair follow-up\nIn progress · Rohan Mehta\nRepairs\nOpen repair\nClassroom 102 projector flickers after 20 minutes\nRepair follow-up\nWork delayed · Rohan Mehta\nRepairs\nOpen repair\nWhiteboard marker tray loose in Classroom 101\nRepair to accept\nReported · awaiting acceptance · Rohan Mehta\nRepairs\nAccept repair",
+          "overflow": 0
+        }
+      ],
+      "errors": [],
+      "apiErrors": [],
+      "manifest": {
+        "date": "2026-12-19",
+        "timezone": "Asia/Kolkata",
+        "total": 9,
+        "coverage": "complete",
+        "limitations": [],
+        "counts": {
+          "needs_me": 5,
+          "waiting": 4
+        },
+        "priority_ids": [],
+        "work": [
+          {
+            "id": "resource-return:8487c369-5f1a-4226-8e0e-49dfafe80204",
+            "title": "Return Projector 004",
+            "source": {
+              "domain": "resource_loans",
+              "kind": "resource_loan",
+              "id": "8487c369-5f1a-4226-8e0e-49dfafe80204",
+              "action": "await_return",
+              "revision": 1
+            },
+            "source_label": "Resources",
+            "direction": "waiting",
+            "href": "/areas/resources?loan_id=8487c369-5f1a-4226-8e0e-49dfafe80204&view=loans",
+            "due_at": "2026-12-19T16:50:35.951Z",
+            "created_at": "2026-12-18T16:50:35.965Z",
+            "urgency": "normal",
+            "status_label": "Awaiting return"
+          },
+          {
+            "id": "resource-return:19f250d4-e31c-42d5-bad1-450fbad34c21",
+            "title": "Return JEE Mathematics problems",
+            "source": {
+              "domain": "resource_loans",
+              "kind": "resource_loan",
+              "id": "19f250d4-e31c-42d5-bad1-450fbad34c21",
+              "action": "await_return",
+              "revision": 1
+            },
+            "source_label": "Resources",
+            "direction": "waiting",
+            "href": "/areas/resources?loan_id=19f250d4-e31c-42d5-bad1-450fbad34c21&view=loans",
+            "due_at": "2026-12-20T16:50:35.845Z",
+            "created_at": "2026-12-18T16:50:35.865Z",
+            "urgency": "normal",
+            "status_label": "Awaiting return"
+          },
+          {
+            "id": "resource-return:21c224ab-8d83-4ac4-9bf9-5d2344a9c944",
+            "title": "Return JEE Physics practice",
+            "source": {
+              "domain": "resource_loans",
+              "kind": "resource_loan",
+              "id": "21c224ab-8d83-4ac4-9bf9-5d2344a9c944",
+              "action": "await_return",
+              "revision": 2
+            },
+            "source_label": "Resources",
+            "direction": "waiting",
+            "href": "/areas/resources?loan_id=21c224ab-8d83-4ac4-9bf9-5d2344a9c944&view=loans",
+            "due_at": "2026-12-21T16:50:35.479Z",
+            "created_at": "2026-12-18T16:50:35.507Z",
+            "urgency": "normal",
+            "status_label": "Awaiting return"
+          },
+          {
+            "id": "notice:7d76e46a-ed86-45ed-80eb-7d07cbcdba23:response",
+            "title": "Faculty planning and resource safety",
+            "source": {
+              "domain": "notices",
+              "kind": "notice_recipient",
+              "id": "7d76e46a-ed86-45ed-80eb-7d07cbcdba23",
+              "action": "respond",
+              "revision": 1
+            },
+            "source_label": "Announcements",
+            "direction": "needs_me",
+            "href": "/areas/messages/updates/8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+            "due_at": "2026-12-22T16:50:39.431Z",
+            "created_at": "2026-12-18T16:50:39.444Z",
+            "occurs_at": null,
+            "urgency": "normal",
+            "status_label": "Acknowledgement needed"
+          },
+          {
+            "id": "facility-repair:waiting:facilities:88b55641-6340-4ed2-8474-d44290611193",
+            "title": "Air conditioner in Classroom 201 is not cooling",
+            "source": {
+              "domain": "facilities",
+              "kind": "facility_repair",
+              "id": "88b55641-6340-4ed2-8474-d44290611193",
+              "action": "await_verify",
+              "revision": 3
+            },
+            "source_label": "Repairs",
+            "direction": "waiting",
+            "href": "/areas/facilities?repair_id=88b55641-6340-4ed2-8474-d44290611193",
+            "due_at": null,
+            "created_at": "2026-12-18T16:50:37.537Z",
+            "urgency": "normal",
+            "status_label": "Waiting for Aarav Deshmukh"
+          },
+          {
+            "id": "resource-loan-question:needs_me:resource-question:e979c7a9-5314-46bc-8324-582224cf9e52",
+            "title": "Borrowing question · JEE Physics practice",
+            "source": {
+              "domain": "resource_loans",
+              "kind": "resource_loan_question",
+              "id": "e979c7a9-5314-46bc-8324-582224cf9e52",
+              "action": "review",
+              "revision": 2
+            },
+            "source_label": "Resources",
+            "direction": "needs_me",
+            "href": "/areas/resources?loan_id=21c224ab-8d83-4ac4-9bf9-5d2344a9c944&question_id=e979c7a9-5314-46bc-8324-582224cf9e52",
+            "due_at": null,
+            "created_at": "2026-12-18T16:50:36.141Z",
+            "urgency": "normal",
+            "status_label": "Borrowing question to review"
+          },
+          {
+            "id": "facility-repair:needs_me:facilities:c9e269d9-e186-4721-8cef-2b06b28daa79",
+            "title": "Ceiling light near reception flickering",
+            "source": {
+              "domain": "facilities",
+              "kind": "facility_repair",
+              "id": "c9e269d9-e186-4721-8cef-2b06b28daa79",
+              "action": "work",
+              "revision": 3
+            },
+            "source_label": "Repairs",
+            "direction": "needs_me",
+            "href": "/areas/facilities?repair_id=c9e269d9-e186-4721-8cef-2b06b28daa79",
+            "due_at": null,
+            "created_at": "2026-12-18T16:50:37.139Z",
+            "urgency": "normal",
+            "status_label": "Repair follow-up"
+          },
+          {
+            "id": "facility-repair:needs_me:facilities:b4ce9988-883d-4bd4-ae91-09fc36243367",
+            "title": "Classroom 102 projector flickers after 20 minutes",
+            "source": {
+              "domain": "facilities",
+              "kind": "facility_repair",
+              "id": "b4ce9988-883d-4bd4-ae91-09fc36243367",
+              "action": "work",
+              "revision": 3
+            },
+            "source_label": "Repairs",
+            "direction": "needs_me",
+            "href": "/areas/facilities?repair_id=b4ce9988-883d-4bd4-ae91-09fc36243367",
+            "due_at": null,
+            "created_at": "2026-12-18T16:50:36.750Z",
+            "urgency": "normal",
+            "status_label": "Repair follow-up"
+          },
+          {
+            "id": "facility-repair:needs_me:facilities:8c0d69dc-b2a2-47b9-b7be-586c6ae77f11",
+            "title": "Whiteboard marker tray loose in Classroom 101",
+            "source": {
+              "domain": "facilities",
+              "kind": "facility_repair",
+              "id": "8c0d69dc-b2a2-47b9-b7be-586c6ae77f11",
+              "action": "accept",
+              "revision": 1
+            },
+            "source_label": "Repairs",
+            "direction": "needs_me",
+            "href": "/areas/facilities?repair_id=8c0d69dc-b2a2-47b9-b7be-586c6ae77f11",
+            "due_at": null,
+            "created_at": "2026-12-18T16:50:36.620Z",
+            "urgency": "normal",
+            "status_label": "Repair to accept"
+          }
+        ],
+        "now": [],
+        "next": [
+          {
+            "id": "campus-date:5e8bbb42-90e7-555c-8259-150e3c429a3f",
+            "title": "December mock test window",
+            "detail": "Mock tests",
+            "status_label": "Upcoming",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "Mon, Dec 21",
+            "href": "/areas/calendar?date=2026-12-21&entry=milestones%3A5e8bbb42-90e7-555c-8259-150e3c429a3f",
+            "action_label": "Open calendar",
+            "source_label": "Campus dates",
+            "tone": "neutral"
+          },
+          {
+            "id": "campus-date:d0ee9bdf-415e-56ec-b842-4e03a4ac765c",
+            "title": "Parent progress meetings",
+            "detail": "Parent meetings",
+            "status_label": "Upcoming",
+            "local_date": "2026-12-25",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "Fri, Dec 25",
+            "href": "/areas/calendar?date=2026-12-25&entry=milestones%3Ad0ee9bdf-415e-56ec-b842-4e03a4ac765c",
+            "action_label": "Open calendar",
+            "source_label": "Campus dates",
+            "tone": "neutral"
+          }
+        ],
+        "completed": [
+          {
+            "id": "facilities:verified:fbe6598d-b442-4819-9880-b9d488ea964f",
+            "title": "Repair verified and closed",
+            "detail": "Checked by Pooja Gupta",
+            "status_label": "Verified closed",
+            "href": "/areas/facilities?repair_id=15a246bc-e100-4975-a715-f04b85c124db",
+            "action_label": "View repair",
+            "source_label": "Repairs",
+            "starts_at": "2026-12-18T16:50:38.312Z",
+            "tone": "success"
+          }
+        ],
+        "areas": [
+          "calendar",
+          "messages",
+          "resources",
+          "facilities",
+          "responsibilities",
+          "care"
+        ],
+        "horizon": "2026-12-26"
+      },
+      "before": {
+        "work": 8,
+        "now": 0,
+        "next": 5
+      },
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "reception",
+      "index": 7,
+      "checks": [],
+      "screens": [
+        {
+          "view": "today",
+          "device": "mobile",
+          "file": "7-reception-today-mobile.png",
+          "text": "ALC\nAaroh Learning Centre\n2\nToday\nSaturday, 19 Dec 2026\nCurrent as of 1:57 am\nToday's schedule\nCalendar\n1:00–1:30 pm\nAdmissions consultation — NEET Foundation\nAdmissions and counselling room\nScheduled visit\n1 other item in Work\nComing up\nCalendar\nSunday, 20 Dec 2026\n12:00–12:30 pm\nParent progress meeting\nAdmissions and counselling room\nScheduled visit\nMonday, 21 Dec 2026\nMon, Dec 21\nDecember mock test window\nMock tests\nUpcoming\nMore days · 1\nToday\n1\nWork\nAreas\nMore",
+          "overflow": 0
+        },
+        {
+          "view": "today",
+          "device": "desktop",
+          "file": "7-reception-today-desktop.png",
+          "text": "ALC\nAaroh Learning Centre\nToday\n1\nWork\nAreas\nMore\nYour workspace\nAaroh Learning Centre\nTools available through your responsibilities.\n2\nToday\nSaturday, 19 Dec 2026\nCurrent as of 1:57 am\nToday's schedule\nCalendar\n1:00–1:30 pm\nAdmissions consultation — NEET Foundation\nAdmissions and counselling room\nScheduled visit\n1 other item in Work\nComing up\nCalendar\nSunday, 20 Dec 2026\n12:00–12:30 pm\nParent progress meeting\nAdmissions and counselling room\nScheduled visit\nMonday, 21 Dec 2026\nMon, Dec 21\nDecember mock test window\nMock tests\nUpcoming\nMore days · 1",
+          "overflow": 0
+        },
+        {
+          "view": "work",
+          "device": "mobile",
+          "file": "7-reception-work-mobile.png",
+          "text": "ALC\nAaroh Learning Centre\n2\nWork\nNeeds me\n1\nWaiting\n1\nCompleted\n1\nFilters\nOpen work\n1 item\nFaculty planning and resource safety\nAcknowledgement needed\nDue Tue, Dec 22 · 10:20 PM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nToday\n1\nWork\nAreas\nMore",
+          "overflow": 0
+        },
+        {
+          "view": "work",
+          "device": "desktop",
+          "file": "7-reception-work-desktop.png",
+          "text": "ALC\nAaroh Learning Centre\nToday\n1\nWork\nAreas\nMore\nYour workspace\nAaroh Learning Centre\nTools available through your responsibilities.\n2\nWork\nNeeds me\n1\nWaiting\n1\nCompleted\n1\nFilters\nOpen work\n1 item\nFaculty planning and resource safety\nAcknowledgement needed\nDue Tue, Dec 22 · 10:20 PM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update",
+          "overflow": 0
+        }
+      ],
+      "errors": [],
+      "apiErrors": [],
+      "manifest": {
+        "date": "2026-12-19",
+        "timezone": "Asia/Kolkata",
+        "total": 2,
+        "coverage": "complete",
+        "limitations": [],
+        "counts": {
+          "needs_me": 1,
+          "waiting": 1
+        },
+        "priority_ids": [],
+        "work": [
+          {
+            "id": "notice:51d00497-8b06-4b3e-be2b-90bb35de68eb:response",
+            "title": "Faculty planning and resource safety",
+            "source": {
+              "domain": "notices",
+              "kind": "notice_recipient",
+              "id": "51d00497-8b06-4b3e-be2b-90bb35de68eb",
+              "action": "respond",
+              "revision": 1
+            },
+            "source_label": "Announcements",
+            "direction": "needs_me",
+            "href": "/areas/messages/updates/8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+            "due_at": "2026-12-22T16:50:39.431Z",
+            "created_at": "2026-12-18T16:50:39.444Z",
+            "occurs_at": null,
+            "urgency": "normal",
+            "status_label": "Acknowledgement needed"
+          },
+          {
+            "id": "facility-repair:waiting:facilities:c9e269d9-e186-4721-8cef-2b06b28daa79",
+            "title": "Ceiling light near reception flickering",
+            "source": {
+              "domain": "facilities",
+              "kind": "facility_repair",
+              "id": "c9e269d9-e186-4721-8cef-2b06b28daa79",
+              "action": "await_work",
+              "revision": 3
+            },
+            "source_label": "Repairs",
+            "direction": "waiting",
+            "href": "/areas/facilities?repair_id=c9e269d9-e186-4721-8cef-2b06b28daa79",
+            "due_at": null,
+            "created_at": "2026-12-18T16:50:37.139Z",
+            "urgency": "normal",
+            "status_label": "Waiting for Rohan Mehta"
+          }
+        ],
+        "now": [],
+        "next": [
+          {
+            "id": "visit:68458340-a6e8-4b4a-9465-a35c5714894f",
+            "title": "Admissions consultation — NEET Foundation",
+            "detail": "Admissions and counselling room",
+            "status_label": "Scheduled visit",
+            "starts_at": "2026-12-19T07:30:00.000Z",
+            "ends_at": "2026-12-19T08:00:00.000Z",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "1:00 PM–1:30 PM",
+            "href": "/areas/in-out/visits?visit=68458340-a6e8-4b4a-9465-a35c5714894f",
+            "action_label": "Open visit",
+            "source_label": "In & out",
+            "local_date": "2026-12-19"
+          },
+          {
+            "id": "visit:85d1e4ea-cc28-40f4-87cc-9da84ba1d11a",
+            "title": "Parent progress meeting",
+            "detail": "Admissions and counselling room",
+            "status_label": "Scheduled visit",
+            "starts_at": "2026-12-20T06:30:00.000Z",
+            "ends_at": "2026-12-20T07:00:00.000Z",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "12:00 PM–12:30 PM",
+            "href": "/areas/in-out/visits?visit=85d1e4ea-cc28-40f4-87cc-9da84ba1d11a",
+            "action_label": "Open visit",
+            "source_label": "In & out",
+            "local_date": "2026-12-20"
+          },
+          {
+            "id": "campus-date:5e8bbb42-90e7-555c-8259-150e3c429a3f",
+            "title": "December mock test window",
+            "detail": "Mock tests",
+            "status_label": "Upcoming",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "Mon, Dec 21",
+            "href": "/areas/calendar?date=2026-12-21&entry=milestones%3A5e8bbb42-90e7-555c-8259-150e3c429a3f",
+            "action_label": "Open calendar",
+            "source_label": "Campus dates",
+            "tone": "neutral"
+          },
+          {
+            "id": "campus-date:d0ee9bdf-415e-56ec-b842-4e03a4ac765c",
+            "title": "Parent progress meetings",
+            "detail": "Parent meetings",
+            "status_label": "Upcoming",
+            "local_date": "2026-12-25",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "Fri, Dec 25",
+            "href": "/areas/calendar?date=2026-12-25&entry=milestones%3Ad0ee9bdf-415e-56ec-b842-4e03a4ac765c",
+            "action_label": "Open calendar",
+            "source_label": "Campus dates",
+            "tone": "neutral"
+          }
+        ],
+        "completed": [
+          {
+            "id": "facilities:verified:fbe6598d-b442-4819-9880-b9d488ea964f",
+            "title": "Repair verified and closed",
+            "detail": "Checked by Pooja Gupta",
+            "status_label": "Verified closed",
+            "href": "/areas/facilities?repair_id=15a246bc-e100-4975-a715-f04b85c124db",
+            "action_label": "View repair",
+            "source_label": "Repairs",
+            "starts_at": "2026-12-18T16:50:38.312Z",
+            "tone": "success"
+          }
+        ],
+        "areas": [
+          "calendar",
+          "in-out",
+          "messages",
+          "facilities",
+          "responsibilities",
+          "care"
+        ],
+        "horizon": "2026-12-26"
+      },
+      "before": {
+        "work": 2,
+        "now": 0,
+        "next": 0
+      },
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "counsellor",
+      "index": 8,
+      "checks": [],
+      "screens": [
+        {
+          "view": "today",
+          "device": "mobile",
+          "file": "8-counsellor-today-mobile.png",
+          "text": "ALC\nAaroh Learning Centre\n3\nToday\nSaturday, 19 Dec 2026\nCurrent as of 1:57 am\n3 other items in Work\nComing up\nCalendar\nMonday, 21 Dec 2026\nMon, Dec 21\nDecember mock test window\nMock tests\nUpcoming\nFriday, 25 Dec 2026\nFri, Dec 25\nParent progress meetings\nParent meetings\nUpcoming\nToday\n3\nWork\nAreas\nMore",
+          "overflow": 0
+        },
+        {
+          "view": "today",
+          "device": "desktop",
+          "file": "8-counsellor-today-desktop.png",
+          "text": "ALC\nAaroh Learning Centre\nToday\n3\nWork\nAreas\nMore\nYour workspace\nAaroh Learning Centre\nTools available through your responsibilities.\n3\nToday\nSaturday, 19 Dec 2026\nCurrent as of 1:57 am\n3 other items in Work\nComing up\nCalendar\nMonday, 21 Dec 2026\nMon, Dec 21\nDecember mock test window\nMock tests\nUpcoming\nFriday, 25 Dec 2026\nFri, Dec 25\nParent progress meetings\nParent meetings\nUpcoming",
+          "overflow": 0
+        },
+        {
+          "view": "work",
+          "device": "mobile",
+          "file": "8-counsellor-work-mobile.png",
+          "text": "ALC\nAaroh Learning Centre\n3\nWork\nNeeds me\n3\nWaiting\n0\nCompleted\n0\nFilters\nOpen work\n3 items\nFaculty planning and resource safety\nAcknowledgement needed\nDue Tue, Dec 22 · 10:20 PM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nReview assigned care case\nAssigned to you\nStudent care\nOpen protected case\nReview assigned care case\nAssigned to you\nStudent care\nOpen protected case\nToday\n3\nWork\nAreas\nMore",
+          "overflow": 0
+        },
+        {
+          "view": "work",
+          "device": "desktop",
+          "file": "8-counsellor-work-desktop.png",
+          "text": "ALC\nAaroh Learning Centre\nToday\n3\nWork\nAreas\nMore\nYour workspace\nAaroh Learning Centre\nTools available through your responsibilities.\n3\nWork\nNeeds me\n3\nWaiting\n0\nCompleted\n0\nFilters\nOpen work\n3 items\nFaculty planning and resource safety\nAcknowledgement needed\nDue Tue, Dec 22 · 10:20 PM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nReview assigned care case\nAssigned to you\nStudent care\nOpen protected case\nReview assigned care case\nAssigned to you\nStudent care\nOpen protected case",
+          "overflow": 0
+        }
+      ],
+      "errors": [],
+      "apiErrors": [],
+      "manifest": {
+        "date": "2026-12-19",
+        "timezone": "Asia/Kolkata",
+        "total": 3,
+        "coverage": "complete",
+        "limitations": [],
+        "counts": {
+          "needs_me": 3,
+          "waiting": 0
+        },
+        "priority_ids": [],
+        "work": [
+          {
+            "id": "notice:bc2e3c5a-4504-4559-8567-1d5026436821:response",
+            "title": "Faculty planning and resource safety",
+            "source": {
+              "domain": "notices",
+              "kind": "notice_recipient",
+              "id": "bc2e3c5a-4504-4559-8567-1d5026436821",
+              "action": "respond",
+              "revision": 1
+            },
+            "source_label": "Announcements",
+            "direction": "needs_me",
+            "href": "/areas/messages/updates/8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+            "due_at": "2026-12-22T16:50:39.431Z",
+            "created_at": "2026-12-18T16:50:39.444Z",
+            "occurs_at": null,
+            "urgency": "normal",
+            "status_label": "Acknowledgement needed"
+          },
+          {
+            "id": "domain:restricted_care_case:6f945f28-f3be-4565-b215-34e22353037f",
+            "title": "Review assigned care case",
+            "source": {
+              "domain": "restricted_care",
+              "kind": "restricted_care_case",
+              "id": "6f945f28-f3be-4565-b215-34e22353037f",
+              "action": "review",
+              "revision": 2
+            },
+            "source_label": "Student care",
+            "direction": "needs_me",
+            "href": "/areas/care/concerns?section=cases&case=6f945f28-f3be-4565-b215-34e22353037f&case_revision=2",
+            "due_at": null,
+            "created_at": null,
+            "occurs_at": null,
+            "urgency": "normal",
+            "status_label": "Assigned to you"
+          },
+          {
+            "id": "domain:restricted_care_case:b7bde82c-984a-452d-b7af-a2f3b912dab9",
+            "title": "Review assigned care case",
+            "source": {
+              "domain": "restricted_care",
+              "kind": "restricted_care_case",
+              "id": "b7bde82c-984a-452d-b7af-a2f3b912dab9",
+              "action": "review",
+              "revision": 1
+            },
+            "source_label": "Student care",
+            "direction": "needs_me",
+            "href": "/areas/care/concerns?section=cases&case=b7bde82c-984a-452d-b7af-a2f3b912dab9&case_revision=1",
+            "due_at": null,
+            "created_at": null,
+            "occurs_at": null,
+            "urgency": "normal",
+            "status_label": "Assigned to you"
+          }
+        ],
+        "now": [],
+        "next": [
+          {
+            "id": "campus-date:5e8bbb42-90e7-555c-8259-150e3c429a3f",
+            "title": "December mock test window",
+            "detail": "Mock tests",
+            "status_label": "Upcoming",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "Mon, Dec 21",
+            "href": "/areas/calendar?date=2026-12-21&entry=milestones%3A5e8bbb42-90e7-555c-8259-150e3c429a3f",
+            "action_label": "Open calendar",
+            "source_label": "Campus dates",
+            "tone": "neutral"
+          },
+          {
+            "id": "campus-date:d0ee9bdf-415e-56ec-b842-4e03a4ac765c",
+            "title": "Parent progress meetings",
+            "detail": "Parent meetings",
+            "status_label": "Upcoming",
+            "local_date": "2026-12-25",
+            "time_zone": "Asia/Kolkata",
+            "time_label": "Fri, Dec 25",
+            "href": "/areas/calendar?date=2026-12-25&entry=milestones%3Ad0ee9bdf-415e-56ec-b842-4e03a4ac765c",
+            "action_label": "Open calendar",
+            "source_label": "Campus dates",
+            "tone": "neutral"
+          }
+        ],
+        "completed": [],
+        "areas": [
+          "calendar",
+          "messages",
+          "people",
+          "facilities",
+          "responsibilities",
+          "care"
+        ],
+        "horizon": "2026-12-26"
+      },
+      "before": {
+        "work": 3,
+        "now": 0,
+        "next": 1
+      },
+      "passed": true,
+      "logout": 204
+    }
+  ],
+  "unexpectedOrigins": [],
+  "unexpectedMutations": [],
+  "acknowledgement": {
+    "role": "owner",
+    "title": "Faculty planning and resource safety",
+    "id": "notice:73c2f7b9-15a5-4f2c-aaf5-b9202ff2dc3e:response",
+    "source": {
+      "domain": "notices",
+      "kind": "notice_recipient",
+      "id": "73c2f7b9-15a5-4f2c-aaf5-b9202ff2dc3e",
+      "action": "respond",
+      "revision": 1
+    },
+    "href": "/areas/messages/updates/8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+    "status": "passed",
+    "beforeTotal": 3,
+    "afterTotal": 2,
+    "completed": {
+      "id": "notice:73c2f7b9-15a5-4f2c-aaf5-b9202ff2dc3e:completed",
+      "title": "Faculty planning and resource safety",
+      "status_label": "Acknowledged",
+      "time_label": "1:56 AM",
+      "starts_at": "2026-12-18T20:26:47.787Z",
+      "local_date": "2026-12-19",
+      "time_zone": "Asia/Kolkata",
+      "href": "/areas/messages/updates/8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+      "action_label": "Open update",
+      "source_label": "Announcements",
+      "tone": "success"
+    },
+    "openedStillRequired": true
+  },
+  "returnActions": [
+    {
+      "role": "teacher",
+      "title": "Return Projector 004",
+      "href": "/areas/resources?loan_id=8487c369-5f1a-4226-8e0e-49dfafe80204&view=mine",
+      "status": "passed",
+      "url": "https://127.0.0.1:63834/areas/resources?loan_id=8487c369-5f1a-4226-8e0e-49dfafe80204&view=mine",
+      "text": "Work\n8\nWork\nNeeds me\n5\nWaiting\n2\nCompleted\n0\nFilters\nOpen work\n1 item\nReturn Projector 004\nReturn due\nDue Dec 19, 10:20 PM\nAAR-PROJECTOR-004 · 1 outstanding\nResources\nView borrowed item\nClear filters\nToday\n5\nWork\nAreas\nMore"
+    },
+    {
+      "role": "ops",
+      "title": "Return Projector 004",
+      "href": "/areas/resources?loan_id=8487c369-5f1a-4226-8e0e-49dfafe80204&view=loans",
+      "status": "failed",
+      "failure": "locator.click: Timeout 15000ms exceeded."
+    }
+  ],
+  "finishedAt": "2026-12-18T20:27:35.941Z"
+}

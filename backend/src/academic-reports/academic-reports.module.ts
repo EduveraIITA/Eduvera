@@ -4,5 +4,5 @@ import { CampusModelCoreModule } from "../campus-model-core/campus-model-core.mo
 import { AcademicReportsController } from "./academic-reports.controller.js";
 import { AcademicReportsService } from "./academic-reports.service.js";
 
-@Module({ imports: [SchoolModule, CampusModelCoreModule], controllers: [AcademicReportsController], providers: [AcademicReportsService] })
+@Module({ imports: [SchoolModule, CampusModelCoreModule], controllers: [AcademicReportsController], providers: [AcademicReportsService], exports: [AcademicReportsService] })
 export class AcademicReportsModule {}

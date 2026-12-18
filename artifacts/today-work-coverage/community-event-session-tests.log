@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/campus-events-browse.integration.test.ts (1 test) 766ms
+   ✓ assistant-safe Events projections > browses published Events through the exact staff or learner without advancing event records  765ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  01:49:43
+   Duration  2.29s (transform 746ms, setup 0ms, collect 1.31s, tests 766ms, environment 0ms, prepare 49ms)

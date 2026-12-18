@@ -1,0 +1,69 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > keeps a class’s exact teaching roster when the same class is also selected as a group 780ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > publishes no-account overnight activity, replays commands, rejects person conflicts and preserves cancelled history 431ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > requires an explicit recorder/reviewer, current revisions and institution authority 48ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > prepares a dated replacement and publishes atomically without changing the earlier plan or occurrence 544ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > uses the same person conflict engine against the existing academic effective timetable 476ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > shows only personal published work to a participant and discloses no campus people catalogue 127ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > reserves a canonical place without fabricating people and supports truthful off-site/online context 179ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > does not erase an ongoing overnight occurrence when a dated change starts the following day 917ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > moves a future one-off by-2 days, cancels its original key and preserves the publication basis 271ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > moves a future one-off by2 days, cancels its original key and preserves the publication basis 272ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > rechecks a pending one-off move at publication and never erases an activity that has already started overnight 156ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > publishes disjoint temporary windows on a resumed recurring base without overlapping or erasing earlier lineage 1857ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > extends an indefinite published plan beyond a year from frozen membership without impersonating its inactive publisher 340ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > hydrates a retained horizon in bounded reads without changing its roster, appointments or core replay 319ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > routes the original academic editor through the gateway and the shared cross-purpose conflict engine 2903ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > uses finite stable pages for planning history without hiding the total 338ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > filters retained cancelled occurrences before calendar totals and stable page boundaries 779ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > distinguishes next activities in different weeks with source dates, campus time and singular participant wording 141ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > checks a known conflict after the bounded occurrence horizon of an indefinite plan 219ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > checks a full weekly cycle when a frozen group member joins beyond the persisted month 572ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > cancels all retained future expectations including an independently extended occurrence500 days away 353ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > supersedes a retained far-future expectation without erasing its original publication basis 597ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > rolls back an unexpected projection failure and recovers safely on the same publication key 137ms
+ ✓ test/activity-attendance-roles.integration.test.ts > scheduled operators and explicit attendance participation remain distinct > keeps submitted work with its exact current reviewer beyond the recent-day horizon, until finalization 501ms
+ ✓ test/activity-attendance-roles.integration.test.ts > scheduled operators and explicit attendance participation remain distinct > records only the chosen attendee while preserving the lead commitment, authority, trace and pending onboarding recovery 312ms
+ ✓ test/activity-attendance-roles.integration.test.ts > scheduled operators and explicit attendance participation remain distinct > retains a recorder who is explicitly also an attendee through person 309ms
+ ✓ test/activity-attendance-roles.integration.test.ts > scheduled operators and explicit attendance participation remain distinct > retains a recorder who is explicitly also an attendee through group 204ms
+ ✓ test/activity-attendance-roles.integration.test.ts > scheduled operators and explicit attendance participation remain distinct > retains a recorder who is explicitly also an attendee through class 194ms
+ ✓ test/activity-attendance-roles.integration.test.ts > scheduled operators and explicit attendance participation remain distinct > retains a recorder who is explicitly also an attendee through team 203ms
+ ✓ test/activity-attendance-roles.integration.test.ts > scheduled operators and explicit attendance participation remain distinct > does not reinterpret already retained occurrence or register snapshots, and leaves another onboarding goal unchanged 157ms
+ ✓ test/activity-attendance-roles.integration.test.ts > scheduled operators and explicit attendance participation remain distinct > refuses a lead-only roll call without treating an empty selected group as attendance enrolment 75ms
+ ✓ test/activity-attendance-roles.integration.test.ts > scheduled operators and explicit attendance participation remain distinct > does not advance another administrator account owner’s pending onboarding 91ms
+ ✓ test/activity-attendance-roles.integration.test.ts > scheduled operators and explicit attendance participation remain distinct > does not borrow planning team membership from another tenant or execution namespace 31ms
+ ✓ test/activity-attendance-roles.integration.test.ts > scheduled operators and explicit attendance participation remain distinct > exposes canonical place-creation context only to an active institution administrator 32ms
+ ↓ test/activity-attendance-roles.integration.test.ts > scheduled operators and explicit attendance participation remain distinct > uses the same roster and command path in an isolated Simulation without changing Live or a sibling
+ ✓ test/academic-reports.integration.test.ts > configurable grading and immutable report cards > carries the exact teaching calendar from assessment planning to the issued class report 536ms
+ ✓ test/academic-reports.integration.test.ts > configurable grading and immutable report cards > derives, independently reviews, publishes and corrects a term report 661ms
+ ✓ test/academic-reports.integration.test.ts > configurable grading and immutable report cards > averages two published assessments in one component without doubling its weight 328ms
+ ✓ test/assessments.integration.test.ts > offline assessment and result lifecycle > rejects a class from another academic year before creating an assessment 31ms
+ ✓ test/assessments.integration.test.ts > offline assessment and result lifecycle > opens marking against a reviewed grading window and preserves the teaching roster through release 732ms
+ ✓ test/assessments.integration.test.ts > offline assessment and result lifecycle > keeps teacher-planned class tests inside assigned assessment scope and principal review 49ms
+ ✓ test/assessments.integration.test.ts > offline assessment and result lifecycle > keeps marking, moderation, publication and correction as separate states 669ms
+ ✓ test/assessments.integration.test.ts > offline assessment and result lifecycle > does not expose another institution's learner 2ms
+ ✓ test/teacher-feedback.integration.test.ts > teacher feedback institution, eligibility and lifecycle boundaries > uses the current class campus date consistently for feedback, guardian Work and realtime eligibility 326ms
+ ✓ test/teacher-feedback.integration.test.ts > teacher feedback institution, eligibility and lifecycle boundaries > labels an unnamed signed-in teacher without exposing their email to respondents 21ms
+ ✓ test/teacher-feedback.integration.test.ts > teacher feedback institution, eligibility and lifecycle boundaries > publishes confidential feedback about an exact active teacher without creating a login 68ms
+ ✓ test/teacher-feedback.integration.test.ts > teacher feedback institution, eligibility and lifecycle boundaries > emits a content-free campaign event only to active administrators and eligible respondents 55ms
+ ✓ test/teacher-feedback.integration.test.ts > teacher feedback institution, eligibility and lifecycle boundaries > restricts creation and results to active administrators in the selected institution 2ms
+ ✓ test/teacher-feedback.integration.test.ts > teacher feedback institution, eligibility and lifecycle boundaries > lists only current eligible recipients and rejects unrelated and malformed responses 7ms
+ ✓ test/teacher-feedback.integration.test.ts > teacher feedback institution, eligibility and lifecycle boundaries > serializes concurrent submissions, hides open results and locks responses after closing 50ms
+ ✓ test/teacher-feedback.integration.test.ts > teacher feedback institution, eligibility and lifecycle boundaries > supports parent campaigns and rechecks current guardian relationships 92ms
+ ✓ test/teacher-feedback.integration.test.ts > teacher feedback institution, eligibility and lifecycle boundaries > compares only complete closed rounds with the same teacher, class, audience and questions 243ms
+ ✓ test/teacher-feedback.integration.test.ts > teacher feedback institution, eligibility and lifecycle boundaries > unlocks one open demo response while keeping ordinary administrators protected 41ms
+ ✓ test/teacher-feedback.integration.test.ts > teacher feedback institution, eligibility and lifecycle boundaries > rejects expired requests and revoked memberships 19ms
+stdout | test/academic-workspace.integration.test.ts > Academic personal schedule and institution oversight > retains all eight civil days without repeating a weekly identifier and gives a director a scoped aggregate only
+Academic timeline: 18 dated periods over eight civil days in 78ms.
+
+ ✓ test/academic-workspace.integration.test.ts > Academic personal schedule and institution oversight > retains all eight civil days without repeating a weekly identifier and gives a director a scoped aggregate only 1127ms
+ ✓ test/activity-workspace-projection.test.ts > activity schedule facts in the shared Today projection > retains source dates, full overnight intervals and links while ordering a shuffled future input 4ms
+ ✓ test/activity-workspace-projection.test.ts > activity schedule facts in the shared Today projection > opens previously retained attendance without retaining occurrences or creating a register 1ms
+ ✓ test/activity-workspace-projection.test.ts > activity schedule facts in the shared Today projection > offers the authorized current recorder an exact attendance link before a register exists 1ms
+
+ Test Files  7 passed (7)
+      Tests  57 passed | 1 skipped (58)
+   Start at  01:59:08
+   Duration  25.10s (transform 1.28s, setup 0ms, collect 3.61s, tests 20.53s, environment 1ms, prepare 252ms)

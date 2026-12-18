@@ -1,0 +1,9 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+-------·-·--------------------------
+
+ Test Files  2 passed (2)
+      Tests  2 passed | 34 skipped (36)
+   Start at  01:51:24
+   Duration  2.02s (transform 436ms, setup 0ms, collect 820ms, tests 968ms, environment 0ms, prepare 43ms)

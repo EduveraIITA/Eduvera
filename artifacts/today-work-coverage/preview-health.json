@@ -1,0 +1,15 @@
+{
+  "origin": "http://localhost:8082",
+  "verifiedAt": "2026-12-18T20:34:11.596Z",
+  "webStatus": 200,
+  "unauthenticatedWorkspaceStatus": 401,
+  "csrf": 200,
+  "login": 200,
+  "school": 200,
+  "workspace": 200,
+  "correctCampus": true,
+  "exactPriorityIds": true,
+  "horizon": "2026-12-25",
+  "coverage": "complete",
+  "isolatedFixture": true
+}

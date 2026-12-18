@@ -85,7 +85,7 @@ describe.skipIf(!isolated)('Assistant workspace navigation', () => {
     const projectOccurrences = vi.fn<ActivityPlanningService['projectOccurrences']>().mockResolvedValue([]);
     const activities = includeActivityProjection ? new ActivityWorkspaceProjection(db,
       { ensureOccurrences, projectOccurrences } as unknown as ActivityPlanningService,
-      { pendingActivityReviews: vi.fn().mockResolvedValue([]) } as unknown as ActivityAttendanceService, data.core) : undefined;
+      { pendingActivityReviews: vi.fn().mockResolvedValue([]), pendingActivityRecording: vi.fn().mockResolvedValue([]) } as unknown as ActivityAttendanceService, data.core) : undefined;
     const workspace = new WorkspaceService(
       new WorkspaceRepository(db, new ResponsibilityProjectionService(data.core, environmentScope)),
       new ScopedExecutionClock(environmentScope, new SystemWallClock()),

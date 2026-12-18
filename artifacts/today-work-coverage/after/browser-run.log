@@ -1,0 +1,9 @@
+owner: 3 Work, 1 priorities, 1 now, 11 next, complete
+teacher: 7 Work, 2 priorities, 0 now, 23 next, complete
+student: 8 Work, 2 priorities, 0 now, 18 next, complete
+parent: 2 Work, 1 priorities, 0 now, 18 next, complete
+admin: 1 Work, 0 priorities, 1 now, 10 next, complete
+ops: 9 Work, 0 priorities, 0 now, 2 next, complete
+reception: 2 Work, 0 priorities, 0 now, 4 next, complete
+counsellor: 3 Work, 0 priorities, 0 now, 2 next, complete
+{"passed":8,"roles":8,"unexpectedOrigins":0,"unexpectedMutations":0,"ack":"passed"}

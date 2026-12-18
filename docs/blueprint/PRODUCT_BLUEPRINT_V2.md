@@ -450,6 +450,13 @@ determine the content and domain entries within those destinations. Roles are op
 assignment templates, not navigation modes. A campus/scope selector appears only when
 it materially changes the records in view; there is no role or portal selector.
 
+Today is the personal campus-at-a-glance view of current and upcoming connected
+activity and meaningful daily priorities. Work is the complete unresolved inbox of
+owned responsibilities and outgoing waits. When both show the same obligation,
+they reference the same source and outcome. Areas provides the regular domain
+workspaces; More houses lower-frequency configuration and administration. See the
+19 December owner direction in the operating experience contract.
+
 Domain workspaces use neutral canonical routes rather than persona-prefixed route
 trees. During a bounded migration an old bookmark may redirect one way to the
 canonical route, but it cannot remain a second configured experience, authority path

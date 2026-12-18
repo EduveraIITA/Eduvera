@@ -152,8 +152,10 @@ owned work and time; it does not select a persona portal.
 
 Every authenticated person uses four stable primary destinations:
 
-1. **Today** — Now, genuine attention and near-term plan;
-2. **Work** — Requests, Tasks and Offers owned by the person or their team;
+1. **Today** — the personal campus-at-a-glance view of current activity,
+   upcoming connected campus life and the day’s meaningful priorities;
+2. **Work** — the complete unresolved operational inbox for responsibilities
+   and requests owned by the person or their team, including source-backed waiting;
 3. **Areas** — enabled domain workspaces available through a current responsibility or
    explicit relationship;
 4. **More** — lower-frequency personal, setup and governance tools where authorized.
@@ -290,8 +292,8 @@ or close the migration's runtime and retirement gates.
 
 | Surface | Owns | May show | Must never become |
 | --- | --- | --- | --- |
-| Today | current responsibility projection and routing | Now, top owned work, Next, material automatic results | a duplicate editor or generic KPI dashboard |
-| Work | complete unresolved owned work projection | requests, tasks, offers, filters and exact domain links | the authoritative domain state machine |
+| Today | personal campus-at-a-glance and daily operating context | Current and upcoming connected activity, important dates and updates, time-relevant owned priorities and meaningful campus outcomes | a full copy of Work or a generic KPI dashboard |
+| Work | complete unresolved owned work projection and source-backed waiting | Requests, tasks, offers, acknowledgements, approvals, deadlines, category filters, recent recorded outcomes and exact domain links | the authoritative domain state machine |
 | Notifications | delivered informational updates and read state | update text, source and safe deep link | workload, approval state or proof of acknowledgement |
 | Areas | discoverable authorized domain workspaces | current areas, readiness and truthful empty states | a persona portal or generic module catalogue |
 | Domain workspace | the responsibility-appropriate interface to authoritative domain APIs | current records, direct actions, corrections and domain history | a generic cross-domain object editor |
@@ -319,14 +321,30 @@ or close the migration's runtime and retirement gates.
 
 ## 5. Today
 
-Today is the user's current operational projection, not a KPI dashboard. Its
-default order is:
+Owner direction, 19 December 2026: Today is the user's personal window into
+campus life. It answers what is happening around the user, what is coming up and
+what meaningfully needs their attention today. Work is the operational inbox.
+Their stable tab positions are retained because their organising principles are
+civil time and responsibility respectively.
 
-1. **Now** — the current or immediately upcoming campus context.
-2. **Needs attention** — unresolved work owned by the current user/team.
-3. **Next** — later scheduled work and preparation.
-4. **Completed automatically** — collapsed, meaningful recent automation history.
+Today composes the current operating day and the next seven civil days in the
+selected campus clock. It includes the authorized connected timetable, activities,
+exams, published campus events and dates, duties, visits, services, relevant
+announcements and other domain context. A connection is an effective responsibility,
+current participant/borrower/visitor or learner/dependent relationship, explicit
+published audience, or authorized institution oversight. Administrative membership
+alone does not grant another person's work or private operational facts. Scheduled
+activity, delivered information, accepted records and observed facts keep their
+meaning and link to the owning workspace. Date-only context stays date-only.
+Prioritise today's activity and show subsequent dates in an expandable chronological
+agenda. Preserve complete eligible records within the horizon or disclose a source
+limit. Multiple domain representations of one occurrence appear once.
 
+The main sections are **Happening now**, **Today’s schedule**, **Campus at a glance**,
+**Needs attention** and **Coming up**. Important connected updates belong in the
+corresponding day. Active timed items take precedence over all-day context; urgent
+work can lead the agenda.
+Meaningful recent outcomes may be disclosed where the owner returns actual evidence.
 Sections with no content remain absent or use one concise empty state. Do not show
 large zero cards.
 
@@ -353,19 +371,25 @@ register.
 
 ### 5.2 Needs attention
 
-Needs attention contains only work for which the current user or team is a valid
-owner and a real action remains available. It is a compact projection of the shared
-work contract in section 6.
+Needs attention references the same stable work identities as Work. An item belongs
+here when it is currently actionable by this user/team and has explicit urgent or
+high priority, an overdue or same-day deadline, a current-day occurrence, or is a
+newly created undated responsibility on the selected operating day. Ordinary future
+deadlines, undated older tasks and waiting on others stay in the full Work queue.
+A concise link gives access to the rest of that queue. Show the most time-sensitive
+items first. Rechecking the owning source resolves the same identity on both tabs.
+The Work totals and Today priority count describe their different scopes.
 
-Show the most time-sensitive useful items first. Do not let an urgent visual style
-make every routine item look like an emergency. The complete queue remains available
-through **Work** and opens the one authoritative domain action path.
+### 5.3 Upcoming campus life
 
-### 5.3 Next
-
-Next is planned context rather than an action badge. It includes upcoming classes,
-duties, events, deadlines and preparation. It may offer contextual creation or direct
-editing where the owning domain supports it.
+Present connected published classes, duties, events, visits, meal and residential
+service windows, assessments, important dates and other dated domain context in
+chronological order. Distinguish today from later dates and keep the selected campus
+and source clock. Future work deadlines may appear as dated context while their exact
+unresolved responsibility stays in Work. An informational announcement can appear in
+the daily agenda, and a required acknowledgement appears in Work until the owning
+service records its response or ends its eligibility. Ordinary notifications remain
+readable in the bell. Domain links open the concrete event, class, room or record.
 
 ### 5.4 Completed automatically
 
@@ -409,8 +433,15 @@ Operational communication has four user-facing kinds:
 | Offer | the recipient may accept or decline responsibility | accept or decline with reason |
 | Update | information was delivered; no operational response is required | read or open context |
 
-Requests, tasks and offers can create Needs attention. Updates belong to the
-notification centre and never inflate unresolved-work counts.
+Requests, tasks and offers constitute the full Work queue. Required responses,
+acknowledgements, submissions, reviews, returns, approvals and accepted work remain
+visible until the domain confirms a terminal or no-longer-actionable state. This
+applies to all enabled operational domains, irrespective of the user's job title.
+Only the current-day priority subset also contributes to Today. Informational updates
+belong in connected Today context and the notification centre and do not increase
+unresolved-work counts. Each domain supplies its exact authorized current records and
+links. Work supports category, deadline, search and status filters and real waiting
+and recent completed outcomes, keeping privacy and source permissions intact.
 
 ### 6.1 Required work-item evidence
 

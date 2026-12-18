@@ -7,6 +7,7 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import { z } from "zod";
 import type { AuthUser } from "../common/request.js";
 import { academicGradingWindows, gradingWindowSelection, gradingWindowState, reviewedGradingWindow } from "../common/academic-grading-window.js";
+import { primaryClassCampus } from "../common/class-campus-view.js";
 import { DatabaseService } from "../database/database.service.js";
 import type { Database } from "../database/types.js";
 import { hasScopedSchoolPermission, schoolPermission } from "../roles/authorization.js";
@@ -822,6 +823,49 @@ export class AcademicReportsService {
       return this.reportCommand(db, user, schoolId, { id: scheme.id, kind: "grading_scheme", name: scheme.name, revision: data.expected_revision, currentRevision: scheme.revision }, "report.generate", data, effects, policy);
     });
     return this.unwrap(result);
+  }
+
+  /** Read only real report releases and enforce the independent review boundary.
+   * A generated draft with incomplete results is never labelled ready to review. */
+  async workspaceActions(user: AuthUser, schoolId: string, options: { campusId?: string; oversee: boolean }) {
+    if (user.active_school_id !== schoolId || !user.is_active) throw new ForbiddenException("Choose this institution before viewing report work.");
+    const membership = await this.db.selectFrom("school_memberships as member").innerJoin("users as account", "account.id", "member.user_id")
+      .select("member.role").where("member.school_id", "=", schoolId).where("member.user_id", "=", user.id)
+      .where("member.is_active", "=", true).where("account.is_active", "=", true).where("member.role", "in", ["admin", "staff"])
+      .orderBy(sql`member.role='admin'`, "desc").executeTakeFirst();
+    if (!membership) return [];
+    const admin = membership.role === "admin", at = executionNow();
+    const rows = (await sql<{ id: string; title: string; detail: string; status: "draft" | "reviewed"; revision: number;
+      generated_by: string; reviewed_by: string | null; generated_at: Date; reviewed_at: Date | null;
+      review_mode: "owner_review" | "independent"; incomplete: boolean; can_comment: boolean }>`
+      SELECT batch.id,scheme.name AS title,concat_ws(' · ',COALESCE(academic_class_label(section.cohort_kind,section.grade,section.section),scheme.name),term.name) AS detail,
+        batch.status,batch.revision,batch.generated_by,batch.reviewed_by,batch.generated_at,batch.reviewed_at,scheme.review_mode,
+        EXISTS(SELECT 1 FROM grading_report_students learner WHERE learner.school_id=batch.school_id AND learner.batch_id=batch.id AND learner.outcome='incomplete') AS incomplete,
+        (scheme.class_section_id IS NOT NULL AND staff_has_resource_permission(batch.school_id,${user.id}::uuid,'reports.comment','class',scheme.class_section_id)) AS can_comment
+      FROM grading_report_batches batch JOIN grading_schemes scheme ON scheme.school_id=batch.school_id AND scheme.id=batch.scheme_id
+      JOIN academic_terms term ON term.school_id=scheme.school_id AND term.id=scheme.term_id
+      LEFT JOIN class_sections section ON section.school_id=scheme.school_id AND section.id=scheme.class_section_id
+      LEFT JOIN LATERAL (${primaryClassCampus(sql`batch.school_id`, sql`scheme.class_section_id`, { instant: sql`${at}` })}) placement ON true
+      WHERE batch.school_id=${schoolId}::uuid AND batch.status IN ('draft','reviewed')
+        AND (${admin && options.oversee} OR (${admin} AND (batch.generated_by=${user.id}::uuid OR batch.reviewed_by=${user.id}::uuid))
+          OR (batch.status='draft' AND scheme.class_section_id IS NOT NULL AND staff_has_resource_permission(batch.school_id,${user.id}::uuid,'reports.comment','class',scheme.class_section_id)))
+        ${options.campusId ? sql`AND (placement.id IS NULL OR placement.id=${options.campusId}::uuid)` : sql``}
+      ORDER BY batch.generated_at,batch.id`.execute(this.db)).rows;
+    return rows.flatMap(row => {
+      const coordinate = admin && (options.oversee || row.generated_by === user.id || row.reviewed_by === user.id);
+      const base = { id: row.id, title: row.title, detail: row.detail, revision: row.revision, created_at: row.generated_at,
+        updated_at: row.reviewed_at ?? row.generated_at, direction: "needs_me" as "needs_me" | "waiting" };
+      if (row.status === "reviewed" && coordinate) return [{ ...base, action: "publish", label: "Publish reports", status: "Ready to publish" }];
+      if (row.status === "draft" && coordinate && row.incomplete) return [{ ...base, action: "complete_sources", label: "Review missing results", status: "Assessment results missing" }];
+      if (row.status === "draft" && coordinate && (row.review_mode === "owner_review" || row.generated_by !== user.id)) {
+        return [{ ...base, action: "review", label: "Review reports", status: "Report review needed" }];
+      }
+      if (row.status === "draft" && coordinate && row.generated_by === user.id && row.review_mode === "independent") {
+        return [{ ...base, action: "await_independent_review", label: "View reports", status: "Awaiting independent administrator review", direction: "waiting" as const }];
+      }
+      if (row.status === "draft" && row.can_comment) return [{ ...base, action: "remarks", label: "Open remarks", status: "Report remarks open" }];
+      return [];
+    });
   }
 
   async reportDetail(user: AuthUser, schoolId: string, batchId: string) {

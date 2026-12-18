@@ -43,9 +43,13 @@ export class TeacherFeedbackService {
       JOIN schools school ON school.id=c.school_id
       WHERE e.class_section_id=c.class_section_id AND e.is_active
         AND teacher_feedback_enrollment_current(c.school_id,c.class_section_id,e.term_id,e.enrolled_on,e.inactive_from,${executionNow()}::timestamptz)
-        AND ((c.audience='students' AND s.user_id=${user.id}::uuid) OR (c.audience='parents' AND EXISTS (
+        AND ((c.audience='students' AND s.user_id=${user.id}::uuid AND EXISTS (
+          SELECT 1 FROM school_memberships membership WHERE membership.school_id=c.school_id AND membership.user_id=${user.id}::uuid
+            AND membership.role='student' AND membership.is_active)) OR (c.audience='parents' AND EXISTS (
           SELECT 1 FROM guardian_relationships gr JOIN parents p ON p.id=gr.guardian_id
-          WHERE gr.student_id=s.id AND p.user_id=${user.id}::uuid))))`;
+          JOIN school_memberships membership ON membership.school_id=gr.school_id AND membership.user_id=p.user_id
+            AND membership.role='guardian' AND membership.is_active
+          WHERE gr.school_id=c.school_id AND gr.student_id=s.id AND p.user_id=${user.id}::uuid))))`;
   }
   private async audit(db:Db,user:AuthUser,school:string,id:string,action:string) {
     await sql`INSERT INTO teacher_feedback_audits(school_id,campaign_id,actor_id,action) VALUES(${school}::uuid,${id}::uuid,${user.id}::uuid,${action})`.execute(db);

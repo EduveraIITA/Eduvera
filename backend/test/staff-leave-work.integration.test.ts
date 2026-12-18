@@ -127,6 +127,9 @@ describe.skipIf(!enabled)("source-owned leave tracking and complete Work", () =>
         const coveredLeave = await f.submit("2030-10-08");
         await f.staff.decideLeave(f.reviewer, f.schoolId, coveredLeave.id, { command_id: randomUUID(),
           expected_revision: coveredLeave.revision, decision: "approved", note: "Fixture cover" });
+        expect(await f.waiting.workspaceSchedule(f.requester,f.schoolId,"2030-10-01","2030-10-08",new Date(now)))
+          .toMatchObject([{id:coveredLeave.id,starts_on:"2030-10-08"}]);
+        expect(await f.waiting.workspaceSchedule(f.unrelated,f.schoolId,"2030-10-01","2030-10-08",new Date(now))).toEqual([]);
         const owner = await db.selectFrom("staff_profiles").select("id").where("school_id", "=", f.schoolId)
           .where("user_id", "=", f.requester.id).executeTakeFirstOrThrow();
         const coverage = await db.insertInto("staff_coverage_tasks").values({ school_id: f.schoolId,

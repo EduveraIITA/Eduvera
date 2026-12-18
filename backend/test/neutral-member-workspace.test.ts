@@ -26,7 +26,7 @@ const snapshot: WorkspaceRepositorySnapshot = {
 };
 
 async function manifest(source = snapshot, actor = user) {
-  const workspace = new WorkspaceService({ operatingDayWindow: () => Promise.resolve({ legacy_dates: [] }), legacyAcademicDay: () => Promise.resolve([]), load: vi.fn().mockResolvedValue(source) } as never, {
+  const workspace = new WorkspaceService({ academicTimeline: () => Promise.resolve({ retainedDay: [], legacyDay: [], limitations: [] }), load: vi.fn().mockResolvedValue(source) } as never, {
     now: () => at,
     read: () => ({ instant: at, iso_instant: at.toISOString(), local_date: "2026-10-20", local_time: "12:00:00",
       institution_id: schoolId, time_zone: "Asia/Kolkata", environment_kind: "live", namespace_id: `live:${schoolId}` }),
@@ -39,7 +39,7 @@ describe("neutral campus app membership", () => {
     const result = await manifest();
     expect(result.areas).toEqual([expect.objectContaining({ key: 'calendar', capabilities: ['campus_dates.published'], scopes: [],
       surfaces: [expect.objectContaining({ key: 'assigned', scopes: [], capabilities: ['campus_dates.published'] })] })]);
-    expect(result.work).toEqual({ total: 0, counts: { needs_me: 0, waiting: 0 }, coverage: "complete", items: [] });
+    expect(result.work).toEqual({ total: 0, counts: { needs_me: 0, waiting: 0 }, coverage: "complete", items: [], completed: [], limitations: [] });
     expect(result.today.now).toEqual([]);
     expect(result.today.next).toEqual([]);
     expect(result.more.setup).toEqual([]);

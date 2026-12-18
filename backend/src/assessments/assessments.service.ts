@@ -26,6 +26,7 @@ import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from "../campu
 import { assessmentEvidenceMetadata, putAssessmentEvidenceArtifact, readAssessmentEvidenceArtifact, removeUnacceptedAssessmentEvidenceArtifact } from "./assessment-evidence-artifacts.js";
 import { offeringAcademicContext, offeringAcademicReferences } from "../learning/learning-offering-academic.js";
 import { ActivityPlanningService } from "../schedule-planning/activity-planning.service.js";
+import { primaryClassCampus } from "../common/class-campus-view.js";
 
 interface AssessmentCalendarDate {
   id:string;title:string;date:string;scheduled_at:string;time_zone?:string|null;duration_minutes:number|null;venue:string;subject_name:string;class_name:string;
@@ -34,6 +35,12 @@ interface AssessmentCalendarDate {
 function calendarAssessmentClock(item:AssessmentCalendarDate):AssessmentCalendarDate {
   const {time_zone,...record}=item;
   return time_zone?{...record,time_zone}:record;
+}
+export interface AssessmentWorkspaceAction {
+  id: string; title: string; detail: string; revision: number; created_at: Date; updated_at: Date;
+  surface: "manage" | "assigned"; starts_at: Date | null; due_at: Date | null;
+  kind: "assessment" | "exam_sitting"; direction: "needs_me" | "waiting"; owner_label: string | null;
+  assessment_id?: string; action: string; label: string; status: string;
 }
 type Db = Kysely<Database> | Transaction<Database>;
 export interface AssessmentUpload { filename: string; mimetype: string; data: Buffer }
@@ -622,6 +629,116 @@ export class AssessmentsService {
             AND(enrollment.ends_on IS NULL OR enrollment.ends_on>(assessment.scheduled_at AT TIME ZONE ${assessmentOperatingZone()})::date))))
       ORDER BY assessment.scheduled_at,assessment.title`.execute(this.db)).rows;
     return{items:[...legacy.items,...courses.map(calendarAssessmentClock)].sort((left,right)=>new Date(left.scheduled_at).getTime()-new Date(right.scheduled_at).getTime()||left.title.localeCompare(right.title))};
+  }
+
+  /** The Today calendar reuses the owning family/person/staff access checks and
+   * resolves location only for records that already passed those checks. */
+  async workspaceCalendar(user: AuthUser, schoolId: string, from: string, to: string,
+    timeZone: string, studentId?: string, personId?: string, campusId?: string, connectedOnly = false) {
+    const { items } = await this.calendar(user, schoolId, from, to, studentId, "offering_v1", personId, undefined, timeZone);
+    if ((!campusId && !connectedOnly) || !items.length) return items;
+    const locations = (await sql<{ id: string; campus_id: string | null }>`SELECT assessment.id,
+      COALESCE(sitting.campus_id,placement.id) AS campus_id
+      FROM assessments assessment LEFT JOIN assessment_sittings sitting ON sitting.school_id=assessment.school_id AND sitting.assessment_id=assessment.id
+      LEFT JOIN LATERAL (${primaryClassCampus(sql`assessment.school_id`, sql`assessment.class_section_id`, { instant: sql`assessment.scheduled_at` })}) placement ON true
+      WHERE assessment.school_id=${schoolId}::uuid AND assessment.id=ANY(${sql.val(items.map(item => item.id))}::uuid[])
+      ${connectedOnly ? sql`AND (assessment.created_by=${user.id}::uuid
+        OR EXISTS(SELECT 1 FROM assessment_staff_assignments assignment WHERE assignment.school_id=assessment.school_id AND assignment.assessment_id=assessment.id AND assignment.user_id=${user.id}::uuid)
+        OR EXISTS(SELECT 1 FROM assessment_sitting_invigilators duty WHERE duty.school_id=assessment.school_id AND duty.sitting_id=sitting.id AND duty.user_id=${user.id}::uuid AND duty.status='accepted'))` : sql``}`.execute(this.db)).rows;
+    const included = new Set(locations.filter(item => !campusId || !item.campus_id || item.campus_id === campusId).map(item => item.id));
+    return items.filter(item => included.has(item.id));
+  }
+
+  /** Current source-owned assessment and examination obligations. The native
+   * actions still enforce the command-specific gates (including roster, evidence
+   * and readiness). An administrative permission to view private marks does
+   * not turn every examiner's work into an assignment for that administrator. */
+  async workspaceActions(user: AuthUser, schoolId: string, options: { campusId?: string; oversee: boolean }) {
+    if (!user.is_active || user.active_school_id !== schoolId) throw new ForbiddenException("Choose this institution before viewing assessment work.");
+    return this.db.transaction().execute(async db => {
+      await this.requireResultActor(db, user, schoolId);
+      const membership = await db.selectFrom("school_memberships as member").innerJoin("users as account", "account.id", "member.user_id")
+        .select("member.role").where("member.school_id", "=", schoolId).where("member.user_id", "=", user.id)
+        .where("member.is_active", "=", true).where("account.is_active", "=", true).where("member.role", "in", ["admin", "staff"])
+        .orderBy(sql`member.role='admin'`, "desc").executeTakeFirst();
+      if (!membership) return [];
+      const admin = membership.role === "admin", now = executionNow();
+      const rows = (await sql<{ id: string; title: string; status: string;
+        revision: number; class_label: string; subject_name: string; created_by: string; updated_by: string;
+        created_at: Date; updated_at: Date; submitted_by: string | null; pilot_single_reviewer: boolean;
+        assessment_kind: string; scheduled_at: Date | null; duration_minutes: number | null;
+        examiner: string | null; moderator: string | null; can_mark: boolean; can_moderate: boolean;
+        sitting_id: string | null; sitting_state: string | null; sitting_revision: number | null;
+        starts_at: Date | null; ends_at: Date | null; campus_id: string | null; invigilator: boolean;
+        readiness_minutes_before: number | null; attendance_close_after_minutes: number | null; grading_window: AcademicGradingWindow | null }>`
+        SELECT assessment.id,assessment.title,assessment.status,assessment.revision,assessment.created_by,assessment.updated_by,
+          assessment.created_at,assessment.updated_at,assessment.submitted_by,assessment.pilot_single_reviewer,
+          assessment.assessment_kind,assessment.scheduled_at,assessment.duration_minutes,
+          COALESCE(offering.name,academic_class_label(section.cohort_kind,section.grade,section.section)) AS class_label,
+          subject.name AS subject_name,examiner.user_id AS examiner,moderator.user_id AS moderator,
+          (${admin} OR staff_has_resource_permission(assessment.school_id,${user.id}::uuid,'assessments.mark','assessment',assessment.id)) AS can_mark,
+          (${admin} OR staff_has_resource_permission(assessment.school_id,${user.id}::uuid,'assessments.moderate','assessment',assessment.id)) AS can_moderate,
+          sitting.id AS sitting_id,sitting.state AS sitting_state,sitting.revision AS sitting_revision,sitting.starts_at,sitting.ends_at,
+          COALESCE(sitting.campus_id,placement.id) AS campus_id,cycle.grading_window,
+          (sitting.policy_snapshot->>'readiness_minutes_before')::int AS readiness_minutes_before,
+          (sitting.policy_snapshot->>'attendance_close_after_minutes')::int AS attendance_close_after_minutes,
+          EXISTS(SELECT 1 FROM assessment_sitting_invigilators duty WHERE duty.school_id=assessment.school_id
+            AND duty.sitting_id=sitting.id AND duty.user_id=${user.id}::uuid AND duty.status='accepted') AS invigilator
+        FROM assessments assessment JOIN assessment_cycles cycle ON cycle.school_id=assessment.school_id AND cycle.id=assessment.cycle_id
+        JOIN subjects subject ON subject.school_id=assessment.school_id AND subject.id=assessment.subject_id
+        LEFT JOIN class_sections section ON section.school_id=assessment.school_id AND section.id=assessment.class_section_id
+        LEFT JOIN learning_offerings offering ON offering.school_id=assessment.school_id AND offering.id=assessment.offering_id
+        LEFT JOIN assessment_staff_assignments examiner ON examiner.school_id=assessment.school_id AND examiner.assessment_id=assessment.id AND examiner.role='examiner'
+        LEFT JOIN assessment_staff_assignments moderator ON moderator.school_id=assessment.school_id AND moderator.assessment_id=assessment.id AND moderator.role='moderator'
+        LEFT JOIN assessment_sittings sitting ON sitting.school_id=assessment.school_id AND sitting.assessment_id=assessment.id
+        LEFT JOIN LATERAL (${primaryClassCampus(sql`assessment.school_id`, sql`assessment.class_section_id`, { instant: sql`COALESCE(assessment.scheduled_at,${now}::timestamptz)` })}) placement ON true
+        WHERE assessment.school_id=${schoolId}::uuid AND assessment.status NOT IN('published','cancelled')
+          AND (${admin && options.oversee} OR (${admin} AND (assessment.created_by=${user.id}::uuid OR assessment.updated_by=${user.id}::uuid))
+            OR examiner.user_id=${user.id}::uuid OR moderator.user_id=${user.id}::uuid
+            OR EXISTS(SELECT 1 FROM assessment_sitting_invigilators duty WHERE duty.school_id=assessment.school_id
+              AND duty.sitting_id=sitting.id AND duty.user_id=${user.id}::uuid AND duty.status='accepted'))
+          ${options.campusId ? sql`AND (COALESCE(sitting.campus_id,placement.id) IS NULL OR COALESCE(sitting.campus_id,placement.id)=${options.campusId}::uuid)` : sql``}
+        ORDER BY assessment.created_at,assessment.id`.execute(db)).rows;
+      const solePilot = rows.some(row => row.pilot_single_reviewer && row.examiner === user.id && row.status === "submitted")
+        ? admin && await this.soleStaff(db, schoolId, user.id) : false;
+      const actions = rows.flatMap((row): AssessmentWorkspaceAction[] => {
+        const coordinate = admin && (options.oversee || row.created_by === user.id || row.updated_by === user.id);
+        const ownsMark = row.examiner === user.id && row.can_mark && row.moderator !== user.id;
+        const ownsModeration = row.can_moderate && ((row.moderator === user.id && row.examiner !== user.id && row.submitted_by !== user.id)
+          || (solePilot && row.pilot_single_reviewer && row.examiner === user.id && row.submitted_by === user.id && !row.moderator));
+        const base = { id: row.id, title: row.title, detail: [row.class_label, row.subject_name].filter(Boolean).join(" · "),
+          revision: row.revision, created_at: row.created_at, updated_at: row.updated_at,
+          surface: admin ? "manage" as const : "assigned" as const, starts_at: row.scheduled_at, due_at: null as Date | null,
+          kind: "assessment" as const, direction: "needs_me" as "needs_me" | "waiting", owner_label: null as string | null };
+        if (row.status === "marking" && ownsMark) return [{ ...base, action: "mark", label: "Record and submit marks", status: "Marking needed" }];
+        if (row.status === "submitted" && ownsModeration) return [{ ...base, action: "moderate", label: "Moderate results", status: "Moderation needed" }];
+        if (row.status === "submitted" && row.examiner === user.id && row.can_mark && !ownsModeration) return [{ ...base,
+          action: "await_moderation", label: "View submission", status: "Awaiting independent moderation", direction: "waiting" as const, owner_label: "Assigned moderator" }];
+        if (row.status === "moderated" && coordinate) return [{ ...base, action: "publish", label: "Publish results", status: "Ready to publish" }];
+        if (row.status === "moderated" && row.examiner === user.id && row.can_mark) return [{ ...base,
+          action: "await_publication", label: "View assessment", status: "Awaiting publication", direction: "waiting" as const, owner_label: "Assessment administrator" }];
+        if (row.status === "draft" && coordinate) return [{ ...base, action: "schedule", label: "Review draft", status: "Schedule assessment" }];
+        const start = row.starts_at ? new Date(row.starts_at).getTime() : Number.NaN;
+        const end = row.ends_at ? new Date(row.ends_at).getTime() : Number.NaN;
+        const canOperate = row.invigilator || coordinate;
+        if (canOperate && row.sitting_id && row.sitting_state === "ready" && Number.isFinite(start) && Number.isFinite(end)
+          && row.readiness_minutes_before != null && row.attendance_close_after_minutes != null
+          && now.getTime() >= start - row.readiness_minutes_before * 60_000 && now.getTime() <= end + row.attendance_close_after_minutes * 60_000) {
+          return [{ ...base, id: row.sitting_id, kind: "exam_sitting" as const, revision: row.sitting_revision!, assessment_id: row.id,
+            action: "start", label: "Open examination", status: "Examination ready", starts_at: row.starts_at }];
+        }
+        if (canOperate && row.sitting_id && row.sitting_state === "in_progress") return [{ ...base, id: row.sitting_id,
+          kind: "exam_sitting" as const, revision: row.sitting_revision!, assessment_id: row.id,
+          action: "complete", label: "Open examination", status: "Record attendance and complete sitting", starts_at: row.starts_at }];
+        if (row.status === "scheduled" && coordinate && row.scheduled_at &&
+          (row.sitting_id ? row.sitting_state === "completed" : new Date(row.scheduled_at).getTime() + (row.duration_minutes ?? 0) * 60_000 <= now.getTime())
+          && (!row.grading_window || gradingWindowState(row.grading_window) !== "upcoming")) {
+          return [{ ...base, action: "open_marking", label: "Open marking", status: "Marking to open" }];
+        }
+        return [];
+      });
+      return actions;
+    });
   }
 
   async detail(user: AuthUser, schoolId: string, assessmentId: string, projectionOnly = false) {

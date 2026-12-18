@@ -16,7 +16,7 @@ describe('Shared visit Area presentation', () => {
     const clock = { now: () => instant, read: () => ({ instant, iso_instant: instant.toISOString(), local_date: '2026-10-26', local_time: '10:00:00', time_zone: 'UTC' }) };
     const visits = { discovery: vi.fn().mockResolvedValue({ can_manage: canManage, has_shared: true, has_questions: false }),
       work: vi.fn().mockResolvedValue({ needs_me: [], waiting: [] }) };
-    const service = new WorkspaceService({ operatingDayWindow: () => Promise.resolve({ legacy_dates: [] }), legacyAcademicDay: () => Promise.resolve([]), load: vi.fn().mockResolvedValue({ ...snapshot, access_scope: canManage ? 'campus' : 'assigned_work' }) } as never, clock as never,
+    const service = new WorkspaceService({ academicTimeline: () => Promise.resolve({ retainedDay: [], legacyDay: [], limitations: [] }), load: vi.fn().mockResolvedValue({ ...snapshot, access_scope: canManage ? 'campus' : 'assigned_work' }) } as never, clock as never,
       undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, visits as never);
     const result = await service.manifest({ id: actor, role: 'member', is_active: true, active_school_id: school } as AuthUser,
       null, { mode: 'live', institution_id: school, namespace_id: `live:${school}` });

@@ -2394,6 +2394,28 @@ export class AccommodationService {
         throw error;
       });
   }
+  /** Planned move windows for the resident and their current coordinating team.
+   * No movement is inferred from the reservation times. */
+  async workspaceSchedule(user: AuthUser, school: string, through: string, timeZone: string, campusId?: string) {
+    try { return await this.db.transaction().execute(async tx => {
+      const actor = await this.access.campus(tx,user,school), manager = await this.access.manages(tx,user,school), at = executionNow();
+      const rows=(await sql<{ id:string;planned_starts_at:Date;planned_ends_at:Date;room_timezone:string|null;
+        actual_move_in_at:Date|null;room_label:string;resident_label:string;resident_person_id:string }>`
+        SELECT stay.id,stay.planned_starts_at,stay.planned_ends_at,stay.room_timezone,stay.actual_move_in_at,
+          space.name room_label,trim(concat_ws(' ',resident.first_name,resident.last_name)) resident_label,stay.resident_person_id
+        FROM accommodation_stays stay JOIN accommodation_rooms room ON room.school_id=stay.school_id AND room.id=stay.room_id
+          JOIN campus_spaces space ON space.school_id=room.school_id AND space.id=room.space_id
+          JOIN school_people resident ON resident.school_id=stay.school_id AND resident.id=stay.resident_person_id
+        WHERE stay.school_id=${school}::uuid AND stay.state='accepted' AND stay.actual_move_out_at IS NULL
+          AND (stay.resident_person_id=${actor.person_id}::uuid OR (${manager} AND ${actor.person_id}::uuid IN(stay.coordinator_person_id,stay.recorder_person_id)))
+          AND ${includeCampusLocation(campusId,sql.ref('stay.school_id'),sql.ref('room.space_id'))}
+          AND (stay.planned_starts_at AT TIME ZONE ${timeZone})::date<=${through}::date
+          AND stay.planned_ends_at>${at} ORDER BY stay.planned_starts_at,stay.id`.execute(tx)).rows;
+      return rows.map(row=>({id:row.id,planned_starts_at:iso(row.planned_starts_at)!,planned_ends_at:iso(row.planned_ends_at)!,
+        room_timezone:row.room_timezone,actual_move_in_at:iso(row.actual_move_in_at),room_label:row.room_label,
+        resident_label:row.resident_person_id===actor.person_id?null:row.resident_label,href:accommodationHref(row.id)}));
+    }); } catch (error) { if (error instanceof ForbiddenException) return []; throw error; }
+  }
   async work(
     user: AuthUser,
     school: string,

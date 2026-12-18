@@ -39,6 +39,25 @@ export class StaffLeaveWorkProjection {
     @Inject(HUMAN_AGENT_IDENTITY_PORT) private readonly identities: HumanAgentIdentityPort,
     @Inject(GOVERNANCE_DECISION_AUTHORITY_PORT) private readonly authority: GovernanceDecisionAuthorityPort) {}
 
+  /** Only the staff member's approved, current leave is agenda context. */
+  async workspaceSchedule(user: AuthUser, schoolId: string, from: string, through: string, at: Date) {
+    const environment = executionEnvironmentStorage.getStore();
+    if (!user.is_active || user.active_school_id !== schoolId || (environment && environment.institution_id !== schoolId)) return [];
+    return this.db.transaction().execute(async db => {
+      const identity = await this.identities.resolveAccountEndpoint(db, { school_id: schoolId, user_id: user.id, at: at.toISOString() });
+      if (!identity.acting || !identity.person_id) return [];
+      return (await sql<{id:string;revision:number;policy_label:string;starts_on:string;ends_on:string;portion:'full_day'|'first_half'|'second_half'}>`
+        SELECT request.id,request.revision,policy.name policy_label,request.starts_on::text,request.ends_on::text,request.portion
+        FROM staff_leave_requests request JOIN staff_profiles profile ON profile.id=request.staff_profile_id AND profile.school_id=request.school_id
+          JOIN staff_leave_policies policy ON policy.id=request.policy_id AND policy.school_id=request.school_id
+        WHERE request.school_id=${schoolId}::uuid AND profile.user_id=${user.id}::uuid AND profile.person_id=${identity.person_id}::uuid
+          AND profile.status='active' AND request.status='approved' AND request.starts_on<=${through}::date AND request.ends_on>=${from}::date
+          AND EXISTS(SELECT 1 FROM school_memberships m WHERE m.school_id=request.school_id AND m.user_id=${user.id}::uuid
+            AND m.role IN('staff','admin') AND m.is_active)
+        ORDER BY request.starts_on,request.id`.execute(db)).rows;
+    });
+  }
+
   /** Navigation is a read-only projection of native employment and current
    * decision authority, not a fabricated dated duty or administrator grant. */
   async discovery(user: AuthUser, schoolId: string, at: Date): Promise<StaffLeaveDiscovery> {

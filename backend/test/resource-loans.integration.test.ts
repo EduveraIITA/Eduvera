@@ -29,6 +29,22 @@ const receive=(f:Fixture,revision:number,parts:Array<{part_id:string;quantity:nu
 const at=<T>(f:Fixture,now:string,fn:()=>Promise<T>)=>executionEnvironmentStorage.run(createLiveExecutionEnvironment({institution_id:f.schoolId,clock:{now:()=>new Date(now),nowIso:()=>now}}),fn);
 
 describe.skipIf(!enabled)('Resources exact physical custody owner',()=>{
+ it('projects the exact outstanding borrower return and named custodian wait until physical return',async()=>{
+  const f=await createResourceLoanFixture(db);
+  const loan=await f.run(()=>f.resources.issue(f.user,f.schoolId,issueInput(f,{components:[{label:'Charger',quantity:1}]})));
+  const borrower=()=>f.run(()=>f.resources.returnObligations(f.borrower,f.schoolId,{campus_id:f.campusId}));
+  const custodian=()=>f.run(()=>f.resources.returnObligations(f.user,f.schoolId));
+  expect(await borrower()).toMatchObject([{id:loan.id,revision:1,outstanding_count:2, direction:'needs_me',href:`/areas/resources?loan_id=${loan.id}&view=mine`}]);
+  expect(await custodian()).toMatchObject([{id:loan.id,direction:'waiting',outstanding_count:2}]);
+  expect(await f.run(()=>f.resources.returnObligations(f.borrower,f.schoolId,{campus_id:randomUUID()}))).toEqual([]);
+  const main=loan.parts.find(part=>part.kind==='item')!,charger=loan.parts.find(part=>part.kind==='component')!;
+  const partial=await f.run(()=>f.resources.recordReturn(f.user,f.schoolId,loan.id,receive(f,loan.revision,[{part_id:main.id,quantity:1,condition:'usable'}])));
+  expect(await borrower()).toMatchObject([{id:loan.id,outstanding_count:1}]);
+  await f.run(()=>f.resources.recordReturn(f.user,f.schoolId,loan.id,receive(f,partial.revision,[{part_id:charger.id,quantity:1,condition:'usable'}])));
+  expect(await borrower()).toEqual([]);
+  expect(await custodian()).toEqual([]);
+ },60_000);
+
  it('records one current overdue bell notice per deadline and recipient until return or changed terms',async()=>{
   const f=await createResourceLoanFixture(db),worker=new ResourceLoanDueNoticesService(db,new ExecutionDataPlaneScope(),f.events);
   const deadline=new Date(Date.parse(f.now)+1).toISOString();

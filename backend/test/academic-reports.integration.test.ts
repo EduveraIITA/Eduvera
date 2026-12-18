@@ -226,6 +226,10 @@ suite("configurable grading and immutable report cards", () => {
     scheme = await reports.saveSubjectPlan(admin, schoolId, scheme.id, { subject_id: subjectId, pass_percentage: 40, expected_revision: scheme.revision, components: [{ code: "TERM", name: "Term assessment", weight_percentage: 100, assessment_ids: [assessment.id] }] });
     scheme = await reports.activateScheme(admin, schoolId, scheme.id, { expected_revision: scheme.revision, note: "Policy checked" });
     let batch = await reports.generateReport(admin, schoolId, scheme.id, { expected_revision: scheme.revision, correction_reason: "" });
+    const workFor=async(actor:AuthUser,oversee=false)=>(await reports.workspaceActions(actor,schoolId,{oversee})).filter(item=>item.id===batch.id);
+    expect(await workFor(admin)).toEqual([expect.objectContaining({action:"await_independent_review",direction:"waiting"})]);
+    expect(await workFor(reviewer,true)).toEqual([expect.objectContaining({action:"review",revision:batch.revision})]);
+    expect(await workFor(examiner)).toEqual([expect.objectContaining({action:"remarks"})]);
     const report = await reports.reportDetail(admin, schoolId, batch.id);
     expect(report.students[0]).toMatchObject({ outcome: "complete", overall_percentage: "80.00", overall_grade: "P" });
     const teacherRemarks = await reports.updateComments(examiner, schoolId, batch.id, studentId, {
@@ -275,6 +279,8 @@ suite("configurable grading and immutable report cards", () => {
       await waitForLock("transactionid");
       await blocker.query("SELECT pg_advisory_unlock(hashtextextended($1,0))", [raceKey]);
       batch = await reviewing;
+      expect(await workFor(reviewer,true)).toEqual([expect.objectContaining({action:"publish",revision:batch.revision})]);
+      expect(await workFor(examiner)).toEqual([]);
       const lateOutcome: unknown = await lateEdit;
       expect(lateOutcome).toBeInstanceOf(Error);
       expect((lateOutcome as Error).message).toMatch(/before review/i);

@@ -57,13 +57,25 @@ function service(snapshot: WorkspaceRepositorySnapshot, dependencies?: {
   visits?: { work: ReturnType<typeof vi.fn>; discovery: ReturnType<typeof vi.fn> };
   assessments?: { discovery: ReturnType<typeof vi.fn> };
   departure?: { discovery: ReturnType<typeof vi.fn> };
+  academicContribution?: { load: ReturnType<typeof vi.fn> };
+  operationsContribution?: { load: ReturnType<typeof vi.fn> };
+  communityContribution?: { load: ReturnType<typeof vi.fn> };
 }) {
+  const legacyAcademicDay = vi.fn().mockResolvedValue([]);
+  const operatingDayWindow = vi.fn().mockResolvedValue({
+    starts_at: new Date("2026-10-18T18:30:00.000Z"), ends_at: new Date("2026-10-19T18:30:00.000Z"), legacy_dates: ["2026-10-19"],
+  });
   const repository = {
-    legacyAcademicDay: vi.fn().mockResolvedValue([]),
-    campusTimeZone: vi.fn().mockResolvedValue(snapshot.institution.timezone),
-    operatingDayWindow: vi.fn().mockResolvedValue({
-      starts_at: new Date("2026-10-18T18:30:00.000Z"), ends_at: new Date("2026-10-19T18:30:00.000Z"), legacy_dates: ["2026-10-19"],
+    academicTimeline: vi.fn(async (_snapshot: WorkspaceRepositorySnapshot, actor: string, date: string, operatingZone: string, at: Date, temporal?: { listOperatingDay: ReturnType<typeof vi.fn> }) => {
+      const window = await operatingDayWindow(date, operatingZone, snapshot.institution.timezone);
+      const retainedDay = temporal ? await temporal.listOperatingDay({ school_id: snapshot.institution.id, date, recorded_as_of: at.toISOString(),
+        overlap: { starts_at: window.starts_at.toISOString(), ends_at: window.ends_at.toISOString() } }) : [];
+      const legacyDay = (await Promise.all(window.legacy_dates.map((day: string) => legacyAcademicDay(snapshot, actor, day, at, window.ends_at)))).flat();
+      return { retainedDay, legacyDay, limitations: [] };
     }),
+    legacyAcademicDay,
+    campusTimeZone: vi.fn().mockResolvedValue(snapshot.institution.timezone),
+    operatingDayWindow,
     load: vi.fn().mockResolvedValue(snapshot),
     attendanceTaskPlaces: vi.fn().mockResolvedValue([]),
     campusSchedule: vi.fn().mockImplementation((_school, _campus, rows) => Promise.resolve(rows)),
@@ -103,6 +115,9 @@ function service(snapshot: WorkspaceRepositorySnapshot, dependencies?: {
       dependencies?.assessments as never,
       undefined,
       dependencies?.departure as never,
+      dependencies?.academicContribution as never,
+      dependencies?.operationsContribution as never,
+      dependencies?.communityContribution as never,
     ),
     repository,
     clock,
@@ -208,8 +223,8 @@ describe("responsibility-composed workspace manifest", () => {
     const result = await service(base, { activities, dining }).instance.manifest(user, null,
       { mode: "live", institution_id: ids.school, namespace_id: `live:${ids.school}` });
     expect(result.today.next.map(item => item.id)).toEqual(unresolved
-      ? ["dining-time-warning:version-1:2026-10-19", "dining-availability:meal-1", "duty-0", "duty-1", "duty-2"]
-      : ["dining-availability:meal-1", "duty-0", "duty-1", "duty-2", "duty-3"]);
+      ? ["dining-time-warning:version-1:2026-10-19", "dining-availability:meal-1", "duty-0", "duty-1", "duty-2", "duty-3", "duty-4"]
+      : ["dining-availability:meal-1", "duty-0", "duty-1", "duty-2", "duty-3", "duty-4"]);
     expect(result.today.now).toEqual([]);
     expect(result.today.attention.total).toBe(0);
     expect(result.today.next.find(item => item.id === "dining-availability:meal-1")).toMatchObject({
@@ -230,7 +245,7 @@ describe("responsibility-composed workspace manifest", () => {
     const current = service({ ...base, membership_roles: ["member"] }, { dining });
     const view = { mode: "live", institution_id: ids.school, namespace_id: `live:${ids.school}` } as const;
     const first = await current.instance.manifest(user, null, view);
-    expect(ownedAvailability).toHaveBeenCalledWith(user, ids.school, { from: "2026-10-19", until: "2026-10-19" }, "Asia/Kolkata");
+    expect(ownedAvailability).toHaveBeenCalledWith(user, ids.school, { from: "2026-10-19", until: "2026-10-26" }, "Asia/Kolkata");
     expect(first.today.now).toEqual([expect.objectContaining({ title: "Breakfast", status_label: "Planned hours",
       href: "/areas/dining?series_id=series-1&date=2026-10-19" })]);
     expect(first.today.attention.total).toBe(0);
@@ -248,6 +263,24 @@ describe("responsibility-composed workspace manifest", () => {
     const current = service({ ...base, membership_roles: ["member"] }, { dining });
     await expect(current.instance.manifest(user, null, { mode: "live", institution_id: ids.school, namespace_id: `live:${ids.school}` }))
       .rejects.toThrow("Selected store unavailable");
+  });
+
+  it("composes exact daily priorities, all Work states and independent source limitations", async () => {
+    const template = { kind: "task", title: "Announcement", href: "/areas/messages/updates/notice", action_label: "Acknowledge", urgency: "normal", source_label: "Announcements" };
+    const due = { ...template, id: "due", due_at: "2026-10-19T08:00:00Z" };
+    const later = { ...template, id: "later", due_at: "2026-10-25T08:00:00Z" };
+    const waiting = { ...template, id: "waiting", direction: "waiting" };
+    const completion = { id: "closed", title: "Acknowledged", status_label: "Acknowledged" };
+    const communityContribution = { load: vi.fn().mockResolvedValue({ work: [due, later, waiting], now: [], next: [], completed: [completion] }) };
+    const operationsContribution = { load: vi.fn().mockRejectedValue(new Error("source unavailable")) };
+    const current = service(base, { communityContribution, operationsContribution });
+    const result = await current.instance.manifest(user, null, { mode: "live", institution_id: ids.school, namespace_id: `live:${ids.school}` });
+    expect(result.work.counts).toEqual({ needs_me: 2, waiting: 1 });
+    expect(result.today.priority_ids).toEqual(["due"]);
+    expect(result.today.horizon_until).toBe("2026-10-26");
+    expect(result.work.completed).toEqual([completion]);
+    expect(result.work.coverage).toBe("partial");
+    expect(result.today.limitations).toContain("Campus operations could not be refreshed.");
   });
 
   it("discovers exact Dining work without turning source-backed Waiting into attention or setup authority", async () => {
@@ -468,12 +501,12 @@ describe("responsibility-composed workspace manifest", () => {
     const current = service({ ...base, is_campus_admin: true }, { activities });
     const view = { mode: "live" as const, institution_id: ids.school, namespace_id: `live:${ids.school}` as const };
     const pending = await current.instance.manifest(user, null, view);
-    expect(pending.work).toEqual({ total: 1, counts: { needs_me: 1, waiting: 0 }, coverage: "complete", items: [item] });
+    expect(pending.work).toEqual({ total: 1, counts: { needs_me: 1, waiting: 0 }, coverage: "complete", items: [item], completed: [], limitations: [] });
     expect(pending.today.attention).toEqual({ total: 1, overdue: 0, due_soon: 0 });
     expect(pending.areas.find(area => area.key === "attendance")?.attention_count).toBe(1);
     activities.load.mockResolvedValue({ assignments: [], now: [], next: [], work: [] });
     const closed = await current.instance.manifest(user, null, view);
-    expect(closed.work).toEqual({ total: 0, counts: { needs_me: 0, waiting: 0 }, coverage: "complete", items: [] });
+    expect(closed.work).toEqual({ total: 0, counts: { needs_me: 0, waiting: 0 }, coverage: "complete", items: [], completed: [], limitations: [] });
     expect(closed.today.attention.total).toBe(0);
     expect(closed.revision).not.toBe(pending.revision);
   });

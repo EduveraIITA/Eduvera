@@ -148,9 +148,12 @@ describe.runIf(enabled)('Reusable visit link and independent visitor identities'
   }, 60_000);
   it('rechecks issuer authority and exact expiry for preview, reveal, new joins and retained participant reads', async () => {
     const f = await fixture(), guest = f.guest; await f.onboarding.join(guest, { token: f.token, command_id: randomUUID() });
+    const until=new Date(Date.now()+7*86_400_000).toISOString().slice(0,10);
+    expect(await f.run(()=>f.sharing.workspaceSchedule(guest,f.schoolId,until,'UTC'))).toMatchObject([{id:f.visit.id,audience:'registered'}]);
     await expect(visitGuestRunAt(f.schoolId, f.issueInput.ends_at, () => f.onboarding.preview({ token: f.token }))).rejects.toThrow('unavailable');
     await expect(visitGuestRunAt(f.schoolId, f.issueInput.ends_at, () => f.onboarding.participant(guest, f.schoolId, f.visit.id))).rejects.toThrow('ended');
     await db.updateTable('school_memberships').set({ is_active: false }).where('school_id', '=', f.schoolId).where('user_id', '=', f.user.id).execute();
+    expect(await f.run(()=>f.sharing.workspaceSchedule(guest,f.schoolId,until,'UTC'))).toEqual([]);
     await expect(f.onboarding.preview({ token: f.token })).rejects.toThrow('unavailable');
     await expect(f.onboarding.join(guest, { token: f.token, command_id: randomUUID() })).rejects.toThrow('unavailable');
     await expect(f.run(() => f.onboarding.participant(guest, f.schoolId, f.visit.id))).rejects.toThrow('unavailable');

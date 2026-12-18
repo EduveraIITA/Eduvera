@@ -21,6 +21,8 @@ describe.runIf(enabled)("source-owned member-wide informational campus dates", (
     await expect(f.run(() => f.service.publish(f.owner, f.schoolId, { ...body, title: "A different intent" }))).rejects.toThrow(/different campus-date/);
     const current = await f.run(() => f.service.list(f.member, f.schoolId, { from: "2026-07-01", until: "2026-07-31" }));
     expect(current).toMatchObject({ total: 1, can_manage: false, page: 1, total_pages: 1 }); expect(current.items).toEqual([item]);
+    expect(await f.run(()=>f.service.workspaceTimeline(f.member,f.schoolId,"2026-07-01","2026-07-31"))).toEqual([item]);
+    expect(await f.run(()=>f.service.workspaceTimeline(f.member,f.schoolId,"2026-08-01","2026-08-07"))).toEqual([]);
     expect((await db.selectFrom("campus_date_revisions").selectAll().where("school_id", "=", f.schoolId).execute())).toHaveLength(1);
     const outbox = await db.selectFrom("event_outbox").selectAll().where("aggregate_id", "=", item.id).execute();
     expect(outbox).toHaveLength(1); expect(outbox[0]).toMatchObject({ notification_user_ids: [], notification_payload: null });
@@ -45,6 +47,7 @@ describe.runIf(enabled)("source-owned member-wide informational campus dates", (
     const august = await f.run(() => f.service.list(f.member, f.schoolId, { from: "2026-08-01", until: "2026-08-31" })); expect(august.items).toHaveLength(1);
     const cancellation = { idempotency_key: randomUUID(), expected_revision: 2, reason: "Published replacement arrangements supersede this window" };
     const cancelled = await f.run(() => f.service.cancel(f.owner, f.schoolId, original.id, cancellation)); expect(cancelled).toMatchObject({ revision: 3, state: "cancelled", cancellation_reason: cancellation.reason });
+    expect(await f.run(()=>f.service.workspaceTimeline(f.member,f.schoolId,"2026-07-28","2026-08-02"))).toEqual([]);
     expect(await f.run(() => f.service.correct(f.owner, f.schoolId, original.id, correction))).toEqual(revised);
     expect(await f.run(() => f.service.cancel(f.owner, f.schoolId, original.id, cancellation))).toEqual(cancelled);
     await expect(f.run(() => f.service.correct(f.owner, f.schoolId, original.id, { ...correction, idempotency_key: randomUUID(), expected_revision: 3 }))).rejects.toThrow(/cancelled/);

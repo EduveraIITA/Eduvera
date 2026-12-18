@@ -6,6 +6,25 @@ or a claim that the full product blueprint is complete. Requirements live in the
 live in [Verification](../VERIFICATION.md). The original chronological record is
 recoverable through its [archive manifest](../VERIFICATION.md#documentation-recovery).
 
+## Personal campus briefing and operational work
+
+The [19 December operating-experience decision](THATCAMPUS_OPERATING_EXPERIENCE.md#5-today)
+separates personal campus life from unresolved responsibilities. Today includes the
+connected current civil day and the next seven days in chronological groups. Work
+retains all eligible open needs-me and waiting items with search, source, priority,
+and date filters. It discloses recent actual source outcomes and source limitations.
+Areas remain one authorized domain catalogue; More owns setup and account settings.
+
+The shared workspace now reads Academic, Operations and Community source owners.
+It projects complete eligible schedules within the horizon, direct addressed notices,
+assessment and reporting stages, resource returns, visits, accommodation, departure,
+care recovery and other existing responsibilities using their current domain access.
+Existing owner actions, receipts and source states remain authoritative. The current
+local implementation has authenticated multi-role and isolated domain verification.
+See [Today and Work capability verification](../VERIFICATION.md#today-and-work-capability-verification)
+for scope, complete evidence and remaining release gates. The separate customer and
+sales production releases remain unchanged pending approval to publish this revision.
+
 ## International institution setup
 
 [First setup and research](PROGRESSIVE_CAPABILITY_ONBOARDING.md#61-one-first-setup-for-each-new-workspace),

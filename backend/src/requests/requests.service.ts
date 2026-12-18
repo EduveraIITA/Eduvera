@@ -626,7 +626,10 @@ export class RequestsService {
       })));
     }
 
-    if (context.membership_roles.includes("staff")) {
+    // Personally addressed work belongs to the actor even when their current
+    // membership is administrative. These queries apply exact assignment,
+    // recipient and current owner checks; institution oversight remains below.
+    if (context.membership_roles.some(role => role === "staff" || role === "admin")) {
       const scope: Scope = {
         school_id: context.school_id,
         work_campus_id: context.work_campus_id,

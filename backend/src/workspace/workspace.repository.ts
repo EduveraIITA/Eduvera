@@ -4,6 +4,7 @@ import { attendanceTaskPlaces } from "../attendance/attendance-work-place.js";
 import { ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { sql, type Transaction } from "kysely";
 import type { ExecutionEnvironment } from "../campus-model-core/execution-environment.contracts.js";
+import type { CampusOperatingDayOccurrence, TemporalContextPort } from "../campus-model-core/temporal-context.port.js";
 import {
   RESPONSIBILITY_PROJECTION_PORT, type EffectiveResponsibilityRecord, type OwnedOperationalMessageRecord,
   type ResponsibilityProjectionPort,
@@ -98,39 +99,92 @@ export class WorkspaceRepository {
   }
 
   async legacyAcademicDay(snapshot: WorkspaceRepositorySnapshot, userId: string, date: string, at: Date, endsBefore?: Date) {
+    return this.legacyAcademicDates(snapshot, userId, [date], at, endsBefore);
+  }
+
+  private async legacyAcademicDates(snapshot: WorkspaceRepositorySnapshot, userId: string, dates: readonly string[], at: Date, endsBefore?: Date) {
     const schoolId = snapshot.institution.id;
     const classes = [...new Set(snapshot.relationships.flatMap(item => item.class_section_id ? [item.class_section_id] : []))];
-    const teacherId = snapshot.acting_agent_id && snapshot.membership_roles.includes("staff") ? userId : null;
-    if (!teacherId && !classes.length) return [];
-    const rows = (await sql<LegacyAcademicOccurrence>`
-      SELECT period.id,concat('legacy:',period.id) AS occurrence_id,${date} AS occurrence_date,
+    // A founding director may also teach. An exact published teacher assignment,
+    // canonical active actor and current teaching access determine the schedule,
+    // not whether the account also happens to hold a separate staff membership.
+    const canTeach = snapshot.acting_agent_id && snapshot.membership_roles.some(role => role === "staff" || role === "admin");
+    const teacherAccess = canTeach ? await effectiveSchoolAccess(this.db, userId, schoolId, "timetable.view") : null;
+    const teacherId = teacherAccess?.sources.length ? userId : null;
+    if (!teacherId && !classes.length || !dates.length) return [];
+    return (await sql<LegacyAcademicOccurrence>`
+      SELECT period.id,concat('legacy:',period.id,':',source.date) AS occurrence_id,source.date::text AS occurrence_date,
         period.period_number,period.class_section_id AS class_domain_id,
         academic_class_label(section.cohort_kind,section.grade,section.section) AS class_label,
         subject.name AS subject_label,period.space_id AS space_domain_id,
         COALESCE(space.name,NULLIF(trim(period.room),'')) AS space_label,
         NULL::uuid AS responsible_agent_id,
         CASE WHEN teacher.id IS NOT NULL THEN concat_ws(' ',teacher.first_name,NULLIF(teacher.last_name,'')) END AS responsible_agent_label,
-        period.title,period.slot_type,dates.starts_at,dates.ends_at,${snapshot.institution.timezone} AS time_zone,'timetable' AS source_domain,period.source_revision,
+        period.title,period.slot_type,timing.starts_at,timing.ends_at,${snapshot.institution.timezone} AS time_zone,'timetable' AS source_domain,period.source_revision,
         period.id AS legacy_period_id,COALESCE(period.teacher_user_id=${teacherId}::uuid,false) AS viewer_teaches
-      FROM effective_school_schedule_v4(${schoolId}::uuid,${date}::date) period
+      FROM unnest(${sql.val([...dates])}::date[]) AS source(date)
+      CROSS JOIN LATERAL effective_school_schedule_v4(${schoolId}::uuid,source.date) period
       JOIN class_sections section ON section.id=period.class_section_id AND section.school_id=${schoolId}::uuid
       LEFT JOIN subjects subject ON subject.id=period.subject_id AND subject.school_id=section.school_id
       LEFT JOIN campus_spaces space ON space.id=period.space_id AND space.school_id=section.school_id
       LEFT JOIN users teacher ON teacher.id=period.teacher_user_id
       CROSS JOIN LATERAL (SELECT
-        ((${date}::date+period.starts_at) AT TIME ZONE ${snapshot.institution.timezone}) AS starts_at,
-        ((${date}::date+period.ends_at) AT TIME ZONE ${snapshot.institution.timezone}) AS ends_at
-      ) dates
+        ((source.date+period.starts_at) AT TIME ZONE ${snapshot.institution.timezone}) AS starts_at,
+        ((source.date+period.ends_at) AT TIME ZONE ${snapshot.institution.timezone}) AS ends_at
+      ) timing
       WHERE period.source_kind='legacy_timetable' AND NOT period.cancelled AND period.slot_type<>'break'
-        AND dates.ends_at>${at}::timestamptz
-        ${endsBefore ? sql`AND dates.starts_at<${endsBefore}::timestamptz` : sql``}
+        AND timing.ends_at>${at}::timestamptz
+        ${endsBefore ? sql`AND timing.starts_at<${endsBefore}::timestamptz` : sql``}
         AND (period.teacher_user_id=${teacherId}::uuid OR period.class_section_id=ANY(${classes}::uuid[]))
-      ORDER BY dates.starts_at,period.period_number,period.id LIMIT 100
+      ORDER BY timing.starts_at,period.period_number,period.id
     `.execute(this.db)).rows;
-    if (!rows.some(row => row.viewer_teaches)) return rows;
-    const teacherAccess = await effectiveSchoolAccess(this.db,userId,schoolId,"timetable.view");
-    return teacherAccess.sources.length ? rows : rows.flatMap(row => classes.includes(row.class_domain_id)
-      ? [{ ...row, viewer_teaches:false }] : []);
+  }
+
+  /** The selected campus day and following seven civil days. Keep the Core's
+   * single-day clock contract, but scope every read before its result bound and
+   * batch compatibility periods (including institution/campus date overlaps). */
+  async academicTimeline(snapshot: WorkspaceRepositorySnapshot, userId: string, localDate: string,
+    operatingTimeZone: string, at: Date, temporal?: TemporalContextPort,
+    read: <T>(operation: () => Promise<T>) => Promise<T> = operation => operation()) {
+    const empty = { retainedDay: [] as CampusOperatingDayOccurrence[], legacyDay: [] as LegacyAcademicOccurrence[], limitations: [] as string[] };
+    const schoolId = snapshot.institution.id;
+    const classes = [...new Set(snapshot.relationships.flatMap(item => item.class_section_id ? [item.class_section_id] : []))];
+    if (!snapshot.acting_agent_id && !classes.length) return empty;
+    const windows = await read(async () => (await sql<{ date: string; starts_at: Date; ends_at: Date; legacy_dates: string[] }>`
+      SELECT day::date::text AS date,bounds.*,
+        ARRAY(SELECT source_day::date::text FROM generate_series(
+          (bounds.starts_at AT TIME ZONE ${snapshot.institution.timezone})::date::timestamp,
+          ((bounds.ends_at - interval '1 microsecond') AT TIME ZONE ${snapshot.institution.timezone})::date::timestamp,
+          interval '1 day') source_day) AS legacy_dates
+      FROM generate_series(${localDate}::date,${localDate}::date+7,interval '1 day') day
+      CROSS JOIN LATERAL (SELECT day::date::timestamp AT TIME ZONE ${operatingTimeZone} AS starts_at,
+         (day::date+1)::timestamp AT TIME ZONE ${operatingTimeZone} AS ends_at) bounds
+      ORDER BY day
+    `.execute(this.db)).rows);
+    if (!windows.length) return empty;
+    const legacyDates = [...new Set(windows.flatMap(window => window.legacy_dates))];
+    const legacyDay = await read(() => this.legacyAcademicDates(snapshot, userId, legacyDates, at, windows.at(-1)!.ends_at));
+    const retained = new Map<string, CampusOperatingDayOccurrence>();
+    let bounded = false;
+    if (temporal) {
+      // Core explicitly limits one day to 500 rows. Batch even a large exact
+      // family scope in groups of five classes, and disclose any retained bound.
+      const classGroups: string[][] = [];
+      for (let index = 0; index < classes.length; index += 5) classGroups.push(classes.slice(index, index + 5));
+      for (const window of windows) {
+        const query = { school_id: schoolId, date: window.date, recorded_as_of: at.toISOString(),
+          overlap: { starts_at: window.starts_at.toISOString(), ends_at: window.ends_at.toISOString() } };
+        const scopes = [...(snapshot.acting_agent_id ? [{ responsible_agent_id: snapshot.acting_agent_id }] : []),
+          ...classGroups.map(class_section_ids => ({ class_section_ids }))];
+        for (const scope of scopes) {
+          const rows = await read(() => temporal.listOperatingDay({ ...query, ...scope }));
+          if (rows.length >= 500) bounded = true;
+          for (const row of rows) if (new Date(row.ends_at).getTime() > at.getTime()) retained.set(`${row.occurrence_date}:${row.occurrence_id}`, row);
+        }
+      }
+    }
+    return { retainedDay: [...retained.values()], legacyDay,
+      limitations: bounded ? ["The academic schedule reached its source limit. Open Timetable for the complete schedule."] : [] };
   }
 
   load(input: {

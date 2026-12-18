@@ -39,7 +39,7 @@ export function diningTodayRecords(source: Availability, at: Date) {
     return [{ record, starts, current }];
   }).sort((a, b) => a.starts - b.starts || a.record.id.localeCompare(b.record.id));
   return {
-    now: candidates.filter(item => item.current).slice(0, 5).map(item => item.record),
+    now: candidates.filter(item => item.current).map(item => item.record),
     next: [
       ...(source.warnings ?? []).filter(warning => warning.reason !== "cancelled_for_date").map(warning => ({
         id: `dining-time-warning:${warning.plan_version_id}:${warning.local_date}`,
@@ -54,6 +54,6 @@ export function diningTodayRecords(source: Availability, at: Date) {
         tone: "attention" as const,
       })),
       ...candidates.filter(item => !item.current).map(item => item.record),
-    ].slice(0, 5),
+    ],
   };
 }

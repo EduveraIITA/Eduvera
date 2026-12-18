@@ -48,6 +48,18 @@ export class CampusDatesService {
         from: input.from, until: input.until, can_manage: await this.manages(tx, user, school) };
     });
   }
+  /** Only published institution-wide dates, scoped through the same current
+   * membership as Calendar. The bounded civil range keeps this read complete. */
+  async workspaceTimeline(user: AuthUser, school: string, from: string, until: string) {
+    const input = campusDateRangeInput.parse({ from, until });
+    return this.db.transaction().execute(async tx => {
+      await this.member(tx,user,school);
+      const items = await tx.selectFrom("campus_dates").selectAll().where("school_id","=",school)
+        .where("state","=","published").where("starts_on","<=",input.until).where("ends_on",">=",input.from)
+        .orderBy("starts_on").orderBy("id").execute();
+      return items.map(dto);
+    });
+  }
   /** Export reads use the same owner and membership check as the visible Calendar. */
   async exportDates(user: AuthUser, school: string, from: string, until: string) {
     return this.db.transaction().execute(async tx => {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { InstitutionMembershipRole } from "../common/request.js";
+import type { AuthUser, InstitutionMembershipRole } from "../common/request.js";
 
 export const workspaceScopeKinds = [
   "self",
@@ -61,6 +61,30 @@ export interface WorkspaceWorkRecord extends WorkspaceRecord {
   readonly due_at?: string | null;
   readonly created_at?: string | null;
   readonly occurs_at?: string | null;
+}
+
+/** An owning domain contributes only the current user's authorized views and
+ * actions. The workspace composes these reads without changing domain state. */
+export interface WorkspaceContributionContext {
+  readonly user: AuthUser;
+  readonly snapshot: WorkspaceRepositorySnapshot;
+  readonly at: Date;
+  readonly localDate: string;
+  readonly timeZone: string;
+  readonly campusId?: string;
+  readonly navigationOnly?: boolean;
+}
+
+export interface WorkspaceDomainContribution {
+  readonly work: readonly WorkspaceWorkRecord[];
+  readonly now: readonly WorkspaceRecord[];
+  readonly next: readonly WorkspaceRecord[];
+  readonly completed?: readonly WorkspaceRecord[];
+  /** Discovery from an owning domain read; never a new permission. */
+  readonly surfaces?: readonly { readonly area: string; readonly capability: string; readonly scopes: readonly WorkspaceScope[];
+    readonly surface: { readonly key: string; readonly label: string; readonly description: string; readonly href: string } }[];
+  /** A domain may explicitly declare bounded or temporarily unavailable reads. */
+  readonly limitations?: readonly string[];
 }
 
 export interface WorkspaceArea {

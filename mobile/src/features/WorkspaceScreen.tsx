@@ -11,7 +11,6 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { InfoIcon } from 'phosphor-react-native/src/icons/Info';
 import { ClockIcon } from 'phosphor-react-native/src/icons/Clock';
-import { CalendarBlankIcon } from 'phosphor-react-native/src/icons/CalendarBlank';
 import type { WorkspaceArea, WorkspaceEntry, WorkspaceManifest, WorkspaceView, WorkspaceWorkItem } from '../../../packages/contracts/src/workspace';
 import type { ProgressiveWorkspace } from '../../../packages/contracts/src/onboarding';
 import { assertWorkspaceManifestContext, normalizeWorkspaceManifest } from '../../../packages/contracts/src/workspace-normalizer';
@@ -20,7 +19,8 @@ import { campusSelectionHref } from '../auth/auth-entry';
 import { canRetainScopedRead } from '../lib/scoped-read-policy';
 import { useApi } from '../lib/query';
 import { Button, Empty, LinkButton, ListGroup, Loading, Notice, Page, Row, SearchField, usePageScroll } from '../ui/components';
-import { ControlButton, Disclosure } from '../ui/DomainControls';
+import { ChoiceMenu, ControlButton, Disclosure } from '../ui/DomainControls';
+import { dailyPriorityWork, workspaceDayAgenda, workCategoryLabel } from '../lib/workspace-day-presentation';
 import { groupStartingAreas } from '../lib/onboarding-policy';
 import { ScreenBack } from '../ui/BackNavigation';
 import { workspaceWorkRecovery } from '../lib/workspace-work-recovery';
@@ -110,7 +110,7 @@ function WorkspaceBody({ view, manifest, onNavigate: navigate, selectedWorkId, r
     </View> : null}
     {manifest.context.scope_label ? <Text style={[styles.context, { color: colors.muted }]}>{manifest.context.scope_label}</Text> : null}
     {view === 'today' ? <Today locale={locale} manifest={manifest} onNavigate={onNavigate} followsSharedCampus={followsSharedCampus} /> : null}
-    {view === 'work' ? <Work manifest={manifest} onNavigate={onNavigate} wide={wideContext} selectedWorkId={selectedWorkId} /> : null}
+    {view === 'work' ? <Work manifest={manifest} onNavigate={onNavigate} selectedWorkId={selectedWorkId} /> : null}
     {view === 'areas' ? <Areas manifest={manifest} onNavigate={onNavigate} /> : null}
     {view === 'more' ? <More manifest={manifest} onNavigate={onNavigate} /> : null}
   </View>;
@@ -154,63 +154,97 @@ function Entry({ entry, timeZone, locale, onNavigate, separator = false }: { ent
   return entry.href ? <Pressable accessibilityRole="button" accessibilityLabel={[entry.title, timing?.label ?? entry.time_label, entry.detail, status, entry.action_label].filter(Boolean).join(', ')} onPress={() => onNavigate(entry.href!)} style={({ pressed }) => [...rowStyle, { opacity: pressed ? 0.7 : 1 }]}>{content}</Pressable> : <View style={rowStyle}>{content}</View>;
 }
 
+function AgendaRows({ entries, timeZone, locale, onNavigate, initialLimit = 4 }: { entries: readonly WorkspaceEntry[]; timeZone: string; locale?: string | null; onNavigate: Navigate; initialLimit?: number }) {
+  const { colors } = useTheme();
+  const [expanded, setExpanded] = useState(false);
+  const visible = expanded ? entries : entries.slice(0, initialLimit);
+  return <>
+    <View style={[styles.agendaSurface, { backgroundColor: colors.row }]}>{visible.map((entry, index) => {
+      const timing = entryTiming(entry, timeZone, locale);
+      const time = timing?.time ?? entry.time_label ?? (entry.local_date ? 'All day' : null);
+      const status = entry.status_label && !['Now', 'Next'].includes(entry.status_label) ? entry.status_label : undefined;
+      const body = <><View style={styles.agendaIcon}><Icon name={iconForDestination(entry.href ?? '', 'calendar')} destination={entry.href ?? undefined} size={24} /></View>
+        <View style={styles.entryBody}>{time ? <Text style={[styles.agendaTime, { color: colors.muted }]}>{time}</Text> : null}<Text style={[styles.rowTitle, { color: colors.ink }]}>{entry.title}</Text>
+        {entry.detail ? <Text style={[styles.body, { color: colors.muted }]}>{entry.detail}</Text> : null}
+        {status ? <Text style={[styles.source, { color: entry.tone === 'critical' ? colors.danger : entry.tone === 'attention' ? colors.warning : colors.muted }]}>{status}</Text> : null}</View>
+        {entry.href ? <Icon name="chevron" size={16} muted /> : null}</>;
+      const rowStyle = [styles.agendaCompactRow, { borderTopWidth: index ? StyleSheet.hairlineWidth : 0, borderColor: colors.border }];
+      return entry.href ? <Pressable key={entry.id} accessibilityRole="button" accessibilityLabel={[entry.title, time, entry.detail, status, entry.action_label].filter(Boolean).join(', ')} onPress={() => onNavigate(entry.href!)} style={({ pressed }) => [...rowStyle, { opacity: pressed ? .7 : 1 }]}>{body}</Pressable> : <View key={entry.id} style={rowStyle}>{body}</View>;
+    })}</View>
+    {entries.length > initialLimit ? <LinkButton title={expanded ? 'Show less' : `Show all ${entries.length}`} expanded={expanded} onPress={() => setExpanded(!expanded)} /> : null}
+  </>;
+}
+
+function TodayPriorityRows({ items, onNavigate }: { items: readonly WorkspaceWorkItem[]; onNavigate: Navigate }) {
+  const { colors } = useTheme();
+  return <View style={[styles.agendaSurface, { backgroundColor: colors.row }]}>{items.map((item, index) => {
+    const urgency = item.urgency === 'critical' || item.urgency === 'overdue' ? colors.danger : item.urgency === 'due_soon' ? colors.warning : colors.muted;
+    const detail = [...new Set([item.status_label, item.due_label])].filter(Boolean).join(' · ');
+    return <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={[item.title, detail, item.action_label].filter(Boolean).join(', ')} onPress={() => onNavigate(item.href)} style={({ pressed }) => [styles.agendaCompactRow, { borderTopWidth: index ? StyleSheet.hairlineWidth : 0, borderColor: colors.border, opacity: pressed ? .7 : 1 }]}>
+      <View style={styles.agendaIcon}><Icon name={iconForDestination(item.href, 'work')} destination={item.href} size={24} /></View><View style={styles.entryBody}><Text style={[styles.rowTitle, { color: colors.ink }]}>{item.title}</Text>{detail ? <Text style={[styles.source, { color: urgency }]}>{detail}</Text> : null}</View><Icon name="chevron" size={16} muted />
+    </Pressable>;
+  })}</View>;
+}
+
 function Today({ manifest, onNavigate, followsSharedCampus, locale }: { manifest: WorkspaceManifest; locale?: string | null; onNavigate: Navigate; followsSharedCampus: boolean }) {
   const { colors } = useTheme();
-  const [moreUpcoming, setMoreUpcoming] = useState(false);
+  const [showFuture, setShowFuture] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
   const { today } = manifest;
   const campus = manifest.context.campus_id;
   const workHref = campus ? `/work?${new URLSearchParams({ campus_id: campus, ...(followsSharedCampus ? { campus_context: 'shared' } : {}) })}` : '/work';
-  const needsMe = manifest.work.items.filter(item => item.direction !== 'waiting');
-  const current = today.now[0];
+  const priorities = dailyPriorityWork(manifest);
+  const currentInstant = Date.parse(manifest.generated_at);
+  const ongoing = today.now.filter(entry => entry.starts_at && entry.ends_at
+    && Date.parse(entry.starts_at) <= currentInstant && currentInstant < Date.parse(entry.ends_at));
+  const current = ongoing[0];
+  const ongoingIds = new Set(ongoing.map(entry => entry.id));
+  const campusUpdates = today.now.filter(entry => !ongoingIds.has(entry.id));
   const calendar = manifest.areas.find(area => area.key === 'calendar');
   const timetable = manifest.areas.find(area => area.key === 'timetable');
   const timezone = manifest.context.operating_time_zone ?? manifest.context.time_zone ?? 'UTC';
-  const completed = today.completed_automatically ?? [];
-  const needsCount = manifest.work.counts?.needs_me ?? needsMe.length;
+  const agenda = workspaceDayAgenda(manifest);
+  const totalWork = manifest.work.counts?.needs_me ?? manifest.work.items.filter(item => item.direction !== 'waiting').length;
   const currentTime = current ? entryTiming(current, timezone, locale)?.time ?? current.time_label : null;
-  const hasContent = today.now.length || today.next.length || needsMe.length || today.attention.total || completed.length;
+  const hasContent = today.now.length || agenda.today.length || agenda.future.length || priorities.length || totalWork;
+  const calendarAction = calendar ? { title: 'Calendar', onPress: () => onNavigate(calendar.href) } : undefined;
+  const critical = priorities.some(item => item.urgency === 'critical' || item.urgency === 'overdue');
+  const prioritySection = priorities.length ? <WorkspaceSection title="Needs attention" action={{ title: 'All work', onPress: () => onNavigate(workHref) }}>
+    <TodayPriorityRows items={priorities.slice(0, 3)} onNavigate={onNavigate} />
+    {priorities.length > 3 ? <LinkButton title={`${priorities.length - 3} more priorities`} onPress={() => onNavigate(workHref)} /> : null}
+  </WorkspaceSection> : null;
+  const dailySchedule = agenda.today.length ? <WorkspaceSection title="Today's schedule" action={calendarAction}>
+    <AgendaRows key={agenda.date} entries={agenda.today} timeZone={timezone} locale={locale} onNavigate={onNavigate} />
+  </WorkspaceSection> : null;
   return <>
-    {manifest.work.coverage === 'partial' ? <Notice tone="warning" message="Some work could not be included. Check Work and the owning areas before treating this view as complete." /> : null}
-    {!hasContent && manifest.work.coverage !== 'partial' ? <Empty title="Nothing assigned right now" message="Your scheduled activities and work appear here." /> : null}
-    {!hasContent && timetable ? <LinkButton title="Open timetable" onPress={() => onNavigate(timetable.href)} /> : null}
-    {current ? <WorkspaceSection title="Now">
+    {manifest.work.coverage === 'partial' || today.limitations?.length ? <Notice tone="warning" message="Some campus updates could not be confirmed. Check the owning areas or refresh." /> : null}
+    {current ? <WorkspaceSection title="Happening now">
       <View style={[styles.current, { backgroundColor: colors.row, borderColor: colors.border }]}>
-        <View style={styles.currentContext}><View style={[styles.currentBadge, { backgroundColor: colors.logoGreenSoft }]}><Icon name="today" size={30} /></View>{currentTime ? <Text style={[styles.currentTime, { color: colors.muted }]}>{currentTime}</Text> : null}</View>
+        <View style={styles.currentContext}><View style={[styles.currentBadge, { backgroundColor: colors.logoGreenSoft }]}><Icon name={iconForDestination(current.href ?? '', 'today')} destination={current.href ?? undefined} size={26} /></View>{currentTime ? <Text style={[styles.currentTime, { color: colors.muted }]}>{currentTime}</Text> : null}</View>
         <Text accessibilityRole="header" style={[styles.currentTitle, { color: colors.ink }]}>{current.title}</Text>
         {current.detail ? <Text style={[styles.body, { color: colors.muted }]}>{current.detail}</Text> : null}
         {current.href ? <Pressable accessibilityRole="button" onPress={() => onNavigate(current.href!)} style={({ pressed }) => [styles.primaryAction, { backgroundColor: colors.action, opacity: pressed ? .75 : 1 }]}><Text style={[styles.primaryActionText, { color: colors.onAction }]}>{current.action_label ?? 'View activity'}</Text><Icon name="arrow" size={18} color={colors.onAction} /></Pressable> : null}
-        {current.source_label ? <View style={styles.currentEvidence}><Pressable accessibilityRole="button" accessibilityState={{ expanded: sourceOpen }} onPress={() => setSourceOpen(!sourceOpen)} style={styles.sourceToggle}><InfoIcon size={16} color={colors.muted} /><Text style={[styles.source, styles.sourceToggleLabel, { color: colors.muted }]}>Schedule details</Text></Pressable>{sourceOpen ? <Text style={[styles.source, { color: colors.muted }]}>{current.source_label}{current.source_at ? ` · ${workspaceDateLabel(current.source_at, { timeZone: timezone, time: true, locale })}` : ''}</Text> : null}</View> : null}
+        {current.source_label ? <View style={styles.currentEvidence}><Pressable accessibilityRole="button" accessibilityState={{ expanded: sourceOpen }} onPress={() => setSourceOpen(!sourceOpen)} style={styles.sourceToggle}><InfoIcon size={16} color={colors.muted} /><Text style={[styles.source, styles.sourceToggleLabel, { color: colors.muted }]}>Activity details</Text></Pressable>{sourceOpen ? <Text style={[styles.source, { color: colors.muted }]}>{current.source_label}</Text> : null}</View> : null}
       </View>
-      {today.now.length > 1 ? <View>{today.now.slice(1).map((entry, index) => <Entry key={entry.id} entry={entry} timeZone={timezone} locale={locale} separator={index > 0} onNavigate={onNavigate} />)}</View> : null}
+      {ongoing.length > 1 ? <AgendaRows entries={ongoing.slice(1)} initialLimit={3} timeZone={timezone} locale={locale} onNavigate={onNavigate} /> : null}
     </WorkspaceSection> : null}
-    {needsMe.length || today.attention.total ? <WorkspaceSection title="Needs attention" action={{ title: 'All work', onPress: () => onNavigate(workHref) }}>
-      {today.attention.overdue || today.attention.due_soon ? <Text style={[styles.attentionSummary, { color: colors.muted }]}>{[today.attention.overdue ? `${today.attention.overdue} overdue` : null, today.attention.due_soon ? `${today.attention.due_soon} due soon` : null].filter(Boolean).join(' · ')}</Text> : null}
-      <View style={[styles.attentionGroup, { backgroundColor: colors.row, borderColor: colors.border }]}>{needsMe.length ? needsMe.slice(0, 2).map((item, index) => <WorkRow key={item.id} item={item} preview separator={index > 0} onNavigate={onNavigate} />) : <View style={styles.groupFallback}><Row variant="plain" title={`${today.attention.total} ${today.attention.total === 1 ? 'item needs' : 'items need'} your attention`} detail="Review your available requests, tasks and offers." icon="work" onPress={() => onNavigate(workHref)} /></View>}</View>
-      {needsCount > 2 ? <View style={styles.trailingLink}><LinkButton title={`${needsCount - Math.min(needsMe.length, 2)} more needing you`} onPress={() => onNavigate(workHref)} /></View> : null}
+    {critical ? prioritySection : null}
+    {dailySchedule}
+    {campusUpdates.length ? <WorkspaceSection title="Campus at a glance"><AgendaRows entries={campusUpdates} timeZone={timezone} locale={locale} onNavigate={onNavigate} /></WorkspaceSection> : null}
+    {!critical ? prioritySection : null}
+    {!today.now.length && !agenda.today.length && !priorities.length && !agenda.future.length && manifest.work.coverage !== 'partial' ? <Empty title="Your day has room" message="Connected campus activities and daily priorities appear here." /> : null}
+    {totalWork > priorities.length ? <View style={styles.trailingLink}><LinkButton title={`${totalWork - priorities.length} other ${totalWork - priorities.length === 1 ? 'item' : 'items'} in Work`} onPress={() => onNavigate(workHref)} /></View> : null}
+    {agenda.future.length ? <WorkspaceSection title="Coming up" action={calendarAction}>
+      {(showFuture ? agenda.future : agenda.future.slice(0, 2)).map(({ day, entries }) => <View key={day} style={styles.agendaDay}>
+        <Text accessibilityRole="header" style={[styles.agendaDayLabel, { color: colors.ink }]}>{workspaceDateLabel(day, { timeZone: timezone, locale, weekday: true })}</Text>
+        <AgendaRows entries={entries} initialLimit={3} timeZone={timezone} locale={locale} onNavigate={onNavigate} />
+      </View>)}
+      {agenda.future.length > 2 ? <LinkButton title={showFuture ? 'Show fewer days' : `More days · ${agenda.future.length - 2}`} expanded={showFuture} onPress={() => setShowFuture(!showFuture)} /> : null}
     </WorkspaceSection> : null}
-    {today.next.length ? <WorkspaceSection title="Next" action={calendar ? { title: 'Calendar', onPress: () => onNavigate(calendar.href) } : undefined}>
-      <View>{(moreUpcoming ? today.next : today.next.slice(0, 3)).map((entry, index) => <Entry key={entry.id} entry={entry} separator={index > 0} timeZone={timezone} onNavigate={onNavigate} />)}</View>
-      {today.next.length > 3 ? <LinkButton title={moreUpcoming ? 'Show less' : `More upcoming · ${today.next.length - 3}`} expanded={moreUpcoming} onPress={() => setMoreUpcoming(!moreUpcoming)} /> : null}
-    </WorkspaceSection> : null}
-    <RecentWork entries={completed} timeZone={timezone} onNavigate={onNavigate} />
+    {!hasContent && timetable ? <LinkButton title="Open timetable" onPress={() => onNavigate(timetable.href)} /> : null}
   </>;
 }
 
-function RecentWork({ entries, timeZone, onNavigate }: { entries: readonly WorkspaceEntry[]; timeZone: string; onNavigate: Navigate }) {
-  const { colors } = useTheme();
-  const [open, setOpen] = useState(false);
-  if (!entries.length) return null;
-  return <View style={[styles.automatic, { borderColor: colors.border }]}>
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={styles.automaticSummary}>
-      <Text style={[styles.automaticTitle, { color: colors.ink }]}>Recently completed</Text>
-      <Text style={[styles.sectionCount, { color: colors.muted }]}>{entries.length}</Text>
-      <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}><Icon name="chevron" size={17} muted /></View>
-    </Pressable>
-    {open ? <View style={styles.automaticBody}>{entries.map((entry, index) => <Entry key={entry.id} entry={entry}
-      separator={index > 0} timeZone={timeZone} onNavigate={onNavigate} />)}</View> : null}
-  </View>;
-}
 
 function Choice<T extends string>({ label, options, value, onChange }: { label: string; options: readonly { value: T; label: string; count: number }[]; value: T; onChange: (value: T) => void }) {
   const { colors } = useTheme();
@@ -222,11 +256,12 @@ function Choice<T extends string>({ label, options, value, onChange }: { label: 
   </View>;
 }
 
-function WorkRow({ item, onNavigate, separator = false, preview = false }: { item: WorkspaceWorkItem; onNavigate: Navigate; separator?: boolean; preview?: boolean }) {
+function WorkRow({ item, onNavigate, timeZone, separator = false }: { item: WorkspaceWorkItem; onNavigate: Navigate; timeZone: string; separator?: boolean }) {
   const { colors } = useTheme();
   const [wide, setWide] = useState(false);
   const kind = item.kind === 'request' ? 'Request' : item.kind === 'offer' ? 'Offer' : 'Task';
-  const metadata = [...new Set([item.status_label, item.due_label].filter(Boolean))];
+  const due = item.due_label ?? (item.due_at ? `Due ${workspaceDateLabel(item.due_at, { timeZone, time: true })}` : null);
+  const metadata = [...new Set([item.status_label, due].filter(Boolean))];
   const owner = item.direction === 'waiting' && item.owner ? `With ${item.owner.label}` : null;
   const subject = item.subject_label && item.subject_label !== item.title && item.subject_label !== item.detail ? item.subject_label : null;
   const tone = item.urgency === 'overdue' || item.urgency === 'critical' ? colors.danger : item.urgency === 'due_soon' ? colors.warning : colors.muted;
@@ -234,12 +269,12 @@ function WorkRow({ item, onNavigate, separator = false, preview = false }: { ite
   return <Pressable onLayout={event => setWide(event.nativeEvent.layout.width > 600)} accessibilityRole="button" accessibilityLabel={[kind, ...metadata, item.title, subject, item.detail, owner, item.source_label, item.action_label].filter(Boolean).join(', ')} onPress={() => onNavigate(item.href)} style={({ pressed }) => [styles.workRow, { borderTopWidth: separator ? StyleSheet.hairlineWidth : 0, borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}>
     <View style={[styles.workIcon, wide && styles.workIconWide]}><Icon name={iconForDestination(item.href, item.kind === 'request' ? 'request' : item.kind === 'offer' ? 'offer' : 'task')} destination={item.href} size={28} /></View>
     <View style={styles.workBody}>
-      <View style={styles.workMetadata}><Text style={[styles.metadata, styles.workKind, { color: preview && item.urgency === 'normal' ? colors.link : tone }]}>{kind}</Text>{metadata.map(label => <Text key={label} style={[styles.metadata, { color: tone }]}>{label}</Text>)}</View>
       <Text style={[styles.rowTitle, { color: colors.ink }]}>{item.title}</Text>
+      <View style={styles.workMetadata}>{metadata.map(label => <Text key={label} style={[styles.metadata, { color: tone }]}>{label}</Text>)}</View>
       {subject ? <Text style={[styles.source, { color: colors.ink }]}>{subject}</Text> : null}
       {item.detail ? <Text style={[styles.body, { color: colors.muted }]}>{item.detail}</Text> : null}
       {owner ? <Text style={[styles.body, { color: colors.muted }]}>{owner}</Text> : null}
-      {item.source_label ? <Text style={[styles.source, { color: colors.muted }]}>{item.source_label}{item.source_at ? ` · ${item.source_at}` : ''}</Text> : null}
+      {item.source_label ? <Text style={[styles.source, { color: colors.muted }]}>{workCategoryLabel(item)}</Text> : null}
       {!wide ? action : null}
     </View>
     {wide ? <View style={styles.workDesktopAction}>{action}</View> : null}
@@ -252,58 +287,80 @@ function calendarDay(date: Date, formatter: Intl.DateTimeFormat) {
 }
 
 /** The picker carries a civil date in UTC; record instants use the campus zone. */
-function AddedOnPicker({ value, initialDay, open, onClose, onChange }: { value: string; initialDay: string; open: boolean; onClose: () => void; onChange: (value: string) => void }) {
+function WorkDatePicker({ label, value, initialDay, open, onClose, onChange }: { label: string; value: string; initialDay: string; open: boolean; onClose: () => void; onChange: (value: string) => void }) {
   const { colors, dark } = useTheme();
   const [draft, setDraft] = useState(initialDay);
   useEffect(() => { if (open) setDraft(value || initialDay); }, [initialDay, open, value]);
-  if (Platform.OS === 'web') return open ? <View style={{ gap: 8 }}><Text style={{ color: colors.muted, fontSize: 14 }}>Added on</Text>{createElement('input', { type: 'date', value: draft, 'aria-label': 'Added on', onChange: (event: { target: { value: string } }) => { const day = event.target.value; if (/^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day + 'T12:00:00Z')) && new Date(day + 'T12:00:00Z').toISOString().slice(0, 10) === day) setDraft(day); }, style: { minHeight: 44, fontSize: 16, padding: 8, border: `1px solid ${colors.border}`, borderRadius: 16, backgroundColor: colors.surface, color: colors.ink, colorScheme: dark ? 'dark' : 'light' } })}<View style={{ flexDirection: 'row', gap: 8 }}><ControlButton title="Cancel" onPress={onClose} /><ControlButton title="Apply date" kind="primary" onPress={() => { onChange(draft); onClose(); }} /></View></View> : null;
+  if (Platform.OS === 'web') return open ? <View style={{ gap: 8 }}><Text style={{ color: colors.muted, fontSize: 14 }}>{label}</Text>{createElement('input', { type: 'date', value: draft, 'aria-label': label, onChange: (event: { target: { value: string } }) => { const day = event.target.value; if (/^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day + 'T12:00:00Z')) && new Date(day + 'T12:00:00Z').toISOString().slice(0, 10) === day) setDraft(day); }, style: { minHeight: 44, fontSize: 16, padding: 8, border: `1px solid ${colors.border}`, borderRadius: 16, backgroundColor: colors.surface, color: colors.ink, colorScheme: dark ? 'dark' : 'light' } })}<View style={{ flexDirection: 'row', gap: 8 }}><ControlButton title="Cancel" onPress={onClose} /><ControlButton title="Apply date" kind="primary" onPress={() => { onChange(draft); onClose(); }} /></View></View> : null;
   const date = new Date(`${draft}T12:00:00Z`);
-  const picker = <DateTimePicker accessibilityLabel="Added on" value={date} mode="date" timeZoneName="UTC" display={Platform.OS === 'ios' ? 'inline' : 'default'} themeVariant={dark ? 'dark' : 'light'} accentColor={colors.link} onValueChange={(_event, next) => { const day = next.toISOString().slice(0, 10); setDraft(day); if (Platform.OS !== 'ios') { onChange(day); onClose(); } }} onDismiss={onClose} />;
+  const picker = <DateTimePicker accessibilityLabel={label} value={date} mode="date" timeZoneName="UTC" display={Platform.OS === 'ios' ? 'inline' : 'default'} themeVariant={dark ? 'dark' : 'light'} accentColor={colors.link} onValueChange={(_event, next) => { const day = next.toISOString().slice(0, 10); setDraft(day); if (Platform.OS !== 'ios') { onChange(day); onClose(); } }} onDismiss={onClose} />;
   if (Platform.OS !== 'ios') return open ? picker : null;
-  return <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}><SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }}><ScrollView contentContainerStyle={styles.dateSheet} keyboardShouldPersistTaps="handled"><View style={styles.dateSheetHeader}><Text accessibilityRole="header" aria-level={2} style={[styles.sectionTitle, { color: colors.ink }]}>Added on</Text><ControlButton title="Cancel" onPress={onClose} /></View>{picker}<ControlButton title="Apply date" kind="primary" onPress={() => { onChange(draft); onClose(); }} /></ScrollView></SafeAreaView></SafeAreaProvider></Modal>;
+  return <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}><SafeAreaProvider><SafeAreaView style={{ flex: 1, backgroundColor: colors.canvas }}><ScrollView contentContainerStyle={styles.dateSheet} keyboardShouldPersistTaps="handled"><View style={styles.dateSheetHeader}><Text accessibilityRole="header" aria-level={2} style={[styles.sectionTitle, { color: colors.ink }]}>{label}</Text><ControlButton title="Cancel" onPress={onClose} /></View>{picker}<ControlButton title="Apply date" kind="primary" onPress={() => { onChange(draft); onClose(); }} /></ScrollView></SafeAreaView></SafeAreaProvider></Modal>;
 }
 
-function Work({ manifest, onNavigate, wide, selectedWorkId }: { manifest: WorkspaceManifest; onNavigate: Navigate; wide: boolean; selectedWorkId?: string | null }) {
+function Work({ manifest, onNavigate, selectedWorkId }: { manifest: WorkspaceManifest; onNavigate: Navigate; selectedWorkId?: string | null }) {
   const { colors } = useTheme();
   const scrollToTop = usePageScroll();
-  const [direction, setDirection] = useState<'needs_me' | 'waiting'>('needs_me');
+  const [direction, setDirection] = useState<'needs_me' | 'waiting' | 'completed'>('needs_me');
   const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('all');
+  const [urgency, setUrgency] = useState('all');
   const [date, setDate] = useState('');
+  const [dateMode, setDateMode] = useState<'due' | 'added'>('due');
   const [page, setPage] = useState(1);
-  const [dateOpen, setDateOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const timeZone = manifest.context.time_zone ?? 'UTC';
+  const timeZone = manifest.context.operating_time_zone ?? manifest.context.time_zone ?? 'UTC';
   const dayFormatter = useMemo(() => { try { return new Intl.DateTimeFormat('en-CA', { timeZone, calendar: 'gregory', numberingSystem: 'latn', year: 'numeric', month: '2-digit', day: '2-digit' }); } catch { return null; } }, [timeZone]);
-  const sourceNow = manifest.context.environment.kind === 'simulation' ? new Date(manifest.context.environment.virtual_now) : new Date();
-  const initialDay = dayFormatter && Number.isFinite(sourceNow.getTime()) ? calendarDay(sourceNow, dayFormatter) : '';
+  const sourceNow = new Date(manifest.generated_at);
+  const initialDay = manifest.context.local_date ?? (dayFormatter && Number.isFinite(sourceNow.getTime()) ? calendarDay(sourceNow, dayFormatter) : '');
   const needsMe = manifest.work.items.filter(item => item.direction !== 'waiting');
   const waiting = manifest.work.items.filter(item => item.direction === 'waiting');
+  const completed = manifest.work.completed ?? manifest.today.completed_automatically ?? [];
+  const selected: readonly (WorkspaceWorkItem | WorkspaceEntry)[] = direction === 'completed' ? completed : direction === 'waiting' ? waiting : needsMe;
+  const isWork = (entry: WorkspaceWorkItem | WorkspaceEntry): entry is WorkspaceWorkItem => 'kind' in entry;
   const query = search.trim().toLocaleLowerCase();
-  const filtered = (direction === 'waiting' ? waiting : needsMe).filter(item => (!date || Boolean(dayFormatter && item.created_at && Number.isFinite(Date.parse(item.created_at)) && calendarDay(new Date(item.created_at), dayFormatter) === date))
-    && `${item.title} ${item.detail ?? ''} ${item.subject_label ?? ''} ${item.status_label ?? ''} ${item.owner?.label ?? ''} ${item.source_label ?? ''}`.toLocaleLowerCase().includes(query));
+  const categories = [...new Set(selected.map(workCategoryLabel))].sort((a,b) => a.localeCompare(b));
+  const activeCategory = categories.includes(category) ? category : 'all';
+  const dateLabel = direction === 'completed' ? 'Completed on' : dateMode === 'due' ? 'Due on' : 'Added on';
+  const filtered = selected.filter(item => {
+    const workItem = isWork(item) ? item : null;
+    const dateValue = workItem ? (dateMode === 'due' ? workItem.due_at : workItem.created_at) : item.starts_at ?? item.local_date;
+    const itemDay = dateValue && /^\d{4}-\d{2}-\d{2}$/.test(dateValue) ? dateValue : dayFormatter && dateValue && Number.isFinite(Date.parse(dateValue)) ? calendarDay(new Date(dateValue), dayFormatter) : null;
+    return (activeCategory === 'all' || workCategoryLabel(item) === activeCategory)
+      && (direction === 'completed' || urgency === 'all' || workItem?.urgency === urgency)
+      && (!date || itemDay === date)
+      && `${item.title} ${item.detail ?? ''} ${workItem?.subject_label ?? ''} ${item.status_label ?? ''} ${workItem?.owner?.label ?? ''} ${item.source_label ?? ''}`.toLocaleLowerCase().includes(query);
+  });
   const pages = Math.max(1, Math.ceil(filtered.length / 10));
   const activePage = Math.min(page, pages);
   const items = filtered.slice((activePage - 1) * 10, activePage * 10);
   const partial = manifest.work.coverage === 'partial';
   const recovery = workspaceWorkRecovery(manifest.work.items, selectedWorkId, manifest.areas);
   useEffect(() => { if (selectedWorkId) scrollToTop(); }, [scrollToTop, selectedWorkId]);
-  const hasFilters = Boolean(query || date);
-  const clearFilters = () => { setSearch(''); setDate(''); setPage(1); };
+  const hasFilters = Boolean(query || date || activeCategory !== 'all' || direction !== 'completed' && urgency !== 'all');
+  const clearFilters = () => { setSearch(''); setDate(''); setCategory('all'); setUrgency('all'); setPage(1); };
   const changePage = (next: number) => { setPage(next); scrollToTop(); };
+  const changeDirection = (value: typeof direction) => { setDirection(value); setCategory('all'); setUrgency('all'); setDate(''); setPage(1); };
   const resultLabel = pages > 1 ? `${(activePage - 1) * 10 + 1}–${(activePage - 1) * 10 + items.length} of ${filtered.length}` : `${filtered.length} ${filtered.length === 1 ? 'item' : 'items'}`;
   return <>
     <View style={styles.workControls}>
-      <View style={[styles.controlColumns, wide && styles.controlColumnsWide]}>
-        <View style={wide ? styles.controlColumn : undefined}><Choice label="Work views" value={direction} options={[{ value: 'needs_me', label: 'Needs me', count: manifest.work.counts?.needs_me ?? needsMe.length }, { value: 'waiting', label: 'Waiting', count: manifest.work.counts?.waiting ?? waiting.length }]} onChange={value => { setDirection(value); setPage(1); }} /></View>
-        {manifest.work.items.length ? <View style={[styles.tools, wide && styles.controlColumn]}>
-          <View style={styles.search}><SearchField variant="outlined" label={`Search ${direction === 'waiting' ? 'waiting work' : 'work needing you'}`} value={search} onChangeText={(value: string) => { setSearch(value.slice(0, 120)); setPage(1); }} placeholder="Find work" /></View>
-          <Pressable accessibilityRole="button" accessibilityLabel={date ? `Date filter set to ${date}` : 'Filter by added date'} accessibilityState={{ expanded: dateOpen }} onPress={() => setDateOpen(!dateOpen)} style={({ pressed }) => [styles.dateButton, { borderColor: colors.border, backgroundColor: date ? colors.positiveSoft : colors.surface, opacity: pressed ? .7 : 1 }]}><CalendarBlankIcon size={18} color={date ? colors.link : colors.muted} /><Text style={[styles.dateButtonText, { color: date ? colors.link : colors.muted }]}>{date ? 'Date set' : 'Date'}</Text></Pressable>
-        </View> : null}
-      </View>
-      {dateOpen ? <View style={[styles.dateFilter, wide && styles.dateFilterWide]}><Text style={[styles.source, { color: colors.muted }]}>Added on</Text>{initialDay ? <ControlButton title={date || 'Choose date'} onPress={() => setPickerOpen(true)} /> : <Text style={[styles.source, { color: colors.muted }]}>The campus date could not be confirmed.</Text>}{date ? <ControlButton title="Clear date" onPress={() => { setDate(''); setPage(1); }} /> : null}</View> : null}
+      <Choice label="Work views" value={direction} options={[{ value: 'needs_me', label: 'Needs me', count: manifest.work.counts?.needs_me ?? needsMe.length }, { value: 'waiting', label: 'Waiting', count: manifest.work.counts?.waiting ?? waiting.length }, { value: 'completed', label: 'Completed', count: completed.length }]} onChange={changeDirection} />
+      {selected.length || hasFilters ? <View style={styles.tools}>
+        <View style={styles.search}><SearchField variant="outlined" label="Search work" value={search} onChangeText={(value: string) => { setSearch(value.slice(0, 120)); setPage(1); }} placeholder="Find work" /></View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Work filters" accessibilityState={{ expanded: filtersOpen }} onPress={() => setFiltersOpen(!filtersOpen)} style={({ pressed }) => [styles.dateButton, { borderColor: colors.border, backgroundColor: hasFilters ? colors.positiveSoft : colors.surface, opacity: pressed ? .7 : 1 }]}><Icon name="settings" size={18} /><Text style={[styles.dateButtonText, { color: hasFilters ? colors.link : colors.muted }]}>Filters</Text></Pressable>
+      </View> : null}
+      {filtersOpen ? <View style={[styles.filterPanel, { backgroundColor: colors.row }]}>
+        <ChoiceMenu label="Area" value={activeCategory} options={[{ value: 'all', label: 'All areas' }, ...categories.map(label => ({ value: label, label }))]} onChange={value => { setCategory(value); setPage(1); }} showLabel wrapSelectedLabel />
+        {direction !== 'completed' ? <ChoiceMenu label="Priority" value={urgency} options={[{ value: 'all', label: 'All priorities' }, { value: 'critical', label: 'Urgent' }, { value: 'overdue', label: 'Overdue' }, { value: 'due_soon', label: 'Due soon' }, { value: 'normal', label: 'Routine' }]} onChange={value => { setUrgency(value); setPage(1); }} showLabel wrapSelectedLabel /> : null}
+        <View style={styles.dateFilter}>{direction !== 'completed' ? <ChoiceMenu label="Date type" value={dateMode} options={[{ value: 'due', label: 'Due on' }, { value: 'added', label: 'Added on' }]} onChange={value => { setDateMode(value as 'due' | 'added'); setDate(''); setPage(1); }} /> : <Text style={[styles.source, { color: colors.muted }]}>Completed on</Text>}
+          {initialDay ? <ControlButton title={date || 'Choose date'} onPress={() => setPickerOpen(true)} /> : null}{date ? <ControlButton title="Clear date" onPress={() => { setDate(''); setPage(1); }} /> : null}
+        </View>
+        {hasFilters ? <LinkButton title="Clear filters" onPress={clearFilters} /> : null}
+      </View> : null}
     </View>
-    {initialDay ? <AddedOnPicker value={date} initialDay={initialDay} open={pickerOpen} onClose={() => setPickerOpen(false)} onChange={value => { setDate(value); setPage(1); }} /> : null}
-    {partial ? <Notice tone="warning" message="Some work could not be included. Check the owning areas before treating this queue as complete." /> : null}
+    {initialDay ? <WorkDatePicker label={dateLabel} value={date} initialDay={initialDay} open={pickerOpen} onClose={() => setPickerOpen(false)} onChange={value => { setDate(value); setPage(1); }} /> : null}
+    {partial ? <Notice tone="warning" message="Some work could not be included. Check the owning areas while this queue is incomplete." /> : null}
     {recovery ? <View role="status" accessibilityLabel="Work item recovery" accessibilityLiveRegion="polite" style={styles.recovery}>
       <Text accessibilityRole="header" style={[styles.recoveryTitle, { color: colors.ink }]}>{recovery.title}</Text>
       <Text style={[styles.body, { color: colors.muted }]}>{recovery.explanation}</Text>
@@ -311,16 +368,15 @@ function Work({ manifest, onNavigate, wide, selectedWorkId }: { manifest: Worksp
       {recovery.area ? <ControlButton title={`Open ${recovery.area.label}`} onPress={() => onNavigate(recovery.area!.href)} /> : null}
       <ScreenBack title="Back to Work" fallbackHref="/work" />
     </View> : null}
-    {items.length ? <WorkspaceSection compact title={direction === 'waiting' ? 'Waiting on others' : 'Open work'} count={`${resultLabel}${partial ? ' available' : ''}`}>
-      <ListGroup>{items.map((item, index) => <WorkRow key={item.id} item={item} separator={index > 0} onNavigate={onNavigate} />)}</ListGroup>
-    </WorkspaceSection> : <Empty title={hasFilters ? 'No matching work' : partial ? 'No work could be shown' : direction === 'waiting' ? 'No tracked requests are waiting' : 'Nothing needs you right now'} message={hasFilters ? 'Try another search or added date.' : partial ? 'Check the owning areas while part of this queue is unavailable.' : direction === 'waiting' ? 'Submitted work appears here while someone else needs to respond.' : 'You can follow your requests in Waiting.'} />}
-    {hasFilters ? <LinkButton title="Clear filters" onPress={clearFilters} /> : null}
+    {items.length ? <WorkspaceSection compact title={direction === 'waiting' ? 'Waiting on others' : direction === 'completed' ? 'Recently completed' : 'Open work'} count={`${resultLabel}${partial && direction !== 'completed' ? ' available' : ''}`}>
+      <ListGroup>{items.map((item, index) => isWork(item) ? <WorkRow key={item.id} item={item} timeZone={timeZone} separator={index > 0} onNavigate={onNavigate} /> : <View key={item.id} style={styles.completedRow}><Entry entry={item} timeZone={timeZone} separator={index > 0} onNavigate={onNavigate} /></View>)}</ListGroup>
+    </WorkspaceSection> : <Empty title={hasFilters ? 'No matching work' : direction === 'completed' ? 'No recent completions' : partial ? 'No work could be shown' : direction === 'waiting' ? 'No tracked requests are waiting' : 'Nothing needs you right now'} message={hasFilters ? 'Try changing the filters.' : partial && direction !== 'completed' ? 'Check the owning areas while part of this queue is unavailable.' : direction === 'waiting' ? 'Submitted work appears here while someone else needs to respond.' : direction === 'completed' ? 'Confirmed recent outcomes appear here.' : 'You can follow requests in Waiting.'} />}
+    {hasFilters && !filtersOpen ? <LinkButton title="Clear filters" onPress={clearFilters} /> : null}
     {pages > 1 ? <View style={styles.pagination}>
       <LinkButton title="Previous" disabled={activePage === 1} onPress={() => changePage(activePage - 1)} />
       <Text style={[styles.pageNumber, { color: colors.muted }]}>Page {activePage} of {pages}</Text>
       <LinkButton title="Next" disabled={activePage === pages} onPress={() => changePage(activePage + 1)} />
     </View> : null}
-    <RecentWork entries={manifest.today.completed_automatically ?? []} timeZone={timeZone} onNavigate={onNavigate} />
   </>;
 }
 
@@ -401,41 +457,36 @@ const styles = StyleSheet.create({
   sourceToggle: { minHeight: 44, alignSelf: 'flex-start', maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 8 },
   sourceToggleLabel: { flexShrink: 1, textDecorationLine: 'underline' },
   trailingLink: { alignItems: 'flex-end' },
-  attentionSummary: { fontSize: 14, lineHeight: 21, marginTop: -4 },
-  attentionGroup: { borderWidth: 1, borderRadius: themeRadii.radiusRow, overflow: 'hidden' },
-  automatic: { borderWidth: 1, borderRadius: themeRadii.radiusCard, overflow: 'hidden' },
-  automaticSummary: { minHeight: 52, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  automaticTitle: { flex: 1, fontSize: 13, lineHeight: 20, fontWeight: '700' },
-  automaticBody: { paddingHorizontal: 14 },
+  agendaSurface: { borderRadius: themeRadii.radiusRow, overflow: 'hidden' },
+  agendaCompactRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
+  agendaIcon: { alignItems: 'center', justifyContent: 'center', width: 28, flexShrink: 0 },
+  agendaDay: { gap: 8 },
+  agendaDayLabel: { fontSize: 15, lineHeight: 21, fontWeight: '600' },
   agendaEntry: { minHeight: 80, flexDirection: 'row', alignItems: 'center', paddingVertical: 16, gap: 12 },
   agendaDate: { width: 76, flexShrink: 0, paddingRight: 12, borderRightWidth: StyleSheet.hairlineWidth, fontSize: 13, lineHeight: 20 },
   agendaTime: { fontSize: 13, lineHeight: 20, fontWeight: '600' },
   entryBody: { flex: 1, minWidth: 0, gap: 4 },
-  workRow: { minHeight: 96, flexDirection: 'row', alignItems: 'flex-start', padding: 16, gap: 12 },
-  groupFallback: { paddingHorizontal: 16 },
+  workRow: { minHeight: 80, flexDirection: 'row', alignItems: 'flex-start', padding: 16, gap: 12 },
   workIcon: { width: 32, minHeight: 32, alignItems: 'center', justifyContent: 'center' },
   workIconWide: { width: 36 },
   workBody: { flex: 1, minWidth: 0, gap: 4 },
   workMetadata: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8, rowGap: 4 },
-  workKind: { fontWeight: '700' },
   workAction: { minHeight: 24, marginTop: 4, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, maxWidth: '100%' },
   workDesktopAction: { maxWidth: '35%', alignSelf: 'center' },
   actionText: { flexShrink: 1, fontSize: 14, lineHeight: 21, fontWeight: '600' },
   segments: { flexDirection: 'row', padding: 4, gap: 4, borderRadius: themeRadii.radiusControl },
-  choice: { minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'center' },
+  choice: { minHeight: 48, paddingHorizontal: 5, paddingVertical: 8, borderRadius: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 4, alignItems: 'center', justifyContent: 'center' },
   segment: { flex: 1, minWidth: 0 },
-  choiceText: { flexShrink: 1, fontSize: 15, lineHeight: 22, fontWeight: '600', textAlign: 'center' },
+  choiceText: { flexShrink: 1, fontSize: 13, lineHeight: 20, fontWeight: '600', textAlign: 'center' },
   segmentCount: { minWidth: 24, paddingVertical: 2, paddingHorizontal: 6, borderRadius: 12, textAlign: 'center', fontSize: 12, lineHeight: 18 },
   workControls: { gap: 12 },
-  controlColumns: { gap: 12 },
-  controlColumnsWide: { flexDirection: 'row', gap: 24, alignItems: 'flex-start' },
-  controlColumn: { flex: 1, minWidth: 0 },
+  filterPanel: { gap: 12, padding: 12, borderRadius: themeRadii.radiusControl },
+  completedRow: { paddingHorizontal: 12 },
   tools: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   search: { flex: 1, minWidth: 0 },
   dateButton: { minHeight: 48, borderWidth: 1, borderRadius: themeRadii.radiusControl, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 8 },
   dateButtonText: { fontSize: 14, lineHeight: 21, flexShrink: 1 },
   dateFilter: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  dateFilterWide: { alignSelf: 'flex-end', width: '48%' },
   dateSheet: { flexGrow: 1, padding: 20, gap: 20 },
   dateSheetHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   directoryRow: { minHeight: 68, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },

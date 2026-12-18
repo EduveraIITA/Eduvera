@@ -66,6 +66,8 @@ describe.runIf(enabled)("restricted care exact intake and confidential continuit
     for (let index = 0; index < 11; index++) await f.run(() => f.service.openCase(f.reporter, f.schoolId, f.intake()));
     await database.updateTable("school_memberships").set({ is_active: false }).where("school_id", "=", f.schoolId).where("user_id", "=", f.owner.id).execute();
     const first = await f.run(() => f.service.orphanedCases(f.admin, f.schoolId)), second = await f.run(() => f.service.orphanedCases(f.admin, f.schoolId, 2));
+    expect(await f.run(() => f.service.workspaceRecoveryCount(f.admin,f.schoolId))).toBe(first.total);
+    expect(await f.run(() => f.service.workspaceRecoveryCount(f.reporter,f.schoolId))).toBe(0);
     expect(first).toMatchObject({ total: 11, pages: 2, page: 1 }); expect(first.cases).toHaveLength(10); expect(second.cases).toHaveLength(1);
     const item = second.cases[0]!;
     expect(Object.keys(item).sort()).toEqual(["candidates", "id", "intake_route", "owner_name", "revision"]);

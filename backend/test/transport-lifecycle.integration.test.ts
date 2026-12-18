@@ -6,6 +6,8 @@ import type { AuthUser } from "../src/common/request.js";
 import { DatabaseService } from "../src/database/database.service.js";
 import { DepartureCoordinationService } from "../src/departure-coordination/departure-coordination.service.js";
 import { SchoolEventService } from "../src/school/school-event.service.js";
+import { createLiveExecutionEnvironment } from "../src/campus-model-core/execution-environment.runtime.js";
+import { executionEnvironmentStorage } from "../src/campus-model-core/execution-time.runtime.js";
 import { TransportRetentionService } from "../src/departure-coordination/transport-retention.service.js";
 import { projectAssignedDeparture, projectFamilyDeparture, projectManagedDeparture, projectManagedTrip } from "../src/agent/departure-parity-projections.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
@@ -42,6 +44,31 @@ describe.skipIf(!isolated)("transport lifecycle and privacy",()=>{
     await service.savePolicy(admin,school,{expected_revision:0,enabled:true,enabled_modes:["school_transport","external_transport","guardian_pickup"],change_cutoff:"23:59",location_retention_hours:24,location_stale_seconds:90});
     return {admin,collector,parent,student,sibling,outsider,school,day,trip,route,stop,learnerIds};
   }
+  it("projects only exact assigned transport duties and dependent journey rosters",async()=>{
+    const f=await fixture("to_institution");
+    const current=(account:typeof f.admin)=>({...account,active_school_id:f.school});
+    const read=(account:typeof f.admin)=>service.workspaceMovement(current(account),f.school,f.day,f.day,"Asia/Kolkata");
+    expect((await read(f.collector)).trips).toMatchObject([{id:f.trip.id,owns:true,assignment:"pending"}]);
+    expect((await read(f.parent)).familyTrips.map(row=>row.student_id).sort()).toEqual([...f.learnerIds].sort());
+    expect((await read(f.student)).familyTrips.map(row=>row.student_id)).toEqual([f.learnerIds[0]]);
+    expect((await read(f.outsider)).familyTrips).toEqual([]);
+    expect((await read(f.outsider)).trips).toEqual([]);
+    const campus=(await pool.query("INSERT INTO institution_campuses(school_id,name,code,campus_type,is_primary,timezone) VALUES($1,'Fictional campus','TEST','main',true,'Asia/Kolkata') RETURNING id",[f.school])).rows[0].id as string;
+    expect((await service.workspaceMovement(current(f.parent),f.school,f.day,f.day,"Asia/Kolkata",campus)).familyTrips.map(row=>row.student_id).sort()).toEqual([...f.learnerIds].sort());
+    await service.tripAction(f.collector,f.trip.id,"accept",{expected_revision:1});
+    expect((await read(f.collector)).trips).toMatchObject([{id:f.trip.id,owns:true,assignment:"accepted"}]);
+    expect((await read(f.admin)).trips).toMatchObject([{id:f.trip.id,owns:false,manager:true}]);
+    const tomorrow=new Date(Date.now()+86_400_000);
+    const environment=createLiveExecutionEnvironment({institution_id:f.school,clock:{now:()=>tomorrow,nowIso:()=>tomorrow.toISOString()}});
+    expect((await executionEnvironmentStorage.run(environment,()=>read(f.admin))).trips).toMatchObject([{id:f.trip.id,overdue:true,manager:true}]);
+    expect((await executionEnvironmentStorage.run(environment,()=>read(f.collector))).trips).toEqual([]);
+    const plan=await service.createPlan(f.admin,f.school,{student_id:f.learnerIds[0],service_date:f.day,mode:"external_transport",external_arrangement:"Family-arranged taxi"});
+    await pool.query("UPDATE departure_plans SET state='exception' WHERE id=$1",[plan.id]);
+    expect((await read(f.admin)).exceptions).toMatchObject([{id:plan.id,student_id:f.learnerIds[0]}]);
+    expect((await read(f.collector)).exceptions).toEqual([]);
+    expect((await read(f.parent)).exceptions).toEqual([]);
+  },60_000);
+
   async function open(f:Awaited<ReturnType<typeof fixture>>) {
     await departureIn(f.trip.id,0);
     const accepted=await service.tripAction(f.collector,f.trip.id,"accept",{expected_revision:1});

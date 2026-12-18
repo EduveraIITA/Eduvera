@@ -15,6 +15,6 @@ import { ResidentialOutingsService } from "./residential-outings.service.js";
   imports:[SchoolModule,CampusModelCoreModule,GovernanceModule],
   controllers: [DepartureCoordinationController,ResidentialOutingsController],
   providers: [DepartureCoordinationService,TransportRetentionService,TransportDutyModelBridgeService,ResidentialOutingsService,ResidentialOutingReturnNoticesService],
-  exports: [DepartureCoordinationService,TransportRetentionService],
+  exports: [DepartureCoordinationService,TransportRetentionService,ResidentialOutingsService],
 })
 export class DepartureCoordinationModule {}

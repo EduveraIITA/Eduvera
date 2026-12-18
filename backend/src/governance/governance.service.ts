@@ -344,7 +344,7 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
   private async enqueue(db: Transaction<Database>, schoolId: string, eventType: string, versionId: string, revision: number, audience: string[], notification: Record<string, unknown> | null = null, idempotencySuffix = "") {
     await db.insertInto("event_outbox").values({
       school_id: schoolId, event_type: eventType, aggregate_type: "institution_policy_version", aggregate_id: versionId,
-      audience_user_ids: [...new Set(audience)], payload: { version_id: versionId, revision, refresh: ["governance", "policies", "notifications", "attention"] },
+      audience_user_ids: [...new Set(audience)], payload: { version_id: versionId, revision, refresh: ["governance", "policies", "notifications", "attention", "requests", "workspace"] },
       idempotency_key: `${eventType}:${versionId}:${revision}${idempotencySuffix ? `:${idempotencySuffix}` : ""}`, notification_user_ids: [...new Set(audience)], notification_payload: notification as any,
     }).onConflict((conflict) => conflict.column("idempotency_key").doNothing()).execute();
   }
@@ -756,6 +756,17 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
         "acknowledgement.id as acknowledgement_id", "acknowledgement.acknowledged_at"])
       .orderBy("family.sort_order").orderBy("family.title").execute();
     return { policies, membership_roles: memberRoles };
+  }
+
+  /** Previously completed acknowledgement in the exact current publication and
+   * audience, without fetching policy bodies or another person's evidence. */
+  async workspaceAcknowledgements(user: AuthUser, schoolId: string, localDate: string, timeZone: string) {
+    await this.memberships(user,schoolId);
+    return publishedPolicyVersions(this.db,schoolId,user.id)
+      .select(["version.id", "version.revision", "version.title", "acknowledgement.acknowledged_at"])
+      .where("version.requires_acknowledgement","=",true)
+      .where(sql<boolean>`(acknowledgement.acknowledged_at AT TIME ZONE ${timeZone})::date=${localDate}::date`)
+      .orderBy("acknowledgement.acknowledged_at","desc").execute();
   }
 
   async acknowledge(user: AuthUser, schoolId: string, versionId: string, body: unknown) {

@@ -1,0 +1,81 @@
+import { Kysely, PostgresDialect, sql } from "kysely";
+import { Pool, types } from "pg";
+import { afterAll, describe, expect, it } from "vitest";
+import type { Database } from "../src/database/types.js";
+import type { DatabaseService } from "../src/database/database.service.js";
+import { CampusModelCoreService } from "../src/campus-model-core/campus-model-core.service.js";
+import { ResponsibilityProjectionService } from "../src/campus-model-core/responsibility-projection.service.js";
+import { createLiveExecutionEnvironment } from "../src/campus-model-core/execution-environment.runtime.js";
+import { executionEnvironmentStorage } from "../src/campus-model-core/execution-time.runtime.js";
+import { WorkspaceRepository } from "../src/workspace/workspace.repository.js";
+import { AcademicWorkspaceContribution } from "../src/workspace/academic-workspace.contribution.js";
+import { createTimetableCampusReadersFixture } from "./timetable-campus-readers.test-support.js";
+import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
+import { SchoolEventService } from "../src/school/school-event.service.js";
+import { TeacherFeedbackService } from "../src/teacher-feedback/teacher-feedback.service.js";
+import { AcademicReportsService } from "../src/academic-reports/academic-reports.service.js";
+import { AssessmentsService } from "../src/assessments/assessments.service.js";
+
+const enabled = process.env.TEST_DATABASE_ISOLATED === "true";
+const source = enabled ? requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL) : "postgresql://invalid.invalid/academic_workspace_unused_test";
+types.setTypeParser(1082, value => value);
+const db = new Kysely<Database>({ dialect: new PostgresDialect({ pool: new Pool({ connectionString: source, max: 3 }) }) }) as DatabaseService;
+
+describe.runIf(enabled)("Academic personal schedule and institution oversight", () => {
+  afterAll(() => db.destroy());
+  it("retains all eight civil days without repeating a weekly identifier and gives a director a scoped aggregate only", async () => {
+    const fixture = await createTimetableCampusReadersFixture(db, "test-only");
+    const { schoolId, owner, teacher, otherTeacher, classId, termId, north } = fixture;
+    const date = new Date(Date.parse(fixture.date + "T08:00:00Z") + 7 * 86_400_000).toISOString().slice(0,10);
+    const weekday = new Date(`${date}T12:00:00Z`).getUTCDay() || 7;
+    const subject = await db.insertInto("subjects").values({ school_id: schoolId, code: "WORK-COVERAGE", name: "Workspace coverage", short_name: "Coverage" }).returning("id").executeTakeFirstOrThrow();
+    // Use the retained legacy weekly source, whose period UUID repeats the
+    // following week. Every dated occurrence must remain uniquely addressable.
+    await db.updateTable("timetable_slots").set({ slot_type: "class", subject_id: subject.id }).where("id", "in", [fixture.first,fixture.second]).execute();
+    await db.insertInto("timetable_slots").values(Array.from({ length: 7 }, (_, index) => ({
+      term_id: termId, weekday, slot_type: "class" as const, class_section_id: classId, teacher_user_id: teacher.id,
+      subject_id: subject.id, period_number: index+3, title: `Additional class ${index+1}`,
+      starts_at: `${String(index+11).padStart(2,"0")}:00`, ends_at: `${String(index+11).padStart(2,"0")}:30`, space_id: north.room,
+    }))).execute();
+    // The fixture director is not the teacher; the other teacher has only a
+    // different class. Neither can inherit the original teacher's personal list.
+    const at = new Date(`${date}T08:00:00Z`);
+    const environment = createLiveExecutionEnvironment({ institution_id: schoolId, clock: { now: () => at, nowIso: () => at.toISOString() } });
+    await executionEnvironmentStorage.run(environment, async () => {
+      const core = new CampusModelCoreService(db), repository = new WorkspaceRepository(db, new ResponsibilityProjectionService(core));
+      const get = (userId: string) => repository.load({ user_id: userId, school_id: schoolId, at, execution_environment: environment });
+      const teacherScope = await get(teacher.id);
+      const started = performance.now();
+      const timeline = await repository.academicTimeline(teacherScope, teacher.id, date, "UTC", at, core);
+      const elapsed = Math.round(performance.now() - started);
+      expect(timeline.limitations).toEqual([]);
+      expect(timeline.legacyDay.filter(row => row.occurrence_date === date)).toHaveLength(9);
+      expect(timeline.legacyDay.filter(row => row.legacy_period_id === fixture.first)).toHaveLength(2);
+      const lastDay = new Date(Date.parse(date + "T08:00:00Z") + 7 * 86_400_000).toISOString().slice(0,10);
+      expect(timeline.legacyDay.at(-1)?.occurrence_date).toBe(lastDay);
+      expect(new Set(timeline.legacyDay.map(row => row.occurrence_id)).size).toBe(timeline.legacyDay.length);
+      expect(timeline.legacyDay.every(row => row.viewer_teaches && row.class_domain_id === classId)).toBe(true);
+      expect((await repository.academicTimeline(await get(owner.id), owner.id, date, "UTC", at, core)).legacyDay).toEqual([]);
+      // Founders may also teach. Their actual appointment is still an exact
+      // teacher-key match, not derived from all institution timetables.
+      await db.updateTable("timetable_slots").set({ teacher_user_id: owner.id }).where("id", "=", fixture.first).execute();
+      const founderTimeline = await repository.academicTimeline(await get(owner.id), owner.id, date, "UTC", at, core);
+      expect(founderTimeline.legacyDay.map(row => row.legacy_period_id)).toEqual([fixture.first, fixture.first]);
+      expect(founderTimeline.legacyDay.every(row => row.viewer_teaches)).toBe(true);
+      await db.updateTable("timetable_slots").set({ teacher_user_id: teacher.id }).where("id", "=", fixture.first).execute();
+      expect((await repository.academicTimeline(await get(otherTeacher.id), otherTeacher.id, date, "UTC", at, core)).legacyDay.every(row => row.class_domain_id !== classId)).toBe(true);
+      console.info(`Academic timeline: ${timeline.legacyDay.length} dated periods over eight civil days in ${elapsed}ms.`);
+      const events = new SchoolEventService(db);
+      // This aggregate test is independent of assessment/report fixtures.
+      const contribution = new AcademicWorkspaceContribution(db, new AssessmentsService(db, events, undefined, core, core),
+        new AcademicReportsService(db, events, core, core, core), new TeacherFeedbackService(db, events));
+      const aggregate = await contribution.load({ user: owner, snapshot: await get(owner.id), at, localDate: date, timeZone: "UTC", campusId: north.id });
+      expect(aggregate.now).toContainEqual(expect.objectContaining({ id: `academic-overview:${north.id}:${date}`,
+        detail: "8 scheduled classes · 0 in progress · 8 upcoming", time_label: expect.stringContaining("9:00") }));
+      const staff = await contribution.load({ user: teacher, snapshot: teacherScope, at, localDate: date, timeZone: "UTC" });
+      expect(staff.now.some(item => item.id.startsWith("academic-overview:"))).toBe(false);
+      expect((await sql`SELECT id FROM attendance_session_registers WHERE school_id=${schoolId}::uuid`.execute(db)).rows).toEqual([]);
+      expect((await sql`SELECT id FROM campus_model_schedule_occurrences WHERE school_id=${schoolId}::uuid`.execute(db)).rows).toEqual([]);
+    });
+  });
+});

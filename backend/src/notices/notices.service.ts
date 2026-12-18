@@ -105,6 +105,29 @@ export interface NoticeAttentionItem {
   href: string;
 }
 
+/** Current addressed response, delivery follow-up, or newly published update.
+ * No notice body, contact details or third-party response is needed by the workspace. */
+export interface NoticeWorkspaceSource {
+  kind: "response" | "follow_up" | "information" | "completed";
+  notice_id: string;
+  recipient_id: string | null;
+  recipient_role: RecipientRow["recipient_role"] | null;
+  student_id: string | null;
+  student_name: string | null;
+  title: string;
+  response_mode: NoticeRow["response_mode"];
+  priority: NoticeRow["priority"];
+  notice_revision: number;
+  recipient_revision: number | null;
+  due_at: Date | string | null;
+  published_at: Date | string | null;
+  cancelled_at: Date | string | null;
+  responded_at: Date | string | null;
+  status: NoticeStatus;
+  delivery_failures?: number;
+  overdue_responses?: number;
+}
+
 interface NoticeListRow {
   id: string;
   title: string;
@@ -265,6 +288,75 @@ export class NoticesService {
       }];
     });
     return { summary: result.attention, items };
+  }
+
+  /** Independent of communication-management permission: an addressed member
+   * can respond to their own receipt. Management follow-up still requires the
+   * owning domain's current send authority and an actual responsibility. */
+  async workspaceSources(user: AuthUser, schoolId: string, localDate: string, timeZone: string,
+    institutionCommunicationResponsibility: boolean): Promise<{ items: NoticeWorkspaceSource[]; direct_updates: boolean }> {
+    if (!user.is_active || (user.active_school_id && user.active_school_id !== schoolId)) return { items: [], direct_updates: false };
+    const at = executionNow().toISOString();
+    const personal = (await sql<NoticeWorkspaceSource>`
+      SELECT CASE WHEN recipient.responded_at IS NOT NULL THEN 'completed'
+        WHEN notice.status='published' AND notice.response_mode<>'information' THEN 'response'
+        ELSE 'information' END AS kind,
+        notice.id AS notice_id,recipient.id AS recipient_id,recipient.recipient_role,
+        recipient.student_id,NULLIF(concat_ws(' ',student_person.first_name,student_person.last_name),'') AS student_name,
+        notice.title,notice.response_mode,notice.priority,notice.revision AS notice_revision,
+        recipient.revision AS recipient_revision,notice.due_at,notice.published_at,notice.cancelled_at,recipient.responded_at,notice.status
+      FROM school_notice_recipients recipient
+      JOIN school_notices notice ON notice.id=recipient.notice_id AND notice.school_id=recipient.school_id
+      LEFT JOIN students student ON student.id=recipient.student_id AND student.school_id=recipient.school_id
+      LEFT JOIN school_people student_person ON student_person.id=student.person_id AND student_person.school_id=student.school_id
+      WHERE recipient.school_id=${schoolId}::uuid
+        AND notice.status IN ('published','cancelled')
+        AND EXISTS(SELECT 1 FROM users account WHERE account.id=${user.id}::uuid AND account.is_active)
+        AND EXISTS(SELECT 1 FROM school_memberships membership
+          WHERE membership.school_id=recipient.school_id AND membership.user_id=${user.id}::uuid AND membership.is_active
+          AND (CASE WHEN recipient.recipient_role IN ('staff','admin') THEN membership.role IN ('staff','admin')
+            ELSE membership.role=recipient.recipient_role END))
+        AND ((recipient.recipient_role IN ('staff','admin') AND recipient.user_id=${user.id}::uuid)
+          OR (recipient.recipient_role='student' AND recipient.user_id=${user.id}::uuid AND student.user_id=${user.id}::uuid)
+          OR (recipient.recipient_role='guardian' AND EXISTS(SELECT 1 FROM parents parent
+            JOIN guardian_relationships relationship ON relationship.guardian_id=parent.id AND relationship.school_id=recipient.school_id
+              AND relationship.student_id=recipient.student_id
+            WHERE parent.id=recipient.guardian_id AND parent.user_id=${user.id}::uuid)))
+        AND ((notice.status='published' AND notice.response_mode<>'information' AND recipient.responded_at IS NULL
+             AND (notice.due_at IS NULL OR notice.due_at>=${at}::timestamptz))
+          OR (notice.status='published' AND recipient.responded_at IS NOT NULL
+             AND (recipient.responded_at AT TIME ZONE ${timeZone})::date=${localDate}::date)
+          OR (recipient.last_seen_notice_revision<notice.revision
+            AND ((notice.status='published' AND notice.response_mode='information' AND (notice.published_at AT TIME ZONE ${timeZone})::date=${localDate}::date)
+              OR (notice.status='cancelled' AND recipient.responded_at IS NULL AND (notice.cancelled_at AT TIME ZONE ${timeZone})::date=${localDate}::date))))
+      ORDER BY notice.due_at NULLS LAST,notice.published_at,recipient.id
+    `.execute(this.db)).rows;
+    const followUp = (await sql<NoticeWorkspaceSource>`
+      SELECT 'follow_up' AS kind,notice.id AS notice_id,NULL::uuid AS recipient_id,NULL::text AS recipient_role,
+        NULL::uuid AS student_id,NULL::text AS student_name,notice.title,notice.response_mode,notice.priority,
+        notice.revision AS notice_revision,NULL::int AS recipient_revision,notice.due_at,notice.published_at,notice.cancelled_at,
+        NULL::timestamptz AS responded_at,notice.status,
+        count(*) FILTER(WHERE delivery.status='failed')::int AS delivery_failures,
+        count(*) FILTER(WHERE notice.response_mode<>'information' AND notice.due_at<${at}::timestamptz AND recipient.responded_at IS NULL)::int AS overdue_responses
+      FROM school_notices notice JOIN school_notice_recipients recipient ON recipient.notice_id=notice.id AND recipient.school_id=notice.school_id
+      LEFT JOIN LATERAL(SELECT attempt.status FROM school_notice_delivery_attempts attempt
+        WHERE attempt.recipient_id=recipient.id ORDER BY attempt.created_at DESC,attempt.id DESC LIMIT 1) delivery ON true
+      WHERE notice.school_id=${schoolId}::uuid AND notice.status='published'
+        AND (notice.created_by=${user.id}::uuid OR ${institutionCommunicationResponsibility})
+        AND notice_actor_is_current_manager(notice.school_id,notice.id,${user.id}::uuid,'messages.send')
+      GROUP BY notice.id
+      HAVING count(*) FILTER(WHERE delivery.status='failed')>0 OR
+        count(*) FILTER(WHERE notice.response_mode<>'information' AND notice.due_at<${at}::timestamptz AND recipient.responded_at IS NULL)>0
+      ORDER BY notice.due_at NULLS LAST,notice.id
+    `.execute(this.db)).rows;
+    const direct = (await sql<{ allowed: boolean }>`SELECT EXISTS(
+      SELECT 1 FROM school_notice_recipients recipient JOIN school_notices notice ON notice.id=recipient.notice_id AND notice.school_id=recipient.school_id
+      JOIN school_memberships membership ON membership.school_id=recipient.school_id AND membership.user_id=recipient.user_id
+        AND membership.is_active AND membership.role IN ('staff','admin')
+      JOIN users account ON account.id=membership.user_id AND account.is_active
+      WHERE recipient.school_id=${schoolId}::uuid AND recipient.user_id=${user.id}::uuid
+        AND recipient.recipient_role IN ('staff','admin') AND notice.status IN ('published','cancelled')) AS allowed`.execute(this.db)).rows[0];
+    return { items: [...personal,...followUp], direct_updates: Boolean(direct?.allowed) || followUp.length > 0 };
   }
 
   async detail(user: AuthUser, idValue: string, rawQuery: Record<string, string | undefined>) {
@@ -1085,7 +1177,7 @@ export class NoticesService {
       schoolId: notice.school_id, eventType: "notice.updated", aggregateType: "school_notice", aggregateId: notice.id,
       audienceUserIds: users, idempotencyKey: `notice:${notice.id}:${action}:${notice.revision}:${actorId}`,
       payload: { notice_id: notice.id, action, notice_revision: notice.revision,
-        refresh: ["attention", "notices", "requests", "notifications", "parent.home", "teacher.home", "principal.home"] },
+        refresh: ["attention", "notices", "requests", "workspace", "notifications", "parent.home", "teacher.home", "principal.home"] },
     });
   }
 
@@ -1103,7 +1195,7 @@ export class NoticesService {
       idempotencyKey: `notice:${notice.id}:${action}:recipient:${recipient.id}:${eventKey}`,
       payload: { notice_id: notice.id, recipient_id: recipient.id, action,
         notice_revision: notice.revision, recipient_revision: recipient.revision,
-        refresh: ["attention", "notices", "requests", "notifications", "parent.home", "teacher.home", "principal.home"] },
+        refresh: ["attention", "notices", "requests", "workspace", "notifications", "parent.home", "teacher.home", "principal.home"] },
     });
   }
 }
