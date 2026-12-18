@@ -163,6 +163,7 @@ export function NativeFamilyResults({ locale, timeZone, href, onNavigate, school
 }
 
 function AssignedAssessments({ href, onNavigate, schoolId, landingLinks }: Props & { schoolId: string; landingLinks?: readonly { key: string; href: string; label: string; description?: string | null }[] }) {
+  const { locale } = useInstitutionCalendarPreferences(schoolId);
   const q = queryOf(href), selectedId = q.get('assessment');
   const projection = !!selectedId && q.getAll('projection_only').length === 1 && q.get('projection_only') === '1';
   const workspace = useApi<AssessmentWorkspace>(assessmentWorkspacePath(schoolId));
@@ -202,7 +203,7 @@ function AssignedAssessments({ href, onNavigate, schoolId, landingLinks }: Props
           <LinkButton title={searchOpen ? 'Close search' : 'Search'} expanded={searchOpen} onPress={toggleSearch} />
         </View>
         {searchOpen ? <SearchField label="Find an assessment" value={search} onChangeText={changeSearch} placeholder="Title, subject or class" /> : null}
-        <Section title="Assessments">{items.length ? <ListGroup inset>{pageItems.map((item, index) => <Row key={item.id} variant="plain" separator={index > 0} title={item.title} detail={`${item.class_name} · ${item.subject_name}\n${item.scheduled_at ? formatCampusDateTime(item.scheduled_at, item.time_zone ?? workspace.data?.time_zone) : 'Not scheduled'}`} icon={iconForDestination(href)} iconDestination={href} onPress={() => openAssessment(item.id)}><AssessmentStatus value={item.status} /></Row>)}</ListGroup> : <Empty title="No assessments match this view" />}</Section>
+        <Section title="Assessments">{items.length ? <ListGroup inset>{pageItems.map((item, index) => <Row key={item.id} variant="plain" separator={index > 0} title={item.title} detail={`${item.class_name} · ${item.subject_name}\n${item.scheduled_at ? formatCampusDateTime(item.scheduled_at, item.time_zone ?? workspace.data?.time_zone, locale) : 'Not scheduled'}`} icon={iconForDestination(href)} iconDestination={href} onPress={() => openAssessment(item.id)}><AssessmentStatus value={item.status} /></Row>)}</ListGroup> : <Empty title="No assessments match this view" />}</Section>
         <AssessmentPages page={currentPage} pages={pages} total={items.length} pageSize={10} onPage={setPage} />
       </> : <Empty title="No assessments yet" />}
     </>}
@@ -213,6 +214,10 @@ function AssessmentDetail({ href, onNavigate, schoolId, initial, staff, refresh,
   schoolId: string; initial: Detail; timeZone?: string; staff: Array<{ id: string; first_name: string; last_name: string; designation: string | null }>; refresh: () => Promise<void>; readFailure: string; backDestination: string;
 }) {
   const [baseline, setBaseline] = useState(initial);
+  const { locale: institutionLocale } = useInstitutionCalendarPreferences(schoolId);
+  const venueCampusId = baseline.exam_operation?.space.campus_id;
+  const { locale: campusLocale } = useInstitutionCalendarPreferences(venueCampusId ? schoolId : null, venueCampusId);
+  const locale = campusLocale ?? institutionLocale;
   const { user, environment } = useSession(), { colors } = useTheme(), item = baseline.assessment;
   const root = `/api/v1/schools/${encodeURIComponent(schoolId)}/assessments/${encodeURIComponent(item.id)}`;
   const [drafts, setDrafts] = useState<ResultDraft[]>(baseline.results.map(result => ({ result_id: result.id, outcome: result.outcome, marks: result.marks ?? '', grade: result.grade, feedback: result.feedback, expected_revision: result.revision, reason: '' })));
@@ -262,7 +267,7 @@ function AssessmentDetail({ href, onNavigate, schoolId, initial, staff, refresh,
       ? operation.readiness ? `${countLabel(operation.readiness.candidate_count, 'learner')} · Preview` : 'Preview unavailable'
       : `${countLabel(operation.candidates.length, 'learner')}${operation.candidates.length ? ' · Frozen' : ''}`
     : preview
-      ? `${countLabel(preview.count, 'learner')} · ${preview.frozen ? 'Frozen' : 'Preview'} for ${workspaceDateLabel(preview.as_of)}`
+      ? `${countLabel(preview.count, 'learner')} · ${preview.frozen ? 'Frozen' : 'Preview'} for ${workspaceDateLabel(preview.as_of, { locale })}`
       : item.status === 'draft' || item.status === 'scheduled'
         ? 'Set when marking opens'
         : countLabel(item.roster_count || baseline.results.length, 'learner');
@@ -278,17 +283,17 @@ function AssessmentDetail({ href, onNavigate, schoolId, initial, staff, refresh,
     <AssessmentStatus value={item.status} />
     {canCoordinate && item.status === 'scheduled' && gradingWindow ? <Notice message={
       gradingWindow.state === 'upcoming'
-        ? `Marking opens ${workspaceDateLabel(gradingWindow.starts_on)} · ${gradingWindow.time_zone}`
+        ? `Marking opens ${workspaceDateLabel(gradingWindow.starts_on, { locale })} · ${gradingWindow.time_zone}`
         : gradingWindow.state === 'past'
-          ? `The marking window ended ${workspaceDateLabel(gradingWindow.ends_on)}. A reason is required to open marking late.`
-          : `Marking window open through ${workspaceDateLabel(gradingWindow.ends_on)} · ${gradingWindow.time_zone}`
+          ? `The marking window ended ${workspaceDateLabel(gradingWindow.ends_on, { locale })}. A reason is required to open marking late.`
+          : `Marking window open through ${workspaceDateLabel(gradingWindow.ends_on, { locale })} · ${gradingWindow.time_zone}`
     } /> : null}
 
     {operation && queryOf(href).get('projection_only') === '1' ? <ControlButton title="Open full examination details" disabled={busy || dirty || !!note.trim() || examState.dirty} onPress={() => onNavigate(hrefWith(href, { projection_only: '' }))} /> : null}
     {operation?.schedule_state === 'awaiting_confirmation' ? <Notice tone={operation.readiness?.can_schedule ? 'success' : 'warning'} message={operation.readiness?.can_schedule ? 'Ready for officer confirmation. Confirm the revised schedule before starting the sitting.' : 'Revised arrangements are published. The sitting is waiting for invigilation and schedule checks.'} /> : null}
     {readFailure ? <Notice tone="warning" message={`The saved assessment could not refresh. Your unsent entries remain here; new writes are disabled until a fresh read succeeds. ${readFailure}`} /> : null}
     {correcting && item.status === 'published' ? <><ScreenBack priority={1} title="Back to published result register" disabled={busy} onPress={() => {setCorrecting(false);setDrafts(baseline.results.map(result => ({result_id: result.id,outcome: result.outcome,marks: result.marks ?? '',grade: result.grade,feedback: result.feedback,expected_revision: result.revision,reason: ''})));}} /><Notice message="Corrections need independent moderation and a new release. The currently published result stays visible to families." /></> : null}
-    <Facts items={[{ label: 'When & where', value: `${item.scheduled_at ? formatCampusDateTime(item.scheduled_at, operation?.time_zone ?? item.time_zone) : 'Not scheduled'}${operation ? `\n${examRoomLocationLabel(operation.space)}` : item.venue ? `\n${item.venue}` : ''}` }, { label: 'Roster', value: roster }, { label: 'Maximum marks', value: item.maximum_marks }]} />
+    <Facts items={[{ label: 'When & where', value: `${item.scheduled_at ? formatCampusDateTime(item.scheduled_at, operation?.time_zone ?? item.time_zone, locale) : 'Not scheduled'}${operation ? `\n${examRoomLocationLabel(operation.space)}` : item.venue ? `\n${item.venue}` : ''}` }, { label: 'Roster', value: roster }, { label: 'Maximum marks', value: item.maximum_marks }]} />
     <InfoDisclosure title="Assessment details">
       <Facts items={[{ label: 'Examiner', value: item.examiner_name }, { label: 'Moderator', value: item.moderator_name }]} />
     </InfoDisclosure>

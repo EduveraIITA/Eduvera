@@ -4,6 +4,7 @@ import type {
   ResidentialOuting, ResidentialOutingDecision, ResidentialOutingFamily,
 } from '../../../packages/contracts/src/wire/features/departure/residential-outings';
 import { useDepartureCommand } from '../lib/use-departure-command';
+import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { useApi } from '../lib/query';
 import { residentialOutingPresentation } from '../lib/residential-outing-presentation';
 import { Alert } from '../ui/Alert';
@@ -13,8 +14,8 @@ import { TemporalField } from '../ui/TemporalField';
 import { useTheme } from '../ui/theme';
 
 const path = (school: string) => `/api/v1/departure/schools/${encodeURIComponent(school)}/residential-outings`;
-function OutingSummary({ outing }: { outing: ResidentialOuting }) {
-  const presentation = residentialOutingPresentation(outing);
+function OutingSummary({ outing, locale }: { outing: ResidentialOuting; locale?: string | null }) {
+  const presentation = residentialOutingPresentation(outing, locale);
   return <Row title={outing.student_name} detail={presentation.detail} status={presentation.status} />;
 }
 
@@ -32,6 +33,7 @@ function outingReference(href: string) {
 
 export function FamilyResidentialOutings({ school, learner, href }: { school:string; learner:string; href:string }) {
   const { colors } = useTheme();
+  const { locale } = useInstitutionCalendarPreferences(school);
   const familyPath = `${path(school)}/family/`;
   const focused = outingReference(href);
   const readPath = `${familyPath}?${new URLSearchParams({student_id:learner,...(focused ? {outing_id:focused} : {})})}`;
@@ -80,7 +82,7 @@ export function FamilyResidentialOutings({ school, learner, href }: { school:str
       <Button title="Send for warden review" disabled={locked || !valid} onPress={() => void submit()} />
     </Section> : null}
     {!data.isError && current.outings.map(outing => <View key={outing.id} style={{gap:8}}>
-      <OutingSummary outing={outing} />
+      <OutingSummary outing={outing} locale={locale} />
       {outing.state === 'submitted' ? <Button title="Withdraw outing request" kind="secondary" disabled={locked} onPress={() => {
         Alert.alert('Withdraw this outing request?', 'The current request will be closed.', [
           {text:'Keep request',style:'cancel'},
@@ -94,6 +96,7 @@ export function FamilyResidentialOutings({ school, learner, href }: { school:str
 }
 
 export function ResidentialOutingReview({ school, href, onNavigate }: { school:string; href:string; onNavigate(value:string):void }) {
+  const { locale } = useInstitutionCalendarPreferences(school);
   const focused = outingReference(href);
   const readPath = `${path(school)}/review/${focused ? `?${new URLSearchParams({outing_id:focused})}` : ''}`;
   const queue = useApi<ResidentialOuting[]>(readPath, {refetchInterval:30_000});
@@ -114,7 +117,7 @@ export function ResidentialOutingReview({ school, href, onNavigate }: { school:s
     <Recovery writer={writer} />
     {queue.isPending ? <Loading /> : queue.isError ? <Empty title="Outings could not load" message={queue.error.message} onRetry={()=>void queue.refetch()} /> :
       !queue.data?.length ? <Empty title={focused ? "This outing is unavailable" : "No residential outings"} /> : queue.data.map(outing => <View key={outing.id} style={{gap:8}}>
-        <OutingSummary outing={outing} />
+        <OutingSummary outing={outing} locale={locale} />
         {outing.state === 'approved' ? outing.pickup_href?.startsWith('/areas/departure/manage?') ?
           <Button title={outing.pickup_plan_id ? "Review linked pickup" : "Open pickup preparation"} kind="secondary"
             disabled={locked} onPress={()=>onNavigate(outing.pickup_href!)} /> :

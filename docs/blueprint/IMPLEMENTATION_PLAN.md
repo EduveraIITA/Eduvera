@@ -301,9 +301,10 @@ draft correction, Calendar clock and dated marking roster across civil dates.
 closes the company initial country and timezone path, neutral foreign governance,
 the foreign INR gate, exact duplicate-review recovery and the Gate destination
 format projection. The browser verified the first administrator's inherited
-geography and a cross-zone visit. Remaining work includes interval and print
-presentation, the remaining source-candidate audits and final acceptance
-reconciliation. iOS runtime is unavailable locally. Simulation development, runtime and acceptance
+geography and a cross-zone visit. [Regional intervals and examination presentation](../VERIFICATION.md#regional-intervals-and-examination-presentation)
+closes examination and residential outing format gaps, with the issued print
+UTC release-date convention retained. Remaining work includes the other
+source-candidate audits and final acceptance reconciliation. iOS runtime is unavailable locally. Simulation development, runtime and acceptance
 are deferred by owner direction. Interface translation, independent credit
 schemes and awards, connector certification, country-specific compliance and
 cross-institution legal entities remain separately scoped. The app stays English.

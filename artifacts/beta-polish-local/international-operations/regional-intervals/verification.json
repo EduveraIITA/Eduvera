@@ -1,0 +1,42 @@
+{
+  "baseline": "7b6ae0d1659e551c61f32bb37a38976854df404d",
+  "date": "2026-12-18",
+  "scope": "Ordinary isolated application. Simulation development, scenarios and runtime acceptance deferred. No deployment or device update.",
+  "verification": {
+    "backend": {
+      "passed": 2,
+      "test": "exam-operations.integration.test.ts",
+      "typecheck": "passed",
+      "build": "passed",
+      "standardBuildRevision": 662,
+      "log": "exam-test.log"
+    },
+    "mobile": {
+      "passed": 2428,
+      "typecheck": "passed",
+      "exports": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "webVerification": "web-verify.final2.log"
+    },
+    "browser": {
+      "receipt": "browser/exam-clock-browser.json",
+      "screenshotsInspected": true,
+      "firstObservedProblem": "browser-first-summary-format.png",
+      "notes": "A US-region London browser displayed the Kathmandu exam summary and exam-day range in the approved British venue format. The saved 07:45 UTC instant was unchanged. The first browser exposed a fixed format on the summary and the final browser verified its correction. The final build increment changes the compatibility revision only after this browser check. Platform editor widgets retain their own presentation."
+    },
+    "limitations": [
+      "Outing format verified through presentation tests and mounted form; no new browser outing trial.",
+      "Web production verification required removing a local test-fixture symlink from the disposable export and including the existing font license.",
+      "Initial browser launch used the default temp directory and wrong working directory; corrected harness ran against isolated PostgreSQL and the compiled app.",
+      "Native exports passed, native runtime was not exercised in this increment.",
+      "8082 preview responded HTTP 200; separate existing tester preview."
+    ]
+  },
+  "sourceAudit": "source-map-disposition.json",
+  "remaining": [
+    "Other source candidate rule audits and final acceptance reconciliation."
+  ]
+}

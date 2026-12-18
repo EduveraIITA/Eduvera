@@ -481,7 +481,7 @@ export class ExamOperationsService {
       JOIN users account ON account.id=member.user_id AND account.is_active WHERE member.school_id=${current.school_id}::uuid
       AND member.user_id=ANY(${selected}::uuid[]) AND member.is_active AND member.role IN('staff','admin')`.execute(db)).rows[0]!.count;
     if(eligible!==selected.length)throw new BadRequestException('Choose current active staff as invigilators.');
-    const roomQuery = assessmentRooms(db, current.school_id).select(['space.campus_id', 'space.revision'])
+    const roomQuery = assessmentRooms(db, current.school_id).select('space.revision')
       .where('space.id', '=', data.space_id).where('space.status', '=', 'active').where('space.is_bookable', '=', true);
     const room = await (lockRoom ? roomQuery.forShare('space') : roomQuery).executeTakeFirst();
     if(!room)throw new BadRequestException('Choose a current bookable examination room.');

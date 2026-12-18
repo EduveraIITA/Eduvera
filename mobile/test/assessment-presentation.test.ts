@@ -23,3 +23,11 @@ test('empty pre-marking is distinct from an actual zero and a populated result r
  assert.equal(assessmentResultsSummary('marking',[{outcome:'scored'},{outcome:'unrecorded'}],'none'),'1 of 2 recorded · Evidence not collected');
  assert.equal(assessmentResultsSummary('published',[{outcome:'scored'}],'none'),'1 of 1 recorded · Evidence not collected');
 });
+
+test('exam ranges honor approved regional date and time formatting',()=>{
+ const args=['2026-12-16T13:00:00Z','2026-12-16T14:00:00Z','UTC'] as const;
+ assert.match(assessmentTimeRange(...args,'en-GB'),/16 Dec 2026.*13:00.*14:00/);
+ assert.match(assessmentTimeRange(...args,'en-US'),/Dec 16, 2026.*1:00\s?PM.*2:00\s?PM/);
+ const repeat=assessmentTimeRange('2026-11-01T05:30:00Z','2026-11-01T06:30:00Z','America/New_York','en-GB');
+ assert.match(repeat,/GMT-4/);assert.match(repeat,/GMT-5/);
+});

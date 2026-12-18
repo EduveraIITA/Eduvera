@@ -118,7 +118,7 @@ suite("physical examination-day operations",()=>{
     const scheduled=await assessments.action(admin,schoolId,created.id,"schedule",{expected_revision:created.revision,note:"Ready"});
     expect(scheduled.status).toBe("scheduled");
     const operation=await operations.detail(invigilator,schoolId,created.id);
-    expect(operation).toMatchObject({sitting:{state:"ready"},space:{name:"Examination hall"},attendance_counts:{total:1,unrecorded:1},viewer_assignment:{status:"accepted"}});
+    expect(operation).toMatchObject({sitting:{state:"ready"},space:{name:"Examination hall",campus_id:campusId},attendance_counts:{total:1,unrecorded:1},viewer_assignment:{status:"accepted"}});
     const started=await operations.start(invigilator,schoolId,created.id,{expected_revision:operation.sitting!.revision});
     const attendance=await operations.recordAttendance(invigilator,schoolId,created.id,{expected_revision:started.sitting.revision,records:[{student_id:studentId,status:"present",note:"Identity checked",expected_revision:1}]});
     const incident=await operations.createIncident(invigilator,schoolId,created.id,{expected_revision:attendance.sitting_revision,student_id:studentId,category:"materials",severity:"minor",summary:"Replacement answer booklet issued"});

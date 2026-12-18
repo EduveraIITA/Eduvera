@@ -1,3 +1,4 @@
+import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { assessmentTimeRange } from '../lib/assessment-presentation';
 import { examRoomChoice, examRoomLocationLabel } from '../lib/assessment-authoring';
 import { useEffect, useState } from 'react';
@@ -54,8 +55,13 @@ function ScheduleForm({href,schoolId,detail,workspace,confirm,refresh}:Props&{de
     const result=await apiFetch<ExamSchedulePreview>(base+'sitting/schedule-amendments/preview/',{method:'POST',body:JSON.stringify(payload)});assertCurrent();setReview({preview:readExamSchedulePreview(result,source,payload),payload});
   }catch(cause){setError(message(cause));}finally{setReading(false);}}
   const timeZone = op.time_zone ?? workspace.time_zone ?? 'UTC';
-  const when = (value: string) => formatCampusDateTime(value, timeZone);
   const selectedRoom = workspace.references?.spaces?.find(room => room.id === draft.space);
+  const { locale: institutionLocale } = useInstitutionCalendarPreferences(schoolId);
+  const { locale: campusLocale } = useInstitutionCalendarPreferences(op.space.campus_id ? schoolId : null, op.space.campus_id);
+  const { locale: revisedCampusLocale } = useInstitutionCalendarPreferences(selectedRoom?.campus_id ? schoolId : null, selectedRoom?.campus_id);
+  const locale = campusLocale ?? institutionLocale;
+  const revisedLocale = revisedCampusLocale ?? institutionLocale;
+  const when = (value: string) => formatCampusDateTime(value, timeZone, locale);
   const revisedZone=selectedRoom?.time_zone??timeZone;
   return <Page title={confirm?'Confirm revised schedule':'Change examination schedule'} subtitle={source.assessment.title}>
     <ScreenBack fallbackHref={owner(href)} title="Assessment" disabled={writer.busy||reading}/>
@@ -65,14 +71,14 @@ function ScheduleForm({href,schoolId,detail,workspace,confirm,refresh}:Props&{de
     {writer.action?<Section title="Retained schedule command"><Notice tone="warning" message="The exact reviewed command is retained. Recovery checks its own receipt; it does not repeat a different schedule change."/>
       {writer.resumeHref?<Button title="Return to original action" onPress={()=>navigation.onNavigate(writer.resumeHref!)}/>:<Button title={writer.action.phase==='accepted'?'Refresh saved schedule':'Recover original schedule command'} busy={writer.busy} onPress={()=>void writer.recover()}/>}</Section>:null}
     {!mayAmendExamSchedule(source,now)?<Notice tone="warning" message="Only a future examination with no started sitting, candidate observations or incidents can be revised."/>:null}
-    <Section title={confirm?'Revised arrangements':'Current arrangements'}><Facts items={[{label:'When',value:assessmentTimeRange(op.sitting.starts_at, op.sitting.ends_at, timeZone)},
+    <Section title={confirm?'Revised arrangements':'Current arrangements'}><Facts items={[{label:'When',value:assessmentTimeRange(op.sitting.starts_at, op.sitting.ends_at, timeZone, locale)},
       {label:'Place',value:examRoomLocationLabel(op.space)},{label:'Candidates',value:`${op.candidates.length} · Frozen roster retained`},
       {label:'Readiness',value:op.schedule_state==='awaiting_confirmation' ? op.readiness?.can_schedule ? 'Ready for officer confirmation' : 'Waiting for invigilation and schedule checks' : op.sitting.state.replaceAll('_',' ')}]}/></Section>
     {confirm?<Section title="Readiness check">{op.readiness?.blockers.map((item,index)=><Notice key={`${item.code}:${index}`} tone="warning" message={item.message}/>)}
       <Notice message="Confirmation rechecks current staff acceptances and all schedule conflicts. The frozen candidate roster and earlier schedule history stay unchanged."/>
       <Button title="Confirm revised schedule" disabled={locked||!op.readiness?.can_schedule} busy={writer.busy}
         onPress={()=>{setError('');try{void writer.run(examScheduleConfirmationInput(source,schoolId));}catch(cause){setError(message(cause));}}}/></Section>
-      :review?<Section title="Review the schedule revision"><Facts items={[{label:'New time',value:assessmentTimeRange(review.preview.proposed.scheduled_at, review.preview.proposed.ends_at, review.preview.proposed.time_zone??revisedZone)},
+      :review?<Section title="Review the schedule revision"><Facts items={[{label:'New time',value:assessmentTimeRange(review.preview.proposed.scheduled_at, review.preview.proposed.ends_at, review.preview.proposed.time_zone??revisedZone, revisedLocale)},
         {label:'New place',value:examRoomLocationLabel({
           name:review.preview.proposed.space_name,code:review.preview.proposed.space_code,location_label:review.preview.proposed.space_location_label,
         })},{label:'Candidates retained',value:review.preview.candidate_count},

@@ -103,9 +103,31 @@ the review and saved detail use the approved locale.
 
 [Receipt and captures](../artifacts/beta-polish-local/international-operations/company-geography/verification.json).
 The partial [source candidate disposition](../artifacts/beta-polish-local/international-operations/company-geography/source-map-disposition.json)
-classifies the India-clock, locale and safety/payment matches. Remaining
-operational time-range and print presentation, other source-candidate rules
-and final acceptance reconciliation are still open. Simulation remains deferred.
+classifies the India-clock, locale and safety/payment matches. The subsequent
+regional interval checkpoint closes the two previously open matches. Other
+source-candidate rules and final acceptance reconciliation remain open.
+Simulation remains deferred.
+
+### Regional intervals and examination presentation
+
+The exam summary, Exam day and schedule revision review now use the approved
+venue format with institution fallback; the server supplies the existing
+exam room’s campus ID. The residential outing interval uses the approved
+institution format with its retained institution clock. Both dates and
+transition offsets remain visible when a range crosses a date or offset change.
+Printed publication dates retain their existing stable UTC release-date
+convention. The current result screen can show the approved locale without
+changing historical release facts.
+
+An actual Kathmandu examination draft was opened on a US-region London
+browser. Its first capture exposed the summary still displaying 1:30 PM while
+Exam day showed 13:30. The corrected browser confirmed 13:30 and 13:30–14:30
+respectively, with the exact saved 07:45 UTC instant. At 320, 393 and 1,024
+pixels the arrangement editor had no horizontal overflow. The native browser
+editing control maintains its platform formatting. Two backend tests and
+2,428 mobile tests passed, both type checks, standard build and all three
+exports passed, with production web validation. No new native runtime trial.
+See [receipt and captures](../artifacts/beta-polish-local/international-operations/regional-intervals/verification.json).
 
 ### Current acceptance checkpoint, 18 December 2026
 

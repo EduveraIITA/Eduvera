@@ -1,0 +1,43 @@
+> thatcampus-mobile@0.1.0 export:ios
+> expo export --platform ios --output-dir /tmp/thatcampus-final-regional-exports-l4FWvu/ios
+
+Starting Metro Bundler
+
+| (node:12122) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+iOS Bundled 13189ms node_modules/expo-router/entry.js (3220 modules)
+
+› Assets (56):
+assets/areas-tab-dark.png (3 variations | 354B)
+assets/areas-tab-light.png (3 variations | 346B)
+assets/assistant-tab-dark.png (3 variations | 1.2KB)
+assets/assistant-tab-light.png (3 variations | 1.3KB)
+assets/fonts/DejaVuSans.ttf (760KB)
+assets/more-tab-dark.png (3 variations | 826B)
+assets/more-tab-light.png (3 variations | 825B)
+assets/today-tab-dark.png (3 variations | 804B)
+assets/today-tab-light.png (3 variations | 812B)
+assets/wordmark-dark.png (143KB)
+assets/wordmark-light.png (149KB)
+assets/work-tab-dark.png (3 variations | 809B)
+assets/work-tab-light.png (3 variations | 803B)
+node_modules/expo-router/assets/arrow_down.png (9.5KB)
+node_modules/expo-router/assets/error.png (469B)
+node_modules/expo-router/assets/file.png (138B)
+node_modules/expo-router/assets/forward.png (188B)
+node_modules/expo-router/assets/pkg.png (364B)
+node_modules/expo-router/assets/react-navigation/elements/back-icon-mask.png (653B)
+node_modules/expo-router/assets/react-navigation/elements/back-icon.png (4 variations | 566B)
+node_modules/expo-router/assets/react-navigation/elements/clear-icon.png (4 variations | 425B)
+node_modules/expo-router/assets/react-navigation/elements/close-icon.png (4 variations | 235B)
+node_modules/expo-router/assets/react-navigation/elements/search-icon.png (3 variations | 582B)
+node_modules/expo-router/assets/sitemap.png (465B)
+node_modules/expo-router/assets/unmatched.png (4.8KB)
+
+› ios bundles (1):
+_expo/static/js/ios/entry-b4b83f966048477654d364ee248a6084.hbc (13MB)
+
+› Files (1):
+metadata.json (3.7KB)
+
+Exported: /tmp/thatcampus-final-regional-exports-l4FWvu/ios

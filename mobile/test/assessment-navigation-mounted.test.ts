@@ -144,7 +144,7 @@ test('an ordinary assessment row opens the exact editable destination', async ()
     assert.ok(host.requestPaths.some(path => path.endsWith('/' + fixtures[0]!.id + '/')));
     assert.doesNotMatch(host.href(), /projection_only/);
     assert.match(host.document.body.textContent ?? '', /Private coordinator instructions/);
-    assert.match(host.document.body.textContent ?? '', /2 learners · Frozen for 16 Dec 2026/);
+    assert.match(host.document.body.textContent ?? '', /2 learners · Frozen for Dec 16, 2026/);
     assert.match(host.document.body.textContent ?? '', /14 Dec 2026 · 4:10:05\.123\sPM GMT\+5:30/);
     assert.match(host.document.body.textContent ?? '', /Released after review/);
   });

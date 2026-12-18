@@ -1,0 +1,37 @@
+✖ an ordinary assessment row opens the exact editable destination (50.008667ms)
+✔ a coordinator sees normal assessment planning actions (6.988083ms)
+✔ family and own result rows retain exact publication access through manual navigation (18.213084ms)
+✔ mounted schedule editor requires an impact review before dispatching the exact revised time and room (95.233084ms)
+✔ mounted review shows a conflict and cannot publish while the source denies readiness (22.850584ms)
+✔ mounted stale review requires an explicit saved-source read before a new review (31.907625ms)
+✔ mounted durable refusal offers review/refetch and never silently starts another command (17.522792ms)
+ℹ tests 7
+ℹ suites 0
+ℹ pass 6
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 830.166792
+
+✖ failing tests:
+
+test at test/assessment-navigation-mounted.test.ts:136:1
+✖ an ordinary assessment row opens the exact editable destination (50.008667ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /2 learners · Frozen for 16 Dec 2026/. Input:
+
+  'Fixture Algebra QuizBack to assessmentsWhen & where Not scheduledRoster 2 learners · Frozen for Dec 16, 2026Maximum marks 100Assessment detailsExaminer Moderator Private coordinator instructionsWorkflow note (optional)Submit for moderationResults0 of 1 recorded · Evidence not collectedAdd supporting evidencePublication historyRelease 114 Dec 2026 · 4:10:05.123 PM GMT+5:30\n' +
+    'Released after review'
+
+      at <anonymous> (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/mobile/test/assessment-navigation-mounted.test.ts:147:12)
+      at async withMounted (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/mobile/test/assessment-navigation-mounted.test.ts:121:5)
+      at async TestContext.<anonymous> (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/mobile/test/assessment-navigation-mounted.test.ts:137:3)
+      at async Test.run (node:internal/test_runner/test:1409:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Fixture Algebra QuizBack to assessmentsWhen & where Not scheduledRoster 2 learners · Frozen for Dec 16, 2026Maximum marks 100Assessment detailsExaminer Moderator Private coordinator instructionsWorkflow note (optional)Submit for moderationResults0 of 1 recorded · Evidence not collectedAdd supporting evidencePublication historyRelease 114 Dec 2026 · 4:10:05.123 PM GMT+5:30\nReleased after review',
+    expected: /2 learners · Frozen for 16 Dec 2026/,
+    operator: 'match',
+    diff: 'simple'
+  }

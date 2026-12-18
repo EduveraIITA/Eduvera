@@ -1,0 +1,9 @@
+/Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/test/isolated-app-http.test-support.ts:66
+        throw new Error('Only the explicitly owned temporary visitor HTTP build may replace the default test build.');
+              ^
+
+Error: Only the explicitly owned temporary visitor HTTP build may replace the default test build.
+    at IsolatedAppHttp.start (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/test/isolated-app-http.test-support.ts:66:15)
+    at async <anonymous> (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/elective-verification/acceptance-exam-clock/exam-format-browser.mts:53:3)
+
+Node.js v24.22.1

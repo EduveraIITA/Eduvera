@@ -25,3 +25,12 @@ test('pickup ranges keep both dates and daylight saving offsets when needed',()=
  const fallback=residentialOutingPresentation({...base,timezone:'America/New_York',pickup_from:'2026-11-01T05:30:00Z',pickup_until:'2026-11-01T06:30:00Z'}).detail.split('\n')[0]!;
  assert.match(fallback,/GMT-4/);assert.match(fallback,/GMT-5/);
 });
+
+test('outing receipt formats pickup and return consistently with the approved locale',()=>{
+ const gb=residentialOutingPresentation(base,'en-GB').detail;
+ assert.match(gb,/Pickup 14 Dec 2026.*12:44.*13:18/);
+ assert.match(gb,/Returned 14 Dec 2026.*13:04/);
+ const us=residentialOutingPresentation(base,'en-US').detail;
+ assert.match(us,/Pickup Dec 14, 2026.*1:18\s?PM/);
+ assert.match(us,/Returned Dec 14, 2026.*1:04\s?PM/);
+});

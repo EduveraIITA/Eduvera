@@ -1,0 +1,10 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/exam-operations.integration.test.ts (2 tests) 1492ms
+   ✓ physical examination-day operations > freezes the roster, records factual attendance and opens marking without deriving outcomes  883ms
+   ✓ physical examination-day operations > explains and enforces class, room and invigilator conflicts from the effective timetable  415ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  08:15:17
+   Duration  3.54s (transform 694ms, setup 0ms, collect 1.61s, tests 1.49s, environment 0ms, prepare 261ms)

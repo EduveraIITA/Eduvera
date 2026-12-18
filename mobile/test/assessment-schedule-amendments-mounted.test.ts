@@ -14,9 +14,9 @@ const source=readFileSync(new URL('../src/features/AssessmentScheduleAmendmentSc
 const id=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const school=id(1),assessment=id(2),sitting=id(3),firstRoom=id(4),secondRoom=id(5),staff=id(6),now='2026-11-08T00:00:00Z';
 const fixture={assessment:{id:assessment,revision:2,status:'scheduled',title:'Distributed systems final',duration_minutes:60},viewer_role:'admin',results:[],
- exam_operation:{sitting:{id:sitting,state:'ready',revision:2,starts_at:'2026-11-10T09:00:00.000Z',ends_at:'2026-11-10T10:00:00.000Z'},space:{id:firstRoom,name:'Systems hall'},
+ exam_operation:{sitting:{id:sitting,state:'ready',revision:2,starts_at:'2026-11-10T09:00:00.000Z',ends_at:'2026-11-10T10:00:00.000Z'},space:{id:firstRoom,name:'Systems hall',campus_id:'first-campus'},
  candidates:[{student_id:id(8),attendance_status:'unrecorded'}],incidents:[],invigilators:[{user_id:staff,status:'accepted'}],schedule_history:[]}};
-const workspace={mode:'admin',references:{staff:[{id:staff,first_name:'Ananya',last_name:'Sen'}],spaces:[{id:firstRoom,name:'Systems hall',capacity:60},{id:secondRoom,name:'Seminar hall',capacity:50}]}};
+const workspace={mode:'admin',references:{staff:[{id:staff,first_name:'Ananya',last_name:'Sen'}],spaces:[{id:firstRoom,name:'Systems hall',capacity:60,campus_id:'first-campus'},{id:secondRoom,name:'Seminar hall',capacity:50,campus_id:'second-campus'}]}};
 async function harness(run:(h:any)=>Promise<void>){
  const dom=new JSDOM('<div id="root"></div>'),previous={window:globalThis.window,document:globalThis.document};
  Object.assign(globalThis,{window:dom.window,document:dom.window.document,IS_REACT_ACT_ENVIRONMENT:true});
@@ -40,6 +40,7 @@ async function harness(run:(h:any)=>Promise<void>){
   '../lib/assessment-schedule-amendments':policy,
   '../lib/browser-temporal':temporal,
   '../lib/assessment-presentation':assessmentPresentation,
+  '../lib/use-institution-calendar-preferences':{useInstitutionCalendarPreferences:(_school:unknown,campus?:string)=>({locale:campus==='first-campus'?'en-GB':campus==='second-campus'?'en-US':'en-AU'})},
   '../ui/BackNavigation':{ScreenBack:()=>null,useCampusNavigation:()=>({onNavigate(){},complete(){}}),useScreenExitGuard:(value:any)=>{dirty=value.dirty;}},
   '../ui/components':{Button,Page:({title,children}:any)=>React.createElement('main',null,title,children),Section:({title,children}:any)=>React.createElement('section',null,title,children),Field:input,
    Notice:({message}:any)=>React.createElement('p',null,message),Empty:({title}:any)=>React.createElement('p',null,title),Loading:()=>null,Row:({title,detail}:any)=>React.createElement('p',null,title,detail)},
@@ -63,7 +64,7 @@ async function edit(h:any){await h.input('New date and time · UTC','2026-11-10T
 test('mounted schedule editor requires an impact review before dispatching the exact revised time and room',async()=>harness(async h=>{
  assert.match(h.text(), /10 Nov 2026 · 9:00.*10:00.*UTC/i); assert.equal((h.text().match(/10 Nov 2026/g)??[]).length,1);
  assert.equal(h.placeholder('Reason for changing the published schedule'),'e.g. The examination room is unavailable');await edit(h);assert.equal(h.dirty(),true);assert.equal(h.sent.length,0);await h.click('Review schedule impact');
- assert.match(h.text(),/Review the schedule revision.*Candidates retained: 1.*Duties needing confirmation: 1/s);assert.equal(h.sent.length,0);
+ assert.match(h.text(),/Review the schedule revision.*Candidates retained: 1.*Duties needing confirmation: 1/s);assert.match(h.text(),/Nov 10, 2026.*11:00.*AM.*12:30.*PM/);assert.equal(h.sent.length,0);
  await h.click('Publish revised arrangements');assert.equal(h.sent.length,1);assert.equal(h.sent[0].body.scheduled_at,'2026-11-10T11:00:00.000Z');assert.equal(h.sent[0].body.space_id,secondRoom);assert.equal(h.sent[0].body.preview_hash,'a'.repeat(64));
 }));
 test('mounted review shows a conflict and cannot publish while the source denies readiness',async()=>harness(async h=>{
