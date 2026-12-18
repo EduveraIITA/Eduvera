@@ -275,6 +275,16 @@ a second precedence resolver. The assessment domain uses that contract to explai
 reject overlapping class periods, room occupancy and accepted invigilators' teaching
 commitments, alongside cycle dates, current enrolment, room capacity, active/bookable
 space state, accepted-invigilator minimums and other physical examinations.
+Teaching readiness uses the same selected published period clock as the actual
+academic occurrence. It checks a bounded range of neighboring civil days using
+half-open instant intervals, ignores cancelled periods and breaks, and resolves
+accepted invigilators to their canonical people for a teacher-person appointment.
+The conflict identifies the lesson's local date, wall time and time zone. A
+Honolulu lesson from the prior civil day can therefore block the examination,
+while an earlier Kathmandu lesson with the same wall time does not. Scheduling
+reruns the readiness check under the owning publication lock before freezing
+candidates. Physical examination date authoring still requires a separate
+venue-clock review where the site's zone differs from the institution.
 
 For physical sittings, room capacity means the configured exam seating limit,
 or general capacity when the exam limit is blank. The planning and revision

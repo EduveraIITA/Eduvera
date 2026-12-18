@@ -1,0 +1,50 @@
+{
+  "feature": "Physical examination invitation and effective timetable readiness",
+  "baseline": "5dcacaf",
+  "baseline_observed": {
+    "can_schedule": true,
+    "expected": false,
+    "cause": "published Honolulu lesson on previous civil date"
+  },
+  "verified": {
+    "normal_http_invitation_policy_approval": true,
+    "exact_approval_replay": true,
+    "unauthorized_policy_refusal": 403,
+    "core_linked_single_work_offer": true,
+    "unrelated_staff_response_refusal": 403,
+    "exact_invigilator_response_replay": true,
+    "unaccepted_sitting_schedule_refusal": 409,
+    "cross_date_actual_teaching_conflict": 409,
+    "zero_frozen_candidates_on_conflict": true,
+    "adjacent_and_disjoint_campus_teaching_clear": true,
+    "class_sitting_scheduled_started_attendance_completed": true,
+    "two_synthetic_candidate_observations": true,
+    "invigilator_only_no_marks_or_publications": true,
+    "course_practical_amendment_and_completion": true
+  },
+  "backend": {
+    "focused_passed": 18,
+    "course_http_passed": 1,
+    "invitation_policy_repeated_passed": 4,
+    "distinct_passed": 20,
+    "simulation_runtime_skipped": 1,
+    "build": "passed",
+    "typecheck": "passed",
+    "standard_lock_revision": 648
+  },
+  "scope": {
+    "migration": "none",
+    "client_change": "none",
+    "preview_http": 200,
+    "browser_interaction": "not run",
+    "native_runtime": "not run",
+    "production_deployment": "not performed",
+    "simulation_runtime": "out of scope"
+  },
+  "remaining": [
+    "Physical exam authoring, venue-clock persistence and presentation when venue and institution clocks differ",
+    "Rendered class and course exam journey",
+    "Configured cover rule activation and expiry",
+    "Returning and restricted roles"
+  ]
+}

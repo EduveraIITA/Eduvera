@@ -1,0 +1,27 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/exam-schedule-amendments.integration.test.ts (4 tests | 1 skipped) 1676ms
+   ✓ future scheduled examination amendments with actual source/Core/attendance > replaces same-day arrangements explicitly, preserves frozen candidates and exact history, replays a lost response and confirms only after new acceptances  703ms
+   ✓ future scheduled examination amendments with actual source/Core/attendance > rejects stale preview, timetable conflicts, wrong actor and started evidence without rewriting source history  560ms
+   ✓ future scheduled examination amendments with actual source/Core/attendance > authorizes frozen-cohort refresh only for the current canonical student and linked guardian endpoints  412ms
+ ✓ test/owned-event-exam-participation.integration.test.ts (6 tests) 5443ms
+   ✓ event and examination owning contexts use one accepted participation writer > prepares event authority before audience mutations, retains semantic refusals and rolls back unexpected projection failure  936ms
+   ✓ event and examination owning contexts use one accepted participation writer > keeps event consent/readiness, check-in/out and lock/reopen rules while accepting only in the kernel  1049ms
+   ✓ event and examination owning contexts use one accepted participation writer > keeps one examiner per person despite multiple memberships and requires an independent moderator  484ms
+   ✓ event and examination owning contexts use one accepted participation writer > prepares examination scheduling before candidate freeze and shares conflicts without making invigilators candidates  1814ms
+   ✓ event and examination owning contexts use one accepted participation writer > uses frozen examination candidates, preserves left-early and rejects offered-only invigilators and future observations  634ms
+   ✓ event and examination owning contexts use one accepted participation writer > imports an existing accepted event source without inventing an observation and retains the old signer/history  525ms
+ ✓ test/assessment-pilot-http.integration.test.ts (4 tests) 11751ms
+   ✓ Assessment pilot through compiled HTTP > creates a physical exam, routes the actual invitation and reviews teaching conflicts by retained campus instants  2371ms
+   ✓ Assessment pilot through compiled HTTP > requires sole staff authority, records a reviewed result, and switches an open pilot to independent review  577ms
+   ✓ Assessment pilot through compiled HTTP > lets an appointed teacher plan their first class test through the ordinary Assessments entry  2438ms
+   ✓ Assessment pilot through compiled HTTP > revises a draft with scoped authority, shows scheduled work separately from results, and discards a draft  2039ms
+ ✓ test/exam-operations.integration.test.ts (2 tests) 800ms
+   ✓ physical examination-day operations > freezes the roster, records factual attendance and opens marking without deriving outcomes  386ms
+ ✓ test/invigilation-invitation-policy.integration.test.ts (4 tests | 1 skipped) 447ms
+
+ Test Files  5 passed (5)
+      Tests  18 passed | 2 skipped (20)
+   Start at  06:04:20
+   Duration  30.34s (transform 631ms, setup 0ms, collect 7.65s, tests 20.12s, environment 0ms, prepare 860ms)

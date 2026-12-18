@@ -3,6 +3,8 @@ import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashPassword } from '../src/auth/password.js';
 import { DatabaseService } from '../src/database/database.service.js';
+import { createTeachingSessionFixture, teachingDay } from './teaching-sessions.test-support.js';
+import type { InvigilationInvitationPolicyView } from '../src/assessments/invigilation-invitation-policy.contracts.js';
 import { createClassPracticeFixture } from './class-practice.test-support.js';
 import { IsolatedAppHttp } from './isolated-app-http.test-support.js';
 import { requireIsolatedTestDatabaseUrl } from './test-database.js';
@@ -17,6 +19,91 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === 'true')('Assessment pilot 
   afterAll(async () => { await app.stop(); await db?.destroy(); });
 
   type Assessment = { id: string; revision: number; status: string; pilot_single_reviewer: boolean; moderator_user_id?: string };
+  it('creates a physical exam, routes the actual invitation and reviews teaching conflicts by retained campus instants', async () => {
+    const password=`Synthetic-Multi-Site-Exam-${randomUUID()}`;
+    const f=await createTeachingSessionFixture(db,{passwordHash:await hashPassword(password)});
+    const admin=app.session(),invigilator=app.session(),other=app.session();
+    await admin.login(f.owner.username,password,f.schoolId);
+    await invigilator.login(f.teacher.username,password,f.schoolId);
+    await other.login(f.otherTeacher.username,password,f.schoolId);
+    const root=`/api/v1/schools/${f.schoolId}/assessments`;
+    const policyPath=`${root}/invigilation-invitations/`;
+    const policy=await admin.json<InvigilationInvitationPolicyView>(policyPath);
+    expect(policy.policy).toMatchObject({state:'unconfigured',revision:0});
+    expect(policy.eligible_recipients).toContainEqual(expect.objectContaining({person_id:f.teacherProfile.person_id,user_id:f.teacher.id}));
+    const approval={expected_revision:policy.policy.revision,enabled:true,recipient_person_ids:[f.teacherProfile.person_id],
+      response_due_minutes:10080,expires_after_minutes:43200,approval_note:'Approve this invigilator for the isolated physical exam.',idempotency_key:randomUUID()};
+    const configured=await admin.json(policyPath,'POST',approval);
+    expect(configured).toMatchObject({policy:{state:'enabled',revision:1}});
+    expect(await admin.json(policyPath,'POST',approval)).toEqual(configured);
+    expect((await other.request(policyPath,'POST',approval)).status).toBe(403);
+    const examPolicy=await admin.json<{revision:number}>(`${root}/exam-policy/`);
+    await admin.json(`${root}/exam-policy/`,'POST',{expected_revision:examPolicy.revision,readiness_minutes_before:10080,
+      attendance_close_after_minutes:60,minimum_invigilators:1,require_all_candidate_attendance:true,post_completion_marking_mode:'manual'});
+    const campus=async(name:string,code:string,timezone:string)=>db.insertInto('institution_campuses').values({school_id:f.schoolId,name,code,
+      timezone,campus_type:code==='UTC'?'main':'branch',created_by:f.owner.id,updated_by:f.owner.id}).returning('id').executeTakeFirstOrThrow();
+    const examCampus=await campus('UTC examination site','UTC','UTC');
+    const honolulu=await campus('Honolulu teaching site','HNL','Pacific/Honolulu');
+    const kathmandu=await campus('Kathmandu teaching site','KTM','Asia/Kathmandu');
+    const space=await db.insertInto('campus_spaces').values({school_id:f.schoolId,campus_id:examCampus.id,name:'Exam hall',code:'EXAM',kind:'classroom',
+      capacity:24,is_bookable:true,created_by:f.owner.id,updated_by:f.owner.id}).returning('id').executeTakeFirstOrThrow();
+    const subject=await db.insertInto('subjects').values({school_id:f.schoolId,name:'Systems',short_name:'Systems',code:'SYSTEMS'}).returning('id').executeTakeFirstOrThrow();
+    const examDay=teachingDay(f.date,1);
+    const cycle=await admin.json<{id:string}>(`${root}/cycles/`,'POST',{term_id:f.termId,name:'Cross-site examination',code:'CROSS',
+      starts_on:f.date,ends_on:teachingDay(examDay,2)});
+    const planCommand=()=>({school_id:f.schoolId,idempotency_key:randomUUID()});
+    const publishLesson=async(date:string,planning_campus_id:string,starts_at:string,ends_at:string,title:string)=>{
+      const draft=await admin.json<{id:string;revision:number}>('/api/v1/day-plans','POST',{...planCommand(),class_section_id:f.classId,date,planning_campus_id});
+      const saved=await admin.json<{id:string;revision:number}>(`/api/v1/day-plans/${draft.id}/save`,'POST',{...planCommand(),expected_revision:draft.revision,
+        reason:'Reviewed teaching arrangement.',notice:'',periods:[{period_number:1,subject_id:subject.id,starts_at,ends_at,title,slot_type:'class',
+          room:'',teacher_user_id:f.teacher.id,cancelled:false,materials:[]}]});
+      return admin.json(`/api/v1/day-plans/${draft.id}/publish`,'POST',{...planCommand(),expected_revision:saved.revision});
+    };
+    await publishLesson(f.date,honolulu.id,'22:15','22:45','Honolulu late lesson');
+    const input={cycle_id:cycle.id,class_section_id:f.classId,subject_id:subject.id,title:'Cross-site systems exam',assessment_kind:'exam',
+      maximum_marks:100,scheduled_at:`${examDay}T08:15:00.000Z`,duration_minutes:30,space_id:space.id,invigilator_user_ids:[f.teacher.id],
+      examiner_user_id:f.otherTeacher.id,moderator_user_id:f.owner.id,evidence_requirement:'none'};
+    const created=await admin.json<Assessment>(`${root}/`,'POST',input);
+    const sittingPath=`${root}/${created.id}/sitting`;
+    const assignment=(await invigilator.json<{viewer_assignment:{id:string;revision:number;status:string}}>(`${sittingPath}/`)).viewer_assignment;
+    expect(assignment.status).toBe('offered');
+    expect(await admin.json(`${sittingPath}/readiness/`)).toMatchObject({can_schedule:false,accepted_invigilator_count:0,
+      blockers:expect.arrayContaining([expect.objectContaining({code:'invigilators'})])});
+    expect((await admin.request(`${root}/${created.id}/actions/schedule/`,'POST',
+      {expected_revision:created.revision,idempotency_key:randomUUID()})).status).toBe(409);
+    const work=await invigilator.json<{work:{items:Array<{kind:string;href:string;core_trace?:unknown}>}}>('/api/v1/workspace/');
+    expect(work.work.items.filter(item=>item.kind==='offer'&&new URL(item.href,'https://thatcampus.invalid').searchParams.get('assessment')===created.id))
+      .toEqual([expect.objectContaining({core_trace:{message_ids:[expect.any(String)]}})]);
+    const responsePath=`${sittingPath}/invigilators/${assignment.id}/response/`;
+    const response={expected_revision:assignment.revision,command_id:randomUUID(),decision:'accepted'};
+    expect((await other.request(responsePath,'POST',response)).status).toBe(403);
+    const accepted=await invigilator.json(responsePath,'POST',response);
+    expect(await invigilator.json(responsePath,'POST',response)).toEqual(accepted);
+    const readiness=()=>admin.json<{can_schedule:boolean;blockers:Array<{code:string;message:string}>}>(`${sittingPath}/readiness/`);
+    const blocked=await readiness();
+    expect(blocked.can_schedule).toBe(false);
+    expect(blocked.blockers).toContainEqual(expect.objectContaining({code:'invigilator_timetable',message:expect.stringContaining('Pacific/Honolulu')}));
+    const schedule=()=>admin.request(`${root}/${created.id}/actions/schedule/`,'POST',{expected_revision:created.revision,idempotency_key:randomUUID()});
+    expect((await schedule()).status).toBe(409);
+    expect((await sql<{count:number}>`SELECT count(*)::int AS count FROM assessment_sitting_candidates WHERE school_id=${f.schoolId}::uuid AND assessment_id=${created.id}::uuid`.execute(db)).rows[0]!.count).toBe(0);
+    await publishLesson(f.date,honolulu.id,'22:45','23:15','Adjacent Honolulu lesson');
+    await publishLesson(examDay,kathmandu.id,'08:15','08:45','Kathmandu morning lesson');
+    expect(await readiness()).toMatchObject({can_schedule:true,blockers:[],accepted_invigilator_count:1});
+    const scheduled=await schedule();
+    expect(scheduled.ok,await scheduled.clone().text()).toBe(true);
+    const ready=await invigilator.json<{sitting:{revision:number;state:string};candidates:Array<{id:string;attendance_revision:number;student_id:string}>}>(`${sittingPath}/`);
+    expect(ready.sitting.state).toBe('ready');
+    expect(ready.candidates).toHaveLength(2);
+    const started=await invigilator.json<{sitting:{revision:number}}>(`${sittingPath}/actions/start/`,'POST',{expected_revision:ready.sitting.revision});
+    const attendance=await invigilator.json<{sitting_revision:number;records:Array<{status:string}>}>(`${sittingPath}/attendance/`,'POST',
+      {expected_revision:started.sitting.revision,records:ready.candidates.map(candidate=>({candidate_id:candidate.id,
+        expected_revision:candidate.attendance_revision,status:'present',note:'Synthetic roll call.'}))});
+    expect(attendance.records.map(row=>row.status)).toEqual(['present','present']);
+    expect(await invigilator.json(`${sittingPath}/actions/complete/`,'POST',{expected_revision:attendance.sitting_revision}))
+      .toMatchObject({sitting:{state:'completed'}});
+    expect(await invigilator.json(`${root}/${created.id}/`)).toMatchObject({viewer_role:'invigilator',results:[],publications:[]});
+  },60000);
+
   it('requires sole staff authority, records a reviewed result, and switches an open pilot to independent review', async () => {
     const password = 'Synthetic-Pilot-' + randomUUID();
     const f = await createClassPracticeFixture(db, { passwordHash: await hashPassword(password) });

@@ -19,7 +19,7 @@ import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from '../campu
 import { OwnedPlanFootprintBridge, type OwnedPlanPerson } from '../schedule-planning/owned-plan-footprint.bridge.js';
 import { ActivityPlanningService } from '../schedule-planning/activity-planning.service.js';
 import { datedAcademicRoster, datedOfferingRoster } from '../academic-reports/academic-record-context.js';
-import { lockSchedule } from '../day-plans/schedule.js';
+import { effectiveTeacherSchedule, lockSchedule } from '../day-plans/schedule.js';
 import { gradingWindowState } from "../common/academic-grading-window.js";
 
 type Db = Kysely<Database> | Transaction<Database>;
@@ -677,30 +677,38 @@ export class ExamOperationsService {
     const acceptedIds=options?.invigilatorIds??acceptedInvigilators.map(row=>row.user_id);
     const acceptedCount=options?.resetAcceptances?0:acceptedInvigilators.filter(row=>row.status==='accepted').length;
     const timetableConflicts=(await sql<{
-      id:string;occurrence_key:string;title:string;class_section_id:string;class_name:string;
-      space_id:string|null;teacher_user_id:string|null;teacher_name:string|null;
-      starts_at:string;ends_at:string;source_kind:string;
+      occurrence_key:string;title:string;class_section_id:string;class_name:string;
+      space_id:string|null;invigilator_id:string|null;invigilator_name:string|null;
+      starts_at:string;ends_at:string;local_date:string;timezone:string;
     }>`
-      SELECT schedule.id,schedule.occurrence_key,schedule.title,schedule.class_section_id,
-        'Class '||section.grade||section.section AS class_name,schedule.space_id,
-        schedule.teacher_user_id,concat_ws(' ',teacher.first_name,teacher.last_name) AS teacher_name,
-        schedule.starts_at::text,schedule.ends_at::text,schedule.source_kind
-      FROM schools school
-      CROSS JOIN LATERAL generate_series(
-        (${startsAt}::timestamptz AT TIME ZONE school.timezone)::date,
-        (${endsAt}::timestamptz AT TIME ZONE school.timezone)::date,
+      WITH accepted_people AS MATERIALIZED (
+        SELECT DISTINCT account.id AS user_id,concat_ws(' ',account.first_name,account.last_name) AS name,endpoint.person_id
+        FROM users account
+        LEFT JOIN LATERAL campus_model_current_account_endpoints(${current.school_id}::uuid,account.id,${startsAt}::timestamptz) endpoint ON true
+        WHERE account.id=ANY(${acceptedIds}::uuid[])
+      )
+      SELECT schedule.occurrence_key,schedule.title,schedule.class_section_id,
+        academic_class_label(section.cohort_kind,section.grade,section.section) AS class_name,schedule.space_id,
+        matched.user_id AS invigilator_id,matched.name AS invigilator_name,
+        schedule.starts_at::text,schedule.ends_at::text,school_day::date::text AS local_date,schedule.effective_timezone AS timezone
+      FROM generate_series(
+        (${startsAt}::timestamptz AT TIME ZONE 'UTC')::date-2,
+        (${endsAt}::timestamptz AT TIME ZONE 'UTC')::date+2,
         interval '1 day'
       ) school_day
-      CROSS JOIN LATERAL effective_school_schedule_v4(school.id,school_day::date) schedule
-      JOIN class_sections section ON section.id=schedule.class_section_id
-      LEFT JOIN users teacher ON teacher.id=schedule.teacher_user_id
-      WHERE school.id=${current.school_id}::uuid AND NOT schedule.cancelled
-        AND ((school_day::date+schedule.starts_at) AT TIME ZONE school.timezone)<${endsAt}::timestamptz
-        AND ((school_day::date+schedule.ends_at) AT TIME ZONE school.timezone)>${startsAt}::timestamptz
+      CROSS JOIN LATERAL (${effectiveTeacherSchedule(current.school_id,sql`school_day::date`)}) schedule
+      JOIN class_sections section ON section.school_id=${current.school_id}::uuid AND section.id=schedule.class_section_id
+      LEFT JOIN LATERAL (
+        SELECT person.user_id,person.name FROM accepted_people person
+        WHERE person.user_id=schedule.teacher_user_id OR person.person_id=schedule.teacher_person_id
+        ORDER BY person.user_id LIMIT 1
+      ) matched ON true
+      WHERE NOT schedule.cancelled AND schedule.slot_type<>'break'
+        AND schedule.effective_starts_at<${endsAt}::timestamptz
+        AND schedule.effective_ends_at>${startsAt}::timestamptz
         AND (schedule.class_section_id=${current.class_section_id}::uuid
-          OR schedule.space_id=${sitting.space_id}::uuid
-          OR schedule.teacher_user_id=ANY(${acceptedIds}::uuid[]))
-      ORDER BY school_day,schedule.starts_at,schedule.class_section_id,schedule.id
+          OR schedule.space_id=${sitting.space_id}::uuid OR matched.user_id IS NOT NULL)
+      ORDER BY schedule.effective_starts_at,schedule.class_section_id,schedule.id
     `.execute(db)).rows;
 
     const blockers:ExamReadinessBlocker[]=[];
@@ -721,10 +729,10 @@ export class ExamOperationsService {
     }
     for(const conflict of otherInvigilation) add({code:"other_exam",message:`${conflict.name} is already accepted for ${conflict.title} at this time.`,source:"exam_sitting",source_id:`${conflict.id}:${conflict.user_id}`});
     for(const conflict of timetableConflicts){
-      const period=`${conflict.starts_at.slice(0,5)}–${conflict.ends_at.slice(0,5)}`;
+      const period=`${conflict.local_date} ${conflict.starts_at.slice(0,5)}–${conflict.ends_at.slice(0,5)} · ${conflict.timezone}`;
       if(conflict.class_section_id===current.class_section_id) add({code:"class_timetable",message:`${conflict.class_name} already has ${conflict.title} (${period}).`,source:"effective_timetable",source_id:`class:${conflict.occurrence_key}`});
       if(conflict.space_id===sitting.space_id) add({code:"room_timetable",message:`${space?.name??"The room"} is already used by ${conflict.class_name} for ${conflict.title} (${period}).`,source:"effective_timetable",source_id:`room:${conflict.occurrence_key}`});
-      if(conflict.teacher_user_id&&acceptedIds.includes(conflict.teacher_user_id)) add({code:"invigilator_timetable",message:`${conflict.teacher_name||"An accepted invigilator"} is teaching ${conflict.class_name} (${period}).`,source:"effective_timetable",source_id:`teacher:${conflict.teacher_user_id}:${conflict.occurrence_key}`});
+      if(conflict.invigilator_id) add({code:"invigilator_timetable",message:`${conflict.invigilator_name||"An accepted invigilator"} is teaching ${conflict.class_name} (${period}).`,source:"effective_timetable",source_id:`teacher:${conflict.invigilator_id}:${conflict.occurrence_key}`});
     }
     return {checked_at:executionNow().toISOString(),can_schedule:blockers.length===0,blockers,candidate_count:candidateCount,room_capacity:examCapacity,accepted_invigilator_count:acceptedCount,required_invigilator_count:policy.minimum_invigilators,timetable_contract:"effective_school_schedule_v4"};
   }

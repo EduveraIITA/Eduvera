@@ -939,8 +939,8 @@ and web verification.
 Previously published Event records and their attendance remain intact. Old
 snapshots without a staff commitment use the later read-only availability check.
 Physical Exam
-creation through the full invitation workflow and native runtime require
-separate evidence. The older seed-dependent Event suite could not obtain its
+creation through the full invitation workflow has subsequent authenticated API
+evidence below. Native runtime requires separate evidence. The older seed-dependent Event suite could not obtain its
 required existing school fixture. The rendered draft still shows the device
 clock and generic location label. The subsequent venue-clock verification
 addresses these issues.
@@ -962,8 +962,9 @@ checks include explicit alternate locales. Migration applied once and repeated
 with zero changes on isolated PostgreSQL. The focused backend run passed 28
 cases. All 2,415 mobile tests, both type checks, backend build, three Expo
 exports, web verification and the browser review passed. The subsequent legacy
-Event duty verification addresses earlier missing staff commitments. Live physical Exam
-invitation authoring and native runtime remain separate acceptance items.
+Event duty verification addresses earlier missing staff commitments. The later
+physical examination invitation and readiness check covers the owning API.
+The venue clock and native runtime remain separate acceptance items.
 [Verification receipt](../artifacts/beta-polish-local/international-operations/event-clock/verification.json).
 
 ### Legacy Event duty availability
@@ -1014,6 +1015,40 @@ attendance preview link from the temporary production export. No schema
 migration, browser interaction, native runtime or production deployment was
 required for this focused check. Simulation runtime remains outside current
 acceptance. [Verification receipt](../artifacts/beta-polish-local/international-operations/daily-plan-owned-conflicts/verification.json).
+
+### Physical examination invitation and readiness
+
+The preceding compiled API said the exam could be scheduled when its accepted
+invigilator had a lesson in Honolulu on the preceding civil date. The readiness
+query now uses the exact effective teaching interval, including retained dated
+and recurring operating clocks, and compares neighboring dates by actual
+instants. A Kathmandu lesson with overlapping wall-clock labels but a disjoint
+UTC interval no longer falsely blocks the examination. The diagnostic names the
+lesson's local date and zone. Canonical teacher-person assignments are compared
+with the authorized invigilation accounts, while breaks and cancelled periods
+are excluded.
+
+An authenticated synthetic school administrator approved the invitation rule
+through its ordinary endpoint and repeated the same approval. A separate staff
+account saw one Core-linked Work offer, accepted and replayed the exact response.
+The unrelated staff account was refused. Scheduling first refused missing
+acceptance and then the actual Honolulu conflict without freezing candidates.
+After the adjacent Honolulu and disjoint Kathmandu lessons were published,
+readiness became clear and the administrator scheduled the exam. The accepting
+staff account started the sitting, recorded two synthetic candidate observations
+and completed it. Invigilator access excluded marks and publication history.
+The existing course practical API journey also passed with its frozen roster,
+reviewed course transfer, amended room and date, renewed invitation, attendance,
+incidents and completion.
+
+Twenty distinct backend tests passed across the focused class/assessment,
+examination, invitation and course cases. One Simulation case was skipped.
+The backend type check and build passed at standard lock revision 648. No schema
+migration or client change. The local preview remained available. The exam site
+in the new fixture was UTC, matching its institution. Physical exam authoring
+and presentation for a venue with a different clock, rendered and native
+runtime checks, and broader cross-role acceptance remain open. No production
+or device installation was performed. [Verification receipt](../artifacts/beta-polish-local/international-operations/exam-readiness-invitations/verification.json).
 
 ### Programme eligibility in elective selection
 

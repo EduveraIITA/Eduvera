@@ -264,8 +264,13 @@ cover acceptance, activity publication and cancellation. [Daily Plan conflict
 and recovery](../VERIFICATION.md#daily-plan-event-and-examination-conflict-recovery)
 verifies a changed lesson against a Honolulu Event and scheduled Examination,
 legacy class-test containment, exact refusal replay through compiled HTTP and
-the native pending action journal. Complete physical Exam authoring with live
-invigilation invitations and wider cross-role acceptance remain open. [Event venue clock authoring](../VERIFICATION.md#event-venue-clock-authoring)
+the native pending action journal. [Physical examination invitation and readiness
+verification](../VERIFICATION.md#physical-examination-invitation-and-readiness)
+checks authenticated institution policy approval, invited staff Work and response,
+refusal before roster freeze, neighboring-date teaching conflicts and exam-day
+completion for a class, plus the existing course practical amendment and
+completion. The physical exam venue clock where it differs from institution
+time, rendered exam journey and wider cross-role acceptance remain open. [Event venue clock authoring](../VERIFICATION.md#event-venue-clock-authoring)
 verified the actual editor, local date and time validation, independent
 session sites, named locations and retained publication time zones.
 
