@@ -158,7 +158,7 @@ describe.skipIf(!enabled)('exact academic catalogue action recovery', () => {
       .resolves.toMatchObject({ calendar_id:otherCalendar.catalog_id, period_kind:'teaching' });
     await expect(f.operations.saveCatalog(f.owner, other.schoolId, 'terms', authored)).rejects.toThrow();
 
-    const { command_id: _commandId, calendar_id: _calendarId, ...changedCohort } = cohort;
+    const { command_id: _commandId, calendar_id: _calendarId, ...changedCohort } = cohort; void _commandId; void _calendarId;
     expect(await refused(f.operations.saveCatalog(f.owner, f.schoolId, 'classes', {
       ...changedCohort, command_id:randomUUID(), expected_revision:1, grade:'MSc',
     }, cohort.catalog_id))).toMatchObject({ message:'Create a new class to change its calendar.' });

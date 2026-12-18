@@ -188,7 +188,7 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
     });
     const electives = '/api/v1/learning/elective-changes';
     const options = await owner.json<{ destinations: Array<{ id: string }> }>(
-      electives + '/options?' + new URLSearchParams({ source_offering_id: f.source.id, person_id: f.learner.id }));
+      electives + '/options?' + new URLSearchParams({ source_offering_id: f.source.id, person_id: f.learner.id }).toString());
     expect(options.destinations.map(destination => destination.id)).toEqual([f.destination.id]);
     const selection = { ...f.selection, source_offering: { id: f.source.id, expected_revision: 3 } };
     const rejected = await owner.request(electives + '/preview', 'POST', {

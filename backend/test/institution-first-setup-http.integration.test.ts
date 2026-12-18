@@ -148,7 +148,7 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Institution first
     expect((await foreign.session.request(invalidCampusRead)).status).toBe(404);
     expect((await staff.request(siteWrite, "PATCH", { ...siteInput, expected_revision: site.revision, format_locale: null })).status).toBe(403);
     expect((await f.session.request(siteWrite, "PATCH", { ...siteInput, expected_revision: site.revision, format_locale: "bad_format" })).status).toBe(400);
-    const { timezone: _originalZone, ...legacyInput } = siteInput;
+    const { timezone: _originalZone, ...legacyInput } = siteInput; void _originalZone;
     const legacySite = await f.session.json<{ revision: number }>(siteWrite, "PATCH", { ...legacyInput, expected_revision: site.revision });
     expect(legacySite).toMatchObject({ format_locale: "en-US", timezone: "Australia/Perth", terminology: { learning_group: "Cohort" } });
     expect((await f.session.request(siteWrite, "PATCH", { ...legacyInput, expected_revision: site.revision, format_locale: null })).status).toBe(409);
@@ -159,7 +159,7 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Institution first
       campus_terminology: { campus_id: site.id, revision: resetSite.revision, overrides: {} },
     });
     expect((await staff.request(profilePath, "PATCH", complete)).status).toBe(404);
-    const { calendar_week_start: _omitted, ...legacyProfile } = complete.profile;
+    const { calendar_week_start: _omitted, ...legacyProfile } = complete.profile; void _omitted;
     await f.session.json(profilePath, "PATCH", {
       ...complete, request_id: randomUUID(), expected_revision: 2,
       profile: { ...legacyProfile, locale: "en-AU", terminology: {} },
@@ -315,7 +315,7 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Institution first
     const preferences = `/api/v1/schools/${f.id}/institution-setup/preferences/`;
     expect(await f.session.json(preferences)).toMatchObject({ locale: "en-GB", locale_source: "country_default" });
     expect((await f.session.json<WorkspaceResponse>(profilePath, "PATCH", reviewed)).first_setup_receipt).toMatchObject({ revision: 1, replayed: true });
-    const { starter_template: _oldTemplate, ...legacy } = reviewed;
+    const { starter_template: _oldTemplate, ...legacy } = reviewed; void _oldTemplate;
     const update = { ...legacy, request_id: randomUUID(), expected_revision: 1, profile: { ...legacy.profile, locale: "en-AU" } };
     expect((await f.session.json<WorkspaceResponse>(profilePath, "PATCH", update)).first_setup.starter_template).toEqual(saved.first_setup.starter_template);
     const returning = app.session();

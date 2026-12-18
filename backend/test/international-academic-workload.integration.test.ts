@@ -188,7 +188,7 @@ describe.runIf(enabled)('International academic workload through ordinary authen
     const measurements: Record<string, Awaited<ReturnType<typeof sample>>[]> = {};
     for (const [key, path] of Object.entries(endpoints)) {
       measurements[key] = [];
-      for (let repeat = 0; repeat < 8; repeat++) measurements[key]!.push(await sample(path));
+      for (let repeat = 0; repeat < 8; repeat++) measurements[key].push(await sample(path));
     }
     // Leave headroom for request-wide policy checks while catching per-record SQL reads.
     expect(Math.max(...measurements.firstPlanPage!.map(row => row.queries))).toBeLessThanOrEqual(30);

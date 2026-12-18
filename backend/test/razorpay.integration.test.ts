@@ -59,6 +59,8 @@ describe.skipIf(!isolated)("Razorpay sandbox invoice integration", () => {
   it("blocks new orders outside confirmed India and still reconciles an existing order", async () => {
     const id = await invoice(), otherInvoice = await invoice();
     const order = await payments.create(parent, school, id, { amount_paise: 2000 });
+    // The test gateway method is a vi.fn without a this binding.
+    // eslint-disable-next-line @typescript-eslint/unbound-method
     const provider = vi.mocked(gateway.request);
     const configSpy = vi.spyOn(configuration, "config").mockReturnValue({ ...configuration.config(), RAZORPAY_ENABLED: true });
     try {

@@ -1,3 +1,4 @@
+import type { AcademicGradingWindow } from "../../../packages/contracts/src/academic-calendar.js";
 import { assessmentOperatingZone } from '../assessments/examination-clock.js';
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { createHash, randomUUID } from "node:crypto";
@@ -456,7 +457,7 @@ export class AcademicReportsService {
   async schemeDetail(user: AuthUser, schoolId: string, schemeId: string) {
     await this.principal(user, schoolId);
     uuid.parse(schemeId);
-    const scheme = (await sql<{ grading_window: import("../../../packages/contracts/src/academic-calendar.js").AcademicGradingWindow | null } & Record<string, unknown>>`SELECT scheme.*,ARRAY(SELECT selected.offering_id FROM grading_scheme_offerings selected WHERE selected.school_id=scheme.school_id AND selected.scheme_id=scheme.id ORDER BY selected.offering_id) AS offering_ids,term.name AS term_name,term.academic_year,CASE WHEN scheme.context_kind='learning_offering' THEN scheme.name ELSE 'Class '||section.grade||section.section END AS class_name
+    const scheme = (await sql<{ grading_window: AcademicGradingWindow | null } & Record<string, unknown>>`SELECT scheme.*,ARRAY(SELECT selected.offering_id FROM grading_scheme_offerings selected WHERE selected.school_id=scheme.school_id AND selected.scheme_id=scheme.id ORDER BY selected.offering_id) AS offering_ids,term.name AS term_name,term.academic_year,CASE WHEN scheme.context_kind='learning_offering' THEN scheme.name ELSE 'Class '||section.grade||section.section END AS class_name
       FROM grading_schemes scheme JOIN academic_terms term ON term.id=scheme.term_id LEFT JOIN class_sections section ON section.id=scheme.class_section_id AND section.school_id=scheme.school_id
       WHERE scheme.school_id=${schoolId}::uuid AND scheme.id=${schemeId}::uuid`.execute(this.db)).rows[0];
     if (!scheme) throw new NotFoundException("Grading scheme not found.");

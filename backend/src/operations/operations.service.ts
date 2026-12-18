@@ -453,6 +453,7 @@ export class OperationsService {
       }
       if (kind === "classes") {
         const { calendar_id: _calendarId, cohort_kind, shift_starts_at, shift_ends_at, ...details } = classUpdateSchema.parse(body);
+        void _calendarId;
         const data = {
           ...details,
           ...(cohort_kind === undefined ? {} : {

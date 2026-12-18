@@ -49,7 +49,7 @@ describe.runIf(enabled)('Current compiled visitor registration through ordinary 
     const address = `registration-http-${randomUUID()}@example.test`, visitorPassword = 'Synthetic-Registration-Visitor-2026!', core = new CampusModelCoreService(db, new ExecutionDataPlaneScope()),
       onboarding = new VisitOnboardingService(db, core, new VisitOnboardingIdentity(core), new VisitOnboardingModel(core, core, core));
     let code = ''; const settings = appConfig.config(); vi.spyOn(appConfig, 'config').mockReturnValue({ ...settings, INVITATION_EMAIL_ENABLED: true });
-    vi.spyOn(emailTransport, 'sendTransactionalEmail').mockImplementation(async message => { if (message.to !== address) throw new Error('Unexpected synthetic mailbox.'); code = /confirmation code is:\s*(\d{6})/.exec(message.text)?.[1] ?? ''; });
+    vi.spyOn(emailTransport, 'sendTransactionalEmail').mockImplementation(message => { if (message.to !== address) return Promise.reject(new Error('Unexpected synthetic mailbox.')); code = /confirmation code is:\s*(\d{6})/.exec(message.text)?.[1] ?? ''; return Promise.resolve(); });
     const proof = await onboarding.proof({ token, email: address }, `isolated-http:${randomUUID()}`);
     expect(await onboarding.account({ token, email: address, challenge_id: proof.challenge_id, code, first_name: 'Fictional HTTP Visitor', last_name: '', password: visitorPassword })).toEqual({ status: 'created' });
     vi.restoreAllMocks();

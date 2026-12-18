@@ -311,7 +311,7 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === 'true')('Assessment pilot 
     expect(publishedLegacy.status).toBe('published');
     expect((await sql<{student_id:string}>`SELECT student_id FROM campus_event_participants WHERE event_id=${legacy.id}::uuid`.execute(db)).rows).toEqual([{student_id:f.learner.id}]);
     await admin.json(`${eventsRoot}/${legacy.id}/cancel`,'POST',{school_id:f.schoolId,expected_revision:publishedLegacy.revision,idempotency_key:randomUUID(),internal_reason:'Synthetic compatibility test completed.',audience_notice:'This test event has been cancelled.'});
-    const dayPath=`${root}/class-test-day/?${new URLSearchParams({class_section_id:f.classId,subject_id:subject.id,cycle_id:cycle.id,date})}`;
+    const dayPath=`${root}/class-test-day/?${new URLSearchParams({class_section_id:f.classId,subject_id:subject.id,cycle_id:cycle.id,date}).toString()}`;
     expect(await teacher.json(dayPath)).toMatchObject({date,cycle_id:cycle.id,periods:[{title:'Honolulu science',date,
       starts_at:`${nextDate}T08:00:00.000Z`,ends_at:`${nextDate}T09:00:00.000Z`,time_zone:'Pacific/Honolulu'}]});
     expect((await unrelated.request(dayPath)).status).toBe(403);

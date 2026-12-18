@@ -24,7 +24,7 @@ const namedZone = onboardingTimezone.refine(value => !/^[+-]/.test(value), "Choo
 const educationLevels = z.enum(["early_years", "primary", "lower_secondary", "upper_secondary", "post_secondary",
   "undergraduate", "postgraduate", "continuing_education", "other"]);
 const firstSetupValues = z.strictObject({
-  display_name: z.string().trim().min(2).max(180).regex(/^[^\x00-\x1F\x7F]+$/).optional(),
+  display_name: z.string().trim().min(2).max(180).refine(value => !Array.from(value).some(char => { const code = char.charCodeAt(0); return code < 32 || code === 127; })).optional(),
   country_code: z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).nullable(),
   subdivision_code: z.string().trim().toUpperCase().regex(/^[A-Z]{2}-[A-Z0-9]{1,3}$/).nullable(),
   locale: locale.nullable(),

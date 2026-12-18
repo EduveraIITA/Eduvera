@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const institutionCalendarWeekStart = z.literal([0, 1, 2, 3, 4, 5, 6]);
 
-const label = z.string().trim().min(1).max(48).regex(/^[^\x00-\x1F\x7F]+$/).optional();
+const label = z.string().trim().min(1).max(48).refine(value => !Array.from(value).some(char => { const code = char.charCodeAt(0); return code < 32 || code === 127; })).optional();
 
 export const institutionEducationMode = z.enum(["school", "higher_education", "tutoring", "vocational", "other"]);
 export const institutionTerminology = z.strictObject({

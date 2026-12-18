@@ -78,7 +78,7 @@ describe.skipIf(!enabled)(
       expect(await owner.json(`${base}/availability?from=2030-03-03&until=2030-03-03`)).toMatchObject({ items: [expect.objectContaining({
         id: draft.id, local_date: "2030-03-02", timezone: "Pacific/Honolulu", starts_at: "2030-03-03T03:30:00.000Z",
       })] });
-      const { expected_venue_timezone: _omitted, ...oldBody } = body;
+      const { expected_venue_timezone: _omitted, ...oldBody } = body; void _omitted;
       const legacy = await owner.json<Result>(`${base}/sessions`, "POST", { ...oldBody, ...command(), label: "Legacy client draft" });
       expect(await owner.json(`${base}/sessions/${legacy.id}`)).toMatchObject({
         starts_at: "2030-03-03T03:30:00.000Z", timezone: null,

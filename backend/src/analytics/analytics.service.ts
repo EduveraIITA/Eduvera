@@ -58,7 +58,7 @@ export class AnalyticsService {
       const classIds = await campusClassIds(db, schoolId, campusId, context.today);
       const terms = await this.reportingPeriods(db, schoolId, context.today, classIds);
       return { school_id: schoolId, portal, campus_id: campusId, campuses,
-        teaching_periods: terms.map(({ attendance_threshold, ...period }) => period) };
+        teaching_periods: terms.map(({ attendance_threshold, ...period }) => { void attendance_threshold; return period; }) };
     });
   }
 
