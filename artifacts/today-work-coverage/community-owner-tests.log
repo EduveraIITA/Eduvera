@@ -1,0 +1,18 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/campus-dates.integration.test.ts (8 tests) 4543ms
+   ✓ source-owned member-wide informational campus dates > publishes historical plans, returns immutable retry results and records one atomic actor/journal/outcome without operational effects  337ms
+   ✓ source-owned member-wide informational campus dates > retains period association, correction/cancellation history and original retry results after the stream advances  338ms
+   ✓ source-owned member-wide informational campus dates > rejects tenant/period mismatches and invalid ranges without leaking or publishing partial records  338ms
+   ✓ source-owned member-wide informational campus dates > pages complete overlapping reads without truncating and does not show dates from unrelated months  2698ms
+ ✓ test/requests-fee-review-privacy.integration.test.ts (2 tests) 869ms
+   ✓ native Work privacy and deadline truth in isolated PostgreSQL > keeps the source creation time but excludes private notes and an overdue invoice's invented reviewer deadline  430ms
+   ✓ native Work privacy and deadline truth in isolated PostgreSQL > keeps published acknowledgements needed without recipient deadlines while retaining administrative policy review dates  437ms
+ ✓ test/community-workspace.integration.test.ts (1 test) 263ms
+ ✓ test/campus-events-browse.integration.test.ts (1 test) 277ms
+
+ Test Files  4 passed (4)
+      Tests  12 passed (12)
+   Start at  01:48:39
+   Duration  7.87s (transform 725ms, setup 0ms, collect 1.52s, tests 5.95s, environment 0ms, prepare 88ms)

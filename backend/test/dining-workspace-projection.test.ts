@@ -27,10 +27,10 @@ describe("Dining availability in the current responsible person's Today", () => 
     expect(diningTodayRecords({ items: [row], warnings: [] }, new Date(row.ends_at))).toEqual({ now: [], next: [] });
     expect(diningTodayRecords({ items: [{ ...row, state: "cancelled" }, { ...row, id: "ended", state: "ended" }], warnings: [] }, at)).toEqual({ now: [], next: [] });
   });
-  it("orders complete owned input before limiting the home projection and preserves date exceptions", () => {
+  it("orders complete owned input without truncating the daily projection and preserves date exceptions", () => {
     const items = Array.from({ length: 8 }, (_, index) => ({ ...row, id: `date-${index}`, label: `Meal ${index}`,
       starts_at: new Date(Date.parse("2026-10-25T09:00:00Z") + index * 60000).toISOString(), ends_at: "2026-10-25T13:00:00Z" }));
-    expect(diningTodayRecords({ items: items.reverse(), warnings: [] }, at).next.map(item => item.title)).toEqual(["Meal 0", "Meal 1", "Meal 2", "Meal 3", "Meal 4"]);
+    expect(diningTodayRecords({ items: items.reverse(), warnings: [] }, at).next.map(item => item.title)).toEqual(["Meal 0", "Meal 1", "Meal 2", "Meal 3", "Meal 4", "Meal 5", "Meal 6", "Meal 7"]);
     expect(diningTodayRecords({ items: [{ ...row, changed_for_date: true, state: "paused" }], warnings: [] }, at).now[0])
       .toMatchObject({ detail: "Community kitchen · Canteen · Paused · Changed for this date", tone: "attention" });
   });

@@ -220,6 +220,10 @@ suite("offline assessment and result lifecycle",()=>{
     const cycle=await service.createCycle(admin,schoolId,{term_id:termId,name:"Term 1 examinations",code:"T1",starts_on:day(now),ends_on:day(new Date(now.getTime()+7*86400000)),result_label:"Term result"});
     const assessment=await service.createAssessment(admin,schoolId,{cycle_id:cycle.id,class_section_id:classId,subject_id:subjectId,title:"English paper",assessment_kind:"exam",maximum_marks:80,weight_percent:30,scheduled_at:scheduledAt.toISOString(),duration_minutes:90,venue:"Hall",instructions:"Offline written paper",evidence_requirement:"optional",examiner_user_id:examiner.id,moderator_user_id:moderator.id,space_id:spaceId,invigilator_user_ids:[examiner.id]});
     assessmentId=assessment.id;
+    const actionsFor=async (actor:AuthUser, oversee=false) =>
+      (await service.workspaceActions(actor,schoolId,{oversee})).filter(item=>item.id===assessmentId || item.assessment_id===assessmentId);
+    expect(await actionsFor(admin)).toEqual([expect.objectContaining({action:"schedule",direction:"needs_me",revision:assessment.revision})]);
+    expect(await actionsFor(examiner)).toEqual([]);
     const offer=(await pool.query("SELECT id,revision FROM assessment_sitting_invigilators WHERE assessment_id=$1 AND user_id=$2",[assessmentId,examiner.id])).rows[0];
     invitationStatus.mockClear();
     const controller=new AssessmentsController(service,examOperations);
@@ -236,18 +240,30 @@ suite("offline assessment and result lifecycle",()=>{
     await examOperations.respondInvigilator(examiner,schoolId,assessmentId,offer.id,{command_id:randomUUID(),expected_revision:offer.revision,decision:"accepted",note:"Duty accepted"});
     let state=await service.action(admin,schoolId,assessmentId,"schedule",{expected_revision:assessment.revision,note:"Schedule confirmed"});
     const operation=await examOperations.detail(examiner,schoolId,assessmentId);
+    expect((await service.workspaceCalendar(guardian,schoolId,day(now),day(new Date(now.getTime()+86400000)),"UTC",studentId))
+      .find(item=>item.id===assessmentId)).toMatchObject({title:"English paper"});
+    expect(await actionsFor(examiner)).toContainEqual(expect.objectContaining({action:"start",kind:"exam_sitting",assessment_id:assessmentId}));
+    expect(await actionsFor(moderator)).toEqual([]);
     expect(operation.candidates).toEqual([expect.objectContaining({student_id:studentId,offering_id:null})]);
     const started=await examOperations.start(examiner,schoolId,assessmentId,{expected_revision:operation.sitting!.revision});
+    expect(await actionsFor(examiner)).toContainEqual(expect.objectContaining({action:"complete",revision:started.sitting.revision}));
     const attendance=await examOperations.recordAttendance(examiner,schoolId,assessmentId,{expected_revision:started.sitting.revision,records:[{student_id:studentId,status:"present",note:"Identity checked",expected_revision:1}]});
     expect(attendance.records).toEqual([expect.objectContaining({student_id:studentId,status:"present"})]);
     await examOperations.complete(examiner,schoolId,assessmentId,{expected_revision:attendance.sitting_revision});
     state=await service.action(admin,schoolId,assessmentId,"open-marking",{expected_revision:state.revision,note:"Paper completed"});
+    expect(await actionsFor(examiner)).toEqual([expect.objectContaining({action:"mark",revision:state.revision,direction:"needs_me"})]);
+    expect(await actionsFor(moderator)).toEqual([]);
     let detail=await service.detail(examiner,schoolId,assessmentId);expect(detail.results).toHaveLength(1);expect(detail.results[0]).toMatchObject({student_id:studentId,outcome:"unrecorded",first_name:"Learner",academic_roster_source:{kind:"physical_candidate"}});
     state=await service.recordResults(examiner,schoolId,assessmentId,{expected_assessment_revision:state.revision,results:[{result_id:(detail.results[0] as any).id,outcome:"scored",marks:64,grade:"A",feedback:"Clear written work",expected_revision:(detail.results[0] as any).revision,reason:"Initial marks entry"}]});
     state=await service.action(examiner,schoolId,assessmentId,"submit",{expected_revision:state.revision,note:"Register complete"});
+    expect(await actionsFor(examiner)).toEqual([expect.objectContaining({action:"await_moderation",direction:"waiting"})]);
+    expect(await actionsFor(moderator)).toEqual([expect.objectContaining({action:"moderate",revision:state.revision,direction:"needs_me"})]);
     await expect(service.action(examiner,schoolId,assessmentId,"approve",{expected_revision:state.revision,note:"Trying self approval"})).rejects.toThrow(/moderator|assessments\.moderate/i);
     state=await service.action(moderator,schoolId,assessmentId,"approve",{expected_revision:state.revision,note:"Checked against paper totals"});
+    expect(await actionsFor(admin)).toEqual([expect.objectContaining({action:"publish",revision:state.revision})]);
+    expect(await actionsFor(examiner)).toEqual([expect.objectContaining({action:"await_publication",direction:"waiting"})]);
     state=await service.action(admin,schoolId,assessmentId,"publish",{expected_revision:state.revision,note:"First moderated release"});expect(state.status).toBe("published");
+    for(const actor of [admin, examiner, moderator]) expect(await actionsFor(actor)).toEqual([]);
     const first=await service.familyResults(guardian,schoolId,studentId);expect(first.results[0]).toMatchObject({marks:"64.00",sequence:1,grade:"A",term_name:"Term 1",academic_year:"current"});
 
     detail=await service.detail(examiner,schoolId,assessmentId);

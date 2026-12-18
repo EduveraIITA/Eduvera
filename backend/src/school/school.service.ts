@@ -3818,7 +3818,7 @@ export class SchoolService {
         audienceUserIds: audience,
         payload: {
           action: "closure_created", starts_on: data.starts_on, ends_on: data.ends_on,
-          refresh: ["calendar", "day-plans", "student.home", "student.timetable", "parent.home", "parent.timetable", "teacher.home", "principal.home", "principal.timetable", "notifications", "attention"],
+          refresh: ["calendar", "day-plans", "student.home", "student.timetable", "parent.home", "parent.timetable", "teacher.home", "principal.home", "principal.timetable", "notifications", "attention", "workspace"],
         },
         idempotencyKey: `calendar:${request.requestId}:created:${rows[0]!.id}`,
         notificationUserIds: notify,
@@ -3948,7 +3948,7 @@ export class SchoolService {
         audienceUserIds: audience,
         payload: {
           action: "closure_removed", date,
-          refresh: ["calendar", "day-plans", "student.home", "student.timetable", "parent.home", "parent.timetable", "teacher.home", "principal.home", "principal.timetable", "notifications", "attention"],
+          refresh: ["calendar", "day-plans", "student.home", "student.timetable", "parent.home", "parent.timetable", "teacher.home", "principal.home", "principal.timetable", "notifications", "attention", "workspace"],
         },
         idempotencyKey: `calendar:${request.requestId}:removed:${current.id}`,
         notificationUserIds: notify,

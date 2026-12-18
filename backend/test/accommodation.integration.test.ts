@@ -153,6 +153,11 @@ describe.skipIf(!enabled)("Accommodation native DT and capacity", () => {
       expect((await f.accommodation.work(f.user, f.schoolId)).needs_me).toMatchObject([
         { stay_id: stay.id, action: "move_in", title: expect.any(String), detail: "Fictional hostel room" },
       ]);
+      const until=new Date(Date.parse(f.now)+7*86_400_000).toISOString().slice(0,10);
+      expect(await f.accommodation.workspaceSchedule(f.borrower,f.schoolId,until,"UTC",f.campusId)).toMatchObject([{id:stay.id,resident_label:null,actual_move_in_at:null}]);
+      expect(await f.accommodation.workspaceSchedule(f.user,f.schoolId,until,"UTC",f.campusId)).toMatchObject([{id:stay.id,resident_label:expect.any(String)}]);
+      expect(await f.accommodation.workspaceSchedule(f.user,f.schoolId,until,"UTC",randomUUID())).toEqual([]);
+
       expect(
         await action(f, stay.id, 2, "move_in", { observed_at: f.now }),
       ).toMatchObject({ revision: 3, actual_move_in_at: f.now });

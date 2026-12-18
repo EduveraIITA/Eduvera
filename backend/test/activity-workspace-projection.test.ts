@@ -9,7 +9,7 @@ import type { WorkspaceRepositorySnapshot } from "../src/workspace/workspace.con
 /** Only the source read results are substituted; no database or wall clock is used. */
 function projection(navigationOnly = false, registerExists = true) {
   const sourceRows: Record<string, unknown>[][] = [[{ record: navigationOnly, review: false, teach: false }], []];
-  if (navigationOnly && registerExists) sourceRows.push([{ id: "retained-register", occurrence_id: "current" }]);
+  if (navigationOnly) sourceRows.push([{ id: "current", register_id: registerExists ? "retained-register" : null }]);
   const db = new Kysely<Database>({ dialect: {
     createDriver: () => new DummyDriver(), createAdapter: () => new PostgresAdapter(),
     createIntrospector: database => new PostgresIntrospector(database), createQueryCompiler: () => new PostgresQueryCompiler(),
@@ -27,7 +27,7 @@ function projection(navigationOnly = false, registerExists = true) {
     occurrence("soon", "2027-01-01T16:30:00Z", "2027-01-02T00:30:00Z", "2027-01-01"),
   ];
   const planning = { ensureOccurrences: vi.fn().mockResolvedValue(upcoming), projectOccurrences: vi.fn().mockResolvedValue(upcoming) };
-  const attendance = { pendingActivityReviews: vi.fn().mockResolvedValue([]), ensureRegister: vi.fn() };
+  const attendance = { pendingActivityReviews: vi.fn().mockResolvedValue([]), pendingActivityRecording: vi.fn().mockResolvedValue([]), ensureRegister: vi.fn() };
   const identities = { resolveAccountEndpoint: vi.fn().mockResolvedValue({ acting: true, person_id: "person", agent_id: "agent" }) };
   const instance = new ActivityWorkspaceProjection(db as never, planning as never, attendance as never, identities as never);
   return { instance, planning, attendance, db };
@@ -44,7 +44,8 @@ describe("activity schedule facts in the shared Today projection", () => {
     const at = new Date("2026-12-31T17:00:00Z");
     try {
       const result = await instance.load({ id: "user" } as AuthUser, snapshot, at, "2026-12-31");
-      expect(planning.ensureOccurrences).toHaveBeenCalledWith("school", "2026-12-29", "2027-01-07", undefined, { source: "activity" });
+      expect(planning.projectOccurrences).toHaveBeenCalledWith("school", "2026-12-29", "2027-01-07", { source: "activity" });
+      expect(planning.ensureOccurrences).not.toHaveBeenCalled();
       expect(result.now).toEqual([expect.objectContaining({ id: "activity-occurrence:current", status_label: "Now",
         starts_at: "2026-12-31T16:30:00Z", ends_at: "2027-01-01T00:30:00Z", local_date: "2026-12-31",
         time_label: "Thu, Dec 31, 2026, 10:00 PM", href: "/areas/timetable/schedule?date=2026-12-31",

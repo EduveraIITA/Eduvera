@@ -15,6 +15,6 @@ import { FeeAuthorityService } from "./fee-authority.service.js";
     FeeAuthorityService,
     { provide: GOVERNANCE_DECISION_AUTHORITY_PORT, useExisting: GovernanceService },
   ],
-  exports: [GOVERNANCE_DECISION_AUTHORITY_PORT, FeeAuthorityService],
+  exports: [GOVERNANCE_DECISION_AUTHORITY_PORT, FeeAuthorityService, GovernanceService],
 })
 export class GovernanceModule {}

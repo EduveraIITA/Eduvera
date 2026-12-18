@@ -7,6 +7,94 @@ cleanup itself did not run product tests, change data, deploy code or certify a
 device. Use the [contract map](blueprint/README.md) for the owning requirements and
 the [implementation plan](blueprint/IMPLEMENTATION_PLAN.md) for current priorities.
 
+## Today and Work capability verification
+
+19 December 2026. This is the audit and acceptance evidence for the
+[personal campus briefing and operational work contract](blueprint/THATCAMPUS_OPERATING_EXPERIENCE.md#5-today).
+Today uses real connected activity and dates in the selected campus clock, plus a
+small exact subset of current Work priorities. Work contains the full currently
+eligible action queue, waiting and actual recent outcomes with source links and
+filters. Areas expose authorized capabilities; More exposes setup and account tools.
+
+### Capability audit
+
+| Capability | Existing source and stabilization | Verified scope |
+| --- | --- | --- |
+| Timetable, Daily Plan and teaching | Exact teacher/learner/dependent effective schedule; eight civil days, no duplicate weekly periods or five-record truncation; authorized institution timetable overview | Multi-day 18-period fixture, current class, campus and department appointments, closures, revocation, no new register |
+| Activities and attendance | Read-only current activities, participant and guardian linkage; existing daily/session register duties; exact recording and independent review work | Published, cancelled, overnight, pending and finalized activity states; source review handoff, campus deadlines |
+| Assignments, academic offerings and electives | Existing exact learner submission, revision, reviewer and waiting queues; approved elective and finance-review handoffs | Ordinary HTTP assignment lifecycle and exact Work disappearance; privacy and no duplicate source action |
+| Assessments and exams | Native owning assessment calendar, marking, moderation, publish, exam readiness and sitting; retained invigilation offers | Assigned examiner, independent moderation, school publication, published family calendar, authorized campus routes |
+| Academic reports and feedback | Owner batch review, independent publication, incomplete evidence, remarks and generator waiting; exact teaching feedback response | Owner transitions and retired work; student and guardian current eligibility and deadline |
+| Events, Calendar and announcements | Exact live invitation/consent/duty Work; published event/session, important date and closures agenda; actual addressed notice responses including staff without publishing rights; unread informational context | Exact recipient and family relationship, follow-up, expiry, cancellation and scope; ordinary UI acknowledgement recorded |
+| Resources and borrowing | Existing question/reply; actual outstanding borrower return and named custodian waiting | Partial/full return, multiple campus and exact owner checks; separate borrower and custodian UI detail/form |
+| Repairs and facilities | Existing native acceptance, progress, check, waiting and verified closure | Preserved exact owner actions/urgency and verified completion; no duplicate legacy projection |
+| Dining and accommodation | Existing source-owned issue, service, offer, move, return and review; full dining horizon and dated stay transitions | No cap, exact availability and civil time, actual move context, room campus, residents and coordinators |
+| In & Out, visits and transport | Existing gate approvals/visit questions; new confirmed visitor/manager schedules, exact family movement, collector duties, departure plan exceptions, pickup/return, waiting and reconciliations | Registered and shared access, revoke, role privacy, exact campus where recorded, no invented location |
+| Student care and staff operations | Existing assigned case Work, leave review and coverage offers; opaque authorized care recovery and own approved leave context | Non-owner exclusion, protected care count, actual leave and scope |
+| Governance and fees | Existing exact policy acknowledgement, regulatory review, private native payment/arrangement review and waiting; completed policy response | Current policy/profile authority and family finance isolation, actual acknowledgement and resolution |
+| People, organization, campus setup, catalogue, virtual campus, insights, files, account and settings | Authorized domain navigation remains available; only existing source-owned unresolved obligations contribute to Work | No synthetic tasks for static configuration, browsing, or analytics; no new source simulation or Assistant capability |
+
+Current native work owns actionable records and does not mutate state during a
+workspace GET. Unlocated institutional facts stay institution-wide rather than being
+assigned an invented branch. Where Core reaches its 500-row operating-day source
+limit the workspace indicates incomplete coverage. Completed currently presents
+recent recorded repair verification and notice/policy acknowledgement outcome
+sources; detailed histories of other domain actions remain in their owning screens.
+Fees, Assistant and Simulation preserve current availability restrictions; this work
+adds no features to the paused capabilities.
+
+### Fresh acceptance evidence
+
+- [Before screenshots](../artifacts/today-work-coverage/before/contact-sheet.png) and
+  [baseline receipts](../artifacts/today-work-coverage/before/baseline.json) are from
+  the prior hosted **synthetic** coaching fixture, with read-only sessions.
+- [After mobile](../artifacts/today-work-coverage/after/contact-sheet-mobile.png) and
+  [after desktop](../artifacts/today-work-coverage/after/contact-sheet-desktop.png)
+  show the compiled current app on an isolated local restored synthetic database.
+  The eight accounts cover director, teacher, student, guardian, administration,
+  operations, reception and counselling at 393×852 and 1280×800. Each authenticated
+  manifest retained the exact actor/institution, priority identities, full eligible
+  schedule and complete coverage without unexpected origins, runtime/API errors or
+  horizontal overflow. The [real browser receipt](../artifacts/today-work-coverage/after/after.json)
+  records the checks and actual UI acknowledgement, which removed the exact item from
+  Work and appeared as Completed. [Rendered control verification](../artifacts/today-work-coverage/after/controls-verified.json)
+  exercised search, Area, priority, due/added date, Waiting and agenda expansion.
+  [Borrower and custodian detail checks](../artifacts/today-work-coverage/after/return-actions-verified.json)
+  verify role-specific actions without recording a physical return.
+- [Core composition](../artifacts/today-work-coverage/core-projection-tests.log)
+  passed 85 tests; [dining projection](../artifacts/today-work-coverage/dining-projection-tests.log)
+  passed four distinct tests plus the rerun manifest suite. [Academic owners](../artifacts/today-work-coverage/academic-owner-tests.log)
+  passed 57 (1 conditional Simulation skip). [Operations owners](../artifacts/today-work-coverage/operations-owner-tests.log)
+  passed 86 (3 conditional Simulation skips), with [two extra focused checks](../artifacts/today-work-coverage/operations-final-focused.log)
+  including a registered visit. [Community owners](../artifacts/today-work-coverage/community-owner-tests.log)
+  passed 12, and [mapping checks](../artifacts/today-work-coverage/community-mapping-tests.log)
+  passed 5. [Authenticated HTTP](../artifacts/today-work-coverage/authenticated-http-tests.log)
+  passed 32 across six suites; the conditional policy world check stays skipped.
+  [Private assignment and finance handoffs](../artifacts/today-work-coverage/handoff-http-first-run.log)
+  passed five more tests. A stale independent reviewer harness initially refused
+  startup on an unreviewed lifecycle hook; migrating the test to the existing
+  common isolated AppModule harness retained the guard and [passed the actual
+  review handoff](../artifacts/today-work-coverage/activity-review-http-tests.log).
+- [Mobile tests](../artifacts/today-work-coverage/mobile-tests.log) passed 2,443,
+  [shared context and parser tests](../artifacts/today-work-coverage/mobile-focused-tests.log)
+  passed 18 (included in the total). Backend and mobile typechecks, the reviewed
+  conformance gate, backend build and [web export](../artifacts/today-work-coverage/web-build.log)
+  passed. The existing isolated local preview on `http://localhost:8082` was refreshed
+  and returned HTTP 200; the unauthenticated workspace endpoint returned its expected 401.
+  [Authenticated preview health](../artifacts/today-work-coverage/preview-health.json)
+  verified the current manifest and exact priority schema on port 8082.
+- The candidate branch based on the deployed customer source also passed
+  [2,436 mobile tests](../artifacts/today-work-coverage/branch-mobile-tests.log),
+  both typechecks and the [reviewed backend build gate](../artifacts/today-work-coverage/branch-build.log).
+  The local sales-enabled source includes seven additional mobile tests.
+
+The browser role matrix uses fictional coaching data, additional owner fixtures
+exercise school/class and institution-wide roles with campus, family and privacy
+boundaries. Hardware iOS/Android and synthetic school/university full role tours
+are separate acceptance activities. No production deployment or database mutation
+was made in this round.
+
+
 ## Sales demonstration fixture: Aaroh Learning Centre
 
 A separate, writable coaching-centre demo uses its own Cloud Run service, dedicated PostgreSQL instance, database, SQL roles and file bucket. No real institution or customer data is copied. The

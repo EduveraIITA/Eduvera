@@ -159,6 +159,21 @@ describe.runIf(enabled)('Residential outings', () => {
     expect((await sql`SELECT revision FROM residential_outing_receipts WHERE outing_id=${submitted.id}::uuid`.execute(db)).rows).toHaveLength(2);
   }, 30_000);
 
+  it('includes only the exact family and decision-owner outing, then exposes native pickup preparation',async()=>{
+    const {f,service,school,moveIn,input,core}=await fixture();
+    await moveIn();
+    const outing=await service.request(f.guardian,school,input);
+    expect(await service.workspaceObligations(f.guardian,school)).toMatchObject([{id:outing.id,state:'submitted',family:true}]);
+    expect(await service.workspaceObligations(f.owner,school)).toMatchObject([{id:outing.id,state:'submitted',family:false}]);
+    expect(await service.workspaceObligations(f.otherTeacher,school)).toEqual([]);
+    expect(await service.workspaceObligations(f.owner,school,randomUUID())).toEqual([]);
+    await service.decide(f.owner,school,outing.id,{command_id:randomUUID(),expected_revision:1,decision:'approve',note:'Confirmed outing'});
+    const events=new SchoolEventService(db,core);
+    const departure=new DepartureCoordinationService(db,events,new TransportDutyModelBridgeService(new GovernanceService(db,events,core),core));
+    expect(await service.workspaceObligations(f.owner,school)).toMatchObject([{id:outing.id,state:'approved',family:false}]);
+    expect((await departure.workspaceMovement(f.owner,school,f.date,input.return_by.slice(0,10),'UTC')).pickups).toMatchObject([{id:outing.id,disposition:'prepare'}]);
+  },30_000);
+
   it('rechecks collection authority at approval and allows the exact guardian to withdraw', async () => {
     const { f, service, school, moveIn, input, authority } = await fixture();
     await moveIn();

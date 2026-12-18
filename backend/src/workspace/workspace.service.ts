@@ -28,6 +28,8 @@ import {
   type RelationshipAreaProjection,
   type ResponsibilityAssignmentProjection,
   type WorkspaceArea,
+  type WorkspaceDomainContribution,
+  type WorkspaceContributionContext,
   type WorkspaceMoreGroup,
   type WorkspaceRecord,
   type WorkspaceRepositorySnapshot,
@@ -49,7 +51,10 @@ import { FacilitiesService } from "../facilities/facilities.service.js";
 import { AccommodationService } from "../facilities/accommodation/accommodation.service.js";
 import { DiningService } from "../dining/dining.service.js";
 import { diningTodayRecords } from "./dining-workspace.projection.js";
-import { upcomingWorkspaceRecords } from "./upcoming-workspace.projection.js";
+import { applyWorkDeadline, recentWorkspaceOutcomes, todayPriorityIds, workspaceAgenda, workspaceHorizon } from "./personal-workspace.projection.js";
+import { AcademicWorkspaceContribution } from "./academic-workspace.contribution.js";
+import { OperationsWorkspaceContribution } from "./operations-workspace.contribution.js";
+import { CommunityWorkspaceContribution } from "./community-workspace.contribution.js";
 import { FeeAuthorityService } from "../governance/fee-authority.service.js";
 import { WorkspaceProjectionReads } from "./workspace-projection-reads.js";
 import { VisitSharingService } from "../gate/visit-sharing.service.js";
@@ -326,8 +331,9 @@ export function mergeWorkItems(
     result.push(item);
   }
   const rank = { critical: 0, overdue: 1, due_soon: 2, normal: 3 } as const;
+  const deadline = (item: WorkspaceWorkRecord) => item.due_at && Number.isFinite(Date.parse(item.due_at)) ? Date.parse(item.due_at) : Number.POSITIVE_INFINITY;
   return result.sort((left, right) => rank[left.urgency] - rank[right.urgency]
-    || left.title.localeCompare(right.title));
+    || deadline(left) - deadline(right) || left.title.localeCompare(right.title) || left.id.localeCompare(right.id));
 }
 
 function waitingWork(item: StaffLeaveWaitingRecord, timeZone: string): WorkspaceWorkRecord {
@@ -416,7 +422,7 @@ function scheduledResponsibilities(assignments: readonly ResponsibilityAssignmen
       if (item) next.push(item);
     }
   }
-  return { now: now.slice(0, 5), next: next.slice(0, 5) };
+  return { now, next };
 }
 
 function occurrenceTime(value: Date | string, timeZone: string): string {
@@ -527,12 +533,10 @@ function operatingDayRecords(
 
   const now = candidates.filter((candidate) => candidate.starts <= at.getTime() && candidate.ends > at.getTime())
     .sort((left, right) => left.starts - right.starts || left.record.title.localeCompare(right.record.title))
-    .slice(0, 5).map((candidate) => candidate.record);
+    .map((candidate) => candidate.record);
   const upcoming = candidates.filter((candidate) => candidate.starts > at.getTime())
     .sort((left, right) => left.starts - right.starts || left.record.title.localeCompare(right.record.title));
-  const firstUpcoming = upcoming[0]?.starts ?? null;
-  const next = upcoming.filter((candidate) => firstUpcoming !== null && candidate.starts === firstUpcoming)
-    .slice(0, 5).map((candidate) => candidate.record);
+  const next = upcoming.map((candidate) => candidate.record);
   return { now, next, representedAssignments };
 }
 
@@ -565,7 +569,7 @@ interface WorkspaceAreaDiscovery {
 function areas(snapshot: WorkspaceRepositorySnapshot, workItems: readonly WorkspaceWorkRecord[], {
   hasExistingFinanceAuthority, assignmentDiscovery, financeDiscovery, resourcesDiscovery, facilitiesDiscovery, accommodationDiscovery,
   diningDiscovery, staffDiscovery, visitsDiscovery, careDiscovery, assessmentDiscovery, departureDiscovery,
-}: WorkspaceAreaDiscovery): WorkspaceArea[] {
+}: WorkspaceAreaDiscovery, ownedSurfaces: NonNullable<WorkspaceDomainContribution["surfaces"]> = []): WorkspaceArea[] {
   const definitions = allWorkspaceAreaDefinitions();
   const accumulators = new Map<string, AreaAccumulator>();
   const surfaceContributions = (
@@ -986,6 +990,9 @@ function areas(snapshot: WorkspaceRepositorySnapshot, workItems: readonly Worksp
   if (snapshot.membership_roles.length && !accumulators.has("calendar")) add("calendar", "campus_dates.published", [], null, [{
     key: "assigned", label: "Campus dates", description: "Published important dates for campus members", href: "/areas/calendar?surface=assigned",
   }]);
+  for (const contribution of ownedSurfaces) {
+    add(contribution.area, contribution.capability, contribution.scopes, null, [contribution.surface]);
+  }
   for (const item of workItems) {
     if (item.direction === "waiting") continue;
     const path = new URL(item.href, "https://thatcampus.invalid").pathname;
@@ -1193,6 +1200,9 @@ export class WorkspaceService {
     @Optional() private readonly assessments?: AssessmentsService,
     @Optional() private readonly gate?: GateService,
     @Optional() private readonly departure?: DepartureCoordinationService,
+    @Optional() private readonly academicContribution?: AcademicWorkspaceContribution,
+    @Optional() private readonly operationsContribution?: OperationsWorkspaceContribution,
+    @Optional() private readonly communityContribution?: CommunityWorkspaceContribution,
   ) {}
 
   /** Reuse the domain owners' current capability projections without loading operational queues. */
@@ -1285,6 +1295,21 @@ export class WorkspaceService {
       : { assignments: [], now: [], next: [], work: [] };
     const snapshot = { ...sourceSnapshot, assignments: [...sourceSnapshot.assignments, ...activity.assignments] };
     const discoveryRead = this.workspaceDiscovery(user, sourceSnapshot, at);
+    const contributionContext: WorkspaceContributionContext = {
+      user, snapshot, at, localDate, timeZone: operatingTimeZone,
+      ...(campusId ? { campusId } : {}), ...(options.navigationOnly === undefined ? {} : { navigationOnly: options.navigationOnly }),
+    };
+    const contributors = [
+      { name: "Academic activity", owner: limited ? undefined : this.academicContribution },
+      // The operations owner has an explicit assigned-work visitor path and
+      // rejects other sources for a limited account.
+      { name: "Campus operations", owner: this.operationsContribution },
+      { name: "Campus updates and events", owner: limited ? undefined : this.communityContribution },
+    ].filter(entry => entry.owner !== undefined);
+    // These services own their current authorization and source state. A failed
+    // supplementary read makes the composition explicitly partial, never a false
+    // empty/complete queue. Keep the shared leaf transaction budget intact.
+    const contributionsRead = Promise.allSettled(contributors.map(entry => this.projectionReads.run(() => entry.owner!.load(contributionContext))));
     const electiveCandidates: ElectiveFinanceWorkCandidate[] = snapshot.messages.flatMap(message => {
       if (message.source_domain !== "learning_elective" || message.reaction_kind !== "elective_finance_review") return [];
       const payload = object(message.payload), id = text(payload.elective_change_id), revision = integer(payload.revision);
@@ -1327,7 +1352,7 @@ export class WorkspaceService {
       this.projectionReads.run(() => this.facilities?.recentVerifiedWork ? this.facilities.recentVerifiedWork(user, schoolId, campusScope) : []),
     ]);
     const diningAvailability = !limited && this.dining
-      ? await this.dining.ownedAvailability(user, schoolId, { from: localDate, until: localDate }, operatingTimeZone)
+      ? await this.dining.ownedAvailability(user, schoolId, { from: localDate, until: workspaceHorizon(localDate) }, operatingTimeZone)
       : { items: [], warnings: [] };
     nativeSources.push(`dining-availability:${JSON.stringify({ items: diningAvailability.items.map(item => ({
       id: item.id, source_id: item.source_id, source_revision: item.source_revision,
@@ -1357,7 +1382,24 @@ export class WorkspaceService {
         assignments: snapshot.assignments,
       } satisfies WorkspaceRequestContext)
       : [];
-    const incoming = [...messageWork, ...domainRequests.map((item) => requestWork(item, at, snapshot.institution.timezone)), ...activity.work,
+    const contributionsResults = await contributionsRead;
+    const contributions: WorkspaceDomainContribution[] = [];
+    const successful = new Set(contributors.map(entry => entry.owner).filter((_, index) => contributionsResults[index]?.status === "fulfilled"));
+    const limitations: string[] = [];
+    contributionsResults.forEach((result, index) => {
+      if (result.status === "fulfilled") {
+        contributions.push(result.value);
+        limitations.push(...(result.value.limitations ?? []));
+      } else limitations.push(`${contributors[index]!.name} could not be refreshed.`);
+    });
+    const additionalWork = contributions.flatMap(contribution => contribution.work);
+    const sourceRequests = domainRequests.filter(item =>
+      !(successful.has(this.communityContribution) && (item.kind === "notice_response" || item.kind === "notice_exception"))
+      && !(successful.has(this.operationsContribution) && !limitations.some(limit => limit.includes("Transport and departure")) && ["departure_change", "transport_assignment", "collector_duty_gap", "departure_plan_exception"].includes(item.kind))
+      && !(successful.has(this.academicContribution) && ["assessment_work", "assessment_moderation", "assessment_publish", "report_card_review", "teacher_feedback"].includes(item.kind))
+      && !(this.nativeFeeReviews && item.kind === "fee_review"));
+    const incoming = [...messageWork, ...sourceRequests.map((item) => requestWork(item, at, snapshot.institution.timezone)), ...activity.work,
+      ...additionalWork.filter(item => item.direction !== "waiting"),
       ...assignments.filter(item => item.stream === "needs_me").map(item => assignmentWork(item, at, snapshot.institution.timezone)),
       ...arrangements.needs_me.map(item => financeArrangementWork(item, "needs_me", at, snapshot.institution.timezone)),
       ...nativeReviews.needs_me.map(item => nativeFeeReviewWork(item, "needs_me")),
@@ -1377,8 +1419,8 @@ export class WorkspaceService {
       ? { ...item, source: { ...item.source, revision: reviewable.get(item.source.id)!.revision } } : item);
     const waiting = !limited && this.staffLeave ? await this.staffLeave.waiting(user, schoolId, at) : [];
     const workItems = mergeWorkItems(
-      permittedIncoming,
-      [...waiting.map(item => waitingWork(item, snapshot.institution.timezone)),
+      permittedIncoming.map(item => applyWorkDeadline(item, at)),
+      [...additionalWork.filter(item => item.direction === "waiting"), ...waiting.map(item => waitingWork(item, snapshot.institution.timezone)),
         ...assignments.filter(item => item.stream === "waiting").map(item => assignmentWork(item, at, snapshot.institution.timezone)),
         ...arrangements.waiting.map(item => financeArrangementWork(item, "waiting", at, snapshot.institution.timezone)),
         ...nativeReviews.waiting.map(item => nativeFeeReviewWork(item, "waiting")),
@@ -1391,16 +1433,11 @@ export class WorkspaceService {
       snapshot.environment_namespace_id,
     );
     const needsMe = workItems.filter(item => item.direction !== "waiting");
-    const viewWindow = !limited ? await this.repository.operatingDayWindow(localDate, operatingTimeZone, snapshot.institution.timezone) : null;
-    const [retainedDay, legacyDays] = await Promise.all([
-      viewWindow && this.temporal
-        ? this.temporal.listOperatingDay({ school_id: schoolId, date: localDate, recorded_as_of: reading.iso_instant,
-          overlap: { starts_at: viewWindow.starts_at.toISOString(), ends_at: viewWindow.ends_at.toISOString() } })
-        : [],
-      viewWindow ? Promise.all(viewWindow.legacy_dates.map(date => this.projectionReads.run(() =>
-        this.repository.legacyAcademicDay(snapshot, user.id, date, at, viewWindow.ends_at)))) : [],
-    ]);
-    const legacyDay = legacyDays.flat();
+    const academicTimeline = limited ? { retainedDay: [], legacyDay: [], limitations: [] }
+      : await this.repository.academicTimeline(snapshot, user.id, localDate, operatingTimeZone, at, this.temporal,
+        operation => this.projectionReads.run(operation));
+    limitations.push(...academicTimeline.limitations);
+    const { retainedDay, legacyDay } = academicTimeline;
     const academicPeriod = (row: CampusOperatingDayOccurrence | LegacyAcademicOccurrence) =>
       `${row.occurrence_date}:${row.class_domain_id}:${row.period_number}`;
     const retainedAcademic = new Set(retainedDay.filter(row => row.source_domain === "timetable" || row.source_domain === "day_plan").map(academicPeriod));
@@ -1438,8 +1475,16 @@ export class WorkspaceService {
     }).format(at);
     const relatedClasses = new Map(snapshot.relationships.flatMap(item => item.class_section_id && item.class_label
       ? [[item.class_section_id, item.class_label] as const] : []));
-    const completed = recentRepairs.map(facilitiesVerifiedWork);
-    const revision = manifestRevision(snapshot, workItems, [...nativeSources, JSON.stringify(completed), ...(campusView ? [JSON.stringify([campusId, campusView, operatingTimeZone, localDate])] : [])]);
+    const completed = recentWorkspaceOutcomes([...recentRepairs.map(facilitiesVerifiedWork), ...contributions.flatMap(contribution => contribution.completed ?? [])]);
+    const now = workspaceAgenda([...domainSchedule.now, ...activity.now, ...diningSchedule.now, ...scheduled.now,
+      ...contributions.flatMap(contribution => contribution.now)], operatingTimeZone);
+    const ongoingIds = new Set(now.map(item => item.id));
+    const next = workspaceAgenda([...domainSchedule.next, ...activity.next, ...diningSchedule.next, ...scheduled.next,
+      ...contributions.flatMap(contribution => contribution.next)].filter(item => !ongoingIds.has(item.id)), operatingTimeZone);
+    const priorityIds = todayPriorityIds(workItems, localDate, operatingTimeZone);
+    const sourceSurfaces = contributions.flatMap(contribution => contribution.surfaces ?? []);
+    const coverage = limitations.length ? "partial" as const : "complete" as const;
+    const revision = manifestRevision(snapshot, workItems, [...nativeSources, JSON.stringify([now, next, completed, sourceSurfaces, limitations]), ...(campusView ? [JSON.stringify([campusId, campusView, operatingTimeZone, localDate])] : [])]);
 
     const more = moreGroups(snapshot, environmentView).filter(group => !limited || group.key === 'account');
     // Older clients still consume the detailed setup catalogue. The grouped
@@ -1472,13 +1517,18 @@ export class WorkspaceService {
           : { kind: "live" as const, namespace_id: environmentView.namespace_id },
       },
       today: {
-        now: [...domainSchedule.now, ...activity.now, ...diningSchedule.now, ...scheduled.now].slice(0, 5),
+        now,
+        // Kept as the legacy all-open-work summary for installed clients. The
+        // current daily view uses exact priority_ids and the full agenda below.
         attention: { total: needsMe.length, overdue, due_soon: dueSoon },
-        next: upcomingWorkspaceRecords([...domainSchedule.next, ...activity.next, ...diningSchedule.next, ...scheduled.next]).slice(0, 5),
+        priority_ids: priorityIds,
+        next,
+        horizon_until: workspaceHorizon(localDate),
+        limitations,
         completed_automatically: completed,
       },
-      work: { total: workItems.length, counts: { needs_me: needsMe.length, waiting: workItems.length - needsMe.length }, coverage: "complete" as const, items: workItems },
-      areas: areas(snapshot, workItems, discovery).filter(area => !limited || area.key === 'facilities' || area.key === 'in-out'),
+      work: { total: workItems.length, counts: { needs_me: needsMe.length, waiting: workItems.length - needsMe.length }, coverage, limitations, items: workItems, completed },
+      areas: areas(snapshot, workItems, discovery, sourceSurfaces).filter(area => !limited || area.key === 'facilities' || area.key === 'in-out'),
       more: {
         groups: more,
         // Compatibility fields remain until every deployed client reads grouped

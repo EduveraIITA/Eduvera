@@ -1,0 +1,79 @@
+import "reflect-metadata";
+import { randomUUID } from "node:crypto";
+import { sql } from "kysely";
+import { afterAll, describe, expect, it } from "vitest";
+import { DatabaseService } from "../src/database/database.service.js";
+import { NoticesService } from "../src/notices/notices.service.js";
+import { institutionLocalDate } from "../src/institution-activation/progressive-setup.contracts.js";
+import type { AuthenticatedRequest, AuthUser } from "../src/common/request.js";
+import { createClassPracticeFixture } from "./class-practice.test-support.js";
+import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
+
+const isolated = process.env.TEST_DATABASE_ISOLATED === "true";
+if (isolated) requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL);
+let db: DatabaseService;
+afterAll(async()=>{ await db?.destroy(); });
+
+function request(authUser: AuthUser): AuthenticatedRequest {
+  return { authUser,requestId:randomUUID(),ip:"127.0.0.1" } as AuthenticatedRequest;
+}
+
+describe.skipIf(!isolated)("Community Workspace owner reads",()=>{
+  it("exposes exact personal announcement obligations, completion, information and follow-up",async()=>{
+    db = new DatabaseService();
+    const f = await createClassPracticeFixture(db);
+    const notices = new NoticesService(db,f.events), schoolId = f.schoolId;
+    const zone = "Asia/Kolkata", today = institutionLocalDate(zone,new Date());
+    const read = (actor:AuthUser) => notices.workspaceSources(actor,schoolId,today,zone,false);
+    const publish = async (responseMode:"acknowledgement"|"information",audience:"school_staff"|"school_guardians")=>{
+      const draft = await notices.create(request(f.owner),{ school_id:schoolId,idempotency_key:randomUUID(),
+        title: `Fixture ${responseMode} ${audience}`,body:"Private announcement body for the exact audience.",
+        response_mode:responseMode,response_options:[],priority:"normal",due_at:responseMode==="information"?null:new Date(Date.now()+86_400_000).toISOString(),
+        audiences:[{kind:audience}] });
+      return notices.publish(request(f.owner),draft.id,{ expected_revision:draft.revision,idempotency_key:randomUUID() });
+    };
+
+    const tomorrow=institutionLocalDate(zone,new Date(Date.now()+86_400_000));
+    const closure = await db.insertInto("school_calendar_days").values({
+      school_id:schoolId,date:tomorrow,label:"Fictional closure",is_instructional:false,kind:"local_holiday",
+    }).returning("id").executeTakeFirstOrThrow();
+    expect(await f.school.calendarDays(f.guardian,{school_id:schoolId,from:today,to:tomorrow})).toMatchObject([
+      {id:closure.id,label:"Fictional closure",date:tomorrow,is_instructional:false},
+    ]);
+
+    // OtherTeacher has no class communication assignment. The direct receipt
+    // remains accessible with their staff membership alone.
+    const staffNotice = await publish("acknowledgement","school_staff");
+    const staff = f.otherTeacher;
+    const own = (await read(staff)).items.find(item=>item.notice_id===staffNotice.id);
+    expect(own).toMatchObject({kind:"response",recipient_role:"staff"});
+    expect((await read(f.owner)).items).toContainEqual(expect.objectContaining({notice_id:staffNotice.id,kind:"response"}));
+    expect((await read(f.guardian)).items).not.toContainEqual(expect.objectContaining({notice_id:staffNotice.id}));
+    expect((await read(staff)).direct_updates).toBe(true);
+    expect(JSON.stringify(own)).not.toContain("Private announcement body");
+    const opened = await notices.open(request(staff),staffNotice.id,{});
+    expect((await read(staff)).items).toContainEqual(expect.objectContaining({recipient_id:own!.recipient_id,kind:"response"}));
+    await notices.respond(request(staff),staffNotice.id,{ expected_revision:opened.revision,idempotency_key:randomUUID() });
+    expect(await read(staff)).toMatchObject({direct_updates:true,items:[expect.objectContaining({recipient_id:own!.recipient_id,kind:"completed"})]});
+
+    const info = await publish("information","school_staff");
+    expect((await read(staff)).items).toContainEqual(expect.objectContaining({notice_id:info.id,kind:"information"}));
+    await notices.open(request(staff),info.id,{});
+    expect((await read(staff)).items).not.toContainEqual(expect.objectContaining({notice_id:info.id}));
+
+    const family = await publish("acknowledgement","school_guardians");
+    const parent = await read(f.guardian);
+    expect(parent.items).toContainEqual(expect.objectContaining({notice_id:family.id,student_id:f.learner.id,kind:"response"}));
+    expect(parent.items).not.toContainEqual(expect.objectContaining({notice_id:family.id,student_id:f.secondLearner.id}));
+    // Expiry is arranged only on this disposable synthetic notice. The owner
+    // prohibits submission after the deadline; Work must match that rule.
+    await sql`UPDATE school_notices SET due_at=now()-interval '1 minute' WHERE id=${family.id}::uuid`.execute(db);
+    expect((await read(f.guardian)).items).not.toContainEqual(expect.objectContaining({notice_id:family.id,kind:"response"}));
+    expect((await read(f.owner)).items).toContainEqual(expect.objectContaining({notice_id:family.id,kind:"follow_up",overdue_responses:expect.any(Number)}));
+    expect((await read(staff)).items).not.toContainEqual(expect.objectContaining({notice_id:family.id,kind:"follow_up"}));
+
+    await db.updateTable("school_memberships").set({is_active:false}).where("school_id","=",schoolId).where("user_id","=",staff.id).execute();
+    expect(await read(staff)).toEqual({items:[],direct_updates:false});
+    expect(await notices.workspaceSources({...f.owner,active_school_id:randomUUID()},schoolId,today,zone,false)).toEqual({items:[],direct_updates:false});
+  },30_000);
+});

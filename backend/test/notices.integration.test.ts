@@ -7,6 +7,7 @@ import { NoticesService } from "../src/notices/notices.service.js";
 import { RequestsService } from "../src/requests/requests.service.js";
 import { SchoolEventService } from "../src/school/school-event.service.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
+import { institutionLocalDate } from "../src/institution-activation/progressive-setup.contracts.js";
 import { financeArrangementServices } from "./finance-arrangements.test-support.js";
 
 const isolated = process.env.TEST_DATABASE_ISOLATED === "true";
@@ -139,6 +140,9 @@ suite("School notices and response tracking", () => {
     [draft.id, parent.authUser.id, studentId])).rows[0];
     expect(sibling).toBeTruthy();
 
+    const localDate = institutionLocalDate("Asia/Kolkata",new Date());
+    expect((await notices.workspaceSources(parent.authUser,schoolId,localDate,"Asia/Kolkata",false)).items)
+      .toContainEqual(expect.objectContaining({ notice_id:draft.id,recipient_id:recipient.id,student_id:studentId,kind:"response" }));
     const opened = await notices.open(parent, draft.id, { student_id: studentId });
     expect(opened).toMatchObject({ last_seen_notice_revision: published.revision });
     const openedAgain = await notices.open(parent, draft.id, { student_id: studentId });
@@ -165,6 +169,9 @@ suite("School notices and response tracking", () => {
     const response = { expected_revision: opened.revision, response_value: "Yes", student_id: studentId, idempotency_key: randomUUID() };
     await notices.respond(parent, draft.id, response);
     expect((await notices.respond(parent, draft.id, response)).response_value).toBe("Yes");
+    const workspace = await notices.workspaceSources(parent.authUser,schoolId,localDate,"Asia/Kolkata",false);
+    expect(workspace.items).toContainEqual(expect.objectContaining({ recipient_id:recipient.id,kind:"completed" }));
+    expect(workspace.items).toContainEqual(expect.objectContaining({ recipient_id:sibling.id,kind:"response" }));
     expect((await notices.list(parent.authUser, { portal: "parent", student_id: studentId })).results
       .find((row) => row.id === draft.id)?.attention_reasons).toEqual([]);
     expect((await requests.inbox(parent.authUser, { portal: "parent", student_id: studentId })).items)
@@ -325,6 +332,11 @@ suite("School notices and response tracking", () => {
     const row = (await notices.list(parent.authUser, { portal: "parent", student_id: studentId })).results
       .find((candidate) => candidate.id === draft.id);
     expect(row?.attention_reasons).toEqual(["unread", "response_overdue"]);
+    const localDate = institutionLocalDate("Asia/Kolkata",new Date());
+    expect((await notices.workspaceSources(parent.authUser,schoolId,localDate,"Asia/Kolkata",false)).items)
+      .not.toContainEqual(expect.objectContaining({ notice_id:draft.id,kind:"response" }));
+    expect((await notices.workspaceSources(admin.authUser,schoolId,localDate,"Asia/Kolkata",false)).items)
+      .toContainEqual(expect.objectContaining({ notice_id:draft.id,kind:"follow_up",overdue_responses:expect.any(Number) }));
   });
 
   it("raises a new revision-aware cancellation signal and reconciles only the exact bell", async () => {

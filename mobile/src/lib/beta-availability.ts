@@ -38,12 +38,14 @@ export function betaWorkspace(manifest: WorkspaceManifest): WorkspaceManifest {
     },
     work: {
       ...manifest.work, items, total: count(manifest.work.total, removed.length),
+      ...(manifest.work.completed ? { completed: manifest.work.completed.filter(visible) } : {}),
       ...(manifest.work.counts ? { counts: {
         needs_me: count(manifest.work.counts.needs_me, needs.length), waiting: count(manifest.work.counts.waiting, waiting),
       } } : {}),
     },
     today: {
       ...manifest.today, now: manifest.today.now.filter(visible), next: manifest.today.next.filter(visible),
+      ...(manifest.today.priority_ids ? { priority_ids: manifest.today.priority_ids.filter(id => items.some(item => item.id === id)) } : {}),
       ...(manifest.today.completed_automatically ? { completed_automatically: manifest.today.completed_automatically.filter(visible) } : {}),
       attention: {
         total: count(attention.total, needs.length),

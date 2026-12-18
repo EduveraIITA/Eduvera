@@ -60,7 +60,12 @@ export interface WorkspaceAttentionSummary {
 
 export interface WorkspaceToday {
   readonly now: readonly WorkspaceEntry[];
+  /** Compatibility aggregate of all actionable Work. New Today uses priority_ids. */
   readonly attention: WorkspaceAttentionSummary;
+  /** Exact IDs from Work needing attention in the current operating day. */
+  readonly priority_ids?: readonly string[];
+  readonly horizon_until?: string;
+  readonly limitations?: readonly string[];
   readonly next: readonly WorkspaceEntry[];
   readonly completed_automatically?: readonly WorkspaceEntry[];
 }
@@ -90,6 +95,8 @@ export interface WorkspaceWork {
   readonly items: readonly WorkspaceWorkItem[];
   readonly counts?: { readonly needs_me: number; readonly waiting: number };
   readonly coverage?: "complete" | "partial";
+  readonly limitations?: readonly string[];
+  readonly completed?: readonly WorkspaceEntry[];
 }
 
 export type WorkspaceIcon =

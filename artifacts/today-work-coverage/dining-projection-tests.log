@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/workspace-manifest.test.ts (54 tests) 33ms
+ ✓ test/dining-workspace-projection.test.ts (4 tests) 10ms
+
+ Test Files  2 passed (2)
+      Tests  58 passed (58)
+   Start at  01:54:21
+   Duration  748ms (transform 119ms, setup 0ms, collect 434ms, tests 43ms, environment 0ms, prepare 119ms)

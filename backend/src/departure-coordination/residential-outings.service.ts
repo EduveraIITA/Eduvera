@@ -184,6 +184,47 @@ export class ResidentialOutingsService {
     });
   }
 
+  /** Active requests and plans, scoped to the actual requester or a staff
+   * member permitted to decide. Work must not read a truncated history page. */
+  async workspaceObligations(user: AuthUser, school: string, campusId?: string) {
+    try {
+      this.scope(user, school);
+      return await this.db.transaction().execute(async tx => {
+        const actor = await this.coordinator(tx,user,school).catch(error => {
+          if (error instanceof ForbiddenException) return null;
+          throw error;
+        });
+        const at=executionNow();
+        const rows=(await sql<{ id:string;revision:number;student_id:string;student_name:string;guardian_user_id:string;
+          coordinator_person_id:string;pickup_from:Date;pickup_until:Date;return_by:Date;state:'submitted'|'approved'|'away';
+          timezone:string;created_at:Date;family_access:boolean }>`WITH visible AS (
+          SELECT o.id,o.revision,o.student_id,trim(concat_ws(' ',person.first_name,person.last_name)) student_name,
+            o.guardian_user_id,stay.coordinator_person_id,o.pickup_from,o.pickup_until,o.return_by,o.state,school.timezone,o.created_at,
+            EXISTS(SELECT 1 FROM guardian_relationships g JOIN parents p ON p.id=g.guardian_id
+              JOIN school_memberships m ON m.school_id=g.school_id AND m.user_id=p.user_id AND m.role='guardian' AND m.is_active
+              JOIN users u ON u.id=p.user_id AND u.is_active WHERE g.school_id=o.school_id AND g.student_id=o.student_id AND p.user_id=${user.id}::uuid
+                AND o.guardian_user_id=p.user_id) family_access
+          FROM residential_outings o JOIN accommodation_stays stay ON stay.school_id=o.school_id AND stay.id=o.stay_id
+            JOIN accommodation_rooms room ON room.school_id=stay.school_id AND room.id=stay.room_id
+            JOIN campus_spaces space ON space.school_id=room.school_id AND space.id=room.space_id
+            JOIN students learner ON learner.school_id=o.school_id AND learner.id=o.student_id
+            JOIN school_people person ON person.school_id=learner.school_id AND person.id=learner.person_id
+            JOIN schools school ON school.id=o.school_id
+          WHERE o.school_id=${school}::uuid AND o.state IN('submitted','approved','away')
+            AND (${campusId ?? null}::uuid IS NULL OR space.campus_id=${campusId ?? null}::uuid)
+        ) SELECT * FROM visible WHERE family_access OR (${Boolean(actor)} AND guardian_user_id<>${user.id}::uuid
+          AND (${actor?.administrator ?? false} OR coordinator_person_id=${actor?.personId ?? null}::uuid))
+          ORDER BY pickup_from,id`.execute(tx)).rows;
+        return rows.map(row=>({id:row.id,revision:row.revision,student_id:row.student_id,student_name:row.student_name,
+          pickup_from:row.pickup_from.toISOString(),pickup_until:row.pickup_until.toISOString(),return_by:row.return_by.toISOString(),
+          state:row.state,timezone:row.timezone,created_at:row.created_at.toISOString(),family:row.family_access,
+          overdue:row.state==='away'&&row.return_by<at,
+          href:row.family_access?`/areas/departure/plan?scope=dependent&student_id=${encodeURIComponent(row.student_id)}&outing=${encodeURIComponent(row.id)}`
+            :`/areas/accommodation?outing=${encodeURIComponent(row.id)}`}));
+      });
+    } catch(error) { if(error instanceof ForbiddenException)return [];throw error; }
+  }
+
   async request(user: AuthUser, school: string, body: unknown) {
     this.scope(user, school);
     const input = requestSchema.parse(body), hash = inputHash(['request', input]);

@@ -1,0 +1,68 @@
+{
+  "origin": "https://127.0.0.1:63834",
+  "startedAt": "2026-12-18T20:29:48.697Z",
+  "checks": [
+    {
+      "role": "teacher",
+      "steps": [
+        "Exact search narrows the Needs me list",
+        "Area, priority and due-on civil date preserve exact loan",
+        "Urgent priority shows duty and excludes routine item",
+        "Waiting shows own two repair requests with separate directions",
+        "More days reveals later connected events through the seven-day horizon",
+        "Show fewer days collapses only later agenda dates"
+      ],
+      "screens": [
+        {
+          "label": "due-filter",
+          "file": "controls-teacher-due-filter.png",
+          "text": "ALC\nAaroh Learning Centre\n8\nWork\nNeeds me\n5\nWaiting\n2\nCompleted\n0\nFilters\nArea\nAll areas\nAnnouncements\nAssignments\nEvents\nResources\nResources\nPriority\nAll priorities\nUrgent\nOverdue\nDue soon\nRoutine\nRoutine\nDue on\nAdded on\n2026-12-19\nClear date\nClear filters\nOpen work\n1 item\nReturn Projector 004\nReturn due\nDue Dec 19, 10:20 PM\nAAR-PROJECTOR-004 · 1 outstanding\nResources\nView borrowed item\nToday\n5\nWork\nAreas\nMore",
+          "overflow": 0
+        },
+        {
+          "label": "waiting",
+          "file": "controls-teacher-waiting.png",
+          "text": "ALC\nAaroh Learning Centre\n8\nWork\nNeeds me\n5\nWaiting\n2\nCompleted\n0\nFilters\nArea\nAll areas\nRepairs\nAll areas\nPriority\nAll priorities\nUrgent\nOverdue\nDue soon\nRoutine\nAll priorities\nDue on\nAdded on\nChoose date\nWaiting on others\n2 items\nClassroom 102 projector flickers after 20 minutes\nWaiting for Rohan Mehta\nWork delayed\nWith Rohan Mehta\nRepairs\nView repair\nWhiteboard marker tray loose in Classroom 101\nWaiting for Rohan Mehta\nReported · awaiting acceptance\nWith Rohan Mehta\nRepairs\nView repair\nToday\n5\nWork\nAreas\nMore",
+          "overflow": 0
+        },
+        {
+          "label": "expanded-agenda",
+          "file": "controls-teacher-expanded-agenda.png",
+          "text": "ALC\nAaroh Learning Centre\n8\nToday\nSaturday, 19 Dec 2026\nCurrent as of 1:59 am\nNeeds attention\nAll work\nJEE problem solving clinic\nAssigned event duty · Due in 1d 8h\nReturn Projector 004\nReturn due · Due Dec 19, 10:20 PM\n3 other items in Work\nComing up\nCalendar\nSunday, 20 Dec 2026\n10:00–11:30 am\nJEE problem solving clinic\nClassroom 101\nScheduled\nMonday, 21 Dec 2026\nMon, Dec 21\nDecember mock test window\nMock tests\nUpcoming\n10:00–10:55 am\nPhysics · JEE Dropper\nClassroom 102\n3:00–4:00 pm\nPhysics mock test — next series\nClass JEEClass 11 · Physics · Aaroh Learning Centre\nScheduled\nShow all 6\nTuesday, 22 Dec 2026\n11:00 am–12:00 pm\nPhysics · JEE Dropper\nClassroom 102\n3:00–4:00 pm\nPhysics mock test — next series\nClass JEEClass 12 · Physics · Aaroh Learning Centre\nScheduled\n5:00–6:00 pm\nPhysics · JEE Class 11\nClassroom 101\nWednesday, 23 Dec 2026\n3:00–4:00 pm\nPhysics mock test — next series\nClass NEETClass 11 · Physics · Aaroh Learning Centre\nScheduled\n4:00–4:55 pm\nPhysics · NEET Class 11\nClassroom 201\n7:15–8:15 pm\nPhysics · NEET Class 12\nClassroom 101\nThursday, 24 Dec 2026\n10:00–10:55 am\nPhysics · JEE Dropper\nClassroom 102\n3:00–4:00 pm\nPhysics mock test — next series\nClass NEETClass 12 · Physics · Aaroh Learning Centre\nScheduled\n4:00–4:55 pm\nPhysics · JEE Class 11\nClassroom 101\nShow all 4\nFriday, 25 Dec 2026\nFri, Dec 25\nParent progress meetings\nParent meetings\nUpcoming\n11:00 am–12:00 pm\nPhysics · JEE Dropper\nClassroom 102\n3:00–4:00 pm\nPhysics mock test — next series\nClass JEEDropper · Physics · Aaroh Learning Centre\nScheduled\nShow all 5\nSaturday, 26 Dec 2026\n1:30–2:30 pm\nMock test strategy and stress management\nClassroom 102\nScheduled\nShow fewer days\nToday\n5\nWork\nAreas\nMore",
+          "overflow": 0
+        }
+      ],
+      "errors": [],
+      "apiErrors": [],
+      "status": "passed"
+    },
+    {
+      "role": "ops",
+      "steps": [
+        "Waiting Area filter retains three tracked loans and excludes repair waiting",
+        "Waiting date filter isolates the loan due tomorrow",
+        "Added-on date matches the same three previously issued loans"
+      ],
+      "screens": [
+        {
+          "label": "waiting-due-filter",
+          "file": "controls-ops-waiting-due-filter.png",
+          "text": "ALC\nAaroh Learning Centre\n6\nWork\nNeeds me\n5\nWaiting\n4\nCompleted\n1\nFilters\nArea\nAll areas\nRepairs\nResources\nResources\nPriority\nAll priorities\nUrgent\nOverdue\nDue soon\nRoutine\nRoutine\nDue on\nAdded on\n2026-12-20\nClear date\nClear filters\nWaiting on others\n1 item\nReturn JEE Mathematics problems\nAwaiting return\nDue Dec 20, 10:20 PM\nAarav Patil · 1 outstanding\nResources\nView loan\nToday\n5\nWork\nAreas\nMore",
+          "overflow": 0
+        },
+        {
+          "label": "waiting-added-filter",
+          "file": "controls-ops-waiting-added-filter.png",
+          "text": "ALC\nAaroh Learning Centre\n6\nWork\nNeeds me\n5\nWaiting\n4\nCompleted\n1\nFilters\nArea\nAll areas\nRepairs\nResources\nResources\nPriority\nAll priorities\nUrgent\nOverdue\nDue soon\nRoutine\nRoutine\nDue on\nAdded on\n2026-12-18\nClear date\nClear filters\nWaiting on others\n3 items\nReturn Projector 004\nAwaiting return\nDue Dec 19, 10:20 PM\nRahul Joshi · 1 outstanding\nResources\nView loan\nReturn JEE Mathematics problems\nAwaiting return\nDue Dec 20, 10:20 PM\nAarav Patil · 1 outstanding\nResources\nView loan\nReturn JEE Physics practice\nAwaiting return\nDue Dec 21, 10:20 PM\nAarav Deshmukh · 1 outstanding\nResources\nView loan\nToday\n5\nWork\nAreas\nMore",
+          "overflow": 0
+        }
+      ],
+      "errors": [],
+      "apiErrors": [],
+      "status": "passed"
+    }
+  ],
+  "unexpectedOrigins": [],
+  "unexpectedMutations": [],
+  "finishedAt": "2026-12-18T20:29:55.467Z"
+}

@@ -1,0 +1,26 @@
+✔ shared workspace reads use a separate passive projection on Assistant destinations only (34.767833ms)
+✔ a classified transport read gets one bounded retry and terminal failure stops polling (74.062625ms)
+✔ accepted workspace changes invalidate all campus variants without merging their cache (3.921083ms)
+✔ one transient initial read failure recovers automatically without a terminal error screen (4.530958ms)
+✔ authority, source-removal, contract and context errors are not retried as connection failures (42.920125ms)
+✔ cached same-scope data stays marked as errored until explicit refresh succeeds, without borrowing another scope (56.204208ms)
+✔ a deliberate route re-entry can recover the settled initial failure rather than remaining stuck on an old error (9.150541ms)
+✔ native foreground starts a fresh bounded recovery and explicit polling/focus/session gates stay intact (6.729ms)
+✔ the actual campus snapshot settles an initial failure without timer retries, then explicit refresh restores polling (137.532708ms)
+✔ the actual campus operations snapshot retains cached data as errored and refreshes only on explicit recovery (102.608792ms)
+✔ the actual campus snapshot keys isolate actors, paths and Simulation clock changes without borrowing cached Live data (83.159875ms)
+✔ the actual campus snapshot keeps route focus, authentication, unavailable-world and null-path gates before transport (296.61575ms)
+✔ the actual campus snapshot can recover a terminal failure on foreground without changing its current scope or clock (79.897042ms)
+✔ a notification source opens despite a failed acknowledgement and retained pages disappear only on access loss (85.675708ms)
+✔ notification switches use confirmed revisions and reconcile a lost response by reading (19.184583ms)
+✔ Work retains matching cached content after a transport error, announces each child, and hides it after access loss (50.494959ms)
+✔ today displays exact daily priorities and operating-zone dated agenda independently of Work (12.31725ms)
+✔ the shared parser rejects foreign, duplicate and waiting priority identities (0.182917ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1393.180292

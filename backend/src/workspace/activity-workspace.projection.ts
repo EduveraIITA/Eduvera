@@ -19,13 +19,14 @@ export class ActivityWorkspaceProjection {
     private readonly attendance: ActivityAttendanceService,
     @Inject(HUMAN_AGENT_IDENTITY_PORT) private readonly identities: HumanAgentIdentityPort) {}
 
-  async load(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date, date: string, navigationOnly = false, campusId?: string): Promise<{
+  async load(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date, date: string, _navigationOnly = false, campusId?: string): Promise<{
     assignments: ResponsibilityAssignmentProjection[]; now: WorkspaceRecord[]; next: WorkspaceRecord[]; work: WorkspaceWorkRecord[];
   }> {
     const schoolId = snapshot.institution.id;
     const actor = await this.db.transaction().execute((tx) => this.identities.resolveAccountEndpoint(tx, { school_id: schoolId, user_id: user.id, at: at.toISOString() }));
     if (!actor.acting) return { assignments: [], now: [], next: [], work: [] };
     const reviews = await this.attendance.pendingActivityReviews(user, schoolId);
+    const recordings = await this.attendance.pendingActivityRecording(user, schoolId);
     const authorityDate = institutionLocalDate(snapshot.institution.timezone, at);
     const authority = (await sql<{ record: boolean; review: boolean; teach: boolean }>`SELECT
       bool_or(member.role='admin' OR staff_has_resource_permission(${schoolId}::uuid,${user.id}::uuid,
@@ -40,9 +41,7 @@ export class ActivityWorkspaceProjection {
     // projection. Do not expand and retain campus-wide rosters that this
     // activity contribution immediately discards, especially on a cold fork.
     const from = shifted(date, -2), until = shifted(date, 7);
-    const occurrences = navigationOnly
-      ? await this.planning.projectOccurrences(schoolId, from, until, { source: "activity" })
-      : await this.planning.ensureOccurrences(schoolId, from, until, undefined, { source: "activity" });
+    const occurrences = await this.planning.projectOccurrences(schoolId, from, until, { source: "activity" });
     const records = await this.db.transaction().execute(async (tx) => {
       const plans = (await sql<{ id: string; activity_title: string; revision: number; published_at: Date; ends_on: string | null; recorder_person_id: string | null; reviewer_person_id: string | null }>`
         SELECT DISTINCT version.id,version.activity_title,version.revision,version.published_at,version.ends_on::text,
@@ -89,9 +88,28 @@ export class ActivityWorkspaceProjection {
       time_label: new Intl.DateTimeFormat("en", { timeZone: review.timezone, day: "numeric", month: "short", year: "numeric" }).format(new Date(review.starts_at)),
       href: `/areas/attendance/registers?${new URLSearchParams({ date: review.local_date, register_id: review.register_id }).toString()}`,
       action_label: "Review register", tone: "attention",
+      source: { domain: "attendance", kind: "activity_attendance_register", id: review.register_id, action: "review", revision: review.revision },
+      created_at: new Date(review.submitted_at).toISOString(),
     }));
+    for (const item of recordings) {
+      if (campusId && item.campus_id && item.campus_id !== campusId) continue;
+      work.push({ id: `activity-attendance-record:${item.occurrence_id}`, kind: "task", urgency: "normal",
+        title: `Record attendance · ${item.title}`, status_label: "Attendance still to record", source_label: "Attendance",
+        starts_at: new Date(item.starts_at).toISOString(), ends_at: new Date(item.ends_at).toISOString(), local_date: item.local_date,
+        time_zone: item.timezone, created_at: new Date(item.starts_at).toISOString(),
+        href: `/areas/attendance/registers?${new URLSearchParams({ date: item.local_date,
+          ...(item.register_id ? { register_id: item.register_id } : { occurrence_id: item.occurrence_id }) }).toString()}`,
+        action_label: "Record attendance", tone: "attention",
+        source: { domain: "attendance", kind: "activity_attendance_occurrence", id: item.occurrence_id, action: "record", revision: item.revision ?? item.occurrence_revision },
+      });
+    }
+    const relationshipIds = snapshot.relationships.map(relationship => relationship.student_id);
+    const relatedPeople = relationshipIds.length ? (await sql<{ id: string; person_id: string }>`SELECT id,person_id FROM students
+      WHERE school_id=${schoolId}::uuid AND id=ANY(${sql.val(relationshipIds)}::uuid[])`.execute(this.db)).rows : [];
+    const relatedPersonIds = new Set(relatedPeople.map(person => person.person_id));
     const participantOccurrences = occurrences.filter((occurrence) => occurrence.source === "activity" && occurrence.state === "expected"
       && (snapshot.membership_roles.includes("admin") || occurrence.participants.some((person) => person.person_id === actor.person_id)
+        || occurrence.participants.some(person => relatedPersonIds.has(person.person_id))
         || occurrence.recorder_person_id === actor.person_id && authority?.record || occurrence.reviewer_person_id === actor.person_id && authority?.review));
     if (participantOccurrences.length && !records.assignments.some((item) => item.action_key === "timetable.view")) {
       records.assignments.push({ id: `activity:participation:${actor.person_id}`, owner_agent_id: actor.agent_id,
@@ -101,12 +119,14 @@ export class ActivityWorkspaceProjection {
         source_revision: 1, revision: 1, projection_source: "canonical" });
     }
     const now: WorkspaceRecord[] = [], next: WorkspaceRecord[] = [];
-    const existingRegisters = new Map<string, string>();
-    if (navigationOnly && participantOccurrences.length) {
+    const existingOccurrences = new Map<string, string | null>();
+    if (participantOccurrences.length) {
       const ids = participantOccurrences.map(occurrence => occurrence.id);
-      const registers = (await sql<{ id: string; occurrence_id: string }>`SELECT id,occurrence_id
-        FROM activity_attendance_registers WHERE school_id=${schoolId}::uuid AND occurrence_id=ANY(${sql.val(ids)}::uuid[])`.execute(this.db)).rows;
-      for (const register of registers) existingRegisters.set(register.occurrence_id, register.id);
+      const records = (await sql<{ id: string; register_id: string | null }>`SELECT occurrence.id,register.id AS register_id
+        FROM schedule_activity_occurrences occurrence LEFT JOIN activity_attendance_registers register
+          ON register.school_id=occurrence.school_id AND register.occurrence_id=occurrence.id
+        WHERE occurrence.school_id=${schoolId}::uuid AND occurrence.id=ANY(${sql.val(ids)}::uuid[])`.execute(this.db)).rows;
+      for (const record of records) existingOccurrences.set(record.id, record.register_id);
     }
     const campusByOccurrence = campusId ? await resolveActivityCampuses(this.db, schoolId, participantOccurrences) : undefined;
     for (const occurrence of participantOccurrences) {
@@ -117,11 +137,10 @@ export class ActivityWorkspaceProjection {
       const canRecord = occurrence.recorder_person_id === actor.person_id && authority?.record;
       const canOpenRegister = occurrence.attendance_mode !== "none"
         && (canRecord || occurrence.reviewer_person_id === actor.person_id && authority?.review);
-      const registerId = !canOpenRegister ? null : navigationOnly
-        ? existingRegisters.get(occurrence.id) : await this.attendance.ensureRegister(schoolId, occurrence.id);
+      const registerId = !canOpenRegister ? null : existingOccurrences.get(occurrence.id);
       const registerHref = registerId
         ? `/areas/attendance/registers?${new URLSearchParams({ date: occurrence.local_date, register_id: registerId }).toString()}`
-        : canOpenRegister && current
+        : canOpenRegister && current && existingOccurrences.has(occurrence.id)
           ? `/areas/attendance/registers?${new URLSearchParams({ date: occurrence.local_date, occurrence_id: occurrence.id }).toString()}`
           : null;
       const teachingScope = authority?.teach || occurrence.context_ref && snapshot.assignments.some(assignment =>
@@ -133,9 +152,12 @@ export class ActivityWorkspaceProjection {
       const peopleCount = expectsAttendance ? occurrence.participants.filter(person => person.attendance_expected !== false).length : occurrence.participants.length;
       const peopleLabel = expectsAttendance ? `${peopleCount} expected ${peopleCount === 1 ? "participant" : "participants"}`
         : `${peopleCount} scheduled ${peopleCount === 1 ? "person" : "people"}`;
+      const relatedNames = relatedPeople.filter(person => occurrence.participants.some(participant => participant.person_id === person.person_id))
+        .flatMap(person => snapshot.relationships.filter(relationship => relationship.student_id === person.id && relationship.relationship === "dependent")
+          .map(relationship => relationship.student_label));
       const record: WorkspaceRecord = {
         id: `activity-occurrence:${occurrence.id}`, title: occurrence.title,
-        detail: `${occurrence.space_label ? `Scheduled at ${occurrence.space_label}` : "Scheduled activity"} · ${peopleLabel}`,
+        detail: [...relatedNames, occurrence.space_label ? `Scheduled at ${occurrence.space_label}` : "Scheduled activity", peopleLabel].join(" · "),
         status_label: current ? "Now" : "Next", time_label: time,
         starts_at: occurrence.starts_at, ends_at: occurrence.ends_at, local_date: occurrence.local_date, time_zone: occurrence.timezone,
         href: canTeach ? `/areas/timetable/session?${new URLSearchParams({ date: occurrence.local_date, occurrence_id: occurrence.id }).toString()}`
@@ -144,6 +166,6 @@ export class ActivityWorkspaceProjection {
       };
       (current ? now : next).push(record);
     }
-    return { assignments: records.assignments, now: now.slice(0, 5), next: upcomingWorkspaceRecords(next).slice(0, 5), work };
+    return { assignments: records.assignments, now, next: upcomingWorkspaceRecords(next), work };
   }
 }

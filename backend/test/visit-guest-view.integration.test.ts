@@ -15,6 +15,18 @@ beforeAll(() => { process.env.INVITATION_EMAIL_ENABLED = 'false'; });
 afterAll(() => db.destroy());
 
 describe.runIf(enabled)('Exact private visitor self-service through the owning Gate services', () => {
+  it('contributes only the exact shared agenda until access is revoked', async()=>{
+    const f=await createVisitGuestFixture(db,{wholeCampus:true});
+    const until=new Date(Date.parse(f.now)+7*86_400_000).toISOString().slice(0,10);
+    const agenda=()=>f.run(()=>f.sharing.workspaceSchedule(f.joined!.user,f.schoolId,until,'UTC',f.campusId));
+    expect(await agenda()).toEqual([]);
+    const input=await f.shareInput(0),sharing=await f.run(()=>f.sharing.share(f.user,f.schoolId,f.visit.id,input));
+    expect(await agenda()).toMatchObject([{id:f.visit.id,audience:'shared'}]);
+    expect(await f.run(()=>f.sharing.workspaceSchedule(f.borrower,f.schoolId,until,'UTC'))).toEqual([]);
+    await f.run(()=>f.sharing.revoke(f.user,f.schoolId,f.visit.id,sharing.current!.id,visitGuestCommand(sharing.share_revision)));
+    expect(await agenda()).toEqual([]);
+  },60_000);
+
   it('minimizes a whole-campus destination without substituting a room or leaking general campus access',async()=>{
     const f=await createVisitGuestFixture(db,{wholeCampus:true}),input=await f.shareInput(0);
     await f.run(()=>f.sharing.share(f.user,f.schoolId,f.visit.id,input));

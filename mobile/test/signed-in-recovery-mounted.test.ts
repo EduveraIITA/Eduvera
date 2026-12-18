@@ -1,4 +1,5 @@
 import * as workspaceLabels from '../src/lib/workspace-labels';
+import * as workspaceDayPresentation from '../src/lib/workspace-day-presentation';
 import * as betaAvailability from '../src/lib/beta-availability';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -147,10 +148,10 @@ test('Work retains matching cached content after a transport error, announces ea
     '../auth/SessionProvider': { useSession: () => ({ user: { id: 'guardian' }, schoolId: 'campus', scopeKey: 'family', environment: { mode: 'live' } }) },
     '../lib/query': { useApi: () => ({ data: manifest, error, isError: Boolean(error), isPending: false, refetch() {} }) },
     '../auth/auth-entry': authEntry, '../lib/workspace-work-recovery': recovery, '../lib/attendance-work-destination': attendance,
-    '../lib/onboarding-policy': onboardingPolicy,
+    '../lib/onboarding-policy': onboardingPolicy, '../lib/workspace-day-presentation': workspaceDayPresentation,
     '../../../packages/contracts/src/workspace-normalizer': workspaceContract,
     '../ui/Motion': { MotionModal: Box }, '@react-native-community/datetimepicker': () => null,
-    'react-native-safe-area-context': { SafeAreaProvider: Box, SafeAreaView: Box }, '../ui/DomainControls': { ControlButton: Action },
+    'react-native-safe-area-context': { SafeAreaProvider: Box, SafeAreaView: Box }, '../ui/DomainControls': { ControlButton: Action, ChoiceMenu: Action, Disclosure: Box },
     '../ui/BackNavigation': { ScreenBack: Action }, '../ui/CampusFilter': { CampusFilter: () => null },
     '../ui/WorkspaceCampusContext': { useWorkspaceCampusView: () => ({}) }, '../ui/Icon': { Icon: () => null, iconForDestination: () => '' },
     '../ui/theme-tokens': { themeRadii: {} },

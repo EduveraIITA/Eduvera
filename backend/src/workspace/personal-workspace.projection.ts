@@ -1,0 +1,78 @@
+import type { WorkspaceRecord, WorkspaceWorkRecord } from './workspace.contracts.js';
+
+/** Calendar date in the selected operating zone, with no inferred time for a
+ * civil date. Every caller uses the same confirmed execution clock. */
+export function workspaceCivilDate(value: string | undefined | null, timeZone: string): string | null {
+  if (!value) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const instant = Date.parse(value);
+  if (!Number.isFinite(instant)) return null;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone, calendar: 'gregory', numberingSystem: 'latn', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(new Date(instant));
+  return ['year', 'month', 'day'].map(kind => parts.find(part => part.type === kind)?.value).join('-');
+}
+
+export function workspaceHorizon(localDate: string): string {
+  const calendar = new Date(`${localDate}T00:00:00Z`);
+  calendar.setUTCDate(calendar.getUTCDate() + 7);
+  return calendar.toISOString().slice(0, 10);
+}
+
+/** Keep the full Work queue, while the daily briefing references only work
+ * that is meaningfully actionable in the current operating day. Waiting never
+ * enters this set. Future due dates do not become today's tasks merely because
+ * the work was created today. */
+export function todayPriorityIds(items: readonly WorkspaceWorkRecord[], localDate: string, timeZone: string): string[] {
+  return items.filter(item => {
+    if (item.direction === 'waiting') return false;
+    if (item.urgency !== 'normal') return true;
+    const dueDate = workspaceCivilDate(item.due_at, timeZone);
+    if (dueDate && dueDate <= localDate) return true;
+    if (item.occurs_at !== item.created_at && workspaceCivilDate(item.occurs_at, timeZone) === localDate) return true;
+    return !dueDate && workspaceCivilDate(item.created_at, timeZone) === localDate;
+  }).map(item => item.id);
+}
+
+/** Current permissions/owner semantics come from the contributing domain.
+ * A real deadline may increase urgency but never weakens explicit urgency. */
+export function applyWorkDeadline(item: WorkspaceWorkRecord, at: Date): WorkspaceWorkRecord {
+  if (item.direction === 'waiting' || item.urgency === 'critical' || !item.due_at) return item;
+  const due = Date.parse(item.due_at);
+  if (!Number.isFinite(due)) return item;
+  const remaining = due - at.getTime();
+  if (remaining <= 0) return { ...item, urgency: 'overdue', tone: 'critical' };
+  if (remaining <= 2 * 60 * 60 * 1000 && item.urgency === 'normal') return { ...item, urgency: 'due_soon', tone: 'attention' };
+  return item;
+}
+
+function agendaDate(record: WorkspaceRecord, timeZone: string) {
+  return workspaceCivilDate(record.starts_at, timeZone) ?? workspaceCivilDate(record.local_date, timeZone);
+}
+
+/** Domain records retain their own IDs and actual source time. Date-only
+ * records sort within their day without assigning an artificial clock time. */
+export function workspaceAgenda(records: readonly WorkspaceRecord[], timeZone: string): WorkspaceRecord[] {
+  const unique = new Map<string, WorkspaceRecord>();
+  for (const record of records) if (!unique.has(record.id)) unique.set(record.id, record);
+  return [...unique.values()].sort((left, right) => {
+    const a = agendaDate(left, timeZone), b = agendaDate(right, timeZone);
+    if (!a || !b) {
+      const warning = (record: WorkspaceRecord) => !agendaDate(record, timeZone) && (record.tone === 'attention' || record.tone === 'critical');
+      if (warning(left) !== warning(right)) return warning(left) ? -1 : 1;
+      if (!a && b) return 1;
+      if (a && !b) return -1;
+    }
+    if (a && b && a !== b) return a.localeCompare(b);
+    const leftTime = left.starts_at ? Date.parse(left.starts_at) : Number.NEGATIVE_INFINITY;
+    const rightTime = right.starts_at ? Date.parse(right.starts_at) : Number.NEGATIVE_INFINITY;
+    if (leftTime !== rightTime && !Number.isNaN(leftTime) && !Number.isNaN(rightTime)) return leftTime < rightTime ? -1 : 1;
+    return left.title.localeCompare(right.title) || left.id.localeCompare(right.id);
+  });
+}
+
+export function recentWorkspaceOutcomes(records: readonly WorkspaceRecord[]): WorkspaceRecord[] {
+  const unique = new Map<string, WorkspaceRecord>();
+  for (const record of records) if (!unique.has(record.id)) unique.set(record.id, record);
+  return [...unique.values()].sort((a, b) => (b.starts_at ?? b.source_at ?? '').localeCompare(a.starts_at ?? a.source_at ?? '') || a.id.localeCompare(b.id));
+}

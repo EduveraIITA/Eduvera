@@ -168,6 +168,38 @@ export class ActivityAttendanceService {
     });
   }
 
+  /** Started activity registers that remain the current recorder's responsibility.
+   * An absent register is a real published occurrence awaiting its first entry;
+   * reading the queue never creates it or advances attendance state. */
+  async pendingActivityRecording(user: AuthUser, schoolId: string) {
+    return this.db.transaction().execute(async tx => {
+      const actor = await this.readerContext(user, schoolId, tx);
+      return (await sql<{ register_id: string | null; occurrence_id: string; plan_version_id: string;
+        campus_id: string | null; title: string; local_date: string; timezone: string; starts_at: Date;
+        ends_at: Date; revision: number | null; occurrence_revision: number; appointment_revision: number }>`
+        SELECT DISTINCT ON(occurrence.id) register.id AS register_id,occurrence.id AS occurrence_id,
+          occurrence.plan_version_id,place.campus_id,occurrence.title,occurrence.local_date::text,
+          occurrence.timezone,occurrence.starts_at,occurrence.ends_at,register.revision,
+          occurrence.revision AS occurrence_revision,appointment.source_revision AS appointment_revision
+        FROM schedule_activity_occurrences occurrence
+        JOIN schedule_versions version ON version.school_id=occurrence.school_id AND version.id=occurrence.plan_version_id
+        JOIN schedule_activity_occurrence_recorders appointment ON appointment.school_id=occurrence.school_id AND appointment.occurrence_id=occurrence.id
+        LEFT JOIN activity_attendance_registers register ON register.school_id=occurrence.school_id AND register.occurrence_id=occurrence.id
+        LEFT JOIN campus_spaces place ON place.school_id=occurrence.school_id AND place.id=occurrence.space_id
+        WHERE occurrence.school_id=${schoolId}::uuid AND occurrence.source='activity' AND occurrence.state='expected'
+          AND occurrence.attendance_mode='roll_call' AND occurrence.starts_at<=${executionNow()}::timestamptz
+          AND (register.id IS NULL OR register.state='draft')
+          AND appointment.person_id=${actor.person_id}::uuid AND appointment.action='record'
+          AND (version.state='published' OR (version.state='cancelled' AND occurrence.starts_at<version.cancelled_at))
+          AND (${actor.administrator} OR staff_has_resource_permission(${schoolId}::uuid,${user.id}::uuid,
+            'attendance.record','institution',${schoolId}::uuid,campus_permission_date(${schoolId}::uuid,${executionNow()}::timestamptz)))
+          AND EXISTS(SELECT 1 FROM schedule_activity_occurrence_people participant
+            WHERE participant.school_id=occurrence.school_id AND participant.occurrence_id=occurrence.id
+              AND participant.attendance_expected)
+        ORDER BY occurrence.id,appointment.source_revision DESC`.execute(tx)).rows;
+    });
+  }
+
   /** Internal queue composition; callers have already selected authorized records. */
   async finalizationStates(schoolId: string, registerIds: readonly string[], transaction?: Tx) {
     const read = (tx: Tx) => readParticipationFinalization(tx, this.identities, schoolId, registerIds, executionNow().toISOString());

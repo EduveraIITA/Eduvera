@@ -16,12 +16,17 @@ export function useApi<T>(path: string | null, options: { refetchInterval?: numb
   // Opening a projected destination can mount both the owning screen and its
   // shell. Keep their manifest reads passive without changing manual routes or
   // unrelated endpoint behavior. Separate cache entries still share invalidation.
-  const projectionFlags = path?.split('?')[0] === '/api/v1/workspace' && href
+  const isWorkspace = path?.split('?')[0] === '/api/v1/workspace';
+  const projectionFlags = isWorkspace && href
     ? new URLSearchParams(href.split('#')[0]?.split('?')[1]).getAll('projection_only')
     : [];
   const projection = projectionFlags.length === 1 && projectionFlags[0] === '1';
   const requestPath = projection ? `${path}${path?.includes('?') ? '&' : '?'}projection_only=1` : path;
-  const queryKey = ['campus', scopeKey, path, ...(projection ? ['projection'] : [])] as const;
+  // Every campus-filtered or passive manifest belongs to the same invalidation
+  // prefix, while its exact campus/visibility remains a separate scoped cache.
+  // Existing accepted domain mutations invalidate the workspace base key.
+  const queryPart = isWorkspace && path !== '/api/v1/workspace' ? [path!.slice('/api/v1/workspace'.length)] : [];
+  const queryKey = ['campus', scopeKey, isWorkspace ? '/api/v1/workspace' : path, ...queryPart, ...(projection ? ['projection'] : [])] as const;
   return useQuery<T, Error>({
     queryKey,
     // Small reusable catalogues can finish across local editor switches. The
@@ -29,7 +34,7 @@ export function useApi<T>(path: string | null, options: { refetchInterval?: numb
     queryFn: context => apiFetch<T>(requestPath!,
       options.retainInFlight ? undefined : { signal: context.signal }),
     enabled: focused && !!path && status === 'authenticated' && (!environment.unavailable || !isExecutionRequest(path)),
-    staleTime: options.staleTime ?? 15_000,
+    staleTime: options.staleTime ?? (isWorkspace ? 0 : 15_000),
     // Only an initial read gets a bounded transport retry. A cached source must
     // publish its failed refresh immediately so existing authority gates pause
     // actions; Query keeps status=success while a background retry is pending.

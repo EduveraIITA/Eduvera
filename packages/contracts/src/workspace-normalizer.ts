@@ -239,6 +239,14 @@ export function normalizeWorkspaceManifest(value: unknown): WorkspaceManifest {
   const more = record(manifest.more, "more");
   const completed = today.completed_automatically ?? [];
   const selectedEnvironment = environment(context.environment);
+  const workItems = list(work.items, "work.items").map((item, index) => workItem(item, `work.items[${index}]`));
+  const priorityIds = today.priority_ids === undefined ? undefined : stringList(today.priority_ids, "today.priority_ids");
+  if (priorityIds) {
+    const actionable = new Set(workItems.filter(item => item.direction !== "waiting").map(item => item.id));
+    if (new Set(priorityIds).size !== priorityIds.length || priorityIds.some(id => !actionable.has(id))) {
+      throw new WorkspaceManifestError("Today priorities must reference current actionable Work.");
+    }
+  }
 
   return {
     revision: string(manifest.revision, "revision"),
@@ -268,13 +276,18 @@ export function normalizeWorkspaceManifest(value: unknown): WorkspaceManifest {
         overdue: nonNegativeNumber(attention.overdue, "today.attention.overdue"),
         due_soon: nonNegativeNumber(attention.due_soon, "today.attention.due_soon"),
       },
+      ...(priorityIds === undefined ? {} : { priority_ids: priorityIds }),
+      ...(today.horizon_until === undefined ? {} : { horizon_until: string(today.horizon_until, "today.horizon_until") }),
+      ...(today.limitations === undefined ? {} : { limitations: stringList(today.limitations, "today.limitations") }),
       next: list(today.next, "today.next").map((item, index) => entry(item, `today.next[${index}]`)),
       completed_automatically: list(completed, "today.completed_automatically")
         .map((item, index) => entry(item, `today.completed_automatically[${index}]`)),
     },
     work: {
       total: nonNegativeNumber(work.total, "work.total"),
-      items: list(work.items, "work.items").map((item, index) => workItem(item, `work.items[${index}]`)),
+      items: workItems,
+      ...(work.completed === undefined ? {} : { completed: list(work.completed, "work.completed").map((item, index) => entry(item, `work.completed[${index}]`)) }),
+      ...(work.limitations === undefined ? {} : { limitations: stringList(work.limitations, "work.limitations") }),
       ...(isRecord(work.counts) ? { counts: { needs_me: nonNegativeNumber(work.counts.needs_me, "work.counts.needs_me"), waiting: nonNegativeNumber(work.counts.waiting, "work.counts.waiting") } } : {}),
       ...(work.coverage === "complete" || work.coverage === "partial" ? { coverage: work.coverage } : {}),
     },

@@ -1,0 +1,46 @@
+{
+  "origin": "https://127.0.0.1:63834",
+  "at": "2026-12-18T20:28:41.421Z",
+  "checks": [
+    {
+      "role": "teacher",
+      "errors": [],
+      "apiErrors": [],
+      "source": {
+        "domain": "resource_loans",
+        "kind": "resource_loan",
+        "id": "8487c369-5f1a-4226-8e0e-49dfafe80204",
+        "action": "return",
+        "revision": 1
+      },
+      "href": "/areas/resources?loan_id=8487c369-5f1a-4226-8e0e-49dfafe80204&view=mine",
+      "action": "View borrowed item",
+      "detail": "Work\n8\nWork\nNeeds me\n5\nWaiting\n2\nCompleted\n0\nFilters\nOpen work\n1 item\nReturn Projector 004\nReturn due\nDue Dec 19, 10:20 PM\nAAR-PROJECTOR-004 · 1 outstanding\nResources\nView borrowed item\nClear filters\nProjector 004\nStatus\nOutstanding\nDue\n19 Dec 2026 · 10:20 pm · Asia/Kolkata\nBorrower\nRahul Joshi\nCustodian\nRohan Mehta\nIssued\n18 Dec 2026 · 10:20 pm\nAsset tag\nAAR-PROJECTOR-004\nStill out\nProjector 004\n1 issued\n1 still out\nQuestion this record\nI already returned this\nLoan history\nIssued\nRohan Mehta · Recorded 18 Dec 2026 · 10:20 pm\nIssued 18 Dec 2026 · 10:20 pm\nToday\n5\nWork\nAreas\nMore",
+      "url": "https://127.0.0.1:63834/areas/resources?loan_id=8487c369-5f1a-4226-8e0e-49dfafe80204&view=mine",
+      "screenshot": "return-action-teacher-loaded.png",
+      "status": "passed"
+    },
+    {
+      "role": "ops",
+      "errors": [],
+      "apiErrors": [],
+      "source": {
+        "domain": "resource_loans",
+        "kind": "resource_loan",
+        "id": "8487c369-5f1a-4226-8e0e-49dfafe80204",
+        "action": "await_return",
+        "revision": 1
+      },
+      "href": "/areas/resources?loan_id=8487c369-5f1a-4226-8e0e-49dfafe80204&view=loans",
+      "action": "View loan",
+      "detail": "Work\n6\nWork\nNeeds me\n5\nWaiting\n4\nCompleted\n1\nFilters\nWaiting on others\n1 item\nReturn Projector 004\nAwaiting return\nDue Dec 19, 10:20 PM\nRahul Joshi · 1 outstanding\nResources\nView loan\nClear filters\nProjector 004\nStatus\nOutstanding\nDue\n19 Dec 2026 · 10:20 pm · Asia/Kolkata\nBorrower\nRahul Joshi\nCustodian\nRohan Mehta\nIssued\n18 Dec 2026 · 10:20 pm\nAsset tag\nAAR-PROJECTOR-004\nStill out\nProjector 004\n1 issued\n1 still out\nRecord return\nCorrect return record\nChange due date\nChange responsibility\nLoan history\nIssued\nRohan Mehta · Recorded 18 Dec 2026 · 10:20 pm\nIssued 18 Dec 2026 · 10:20 pm\nToday\n5\nWork\nAreas\nMore",
+      "url": "https://127.0.0.1:63834/areas/resources?loan_id=8487c369-5f1a-4226-8e0e-49dfafe80204&view=loans",
+      "screenshot": "return-action-ops-loaded.png",
+      "form": "Work\n6\nWork\nNeeds me\n5\nWaiting\n4\nCompleted\n1\nFilters\nWaiting on others\n1 item\nReturn Projector 004\nAwaiting return\nDue Dec 19, 10:20 PM\nRahul Joshi · 1 outstanding\nResources\nView loan\nClear filters\nProjector 004\nStatus\nOutstanding\nDue\n19 Dec 2026 · 10:20 pm · Asia/Kolkata\nBorrower\nRahul Joshi\nCustodian\nRohan Mehta\nIssued\n18 Dec 2026 · 10:20 pm\nAsset tag\nAAR-PROJECTOR-004\nStill out\nProjector 004\n1 issued\n1 still out\nRecord what you received\nSelect only what you actually received. Anything missing stays out.\nProjector 004 · up to 1 in this return\nReceived on · Asia/Calcutta\nReturn note · optional\nI checked these actual items and quantities.\nRecord received\nCancel\nLoan history\nIssued\nRohan Mehta · Recorded 18 Dec 2026 · 10:20 pm\nIssued 18 Dec 2026 · 10:20 pm\nToday\n5\nWork\nAreas\nMore",
+      "formScreenshot": "return-action-ops-form.png",
+      "status": "passed"
+    }
+  ],
+  "unexpectedOrigins": [],
+  "unexpectedMutations": []
+}

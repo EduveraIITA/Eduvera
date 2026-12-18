@@ -103,6 +103,21 @@ test('a classified transport read gets one bounded retry and terminal failure st
   } finally { read.stop(); client.clear(); }
 });
 
+test('accepted workspace changes invalidate all campus variants without merging their cache', async () => {
+  const source = hook(async path => ({ path }));
+  const base = source.options(), branch = source.options('/api/v1/workspace?campus_id=north');
+  source.context.href = '/areas/calendar?projection_only=1';
+  const passive = source.options('/api/v1/workspace?campus_id=north');
+  source.client.setDefaultOptions({ queries: { gcTime: Infinity } });
+  for (const options of [base, branch, passive]) await source.client.fetchQuery(options);
+  assert.equal(source.client.getQueryData<{ path: string }>(base.queryKey)?.path, '/api/v1/workspace');
+  assert.equal(source.client.getQueryData<{ path: string }>(branch.queryKey)?.path, '/api/v1/workspace?campus_id=north');
+  assert.equal(source.client.getQueryData<{ path: string }>(passive.queryKey)?.path, '/api/v1/workspace?campus_id=north&projection_only=1');
+  await source.client.invalidateQueries({ queryKey: base.queryKey, refetchType: 'none' });
+  for (const options of [base, branch, passive]) assert.equal(source.client.getQueryState(options.queryKey)?.isInvalidated, true);
+  source.client.clear();
+});
+
 test('one transient initial read failure recovers automatically without a terminal error screen', async () => {
   let calls = 0;
   const source = hook(async () => { if (++calls === 1) throw new ApiConnectionError('Gateway unavailable', 503); return { current: true }; });

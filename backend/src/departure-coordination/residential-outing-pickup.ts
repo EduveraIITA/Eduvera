@@ -14,7 +14,7 @@ type PickupSource = Omit<ResidentialOutingPickupItem, 'disposition' | 'pickup_fr
   other_outing: boolean;
 };
 
-export async function residentialPickupSources(db: Db, school: string, id?: string, lock = false) {
+export async function residentialPickupSources(db: Db, school: string, id?: string, lock = false, options: { uncapped?: boolean; campusId?: string } = {}) {
   const now = executionNow();
   return (await sql<PickupSource>`
     SELECT outing.id,outing.revision,outing.student_id,outing.authority_id,outing.pickup_plan_id,
@@ -51,7 +51,9 @@ export async function residentialPickupSources(db: Db, school: string, id?: stri
       AND EXISTS (SELECT FROM school_memberships member WHERE member.school_id=outing.school_id AND member.user_id=collector.id
         AND member.role='guardian' AND member.is_active)
       ${id ? sql`AND outing.id=${id}::uuid` : sql``}
-    ORDER BY (outing.pickup_plan_id IS NULL) DESC,outing.pickup_from,outing.id LIMIT ${id ? 1 : 60}
+      ${options.campusId ? sql`AND EXISTS(SELECT 1 FROM accommodation_rooms room JOIN campus_spaces space ON space.school_id=room.school_id AND space.id=room.space_id
+        WHERE room.school_id=stay.school_id AND room.id=stay.room_id AND space.campus_id=${options.campusId}::uuid)` : sql``}
+    ORDER BY (outing.pickup_plan_id IS NULL) DESC,outing.pickup_from,outing.id ${options.uncapped ? sql`` : sql`LIMIT ${id ? 1 : 60}`}
     ${lock ? sql`FOR UPDATE OF outing,stay` : sql``}
   `.execute(db)).rows;
 }

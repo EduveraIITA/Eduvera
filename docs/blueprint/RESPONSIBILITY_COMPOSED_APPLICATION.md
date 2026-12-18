@@ -66,8 +66,8 @@ The primary authenticated shell has four stable purposes:
 
 | Destination | Purpose | Content rule |
 | --- | --- | --- |
-| **Today** | What is happening now and next | current context, genuine attention and near-term plan; never a second editor |
-| **Work** | What I or my team must resolve | requests, tasks and offers with authoritative domain links |
+| **Today** | What is happening around me and coming up | personalised campus life, current-day priorities and connected seven-day agenda |
+| **Work** | What I or my team must resolve or follow up | complete unresolved requests, tasks, offers, acknowledgements and waiting, with authoritative domain links |
 | **Areas** | Where I can operate | enabled domain workspaces for which the person has a current relationship or authorized responsibility |
 | **More** | Lower-frequency personal and administrative tools | search, history, appearance, connections, setup and governance where authorized |
 

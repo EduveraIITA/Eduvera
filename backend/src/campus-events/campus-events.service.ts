@@ -53,6 +53,22 @@ import {
 
 type Db = Kysely<Database> | Transaction<Database>;
 type MemberRole = "student" | "guardian" | "staff" | "admin";
+
+export interface CampusEventWorkspaceSource {
+  event_id: string;
+  session_id: string | null;
+  event_title: string;
+  session_title: string | null;
+  event_revision: number;
+  viewer_role: MemberRole;
+  student_id: string | null;
+  student_name: string | null;
+  participation: "mandatory" | "accepted" | "invited" | "staff";
+  starts_at: Date | string;
+  ends_at: Date | string;
+  time_zone: string;
+  venue: string | null;
+}
 type AttendanceValue = "not_recorded" | "present" | "late" | "excused" | "no_show" | "checked_out";
 
 interface EventRow {
@@ -185,6 +201,92 @@ export class CampusEventsService {
     const role = await this.membership(db, user, schoolId, lock);
     if (role !== "admin") throw new ForbiddenException("Only a current school administrator can perform this action.");
     return role;
+  }
+
+  /** Same visibility as the Events owner, expressed against the `event` row.
+   * Class-test owners can read their exact current assigned test, even without
+   * a separate event role binding. */
+  private visibleEvent(role: MemberRole, userId: string) {
+    const at = executionNow().toISOString();
+    return sql`(
+      ${role}='admin'
+      OR (${role}='staff' AND (
+        EXISTS(SELECT 1 FROM staff_role_bindings binding
+          WHERE binding.school_id=event.school_id AND binding.scope_id=event.id AND binding.context_kind='event'
+            AND binding.user_id=${userId}::uuid AND binding.role_active AND 'events.view'=ANY(binding.permissions)
+            AND (binding.source_kind='event_assignment' OR binding.status='active')
+            AND (${at}::timestamptz AT TIME ZONE (SELECT timezone FROM schools WHERE id=binding.school_id))::date
+              BETWEEN binding.starts_on AND coalesce(binding.ends_on,'infinity'::date))
+        OR (event.event_type='class_test' AND event.subject_id IS NOT NULL AND EXISTS(
+          SELECT 1 FROM campus_event_class_sections class_target
+          JOIN staff_role_bindings binding ON binding.school_id=class_target.school_id AND binding.context_kind='class'
+            AND binding.scope_id=class_target.class_section_id
+          JOIN schools school ON school.id=binding.school_id
+          WHERE class_target.school_id=event.school_id AND class_target.event_id=event.id
+            AND binding.user_id=${userId}::uuid AND binding.status='active' AND binding.role_active
+            AND 'events.manage'=ANY(binding.permissions)
+            AND (${at}::timestamptz AT TIME ZONE school.timezone)::date BETWEEN binding.starts_on AND coalesce(binding.ends_on,'infinity'::date)
+            AND (event.starts_at AT TIME ZONE school.timezone)::date BETWEEN binding.starts_on AND coalesce(binding.ends_on,'infinity'::date)
+            AND (binding.subject_id=event.subject_id OR (binding.subject_id IS NULL AND EXISTS(
+              SELECT 1 FROM timetable_slots slot WHERE slot.class_section_id=binding.scope_id AND slot.subject_id=event.subject_id
+            )))
+        ))
+      ))
+      OR (${role}='student' AND event.status<>'draft' AND EXISTS(
+        SELECT 1 FROM campus_event_participants participant JOIN students student ON student.id=participant.student_id AND student.school_id=participant.school_id
+        WHERE participant.school_id=event.school_id AND participant.event_id=event.id AND student.user_id=${userId}::uuid))
+      OR (${role}='guardian' AND event.status<>'draft' AND EXISTS(
+        SELECT 1 FROM campus_event_participants participant JOIN guardian_relationships relationship
+          ON relationship.student_id=participant.student_id AND relationship.school_id=participant.school_id
+        JOIN parents parent ON parent.id=relationship.guardian_id
+        WHERE participant.school_id=event.school_id AND participant.event_id=event.id AND parent.user_id=${userId}::uuid))
+    )`;
+  }
+
+  /** The workspace needs only the current published time, title and destination.
+   * Avoid opening every event's full detail/roster in parallel. Session scope and
+   * current family participation are applied before any rows leave the owner. */
+  async workspaceTimeline(user: AuthUser, schoolId: string, localDate: string, until: string,
+    timeZone: string, campusId?: string): Promise<CampusEventWorkspaceSource[]> {
+    const role = await this.membership(this.db, user, schoolId);
+    const at = executionNow().toISOString();
+    const rows = (await sql<CampusEventWorkspaceSource>`
+      SELECT event.id AS event_id,session.id AS session_id,event.title AS event_title,session.title AS session_title,
+        event.revision AS event_revision,${role}::text AS viewer_role,viewer.student_id,viewer.student_name,
+        CASE WHEN viewer.student_id IS NULL THEN 'staff' WHEN viewer.participation_requirement='mandatory' THEN 'mandatory'
+          WHEN viewer.rsvp_status='accepted' THEN 'accepted' ELSE 'invited' END AS participation,
+        coalesce(session.starts_at,event.starts_at) AS starts_at,coalesce(session.ends_at,event.ends_at) AS ends_at,
+        coalesce(session.operating_timezone,event.operating_timezone,school.timezone) AS time_zone,
+        coalesce(place.name,NULLIF(session.venue,''),CASE WHEN session.id IS NULL OR session.use_event_space THEN NULLIF(event.venue,'') END) AS venue
+      FROM campus_events event JOIN schools school ON school.id=event.school_id
+      LEFT JOIN campus_event_sessions session ON session.event_id=event.id AND session.school_id=event.school_id
+      LEFT JOIN campus_spaces place ON place.school_id=event.school_id AND place.status='active'
+        AND place.id=CASE WHEN session.id IS NULL OR session.use_event_space THEN event.space_id ELSE session.space_id END
+      LEFT JOIN LATERAL (
+        SELECT participant.student_id,concat_ws(' ',person.first_name,person.last_name) AS student_name,
+          participant.participation_requirement,participant.rsvp_status
+        FROM campus_event_participants participant
+        JOIN students student ON student.id=participant.student_id AND student.school_id=participant.school_id
+        JOIN school_people person ON person.id=student.person_id AND person.school_id=student.school_id
+        WHERE participant.school_id=event.school_id AND participant.event_id=event.id AND participant.rsvp_status<>'declined'
+          AND ((${role}='student' AND student.user_id=${user.id}::uuid) OR (${role}='guardian' AND EXISTS(
+            SELECT 1 FROM guardian_relationships relationship JOIN parents parent ON parent.id=relationship.guardian_id
+            WHERE relationship.student_id=participant.student_id AND relationship.school_id=participant.school_id AND parent.user_id=${user.id}::uuid)))
+          AND (session.id IS NULL OR NOT EXISTS(SELECT 1 FROM campus_event_session_selected_students chosen
+            WHERE chosen.school_id=event.school_id AND chosen.event_id=event.id AND chosen.session_id=session.id)
+            OR EXISTS(SELECT 1 FROM campus_event_session_selected_students chosen WHERE chosen.school_id=event.school_id
+              AND chosen.event_id=event.id AND chosen.session_id=session.id AND chosen.student_id=participant.student_id))
+      ) viewer ON true
+      WHERE event.school_id=${schoolId}::uuid AND event.status='published' AND ${this.visibleEvent(role,user.id)}
+        AND (${role} IN ('admin','staff') OR viewer.student_id IS NOT NULL)
+        AND coalesce(session.ends_at,event.ends_at)>${at}::timestamptz
+        AND coalesce(session.ends_at,event.ends_at)>(${localDate}::date::timestamp AT TIME ZONE ${timeZone})
+        AND coalesce(session.starts_at,event.starts_at)<((${until}::date+1)::timestamp AT TIME ZONE ${timeZone})
+        AND (${campusId ?? null}::uuid IS NULL OR place.campus_id=${campusId ?? null}::uuid
+          OR CASE WHEN session.id IS NULL OR session.use_event_space THEN event.space_id ELSE session.space_id END IS NULL)
+      ORDER BY coalesce(session.starts_at,event.starts_at),event.id,session.id,viewer.student_id
+    `.execute(this.db)).rows;
+    return rows;
   }
 
   private async eventRow(db: Db, schoolId: string, eventId: string, lock = false): Promise<EventRow> {
@@ -733,22 +835,7 @@ export class CampusEventsService {
           AND (${input.status ?? null}::text IS NULL OR event.status=${input.status ?? null})
           AND (${input.student_id ?? null}::uuid IS NULL OR EXISTS(SELECT 1 FROM campus_event_participants selected_participant
             WHERE selected_participant.event_id=event.id AND selected_participant.student_id=${input.student_id ?? null}::uuid))
-          AND (
-            ${role}='admin'
-            OR (${role}='staff' AND EXISTS(SELECT 1 FROM staff_role_bindings binding
-              WHERE binding.school_id=event.school_id AND binding.scope_id=event.id AND binding.context_kind='event'
-                AND binding.user_id=${user.id}::uuid AND binding.role_active AND 'events.view'=ANY(binding.permissions)
-                AND (binding.source_kind='event_assignment' OR binding.status='active')
-                AND binding.starts_on<=current_date AND (binding.ends_on IS NULL OR binding.ends_on>=current_date)))
-            OR (${role}='student' AND event.status<>'draft' AND EXISTS(
-              SELECT 1 FROM campus_event_participants participant JOIN students student ON student.id=participant.student_id
-              WHERE participant.event_id=event.id AND student.user_id=${user.id}::uuid))
-            OR (${role}='guardian' AND event.status<>'draft' AND EXISTS(
-              SELECT 1 FROM campus_event_participants participant
-              JOIN guardian_relationships relationship ON relationship.student_id=participant.student_id
-              JOIN parents parent ON parent.id=relationship.guardian_id
-              WHERE participant.event_id=event.id AND parent.user_id=${user.id}::uuid))
-          )
+          AND ${this.visibleEvent(role,user.id)}
       ), cursor_event AS (
         SELECT id,starts_at,ends_at FROM visible WHERE id=${input.cursor ?? null}::uuid
       )

@@ -103,11 +103,17 @@ describe.runIf(enabled)('scheduled operators and explicit attendance participati
     recorder_person_id:f.owner.person_id,reviewer_person_id:reviewerIdentity.person_id,attendance_mode:'roll_call'});
    await f.planning.publish(request(f.user),f.schoolId,draft.id,{idempotency_key:randomUUID(),expected_revision:1});
    const occurrence=(await f.planning.ensureOccurrences(f.schoolId,f.day,f.day)).find(row=>row.plan_version_id===draft.id)!;
+   expect(await f.attendance.pendingActivityRecording(f.user,f.schoolId)).toEqual([
+    expect.objectContaining({occurrence_id:occurrence.id,register_id:null})]);
+   expect(await f.attendance.pendingActivityRecording(reviewer,f.schoolId)).toEqual([]);
    const register=await f.attendance.ensureRegister(f.schoolId,occurrence.id);
+   expect(await f.attendance.pendingActivityRecording(f.user,f.schoolId)).toEqual([
+    expect.objectContaining({occurrence_id:occurrence.id,register_id:register,revision:0})]);
    expect(await f.attendance.pendingActivityReviews(reviewer,f.schoolId)).toEqual([]);
    await f.attendance.submitRecords(f.user,f.schoolId,register,
     {expected_revision:0,records:[{person_id:f.learner,status:'present'}]},request(f.user));
    const submitted=await f.attendance.detail(f.user,f.schoolId,register);
+   expect(await f.attendance.pendingActivityRecording(f.user,f.schoolId)).toEqual([]);
    // Recorder and technical administrator are not appointed reviewers.
    expect(await f.attendance.pendingActivityReviews(f.user,f.schoolId)).toEqual([]);
    expect(await f.attendance.pendingActivityReviews(reviewer,f.schoolId)).toEqual([

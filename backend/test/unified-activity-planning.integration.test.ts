@@ -569,7 +569,7 @@ describe.skipIf(!enabled)('unified planning real PostgreSQL and Digital Twin coo
     const snapshot: WorkspaceRepositorySnapshot = { institution: { id: schoolId, name: 'Test campus', timezone: 'Asia/Kolkata' },
       membership_roles: ['admin'], realm_id: 'unused-by-presentation', environment_namespace_id: `live:${schoolId}`,
       acting_agent_id: null, owner_agent_ids: [], assignments: [], messages: [], relationships: [] };
-    const attendance = { ensureRegister: vi.fn(), pendingActivityReviews: vi.fn().mockResolvedValue([]) };
+    const attendance = { ensureRegister: vi.fn(), pendingActivityReviews: vi.fn().mockResolvedValue([]), pendingActivityRecording: vi.fn().mockResolvedValue([]) };
     const projection = new ActivityWorkspaceProjection(applicationDb, service, attendance as unknown as ActivityAttendanceService, core);
     const at = new Date(`${tomorrow}T00:00:00+05:30`);
     const environment = createLiveExecutionEnvironment({ institution_id: schoolId, clock: { now: () => at, nowIso: () => at.toISOString() } });

@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { Kysely, PostgresDialect, type Transaction } from "kysely";
 import { Pool, types as pgTypes } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { GovernanceService } from "../src/governance/governance.service.js";
+import { institutionLocalDate } from "../src/institution-activation/progressive-setup.contracts.js";
 import type { AuthUser } from "../src/common/request.js";
 import type { DatabaseService } from "../src/database/database.service.js";
 import type { Database } from "../src/database/types.js";
@@ -103,6 +105,8 @@ describe.skipIf(!isolated)("native Work privacy and deadline truth in isolated P
           .returning("id").executeTakeFirstOrThrow();
         await tx.insertInto("guardian_school_profiles").values({ school_id: school.id, guardian_id: parent.id, person_id: guardianPerson.id }).execute();
         await tx.insertInto("guardian_relationships").values({ school_id: school.id, guardian_id: parent.id, student_id: student.id, relationship: "guardian" }).execute();
+        await tx.updateTable("institution_regulatory_profiles").set({ institution_kind:"college", country_code:"IN",
+          capability_packs:["synthetic_test"],updated_by:admin.id }).where("school_id","=",school.id).executeTakeFirstOrThrow();
         const family = await tx.insertInto("institution_policy_families").values({ school_id: school.id, code: "synthetic_acknowledgement",
           title: "Synthetic recipient policy", category: "custom", capability_pack: "synthetic_test", applicable_institution_kinds: ["college"],
           default_audiences: ["student", "staff", "guardian", "admin"] })
@@ -143,6 +147,9 @@ describe.skipIf(!isolated)("native Work privacy and deadline truth in isolated P
         const read = (user: AuthUser, roles: WorkspaceRequestContext["membership_roles"], relationships: WorkspaceRequestContext["relationships"] = []) =>
           service.workspaceItems(user, { ...scope, environment_namespace_id:`live:${school.id}`,
             recorded_at:publishedAt.toISOString(), membership_roles:roles, relationships, assignments:[] });
+        const governance = new GovernanceService(db,{} as never);
+        const currentDay = institutionLocalDate("Asia/Kolkata",new Date());
+        const completed = (user:AuthUser) => governance.workspaceAcknowledgements(user,school.id,currentDay,"Asia/Kolkata");
         const recipients = [
           { user: studentAccount, role: "student", read: () => read(studentAccount, ["student"],
             [{ relationship:"self", student_id:student.id, student_label:"Synthetic student" }]) },
@@ -156,6 +163,7 @@ describe.skipIf(!isolated)("native Work privacy and deadline truth in isolated P
           expect(acknowledgements).toEqual([expect.objectContaining({ source_id: published.id, due_at: null, priority: "normal",
             status_label: "Acknowledgement needed", created_at: publishedAt.toISOString(), occurs_at: publishedAt.toISOString() })]);
           expect(acknowledgements[0]?.href).toBe(`/more/policies?policy=${published.id}&policy_revision=1`);
+          expect(await completed(recipient.user)).toEqual([]);
         }
         await tx.updateTable("school_memberships").set({is_active:false}).where("school_id","=",school.id)
           .where("user_id","=",guardian.id).execute();
@@ -165,14 +173,19 @@ describe.skipIf(!isolated)("native Work privacy and deadline truth in isolated P
           .where("user_id","=",guardian.id).execute();
         await acknowledge(published.id, studentAccount, "student");
         expect((await recipients[0].read()).filter(item => item.kind === "policy_acknowledgement")).toEqual([]);
+        expect(await completed(studentAccount)).toMatchObject([{id:published.id,revision:1,title:"Synthetic recipient policy"}]);
         for (const recipient of recipients.slice(1)) {
           expect((await recipient.read()).some(item => item.kind === "policy_acknowledgement" && item.source_id === published.id)).toBe(true);
           await acknowledge(published.id, recipient.user, recipient.role);
           expect((await recipient.read()).filter(item => item.kind === "policy_acknowledgement")).toEqual([]);
+          expect(await completed(recipient.user)).toMatchObject([{id:published.id,revision:1,title:"Synthetic recipient policy"}]);
         }
         const legacy = service as unknown as {principalItems: (user:AuthUser, scope:unknown)=>Promise<RequestInboxItem[]>};
         const administrativeReview = (await legacy.principalItems(admin, scope)).find(item => item.kind === "policy_review" && item.source_id === review.id);
         expect(administrativeReview).toMatchObject({ due_at: "2020-02-01T12:00:00.000Z", priority: "urgent", status_label: "Policy review needed" });
+        await tx.updateTable("institution_regulatory_profiles").set({institution_kind:"school"}).where("school_id","=",school.id).execute();
+        expect((await legacy.principalItems(admin,scope)).find(item=>item.kind==="policy_review"&&item.source_id===review.id))
+          .toMatchObject({status_label:"Regulatory profile no longer matches"});
         throw rollback;
       });
     } catch (error) { if (error !== rollback) throw error; }
