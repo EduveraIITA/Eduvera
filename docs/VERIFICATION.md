@@ -14,10 +14,12 @@ app2. The [release receipt](../artifacts/pilot-readiness-audit/deployment/digita
 records the candidate and public checks and the single successful migration
 execution. Public `/releasez` and `/readyz` were rechecked after promotion.
 Release build 49 was installed on the paired iPhone 15 and CoreDevice reported
-a successful launch before the phone became unavailable. Authenticated use
-and the installed app’s connection after promotion remain unverified until the
-phone is available again. The earlier browser and backend receipts describe
-synthetic tests and do not establish physical-device acceptance.
+a successful launch. On 18 December, iPhone Mirroring displayed the signed-in
+campus and allowed navigation to Today, Work and Areas; these views rendered
+without a visible error. Mirroring subsequently rejected further input, so the
+remaining domain workflows and authenticated network requests were not verified
+on the physical device. The browser and backend receipts describe synthetic tests
+and do not establish full physical-device acceptance.
 
 ## Ordinary app reliability and usability audit
 
