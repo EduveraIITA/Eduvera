@@ -5,6 +5,7 @@ import type { Database } from "../database/types.js";
 import type { AuthUser } from "../common/request.js";
 import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from "../campus-model-core/human-agent-identity.port.js";
+import { effectiveTeacherSchedule } from "../day-plans/schedule.js";
 import { ActivityPlanningService } from "../schedule-planning/activity-planning.service.js";
 import { sessionDate, sessionHash, sessionUuid, teachingSessionHref, teachingSessionId } from "./teaching-session.contracts.js";
 
@@ -45,21 +46,21 @@ export class TeachingSessionContextService {
     const date = sessionDate.parse(dateValue), school = await this.account(db, user);
     const rows = (await sql<{
       id: string; occurrence_key: string; class_section_id: string; term_id: string; subject_id: string | null; period_number: number;
-      title: string; group_label: string; starts_at: Date; ends_at: Date; room: string; teacher_user_id: string | null;
+      title: string; group_label: string; starts_at: Date; ends_at: Date; timezone: string; operating_timezone: string | null; room: string; teacher_user_id: string | null;
       original_teacher_id: string | null; teacher_name: string | null; original_teacher_name: string | null; cancelled: boolean;
       source_kind: string; source_record_id: string; source_revision: number; source_version: number | null; coverage_status: string;
       coverage_record_id: string | null; space_id: string | null;
     }>`SELECT effective.id,effective.occurrence_key,effective.class_section_id,effective.term_id,effective.subject_id,effective.period_number,
-      effective.title,concat('Class ',section.grade,section.section) AS group_label,
-      ((${date}::date+effective.starts_at) AT TIME ZONE school.timezone) AS starts_at,
-      ((${date}::date+effective.ends_at) AT TIME ZONE school.timezone) AS ends_at,
+      effective.title,academic_class_label(section.cohort_kind,section.grade,section.section) AS group_label,
+      effective.effective_starts_at AS starts_at,effective.effective_ends_at AS ends_at,
+      effective.effective_timezone AS timezone,effective.operating_timezone,
       COALESCE(space.name,NULLIF(effective.room,''),'') AS room,effective.teacher_user_id,
       COALESCE(retained.original_teacher_id,effective.original_teacher_user_id,planned.teacher_user_id) AS original_teacher_id,
       NULLIF(concat_ws(' ',teacher.first_name,teacher.last_name),'') AS teacher_name,
       NULLIF(concat_ws(' ',original_teacher.first_name,original_teacher.last_name),'') AS original_teacher_name,
       effective.cancelled,effective.source_kind,effective.source_record_id,effective.source_revision,effective.source_version,
       effective.coverage_status,effective.coverage_record_id,effective.space_id
-      FROM effective_school_schedule_v4(${school.id}::uuid,${date}::date) effective
+      FROM (${effectiveTeacherSchedule(school.id,date)}) effective
       JOIN schools school ON school.id=${school.id}::uuid JOIN class_sections section ON section.id=effective.class_section_id AND section.school_id=school.id
       LEFT JOIN planned_school_schedule_v2(${school.id}::uuid,${date}::date) planned ON planned.occurrence_key=effective.occurrence_key
       LEFT JOIN teaching_sessions retained ON retained.school_id=school.id AND retained.source_kind='academic'
@@ -74,10 +75,11 @@ export class TeachingSessionContextService {
         source_version: row.source_version, schedule_id: row.id, occurrence_key: row.occurrence_key, class_section_id: row.class_section_id,
         term_id: row.term_id, subject_id: row.subject_id, teacher_user_id: row.teacher_user_id, original_teacher_id: row.original_teacher_id,
         coverage_status: row.coverage_status, coverage_record_id: row.coverage_record_id, space_id: row.space_id,
-        starts_at: instant(row.starts_at), ends_at: instant(row.ends_at), room: row.room, cancelled: row.cancelled };
+        starts_at: instant(row.starts_at), ends_at: instant(row.ends_at),
+        ...(row.operating_timezone ? { timezone: row.operating_timezone } : {}), room: row.room, cancelled: row.cancelled };
       return { id: teachingSessionId(school.id,"academic",row.occurrence_key,date), school_id: school.id, logical_key: row.occurrence_key,
         source_kind: "academic", date, title: row.title, group_label: row.group_label, starts_at: instant(row.starts_at), ends_at: instant(row.ends_at),
-        timezone: school.timezone, place_label: row.room, class_section_id: row.class_section_id, term_id: row.term_id, subject_id: row.subject_id,
+        timezone: row.timezone, place_label: row.room, class_section_id: row.class_section_id, term_id: row.term_id, subject_id: row.subject_id,
         period_number: row.period_number, occurrence_id: null, scheduled_teacher_id: row.teacher_user_id, original_teacher_id: row.original_teacher_id,
         teacher_name: row.teacher_name, original_teacher_name: row.original_teacher_name, lead_person_id: null,
         is_cover: row.coverage_status === "accepted" && row.teacher_user_id !== row.original_teacher_id,

@@ -1,0 +1,36 @@
+{
+  "baseline": "91b1eb5503849e37a20aa079165e6eef7fffe5f9",
+  "scope": "Ordinary application / isolated PostgreSQL app data and compiled HTTP. No Simulation runtime or feature work, deployment or device installation.",
+  "changes": [
+    "Teaching session source reuses retained effective period instants and zone. Stable logical identity and historical command evidence retained.",
+    "Migration 379 introduces nullable accepted clock on new scheduled attendance registers. QR timing and canonical attendance conversion use retained instants; null legacy field omitted from source fingerprint. Existing canonical records not rewritten."
+  ],
+  "verification": {
+    "before": [
+      "teaching-before.log",
+      "attendance-before.log"
+    ],
+    "backend": {
+      "ownerPassed": 27,
+      "compiledHttpPassed": 23,
+      "typecheck": "passed",
+      "build": "passed",
+      "standardBuildRevision": 669
+    },
+    "migration": {
+      "firstApplied": 1,
+      "repeatApplied": 0,
+      "logs": [
+        "migration.log",
+        "migration-repeat.log"
+      ]
+    },
+    "mobile": "No source changes. Earlier mobile proof retains its revision.",
+    "notes": [
+      "First fixture attempted an invalid enrollment lifecycle state and was corrected before reproducing the clock fail. The actual cross-zone fixture verified pre-start report refusal, exact accepted replay, learner readback, QR window, canonical import, campus edit and import replay. Ten existing active legacy scheduled-register links were present with the nullable clock absent; no previously imported inactive links were found for a live replay rehearsal. Null-field omission preserves legacy fingerprint input."
+    ]
+  },
+  "remaining": [
+    "Review other unresolved source candidates and final acceptance."
+  ]
+}

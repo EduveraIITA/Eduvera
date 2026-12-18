@@ -1,0 +1,38 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/attendance-reminder-clocks.integration.test.ts (2 tests) 20292ms
+   ✓ attendance reminder operating clocks > reminds the exact daily register on the class campus date once  7723ms
+   ✓ attendance reminder operating clocks > materializes the exact scheduled session and waits for its retained clock  12567ms
+ ✓ test/participation-continuity-workflow.integration.test.ts (5 tests) 5256ms
+   ✓ captured academic attendance through the real shared acceptance workflow > accepts an offline snapshot once, retains its observation time and immutable neutral receipt  1722ms
+   ✓ captured academic attendance through the real shared acceptance workflow > quarantines paper observations until explicit review then commits review, evidence and decisions together  944ms
+   ✓ captured academic attendance through the real shared acceptance workflow > does not reuse an inactive administrator membership when a current staff membership remains  795ms
+   ✓ captured academic attendance through the real shared acceptance workflow > rolls back accepted decisions and receipts if the final capture transition fails, then safely retries  973ms
+   ✓ captured academic attendance through the real shared acceptance workflow > labels only human-confirmed matched presence as camera-assisted and binds the photo to the same command  821ms
+ ✓ test/enrollment-roster-participation.integration.test.ts (4 tests) 3520ms
+   ✓ reviewed enrollment converges canonical attendance expectations > captures the old expectation, preserves accepted marks, adds an unrecorded learner and replays once  1106ms
+   ✓ reviewed enrollment converges canonical attendance expectations > blocks a newly finalized context before any reviewed intake or expectation effect commits  719ms
+   ✓ reviewed enrollment converges canonical attendance expectations > rolls enrollment, old/new expectations and the exact command chain back if journalling fails  841ms
+   ✓ reviewed enrollment converges canonical attendance expectations > serializes direct canonical marks and enrollment before either projection lock can invert  853ms
+ ✓ test/teaching-sessions.integration.test.ts (9 tests) 5135ms
+   ✓ dated teaching-session owning-domain acceptance > uses the accepted teaching clock for a cross-zone lesson  547ms
+   ✓ dated teaching-session owning-domain acceptance > retains one academic lesson across a real room-change publication, safe retries and attributed corrections  924ms
+   ✓ dated teaching-session owning-domain acceptance > supports a native teaching activity without fabricating enrollment and keeps shared resources separate from staff preparation  462ms
+   ✓ dated teaching-session owning-domain acceptance > rolls back native records, audit and outcomes together, then replays only the exact accepted retry  764ms
+   ✓ dated teaching-session owning-domain acceptance > associates only independently authorized published work and gives learners their own exact source link without private drafts  1011ms
+   ✓ dated teaching-session owning-domain acceptance > rechecks wrong actor, tenant, current scope and revoked authority even for already accepted command receipts  366ms
+   ✓ dated teaching-session owning-domain acceptance > limits an explicitly authorized replacement to the exact accepted cover session and preserves the original instructor's read history  373ms
+ ✓ test/participation-self-check-in.integration.test.ts (7 tests) 6500ms
+   ✓ one shared QR evidence and configured decision lifecycle > retains human report and actual software acceptance, exact retry, current-rule refusal and human correction  1371ms
+   ✓ one shared QR evidence and configured decision lifecycle > keeps manual reports pending and rejects expired, revoked or wrong-campus tokens  920ms
+   ✓ one shared QR evidence and configured decision lifecycle > rolls evidence, command, observation, outbox and revision back together on a failed ingress  936ms
+   ✓ one shared QR evidence and configured decision lifecycle > refuses forged QR sources, someone outside the current enrollment and a revoked account endpoint before recording evidence  665ms
+   ✓ one shared QR evidence and configured decision lifecycle > does not review another dated session evidence or preserve a reviewer permission after membership revocation  746ms
+   ✓ one shared QR evidence and configured decision lifecycle > requires the exact accepted software command, event, actor, behavior and context before accepting an observation  1194ms
+   ✓ one shared QR evidence and configured decision lifecycle > keeps automatic acceptance entry remarks and its immutable revision consistent after an unrecorded draft  667ms
+
+ Test Files  5 passed (5)
+      Tests  27 passed (27)
+   Start at  09:08:17
+   Duration  43.94s (transform 908ms, setup 0ms, collect 2.21s, tests 40.70s, environment 0ms, prepare 215ms)

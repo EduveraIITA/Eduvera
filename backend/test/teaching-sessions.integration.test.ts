@@ -8,6 +8,8 @@ import { createLiveExecutionEnvironment } from "../src/campus-model-core/executi
 import { executionEnvironmentStorage } from "../src/campus-model-core/execution-time.runtime.js";
 import { createAcceptedTeachingCover, createTeachingSessionFixture, teachingDay, teachingSessionServices } from "./teaching-sessions.test-support.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
+import { academicParticipationTestServices } from "./academic-participation.test-support.js";
+import { sessionQrAttendanceWindow } from "../src/operating-rules/campus-qr-rules.js";
 import { learningAssignmentServices } from "./learning-assignments.test-support.js";
 
 const enabled = process.env.TEST_DATABASE_ISOLATED === "true";
@@ -34,6 +36,67 @@ describe.skipIf(!enabled).sequential("dated teaching-session owning-domain accep
     return executionEnvironmentStorage.run(createLiveExecutionEnvironment({ institution_id: f.schoolId,
       clock: { now: () => now, nowIso: () => now.toISOString() } }), operation);
   };
+
+  it("uses the accepted teaching clock for a cross-zone lesson", async () => {
+    const fixture = await createTeachingSessionFixture(db);
+    await fixture.allowClass();
+    const owner = teachingSessionServices(db, fixture.core);
+    await db.updateTable("schools").set({ timezone: "Pacific/Kiritimati" }).where("id", "=", fixture.schoolId).execute();
+    const campus = await db.insertInto("institution_campuses").values({ school_id: fixture.schoolId, name: "Honolulu teaching site",
+      code: "HNL", campus_type: "branch", timezone: "Pacific/Honolulu", created_by: fixture.owner.id, updated_by: fixture.owner.id }).returning("id").executeTakeFirstOrThrow();
+    await db.insertInto("class_campus_placements").values({ school_id: fixture.schoolId, class_section_id: fixture.classId,
+      campus_id: campus.id, effective_from: fixture.date, assigned_by: fixture.owner.id }).execute();
+    const schedule = (await sql<{ id: string }>`INSERT INTO schedule_versions(school_id,term_id,class_section_id,starts_on,ends_on,created_by)
+      VALUES(${fixture.schoolId}::uuid,${fixture.termId}::uuid,${fixture.classId}::uuid,${fixture.date}::date,${fixture.date}::date,${fixture.owner.id}::uuid) RETURNING id`.execute(db)).rows[0]!;
+    const subject = await db.insertInto("subjects").values({ school_id: fixture.schoolId, name: "Regional subject", code: "REGIONAL", short_name: "Regional" }).returning("id").executeTakeFirstOrThrow();
+    await sql`INSERT INTO institution_operating_rules(school_id,updated_by,attendance_academic_mode,attendance_session_open_before_minutes,attendance_session_close_after_minutes)
+      VALUES(${fixture.schoolId}::uuid,${fixture.owner.id}::uuid,'scheduled_session',10,30)
+      ON CONFLICT(school_id) DO UPDATE SET attendance_academic_mode='scheduled_session',attendance_session_open_before_minutes=10,attendance_session_close_after_minutes=30`.execute(db);
+    const weekday = new Date(fixture.date+"T12:00:00Z").getUTCDay() || 7;
+    const startsAt = fixture.date+"T18:00:00.000Z", endsAt = fixture.date+"T19:00:00.000Z";
+    const clock = { [fixture.date]: { timezone: "Pacific/Honolulu", campus_id: campus.id, starts_at: startsAt, ends_at: endsAt } };
+    await sql`INSERT INTO schedule_periods(version_id,weekday,period_number,starts_at,ends_at,title,slot_type,teacher_user_id,subject_id,operating_clocks)
+      VALUES(${schedule.id}::uuid,${weekday},1,'08:00','09:00','Honolulu lesson','class',${fixture.teacher.id}::uuid,${subject.id}::uuid,${JSON.stringify(clock)}::jsonb)`.execute(db);
+    await sql`UPDATE schedule_versions SET state='published',published_at=now() WHERE id=${schedule.id}::uuid`.execute(db);
+    const at = <T>(time: string, work: () => Promise<T>) => {
+      const now = new Date(fixture.date+"T"+time+"Z");
+      return executionEnvironmentStorage.run(createLiveExecutionEnvironment({ institution_id: fixture.schoolId,
+        clock: { now: () => now, nowIso: () => now.toISOString() } }), work);
+    };
+    await at("17:30:00", async () => {
+      const opened = await owner.sessions.open(fixture.teacher, fixture.date, { class_section_id: fixture.classId, period_number: "1" });
+      expect(opened.session).toMatchObject({ starts_at: startsAt, ends_at: endsAt, timezone: "Pacific/Honolulu" });
+      expect((await owner.sessions.detail(fixture.learner.actor, opened.session.id, fixture.date)).lesson.state).toBe("empty");
+      const report = { command_id: randomUUID(), expected_revision: 0, source_fingerprint: opened.session.source_fingerprint,
+        state: "reported", preparation: "", topic: "Regional lesson", learner_notes: "Observed lesson", reason: "" };
+      await expect(owner.sessions.save(fixture.teacher, opened.session.id, fixture.date, report)).rejects.toThrow("after the session starts");
+      await at("18:05:00", async () => {
+        expect(await owner.sessions.save(fixture.teacher, opened.session.id, fixture.date, report)).toMatchObject({ revision: 1, replayed: false });
+        expect(await owner.sessions.save(fixture.teacher, opened.session.id, fixture.date, report)).toMatchObject({ revision: 1, replayed: true });
+        expect((await owner.sessions.detail(fixture.learner.actor, opened.session.id, fixture.date)).lesson.state).toBe("reported");
+      });
+      const attendance = academicParticipationTestServices(db);
+      const registers = await attendance.sessions.workspace(fixture.owner, fixture.date);
+      const session = registers.registers.find(item => item.subject_id === subject.id);
+      expect(session).toBeDefined();
+      const window = await sessionQrAttendanceWindow(db, fixture.schoolId, session!.session_id, fixture.date);
+      expect(window?.opens_at.toISOString()).toBe(fixture.date+"T17:50:00.000Z");
+      expect(window?.closes_at.toISOString()).toBe(fixture.date+"T19:30:00.000Z");
+      const imported = await attendance.bridge.prepareSession(fixture.owner, fixture.schoolId, session!.session_id);
+      const occurrence = (await sql<{ starts_at: Date; ends_at: Date; timezone: string }>`SELECT occurrence.starts_at,occurrence.ends_at,occurrence.timezone
+        FROM activity_attendance_registers register JOIN schedule_activity_occurrences occurrence ON occurrence.id=register.occurrence_id
+        WHERE register.id=${imported.register_id}::uuid`.execute(db)).rows[0]!;
+      expect(occurrence.starts_at.toISOString()).toBe(startsAt);
+      expect(occurrence.ends_at.toISOString()).toBe(endsAt);
+      expect(occurrence.timezone).toBe("Pacific/Honolulu");
+      await db.updateTable("institution_campuses").set({ timezone: "Pacific/Auckland" }).where("id", "=", campus.id).execute();
+      expect((await owner.sessions.detail(fixture.teacher, opened.session.id, fixture.date)).session).toMatchObject({ starts_at: startsAt, ends_at: endsAt, timezone: "Pacific/Honolulu", source_fingerprint: opened.session.source_fingerprint });
+      const repeatWindow = await sessionQrAttendanceWindow(db, fixture.schoolId, session!.session_id, fixture.date);
+      expect(repeatWindow?.opens_at.toISOString()).toBe(window?.opens_at.toISOString());
+      expect(repeatWindow?.campus_id).toBe(campus.id);
+      expect((await attendance.bridge.prepareSession(fixture.owner, fixture.schoolId, session!.session_id)).register_id).toBe(imported.register_id);
+    });
+  });
 
   it("requires an explicit lesson grant rather than administrator status or being the scheduled teacher", async () => {
     const exact = await source();

@@ -259,6 +259,14 @@ session and attendance register reuse that occurrence and person identity. Neith
 a later group edit nor opening a register silently changes a published audience.
 Recording expected teaching, participation and actual learning work remains distinct.
 
+When the scheduled academic register adapter materializes a period with an
+accepted operating clock, it retains that clock and campus. Its date readiness,
+QR window and canonical attendance import use those exact values. Historical
+registers lacking clock evidence retain the existing institution fallback.
+The additive clock field leaves previous source hashes and already-accepted
+canonical attendance intact. A campus clock edit does not reinterpret a
+retained modern attendance record.
+
 For an operating academic offering, Change elective reviews the exact source and
 destination, their current revisions and a future effective date. Review identifies
 affected published plans and preserves past expectations, actuals, submissions and

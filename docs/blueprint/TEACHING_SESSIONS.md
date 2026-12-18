@@ -31,6 +31,13 @@ revision-derived timetable occurrence ID. A room/cover change must not create a
 second lesson history. Native activity versions retain their existing explicit
 supersession/cancellation lineage; their past actuals are never moved to a new plan.
 
+For academic sources, the effective published teaching period supplies the
+retained operating zone and start/end instants. The historical institution-clock
+fallback applies when a source has no accepted clock. The same logical dated
+session ID survives a campus clock edit. Lesson reporting opens at the actual
+retained start instant. A newly reviewed source carries its exact fingerprint;
+previous accepted commands and append-only revision records retain their evidence.
+
 The explicit supported `learning.sessions.manage` action permits lesson resources
 and records only in its appointed class/subject or institution scope and with a
 matching scheduled teaching responsibility. It has no default/seeded grant.

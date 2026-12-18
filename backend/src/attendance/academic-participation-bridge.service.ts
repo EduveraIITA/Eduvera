@@ -24,6 +24,7 @@ interface SourceContext {
   scheduled_teacher_id: string | null; instructional: boolean;
 }
 interface SourceRegister {
+  operating_clock?: unknown;
   state: "draft" | "submitted" | "locked"; revision: number; submitted_by: string | null; submitted_at: Date | null;
   locked_by: string | null; locked_at: Date | null; reopened_by: string | null; reopened_at: Date | null; reopen_reason: string | null;
   auto_finalize_at: Date | null; finalization_source: "manual" | "automatic" | null; finalization_policy_revision: number | null;
@@ -302,9 +303,9 @@ export class AcademicParticipationBridge {
       AND source_kind='scheduled_session' AND source_id=${sessionId} AND state='active'`.execute(tx)).rows.length>0;
     const row = (await sql<{ class_id: string; term_id: string; date: string; title: string; timezone: string;
       starts_at: Date; ends_at: Date; subject_id: string; period_id: string; period_number: number; scheduled_teacher_id: string | null }>`
-      SELECT session.class_section_id AS class_id,session.term_id,session.session_date::text AS date,session.title,school.timezone,
-        ((session.session_date+session.starts_at) AT TIME ZONE school.timezone) AS starts_at,
-        ((session.session_date+session.ends_at) AT TIME ZONE school.timezone) AS ends_at,session.subject_id,
+      SELECT session.class_section_id AS class_id,session.term_id,session.session_date::text AS date,session.title,COALESCE(session.operating_clock->>'timezone',school.timezone) AS timezone,
+        COALESCE((session.operating_clock->>'starts_at')::timestamptz,(session.session_date+session.starts_at) AT TIME ZONE school.timezone) AS starts_at,
+        COALESCE((session.operating_clock->>'ends_at')::timestamptz,(session.session_date+session.ends_at) AT TIME ZONE school.timezone) AS ends_at,session.subject_id,
         session.schedule_slot_id AS period_id,session.period_number,session.scheduled_teacher_id
       FROM attendance_session_registers session JOIN schools school ON school.id=session.school_id
       WHERE session.school_id=${schoolId}::uuid AND session.id=${sessionId}::uuid ${active ? sql`` : sql`FOR UPDATE OF session`}`.execute(tx)).rows[0];
@@ -404,6 +405,9 @@ export class AcademicParticipationBridge {
       ? (await sql<SourceRegister>`SELECT * FROM ${sql.table(context.kind === "daily_class" ? "attendance_registers" : "attendance_session_registers")}
           WHERE id=${context.legacy_register_id}::uuid AND school_id=${context.school_id}::uuid FOR UPDATE`.execute(tx)).rows[0]!
       : null;
+    // The additive column must not invalidate a previously imported legacy
+    // register's exact fingerprint when that register retained no clock.
+    if (register?.operating_clock === null) delete register.operating_clock;
     const revisions = context.kind === "daily_class"
       ? (await sql<SourceRevision>`SELECT id::text,attendance_record_id AS entry_id,student_id,previous_status,new_status,
           previous_remarks,new_remarks,reason,changed_by,request_id,register_revision,created_at FROM ${sourceTable("attendance_record_revisions")}

@@ -1,0 +1,3 @@
+
+> thatcampus-node-backend@1.0.0 db:migrate
+> node --env-file-if-exists=.env --import tsx src/database/migrate.ts

@@ -1,0 +1,50 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/teaching-sessions.integration.test.ts (9 tests | 1 failed | 8 skipped) 524ms
+   × dated teaching-session owning-domain acceptance > uses the accepted teaching clock for a cross-zone lesson 317ms
+     → expected { …(16) } to match object { …(3) }
+(13 matching properties omitted from actual)
+   ↓ dated teaching-session owning-domain acceptance > requires an explicit lesson grant rather than administrator status or being the scheduled teacher
+   ↓ dated teaching-session owning-domain acceptance > retains one academic lesson across a real room-change publication, safe retries and attributed corrections
+   ↓ dated teaching-session owning-domain acceptance > supports a native teaching activity without fabricating enrollment and keeps shared resources separate from staff preparation
+   ↓ dated teaching-session owning-domain acceptance > rolls back native records, audit and outcomes together, then replays only the exact accepted retry
+   ↓ dated teaching-session owning-domain acceptance > associates only independently authorized published work and gives learners their own exact source link without private drafts
+   ↓ dated teaching-session owning-domain acceptance > retains an exact source-change refusal even when a place label returns to its reviewed value
+   ↓ dated teaching-session owning-domain acceptance > rechecks wrong actor, tenant, current scope and revoked authority even for already accepted command receipts
+   ↓ dated teaching-session owning-domain acceptance > limits an explicitly authorized replacement to the exact accepted cover session and preserves the original instructor's read history
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/teaching-sessions.integration.test.ts > dated teaching-session owning-domain acceptance > uses the accepted teaching clock for a cross-zone lesson
+AssertionError: expected { …(16) } to match object { …(3) }
+(13 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "ends_at": "2026-12-20T19:00:00.000Z",
+-   "starts_at": "2026-12-20T18:00:00.000Z",
+-   "timezone": "Pacific/Honolulu",
++   "ends_at": "2026-12-19T19:00:00.000Z",
++   "starts_at": "2026-12-19T18:00:00.000Z",
++   "timezone": "Pacific/Kiritimati",
+  }
+
+ ❯ test/teaching-sessions.integration.test.ts:62:30
+     60|     await at("17:30:00", async () => {
+     61|       const opened = await owner.sessions.open(fixture.teacher, fixtur…
+     62|       expect(opened.session).toMatchObject({ starts_at: startsAt, ends…
+       |                              ^
+     63|       expect((await owner.sessions.detail(fixture.learner.actor, opene…
+     64|       const report = { command_id: randomUUID(), expected_revision: 0,…
+ ❯ test/teaching-sessions.integration.test.ts:60:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 skipped (9)
+   Start at  09:05:27
+   Duration  1.18s (transform 329ms, setup 0ms, collect 559ms, tests 524ms, environment 0ms, prepare 21ms)

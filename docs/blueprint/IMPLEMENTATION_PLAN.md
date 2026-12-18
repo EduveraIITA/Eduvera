@@ -316,6 +316,9 @@ lesson due instant findings, including non-login staff and campus filtering.
 closes regional presentation gaps in planning, important dates, learning and
 report windows. Assignment authoring uses the service clock and refuses an
 invalid optional deadline until corrected or explicitly cleared.
+[Teaching lesson and scheduled attendance operating clocks](../VERIFICATION.md#teaching-lesson-and-scheduled-attendance-operating-clocks)
+closes the cross-zone lesson report, legacy scheduled-register materialization,
+QR and canonical attendance import findings, preserving older fingerprints.
 iOS runtime is unavailable locally. Simulation development, runtime and acceptance
 are deferred by owner direction. Interface translation, independent credit
 schemes and awards, connector certification, country-specific compliance and

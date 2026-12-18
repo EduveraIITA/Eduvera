@@ -1,3 +1,5 @@
+import { effectiveTeacherSchedule } from "../day-plans/schedule.js";
+import type { PublishedSchedulePeriodClock } from "../campus-model-core/contracts.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -37,6 +39,7 @@ interface Membership { school_id: string; role: "staff" | "admin" }
 interface SessionRow {
   id: string; school_id: string; class_section_id: string; term_id: string; subject_id: string;
   schedule_slot_id: string; session_date: string; period_number: number; starts_at: string; ends_at: string;
+  operating_clock: PublishedSchedulePeriodClock | null;
   title: string; room: string; scheduled_teacher_id: string | null; state: "draft" | "submitted" | "locked";
   revision: number; submitted_by: string | null; submitted_at: Date | null; auto_finalize_at: Date | null;
   finalization_policy_revision: number | null; finalization_source: "manual" | "automatic" | null;
@@ -79,11 +82,14 @@ export class AttendanceModelService {
   private async materialize(db: Db, schoolId: string, date: string) {
     await sql`INSERT INTO attendance_session_registers(
         school_id,class_section_id,term_id,subject_id,schedule_slot_id,session_date,
-        period_number,starts_at,ends_at,title,room,scheduled_teacher_id)
+        period_number,starts_at,ends_at,title,room,scheduled_teacher_id,operating_clock)
       SELECT ${schoolId}::uuid,slot.class_section_id,slot.term_id,slot.subject_id,slot.id,${date}::date,
         slot.period_number,slot.starts_at,slot.ends_at,COALESCE(NULLIF(subject.name,''),NULLIF(slot.title,''),'Scheduled session'),
-        slot.room,slot.teacher_user_id
-      FROM effective_school_schedule(${schoolId}::uuid,${date}::date) slot
+        slot.room,slot.teacher_user_id,
+        CASE WHEN slot.operating_timezone IS NOT NULL THEN jsonb_build_object(
+          'timezone',slot.operating_timezone,'campus_id',slot.operating_campus_id,
+          'starts_at',slot.effective_starts_at,'ends_at',slot.effective_ends_at) END
+      FROM (${effectiveTeacherSchedule(schoolId,date)}) slot
       JOIN subjects subject ON subject.id=slot.subject_id AND subject.school_id=${schoolId}::uuid
       WHERE slot.weekday=EXTRACT(ISODOW FROM ${date}::date)::int
         AND slot.slot_type='class' AND slot.subject_id IS NOT NULL AND NOT slot.cancelled
@@ -111,7 +117,7 @@ export class AttendanceModelService {
         count(entry.id)::int AS marked_count,
         count(entry.id) FILTER(WHERE entry.status IN ('present','late'))::int AS attending_count,
         count(entry.id) FILTER(WHERE entry.status='absent')::int AS absent_count,
-        (${date}::date <= (${executionNow()}::timestamptz AT TIME ZONE school.timezone)::date) AS date_open,
+        (${date}::date <= (${executionNow()}::timestamptz AT TIME ZONE COALESCE(register.operating_clock->>'timezone',school.timezone))::date) AS date_open,
         (${member.role}='admin' OR register.scheduled_teacher_id=${user.id}::uuid OR
           staff_has_resource_permission(${member.school_id}::uuid,${user.id}::uuid,'attendance.record','class',register.class_section_id,register.session_date) OR
           staff_has_resource_permission(${member.school_id}::uuid,${user.id}::uuid,'attendance.record','institution',${member.school_id}::uuid,register.session_date)) AS authorized
@@ -191,7 +197,9 @@ export class AttendanceModelService {
         count(enrollment.student_id)::int AS student_count,count(entry.id)::int AS marked_count,
         count(entry.id) FILTER(WHERE entry.status IN ('present','late'))::int AS attending_count,
         count(entry.id) FILTER(WHERE entry.status='absent')::int AS absent_count,
-        (${date}::date<=${input.current_local_date}::date) AS date_open,
+        (${date}::date<=CASE WHEN register.operating_clock IS NOT NULL
+          THEN (${executionNow()}::timestamptz AT TIME ZONE (register.operating_clock->>'timezone'))::date
+          ELSE ${input.current_local_date}::date END) AS date_open,
         (${input.record_all} OR register.class_section_id=ANY(${sql.val([...input.record_class_ids])}::uuid[])) AS authorized
       FROM attendance_session_registers register
       JOIN class_sections section ON section.id=register.class_section_id
@@ -239,7 +247,7 @@ export class AttendanceModelService {
 
   private async sessionRow(db: Db, sessionId: string): Promise<SessionRow> {
     const result = await sql<SessionRow>`SELECT id,school_id,class_section_id,term_id,subject_id,schedule_slot_id,
-      session_date::text,period_number,starts_at::text,ends_at::text,title,room,scheduled_teacher_id,
+      session_date::text,period_number,starts_at::text,ends_at::text,title,room,scheduled_teacher_id,operating_clock,
       state,revision,submitted_by,submitted_at,auto_finalize_at,finalization_policy_revision,finalization_source,
       locked_by,locked_at,reopened_by,reopened_at,reopen_reason
       FROM attendance_session_registers WHERE id=${sessionId}::uuid`.execute(db);
@@ -277,9 +285,9 @@ export class AttendanceModelService {
     const context = await sql<any>`SELECT section.grade,section.section,section.room_number,section.board,
         academic_class_label(section.cohort_kind,section.grade,section.section) AS class_name,
         term.name AS term_name,term.academic_year,term.starts_on::text,term.ends_on::text,
-        subject.name AS subject_name,school.timezone,
+        subject.name AS subject_name,COALESCE(${session.operating_clock?.timezone ?? null},school.timezone) AS timezone,
         CASE WHEN actor.id IS NULL THEN NULL ELSE trim(concat_ws(' ',actor.first_name,actor.last_name)) END AS submitted_by_name,
-        ${session.session_date}::date <= (${executionNow()}::timestamptz AT TIME ZONE school.timezone)::date AS date_open
+        ${session.session_date}::date <= (${executionNow()}::timestamptz AT TIME ZONE COALESCE(${session.operating_clock?.timezone ?? null},school.timezone))::date AS date_open
       FROM class_sections section JOIN academic_terms term ON term.id=${session.term_id}::uuid
       JOIN subjects subject ON subject.id=${session.subject_id}::uuid JOIN schools school ON school.id=${session.school_id}::uuid
       LEFT JOIN users actor ON actor.id=${session.submitted_by}::uuid WHERE section.id=${session.class_section_id}::uuid`.execute(db);

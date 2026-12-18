@@ -81,15 +81,15 @@ export async function saveCampusQrRule(db: Transaction<Database>, schoolId: stri
   return after;
 }
 
-/** Resolve the effective period's canonical room, then the dated primary placement.
- * The stored session wall times retain the institution schedule's time zone. */
+/** Retain the published session clock and campus. Older registers use their
+ * institution wall times and the established room/placement rule lookup. */
 export async function sessionQrAttendanceWindow(db: RulesDb, schoolId: string, sessionId: string, date: string) {
   return (await sql<{
     opens_at: Date; closes_at: Date; campus_id: string | null; campus_rule_revision: number | null;
   }>`SELECT
-    ((session.session_date + session.starts_at) AT TIME ZONE school.timezone)
+    COALESCE((session.operating_clock->>'starts_at')::timestamptz,(session.session_date + session.starts_at) AT TIME ZONE school.timezone)
       - make_interval(mins => COALESCE(branch.opens_before_minutes, policy.attendance_session_open_before_minutes, 10)) AS opens_at,
-    ((session.session_date + session.ends_at) AT TIME ZONE school.timezone)
+    COALESCE((session.operating_clock->>'ends_at')::timestamptz,(session.session_date + session.ends_at) AT TIME ZONE school.timezone)
       + make_interval(mins => COALESCE(branch.closes_after_minutes, policy.attendance_session_close_after_minutes, 30)) AS closes_at,
     campus.id AS campus_id,
     CASE WHEN branch.opens_before_minutes IS NOT NULL THEN branch.revision END AS campus_rule_revision
@@ -107,7 +107,8 @@ export async function sessionQrAttendanceWindow(db: RulesDb, schoolId: string, s
       AND placement.effective_from<=session.session_date
       AND (placement.effective_until IS NULL OR placement.effective_until>=session.session_date)
     LEFT JOIN institution_campuses campus ON campus.school_id=session.school_id AND campus.status='active'
-      AND campus.id=COALESCE(room.campus_id,placement.campus_id)
+      AND campus.id=CASE WHEN session.operating_clock IS NOT NULL THEN (session.operating_clock->>'campus_id')::uuid
+        ELSE COALESCE(room.campus_id,placement.campus_id) END
     LEFT JOIN LATERAL (
       SELECT rule.revision,rule.opens_before_minutes,rule.closes_after_minutes
       FROM campus_qr_attendance_rule_revisions rule

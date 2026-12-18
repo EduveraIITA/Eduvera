@@ -211,6 +211,27 @@ and 1,024 pixels. All 2,430 mobile tests, mobile typecheck, three Expo exports,
 production web validation and the standard backend build passed. No native
 runtime or Simulation scenario was exercised. See the [verification receipt](../artifacts/beta-polish-local/international-operations/academic-editor-formats/verification.json).
 
+### Teaching lesson and scheduled attendance operating clocks
+
+An isolated cross-zone academic lesson reproduced a full-day offset when the
+Teaching session owner converted a Honolulu period using the institution's
+Kiritimati clock. A second reproduced failure shifted the QR opening window by
+the same amount. The lesson owner now reads the accepted effective period
+clock. Migration 379 retains that clock on newly materialized scheduled
+registers. QR timing and canonical attendance import use the retained instants;
+older rows retain their established fallback and imported null-clock source
+fingerprints exclude the new optional field. A repeated import recovers the
+same register. Existing active canonical occurrences are not rewritten.
+
+The regression refuses reporting before the actual lesson start, accepts one
+report after the start, recovers the exact retry and verifies learner readback.
+A campus clock change preserves the lesson fingerprint, QR opening and
+attendance occurrence. The migration applied once and its repeat applied zero.
+Twenty-seven owner tests and 23 authenticated compiled HTTP tests passed.
+Backend typecheck and standard build passed. The mobile source was unchanged.
+The ordinary isolated verification did not exercise Simulation runtime. See the
+[verification receipt](../artifacts/beta-polish-local/international-operations/teaching-attendance-clock/verification.json).
+
 ### Current acceptance checkpoint, 18 December 2026
 
 Simulation development, runtime scenarios and acceptance are deferred by the

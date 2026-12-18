@@ -1,0 +1,34 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/timetable-campus-http.integration.test.ts (15 tests) 37876ms
+   ✓ Campus filtering through authenticated timetable planning > shows active teaching from retained effective timetable records on Today without creating a register  8013ms
+   ✓ Campus filtering through authenticated timetable planning > saves and resets an exact campus term window while preserving the institution term and authorization  2386ms
+   ✓ Campus filtering through authenticated timetable planning > uses effective branch dates after the institution term narrows and explains when no days remain  1990ms
+   ✓ Campus filtering through authenticated timetable planning > rechecks period campus term dates at Daily Plan publication and allows corrections and cancellations  3441ms
+   ✓ Campus filtering through authenticated timetable planning > uses exact campus rooms and retains the reviewed room through Daily Plan publication  2953ms
+   ✓ Campus filtering through authenticated timetable planning > preserves exact recurring rooms, validates the linked campus and keeps older saves compatible  1007ms
+   ✓ Campus filtering through authenticated timetable planning > uses the explicit room or the dated class campus for class activities and branch filters  1572ms
+   ✓ Campus filtering through authenticated timetable planning > checks 'first_half' leave against exact activity instants  499ms
+   ✓ Campus filtering through authenticated timetable planning > checks 'second_half' leave against exact activity instants  520ms
+   ✓ Campus filtering through authenticated timetable planning > checks 'full_day' leave against exact activity instants  500ms
+   ✓ Campus filtering through authenticated timetable planning > lets campus appointees manage only the reviewed campus policy and stops on revocation  663ms
+   ✓ Campus filtering through authenticated timetable planning > bounds a department timetable appointment to the approved staff who still belong to that department  801ms
+   ✓ Campus filtering through authenticated timetable planning > separates campus and building timetable appointments from personal and institution authority  1989ms
+   ✓ Campus filtering through authenticated timetable planning > projects campus labels from authorized assignments and rows, and filters teaching summaries  2045ms
+   ✓ Campus filtering through authenticated timetable planning > filters real plans and totals by linked location or dated academic home campus  3195ms
+ ✓ test/workspace-campus-http.integration.test.ts (6 tests) 7419ms
+   ✓ Campus filtering through authenticated Today and Work > filters authorized schedules and repair work while retaining unlocated reports  1947ms
+   ✓ Campus filtering through authenticated Today and Work > projects the selected campus day and keeps each activity on its published clock  820ms
+   ✓ Campus filtering through authenticated Today and Work > prepares an unplaced class on the selected campus day and projects the accepted clock  669ms
+   ✓ Campus filtering through authenticated Today and Work > filters assignment submissions and reviews by the current class placement without changing exact access  1143ms
+   ✓ Campus filtering through authenticated Today and Work > anchors a repair to its reported room when linked equipment moves to a sibling campus  941ms
+   ✓ Campus filtering through authenticated Today and Work > keeps unlocated attendance work and filters positioned reviews without changing exact source access  1265ms
+ ✓ test/teaching-sessions-http.integration.test.ts (2 tests) 2511ms
+   ✓ teaching through the compiled authenticated ordinary application > opens authorized teaching sessions without preparing an attendance register  932ms
+   ✓ teaching through the compiled authenticated ordinary application > opens one exact session, saves preparation and a shared code resource, then enforces privacy, CSRF and revocation  947ms
+
+ Test Files  3 passed (3)
+      Tests  23 passed (23)
+   Start at  09:09:04
+   Duration  49.20s (transform 496ms, setup 0ms, collect 1.13s, tests 47.81s, environment 0ms, prepare 60ms)
