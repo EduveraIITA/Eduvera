@@ -1,0 +1,17 @@
+CLOSED REGISTER {"availability":{"can_mark":false,"reason":"No attendance is required because this class has no scheduled lesson."},"periods":[]}
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.selectOption: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('combobox', { name: 'Regional format', exact: true })[22m
+
+    at <anonymous> (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/elective-verification/acceptance-school/regional-insights-browser.mts:254:76) {
+  log: [
+    "  - waiting for getByRole('combobox', { name: 'Regional format', exact: true })"
+  ],
+  name: 'TimeoutError'
+}
+
+Node.js v24.22.1

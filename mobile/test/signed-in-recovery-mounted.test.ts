@@ -136,13 +136,14 @@ test('notification switches use confirmed revisions and reconcile a lost respons
 test('Work retains matching cached content after a transport error, announces each child, and hides it after access loss', async () => {
   const work = (id: string, subject_label: string) => ({ id, subject_label, kind: 'request', urgency: 'normal',
     title: 'Review field trip consent', action_label: 'Review consent', href: `/areas/events/visit?student_id=${id}` });
-  const manifest = { revision: 'r1', generated_at: '2026-12-10T07:00:00Z', context: { actor_user_id: 'guardian', institution_id: 'campus', time_zone: 'UTC',
+  const manifest = { revision: 'r1', generated_at: '2026-12-10T07:00:00Z', context: { actor_user_id: 'guardian', institution_id: 'campus', time_zone: 'UTC', local_date: '2026-12-10', date_label: 'Thursday, 10 Dec 2026',
       environment: { kind: 'live', namespace_id: 'live:campus' } },
-    today: { now: [], next: [], attention: { total: 2, overdue: 0, due_soon: 0 }, completed_automatically: [] },
+    today: { now: [], next: [{ id: "lesson", title: "Workshop", starts_at: "2026-12-10T09:00:00Z", ends_at: "2026-12-10T10:00:00Z", time_zone: "UTC" }], attention: { total: 2, overdue: 0, due_soon: 0 }, completed_automatically: [] },
     areas: [], more: { setup: [], other: [] },
     freshness: { state: 'current', as_of: '7:00 AM', source_revision: 'r1' }, work: { total: 2, items: [work('a', 'Alex'), work('b', 'Jordan')] } };
   let error: unknown = { status: 503 };
-  const Screen = load('WorkspaceScreen', { '../lib/beta-availability': betaAvailability, '../lib/workspace-labels': workspaceLabels,
+  let locale: string | null = null;
+  const Screen = load('WorkspaceScreen', { '../lib/beta-availability': betaAvailability, '../lib/workspace-labels': workspaceLabels, '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale, weekStart: null }) },
     '../auth/SessionProvider': { useSession: () => ({ user: { id: 'guardian' }, schoolId: 'campus', scopeKey: 'family', environment: { mode: 'live' } }) },
     '../lib/query': { useApi: () => ({ data: manifest, error, isError: Boolean(error), isPending: false, refetch() {} }) },
     '../auth/auth-entry': authEntry, '../lib/workspace-work-recovery': recovery, '../lib/attendance-work-destination': attendance,
@@ -165,5 +166,14 @@ test('Work retains matching cached content after a transport error, announces ea
     await view();
     assert.match(container.textContent!, /Your workspace could not be opened/);
     assert.doesNotMatch(container.textContent!, /Alex|Jordan|Review field trip consent/);
+    error = null;
+    locale = 'en-US';
+    const today = () => render(React.createElement(Screen, { view: 'today', onNavigate() {} }));
+    await today();
+    assert.match(container.textContent!, /Thursday, Dec 10, 2026/);
+    locale = 'en-GB';
+    await today();
+    assert.match(container.textContent!, /9:00–10:00|09:00–10:00/);
+
   });
 });

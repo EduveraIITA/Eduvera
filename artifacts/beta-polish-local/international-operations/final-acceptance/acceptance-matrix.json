@@ -59,9 +59,10 @@
         "basic/basic-receipt.json",
         "rolling-coaching/browser-receipt.json",
         "backend-followup.log",
-        "../rolling-coaching/verification.json"
+        "../rolling-coaching/verification.json",
+        "../regional-presentation-final/coaching-attendance/browser-receipt.json"
       ],
-      "coverage": "Fresh founder, dated membership and owner-level rolling publication, attendance and successor. Browser attendance submission remains to be walked through."
+      "coverage": "Fresh founder, dated membership and owner-level rolling publication, attendance and successor. Browser attendance submission remains to be walked through. Subsequent ordinary browser published an open-ended weekly group and submitted and reloaded the exact roster. See regional-presentation-final/coaching-attendance."
     },
     "E": {
       "evidence": [
@@ -104,14 +105,16 @@
   },
   "priorRevisionBuildEvidence": "../cover-offer-rule-approval/verification.json",
   "nativeEvidence": {
-    "android": "Earlier bounded founder setup and offline attendance emulator runs: ../android-geography/verification.json and ../android-attendance-recovery/verification.json. Current full native rerun pending.",
+    "android": "Earlier bounded founder setup and offline attendance emulator runs: ../android-geography/verification.json and ../android-attendance-recovery/verification.json. Current full native rerun pending. Subsequent current Metro runtime verified setup format change, Insights and Today after restart.",
     "ios": "Runtime unavailable: xcrun simctl absent. Prior iOS export passed."
   },
   "remaining": [
-    "Review ordinary rolling-coaching publication and submitted register in rendered UI, retaining prior evidence.",
     "Finish source-candidate disposition and review remaining regional presentation in reports, attendance leave, and Insights.",
     "Complete applicable full current native runtime trial where available and retain platform limits.",
     "Record outcome and close all applicable acceptance requirements only after the remaining checks."
   ],
-  "preview8082": "HTTP 200 observed; separate from isolated checks. No deployment performed."
+  "preview8082": "HTTP 200 observed; separate from isolated checks. No deployment performed.",
+  "subsequentEvidence": [
+    "../regional-presentation-final/verification.json"
+  ]
 }

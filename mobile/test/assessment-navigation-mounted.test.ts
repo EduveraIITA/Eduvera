@@ -49,7 +49,7 @@ async function withMounted(variant: 'staff' | 'manage' | 'family' | 'self', exer
   const staffVariant = variant === 'manage' ? 'manage' : 'assigned';
   const familyVariant = variant === 'self' ? 'self' : 'dependent';
   const baseHref = staff ? '/areas/assessments/' + staffVariant : '/areas/assessments/results?scope=' + familyVariant + '&student_id=' + learner;
-  const manifest = { areas: [{ key: 'assessments', surfaces: [{
+  const manifest = { context: {time_zone: 'UTC'}, areas: [{ key: 'assessments', surfaces: [{
     key: staff ? staffVariant : 'results:' + familyVariant + ':' + learner,
     label: 'Results', href: baseHref,
     scopes: staff ? [{ kind: 'self', id: school }] : [{ kind: familyVariant, id: learner }],
@@ -64,7 +64,7 @@ async function withMounted(variant: 'staff' | 'manage' | 'family' | 'self', exer
     React.createElement(onPress ? 'button' : 'div', { ...(onPress ? { onClick: onPress } : {}) }, title, detail);
   const mocks: Record<string, unknown> = {
     '../lib/assessment-presentation': assessmentPresentation,
-    '../lib/workspace-labels': workspaceLabels,
+    '../lib/use-institution-calendar-preferences':{useInstitutionCalendarPreferences:()=>({locale:'en-US',weekStart:null})},'../lib/workspace-labels': workspaceLabels,
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { Text: box, View: box },
     '../../../packages/contracts/src/result-presentation': presentations,
     '../../../packages/contracts/src/workspace-normalizer': { normalizeWorkspaceManifest: () => manifest, assertWorkspaceManifestContext() {} },

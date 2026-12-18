@@ -3,8 +3,8 @@ import { Text } from 'react-native';
 import type { ProgressiveWorkspace } from '../../../../packages/contracts/src/onboarding';
 import type { CalendarWeekStart, InstitutionStarterTemplate } from '../../../../packages/contracts/src/institution-first-setup';
 import {
-  displayLanguage, displayRegion, educationLevels, educationModes, institutionDefaultLocale, institutionEffectiveLocale, previewWorkspaceDate, terminologyFields,
-  terminologyPreview, workspaceLanguages, type InstitutionProfileDraft,
+  displayLanguage, displayRegion, educationLevels, educationModes, institutionDefaultLocale, institutionEffectiveLocale, institutionFormatOptions, previewWorkspaceDate, terminologyFields,
+  terminologyPreview, type InstitutionProfileDraft,
 } from '../../lib/institution-first-setup';
 import { CountryChoice, TimeZoneChoice } from '../../ui/InstitutionGeographyFields';
 import { ChoiceMenu, ControlButton, Disclosure, Facts, LabeledSwitch } from '../../ui/DomainControls';
@@ -41,12 +41,7 @@ export function InstitutionContextFields({
   const optionLocale = draft.locale ?? '';
   const defaultLocale = institutionDefaultLocale(draft.country_code);
   const knownCountry = !!draft.country_code && isInstitutionCountryCode(draft.country_code);
-  const locales = new Set(workspaceLanguages.map(language => knownCountry ? `${language}-${draft.country_code}` : language));
-  if (defaultLocale && optionLocale !== defaultLocale) locales.delete(defaultLocale);
-  if (optionLocale) locales.add(optionLocale);
-  const localeOptions = [...locales].map(value => ({ value, label: value === defaultLocale ? displayLanguage(value)
-    : displayLanguage(value.split('-').filter(token => !/^[A-Z]{2}$/.test(token)).join('-')) }));
-  localeOptions.sort((a, b) => a.label.localeCompare(b.label));
+  const localeOptions = institutionFormatOptions(draft.country_code, draft.locale);
   return <>
     <Field label="Institution name" placeholder="e.g. Northfield Learning Centre" value={draft.display_name}
       onChangeText={display_name => onChange({ ...draft, display_name })} maxLength={180} editable={!disabled} autoComplete="organization" />

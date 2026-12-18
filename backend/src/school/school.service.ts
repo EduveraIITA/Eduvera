@@ -2438,7 +2438,7 @@ export class SchoolService {
     const membership = await this.requireSchoolRole(user, ["staff", "admin"]);
     const date = z.iso.date().parse(selectedDateValue ?? await this.schoolLocalDate(membership.school_id));
     const classes = await attendanceWorkspace(this.db, membership.school_id, user.id, membership.role, date);
-    return classUpdates(this.db, classes.map(item => item.class_section_id), user.id, date);
+    return classUpdates(this.db, classes.map(item => item.class_section_id), user.id, date, membership.school_id);
   }
 
   async assignedClassesScreen(
@@ -2467,7 +2467,7 @@ export class SchoolService {
   async assignedClassUpdates(user: AuthUser, classSectionIds: readonly string[], selectedDateValue?: string) {
     const membership = await this.requireSchoolRole(user, ["staff", "admin"]);
     const date = z.iso.date().parse(selectedDateValue ?? await this.schoolLocalDate(membership.school_id));
-    return classUpdates(this.db, [...new Set(classSectionIds)], user.id, date);
+    return classUpdates(this.db, [...new Set(classSectionIds)], user.id, date, membership.school_id);
   }
 
   async teacherHomeScreen(user: AuthUser, selectedDateValue?: string) {

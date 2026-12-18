@@ -1,3 +1,4 @@
+import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { iconForDestination } from '../ui/icon-semantics';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -24,7 +25,7 @@ import { loadPublishedReportPacket, loadTranscriptPacket, reportPrintPacketSize 
 
 type Props = { href: string; onNavigate(href: string): void };
 const nice = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase());
-const date = (value: string | null) => value ? new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Not published';
+const date = (value: string | null, locale?: string | null, timeZone?: string) => value ? workspaceDateLabel(value, { locale, timeZone }) : 'Not published';
 const accessLost = (cause: unknown) => [401, 403, 404, 410].includes(Number((cause as { status?: number } | null)?.status));
 const releaseStatuses = ['all', 'draft', 'reviewed', 'published', 'cancelled'];
 const releasePageSize = 8;
@@ -35,6 +36,7 @@ function releasePageFromHref(href: string) {
 
 export function ReportsScreen(props: Props) {
   const { schoolId, user, environment, scopeKey } = useSession();
+  const { locale } = useInstitutionCalendarPreferences(schoolId);
   const workspace = useApi<unknown>(schoolId ? '/api/v1/workspace' : null);
   if (!schoolId || !user) return <Page title="Reports"><Empty title="Choose a campus" /></Page>;
   if (environment.unavailable) return <Page title="Reports"><Notice tone="warning" message="This selected world is unavailable. Recover it before opening reports." /></Page>;
@@ -47,14 +49,14 @@ export function ReportsScreen(props: Props) {
   if (path === '/areas/reports') return <Page title="Reports" subtitle="Learning reports and authorized remarks"><ScreenBack fallbackHref="/areas" title="Back to areas" /><Section title="Available to you">{area?.surfaces.length ? area.surfaces.map(surface => <Row key={surface.key} title={surface.label} detail={surface.description} icon={iconForDestination(surface.href)} iconDestination={surface.href} onPress={() => props.onNavigate(academicOfferingHref(surface.href, props.href))} />) : <Empty title="No report work is currently available" />}</Section></Page>;
   if (path === '/areas/reports/progress') {
     const relationship = resolveReportRelationship(manifest, props.href), options = reportRelationships(manifest), q = reportQuery(props.href), explicit = q.has('scope') || q.has('student_id') || q.has('person_id');
-    if (relationship) return <NativeFamilyResults key={`${scopeKey}:${reportRelationshipKey(relationship)}`} {...props} schoolId={schoolId} {...(relationship.kind === 'mine' ? { personId: relationship.personId } : { studentId: relationship.studentId })} label={relationship.label} owningArea="reports" relationships={options.map(option => ({ value: reportRelationshipKey(option), label: option.label, href: option.href }))} />;
+    if (relationship) return <NativeFamilyResults locale={locale} timeZone={manifest.context.time_zone ?? undefined} key={`${scopeKey}:${reportRelationshipKey(relationship)}`} {...props} schoolId={schoolId} {...(relationship.kind === 'mine' ? { personId: relationship.personId } : { studentId: relationship.studentId })} label={relationship.label} owningArea="reports" relationships={options.map(option => ({ value: reportRelationshipKey(option), label: option.label, href: option.href }))} />;
     return <Page title="Progress reports"><ScreenBack fallbackHref="/areas/reports" title="Back to reports" />{!explicit && options.length ? <Section title="Whose progress?">{options.map(option => <Row key={reportRelationshipKey(option)} title={option.label} onPress={() => props.onNavigate(option.href)} />)}</Section> : <Empty title="This report account is unavailable" message="The exact learner and relationship could not be verified. No other learner was selected." />}</Page>;
   }
   if (path !== '/areas/reports/remarks' || !area?.surfaces.some(surface => surface.key === 'remarks' && surface.href.split('?')[0] === path)) return <Page title="Reports"><ScreenBack fallbackHref="/areas/reports" title="Back to reports" /><Empty title="This report workspace is unavailable" /></Page>;
-  return <AcademicReports key={scopeKey} {...props} schoolId={schoolId} authorityError={workspace.error?.message} />;
+  return <AcademicReports locale={locale} timeZone={manifest.context.time_zone ?? undefined} key={scopeKey} {...props} schoolId={schoolId} authorityError={workspace.error?.message} />;
 }
 
-function AcademicReports({ href, onNavigate, schoolId, authorityError }: Props & { schoolId: string; authorityError?: string; }) {
+function AcademicReports({ locale, timeZone, href, onNavigate, schoolId, authorityError }: Props & { locale?: string | null; timeZone?: string; schoolId: string; authorityError?: string; }) {
   const navigation = useCampusNavigation(href);
   const { user } = useSession();
   const root = `/api/v1/schools/${encodeURIComponent(schoolId)}/academic-reports`, route = academicReportRoute(href);
@@ -115,8 +117,8 @@ function AcademicReports({ href, onNavigate, schoolId, authorityError }: Props &
     {writer.error && route.create !== 'policy' ? <Notice tone="warning" message={writer.error} /> : null}
     {writer.pending ? <Section title={writer.pending.phase === 'accepted' ? 'Saved action needs refresh' : 'Confirm earlier action'}><Notice message="Confirm the earlier report action before making another change." />{writer.pending.ownerHref === href ? <ControlButton title={writer.pending.phase === 'accepted' ? 'Retry saved-source refresh' : 'Confirm exact earlier action'} busy={writer.busy} disabled={writer.busy || writer.blocked} onPress={() => void writer.recover(href)} /> : <ControlButton title="Open retained action" kind="secondary" onPress={() => navigate(writer.pending!.ownerHref)} />}</Section> : null}
     {sourceError && !lost && !detailLost ? <Notice tone="warning" message={`The latest report source could not refresh. Your current editor remains here, and saving is blocked. ${authorityError ?? workspace.error?.message ?? batch.error?.message ?? scheme.error?.message ?? ''}`} /> : null}
-    {workspace.isPending ? <Loading /> : !validWorkspace || lost ? <Empty title="Reports could not load" message={workspace.error?.message ?? 'The current report workspace could not be verified.'} onRetry={() => void workspace.refetch()} /> : detailLost ? <Empty title="This report is no longer available" message={(route.batchId ? batch.error : scheme.error)?.message} onRetry={() => { if (route.batchId) void batch.refetch(); else void scheme.refetch(); }} /> : route.batchId ? batch.isPending ? <Loading /> : batch.data && reportBatchMatches(batch.data, route.batchId, data, schoolId) ? <ReportBatch key={route.batchId} detail={batch.data} workspace={data} schoolId={schoolId} href={href} root={root} writer={writer} disabled={sourceError} canCoordinate={admin} receipt={receipt} onDirtyChange={setFormDirty} /> : <Empty title="This exact report release is unavailable" message={batch.error?.message ?? 'No different release was selected.'} onRetry={() => void batch.refetch()} /> : route.schemeId ? !admin ? <Empty title="Grading scheme management is unavailable" /> : scheme.isPending ? <Loading /> : scheme.data && reportSchemeMatches(scheme.data, route.schemeId, data, schoolId) ? <>
-      <ReportScheme key={route.schemeId} detail={scheme.data} reportCount={data.schemes.find(item => item.id === route.schemeId)?.report_count ?? 0} href={href} root={root} writer={writer} disabled={sourceError || subjectOpen} onAddSubject={() => setSubjectOpen(true)} onDirtyChange={setFormDirty} />
+    {workspace.isPending ? <Loading /> : !validWorkspace || lost ? <Empty title="Reports could not load" message={workspace.error?.message ?? 'The current report workspace could not be verified.'} onRetry={() => void workspace.refetch()} /> : detailLost ? <Empty title="This report is no longer available" message={(route.batchId ? batch.error : scheme.error)?.message} onRetry={() => { if (route.batchId) void batch.refetch(); else void scheme.refetch(); }} /> : route.batchId ? batch.isPending ? <Loading /> : batch.data && reportBatchMatches(batch.data, route.batchId, data, schoolId) ? <ReportBatch locale={locale} timeZone={timeZone} key={route.batchId} detail={batch.data} workspace={data} schoolId={schoolId} href={href} root={root} writer={writer} disabled={sourceError} canCoordinate={admin} receipt={receipt} onDirtyChange={setFormDirty} /> : <Empty title="This exact report release is unavailable" message={batch.error?.message ?? 'No different release was selected.'} onRetry={() => void batch.refetch()} /> : route.schemeId ? !admin ? <Empty title="Grading scheme management is unavailable" /> : scheme.isPending ? <Loading /> : scheme.data && reportSchemeMatches(scheme.data, route.schemeId, data, schoolId) ? <>
+      <ReportScheme locale={locale} key={route.schemeId} detail={scheme.data} reportCount={data.schemes.find(item => item.id === route.schemeId)?.report_count ?? 0} href={href} root={root} writer={writer} disabled={sourceError || subjectOpen} onAddSubject={() => setSubjectOpen(true)} onDirtyChange={setFormDirty} />
       {subjectOpen && data.mode === 'admin' ? <ReportSubjectForm key={`${route.schemeId}:subject`} detail={scheme.data} data={data} root={root} href={href} writer={writer} disabled={sourceError} onDirtyChange={setFormDirty} /> : null}
     </> : <Empty title="This exact grading scheme is unavailable" message={scheme.error?.message ?? 'No different scheme was selected.'} onRetry={() => void scheme.refetch()} /> : route.create ? !admin || data.mode !== 'admin' ? <Empty title="Report configuration is unavailable" /> : route.create === 'policy' ? route.sourcePolicyId && !sourcePolicy ? <Empty title="This source policy version is unavailable" /> : <ReportPolicyForm key={`policy:${route.sourcePolicyId ?? 'new'}`} root={root} href={href} writer={writer} source={sourcePolicy} disabled={sourceError} onDirtyChange={setFormDirty} /> : <ReportSchemeForm key={`new-scheme:${schemeEditorEpoch}`} root={root} href={href} writer={writer} data={data} disabled={sourceError} onDirtyChange={setFormDirty} onOpenPolicies={() => navigate(reportHref(href, { create: '', policy: '', scheme: '', batch: '', view: 'policies' }))} /> : <>
       {admin ? <SegmentedControl label="Report workspace" value={route.view} disabled={writer.busy} options={[{ value: 'releases', label: 'Releases', count: data.batches.length }, { value: 'schemes', label: 'Schemes', count: data.schemes.length }, { value: 'policies', label: 'Policies', count: data.policies?.length ?? 0 }]} onChange={value => { setPage(1); navigate(reportHref(href, { view: value, status: 'all' })); }} /> : null}
@@ -132,7 +134,7 @@ function AcademicReports({ href, onNavigate, schoolId, authorityError }: Props &
   </Page>;
 }
 
-function ReportScheme({ detail, reportCount, href, root, writer, disabled, onAddSubject, onDirtyChange }: { detail: GradingSchemeDetail; reportCount: number; href: string; root: string; writer: AcademicReportWriter; disabled: boolean; onAddSubject(): void; onDirtyChange(dirty: boolean): void }) {
+function ReportScheme({ locale, detail, reportCount, href, root, writer, disabled, onAddSubject, onDirtyChange }: { locale?: string | null; detail: GradingSchemeDetail; reportCount: number; href: string; root: string; writer: AcademicReportWriter; disabled: boolean; onAddSubject(): void; onDirtyChange(dirty: boolean): void }) {
   const course = reportContextKind(detail.scheme) === 'learning_offering', selectedCourses = detail.scheme.offering_ids ?? [], missingPlans = selectedCourses.filter(id => !detail.subjects.some(subject => subject.offering_id === id));
   const [correction, setCorrection] = useState(''), [draftRevision, setDraftRevision] = useState<number | null>(null), revision = draftRevision ?? detail.scheme.revision, stale = draftRevision !== null && draftRevision !== detail.scheme.revision, locked = disabled || writer.locked || stale;
   const window = detail.scheme.grading_window;
@@ -141,9 +143,9 @@ function ReportScheme({ detail, reportCount, href, root, writer, disabled, onAdd
   return <>
     <Facts items={[{ label: 'Status', value: nice(detail.scheme.status) }, { label: 'Review', value: detail.scheme.review_mode === 'independent' ? 'Independent reviewer' : 'Owner review' }]} />
     {window ? <Notice message={detail.grading_window_state === 'upcoming'
-      ? `Report generation opens ${workspaceDateLabel(window.starts_on)} · ${window.time_zone}`
+      ? `Report generation opens ${workspaceDateLabel(window.starts_on, { locale })} · ${window.time_zone}`
       : detail.grading_window_state
-        ? `Grading window · ${workspaceDateLabel(window.starts_on)} – ${workspaceDateLabel(window.ends_on)} · ${window.time_zone}`
+        ? `Grading window · ${workspaceDateLabel(window.starts_on, { locale })} – ${workspaceDateLabel(window.ends_on, { locale })} · ${window.time_zone}`
         : 'Report timing is unavailable. Refresh before generating the first release.'} /> : null}
     {course && detail.scheme.status === 'draft' ? <Notice message={`${selectedCourses.length - missingPlans.length} of ${selectedCourses.length} selected courses have a grading plan.${missingPlans.length ? ' Add the remaining course plans before activation.' : ' Review the mapped assessments and weights before activation.'}`} /> : null}
     {stale && correction ? <Notice tone="warning" message="This grading scheme changed. Review the latest source before using your correction reason." /> : null}
@@ -154,7 +156,7 @@ function ReportScheme({ detail, reportCount, href, root, writer, disabled, onAdd
 }
 
 type Remark = { teacher: string; principal: string; commentRevision: number; batchRevision: number };
-function ReportBatch({ detail, workspace, schoolId, href, root, writer, disabled, canCoordinate, receipt, onDirtyChange }: { detail: ReportBatchDetail; workspace: AcademicReportWorkspace; schoolId: string; href: string; root: string; writer: AcademicReportWriter; disabled: boolean; canCoordinate: boolean; receipt: ReportCommand | null; onDirtyChange(dirty: boolean): void; }) {
+function ReportBatch({ locale, timeZone, detail, workspace, schoolId, href, root, writer, disabled, canCoordinate, receipt, onDirtyChange }: { locale?: string | null; timeZone?: string; detail: ReportBatchDetail; workspace: AcademicReportWorkspace; schoolId: string; href: string; root: string; writer: AcademicReportWriter; disabled: boolean; canCoordinate: boolean; receipt: ReportCommand | null; onDirtyChange(dirty: boolean): void; }) {
   const [drafts, setDrafts] = useState<Record<string, Remark>>({}), [note, setNote] = useState<{ value: string; revision: number; status: string } | null>(null), [query, setQuery] = useState(''), [page, setPage] = useState(1);
   const dirty = Object.keys(drafts).length > 0, staleNote = !!note && (note.revision !== detail.batch.revision || note.status !== detail.batch.status), locked = disabled || writer.locked;
   const { id:batchId, revision:batchRevision, status:batchStatus } = detail.batch;
@@ -238,6 +240,6 @@ ${exactNote}`;
       </Disclosure>;
     })}{!learners.length ? <Empty title="No learners match this search" /> : null}</Section>
     <DomainPages page={currentPage} hasMore={currentPage * 8 < learners.length} onChange={setPage} />
-    <InfoDisclosure title="Record details"><Facts items={[{ label: 'Generated', value: date(detail.batch.generated_at) }, { label: 'Published', value: date(detail.batch.published_at) }, { label: 'Revision', value: String(detail.batch.revision) }, { label: 'Review note', value: detail.batch.review_note || 'Not recorded' }, { label: 'Publication note', value: detail.batch.publication_note || 'Not recorded' }]} />{detail.batch.result_policy ? <PolicyDetails configuration={detail.batch.result_policy.configuration} /> : null}</InfoDisclosure>
+    <InfoDisclosure title="Record details"><Facts items={[{ label: 'Generated', value: date(detail.batch.generated_at, locale, timeZone) }, { label: 'Published', value: date(detail.batch.published_at, locale, timeZone) }, { label: 'Revision', value: String(detail.batch.revision) }, { label: 'Review note', value: detail.batch.review_note || 'Not recorded' }, { label: 'Publication note', value: detail.batch.publication_note || 'Not recorded' }]} />{detail.batch.result_policy ? <PolicyDetails configuration={detail.batch.result_policy.configuration} /> : null}</InfoDisclosure>
   </>;
 }

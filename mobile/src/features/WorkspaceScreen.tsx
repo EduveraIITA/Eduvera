@@ -1,3 +1,4 @@
+import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { useWorkspaceCampusView } from '../ui/WorkspaceCampusContext';
 import { CampusFilter } from '../ui/CampusFilter';
 import { workspaceClockLabel, workspaceDateLabel } from '../lib/workspace-labels';
@@ -95,17 +96,20 @@ function WorkspaceBody({ view, manifest, onNavigate: navigate, selectedWorkId, r
   const onNavigate = (href: string) => navigate(attendanceWorkDestination(manifest, href));
   const [wideContext, setWideContext] = useState(false);
   const timeZone = manifest.context.operating_time_zone ?? manifest.context.time_zone ?? undefined;
-  const date = workspaceDateLabel(manifest.generated_at, { timeZone, weekday: true });
-  const todayLabel = manifest.context.date_label ?? (date !== manifest.generated_at ? date : 'Campus day');
+  const { locale } = useInstitutionCalendarPreferences(view === 'today' ? manifest.context.institution_id : null, manifest.context.campus_id ?? undefined);
+  const dateSource = manifest.context.local_date ?? manifest.generated_at;
+  const date = workspaceDateLabel(dateSource, { timeZone, weekday: true, locale });
+  const todayLabel = locale && date !== dateSource ? date : manifest.context.date_label ?? (date !== dateSource ? date : 'Campus day');
+  const asOf = locale ? workspaceClockLabel(manifest.generated_at, timeZone, locale) ?? manifest.freshness.as_of : manifest.freshness.as_of;
   const freshness = manifest.freshness.state === 'unknown' ? 'Freshness is not available'
-    : `${manifest.freshness.state === 'current' && !retained ? 'Current as of' : manifest.freshness.state === 'refreshing' ? 'Updating from' : 'Last confirmed'} ${manifest.freshness.as_of}`;
+    : `${manifest.freshness.state === 'current' && !retained ? 'Current as of' : manifest.freshness.state === 'refreshing' ? 'Updating from' : 'Last confirmed'} ${asOf}`;
   return <View onLayout={event => setWideContext(event.nativeEvent.layout.width >= 768)} style={[styles.workspace, { gap: view === 'today' ? wideContext ? 32 : 28 : view === 'work' ? 24 : 32 }]}>
     {view === 'today' ? <View style={[styles.contextBar, { flexDirection: 'row', alignItems: 'baseline' }]}>
       <Text style={[styles.dateLabel, styles.contextScope, { color: colors.ink }]}>{todayLabel}</Text>
       <View style={styles.freshnessRow}><ClockIcon size={13} color={colors.muted} /><Text style={[styles.freshness, { color: colors.muted }]}>{freshness}</Text></View>
     </View> : null}
     {manifest.context.scope_label ? <Text style={[styles.context, { color: colors.muted }]}>{manifest.context.scope_label}</Text> : null}
-    {view === 'today' ? <Today manifest={manifest} onNavigate={onNavigate} followsSharedCampus={followsSharedCampus} /> : null}
+    {view === 'today' ? <Today locale={locale} manifest={manifest} onNavigate={onNavigate} followsSharedCampus={followsSharedCampus} /> : null}
     {view === 'work' ? <Work manifest={manifest} onNavigate={onNavigate} wide={wideContext} selectedWorkId={selectedWorkId} /> : null}
     {view === 'areas' ? <Areas manifest={manifest} onNavigate={onNavigate} /> : null}
     {view === 'more' ? <More manifest={manifest} onNavigate={onNavigate} /> : null}
@@ -118,21 +122,23 @@ function WorkspaceSection({ title, action, count, directory = false, compact = f
   return <View style={styles.section}><View style={[styles.sectionHeader, !directory && !compact && styles.todaySectionHeader]}><Text accessibilityRole="header" aria-level={2} style={[styles.sectionTitle, { color: colors.ink }]}>{title}</Text>{count ? <Text accessibilityLiveRegion="polite" style={[styles.sectionCount, directory && styles.directoryTotal, { color: colors.muted }]}>{count}</Text> : null}{action ? <LinkButton title={action.title} onPress={action.onPress} /> : null}</View>{children}</View>;
 }
 
-function entryTiming(entry: WorkspaceEntry, workspaceZone: string) {
+function entryTiming(entry: WorkspaceEntry, workspaceZone: string, locale?: string | null) {
   if (!entry.starts_at) return null;
   const timeZone = entry.time_zone ?? workspaceZone;
-  const start = workspaceClockLabel(entry.starts_at, timeZone);
+  const start = workspaceClockLabel(entry.starts_at, timeZone, locale);
   if (!start) return null;
-  const date = workspaceDateLabel(entry.starts_at, { timeZone });
-  const end = entry.ends_at ? workspaceClockLabel(entry.ends_at, timeZone) : null;
-  const endDate = end && entry.ends_at ? workspaceDateLabel(entry.ends_at, { timeZone }) : date;
-  const startsAt = end && date === endDate && start.slice(-2) === end.slice(-2) ? start.slice(0, -3) : start;
+  const date = workspaceDateLabel(entry.starts_at, { timeZone, locale });
+  const end = entry.ends_at ? workspaceClockLabel(entry.ends_at, timeZone, locale) : null;
+  const endDate = end && entry.ends_at ? workspaceDateLabel(entry.ends_at, { timeZone, locale }) : date;
+  const startPeriod = /\s([AP]M)$/i.exec(start);
+  const endPeriod = end ? /\s([AP]M)$/i.exec(end) : null;
+  const startsAt = date === endDate && startPeriod && endPeriod && startPeriod[1]?.toUpperCase() === endPeriod[1]?.toUpperCase() ? start.slice(0, startPeriod.index) : start;
   const label = `${startsAt}${end ? `–${end}` : ''}${endDate !== date ? ` · ends ${endDate}` : ''}${timeZone !== workspaceZone ? ` · ${timeZone.replaceAll('_', ' ')}` : ''}`;
   return { date, time: label, label: `${date} · ${label}` };
 }
 
-function Entry({ entry, timeZone, onNavigate, separator = false }: { entry: WorkspaceEntry; timeZone: string; onNavigate: Navigate; separator?: boolean }) {
-  const { colors } = useTheme(), timing = entryTiming(entry, timeZone);
+function Entry({ entry, timeZone, locale, onNavigate, separator = false }: { entry: WorkspaceEntry; timeZone: string; locale?: string | null; onNavigate: Navigate; separator?: boolean }) {
+  const { colors } = useTheme(), timing = entryTiming(entry, timeZone, locale);
   const status = entry.status_label && !['Now', 'Next'].includes(entry.status_label) ? entry.status_label : undefined;
   const content = <>
     {timing ? <Text style={[styles.agendaDate, { color: colors.muted, borderColor: colors.border }]}>{timing.date}</Text> : null}
@@ -148,7 +154,7 @@ function Entry({ entry, timeZone, onNavigate, separator = false }: { entry: Work
   return entry.href ? <Pressable accessibilityRole="button" accessibilityLabel={[entry.title, timing?.label ?? entry.time_label, entry.detail, status, entry.action_label].filter(Boolean).join(', ')} onPress={() => onNavigate(entry.href!)} style={({ pressed }) => [...rowStyle, { opacity: pressed ? 0.7 : 1 }]}>{content}</Pressable> : <View style={rowStyle}>{content}</View>;
 }
 
-function Today({ manifest, onNavigate, followsSharedCampus }: { manifest: WorkspaceManifest; onNavigate: Navigate; followsSharedCampus: boolean }) {
+function Today({ manifest, onNavigate, followsSharedCampus, locale }: { manifest: WorkspaceManifest; locale?: string | null; onNavigate: Navigate; followsSharedCampus: boolean }) {
   const { colors } = useTheme();
   const [moreUpcoming, setMoreUpcoming] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
@@ -162,7 +168,7 @@ function Today({ manifest, onNavigate, followsSharedCampus }: { manifest: Worksp
   const timezone = manifest.context.operating_time_zone ?? manifest.context.time_zone ?? 'UTC';
   const completed = today.completed_automatically ?? [];
   const needsCount = manifest.work.counts?.needs_me ?? needsMe.length;
-  const currentTime = current ? entryTiming(current, timezone)?.time ?? current.time_label : null;
+  const currentTime = current ? entryTiming(current, timezone, locale)?.time ?? current.time_label : null;
   const hasContent = today.now.length || today.next.length || needsMe.length || today.attention.total || completed.length;
   return <>
     {manifest.work.coverage === 'partial' ? <Notice tone="warning" message="Some work could not be included. Check Work and the owning areas before treating this view as complete." /> : null}
@@ -174,9 +180,9 @@ function Today({ manifest, onNavigate, followsSharedCampus }: { manifest: Worksp
         <Text accessibilityRole="header" style={[styles.currentTitle, { color: colors.ink }]}>{current.title}</Text>
         {current.detail ? <Text style={[styles.body, { color: colors.muted }]}>{current.detail}</Text> : null}
         {current.href ? <Pressable accessibilityRole="button" onPress={() => onNavigate(current.href!)} style={({ pressed }) => [styles.primaryAction, { backgroundColor: colors.action, opacity: pressed ? .75 : 1 }]}><Text style={[styles.primaryActionText, { color: colors.onAction }]}>{current.action_label ?? 'View activity'}</Text><Icon name="arrow" size={18} color={colors.onAction} /></Pressable> : null}
-        {current.source_label ? <View style={styles.currentEvidence}><Pressable accessibilityRole="button" accessibilityState={{ expanded: sourceOpen }} onPress={() => setSourceOpen(!sourceOpen)} style={styles.sourceToggle}><InfoIcon size={16} color={colors.muted} /><Text style={[styles.source, styles.sourceToggleLabel, { color: colors.muted }]}>Schedule details</Text></Pressable>{sourceOpen ? <Text style={[styles.source, { color: colors.muted }]}>{current.source_label}{current.source_at ? ` · ${workspaceDateLabel(current.source_at, { timeZone: timezone, time: true })}` : ''}</Text> : null}</View> : null}
+        {current.source_label ? <View style={styles.currentEvidence}><Pressable accessibilityRole="button" accessibilityState={{ expanded: sourceOpen }} onPress={() => setSourceOpen(!sourceOpen)} style={styles.sourceToggle}><InfoIcon size={16} color={colors.muted} /><Text style={[styles.source, styles.sourceToggleLabel, { color: colors.muted }]}>Schedule details</Text></Pressable>{sourceOpen ? <Text style={[styles.source, { color: colors.muted }]}>{current.source_label}{current.source_at ? ` · ${workspaceDateLabel(current.source_at, { timeZone: timezone, time: true, locale })}` : ''}</Text> : null}</View> : null}
       </View>
-      {today.now.length > 1 ? <View>{today.now.slice(1).map((entry, index) => <Entry key={entry.id} entry={entry} timeZone={timezone} separator={index > 0} onNavigate={onNavigate} />)}</View> : null}
+      {today.now.length > 1 ? <View>{today.now.slice(1).map((entry, index) => <Entry key={entry.id} entry={entry} timeZone={timezone} locale={locale} separator={index > 0} onNavigate={onNavigate} />)}</View> : null}
     </WorkspaceSection> : null}
     {needsMe.length || today.attention.total ? <WorkspaceSection title="Needs attention" action={{ title: 'All work', onPress: () => onNavigate(workHref) }}>
       {today.attention.overdue || today.attention.due_soon ? <Text style={[styles.attentionSummary, { color: colors.muted }]}>{[today.attention.overdue ? `${today.attention.overdue} overdue` : null, today.attention.due_soon ? `${today.attention.due_soon} due soon` : null].filter(Boolean).join(' · ')}</Text> : null}

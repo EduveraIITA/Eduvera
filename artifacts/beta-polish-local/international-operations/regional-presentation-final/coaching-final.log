@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ .runtime/international-coaching-attendance/browser.test.ts (1 test) 11203ms
+   ✓ publishes an open-ended coaching schedule and submits its ordinary attendance register  11202ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  07:09:22
+   Duration  11.33s (transform 448ms, setup 0ms, collect 8ms, tests 11.20s, environment 0ms, prepare 38ms)

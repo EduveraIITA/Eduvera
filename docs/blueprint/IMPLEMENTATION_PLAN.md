@@ -290,10 +290,13 @@ their accepted times and display fallback.
 
 The [current acceptance checkpoint](../VERIFICATION.md#current-acceptance-checkpoint-18-december-2026)
 records 137 focused backend passes and six ordinary browser journeys. Each of
-the eight international setup cases has concrete evidence. The remaining work
-is the rendered rolling-coaching register, regional presentation and source
-candidate audit, current native coverage where available, and final review of
-acceptance against the goal. Simulation development, runtime and acceptance
+the eight international setup cases has concrete evidence. The subsequent [regional presentation and coaching checkpoint](../VERIFICATION.md#regional-presentation-and-coaching-completion)
+closes the rendered coaching register, verifies format changes in a current
+Android QA client, and fixes explicit and inherited campus clocks plus the
+class activity feed date window. It also applies the approved format to Today,
+Insights, learner results and leave. Remaining work includes exact operating
+period checks for class tests, remaining regional and source-candidate audits,
+and final acceptance reconciliation. iOS runtime is unavailable locally. Simulation development, runtime and acceptance
 are deferred by owner direction. Interface translation, independent credit
 schemes and awards, connector certification, country-specific compliance and
 cross-institution legal entities remain separately scoped. The app stays English.

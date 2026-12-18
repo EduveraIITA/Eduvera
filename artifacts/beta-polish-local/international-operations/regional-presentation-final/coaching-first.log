@@ -1,0 +1,33 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ .runtime/international-coaching-attendance/browser.test.ts (1 test | 1 failed) 50838ms
+   × publishes an open-ended coaching schedule and submits its ordinary attendance register 50838ms
+     → locator.click: Timeout 40000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: 'Present', exact: true })[22m
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  .runtime/international-coaching-attendance/browser.test.ts > publishes an open-ended coaching schedule and submits its ordinary attendance register
+TimeoutError: locator.click: Timeout 40000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('button', { name: 'Present', exact: true })[22m
+
+ ❯ ../.runtime/elective-verification/rolling-coaching/coaching-attendance-browser.mts:204:68
+    202|   assert.equal(register.roster.filter((row:any) => row.requirement ===…
+    203|   assert.ok(register.roster.some((row:any) => row.person_id === f.lear…
+    204|   await page.getByRole('button', { name: 'Present', exact: true }).cli…
+       |                                                                    ^
+    205|   await page.screenshot({ path: resolve(evidence, 'register-before-sub…
+    206|   await page.getByRole('button', { name: 'Submit register', exact: tru…
+ ❯ .runtime/international-coaching-attendance/browser.test.ts:3:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  07:08:13
+   Duration  50.94s (transform 356ms, setup 0ms, collect 8ms, tests 50.84s, environment 0ms, prepare 21ms)

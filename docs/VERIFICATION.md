@@ -9,6 +9,47 @@ the [implementation plan](blueprint/IMPLEMENTATION_PLAN.md) for current prioriti
 
 ## International institution setup
 
+### Regional presentation and coaching completion
+
+The ordinary rendered coaching workflow now creates a non-credit group,
+appoints its instructor and learner, publishes an open-ended weekly plan in
+UTC, opens today's participant register, and submits and reloads one exact
+present mark. The first UI test used the wrong accessible label for the
+participant's Present control; the corrected locator exercised the same actual
+button. Existing owner tests retain the prior mark across a dated successor.
+
+The regional audit found a fixed Kolkata default on older campus creation
+requests and on the class activity feed. Creation now uses the explicit clock,
+then the saved parent or institution clock. The ordinary HTTP case verifies
+London parent inheritance, independent UTC inheritance and retained older
+campus edits. The class feed's publication and authority dates use the owning
+institution clock, with a Honolulu late-evening regression preserving private
+replies and notification scope. The approved format can be different from the
+institution country. Reports, leave, Insights and Today render their dates,
+number labels and agenda clocks using the approved format while retaining
+source dates and times. Existing issued report details and INR accounting retain
+their original domain rules.
+
+A synthetic Australian school retained its corrected attendance and actual
+Insights dates after switching the format to US English in the ordinary
+browser at 320, 393 and 1,024 pixels. In the Android QA emulator, the current
+Metro client signed in, selected English (United States) in the existing
+Institution settings, saved it, and displayed the same Insights date in US
+format. A subsequent restart exposed Today using its original fixed date label;
+that was corrected and the current client rendered the US date without changing
+the Australian country, Perth zone, class or student. The Android capture and
+exact scoped database readback are retained. All 2,422 mobile tests, 16 focused
+backend cases, type checks, backend build, standard compatibility revision 652,
+three platform exports and web-export verification passed. The browser receipt
+predates the final Today-only refinement; the final Today behavior was checked
+in the Android runtime and mounted test. iOS runtime remains unavailable.
+[Receipt, screenshots and logs](../artifacts/beta-polish-local/international-operations/regional-presentation-final/verification.json).
+
+The source audit also found that class-test scheduling still compares a planned
+instant with institution-wall-clock timetable slots. Exact retained period
+instants, affected authoring and the remaining regional consumers require a
+follow-up before final goal closure. Product Simulation remains deferred.
+
 ### Current acceptance checkpoint, 18 December 2026
 
 Simulation development, runtime scenarios and acceptance are deferred by the

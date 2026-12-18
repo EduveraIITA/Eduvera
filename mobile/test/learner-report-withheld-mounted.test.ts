@@ -10,7 +10,7 @@ const require=createRequire(import.meta.url);
 const Box=({children,title,subtitle}:React.PropsWithChildren<{title?:string;subtitle?:string}>)=>React.createElement('div',null,title,subtitle,children);
 const Row=({title,detail}:{title?:string;detail?:string})=>React.createElement('div',null,title,' ',detail);
 const Facts=({items}:{items:Array<{label:string;value:React.ReactNode}>})=>React.createElement('div',null,items.map((x,i)=>React.createElement('div',{key:i},x.label,': ',x.value)));
-const Result=({label,value,secondary,title}:{label?:string;value?:string;secondary?:string;title?:string})=>React.createElement('div',null,title,' ',label,' ',value,' ',secondary);
+const Result=({label,value,secondary,title,published}:{label?:string;value?:string;secondary?:string;title?:string;published?:string})=>React.createElement('div',null,title,' ',label,' ',value,' ',secondary,' ',published);
 
 test('learner results mask withheld summaries and cumulative evidence without masking complete results',async()=>{
  const {JSDOM}=require('jsdom'),dom=new JSDOM('<div id="root"></div>');
@@ -33,9 +33,9 @@ test('learner results mask withheld summaries and cumulative evidence without ma
  const source=readFileSync(new URL('../src/features/AssessmentsScreen.tsx',import.meta.url),'utf8');
  const output=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;
  const exports={} as {NativeFamilyResults:React.ComponentType<any>};runInNewContext(output,{exports,URLSearchParams,Date,require:(name:string)=>deps[name]??{}});
- const render=(detail:boolean)=>act(async()=>root.render(React.createElement(exports.NativeFamilyResults,{href:`/areas/reports/progress?scope=mine&person_id=person${detail?'&report_batch_id=batch':''}`,schoolId:'school',personId:'person',label:'My reports',onNavigate(){}})));
+ const render=(detail:boolean)=>act(async()=>root.render(React.createElement(exports.NativeFamilyResults,{href:`/areas/reports/progress?scope=mine&person_id=person${detail?'&report_batch_id=batch':''}`,schoolId:'school',personId:'person',label:'My reports',locale:'en-US',timeZone:'Pacific/Honolulu',onNavigate(){}})));
  try{
-  const initial=JSON.stringify(report); await render(false);let text=dom.window.document.body.textContent??'';assert.match(text,/Withheld/);assert.ok(!text.includes('SECRETGRADE'));assert.ok(!text.includes('80.12'));
+  const initial=JSON.stringify(report); await render(false);let text=dom.window.document.body.textContent??'';assert.match(text,/Withheld/);assert.match(text,/Published Dec 15, 2026/);assert.ok(!text.includes('SECRETGRADE'));assert.ok(!text.includes('80.12'));
   await render(true);text=dom.window.document.body.textContent??'';for(const hidden of ['SECRETGRADE','80.12','8.27','SUBJECTSECRET','91.11','VISIBLEGRADE','83.23','9.71','7.41'])assert.ok(!text.includes(hidden),`Hidden ${hidden}`);assert.match(text,/Withheld/);assert.equal(JSON.stringify(report),initial);
   report=makeReport('complete');await render(false);text=dom.window.document.body.textContent??'';assert.ok(text.includes('SECRETGRADE'));assert.ok(text.includes('80.12'));
   await render(true);text=dom.window.document.body.textContent??'';for(const hidden of ['SUBJECTSECRET','91.11','9.71','Withheld points'])assert.ok(!text.includes(hidden),`Subject-only hidden ${hidden}`);for(const shown of ['SECRETGRADE','80.12','VISIBLEGRADE','83.23','7.41 points','Withheld · Included','Term 1 · 3 credits'])assert.ok(text.includes(shown),`Expected ${shown}`);

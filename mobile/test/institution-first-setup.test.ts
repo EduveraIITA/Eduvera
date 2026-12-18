@@ -4,7 +4,7 @@ import { authDestination, type AuthEntryState } from '../../packages/contracts/s
 import { institutionCountryName } from '../../packages/contracts/src/institution-geography';
 import type { InstitutionFirstSetup, ProgressiveWorkspace, SaveInstitutionFirstSetup } from '../../packages/contracts/src/onboarding';
 import {
-  confirmsInstitutionProfile, displayLanguage, displayRegion, firstSetupIsAcademic, institutionProfileInput, institutionProfileStart,
+  confirmsInstitutionProfile, displayLanguage, institutionFormatOptions, displayRegion, firstSetupIsAcademic, institutionProfileInput, institutionProfileStart,
   institutionStartDestination, previewWorkspaceDate, profileDraft, suggestedInstitutionStarter, terminologyPreview,
 } from '../src/lib/institution-first-setup';
 import { academicDisplayContext, academicSetupTerms } from '../src/lib/academic-setup-entry';
@@ -65,6 +65,13 @@ test('format choices retain readable language and region names without Intl disp
   assert.equal(displayLanguage('hi-IN'), 'Hindi (India)');
   assert.equal(displayLanguage('zh-Hant-TW'), 'Traditional Chinese (Taiwan)');
   assert.equal(displayRegion('GB'), 'United Kingdom');
+});
+
+test('institution format choices can differ from the institution country', () => {
+  const options = institutionFormatOptions('AU', null);
+  assert.ok(options.some(option => option.value === 'en-US' && option.label === 'English (United States)'));
+  assert.ok(options.some(option => option.value === 'en-GB' && option.label === 'English (United Kingdom)'));
+  assert.ok(institutionFormatOptions('AU', 'en-AU').some(option => option.value === 'en-AU'));
 });
 
 test('an unknown saved country remains editable and adds no assumed regional format', () => {

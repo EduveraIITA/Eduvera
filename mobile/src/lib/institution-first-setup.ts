@@ -117,7 +117,7 @@ export const workspaceLanguages = Object.keys(workspaceLanguageNames);
 
 export function displayLanguage(locale: string) {
   try {
-    const label = new Intl.DisplayNames('en', { type: 'language', fallback: 'none' }).of(locale);
+    const label = new Intl.DisplayNames('en', { type: 'language', fallback: 'none', languageDisplay: 'standard' }).of(locale);
     if (label) return label;
   } catch { /* Some native runtimes have date formatting but no display names. */ }
   const parts = locale.toLowerCase().split('-');
@@ -129,6 +129,16 @@ export function displayLanguage(locale: string) {
   const label = workspaceLanguageNames[language] ?? workspaceLanguageNames[base];
   if (!label) return locale;
   return region ? `${label} (${institutionCountryName(region)})` : label;
+}
+
+/** Format preferences are independent of the institution's country. */
+export function institutionFormatOptions(country: string | null, selected: string | null) {
+  const knownCountry = !!country && isInstitutionCountryCode(country);
+  const suggested = institutionDefaultLocale(country);
+  const locales = new Set([...workspaceLanguages.map(language => knownCountry ? `${language}-${country}` : language), 'en-AU', 'en-CA', 'en-GB', 'en-IN', 'en-US']);
+  if (suggested && selected !== suggested) locales.delete(suggested);
+  if (selected) locales.add(selected);
+  return [...locales].map(value => ({ value, label: displayLanguage(value) })).sort((a, b) => a.label.localeCompare(b.label));
 }
 
 export function displayRegion(country: string) {

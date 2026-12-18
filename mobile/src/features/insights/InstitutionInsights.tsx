@@ -13,15 +13,18 @@ import { ChoiceMenu, ControlButton, Disclosure, InfoDisclosure, SegmentedControl
 import { useTheme } from '../../ui/theme';
 import { Icon } from '../../ui/Icon';
 import { TemporalField } from '../../ui/TemporalField';
-import { DomainPages, DomainText, domainDate } from '../ResourcesScreen';
-import { InsightBars, InsightCoverageWeek, InsightDonut, InsightMeter, InsightMetric, InsightPanel } from './InsightVisuals';
+import { DomainPages, DomainText } from '../ResourcesScreen';
+import { InsightBars, InsightCoverageWeek, InsightDonut, InsightMeter, InsightMetric, InsightPanel, useInsightFormat } from './InsightVisuals';
 
 export interface InstitutionInsightsProps { schoolId: string; href: string; onNavigate: (href: string) => void; overview?: boolean | 'attention' | 'operations'; selectCampus?: (id: string) => Record<string, string | undefined> }
 const topicTitles: Record<NativeInstitutionInsightTopic, string> = { review: 'Attendance review', recording: 'Missing records', followups: 'Family follow-ups', 'learning-review': 'Learning review', operations: 'Coverage & deadlines', finance: 'Fee balances' };
-const numeric = (value: number) => Number.isFinite(value) ? new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1 }).format(value) : 'Unavailable';
-const percentage = (value: number | null) => value === null || !Number.isFinite(value) ? 'Not enough records' : `${numeric(value)}%`;
+function useInstitutionInsightFormat() {
+  const { locale, number } = useInsightFormat();
+  const numeric = (value: number) => Number.isFinite(value) ? number(value) : 'Unavailable';
+  return { locale, numeric, percentage: (value: number | null) => value === null || !Number.isFinite(value) ? 'Not enough records' : `${numeric(value)}%`,
+    date: (value: string) => workspaceDateLabel(value.slice(0, 10), { locale }) };
+}
 const money = (value: number) => Number.isFinite(value) ? new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(value / 100) : 'Amount unavailable';
-const date = (value: string) => workspaceDateLabel(value.slice(0, 10));
 const query = (href: string) => new URL(href, 'https://thatcampus.invalid').searchParams;
 const pageNumber = (href: string, key: string) => Number(query(href).get(key) ?? '1');
 function topicHref(href: string, topic: NativeInstitutionInsightTopic, studentId?: string) {
@@ -35,6 +38,7 @@ function registerHref(classId: string, when: string, studentId?: string) {
 
 /** Read-only content inside the canonical Insights Page; root verifies contribution access. */
 export function InstitutionInsights({ schoolId, href, onNavigate, overview = false, selectCampus }: InstitutionInsightsProps) {
+  const { numeric, date, locale } = useInstitutionInsightFormat();
   const route = nativeInsightsRoute(href);
   const path = nativeInstitutionInsightPath(schoolId, href);
   const result = useApi<unknown>(path);
@@ -84,7 +88,7 @@ export function InstitutionInsights({ schoolId, href, onNavigate, overview = fal
           : route.topic === 'learning-review' ? <LearningReview data={data} href={href} onNavigate={onNavigate} />
             : route.topic === 'operations' ? <OperationsReview data={data} href={href} onNavigate={onNavigate} />
               : <FinanceReview data={data} href={href} onNavigate={onNavigate} />}
-    <DomainText>Updated {domainDate(data.generated_at, data.timezone)} · {data.school_name}</DomainText>
+    <DomainText>Updated {workspaceDateLabel(data.generated_at, { timeZone: data.timezone, locale, time: true })} · {data.school_name}</DomainText>
   </>;
 }
 
@@ -108,6 +112,7 @@ function ReviewFilters({ data, href, onNavigate, learning, reviewWindow }: Revie
 }
 
 function ReviewList<T>({ rows, href, pageKey, onNavigate, children, total }: { rows: readonly T[]; href: string; pageKey: string; onNavigate: (href: string) => void; children: (row: T, index: number) => ReactNode; total?: number }) {
+  const { numeric } = useInstitutionInsightFormat();
   const page = nativeInstitutionInsightPage(rows, pageNumber(href, pageKey));
   return <>
     {page.rows.map(children)}
@@ -117,6 +122,7 @@ function ReviewList<T>({ rows, href, pageKey, onNavigate, children, total }: { r
 }
 
 function AttendanceReview({ data, href, onNavigate }: ReviewProps) {
+  const { numeric } = useInstitutionInsightFormat();
   const followup = query(href).get('followup'), missing = followup === 'all' ? false : followup === 'missing' || data.engagement.without_followup > 0;
   const students = missing ? data.engagement.without_followup_students : data.engagement.students, total = missing ? data.engagement.without_followup : data.engagement.total;
   return <>
@@ -130,6 +136,7 @@ function AttendanceReview({ data, href, onNavigate }: ReviewProps) {
 }
 
 function ReviewPerson({ student, onPress }: { student: InsightStudent; onPress: () => void }) {
+  const { numeric, percentage } = useInstitutionInsightFormat();
   const { colors } = useTheme();
   return <Pressable accessibilityRole="button" accessibilityLabel={`Review ${student.name}, ${percentage(student.current)}, down ${numeric(Math.abs(student.change))} percentage points`} onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, backgroundColor: colors.row, borderRadius: 20, opacity: pressed ? .7 : 1 })}>
     <View style={{ flex: 1, minWidth: 0, gap: 5 }}><Text style={{ color: colors.ink, fontSize: 16, lineHeight: 23, fontWeight: '600' }}>{student.name}</Text><DomainText>{student.class_name} · {student.open_followups ? 'Follow-up open' : 'No open follow-up'}</DomainText><Text style={{ color: colors.warning, fontSize: 14, lineHeight: 21 }}>Attendance down {numeric(Math.abs(student.change))} points</Text></View>
@@ -138,6 +145,7 @@ function ReviewPerson({ student, onPress }: { student: InsightStudent; onPress: 
 }
 
 function StudentReview({ data, studentId, href, onNavigate }: ReviewProps & { studentId: string }) {
+  const { numeric, date } = useInstitutionInsightFormat();
   const { colors } = useTheme();
   const student: InsightStudent | undefined | null = data.engagement.focused_student?.id === studentId ? data.engagement.focused_student : [...data.engagement.students, ...data.engagement.without_followup_students].find(item => item.id === studentId);
   if (!student) return <><Empty title="This learner is not in the current review list" message="Return to the review and check the class or comparison window. Another learner has not been selected." /><ScreenBack title="Back to attendance review" fallbackHref={nativeInsightsBackParent(href)?.href ?? topicHref(href, 'review')} /></>;
@@ -155,6 +163,7 @@ function StudentReview({ data, studentId, href, onNavigate }: ReviewProps & { st
 }
 
 function RecordingReview({ data, href, onNavigate }: ReviewProps) {
+  const { numeric, percentage } = useInstitutionInsightFormat();
   return <InsightPanel title="Recording completeness">
     <InsightMetric value={percentage(data.attendance.completeness)} label="expected student-days recorded" /><DomainText>{numeric(data.attendance.recorded)} of {numeric(data.attendance.expected)} student-days</DomainText>
     {data.attendance.classes.length ? <ReviewList rows={data.attendance.classes} href={href} pageKey="recording_page" onNavigate={onNavigate}>{item => <View key={item.id} style={{ gap: 4 }}><Row variant="plain" title={item.name} detail={`${numeric(item.recorded)} of ${numeric(item.expected)} student-days recorded`} status={percentage(item.completeness)} onPress={() => onNavigate(registerHref(item.id, data.period.end))} /><InsightMeter value={item.completeness} label={`${item.name} recording completeness`} /></View>}</ReviewList> : <Empty title="No expected class-days in this review window" />}
@@ -164,6 +173,7 @@ function RecordingReview({ data, href, onNavigate }: ReviewProps) {
 }
 
 function FollowupReview({ data, href, onNavigate }: ReviewProps) {
+  const { numeric, date } = useInstitutionInsightFormat();
   const total = data.followups.awaiting + data.followups.review;
   return <InsightPanel title="Open follow-ups">
     <InsightDonut label="Current follow-up status" slices={[{ label: 'Awaiting family reply', value: data.followups.awaiting, tone: 'action' }, { label: 'School review', value: data.followups.review, tone: 'warning' }]} />{data.followups.overdue > 0 ? <DomainText>{numeric(data.followups.overdue)} overdue</DomainText> : null}
@@ -173,6 +183,7 @@ function FollowupReview({ data, href, onNavigate }: ReviewProps) {
 }
 
 function LearningReview({ data, href, onNavigate }: ReviewProps) {
+  const { numeric, date, locale } = useInstitutionInsightFormat();
   const assessed = data.learning.filter(item => item.assessed > 0);
   return <><InsightPanel title="Results to review">
     <InsightMetric value={numeric(assessed.reduce((sum, item) => sum + item.below, 0))} label={`scored results below ${numeric(data.threshold)}%`} /><DomainText>Latest result releases published in this review window</DomainText>
@@ -184,13 +195,14 @@ function LearningReview({ data, href, onNavigate }: ReviewProps) {
     {data.upcoming_assessments ? <InsightPanel title="Upcoming class assessments">
       <DomainText>Next 7 days, independent of the results review window.</DomainText>
       {data.upcoming_assessments.length ? <ListGroup inset>{data.upcoming_assessments.map(item => <Row key={item.id} variant="plain"
-        title={item.title} detail={`${item.class_name} · ${item.subject} · ${domainDate(item.scheduled_at, data.timezone)}`}
+        title={item.title} detail={`${item.class_name} · ${item.subject} · ${workspaceDateLabel(item.scheduled_at, { timeZone: data.timezone, locale, time: true })}`}
         onPress={() => onNavigate(`/areas/assessments/manage?assessment=${encodeURIComponent(item.id)}`)} />)}</ListGroup> : <Empty title="No upcoming class assessments" />}
     </InsightPanel> : null}
   </>;
 }
 
 function OperationsReview({ data, href, onNavigate }: ReviewProps) {
+  const { numeric, date } = useInstitutionInsightFormat();
   const planned = data.schedule.reduce((sum, item) => sum + item.planned, 0), unassigned = data.schedule.reduce((sum, item) => sum + item.unassigned, 0);
   return <>
     <InsightPanel title="Teaching coverage · next 7 days">
@@ -207,6 +219,7 @@ function OperationsReview({ data, href, onNavigate }: ReviewProps) {
 }
 
 function FinanceReview({ data, href, onNavigate }: ReviewProps) {
+  const { date } = useInstitutionInsightFormat();
   const order = ['Due today', '1–30 days', '31–60 days', '61–90 days', '91+ days'];
   const fees = [...data.fees].sort((a, b) => order.indexOf(a.band) - order.indexOf(b.band));
   const maxBalance = Math.max(1, ...fees.map(item => item.balance_paise));

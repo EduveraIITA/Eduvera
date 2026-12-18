@@ -1,0 +1,51 @@
+{
+  "baseline": "1745d09",
+  "date": "2026-12-18",
+  "scope": "Isolated synthetic ordinary application, web and Android runtime. Simulation runtime and development excluded.",
+  "changes": [
+    "Rolling coaching full UI publication and register verified without academic scaffolding.",
+    "Legacy campus create inherits the parent clock or retained institution clock when older client omits timezone. Explicit choice remains authoritative.",
+    "Class activity feed uses institution-local publication dates and current authority date instead of a fixed Kolkata date.",
+    "Regional format picker supports independent English region choices. Insights metrics and charts, Today agenda, published result timestamps and leave review use the selected approved format. Historical report content is unchanged."
+  ],
+  "verification": {
+    "backend": {
+      "focusedPass": 7,
+      "compiledHttpPass": 9,
+      "typecheck": "passed",
+      "build": "passed",
+      "standardBuildRevision": 652
+    },
+    "mobile": {
+      "passed": 2422,
+      "typecheck": "passed",
+      "exports": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "webVerify": "passed"
+    },
+    "browser": {
+      "coaching": "coaching-attendance/browser-receipt.json",
+      "regional": "regional-insights-final/browser-receipt.json",
+      "note": "Coaching first run locator failed to match the accessible person-specific Present label. Retry published and submitted. Regional initial review exposed missing foreign-region format options. The final ordinary browser saved the regional preference and rechecked the same attendance and Insights values. Today fix subsequently verified in Android and mounted regression."
+    },
+    "android": {
+      "client": "Existing debug APK with current Metro bundle in read-only QA emulator, disposable Android user",
+      "workflow": "Authenticated founder, opened Insights using the Australian format, selected English (United States) within the existing Institution settings, saved and returned to Insights, restarted, and verified current Today in US format.",
+      "readback": "android/readback.json",
+      "todayAfterRestart": "android/05-today-us-after-restart.png",
+      "screenshot": "android/04-insights-us.png",
+      "sameInstitutionCountryAndClock": true,
+      "sameClassAndStudentCounts": true,
+      "iosRuntime": "Unavailable (simctl absent). Export passed."
+    }
+  },
+  "knownRemaining": [
+    "Class-test scheduling still compares the selected instant with institution-local wall-clock timetable slots in assessments.service.ts. Needs exact retained operating-period instants and same-date cycle checks, plus authoring UI verification.",
+    "Finish source-map candidate disposition and remaining operational presentation audits.",
+    "Final acceptance reconciliation after those issues."
+  ],
+  "preview8082": "Separate tester preview HTTP 200; no production publication or iPhone installation."
+}

@@ -18,6 +18,7 @@ test('report release masks withheld results but retains completed results and de
  Object.assign(globalThis,{window:dom.window,document:dom.window.document,IS_REACT_ACT_ENVIRONMENT:true});
  const root=require('react-dom/client').createRoot(dom.window.document.getElementById('root'));
  const deps: Record<string, unknown> = {
+  '../lib/workspace-labels': require('../src/lib/workspace-labels'),
   react:React,'react/jsx-runtime':require('react/jsx-runtime'),'react-native':{View:Box},
   '../../../packages/contracts/src/result-presentation':results,
   '../lib/academic-report-context':{reportContextKind:()=> 'class_term',reportLearnerCommentEndpoint:()=>null},

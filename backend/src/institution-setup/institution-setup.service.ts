@@ -68,7 +68,7 @@ const campusFields = {
     try { new Intl.DateTimeFormat("en", { timeZone: value }); return true; } catch { return false; }
   }, "Choose a valid campus time zone."),
 };
-const campusCreate = z.object({ ...campusFields, timezone: campusFields.timezone.default("Asia/Kolkata") }).strict();
+const campusCreate = z.object({ ...campusFields, timezone: campusFields.timezone.optional() }).strict();
 const campusUpdate = z.object({ ...campusFields, timezone: campusFields.timezone.optional(), expected_revision: z.number().int().positive() }).strict();
 const spaceFields = {
   campus_id: uuid, parent_space_id: uuid.nullable().default(null), name: z.string().trim().min(2).max(160),
@@ -449,13 +449,14 @@ export class InstitutionSetupService {
       assertCountryChange(data.country_code);
       await validateNamedCalendarDefault(db, schoolId, data.default_calendar_id);
       await validateNamedCalendarDefault(db, schoolId, data.calendar_default_change?.calendar_id);
-      const institution = await db.selectFrom("schools").select(["id", "name"]).where("id", "=", schoolId).forUpdate().executeTakeFirstOrThrow();
+      const institution = await db.selectFrom("schools").select(["id", "name", "timezone"]).where("id", "=", schoolId).forUpdate().executeTakeFirstOrThrow();
       const parent = data.parent_campus_id ? await this.campus(schoolId, data.parent_campus_id, db) : null;
       if (data.is_primary) await db.updateTable("institution_campuses").set({ is_primary: false, updated_by: user.id }).where("school_id", "=", schoolId).where("is_primary", "=", true).execute();
-      const { calendar_default_change, default_calendar_id, ...fields } = data;
+      const { calendar_default_change, default_calendar_id, timezone, ...fields } = data;
+      const operatingZone = timezone ?? parent?.timezone ?? institution.timezone;
       const now = executionNow();
-      const calendar = await calendarDefaultWrite(db, undefined, fields.timezone, default_calendar_id, calendar_default_change, now);
-      const created = await db.insertInto("institution_campuses").values({ school_id: schoolId, ...fields, ...calendar, created_by: user.id, updated_by: user.id }).returningAll().executeTakeFirstOrThrow();
+      const calendar = await calendarDefaultWrite(db, undefined, operatingZone, default_calendar_id, calendar_default_change, now);
+      const created = await db.insertInto("institution_campuses").values({ school_id: schoolId, ...fields, timezone: operatingZone, ...calendar, created_by: user.id, updated_by: user.id }).returningAll().executeTakeFirstOrThrow();
       const campusRef = this.ref("campus_topology", created.id);
       const parentRef = parent ? this.ref("campus_topology", parent.id) : this.ref("institutions", institution.id);
       const profile = await this.nameUnconfiguredWorkspace(db, institution, created);

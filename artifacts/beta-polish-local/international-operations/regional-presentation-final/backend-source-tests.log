@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/class-updates.integration.test.ts (1 test) 66ms
+ ✓ test/responsibility-class-workspace.test.ts (6 tests) 10ms
+
+ Test Files  2 passed (2)
+      Tests  7 passed (7)
+   Start at  07:16:37
+   Duration  896ms (transform 39ms, setup 0ms, collect 559ms, tests 76ms, environment 0ms, prepare 93ms)

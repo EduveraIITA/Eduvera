@@ -1,3 +1,9 @@
+/** Format a finite displayed number using the reviewed regional format. */
+export function workspaceNumberLabel(value: number, locale?: string | null, maximumFractionDigits = 1) {
+  try { return new Intl.NumberFormat(locale ?? 'en-IN', { maximumFractionDigits }).format(value); }
+  catch { return new Intl.NumberFormat('en-IN', { maximumFractionDigits }).format(value); }
+}
+
 export function countLabel(count: number, singular: string, plural = singular + 's') {
   return `${count} ${count === 1 ? singular : plural}`;
 }
@@ -74,18 +80,18 @@ export function workspaceClockLabel(value: string, timeZone = 'UTC', locale?: st
 }
 
 /** Use the workspace date style while retaining the fractional precision of evidence. */
-export function workspaceEvidenceTimestampLabel(value: string, timeZone = 'UTC') {
+export function workspaceEvidenceTimestampLabel(value: string, timeZone = 'UTC', locale?: string | null) {
   if (!zonedInstant.test(value) || !Number.isFinite(Date.parse(value))) return 'Time unavailable';
   const date = new Date(value);
   const fraction = /:\d{2}(\.\d+)(?:Z|[+-]\d{2}:\d{2})$/.exec(value)?.[1] ?? '';
   try {
-    const parts = new Intl.DateTimeFormat('en-IN', {
-      timeZone, hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true, timeZoneName: 'shortOffset',
+    const parts = new Intl.DateTimeFormat(locale ?? 'en-IN', {
+      timeZone, hour: 'numeric', minute: '2-digit', second: '2-digit', ...(locale ? {} : { hour12: true }), timeZoneName: 'shortOffset',
     }).formatToParts(date);
     const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(item => item.type === type)?.value;
     const hour = part('hour'), minute = part('minute'), second = part('second'), period = part('dayPeriod'), zone = part('timeZoneName');
-    if (!hour || !minute || !second || !period || !zone) return value;
-    return `${workspaceDateLabel(value, { timeZone })} · ${hour}:${minute}:${second}${fraction} ${period.toUpperCase()} ${zone}`;
+    if (!hour || !minute || !second || !zone) return value;
+    return `${workspaceDateLabel(value, { timeZone, locale })} · ${hour}:${minute}:${second}${fraction}${period ? ` ${period.toUpperCase()}` : ''} ${zone}`;
   } catch {
     return value;
   }

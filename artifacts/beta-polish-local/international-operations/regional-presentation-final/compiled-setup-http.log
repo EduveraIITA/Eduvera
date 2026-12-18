@@ -1,0 +1,13 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/institution-first-setup-http.integration.test.ts (9 tests) 4089ms
+   ✓ Institution first setup through ordinary HTTP > resumes mixed-institution setup across sessions and replays an accepted request without another effect  303ms
+   ✓ Institution first setup through ordinary HTTP > lets ordinary staff read approved presentation settings without topology or founder drafts  553ms
+   ✓ Institution first setup through ordinary HTTP > rechecks returning access and exact setup receipts after an institution switch and role downgrade  326ms
+   ✓ Institution first setup through ordinary HTTP > distinguishes an upcoming teaching day from a published closure on the same date  585ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  07:17:59
+   Duration  4.60s (transform 60ms, setup 0ms, collect 375ms, tests 4.09s, environment 0ms, prepare 44ms)

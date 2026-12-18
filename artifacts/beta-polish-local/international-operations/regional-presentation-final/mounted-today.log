@@ -1,0 +1,11 @@
+✔ a notification source opens despite a failed acknowledgement and retained pages disappear only on access loss (84.664459ms)
+✔ notification switches use confirmed revisions and reconcile a lost response by reading (19.668083ms)
+✔ Work retains matching cached content after a transport error, announces each child, and hides it after access loss (47.467ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 912.018917

@@ -1,4 +1,5 @@
-import { workspaceClockLabel, workspaceDateLabel as date } from '../lib/workspace-labels';
+import { workspaceClockLabel } from '../lib/workspace-labels';
+import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { ScreenBack } from '../ui/BackNavigation';
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -17,10 +18,8 @@ import { useTheme } from '../ui/theme';
 import { DomainPages, DomainText, domainHref, domainParams, type DomainScreenProps } from './ResourcesScreen';
 import { InstitutionInsights } from './insights/InstitutionInsights';
 import { CampusComparison } from './insights/CampusComparison';
-import { AttendanceSpark, InsightBars, InsightDistribution, InsightDonut, InsightKpis, InsightMeter, InsightMetric, InsightPanel, type InsightSlice } from './insights/InsightVisuals';
+import { AttendanceSpark, InsightBars, InsightDistribution, InsightDonut, InsightKpis, InsightMeter, InsightMetric, InsightPanel, type InsightSlice, InsightLocaleContext, insightFormat, useInsightFormat } from './insights/InsightVisuals';
 
-const number = (value: number | null | undefined) => typeof value === 'number' && Number.isFinite(value) ? value.toLocaleString('en-IN', { maximumFractionDigits: 1 }) : '—';
-const percent = (value: number | null | undefined) => value == null ? '—' : number(value) + '%';
 const titles = { attendance: 'Attendance trends', results: 'Result analysis', progress: 'Assessment progress', institution: 'Institution snapshot', registers: 'Register submission', review: 'Attendance review', recording: 'Missing records', followups: 'Family follow-ups', 'learning-review': 'Learning review', operations: 'Coverage & deadlines', finance: 'Fee balances' };
 
 export function InsightsScreen(props: DomainScreenProps) {
@@ -73,11 +72,13 @@ function AuthorizedInsights(props: DomainScreenProps & {
 function InsightsContent({ href, onNavigate, schoolId, access, options, timeZone, academicSetup, selectCampus }: DomainScreenProps & { schoolId: string; timeZone: string; access: NativeInsightsAccess; options: NativeInsightsAccess[]; academicSetup: boolean; selectCampus: (id: string) => Record<string, string | undefined> }) {
   const { colors } = useTheme();
   const route = nativeInsightsRoute(href), filters = nativeInsightsFilters(href, access);
+  const { locale } = useInstitutionCalendarPreferences(schoolId, filters?.campusId ?? access.campusId);
+  const { number, percent, date } = insightFormat(locale);
   const query = useApi<unknown>(nativeInsightsAnalyticsPath(schoolId, access, href));
   const periods = useApi<unknown>(nativeInsightsTeachingPeriodsPath(schoolId, access, href));
   const choices = !periods.error && nativeInsightsTeachingPeriodsMatch(periods.data, schoolId, access, href) ? periods.data : undefined;
   const data = !query.error && nativeInsightsResponseMatches(query.data, schoolId, access, href) ? query.data : undefined;
-  const updatedTime = data ? workspaceClockLabel(data.generated_at, timeZone) : null;
+  const updatedTime = data ? workspaceClockLabel(data.generated_at, timeZone, locale) : null;
   const family = access.kind === 'self' || access.kind === 'dependent';
   const change = (values: Record<string, string | undefined>) => onNavigate(domainHref(href.split('?')[0]!, domainParams(nativeInsightsHref(access, route.topic, href)), values));
   const title = route.topic === 'institution' && filters?.campusId ? 'Campus snapshot'
@@ -100,7 +101,7 @@ function InsightsContent({ href, onNavigate, schoolId, access, options, timeZone
     { value: 'term', label: 'Full teaching period' }, { value: '30', label: '30 days' }, { value: '90', label: '90 days' },
   ] : insightsReportingPeriods;
   const periodControl = <ChoiceMenu label="Trend period" value={filters?.period ?? 'term'} options={trendPeriods} onChange={value => change({ period: value })} />;
-  return <Page title={title} subtitle={options.length < 2 && (access.kind === 'dependent' || access.kind === 'campus') ? access.contextLabel : undefined} refreshing={query.isRefetching} onRefresh={!review ? refresh : undefined}>
+  return <InsightLocaleContext.Provider value={locale}><Page title={title} subtitle={options.length < 2 && (access.kind === 'dependent' || access.kind === 'campus') ? access.contextLabel : undefined} refreshing={query.isRefetching} onRefresh={!review ? refresh : undefined}>
     {options.length > 1 ? <ChoiceMenu showLabel label="View" value={access.surface.key} options={options.map(option => ({ value: option.surface.key, label: option.contextLabel }))} onChange={value => { const next = options.find(option => option.surface.key === value); if (next) onNavigate(nativeInsightsContextHref(next, href)); }} /> : null}
     {!review && access.kind === 'institution' ? <CampusFilter
       campuses={data?.campuses ?? choices?.campuses} value={filters?.campusId ?? domainParams(href).get('campus_id') ?? ''}
@@ -136,7 +137,7 @@ function InsightsContent({ href, onNavigate, schoolId, access, options, timeZone
             : 'Current records · ' + date(data.institution.as_of) : date(data.range.from) + ' – ' + date(data.range.to)}</DomainText><DomainText>{data.term.name}{data.term.calendar_name ? ` · ${data.term.calendar_name}` : ''}{data.range.capped && route.topic !== 'institution' ? ' · Latest 366 days' : ''}</DomainText></View>
         {route.kind === 'overview' ? <>
           <View style={styles.grid}>
-            {data.attendance ? <MetricCard title="Attendance" icon="attendancePatterns" value={percent(data.attendance.percentage)} label="recorded attendance" detail={insightsAttendanceDetail(data.attendance, family)} onPress={() => onNavigate(nativeInsightsHref(access, 'attendance', href))}><AttendanceSpark data={data.attendance.trend} /></MetricCard> : null}
+            {data.attendance ? <MetricCard title="Attendance" icon="attendancePatterns" value={percent(data.attendance.percentage)} label="recorded attendance" detail={insightsAttendanceDetail(data.attendance, family, locale)} onPress={() => onNavigate(nativeInsightsHref(access, 'attendance', href))}><AttendanceSpark data={data.attendance.trend} /></MetricCard> : null}
             {data.registers ? <MetricCard title="Register submission" icon="registers" value={percent(data.registers.percentage)} label="of scheduled registers" detail={number(data.registers.submitted + data.registers.locked) + ' of ' + number(data.registers.expected) + ' submitted · ' + number(data.registers.outstanding) + ' not submitted'} onPress={() => onNavigate(nativeInsightsHref(access, 'registers', href))}><DomainText>{teachingPeriod ? 'Scheduled days in this period' : 'Current timetable · includes today'}</DomainText><InsightMeter value={data.registers.percentage} label="Registers submitted or locked" /></MetricCard> : null}
             {data.assessments ? <MetricCard title="Results" icon="assessmentResults" value={percent(data.assessments.overall.average)} label={family ? 'Personal average' : data.selected_class_id ? 'Class average' : teachingPeriod ? 'Teaching period average' : filters?.campusId ? 'Campus average' : access.kind === 'institution' ? 'Institution average' : 'Assigned-work average'} detail={`${number(data.assessments.overall.scored)} scored results · Averages, not term grades`} onPress={() => onNavigate(nativeInsightsHref(access, 'results', href))}><InsightBars rows={data.assessments.subjects.slice(0, 3).map(item => ({ name: item.name, value: item.average }))} /></MetricCard> : null}
             {data.assessments && !family ? <View style={styles.summaryItem}><InsightPanel title="Assessment progress" icon="assessmentPlanning" onPress={() => onNavigate(nativeInsightsHref(access, 'progress', href))}><InsightDonut compact label="Assessment progress" slices={assessmentSlices(data.assessments.pipeline, true)} /><DomainText>{number(data.assessments.pipeline.filter(item => ['submitted', 'moderated'].includes(item.status)).reduce((sum, item) => sum + item.count, 0))} awaiting review or publication</DomainText></InsightPanel></View> : null}
@@ -146,10 +147,11 @@ function InsightsContent({ href, onNavigate, schoolId, access, options, timeZone
         <DomainText>{updatedTime ? `Updated ${updatedTime} · ` : ''}{access.kind === 'assigned' ? 'Current assignments only' : family ? 'Personal overview' : filters?.campusId ? data.scope_label : 'Institution overview'}</DomainText>
       </>}
     {!denied && institutionOverview && !needsActiveTerm ? <InstitutionInsights {...{ schoolId, href, onNavigate }} overview="operations" /> : null}
-  </Page>;
+  </Page></InsightLocaleContext.Provider>;
 }
 
 function AnalyticsDetail({ data, access, href, onNavigate, onCompare }: { data: AnalyticsOverview; access: NativeInsightsAccess; href: string; onNavigate: (href: string) => void; onCompare: (value: string) => void }) {
+  const { locale, number, percent, date } = useInsightFormat();
   const route = nativeInsightsRoute(href), filters = nativeInsightsFilters(href, access), family = access.kind === 'self' || access.kind === 'dependent';
   const attendance = data.attendance, results = data.assessments;
   const comparison = !family && filters?.comparison === 'class';
@@ -157,15 +159,15 @@ function AnalyticsDetail({ data, access, href, onNavigate, onCompare }: { data: 
   if (route.topic === 'attendance' && attendance) return <>
     <InsightPanel title="Recorded attendance"><InsightMetric value={percent(attendance.percentage)} label="recorded attendance" />
     {family && attendance.percentage !== null ? <DomainText>{attendance.percentage < data.term.attendance_threshold ? 'Below minimum' : 'At or above minimum'} · {data.term.attendance_threshold}% required</DomainText> : null}
-    <DomainText>{insightsAttendanceDetail(attendance, family)}</DomainText>
+    <DomainText>{insightsAttendanceDetail(attendance, family, locale)}</DomainText>
     <AttendanceSpark data={attendance.trend} minimum={family ? data.term.attendance_threshold : undefined} />
     <DomainText>Only recorded attendance counts. Missing records are not absences.</DomainText>
-    <Disclosure title="View chart data"><InsightRows rows={attendance.trend.map(item => ({ id: item.date, name: date(item.date) + (item.end !== item.date ? ' – ' + date(item.end) : ''), value: item.percentage, detail: insightsAttendanceDetail(item, family) }))} /></Disclosure>
+    <Disclosure title="View chart data"><InsightRows rows={attendance.trend.map(item => ({ id: item.date, name: date(item.date) + (item.end !== item.date ? ' – ' + date(item.end) : ''), value: item.percentage, detail: insightsAttendanceDetail(item, family, locale) }))} /></Disclosure>
     {access.kind !== 'campus' ? <ControlButton title="View attendance" onPress={() => onNavigate(family
       ? '/areas/attendance/records?' + new URLSearchParams({ scope: access.kind, student_id: access.studentId!, date: data.range.to })
       : '/areas/attendance/registers?' + new URLSearchParams({ date: data.range.to, ...(data.selected_class_id ? { class_section_id: data.selected_class_id } : {}) }))} /> : null}</InsightPanel>
     <InsightPanel title="Recorded days"><InsightDonut label="Recorded attendance breakdown" slices={[{ label: 'Present', value: attendance.present, tone: 'positive' }, { label: 'Late', value: attendance.late, tone: 'action' }, { label: 'Half day', value: attendance.half_day, tone: 'warning' }, { label: 'Absent', value: attendance.absent, tone: 'danger' }, { label: 'Excused', value: attendance.excused, tone: 'muted' }]} /><InfoDisclosure title="How attendance is counted"><DomainText>Late counts as present; half days count as ½. Excused records are excluded. {family ? 'Overall attendance does not establish subject eligibility.' : 'A student-day is one student’s daily record, not one lesson.'}</DomainText></InfoDisclosure></InsightPanel>
-    <InsightPanel title={comparison ? 'Attendance by class' : 'Attendance by subject'}>{comparisonControls}<InsightRows rows={comparison ? attendance.classes.map(item => ({ id: item.id, name: item.name, value: item.percentage, detail: insightsAttendanceDetail(item, false) })) : attendance.subjects.map(item => ({ id: item.id, name: item.name, value: item.percentage, detail: number(item.attended) + ' / ' + number(item.counted) + (family ? ' lessons' : ' student-lessons') }))} /><DomainText>{comparison ? 'Daily attendance, not register completion.' : 'Derived from recorded days and the effective timetable, not separately marked lesson attendance. Excused lessons are excluded.'}</DomainText></InsightPanel>
+    <InsightPanel title={comparison ? 'Attendance by class' : 'Attendance by subject'}>{comparisonControls}<InsightRows rows={comparison ? attendance.classes.map(item => ({ id: item.id, name: item.name, value: item.percentage, detail: insightsAttendanceDetail(item, false, locale) })) : attendance.subjects.map(item => ({ id: item.id, name: item.name, value: item.percentage, detail: number(item.attended) + ' / ' + number(item.counted) + (family ? ' lessons' : ' student-lessons') }))} /><DomainText>{comparison ? 'Daily attendance, not register completion.' : 'Derived from recorded days and the effective timetable, not separately marked lesson attendance. Excused lessons are excluded.'}</DomainText></InsightPanel>
     {access.kind === 'institution' ? <Row title="Attendance review" detail="Students who may need a check-in" variant="plain" onPress={() => onNavigate(domainHref('/areas/insights/review', domainParams(nativeInsightsHref(access, 'review', href)), { via: 'attendance' }))} /> : null}
   </>;
   if (route.topic === 'results' && results) return <>
@@ -218,6 +220,7 @@ function assessmentSlices(pipeline: NonNullable<AnalyticsOverview['assessments']
 }
 type InsightRow = { id: string; name: string; value: number | null; detail: string; onPress?: () => void };
 function InsightRows({ title, rows, unit = 'percent' }: { title?: string; rows: InsightRow[]; unit?: 'percent' | 'count' }) {
+  const { number, percent } = useInsightFormat();
   const { colors } = useTheme(), [page, setPage] = useState(1);
   const max = unit === 'percent' ? 100 : Math.max(1, ...rows.map(row => row.value ?? 0));
   const currentPage = Math.max(1, Math.min(page, Math.ceil(rows.length / 8) || 1));

@@ -13,6 +13,7 @@ test('attendance summary distinguishes no records, excused-only records, missing
   assert.equal(insightsAttendanceDetail({ attended: 0, denominator: 0, recorded: 3, excused: 3 }, false), 'Only excused attendance recorded');
   assert.equal(insightsAttendanceDetail({ attended: 0, denominator: 3, recorded: 3, excused: 0 }, false), '0 of 3 student-days attended');
   assert.equal(insightsAttendanceDetail({ attended: 1.5, denominator: 3, recorded: 3, excused: 0 }, true), '1.5 of 3 days attended');
+  assert.equal(insightsAttendanceDetail({ attended: 1234567, denominator: 2345678, recorded: 2345678, excused: 0 }, false, 'en-US'), '1,234,567 of 2,345,678 student-days attended');
   assert.equal(insightsAttendanceDetail({ attended: NaN, denominator: 0, recorded: 0, excused: 0 }, false), 'Attendance details unavailable');
 });
 const access = (scope: string, studentId?: string) => {

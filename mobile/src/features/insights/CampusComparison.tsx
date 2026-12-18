@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { AnalyticsOverview, AnalyticsPeriod } from '../../../../packages/contracts/src/wire/features/analytics/api';
 import { campusComparisonHref, campusComparisonOptions, campusComparisonSelection, campusComparisonSharesPeriod, changeCampusComparisonSelection, insightsReportingPeriods, nativeInsightsAnalyticsPath, nativeInsightsResponseMatches, type NativeInsightsAccess } from '../../lib/native-insights';
 import { useApi } from '../../lib/query';
-import { workspaceDateLabel } from '../../lib/workspace-labels';
+import { useInsightFormat } from './InsightVisuals';
 import { ChoiceMenu, ControlButton, Disclosure, InfoDisclosure } from '../../ui/DomainControls';
 import { Empty, Loading } from '../../ui/components';
 import { useTheme } from '../../ui/theme';
@@ -69,10 +69,11 @@ function CampusReports({ access, options, selectedCampus, initialPeriod, teachin
 }
 
 type Report = { name: string; data: AnalyticsOverview };
-const format = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1 });
-const count = (value?: number) => value === undefined ? 'Unavailable' : format.format(value);
-const percentage = (value?: number | null) => value == null ? 'No data' : format.format(value) + '%';
-const metrics = [
+function ComparisonMetrics({ reports }: { reports: Report[] }) {
+  const { number, date: workspaceDateLabel } = useInsightFormat();
+  const count = (value?: number) => value === undefined ? 'Unavailable' : number(value);
+  const percentage = (value?: number | null) => value == null ? 'No data' : number(value) + '%';
+  const metrics = [
   { label: 'Enrolled students', value: (report: AnalyticsOverview) => count(report.institution?.students) },
   { label: 'Configured classes', value: (report: AnalyticsOverview) => count(report.institution?.configured_classes) },
   { label: 'Active staff', value: (report: AnalyticsOverview) => count(report.institution ? report.institution.teaching_staff + report.institution.non_teaching_staff : undefined) },
@@ -80,8 +81,6 @@ const metrics = [
   { label: 'Register submission', value: (report: AnalyticsOverview) => percentage(report.registers?.percentage) },
   { label: 'Average result', value: (report: AnalyticsOverview) => percentage(report.assessments?.overall.average) },
 ];
-
-function ComparisonMetrics({ reports }: { reports: Report[] }) {
   const { colors } = useTheme();
   const { range, institution } = reports[0]!.data;
   return <>

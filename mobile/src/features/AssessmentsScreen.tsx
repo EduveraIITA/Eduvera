@@ -1,3 +1,4 @@
+import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { countLabel, workspaceDateLabel, workspaceEvidenceTimestampLabel } from '../lib/workspace-labels';
 import { assessmentContextLabel, assessmentResultsSummary } from '../lib/assessment-presentation';
 import { AssessmentScheduleAmendmentScreen } from './AssessmentScheduleAmendmentScreen';
@@ -54,6 +55,7 @@ export function nativeAssessmentMark(value: string, maximum: string) {
 
 export function AssessmentsScreen(props: Props) {
   const { schoolId, scopeKey, user, environment } = useSession();
+  const { locale } = useInstitutionCalendarPreferences(schoolId);
   const manifestQuery = useApi<unknown>(schoolId ? '/api/v1/workspace' : null);
   const manifest = useMemo(() => { try { if (!manifestQuery.data || !schoolId || !user) return null; const value = normalizeWorkspaceManifest(manifestQuery.data); assertWorkspaceManifestContext(value, { actorUserId: user.id, institutionId: schoolId, environment }); return value; } catch { return null; } }, [manifestQuery.data, schoolId, user?.id, environment]);
   if (!schoolId) return <Page title="Assessments"><Empty title="Choose a campus" /></Page>;
@@ -67,7 +69,7 @@ export function AssessmentsScreen(props: Props) {
   if (path.endsWith('/results') || path === '/areas/results') {
     const resultHref = path === '/areas/results' ? `/areas/assessments/results${q.size ? `?${q}` : ''}` : props.href;
     const options = assessmentResultRelationships(manifest), relationship = resolveAssessmentResultRelationship(manifest, resultHref), explicit = q.has('scope') || q.has('student_id') || q.has('person_id');
-    if (relationship) return <NativeFamilyResults key={`${scopeKey}:${reportRelationshipKey(relationship)}`} {...props} href={resultHref} schoolId={schoolId} {...(relationship.kind === 'mine' ? { personId: relationship.personId } : { studentId: relationship.studentId })} label={relationship.label} relationships={options.map(option => ({ value: reportRelationshipKey(option), label: option.label, href: option.href }))} />;
+    if (relationship) return <NativeFamilyResults locale={locale} timeZone={manifest.context.time_zone ?? undefined} key={`${scopeKey}:${reportRelationshipKey(relationship)}`} {...props} href={resultHref} schoolId={schoolId} {...(relationship.kind === 'mine' ? { personId: relationship.personId } : { studentId: relationship.studentId })} label={relationship.label} relationships={options.map(option => ({ value: reportRelationshipKey(option), label: option.label, href: option.href }))} />;
     return <Page title="Results">{!explicit && options.length ? <Section title="Whose results?">{options.map(option => <Row key={reportRelationshipKey(option)} title={option.label} icon={iconForDestination(option.href)} iconDestination={option.href} onPress={() => props.onNavigate(academicOfferingHref(option.href, props.href))} />)}</Section> : <Empty title="This result account is unavailable" message="The exact selected learner is no longer in your current relationships." />}<ScreenBack title="Back to assessments" fallbackHref={'/areas/assessments'} /></Page>;
   }
   const surface = path.endsWith('/manage') ? 'manage' : path.endsWith('/assigned') ? 'assigned' : '';
@@ -75,7 +77,7 @@ export function AssessmentsScreen(props: Props) {
   return <AssignedAssessments key={`${scopeKey}:${surface}`} {...props} schoolId={schoolId} />;
 }
 
-export function NativeFamilyResults({ href, onNavigate, schoolId, studentId, personId, label, owningArea = 'assessments', relationships }: Props & { schoolId: string; studentId?: string; personId?: string; label: string; owningArea?: 'reports' | 'assessments'; relationships?: Array<{ value: string; label: string; href: string }> }) {
+export function NativeFamilyResults({ locale, timeZone, href, onNavigate, schoolId, studentId, personId, label, owningArea = 'assessments', relationships }: Props & { locale?: string | null; timeZone?: string; schoolId: string; studentId?: string; personId?: string; label: string; owningArea?: 'reports' | 'assessments'; relationships?: Array<{ value: string; label: string; href: string }> }) {
   const q = queryOf(href), assessmentId = q.get('assessment_id'), publicationId = q.get('publication_id'), reportId = q.get('report_batch_id');
   const target = personId && !studentId ? { personId } : studentId && !personId ? { studentId } : null;
   const suffix = target ? target.personId !== undefined ? `mine/?${new URLSearchParams({ person_id: target.personId })}` : `family/?${new URLSearchParams({ student_id: target.studentId })}` : null;
@@ -152,7 +154,7 @@ export function NativeFamilyResults({ href, onNavigate, schoolId, studentId, per
       {results.isPending && reports.isPending ? <Loading /> : records.length ? <Section title={`${records.length} published ${records.length === 1 ? 'result' : 'results'}`}>{pageRecords(currentPage).map(record => {
         const result = 'result' in record ? record.result : undefined, report = 'report' in record ? record.report : undefined;
         const primary = result ? assessmentPrimaryResult(result) : reportPrimaryResult(report!);
-        return <PublishedResultRow key={record.key} title={record.title} type={report ? 'Term report' : result!.subject_name} detail={record.detail} published={`Published ${new Date(record.publishedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}${(result?.sequence ?? report?.sequence ?? 1) > 1 ? ' · Corrected' : ''}`} value={report?.outcome === 'withheld' ? 'Withheld' : primary.value} secondary={report?.outcome === 'withheld' ? undefined : primary.label === 'SGPA' || primary.label === 'Grade points' ? primary.label : primary.secondary ? `Grade ${primary.secondary}` : undefined} onPress={() => result ? launchResult(result.id, result.publication_id, onNavigate, true) : launchReport(report!.batch_id, onNavigate, true)} />;
+        return <PublishedResultRow key={record.key} title={record.title} type={report ? 'Term report' : result!.subject_name} detail={record.detail} published={`Published ${workspaceDateLabel(record.publishedAt, { locale, timeZone })}${(result?.sequence ?? report?.sequence ?? 1) > 1 ? ' · Corrected' : ''}`} value={report?.outcome === 'withheld' ? 'Withheld' : primary.value} secondary={report?.outcome === 'withheld' ? undefined : primary.label === 'SGPA' || primary.label === 'Grade points' ? primary.label : primary.secondary ? `Grade ${primary.secondary}` : undefined} onPress={() => result ? launchResult(result.id, result.publication_id, onNavigate, true) : launchReport(report!.batch_id, onNavigate, true)} />;
       })}</Section> : !results.isPending && !reports.isPending ? <Empty title={search || year !== 'all' || kind !== 'all' ? 'No matching results' : 'No published results here'} message={search || kind !== 'all' ? 'Try another year, result type or search.' : 'Results appear after the campus publishes them.'} /> : <Loading />}
       <AssessmentPages page={currentPage} pages={pages} total={records.length} pageSize={10} onPage={setPage} />
     </>}

@@ -360,6 +360,15 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Institution first
     expect((await first.session.request(campusPath, "PATCH", edit)).status).toBe(409);
     const site = await db.selectFrom("institution_campuses").select("timezone").where("id", "=", london.id).executeTakeFirstOrThrow();
     expect(site.timezone).toBe("Europe/London");
+    const inherited = await first.session.json<{ timezone: string }>(`/api/v1/schools/${first.id}/institution-setup/campuses/`, "POST", {
+      name: "London branch", code: "LON-BR", campus_type: "branch", parent_campus_id: london.id,
+    });
+    expect(inherited.timezone).toBe("Europe/London");
+    const institutionClock = await first.session.json<{ timezone: string }>(`/api/v1/schools/${first.id}/institution-setup/campuses/`, "POST", {
+      name: "Independent branch", code: "IND-BR", campus_type: "branch",
+    });
+    expect(institutionClock.timezone).toBe("UTC");
+
   }, 30_000);
 
   it("keeps an implicit academic year from overlapping until a separate calendar can be selected", async () => {

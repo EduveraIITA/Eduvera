@@ -24,7 +24,7 @@ test('leave form offers labelled details and validates the exact request before 
   const commands: unknown[] = [];
   const prompts: Array<{ title: string; message: string; buttons: Array<{ text: string; onPress?: () => void }> }> = [];
   const props = {
-    selected, writer: { locked: false, busy: false, run: async (command: unknown) => { commands.push(command); } },
+    locale: 'en-US', selected, writer: { locked: false, busy: false, run: async (command: unknown) => { commands.push(command); } },
     onClose: () => assert.fail('Review must not close the draft'), onSaved: () => assert.fail('No server save was performed'),
   };
   const fields = new Map<string, (value: string) => void>();
@@ -44,6 +44,7 @@ test('leave form offers labelled details and validates the exact request before 
   const Button = ({ title, disabled, onPress }: { title: string; disabled?: boolean; onPress?: () => void }) =>
     React.createElement('button', { disabled, onClick: onPress }, title);
   const dependencies: Record<string, unknown> = {
+    '../lib/workspace-labels': require('../src/lib/workspace-labels'),
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { Platform: { OS: 'web' }, View: Box },
     '../ui/BackNavigation': { ScreenBack: Box, useScreenExitGuard: () => {} },
     '../ui/Alert': { Alert: { alert: (title: string, message: string, buttons: typeof prompts[number]['buttons']) => prompts.push({ title, message, buttons }) } },
@@ -91,7 +92,7 @@ test('leave form offers labelled details and validates the exact request before 
     });
     await clickSubmit();
     assert.equal(prompts[0]?.title, 'Submit this leave request?');
-    assert.equal(prompts[0]?.message, 'Sana · 31 Dec 2026 to 1 Jan 2027');
+    assert.equal(prompts[0]?.message, 'Sana · Dec 31, 2026 to Jan 1, 2027');
     assert.equal(commands.length, 0);
     const confirm = prompts[0]?.buttons.find(button => button.text === 'Submit request')?.onPress;
     assert.ok(confirm);

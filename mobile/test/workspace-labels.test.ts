@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { countLabel, personInitials, placeCodeLabel, resourceQuantityLabel, resourceTagLabel, workspaceClockLabel, workspaceDateLabel, workspaceEvidenceTimestampLabel, workspaceStatusLabel } from '../src/lib/workspace-labels';
+import { countLabel, personInitials, placeCodeLabel, resourceQuantityLabel, resourceTagLabel, workspaceClockLabel, workspaceDateLabel, workspaceEvidenceTimestampLabel, workspaceNumberLabel, workspaceStatusLabel } from '../src/lib/workspace-labels';
 
 test('workspace labels retain assigned tags and give generated identifiers a readable presentation', () => {
   const uuid = '00000000-0000-4000-8000-000000000000';
@@ -55,4 +55,12 @@ test('workspace evidence uses the owning clock while retaining the original frac
   assert.equal(workspaceEvidenceTimestampLabel(instant, 'Pacific/Honolulu'), '12 Dec 2026 · 9:00:07.032 AM GMT-10');
   assert.equal(workspaceEvidenceTimestampLabel(instant, 'invalid'), instant);
   assert.equal(workspaceEvidenceTimestampLabel('2026-12-13'), 'Time unavailable');
+});
+
+test('regional presentation formats numbers and evidence without shifting civil dates', () => {
+  assert.equal(workspaceNumberLabel(1234567.5, 'en-IN'), '12,34,567.5');
+  assert.equal(workspaceNumberLabel(1234567.5, 'en-US'), '1,234,567.5');
+  assert.equal(workspaceDateLabel('2026-12-18', { locale: 'en-US', timeZone: 'Pacific/Honolulu' }), 'Dec 18, 2026');
+  assert.equal(workspaceDateLabel('2026-12-18T01:00:00Z', { locale: 'en-US', timeZone: 'Pacific/Honolulu' }), 'Dec 17, 2026');
+  assert.match(workspaceEvidenceTimestampLabel('2026-12-18T01:00:07.032Z', 'Europe/London', 'en-GB'), /^18 Dec 2026 · 1:00:07\.032 GMT(?:\+0)?$/);
 });
