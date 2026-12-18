@@ -1,0 +1,21 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/staff-operations.integration.test.ts (20 tests) 21202ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > onboards an existing account only after exact-person invitation acceptance without creating another account  840ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > submits, exposes timetable impact, approves and updates the balance  394ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > offers scoped responsibilities and closes the leave coverage loop  637ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > withdraws offers when a linked profile leaves active service and preserves an exact revocation outcome  602ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > creates a genuine custom role, grants scoped access and updates/revokes it  369ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > checks replacement conflicts on both sides of campus midnight when offering and accepting cover  3255ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > delivers a configured cover offer to the available staff account and records its exact response  9407ms
+ ✓ test/assessment-pilot-http.integration.test.ts (5 tests) 5646ms
+   ✓ Assessment pilot through compiled HTTP > creates a physical exam, routes the actual invitation and reviews teaching conflicts by retained campus instants  2006ms
+   ✓ Assessment pilot through compiled HTTP > requires sole staff authority, records a reviewed result, and switches an open pilot to independent review  546ms
+   ✓ Assessment pilot through compiled HTTP > lets an appointed teacher plan their first class test through the ordinary Assessments entry  945ms
+   ✓ Assessment pilot through compiled HTTP > uses a published class test period and roster date across the institution date boundary  968ms
+   ✓ Assessment pilot through compiled HTTP > revises a draft with scoped authority, shows scheduled work separately from results, and discards a draft  492ms
+
+ Test Files  2 passed (2)
+      Tests  25 passed (25)
+   Start at  08:43:05
+   Duration  27.87s (transform 373ms, setup 0ms, collect 824ms, tests 26.85s, environment 0ms, prepare 46ms)

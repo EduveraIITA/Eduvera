@@ -269,8 +269,11 @@ dates according to exact time overlap. The same check applies to physical
 examinations using their accepted invigilators. A retained legacy Event class
 test may overlap only its own effective academic class and subject lesson when
 the lesson contains the entire test. This exception applies to either booking
-order and to the individual pair of occurrences. New class tests continue to
-use the Assessment owner. A refused Daily Plan publication caused by the common
+order and to the individual pair of occurrences. New class tests, including
+converting an ordinary event draft, use the Assessment owner. Existing legacy
+class-test drafts can be saved and published against the unique effective
+subject period in the class’s own teaching calendar, using the retained period
+clock and exact date/term roster. A refused Daily Plan publication caused by the common
 conflict validator rolls back its attempted schedule and retains the exact
 refusal with the existing command. A retry returns the original outcome,
 including after the competing commitment is cancelled. A new reviewed command

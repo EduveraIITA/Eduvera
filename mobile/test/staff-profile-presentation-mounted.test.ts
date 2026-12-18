@@ -129,7 +129,7 @@ test('staff profile and leave policy forms preserve reviewed data and guards', a
   const balances = () => container.querySelector('[data-section="Leave balances"]');
   try {
     await render();
-    assert.match(balances()?.textContent ?? '', /No leave balances for this academic year/);
+    assert.match(balances()?.textContent ?? '', /No active leave balances/);
     assert.doesNotMatch(container.textContent ?? '', /Other staff leave/);
     assert.equal(container.querySelector('[data-row="Science lead"]')?.getAttribute('data-status'), 'Scheduled');
     assert.match(container.textContent ?? '', /Assign staff when planning an event, assessment or journey\. Those assignments also appear here\./);
@@ -305,6 +305,20 @@ test('staff profile and leave policy forms preserve reviewed data and guards', a
     await render(settings);
     assert.equal(button(reviewPolicy)?.disabled, true, 'a newer source still locks the retained draft');
     assert.equal(writes.length, 5);
+    await click('Close policy form');
+    await confirm('Close form');
+    query = { data: { ...data, academic_year: '', leave_policy_years: ['2027', '2026-27'], policies: [policy] } };
+    await render(settings);
+    await click('Add leave policy');
+    await setField('Policy code', 'ANNUAL'); await setField('Policy name', 'Annual leave'); await setField('Annual allowance (days)', '10');
+    const yearLabel = [...container.querySelectorAll('label')].find(label => label.textContent === 'Policy year');
+    const yearMenu = yearLabel ? container.querySelector<HTMLSelectElement>(`select[id="${yearLabel.htmlFor}"]`) : null;
+    assert.ok(yearMenu); assert.equal(yearMenu.value, '');
+    assert.equal(button(reviewPolicy)?.disabled, true, 'an ambiguous year needs an explicit choice');
+    await act(async () => { yearMenu.value = '2027'; yearMenu.dispatchEvent(new window.Event('change', { bubbles: true })); });
+    assert.equal(button(reviewPolicy)?.disabled, false);
+    await click(reviewPolicy); await confirm('Save policy');
+    assert.equal((writes[5] as {body:{academic_year:string}}).body.academic_year, '2027');
     assert.ok(paths.every(path => path === '/api/v1/schools/school/staff/workspace/'));
   } finally {
     await act(async () => renderer.unmount());

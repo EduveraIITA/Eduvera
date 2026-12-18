@@ -1,0 +1,45 @@
+{
+  "baseline": "1117c4e490c5c8932c734dc8ffd4ec6db3d01049",
+  "scope": "Ordinary compiled backend, isolated data and browser. Simulation, translation, deployment and phone install excluded.",
+  "changes": [
+    "Staff administrative and personal workspaces retain exact leave policy and balance IDs across independent academic years, and the class picker retains exact class records with name disambiguation. New policy year is explicit, with a suggested institution teaching year where unambiguous. Staff select an exact policy if several years appear. Existing entitlement and approval rules preserved.",
+    "New class tests cannot bypass Assessments by converting an Event draft. Existing legacy class-test drafts use shared exact effective class/subject teaching period, retained clock and dated term enrollment on publish; historical published facts retained."
+  ],
+  "verification": {
+    "backend": {
+      "passed": 25,
+      "suites": [
+        "staff-operations.integration.test.ts",
+        "assessment-pilot-http.integration.test.ts"
+      ],
+      "log": "backend-http.log",
+      "typecheck": "passed",
+      "build": "passed",
+      "standardBuildRevision": 666
+    },
+    "mobile": {
+      "passed": 2429,
+      "typecheck": "passed",
+      "exports": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "webVerification": "web-verify.log"
+    },
+    "browser": {
+      "passed": true,
+      "receipt": "browser/browser-receipt.json",
+      "notes": "Staff selected an explicit policy among two same-name policies with different years, previewed exact Honolulu and Kathmandu lessons and verified learner refusal. Administrator saw both policies and chose a second year. The first screenshot clipped the selected balance label and omitted year field label. Final screenshots correct both; a desktop resize capture showed a transient duplicate shell, which disappeared after waiting for render and scroll to settle. No horizontal overflow and zero console/external origin errors."
+    },
+    "notes": [
+      "Initial staff suite reproduced missing policy and missing retained balance after approval. The first legacy HTTP regression reproduced wrong class-test date refusal. An intermediate test used the database field operating_timezone in a DTO assertion which actually uses time_zone; correcting the assertion and rerunning the full HTTP suite passed.",
+      "Browser harness imported a Vitest support module and needed the existing test runner wrapper; temporary wrapper removed.",
+      "No new native runtime trial. Existing 8082 tester preview returns HTTP 200."
+    ]
+  },
+  "sourceAudit": "source-map-disposition.json",
+  "remaining": [
+    "Review Day Plan attention projection and remaining source candidates. Finish final acceptance reconciliation."
+  ]
+}

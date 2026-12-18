@@ -289,6 +289,28 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === 'true')('Assessment pilot 
       reason:'Reviewed late teaching period.',notice:'',periods:[{period_number:1,subject_id:subject.id,starts_at:'22:00',ends_at:'23:00',
         title:'Honolulu science',slot_type:'class',room:'',teacher_user_id:f.teacher.id,cancelled:false,materials:[]}]});
     await admin.json(`/api/v1/day-plans/${draft.id}/publish`,'POST',{...planCommand(),expected_revision:saved.revision});
+    // A pre-cutover draft retains its event ID. New events cannot be converted
+    // to class tests to bypass the assessment owner.
+    const legacyStart=`${nextDate}T08:05:00.000Z`, legacyEnd=`${nextDate}T08:10:00.000Z`;
+    const eventsRoot='/api/v1/campus-events';
+    const eventInput={school_id:f.schoolId,idempotency_key:randomUUID(),event_type:'workshop',subject_id:null,
+      title:'Old class test draft',venue:'',starts_at:legacyStart,ends_at:legacyEnd,
+      audience:{mode:'class_sections',class_section_ids:[f.classId],student_ids:[]},participation_requirement:'mandatory',
+      requires_rsvp:false,requires_guardian_consent:false,payment_required:false,
+      sessions:[{title:'Class test session',session_type:'general',venue:'',starts_at:legacyStart,ends_at:legacyEnd,attendance_mode:'check_in',participant_student_ids:[]}],checklist:[],staff:[]};
+    const legacy=await admin.json<{id:string;revision:number;sessions:{id:string}[]}>(eventsRoot,'POST',eventInput);
+    const legacySave={...eventInput,event_type:'class_test',subject_id:subject.id,expected_revision:legacy.revision,
+      reviewed_time_zone:'Pacific/Honolulu',sessions:[{...eventInput.sessions[0],id:legacy.sessions[0]!.id,reviewed_time_zone:'Pacific/Honolulu'}]};
+    const refused=await admin.request(`${eventsRoot}/${legacy.id}/save`,'POST',{...legacySave,idempotency_key:randomUUID()});
+    expect(refused.status).toBe(400);expect(await refused.text()).toContain('Plan class tests in Assessments');
+    await sql`UPDATE campus_events SET event_type='class_test',subject_id=${subject.id}::uuid,operating_timezone=NULL WHERE id=${legacy.id}::uuid`.execute(db);
+    await sql`UPDATE campus_event_sessions SET operating_timezone=NULL WHERE event_id=${legacy.id}::uuid`.execute(db);
+    const editedLegacy=await admin.json<{id:string;revision:number;time_zone:string}>(`${eventsRoot}/${legacy.id}/save`,'POST',{...legacySave,idempotency_key:randomUUID()});
+    expect(editedLegacy).toMatchObject({id:legacy.id,time_zone:'Pacific/Honolulu'});
+    const publishedLegacy=await admin.json<{id:string;revision:number;status:string}>(`${eventsRoot}/${legacy.id}/publish`,'POST',{school_id:f.schoolId,expected_revision:editedLegacy.revision,idempotency_key:randomUUID()});
+    expect(publishedLegacy.status).toBe('published');
+    expect((await sql<{student_id:string}>`SELECT student_id FROM campus_event_participants WHERE event_id=${legacy.id}::uuid`.execute(db)).rows).toEqual([{student_id:f.learner.id}]);
+    await admin.json(`${eventsRoot}/${legacy.id}/cancel`,'POST',{school_id:f.schoolId,expected_revision:publishedLegacy.revision,idempotency_key:randomUUID(),internal_reason:'Synthetic compatibility test completed.',audience_notice:'This test event has been cancelled.'});
     const dayPath=`${root}/class-test-day/?${new URLSearchParams({class_section_id:f.classId,subject_id:subject.id,cycle_id:cycle.id,date})}`;
     expect(await teacher.json(dayPath)).toMatchObject({date,cycle_id:cycle.id,periods:[{title:'Honolulu science',date,
       starts_at:`${nextDate}T08:00:00.000Z`,ends_at:`${nextDate}T09:00:00.000Z`,time_zone:'Pacific/Honolulu'}]});

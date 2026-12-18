@@ -1,0 +1,33 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/assessment-pilot-http.integration.test.ts (5 tests | 1 failed | 4 skipped) 1921ms
+   ↓ Assessment pilot through compiled HTTP > creates a physical exam, routes the actual invitation and reviews teaching conflicts by retained campus instants
+   ↓ Assessment pilot through compiled HTTP > requires sole staff authority, records a reviewed result, and switches an open pilot to independent review
+   ↓ Assessment pilot through compiled HTTP > lets an appointed teacher plan their first class test through the ordinary Assessments entry
+   × Assessment pilot through compiled HTTP > uses a published class test period and roster date across the institution date boundary 815ms
+     → expected '{"error":{"status":400,"code":"reques…' to contain 'Plan class tests in Assessments'
+   ↓ Assessment pilot through compiled HTTP > revises a draft with scoped authority, shows scheduled work separately from results, and discards a draft
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/assessment-pilot-http.integration.test.ts > Assessment pilot through compiled HTTP > uses a published class test period and roster date across the institution date boundary
+AssertionError: expected '{"error":{"status":400,"code":"reques…' to contain 'Plan class tests in Assessments'
+
+Expected: "Plan class tests in Assessments"
+Received: "{"error":{"status":400,"code":"request_error","detail":"Choose an instructional date within the class academic term.","request_id":"c85b1945-3262-4a58-9abf-1e8532368bb7"}}"
+
+ ❯ test/assessment-pilot-http.integration.test.ts:305:67
+    303|       reviewed_time_zone:'Pacific/Honolulu',sessions:[{...eventInput.s…
+    304|     const refused=await admin.request(`${eventsRoot}/${legacy.id}/save…
+    305|     expect(refused.status).toBe(400);expect(await refused.text()).toCo…
+       |                                                                   ^
+    306|     await sql`UPDATE campus_events SET event_type='class_test',subject…
+    307|     await sql`UPDATE campus_event_sessions SET operating_timezone=NULL…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 skipped (5)
+   Start at  08:36:57
+   Duration  2.90s (transform 408ms, setup 0ms, collect 854ms, tests 1.92s, environment 0ms, prepare 40ms)

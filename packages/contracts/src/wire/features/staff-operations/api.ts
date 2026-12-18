@@ -118,8 +118,8 @@ export interface CoveragePolicy {
 
 export interface ResponsibilityWorkspace { access_roles?: AccessRole[]; role_assignments?: RoleAssignment[]; role_options?: RoleOptions; can_review_staff_leave?: boolean; leave_review_readiness?: LeaveReviewReadiness; work_types: WorkType[]; responsibility_types: WorkType[]; assignments: ResponsibilityAssignment[]; coverage_tasks: CoverageTask[]; coverage_policy?: CoveragePolicy }
 
-export interface AdminStaffWorkspace extends ResponsibilityWorkspace { mode: "admin"; campus_today?: string; academic_year: string; profiles: StaffProfile[]; onboarding_items: OnboardingItem[]; policies: LeavePolicy[]; balances: LeaveBalance[]; requests: StaffLeaveRequest[]; timetable_role_targets?: TimetableRoleTarget[]; references: { classes: { id: string; name: string }[]; subjects: { id: string; name: string }[]; events: { id: string; title: string; starts_at: string; ends_at: string }[] } }
+export interface AdminStaffWorkspace extends ResponsibilityWorkspace { mode: "admin"; campus_today?: string; academic_year: string; leave_policy_years?: string[]; profiles: StaffProfile[]; onboarding_items: OnboardingItem[]; policies: LeavePolicy[]; balances: LeaveBalance[]; requests: StaffLeaveRequest[]; timetable_role_targets?: TimetableRoleTarget[]; references: { classes: { id: string; name: string }[]; subjects: { id: string; name: string }[]; events: { id: string; title: string; starts_at: string; ends_at: string }[] } }
 
-export interface TeacherStaffWorkspace extends ResponsibilityWorkspace { mode: "staff"; academic_year: string; profile: StaffProfile; policies: LeavePolicy[]; balances: LeaveBalance[]; requests: StaffLeaveRequest[] }
+export interface TeacherStaffWorkspace extends ResponsibilityWorkspace { mode: "staff"; academic_year: string; leave_policy_years?: string[]; profile: StaffProfile; policies: LeavePolicy[]; balances: LeaveBalance[]; requests: StaffLeaveRequest[] }
 
 export type StaffWorkspace = AdminStaffWorkspace | TeacherStaffWorkspace;

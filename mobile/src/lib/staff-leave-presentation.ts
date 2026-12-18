@@ -1,5 +1,5 @@
 import { formatCampusDateTime } from './browser-temporal';
-import type { CoverageTask } from '../../../packages/contracts/src/wire/features/staff-operations/api';
+import type { CoverageTask, LeaveBalance } from '../../../packages/contracts/src/wire/features/staff-operations/api';
 
 export function coverTimeLabel({ starts_at, ends_at, time_zone }: Pick<CoverageTask, 'starts_at' | 'ends_at' | 'time_zone'>) {
   if (!starts_at || !ends_at) return '';
@@ -30,6 +30,12 @@ export function staffLeaveSetup(reason: string | null | undefined, hasBalances: 
   return {
     warning: missingRoute ? 'A leave reviewer needs to be confirmed before you can submit.' : reason || 'A leave reviewer must be assigned before you can submit.',
     emptyTitle: 'No leave policy available',
-    emptyMessage: 'Ask your institution’s office to check the leave policy for this academic year.',
+    emptyMessage: 'Ask your institution’s office to check which leave policies are active.',
   };
+}
+
+/** A policy choice must stay explicit when balances span independent years. */
+export function staffLeavePolicyChoice(balances: readonly Pick<LeaveBalance, 'policy_id' | 'academic_year'>[], requested: string) {
+  if (requested) return balances.some(balance => balance.policy_id === requested) ? requested : '';
+  return new Set(balances.map(balance => balance.academic_year)).size <= 1 ? balances[0]?.policy_id ?? '' : '';
 }

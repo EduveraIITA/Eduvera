@@ -1,0 +1,9 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/international-staff-years-browser.tmp.test.ts (1 test) 10663ms
+   ✓ staff years browser  10663ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  08:43:37
+   Duration  10.77s (transform 748ms, setup 0ms, collect 8ms, tests 10.66s, environment 0ms, prepare 22ms)

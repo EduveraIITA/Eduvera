@@ -1,0 +1,48 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/staff-operations.integration.test.ts (20 tests) 36351ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > onboards an existing account only after exact-person invitation acceptance without creating another account  1966ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > configures school leave policy and enforces role boundaries  332ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > enables review delivery only through the current holder and reconfirms changed authority without creating powers  904ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > submits, exposes timetable impact, approves and updates the balance  1755ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > offers scoped responsibilities and closes the leave coverage loop  2219ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > retains elapsed accepted cover when the replacement later becomes inactive  646ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > withdraws offers when a linked profile leaves active service and preserves an exact revocation outcome  1662ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > creates a genuine custom role, grants scoped access and updates/revokes it  2750ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > changes native assignment access without a second eligibility record and prevents stale edits or timetable resurrection  2163ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > exposes, saves and assigns gate access to an existing staff member with immediate revocation  1646ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > checks replacement conflicts on both sides of campus midnight when offering and accepting cover  7357ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > delivers a configured cover offer to the available staff account and records its exact response  9817ms
+ ❯ test/assessment-pilot-http.integration.test.ts (5 tests | 1 failed) 12788ms
+   ✓ Assessment pilot through compiled HTTP > creates a physical exam, routes the actual invitation and reviews teaching conflicts by retained campus instants  2488ms
+   ✓ Assessment pilot through compiled HTTP > requires sole staff authority, records a reviewed result, and switches an open pilot to independent review  1359ms
+   ✓ Assessment pilot through compiled HTTP > lets an appointed teacher plan their first class test through the ordinary Assessments entry  4143ms
+   × Assessment pilot through compiled HTTP > uses a published class test period and roster date across the institution date boundary 2916ms
+     → expected { …(33) } to match object { …(2) }
+(53 matching properties omitted from actual)
+   ✓ Assessment pilot through compiled HTTP > revises a draft with scoped authority, shows scheduled work separately from results, and discards a draft  622ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/assessment-pilot-http.integration.test.ts > Assessment pilot through compiled HTTP > uses a published class test period and roster date across the institution date boundary
+AssertionError: expected { …(33) } to match object { …(2) }
+(53 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+    "id": "0bf237f7-1258-4193-bb06-093981a7d490",
+-   "operating_timezone": "Pacific/Honolulu",
+  }
+
+ ❯ test/assessment-pilot-http.integration.test.ts:309:26
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 24 passed (25)
+   Start at  08:39:24
+   Duration  50.89s (transform 441ms, setup 0ms, collect 1.20s, tests 49.14s, environment 0ms, prepare 164ms)

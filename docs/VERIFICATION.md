@@ -149,6 +149,32 @@ Canonical attendance sources still suppress archival reminders. Both tests
 verify one event after repeated scans. No Simulation runtime was exercised.
 See [verification receipt](../artifacts/beta-polish-local/international-operations/practice-reminder-scope/verification.json).
 
+### Staff leave and retained class-test calendar selection
+
+The actual staff workspace previously hid an institution's approved policy once
+an independent, later faculty year existed. Both policies and balances now
+remain selectable, with their exact years. The institution teaching year is a
+suggestion for new policies, never the authority for selecting existing policy
+records. Staff select explicitly when several policy years are available;
+class-role choices retain independent calendar records with duplicate labels
+qualified. Existing policy date/entitlement and review rules continue.
+
+The ordinary Events draft editor now refuses converting an ordinary event into
+a new class test. An actual pre-cutover class-test draft was saved and published
+in the compiled application against the Honolulu teaching period on the last
+local calendar day. Its one dated learner was frozen in the legacy event roster,
+and the next-date learner was excluded. The existing cancellation succeeded,
+and the modern Assessments workflow continued with the exact date and clock.
+
+The 25 compiled HTTP backend cases, 2,429 mobile tests, both type checks,
+standard build and web/iOS/Android exports passed. A browser verified both
+similarly named policies, explicit selection and the administrator's year picker.
+The first capture exposed clipped balance wording and an unlabeled year chooser;
+final captures reviewed at 320, 393 and 1,024 pixels correct those findings.
+The browser also previews the retained Honolulu and Kathmandu lesson clocks;
+a learner is refused access. No new native runtime trial. See
+[verification receipt](../artifacts/beta-polish-local/international-operations/staff-years-legacy-class-test/verification.json).
+
 ### Current acceptance checkpoint, 18 December 2026
 
 Simulation development, runtime scenarios and acceptance are deferred by the

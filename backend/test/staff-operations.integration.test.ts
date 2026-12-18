@@ -208,6 +208,23 @@ suite("staff onboarding and leave against disposable PostgreSQL", () => {
     expect(workspace.data).toMatchObject({ mode: "staff", profile: { id: profileId } });
   });
 
+  it("keeps institution leave policies and class assignment choices visible alongside independent academic years", async () => {
+    const calendar = (await pool.query("INSERT INTO academic_calendars(school_id,name) VALUES($1,'Independent faculty calendar') RETURNING id", [schoolId])).rows[0].id;
+    await pool.query("INSERT INTO academic_terms(school_id,calendar_id,academic_year,name,starts_on,ends_on,is_active) VALUES($1,$2,'2031-32','Faculty term','2031-01-01','2032-01-01',true)", [schoolId, calendar]);
+    const facultyClass = (await pool.query("INSERT INTO class_sections(school_id,calendar_id,academic_year,grade,section) VALUES($1,$2,'2031-32','7','A') RETURNING id", [schoolId, calendar])).rows[0].id;
+    const other = await request(adminCookies, staffPath("leave-policies"), { academic_year: "2031-32", code: "CASUAL", name: "Casual leave", annual_allowance: 8, carry_forward_limit: 0, requires_document_after_days: null, is_paid: true, is_statutory: false, is_active: true });
+    expect(other.status).toBe(201);
+    const admin = await request(adminCookies, staffPath("workspace"));
+    const staff = await request(teacherCookies, staffPath("workspace"));
+    expect(admin.status).toBe(200); expect(staff.status).toBe(200);
+    expect(admin.data.academic_year).toBe("2030-31");
+    expect(admin.data.leave_policy_years).toEqual(expect.arrayContaining(["2030-31","2031-32"]));
+    expect(admin.data.policies.map((row: { id: string }) => row.id)).toEqual(expect.arrayContaining([policyId,other.data.id]));
+    expect(staff.data.balances).toEqual(expect.arrayContaining([expect.objectContaining({ policy_id:policyId,academic_year:"2030-31" }),expect.objectContaining({policy_id:other.data.id,academic_year:"2031-32"})]));
+    expect(admin.data.references.classes).toEqual(expect.arrayContaining([expect.objectContaining({id: sectionId}),expect.objectContaining({id:facultyClass})]));
+    expect(admin.data.references.classes.find((row:{id:string})=>row.id===sectionId).name).not.toEqual(admin.data.references.classes.find((row:{id:string})=>row.id===facultyClass).name);
+  });
+
   it("enables review delivery only through the current holder and reconfirms changed authority without creating powers", async () => {
     const initial = await request(adminCookies, reviewRoutingPath());
     expect(initial.status).toBe(200);

@@ -1,0 +1,61 @@
+RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/staff-operations.integration.test.ts (20 tests | 2 failed) 24114ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > onboards an existing account only after exact-person invitation acceptance without creating another account  786ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > configures school leave policy and enforces role boundaries 112ms
+   × staff onboarding and leave against disposable PostgreSQL > keeps institution leave policies and class assignment choices visible alongside independent academic years 55ms
+     → expected '2031-32' to be '2030-31' // Object.is equality
+   ✓ staff onboarding and leave against disposable PostgreSQL > enables review delivery only through the current holder and reconfirms changed authority without creating powers 220ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > projects the actual date and pending acceptance for each separately scheduled trip 37ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > rolls back leave submission when the configured coordination route is unavailable 18ms
+   × staff onboarding and leave against disposable PostgreSQL > submits, exposes timetable impact, approves and updates the balance 446ms
+     → Cannot read properties of undefined (reading 'used')
+   ✓ staff onboarding and leave against disposable PostgreSQL > records the configured fallback decision without claiming classroom delivery 53ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > offers scoped responsibilities and closes the leave coverage loop  781ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > preserves accepted cover through a temporary closure and after task completion 67ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > retains elapsed accepted cover when the replacement later becomes inactive 137ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > withdraws offers when a linked profile leaves active service and preserves an exact revocation outcome  546ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > writes leave state transitions to audit and the outbox 4ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > creates a genuine custom role, grants scoped access and updates/revokes it  307ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > changes native assignment access without a second eligibility record and prevents stale edits or timetable resurrection 222ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > exposes, saves and assigns gate access to an existing staff member with immediate revocation 266ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > validates the operational role starter permissions and scope using the ordinary role writer 39ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > checks replacement conflicts on both sides of campus midnight when offering and accepting cover  4720ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > delivers a configured cover offer to the available staff account and records its exact response  13550ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > publishes onboarding and balance changes only to affected staff projections 246ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/staff-operations.integration.test.ts > staff onboarding and leave against disposable PostgreSQL > keeps institution leave policies and class assignment choices visible alongside independent academic years
+AssertionError: expected '2031-32' to be '2030-31' // Object.is equality
+
+Expected: "2030-31"
+Received: "2031-32"
+
+ ❯ test/staff-operations.integration.test.ts:220:38
+    218|     const staff = await request(teacherCookies, staffPath("workspace")…
+    219|     expect(admin.status).toBe(200); expect(staff.status).toBe(200);
+    220|     expect(admin.data.academic_year).toBe("2030-31");
+       |                                      ^
+    221|     expect(admin.data.leave_policy_years).toEqual(expect.arrayContaini…
+    222|     expect(admin.data.policies.map((row: { id: string }) => row.id)).t…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/staff-operations.integration.test.ts > staff onboarding and leave against disposable PostgreSQL > submits, exposes timetable impact, approves and updates the balance
+TypeError: Cannot read properties of undefined (reading 'used')
+ ❯ test/staff-operations.integration.test.ts:432:110
+    430|     const teacherView = await request(teacherCookies, staffPath("works…
+    431|     expect(teacherView.data.requests).toContainEqual(expect.objectCont…
+    432|     expect(Number(teacherView.data.balances.find((item: { policy_id: s…
+       |                                                                                                              ^
+    433|     expect(teacherView.data.coverage_tasks).toContainEqual(expect.obje…
+    434|     expect((await request(teacherCookies, staffPath(`leave-requests/${…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 18 passed (20)
+   Start at  08:33:57
+   Duration  24.67s (transform 100ms, setup 0ms, collect 433ms, tests 24.11s, environment 0ms, prepare 40ms)

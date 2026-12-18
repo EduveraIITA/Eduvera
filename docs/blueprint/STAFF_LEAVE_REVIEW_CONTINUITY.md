@@ -17,7 +17,15 @@ The personal application keeps its draft while review delivery is configured.
 It shows the current reviewer or a specific missing prerequisite before Submit;
 handover notes are optional. Existing leave policies and person identities are
 reused. Missing institutional authority stays an explicit blocker, not an admin
-override or a fabricated appointment.
+override or a fabricated appointment. Staff and administrator workspaces list
+existing leave policies independently of the selected teaching calendar. A
+policy's year identifies its existing entitlement record. Multiple available
+policy years require an explicit policy selection when applying, with year and
+balance visible. For a new policy the administrator can review the suggested
+institution teaching year or choose another existing year. This does not
+introduce an independent employment calendar or change entitlement, working-day,
+authority, approval, or receipt rules. Class assignment references preserve
+classes from each calendar and disambiguate duplicate names.
 
 ## Minimum delivery confirmation
 

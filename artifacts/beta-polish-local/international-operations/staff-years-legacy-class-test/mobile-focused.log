@@ -1,0 +1,14 @@
+✔ missing policy and unconfirmed route are presented together without changing either gate (0.347542ms)
+✔ a missing reviewer remains visible when a policy is available (0.06625ms)
+✔ other server reasons remain visible, including temporary or ambiguous conditions (0.044208ms)
+✔ expired and overdue offers expose manual review without another recipient response (8.145ms)
+✔ leave policies spanning independent years require the exact selection (0.081042ms)
+✔ staff profile and leave policy forms preserve reviewed data and guards (195.41125ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 825.44475

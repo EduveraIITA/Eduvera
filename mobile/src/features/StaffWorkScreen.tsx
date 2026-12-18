@@ -1,5 +1,5 @@
 import { canRetainScopedRead } from '../lib/scoped-read-policy';
-import { coverOfferState, coverTimeLabel, staffLeaveSetup } from '../lib/staff-leave-presentation';
+import { coverOfferState, coverTimeLabel, staffLeaveSetup, staffLeavePolicyChoice } from '../lib/staff-leave-presentation';
 import { clearStaffResponseDraft, editStaffResponseDraft, hasStaffResponseDrafts, type StaffResponseDraft, type StaffResponseDrafts } from '../lib/staff-response-drafts';
 import { CommandStatus, useStaffAttention, staffStatusLabel as statusLabel } from './StaffCommands';
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
@@ -99,7 +99,8 @@ function PersonalStaffWork({ href, onNavigate, schoolId, data, refreshing, refre
   useStaffAttention(href, exactAttention);
 
   const update = (values: Partial<Draft>) => { if (!pending && !busy) { setDraft(current => ({ ...current, ...values })); setImpact(null); } };
-  const selectedPolicy = draft.policy_id || data.balances[0]?.policy_id || '';
+  const selectedPolicy = staffLeavePolicyChoice(data.balances, draft.policy_id);
+  const multiplePolicyYears = new Set(data.balances.map(balance => balance.academic_year)).size > 1;
   const material = { policy_id: selectedPolicy, starts_on: draft.starts_on, ends_on: draft.ends_on, portion: draft.portion };
   const materialKey = JSON.stringify(material);
   const datesValid = /^\d{4}-\d{2}-\d{2}$/.test(draft.starts_on) && /^\d{4}-\d{2}-\d{2}$/.test(draft.ends_on) && draft.ends_on >= draft.starts_on && (draft.portion === 'full_day' || draft.starts_on === draft.ends_on);
@@ -113,7 +114,7 @@ function PersonalStaffWork({ href, onNavigate, schoolId, data, refreshing, refre
   } catch (cause) { setError(cause instanceof Error ? cause.message : 'Affected work could not be loaded.'); } finally { setPreviewing(false); } }
   const blocked = commands.blocked;
   const leaveSetup = staffLeaveSetup(data.leave_review_readiness?.state === 'ready' ? null : data.leave_review_readiness?.reason, data.balances.length > 0);
-  return <Page title={coverView ? 'Cover work' : formOpen ? 'Apply for leave' : 'My leave'} subtitle={data.academic_year || undefined} refreshing={refreshing} onRefresh={() => void refresh()}>
+  return <Page title={coverView ? 'Cover work' : formOpen ? 'Apply for leave' : 'My leave'} subtitle={!multiplePolicyYears ? data.balances[0]?.academic_year || data.academic_year || undefined : undefined} refreshing={refreshing} onRefresh={() => void refresh()}>
     {formOpen && !coverView ? <ScreenBack title="Back to my leave" disabled={busy} fallbackHref={formHref(false)} />
       : <WorkLinks href={href} onNavigate={onNavigate} review={data.can_review_staff_leave === true} />}
     <CommandStatus commands={commands} /><StaffReadNotice error={readError} retry={refresh} /><StaffResponseNotesNotice {...notes} busy={busy} />
@@ -122,7 +123,7 @@ function PersonalStaffWork({ href, onNavigate, schoolId, data, refreshing, refre
       {formOpen ? <Section title="Leave details">
         {data.leave_review_readiness?.state !== 'ready' ? leaveSetup.warning ? <Notice tone="warning" message={leaveSetup.warning} /> : null : data.leave_review_readiness.reviewer ? <DomainText>Reviewer · {data.leave_review_readiness.reviewer.name}</DomainText> : null}
         {!data.balances.length ? <Empty title={leaveSetup.emptyTitle} message={leaveSetup.emptyMessage} /> : <>
-          <ChoiceMenu label="Leave type" value={selectedPolicy} options={data.balances.map(balance => { const available = Number(balance.annual_allowance) + Number(balance.adjustments) - Number(balance.used) - Number(balance.pending); return { value: balance.policy_id, label: `${balance.name}${Number.isFinite(available) ? ` · ${available} days available` : ''}` }; })} disabled={blocked} onChange={policy_id => update({ policy_id })} />
+          <ChoiceMenu label="Leave type" showLabel wrapSelectedLabel value={selectedPolicy} options={[{ value: '', label: 'Choose a leave policy' }, ...data.balances.map(balance => { const available = Number(balance.annual_allowance) + Number(balance.adjustments) - Number(balance.used) - Number(balance.pending); return { value: balance.policy_id, label: `${balance.name}${multiplePolicyYears && balance.academic_year ? ` · ${balance.academic_year}` : ''}${Number.isFinite(available) ? ` · ${available} days available` : ''}` }; })]} disabled={blocked} onChange={policy_id => update({ policy_id })} />
           <DateField label="From" value={draft.starts_on} disabled={blocked} onChange={value => update({ starts_on: value, ends_on: draft.ends_on < value ? value : draft.ends_on })} /><DateField label="To" value={draft.ends_on} disabled={blocked} onChange={value => update({ ends_on: value })} />
           <SegmentedControl label="Leave day portion" value={draft.portion} options={[{ value: 'full_day', label: 'Full day' }, { value: 'first_half', label: 'First half' }, { value: 'second_half', label: 'Second half' }]} disabled={blocked} onChange={portion => update({ portion: portion as Draft['portion'] })} />
           {draft.starts_on && draft.ends_on && !datesValid ? <Notice tone="warning" message="End date must be on or after the start. Half-day leave uses a single date." /> : null}
@@ -133,7 +134,7 @@ function PersonalStaffWork({ href, onNavigate, schoolId, data, refreshing, refre
         </>}
       </Section> : <>
         <Button title="Apply for leave" disabled={blocked || data.profile.status !== 'active'} onPress={() => onNavigate(formHref(true))} />
-        <Section title="Leave balances">{data.balances.length ? <Facts items={data.balances.map(balance => ({ label: balance.name, value: `${balance.used} approved days · ${balance.pending} pending · ${balance.annual_allowance} annual allowance` }))} /> : <Empty title="No active leave policy" />}</Section>
+        <Section title="Leave balances">{data.balances.length ? <Facts items={data.balances.map(balance => ({ label: multiplePolicyYears && balance.academic_year ? `${balance.name} · ${balance.academic_year}` : balance.name, value: `${balance.used} approved days · ${balance.pending} pending · ${balance.annual_allowance} annual allowance` }))} /> : <Empty title="No active leave policy" />}</Section>
         <Section title={selectedRequest ? 'Selected request' : 'Your requests'}>{!ownRequests.length ? <Empty title="No leave requests yet" /> : visibleRequests.map(request => <View key={request.id} style={{ gap: 8 }}><Row title={request.policy_name} detail={`${dateLabel(request.starts_on)} – ${dateLabel(request.ends_on)} · ${request.requested_days} days\n${request.reason}${request.decision_note ? `\nDecision note: ${request.decision_note}` : ''}`} status={statusLabel(request.status)} />{request.status === 'submitted' ? <Button title="Withdraw request" kind="danger" disabled={blocked} onPress={() => withdraw(request)} /> : null}</View>)}{selectedRequest ? <Button title="All requests" kind="secondary" onPress={() => onNavigate('/areas/responsibilities/leave')} /> : <Pages page={currentRequestPage} total={requestPages} onPage={setRequestPage} />}</Section>
       </>}
     </>}

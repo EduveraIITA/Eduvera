@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { coverOfferState, staffLeaveSetup } from '../src/lib/staff-leave-presentation';
+import { coverOfferState, staffLeaveSetup, staffLeavePolicyChoice } from '../src/lib/staff-leave-presentation';
 
 test('missing policy and unconfirmed route are presented together without changing either gate', () => {
   const view = staffLeaveSetup('No confirmed decision route is effective for staff leave.', false);
@@ -44,4 +44,12 @@ test('expired and overdue offers expose manual review without another recipient 
   assert.equal(legacy.canRespond, true);
   assert.equal(legacy.deadline, null);
   assert.equal(coverOfferState({ ...current, status: 'accepted', offer_response_overdue: true }).canOffer, false);
+});
+
+test('leave policies spanning independent years require the exact selection', () => {
+  const balances = [{policy_id:'first',academic_year:'2026-27'},{policy_id:'second',academic_year:'2027'}];
+  assert.equal(staffLeavePolicyChoice(balances,''),'');
+  assert.equal(staffLeavePolicyChoice(balances,'second'),'second');
+  assert.equal(staffLeavePolicyChoice(balances,'removed'),'');
+  assert.equal(staffLeavePolicyChoice(balances.slice(0,1),''),'first');
 });

@@ -894,10 +894,22 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
     ]);
     const access = { access_roles: accessRoles, role_assignments: roleAssignments,
       ...(member.role === "admin" ? { role_options: roleOptions(), timetable_role_targets: timetableTargets } : {}) };
-    const yearResult = await sql<{ academic_year: string }>`SELECT academic_year FROM academic_terms
-      WHERE school_id=${schoolId}::uuid AND period_kind='teaching'
-      ORDER BY is_active DESC,(CURRENT_DATE BETWEEN starts_on AND ends_on) DESC,starts_on DESC LIMIT 1`.execute(db);
-    const academicYear = yearResult.rows[0]?.academic_year ?? "";
+    const yearResult = await sql<{ academic_year: string; institution_year: boolean; active: boolean; current: boolean; institution_current: boolean }>`
+      SELECT academic_year,bool_or(calendar_id IS NULL AND is_active) AS institution_year,
+        bool_or(is_active) AS active,
+        bool_or(is_active AND campus_permission_date(${schoolId}::uuid,${executionNow()}::timestamptz) BETWEEN starts_on AND ends_on) AS current,
+        bool_or(calendar_id IS NULL AND is_active AND campus_permission_date(${schoolId}::uuid,${executionNow()}::timestamptz) BETWEEN starts_on AND ends_on) AS institution_current
+      FROM academic_terms WHERE school_id=${schoolId}::uuid AND period_kind='teaching'
+      GROUP BY academic_year ORDER BY academic_year DESC`.execute(db);
+    // A teaching calendar only suggests a default; the exact leave policy is
+    // selected independently. Prefer the institution calendar when it exists.
+    const institutionCurrent = yearResult.rows.filter(year => year.institution_current);
+    const current = yearResult.rows.filter(year => year.current);
+    const institutionYears = yearResult.rows.filter(year => year.institution_year);
+    const activeYears = yearResult.rows.filter(year => year.active);
+    const suggested = institutionCurrent.length ? institutionCurrent : institutionYears.length ? institutionYears
+      : current.length ? current : activeYears.length ? activeYears : yearResult.rows;
+    const academicYear = suggested.length === 1 ? suggested[0]!.academic_year : "";
     const coveragePolicyResult = await sql`SELECT policy.*,
         supervisor_person.first_name AS supervisor_first_name,
         supervisor_person.last_name AS supervisor_last_name
@@ -916,8 +928,9 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
       supervisor_last_name: null,
       revision: 0,
     };
-    const policies = await sql`SELECT * FROM staff_leave_policies WHERE school_id=${schoolId}::uuid
-      AND (${academicYear}='' OR academic_year=${academicYear}) ORDER BY is_active DESC,name`.execute(db);
+    const policies = await sql<{academic_year: string}>`SELECT * FROM staff_leave_policies WHERE school_id=${schoolId}::uuid
+      ORDER BY is_active DESC,(academic_year=${academicYear}) DESC,academic_year DESC,name,id`.execute(db);
+    const leavePolicyYears = [...new Set([...yearResult.rows.map(year => year.academic_year), ...policies.rows.map(policy => policy.academic_year)])].sort().reverse();
     const requests = await sql`SELECT r.*,p.name AS policy_name,p.code AS policy_code,
         person.first_name AS first_name,person.last_name AS last_name,
         profile.staff_code,profile.designation,profile.user_id,
@@ -1046,8 +1059,8 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
           COALESCE((SELECT sum(a.days) FROM staff_leave_balance_adjustments a WHERE a.staff_profile_id=${(profile.rows[0] as { id: string }).id}::uuid AND a.policy_id=p.id),0) AS adjustments,
           COALESCE((SELECT sum(r.requested_days) FROM staff_leave_requests r WHERE r.staff_profile_id=${(profile.rows[0] as { id: string }).id}::uuid AND r.policy_id=p.id AND r.status='approved'),0) AS used,
           COALESCE((SELECT sum(r.requested_days) FROM staff_leave_requests r WHERE r.staff_profile_id=${(profile.rows[0] as { id: string }).id}::uuid AND r.policy_id=p.id AND r.status='submitted'),0) AS pending
-        FROM staff_leave_policies p WHERE p.school_id=${schoolId}::uuid AND p.academic_year=${academicYear} AND p.is_active ORDER BY p.name`.execute(db);
-      return { ...access, mode: "staff", can_review_staff_leave: canReviewStaffLeave, leave_review_readiness: leaveReview.readiness, academic_year: academicYear, profile: profile.rows[0], policies: policies.rows, balances: balances.rows, requests: leaveReview.requests, coverage_policy: coveragePolicy, work_types: responsibilityTypes.rows, responsibility_types: responsibilityTypes.rows, assignments: assignments.rows, coverage_tasks: coverageTasks.rows };
+        FROM staff_leave_policies p WHERE p.school_id=${schoolId}::uuid AND p.is_active ORDER BY (p.academic_year=${academicYear}) DESC,p.academic_year DESC,p.name,p.id`.execute(db);
+      return { ...access, mode: "staff", can_review_staff_leave: canReviewStaffLeave, leave_review_readiness: leaveReview.readiness, academic_year: academicYear, leave_policy_years: leavePolicyYears, profile: profile.rows[0], policies: policies.rows, balances: balances.rows, requests: leaveReview.requests, coverage_policy: coveragePolicy, work_types: responsibilityTypes.rows, responsibility_types: responsibilityTypes.rows, assignments: assignments.rows, coverage_tasks: coverageTasks.rows };
     }
 
     const profiles = await sql`SELECT profile.*,u.avatar_url,person.contact_email AS email,person.contact_phone AS phone,person.first_name AS first_name,
@@ -1063,17 +1076,24 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
       ORDER BY profile.status,person.first_name,person.last_name`.execute(db);
     const items = await sql`SELECT item.* FROM staff_onboarding_items item JOIN staff_profiles profile ON profile.id=item.staff_profile_id
       WHERE profile.school_id=${schoolId}::uuid ORDER BY item.staff_profile_id,item.label`.execute(db);
-    const balances = await sql`SELECT profile.id AS staff_profile_id,p.id AS policy_id,p.name,p.code,p.annual_allowance,
+    const balances = await sql`SELECT profile.id AS staff_profile_id,p.id AS policy_id,p.name,p.code,p.annual_allowance,p.academic_year,
         COALESCE((SELECT sum(a.days) FROM staff_leave_balance_adjustments a WHERE a.staff_profile_id=profile.id AND a.policy_id=p.id),0) AS adjustments,
         COALESCE((SELECT sum(r.requested_days) FROM staff_leave_requests r WHERE r.staff_profile_id=profile.id AND r.policy_id=p.id AND r.status='approved'),0) AS used,
         COALESCE((SELECT sum(r.requested_days) FROM staff_leave_requests r WHERE r.staff_profile_id=profile.id AND r.policy_id=p.id AND r.status='submitted'),0) AS pending
       FROM staff_profiles profile CROSS JOIN staff_leave_policies p
-      WHERE profile.school_id=${schoolId}::uuid AND p.school_id=${schoolId}::uuid AND p.academic_year=${academicYear} AND p.is_active`.execute(db);
-    const classes = await sql`SELECT id,academic_class_label(cohort_kind,grade,section) AS name FROM class_sections WHERE school_id=${schoolId}::uuid AND academic_year=${academicYear} ORDER BY grade,section`.execute(db);
+      WHERE profile.school_id=${schoolId}::uuid AND p.school_id=${schoolId}::uuid AND p.is_active ORDER BY (p.academic_year=${academicYear}) DESC,p.academic_year DESC,p.name,p.id,profile.id`.execute(db);
+    const classes = await sql`WITH choices AS (
+        SELECT section.id,academic_class_label(section.cohort_kind,section.grade,section.section) AS label,
+          section.academic_year,calendar.name AS calendar_name,
+          count(*) OVER(PARTITION BY academic_class_label(section.cohort_kind,section.grade,section.section)) AS same_label
+        FROM class_sections section LEFT JOIN academic_calendars calendar ON calendar.school_id=section.school_id AND calendar.id=section.calendar_id
+        WHERE section.school_id=${schoolId}::uuid
+      ) SELECT id,CASE WHEN same_label>1 THEN concat_ws(' · ',label,academic_year,calendar_name) ELSE label END AS name
+      FROM choices ORDER BY label,academic_year DESC,calendar_name,id`.execute(db);
     const subjects = await sql`SELECT id,name FROM subjects WHERE school_id=${schoolId}::uuid ORDER BY name`.execute(db);
     const events = await sql`SELECT id,title,starts_at,ends_at FROM campus_events WHERE school_id=${schoolId}::uuid AND status IN ('draft','published') AND ends_at >= now() - interval '1 day' ORDER BY starts_at LIMIT 100`.execute(db);
     const campusToday = (await sql<{ day: string }>`SELECT campus_permission_date(${schoolId}::uuid,${executionNow()}::timestamptz)::text AS day`.execute(db)).rows[0]?.day;
-    return { ...access, campus_today: campusToday, mode: "admin", can_review_staff_leave: canReviewStaffLeave, leave_review_readiness: leaveReview.readiness, academic_year: academicYear, profiles: profiles.rows, onboarding_items: items.rows, policies: policies.rows, balances: balances.rows, requests: leaveReview.requests, coverage_policy: coveragePolicy, work_types: responsibilityTypes.rows, responsibility_types: responsibilityTypes.rows, assignments: assignments.rows, coverage_tasks: coverageTasks.rows, references: { classes: classes.rows, subjects: subjects.rows, events: events.rows } };
+    return { ...access, campus_today: campusToday, mode: "admin", can_review_staff_leave: canReviewStaffLeave, leave_review_readiness: leaveReview.readiness, academic_year: academicYear, leave_policy_years: leavePolicyYears, profiles: profiles.rows, onboarding_items: items.rows, policies: policies.rows, balances: balances.rows, requests: leaveReview.requests, coverage_policy: coveragePolicy, work_types: responsibilityTypes.rows, responsibility_types: responsibilityTypes.rows, assignments: assignments.rows, coverage_tasks: coverageTasks.rows, references: { classes: classes.rows, subjects: subjects.rows, events: events.rows } };
     });
   }
 

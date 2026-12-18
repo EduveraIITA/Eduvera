@@ -29,6 +29,7 @@ import { DOMAIN_COMMAND_GATEWAY_PORT, type DomainCommandGatewayPort } from '../c
 import { OwnedPlanFootprintBridge, type OwnedPlanOccurrence, type OwnedPlanPerson } from '../schedule-planning/owned-plan-footprint.bridge.js';
 import { ActivityPlanningService } from '../schedule-planning/activity-planning.service.js';
 import { lockSchedule } from '../day-plans/schedule.js';
+import { scheduledClassTestClock } from '../assessments/class-test-clock.js';
 import { assertInrChargeAvailable } from "../operations/fee-region.js";
 import { assertSpacesNotResidential } from '../common/campus-space-use.js';
 import {
@@ -530,15 +531,16 @@ export class CampusEventsService {
     }
     if (input.subject_id && Number(counts.subject) !== 1) throw new BadRequestException("Choose a subject from this school.");
     if (input.event_type !== "class_test" && input.subject_id) throw new BadRequestException("Only a class test may be linked to a subject.");
-    if (input.event_type === "class_test") await this.validateClassTest(db, input, actor, excludeEventId);
+    const legacyTest = input.event_type === "class_test" ? await this.validateClassTest(db, input, actor, excludeEventId) : null;
     const clocks = await this.placeClocks(db, input.school_id, spaces);
-    const event = clocks.timezone(input.space_id);
-    const sessions = input.sessions.map(session => clocks.timezone(session.use_event_space ? input.space_id : session.space_id));
+    const operatingZone = (spaceId?: string | null) => spaceId ? clocks.timezone(spaceId) : legacyTest?.timezone ?? clocks.timezone(spaceId);
+    const event = operatingZone(input.space_id);
+    const sessions = input.sessions.map(session => operatingZone(session.use_event_space ? input.space_id : session.space_id));
     if ((input.reviewed_time_zone && input.reviewed_time_zone !== event) ||
         input.sessions.some((session, index) => session.reviewed_time_zone && session.reviewed_time_zone !== sessions[index])) {
       throw new BadRequestException("The event or session time zone changed. Reopen the draft and review its venue and times.");
     }
-    return { event, sessions };
+    return { event, sessions, legacyTest };
 
   }
 
@@ -574,41 +576,8 @@ export class CampusEventsService {
     await sql`SELECT pg_advisory_xact_lock(hashtextextended(
       ${`campus-class-test:${input.school_id}:${classId}`},0
     ))`.execute(db);
-    const context = (await sql<{
-      school_date: string;
-      event_date: string;
-      same_day: boolean;
-      instructional: boolean;
-      term_ok: boolean;
-      fits_subject_period: boolean;
-    }>`
-      SELECT (now() AT TIME ZONE school.timezone)::date::text AS school_date,
-        (${input.starts_at}::timestamptz AT TIME ZONE school.timezone)::date::text AS event_date,
-        ((${input.starts_at}::timestamptz AT TIME ZONE school.timezone)::date =
-          (${input.ends_at}::timestamptz AT TIME ZONE school.timezone)::date) AS same_day,
-        COALESCE((SELECT day.is_instructional FROM school_calendar_days day
-          WHERE day.school_id=school.id AND day.date=(${input.starts_at}::timestamptz AT TIME ZONE school.timezone)::date),
-          EXISTS(SELECT 1 FROM effective_school_schedule(
-            school.id,(${input.starts_at}::timestamptz AT TIME ZONE school.timezone)::date
-          ) schedule WHERE schedule.class_section_id=${classId}::uuid AND NOT schedule.cancelled)) AS instructional,
-        EXISTS(SELECT 1 FROM class_sections section JOIN academic_terms term
-          ON term.school_id=section.school_id AND term.academic_year=section.academic_year
-          WHERE section.school_id=school.id AND section.id=${classId}::uuid
-            AND (${input.starts_at}::timestamptz AT TIME ZONE school.timezone)::date BETWEEN term.starts_on AND term.ends_on) AS term_ok,
-        EXISTS(SELECT 1 FROM effective_school_schedule(
-            school.id,(${input.starts_at}::timestamptz AT TIME ZONE school.timezone)::date
-          ) schedule
-          WHERE schedule.class_section_id=${classId}::uuid AND schedule.subject_id=${input.subject_id}::uuid
-            AND schedule.slot_type='class' AND NOT schedule.cancelled
-            AND (${input.starts_at}::timestamptz AT TIME ZONE school.timezone)::time>=schedule.starts_at
-            AND (${input.ends_at}::timestamptz AT TIME ZONE school.timezone)::time<=schedule.ends_at
-        ) AS fits_subject_period
-      FROM schools school WHERE school.id=${input.school_id}::uuid
-    `.execute(db)).rows[0]!;
-    if (!context.same_day) throw new BadRequestException("A class test must start and finish on one school day.");
-    if (context.event_date <= context.school_date) throw new BadRequestException("A class test must be scheduled for a future school day.");
-    if (!context.instructional || !context.term_ok) throw new BadRequestException("Choose an instructional date within the class academic term.");
-    if (!context.fits_subject_period) throw new BadRequestException("The class test must fit within an effective period for the selected subject.");
+    const context = await scheduledClassTestClock(db, { school_id: input.school_id, class_section_id: classId,
+      subject_id: input.subject_id, scheduled_at: input.starts_at, ends_at: input.ends_at }, executionNow());
     const role = await this.membership(db, actor, input.school_id, true);
     if (role !== "admin" && !(role === "staff" && await this.isAssignedClassTestTeacher(
       db, actor.id, input.school_id, classId, input.subject_id, input.starts_at, true,
@@ -626,6 +595,7 @@ export class CampusEventsService {
       LIMIT 1
     `.execute(db)).rows[0];
     if (clash) throw new ConflictException("This class already has another published campus event in that time window.");
+    return { ...context, class_section_id: classId };
   }
 
   private async assignedSubjectTeacher(
@@ -1271,6 +1241,9 @@ export class CampusEventsService {
       const prior = await this.priorCommand<CampusEventDto>(db, input.school_id, req.authUser.id, input.idempotency_key, "save", requestHash);
       if (prior) return prior;
       if (event.revision !== input.expected_revision) throw new ConflictException("This event changed. Reload the current revision.");
+      if (input.event_type === "class_test" && event.event_type !== "class_test") {
+        throw new BadRequestException("Plan class tests in Assessments so scheduling, marking and moderation stay in one record.");
+      }
       if (actor.ownsClassTest && (event.event_type !== "class_test" || input.event_type !== "class_test" || event.created_by !== req.authUser.id)) {
         throw new ForbiddenException("Teachers may only edit their own class tests.");
       }
@@ -1298,7 +1271,13 @@ export class CampusEventsService {
     });
   }
 
-  private async rosterStudentIds(db: Db, event: EventRow) {
+  private async rosterStudentIds(db: Db, event: EventRow, legacyTest: { day: string; class_section_id: string; term_id: string } | null) {
+    if (legacyTest) return (await sql<{ student_id: string }>`SELECT DISTINCT student.id AS student_id
+      FROM students student JOIN enrollments enrollment ON enrollment.student_id=student.id
+      WHERE student.school_id=${event.school_id}::uuid AND enrollment.class_section_id=${legacyTest.class_section_id}::uuid
+        AND enrollment.term_id=${legacyTest.term_id}::uuid AND enrollment.is_active
+        AND enrollment.enrolled_on<=${legacyTest.day}::date AND (enrollment.inactive_from IS NULL OR enrollment.inactive_from>${legacyTest.day}::date)
+      ORDER BY student.id`.execute(db)).rows.map(row => row.student_id);
     return (await sql<{ student_id: string }>`
       SELECT DISTINCT student.id AS student_id
       FROM students student
@@ -1430,9 +1409,11 @@ export class CampusEventsService {
       if(command.status!=='ready')throw new ConflictException('The event command has already completed. Refresh the event before continuing.');
       await sql`SAVEPOINT event_lifecycle_effects`.execute(db);
       try{
+      let legacyTest: { day: string; class_section_id: string; term_id: string } | null = null;
       if (operation === "publish") {
         const definition = await this.definitionInput(db, event);
         const clocks = await this.validateRelations(db, definition, req.authUser, event.id);
+        legacyTest = clocks.legacyTest;
         await sql`UPDATE campus_events SET operating_timezone=COALESCE(operating_timezone,${clocks.event}) WHERE id=${event.id}::uuid`.execute(db);
         for (const [index, session] of definition.sessions.entries()) {
           await sql`UPDATE campus_event_sessions SET operating_timezone=COALESCE(operating_timezone,${clocks.sessions[index]!})
@@ -1455,7 +1436,7 @@ export class CampusEventsService {
         if (new Date(event.starts_at).getTime() <= executionNow().getTime()) throw new ConflictException("An event must be published before it starts.");
         const sessionCount = Number((await sql<{ value: string }>`SELECT count(*)::text AS value FROM campus_event_sessions WHERE event_id=${event.id}::uuid`.execute(db)).rows[0]?.value ?? 0);
         if (!sessionCount) throw new BadRequestException("Add at least one event session before publishing.");
-        const students = await this.rosterStudentIds(db, event);
+        const students = await this.rosterStudentIds(db, event, legacyTest);
         if (!students.length) throw new BadRequestException("The selected audience has no active enrolled students.");
         if (event.audience_mode === "students") {
           const selectedCount = Number((await sql<{ value: string }>`SELECT count(*)::text AS value
