@@ -12,8 +12,9 @@ import { accountMailLinks } from './account-mail-link';
 import { createPublicFormLease, type PublicFormState } from './public-form-operation';
 import { safeAccountReturnTarget } from './account-return';
 import { Glass } from '../ui/Glass';
-import { useIsFocused, useLocalSearchParams, usePathname, useRouter } from 'expo-router';
+import { Link, useIsFocused, useLocalSearchParams, usePathname, useRouter } from 'expo-router';
 import { GoogleSignInButton } from './GoogleSignInButton';
+import { CAMPUS_WEB_ORIGIN, SALES_DEMO_LOGIN_URL } from './sales-demo-origin';
 
 type Mode = 'login' | 'register' | 'recovery' | 'reset';
 export function LoginScreen({ resetToken, resetContinuation, initialMode = 'login' }: { resetToken?: string; resetContinuation?: string; initialMode?: Exclude<Mode, 'reset'> }) {
@@ -33,6 +34,10 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
   const [messageTone, setMessageTone] = useState<'success' | 'warning' | 'danger'>('danger');
   const [serverOpen, setServerOpen] = useState(false);
   const [server, setServer] = useState(getApiOrigin());
+  const canOpenSalesDemo = Platform.OS === 'web' && getApiOrigin() === CAMPUS_WEB_ORIGIN
+    && session.status === 'anonymous' && !sessionError && !busy && initialMode === 'login' && mode === 'login'
+    && !challenge && !resetToken && !resetContinuation && !params.next && !params.google_return
+    && (pathname === '/' || pathname === '/login');
   const mounted = useRef(true), running = useRef(false);
   const presentation = useRef({ focused,mode,challenge,origin: getApiOrigin(),scope: session.scopeKey,pathname,next: params.next });
   presentation.current = { focused,mode,challenge,origin: getApiOrigin(),scope: session.scopeKey,pathname,next: params.next };
@@ -112,6 +117,19 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
       <View style={styles.form}>
         <Image source={dark ? require('../../assets/wordmark-dark.png') : require('../../assets/wordmark-light.png')} accessibilityLabel="ThatCampus" style={styles.wordmark} resizeMode="contain" />
         <Text accessibilityRole="header" aria-level={1} style={[styles.title, { color: colors.ink }]}>{title}</Text>
+        {canOpenSalesDemo ? <View style={styles.serverChoice}>
+          <Text style={[styles.serverLabel, { color: colors.ink }]}>Sign in to</Text>
+          <View style={[styles.serverOptions, { backgroundColor: colors.row }]}>
+            <View style={[styles.serverOption, { backgroundColor: dark ? colors.border : colors.surface }]}>
+              <Text style={[styles.serverOptionLabel, { color: colors.link }]}>ThatCampus</Text>
+            </View>
+            <Link href={SALES_DEMO_LOGIN_URL} asChild>
+              <Pressable accessibilityRole="link" style={({ pressed }) => [styles.serverOption, { opacity: pressed ? .65 : 1 }]}>
+                <Text style={[styles.serverOptionLabel, { color: colors.muted }]}>Sales demo</Text>
+              </Pressable>
+            </Link>
+          </View>
+        </View> : null}
         {mode !== 'login' || challenge ? <Text style={[styles.description, { color: colors.muted }]}>{resetDone ? 'Previous sessions are signed out. Sign in with your new password.' : resetEmailRequested ? message : challenge ? 'Enter the code from your authenticator or a recovery code.' : mode === 'register' ? 'Start with what your campus needs today.' : mode === 'recovery' ? 'Enter your account email to receive a reset link.' : mode === 'reset' ? 'Choose a password for your ThatCampus account.' : ''}</Text> : null}
         {resetDone || resetEmailRequested ? null : challenge ? <Field label="Verification or recovery code" value={code} onChangeText={setCode} textContentType="oneTimeCode" /> : <>
           {mode !== 'reset' ? <Field label={mode === 'login' ? 'Email or username' : 'Email'} value={identifier} onChangeText={setIdentifier} keyboardType="email-address" textContentType="username" autoComplete="username" /> : null}
@@ -134,4 +152,4 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
     </ScrollView>
   </SafeAreaView>;
 }
-const styles = StyleSheet.create({ viewport: { flex: 1, minHeight: 0 }, scroll: { flexGrow: 1, justifyContent: 'center', padding: 20, paddingVertical: 32 }, form: { width: '100%', maxWidth: 440, alignSelf: 'center', gap: 12 }, wordmark: { width: 224, height: 52, alignSelf: 'center' }, title: { fontSize: 32, lineHeight: 39, fontWeight: '700', letterSpacing: -0.8, marginTop: 8 }, description: { fontSize: 16, lineHeight: 24, marginBottom: 12 }, link: { minHeight: 44, alignItems: 'center', justifyContent: 'center', padding: 8 }, linkText: { fontSize: 15, lineHeight: 21, fontWeight: '600' }, entryAlternatives: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8 }, switcher: { borderRadius: 24, padding: 8 } });
+const styles = StyleSheet.create({ viewport: { flex: 1, minHeight: 0 }, scroll: { flexGrow: 1, justifyContent: 'center', padding: 20, paddingVertical: 32 }, form: { width: '100%', maxWidth: 440, alignSelf: 'center', gap: 12 }, wordmark: { width: 224, height: 52, alignSelf: 'center' }, title: { fontSize: 32, lineHeight: 39, fontWeight: '700', letterSpacing: -0.8, marginTop: 8 }, description: { fontSize: 16, lineHeight: 24, marginBottom: 12 }, serverChoice: { gap: 8 }, serverLabel: { fontSize: 14, lineHeight: 20, fontWeight: '600' }, serverOptions: { flexDirection: 'row', borderRadius: 16, padding: 4, gap: 4 }, serverOption: { flex: 1, minHeight: 44, borderRadius: 12, padding: 8, alignItems: 'center', justifyContent: 'center' }, serverOptionLabel: { fontSize: 15, lineHeight: 21, fontWeight: '600', textAlign: 'center' }, link: { minHeight: 44, alignItems: 'center', justifyContent: 'center', padding: 8 }, linkText: { fontSize: 15, lineHeight: 21, fontWeight: '600' }, entryAlternatives: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8 }, switcher: { borderRadius: 24, padding: 8 } });
