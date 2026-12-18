@@ -1,0 +1,108 @@
+{
+  "baseline": "c478292",
+  "scope": "Ordinary active Expo application, synthetic isolated compiled backend; five personas; Assistant, Virtual Campus, Simulation excluded. Fees and verification parked; four gate route reads included. No production or native-device tests.",
+  "baseline_route_reads": 109,
+  "personas": {
+    "admin": 44,
+    "teacher": 17,
+    "restricted": 9,
+    "learner": 19,
+    "guardian": 20
+  },
+  "followup_route_reads": 8,
+  "screenshots": 124,
+  "baseline_js_errors": 0,
+  "baseline_horizontal_overflow": 0,
+  "baseline_external_origins": 0,
+  "baseline_api_errors": [
+    {
+      "route": "/areas/attendance/leave?scope=dependent&student_id=b1099984-e321-4f97-9799-f57aed9e36dc",
+      "errors": [
+        {
+          "status": 500,
+          "path": "/api/v1/screens/parent/leave-authority/"
+        }
+      ]
+    }
+  ],
+  "fixed": [
+    {
+      "issue": "Guardian leave authority HTTP 500",
+      "proof": "followup/guardian-01-areas-attendance-leave.png; timetable-campus authenticated regression also denies unrelated learner"
+    },
+    {
+      "issue": "Empty campus Insights HTTP 404",
+      "proof": "followup/admin-03-areas-insights.png; insights-campus authenticated aggregate and authorization regressions"
+    },
+    {
+      "issue": "Past-deadline high-priority work counted as due soon",
+      "proof": "teacher-01-today.png and followup/teacher-01-today.png; campus-daily-deadline authenticated regression"
+    },
+    {
+      "issue": "Singular class count",
+      "proof": "teacher-13-areas-people-classes.png and followup/teacher-02-areas-people-classes.png"
+    }
+  ],
+  "remaining": [
+    {
+      "priority": "P1",
+      "issue": "Learner Updates self scope advertised but unavailable",
+      "evidence": "learner-12-areas-messages-updates.png; UpdatesScreen and notices service only resolve responsibility/dependent scope"
+    },
+    {
+      "priority": "P2",
+      "issue": "Empty Reports releases, Departure journeys, Dining and Policies need actionable next steps",
+      "evidence": [
+        "admin-18-areas-reports-remarks.png",
+        "admin-17-areas-departure-manage.png",
+        "admin-27-areas-dining.png",
+        "admin-41-more-policies.png"
+      ]
+    },
+    {
+      "priority": "P2",
+      "issue": "Staff leave no confirmed decision route; apply flow and recovery need click-through; messaging without approved contacts lacks next step",
+      "evidence": [
+        "teacher-16-areas-responsibilities-leave.png",
+        "learner-11-areas-messages-conversations.png"
+      ]
+    },
+    {
+      "priority": "P2",
+      "issue": "Floating navigation masks some targets at initial scroll positions; 17 affected route views; Areas Student care and People Promote class reachable after scroll. Other targets not independently confirmed.",
+      "evidence": "route-audit.json blockedControls; followup/followup-audit.json scrollCheck"
+    },
+    {
+      "priority": "P2",
+      "issue": "Readability and maintenance: long overdue minutes, dense staff/setup copy and Metro require cycles ResourcesScreen/CampusInventory/ResourceCatalog/CampusSetupCsv.",
+      "evidence": "followup/teacher-01-today.png; developer preview warning; no runtime fault proved"
+    }
+  ],
+  "tests": {
+    "baseline_backend": "75 passed, 2 failed, 26 skipped, 2 suite startup errors; see log",
+    "followup_backend": "15 passed, 3 failed, 5 skipped, profile startup guard; see log",
+    "targeted_fixed_backend": "27 passed in 5 suites",
+    "profile_ordinary": "4 passed, 1 paused Simulation case skipped",
+    "mobile": "2431 passed; typecheck pass",
+    "backend": "build, typecheck and compatibility lock pass; no Simulation scenarios",
+    "web": "production web export and static verifier pass; HTTPS isolated browser 109+8 route reads"
+  },
+  "limitations": [
+    "Screen navigation and selected interactions only, not all write paths.",
+    "No physical iPhone/Android, dark mode coverage, external email/push/QR camera/payment delivery, offline device testing, production or high-volume benchmark.",
+    "Existing long-running test workers disabled by isolated harness; real authenticated domain/API guards retained.",
+    "Initial two transient loading screenshots recaptured as stable in followup.",
+    "No production deploy or preview mutation."
+  ],
+  "evidence": {
+    "baseline": "route-audit.json",
+    "followup": "followup/followup-audit.json",
+    "contact_sheets": "contact-sheets/",
+    "logs": "logs/",
+    "harness": [
+      "sweep.mts.txt",
+      "followup.mts.txt"
+    ]
+  },
+  "recorded_at": "2026-12-18T09:10:43.418322+00:00"
+}

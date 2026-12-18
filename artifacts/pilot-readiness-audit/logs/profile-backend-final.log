@@ -1,0 +1,12 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+stdout | test/account-profile-http.integration.test.ts > account profile through the isolated compiled authenticated app
+ACCOUNT_PROFILE_NATIVE_RECEIPT [{"guard":{"name":"tc_test_elective_programme","version":170011},"matching_migrations":379,"public_relations":{"tables":451,"views":18}},{"owned_fixture":{"account_id":"122d19c6-8e08-4f73-9cd7-880720da3564","school_id":"d362f3cb-94fb-4597-aa02-4c2bf269cae9","person_id":"5ec2c62c-5c9b-4c55-9631-19ee9c9d66d7"},"creation":"one ordinary registration; no SQL authority, session or identity fixture"},{"self_update":true,"strict_body":true,"csrf":true,"identical_retry_no_duplicate_audit":true,"stale_different_name":409,"canonical_person_memberships_credentials_unchanged":true},{"concurrent_different_updates":[200,409],"winning_retry_changed":false,"duplicate_audits":false},{"revoked_cookie_http":401,"normal_password_login_after_change":true,"stable_identity_and_campus":true,"public_delegated_and_hosted_flags":"separate pure service/guard tests; no forged SQL session flags"},{"cleanup":"exact newly owned COW schemas removed; no fixture advisory locks; public451/18 unchanged","identity_fixture":"one owned ordinary-registration account/workspace retained as native evidence; no unsupported deletion"}]
+
+ ✓ test/account-profile-http.integration.test.ts (5 tests | 1 skipped) 2504ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed | 1 skipped (5)
+   Start at  14:41:09
+   Duration  3.14s (transform 63ms, setup 0ms, collect 424ms, tests 2.50s, environment 0ms, prepare 82ms)

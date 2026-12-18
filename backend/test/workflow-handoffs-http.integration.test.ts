@@ -33,6 +33,8 @@ describe.runIf(enabled)("assignment and private payment-plan handoffs through or
   it("reviews a group and overlapping people, then atomically records separate charges through ordinary HTTP", async () => {
     process.env.INVITATION_EMAIL_ENABLED = "false";
     const f = await createLearningOfferingFixture(database), password = `Synthetic-Batch-${randomUUID()}!`;
+    const academicBefore = await academicScaffoldingCounts(database, f.schoolId);
+    expect(academicBefore).toEqual({ students: 0, staff: 1, classes: 0, terms: 0, enrollments: 0, guardians: 0, roles: 0, schedules: 0 });
     await database.updateTable("users").set({ password_hash: await hashPassword(password) }).where("id", "in", [f.owner.id, f.learner.actor.id]).execute();
     const operator = app.session(), learner = app.session();
     await operator.login(f.owner.email, password, f.schoolId); await learner.login(f.learner.actor.email, password, f.schoolId);
@@ -94,12 +96,14 @@ describe.runIf(enabled)("assignment and private payment-plan handoffs through or
     // The exact original issue receipt remains original, not a mutable collection quote.
     expect(await operator.json(`${base}charge-batches/${input.batch_id}/confirmation/?command_id=${input.command_id}`))
       .toMatchObject({ state: "accepted", result: { amount_paise: 25_000, total_amount_paise: 50_000 } });
-    expect(await academicScaffoldingCounts(database, f.schoolId)).toEqual({ students: 0, staff: 0, classes: 0, terms: 0, enrollments: 0, guardians: 0, roles: 0, schedules: 0 });
+    expect(await academicScaffoldingCounts(database, f.schoolId)).toEqual(academicBefore);
   }, 90_000);
 
   it("starts Fees with a canonical person and closes a named independent payment verification through the normal app", async () => {
     process.env.INVITATION_EMAIL_ENABLED = "false";
     const f = await createLearningOfferingFixture(database), password = `Synthetic-Fees-${randomUUID()}!`;
+    const academicBefore = await academicScaffoldingCounts(database, f.schoolId);
+    expect(academicBefore).toEqual({ students: 0, staff: 1, classes: 0, terms: 0, enrollments: 0, guardians: 0, roles: 0, schedules: 0 });
     // Explicit synthetic second operator; this is technical access, not a mandate.
     await database.updateTable("school_memberships").set({ role: "admin" }).where("school_id", "=", f.schoolId).where("user_id", "=", f.instructor.actor.id).execute();
     await database.updateTable("users").set({ password_hash: await hashPassword(password) }).where("id", "in", [f.owner.id, f.instructor.actor.id, f.learner.actor.id]).execute();
@@ -159,7 +163,7 @@ describe.runIf(enabled)("assignment and private payment-plan handoffs through or
     expect(correctedLedger.invoices).toEqual([expect.objectContaining({ id: invoiceId, balance_paise: 2_100_000, paid_paise: 900_000 })]);
     expect(correctedLedger.payments.find(payment => payment.id === result.payment_id)).toMatchObject({ reference: report.reference, receipt_state: "replaced" });
     expect(correctedLedger.payments.find(payment => payment.id === replacementResult.replacement_payment_id)).toMatchObject({ reference: report.reference, receipt_state: "active" });
-    expect(await academicScaffoldingCounts(database, f.schoolId)).toEqual({ students: 0, staff: 0, classes: 0, terms: 0, enrollments: 0, guardians: 0, roles: 0, schedules: 0 });
+    expect(await academicScaffoldingCounts(database, f.schoolId)).toEqual(academicBefore);
   }, 90_000);
 
   it("starts a fresh canonical-person offering through ordinary protected HTTP and completes its private Assignment handoff", async () => {
@@ -167,6 +171,8 @@ describe.runIf(enabled)("assignment and private payment-plan handoffs through or
     // every user work transition below use the real cookie/CSRF guarded API.
     process.env.INVITATION_EMAIL_ENABLED = "false";
     const f = await createLearningOfferingFixture(database), password = `Offering-${randomUUID()}!`;
+    const academicBefore = await academicScaffoldingCounts(database, f.schoolId);
+    expect(academicBefore).toEqual({ students: 0, staff: 1, classes: 0, terms: 0, enrollments: 0, guardians: 0, roles: 0, schedules: 0 });
     await database.updateTable("users").set({ password_hash: await hashPassword(password) })
       .where("id", "in", [f.owner.id, f.instructor.actor.id, f.learner.actor.id, f.secondLearner.actor.id]).execute();
     const owner = app.session(), instructor = app.session(), learner = app.session(), other = app.session();
@@ -216,7 +222,7 @@ describe.runIf(enabled)("assignment and private payment-plan handoffs through or
     expect(await work(instructor, "individual_assignment_work", `${id}:${f.learner.id}`)).toEqual([]);
     expect(await work(learner, "individual_assignment_work", `${id}:${f.learner.id}`)).toEqual([]);
     expect(await learner.json<AssignmentWork>(workPath)).toMatchObject({ state: "reviewed", can_write: false });
-    expect(await academicScaffoldingCounts(database, f.schoolId)).toEqual({ students: 0, staff: 0, classes: 0, terms: 0, enrollments: 0, guardians: 0, roles: 0, schedules: 0 });
+    expect(await academicScaffoldingCounts(database, f.schoolId)).toEqual(academicBefore);
   }, 90_000);
 
   it("publishes, submits, requests changes and closes exact learner/reviewer Work without duplicate actions", async () => {

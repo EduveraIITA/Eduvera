@@ -1,0 +1,61 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/account-profile-http.integration.test.ts (5 tests | 5 skipped) 198ms
+   ↓ account profile through the isolated compiled authenticated app > rejects anonymous, CSRF-free and extra-field attempts before changing any account or person
+   ↓ account profile through the isolated compiled authenticated app > changes only its own account name, trims desired values and makes identical retries harmless
+   ↓ account profile through the isolated compiled authenticated app > serializes concurrent different names while allowing the winning request's identical retry
+   ↓ account profile through the isolated compiled authenticated app > keeps captured users and canonical person names frozen when the Live account name changes
+   ↓ account profile through the isolated compiled authenticated app > rejects a revoked cookie and keeps ordinary password login and campus context intact
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/account-profile-http.integration.test.ts > account profile through the isolated compiled authenticated app
+AssertionError: expected { tables: 451, views: 18 } to deeply equal { tables: 406, views: 18 }
+
+- Expected
++ Received
+
+  {
+-   "tables": 406,
++   "tables": 451,
+    "views": 18,
+  }
+
+ ❯ test/account-profile-http.integration.test.ts:91:119
+     89|     expect((await pool.query(`SELECT count(*) FILTER(WHERE relation.re…
+     90|       count(*) FILTER(WHERE relation.relkind='v')::int AS views FROM p…
+     91|       JOIN pg_namespace namespace ON namespace.oid=relation.relnamespa…
+       |                                                                                                                       ^
+     92|     observations.push({ guard: identity, matching_migrations: files.le…
+     93|     await app.start(target);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/account-profile-http.integration.test.ts > account profile through the isolated compiled authenticated app
+AssertionError: expected { tables: 451, views: 18 } to deeply equal { tables: 406, views: 18 }
+
+- Expected
++ Received
+
+  {
+-   "tables": 406,
++   "tables": 451,
+    "views": 18,
+  }
+
+ ❯ test/account-profile-http.integration.test.ts:123:121
+    121|       expect((await pool.query(`SELECT count(*) FILTER(WHERE relation.…
+    122|         count(*) FILTER(WHERE relation.relkind='v')::int AS views FROM…
+    123|         JOIN pg_namespace namespace ON namespace.oid=relation.relnames…
+       |                                                                                                                         ^
+    124|       observations.push({ cleanup: "exact newly owned COW schemas remo…
+    125|         identity_fixture: "one owned ordinary-registration account/wor…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 skipped (5)
+   Start at  14:38:31
+   Duration  441ms (transform 51ms, setup 0ms, collect 138ms, tests 198ms, environment 0ms, prepare 25ms)

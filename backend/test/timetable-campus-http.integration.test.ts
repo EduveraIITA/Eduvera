@@ -32,6 +32,18 @@ describe.runIf(enabled)('Campus filtering through authenticated timetable planni
   beforeAll(() => app.start(source), 30_000);
   afterAll(async () => { await app.stop(); await db.destroy(); }, 10_000);
 
+  it('reads the exact guardian leave authority for a linked learner and denies the unrelated learner', async () => {
+    const password = `Synthetic-guardian-authority-${randomUUID()}!`;
+    const f = await createTimetableCampusReadersFixture(db, await hashPassword(password));
+    const guardian = app.session();
+    await guardian.login(f.guardian.username, password, f.schoolId);
+    const path = '/api/v1/screens/parent/leave-authority/?student_id=';
+    expect(await guardian.json(path + f.learner.id)).toMatchObject({
+      student_id: f.learner.id, revision: 1, enabled: expect.any(Boolean), effective: expect.any(Boolean),
+    });
+    expect((await guardian.request(path + f.secondLearner.id)).status).toBe(404);
+  });
+
   it('shows active teaching from retained effective timetable records on Today without creating a register', async () => {
     const password = `Fictional-active-schedule-${randomUUID()}!`;
     const f = await createTimetableCampusReadersFixture(db, await hashPassword(password));

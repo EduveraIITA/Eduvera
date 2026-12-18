@@ -366,6 +366,22 @@ responsible for the inbox, work updates and verification routing. See the
 [local checks](../VERIFICATION.md#pilot-follow-up-onboarding-staff-and-screen-polish)
 for the precise evidence and release limits.
 
+### Ordinary app reliability and usability audit
+
+The current five-persona pilot audit reached 109 route views and repeated eight
+focused views on the corrected build. Guardian leave authority, empty-campus
+Insights, overdue-work classification and singular class counts have current
+regression and rendered evidence. The remaining functional gap is learner
+Updates: the self-scoped route is advertised but has no authorized recipient
+read path in the current notices workspace. Close that through the owning
+notices service and ordinary permissions. The next usability pass should make
+empty Reports, Departure, Dining and Policies actionable, clarify missing staff
+leave and messaging setup, and verify bottom navigation reachability across the
+remaining routes. Improve deadline readability and remove the resource screen
+import cycles. Detailed evidence and release limits are in the
+[ordinary app audit verification](../VERIFICATION.md#ordinary-app-reliability-and-usability-audit).
+Assistant, Virtual Campus and Simulation development remain parked.
+
 ## Verified local baseline
 
 The latest normal activation is **release209/schema280**, fingerprint

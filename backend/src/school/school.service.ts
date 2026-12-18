@@ -2212,21 +2212,21 @@ export class SchoolService {
       relationship_id: string; revision: number; enabled: boolean; effective: boolean;
       valid_from: string | null; valid_until: string | null; latest_change_id: string | null;
     }>`
-      SELECT relationship.id AS relationship_id,relationship.authority_revision AS revision,
-        relationship.can_authorize_leave AS enabled,
-        guardian_may_sign_leave(relationship,(clock_timestamp() AT TIME ZONE school.timezone)::date) AS effective,
-        relationship.leave_valid_from::text AS valid_from,relationship.leave_valid_until::text AS valid_until,
+      SELECT gr.id AS relationship_id,gr.authority_revision AS revision,
+        gr.can_authorize_leave AS enabled,
+        guardian_may_sign_leave(gr,(clock_timestamp() AT TIME ZONE school.timezone)::date) AS effective,
+        gr.leave_valid_from::text AS valid_from,gr.leave_valid_until::text AS valid_until,
         latest.id AS latest_change_id
-      FROM guardian_relationships relationship
-      JOIN parents guardian ON guardian.id=relationship.guardian_id
-      JOIN schools school ON school.id=relationship.school_id
+      FROM guardian_relationships gr
+      JOIN parents guardian ON guardian.id=gr.guardian_id
+      JOIN schools school ON school.id=gr.school_id
       LEFT JOIN LATERAL (
         SELECT command.id FROM guardian_leave_authority_commands command
-        WHERE command.school_id=relationship.school_id AND command.relationship_id=relationship.id
+        WHERE command.school_id=gr.school_id AND command.relationship_id=gr.id
         ORDER BY command.recorded_at DESC,command.id DESC LIMIT 1
       ) latest ON true
-      WHERE relationship.school_id=${student.school_id}::uuid
-        AND relationship.student_id=${student.id}::uuid
+      WHERE gr.school_id=${student.school_id}::uuid
+        AND gr.student_id=${student.id}::uuid
         AND guardian.user_id=${user.id}::uuid
     `.execute(this.db)).rows[0];
     if (!authority) throw new NotFoundException("Guardian relationship not found.");

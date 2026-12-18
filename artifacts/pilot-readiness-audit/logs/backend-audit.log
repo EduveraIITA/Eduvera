@@ -1,0 +1,151 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/accommodation-http.integration.test.ts (2 tests | 1 failed) 3772ms
+   × Accommodation through the ordinary compiled authenticated application > builds canonical hostel/room context, respects resident consent and settles real temporary-key custody independently 923ms
+     → Start this learning group today or on an earlier date. Future starts are not supported in this first setup.
+   ✓ Accommodation through the ordinary compiled authenticated application > assigns a room directly without a resident-decision task, and clears movement work after actual check-in  1533ms
+ ✓ test/facilities-http.integration.test.ts (2 tests) 6460ms
+   ✓ Repairs through the ordinary authenticated app > keeps expected finish estimates in their reviewed repair-site clock  2174ms
+   ✓ Repairs through the ordinary authenticated app > starts without academic/catalogue setup, keeps private photos, and checks completion with the real reporter  3596ms
+ ✓ test/dining-http.integration.test.ts (4 tests) 4284ms
+   ✓ Dining through the ordinary authenticated app > reviews the serving venue clock and retains the accepted date after campus clock changes  827ms
+   ✓ Dining through the ordinary authenticated app > finds campus-qualified dining places and preserves the chosen place on reopening  538ms
+   ✓ Dining through the ordinary authenticated app > completes native menu/service/count/correction/shortage work without granting operator setup authority  1012ms
+   ✓ Dining through the ordinary authenticated app > publishes weekly availability and corrects one authenticated date without rewriting other dates  1273ms
+ ❯ test/academic-offering-http.integration.test.ts (7 tests | 7 skipped) 3ms
+   ↓ canonical offering academic cycle through the isolated compiled authenticated app > creates a department-linked programme and binds a course while preserving its reporting key
+   ↓ canonical offering academic cycle through the isolated compiled authenticated app > resolves campus format and programme wording on a scheduled course without changing its clock or authorization
+   ↓ canonical offering academic cycle through the isolated compiled authenticated app > uses the exact course room campus for term admission and rechecks the rule at publication
+   ↓ canonical offering academic cycle through the isolated compiled authenticated app > publishes lab batches using the dated intersection and retains the captured roster after group edits
+   ↓ canonical offering academic cycle through the isolated compiled authenticated app > keeps programme intakes, parallel course sections and shared lab rosters distinct through a reviewed elective transfer
+   ↓ canonical offering academic cycle through the isolated compiled authenticated app > plans, amends and completes a course practical through the ordinary exam API using frozen canonical learners
+   ↓ canonical offering academic cycle through the isolated compiled authenticated app > publishes nonempty course rosters and a multi-course GPA report with current authority, legacy opt-in compatibility and own-person privacy
+ ✓ test/resource-loans-http.integration.test.ts (3 tests) 5739ms
+   ✓ Resources through the ordinary authenticated API > disambiguates duplicate rooms and equipment before paging in Repairs and Resources  1802ms
+   ✓ Resources through the ordinary authenticated API > hands over exact custody and its open question through the ordinary named responsibility action  1348ms
+   ✓ Resources through the ordinary authenticated API > starts with borrowing alone and resolves a private claimed return without inventing physical receipt  1947ms
+ ✓ test/academic-reports.integration.test.ts (3 tests) 2518ms
+   ✓ configurable grading and immutable report cards > carries the exact teaching calendar from assessment planning to the issued class report  573ms
+   ✓ configurable grading and immutable report cards > derives, independently reviews, publishes and corrects a term report  756ms
+   ✓ configurable grading and immutable report cards > averages two published assessments in one component without doubling its weight  968ms
+ ✓ test/calendar-governance-http.integration.test.ts (6 tests | 1 skipped) 3346ms
+   ✓ Calendar export and Governance over compiled HTTP > exports published campus dates and visible timetable slots while denying unsupported scopes  341ms
+   ✓ Calendar export and Governance over compiled HTTP > exports the accepted room clock across midnight and after a campus clock change  827ms
+   ✓ Calendar export and Governance over compiled HTTP > publishes and removes an exact campus teaching closure with scoped effects and replay  503ms
+   ✓ Calendar export and Governance over compiled HTTP > activates applicable school templates from a fresh profile and counts the exact reviewed publication  582ms
+ ✓ test/people-import.integration.test.ts (17 tests) 9102ms
+   ✓ Reviewed bulk student enrollment > saves a 200-student batch with complete shared-family graphs, no accounts and no marks  1335ms
+   ✓ Reviewed bulk student enrollment > warns about submitted registers, reopens once, and preserves historical roster boundaries  981ms
+   ✓ Reviewed bulk student enrollment > commits the 500-student limit using batched writes and class-coalesced events  5484ms
+ ✓ test/retained-resource-writes-http.integration.test.ts (11 tests) 17031ms
+   ✓ Retained campus and resource saves over compiled HTTP > qualifies duplicate examination rooms in authorized choices, exact details and revision review  6753ms
+   ✓ Retained campus and resource saves over compiled HTTP > serializes cancellation with campus creation and never replays a committed non-keyed save  492ms
+   ✓ Retained campus and resource saves over compiled HTTP > retires the exact resource item and loan requests without touching committed records  1485ms
+   ✓ Retained campus and resource saves over compiled HTTP > keeps exam seating and AV notes with the canonical room across retry and legacy editing  331ms
+   ✓ Retained campus and resource saves over compiled HTTP > saves equipment identity and dates, preserves legacy edits and rejects stale, invalid or unauthorized writes  730ms
+   ✓ Retained campus and resource saves over compiled HTTP > returns exact source approval, pause and revocation receipts for the setup journal  351ms
+   ✓ Retained campus and resource saves over compiled HTTP > saves four employment checks in one revision and assigns both founder and unlinked active staff  2298ms
+   ✓ Retained campus and resource saves over compiled HTTP > creates or attaches staff and places them atomically with an actor-scoped receipt  551ms
+   ✓ Retained campus and resource saves over compiled HTTP > restricts home rooms to active teaching spaces and keeps current and future placements valid  821ms
+   ✓ Retained campus and resource saves over compiled HTTP > imports nested places and mixed equipment atomically with exact receipts  488ms
+ ✓ test/native-fee-reviews.integration.test.ts (11 tests | 2 skipped) 9462ms
+   ✓ native Finance reports, exact independent handoffs and ledger closure > operates a person invoice without class, term or student; routes one private report and verifies one receipt  2264ms
+   ✓ native Finance reports, exact independent handoffs and ledger closure > answers a private charge question without money, and fails closed for revoked invoice access or reviewer responsibility  1168ms
+   ✓ native Finance reports, exact independent handoffs and ledger closure > supports attributed assisted reporting but never self-verification, rejects stale money and rolls back failed Core outcomes  695ms
+   ✓ native Finance reports, exact independent handoffs and ledger closure > keeps exact unknown commands locked and confirms receipts only for their actor, invoice, review and action  604ms
+   ✓ native Finance reports, exact independent handoffs and ledger closure > never grants permanent-obsolete recovery for an invented hash or future ledger revision, and protects native source facts  643ms
+   ✓ native Finance reports, exact independent handoffs and ledger closure > serializes competing exact reviewer decisions so only one terminal decision and at most one payment is accepted  618ms
+   ✓ native Finance reports, exact independent handoffs and ledger closure > retains narrow original assisted-sender withdrawal after operational access ends, without exposing the private invoice  705ms
+   ✓ native Finance reports, exact independent handoffs and ledger closure > does not turn a resource-limited fee exception into native invoice recording or reviewer eligibility  569ms
+   ✓ native Finance reports, exact independent handoffs and ledger closure > preserves legacy guardian command hashes while preventing duplicate mixed native and legacy pending reviews  2196ms
+ ✓ test/assessment-pilot-http.integration.test.ts (5 tests) 20749ms
+   ✓ Assessment pilot through compiled HTTP > creates a physical exam, routes the actual invitation and reviews teaching conflicts by retained campus instants  10782ms
+   ✓ Assessment pilot through compiled HTTP > requires sole staff authority, records a reviewed result, and switches an open pilot to independent review  2701ms
+   ✓ Assessment pilot through compiled HTTP > lets an appointed teacher plan their first class test through the ordinary Assessments entry  2935ms
+   ✓ Assessment pilot through compiled HTTP > uses a published class test period and roster date across the institution date boundary  3221ms
+   ✓ Assessment pilot through compiled HTTP > revises a draft with scoped authority, shows scheduled work separately from results, and discards a draft  470ms
+ ✓ test/visit-guest-view-http.integration.test.ts (2 tests) 3534ms
+   ✓ Visitor self-service through the compiled ordinary AppModule > uses the selected destination, rejects a stale clock and preserves the reviewed visit time in guest reads  895ms
+   ✓ Visitor self-service through the compiled ordinary AppModule > uses normal login and exact-source DI guards for details, private questions and cancellation without gate privileges  1433ms
+ ❯ test/insights-campus-http.integration.test.ts (2 tests | 1 failed) 2798ms
+   × Campus filtering through authenticated Insights > scopes both Insights read models to dated placements and shows a truly empty campus 973ms
+     → GET /api/v1/schools/7e40c6dd-a894-44eb-a18c-a39fe08377c8/analytics/principal/?campus_id=1dd83afc-b441-4d9d-889c-13ec30edf65f: 404 {"error":{"status":404,"code":"not_found","detail":"Set up an active academic term to view Analytics.","request_id":"04bd6e0c-d842-46d7-a81a-16fbf71cd758"}}
+   ✓ Campus filtering through authenticated Insights > offers a current branch principal only their appointed aggregate dashboard  1189ms
+ ↓ test/visit-onboarding-http.integration.test.ts (1 test | 1 skipped)
+ ✓ test/facilities-external-work-http.integration.test.ts (1 test) 3898ms
+   ✓ External technician through the compiled ordinary AppModule > uses real login and scoped DI boundary for exact job acceptance, reported completion and campus verification  3263ms
+ ✓ test/operational-notifications-http.integration.test.ts (2 tests) 2808ms
+   ✓ Work and protected-care notifications through the isolated app > saves only the signed-in recipient’s routine notification preferences  765ms
+   ✓ Work and protected-care notifications through the isolated app > shows an activated assignment only to its current linked staff recipient and delivers protected-care links through the typed worker  1353ms
+ ❯ test/account-mail-http.integration.test.ts (1 test | 1 skipped) 2ms
+   ↓ account proof routes through the isolated compiled authenticated app > retains uniform disabled readiness and enforces account binding, one use, password policy and web/native session revocation
+ ✓ test/staff-intake-batch-http.integration.test.ts (2 tests) 1844ms
+   ✓ reviewed staff CSV through authenticated HTTP > commits both person paths, retains an exact scoped receipt, and rolls back a later failed row  856ms
+ ✓ test/restricted-care.integration.test.ts (6 tests) 3303ms
+   ✓ restricted care workflow against disposable PostgreSQL > contributes the real care route without canonical workspace assignments and removes it when native access ends  937ms
+ ✓ test/app-feedback-http.integration.test.ts (1 test) 1550ms
+   ✓ App feedback HTTP > persists the exact message once and restricts review to company operators  753ms
+ ↓ test/account-profile-http.integration.test.ts (5 tests | 5 skipped)
+ ↓ test/chat-integrity-http.integration.test.ts (4 tests | 4 skipped)
+ ↓ test/workflow-handoffs-http.integration.test.ts (5 tests | 5 skipped)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/academic-offering-http.integration.test.ts > canonical offering academic cycle through the isolated compiled authenticated app
+Error: Set explicit ACADEMIC_OFFERING_HTTP_COMPILED_ROOT or VISIT_ONBOARDING_HTTP_COMPILED_ROOT; ordinary dist/API is forbidden.
+ ❯ test/academic-offering-http.integration.test.ts:50:28
+     48| describe.runIf(enabled)('canonical offering academic cycle through the…
+     49|   beforeAll(async()=>{
+     50|     if(!compiledRoot)throw new Error('Set explicit ACADEMIC_OFFERING_H…
+       |                            ^
+     51|     await app.start(source,{compiledRoot,publicUrl:'https://academic-h…
+     52|   },30000);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  test/account-mail-http.integration.test.ts > account proof routes through the isolated compiled authenticated app
+Error: Set an explicitly isolated ACCOUNT_MAIL_HTTP_COMPILED_ROOT or VISIT_ONBOARDING_HTTP_COMPILED_ROOT; ordinary dist is forbidden.
+ ❯ test/account-mail-http.integration.test.ts:28:28
+     26| describe.runIf(enabled)('account proof routes through the isolated com…
+     27|   beforeAll(async()=>{
+     28|     if(!compiledRoot)throw new Error('Set an explicitly isolated ACCOU…
+       |                            ^
+     29|     await app.start(target,{compiledRoot,publicUrl:'https://app2.thatc…
+     30|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/accommodation-http.integration.test.ts > Accommodation through the ordinary compiled authenticated application > builds canonical hostel/room context, respects resident consent and settles real temporary-key custody independently
+BadRequestException: Start this learning group today or on an earlier date. Future starts are not supported in this first setup.
+ ❯ LearningOfferingsService.date src/learning/learning-offerings.service.ts:186:79
+
+ ❯ src/learning/learning-offerings.service.ts:248:14
+ ❯ node_modules/kysely/dist/esm/kysely.js:572:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/kysely/dist/esm/driver/default-connection-provider.js:10:20
+ ❯ Object.create test/learning-offerings.test-support.ts:58:21
+ ❯ test/accommodation-http.integration.test.ts:139:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  test/insights-campus-http.integration.test.ts > Campus filtering through authenticated Insights > scopes both Insights read models to dated placements and shows a truly empty campus
+Error: GET /api/v1/schools/7e40c6dd-a894-44eb-a18c-a39fe08377c8/analytics/principal/?campus_id=1dd83afc-b441-4d9d-889c-13ec30edf65f: 404 {"error":{"status":404,"code":"not_found","detail":"Set up an active academic term to view Analytics.","request_id":"04bd6e0c-d842-46d7-a81a-16fbf71cd758"}}
+ ❯ IsolatedHttpSession.json test/isolated-app-http.test-support.ts:134:29
+    132|   async json<T>(path: string, method = "GET", body?: unknown): Promise…
+    133|     const response = await this.request(path, method, body), content =…
+    134|     if (!response.ok) throw new Error(`${method} ${path}: ${response.s…
+       |                             ^
+    135|     return JSON.parse(content) as T;
+    136|   }
+ ❯ test/insights-campus-http.integration.test.ts:88:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  4 failed | 15 passed | 4 skipped (23)
+      Tests  2 failed | 75 passed | 26 skipped (103)
+   Start at  14:27:31
+   Duration  113.05s (transform 4.04s, setup 0ms, collect 8.50s, tests 102.20s, environment 1ms, prepare 590ms)

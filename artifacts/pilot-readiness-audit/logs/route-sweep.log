@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/temporary-pilot-route-sweep.test.ts (1 test) 102414ms
+   ✓ isolated ordinary complete role-based route sweep  102414ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  14:29:13
+   Duration  102.55s (transform 1.10s, setup 0ms, collect 9ms, tests 102.41s, environment 0ms, prepare 42ms)

@@ -136,7 +136,9 @@ describe.runIf(enabled)(
         name: `A classroom ${i}`, code: `DISTRACTOR-${i}`, kind: "classroom" as const, capacity: 24,
         created_by: f.owner.id, updated_by: f.owner.id, attributes: {},
       }))).execute();
-      await f.create();
+      const school = await db.selectFrom('schools').select('timezone').where('id', '=', f.schoolId).executeTakeFirstOrThrow();
+      const today = new Intl.DateTimeFormat('en-CA', { timeZone: school.timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+      await f.create({ starts_on: today });
       const learner = f.learner;
       const picker = `${base}/options?`;
       expect(await owner.json(picker + "space_scope=residential_room")).toMatchObject({

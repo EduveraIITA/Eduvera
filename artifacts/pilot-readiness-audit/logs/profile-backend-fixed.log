@@ -1,0 +1,40 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+stdout | test/account-profile-http.integration.test.ts > account profile through the isolated compiled authenticated app
+ACCOUNT_PROFILE_NATIVE_RECEIPT [{"guard":{"name":"tc_test_elective_programme","version":170011},"matching_migrations":379,"public_relations":{"tables":451,"views":18}},{"owned_fixture":{"account_id":"d1514d0f-2762-4f89-9ed1-5cad8ad2e44c","school_id":"4e3a6b8d-61fb-48e2-9ebc-0bfb2fabdb0c","person_id":"64c89b1c-ace1-4b72-a6fe-ff9bdb612875"},"creation":"one ordinary registration; no SQL authority, session or identity fixture"},{"self_update":true,"strict_body":true,"csrf":true,"identical_retry_no_duplicate_audit":true,"stale_different_name":409,"canonical_person_memberships_credentials_unchanged":true},{"concurrent_different_updates":[200,409],"winning_retry_changed":false,"duplicate_audits":false},{"cleanup":"exact newly owned COW schemas removed; no fixture advisory locks; public404/18 unchanged","identity_fixture":"one owned ordinary-registration account/workspace retained as native evidence; no unsupported deletion"}]
+
+ ❯ test/account-profile-http.integration.test.ts (5 tests | 1 failed | 1 skipped) 906ms
+   ✓ account profile through the isolated compiled authenticated app > rejects anonymous, CSRF-free and extra-field attempts before changing any account or person 19ms
+   ✓ account profile through the isolated compiled authenticated app > changes only its own account name, trims desired values and makes identical retries harmless 9ms
+   ✓ account profile through the isolated compiled authenticated app > serializes concurrent different names while allowing the winning request's identical retry 13ms
+   ↓ account profile through the isolated compiled authenticated app > keeps captured users and canonical person names frozen when the Live account name changes
+   × account profile through the isolated compiled authenticated app > rejects a revoked cookie and keeps ordinary password login and campus context intact 6ms
+     → expected [ { …(4) }, { …(4) } ] to have a length of 3 but got 2
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/account-profile-http.integration.test.ts > account profile through the isolated compiled authenticated app > rejects a revoked cookie and keeps ordinary password login and campus context intact
+AssertionError: expected [ { …(4) }, { …(4) } ] to have a length of 3 but got 2
+
+- Expected
++ Received
+
+- 3
++ 2
+
+ ❯ test/account-profile-http.integration.test.ts:232:31
+    230|     body: JSON.stringify({ first_name: "Revoked", last_name: "Attempt"…
+    231|     expect(revoked.status).toBe(401);
+    232|     expect(await auditRows()).toHaveLength(3);
+       |                               ^
+    233|     await session.login(user.email, password, user.active_school_id);
+    234|     expect(await currentUser()).toMatchObject({ id: user.id, first_nam…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed | 1 skipped (5)
+   Start at  14:38:49
+   Duration  1.12s (transform 36ms, setup 0ms, collect 118ms, tests 906ms, environment 0ms, prepare 22ms)

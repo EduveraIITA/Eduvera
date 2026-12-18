@@ -264,7 +264,7 @@ function requestWork(item: RequestInboxItem, at: Date, timeZone: string): Worksp
   // retains the configured response deadline and wins the same-source merge.
   const deadline = item.kind === "staff_leave_review" ? null : item.due_at;
   const remaining = deadline ? Date.parse(deadline) - at.getTime() : Number.POSITIVE_INFINITY;
-  const urgency = item.priority === "urgent" && remaining <= 0
+  const urgency = remaining <= 0
     ? "overdue"
     : item.priority === "urgent"
       ? "critical"

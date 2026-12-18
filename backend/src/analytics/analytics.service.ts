@@ -167,7 +167,7 @@ export class AnalyticsService {
         throw new BadRequestException("This class has overlapping teaching periods. Review its teaching-period assignment.");
       }
       if (!term) throw new ForbiddenException("This class is not available in your Analytics view.");
-    } else if (campusId) {
+    } else if (campusId && campusClasses?.length !== 0) {
       const periods = await this.reportingPeriods(db,schoolId,context.today,campusClasses);
       if (periods.length === 1) term=periods[0];
       else if (periods.length > 1) throw new BadRequestException("Choose a teaching period for this campus.");
@@ -176,6 +176,7 @@ export class AnalyticsService {
           calendar.name AS calendar_name
         FROM academic_terms t LEFT JOIN academic_calendars calendar ON calendar.school_id=t.school_id AND calendar.id=t.calendar_id
         WHERE t.school_id=${schoolId}::uuid AND t.period_kind='teaching' AND t.is_active AND t.starts_on<=${context.today}::date
+          ${campusId ? sql`AND t.calendar_id IS NULL` : sql``}
         ORDER BY (t.calendar_id IS NULL) DESC,(${context.today}::date BETWEEN t.starts_on AND t.ends_on) DESC,t.starts_on DESC,t.id LIMIT 2`.execute(db)).rows;
       if (periods.length === 1 || periods[0]?.calendar_id === null) term = periods[0];
       else if (periods.length > 1) throw new BadRequestException("Choose a class to open its teaching calendar.");

@@ -88,8 +88,8 @@ describe.runIf(enabled)("account profile through the isolated compiled authentic
     expect((await pool.query("SELECT nspname FROM pg_namespace WHERE nspname='dt_simulation'")).rows).toEqual([]);
     expect((await pool.query(`SELECT count(*) FILTER(WHERE relation.relkind IN ('r','p'))::int AS tables,
       count(*) FILTER(WHERE relation.relkind='v')::int AS views FROM pg_class relation
-      JOIN pg_namespace namespace ON namespace.oid=relation.relnamespace WHERE namespace.nspname='public'`)).rows[0]).toEqual({ tables: 406, views: 18 });
-    observations.push({ guard: identity, matching_migrations: files.length, public_relations: { tables: 406, views: 18 } });
+      JOIN pg_namespace namespace ON namespace.oid=relation.relnamespace WHERE namespace.nspname='public'`)).rows[0]).toEqual({ tables: 451, views: 18 });
+    observations.push({ guard: identity, matching_migrations: files.length, public_relations: { tables: 451, views: 18 } });
     await app.start(target);
     session = app.session();
     await session.json("/api/v1/auth/csrf/");
@@ -120,8 +120,8 @@ describe.runIf(enabled)("account profile through the isolated compiled authentic
         WHERE lock.locktype='advisory' AND activity.application_name=$1`, [applicationName])).rows).toEqual([]);
       expect((await pool.query(`SELECT count(*) FILTER(WHERE relation.relkind IN ('r','p'))::int AS tables,
         count(*) FILTER(WHERE relation.relkind='v')::int AS views FROM pg_class relation
-        JOIN pg_namespace namespace ON namespace.oid=relation.relnamespace WHERE namespace.nspname='public'`)).rows[0]).toEqual({ tables: 406, views: 18 });
-      observations.push({ cleanup: "exact newly owned COW schemas removed; no fixture advisory locks; public404/18 unchanged",
+        JOIN pg_namespace namespace ON namespace.oid=relation.relnamespace WHERE namespace.nspname='public'`)).rows[0]).toEqual({ tables: 451, views: 18 });
+      observations.push({ cleanup: "exact newly owned COW schemas removed; no fixture advisory locks; public451/18 unchanged",
         identity_fixture: "one owned ordinary-registration account/workspace retained as native evidence; no unsupported deletion" });
       console.info("ACCOUNT_PROFILE_NATIVE_RECEIPT", JSON.stringify(observations));
     } finally { await pool.end(); }
@@ -222,16 +222,18 @@ describe.runIf(enabled)("account profile through the isolated compiled authentic
   });
 
   it("rejects a revoked cookie and keeps ordinary password login and campus context intact", async () => {
+    const before = await currentUser();
+    const auditsBefore = await auditRows();
     const cookies = new Map((session as unknown as { cookies: Map<string, string> }).cookies);
     const cookie = [...cookies].map(([name, value]) => `${name}=${value}`).join("; ");
     expect((await session.request("/api/v1/auth/logout/", "POST", {})).status).toBe(204);
     const revoked = await fetch(app.base + path, { method: "PATCH", headers: { Cookie: cookie,
       "Content-Type": "application/json", "X-CSRFToken": cookies.get("csrftoken") ?? "" },
-    body: JSON.stringify({ first_name: "Revoked", last_name: "Attempt", expected_first_name: "Leela", expected_last_name: "Nair" }) });
+    body: JSON.stringify({ first_name: "Revoked", last_name: "Attempt", expected_first_name: before.first_name, expected_last_name: before.last_name }) });
     expect(revoked.status).toBe(401);
-    expect(await auditRows()).toHaveLength(3);
+    expect(await auditRows()).toEqual(auditsBefore);
     await session.login(user.email, password, user.active_school_id);
-    expect(await currentUser()).toMatchObject({ id: user.id, first_name: "Leela", last_name: "Nair", active_school_id: user.active_school_id });
+    expect(await currentUser()).toMatchObject({ id: user.id, first_name: before.first_name, last_name: before.last_name, active_school_id: user.active_school_id });
     await assertUnchangedCampusAndCredentials();
     await session.request("/api/v1/auth/logout/", "POST", {});
     observations.push({ revoked_cookie_http: 401, normal_password_login_after_change: true, stable_identity_and_campus: true,

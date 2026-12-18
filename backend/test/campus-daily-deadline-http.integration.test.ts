@@ -73,6 +73,13 @@ describe.runIf(enabled)('Campus daily register deadlines through authenticated H
       .filter(item => item.id.startsWith('domain:attendance-register:') || item.id.startsWith('domain:attendance_session_register:'));
     const north = await work(teacher,f.north.id), south = await work(teacher,f.south.id);
     expect(await work()).toHaveLength(2);
+    expect(await teacher.json('/api/v1/workspace/')).toMatchObject({
+      today: { attention: { overdue: 2, due_soon: 0 } },
+    });
+    expect([...north, ...south]).toEqual(expect.arrayContaining([
+      expect.objectContaining({ urgency: 'overdue', href: expect.stringContaining(sessions.northSession) }),
+      expect.objectContaining({ urgency: 'overdue', href: expect.stringContaining(sessions.southSession) }),
+    ]));
     expect(north).toEqual([expect.objectContaining({href:expect.stringContaining('session_id='+sessions.northSession),subject_label:'North Campus › Room 101',title:'Attendance workshop · Class 7 A'})]);
     expect(south).toEqual([expect.objectContaining({href:expect.stringContaining('session_id='+sessions.southSession),subject_label:'South Campus'})]);
     expect(await work(other,f.north.id)).toEqual([]);

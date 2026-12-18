@@ -7,6 +7,43 @@ cleanup itself did not run product tests, change data, deploy code or certify a
 device. Use the [contract map](blueprint/README.md) for the owning requirements and
 the [implementation plan](blueprint/IMPLEMENTATION_PLAN.md) for current priorities.
 
+## Ordinary app reliability and usability audit
+
+The [audit receipt](../artifacts/pilot-readiness-audit/verification.json) records
+109 baseline route observations across administrator (44), teacher (17),
+restricted staff (9), learner (19) and guardian (20), including four deliberate
+beta gates, and eight focused rechecks. Screenshots and contact sheets cover a
+393×852 phone viewport and selected 1024×852 views. The isolated browser used
+the production Expo export over HTTPS, actual compiled ordinary authenticated
+APIs and synthetic records. The baseline recorded no JavaScript page errors,
+horizontal overflow or external requests. Seventeen route views had controls
+covered at their initial scroll position; two representative targets were
+reachable after scrolling. Remaining target reachability is unverified.
+
+Four reproduced issues were corrected: guardian leave authority resolves the
+actual composite relationship row and rejects an unrelated child; empty-campus
+Insights uses the institution teaching period while retaining an empty class
+scope; past-deadline Work now counts as overdue regardless of priority; the
+assigned class count uses singular wording. The follow-up shows both setup
+views after loading, a zero-record Insights view, usable guardian leave form,
+accurate teacher overdue count and singular class count. The 27 focused
+compiled HTTP tests passed, including exact student/campus access and attendance
+source regressions. Four ordinary account profile tests passed; the Simulation
+case was excluded. Three stale test-fixture assumptions (founder staff, local
+move-in date and profile relation counts) were corrected with current data and
+retained authority and audit assertions. The initial broad backend run and
+follow-up have separate receipts including their failures and gates. Mobile
+2,431 tests, mobile/backend typechecks, compiled backend, required compatibility
+lock and web export verification passed.
+
+Open: learner self Updates unavailable; clear empty-state actions for Reports,
+Departure, Dining and Policies; actionable missing leave and message setup;
+remaining scroll reachability, deadline wording and resource import cycles.
+Native-device UI, dark mode, all mutation paths, offline operation, real external
+notification/QR delivery, and large-volume performance remain unverified. No
+production app or tester preview was modified. Assistant, Virtual Campus and
+Simulation were excluded.
+
 ## International institution setup
 
 ### Regional presentation and coaching completion
